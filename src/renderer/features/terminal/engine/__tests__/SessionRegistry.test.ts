@@ -171,16 +171,20 @@ describe('SessionRegistry: dispose', () => {
     expect(registry.has('shell:t2')).toBe(true);
   });
 
-  it("a task's shells are its own id and its colon-ended prefix, so t1's leave t10's", async () => {
-    // As App's handleWorktreesMigrated and projectsStore dispose them: the
-    // prefix is a raw string, so it needs the trailing colon.
-    for (const id of ['shell:t1', 'shell:t1:2', 'shell:t10']) {
-      registry.getOrCreate({ id, cwd: '/w', shellOnly: true });
+  it("disposeTaskShells takes a task's shell and its tabs, and leaves t10's and the agent", async () => {
+    for (const id of ['t1', 'shell:t1', 'shell:t1:t2', 'shell:t10']) {
+      registry.getOrCreate({ id, cwd: '/w', shellOnly: id.startsWith('shell:') });
     }
-    await registry.dispose('shell:t1');
-    await registry.disposeByPrefix('shell:t1:');
-    expect(registry.has('shell:t1') || registry.has('shell:t1:2')).toBe(false);
+    await registry.disposeTaskShells('t1');
+    expect(registry.has('shell:t1') || registry.has('shell:t1:t2')).toBe(false);
     expect(registry.has('shell:t10')).toBe(true);
+    expect(registry.has('t1')).toBe(true);
+  });
+
+  it("names a task's shell shell:<task> and its tabs shell:<task>:<tab>", async () => {
+    const { taskShellId } = await import('../SessionRegistry');
+    expect(taskShellId('t1')).toBe('shell:t1');
+    expect(taskShellId('t1', 't9')).toBe('shell:t1:t9');
   });
 
   it('disposeAll drops every session', async () => {

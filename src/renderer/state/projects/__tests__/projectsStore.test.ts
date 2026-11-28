@@ -9,14 +9,20 @@ import type { Project, Task } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import type { CreateTaskOptions } from '@shared/types';
 
-vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
-  sessionRegistry: {
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => {
+  const sessionRegistry = {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),
+    // As the registry does it, so the tests see which ids go.
+    disposeTaskShells: vi.fn((taskId: string) => {
+      void sessionRegistry.dispose(`shell:${taskId}`);
+      void sessionRegistry.disposeByPrefix(`shell:${taskId}:`);
+    }),
     restartAllForTask: vi.fn(),
     restartAgent: vi.fn(() => Promise.resolve()),
-  },
-}));
+  };
+  return { sessionRegistry };
+});
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
@@ -49,9 +55,17 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 
 // Import AFTER mocks/window so the module reads the stubbed window at first use.
 let store: typeof import('../projectsStore');
+let stopTerminals: (() => void) | null = null;
+
+/** A fresh store, with the terminal module listening for the terminals a
+ *  task lets go of, as boot wires it. */
 async function freshStore() {
+  stopTerminals?.();
   vi.resetModules();
   store = await import('../projectsStore');
+  const { runInit } = await import('@renderer/platform');
+  const { terminalModule } = await import('@renderer/features/terminal/module');
+  stopTerminals = runInit((scope) => terminalModule.init(scope));
   return store.useProjects;
 }
 
@@ -710,9 +724,10 @@ describe('projectsStore setFavorite', () => {
   });
 });
 
-// P6.8 inverts projectsStore → SessionRegistry into an event the terminal
-// module hears; these must pass unchanged across that move.
-describe('projectsStore → terminals (P6.8 characterisation)', () => {
+// The store says which terminals a task let go of; the terminal module
+// (booted by freshStore) disposes them. Pinned before that inversion (P6.8)
+// and unchanged across it.
+describe('projectsStore → terminals', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
     api = makeElectronApiMock();

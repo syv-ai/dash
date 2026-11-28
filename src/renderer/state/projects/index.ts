@@ -8,3 +8,5 @@ export {
   selectTaskByPath,
   useProjects,
 } from './projectsStore';
+export { onTaskTerminalsReleased } from './projectsStore';
+export type { TaskTerminalsReleased } from './projectsStore';

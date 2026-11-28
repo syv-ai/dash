@@ -35,6 +35,23 @@
   },
   {
     "type": "dependency",
+    "from": "src/renderer/app/boot.ts",
+    "to": "src/renderer/features/terminal/module.ts",
+    "unresolvedTo": "@renderer/features/terminal/module",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-app"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "src/renderer/app/MainContent.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "@renderer/lib/cn",
@@ -2137,6 +2154,23 @@
   },
   {
     "type": "dependency",
+    "from": "src/renderer/state/projects/__tests__/projectsStore.test.ts",
+    "to": "src/renderer/features/terminal/module.ts",
+    "unresolvedTo": "@renderer/features/terminal/module",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-state:projects"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "src/renderer/state/projects/projectsStore.ts",
     "to": "src/renderer/features/editor/editorsStore.ts",
     "unresolvedTo": "@renderer/features/editor/editorsStore",
@@ -2174,23 +2208,6 @@
     "from": "src/renderer/state/projects/projectsStore.ts",
     "to": "src/renderer/features/tasks/protectedTask.ts",
     "unresolvedTo": "@renderer/features/tasks/protectedTask",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-state:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/state/projects/projectsStore.ts",
-    "to": "src/renderer/features/terminal/engine/SessionRegistry.ts",
-    "unresolvedTo": "@renderer/features/terminal/engine/SessionRegistry",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

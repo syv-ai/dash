@@ -154,6 +154,7 @@ describe('boot', () => {
       'settings',
       'runtime',
       'projects',
+      'terminal',
       'review',
       'editor',
     ]);

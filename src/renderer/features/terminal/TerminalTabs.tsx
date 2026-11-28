@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Terminal, ChevronDown, ChevronsRight, Plus, Check } from 'lucide-react';
-import { sessionRegistry } from './engine/SessionRegistry';
+import { sessionRegistry, taskShellId } from './engine/SessionRegistry';
 import { nextShellLabel } from './shellTabLabel';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { WIZARDS } from '@shared/wizards';
@@ -114,7 +114,7 @@ export function TerminalTabs({
   const containerRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
-  const shellId = `shell:${taskId}`;
+  const shellId = taskShellId(taskId);
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [livePtyIds, setLivePtyIds] = useState<Set<string>>(new Set());
@@ -322,7 +322,7 @@ export function TerminalTabs({
   }
 
   async function handleAddTab() {
-    const id = `shell:${taskId}:t${Date.now()}`;
+    const id = taskShellId(taskId, `t${Date.now()}`);
     pendingFocusRef.current = id;
     await window.electronAPI.drawerTabsAdd(taskId, {
       kind: 'shell',

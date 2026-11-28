@@ -13,6 +13,11 @@ interface AttachOptions {
   themeId?: string;
 }
 
+/** A task's shell drawer terminals are `shell:<taskId>`, and the tabs added
+ *  beside it `shell:<taskId>:<tab>`. Only this module builds the names. */
+export const taskShellId = (taskId: string, tab?: string): string =>
+  tab === undefined ? `shell:${taskId}` : `shell:${taskId}:${tab}`;
+
 class SessionRegistryImpl {
   private sessions = new Map<string, TerminalSessionManager>();
   private activityListeners = new Map<string, Set<(activity: TerminalActivity) => void>>();
@@ -121,6 +126,14 @@ class SessionRegistryImpl {
     for (const [id, session] of this.sessions) {
       if (id.startsWith(prefix)) this.drop(id, session);
     }
+  }
+
+  /** Dispose a task's shell drawer: its first shell and every tab added
+   *  beside it (`taskShellId`). Not the agent's terminal or service tabs. */
+  async disposeTaskShells(taskId: string): Promise<void> {
+    await this.dispose(taskShellId(taskId));
+    // Its own prefix with the colon: a bare `shell:t1` would take t10's along.
+    await this.disposeByPrefix(`${taskShellId(taskId)}:`);
   }
 
   /**

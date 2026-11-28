@@ -16,6 +16,8 @@ import { platformModule, reportError, runInit, type StoreModule, type Teardown }
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';
+// By file too: it holds xterm's registry, which terminal's Node-safe index leaves out.
+import { terminalModule } from '@renderer/features/terminal/module';
 
 /** The app's boot order. A module's `after` must all sit above it. */
 export const BOOT_ORDER: readonly StoreModule[] = [
@@ -23,6 +25,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   settingsModule,
   runtimeModule,
   projectsModule,
+  terminalModule,
   reviewModule,
   editorModule,
 ];

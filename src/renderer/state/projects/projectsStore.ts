@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { protectedArchiveConfirm } from '@renderer/features/tasks/protectedTask';
-import { sessionRegistry } from '@renderer/features/terminal/engine/SessionRegistry';
 import type {
   Project,
   Task,
@@ -92,11 +91,26 @@ export interface ProjectsActions {
   setProtected: (taskItem: Task, value: boolean) => Promise<Task | null>;
 }
 
-/** Dispose the Claude session + shell sessions for a task. */
-function disposeTaskSessions(taskId: string) {
-  void sessionRegistry.dispose(taskId);
-  void sessionRegistry.dispose(`shell:${taskId}`);
-  void sessionRegistry.disposeByPrefix(`shell:${taskId}:`);
+/** A task let go of its terminals: put to sleep (its agent and shells), or
+ *  archived or deleted (its service tabs too, `services`). */
+export interface TaskTerminalsReleased {
+  taskId: string;
+  services: boolean;
+}
+
+const releasedListeners = new Set<(released: TaskTerminalsReleased) => void>();
+
+/** The terminal feature listens here and disposes what a task let go of: the
+ *  store says so rather than reaching into the terminals itself. */
+export function onTaskTerminalsReleased(
+  listener: (released: TaskTerminalsReleased) => void,
+): () => void {
+  releasedListeners.add(listener);
+  return () => releasedListeners.delete(listener);
+}
+
+function releaseTaskTerminals(taskId: string, services: boolean) {
+  for (const listener of releasedListeners) listener({ taskId, services });
 }
 
 /** Per project, the latest loadTasks call; an older response that lands later is stale. */
@@ -109,8 +123,7 @@ const taskLoadSeq = new Map<string, number>();
  */
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
-  disposeTaskSessions(taskId);
-  void sessionRegistry.disposeByPrefix(`service:${taskId}:`);
+  releaseTaskTerminals(taskId, true);
   void window.electronAPI.ptyClearSnapshot(taskId);
   if (useProjects.getState().activeTaskId === taskId) useProjects.getState().setActiveTask(null);
   closeTaskEditor(task);
@@ -119,8 +132,7 @@ function forgetDeletedTask(task: Task) {
 /** UI cleanup for a task main archived: its terminal sessions and service
  *  tabs, and its editor. */
 function forgetArchivedTask(task: Task) {
-  disposeTaskSessions(task.id);
-  void sessionRegistry.disposeByPrefix(`service:${task.id}:`);
+  releaseTaskTerminals(task.id, true);
   closeTaskEditor(task);
 }
 
@@ -289,7 +301,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     await window.electronAPI.restoreTask(id);
   },
   closeTask: async (id, reason = 'manual') => {
-    disposeTaskSessions(id);
+    releaseTaskTerminals(id, false);
     void window.electronAPI.ptyClearSnapshot(id);
     if (useProjects.getState().activeTaskId === id) useProjects.getState().setActiveTask(null);
     // "Put to sleep" = `claude stop` under the supervisor. A bare ptyKill only
@@ -364,7 +376,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       toast.error(resp.error || 'Failed to archive project');
       return;
     }
-    for (const t of projectTasks) disposeTaskSessions(t.id);
+    for (const t of projectTasks) releaseTaskTerminals(t.id, false);
     const { activeProjectId, activeTaskId, setActiveProject, setActiveTask } =
       useProjects.getState();
     if (activeTaskId && projectTasks.some((t) => t.id === activeTaskId)) setActiveTask(null);
