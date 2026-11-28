@@ -15,12 +15,11 @@ import type {
   DeleteTaskOptions,
   SetTaskDashAccessInput,
   SetTaskFavoriteInput,
-  SetTaskLaunchOptionsInput,
   SetTaskProtectedInput,
 } from '@shared/types';
 import { launchOptionsProblem } from '@shared/launchOptions';
 
-const launchOptionsInputSchema = z.looseObject({
+const launchOptionsInputSchema = z.object({
   taskId: z.string(),
   extraArgs: z.string().nullable().optional(),
   addDirs: z.array(z.string()).optional(),
@@ -95,16 +94,20 @@ export function registerTaskIpc(): void {
 
   // Only the options: the renderer restarts a running session afterwards
   // (changeSessionSetting), and the next dispatch passes them.
-  handle('task:setLaunchOptions', (_event, input: SetTaskLaunchOptionsInput) => {
+  handle('task:setLaunchOptions', (_event, input) => {
     try {
-      parseArgs('task:setLaunchOptions', launchOptionsInputSchema, input);
-      const task = DatabaseService.getTask(input.taskId);
-      if (!task) throw new Error(`Task not found: ${input.taskId}`);
-      const problem = launchOptionsProblem(input);
+      const { taskId, ...options } = parseArgs(
+        'task:setLaunchOptions',
+        launchOptionsInputSchema,
+        input,
+      );
+      const task = DatabaseService.getTask(taskId);
+      if (!task) throw new Error(`Task not found: ${taskId}`);
+      const problem = launchOptionsProblem(options);
       if (problem) throw new Error(problem);
-      DatabaseService.setTaskLaunchOptions(input.taskId, input);
+      DatabaseService.setTaskLaunchOptions(taskId, options);
       taskEvents.emitChanged(task.projectId);
-      return { success: true, data: DatabaseService.getTask(input.taskId) };
+      return { success: true, data: DatabaseService.getTask(taskId) };
     } catch (error) {
       return errorResponse(error);
     }

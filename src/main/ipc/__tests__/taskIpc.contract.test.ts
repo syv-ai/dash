@@ -176,10 +176,18 @@ describe('registerTaskIpc', () => {
   });
 
   it('task:setLaunchOptions delegates to DatabaseService.setTaskLaunchOptions', async () => {
-    const input = { taskId: 't1', effort: 'high', addDirs: [], env: {} };
+    const options = { effort: 'high', addDirs: [], env: {} };
+    const input = { taskId: 't1', ...options };
     expect(await invoke('task:setLaunchOptions', input)).toEqual({ success: true, data: task });
-    // Today: the whole input, taskId included, is passed as the options object.
-    expect(mocks.setTaskLaunchOptions).toHaveBeenCalledWith('t1', input);
+    // The parsed options alone: not the task id, nor a key the schema does not know.
+    expect(await invoke('task:setLaunchOptions', { ...input, extra: 1 })).toEqual({
+      success: true,
+      data: task,
+    });
+    expect(mocks.setTaskLaunchOptions.mock.calls).toEqual([
+      ['t1', options],
+      ['t1', options],
+    ]);
     expect(mocks.emitChanged).toHaveBeenCalledWith('p1');
   });
 
