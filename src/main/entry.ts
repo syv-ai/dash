@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import * as path from 'path';
+import { resolveAlias } from './aliasResolve';
 import { userDataDir } from './userDataDir';
 
 // 1. Set app name BEFORE any app.getPath() calls
@@ -10,9 +10,9 @@ app.setName('Dash');
 const dataDir = userDataDir(process.env, app.isPackaged, app.getPath('appData'));
 if (dataDir) app.setPath('userData', dataDir);
 
-// 2. Install path aliases for main process
+// 2. Install path aliases for main process (aliasResolve.ts)
 // @shared/* → dist/main/shared/*
-// @/* → dist/main/main/*
+// @main/* → dist/main/main/*
 const Module = require('module');
 const originalResolveFilename = Module._resolveFilename;
 Module._resolveFilename = function (
@@ -21,12 +21,13 @@ Module._resolveFilename = function (
   isMain: boolean,
   options: unknown,
 ) {
-  if (request.startsWith('@shared/')) {
-    request = request.replace('@shared/', path.join(__dirname, '..', 'shared') + '/');
-  } else if (request.startsWith('@/')) {
-    request = request.replace('@/', __dirname + '/');
-  }
-  return originalResolveFilename.call(this, request, parent, isMain, options);
+  return originalResolveFilename.call(
+    this,
+    resolveAlias(request, __dirname),
+    parent,
+    isMain,
+    options,
+  );
 };
 
 // 3. Load main process
