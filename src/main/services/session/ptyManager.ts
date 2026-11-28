@@ -29,6 +29,7 @@ import { terminalSnapshotService } from './TerminalSnapshotService';
 import { ensureShellConfig, shellHistoryPath } from './ptyShellConfig';
 import { supervisorService, DispatchError } from './SupervisorService';
 import { createSessionOps, createStartIntents, SupersededStartError } from './sessionOps';
+import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
@@ -647,11 +648,16 @@ function projectAppendSystemPrompt(projectId: string): string | undefined {
 
 /** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
 /**
- * How long a session start may take, its CLI calls together. Covers a healthy
- * start's longest path: a moved job's find, stop and rm, then a dispatch
- * (15 + 15 + 15 + 60 s). A stop or delete waits at most this long for one.
+ * How long a session start may take, its CLI calls together: each one's own
+ * timeout along a healthy start's longest path, a moved job's find, stop and
+ * rm, then a dispatch and its session-id lookup. A stop or delete waits at
+ * most this long for one.
  */
-const START_DEADLINE_MS = 120_000;
+export const START_DEADLINE_MS =
+  3 * LIST_TIMEOUT_MS + DISPATCH_TIMEOUT_MS + RESOLVE_SESSION_BUDGET_MS;
+
+/** A restart-and-start: the restart's find, stop and rm, then a whole start. */
+const RESTART_START_DEADLINE_MS = 3 * LIST_TIMEOUT_MS + START_DEADLINE_MS;
 
 const sessionOps = createSessionOps<TaskSessionStart>({ startDeadlineMs: START_DEADLINE_MS });
 
@@ -1091,11 +1097,15 @@ export async function restartAndStartTaskSession(
   opts: { fresh?: boolean; prompt?: string } = {},
 ): Promise<{ jobId: string } | { needsTrust: string }> {
   try {
-    const { jobId } = await sessionOps.queueStart(taskId, async (signal) => {
-      await restartTaskSessionNow(taskId, { reattach: true, fresh: opts.fresh, signal });
-      if (opts.prompt) setInitialPrompt(taskId, opts.prompt);
-      return startTaskSessionNow(taskId, {}, signal);
-    });
+    const { jobId } = await sessionOps.queueStart(
+      taskId,
+      async (signal) => {
+        await restartTaskSessionNow(taskId, { reattach: true, fresh: opts.fresh, signal });
+        if (opts.prompt) setInitialPrompt(taskId, opts.prompt);
+        return startTaskSessionNow(taskId, {}, signal);
+      },
+      { deadlineMs: RESTART_START_DEADLINE_MS },
+    );
     return { jobId };
   } catch (err) {
     if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };

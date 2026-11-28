@@ -130,6 +130,7 @@ import {
   outlivesPage,
   __testReset,
   killAll,
+  START_DEADLINE_MS,
   __setPtyModuleForTest,
   setSessionAccess,
 } from '../ptyManager';
@@ -190,9 +191,6 @@ function holdDispatch() {
   sup.dispatch.mockImplementationOnce(() => d.promise);
   return (jobId: string) => d.resolve({ jobId, sessionId: `sess-${jobId}` });
 }
-
-/** A session start's deadline (ptyManager's START_DEADLINE_MS). */
-const START_DEADLINE_MS = 120_000;
 
 /** Let the awaited session lookup and spawn run. */
 async function flush(): Promise<void> {
@@ -393,10 +391,10 @@ describe('a session lifecycle op during a session start', () => {
   it('a start past its deadline undoes the job a late dispatch made, and records nothing', async () => {
     const dispatched = holdDispatch();
     const start = startTaskSession('t1');
-    const late = expect(start).rejects.toThrow(/longer than 120 s/);
+    const late = expect(start).rejects.toThrow(/took longer than/);
     await flush();
     const removed = removeTaskSession('t1');
-    await vi.advanceTimersByTimeAsync(120_000);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
     await removed;
     expect(sup.stop).not.toHaveBeenCalled();
@@ -411,10 +409,10 @@ describe('a session lifecycle op during a session start', () => {
   it('a restart past the deadline: the late job is undone, and the next start dispatches afresh', async () => {
     const dispatched = holdDispatch();
     const start = startTaskSession('t1');
-    const late = expect(start).rejects.toThrow(/longer than 120 s/);
+    const late = expect(start).rejects.toThrow(/took longer than/);
     await flush();
     const restarted = restartTaskSession('t1');
-    await vi.advanceTimersByTimeAsync(120_000);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
     await restarted;
     dispatched('job-a');
@@ -422,6 +420,19 @@ describe('a session lifecycle op during a session start', () => {
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
     expect(await startTaskSession('t1')).toEqual({ jobId: 'job-new' });
     expect(tasks.get('t1')!.jobId).toBe('job-new');
+  });
+
+  it('a restart-and-start has time for the restart and a whole start', async () => {
+    const stop = deferred();
+    sup.stop.mockImplementationOnce(() => stop.promise);
+    const dispatched = holdDispatch();
+    const restarted = restartAndStartTaskSession('t1');
+    // The restart's stop takes its whole 15 s, then the start nearly all of its own.
+    await vi.advanceTimersByTimeAsync(15_000);
+    stop.resolve();
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS - 1_000);
+    dispatched('job-b');
+    expect(await restarted).toEqual({ jobId: 'job-b' });
   });
 
   it('a start in flight at quit undoes the job its dispatch lands with', async () => {
@@ -528,8 +539,8 @@ describe('a lifecycle op during a wake', () => {
   it('a wake that lands past the deadline puts the job back to sleep', async () => {
     const woken = holdWake();
     const start = startTaskSession('t1');
-    const late = expect(start).rejects.toThrow(/longer than 120 s/);
-    await vi.advanceTimersByTimeAsync(120_000);
+    const late = expect(start).rejects.toThrow(/took longer than/);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
     await late;
     woken();
     await flush();

@@ -22,6 +22,7 @@ import { isDispatchFailure, parseDispatchOutput } from '@main/claudeContract/sup
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { execCli } from './cliExec';
+import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from './cliTimeouts';
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
 export const POLL_FOCUSED_MS = 15_000;
@@ -34,8 +35,6 @@ export const POLL_BLURRED_MS = 60_000;
 export const POLL_HIDDEN_MS = 5 * 60_000;
 /** How long a jobs-folder change waits, so a burst of them costs one listing. */
 const WATCH_COALESCE_MS = 1_000;
-const DISPATCH_TIMEOUT_MS = 60_000;
-const LIST_TIMEOUT_MS = 15_000;
 
 /**
  * Every CLI call takes one: a session start's deadline (sessionOps) aborts
@@ -174,27 +173,47 @@ class SupervisorServiceImpl extends EventEmitter {
 
   /**
    * The row for a fresh job can trail the `backgrounded` line by a moment, so
-   * the lookup retries briefly. A still-missing session id is backfilled by
-   * the reconcile loop (see reconcile()).
+   * the lookup retries briefly, within RESOLVE_SESSION_BUDGET_MS: the job is
+   * made, and a still-missing session id is backfilled by the reconcile loop
+   * (see reconcile()), so it never costs the start its deadline.
    */
   private async resolveSession(
     jobId: string,
     cwd: string,
     call: CliCall,
   ): Promise<{ jobId: string; sessionId: string | null }> {
-    let sessionId: string | null = null;
-    for (let attempt = 0; attempt < 4 && !sessionId && !call.signal?.aborted; attempt++) {
+    const budget = new AbortController();
+    const timer = setTimeout(() => budget.abort(), RESOLVE_SESSION_BUDGET_MS);
+    const signal = call.signal ? AbortSignal.any([call.signal, budget.signal]) : budget.signal;
+    const gaveUp = new Promise<null>((resolve) =>
+      signal.addEventListener('abort', () => resolve(null), { once: true }),
+    );
+    try {
+      const sessionId = await Promise.race([this.lookUpSession(jobId, cwd, signal), gaveUp]);
+      return { jobId, sessionId };
+    } finally {
+      clearTimeout(timer);
+      void this.refresh('dispatch');
+    }
+  }
+
+  private async lookUpSession(
+    jobId: string,
+    cwd: string,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    for (let attempt = 0; attempt < 4 && !signal.aborted; attempt++) {
       if (attempt > 0) await new Promise((r) => setTimeout(r, 400 * attempt));
       try {
-        const rows = await this.list({ cwd, all: true }, call);
-        sessionId = rows.find((r) => r.id === jobId)?.sessionId ?? null;
+        const rows = await this.list({ cwd, all: true }, { signal });
+        const sessionId = rows.find((r) => r.id === jobId)?.sessionId;
+        if (sessionId) return sessionId;
       } catch (err) {
-        console.warn('[Supervisor] listing after dispatch failed:', err);
+        if (!signal.aborted) console.warn('[Supervisor] listing after dispatch failed:', err);
         break;
       }
     }
-    void this.refresh('dispatch');
-    return { jobId, sessionId };
+    return null;
   }
 
   async list(

@@ -40,6 +40,7 @@ const activity = vi.hoisted(() => ({ applySupervisor: vi.fn(), unregister: vi.fn
 vi.mock('../ActivityMonitor', () => ({ activityMonitor: activity }));
 
 import { supervisorService, DispatchError } from '../SupervisorService';
+import { RESOLVE_SESSION_BUDGET_MS } from '../cliTimeouts';
 
 const listing = (rows: unknown[]) => ({ stdout: JSON.stringify(rows) });
 
@@ -228,7 +229,8 @@ describe('a listing that began before a lifecycle verb', () => {
 
 describe("a session start's signal", () => {
   it('reaches every CLI call a start makes', async () => {
-    const { signal } = new AbortController();
+    const start = new AbortController();
+    const { signal } = start;
     const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background' };
     responses = [{ stdout: 'backgrounded · abcd1234 · t\n' }, listing([row])];
     await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }, { signal });
@@ -236,9 +238,30 @@ describe("a session start's signal", () => {
     await supervisorService.respawn('abcd1234', { signal });
     await supervisorService.stop('abcd1234', { signal });
     await supervisorService.remove('abcd1234', { signal });
-    const verbs = ['--bg', 'agents', 'agents', 'respawn', 'stop', 'rm'];
     const signalled = calls.filter((c) => c.opts.signal === signal).map((c) => c.args[0]);
     // The background refreshes the verbs fire are no start's: they take none.
-    expect(signalled).toEqual(verbs);
+    expect(signalled).toEqual(['--bg', 'agents', 'respawn', 'stop', 'rm']);
+    // The dispatch's session-id lookup runs under its own budget and the start's signal.
+    const lookup = calls[1]!.opts.signal as AbortSignal;
+    expect(calls[1]!.args).toContain('--cwd');
+    expect(lookup.aborted).toBe(false);
+    start.abort();
+    expect(lookup.aborted).toBe(true);
+  });
+});
+
+describe("a dispatch's session-id lookup", () => {
+  it('gives up within its own budget and keeps the job', async () => {
+    vi.useFakeTimers();
+    try {
+      const never = new Promise<void>(() => {});
+      responses = [{ stdout: 'backgrounded · abcd1234 · t\n' }, { ...listing([]), hold: never }];
+      const settled = vi.fn();
+      void supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }).then(settled);
+      await vi.advanceTimersByTimeAsync(RESOLVE_SESSION_BUDGET_MS);
+      expect(settled).toHaveBeenCalledWith({ jobId: 'abcd1234', sessionId: null });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

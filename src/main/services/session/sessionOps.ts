@@ -28,7 +28,8 @@ export class StartDeadlineError extends Error {
  * - `start` joins a start in flight (a pane and the control API at once
  *   dispatch one job), but waits behind a stop, remove or restart.
  * - `queueStart` waits behind everything, then is a start a later `start`
- *   joins (a restart-and-start, whose pane re-attaches into it).
+ *   joins (a restart-and-start, whose pane re-attaches into it). It may take
+ *   a longer deadline of its own, for work that does more than a start.
  * - `run` (stop, remove, restart) waits for whatever is in flight, so it reads
  *   the job id a start in flight is about to record.
  * - A start has one deadline, `startDeadlineMs` from when its work begins: its
@@ -68,21 +69,25 @@ export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
   }
 
   /** Run a start's work under its deadline. */
-  function withDeadline(work: (signal: AbortSignal) => Promise<S>): Promise<S> {
+  function withDeadline(work: (signal: AbortSignal) => Promise<S>, ms: number): Promise<S> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        const err = new StartDeadlineError(opts.startDeadlineMs);
+        const err = new StartDeadlineError(ms);
         controller.abort(err);
         reject(err);
-      }, opts.startDeadlineMs);
+      }, ms);
     });
     return Promise.race([work(controller.signal), deadline]).finally(() => clearTimeout(timer));
   }
 
-  function queueStart(taskId: string, work: (signal: AbortSignal) => Promise<S>): Promise<S> {
-    const { op, result } = enqueue(taskId, 'start', () => withDeadline(work));
+  function queueStart(
+    taskId: string,
+    work: (signal: AbortSignal) => Promise<S>,
+    { deadlineMs = opts.startDeadlineMs }: { deadlineMs?: number } = {},
+  ): Promise<S> {
+    const { op, result } = enqueue(taskId, 'start', () => withDeadline(work, deadlineMs));
     op.start = result;
     return result;
   }

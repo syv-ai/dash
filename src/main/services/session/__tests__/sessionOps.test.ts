@@ -105,6 +105,15 @@ describe('sessionOps', () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
+  it('a queued start can have a longer deadline of its own', async () => {
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
+    const work = deferred<string>();
+    const start = ops.queueStart('t', () => work.promise, { deadlineMs: 2 * DEADLINE_MS });
+    await vi.advanceTimersByTimeAsync(2 * DEADLINE_MS - 1);
+    work.resolve('job-1');
+    expect(await start).toBe('job-1');
+  });
+
   it('the deadline counts from when the start begins, not from when it queued', async () => {
     const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     const stop = deferred();
