@@ -6,6 +6,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { LoadState } from '../editor/useFileLoad';
+import type { LayerExtension, PaneSurface } from '../paneLayers';
 import type { EditorView } from '../types';
 import { FakeDiffEditor, fakeMonaco } from './helpers/fakeEditor';
 
@@ -115,9 +116,9 @@ const mounted = new Set<ReturnType<typeof createPaneBinding>>();
 const THEME = {};
 
 /** A pane bound to a recording widget: what it shows as its props change. */
-function mountPane(initial: PaneProps) {
+function mountPane(initial: PaneProps, layers: readonly LayerExtension[] = []) {
   const widget = new FakeDiffEditor();
-  const binding = createPaneBinding();
+  const binding = createPaneBinding(layers);
   mounted.add(binding);
   let props = initial;
   // As the pane renders: its context goes to the controller, again while
@@ -143,6 +144,7 @@ function mountPane(initial: PaneProps) {
         onRevealed: () => {},
         blame: props.blame ?? false,
         blameable: ready,
+        surface: { filePath, isFileLoaded: ready } as PaneSurface,
       });
     }
   };
@@ -404,6 +406,27 @@ describe('blame', () => {
     expect(classes(pane.widget)).toEqual([]);
     expect(pane.widget.modified.listeners('mouseMove')).toBe(0);
     expect(pane.out.blame.visible).toBe(false);
+  });
+});
+
+describe('a layer’s extension', () => {
+  it('is bound with the pane’s own, hears the pane’s surface, and goes before the models do', () => {
+    const log: string[] = [];
+    const layer: LayerExtension = {
+      attach(editor, surface) {
+        log.push(`attach ${surface.filePath} on ${editor.modified.getModel()?.uri.toString()}`);
+        return {
+          update: (next, prev) => void log.push(`${prev.filePath}→${next.filePath}`),
+          dispose: () => void log.push(`dispose, ${liveModels().length} models live`),
+        };
+      },
+    };
+    const pane = mountPane({ filePath: 'a.ts', view: WORKING, state: loaded('a.ts') }, [layer]);
+    pane.update({ filePath: 'b.ts', view: WORKING, state: loaded('b.ts') });
+    pane.unmount();
+    expect(log[0]).toBe('attach a.ts on file:///w/a.ts');
+    expect(log).toContain('a.ts→b.ts');
+    expect(log.at(-1)).toMatch(/^dispose, [1-9]\d* models live$/);
   });
 });
 

@@ -30,6 +30,22 @@ export interface EditorExtension<C> {
   attach(editor: BoundEditor, ctx: C): Attachment<C>;
 }
 
+/** An extension told one part of a wider context. */
+export function onPart<C, P>(
+  extension: EditorExtension<P>,
+  part: (ctx: C) => P,
+): EditorExtension<C> {
+  return {
+    attach(editor, ctx) {
+      const attachment = extension.attach(editor, part(ctx));
+      return {
+        update: (next, prev) => attachment.update?.(part(next), part(prev)),
+        dispose: () => attachment.dispose(),
+      };
+    },
+  };
+}
+
 /**
  * Binds a pane's extensions to its Monaco widget, outside React. A pane
  * `bind`s the widget when it mounts and hands over its context after each

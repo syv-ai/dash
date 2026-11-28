@@ -133,5 +133,7 @@ function usePaneLayers(pane: PaneSurface, groupNav: GroupLayers): PaneLayers {
 /** The editor's layers in a task: comments, and a PR's review over them. */
 export const paneLayers: EditorLayers<GroupLayers> = {
   useGroups: useGroupLayers,
+  // Comments and PR threads bind here once they are extensions (8.7).
+  bindPane: () => ({ extensions: [] }),
   usePane: usePaneLayers,
 };

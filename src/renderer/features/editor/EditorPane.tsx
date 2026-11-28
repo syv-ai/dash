@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
 import type { GroupIndex } from './tabs/editorLayout';
-import type { EditorLayers } from './paneLayers';
+import type { EditorLayers, PaneSurface } from './paneLayers';
 import { useFileFade } from './editor/useFileFade';
 import { useFileLoad, type LoadState } from './editor/useFileLoad';
 import { dirtyVersion, isDirty, subscribeDirty } from './models';
@@ -146,8 +146,10 @@ export function EditorPane({
   // after mount — refs alone don't trigger a re-render.
   const [editorAreaEl, setEditorAreaEl] = useState<HTMLDivElement | null>(null);
 
-  // What the pane does on its Monaco widget, outside React (`binding/`).
-  const [binding] = useState(createPaneBinding);
+  // What the pane, and the layers above the editor, do on its Monaco widget,
+  // outside React (`binding/`).
+  const [bound] = useState(layers.bindPane);
+  const [binding] = useState(() => createPaneBinding(bound.extensions));
   const editor = useSignal(binding.controller.editor);
   // The widget's models: the working file's shared one in the live views.
   const { attachedLoadId, working } = useSignal(binding.models.attached);
@@ -204,28 +206,26 @@ export function EditorPane({
   // What the layers above the editor draw on this file: notes and comments,
   // and in a PR view its review threads.
   const { usePane } = layers;
-  const layer = usePane(
-    {
-      group,
-      cwd,
-      filePath,
-      view,
-      activeTaskId,
-      projectId,
-      inWorktree,
-      isFileLoaded,
-      loadId: attachedLoadId,
-      language: state.kind === 'loaded' ? state.language : '',
-      diffEditor: editor?.diff ?? null,
-      modifiedEditor: editor?.modified ?? null,
-      monaco: editor?.monaco ?? null,
-      area: editorAreaEl,
-      revealCommentId,
-      onClearReveal,
-      onNavigateToComment,
-    },
-    groupLayers,
-  );
+  const surface: PaneSurface = {
+    group,
+    cwd,
+    filePath,
+    view,
+    activeTaskId,
+    projectId,
+    inWorktree,
+    isFileLoaded,
+    loadId: attachedLoadId,
+    language: state.kind === 'loaded' ? state.language : '',
+    diffEditor: editor?.diff ?? null,
+    modifiedEditor: editor?.modified ?? null,
+    monaco: editor?.monaco ?? null,
+    area: editorAreaEl,
+    revealCommentId,
+    onClearReveal,
+    onNavigateToComment,
+  };
+  const layer = usePane(surface, groupLayers, bound);
 
   const splits = sideBySide && changed;
   const options = useMemo(
@@ -259,6 +259,7 @@ export function EditorPane({
     // body plus a band + info card on the right overview-ruler strip.
     blame: git && blameEnabled,
     blameable: isFileLoaded && state.kind === 'loaded' && !state.isBinary && !state.isLargeFile,
+    surface,
   });
 
   return (

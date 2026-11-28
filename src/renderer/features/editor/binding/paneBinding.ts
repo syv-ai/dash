@@ -1,4 +1,5 @@
-import { EditorController } from './EditorController';
+import type { LayerExtension, PaneSurface } from '../paneLayers';
+import { EditorController, onPart } from './EditorController';
 import { appearanceExtension, type AppearanceContext } from './extensions/appearance';
 import { blameExtension, type BlameContext } from './extensions/blame';
 import { bufferExtension, saveActionExtension, type SaveContext } from './extensions/buffer';
@@ -14,15 +15,19 @@ export type PaneContext = ModelsContext &
   SaveContext &
   ShownLinesContext &
   RevealRangeContext &
-  BlameContext;
+  BlameContext & {
+    /** What the pane lends the layers above the editor: their extensions' context. */
+    surface: PaneSurface;
+  };
 
 /**
  * One pane's binding to its Monaco widget, for the pane's life: the
  * controller, and the extensions whose findings the pane draws from (each
  * through signals of its own). The models come first: what follows decorates
- * them, and is let go before they are.
+ * them, and is let go before they are. The layers' extensions (`paneLayers`)
+ * come last, told the pane's surface.
  */
-export function createPaneBinding() {
+export function createPaneBinding(layers: readonly LayerExtension[] = []) {
   const models = modelsExtension();
   const buffer = bufferExtension();
   const blame = blameExtension();
@@ -38,6 +43,7 @@ export function createPaneBinding() {
     blame,
     rail,
     contextClick,
+    ...layers.map((extension) => onPart(extension, (ctx: PaneContext) => ctx.surface)),
   ]);
   return { controller, models, buffer, blame, rail, contextClick };
 }

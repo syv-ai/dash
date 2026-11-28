@@ -3,6 +3,7 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import type { DiffCommentKind } from '@shared/types';
 import type { LineRange } from '@renderer/features/files';
 import type { TextRange } from '@renderer/lib';
+import type { EditorExtension } from './binding/EditorController';
 import type { RailMarkSource } from './editor/railMarks';
 import type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 import type { EditorView } from './types';
@@ -11,9 +12,10 @@ import type { EditorView } from './types';
  * The editor's layers port. What is drawn on a file besides its code (notes
  * and comments, a PR's review threads, the steps between them) belongs to
  * features above the editor. The editor does not import them: its host hands
- * it `EditorLayers`, two hooks the editor calls with what it lends (a
+ * it `EditorLayers`: two hooks the editor calls with what it lends (a
  * surface), and which answer with what to draw in the slots the editor keeps
- * (`PaneLayers`).
+ * (`PaneLayers`); and, per pane, what the layers do on its Monaco widget
+ * outside React (`PaneBound`: extensions the pane's controller binds).
  */
 
 type Monaco = typeof import('monaco-editor');
@@ -66,6 +68,17 @@ export interface PaneSurface {
   onNavigateToComment(scope: string, filePath: string, commentId: string): void;
 }
 
+/** What a layer does on a pane's Monaco widget, outside React: bound by the
+ *  pane's controller, and told the pane's surface after each render. */
+export type LayerExtension = EditorExtension<PaneSurface>;
+
+/** What the layers hold on one pane, for the pane's life. */
+export interface PaneBound {
+  /** Bound to the pane's widget after the editor's own, let go before them.
+   *  What one finds out it publishes itself (a signal `usePane` reads). */
+  extensions: readonly LayerExtension[];
+}
+
 /** The context menu's Add comment / Add note here. */
 export interface Compose {
   /** A comment can be written here (a PR view); else it shows disabled with why. */
@@ -92,14 +105,17 @@ export interface PaneLayers {
 }
 
 /**
- * The layers a host hands the editor. Both are hooks, called on every render
- * of the groups and of each pane: pass the same two for the editor's life.
+ * The layers a host hands the editor. The two hooks are called on every
+ * render of the groups and of each pane: pass the same object for the
+ * editor's life.
  */
-export interface EditorLayers<Groups = unknown> {
+export interface EditorLayers<Groups = unknown, Bound extends PaneBound = PaneBound> {
   /** Once for the editor's groups: what its panes share. */
   useGroups(surface: GroupSurface): Groups;
-  /** Once per pane, with what `useGroups` answered. */
-  usePane(pane: PaneSurface, groups: Groups): PaneLayers;
+  /** Once per pane, as it mounts: what the layers hold on it. */
+  bindPane(): Bound;
+  /** Once per pane, with what `useGroups` and its `bindPane` answered. */
+  usePane(pane: PaneSurface, groups: Groups, bound: Bound): PaneLayers;
 }
 
 const NOTHING: PaneLayers = {
@@ -115,5 +131,6 @@ const NOTHING: PaneLayers = {
 /** An editor with code alone. */
 export const NO_LAYERS: EditorLayers = {
   useGroups: () => null,
+  bindPane: () => ({ extensions: [] }),
   usePane: () => NOTHING,
 };
