@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { IpcError, errorResponse, parseArgs } from './validate';
+import { IpcError } from './validate';
 import { DatabaseService } from '@main/db';
 import { listAgents, listSlashCommands } from '@main/services/claude';
 import { pluginDirsOf } from '@shared/pluginDirs';
@@ -8,9 +8,8 @@ import { pluginDirsOf } from '@shared/pluginDirs';
 const argsSchema = z.object({ projectPath: z.string().min(1) });
 const agentsArgsSchema = argsSchema.extend({ extraArgs: z.string().optional() });
 
-/** A Dash project's path from the args, or an IpcError. */
-function projectPathArg(channel: string, raw: unknown): string {
-  const { projectPath } = parseArgs(channel, argsSchema, raw);
+/** The path, if it is one of Dash's projects; else an IpcError. */
+function dashProject(channel: string, projectPath: string): string {
   if (!DatabaseService.getProjects().some((p) => p.path === projectPath)) {
     throw new IpcError(
       `Invalid IPC arguments for ${channel}: projectPath is not a Dash project`,
@@ -22,26 +21,15 @@ function projectPathArg(channel: string, raw: unknown): string {
 
 /** The New task dialog's `/` menu and Agent picker: what one of Dash's projects' sessions can use. */
 export function registerSlashCommandIpc(): void {
-  handle('slashCommands:list', async (_event, raw: unknown) => {
-    try {
-      return {
-        success: true,
-        data: await listSlashCommands(projectPathArg('slashCommands:list', raw)),
-      };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+  handle('slashCommands:list', [argsSchema], async (_event, { projectPath }) => ({
+    success: true,
+    data: await listSlashCommands(dashProject('slashCommands:list', projectPath)),
+  }));
 
   // `extraArgs`: the new task's (the project's default), whose --plugin-dir
   // plugins it can run agents of too.
-  handle('agents:list', async (_event, raw: unknown) => {
-    try {
-      const projectPath = projectPathArg('agents:list', raw);
-      const { extraArgs } = parseArgs('agents:list', agentsArgsSchema, raw);
-      return { success: true, data: await listAgents(projectPath, pluginDirsOf(extraArgs)) };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+  handle('agents:list', [agentsArgsSchema], async (_event, { projectPath, extraArgs }) => ({
+    success: true,
+    data: await listAgents(dashProject('agents:list', projectPath), pluginDirsOf(extraArgs)),
+  }));
 }

@@ -1,12 +1,11 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
+import { errorResponse } from './validate';
 import { deleteTaskOptionsSchema, projectInputSchema, taskInputSchema } from './schemas';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
 import { stopTaskSession } from '@main/services/session';
 import { TaskService } from '@main/services/tasks';
-import type { DeleteTaskOptions } from '@shared/types';
 
 export function registerDbIpc(): void {
   // ── Projects ─────────────────────────────────────────────
@@ -20,120 +19,74 @@ export function registerDbIpc(): void {
     }
   });
 
-  handle('db:saveProject', (_event, project) => {
-    try {
-      parseArgs('db:saveProject', projectInputSchema, project);
-      const isNew = !project.id;
-      const data = DatabaseService.saveProject(project);
-      if (isNew) TelemetryService.capture('project_added', { source: 'ui' });
-      return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('db:saveProject', [projectInputSchema], (_event, project) => {
+    const isNew = !project.id;
+    const data = DatabaseService.saveProject(project);
+    if (isNew) TelemetryService.capture('project_added', { source: 'ui' });
+    return { success: true, data };
   });
 
-  handle('db:deleteProject', async (_event, id: string, options: DeleteTaskOptions) => {
-    try {
-      parseArgs('db:deleteProject', z.string(), id);
-      parseArgs('db:deleteProject', deleteTaskOptionsSchema, options);
-      await TaskService.deleteProject(id, options);
-      return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('db:deleteProject', [z.string(), deleteTaskOptionsSchema], async (_event, id, options) => {
+    await TaskService.deleteProject(id, options);
+    return { success: true };
   });
 
-  handle('db:archiveProject', async (_event, id: string) => {
-    try {
-      parseArgs('db:archiveProject', z.string(), id);
-      // Every live session in the project sleeps (`claude stop`), as with an
-      // archived task; tasks keep their own archived state, so restoring the
-      // project brings it back as it was.
-      const live = DatabaseService.getTasks(id).filter((t) => t.jobId && !t.archivedAt);
-      await Promise.all(
-        live.map((t) =>
-          stopTaskSession(t.id, 'project_archived').catch((err) =>
-            console.warn(`[db:archiveProject] session stop failed for ${t.name}:`, err),
-          ),
+  handle('db:archiveProject', [z.string()], async (_event, id) => {
+    // Every live session in the project sleeps (`claude stop`), as with an
+    // archived task; tasks keep their own archived state, so restoring the
+    // project brings it back as it was.
+    const live = DatabaseService.getTasks(id).filter((t) => t.jobId && !t.archivedAt);
+    await Promise.all(
+      live.map((t) =>
+        stopTaskSession(t.id, 'project_archived').catch((err) =>
+          console.warn(`[db:archiveProject] session stop failed for ${t.name}:`, err),
         ),
-      );
-      DatabaseService.setProjectArchived(id, true);
-      TelemetryService.capture('project_archived');
-      return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
+      ),
+    );
+    DatabaseService.setProjectArchived(id, true);
+    TelemetryService.capture('project_archived');
+    return { success: true };
   });
 
-  handle('db:restoreProject', (_event, id: string) => {
-    try {
-      parseArgs('db:restoreProject', z.string(), id);
-      DatabaseService.setProjectArchived(id, false);
-      TelemetryService.capture('project_restored');
-      return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('db:restoreProject', [z.string()], (_event, id) => {
+    DatabaseService.setProjectArchived(id, false);
+    TelemetryService.capture('project_restored');
+    return { success: true };
   });
 
   // ── Tasks ────────────────────────────────────────────────
 
-  handle('db:getTasks', (_event, projectId: string) => {
-    try {
-      parseArgs('db:getTasks', z.string(), projectId);
-      const data = DatabaseService.getTasks(projectId);
-      return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('db:getTasks', [z.string()], (_event, projectId) => {
+    const data = DatabaseService.getTasks(projectId);
+    return { success: true, data };
   });
 
-  handle('db:saveTask', (_event, task) => {
-    try {
-      parseArgs('db:saveTask', taskInputSchema, task);
-      // Updates only: a new task goes through task:create (TaskService), which
-      // owns the creation side effects (ports, telemetry, first prompt).
-      if (!task.id) throw new Error('db:saveTask updates an existing task; use task:create');
-      const data = DatabaseService.saveTask(task);
-      return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('db:saveTask', [taskInputSchema], (_event, task) => {
+    // Updates only: a new task goes through task:create (TaskService), which
+    // owns the creation side effects (ports, telemetry, first prompt).
+    if (!task.id) throw new Error('db:saveTask updates an existing task; use task:create');
+    const data = DatabaseService.saveTask(task);
+    return { success: true, data };
   });
 
-  handle('db:reorderTasks', (_event, args: { projectId: string; orderedTaskIds: string[] }) => {
-    try {
-      parseArgs(
-        'db:reorderTasks',
-        z.looseObject({ projectId: z.string(), orderedTaskIds: z.array(z.string()) }),
-        args,
-      );
+  handle(
+    'db:reorderTasks',
+    [z.looseObject({ projectId: z.string(), orderedTaskIds: z.array(z.string()) })],
+    (_event, args) => {
       DatabaseService.reorderTasks(args.projectId, args.orderedTaskIds);
       return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+    },
+  );
 
   // ── Conversations ────────────────────────────────────────
 
-  handle('db:getConversations', (_event, taskId: string) => {
-    try {
-      parseArgs('db:getConversations', z.string(), taskId);
-      const data = DatabaseService.getConversations(taskId);
-      return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('db:getConversations', [z.string()], (_event, taskId) => {
+    const data = DatabaseService.getConversations(taskId);
+    return { success: true, data };
   });
 
-  handle('db:getOrCreateDefaultConversation', (_event, taskId: string) => {
-    try {
-      parseArgs('db:getOrCreateDefaultConversation', z.string(), taskId);
-      const data = DatabaseService.getOrCreateDefaultConversation(taskId);
-      return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('db:getOrCreateDefaultConversation', [z.string()], (_event, taskId) => {
+    const data = DatabaseService.getOrCreateDefaultConversation(taskId);
+    return { success: true, data };
   });
 }

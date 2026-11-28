@@ -1,28 +1,26 @@
 import { handle, on } from './handle';
 import { type BrowserWindow } from 'electron';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
-import { decideWizardStart, getTuiHost, getWizard, type RequestStartPayload } from '@main/wizard';
+import { errorResponse } from './validate';
+import { decideWizardStart, getTuiHost, getWizard } from '@main/wizard';
 import { DatabaseService } from '@main/db';
 import { initDrawerTabsService } from '@main/services/session';
 
 export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | null }): void {
   handle(
     'wizard:requestStart',
-    async (_e, payload: RequestStartPayload & { featureId: string; force?: boolean }) => {
-      parseArgs(
-        'wizard:requestStart',
-        z.looseObject({
-          featureId: z.string(),
-          taskId: z.string(),
-          projectId: z.string(),
-          taskName: z.string(),
-          projectName: z.string(),
-          cwd: z.string(),
-          force: z.boolean().optional(),
-        }),
-        payload,
-      );
+    [
+      z.looseObject({
+        featureId: z.string(),
+        taskId: z.string(),
+        projectId: z.string(),
+        taskName: z.string(),
+        projectName: z.string(),
+        cwd: z.string(),
+        force: z.boolean().optional(),
+      }),
+    ],
+    async (_e, payload) => {
       const { featureId, taskId, projectId, force } = payload;
       const wizard = getWizard(featureId);
       if (!wizard) {
@@ -68,23 +66,29 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
     getTuiHost().routeMessage(p.featureId, p.taskId, p.msg);
   });
 
-  handle('wizard:active', async (_e, q: { featureId: string; taskId: string }) => {
-    parseArgs('wizard:active', z.looseObject({ featureId: z.string(), taskId: z.string() }), q);
-    await getTuiHost().reloadSettled();
-    return {
-      success: true as const,
-      data: getTuiHost().isActive(q.featureId, q.taskId),
-    };
-  });
+  handle(
+    'wizard:active',
+    [z.looseObject({ featureId: z.string(), taskId: z.string() })],
+    async (_e, q) => {
+      await getTuiHost().reloadSettled();
+      return {
+        success: true as const,
+        data: getTuiHost().isActive(q.featureId, q.taskId),
+      };
+    },
+  );
 
-  handle('wizard:completed', async (_e, q: { featureId: string; cwd: string }) => {
-    parseArgs('wizard:completed', z.looseObject({ featureId: z.string(), cwd: z.string() }), q);
-    const wizard = getWizard(q.featureId);
-    return {
-      success: true as const,
-      data: wizard?.isComplete?.(q.cwd) ?? false,
-    };
-  });
+  handle(
+    'wizard:completed',
+    [z.looseObject({ featureId: z.string(), cwd: z.string() })],
+    async (_e, q) => {
+      const wizard = getWizard(q.featureId);
+      return {
+        success: true as const,
+        data: wizard?.isComplete?.(q.cwd) ?? false,
+      };
+    },
+  );
 }
 
 /**

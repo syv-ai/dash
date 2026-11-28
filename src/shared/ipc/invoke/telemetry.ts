@@ -7,9 +7,13 @@ export interface TelemetryInvoke {
     method: 'telemetryCapture';
     params: [event: string, properties?: Record<string, unknown>];
     wire: [args: { event: string; properties?: Record<string, unknown> }];
-    result: void;
+    result: IpcResponse<void>;
   };
-  'telemetry:exception': Direct<'telemetryException', [report: RendererErrorReport], void>;
+  'telemetry:exception': Direct<
+    'telemetryException',
+    [report: RendererErrorReport],
+    IpcResponse<void>
+  >;
   'telemetry:getStatus': Direct<
     'telemetryGetStatus',
     [],

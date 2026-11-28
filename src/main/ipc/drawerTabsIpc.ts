@@ -2,9 +2,7 @@ import { handle } from './handle';
 import { BrowserWindow } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
-import { parseArgs } from './validate';
 import { initDrawerTabsService } from '@main/services/session';
-import type { AddTabOpts, BulkUpsertEntry } from '../../shared/drawerTabs';
 
 const tabKindSchema = z.enum(['shell', 'tui', 'service']);
 
@@ -31,37 +29,29 @@ const bulkUpsertEntrySchema = z.looseObject({
 export function registerDrawerTabsIpc(): void {
   const svc = initDrawerTabsService();
 
-  handle('drawerTabs:list', (_e, taskId: string) => {
-    parseArgs('drawerTabs:list', z.string(), taskId);
+  handle('drawerTabs:list', [z.string()], (_e, taskId) => {
     return { success: true as const, data: svc.list(taskId) };
   });
 
-  handle('drawerTabs:getActive', (_e, taskId: string) => {
-    parseArgs('drawerTabs:getActive', z.string(), taskId);
+  handle('drawerTabs:getActive', [z.string()], (_e, taskId) => {
     return { success: true as const, data: svc.getActive(taskId) };
   });
 
-  handle('drawerTabs:add', (_e, taskId: string, opts: AddTabOpts) => {
-    parseArgs('drawerTabs:add', z.string(), taskId);
-    parseArgs('drawerTabs:add', addTabOptsSchema, opts);
+  handle('drawerTabs:add', [z.string(), addTabOptsSchema], (_e, taskId, opts) => {
     return { success: true as const, data: svc.add(taskId, opts) };
   });
 
-  handle('drawerTabs:close', (_e, tabId: string) => {
-    parseArgs('drawerTabs:close', z.string(), tabId);
+  handle('drawerTabs:close', [z.string()], (_e, tabId) => {
     svc.close(tabId);
     return { success: true as const };
   });
 
-  handle('drawerTabs:setActive', (_e, taskId: string, tabId: string) => {
-    parseArgs('drawerTabs:setActive', z.string(), taskId);
-    parseArgs('drawerTabs:setActive', z.string(), tabId);
+  handle('drawerTabs:setActive', [z.string(), z.string()], (_e, taskId, tabId) => {
     svc.setActive(taskId, tabId);
     return { success: true as const };
   });
 
-  handle('drawerTabs:bulkUpsert', (_e, entries: BulkUpsertEntry[]) => {
-    parseArgs('drawerTabs:bulkUpsert', z.array(bulkUpsertEntrySchema), entries);
+  handle('drawerTabs:bulkUpsert', [z.array(bulkUpsertEntrySchema)], (_e, entries) => {
     svc.bulkUpsert(entries);
     return { success: true as const };
   });
@@ -71,8 +61,7 @@ export function registerDrawerTabsIpc(): void {
   // BrowserWindows / WebContents may subscribe simultaneously.
   const subscriptions = new Map<string, () => void>(); // key = `${webContentsId}:${taskId}`
 
-  handle('drawerTabs:subscribe', (e, taskId: string) => {
-    parseArgs('drawerTabs:subscribe', z.string(), taskId);
+  handle('drawerTabs:subscribe', [z.string()], (e, taskId) => {
     const key = `${e.sender.id}:${taskId}`;
     if (subscriptions.has(key)) return { success: true as const };
     const win = BrowserWindow.fromWebContents(e.sender);
@@ -83,8 +72,7 @@ export function registerDrawerTabsIpc(): void {
     return { success: true as const };
   });
 
-  handle('drawerTabs:unsubscribe', (e, taskId: string) => {
-    parseArgs('drawerTabs:unsubscribe', z.string(), taskId);
+  handle('drawerTabs:unsubscribe', [z.string()], (e, taskId) => {
     const key = `${e.sender.id}:${taskId}`;
     const unsub = subscriptions.get(key);
     if (unsub) {

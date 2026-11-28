@@ -1,23 +1,17 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
+import { errorResponse } from './validate';
 import { diffCommentInputSchema } from './schemas';
 import { DraftConflictError, diffCommentsRepo } from '@main/services/comments';
-import type { DiffComment, DiffCommentInput, IpcResponse } from '@shared/types';
+import type { DiffComment, IpcResponse } from '@shared/types';
 
 export function registerDiffCommentsIpc(): void {
-  handle('diffComments:list', (_e, args: { taskId: string }): IpcResponse<DiffComment[]> => {
-    try {
-      parseArgs('diffComments:list', z.looseObject({ taskId: z.string() }), args);
-      return { success: true, data: diffCommentsRepo().listByTask(args.taskId) };
-    } catch (err) {
-      return errorResponse(err);
-    }
+  handle('diffComments:list', [z.looseObject({ taskId: z.string() })], (_e, args) => {
+    return { success: true, data: diffCommentsRepo().listByTask(args.taskId) };
   });
 
-  handle('diffComments:upsert', (_e, c: DiffCommentInput): IpcResponse<DiffComment> => {
+  handle('diffComments:upsert', [diffCommentInputSchema], (_e, c): IpcResponse<DiffComment> => {
     try {
-      parseArgs('diffComments:upsert', diffCommentInputSchema, c);
       return { success: true, data: diffCommentsRepo().upsertFromUser(c) };
     } catch (err) {
       // The agent changed or deleted it since the person started editing: say
@@ -29,33 +23,17 @@ export function registerDiffCommentsIpc(): void {
     }
   });
 
-  handle('diffComments:delete', (_e, args: { id: string }): IpcResponse<void> => {
-    try {
-      parseArgs('diffComments:delete', z.looseObject({ id: z.string() }), args);
-      diffCommentsRepo().delete(args.id);
-      return { success: true };
-    } catch (err) {
-      return errorResponse(err);
-    }
+  handle('diffComments:delete', [z.looseObject({ id: z.string() })], (_e, args) => {
+    diffCommentsRepo().delete(args.id);
+    return { success: true };
   });
 
   handle(
     'diffComments:pruneForTask',
-    (
-      _e,
-      args: { taskId: string; existingFilePaths: string[] },
-    ): IpcResponse<{ deleted: number }> => {
-      try {
-        parseArgs(
-          'diffComments:pruneForTask',
-          z.looseObject({ taskId: z.string(), existingFilePaths: z.array(z.string()) }),
-          args,
-        );
-        const deleted = diffCommentsRepo().prune(args.taskId, new Set(args.existingFilePaths));
-        return { success: true, data: { deleted } };
-      } catch (err) {
-        return errorResponse(err);
-      }
+    [z.looseObject({ taskId: z.string(), existingFilePaths: z.array(z.string()) })],
+    (_e, args) => {
+      const deleted = diffCommentsRepo().prune(args.taskId, new Set(args.existingFilePaths));
+      return { success: true, data: { deleted } };
     },
   );
 }

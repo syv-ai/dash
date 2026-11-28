@@ -1,6 +1,5 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs } from './validate';
 import { AutoUpdateService } from '@main/services/appUpdate';
 
 export function registerAutoUpdateIpc(): void {
@@ -11,8 +10,7 @@ export function registerAutoUpdateIpc(): void {
     success: true,
     data: AutoUpdateService.readPreference(),
   }));
-  handle('autoUpdate:setEnabled', (_event, enabled: boolean) => {
-    parseArgs('autoUpdate:setEnabled', z.boolean(), enabled);
+  handle('autoUpdate:setEnabled', [z.boolean()], (_event, enabled) => {
     return AutoUpdateService.setEnabled(enabled);
   });
   handle('autoUpdate:getStatus', () => AutoUpdateService.getStatus());

@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
+import { errorResponse } from './validate';
 import { GithubService } from '@main/services/forge';
 
 export function registerGithubIpc(): void {
@@ -13,44 +13,30 @@ export function registerGithubIpc(): void {
     }
   });
 
-  handle('github:search-issues', async (_event, args: { cwd: string; query: string }) => {
-    try {
-      parseArgs(
-        'github:search-issues',
-        z.looseObject({ cwd: z.string(), query: z.string() }),
-        args,
-      );
+  handle(
+    'github:search-issues',
+    [z.looseObject({ cwd: z.string(), query: z.string() })],
+    async (_event, args) => {
       const issues = await GithubService.searchIssues(args.cwd, args.query);
       return { success: true, data: issues };
-    } catch (err) {
-      return errorResponse(err);
-    }
-  });
+    },
+  );
 
-  handle('github:get-issue', async (_event, args: { cwd: string; number: number }) => {
-    try {
-      parseArgs('github:get-issue', z.looseObject({ cwd: z.string(), number: z.number() }), args);
+  handle(
+    'github:get-issue',
+    [z.looseObject({ cwd: z.string(), number: z.number() })],
+    async (_event, args) => {
       const issue = await GithubService.getIssue(args.cwd, args.number);
       return { success: true, data: issue };
-    } catch (err) {
-      return errorResponse(err);
-    }
-  });
+    },
+  );
 
   handle(
     'github:post-branch-comment',
-    async (_event, args: { cwd: string; issueNumber: number; branch: string }) => {
-      try {
-        parseArgs(
-          'github:post-branch-comment',
-          z.looseObject({ cwd: z.string(), issueNumber: z.number(), branch: z.string() }),
-          args,
-        );
-        await GithubService.postBranchComment(args.cwd, args.issueNumber, args.branch);
-        return { success: true };
-      } catch (err) {
-        return errorResponse(err);
-      }
+    [z.looseObject({ cwd: z.string(), issueNumber: z.number(), branch: z.string() })],
+    async (_event, args) => {
+      await GithubService.postBranchComment(args.cwd, args.issueNumber, args.branch);
+      return { success: true };
     },
   );
 }

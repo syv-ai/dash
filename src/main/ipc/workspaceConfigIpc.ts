@@ -1,6 +1,5 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
 import { permissionModeSchema } from '@shared/schemas/task';
 import {
   loadLocalTaskDefaults,
@@ -9,7 +8,6 @@ import {
   writeLocalTaskDefaults,
   writeWorkspaceConfig,
 } from '@main/services/projects';
-import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig';
 import { GitService, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
 
 const taskDefaultsSchema = z
@@ -35,67 +33,38 @@ const localTaskDefaultsSchema = z.object({
 export function registerWorkspaceConfigIpc(): void {
   // `shared: true` reads config.json without the config.local.json overlay
   // (for editors that save back to config.json).
-  handle('workspaceConfig:read', (_event, projectPath: string, opts?: { shared?: boolean }) => {
-    try {
-      parseArgs('workspaceConfig:read', z.string(), projectPath);
-      parseArgs(
-        'workspaceConfig:read',
-        z.object({ shared: z.boolean().optional() }).optional(),
-        opts,
-      );
+  handle(
+    'workspaceConfig:read',
+    [z.string(), z.object({ shared: z.boolean().optional() }).optional()],
+    (_event, projectPath, opts) => {
       const load = opts?.shared ? loadSharedWorkspaceConfig : loadWorkspaceConfig;
       return { success: true, data: load(projectPath) };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+    },
+  );
 
   handle(
     'workspaceConfig:write',
-    (_event, args: { projectPath: string; config: WorkspaceConfig }) => {
-      try {
-        parseArgs(
-          'workspaceConfig:write',
-          z.looseObject({ projectPath: z.string(), config: configSchema }),
-          args,
-        );
-        writeWorkspaceConfig(args.projectPath, args.config);
-        return { success: true };
-      } catch (error) {
-        return errorResponse(error);
-      }
+    [z.looseObject({ projectPath: z.string(), config: configSchema })],
+    (_event, args) => {
+      writeWorkspaceConfig(args.projectPath, args.config);
+      return { success: true };
     },
   );
 
   // The personal, local-only task defaults (`config.local.json`), alone.
-  handle('workspaceConfig:readLocal', (_event, projectPath: string) => {
-    try {
-      parseArgs('workspaceConfig:readLocal', z.string(), projectPath);
-      return { success: true, data: loadLocalTaskDefaults(projectPath) };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('workspaceConfig:readLocal', [z.string()], (_event, projectPath) => {
+    return { success: true, data: loadLocalTaskDefaults(projectPath) };
   });
 
   handle(
     'workspaceConfig:writeLocal',
-    async (_event, args: { projectPath: string; defaults: LocalTaskDefaults }) => {
-      try {
-        parseArgs(
-          'workspaceConfig:writeLocal',
-          z.looseObject({ projectPath: z.string(), defaults: localTaskDefaultsSchema }),
-          args,
-        );
-        writeLocalTaskDefaults(args.projectPath, args.defaults);
-        // The file is the person's own: keep it out of git (best effort, a
-        // folder that isn't a repository has nothing to commit it to).
-        await GitService.ensureExcluded(args.projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(
-          () => {},
-        );
-        return { success: true };
-      } catch (error) {
-        return errorResponse(error);
-      }
+    [z.looseObject({ projectPath: z.string(), defaults: localTaskDefaultsSchema })],
+    async (_event, args) => {
+      writeLocalTaskDefaults(args.projectPath, args.defaults);
+      // The file is the person's own: keep it out of git (best effort, a
+      // folder that isn't a repository has nothing to commit it to).
+      await GitService.ensureExcluded(args.projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
+      return { success: true };
     },
   );
 }

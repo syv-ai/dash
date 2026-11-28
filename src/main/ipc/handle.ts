@@ -1,5 +1,9 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import type { z } from 'zod';
+import type { IpcResponse } from '@shared/types';
 import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '@shared/ipc';
+import { errorResponse } from '@main/utils/errors';
+import { parseWire, type Parsed, type WireSchemas } from './validate';
 
 /**
  * The typed registration for the renderer's IPC, checked against the contract
@@ -7,19 +11,64 @@ import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '@shared/ipc
  * does a handler that expects narrower arguments than cross the wire or
  * answers something else than the renderer is told.
  *
- * The types are erased at run time, so a handler still validates its
- * arguments (`./validate`).
+ * The types are erased at run time, so a channel that takes arguments names a
+ * zod schema for each, and `handle` parses them before the handler runs.
  */
 
-/** Register the handler of an invoke channel. Goes through `ipcMain.handle`, so `instrumentIpc` wraps it. */
-export function handle<C extends InvokeChannel>(
+type Wire<C extends InvokeChannel> = InvokeMap[C]['wire'];
+type Result<C extends InvokeChannel> = InvokeMap[C]['result'];
+
+/** Channels that cross with no arguments: nothing to validate. */
+type Bare = { [C in InvokeChannel]: Wire<C> extends [] ? C : never }[InvokeChannel];
+
+/** Channels whose answer is an `IpcResponse`, so a failure can be answered instead of thrown. */
+type Answering = {
+  [C in InvokeChannel]: IpcResponse<never> extends Result<C> ? C : never;
+}[InvokeChannel];
+
+type Handler<C extends InvokeChannel> = (
+  event: IpcMainInvokeEvent,
+  ...args: Wire<C>
+) => Result<C> | Promise<Result<C>>;
+
+/**
+ * Register the handler of an invoke channel. Goes through `ipcMain.handle`, so
+ * `instrumentIpc` wraps it.
+ *
+ * - `handle(channel, fn)`: a channel with no arguments; `fn` answers as it likes.
+ * - `handle(channel, schemas, fn)`: one schema per wire argument, each parsing to
+ *   what the contract says crosses. `fn` gets the parsed values (zod's output).
+ *   A bad argument answers `{ success: false, code: 'VALIDATION' }` without
+ *   running `fn`, and a throw from `fn` answers through `errorResponse`: never
+ *   a rejected invoke.
+ */
+export function handle<C extends Bare>(channel: C, fn: Handler<C>): void;
+export function handle<C extends Answering, S extends WireSchemas<Wire<C>>>(
   channel: C,
+  schemas: S,
   fn: (
     event: IpcMainInvokeEvent,
-    ...args: InvokeMap[C]['wire']
-  ) => InvokeMap[C]['result'] | Promise<InvokeMap[C]['result']>,
+    ...args: Extract<Parsed<S>, unknown[]>
+  ) => Result<C> | Promise<Result<C>>,
+): void;
+export function handle(
+  channel: InvokeChannel,
+  schemasOrFn: readonly z.ZodType[] | ((event: IpcMainInvokeEvent, ...args: never[]) => unknown),
+  maybeFn?: (event: IpcMainInvokeEvent, ...args: never[]) => unknown,
 ): void {
-  ipcMain.handle(channel, fn as Parameters<typeof ipcMain.handle>[1]);
+  if (typeof schemasOrFn === 'function') {
+    ipcMain.handle(channel, schemasOrFn as Parameters<typeof ipcMain.handle>[1]);
+    return;
+  }
+  const schemas = schemasOrFn;
+  const fn = maybeFn as (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
+  ipcMain.handle(channel, async (event, ...raw: unknown[]) => {
+    try {
+      return await fn(event, ...parseWire(channel, schemas, raw));
+    } catch (error) {
+      return errorResponse(error);
+    }
+  });
 }
 
 /** Register the listener of a fire-and-forget channel. */

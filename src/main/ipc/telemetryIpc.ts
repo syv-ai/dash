@@ -1,6 +1,5 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs } from './validate';
 import { TelemetryService } from '@main/services/telemetry';
 
 const rendererErrorSchema = z.object({
@@ -21,37 +20,36 @@ const RENDERER_ALLOWED_EVENTS = new Set([
 export function registerTelemetryIpc(): void {
   handle(
     'telemetry:capture',
-    (_event, args: { event: string; properties?: Record<string, unknown> }) => {
-      parseArgs(
-        'telemetry:capture',
-        z.looseObject({
-          event: z.string(),
-          properties: z.record(z.string(), z.unknown()).optional(),
-        }),
-        args,
-      );
-      if (!RENDERER_ALLOWED_EVENTS.has(args.event)) return;
-      TelemetryService.capture(args.event, args.properties);
+    [
+      z.looseObject({
+        event: z.string(),
+        properties: z.record(z.string(), z.unknown()).optional(),
+      }),
+    ],
+    (_event, args) => {
+      // An event outside the list is dropped, not refused: the list is policy.
+      if (RENDERER_ALLOWED_EVENTS.has(args.event)) {
+        TelemetryService.capture(args.event, args.properties);
+      }
+      return { success: true };
     },
   );
 
   // A renderer error (src/renderer/lib/telemetry.ts): rebuilt as an Error so
   // posthog-node parses its stack; scrubbed and throttled in TelemetryService.
-  handle('telemetry:exception', (_event, report: unknown) => {
-    const r = rendererErrorSchema.safeParse(report);
-    if (!r.success) return;
-    const err = new Error(r.data.message);
-    err.name = r.data.name;
-    err.stack = r.data.stack ?? `${r.data.name}: ${r.data.message}`;
-    TelemetryService.captureException(err, { source: `renderer:${r.data.source}` });
+  handle('telemetry:exception', [rendererErrorSchema], (_event, report) => {
+    const err = new Error(report.message);
+    err.name = report.name;
+    err.stack = report.stack ?? `${report.name}: ${report.message}`;
+    TelemetryService.captureException(err, { source: `renderer:${report.source}` });
+    return { success: true };
   });
 
   handle('telemetry:getStatus', () => {
     return { success: true, data: TelemetryService.getStatus() };
   });
 
-  handle('telemetry:setEnabled', (_event, enabled: boolean) => {
-    parseArgs('telemetry:setEnabled', z.boolean(), enabled);
+  handle('telemetry:setEnabled', [z.boolean()], (_event, enabled) => {
     TelemetryService.setEnabled(enabled);
     return { success: true, data: null };
   });

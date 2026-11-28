@@ -2,7 +2,7 @@ import { handle, on } from './handle';
 import type { ControlInfo, ClaudeCliInfo } from '@shared/types';
 import { dialog, app, shell, BrowserWindow, Notification, clipboard, nativeTheme } from 'electron';
 import { z } from 'zod';
-import { parseArgs, parseArgsSafe, errorResponse, ipcError } from './validate';
+import { parseArgsSafe, errorResponse, ipcError } from './validate';
 import { taskEffortSchema } from '@shared/schemas/task';
 import type { TaskEffort } from '@shared/effort';
 import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
@@ -211,13 +211,9 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     return app.getVersion();
   });
 
-  handle('app:openExternal', async (_event, url) => {
-    try {
-      await shell.openExternal(parseArgs('app:openExternal', z.string(), url));
-      return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('app:openExternal', [z.string()], async (_event, url) => {
+    await shell.openExternal(url);
+    return { success: true };
   });
 
   // Electron's clipboard module bypasses the web clipboard API, which is
@@ -283,23 +279,13 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  handle('app:detectGit', async (_event, folderPath: string) => {
-    try {
-      parseArgs('app:detectGit', z.string(), folderPath);
-      return { success: true, data: await GitService.detectRepo(folderPath) };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('app:detectGit', [z.string()], async (_event, folderPath) => {
+    return { success: true, data: await GitService.detectRepo(folderPath) };
   });
 
-  handle('git:init', async (_event, folderPath: string) => {
-    try {
-      parseArgs('git:init', z.string(), folderPath);
-      await execFileAsync('git', ['init'], { cwd: folderPath, timeout: 10000 });
-      return { success: true, data: null };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('git:init', [z.string()], async (_event, folderPath) => {
+    await execFileAsync('git', ['init'], { cwd: folderPath, timeout: 10000 });
+    return { success: true, data: null };
   });
 
   on('app:setDesktopNotification', (_event, raw) => {
@@ -338,9 +324,9 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
   // Read effective commit attribution from Claude Code settings hierarchy
   handle(
     'app:getClaudeAttribution',
-    (_event, projectPath?: string): { success: boolean; data?: string | null; error?: string } => {
+    [z.string().optional()],
+    (_event, projectPath): { success: boolean; data?: string | null; error?: string } => {
       try {
-        parseArgs('app:getClaudeAttribution', z.string().optional(), projectPath);
         // Check project-level settings first (higher precedence)
         if (projectPath) {
           const repoSettings = join(projectPath, '.claude', 'settings.json');
@@ -478,110 +464,95 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  handle('app:detectClaude', async (_event, args) => {
-    try {
-      const refresh = parseArgs(
-        'app:detectClaude',
-        z.object({ refresh: z.boolean().optional() }).optional(),
-        args,
-      )?.refresh;
-      // Await the startup probe so an early call can't observe the pre-probe
-      // "not installed" placeholder; `refresh` re-runs it after an install/update.
-      const cache = await (refresh ? redetectClaudeCli() : detectClaudeCli());
-      const { describeUnsupportedClaude, MIN_CLAUDE_VERSION } =
-        await import('@main/services/claude');
-      const unsupportedReason = describeUnsupportedClaude(cache);
-      const data: ClaudeCliInfo = {
-        ...cache,
-        minVersion: MIN_CLAUDE_VERSION,
-        supported: unsupportedReason === null,
-        unsupportedReason,
-      };
-      return { success: true, data };
-    } catch (error) {
-      console.error('[app:detectClaude] Failed:', error);
-      return errorResponse(error);
-    }
-  });
+  handle(
+    'app:detectClaude',
+    [z.object({ refresh: z.boolean().optional() }).optional()],
+    async (_event, args) => {
+      try {
+        const refresh = args?.refresh;
+        // Await the startup probe so an early call can't observe the pre-probe
+        // "not installed" placeholder; `refresh` re-runs it after an install/update.
+        const cache = await (refresh ? redetectClaudeCli() : detectClaudeCli());
+        const { describeUnsupportedClaude, MIN_CLAUDE_VERSION } =
+          await import('@main/services/claude');
+        const unsupportedReason = describeUnsupportedClaude(cache);
+        const data: ClaudeCliInfo = {
+          ...cache,
+          minVersion: MIN_CLAUDE_VERSION,
+          supported: unsupportedReason === null,
+          unsupportedReason,
+        };
+        return { success: true, data };
+      } catch (error) {
+        console.error('[app:detectClaude] Failed:', error);
+        return errorResponse(error);
+      }
+    },
+  );
 
   handle(
     'app:openInIDE',
-    async (
-      _event,
-      args: {
-        folderPath: string;
-        ide?: string;
+    [
+      z.looseObject({
+        folderPath: z.string(),
+        ide: z.string().optional(),
         // Only used when ide === 'custom'. Args may contain the literal token
         // {path}; if absent, folderPath is appended. SECURITY: keep using
         // execFile (argv-based) — never switch to exec/shell:true, or these
         // user-supplied args become shell-injectable.
-        customCommand?: { path: string; args: string[] };
-      },
-    ) => {
-      try {
-        parseArgs(
-          'app:openInIDE',
-          z.looseObject({
-            folderPath: z.string(),
-            ide: z.string().optional(),
-            customCommand: z
-              .looseObject({ path: z.string(), args: z.array(z.string()) })
-              .optional(),
-          }),
-          args,
-        );
-        if (!existsSync(args.folderPath)) {
-          return ipcError(`Path not found: ${args.folderPath}`, 'NOT_FOUND');
-        }
-
-        if (args.ide === 'custom') {
-          const custom = args.customCommand;
-          if (!custom?.path) {
-            return { success: false, error: 'No custom IDE configured' };
-          }
-          if (!existsSync(custom.path)) {
-            return ipcError(`Custom IDE not found: ${custom.path}`, 'NOT_FOUND');
-          }
-          const substituted = custom.args.map((a) => a.replace('{path}', args.folderPath));
-          const finalArgs = custom.args.some((a) => a.includes('{path}'))
-            ? substituted
-            : [...substituted, args.folderPath];
-          await execFileAsync(custom.path, finalArgs);
-          return { success: true, data: null };
-        }
-
-        const detected = await detectIdes();
-        if (detected.length === 0) {
-          return { success: false, error: 'No supported IDE found on this machine' };
-        }
-
-        const target =
-          args.ide && args.ide !== 'auto' ? detected.find((d) => d.id === args.ide) : detected[0];
-
-        if (!target) {
-          const entry = IDE_REGISTRY.find((e) => e.id === args.ide);
-          const label = entry?.label ?? args.ide;
-          return {
-            success: false,
-            error: `${label} is not installed or its launcher could not be found`,
-          };
-        }
-
-        // On Windows, IDE binaries are typically .cmd wrappers that must run via cmd.exe
-        if (process.platform === 'win32') {
-          await execFileAsync('cmd.exe', [
-            '/c',
-            target.launcher,
-            ...target.newWindowArgs,
-            args.folderPath,
-          ]);
-        } else {
-          await execFileAsync(target.launcher, [...target.newWindowArgs, args.folderPath]);
-        }
-        return { success: true, data: null };
-      } catch (error) {
-        return errorResponse(error);
+        customCommand: z.looseObject({ path: z.string(), args: z.array(z.string()) }).optional(),
+      }),
+    ],
+    async (_event, args) => {
+      if (!existsSync(args.folderPath)) {
+        return ipcError(`Path not found: ${args.folderPath}`, 'NOT_FOUND');
       }
+
+      if (args.ide === 'custom') {
+        const custom = args.customCommand;
+        if (!custom?.path) {
+          return { success: false, error: 'No custom IDE configured' };
+        }
+        if (!existsSync(custom.path)) {
+          return ipcError(`Custom IDE not found: ${custom.path}`, 'NOT_FOUND');
+        }
+        const substituted = custom.args.map((a) => a.replace('{path}', args.folderPath));
+        const finalArgs = custom.args.some((a) => a.includes('{path}'))
+          ? substituted
+          : [...substituted, args.folderPath];
+        await execFileAsync(custom.path, finalArgs);
+        return { success: true, data: null };
+      }
+
+      const detected = await detectIdes();
+      if (detected.length === 0) {
+        return { success: false, error: 'No supported IDE found on this machine' };
+      }
+
+      const target =
+        args.ide && args.ide !== 'auto' ? detected.find((d) => d.id === args.ide) : detected[0];
+
+      if (!target) {
+        const entry = IDE_REGISTRY.find((e) => e.id === args.ide);
+        const label = entry?.label ?? args.ide;
+        return {
+          success: false,
+          error: `${label} is not installed or its launcher could not be found`,
+        };
+      }
+
+      // On Windows, IDE binaries are typically .cmd wrappers that must run via cmd.exe
+      if (process.platform === 'win32') {
+        await execFileAsync('cmd.exe', [
+          '/c',
+          target.launcher,
+          ...target.newWindowArgs,
+          args.folderPath,
+        ]);
+      } else {
+        await execFileAsync(target.launcher, [...target.newWindowArgs, args.folderPath]);
+      }
+      return { success: true, data: null };
     },
   );
 
@@ -599,54 +570,48 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
 
   handle(
     'app:openInEditor',
-    async (_event, args: { cwd: string; filePath: string; line?: number; col?: number }) => {
-      try {
-        parseArgs(
-          'app:openInEditor',
-          z.looseObject({
-            cwd: z.string(),
-            filePath: z.string(),
-            line: z.number().optional(),
-            col: z.number().optional(),
-          }),
-          args,
-        );
-        const resolved = resolve(args.cwd, args.filePath);
-        if (!existsSync(resolved)) {
-          return ipcError(`File not found: ${resolved}`, 'NOT_FOUND');
-        }
-
-        const editor = await detectEditor();
-
-        // Build location string with line:col for editors that support -g
-        const isGotoEditor = /[\\/]?(cursor|code|zed)(\.cmd|\.exe)?$/i.test(editor);
-
-        if (isGotoEditor) {
-          const location =
-            args.line != null && args.col != null
-              ? `${resolved}:${args.line}:${args.col}`
-              : args.line != null
-                ? `${resolved}:${args.line}`
-                : resolved;
-          if (process.platform === 'win32') {
-            await execFileAsync('cmd.exe', ['/c', editor, '-g', location]);
-          } else {
-            await execFileAsync(editor, ['-g', location]);
-          }
-        } else if (editor === 'open') {
-          await execFileAsync('open', [resolved]);
-        } else if (editor === 'start') {
-          // Windows fallback — empty title arg keeps `start` from treating the path as a window title
-          await execFileAsync('cmd.exe', ['/c', 'start', '', resolved]);
-        } else {
-          // Generic editor (vim, nano, etc.) — just open the file
-          await execFileAsync(editor, [resolved]);
-        }
-
-        return { success: true, data: null };
-      } catch (error) {
-        return errorResponse(error);
+    [
+      z.looseObject({
+        cwd: z.string(),
+        filePath: z.string(),
+        line: z.number().optional(),
+        col: z.number().optional(),
+      }),
+    ],
+    async (_event, args) => {
+      const resolved = resolve(args.cwd, args.filePath);
+      if (!existsSync(resolved)) {
+        return ipcError(`File not found: ${resolved}`, 'NOT_FOUND');
       }
+
+      const editor = await detectEditor();
+
+      // Build location string with line:col for editors that support -g
+      const isGotoEditor = /[\\/]?(cursor|code|zed)(\.cmd|\.exe)?$/i.test(editor);
+
+      if (isGotoEditor) {
+        const location =
+          args.line != null && args.col != null
+            ? `${resolved}:${args.line}:${args.col}`
+            : args.line != null
+              ? `${resolved}:${args.line}`
+              : resolved;
+        if (process.platform === 'win32') {
+          await execFileAsync('cmd.exe', ['/c', editor, '-g', location]);
+        } else {
+          await execFileAsync(editor, ['-g', location]);
+        }
+      } else if (editor === 'open') {
+        await execFileAsync('open', [resolved]);
+      } else if (editor === 'start') {
+        // Windows fallback — empty title arg keeps `start` from treating the path as a window title
+        await execFileAsync('cmd.exe', ['/c', 'start', '', resolved]);
+      } else {
+        // Generic editor (vim, nano, etc.) — just open the file
+        await execFileAsync(editor, [resolved]);
+      }
+
+      return { success: true, data: null };
     },
   );
 }

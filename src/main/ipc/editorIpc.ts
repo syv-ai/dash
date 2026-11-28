@@ -4,7 +4,7 @@ import { promises as fs } from 'fs';
 import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
-import { parseArgs, errorResponse, IpcError } from './validate';
+import { IpcError } from './validate';
 import {
   parseBlameIncremental,
   unwatchWorkingTree,
@@ -22,18 +22,11 @@ import {
 } from '@main/services/editor';
 import type {
   DirEntry,
-  EditorBlameResult,
   EditorCommitListItem,
-  EditorReadBranchResult,
-  EditorReadCommitResult,
-  EditorReadWorkingResult,
-  EditorWriteResult,
   FileChange,
   FileChangeStatus,
   IpcResponse,
-  PreviewImage,
   RepoListing,
-  WorkingRef,
 } from '@shared/types';
 
 const execFileAsync = promisify(execFile);
@@ -137,6 +130,14 @@ export async function splitDirectories(cwd: string, paths: string[]): Promise<Re
 }
 
 const SYMLINK_MODE = '120000';
+
+const shaSchema = z.string().regex(/^[0-9a-f]{4,64}$/i);
+
+/** Which tree `editor:listRepoFiles` lists: the working copy or a commit's. */
+const repoSourceSchema = z.discriminatedUnion('kind', [
+  z.looseObject({ kind: z.literal('working') }),
+  z.looseObject({ kind: z.literal('commit'), hash: z.string() }),
+]);
 
 /** Parse `git ls-files -s -z` (`<mode> <object> <stage>\t<path>\0`): each
  *  path once (a conflicted file has a line per stage), flagged when git
@@ -348,389 +349,326 @@ export function registerEditorIpc(): void {
   // ── editor:readWorking ────────────────────────────────────────
   handle(
     'editor:readWorking',
-    async (
-      _event,
-      args: { cwd: string; filePath: string; ref: WorkingRef },
-    ): Promise<IpcResponse<EditorReadWorkingResult>> => {
-      try {
-        parseArgs(
-          'editor:readWorking',
-          z.looseObject({
-            cwd: z.string(),
-            filePath: z.string(),
-            ref: z.enum(['HEAD', 'index']),
-          }),
-          args,
-        );
-        const resolved = resolveEditorPath(
-          args.cwd,
-          args.filePath,
-          path.isAbsolute(args.filePath) ? await outsideRoots(args.cwd) : [],
-          'read',
-        );
-        const { abs } = resolved;
-        // A file outside the worktree, or in a plain folder (no repository): no git.
-        const plain = resolved.plain || !withinGitRepo(args.cwd);
-        let originalContent = '';
-        if (!plain) {
-          const cwdAbs = path.resolve(args.cwd);
-          let cwdReal = cwdAbs;
-          try {
-            cwdReal = safeRealpath(cwdAbs);
-          } catch {
-            /* cwdAbs is fine */
-          }
-          const relForGit = toGitPath(path.relative(cwdReal, abs));
-          const spec = args.ref === 'HEAD' ? `HEAD:${relForGit}` : `:0:${relForGit}`;
-          originalContent = await gitShow(args.cwd, spec);
-        }
-
-        let workingContent: string | null = null;
-        let mtimeMs = 0;
-        let sizeBytes = 0;
-        let isBinary = false;
-        let isLargeFile = false;
-
+    [
+      z.looseObject({
+        cwd: z.string(),
+        filePath: z.string(),
+        ref: z.enum(['HEAD', 'index']),
+      }),
+    ],
+    async (_event, args) => {
+      const resolved = resolveEditorPath(
+        args.cwd,
+        args.filePath,
+        path.isAbsolute(args.filePath) ? await outsideRoots(args.cwd) : [],
+        'read',
+      );
+      const { abs } = resolved;
+      // A file outside the worktree, or in a plain folder (no repository): no git.
+      const plain = resolved.plain || !withinGitRepo(args.cwd);
+      let originalContent = '';
+      if (!plain) {
+        const cwdAbs = path.resolve(args.cwd);
+        let cwdReal = cwdAbs;
         try {
-          const stat = await fs.stat(abs);
-          assertNotDirectory(stat, args.filePath);
-          mtimeMs = stat.mtimeMs;
-          sizeBytes = stat.size;
-          if (stat.size > LARGE_FILE_BYTES) {
-            isLargeFile = true;
-          } else {
-            const buf = await fs.readFile(abs);
-            if (isBinaryBuffer(buf)) {
-              isBinary = true;
-            } else {
-              workingContent = buf.toString('utf8');
-            }
-          }
-        } catch (err: unknown) {
-          if ((err as { code?: string }).code !== 'ENOENT') throw err;
-          // workingContent stays null — file deleted on disk.
+          cwdReal = safeRealpath(cwdAbs);
+        } catch {
+          /* cwdAbs is fine */
         }
-
-        // A plain file (scratchpad, memory, a plain folder's) has no HEAD to compare with: the
-        // file as it is on disk is the original, so only unsaved edits show as changes.
-        if (plain) originalContent = workingContent ?? '';
-
-        return {
-          success: true,
-          data: {
-            originalContent,
-            workingContent,
-            mtimeMs,
-            sizeBytes,
-            isBinary,
-            isLargeFile,
-            language: detectLanguage(args.filePath),
-          },
-        };
-      } catch (err) {
-        return errorResponse(err);
+        const relForGit = toGitPath(path.relative(cwdReal, abs));
+        const spec = args.ref === 'HEAD' ? `HEAD:${relForGit}` : `:0:${relForGit}`;
+        originalContent = await gitShow(args.cwd, spec);
       }
+
+      let workingContent: string | null = null;
+      let mtimeMs = 0;
+      let sizeBytes = 0;
+      let isBinary = false;
+      let isLargeFile = false;
+
+      try {
+        const stat = await fs.stat(abs);
+        assertNotDirectory(stat, args.filePath);
+        mtimeMs = stat.mtimeMs;
+        sizeBytes = stat.size;
+        if (stat.size > LARGE_FILE_BYTES) {
+          isLargeFile = true;
+        } else {
+          const buf = await fs.readFile(abs);
+          if (isBinaryBuffer(buf)) {
+            isBinary = true;
+          } else {
+            workingContent = buf.toString('utf8');
+          }
+        }
+      } catch (err: unknown) {
+        if ((err as { code?: string }).code !== 'ENOENT') throw err;
+        // workingContent stays null — file deleted on disk.
+      }
+
+      // A plain file (scratchpad, memory, a plain folder's) has no HEAD to compare with: the
+      // file as it is on disk is the original, so only unsaved edits show as changes.
+      if (plain) originalContent = workingContent ?? '';
+
+      return {
+        success: true,
+        data: {
+          originalContent,
+          workingContent,
+          mtimeMs,
+          sizeBytes,
+          isBinary,
+          isLargeFile,
+          language: detectLanguage(args.filePath),
+        },
+      };
     },
   );
 
   // ── editor:readCommit ─────────────────────────────────────────
   handle(
     'editor:readCommit',
-    async (
-      _event,
-      args: { cwd: string; filePath: string; hash: string; base?: string },
-    ): Promise<IpcResponse<EditorReadCommitResult>> => {
+    [
+      z.looseObject({
+        cwd: z.string(),
+        filePath: z.string(),
+        hash: z.string(),
+        base: z.string().optional(),
+      }),
+    ],
+    async (_event, args) => {
+      const abs = resolveInsideCwd(args.cwd, args.filePath);
+      const cwdAbs = path.resolve(args.cwd);
+      let cwdReal = cwdAbs;
       try {
-        parseArgs(
-          'editor:readCommit',
-          z.looseObject({
-            cwd: z.string(),
-            filePath: z.string(),
-            hash: z.string(),
-            base: z.string().optional(),
-          }),
-          args,
-        );
-        const abs = resolveInsideCwd(args.cwd, args.filePath);
-        const cwdAbs = path.resolve(args.cwd);
-        let cwdReal = cwdAbs;
-        try {
-          cwdReal = safeRealpath(cwdAbs);
-        } catch {
-          /* cwdAbs is fine */
-        }
-        const relForGit = toGitPath(path.relative(cwdReal, abs));
-
-        // Try `base` (a PR's merge-base) or else the parent for original. If the
-        // hash has no parent (root commit), gitShow falls through to '' — every
-        // file is then an addition.
-        const original = await gitShow(args.cwd, `${args.base ?? `${args.hash}~1`}:${relForGit}`);
-        const modified = await gitShow(args.cwd, `${args.hash}:${relForGit}`);
-
-        const modifiedBuf = Buffer.from(modified, 'utf8');
-        const isLargeFile = modifiedBuf.length > LARGE_FILE_BYTES;
-        const isBinary = !isLargeFile && isBinaryBuffer(modifiedBuf);
-
-        return {
-          success: true,
-          data: {
-            originalContent: original,
-            modifiedContent: modified,
-            isBinary,
-            isLargeFile,
-            language: detectLanguage(args.filePath),
-          },
-        };
-      } catch (err) {
-        return errorResponse(err);
+        cwdReal = safeRealpath(cwdAbs);
+      } catch {
+        /* cwdAbs is fine */
       }
+      const relForGit = toGitPath(path.relative(cwdReal, abs));
+
+      // Try `base` (a PR's merge-base) or else the parent for original. If the
+      // hash has no parent (root commit), gitShow falls through to '' — every
+      // file is then an addition.
+      const original = await gitShow(args.cwd, `${args.base ?? `${args.hash}~1`}:${relForGit}`);
+      const modified = await gitShow(args.cwd, `${args.hash}:${relForGit}`);
+
+      const modifiedBuf = Buffer.from(modified, 'utf8');
+      const isLargeFile = modifiedBuf.length > LARGE_FILE_BYTES;
+      const isBinary = !isLargeFile && isBinaryBuffer(modifiedBuf);
+
+      return {
+        success: true,
+        data: {
+          originalContent: original,
+          modifiedContent: modified,
+          isBinary,
+          isLargeFile,
+          language: detectLanguage(args.filePath),
+        },
+      };
     },
   );
 
   // ── editor:blame ──────────────────────────────────────────────
   handle(
     'editor:blame',
-    async (
-      _event,
-      args: { cwd: string; filePath: string; ref: string | null },
-    ): Promise<IpcResponse<EditorBlameResult>> => {
+    [
+      z.looseObject({
+        cwd: z.string(),
+        filePath: z.string(),
+        ref: z.string().nullable(),
+      }),
+    ],
+    async (_event, args) => {
+      const abs = resolveInsideCwd(args.cwd, args.filePath);
+      const cwdAbs = path.resolve(args.cwd);
+      let cwdReal = cwdAbs;
       try {
-        parseArgs(
-          'editor:blame',
-          z.looseObject({
-            cwd: z.string(),
-            filePath: z.string(),
-            ref: z.string().nullable(),
-          }),
-          args,
-        );
-        const abs = resolveInsideCwd(args.cwd, args.filePath);
-        const cwdAbs = path.resolve(args.cwd);
-        let cwdReal = cwdAbs;
-        try {
-          cwdReal = safeRealpath(cwdAbs);
-        } catch {
-          /* cwdAbs is fine */
-        }
-        const relForGit = toGitPath(path.relative(cwdReal, abs));
-        const blameArgs = [
-          'blame',
-          '--incremental',
-          ...(args.ref ? [args.ref] : []),
-          '--',
-          relForGit,
-        ];
-
-        let stdout = '';
-        try {
-          ({ stdout } = await execFileAsync('git', blameArgs, {
-            cwd: args.cwd,
-            maxBuffer: LARGE_FILE_BYTES,
-            timeout: 15000,
-          }));
-        } catch {
-          // Untracked / new / binary / unreadable files have no blame.
-          return { success: true, data: { lines: [] } };
-        }
-        return { success: true, data: { lines: parseBlameIncremental(stdout) } };
-      } catch (err) {
-        return errorResponse(err);
+        cwdReal = safeRealpath(cwdAbs);
+      } catch {
+        /* cwdAbs is fine */
       }
+      const relForGit = toGitPath(path.relative(cwdReal, abs));
+      const blameArgs = [
+        'blame',
+        '--incremental',
+        ...(args.ref ? [args.ref] : []),
+        '--',
+        relForGit,
+      ];
+
+      let stdout = '';
+      try {
+        ({ stdout } = await execFileAsync('git', blameArgs, {
+          cwd: args.cwd,
+          maxBuffer: LARGE_FILE_BYTES,
+          timeout: 15000,
+        }));
+      } catch {
+        // Untracked / new / binary / unreadable files have no blame.
+        return { success: true, data: { lines: [] } };
+      }
+      return { success: true, data: { lines: parseBlameIncremental(stdout) } };
     },
   );
 
   // ── editor:writeWorking ───────────────────────────────────────
   handle(
     'editor:writeWorking',
-    async (
-      _event,
-      args: {
-        cwd: string;
-        filePath: string;
-        content: string;
-        expectedMtimeMs: number;
-        expectedSizeBytes: number;
-      },
-    ): Promise<IpcResponse<EditorWriteResult>> => {
+    [
+      z.looseObject({
+        cwd: z.string(),
+        filePath: z.string(),
+        content: z.string(),
+        expectedMtimeMs: z.number(),
+        expectedSizeBytes: z.number(),
+      }),
+    ],
+    async (_event, args) => {
+      const { abs } = resolveEditorPath(
+        args.cwd,
+        args.filePath,
+        path.isAbsolute(args.filePath) ? await outsideRoots(args.cwd) : [],
+        'write',
+      );
+
       try {
-        parseArgs(
-          'editor:writeWorking',
-          z.looseObject({
-            cwd: z.string(),
-            filePath: z.string(),
-            content: z.string(),
-            expectedMtimeMs: z.number(),
-            expectedSizeBytes: z.number(),
-          }),
-          args,
-        );
-        const { abs } = resolveEditorPath(
-          args.cwd,
-          args.filePath,
-          path.isAbsolute(args.filePath) ? await outsideRoots(args.cwd) : [],
-          'write',
-        );
-
-        try {
-          const stat = await fs.stat(abs);
-          if (stat.mtimeMs !== args.expectedMtimeMs || stat.size !== args.expectedSizeBytes) {
-            return {
-              success: true,
-              data: {
-                ok: false,
-                stale: true,
-                currentMtimeMs: stat.mtimeMs,
-                currentSizeBytes: stat.size,
-              },
-            };
-          }
-        } catch (err: unknown) {
-          if ((err as { code?: string }).code !== 'ENOENT') throw err;
-          if (args.expectedMtimeMs !== 0 || args.expectedSizeBytes !== 0) {
-            return {
-              success: true,
-              data: {
-                ok: false,
-                stale: true,
-                currentMtimeMs: 0,
-                currentSizeBytes: 0,
-              },
-            };
-          }
-        }
-
-        const dir = path.dirname(abs);
-        const base = path.basename(abs);
-        const rand = Math.floor(Math.random() * 0xffffffff).toString(16);
-        const tmp = path.join(dir, `.${base}.dash-tmp-${rand}`);
-        await fs.writeFile(tmp, args.content, { encoding: 'utf8', mode: 0o644 });
-        try {
-          await fs.rename(tmp, abs);
-        } catch (err) {
-          await fs.unlink(tmp).catch(() => {});
-          throw err;
-        }
-
         const stat = await fs.stat(abs);
-        return {
-          success: true,
-          data: { ok: true, mtimeMs: stat.mtimeMs, sizeBytes: stat.size },
-        };
-      } catch (err) {
-        return errorResponse(err);
+        if (stat.mtimeMs !== args.expectedMtimeMs || stat.size !== args.expectedSizeBytes) {
+          return {
+            success: true,
+            data: {
+              ok: false,
+              stale: true,
+              currentMtimeMs: stat.mtimeMs,
+              currentSizeBytes: stat.size,
+            },
+          };
+        }
+      } catch (err: unknown) {
+        if ((err as { code?: string }).code !== 'ENOENT') throw err;
+        if (args.expectedMtimeMs !== 0 || args.expectedSizeBytes !== 0) {
+          return {
+            success: true,
+            data: {
+              ok: false,
+              stale: true,
+              currentMtimeMs: 0,
+              currentSizeBytes: 0,
+            },
+          };
+        }
       }
+
+      const dir = path.dirname(abs);
+      const base = path.basename(abs);
+      const rand = Math.floor(Math.random() * 0xffffffff).toString(16);
+      const tmp = path.join(dir, `.${base}.dash-tmp-${rand}`);
+      await fs.writeFile(tmp, args.content, { encoding: 'utf8', mode: 0o644 });
+      try {
+        await fs.rename(tmp, abs);
+      } catch (err) {
+        await fs.unlink(tmp).catch(() => {});
+        throw err;
+      }
+
+      const stat = await fs.stat(abs);
+      return {
+        success: true,
+        data: { ok: true, mtimeMs: stat.mtimeMs, sizeBytes: stat.size },
+      };
     },
   );
 
   // ── editor:listCommits ────────────────────────────────────────
   handle(
     'editor:listCommits',
-    async (
-      _event,
-      args: { cwd: string; limit?: number; range?: { base: string; head: string } },
-    ): Promise<IpcResponse<EditorCommitListItem[]>> => {
-      try {
-        const sha = z.string().regex(/^[0-9a-f]{4,64}$/i);
-        parseArgs(
-          'editor:listCommits',
-          z.looseObject({
-            cwd: z.string(),
-            limit: z.number().optional(),
-            range: z.object({ base: sha, head: sha }).optional(),
-          }),
-          args,
-        );
-        const limit = args.limit ?? 50;
-        // HEAD's history, or a PR's commits (base..head, both present locally).
-        const rev = args.range ? `${args.range.base}..${args.range.head}` : 'HEAD';
-        const { stdout } = await execFileAsync(
-          'git',
-          ['log', '--numstat', `--max-count=${limit}`, `--format=${COMMIT_LOG_FORMAT}`, rev],
-          { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
-        );
-        return { success: true, data: parseCommitLog(stdout) };
-      } catch (err) {
-        return errorResponse(err);
-      }
+    [
+      z.looseObject({
+        cwd: z.string(),
+        limit: z.number().optional(),
+        range: z.object({ base: shaSchema, head: shaSchema }).optional(),
+      }),
+    ],
+    async (_event, args): Promise<IpcResponse<EditorCommitListItem[]>> => {
+      const limit = args.limit ?? 50;
+      // HEAD's history, or a PR's commits (base..head, both present locally).
+      const rev = args.range ? `${args.range.base}..${args.range.head}` : 'HEAD';
+      const { stdout } = await execFileAsync(
+        'git',
+        ['log', '--numstat', `--max-count=${limit}`, `--format=${COMMIT_LOG_FORMAT}`, rev],
+        { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
+      );
+      return { success: true, data: parseCommitLog(stdout) };
     },
   );
 
   // ── editor:listFilesInCommit ──────────────────────────────────
   handle(
     'editor:listFilesInCommit',
-    async (
-      _event,
-      args: { cwd: string; hash: string; base?: string },
-    ): Promise<IpcResponse<FileChange[]>> => {
-      try {
-        parseArgs(
-          'editor:listFilesInCommit',
-          z.looseObject({ cwd: z.string(), hash: z.string(), base: z.string().optional() }),
-          args,
-        );
-        // Against `base` when given (a PR's merge-base), else the parent.
-        let base = args.base ?? `${args.hash}~1`;
-        if (!args.base) {
-          try {
-            await execFileAsync('git', ['rev-parse', '--verify', `${args.hash}~1`], {
-              cwd: args.cwd,
-              timeout: 5000,
-            });
-          } catch {
-            base = EMPTY_TREE;
-          }
-        }
-
-        const nameStatusOut = (
-          await execFileAsync(
-            'git',
-            ['diff-tree', '--no-commit-id', '-r', '--name-status', base, args.hash],
-            { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
-          )
-        ).stdout;
-
-        const numStatOut = (
-          await execFileAsync(
-            'git',
-            ['diff-tree', '--no-commit-id', '-r', '--numstat', base, args.hash],
-            { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
-          )
-        ).stdout;
-
-        const stats = new Map<string, { additions: number; deletions: number }>();
-        for (const line of numStatOut.split('\n')) {
-          if (!line.trim()) continue;
-          const [adds, dels, ...pathParts] = line.split('\t');
-          const p = pathParts.join('\t');
-          if (!p) continue;
-          stats.set(p, {
-            additions: adds === '-' ? 0 : parseInt(adds ?? '', 10) || 0,
-            deletions: dels === '-' ? 0 : parseInt(dels ?? '', 10) || 0,
+    [z.looseObject({ cwd: z.string(), hash: z.string(), base: z.string().optional() })],
+    async (_event, args) => {
+      // Against `base` when given (a PR's merge-base), else the parent.
+      let base = args.base ?? `${args.hash}~1`;
+      if (!args.base) {
+        try {
+          await execFileAsync('git', ['rev-parse', '--verify', `${args.hash}~1`], {
+            cwd: args.cwd,
+            timeout: 5000,
           });
+        } catch {
+          base = EMPTY_TREE;
         }
-
-        const files: FileChange[] = [];
-        for (const line of nameStatusOut.split('\n')) {
-          if (!line.trim()) continue;
-          const parts = line.split('\t');
-          const code = parts[0]!;
-          const status = statusFromGitCode(code);
-          const filePath = parts[parts.length - 1]!;
-          const oldPath = code.startsWith('R') || code.startsWith('C') ? parts[1] : undefined;
-          const stat = stats.get(filePath) ?? { additions: 0, deletions: 0 };
-          files.push({
-            path: filePath,
-            status,
-            staged: true,
-            additions: stat.additions,
-            deletions: stat.deletions,
-            oldPath,
-          });
-        }
-        return { success: true, data: files };
-      } catch (err) {
-        return errorResponse(err);
       }
+
+      const nameStatusOut = (
+        await execFileAsync(
+          'git',
+          ['diff-tree', '--no-commit-id', '-r', '--name-status', base, args.hash],
+          { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
+        )
+      ).stdout;
+
+      const numStatOut = (
+        await execFileAsync(
+          'git',
+          ['diff-tree', '--no-commit-id', '-r', '--numstat', base, args.hash],
+          { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
+        )
+      ).stdout;
+
+      const stats = new Map<string, { additions: number; deletions: number }>();
+      for (const line of numStatOut.split('\n')) {
+        if (!line.trim()) continue;
+        const [adds, dels, ...pathParts] = line.split('\t');
+        const p = pathParts.join('\t');
+        if (!p) continue;
+        stats.set(p, {
+          additions: adds === '-' ? 0 : parseInt(adds ?? '', 10) || 0,
+          deletions: dels === '-' ? 0 : parseInt(dels ?? '', 10) || 0,
+        });
+      }
+
+      const files: FileChange[] = [];
+      for (const line of nameStatusOut.split('\n')) {
+        if (!line.trim()) continue;
+        const parts = line.split('\t');
+        const code = parts[0]!;
+        const status = statusFromGitCode(code);
+        const filePath = parts[parts.length - 1]!;
+        const oldPath = code.startsWith('R') || code.startsWith('C') ? parts[1] : undefined;
+        const stat = stats.get(filePath) ?? { additions: 0, deletions: 0 };
+        files.push({
+          path: filePath,
+          status,
+          staged: true,
+          additions: stat.additions,
+          deletions: stat.deletions,
+          oldPath,
+        });
+      }
+      return { success: true, data: files };
     },
   );
 
@@ -741,24 +679,13 @@ export function registerEditorIpc(): void {
   // at once). Commit: every file at that revision.
   handle(
     'editor:listRepoFiles',
-    async (
-      _event,
-      args: { cwd: string; source: { kind: 'working' } | { kind: 'commit'; hash: string } },
-    ): Promise<IpcResponse<RepoListing>> => {
-      try {
-        parseArgs(
-          'editor:listRepoFiles',
-          z.looseObject({ cwd: z.string(), source: z.looseObject({ kind: z.string() }) }),
-          args,
-        );
-        const listing =
-          args.source.kind === 'working'
-            ? await listWorkingTree(args.cwd)
-            : await listCommitRepoFiles(args.cwd, args.source.hash);
-        return { success: true, data: listing };
-      } catch (err) {
-        return errorResponse(err);
-      }
+    [z.looseObject({ cwd: z.string(), source: repoSourceSchema })],
+    async (_event, args) => {
+      const listing =
+        args.source.kind === 'working'
+          ? await listWorkingTree(args.cwd)
+          : await listCommitRepoFiles(args.cwd, args.source.hash);
+      return { success: true, data: listing };
     },
   );
 
@@ -766,46 +693,25 @@ export function registerEditorIpc(): void {
   // A rendered preview's local images, for it to inline (`previewImages.ts`).
   handle(
     'editor:readImages',
-    async (
-      _event,
-      args: { cwd: string; paths: string[] },
-    ): Promise<IpcResponse<PreviewImage[]>> => {
-      try {
-        parseArgs(
-          'editor:readImages',
-          z.looseObject({ cwd: z.string(), paths: z.array(z.string()) }),
-          args,
-        );
-        const outside = args.paths.some((p) => path.isAbsolute(p))
-          ? await outsideRoots(args.cwd)
-          : [];
-        return { success: true, data: await readPreviewImages(args.cwd, args.paths, outside) };
-      } catch (err) {
-        return errorResponse(err);
-      }
+    [z.looseObject({ cwd: z.string(), paths: z.array(z.string()) })],
+    async (_event, args) => {
+      const outside = args.paths.some((p) => path.isAbsolute(p))
+        ? await outsideRoots(args.cwd)
+        : [];
+      return { success: true, data: await readPreviewImages(args.cwd, args.paths, outside) };
     },
   );
 
   // ── editor:watchTree / editor:unwatchTree ─────────────────────
   // The all-files tree is showing `cwd`: 'editor:treeChanged' tells it when a
   // file or folder under it comes, goes or is renamed, so its listings reload.
-  handle('editor:watchTree', (_event, args: { cwd: string }): IpcResponse<void> => {
-    try {
-      parseArgs('editor:watchTree', z.looseObject({ cwd: z.string() }), args);
-      watchWorkingTree(args.cwd);
-      return { success: true };
-    } catch (err) {
-      return errorResponse(err);
-    }
+  handle('editor:watchTree', [z.looseObject({ cwd: z.string() })], (_event, args) => {
+    watchWorkingTree(args.cwd);
+    return { success: true };
   });
-  handle('editor:unwatchTree', (_event, args: { cwd: string }): IpcResponse<void> => {
-    try {
-      parseArgs('editor:unwatchTree', z.looseObject({ cwd: z.string() }), args);
-      unwatchWorkingTree(args.cwd);
-      return { success: true };
-    } catch (err) {
-      return errorResponse(err);
-    }
+  handle('editor:unwatchTree', [z.looseObject({ cwd: z.string() })], (_event, args) => {
+    unwatchWorkingTree(args.cwd);
+    return { success: true };
   });
 
   // ── editor:listDir ────────────────────────────────────────────
@@ -813,13 +719,9 @@ export function registerEditorIpc(): void {
   // entry (ignored, or a symlink).
   handle(
     'editor:listDir',
-    async (_event, args: { cwd: string; dirPath: string }): Promise<IpcResponse<DirEntry[]>> => {
-      try {
-        parseArgs('editor:listDir', z.looseObject({ cwd: z.string(), dirPath: z.string() }), args);
-        return { success: true, data: await listDirectory(args.cwd, args.dirPath) };
-      } catch (err) {
-        return errorResponse(err);
-      }
+    [z.looseObject({ cwd: z.string(), dirPath: z.string() })],
+    async (_event, args) => {
+      return { success: true, data: await listDirectory(args.cwd, args.dirPath) };
     },
   );
 
@@ -828,68 +730,57 @@ export function registerEditorIpc(): void {
   // the right side go through editor:writeWorking unchanged.
   handle(
     'editor:readAgainstBase',
-    async (
-      _event,
-      args: { cwd: string; filePath: string; base: string },
-    ): Promise<IpcResponse<EditorReadBranchResult>> => {
+    [z.looseObject({ cwd: z.string(), filePath: z.string(), base: z.string() })],
+    async (_event, args) => {
+      const abs = resolveReadableInsideCwd(args.cwd, args.filePath);
+      const cwdAbs = path.resolve(args.cwd);
+      let cwdReal = cwdAbs;
       try {
-        parseArgs(
-          'editor:readAgainstBase',
-          z.looseObject({ cwd: z.string(), filePath: z.string(), base: z.string() }),
-          args,
-        );
-        const abs = resolveReadableInsideCwd(args.cwd, args.filePath);
-        const cwdAbs = path.resolve(args.cwd);
-        let cwdReal = cwdAbs;
-        try {
-          cwdReal = safeRealpath(cwdAbs);
-        } catch {
-          /* cwdAbs is fine */
-        }
-        const relForGit = toGitPath(path.relative(cwdReal, abs));
-        const originalContent = await gitShow(args.cwd, `${args.base}:${relForGit}`);
-
-        let workingContent: string | null = null;
-        let mtimeMs = 0;
-        let sizeBytes = 0;
-        let isBinary = false;
-        let isLargeFile = false;
-
-        try {
-          const stat = await fs.stat(abs);
-          assertNotDirectory(stat, args.filePath);
-          mtimeMs = stat.mtimeMs;
-          sizeBytes = stat.size;
-          if (stat.size > LARGE_FILE_BYTES) {
-            isLargeFile = true;
-          } else {
-            const buf = await fs.readFile(abs);
-            if (isBinaryBuffer(buf)) {
-              isBinary = true;
-            } else {
-              workingContent = buf.toString('utf8');
-            }
-          }
-        } catch (err: unknown) {
-          if ((err as { code?: string }).code !== 'ENOENT') throw err;
-          // workingContent stays null — file deleted on disk relative to base.
-        }
-
-        return {
-          success: true,
-          data: {
-            originalContent,
-            workingContent,
-            mtimeMs,
-            sizeBytes,
-            isBinary,
-            isLargeFile,
-            language: detectLanguage(args.filePath),
-          },
-        };
-      } catch (err) {
-        return errorResponse(err);
+        cwdReal = safeRealpath(cwdAbs);
+      } catch {
+        /* cwdAbs is fine */
       }
+      const relForGit = toGitPath(path.relative(cwdReal, abs));
+      const originalContent = await gitShow(args.cwd, `${args.base}:${relForGit}`);
+
+      let workingContent: string | null = null;
+      let mtimeMs = 0;
+      let sizeBytes = 0;
+      let isBinary = false;
+      let isLargeFile = false;
+
+      try {
+        const stat = await fs.stat(abs);
+        assertNotDirectory(stat, args.filePath);
+        mtimeMs = stat.mtimeMs;
+        sizeBytes = stat.size;
+        if (stat.size > LARGE_FILE_BYTES) {
+          isLargeFile = true;
+        } else {
+          const buf = await fs.readFile(abs);
+          if (isBinaryBuffer(buf)) {
+            isBinary = true;
+          } else {
+            workingContent = buf.toString('utf8');
+          }
+        }
+      } catch (err: unknown) {
+        if ((err as { code?: string }).code !== 'ENOENT') throw err;
+        // workingContent stays null — file deleted on disk relative to base.
+      }
+
+      return {
+        success: true,
+        data: {
+          originalContent,
+          workingContent,
+          mtimeMs,
+          sizeBytes,
+          isBinary,
+          isLargeFile,
+          language: detectLanguage(args.filePath),
+        },
+      };
     },
   );
 }

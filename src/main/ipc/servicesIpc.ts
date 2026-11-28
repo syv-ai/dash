@@ -1,8 +1,7 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs } from './validate';
 import { getServiceRunner } from '@main/services/session';
-import type { TaskPort } from '@shared/types';
+import type { PortSource } from '@shared/types';
 
 const taskPortSchema = z.looseObject({
   id: z.string(),
@@ -11,7 +10,7 @@ const taskPortSchema = z.looseObject({
   envVar: z.string().nullable(),
   defaultPort: z.number().nullable(),
   hostPort: z.number(),
-  source: z.string(),
+  source: z.enum(['fixed', 'hash', 'override', 'probe'] satisfies PortSource[]),
   runCommand: z.string().nullable(),
   stopCommand: z.string().nullable(),
   logsCommand: z.string().nullable(),
@@ -21,45 +20,34 @@ const taskPortSchema = z.looseObject({
 });
 
 export function registerServicesIpc(): void {
-  handle('ports:service:start', async (_e, taskId: string, port: TaskPort) => {
-    parseArgs('ports:service:start', z.string(), taskId);
-    parseArgs('ports:service:start', taskPortSchema, port);
+  handle('ports:service:start', [z.string(), taskPortSchema], async (_e, taskId, port) => {
     const r = await getServiceRunner().start(taskId, port);
     return r.ok
       ? { success: true as const }
       : { success: false as const, error: r.message ?? 'start failed' };
   });
-  handle('ports:service:stop', async (_e, taskId: string, port: TaskPort) => {
-    parseArgs('ports:service:stop', z.string(), taskId);
-    parseArgs('ports:service:stop', taskPortSchema, port);
+  handle('ports:service:stop', [z.string(), taskPortSchema], async (_e, taskId, port) => {
     const r = await getServiceRunner().stop(taskId, port);
     return r.ok
       ? { success: true as const }
       : { success: false as const, error: r.message ?? 'stop failed' };
   });
-  handle('ports:service:logs', async (_e, taskId: string, port: TaskPort) => {
-    parseArgs('ports:service:logs', z.string(), taskId);
-    parseArgs('ports:service:logs', taskPortSchema, port);
+  handle('ports:service:logs', [z.string(), taskPortSchema], async (_e, taskId, port) => {
     const r = await getServiceRunner().logs(taskId, port);
     return r.ok
       ? { success: true as const }
       : { success: false as const, error: r.message ?? 'logs failed' };
   });
-  handle('ports:service:startAll', async (_e, taskId: string) => {
-    parseArgs('ports:service:startAll', z.string(), taskId);
+  handle('ports:service:startAll', [z.string()], async (_e, taskId) => {
     return { success: true as const, data: await getServiceRunner().startAll(taskId) };
   });
-  handle('ports:service:stopAll', async (_e, taskId: string) => {
-    parseArgs('ports:service:stopAll', z.string(), taskId);
+  handle('ports:service:stopAll', [z.string()], async (_e, taskId) => {
     return { success: true as const, data: await getServiceRunner().stopAll(taskId) };
   });
-  handle('ports:service:status', (_e, taskId: string) => {
-    parseArgs('ports:service:status', z.string(), taskId);
+  handle('ports:service:status', [z.string()], (_e, taskId) => {
     return { success: true as const, data: getServiceRunner().status(taskId) };
   });
-  handle('ports:service:releaseTab', (_e, taskId: string, tabId: string) => {
-    parseArgs('ports:service:releaseTab', z.string(), taskId);
-    parseArgs('ports:service:releaseTab', z.string(), tabId);
+  handle('ports:service:releaseTab', [z.string(), z.string()], (_e, taskId, tabId) => {
     getServiceRunner().releaseTab(taskId, tabId);
     return { success: true as const };
   });

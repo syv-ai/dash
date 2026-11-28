@@ -33,7 +33,7 @@ import { type WebContents } from 'electron';
 import { z } from 'zod';
 import { URI } from 'vscode-uri';
 import { LSP_REQUEST_METHODS, type LspStatusEvent } from '@shared/lsp';
-import { parseArgs, parseArgsSafe, errorResponse, IpcError } from './validate';
+import { parseArgsSafe, IpcError } from './validate';
 import { resolveInsideCwd } from '@main/services/editor';
 import { DatabaseService } from '@main/db';
 import { languageServers } from '@main/lsp';
@@ -101,37 +101,22 @@ function logDropped(channel: string, err: unknown): void {
 }
 
 export function registerLspIpc(): void {
-  handle('lsp:open', (event, raw: unknown) => {
-    try {
-      const args = parseArgs('lsp:open', lspOpenSchema, raw);
-      assertInsideTask('lsp:open', args);
-      watchOwner(event.sender);
-      return { success: true, data: languageServers.open(event.sender.id, args) };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('lsp:open', [lspOpenSchema], (event, args) => {
+    assertInsideTask('lsp:open', args);
+    watchOwner(event.sender);
+    return { success: true, data: languageServers.open(event.sender.id, args) };
   });
 
-  handle('lsp:request', async (event, raw: unknown) => {
-    try {
-      const args = parseArgs('lsp:request', lspRequestSchema, raw);
-      return { success: true, data: await languageServers.request(event.sender.id, args) };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('lsp:request', [lspRequestSchema], async (event, args) => {
+    return { success: true, data: await languageServers.request(event.sender.id, args) };
   });
 
-  handle('lsp:status', (_event, raw: unknown) => {
-    try {
-      const args = parseArgs('lsp:status', lspStatusSchema, raw);
-      const data: LspStatusEvent = {
-        worktree: args.worktree,
-        servers: languageServers.status(args.worktree),
-      };
-      return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('lsp:status', [lspStatusSchema], (_event, args) => {
+    const data: LspStatusEvent = {
+      worktree: args.worktree,
+      servers: languageServers.status(args.worktree),
+    };
+    return { success: true, data };
   });
 
   on('lsp:change', (_event, raw: unknown) => {

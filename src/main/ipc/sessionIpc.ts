@@ -2,7 +2,6 @@ import { handle } from './handle';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
 import {
   supervisorService,
   startSessionAttach,
@@ -22,77 +21,54 @@ const execFileAsync = promisify(execFile);
  * through the pty:* handlers (their lifecycle follows the task).
  */
 export function registerSessionIpc(): void {
-  handle('session:list', async (_event, args?: { refresh?: boolean }) => {
-    try {
-      parseArgs(
-        'session:list',
-        z.looseObject({ refresh: z.boolean().optional() }).optional(),
-        args,
-      );
+  handle(
+    'session:list',
+    [z.looseObject({ refresh: z.boolean().optional() }).optional()],
+    async (_event, args) => {
       const rows = args?.refresh
         ? await supervisorService.refresh('renderer')
         : supervisorService.getSessions();
       return { success: true, data: rows };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
-
-  handle(
-    'session:attach',
-    async (
-      event,
-      args: { jobId: string; cwd: string; cols: number; rows: number; isDark?: boolean },
-    ) => {
-      try {
-        parseArgs(
-          'session:attach',
-          z.looseObject({
-            jobId: z.string(),
-            cwd: z.string(),
-            cols: z.number(),
-            rows: z.number(),
-            isDark: z.boolean().optional(),
-          }),
-          args,
-        );
-        const result = await startSessionAttach({ ...args, sender: event.sender });
-        return { success: true, data: result };
-      } catch (error) {
-        return errorResponse(error);
-      }
     },
   );
 
-  handle('session:stop', async (_event, jobId: string) => {
-    try {
-      parseArgs('session:stop', z.string(), jobId);
-      await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
-      await supervisorService.stop(jobId);
-      return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle(
+    'session:attach',
+    [
+      z.looseObject({
+        jobId: z.string(),
+        cwd: z.string(),
+        cols: z.number(),
+        rows: z.number(),
+        isDark: z.boolean().optional(),
+      }),
+    ],
+    async (event, args) => {
+      const result = await startSessionAttach({ ...args, sender: event.sender });
+      return { success: true, data: result };
+    },
+  );
+
+  handle('session:stop', [z.string()], async (_event, jobId) => {
+    await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
+    await supervisorService.stop(jobId);
+    return { success: true };
   });
 
-  handle('session:remove', async (_event, jobId: string) => {
-    try {
-      parseArgs('session:remove', z.string(), jobId);
-      await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
-      await supervisorService.stop(jobId).catch(() => {});
-      await supervisorService.remove(jobId);
-      return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('session:remove', [z.string()], async (_event, jobId) => {
+    await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
+    await supervisorService.stop(jobId).catch(() => {});
+    await supervisorService.remove(jobId);
+    return { success: true };
   });
 
   // Turn a foreign session into a Dash task at its cwd. The branch is read
   // from the directory; `useWorktree` says whether the cwd is a linked
   // worktree of the project (git-common-dir differs from git-dir).
-  handle('session:adopt', async (_event, args: { projectId: string; jobId: string }) => {
-    try {
-      parseArgs('session:adopt', z.looseObject({ projectId: z.string(), jobId: z.string() }), args);
+  handle(
+    'session:adopt',
+    [z.looseObject({ projectId: z.string(), jobId: z.string() })],
+    async (_event, args) => {
       const row = (await supervisorService.refresh('adopt')).find((r) => r.id === args.jobId);
       if (!row) throw new IpcError(`Session ${args.jobId} is no longer listed`, 'NOT_FOUND');
       if (DatabaseService.getTaskByJobId(args.jobId)) {
@@ -130,8 +106,6 @@ export function registerSessionIpc(): void {
       });
       TelemetryService.capture('session_adopted');
       return { success: true, data: DatabaseService.getTask(task.id) ?? task };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+    },
+  );
 }

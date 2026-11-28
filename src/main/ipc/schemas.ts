@@ -16,14 +16,18 @@ import {
  * handler module; this file holds only the heavily-reused domain types.
  */
 
-/** A single linked issue / work item. Kept permissive (passthrough) — the
- *  provider-specific fields are renderer-built and reflected back as-is. */
-const linkedItemSchema = z.looseObject({
-  provider: z.enum(['github', 'ado']),
-  id: z.number(),
-  title: z.string(),
-  url: z.string(),
-});
+/** A single linked issue / work item (`LinkedItem`). Passthrough: the
+ *  provider-specific extras are renderer-built and reflected back as-is. */
+const linkedItemCommon = { id: z.number(), title: z.string(), url: z.string() };
+const linkedItemSchema = z.discriminatedUnion('provider', [
+  z.looseObject({ ...linkedItemCommon, provider: z.literal('github') }),
+  z.looseObject({
+    ...linkedItemCommon,
+    provider: z.literal('ado'),
+    type: z.string(),
+    state: z.string(),
+  }),
+]);
 
 /** `db:saveProject` — `Partial<Project> & { name: string; path: string }`. */
 export const projectInputSchema = z.looseObject({

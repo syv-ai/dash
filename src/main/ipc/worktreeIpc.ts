@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
+import { errorResponse } from './validate';
 import { worktreeMigrationService } from '@main/services/worktree';
 import { TelemetryService } from '@main/services/telemetry';
 
@@ -15,13 +15,10 @@ export function registerWorktreeIpc(): void {
     }
   });
 
-  handle('worktree:migrate', async (_event, args: { projectId: string; removeStale?: boolean }) => {
-    try {
-      parseArgs(
-        'worktree:migrate',
-        z.looseObject({ projectId: z.string(), removeStale: z.boolean().optional() }),
-        args,
-      );
+  handle(
+    'worktree:migrate',
+    [z.looseObject({ projectId: z.string(), removeStale: z.boolean().optional() })],
+    async (_event, args) => {
       const data = await worktreeMigrationService.migrateProject(args.projectId, {
         removeStale: args.removeStale === true,
       });
@@ -31,8 +28,6 @@ export function registerWorktreeIpc(): void {
         failed: data.failed.length,
       });
       return { success: true, data };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
+    },
+  );
 }

@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { IpcError, errorResponse, parseArgs } from './validate';
+import { IpcError } from './validate';
 import { DatabaseService } from '@main/db';
 import {
   readTaskScratchpad,
@@ -11,41 +11,28 @@ import {
 const taskArgsSchema = z.object({ taskId: z.string().min(1) });
 
 /** The channels name a task, which must be one of Dash's; main resolves its folder. */
-function parseTaskArgs(channel: string, raw: unknown): { taskId: string } {
-  const args = parseArgs(channel, taskArgsSchema, raw);
-  if (!DatabaseService.getTask(args.taskId)) {
+function knownTask(channel: string, taskId: string): string {
+  if (!DatabaseService.getTask(taskId)) {
     throw new IpcError(`Invalid IPC arguments for ${channel}: no such task`, 'VALIDATION');
   }
-  return args;
+  return taskId;
 }
 
 /** The task sidebar's Agent tab: the task session's scratchpad. */
 export function registerAgentIpc(): void {
-  handle('agent:scratchpad', async (_event, raw: unknown) => {
-    try {
-      const { taskId } = parseTaskArgs('agent:scratchpad', raw);
-      return { success: true, data: await readTaskScratchpad(taskId) };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('agent:scratchpad', [taskArgsSchema], async (_event, { taskId }) => ({
+    success: true,
+    data: await readTaskScratchpad(knownTask('agent:scratchpad', taskId)),
+  }));
+
+  handle('agent:watchScratchpad', [taskArgsSchema], (_event, { taskId }) => {
+    watchTaskScratchpad(knownTask('agent:watchScratchpad', taskId));
+    return { success: true, data: null };
   });
 
-  handle('agent:watchScratchpad', (_event, raw: unknown) => {
-    try {
-      watchTaskScratchpad(parseTaskArgs('agent:watchScratchpad', raw).taskId);
-      return { success: true, data: null };
-    } catch (error) {
-      return errorResponse(error);
-    }
-  });
-
-  handle('agent:unwatchScratchpad', (_event, raw: unknown) => {
-    try {
-      // Not checked against the DB: a deleted task's watch must still close.
-      unwatchTaskScratchpad(parseArgs('agent:unwatchScratchpad', taskArgsSchema, raw).taskId);
-      return { success: true, data: null };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  // Not checked against the DB: a deleted task's watch must still close.
+  handle('agent:unwatchScratchpad', [taskArgsSchema], (_event, { taskId }) => {
+    unwatchTaskScratchpad(taskId);
+    return { success: true, data: null };
   });
 }

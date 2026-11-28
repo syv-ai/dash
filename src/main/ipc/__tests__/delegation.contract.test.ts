@@ -80,6 +80,11 @@ vi.mock('@main/services/session', () => ({
   initDrawerTabsService: () => m.tabs,
 }));
 vi.mock('@main/services/tasks', () => ({ TaskService: { deleteProject: m.deleteProject } }));
+vi.mock('@main/wizard', () => ({
+  decideWizardStart: vi.fn(),
+  getTuiHost: vi.fn(),
+  getWizard: vi.fn(),
+}));
 
 import { ipcMain } from 'electron';
 import { registerAgentIpc } from '../agentIpc';
@@ -94,6 +99,7 @@ import { registerSystemHealthIpc } from '../systemHealthIpc';
 import { registerTelemetryIpc } from '../telemetryIpc';
 import { registerTokenStatsIpc } from '../tokenStatsIpc';
 import { registerWorktreeIpc } from '../worktreeIpc';
+import { registerWizardIpc } from '../wizardIpc';
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
 const sender = { id: 7 };
@@ -114,6 +120,7 @@ for (const register of [
 ]) {
   register();
 }
+registerWizardIpc({ getMainWindow: () => null });
 const handlers = new Map(
   vi.mocked(ipcMain.handle).mock.calls.map(([ch, fn]) => [ch, fn as Listener]),
 );
@@ -269,7 +276,7 @@ const cases: Case[] = [
     args: [{ event: 'file_opened', properties: { n: 1 } }],
     service: m.telemetry.capture,
     calledWith: ['file_opened', { n: 1 }],
-    answers: undefined,
+    answers: ok(),
   },
   {
     channel: 'telemetry:getStatus',
@@ -491,7 +498,6 @@ describe('delegation', () => {
     const [err, context] = m.telemetry.captureException.mock.calls[0]!;
     expect(err).toMatchObject({ name: 'TypeError', message: 'boom', stack: 'TypeError: boom' });
     expect(context).toEqual({ source: 'renderer:window' });
-    await invoke('telemetry:exception', { source: 'elsewhere' });
     expect(m.telemetry.captureException).toHaveBeenCalledOnce();
   });
 
@@ -574,9 +580,28 @@ describe('validation', () => {
     ['db:getOrCreateDefaultConversation', [1]],
     ['tokenStats:getProject', [1]],
     ['agent:unwatchScratchpad', [{ taskId: '' }]],
+    // These six threw (a rejected invoke) until handle parsed their arguments.
+    ['autoUpdate:setEnabled', ['yes']],
+    ['telemetry:setEnabled', [1]],
+    ['telemetry:capture', [{ event: 1 }]],
+    ['drawerTabs:list', [1]],
+    ['drawerTabs:getActive', [null]],
+    ['drawerTabs:add', ['t1', { kind: 'nope' }]],
+    ['drawerTabs:close', [1]],
+    ['drawerTabs:setActive', ['t1', 2]],
+    ['drawerTabs:bulkUpsert', [[{ taskId: 't1' }]]],
+    ['drawerTabs:subscribe', [undefined]],
+    ['drawerTabs:unsubscribe', [{}]],
+    ['wizard:active', [{ featureId: 'ports' }]],
+    ['wizard:completed', [{ featureId: 'ports', cwd: 1 }]],
   ];
 
   it.each(malformed)('%s answers a malformed argument with VALIDATION', async (channel, args) => {
     expect(await invoke(channel, ...args)).toMatchObject(validation);
+  });
+
+  it('telemetry:exception answers a malformed report with VALIDATION and reports nothing', async () => {
+    expect(await invoke('telemetry:exception', { source: 'elsewhere' })).toMatchObject(validation);
+    expect(m.telemetry.captureException).not.toHaveBeenCalled();
   });
 });

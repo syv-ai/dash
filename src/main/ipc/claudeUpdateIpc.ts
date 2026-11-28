@@ -1,6 +1,5 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { parseArgs, errorResponse } from './validate';
 import { claudeUpdateService } from '@main/services/claude/update';
 
 /** A newer Claude Code than live task sessions run: read it, restart onto it. */
@@ -10,15 +9,9 @@ export function registerClaudeUpdateIpc(): void {
     data: claudeUpdateService.getState(),
   }));
 
-  handle('claudeUpdate:restart', (_event, mode: unknown) => {
-    try {
-      claudeUpdateService.restart(
-        parseArgs('claudeUpdate:restart', z.enum(['now', 'whenDone']), mode),
-      );
-      return { success: true };
-    } catch (error) {
-      return errorResponse(error);
-    }
+  handle('claudeUpdate:restart', [z.enum(['now', 'whenDone'])], (_event, mode) => {
+    claudeUpdateService.restart(mode);
+    return { success: true };
   });
 
   handle('claudeUpdate:cancel', () => {
