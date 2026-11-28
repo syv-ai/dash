@@ -40,7 +40,8 @@ export function composeWorktreeEnv(
   return entries;
 }
 
-/** `export NAME='value'` lines (python-dotenv strips the prefix), in the caller's
+/** Env entries as a sourceable file:
+ *  `export NAME='value'` lines (python-dotenv strips the prefix), in the caller's
  *  order: keep it stable for clean diffs. */
 export function formatEnvExport(entries: Array<[string, string | number]>): string {
   const header = [

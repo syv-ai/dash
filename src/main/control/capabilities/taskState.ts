@@ -3,6 +3,7 @@ import type { TaskEffort } from '../../../shared/effort';
 
 /* tasks.ts builds a task's view, taskWatch.ts streams it. */
 
+/** The task state the API reports. */
 export type TaskApiState = 'idle' | 'working' | 'waiting' | 'error' | 'stopped' | 'needs-trust';
 
 export interface TaskView {

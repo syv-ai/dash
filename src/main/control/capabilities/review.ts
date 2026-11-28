@@ -162,7 +162,8 @@ function prView(r: PrReview, conversation: boolean) {
 const byLocation = (a: PrReviewThread, b: PrReviewThread) =>
   a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0);
 
-/** Nothing here writes to the PR itself: posting, resolving and voting stay
+/** Read the PR a task reviews and its threads, and write notes and draft comments.
+ *  Nothing here writes to the PR itself: posting, resolving and voting stay
  *  with the person, in the UI. */
 export function registerReviewCapabilities(registry: Registry, deps: ReviewCapabilityDeps): void {
   /** The PR a call is about: `number` on the task's project's provider, else

@@ -62,7 +62,8 @@ async function editorPath(
   return plain ? named : path.relative(path.resolve(task.path), named).split(path.sep).join('/');
 }
 
-/** It changes nothing on disk, so it never asks permission (`readOnly`). */
+/** Put a file in front of the person, in the task's editor.
+ *  It changes nothing on disk, so it never asks permission (`readOnly`). */
 export function registerShowCapabilities(registry: Registry, deps: ShowCapabilityDeps): void {
   registry.register(
     defineCapability({

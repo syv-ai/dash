@@ -160,6 +160,7 @@ export function syncMemoryWatches(projects: WatchedProject[]): Promise<void> {
   return syncing;
 }
 
+/** Close every watch (quit). */
 export function stopAllMemoryWatches(): void {
   started = false;
   for (const entry of watches.values()) close(entry);

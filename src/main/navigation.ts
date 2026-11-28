@@ -17,6 +17,7 @@ export function isExternalWebUrl(url: string): boolean {
 const withoutHash = (url: string) => url.split('#')[0];
 
 /**
+ * Whether a frame may go to `url`.
  * The window stays on the page it loaded (a dropped file or a stray link would
  * replace the app); a reload never asks. A subframe is only an editor preview's
  * srcdoc document, whose untrusted links leave through the window-open handler.

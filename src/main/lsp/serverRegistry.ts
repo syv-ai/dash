@@ -4,6 +4,7 @@ import { createRequire } from 'module';
 
 /** The language servers Dash knows, as data; a language is one `SERVER_SPECS` entry. */
 
+/** How to start a server process. */
 export interface ServerLaunch {
   command: string;
   args: string[];
@@ -49,8 +50,8 @@ export function defaultResolveEnv(): ResolveEnv {
   };
 }
 
-/** `app.asar` is readable only through Electron's fs, so what a child process
- *  loads must come from `app.asar.unpacked` (`asarUnpack` in package.json). */
+/** `p` in `app.asar.unpacked` (`asarUnpack` in package.json): `app.asar` is
+ *  readable only through Electron's fs, so a child process loads from there. */
 export function unpackedPath(p: string): string {
   return p.replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
 }

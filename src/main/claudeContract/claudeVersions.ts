@@ -8,6 +8,7 @@ export function parseClaudeVersion(version: string | null | undefined): ParsedVe
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
+/** Semver-style ordering on the parsed triple: -1, 0 or 1. */
 export function compareClaudeVersions(a: ParsedVersion, b: ParsedVersion): -1 | 0 | 1 {
   for (let i = 0; i < 3; i++) {
     if (a[i]! !== b[i]!) return a[i]! < b[i]! ? -1 : 1;

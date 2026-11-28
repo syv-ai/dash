@@ -15,6 +15,7 @@ import { claudeVersionFor, parseClaudeVersion } from '@main/claudeContract/claud
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkSessionEntry } from '@main/claudeContract/internalSchemas';
 
+/** A registry file's fields Dash uses. */
 export interface SessionEntry {
   pid: number;
   sessionId: string | null;

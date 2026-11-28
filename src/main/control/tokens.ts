@@ -45,6 +45,7 @@ function requireInit(): { paths: ControlPaths; secret: Buffer } {
   return { paths, secret };
 }
 
+/** Hex HMAC-SHA256 of the caller string under the secret. */
 export function tokenFor(caller: Caller): string {
   return crypto
     .createHmac('sha256', requireInit().secret)

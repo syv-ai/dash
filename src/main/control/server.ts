@@ -26,6 +26,7 @@ export interface ControlServerOptions {
 }
 
 /**
+ * The control API over HTTP on 127.0.0.1.
  * `dashctl` finds it through the `control-port` file, as hooks find `hook-port`.
  * The trust boundary is the local user; the Host and Origin checks only block
  * browser-based attacks (DNS rebinding, CSRF).

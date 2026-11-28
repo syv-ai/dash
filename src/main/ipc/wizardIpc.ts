@@ -94,7 +94,8 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
   );
 }
 
-/** drawer_tabs rows of kind 'service' whose runner is gone would collide with the
+/** Clean up wizard state the previous run left behind:
+ *  drawer_tabs rows of kind 'service' whose runner is gone would collide with the
  *  next add's INSERT. */
 export function cleanupWizardsAtBoot(): void {
   try {

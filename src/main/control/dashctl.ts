@@ -12,6 +12,7 @@ export function writeDashctl(userDataDir: string): string {
 }
 
 /**
+ * The `dashctl` script.
  * POSIX sh and curl, so it starts at once and needs no Node; it only carries words
  * (cli.ts owns the commands). A stream command's JSON lines never end, so the
  * script reads the headers itself and prints a stream as it comes.

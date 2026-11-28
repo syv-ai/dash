@@ -51,6 +51,7 @@ export interface LimitEvent {
   rateLimits: RateLimits | undefined;
 }
 
+/** One log line for `e`, at `now`. */
 export function limitEventLine(e: LimitEvent, now: Date, home = os.homedir()): string {
   return JSON.stringify({
     at: now.toISOString(),

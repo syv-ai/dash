@@ -108,6 +108,7 @@ function text(fm: Frontmatter, key: string): string {
 }
 
 /**
+ * A memory file's frontmatter fields.
  * `type:` sits at the top level (documented) or under `metadata:`; `name` and
  * `description` are taken only at the top level, so a nested key can't shadow them.
  */

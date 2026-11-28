@@ -43,6 +43,7 @@ export function claudeConfigDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
+/** User settings: `<config dir>/settings.json`. */
 export function claudeUserSettingsFile(): string {
   return path.join(claudeConfigDir(), 'settings.json');
 }

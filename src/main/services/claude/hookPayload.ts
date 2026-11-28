@@ -65,6 +65,7 @@ export const LIMIT_OVER_NOTIFICATIONS: ReadonlySet<NotificationType> = new Set([
 /** What a wait on the user waits for, for analytics (`wait_ended.kind`). */
 export type WaitKind = 'permission' | 'question' | 'elicitation' | 'quota';
 
+/** The wait kind of each `needs` notification in WAIT_NOTIFICATIONS. */
 export const NOTIFICATION_WAIT_KINDS: Readonly<Partial<Record<NotificationType, WaitKind>>> = {
   permission_prompt: 'permission',
   elicitation_dialog: 'elicitation',

@@ -1,6 +1,7 @@
 import * as path from 'path';
 
 /**
+ * Where Dash keeps its data (the DB, snapshots, the hook-port and control files).
  * Null keeps Electron's default (`<appData>/Dash`, the installed app's).
  * `DASH_USER_DATA_DIR` wins, for an extra isolated instance; else an unpackaged
  * run gets its own `Dash-dev`, so it never shares the installed app's database or

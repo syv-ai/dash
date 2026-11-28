@@ -140,6 +140,7 @@ export interface TaskViewSources {
   messageAddress: TaskCapabilityDeps['messageAddress'];
 }
 
+/** The sources as the deps give them now. */
 export function viewSources(
   deps: Pick<
     TaskCapabilityDeps,
@@ -1314,7 +1315,8 @@ export interface MessageReply {
   text: string | null;
 }
 
-/** `pendingReplies` is for a watch: with that watch's set of reported message
+/** Replies to messages sent with tasks.message, read from the task's transcript.
+ *  `pendingReplies` is for a watch: with that watch's set of reported message
  *  ids, it returns each finished reply not in the set and adds it. */
 export function createReplyReader(deps: ReplyDeps) {
   const replyTo = async (

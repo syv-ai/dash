@@ -45,7 +45,8 @@ const DASH_DEFAULT_ATTRIBUTION =
 // '' = "none" (suppress attribution), any other string = custom text.
 let commitAttributionSetting: string | undefined = undefined;
 
-/** For the next settings write only; ptyManager.setCommitAttribution rewrites live sessions. */
+/** Set the commit-attribution value.
+ *  For the next settings write only; ptyManager.setCommitAttribution rewrites live sessions. */
 export function setCommitAttributionValue(value: string | undefined): void {
   commitAttributionSetting = value;
 }
@@ -110,7 +111,8 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   //      directory never receives another instance's hooks.
   // The payload arrives on stdin; `-d @-` forwards it as the POST body.
   // POSIX sh: Claude Code runs command hooks via `sh -c` on macOS/Linux, so
-  // fish/zsh users are fine too.
+  // fish/zsh users are fine too, and through Git Bash on Windows, so no win32
+  // branch, unlike the context hook below, whose base64 decode differs by OS.
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
   // POSIX like the rest; on Windows the hooks stay unguarded.
   const guard = process.platform === 'win32' ? '' : ownSessionGuard([cwd, realPathOr(cwd)]);

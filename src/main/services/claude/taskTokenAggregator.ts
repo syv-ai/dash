@@ -256,7 +256,7 @@ export function sum(tallies: Tally[]): TaskTokenStats {
 
 const aggregator = new TokenStatsAggregator();
 
-/** See TokenStatsAggregator. */
+/** Tokens and cost over every transcript Claude wrote for a task (see TokenStatsAggregator). */
 export function aggregateTokenStatsForTaskPath(
   taskPath: string | Array<string | null | undefined>,
   sessions?: ReadonlySet<string>,

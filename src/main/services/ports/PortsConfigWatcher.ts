@@ -5,8 +5,9 @@ import { broadcast } from '@main/utils/broadcast';
 import { watchDir } from '@main/utils/watchDir';
 import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
 
-/** Main-side consumers' copy of the renderer's notifications: 'ports:config'
- *  ({ taskId }) on a valid ports.json, 'ports:configError' ({ taskId, errors }) on an invalid one. */
+/** In-process bus for main-side consumers (PortsSetupWizard), a copy of the
+ *  renderer's notifications: 'ports:config' ({ taskId }) on a valid ports.json,
+ *  'ports:configError' ({ taskId, errors }) on an invalid one. */
 export const events = new EventEmitter();
 
 // ports.json changes rarely; this also absorbs editors' several events per save.
@@ -68,6 +69,7 @@ function armWatcher(entry: WatcherEntry, taskId: string): void {
   }
 }
 
+/** Close the watcher and drop the entry (task deletion). */
 export function stop(taskId: string): void {
   const entry = entries.get(taskId);
   if (!entry) return;

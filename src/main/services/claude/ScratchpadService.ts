@@ -56,6 +56,7 @@ function resolve(taskId: string): { dir: string; jobId: string | null } | null {
   return derived ? { dir: derived, jobId: null } : null;
 }
 
+/** The task's scratch folder; null when it has had no session. */
 export function taskScratchpadDir(taskId: string): string | null {
   return resolve(taskId)?.dir ?? null;
 }
@@ -124,6 +125,7 @@ export function unwatchTaskScratchpad(taskId: string): void {
   watches.delete(taskId);
 }
 
+/** Close every watch (quit). */
 export function stopScratchpadWatches(): void {
   for (const watch of watches.values()) watch.close();
   watches.clear();

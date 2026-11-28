@@ -18,6 +18,7 @@ import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
  * it from its own `/` menu.
  */
 
+/** The frontmatter fields the list reads, and the body after it. */
 export interface Frontmatter {
   fields: Record<string, string>;
   body: string;

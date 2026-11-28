@@ -30,7 +30,8 @@ export interface TaskWatchOptions {
   sources?: TaskWatchSource[];
 }
 
-/** Each view first, then a `task` line only when a view changes, and `removed`
+/** Stream the watched tasks.
+ *  Each view first, then a `task` line only when a view changes, and `removed`
  *  when a task is deleted or archived. */
 export function watchTasks(opts: TaskWatchOptions, stream: StreamSink): Promise<void> {
   return new Promise<void>((resolve, reject) => {

@@ -22,6 +22,7 @@ export type Parsed<S extends readonly unknown[]> = {
 };
 
 /**
+ * Validate an invoke channel's wire arguments, one schema each.
  * The parsed values (zod's output: defaults applied, a strict object's unknown keys
  * dropped), or an `IpcError` (`VALIDATION`) with a compact message. An argument
  * past the schemas is ignored, as a missing one is `undefined`.

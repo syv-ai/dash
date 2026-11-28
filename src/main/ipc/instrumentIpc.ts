@@ -23,6 +23,7 @@ export function reportIpcException(error: unknown, channel: string): void {
 }
 
 /**
+ * Decorate `ipc.handle` so every handler reports its failures.
  * Every handler registered after this reports an `IpcResponse` with `success: false`
  * by channel and code, and a throw as an exception; results pass through unchanged.
  * Call once, before the handlers register (ipc/index.ts).

@@ -34,7 +34,8 @@ const verdict = z.enum([
   'reject',
 ]);
 
-/** Every call names the project and checkout; main picks the provider from the
+/** PR review for the diff editor, on GitHub or Azure DevOps.
+ *  Every call names the project and checkout; main picks the provider from the
  *  project's remote, so the renderer never does. */
 export function registerReviewIpc(): void {
   /** The open PRs from and into the task's branch, and the PR it is in review

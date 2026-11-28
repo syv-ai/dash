@@ -154,7 +154,7 @@ export function parseLsFilesStageZ(out: string): { path: string; symlink: boolea
   return Array.from(seen, ([p, symlink]) => ({ path: p, symlink }));
 }
 
-/** Tracked + untracked, not ignored. A symlinked directory (git lists it as a
+/** The working tree's files: tracked + untracked, not ignored. A symlinked directory (git lists it as a
  *  file) comes back in `dirs`; tracked regular files aren't stat'ed. */
 export async function listWorkingRepoFiles(cwd: string): Promise<RepoListing> {
   const tracked = parseLsFilesStageZ(
@@ -199,7 +199,8 @@ async function listWorkingTree(cwd: string): Promise<RepoListing> {
   return { ...listing, ignored };
 }
 
-/** `--directory` collapses a fully-ignored directory (`node_modules/`) to one
+/** Gitignored paths in the working tree.
+ *  `--directory` collapses a fully-ignored directory (`node_modules/`) to one
  *  entry in `dirs`, for the tree to list lazily. Best-effort: empty on a git error. */
 export async function listIgnoredRepoFiles(cwd: string): Promise<RepoListing> {
   let out: string;
@@ -226,7 +227,8 @@ export async function listIgnoredRepoFiles(cwd: string): Promise<RepoListing> {
   };
 }
 
-/** Git lists a collapsed directory *and* its children when it holds a nested
+/** Parse `git ls-files -z --others --ignored --exclude-standard --directory`.
+ *  Git lists a collapsed directory *and* its children when it holds a nested
  *  repository (every Dash project: `.claude/worktrees/<task>/.git`); entries under
  *  an already-listed directory are dropped so each ignored subtree is one entry. */
 export function parseIgnoredListingZ(out: string): { path: string; dir: boolean }[] {

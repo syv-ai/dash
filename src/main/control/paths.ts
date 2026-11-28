@@ -1,6 +1,7 @@
 import * as path from 'path';
 
-/** Under `<userData>/control/`. Pure (no electron), so tests build it for a temp dir. */
+/** Every control-API file location, under `<userData>/control/`.
+ *  Pure (no electron), so tests build it for a temp dir. */
 export interface ControlPaths {
   dir: string;
   /** HMAC secret every token derives from (0600). */
