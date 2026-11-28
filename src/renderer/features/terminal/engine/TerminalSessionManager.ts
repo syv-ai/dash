@@ -783,7 +783,7 @@ export class TerminalSessionManager {
     this.terminal.dispose();
   }
 
-  onRestarting(cb: () => void) {
+  onRestarting(cb: (() => void) | null) {
     this.onRestartingCallback = cb;
   }
 
@@ -949,10 +949,10 @@ export class TerminalSessionManager {
     }, 10_000);
   }
 
-  onReady(cb: () => void) {
+  onReady(cb: (() => void) | null) {
     this.onReadyCallback = cb;
     // If ready already fired before the callback was registered, call immediately
-    if (this.readyFired) {
+    if (cb && this.readyFired) {
       cb();
     }
   }

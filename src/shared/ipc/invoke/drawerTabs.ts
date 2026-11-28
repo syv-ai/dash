@@ -11,6 +11,12 @@ export interface DrawerTabsInvoke {
     IpcResponse<string | null>
   >;
   'drawerTabs:add': Direct<'drawerTabsAdd', [taskId: string, opts: AddTabOpts], IpcResponse<Tab>>;
+  /** Adds the task's first shell tab unless it has one; the tab added, or null. */
+  'drawerTabs:ensureShell': Direct<
+    'drawerTabsEnsureShell',
+    [taskId: string, opts: { id: string; label: string }],
+    IpcResponse<Tab | null>
+  >;
   'drawerTabs:close': Direct<'drawerTabsClose', [tabId: string], IpcResponse<void>>;
   'drawerTabs:setActive': Direct<
     'drawerTabsSetActive',

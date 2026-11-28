@@ -63,6 +63,17 @@ export class DrawerTabsService {
     return tab;
   }
 
+  /**
+   * Gives the task its first shell tab unless it has one (by kind: a TUI tab
+   * that came first does not count). One synchronous call, so two drawers on
+   * one task (two windows, a double mount) cannot both add it. Returns the
+   * tab it added, or null.
+   */
+  ensureShell(taskId: string, opts: { id: string; label: string }): Tab | null {
+    if (this.list(taskId).some((t) => t.kind === 'shell')) return null;
+    return this.add(taskId, { kind: 'shell', ...opts });
+  }
+
   close(tabId: string): void {
     const row = this.db
       .prepare(`SELECT task_id as taskId FROM drawer_tabs WHERE id = ?`)

@@ -40,6 +40,14 @@ export function registerDrawerTabsIpc(): void {
     return { success: true as const, data: svc.add(taskId, opts) };
   });
 
+  handle(
+    'drawerTabs:ensureShell',
+    [z.string(), z.looseObject({ id: z.string(), label: z.string() })],
+    (_e, taskId, opts) => {
+      return { success: true as const, data: svc.ensureShell(taskId, opts) };
+    },
+  );
+
   handle('drawerTabs:close', [z.string()], (_e, tabId) => {
     svc.close(tabId);
     return { success: true as const };

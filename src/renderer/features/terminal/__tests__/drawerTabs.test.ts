@@ -28,6 +28,12 @@ function makeApi(rows: Tab[] = []) {
       state.rows.push(tab(opts.id, opts.kind));
       return { success: true };
     }),
+    // main's ensureShell: one synchronous check-and-add.
+    drawerTabsEnsureShell: vi.fn(async (_taskId: string, opts: { id: string }) => {
+      if (state.rows.some((t) => t.kind === 'shell')) return { success: true, data: null };
+      state.rows.push(tab(opts.id, 'shell'));
+      return { success: true, data: state.rows.at(-1) };
+    }),
     drawerTabsSetActive: vi.fn(async () => ({ success: true })),
     drawerTabsClose: vi.fn(async () => ({ success: true })),
     drawerTabsSubscribe: vi.fn(async () => ({ success: true })),
@@ -155,32 +161,26 @@ describe('drawerTabs: the feed', () => {
 });
 
 describe('drawerTabs: the shell seed', () => {
-  it('a task with no shell gets shell:<task>, labelled 1', async () => {
+  it('asks main to ensure the task has shell:<task>, labelled 1', async () => {
     const release = store.drawerTabsFeed.acquire('t1');
     await settle();
-    expect(api.drawerTabsAdd).toHaveBeenCalledWith('t1', {
-      kind: 'shell',
-      label: '1',
-      id: 'shell:t1',
-    });
+    expect(api.drawerTabsEnsureShell).toHaveBeenCalledWith('t1', { id: 'shell:t1', label: '1' });
+    expect(api.drawerTabsAdd).not.toHaveBeenCalled();
     release();
   });
 
-  it('a TUI tab that came first does not count as the shell', async () => {
-    api.state.rows = [tab('tui:ports:t1', 'tui')];
-    await store.seedShellTab('t1');
-    expect(api.drawerTabsAdd).toHaveBeenCalledTimes(1);
+  it('tabs seed once per task even when two panes mount', async () => {
+    const a = store.drawerTabsFeed.acquire('t1');
+    const b = store.drawerTabsFeed.acquire('t1');
+    await settle();
+    expect(api.drawerTabsEnsureShell).toHaveBeenCalledTimes(1);
+    a();
+    b();
   });
 
-  it('a task that has a shell is left alone', async () => {
-    api.state.rows = [tab('shell:t1', 'shell')];
-    await store.seedShellTab('t1');
-    expect(api.drawerTabsAdd).not.toHaveBeenCalled();
-  });
-
-  it('Today: two seeds racing both see no shell and both add it (#117)', async () => {
+  it('two seeds racing (two windows) leave one shell: main checks and adds in one call (#117)', async () => {
     await Promise.all([store.seedShellTab('t1'), store.seedShellTab('t1')]);
-    expect(api.drawerTabsAdd).toHaveBeenCalledTimes(2);
+    expect(api.state.rows.filter((t) => t.kind === 'shell')).toHaveLength(1);
   });
 });
 

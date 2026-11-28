@@ -52,16 +52,12 @@ export const drawerTabs: Resource<string, DrawerTabs> = createResource<string, D
 });
 
 /**
- * Gives the task its first shell tab if it has none. Checked by kind, not by
- * count: a TUI tab racing in first (a fresh task's onboarding) must not starve
- * the task of its shell. Lists, then adds: two calls.
+ * Gives the task its first shell tab if it has none (a TUI tab that came
+ * first does not count). Main checks and adds in one call, so drawers on one
+ * task in two windows cannot both add it (#117).
  */
-export async function seedShellTab(taskId: string, wanted: () => boolean = () => true) {
-  const r = await ipc().drawerTabsList(taskId);
-  if (!wanted()) return;
-  if (r.success && r.data && !r.data.some((t) => t.kind === 'shell')) {
-    await ipc().drawerTabsAdd(taskId, { kind: 'shell', label: '1', id: taskShellId(taskId) });
-  }
+export async function seedShellTab(taskId: string): Promise<void> {
+  await ipc().drawerTabsEnsureShell(taskId, { id: taskShellId(taskId), label: '1' });
 }
 
 /** A main-spawned PTY dying on its own sends no service change: refetch on
@@ -98,7 +94,6 @@ function refetchOnExit(taskId: string): Unsubscribe {
 export const drawerTabsFeed = createWatch<string>({
   key: (taskId) => taskId,
   start(taskId): Release {
-    let held = true;
     void ipc().drawerTabsSubscribe(taskId);
     const refetch = () => drawerTabs.invalidate(taskId);
     const offs = [
@@ -110,9 +105,8 @@ export const drawerTabsFeed = createWatch<string>({
       }),
       refetchOnExit(taskId),
     ];
-    void seedShellTab(taskId, () => held);
+    void seedShellTab(taskId);
     return () => {
-      held = false;
       for (const off of offs) off();
       void ipc().drawerTabsUnsubscribe(taskId);
     };

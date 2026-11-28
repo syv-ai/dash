@@ -108,6 +108,7 @@ const invoke = {
   drawerTabsList: call('drawerTabs:list'),
   drawerTabsGetActive: call('drawerTabs:getActive'),
   drawerTabsAdd: call('drawerTabs:add'),
+  drawerTabsEnsureShell: call('drawerTabs:ensureShell'),
   drawerTabsClose: call('drawerTabs:close'),
   drawerTabsSetActive: call('drawerTabs:setActive'),
   drawerTabsBulkUpsert: call('drawerTabs:bulkUpsert'),

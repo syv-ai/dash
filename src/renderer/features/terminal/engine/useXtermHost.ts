@@ -1,7 +1,7 @@
 /**
  * The one place a terminal meets React (D10): hosting a session in a pane's
  * container, and the session events a pane renders. Thin on purpose: the
- * rules live in `paneHost.ts`, `restartOverlay.ts` and `resizeVeil.ts`, where
+ * rules live in `paneHost.ts` (with `restartOverlay.ts`) and `resizeVeil.ts`, where
  * Node tests reach them.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -10,7 +10,6 @@ import type { PermissionMode } from '@shared/types';
 import { sessionRegistry } from './SessionRegistry';
 import type { DetachedInfo } from './TerminalSessionManager';
 import { hostPane } from './paneHost';
-import { RestartOverlay } from './restartOverlay';
 import { ResizeVeil } from './resizeVeil';
 
 export interface AgentPaneHost {
@@ -36,14 +35,12 @@ export function useAgentPaneHost(
     const container = containerRef.current;
     if (!container) return;
     const session = sessionRegistry.getOrCreate({ id, cwd, permissionMode });
-    const overlay = new RestartOverlay(setRestarting);
     setSearchAddon(session.getSearchAddon());
     return hostPane(
       session,
       container,
       {
-        restarting: () => overlay.restarting(),
-        ready: () => overlay.ready(),
+        overlay: setRestarting,
         detached: setDetached,
         findKey: () => setShowSearch(true),
       },

@@ -284,6 +284,7 @@ describe('IPC channel set', () => {
           "drawerTabs:add",
           "drawerTabs:bulkUpsert",
           "drawerTabs:close",
+          "drawerTabs:ensureShell",
           "drawerTabs:getActive",
           "drawerTabs:list",
           "drawerTabs:setActive",

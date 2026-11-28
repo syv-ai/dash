@@ -61,6 +61,27 @@ describe('DrawerTabsService', () => {
     expect(svc.getActive('t1')).toBe(shell.id);
   });
 
+  it('ensureShell twice leaves one shell tab', () => {
+    const first = svc.ensureShell('t1', { id: 'shell:t1', label: '1' });
+    const second = svc.ensureShell('t1', { id: 'shell:t1', label: '1' });
+    expect(first?.id).toBe('shell:t1');
+    expect(second).toBeNull();
+    expect(svc.list('t1').map((t) => t.id)).toEqual(['shell:t1']);
+  });
+
+  it('ensureShell after a TUI tab still adds the shell and makes it active', () => {
+    svc.add('t1', { kind: 'tui', label: 'Ports', featureId: 'ports' });
+    svc.ensureShell('t1', { id: 'shell:t1', label: '1' });
+    expect(svc.list('t1').map((t) => t.kind)).toEqual(['tui', 'shell']);
+    expect(svc.getActive('t1')).toBe('shell:t1');
+  });
+
+  it('ensureShell leaves a task with any shell alone', () => {
+    svc.add('t1', { kind: 'shell', label: '2', id: 'shell:t1:tX' });
+    expect(svc.ensureShell('t1', { id: 'shell:t1', label: '1' })).toBeNull();
+    expect(svc.list('t1')).toHaveLength(1);
+  });
+
   it('close() removes the tab and reassigns active to the next remaining', () => {
     const a = svc.add('t1', { kind: 'shell', label: '1' });
     const b = svc.add('t1', { kind: 'shell', label: '2' });
