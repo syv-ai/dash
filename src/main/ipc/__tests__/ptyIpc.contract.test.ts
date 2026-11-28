@@ -386,12 +386,8 @@ describe('ptyIpc contract', () => {
 
   describe('pty:listForTask', () => {
     it('pty:listForTask rejects a malformed argument', async () => {
-      // Today: no try/catch, so the IpcError rejects the invoke instead of
-      // returning { success: false, code: 'VALIDATION' } like every other handle.
-      await expect(invoke('pty:listForTask', 't1', { kinds: ['bogus'] })).rejects.toMatchObject({
-        name: 'IpcError',
-        code: 'VALIDATION',
-      });
+      expect(await invoke('pty:listForTask', 't1', { kinds: ['bogus'] })).toMatchObject(validation);
+      expect(await invoke('pty:listForTask', 7)).toMatchObject(validation);
       expect(pty.listForTask).not.toHaveBeenCalled();
     });
 

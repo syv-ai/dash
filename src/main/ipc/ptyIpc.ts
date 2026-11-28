@@ -296,18 +296,22 @@ export function registerPtyIpc(): void {
   handle(
     'pty:listForTask',
     (_event, taskId: string, opts?: { kinds?: PtyKind[]; featureId?: string }) => {
-      parseArgs('pty:listForTask', z.string(), taskId);
-      parseArgs(
-        'pty:listForTask',
-        z
-          .looseObject({
-            kinds: z.array(z.enum(['agent', 'shell', 'tui', 'service'])).optional(),
-            featureId: z.string().optional(),
-          })
-          .optional(),
-        opts,
-      );
-      return { success: true, data: listForTask(taskId, opts) };
+      try {
+        parseArgs('pty:listForTask', z.string(), taskId);
+        parseArgs(
+          'pty:listForTask',
+          z
+            .looseObject({
+              kinds: z.array(z.enum(['agent', 'shell', 'tui', 'service'])).optional(),
+              featureId: z.string().optional(),
+            })
+            .optional(),
+          opts,
+        );
+        return { success: true, data: listForTask(taskId, opts) };
+      } catch (error) {
+        return errorResponse(error);
+      }
     },
   );
 
