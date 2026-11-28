@@ -37,9 +37,16 @@ export const POLL_BLURRED_MS = 60_000;
 export const POLL_HIDDEN_MS = 5 * 60_000;
 /** How long a jobs-folder change waits, so a burst of them costs one listing. */
 const WATCH_COALESCE_MS = 1_000;
-/** How long a dispatch may take; also how long a stop waits for a start (sessionOps). */
-export const DISPATCH_TIMEOUT_MS = 60_000;
+const DISPATCH_TIMEOUT_MS = 60_000;
 const LIST_TIMEOUT_MS = 15_000;
+
+/**
+ * Every CLI call takes one: a session start's deadline (sessionOps) aborts
+ * the call it is in, killing the child.
+ */
+export interface CliCall {
+  signal?: AbortSignal;
+}
 
 /** A dispatch: where and with what env, plus everything its argv is built from. */
 export interface DispatchOptions extends DispatchArgsOptions {
@@ -103,7 +110,7 @@ class SupervisorServiceImpl extends EventEmitter {
 
   private async run(
     args: string[],
-    opts: { cwd?: string; env?: Record<string, string>; timeout: number },
+    opts: { cwd?: string; env?: Record<string, string>; timeout: number } & CliCall,
   ): Promise<{ stdout: string; stderr: string }> {
     const claudePath = await findClaudePath();
     if (!claudePath) {
@@ -118,6 +125,7 @@ class SupervisorServiceImpl extends EventEmitter {
       cwd: opts.cwd,
       env: opts.env ?? process.env,
       timeout: opts.timeout,
+      signal: opts.signal,
       maxBuffer: 8 * 1024 * 1024,
       windowsHide: true,
     });
@@ -128,7 +136,10 @@ class SupervisorServiceImpl extends EventEmitter {
    * Start a session under the supervisor in `cwd`. Resolves with the short job
    * id and, when the listing already shows the row, the session UUID.
    */
-  async dispatch(opts: DispatchOptions): Promise<{ jobId: string; sessionId: string | null }> {
+  async dispatch(
+    opts: DispatchOptions,
+    call: CliCall = {},
+  ): Promise<{ jobId: string; sessionId: string | null }> {
     const args = buildDispatchArgs(opts);
     let output: string;
     try {
@@ -136,6 +147,7 @@ class SupervisorServiceImpl extends EventEmitter {
         cwd: opts.cwd,
         env: opts.env,
         timeout: DISPATCH_TIMEOUT_MS,
+        signal: call.signal,
       });
       output = `${stdout}\n${stderr}`;
     } catch (err) {
@@ -152,7 +164,7 @@ class SupervisorServiceImpl extends EventEmitter {
       // Non-zero exit but the job was created — treat as dispatched.
       this.changed(jobId);
       reportFindings('dispatch', exitCodeDrift(err), claudeVersionFor());
-      return this.resolveSession(jobId, opts.cwd);
+      return this.resolveSession(jobId, opts.cwd, call);
     }
     const jobId = parseDispatchOutput(output);
     if (jobId) this.changed(jobId);
@@ -163,7 +175,7 @@ class SupervisorServiceImpl extends EventEmitter {
         output,
       );
     }
-    return this.resolveSession(jobId, opts.cwd);
+    return this.resolveSession(jobId, opts.cwd, call);
   }
 
   /**
@@ -174,12 +186,13 @@ class SupervisorServiceImpl extends EventEmitter {
   private async resolveSession(
     jobId: string,
     cwd: string,
+    call: CliCall,
   ): Promise<{ jobId: string; sessionId: string | null }> {
     let sessionId: string | null = null;
-    for (let attempt = 0; attempt < 4 && !sessionId; attempt++) {
+    for (let attempt = 0; attempt < 4 && !sessionId && !call.signal?.aborted; attempt++) {
       if (attempt > 0) await new Promise((r) => setTimeout(r, 400 * attempt));
       try {
-        const rows = await this.list({ cwd, all: true });
+        const rows = await this.list({ cwd, all: true }, call);
         sessionId = rows.find((r) => r.id === jobId)?.sessionId ?? null;
       } catch (err) {
         console.warn('[Supervisor] listing after dispatch failed:', err);
@@ -190,13 +203,16 @@ class SupervisorServiceImpl extends EventEmitter {
     return { jobId, sessionId };
   }
 
-  async list(opts: { cwd?: string; all?: boolean } = {}): Promise<SupervisorSession[]> {
+  async list(
+    opts: { cwd?: string; all?: boolean } = {},
+    call: CliCall = {},
+  ): Promise<SupervisorSession[]> {
     const args = ['agents', '--json'];
     if (opts.all) args.push('--all');
     if (opts.cwd) args.push('--cwd', opts.cwd);
     let stdout: string;
     try {
-      ({ stdout } = await this.run(args, { timeout: LIST_TIMEOUT_MS }));
+      ({ stdout } = await this.run(args, { timeout: LIST_TIMEOUT_MS, ...call }));
     } catch (err) {
       reportFindings('agents-json', exitCodeDrift(err), claudeVersionFor());
       throw err;
@@ -205,22 +221,22 @@ class SupervisorServiceImpl extends EventEmitter {
     return parseAgentsJson(stdout);
   }
 
-  async stop(jobId: string): Promise<void> {
-    await this.run(['stop', jobId], { timeout: LIST_TIMEOUT_MS });
+  async stop(jobId: string, call: CliCall = {}): Promise<void> {
+    await this.run(['stop', jobId], { timeout: LIST_TIMEOUT_MS, ...call });
     this.changed(jobId);
     void this.refresh('stop');
   }
 
-  async respawn(jobId: string): Promise<void> {
-    await this.run(['respawn', jobId], { timeout: DISPATCH_TIMEOUT_MS });
+  async respawn(jobId: string, call: CliCall = {}): Promise<void> {
+    await this.run(['respawn', jobId], { timeout: DISPATCH_TIMEOUT_MS, ...call });
     this.changed(jobId);
     void this.refresh('respawn');
   }
 
   /** Forget the job (transcript kept). Tolerates an already-removed id. */
-  async remove(jobId: string): Promise<void> {
+  async remove(jobId: string, call: CliCall = {}): Promise<void> {
     try {
-      await this.run(['rm', jobId], { timeout: LIST_TIMEOUT_MS });
+      await this.run(['rm', jobId], { timeout: LIST_TIMEOUT_MS, ...call });
     } catch (err) {
       const text = String((err as { stderr?: unknown }).stderr ?? err);
       if (!/not found|no such|unknown/i.test(text)) throw err;
@@ -246,8 +262,8 @@ class SupervisorServiceImpl extends EventEmitter {
   }
 
   /** Find a background session by job id in the full listing. */
-  async find(jobId: string): Promise<SupervisorSession | undefined> {
-    const rows = await this.list({ all: true });
+  async find(jobId: string, call: CliCall = {}): Promise<SupervisorSession | undefined> {
+    const rows = await this.list({ all: true }, call);
     return rows.find((r) => r.id === jobId);
   }
 

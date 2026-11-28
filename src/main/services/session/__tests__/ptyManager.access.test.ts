@@ -12,7 +12,6 @@ const sup = vi.hoisted(() => ({
   })),
 }));
 vi.mock('../SupervisorService', () => ({
-  DISPATCH_TIMEOUT_MS: 60_000,
   DispatchError: class extends Error {},
   supervisorService: sup,
 }));

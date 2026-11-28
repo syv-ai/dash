@@ -27,7 +27,7 @@ import { TerminalMirror } from './TerminalMirror';
 import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';
 import { terminalSnapshotService } from './TerminalSnapshotService';
 import { ensureShellConfig, shellHistoryPath } from './ptyShellConfig';
-import { supervisorService, DispatchError, DISPATCH_TIMEOUT_MS } from './SupervisorService';
+import { supervisorService, DispatchError } from './SupervisorService';
 import { createSessionOps, createStartIntents, SupersededStartError } from './sessionOps';
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
@@ -370,6 +370,8 @@ async function ensureTaskSession(opts: {
   /** The dispatch process's env (buildClaudeEnv). */
   env: Record<string, string>;
   wakeStopped?: boolean;
+  /** The start's deadline (sessionOps): aborts the CLI call in flight. */
+  signal: AbortSignal;
 }): Promise<string> {
   // Before any respawn or dispatch: the job reads it on each. Without it the
   // session still runs, just without its env, allow rules and dashctl.
@@ -411,8 +413,9 @@ async function ensureTaskSession(opts: {
   if (opts.jobId) {
     let row;
     try {
-      row = await supervisorService.find(opts.jobId);
+      row = await supervisorService.find(opts.jobId, { signal: opts.signal });
     } catch (err) {
+      opts.signal.throwIfAborted();
       console.warn(
         `[ptyManager] supervisor listing failed; assuming job ${opts.jobId} is live`,
         err,
@@ -421,7 +424,12 @@ async function ensureTaskSession(opts: {
     }
     if (row && samePath(row.cwd, opts.cwd)) {
       if (opts.wakeStopped && (row.pid === undefined || row.state === 'stopped')) {
-        await supervisorService.respawn(opts.jobId);
+        await supervisorService.respawn(opts.jobId, { signal: opts.signal });
+        if (unwanted(opts.signal)) {
+          // Nothing will attach to it: back to sleep, as it was.
+          await supervisorService.stop(opts.jobId).catch(() => {});
+          throw unwantedError(opts.id, opts.signal);
+        }
         TelemetryService.capture('session_woken');
       }
       return opts.jobId;
@@ -430,8 +438,9 @@ async function ensureTaskSession(opts: {
       // Job still bound to the old cwd — the supervisor would refuse a resume
       // ("working directory no longer exists") and queue the prompt. Drop it.
       resumeSessionId = row.sessionId ?? resumeSessionId;
-      await supervisorService.stop(opts.jobId).catch(() => {});
-      await supervisorService.remove(opts.jobId).catch(() => {});
+      await supervisorService.stop(opts.jobId, { signal: opts.signal }).catch(() => {});
+      await supervisorService.remove(opts.jobId, { signal: opts.signal }).catch(() => {});
+      opts.signal.throwIfAborted();
     }
   }
   // After a restart that found no transcript to resume, start fresh: the
@@ -449,21 +458,24 @@ async function ensureTaskSession(opts: {
   const effort = opts.effort ?? getDefaultEffort();
   let dispatched;
   try {
-    dispatched = await supervisorService.dispatch({
-      cwd: opts.cwd,
-      name: opts.name,
-      permissionMode: opts.permissionMode,
-      model: opts.model,
-      prompt,
-      resumeSessionId,
-      settingsPath,
-      extraArgs: opts.extraArgs,
-      addDirs: opts.addDirs,
-      effort,
-      appendSystemPrompt: opts.appendSystemPrompt,
-      agent: opts.agent,
-      env: opts.env,
-    });
+    dispatched = await supervisorService.dispatch(
+      {
+        cwd: opts.cwd,
+        name: opts.name,
+        permissionMode: opts.permissionMode,
+        model: opts.model,
+        prompt,
+        resumeSessionId,
+        settingsPath,
+        extraArgs: opts.extraArgs,
+        addDirs: opts.addDirs,
+        effort,
+        appendSystemPrompt: opts.appendSystemPrompt,
+        agent: opts.agent,
+        env: opts.env,
+      },
+      { signal: opts.signal },
+    );
   } catch (err) {
     // Extra arguments Dash refuses: nothing was dispatched, so the first
     // prompt waits for the start that follows the fix.
@@ -493,6 +505,13 @@ async function ensureTaskSession(opts: {
     throw new UntrustedWorkspaceError(err.message, root!);
   }
   const { jobId, sessionId } = dispatched;
+  if (unwanted(opts.signal)) {
+    // Landed after the start's deadline or the quit: whatever ran since did
+    // not see this job, so it is never recorded. Undo it.
+    await supervisorService.stop(jobId).catch(() => {});
+    await supervisorService.remove(jobId).catch(() => {});
+    throw unwantedError(opts.id, opts.signal);
+  }
   const extra = validateExtraArgs(opts.extraArgs);
   TelemetryService.capture('session_started', {
     resumed: Boolean(resumeSessionId),
@@ -627,7 +646,28 @@ function projectAppendSystemPrompt(projectId: string): string | undefined {
 }
 
 /** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
-const sessionOps = createSessionOps<TaskSessionStart>({ waitCapMs: DISPATCH_TIMEOUT_MS });
+/**
+ * How long a session start may take, its CLI calls together. Covers a healthy
+ * start's longest path: a moved job's find, stop and rm, then a dispatch
+ * (15 + 15 + 15 + 60 s). A stop or delete waits at most this long for one.
+ */
+const START_DEADLINE_MS = 120_000;
+
+const sessionOps = createSessionOps<TaskSessionStart>({ startDeadlineMs: START_DEADLINE_MS });
+
+/** Set by killAll: a start still in flight then must not leave a job behind. */
+let quitting = false;
+
+/** Whether a start's CLI result arrived too late to keep (its deadline, the quit). */
+function unwanted(signal: AbortSignal): boolean {
+  return signal.aborted || quitting;
+}
+
+function unwantedError(taskId: string, signal: AbortSignal): Error {
+  return signal.aborted && signal.reason instanceof Error
+    ? signal.reason
+    : new SupersededStartError(taskId);
+}
 
 /** Per PTY id, the start still wanted: a kill (killPty) supersedes one in flight. */
 const startIntents = createStartIntents();
@@ -642,12 +682,13 @@ function ensureTaskSessionFor(
   taskId: string,
   opts: { isDark?: boolean; wakeStopped?: boolean },
 ): Promise<TaskSessionStart> {
-  return sessionOps.start(taskId, () => startTaskSessionNow(taskId, opts));
+  return sessionOps.start(taskId, (signal) => startTaskSessionNow(taskId, opts, signal));
 }
 
 async function startTaskSessionNow(
   taskId: string,
   opts: { isDark?: boolean; wakeStopped?: boolean },
+  signal: AbortSignal,
 ): Promise<TaskSessionStart> {
   // Hard floor: never start a task session on a missing or too-old CLI.
   await requireSupportedClaude();
@@ -689,8 +730,9 @@ async function startTaskSessionNow(
       denyInsteadOfPrompting: task.denyInsteadOfPrompting,
       env,
       wakeStopped: opts.wakeStopped,
+      signal,
     });
-    if (jobId !== task.jobId && !wasShelved) await reapIfUnwanted(taskId, jobId);
+    if (!wasShelved) await reapIfClosed(taskId, jobId);
     return { jobId, cwd: task.path, env, claudePath };
   } catch (err) {
     // No session started: drop the entry made above, or the task shows an
@@ -702,16 +744,24 @@ async function startTaskSessionNow(
 }
 
 /**
- * After a dispatch: a task deleted or shelved while it ran, by a delete or
- * archive that stopped waiting for it (sessionOps' cap, a quit), must not
- * keep the job it made. Stop and forget it, and refuse the start.
+ * After every start, new job or woken one: a task deleted or shelved while it
+ * ran must not keep a running session. A delete or archive through Dash waits
+ * for the start and stops the job itself (sessionOps); this catches the paths
+ * that don't wait: a project archive stops only the tasks that have a job, so
+ * a task whose first start is in flight is shelved under it. A quit is not
+ * one of these: killAll marks the start unwanted, and the dispatch undoes its
+ * own job if it lands before Dash exits. A deleted task's job is forgotten; a shelved one's is only stopped,
+ * so restoring the task resumes it. The start is refused.
  */
-async function reapIfUnwanted(taskId: string, jobId: string): Promise<void> {
+async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
   const task = DatabaseService.getTask(taskId);
   if (task && !DatabaseService.isTaskShelved(task)) return;
   await supervisorService.stop(jobId).catch(() => {});
-  await supervisorService.remove(jobId).catch(() => {});
-  if (task) DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+  if (task) {
+    DatabaseService.markTaskSessionStopped(taskId);
+  } else {
+    await supervisorService.remove(jobId).catch(() => {});
+  }
   throw new SupersededStartError(taskId);
 }
 
@@ -966,8 +1016,9 @@ export function restartTaskSession(taskId: string, opts: { fresh?: boolean } = {
 
 async function restartTaskSessionNow(
   taskId: string,
-  opts: { reattach?: boolean; fresh?: boolean } = {},
+  opts: { reattach?: boolean; fresh?: boolean; signal?: AbortSignal } = {},
 ): Promise<void> {
+  const call = { signal: opts.signal };
   // The next session reports its own inbox and mode at SessionStart.
   dropTaskInbox(taskId);
   activityMonitor.clearPermissionMode(taskId);
@@ -985,7 +1036,7 @@ async function restartTaskSessionNow(
   }
   let sessionId = task.sessionId;
   try {
-    sessionId = (await supervisorService.find(task.jobId))?.sessionId ?? sessionId;
+    sessionId = (await supervisorService.find(task.jobId, call))?.sessionId ?? sessionId;
   } catch {
     // Listing unavailable — the recorded id is the best we have.
   }
@@ -1000,8 +1051,9 @@ async function restartTaskSessionNow(
   }
   // A new conversation: the old one's context and cost no longer apply.
   if (opts.fresh) contextUsageService.unregister(taskId);
-  await supervisorService.stop(task.jobId).catch(() => {});
-  await supervisorService.remove(task.jobId).catch(() => {});
+  await supervisorService.stop(task.jobId, call).catch(() => {});
+  await supervisorService.remove(task.jobId, call).catch(() => {});
+  opts.signal?.throwIfAborted();
   DatabaseService.setTaskSession(taskId, { jobId: null, sessionId });
   TelemetryService.capture('session_restarted');
 }
@@ -1017,10 +1069,10 @@ export async function restartAndStartTaskSession(
   opts: { fresh?: boolean; prompt?: string } = {},
 ): Promise<{ jobId: string } | { needsTrust: string }> {
   try {
-    const { jobId } = await sessionOps.queueStart(taskId, async () => {
-      await restartTaskSessionNow(taskId, { reattach: true, fresh: opts.fresh });
+    const { jobId } = await sessionOps.queueStart(taskId, async (signal) => {
+      await restartTaskSessionNow(taskId, { reattach: true, fresh: opts.fresh, signal });
       if (opts.prompt) setInitialPrompt(taskId, opts.prompt);
-      return startTaskSessionNow(taskId, {});
+      return startTaskSessionNow(taskId, {}, signal);
     });
     return { jobId };
   } catch (err) {
@@ -1366,6 +1418,8 @@ export function killPtyAwait(id: string): Promise<void> {
  * one gets a `claude stop` first (best effort, bounded by the quit safety net).
  */
 export async function killAll(): Promise<void> {
+  // A start still dispatching undoes its job if it lands before Dash exits.
+  quitting = true;
   const pending: Promise<void>[] = [];
   for (const [id, record] of ptys) {
     persistAndDisposeMirror(id, record);
@@ -1570,6 +1624,7 @@ export function __testReset(): void {
   freshStarts.clear();
   pendingInitialPrompts.clear();
   sessionOps.reset();
+  quitting = false;
   lastIsDark = true;
 }
 

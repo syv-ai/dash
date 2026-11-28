@@ -23,7 +23,6 @@ const sup = vi.hoisted(() => {
   };
 });
 vi.mock('../SupervisorService', () => ({
-  DISPATCH_TIMEOUT_MS: 60_000,
   DispatchError: sup.DispatchError,
   supervisorService: {
     find: sup.find,
@@ -149,6 +148,9 @@ function seed(over: Partial<Task> = {}): Task {
   return t;
 }
 
+/** The job ids a supervisor verb was called with (its CLI-call options aside). */
+const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
+
 beforeEach(() => {
   __testReset();
   tasks.clear();
@@ -168,7 +170,7 @@ describe('startTaskSession', () => {
     seed();
     const result = await startTaskSession('t1');
     expect(result).toEqual({ jobId: 'job-new' });
-    expect(sup.dispatch).toHaveBeenCalledWith(
+    expect(sup.dispatch.mock.calls.map((c) => c[0])).toContainEqual(
       expect.objectContaining({
         cwd: '/wt/fix-login',
         name: 'Fix login',
@@ -188,13 +190,13 @@ describe('startTaskSession', () => {
     defaultEffort.value = 'high';
     seed({ effort: 'ultracode', addDirs: ['/lib'], extraArgs: '--chrome' });
     await startTaskSession('t1');
-    expect(sup.dispatch).toHaveBeenLastCalledWith(
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ effort: 'ultracode', addDirs: ['/lib'], extraArgs: '--chrome' }),
     );
     __testReset();
     seed({ effort: null });
     await startTaskSession('t1');
-    expect(sup.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ effort: 'high' }));
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(expect.objectContaining({ effort: 'high' }));
   });
 
   it('reuses a live job without dispatching', async () => {
@@ -213,7 +215,7 @@ describe('startTaskSession', () => {
       state: 'stopped',
     });
     expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
-    expect(sup.respawn).toHaveBeenCalledWith('job-live');
+    expect(jobsOf(sup.respawn)).toContain('job-live');
     expect(sup.dispatch).not.toHaveBeenCalled();
     sup.respawn.mockClear();
     sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', pid: 7, state: 'working' });
@@ -237,7 +239,7 @@ describe('startTaskSession', () => {
 
     // The next dispatch (after the trust prompt) still carries the prompt.
     await startTaskSession('t1');
-    expect(sup.dispatch).toHaveBeenLastCalledWith(
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ prompt: 'do the thing' }),
     );
   });
@@ -343,7 +345,7 @@ describe('startTaskSession', () => {
       expect(settingsWrites).toHaveLength(1);
     });
     await startTaskSession('t1');
-    expect(sup.respawn).toHaveBeenCalledWith('job-live');
+    expect(jobsOf(sup.respawn)).toContain('job-live');
     // The task id even without access: its hooks post as it (folderSharing).
     expect(settingsWrites[0]![1]).toEqual({ env: { WEB_PORT: '3001', DASH_TASK_ID: 't1' } });
   });

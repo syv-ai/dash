@@ -24,10 +24,10 @@ const sup = vi.hoisted(() => {
     })),
     stop: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
+    respawn: vi.fn(async () => {}),
   };
 });
 vi.mock('../SupervisorService', () => ({
-  DISPATCH_TIMEOUT_MS: 60_000,
   DispatchError: sup.DispatchError,
   supervisorService: sup,
 }));
@@ -129,6 +129,7 @@ import {
   releasePageClients,
   outlivesPage,
   __testReset,
+  killAll,
   __setPtyModuleForTest,
   setSessionAccess,
 } from '../ptyManager';
@@ -142,13 +143,16 @@ function procs(): FakeProc[] {
   return spawned as FakeProc[];
 }
 
+/** The job ids a supervisor verb was called with (its CLI-call options aside). */
+const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) => c[0]);
+
 beforeEach(() => {
   vi.useFakeTimers();
   __testReset();
   activityMonitor.unregister('t1');
   tasks.clear();
   sessions.length = 0;
-  for (const fn of [sup.find, sup.dispatch, sup.stop, sup.remove]) fn.mockClear();
+  for (const fn of [sup.find, sup.dispatch, sup.stop, sup.remove, sup.respawn]) fn.mockClear();
   stoppedRows.length = 0;
   spawned.length = 0;
   ptySpawn.mockReset();
@@ -216,7 +220,7 @@ describe('stopping or restarting the session under an open pane', () => {
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     await restartTaskSession('t1');
     expect(exitSends(owner)).toHaveLength(1);
-    expect(sup.stop).toHaveBeenCalledWith('job-1');
+    expect(jobsOf(sup.stop)).toContain('job-1');
     expect(hasPty('t1')).toBe(false);
   });
 
@@ -249,7 +253,7 @@ describe('stopping or restarting the session under an open pane', () => {
     stopped();
     expect(await restarted).toEqual({ jobId: 'job-new' });
     await reattach;
-    expect(sup.stop).toHaveBeenCalledWith('job-1');
+    expect(jobsOf(sup.stop)).toContain('job-1');
     expect(sup.dispatch).toHaveBeenCalledTimes(1);
     expect(ptySpawn.mock.calls.at(-1)![1]).toEqual(['attach', 'job-new']);
   });
@@ -259,7 +263,7 @@ describe('stopping or restarting the session under an open pane', () => {
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
     // s1 never took a turn: no transcript under the test's paths.
     await restartAndStartTaskSession('t1');
-    expect(sup.dispatch).toHaveBeenLastCalledWith(
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: null }),
     );
     latestSession.value = null;
@@ -269,14 +273,14 @@ describe('stopping or restarting the session under an open pane', () => {
     latestSession.value = 'newest-in-folder';
     Object.assign(tasks.get('t1')!, { jobId: null, sessionId: null });
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
-    expect(sup.dispatch).toHaveBeenLastCalledWith(
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: 'newest-in-folder' }),
     );
     __testReset();
     folder.shared = true;
     Object.assign(tasks.get('t1')!, { jobId: null, sessionId: null });
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
-    expect(sup.dispatch).toHaveBeenLastCalledWith(
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: null }),
     );
     folder.shared = false;
@@ -289,12 +293,12 @@ describe('stopping or restarting the session under an open pane', () => {
     fs.writeFileSync(transcript.path, '{}\n');
     try {
       await restartAndStartTaskSession('t1');
-      expect(sup.dispatch).toHaveBeenLastCalledWith(
+      expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
         expect.objectContaining({ resumeSessionId: 's1', prompt: undefined }),
       );
       tasks.get('t1')!.sessionId = 's1';
       await restartAndStartTaskSession('t1', { fresh: true, prompt: 'Resume: read your state.' });
-      expect(sup.dispatch).toHaveBeenLastCalledWith(
+      expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
         expect.objectContaining({ resumeSessionId: null, prompt: 'Resume: read your state.' }),
       );
     } finally {
@@ -307,7 +311,7 @@ describe('stopping or restarting the session under an open pane', () => {
     latestSession.value = 'someone-elses';
     tasks.get('t1')!.jobId = null;
     await restartAndStartTaskSession('t1', { fresh: true });
-    expect(sup.dispatch).toHaveBeenLastCalledWith(
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
       expect.objectContaining({ resumeSessionId: null }),
     );
     latestSession.value = null;
@@ -346,8 +350,8 @@ describe('a session lifecycle op during a session start', () => {
     const removed = removeTaskSession('t1');
     dispatched('job-a');
     await Promise.all([start, removed]);
-    expect(sup.stop).toHaveBeenCalledWith('job-a');
-    expect(sup.remove).toHaveBeenCalledWith('job-a');
+    expect(jobsOf(sup.stop)).toContain('job-a');
+    expect(jobsOf(sup.remove)).toContain('job-a');
   });
 
   it('archive during a start leaves no running job', async () => {
@@ -357,7 +361,7 @@ describe('a session lifecycle op during a session start', () => {
     const stopped = stopTaskSession('t1', 'task_archived');
     dispatched('job-a');
     await Promise.all([start, stopped]);
-    expect(sup.stop).toHaveBeenCalledWith('job-a');
+    expect(jobsOf(sup.stop)).toContain('job-a');
     expect(stoppedRows).toEqual(['t1']);
   });
 
@@ -368,24 +372,66 @@ describe('a session lifecycle op during a session start', () => {
     const removed = removeTaskSession('t1');
     dispatched('job-a');
     await Promise.allSettled([start, removed]);
-    expect(sup.remove).toHaveBeenCalledWith('job-a');
+    expect(jobsOf(sup.remove)).toContain('job-a');
     expect(hasPty('t1')).toBe(false);
   });
 
-  it('a delete that stopped waiting reaps the job once the dispatch lands', async () => {
+  it('sleep during a start stops the job it dispatched', async () => {
+    const dispatched = holdDispatch();
+    const start = startTaskSession('t1');
+    await flush();
+    const slept = stopTaskSession('t1', 'manual');
+    dispatched('job-a');
+    await Promise.all([start, slept]);
+    expect(jobsOf(sup.stop)).toEqual(['job-a']);
+    expect(stoppedRows).toEqual(['t1']);
+  });
+
+  it('a start past its deadline undoes the job a late dispatch made, and records nothing', async () => {
+    const dispatched = holdDispatch();
+    const start = startTaskSession('t1');
+    const late = expect(start).rejects.toThrow(/longer than 120 s/);
+    await flush();
+    const removed = removeTaskSession('t1');
+    await vi.advanceTimersByTimeAsync(120_000);
+    await late;
+    await removed;
+    expect(sup.stop).not.toHaveBeenCalled();
+    // The dispatch ignored the abort and lands anyway.
+    dispatched('job-a');
+    await flush();
+    expect(jobsOf(sup.stop)).toEqual(['job-a']);
+    expect(jobsOf(sup.remove)).toEqual(['job-a']);
+    expect(tasks.get('t1')!.jobId).toBeNull();
+  });
+
+  it('a restart past the deadline: the late job is undone, and the next start dispatches afresh', async () => {
+    const dispatched = holdDispatch();
+    const start = startTaskSession('t1');
+    const late = expect(start).rejects.toThrow(/longer than 120 s/);
+    await flush();
+    const restarted = restartTaskSession('t1');
+    await vi.advanceTimersByTimeAsync(120_000);
+    await late;
+    await restarted;
+    dispatched('job-a');
+    await flush();
+    expect(jobsOf(sup.remove)).toEqual(['job-a']);
+    expect(await startTaskSession('t1')).toEqual({ jobId: 'job-new' });
+    expect(tasks.get('t1')!.jobId).toBe('job-new');
+  });
+
+  it('a start in flight at quit undoes the job its dispatch lands with', async () => {
     const dispatched = holdDispatch();
     const start = startTaskSession('t1');
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
     await flush();
-    const removed = removeTaskSession('t1');
-    await vi.advanceTimersByTimeAsync(60_000);
-    await removed;
-    expect(sup.stop).not.toHaveBeenCalled();
-    tasks.delete('t1');
+    await killAll();
     dispatched('job-a');
     await refused;
-    expect(sup.stop).toHaveBeenCalledWith('job-a');
-    expect(sup.remove).toHaveBeenCalledWith('job-a');
+    expect(jobsOf(sup.stop)).toEqual(['job-a']);
+    expect(jobsOf(sup.remove)).toEqual(['job-a']);
+    expect(tasks.get('t1')!.jobId).toBeNull();
   });
 
   it('a restart during a start re-dispatches', async () => {
@@ -396,8 +442,8 @@ describe('a session lifecycle op during a session start', () => {
     const restarted = restartTaskSession('t1');
     dispatched('job-a');
     await Promise.allSettled([attach, restarted]);
-    expect(sup.stop).toHaveBeenCalledWith('job-a');
-    expect(sup.remove).toHaveBeenCalledWith('job-a');
+    expect(jobsOf(sup.stop)).toContain('job-a');
+    expect(jobsOf(sup.remove)).toContain('job-a');
     // The pane's restart path re-attaches once the restart resolves.
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     expect(sup.dispatch).toHaveBeenCalledTimes(2);
@@ -410,6 +456,63 @@ describe('a session lifecycle op during a session start', () => {
     killPty('session:j9');
     await refused;
     expect(ptySpawn).not.toHaveBeenCalled();
+  });
+});
+
+describe('a lifecycle op during a wake', () => {
+  /** t1's job job-1 is listed, asleep; the wake (respawn) is held. */
+  function holdWake() {
+    sup.find.mockResolvedValueOnce({ cwd: '/wt/t1', sessionId: 's1', state: 'stopped' });
+    const d = deferred();
+    sup.respawn.mockImplementationOnce(() => d.promise);
+    return d.resolve;
+  }
+
+  it('archive during a wake puts the woken job back to sleep', async () => {
+    const woken = holdWake();
+    const start = startTaskSession('t1');
+    await flush();
+    const archived = stopTaskSession('t1', 'task_archived');
+    woken();
+    await Promise.all([start, archived]);
+    expect(jobsOf(sup.respawn)).toEqual(['job-1']);
+    expect(jobsOf(sup.stop)).toEqual(['job-1']);
+    expect(stoppedRows).toEqual(['t1']);
+  });
+
+  it('delete during a wake stops and removes the woken job', async () => {
+    const woken = holdWake();
+    const start = startTaskSession('t1');
+    await flush();
+    const removed = removeTaskSession('t1');
+    woken();
+    await Promise.all([start, removed]);
+    expect(jobsOf(sup.stop)).toEqual(['job-1']);
+    expect(jobsOf(sup.remove)).toEqual(['job-1']);
+  });
+
+  it('a wake that lands past the deadline puts the job back to sleep', async () => {
+    const woken = holdWake();
+    const start = startTaskSession('t1');
+    const late = expect(start).rejects.toThrow(/longer than 120 s/);
+    await vi.advanceTimersByTimeAsync(120_000);
+    await late;
+    woken();
+    await flush();
+    expect(jobsOf(sup.stop)).toEqual(['job-1']);
+  });
+
+  it('a task shelved during a wake by a path that does not wait keeps no running session', async () => {
+    const woken = holdWake();
+    const start = startTaskSession('t1');
+    const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
+    await flush();
+    tasks.get('t1')!.archivedAt = '2026-11-28T00:00:00Z';
+    woken();
+    await refused;
+    expect(jobsOf(sup.stop)).toEqual(['job-1']);
+    expect(sup.remove).not.toHaveBeenCalled();
+    expect(stoppedRows).toEqual(['t1']);
   });
 });
 

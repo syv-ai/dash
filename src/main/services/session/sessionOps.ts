@@ -13,6 +13,14 @@ interface Op<S> {
 
 const noop = () => {};
 
+/** A start that ran past its deadline (sessionOps' `startDeadlineMs`). */
+export class StartDeadlineError extends Error {
+  constructor(ms: number) {
+    super(`The session start took longer than ${Math.round(ms / 1000)} s`);
+    this.name = 'StartDeadlineError';
+  }
+}
+
 /**
  * One serial queue of session lifecycle operations per task, so no two of
  * them interleave across their awaits (races M1–M3).
@@ -22,15 +30,19 @@ const noop = () => {};
  * - `queueStart` waits behind everything, then is a start a later `start`
  *   joins (a restart-and-start, whose pane re-attaches into it).
  * - `run` (stop, remove, restart) waits for whatever is in flight, so it reads
- *   the job id a start in flight is about to record. Its wait on a start is
- *   bounded by `waitCapMs`, the start's own timeout: a stuck start must not
- *   hold a delete forever.
+ *   the job id a start in flight is about to record.
+ * - A start has one deadline, `startDeadlineMs` from when its work begins: its
+ *   `signal` aborts then (the CLI calls it passes it to are killed) and it
+ *   rejects with StartDeadlineError. So a start always settles, and nothing
+ *   queued behind it ever needs to stop waiting: no two starts of a task run
+ *   at once, and a stop always sees the job a start recorded. Work that lands
+ *   anyway after its signal aborted must undo itself, not record anything.
  * - `isRemoving` is a tombstone: true from a remove's call until it settles,
  *   so a hook from the dying session can't bring the task back (race M4).
  *
  * `S` is what every start of a task resolves to.
  */
-export function createSessionOps<S>(opts: { waitCapMs: number }) {
+export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
   const tails = new Map<string, Op<S>>();
   /** Per task, the removes called and not yet settled. */
   const removing = new Map<string, number>();
@@ -45,20 +57,8 @@ export function createSessionOps<S>(opts: { waitCapMs: number }) {
     void result.then(done, done);
   }
 
-  function behind(prev: Op<S> | undefined, kind: SessionOpKind): Promise<void> {
-    if (!prev) return Promise.resolve();
-    if (prev.kind !== 'start' || kind === 'start') return prev.settled;
-    return new Promise((resolve) => {
-      const timer = setTimeout(resolve, opts.waitCapMs);
-      void prev.settled.then(() => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-  }
-
   function enqueue<T>(taskId: string, kind: SessionOpKind, work: () => Promise<T>) {
-    const result = behind(tails.get(taskId), kind).then(work);
+    const result = (tails.get(taskId)?.settled ?? Promise.resolve()).then(work);
     const op: Op<S> = { kind, settled: result.then(noop, noop) };
     tails.set(taskId, op);
     void op.settled.then(() => {
@@ -67,14 +67,28 @@ export function createSessionOps<S>(opts: { waitCapMs: number }) {
     return { op, result };
   }
 
-  function queueStart(taskId: string, work: () => Promise<S>): Promise<S> {
-    const { op, result } = enqueue(taskId, 'start', work);
+  /** Run a start's work under its deadline. */
+  function withDeadline(work: (signal: AbortSignal) => Promise<S>): Promise<S> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const err = new StartDeadlineError(opts.startDeadlineMs);
+        controller.abort(err);
+        reject(err);
+      }, opts.startDeadlineMs);
+    });
+    return Promise.race([work(controller.signal), deadline]).finally(() => clearTimeout(timer));
+  }
+
+  function queueStart(taskId: string, work: (signal: AbortSignal) => Promise<S>): Promise<S> {
+    const { op, result } = enqueue(taskId, 'start', () => withDeadline(work));
     op.start = result;
     return result;
   }
 
   return {
-    start(taskId: string, work: () => Promise<S>): Promise<S> {
+    start(taskId: string, work: (signal: AbortSignal) => Promise<S>): Promise<S> {
       return tails.get(taskId)?.start ?? queueStart(taskId, work);
     },
     queueStart,

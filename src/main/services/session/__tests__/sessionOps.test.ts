@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IpcError } from '@main/utils/errors';
-import { createSessionOps, createStartIntents, SupersededStartError } from '../sessionOps';
+import {
+  createSessionOps,
+  createStartIntents,
+  StartDeadlineError,
+  SupersededStartError,
+} from '../sessionOps';
 
 function deferred<T = void>() {
   let resolve!: (value: T) => void;
@@ -12,7 +17,7 @@ function deferred<T = void>() {
   return { promise, resolve, reject };
 }
 
-const CAP_MS = 1_000;
+const DEADLINE_MS = 1_000;
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -22,7 +27,7 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
 
 describe('sessionOps', () => {
   it('a start joins the start in flight', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     const d = deferred<string>();
     const work = vi.fn(() => d.promise);
     const a = ops.start('t', work);
@@ -34,7 +39,7 @@ describe('sessionOps', () => {
   });
 
   it('a stop waits for the start in flight, then runs', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     const started = deferred<string>();
     const order: string[] = [];
     void ops.start('t', async () => {
@@ -51,7 +56,7 @@ describe('sessionOps', () => {
   });
 
   it('a start after a stop is queued behind it, not joined to the start before', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     const first = deferred<string>();
     const stop = deferred();
     void ops.start('t', () => first.promise);
@@ -66,7 +71,7 @@ describe('sessionOps', () => {
   });
 
   it('queueStart runs after the start in flight, and a later start joins it', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     const first = deferred<string>();
     void ops.start('t', () => first.promise);
     const restart = vi.fn(async () => 'job-2');
@@ -81,19 +86,54 @@ describe('sessionOps', () => {
     expect(joiner).not.toHaveBeenCalled();
   });
 
-  it('a stop waits for a start at most the cap', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
-    void ops.start('t', () => new Promise<string>(() => {}));
+  it('a start past its deadline rejects and aborts its signal, and the stop behind it runs', async () => {
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
+    let signal!: AbortSignal;
+    const start = ops.start('t', (s) => {
+      signal = s;
+      return new Promise<string>(() => {});
+    });
+    const late = expect(start).rejects.toBeInstanceOf(StartDeadlineError);
     const stop = vi.fn(async () => {});
     void ops.run('t', 'stop', stop);
-    await vi.advanceTimersByTimeAsync(CAP_MS - 1);
+    await vi.advanceTimersByTimeAsync(DEADLINE_MS - 1);
     expect(stop).not.toHaveBeenCalled();
+    expect(signal.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
+    await late;
+    expect(signal.aborted).toBe(true);
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
+  it('the deadline counts from when the start begins, not from when it queued', async () => {
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
+    const stop = deferred();
+    void ops.run('t', 'stop', () => stop.promise);
+    const start = ops.start('t', async () => 'job-1');
+    await vi.advanceTimersByTimeAsync(2 * DEADLINE_MS);
+    stop.resolve();
+    expect(await start).toBe('job-1');
+  });
+
+  it('no two starts of a task run at once, however long a stop waits', async () => {
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
+    let firstDone = false;
+    void ops.start('t', () => new Promise<string>(() => {})).catch(() => (firstDone = true));
+    void ops.run('t', 'stop', async () => {});
+    await vi.advanceTimersByTimeAsync(DEADLINE_MS);
+    let ranBeside = false;
+    void ops
+      .start('t', async () => {
+        ranBeside = !firstDone;
+        return 'job-2';
+      })
+      .catch(() => {});
+    await vi.advanceTimersByTimeAsync(10 * DEADLINE_MS);
+    expect(ranBeside).toBe(false);
+  });
+
   it('a failed op does not hold up the next', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     const failed = ops.start('t', async () => {
       throw new Error('dispatch failed');
     });
@@ -105,7 +145,7 @@ describe('sessionOps', () => {
   });
 
   it("one task's ops never wait for another's", async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     void ops.start('a', () => new Promise<string>(() => {}));
     const stop = vi.fn(async () => {});
     await ops.run('b', 'stop', stop);
@@ -115,7 +155,7 @@ describe('sessionOps', () => {
 
 describe('sessionOps removal tombstone', () => {
   it('a task is removing from the remove call until it settles, the wait included', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     const started = deferred<string>();
     const removal = deferred();
     void ops.start('t', () => started.promise);
@@ -130,7 +170,7 @@ describe('sessionOps removal tombstone', () => {
   });
 
   it('a failed removal ends the tombstone too', async () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     await expect(
       ops.run('t', 'remove', async () => {
         throw new Error('rm failed');
@@ -140,7 +180,7 @@ describe('sessionOps removal tombstone', () => {
   });
 
   it('a stop is no removal', () => {
-    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const ops = createSessionOps<string>({ startDeadlineMs: DEADLINE_MS });
     void ops.run('t', 'stop', () => new Promise<void>(() => {}));
     expect(ops.isRemoving('t')).toBe(false);
   });
