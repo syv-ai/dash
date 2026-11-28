@@ -142,7 +142,7 @@ vi.mock('@main/services/session/taskSettings', () => ({
 import { TaskService, UNATTENDED_INSTRUCTION } from '../TaskService';
 import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
-import { FolderOccupiedError } from '@main/services/worktree';
+import { FolderOccupiedError } from '@main/db';
 
 const UI = { startSession: false, source: 'ui' } as const;
 

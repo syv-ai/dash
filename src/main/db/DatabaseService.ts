@@ -24,7 +24,7 @@ import type {
   PortSource,
 } from '@shared/types';
 import { isPermissionMode } from '@shared/types';
-import { FolderOccupiedError } from '@main/services/worktree/FolderOccupiedError';
+import { FolderOccupiedError } from './FolderOccupiedError';
 import { canShareFolder } from '@shared/folderSharing';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { isTaskEffort } from '@shared/effort';

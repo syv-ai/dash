@@ -9,7 +9,7 @@ vi.mock('../client', () => ({ getDb: () => db, getRawDb: () => raw, initDb: () =
 
 import { runMigrations } from '../migrate';
 import { DatabaseService } from '../DatabaseService';
-import { FolderOccupiedError } from '@main/services/worktree/FolderOccupiedError';
+import { FolderOccupiedError } from '../FolderOccupiedError';
 
 beforeEach(() => {
   raw = new Database(':memory:');

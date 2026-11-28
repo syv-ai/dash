@@ -37,7 +37,7 @@ import {
   postToInbox,
   taskMessageLog,
 } from '@main/services/session';
-import { FolderOccupiedError } from '@main/services/worktree';
+import { FolderOccupiedError } from '@main/db';
 import { GitService } from '@main/services/git';
 import { WorkspacePortsRuntime } from '@main/services/ports';
 import { portLivenessService } from '@main/services/ports';

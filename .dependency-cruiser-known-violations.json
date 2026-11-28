@@ -11481,40 +11481,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/db/__tests__/DatabaseService.tasks.test.ts",
-    "to": "src/main/services/worktree/FolderOccupiedError.ts",
-    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/db/DatabaseService.ts",
-    "to": "src/main/services/worktree/FolderOccupiedError.ts",
-    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/appIpc.ts",
     "to": "src/main/control/index.ts",
     "unresolvedTo": "../control",

@@ -1,0 +1,6 @@
+{
+  "moves": {
+    "src/main/services/worktree/FolderOccupiedError.ts": "src/main/db/FolderOccupiedError.ts"
+  },
+  "barrels": []
+}

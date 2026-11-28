@@ -37,7 +37,7 @@ import {
 import { portLivenessService } from '@main/services/ports';
 import { removeShellHistory } from '@main/services/session';
 import { taskEvents } from './taskEvents';
-import { FolderOccupiedError } from '@main/services/worktree';
+import { FolderOccupiedError } from '@main/db';
 import { removeTaskSettings } from '@main/services/session';
 import { forgetTask as forgetTaskInbox } from '@main/services/session';
 import { taskLifecycle } from './taskLifecyclePort';

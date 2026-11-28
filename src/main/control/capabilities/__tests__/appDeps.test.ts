@@ -4,7 +4,7 @@ import { resolveEditorPath } from '@main/services/editor';
 import { SummaryConflictError } from '@main/services/review';
 import { getServiceRunner, taskMessageLog } from '@main/services/session';
 import { taskNoticeBoard } from '@main/services/tasks';
-import { FolderOccupiedError } from '@main/services/worktree';
+import { FolderOccupiedError } from '@main/db';
 import { registryDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from '../appDeps';
 
 // The capabilities' tests run on fakes; these pin what appDeps hands them for real.
