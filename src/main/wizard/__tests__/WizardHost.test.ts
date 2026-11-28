@@ -70,3 +70,36 @@ describe('WizardHost project snooze', () => {
     expect(host.isProjectSnoozed('ports', 'p1')).toBe(false);
   });
 });
+
+describe('WizardHost channel', () => {
+  it('carries the ports protocol: show to the renderer, its choice back to the wizard', async () => {
+    const host = new WizardHost();
+    const sent: unknown[][] = [];
+    const window = {
+      isDestroyed: () => false,
+      webContents: { send: (...a: unknown[]) => void sent.push(a) },
+    };
+    let socket: WizardWiring['socket'] | null = null;
+    await host.spawn({
+      featureId: 'ports',
+      taskId: 't1',
+      projectId: 'p1',
+      cwd: '/tmp/x',
+      getMainWindow: () => window as never,
+      createWizard: (wiring) => {
+        socket = wiring.socket;
+        return { async start() {}, async teardown() {} };
+      },
+    });
+    const received: unknown[] = [];
+    socket!.onMessage((m) => received.push(m));
+
+    await socket!.send({ type: 'show', screen: 'restarting' });
+    const msg = { type: 'show', screen: 'restarting' };
+    expect(sent).toEqual([['wizard:show', { featureId: 'ports', taskId: 't1', msg }]]);
+
+    host.routeMessage('ports', 't1', { type: 'choice', screen: 'done', value: 'later' });
+    host.routeMessage('ports', 't2', { type: 'exit', reason: 'user' });
+    expect(received).toEqual([{ type: 'choice', screen: 'done', value: 'later' }]);
+  });
+});

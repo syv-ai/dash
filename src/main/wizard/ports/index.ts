@@ -47,7 +47,7 @@ function onboardingSpawn(
     cwd: payload.cwd,
     getMainWindow,
     createWizard: (wiring) =>
-      new PortsOnboardingWizard(payload.taskId, payload.projectId, wiring as never, {
+      new PortsOnboardingWizard(payload.taskId, payload.projectId, wiring, {
         heuristic: async () => {
           const result = detectPortsNeed(payload.cwd);
           return {
@@ -82,7 +82,7 @@ function setupSpawn(args: {
     cwd: args.cwd,
     getMainWindow: args.getMainWindow,
     createWizard: (wiring) =>
-      new PortsSetupWizard(args.taskId, args.projectId, wiring as never, {
+      new PortsSetupWizard(args.taskId, args.projectId, wiring, {
         portsEvents: portsConfigEvents,
         getPortCount: async (tid: string) => WorkspacePortsRuntime.getPortsForTask(tid).length,
         restartAllForTask: async (tid: string) => {

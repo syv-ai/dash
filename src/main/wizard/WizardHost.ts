@@ -2,15 +2,18 @@ import type { BrowserWindow } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
 import { IpcWizardChannel } from './WizardChannel';
 import { TUI_PROTOCOL_VERSION } from '../../shared/tuiProtocol';
-import type { PortsMainToTui } from '@shared/portsTuiProtocol';
+import type { PortsMainToTui, PortsTuiToMain } from '@shared/portsTuiProtocol';
 
 export interface WizardHandle {
   start(): Promise<void>;
   teardown(): Promise<void>;
 }
 
+/** The host's channel speaks the ports wizard's protocol: the only wizard, and what `wizard:show` carries. */
+type PortsChannel = IpcWizardChannel<PortsTuiToMain, PortsMainToTui>;
+
 export interface WizardWiring {
-  socket: IpcWizardChannel;
+  socket: PortsChannel;
   onTeardown(reason: string | null): void;
 }
 
@@ -39,7 +42,7 @@ type EngagementState = 'pending' | 'active' | 'suppressed';
 interface Engagement {
   state: EngagementState;
   wizard?: WizardHandle;
-  channel?: IpcWizardChannel;
+  channel?: PortsChannel;
 }
 
 /**
@@ -87,17 +90,9 @@ export class WizardHost {
     let registered = false;
     this.engagements.set(key, { state: 'pending' });
 
-    const channel = new IpcWizardChannel((msg) => {
+    const channel: PortsChannel = new IpcWizardChannel((msg) => {
       const win = opts.getMainWindow();
-      if (win) {
-        // The host is feature-generic and its channel untyped; the ports wizard
-        // is the only one, and `wizard:show` carries its protocol.
-        sendTo(win, 'wizard:show', {
-          featureId: opts.featureId,
-          taskId: opts.taskId,
-          msg: msg as PortsMainToTui,
-        });
-      }
+      if (win) sendTo(win, 'wizard:show', { featureId: opts.featureId, taskId: opts.taskId, msg });
     });
 
     try {
@@ -138,7 +133,7 @@ export class WizardHost {
   }
 
   /** Route a renderer-originated message (choice/exit) to the active wizard. */
-  routeMessage(featureId: string, taskId: string, msg: unknown): void {
+  routeMessage(featureId: string, taskId: string, msg: PortsTuiToMain): void {
     this.engagements.get(this.key(featureId, taskId))?.channel?.receive(msg);
   }
 
