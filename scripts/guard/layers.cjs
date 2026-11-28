@@ -402,6 +402,8 @@ const TYPE_DEPS = ['type-only', 'pre-compilation-only', 'type-import'];
 // its one barrel is .tsx throughout, and loads under Node.
 const FEATURE_VIEW = '^src/renderer/(?:features|app)/.+\\.tsx$';
 const INDEX_TS = '^src/renderer/.+/index\\.ts$';
+const NODE_SAFE_INDEX = '^src/renderer/(features|state)/[^/]+/index\\.ts$';
+const BROWSER_ONLY_NPM = 'node_modules/.*(monaco-editor|@xterm/)';
 
 function toDepcruiseRules() {
   const rules = [
@@ -449,6 +451,17 @@ function toDepcruiseRules() {
         "An index.ts reaches no component of a feature, directly or through what it imports: put components in the module's views.ts.",
       from: { path: INDEX_TS, pathNot: '^src/renderer/ui/' },
       to: { path: FEATURE_VIEW, reachable: true },
+    },
+    // Nor Monaco or xterm, which need a browser: a .ts file that imports
+    // either is as unsafe under Node as a view. Their declarations (.d.ts,
+    // what an `import type` resolves to) load nothing.
+    {
+      name: 'index-is-node-safe',
+      severity: 'error',
+      comment:
+        "A feature's or a store's index.ts reaches no Monaco or xterm module: export what holds one from the module's browser.ts.",
+      from: { path: NODE_SAFE_INDEX },
+      to: { path: BROWSER_ONLY_NPM, pathNot: '\\.d\\.ts$', reachable: true },
     },
     // The other two surfaces of a feature: views.ts is its components and
     // nothing else, so a helper is never reached through a barrel of views;
