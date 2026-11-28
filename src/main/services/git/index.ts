@@ -3,7 +3,11 @@ export { buildSourceCommand } from './cloneMethods';
 export { startWatching, stopAll, stopWatching } from './FileWatcherService';
 export { LOCAL_CONFIG_EXCLUDE_ENTRY, WORKTREES_EXCLUDE_ENTRY } from './gitExclude';
 export { hasGit, mainCheckout, withinGitRepo } from './gitPresence';
-export { startGitPresenceWatches, stopGitPresenceWatches } from './gitPresenceWatch';
+export {
+  startGitPresenceWatches,
+  stopGitPresenceWatches,
+  syncGitPresenceWatches,
+} from './gitPresenceWatch';
 export { GitService } from './GitService';
 export type { GitDetection } from './GitService';
 export {

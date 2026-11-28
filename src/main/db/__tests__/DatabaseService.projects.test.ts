@@ -14,18 +14,15 @@ const { calls, memory, presence } = vi.hoisted(() => {
     calls,
     memory: vi.fn((projects: { id: string }[]) => {
       calls.push(`memory:${ids(projects)}`);
-      return Promise.resolve();
     }),
     presence: vi.fn((projects: { id: string }[]) => {
       calls.push(`presence:${ids(projects)}`);
     }),
   };
 });
-vi.mock('@main/services/memory/MemoryWatcher', () => ({ syncMemoryWatches: memory }));
-vi.mock('@main/services/git/gitPresenceWatch', () => ({ syncGitPresenceWatches: presence }));
-
 import { runMigrations } from '../migrate';
 import { DatabaseService } from '../DatabaseService';
+import { setProjectWatchPort } from '../projectWatches';
 
 beforeEach(() => {
   raw = new Database(':memory:');
@@ -34,6 +31,7 @@ beforeEach(() => {
   calls.length = 0;
   memory.mockClear();
   presence.mockClear();
+  setProjectWatchPort({ syncMemoryWatches: memory, syncGitPresenceWatches: presence });
 });
 
 describe('DatabaseService keeps the project watches in step with the projects', () => {
@@ -83,5 +81,16 @@ describe('DatabaseService keeps the project watches in step with the projects', 
     DatabaseService.archiveTask(t.id);
     DatabaseService.deleteTask(t.id);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('before main.ts wires the watches', () => {
+  it('the default port does nothing, as the real watches do before they start', async () => {
+    vi.resetModules();
+    const { projectWatches } = await import('../projectWatches');
+    expect(() => {
+      projectWatches().syncMemoryWatches([]);
+      projectWatches().syncGitPresenceWatches([]);
+    }).not.toThrow();
   });
 });

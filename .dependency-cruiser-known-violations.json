@@ -11637,40 +11637,6 @@
   {
     "type": "dependency",
     "from": "src/main/db/DatabaseService.ts",
-    "to": "src/main/services/git/gitPresenceWatch.ts",
-    "unresolvedTo": "@main/services/git/gitPresenceWatch",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/db/DatabaseService.ts",
-    "to": "src/main/services/memory/MemoryWatcher.ts",
-    "unresolvedTo": "@main/services/memory/MemoryWatcher",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/db/DatabaseService.ts",
     "to": "src/main/services/worktree/FolderOccupiedError.ts",
     "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
     "dependencyTypes": [
