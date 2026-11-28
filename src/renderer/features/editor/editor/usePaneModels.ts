@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import type { EditorView } from '../types';
 import type { LoadState } from './useFileLoad';
-import { absolutePath } from './fileRef';
+import { absolutePath } from '@renderer/features/files';
 import { acquireSnapshot, acquireWorking, release } from '../models';
 
 type Model = monacoEditor.ITextModel;

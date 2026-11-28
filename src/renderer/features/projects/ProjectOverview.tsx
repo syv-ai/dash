@@ -12,13 +12,12 @@ import {
   ArchiveRestore,
 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
-import type { TaskFromPr } from '@renderer/features/tasks/TaskModal';
+import type { TaskFromPr } from '@renderer/features/tasks/views';
 import { useProjectPrList, usePrReviews } from '@renderer/features/review';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';
-import { LinkedItemLinks } from '@renderer/features/tasks/header/LinkedItemLinks';
-import { TaskActions } from '@renderer/features/tasks/TaskActions';
+import { LinkedItemLinks, MainRepoBadge, TaskActions } from '@renderer/features/tasks/views';
 import { ago } from '@shared/time';
 import {
   ViewPanel,
@@ -31,8 +30,7 @@ import {
 } from '@renderer/ui';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
-import { MainRepoBadge } from '@renderer/features/tasks/MainRepoBadge';
-import { openInIde } from './openInIde';
+import { openInIde } from '@renderer/features/ide';
 
 interface ProjectOverviewProps {
   project: Project;

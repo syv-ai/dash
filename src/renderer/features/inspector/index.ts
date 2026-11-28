@@ -1,0 +1,10 @@
+export {
+  SIDEBAR_GUTTER_PX,
+  handOffWidth,
+  loadInspectorWidths,
+  narrowFromList,
+  planExpand,
+  saveInspectorWidth,
+  widthOnExpandedToggle,
+  widthOnShow,
+} from './inspectorWidths';

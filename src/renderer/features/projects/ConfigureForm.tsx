@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { type ConfigureValues } from './configureValues';
-import { PermissionModePicker } from '@renderer/features/tasks/PermissionModePicker';
+import { PermissionModePicker } from '@renderer/features/tasks/views';
 import {
   Expandable,
   Field,

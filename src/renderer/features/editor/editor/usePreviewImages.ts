@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PreviewImage } from '@shared/types';
-import { useTreeVersion } from '@renderer/features/files';
-import { isOutsideWorktree } from './fileRef';
+import { useTreeVersion, isOutsideWorktree } from '@renderer/features/files';
 import { previewImageSources, type PreviewKind } from './previewDocument';
 import { resolveImageSrc, type ImageShown } from './previewImages';
 

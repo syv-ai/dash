@@ -1,6 +1,19 @@
 import { useSettings } from '@renderer/state/settings';
 import { useProjects } from '@renderer/state/projects';
-import { resolveIdeId } from './IdeIcon';
+
+/**
+ * The IDE "Open in IDE" will launch: an explicit preference wins; `auto`
+ * opens the first detected IDE (main's detection order), so show that one;
+ * `custom` or nothing detected has no known mark.
+ */
+export function resolveIdeId(
+  preferred: string,
+  available: ReadonlyArray<{ id: string }>,
+): string | null {
+  if (preferred === 'custom') return null;
+  if (preferred && preferred !== 'auto') return preferred;
+  return available[0]?.id ?? null;
+}
 
 /**
  * The IDE "Open in IDE" will launch, for labelling it: its id (for IdeIcon) and

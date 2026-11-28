@@ -17,7 +17,7 @@ import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { FilesTopRow, FileTree } from '@renderer/features/files/views';
 import { buildTree, type TreeSection } from '@renderer/features/files';
-import { copyText, revealLabel } from '@renderer/features/editor/fileActions';
+import { copyText, revealLabel, toast, confirm } from '@renderer/platform';
 import {
   useProjectMemory,
   MEMORY_ISSUE_LABELS,
@@ -54,7 +54,6 @@ import {
 } from '@renderer/ui';
 import { tildePath } from '@renderer/lib';
 import { useSectionOpen } from '@renderer/state/ui';
-import { toast, confirm } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/views';
 
 /**

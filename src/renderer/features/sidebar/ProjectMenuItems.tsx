@@ -1,9 +1,9 @@
 import { Archive, Brain, FolderOpen, GitGraph, Link2, Plus, Settings, Trash2 } from 'lucide-react';
 import type { Project } from '@shared/types';
-import { IdeIcon } from '@renderer/features/projects/views';
+import { IdeIcon } from '@renderer/features/ide/views';
 import type { MenuParts } from '@renderer/features/tasks/views';
-import { copyText, revealLabel } from '@renderer/features/editor';
-import { usePreferredIde, openInIde } from '@renderer/features/projects';
+import { copyText, revealLabel } from '@renderer/platform';
+import { usePreferredIde, openInIde } from '@renderer/features/ide';
 
 export interface ProjectMenuHandlers {
   project: Project;

@@ -11,7 +11,7 @@ import {
   quietAtRest,
 } from '@renderer/ui';
 import type { AgentState } from '@renderer/ui';
-import { openInIde } from '@renderer/features/projects';
+import { openInIde } from '@renderer/features/ide';
 import { useSettings } from '@renderer/state/settings';
 import {
   LAUNCHED_AT,

@@ -30,7 +30,7 @@ import {
   useFittedDensity,
 } from '@renderer/ui';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
-import { useLimitsPending } from '@renderer/features/inspector/useLimitsPending';
+import { useLimitsPending } from './useLimitsPending';
 
 interface UsageSectionProps {
   /** The task session's context window use; absent until its first reply. */

@@ -14,7 +14,7 @@ import {
 import { cn, formatBinding } from '@renderer/lib';
 import { useSettings } from '@renderer/state/settings';
 import { dirtyVersion, isDirty, subscribeDirty, workingUri } from './models';
-import { absolutePath } from './editor/fileRef';
+import { absolutePath } from '@renderer/features/files';
 import { tabsInScope } from './tabs/editorLayout';
 
 interface Props {

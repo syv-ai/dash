@@ -4,7 +4,6 @@ export { useEditors } from './editorsStore';
 export type { DiffFileTarget } from './editorsStore';
 export { useEditorTabs } from './editorTabsStore';
 export type { TextRange } from './editorTabsStore';
-export { copyText, revealLabel } from './fileActions';
 export { editorModule } from './module';
 export { openFileAt } from './openFileAt';
 export { openFileLink } from './openFileLink';

@@ -39,22 +39,17 @@ const files = (dir, names) => names.map((n) => dir + n);
 
 // ── Renderer features (map §2.2, §2.3). Same tier rule as the services.
 const FEATURE_TIERS = [
-  [
-    'terminal',
-    'files',
-    'memory',
-    'usage',
-    'systemHealth',
-    'claudeUpdate',
-    'control',
-    'ports',
-    'agent',
-  ],
+  // "Open in IDE": what any feature that names a folder or a file offers.
+  ['ide'],
+  ['terminal', 'files', 'memory', 'usage', 'claudeUpdate', 'control', 'ports'],
+  // Each shows what a leaf holds: the agent's files and memory, health beside usage.
+  ['agent', 'systemHealth'],
   ['editor'],
   ['comments'],
   ['git'],
   ['review'],
-  ['tasks', 'projects'],
+  ['tasks'],
+  ['projects'],
   ['inspector', 'sidebar', 'notifications', 'settings'],
 ];
 
@@ -245,7 +240,7 @@ const LAYERS = [
       idx('r-lib'),
       'shared',
     ],
-    hint: 'A feature imports the index of a feature to its left (terminal … settings), state, ui, platform and lib indexes, and shared; a call the other way is a callback on the lower feature’s interface.',
+    hint: 'A feature imports the index of a feature to its left (terminal … settings, in FEATURE_TIERS order), state, ui, platform and lib indexes, and shared; a call the other way is a callback on the lower feature’s interface.',
   })),
   {
     name: 'r-app',

@@ -37,3 +37,5 @@ export type { NotificationSound } from './sounds';
 export { track } from './telemetry';
 export { useMinuteClock } from './useMinuteClock';
 export { useSettledTrack } from './useSettledTrack';
+export { copyText, revealLabel } from './fileActions';
+export { useStartupWindow } from './useStartupWindow';

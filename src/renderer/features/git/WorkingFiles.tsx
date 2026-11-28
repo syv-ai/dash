@@ -23,7 +23,7 @@ import {
   type ItemRow,
 } from '@renderer/features/files';
 import type { OpenOptions, EditorView } from '@renderer/features/editor';
-import type { FilesScope } from '@renderer/features/inspector/filesScope';
+import type { FilesScope } from './filesScope';
 import { CommitRunView } from './CommitRunView';
 import { DiscardFolderConfirm } from './DiscardFolderConfirm';
 import { isOutOfSync, SyncText, SyncTextLeast, type SyncLinks } from './SyncStatus';

@@ -21,8 +21,12 @@ import {
   type OpenOptions,
 } from './tabs/editorLayout';
 import { isDirty, workingUri } from './models';
-import { absolutePath, isOutsideWorktree } from './editor/fileRef';
-import { commentBadge, type FileBadges } from '@renderer/features/files';
+import {
+  absolutePath,
+  isOutsideWorktree,
+  commentBadge,
+  type FileBadges,
+} from '@renderer/features/files';
 import { toast } from '@renderer/platform';
 
 const NO_COMMENTS: Record<string, DiffComment[]> = {};

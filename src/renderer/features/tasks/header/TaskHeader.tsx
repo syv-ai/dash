@@ -5,7 +5,7 @@ import { branchUrl } from '@shared/urls';
 import { useGit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
-import { usePreferredIde } from '@renderer/features/projects/usePreferredIde';
+import { usePreferredIde } from '@renderer/features/ide';
 import {
   Badge,
   IconButton,
@@ -19,7 +19,7 @@ import {
   DropdownMenuTrigger,
   useFittedDensity,
 } from '@renderer/ui';
-import { IdeIcon } from '@renderer/features/projects/IdeIcon';
+import { IdeIcon } from '@renderer/features/ide/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../TaskMenuItems';

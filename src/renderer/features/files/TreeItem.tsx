@@ -30,11 +30,10 @@ import {
   TreeRow,
   type TreeRowContext,
 } from '@renderer/ui';
-import { IdeIcon } from '@renderer/features/projects/IdeIcon';
-import { usePreferredIde } from '@renderer/features/projects/usePreferredIde';
-import { openInIde } from '@renderer/features/projects/openInIde';
-import { absolutePath } from '@renderer/features/editor/editor/fileRef';
-import { copyText, revealLabel } from '@renderer/features/editor/fileActions';
+import { IdeIcon } from '@renderer/features/ide/views';
+import { openInIde, usePreferredIde } from '@renderer/features/ide';
+import { absolutePath } from './fileRef';
+import { copyText, revealLabel } from '@renderer/platform';
 import type { OpenOptions } from '@renderer/features/editor/tabs/editorLayout';
 import type { DiffCommentKind, FileChangeStatus } from '@shared/types';
 import {

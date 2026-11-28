@@ -39,7 +39,7 @@ import { getProjectActivity, projectActivityDot } from './projectActivity';
 import { agentState, listedActivity } from './taskStates';
 import { useShallow } from 'zustand/react/shallow';
 import { newMemoriesLabel, showProjectMemory } from '@renderer/features/memory';
-import { openInIde } from '@renderer/features/projects';
+import { openInIde } from '@renderer/features/ide';
 import { useSettings } from '@renderer/state/settings';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';

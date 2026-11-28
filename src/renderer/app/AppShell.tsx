@@ -22,7 +22,7 @@ import {
 } from '@renderer/features/terminal/views';
 import { LeftSidebar, LEFT_SIDEBAR_MIN_PX, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
-import { openInIde } from '@renderer/features/projects';
+import { openInIde } from '@renderer/features/ide';
 import { useIsDark } from '@renderer/features/settings';
 import {
   handOffWidth,
@@ -33,7 +33,7 @@ import {
   SIDEBAR_GUTTER_PX,
   widthOnExpandedToggle,
   widthOnShow,
-} from './inspectorWidths';
+} from '@renderer/features/inspector';
 import { headerModelName } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
 import { usePlannedMotion } from './usePlannedMotion';

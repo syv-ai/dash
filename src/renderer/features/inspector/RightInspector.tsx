@@ -13,7 +13,16 @@ import {
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { Info, X } from 'lucide-react';
 import { WorkingFiles, type RepoView, CommitBar } from '@renderer/features/git/views';
-import { useCommitRun, viewOfSection, useUnpushedCommits, useGit } from '@renderer/features/git';
+import {
+  useCommitRun,
+  viewOfSection,
+  useUnpushedCommits,
+  useGit,
+  defaultFilesScope,
+  loadFilesScope,
+  saveFilesScope,
+  type FilesScope,
+} from '@renderer/features/git';
 import { ShellDrawerWrapper, expandShellDrawer } from '@renderer/features/terminal/views';
 import { PortsDrawerWrapper } from '@renderer/features/ports/views';
 import { UsageSection } from '@renderer/features/usage/views';
@@ -66,13 +75,7 @@ import {
   type NormalView,
   type SidebarView,
 } from './sidebarState';
-import { defaultFilesScope, loadFilesScope, saveFilesScope, type FilesScope } from './filesScope';
-import {
-  LIST_DEFAULTS,
-  loadListWidth,
-  saveListWidth,
-  type ListMode,
-} from '@renderer/app/inspectorWidths';
+import { LIST_DEFAULTS, loadListWidth, saveListWidth, type ListMode } from './inspectorWidths';
 import {
   PrsView,
   ReviewBanner,

@@ -1,0 +1,1 @@
+export { IdeIcon } from './IdeIcon';

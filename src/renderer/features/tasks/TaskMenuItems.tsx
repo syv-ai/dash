@@ -12,11 +12,11 @@ import {
   Flame,
 } from 'lucide-react';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui';
-import { IdeIcon } from '@renderer/features/projects/IdeIcon';
-import { usePreferredIde } from '@renderer/features/projects/usePreferredIde';
+import { IdeIcon } from '@renderer/features/ide/views';
+import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';
 import { useProjects, selectProjectHasGit, selectTaskById } from '@renderer/state/projects';
-import { copyText, revealLabel } from '@renderer/features/editor';
+import { copyText, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { changeSessionSetting, useBypassAvailability } from './changeSessionSetting';
 import { sessionRegistry } from '@renderer/features/terminal/views';

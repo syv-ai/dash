@@ -39,7 +39,7 @@ import {
 import { park, retainedOnUnmount, unpark } from './retention';
 import { TreeToggle } from './TreeToggle';
 import { addCloseGuard } from './closeGuard';
-import { absolutePath, isOutsideWorktree } from './editor/fileRef';
+import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
 import type { EditorView } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
 import { useReviewNavigation } from '@renderer/features/review/diff/useReviewNavigation';

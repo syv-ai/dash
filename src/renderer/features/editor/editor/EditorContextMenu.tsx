@@ -9,9 +9,9 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@renderer/ui';
-import { absolutePath, fileRef, isOutsideWorktree, type LineRange } from './fileRef';
+import { absolutePath, fileRef, isOutsideWorktree, type LineRange } from '@renderer/features/files';
 import { IS_MAC, pressKind } from '@renderer/lib';
-import { copyText as copy } from '../fileActions';
+import { copyText as copy } from '@renderer/platform';
 
 interface Props {
   cwd: string;
