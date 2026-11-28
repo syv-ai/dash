@@ -4,6 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import checkFile from 'eslint-plugin-check-file';
 import globals from 'globals';
 import { plugin as shadcn } from '@shadcn/lint';
+import { RAW_ELEMENT_RULE } from './scripts/guard/selectors.mjs';
 
 // Motion is calm (U6): every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -108,14 +109,7 @@ export default tseslint.config(
       'shadcn/no-unknown-classes': 'warn',
       'shadcn/no-restyle': ['warn', { allow: ['layout'] }],
       'shadcn/require-static-classes': 'warn',
-      'no-restricted-syntax': [
-        'warn',
-        {
-          selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]',
-          message: 'Use the components/ui/ primitive instead of a raw form element.',
-        },
-        ...adHocMotion,
-      ],
+      'no-restricted-syntax': ['warn', RAW_ELEMENT_RULE, ...adHocMotion],
     },
   },
   {
