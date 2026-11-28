@@ -110,15 +110,11 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
     segment: initial.segment ?? ('files' as CodeSegment | 'details'),
     view: initial.view ?? ({ kind: 'working', ref: 'HEAD' } as View),
   };
+  // As the workspace and the sidebar: what a call picks reads back at once.
   const ws = {
-    get view() {
-      return state.view;
-    },
-    // As React state: what a call shows lands after it, never inside it.
+    currentView: () => state.view,
     selectView: vi.fn((v: View) => {
-      queueMicrotask(() => {
-        state.view = v;
-      });
+      state.view = v;
     }),
     showPr: vi.fn(async (pr: PrRef, signal?: AbortSignal) => {
       await Promise.resolve();
@@ -136,23 +132,14 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
     revealComment: vi.fn(),
   };
   const sidebar = {
-    get segment() {
-      return state.segment;
-    },
+    currentSegment: () => state.segment,
     showSegment: vi.fn((s: CodeSegment) => {
-      queueMicrotask(() => {
-        state.segment = s;
-      });
+      state.segment = s;
     }),
     openFile: vi.fn(),
     openEditor: vi.fn(),
   };
-  const hook = renderHook(() =>
-    useReviewMode(task, { ...ws, view: state.view } as never, {
-      ...sidebar,
-      segment: state.segment,
-    }),
-  );
+  const hook = renderHook(() => useReviewMode(task, ws as never, sidebar));
   return { hook, ws, sidebar, state };
 }
 
@@ -326,7 +313,7 @@ describe('useReviewMode: exiting', () => {
     expect(sidebar.showSegment).toHaveBeenCalledWith('files');
   });
 
-  it('when main ends the mode the editor goes back to the working tree and Overview leaves for Files', async () => {
+  it('when main ends the mode the editor goes back to the working tree and Overview leaves for Files', () => {
     setMode(PR);
     h.prState.byPr['github:7'] = review();
     const { hook, ws, sidebar, state } = setup({
@@ -337,7 +324,6 @@ describe('useReviewMode: exiting', () => {
     hook.rerender();
     expect(ws.selectView).toHaveBeenCalledWith({ kind: 'working', ref: 'HEAD' });
     expect(sidebar.showSegment).toHaveBeenCalledWith('files');
-    await Promise.resolve();
     expect(state.view.kind).toBe('working');
   });
 
@@ -369,7 +355,7 @@ describe('useReviewMode: navigate', () => {
     expect(modeOf(task.id)).toBeNull();
     expect(sidebar.openEditor).toHaveBeenCalledTimes(1);
     expect(ws.selectView.mock.calls).toEqual([[{ kind: 'working', ref: 'HEAD' }]]);
-    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1', 'live');
     const exitAt = ws.selectView.mock.invocationCallOrder[0]!;
     expect(ws.revealComment.mock.invocationCallOrder[0]!).toBeGreaterThan(exitAt);
   });
@@ -388,24 +374,26 @@ describe('useReviewMode: navigate', () => {
     hook.result.navigate('commit:abc', 'src/a.ts', 'c1');
     expect(modeOf(task.id)).toBeNull();
     expect(ws.selectView).toHaveBeenLastCalledWith({ kind: 'commit', hash: 'abc' });
-    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1', 'commit:abc');
   });
 
-  it("a note of the PR's own opens at once, staying in the mode", () => {
+  it("a note of the PR's own reveals in the PR's view, staying in the mode", () => {
     setMode(PR);
     const { hook, ws } = setup({ segment: 'overview', view: PR_VIEW });
     hook.result.navigate('pr:github:7', 'src/a.ts', 'c1');
-    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
-    expect(ws.showPr).not.toHaveBeenCalled();
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1', 'pr:github:7');
     expect(modeOf(task.id)).toEqual(PR);
+    expect(api.prReviewSetMode).not.toHaveBeenCalled();
   });
 
-  it("a note of the PR's own from a commit picked in History shows the PR again", () => {
+  it("a note of the PR's own from a commit picked in History shows the PR again, called off with the mode (R1)", () => {
     setMode(PR);
     const { hook, ws } = setup({ segment: 'history', view: { kind: 'commit' } });
     hook.result.navigate('pr:github:7', 'src/a.ts', 'c1');
-    expect(ws.showPr).toHaveBeenCalledWith(PR);
+    expect(ws.showPr).toHaveBeenCalledWith(PR, expect.any(AbortSignal));
     expect(modeOf(task.id)).toEqual(PR);
+    hook.result.exit();
+    expect(ws.showPr.mock.calls[0]![1]?.aborted).toBe(true);
   });
 
   it("a note on a PR from normal mode enters that PR's review mode", () => {
@@ -414,7 +402,7 @@ describe('useReviewMode: navigate', () => {
     hook.result.navigate('pr:github:8', 'src/a.ts', 'c1');
     expect(modeOf(task.id)).toEqual(PR8);
     expect(ws.showPr).toHaveBeenCalledWith(PR8, expect.any(AbortSignal));
-    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1', 'pr:github:8');
   });
 
   it("a note on another PR from review mode enters that PR's, not normal mode", () => {
@@ -431,7 +419,7 @@ describe('useReviewMode: navigate', () => {
     const { hook, ws } = setup({ view: { kind: 'commit' } });
     hook.result.navigate('live', 'a', 'c');
     expect(ws.selectView.mock.calls).toEqual([[{ kind: 'working', ref: 'HEAD' }]]);
-    expect(ws.revealComment).toHaveBeenCalledWith('a', 'c');
+    expect(ws.revealComment).toHaveBeenCalledWith('a', 'c', 'live');
   });
 
   it("out of review mode a commit's note shows the commit", () => {
@@ -456,28 +444,30 @@ describe('useReviewMode: the surface between renders', () => {
     expect(ws.showPr).toHaveBeenCalledTimes(1);
   });
 
-  it('enter then exit at once returns to the working tree and to Files', () => {
+  it('enter then exit at once never shows the PR and leaves the view alone, the sidebar back on Files', async () => {
     setMode(null);
     h.prState.byPr['github:7'] = review();
-    const { hook, ws, sidebar } = setup();
+    const { hook, ws, sidebar, state } = setup();
     hook.result.enter(PR);
     hook.result.exit();
-    expect(ws.selectView.mock.calls).toEqual([[{ kind: 'working', ref: 'HEAD' }]]);
+    await Promise.resolve();
+    expect(ws.selectView).not.toHaveBeenCalled();
+    expect(state.view).toEqual({ kind: 'working', ref: 'HEAD' });
     expect(sidebar.showSegment.mock.calls).toEqual([['overview'], ['files']]);
   });
 
-  it('a restored commit that is gone returns to the PR in review mode, and stays on the working tree out of it', () => {
+  it('a restored commit dropped for the working tree returns to the PR in review mode, and stays there out of it', () => {
     setMode(PR);
-    const { hook, ws } = setup({ segment: 'history', view: { kind: 'commit' } });
+    const { state, ws } = setup({ segment: 'history', view: { kind: 'commit' } });
     expect(ws.showPr).not.toHaveBeenCalled();
-    hook.result.viewDropped();
+    state.view = { kind: 'working', ref: 'HEAD' };
+    useReviewModes.getState().reconcile(task.id);
     expect(ws.showPr).toHaveBeenCalledWith(PR, expect.any(AbortSignal));
 
     setMode(null);
-    hook.rerender();
     ws.showPr.mockClear();
     ws.selectView.mockClear();
-    hook.result.viewDropped();
+    useReviewModes.getState().reconcile(task.id);
     expect(ws.showPr).not.toHaveBeenCalled();
     expect(ws.selectView).not.toHaveBeenCalled();
   });
@@ -528,12 +518,14 @@ describe('useReviewMode: expandOn and openFile', () => {
     );
   });
 
-  it('openFile shows the PR first when the editor is elsewhere', () => {
+  it('openFile shows the PR first when the editor is elsewhere, called off with the mode (R1)', () => {
     setMode(PR);
     const { hook, ws, sidebar } = setup({ segment: 'files', view: { kind: 'commit' } });
     hook.result.openFile('x.ts');
-    expect(ws.showPr).toHaveBeenCalledWith(PR);
+    expect(ws.showPr).toHaveBeenCalledWith(PR, expect.any(AbortSignal));
     expect(sidebar.openFile).toHaveBeenCalledWith('x.ts', { preview: true });
+    hook.result.exit();
+    expect(ws.showPr.mock.calls[0]![1]?.aborted).toBe(true);
   });
 });
 
@@ -547,7 +539,7 @@ describe('useReviewMode: onSegment', () => {
     setMode(PR);
     const reviewing = setup({ segment: 'history', view: { kind: 'commit' } });
     reviewing.hook.result.onSegment('files');
-    expect(reviewing.ws.showPr).toHaveBeenCalledWith(PR);
+    expect(reviewing.ws.showPr).toHaveBeenCalledWith(PR, expect.any(AbortSignal));
   });
 
   it('going to History, or from a non-commit view, changes nothing', () => {

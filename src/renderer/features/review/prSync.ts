@@ -126,7 +126,12 @@ export function installPrSync(): Teardown {
       void useReviewSession.getState().loadViewed(task.id, pr.provider, pr.number);
     }
   };
-  stops.push(useProjects.subscribe(follow), useReviewModes.subscribe(follow));
+  stops.push(
+    useProjects.subscribe(follow),
+    useReviewModes.subscribe(follow),
+    // A mode a failed save left unknown: the task's listing carries main's.
+    useReviewModes.getState().askWith((taskId) => void taskRelevant.refresh(taskId)),
+  );
   follow();
 
   // ── Its checkout ──

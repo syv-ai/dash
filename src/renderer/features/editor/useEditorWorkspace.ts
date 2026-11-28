@@ -96,6 +96,9 @@ export interface EditorWorkspace {
   activeTaskId: string | null;
   projectId: string | null;
   view: EditorView;
+  /** The view picked now, ahead of the render that shows it (its live flag
+   *  aside): what a second change in the same tick reads. */
+  currentView(): EditorView;
   /** Show another view; a commit or PR view opens its first changed file.
    *  Tabs the new view has nothing for close (see `selectView`). */
   selectView(next: EditorView): void;
@@ -120,9 +123,10 @@ export interface EditorWorkspace {
   /** A comment to reveal once its file shows (cross-file navigation). */
   revealCommentId: string | null;
   clearRevealComment(): void;
-  /** Open a comment's file and reveal the comment once the pane showing it
-   *  hydrates. The view it belongs to is the caller's to show first. */
-  revealComment(path: string, commentId: string): void;
+  /** Once the view shows the comment's `scope`, open its file and reveal it
+   *  as the pane hydrates. The view is the caller's to show; a view of
+   *  another scope arriving first drops the reveal. */
+  revealComment(path: string, commentId: string, scope: string): void;
 }
 
 /** The README at the repo's root, if it has one. */
@@ -201,9 +205,37 @@ export function useEditorWorkspace({
   // ── View ──
   // Restores the folder's last view; an explicit target view overrides it.
   // A PR's view is picked at its head and shown live or not as `prLive` says.
-  const [picked, setView] = useState<EditorView>(
+  const [picked, setPicked] = useState<EditorView>(
     () => target?.initialView ?? readStoredView(cwd) ?? { kind: 'working', ref: 'HEAD' },
   );
+  const pickedNow = useRef(picked);
+  // A comment to reveal once a view of its scope shows; a view of another scope ends it.
+  const [revealCommentId, setRevealCommentId] = useState<string | null>(null);
+  const clearRevealComment = useCallback(() => setRevealCommentId(null), []);
+  const heldReveal = useRef<{ path: string; commentId: string; scope: string } | null>(null);
+  const showHeldReveal = useCallback(() => {
+    const held = heldReveal.current;
+    heldReveal.current = null;
+    if (!held || sources.current.comments.scopeOf(pickedNow.current) !== held.scope) return;
+    openFile(held.path);
+    setRevealCommentId(held.commentId);
+  }, [openFile]);
+  const setView = useCallback(
+    (next: EditorView) => {
+      pickedNow.current = next;
+      setPicked(next);
+      showHeldReveal();
+    },
+    [showHeldReveal],
+  );
+  const revealComment = useCallback(
+    (path: string, commentId: string, scope: string) => {
+      heldReveal.current = { path, commentId, scope };
+      if (sources.current.comments.scopeOf(pickedNow.current) === scope) showHeldReveal();
+    },
+    [showHeldReveal],
+  );
+  const currentView = useCallback(() => pickedNow.current, []);
   const view = useMemo<EditorView>(
     () => (picked.kind === 'pr' && !!picked.live !== prLive ? { ...picked, live: prLive } : picked),
     [picked, prLive],
@@ -215,12 +247,13 @@ export function useEditorWorkspace({
   // Picking a view (a commit, a PR, or back to the working tree) acts once
   // that view's files have loaded: see the effect below.
   const switchedTo = useRef<EditorView | null>(null);
-  const selectView = useCallback((next: EditorView) => {
-    switchedTo.current = next;
-    setView(next);
-  }, []);
-  const viewRef = useRef(view);
-  viewRef.current = view;
+  const selectView = useCallback(
+    (next: EditorView) => {
+      switchedTo.current = next;
+      setView(next);
+    },
+    [setView],
+  );
 
   // ── View-dependent git data ──
   const workingFiles: FileChange[] = useMemo(
@@ -272,7 +305,7 @@ export function useEditorWorkspace({
     if (target.filePath) openFile(target.filePath);
     else
       wantReadme.current = openPaths(selectLayout(tabsKey)(useEditorTabs.getState())).length === 0;
-  }, [target, openFile, tabsKey]);
+  }, [target, openFile, tabsKey, setView]);
   // Nothing open yet: the README, when the repo has one.
   useEffect(() => {
     if (!wantReadme.current || repoPathsLoading || repoPaths.length === 0) return;
@@ -298,7 +331,7 @@ export function useEditorWorkspace({
     if (repoPaths.length > 0) return;
     setView({ kind: 'working', ref: 'HEAD' });
     sources.current.onViewDropped?.();
-  }, [editorOpen, view, repoPaths, settled]);
+  }, [editorOpen, view, repoPaths, settled, setView]);
 
   // ── Comments ──
   // Task-scoped, persisted to SQLite. With no task of its own the editor
@@ -307,9 +340,6 @@ export function useEditorWorkspace({
   useEffect(() => {
     if (activeTaskId) sources.current.comments.load(activeTaskId);
   }, [activeTaskId]);
-
-  const [revealCommentId, setRevealCommentId] = useState<string | null>(null);
-  const clearRevealComment = useCallback(() => setRevealCommentId(null), []);
 
   // ── The PR's review threads, in a PR's view ──
   const viewReview = useMemo(
@@ -330,7 +360,7 @@ export function useEditorWorkspace({
         review = loaded.review;
       }
       const { base, head } = review;
-      const v = viewRef.current;
+      const v = pickedNow.current;
       const same =
         v.kind === 'pr' &&
         v.provider === provider &&
@@ -341,14 +371,6 @@ export function useEditorWorkspace({
       return true;
     },
     [projectId, cwd, selectView],
-  );
-
-  const revealComment = useCallback(
-    (path: string, commentId: string) => {
-      openFile(path);
-      setRevealCommentId(commentId);
-    },
-    [openFile],
   );
 
   // Your notes and comments in this view, and in a PR view its unresolved
@@ -395,6 +417,7 @@ export function useEditorWorkspace({
     activeTaskId,
     projectId,
     view,
+    currentView,
     selectView,
     showPr,
     data,

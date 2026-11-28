@@ -320,14 +320,44 @@ describe('useEditorWorkspace', () => {
     expect(onViewDropped).toHaveBeenCalledTimes(1);
   });
 
+  it('the view picked reads back at once, ahead of the render that shows it', () => {
+    const hook = render();
+    hook.result.selectView({ kind: 'commit', hash: 'abc' });
+    expect(hook.result.currentView()).toEqual({ kind: 'commit', hash: 'abc' });
+  });
+
   describe('revealComment', () => {
-    it('opens the file and asks for the reveal, leaving the view to who jumps', () => {
+    it('in its own view opens the file and reveals, leaving the view as it is', () => {
       const hook = render();
-      hook.result.revealComment('a.ts', 'c1');
+      hook.result.revealComment('a.ts', 'c1', 'live');
       expect(hook.result.view).toEqual({ kind: 'working', ref: 'HEAD' });
       expect(h.tabs.open).toHaveBeenCalledWith('t1', 'a.ts', undefined);
       expect(hook.result.revealCommentId).toBe('c1');
       hook.result.clearRevealComment();
+      expect(hook.result.revealCommentId).toBeNull();
+    });
+
+    it("a PR's note opens only once the PR's view shows", async () => {
+      let land!: (result: unknown) => void;
+      h.loadReview.mockReturnValue(new Promise((resolve) => (land = resolve)));
+      const hook = render();
+      const shown = hook.result.showPr({ provider: 'github', number: 7 });
+      hook.result.revealComment('a.ts', 'c1', 'pr:github:7');
+      expect(h.tabs.open).not.toHaveBeenCalled();
+      expect(hook.result.revealCommentId).toBeNull();
+      land({ ok: true, review: review() });
+      await shown;
+      expect(hook.result.view).toEqual(PR_VIEW);
+      expect(h.tabs.open).toHaveBeenCalledWith('t1', 'a.ts', undefined);
+      expect(hook.result.revealCommentId).toBe('c1');
+    });
+
+    it('a view of another scope arriving first drops it', () => {
+      const hook = render();
+      hook.result.revealComment('a.ts', 'c1', 'pr:github:7');
+      hook.result.selectView({ kind: 'commit', hash: 'abc' });
+      hook.result.selectView(PR_VIEW);
+      expect(h.tabs.open).not.toHaveBeenCalled();
       expect(hook.result.revealCommentId).toBeNull();
     });
   });

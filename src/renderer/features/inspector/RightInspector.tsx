@@ -75,6 +75,7 @@ import { useReviewCheckout } from '@renderer/features/review/browser';
 import {
   prsTabShown,
   taskPrList,
+  useReviewModes,
   useReviewTally,
   firstOpenThread,
 } from '@renderer/features/review';
@@ -225,7 +226,14 @@ export function RightInspector({
     railed ? 'rail' : expandedProp ? 'expanded' : 'narrow',
   );
   // A task in review mode opens on Overview.
-  const [segment, setSegment] = useState<Segment>(() => initialSegment(task.id));
+  const [segment, setSegmentShown] = useState<Segment>(() => initialSegment(task.id));
+  // The view as of now, ahead of the render that shows it: review mode reads it between renders.
+  const segmentNow = useRef(segment);
+  const setSegment = useCallback((next: Segment) => {
+    segmentNow.current = next;
+    setSegmentShown(next);
+  }, []);
+  const currentSegment = useCallback(() => segmentNow.current, []);
   // Expanded, Details takes the whole body over the terminals, as narrow;
   // the editor stays mounted out of sight, so leaving Details finds it as it
   // was.
@@ -234,10 +242,13 @@ export function RightInspector({
   const [lastCodeSegment, setLastCodeSegment] = useState<CodeSegment>(() =>
     initialSegment(task.id),
   );
-  const showSegment = useCallback((next: CodeSegment) => {
-    setSegment(next);
-    setLastCodeSegment(next);
-  }, []);
+  const showSegment = useCallback(
+    (next: CodeSegment) => {
+      setSegment(next);
+      setLastCodeSegment(next);
+    },
+    [setSegment],
+  );
   // Agent's pane: the session's scratchpad or the project's memory.
   const [agentPane, setAgentPane] = useState<AgentPane>('scratchpad');
   // Files' scope: the user's pick for this task, else the changes when its
@@ -263,9 +274,6 @@ export function RightInspector({
   // at the PR's head and clean, else the head read-only, with a notice why.
   const checkout = useReviewCheckout(task);
   const sources = useWorkspaceSources();
-  // Review mode decides the view the editor falls back to; it takes the
-  // workspace, so the workspace reaches it through this.
-  const viewDropped = useRef(() => {});
   const ws = useEditorWorkspace({
     ...sources,
     tabsKey: task.id,
@@ -278,7 +286,7 @@ export function RightInspector({
     historyShown: segment === 'history',
     target,
     prLive: checkout.live,
-    onViewDropped: () => viewDropped.current(),
+    onViewDropped: () => useReviewModes.getState().reconcile(task.id),
   });
   const { view, selectView } = ws;
   // Expanded, the list column folds to the rail, never to nothing (T12).
@@ -293,8 +301,7 @@ export function RightInspector({
   };
 
   // ── Review mode: the PRs from and into the branch, and the one reviewed ──
-  const review = useReviewMode(task, ws, { segment, showSegment, openFile, openEditor });
-  viewDropped.current = review.viewDropped;
+  const review = useReviewMode(task, ws, { currentSegment, showSegment, openFile, openEditor });
   const { mode } = review;
   const reviewing = mode !== null;
   const tally = useReviewTally(task.id, review.review);
