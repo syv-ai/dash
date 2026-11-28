@@ -52,10 +52,16 @@ const pt = (at: number): HealthPoint => ({ at, totalBytes: at });
 const times = () => store.useSystemHealthStore.getState().history.map((p) => p.at);
 
 describe('systemHealthStore: the timeline', () => {
-  it('each snapshot adds its point; one no newer than the last is ignored', () => {
+  it('each snapshot adds its point; one at the same time as the last is ignored', () => {
     const { setSnapshot } = store.useSystemHealthStore.getState();
-    [1, 2, 2, 1, 3].forEach((at) => setSnapshot(snap(at)));
+    [1, 2, 2, 3].forEach((at) => setSnapshot(snap(at)));
     expect(times()).toEqual([1, 2, 3]);
+  });
+
+  it('a snapshot older than the last (the clock went back) starts the timeline again', () => {
+    const { setSnapshot } = store.useSystemHealthStore.getState();
+    [10, 20, 5].forEach((at) => setSnapshot(snap(at)));
+    expect(times()).toEqual([5]);
   });
 
   it('drops what falls out of the window behind the newest point', () => {
@@ -72,6 +78,13 @@ describe('systemHealthStore: the timeline', () => {
     expect(times()).toEqual([10, 20, 30]);
     setSnapshot(snap(40));
     expect(times()).toEqual([10, 20, 30, 40]);
+  });
+
+  it("a point main already has, older than main's newest, does not restart the timeline", () => {
+    const { setSnapshot, setHistory } = store.useSystemHealthStore.getState();
+    setSnapshot(snap(20));
+    setHistory([pt(10), pt(20), pt(30)]);
+    expect(times()).toEqual([10, 20, 30]);
   });
 
   it('turning the icon off forgets the timeline', () => {

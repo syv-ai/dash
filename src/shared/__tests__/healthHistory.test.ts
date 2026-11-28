@@ -24,10 +24,16 @@ describe('HealthHistory', () => {
     expect(h.points(1_000)).toEqual([]);
   });
 
-  it('ignores a point no newer than the newest', () => {
+  it('ignores a point at the same time as the newest', () => {
     const h = new HealthHistory(5, 1_000);
-    [1, 5, 5, 3].forEach((at) => h.push(pt(at)));
+    [1, 5, 5].forEach((at) => h.push(pt(at)));
     expect(h.points().map((p) => p.at)).toEqual([1, 5]);
+  });
+
+  it('a point older than the newest (the clock went back) starts the timeline again', () => {
+    const h = new HealthHistory(5, 1_000);
+    [10, 20, 30, 5, 6].forEach((at) => h.push(pt(at)));
+    expect(h.points().map((p) => p.at)).toEqual([5, 6]);
   });
 
   it('is empty before the first point', () => {

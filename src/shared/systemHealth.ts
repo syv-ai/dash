@@ -93,8 +93,11 @@ export interface HealthPoint {
 /** How far back main keeps the timeline (and the popover draws it). */
 export const HEALTH_HISTORY_MS = 2 * 60 * 60_000;
 
-/** The timeline's points at most: one per live sample (5 s) over the window. */
-export const HEALTH_HISTORY_POINTS = HEALTH_HISTORY_MS / 5_000;
+/** How often main samples while the health popover is open (`setLive`). */
+export const LIVE_SAMPLE_MS = 5_000;
+
+/** The timeline's points at most: one per live sample over the window. */
+export const HEALTH_HISTORY_POINTS = HEALTH_HISTORY_MS / LIVE_SAMPLE_MS;
 
 /**
  * The health popover's timeline: a fixed-size ring of the newest points,
@@ -117,10 +120,21 @@ export class HealthHistory {
     this.ring = new Array<HealthPoint | undefined>(capacity);
   }
 
-  /** Add `point` at the newest end; one no newer than the newest is ignored. */
+  /**
+   * Add `point` at the newest end. One at the newest's time is a repeat and
+   * ignored; one before it means the clock went back (an NTP step, a
+   * time-zone fix), and the timeline starts again from it rather than freeze
+   * until the clock catches up.
+   */
   push(point: HealthPoint): void {
-    const newest = this.ring[(this.head - 1 + this.capacity) % this.capacity];
-    if (this.size > 0 && newest && point.at <= newest.at) return;
+    const newest =
+      this.size > 0 ? this.ring[(this.head - 1 + this.capacity) % this.capacity] : undefined;
+    if (newest && point.at === newest.at) return;
+    if (newest && point.at < newest.at) {
+      this.ring.fill(undefined);
+      this.head = 0;
+      this.size = 0;
+    }
     this.ring[this.head] = point;
     this.head = (this.head + 1) % this.capacity;
     this.size = Math.min(this.size + 1, this.capacity);

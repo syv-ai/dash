@@ -7,7 +7,8 @@ import type { WebContents } from 'electron';
  * crash) or its window is re-created (macOS `activate`), while main would keep
  * watching for a page that is gone. So each watch here belongs to a sender,
  * and a sender's watches end with its page: on `did-navigate` (a reload or a
- * new document) and on `destroyed`.
+ * new document), `render-process-gone` (a crash: the reload after keeps the
+ * same id) and `destroyed`.
  *
  * - Per sender, a key is held once: a second `watchFor` starts nothing, and
  *   one `release` ends it. The renderer ref-counts its own holders
@@ -45,6 +46,7 @@ function listen(sender: Sender): Set<string> {
     for (const key of [...keys]) release(sender, key);
   };
   sender.on('did-navigate', releaseAll);
+  sender.on('render-process-gone', releaseAll);
   sender.on('destroyed', () => {
     releaseAll();
     bySender.delete(sender.id);

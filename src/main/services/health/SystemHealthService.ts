@@ -8,6 +8,7 @@ import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
   HEALTH_HISTORY_POINTS,
+  LIVE_SAMPLE_MS,
   HealthHistory,
   healthLevel,
   type HealthPoint,
@@ -54,7 +55,6 @@ const execFileAsync = promisify(execFile);
  *  `/proc/meminfo`. */
 export const SAMPLE_MS = 45_000;
 /** While the health popover is open, so its numbers move. */
-export const LIVE_SAMPLE_MS = 5_000;
 /** While no Dash window is on screen: the icon can't be seen, so only the
  *  warning (a desktop notification then) needs a reading. Focusing a window
  *  samples at once when the last reading is stale. */

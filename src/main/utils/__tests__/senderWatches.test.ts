@@ -81,6 +81,17 @@ describe('senderWatches', () => {
     expect(log).toEqual({ starts: 2, stops: 2 });
   });
 
+  it('render-process-gone releases them, and the reload after watches again', () => {
+    const page = sender();
+    const { log, start } = counted();
+    watches.watchFor(page, 'k', start);
+    page.emit('render-process-gone');
+    expect(log.stops).toBe(1);
+    page.emit('did-navigate');
+    watches.watchFor(page, 'k', start);
+    expect(log).toEqual({ starts: 2, stops: 1 });
+  });
+
   it('destroyed releases them', () => {
     const page = sender();
     const { log, start } = counted();

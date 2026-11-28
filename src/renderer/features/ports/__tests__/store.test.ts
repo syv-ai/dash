@@ -265,3 +265,36 @@ describe('portsSummary: what counts as up', () => {
     });
   });
 });
+
+describe('shownPorts: the list a task switch shows', () => {
+  const shown = (over: Record<string, unknown>) =>
+    store.shownPorts({
+      data: undefined,
+      error: undefined,
+      status: 'loading',
+      stale: false,
+      placeholder: false,
+      ...over,
+    } as never);
+
+  it("while the new task's list loads, the split holds but shows no rows of the old task", () => {
+    expect(shown({ data: [port('old', 1)], placeholder: true })).toEqual({
+      ports: [],
+      hasContent: true,
+    });
+  });
+
+  it("once the new task's list failed, the old one no longer holds the split", () => {
+    expect(
+      shown({ data: [port('old', 1)], placeholder: true, status: 'error', error: new Error('x') }),
+    ).toEqual({ ports: [], hasContent: false });
+  });
+
+  it("the task's own list shows, and an empty one has no content", () => {
+    expect(shown({ data: [port('web', 1)], status: 'ready' })).toEqual({
+      ports: [port('web', 1)],
+      hasContent: true,
+    });
+    expect(shown({ data: [], status: 'ready' }).hasContent).toBe(false);
+  });
+});

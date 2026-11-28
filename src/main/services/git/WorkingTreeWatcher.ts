@@ -23,37 +23,32 @@ export function isUnwatchedPath(relPath: string): boolean {
   );
 }
 
-const watches = new Map<string, { refs: number; close: () => void }>();
+const watches = new Map<string, () => void>();
 
 /**
  * The all-files tree shows `cwd`'s files: tell it (`editor:treeChanged`) when
  * any file or folder under it is created, deleted or renamed, until it
  * unwatches. Its listing comes from git and the disk, and git's own signals
- * (the index, HEAD) say nothing about untracked or ignored files.
+ * (the index, HEAD) say nothing about untracked or ignored files. One watch
+ * per folder: who holds it is counted per page (`senderWatches`).
  */
 export function watchWorkingTree(cwd: string): void {
-  const watch = watches.get(cwd);
-  if (watch) {
-    watch.refs++;
-    return;
-  }
+  if (watches.has(cwd)) return;
   const close = watchFolder(cwd, {
     debounceMs: WORKING_TREE_DEBOUNCE_MS,
     ignore: isUnwatchedPath,
     onChange: () => broadcast('editor:treeChanged', { cwd }),
   });
-  watches.set(cwd, { refs: 1, close });
+  watches.set(cwd, close);
 }
 
 export function unwatchWorkingTree(cwd: string): void {
-  const watch = watches.get(cwd);
-  if (!watch || --watch.refs > 0) return;
-  watch.close();
+  watches.get(cwd)?.();
   watches.delete(cwd);
 }
 
 /** Close every watch (quit). */
 export function stopWorkingTreeWatches(): void {
-  for (const watch of watches.values()) watch.close();
+  for (const close of watches.values()) close();
   watches.clear();
 }

@@ -17,6 +17,7 @@ import {
   createWatch,
   ipc,
   unwrap,
+  type ShownState,
   type StoreModule,
 } from '@renderer/platform';
 
@@ -94,6 +95,26 @@ export async function refreshPorts(taskId: string): Promise<void> {
   } finally {
     setRefreshing(taskId, false);
   }
+}
+
+const NO_PORTS: TaskPort[] = [];
+
+/**
+ * What the drawer shows of a task's list read with `keepPrevious`: on a task
+ * switch the previous task's list holds the split (`hasContent`) while the
+ * new one loads, so the layout does not jump, but its rows are never shown
+ * (a row's Run acts on the task). Once the new list has settled, failed
+ * included, only the task's own list counts.
+ */
+export function shownPorts(list: ShownState<TaskPort[]>): {
+  ports: TaskPort[];
+  hasContent: boolean;
+} {
+  if (list.placeholder) {
+    return { ports: NO_PORTS, hasContent: list.status === 'loading' && list.data!.length > 0 };
+  }
+  const ports = list.data ?? NO_PORTS;
+  return { ports, hasContent: ports.length > 0 };
 }
 
 export interface PortsSummary {

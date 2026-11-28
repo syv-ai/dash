@@ -123,7 +123,8 @@ const listeners = new Map(vi.mocked(ipcMain.on).mock.calls.map(([ch, fn]) => [ch
 
 const invoke = async (channel: InvokeChannel, ...args: unknown[]) =>
   handlers.get(channel)!({ sender }, ...args);
-const send = (channel: SendChannel, ...args: unknown[]) => listeners.get(channel)!({}, ...args);
+const send = (channel: SendChannel, ...args: unknown[]) =>
+  listeners.get(channel)!({ sender }, ...args);
 
 const validation = { success: false, code: 'VALIDATION' };
 const ok = (data?: unknown) => (data === undefined ? { success: true } : { success: true, data });
@@ -534,6 +535,21 @@ describe('delegation', () => {
     send('systemHealth:live', 'yes');
     expect(m.health.configure).toHaveBeenCalledOnce();
     expect(m.health.setLive).toHaveBeenCalledOnce();
+    send('systemHealth:live', false);
+    expect(m.health.setLive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('health live mode is held per page: a second open starts nothing, a reload ends it', () => {
+    const page = Object.assign(new EventEmitter(), { id: 9 });
+    const from = (live: boolean) => listeners.get('systemHealth:live')!({ sender: page }, live);
+    from(true);
+    from(true);
+    expect(m.health.setLive.mock.calls).toEqual([[true]]);
+    page.emit('did-navigate');
+    expect(m.health.setLive.mock.calls).toEqual([[true], [false]]);
+    from(true);
+    page.emit('render-process-gone');
+    expect(m.health.setLive.mock.calls).toEqual([[true], [false], [true], [false]]);
   });
 });
 

@@ -93,12 +93,11 @@ describe('WorkingTreeWatcher', () => {
     expect(broadcast).toHaveBeenCalledOnce();
   });
 
-  it('shares one watch per folder until its last watcher leaves', () => {
+  // Who holds it is counted once, per page, in `senderWatches`.
+  it('watches a folder once, and its unwatch closes it', () => {
     watchWorkingTree(cwd);
     watchWorkingTree(cwd);
     expect(watches).toHaveLength(1);
-    unwatchWorkingTree(cwd);
-    expect(watches[0]!.watcher.close).not.toHaveBeenCalled();
     unwatchWorkingTree(cwd);
     expect(watches[0]!.watcher.close).toHaveBeenCalled();
     watches[0]!.listener('rename', 'a');

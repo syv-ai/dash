@@ -40,9 +40,11 @@ export const useSystemHealthStore = create<SystemHealthState>((set) => ({
   },
   // Main's record, plus any point a snapshot brought while the ask was on its way.
   setHistory: (history) => {
-    const had = ring.points();
+    // Only the points newer than main's: an older one is one main has, not a clock step.
+    const newest = history[history.length - 1]?.at ?? -Infinity;
+    const brought = ring.points().filter((point) => point.at > newest);
     ring = newRing();
-    for (const point of [...history, ...had]) ring.push(point);
+    for (const point of [...history, ...brought]) ring.push(point);
     set({ history: ring.points() });
   },
 }));

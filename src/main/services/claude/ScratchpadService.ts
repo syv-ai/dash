@@ -35,7 +35,6 @@ const current = new Map<string, string | null>();
 interface Watch {
   /** Null while the task has no folder (no session yet). */
   dir: string | null;
-  refs: number;
   close: () => void;
 }
 const watches = new Map<string, Watch>();
@@ -114,22 +113,20 @@ function arm(taskId: string, dir: string | null): () => void {
   return watchFolder(dir, { debounceMs: DEBOUNCE_MS, onChange: () => changed(taskId) });
 }
 
-/** The Agent tab shows the task's scratchpad: tell it of changes until it unwatches. */
+/**
+ * The Agent tab shows the task's scratchpad: tell it of changes until it
+ * unwatches. One watch per task: who holds it is counted per page
+ * (`senderWatches`).
+ */
 export function watchTaskScratchpad(taskId: string): void {
-  const watch = watches.get(taskId);
-  if (watch) {
-    watch.refs++;
-    return;
-  }
+  if (watches.has(taskId)) return;
   const dir = taskScratchpadDir(taskId);
   current.set(taskId, dir);
-  watches.set(taskId, { dir, refs: 1, close: arm(taskId, dir) });
+  watches.set(taskId, { dir, close: arm(taskId, dir) });
 }
 
 export function unwatchTaskScratchpad(taskId: string): void {
-  const watch = watches.get(taskId);
-  if (!watch || --watch.refs > 0) return;
-  watch.close();
+  watches.get(taskId)?.close();
   watches.delete(taskId);
 }
 
