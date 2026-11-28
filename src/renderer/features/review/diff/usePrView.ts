@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import type { DiffCommentKind, PrReview, PrReviewThread } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
-import { prKey, usePrReviews } from '../prReviewStore';
+import { usePrReview } from '../prHooks';
+import { kindPickKey, useReviewSession } from '../reviewSession';
 import type { EditorView } from '@renderer/features/editor';
 import { composerKind, isInlineThread } from './prViewPolicy';
 import { usePrThreadContext, type PrThreadContext } from './usePrThreadContext';
@@ -49,9 +50,10 @@ export function usePrView({
 }): PrView {
   const isPrView = view.kind === 'pr';
   const commentsDisabled = useCommentsStore((s) => s.disabled);
-  const key = view.kind === 'pr' ? prKey(view.provider, view.number) : null;
-  const review = usePrReviews((s) => (key ? (s.byPr[key] ?? null) : null));
-  const picked = usePrReviews((s) => (key ? s.kindPicks[key] : undefined));
+  const pr = view.kind === 'pr' && projectId ? view : null;
+  const review = usePrReview(pr && projectId ? { projectId, cwd, number: pr.number } : null);
+  const key = pr && projectId ? kindPickKey(projectId, pr) : null;
+  const picked = useReviewSession((s) => (key ? s.kindPicks[key] : undefined));
 
   const inlineThreads = useMemo(
     () =>
@@ -72,9 +74,11 @@ export function usePrView({
   });
   const setNewKind = useCallback(
     (kind: DiffCommentKind) => {
-      if (view.kind === 'pr') usePrReviews.getState().pickKind(view.provider, view.number, kind);
+      if (view.kind === 'pr' && projectId) {
+        useReviewSession.getState().pickKind(projectId, view, kind);
+      }
     },
-    [view],
+    [view, projectId],
   );
 
   return {

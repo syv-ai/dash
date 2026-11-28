@@ -22,6 +22,8 @@ const s = vi.hoisted(() => ({
     fromMain: vi.fn(),
   },
   load: vi.fn(),
+  /** Who listens to the PR cache's lookups (`onBranchPrs`). */
+  heard: new Set<(taskId: string, prs: { current: unknown[]; all: unknown[] }) => void>(),
 }));
 
 vi.mock('@renderer/platform/toast', () => ({ toast: s.toast, setToastPolicy: vi.fn() }));
@@ -31,7 +33,13 @@ vi.mock('@renderer/platform/sounds', () => ({
 }));
 vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
 vi.mock('@renderer/features/review', () => ({
-  usePrReviews: { getState: () => ({ load: s.load }) },
+  reloadPrReview: s.load,
+  onBranchPrs: (
+    listener: (taskId: string, prs: { current: unknown[]; all: unknown[] }) => void,
+  ) => {
+    s.heard.add(listener);
+    return () => s.heard.delete(listener);
+  },
   buildReviewPrompt: () => 'prompt',
   unresolvedThreads: () => [],
 }));
@@ -60,6 +68,12 @@ const task = (id: string, over: Partial<Task> = {}): Task =>
     ...over,
   }) as Task;
 const pr = (number: number, state: string) => ({ number, state }) as never;
+/** A lookup finds these PRs for each task, as the PR cache tells it. */
+const found = (byTask: Record<string, unknown[]>) => {
+  for (const [taskId, prs] of Object.entries(byTask)) {
+    for (const listener of [...s.heard]) listener(taskId, { current: prs, all: prs });
+  }
+};
 
 let api: ReturnType<typeof makeElectronApiMock> & Record<string, ReturnType<typeof vi.fn>>;
 let localStorage: ReturnType<typeof installWindow>;
@@ -86,6 +100,7 @@ async function boot(seed: Record<string, string> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   s.load.mockReset().mockResolvedValue({ ok: false });
+  s.heard.clear();
   api = makeElectronApiMock() as typeof api;
   api.getAppVersion = vi.fn(() => Promise.resolve(''));
   api.openExternal = vi.fn();
@@ -99,10 +114,10 @@ afterEach(() => {
 
 describe('merged PRs', () => {
   it('a merged PR toasts once', async () => {
-    const { useGit } = await boot();
-    useGit.setState({ prByTask: { t1: [pr(7, 'open')] } });
-    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
-    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
+    await boot();
+    found({ t1: [pr(7, 'open')] });
+    found({ t1: [pr(7, 'merged')] });
+    found({ t1: [pr(7, 'merged')] });
     expect(s.toast.offer).toHaveBeenCalledTimes(1);
     expect(s.toast.offer).toHaveBeenCalledWith(
       'PR #7 merged',
@@ -111,14 +126,14 @@ describe('merged PRs', () => {
   });
 
   it('a PR already merged at boot does not toast', async () => {
-    const { useGit } = await boot();
-    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
+    await boot();
+    found({ t1: [pr(7, 'merged')] });
     expect(s.toast.offer).not.toHaveBeenCalled();
   });
 
   it('a merge made while Dash was closed toasts on the next launch', async () => {
-    const { useGit } = await boot({ prStatesSeen: JSON.stringify({ t1: '7:open' }) });
-    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
+    await boot({ prStatesSeen: JSON.stringify({ t1: '7:open' }) });
+    found({ t1: [pr(7, 'merged')] });
     expect(s.toast.offer).toHaveBeenCalledTimes(1);
   });
 });
@@ -130,15 +145,15 @@ describe('review comments', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       s.load.mockResolvedValueOnce({ ok: true, review: { number: 9, ids: ['a'] } });
-      const { useGit } = await boot();
-      useGit.setState({ prByTask: open });
+      await boot();
+      found(open);
       await vi.waitFor(() => expect(s.load).toHaveBeenCalledTimes(1));
       await vi.waitFor(() => expect(localStorage.getItem('prReviewCommentsSeen')).toContain('"a"'));
       expect(s.toast.offer).not.toHaveBeenCalled(); // the first look only records
 
       vi.setSystemTime(Date.now() + 61_000);
       s.load.mockResolvedValueOnce({ ok: true, review: { number: 9, ids: ['a', 'b'] } });
-      useGit.setState({ prByTask: { t1: [pr(9, 'open')] } });
+      found({ t1: [pr(9, 'open')] });
       await vi.waitFor(() => expect(s.toast.offer).toHaveBeenCalledTimes(1));
       expect(s.toast.offer).toHaveBeenCalledWith(
         '1 new review comment on PR #9',
@@ -158,12 +173,12 @@ describe('review comments', () => {
       s.load.mockImplementationOnce(
         () => new Promise((r) => (finish = () => r({ ok: true, review: { number: 9, ids: [] } }))),
       );
-      const { useGit } = await boot();
-      useGit.setState({ prByTask: open });
+      await boot();
+      found(open);
       await vi.waitFor(() => expect(s.load).toHaveBeenCalledTimes(1));
       // Past the per-task interval, with the first look still in the air.
       vi.setSystemTime(Date.now() + 61_000);
-      useGit.setState({ prByTask: { t1: [pr(9, 'open')] } });
+      found({ t1: [pr(9, 'open')] });
       await new Promise((r) => setTimeout(r, 0));
       expect(s.load).toHaveBeenCalledTimes(1);
       finish();

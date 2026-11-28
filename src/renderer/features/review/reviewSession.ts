@@ -10,33 +10,23 @@ import type {
   PrReviewSummary,
   PrVerdict,
   PrWriteError,
-  TaskPrs,
 } from '@shared/types';
 import { toggleReaction } from '@shared/prReactions';
 import { generalReplyBody } from '@shared/prGeneralReply';
-import { toast } from '@renderer/platform';
-import { prKey, prReviews, reloadPrReview, taskRelevant, type PrLoadResult } from './prStore';
-import { useReviewModes } from './reviewMode';
-
-export { prKey };
-export type { PrLoadResult };
+import { bus, ipc, toast } from '@renderer/platform';
+import { editPrReview, prKey, reloadPrReview, type PrTarget } from './prStore';
 
 /** A general reply still posting (`replyGeneral`), shown before the PR has it. */
 export const isPendingComment = (c: Pick<PrReviewComment, 'id'>): boolean =>
   c.id.startsWith('pending:');
 
+/** The key of a project's PR in `kindPicks`. */
+export const kindPickKey = (projectId: string, pr: PrRef): string =>
+  `${projectId}\0${prKey(pr.provider, pr.number)}`;
+
 /** The key of a task's review of a PR. */
 export const reviewKey = (taskId: string, provider: PrProvider, number: number): string =>
   `${taskId}:${prKey(provider, number)}`;
-
-/** A selector: the review of the PR the task is in review mode for, as last
- *  fetched; null in normal mode or until it has been. */
-export const modeReviewOf =
-  (taskId: string) =>
-  (s: Pick<PrReviewState, 'prs' | 'byPr'>): PrReview | null => {
-    const mode = s.prs[taskId]?.mode;
-    return mode ? (s.byPr[prKey(mode.provider, mode.number)] ?? null) : null;
-  };
 
 /** Where a reply on the own PR posts from: the task that drafted it, its
  *  project and checkout, and the PR. */
@@ -54,13 +44,12 @@ export type PrWriteResult =
   | { ok: true; heldBack?: number; posted?: number }
   | { ok: false; error: PrWriteError; posted?: number };
 
-interface PrReviewState {
-  /** Per PR (`prKey`), its review as last fetched. */
-  byPr: Record<string, PrReview>;
-  /** Per task: the open PRs from and into its branch, and the PR it is in
-   *  review mode for (main's `settleReviewMode`). Absent until first loaded;
-   *  a listing that failed keeps the last one. */
-  prs: Record<string, TaskPrs>;
+/**
+ * A task's review of a PR, beside the PR itself (`prStore` holds that): the
+ * files it marked viewed, its draft summary, the composer's kind, what is
+ * posting; and the writes to the PR, each shown in the cached review at once.
+ */
+interface ReviewSessionState {
   /** Per task and PR (`reviewKey`): the files marked viewed, path → the head
    *  blob they were viewed at (`isViewed` says whether a mark still holds).
    *  Absent until loaded. */
@@ -69,11 +58,11 @@ interface PrReviewState {
    *  (`nextLiveAt`), kept across task switches so edits made there stay live. */
   liveHeads: Record<string, string>;
   setLiveHead: (taskId: string, head: string | null) => void;
-  /** Per PR (`prKey`): what the person last picked in the composer there,
-   *  kept for the session (in memory only). */
+  /** Per project PR (`kindPickKey`): what the person last picked in the
+   *  composer there, kept for the session (in memory only). */
   kindPicks: Record<string, DiffCommentKind>;
   /** Remember the composer's kind for a PR. */
-  pickKind: (provider: PrProvider, number: number, kind: DiffCommentKind) => void;
+  pickKind: (projectId: string, pr: PrRef, kind: DiffCommentKind) => void;
   /** Per task and PR (`reviewKey`): the draft summary, the review's PR-level
    *  comment. Null when there is none; absent until loaded. */
   summaries: Record<string, PrReviewSummary | null>;
@@ -82,10 +71,6 @@ interface PrReviewState {
   loadReview: (taskId: string, provider: PrProvider, number: number) => Promise<void>;
   /** Refetch each loaded summary of the task, after an agent changed it. */
   refreshSummaries: (taskId: string) => Promise<void>;
-  /** Fetch the task's relevant PRs and review mode. */
-  loadPrs: (taskId: string) => Promise<void>;
-  /** Enter review mode for `pr` (null exits it): shown at once, saved behind. */
-  setMode: (taskId: string, pr: PrRef | null) => void;
   /** Fetch the files of a PR the task marked viewed. */
   loadViewed: (taskId: string, provider: PrProvider, number: number) => Promise<void>;
   /** Mark a file viewed at `blob` (null unmarks it): shown at once, saved behind. */
@@ -98,16 +83,6 @@ interface PrReviewState {
   ) => void;
   /** The person's edit: shown at once, saved shortly after they stop typing. */
   setSummary: (taskId: string, provider: PrProvider, number: number, body: string) => void;
-  /** Fetch PR `number` of the project, with its commits fetched into `cwd`. On
-   *  failure the last fetched review stays. A fetch of the same PR already
-   *  under way is shared, not repeated; with `force` (the PR is known to
-   *  have moved since it started) a fresh one follows it instead. */
-  load: (
-    projectId: string,
-    cwd: string,
-    number: number,
-    opts?: { force?: boolean },
-  ) => Promise<PrLoadResult>;
   /** Resolve or reactivate a thread: shown at once, undone if the PR refuses. */
   setResolved: (
     projectId: string,
@@ -170,47 +145,39 @@ interface PrReviewState {
 
 const ipcError = (message: string): PrWriteError => ({ kind: 'other', message });
 
-export const usePrReviews = create<PrReviewState>((set, get) => {
-  const flip = (key: string, threadId: string, resolved: boolean) => {
-    const review = get().byPr[key];
-    if (!review) return;
-    const threads = review.threads.map((t) => (t.id === threadId ? { ...t, resolved } : t));
-    set({ byPr: { ...get().byPr, [key]: { ...review, threads } } });
-  };
+export const useReviewSession = create<ReviewSessionState>((set, get) => {
+  const flip = (target: PrTarget, threadId: string, resolved: boolean) =>
+    editPrReview(target, (review) => ({
+      ...review,
+      threads: review.threads.map((t) => (t.id === threadId ? { ...t, resolved } : t)),
+    }));
 
-  const appendComment = (key: string, threadId: string, comment: PrReviewComment) => {
-    const review = get().byPr[key];
-    if (!review) return;
-    const threads = review.threads.map((t) =>
-      t.id === threadId ? { ...t, comments: [...t.comments, comment] } : t,
-    );
-    set({ byPr: { ...get().byPr, [key]: { ...review, threads } } });
-  };
+  const appendComment = (target: PrTarget, threadId: string, comment: PrReviewComment) =>
+    editPrReview(target, (review) => ({
+      ...review,
+      threads: review.threads.map((t) =>
+        t.id === threadId ? { ...t, comments: [...t.comments, comment] } : t,
+      ),
+    }));
   /** Swap comment `commentId` (in a thread or the conversation) for `fn` of it. */
   const mapComment = (
-    key: string,
+    target: PrTarget,
     commentId: string,
     fn: (c: PrReviewComment) => PrReviewComment,
-  ) => {
-    const review = get().byPr[key];
-    if (!review) return;
-    const each = (list: PrReviewComment[]) => list.map((c) => (c.id === commentId ? fn(c) : c));
-    const threads = review.threads.map((t) =>
-      t.comments.some((c) => c.id === commentId) ? { ...t, comments: each(t.comments) } : t,
-    );
-    set({
-      byPr: {
-        ...get().byPr,
-        [key]: { ...review, threads, conversation: each(review.conversation) },
-      },
+  ) =>
+    editPrReview(target, (review) => {
+      const each = (list: PrReviewComment[]) => list.map((c) => (c.id === commentId ? fn(c) : c));
+      return {
+        ...review,
+        threads: review.threads.map((t) =>
+          t.comments.some((c) => c.id === commentId) ? { ...t, comments: each(t.comments) } : t,
+        ),
+        conversation: each(review.conversation),
+      };
     });
-  };
   /** Put `fn` of the PR's conversation in its place. */
-  const mapConversation = (key: string, fn: (list: PrReviewComment[]) => PrReviewComment[]) => {
-    const review = get().byPr[key];
-    if (!review) return;
-    set({ byPr: { ...get().byPr, [key]: { ...review, conversation: fn(review.conversation) } } });
-  };
+  const mapConversation = (target: PrTarget, fn: (list: PrReviewComment[]) => PrReviewComment[]) =>
+    editPrReview(target, (review) => ({ ...review, conversation: fn(review.conversation) }));
   const setPosting = (id: string, on: boolean) => {
     const posting = { ...get().posting };
     if (on) posting[id] = true;
@@ -262,7 +229,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       // already wrote isn't overwritten unseen.
       const version = since === 'base' ? (summaryBase.get(key) ?? '') : since;
       try {
-        const resp = await window.electronAPI.prReviewSetSummary({
+        const resp = await ipc().prReviewSetSummary({
           taskId,
           provider,
           number,
@@ -318,7 +285,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
   const loadSummary = async (taskId: string, provider: PrProvider, number: number) => {
     const key = reviewKey(taskId, provider, number);
     try {
-      const resp = await window.electronAPI.prReviewGetSummary({ taskId, provider, number });
+      const resp = await ipc().prReviewGetSummary({ taskId, provider, number });
       // An edit not yet saved wins over what main had.
       if (resp.success && !unsaved.has(key)) {
         putSummary(key, resp.data ?? null);
@@ -330,8 +297,6 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
   };
 
   return {
-    byPr: {},
-    prs: {},
     viewed: {},
     kindPicks: {},
     summaries: {},
@@ -346,8 +311,8 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       set({ liveHeads });
     },
 
-    pickKind: (provider, number, kind) =>
-      set({ kindPicks: { ...get().kindPicks, [prKey(provider, number)]: kind } }),
+    pickKind: (projectId, pr, kind) =>
+      set({ kindPicks: { ...get().kindPicks, [kindPickKey(projectId, pr)]: kind } }),
 
     loadReview: (taskId, provider, number) => loadSummary(taskId, provider, number),
 
@@ -373,19 +338,9 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       );
     },
 
-    // Through the PR cache: latest-wins per task; a failed or superseded
-    // listing keeps the last one.
-    loadPrs: async (taskId) => {
-      await taskRelevant.refresh(taskId).catch(() => undefined);
-      // A listing that changed nothing still says main has answered.
-      if (taskRelevant.get(taskId).data !== undefined) mirrorTaskPrs(taskId);
-    },
-
-    setMode: (taskId, pr) => useReviewModes.getState().setMode(taskId, pr),
-
     loadViewed: async (taskId, provider, number) => {
       try {
-        const resp = await window.electronAPI.prReviewViewed({ taskId, provider, number });
+        const resp = await ipc().prReviewViewed({ taskId, provider, number });
         if (resp.success && resp.data)
           set({ viewed: { ...get().viewed, [reviewKey(taskId, provider, number)]: resp.data } });
       } catch {
@@ -404,14 +359,12 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
         .catch(() => undefined);
     },
 
-    load: (projectId, cwd, number, opts) => reloadPrReview({ projectId, cwd, number }, opts),
-
     setResolved: async (projectId, cwd, review, threadId, resolved) => {
-      const key = prKey(review.provider, review.number);
+      const key = { projectId, cwd, number: review.number };
       flip(key, threadId, resolved);
       let error: PrWriteError | null = null;
       try {
-        const resp = await window.electronAPI.prReviewSetResolved({
+        const resp = await ipc().prReviewSetResolved({
           projectId,
           cwd,
           number: review.number,
@@ -428,7 +381,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
     },
 
     react: async (projectId, cwd, review, commentId, content, on) => {
-      const key = prKey(review.provider, review.number);
+      const key = { projectId, cwd, number: review.number };
       const flipTo = (to: boolean) =>
         mapComment(key, commentId, (c) => ({
           ...c,
@@ -437,7 +390,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       flipTo(on);
       let error: PrWriteError | null = null;
       try {
-        const resp = await window.electronAPI.prReviewReact({
+        const resp = await ipc().prReviewReact({
           projectId,
           cwd,
           number: review.number,
@@ -460,7 +413,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       if (get().posting[draft.id]) return { ok: true };
       setPosting(draft.id, true);
       try {
-        const resp = await window.electronAPI.prReviewReply({
+        const resp = await ipc().prReviewReply({
           projectId,
           cwd,
           taskId,
@@ -471,7 +424,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
         });
         if (!resp.success || !resp.data)
           return { ok: false, error: ipcError(resp.error ?? 'unknown error') };
-        appendComment(prKey(review.provider, review.number), threadId, resp.data);
+        appendComment({ projectId, cwd, number: review.number }, threadId, resp.data);
         if (!resolve) return { ok: true };
         const resolved = await get().setResolved(projectId, cwd, review, threadId, true);
         return resolved.ok ? resolved : { ...resolved, posted: 1 };
@@ -484,7 +437,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
 
     replyGeneral: async (projectId, cwd, review, to, text) => {
       if (get().posting[to.id]) return { ok: true };
-      const key = prKey(review.provider, review.number);
+      const key = { projectId, cwd, number: review.number };
       const pending: PrReviewComment = {
         id: `pending:${crypto.randomUUID()}`,
         author: 'You',
@@ -498,7 +451,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       setPosting(to.id, true);
       let error: PrWriteError | null = null;
       try {
-        const resp = await window.electronAPI.prReviewReplyGeneral({
+        const resp = await ipc().prReviewReplyGeneral({
           projectId,
           cwd,
           number: review.number,
@@ -521,7 +474,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
 
     submit: async (projectId, cwd, taskId, review, verdict, body) => {
       try {
-        const resp = await window.electronAPI.prReviewSubmit({
+        const resp = await ipc().prReviewSubmit({
           projectId,
           cwd,
           taskId,
@@ -542,7 +495,9 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
           putSummary(key, null);
           summaryBase.set(key, '');
         }
-        if (postedDraftIds.length > 0 || !error) await get().load(projectId, cwd, review.number);
+        if (postedDraftIds.length > 0 || !error) {
+          await reloadPrReview({ projectId, cwd, number: review.number });
+        }
         if (error) return { ok: false, error, posted: postedDraftIds.length };
         return heldBackDraftIds.length > 0
           ? { ok: true, heldBack: heldBackDraftIds.length, posted: postedDraftIds.length }
@@ -554,34 +509,13 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
   };
 });
 
-// The PR cache and the review modes are the source: what they hold shows here.
-function mirrorTaskPrs(taskId: string): void {
-  const last = usePrReviews.getState().prs[taskId];
-  const relevant = taskRelevant.get(taskId).data ?? last?.relevant ?? null;
-  const mode = useReviewModes.getState().modes[taskId] ?? null;
-  if (last && last.relevant === relevant && last.mode === mode) return;
-  usePrReviews.setState((s) => ({ prs: { ...s.prs, [taskId]: { relevant, mode } } }));
-}
-prReviews.watch((_target, state, before) => {
-  const review = state.data;
-  if (!review || review === before.data) return;
-  usePrReviews.setState((s) => ({
-    byPr: { ...s.byPr, [prKey(review.provider, review.number)]: review },
-  }));
-});
-taskRelevant.watch((taskId, state) => {
-  if (state.data !== undefined) mirrorTaskPrs(taskId);
-});
-useReviewModes.subscribe((state, prev) => {
-  for (const taskId of Object.keys(state.modes)) {
-    if (state.modes[taskId] !== prev.modes[taskId]) mirrorTaskPrs(taskId);
-  }
-});
-
-// An agent's summary arrives behind the editor's back; main says the task's
-// review drafts changed, and each loaded summary of that task is refetched.
-if (typeof window !== 'undefined') {
-  window.electronAPI?.onDiffCommentsChanged?.(({ taskId }) => {
-    void usePrReviews.getState().refreshSummaries(taskId);
+/**
+ * An agent's summary arrives behind the editor's back: main says the task's
+ * review drafts changed, and each loaded summary of that task is refetched.
+ * Runs until the returned stop (the review boot module).
+ */
+export function installSummarySync(): () => void {
+  return bus.on('diffComments:changed', ({ taskId }) => {
+    void useReviewSession.getState().refreshSummaries(taskId);
   });
 }

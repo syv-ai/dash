@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CheckoutVsHead, Task } from '@shared/types';
 import { useGit, useTaskBranch } from '@renderer/features/git';
-import { modeReviewOf, usePrReviews } from './prReviewStore';
+import { useModeReview } from './prHooks';
+import { useReviewSession } from './reviewSession';
 import { checkoutNotice, nextLiveAt, reviewCheckout, type ReviewCheckout } from './checkout';
 import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '@renderer/features/editor/browser';
 
@@ -17,7 +18,7 @@ import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '@renderer/features/
 export function useReviewCheckout(
   task: Pick<Task, 'id' | 'branch' | 'path' | 'projectId'>,
 ): ReviewCheckout & { notice: string | null } {
-  const review = usePrReviews(modeReviewOf(task.id));
+  const review = useModeReview(task);
   const status = useGit((s) => (s.gitStatusCwd === task.path ? s.gitStatus : null));
   const taskBranch = useTaskBranch(task);
   const branch = status ? status.branch : taskBranch;
@@ -44,7 +45,7 @@ export function useReviewCheckout(
   const uncommitted = anyDirtyUnder(task.path) || (status ? status.files.length > 0 : null);
   // The head the right side was last live at: edits made there keep it live,
   // across a task switch too (the store's, not this mount's).
-  const liveAt = usePrReviews((s) => s.liveHeads[task.id] ?? null);
+  const liveAt = useReviewSession((s) => s.liveHeads[task.id] ?? null);
   const at = facts && facts.head === head ? facts.at : null;
   const result = review
     ? reviewCheckout({
@@ -58,7 +59,7 @@ export function useReviewCheckout(
   // Out of review mode it is forgotten: entering again starts afresh (D124).
   const next = review ? nextLiveAt({ live: result.live, head, facts: at, liveAt }) : null;
   useEffect(() => {
-    usePrReviews.getState().setLiveHead(task.id, next);
+    useReviewSession.getState().setLiveHead(task.id, next);
   }, [task.id, next]);
   return { ...result, notice: checkoutNotice(result.differences) };
 }

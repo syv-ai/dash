@@ -101,7 +101,7 @@ function sources(): Partial<Args> {
         prune: h.prune,
       },
       reviews: {
-        of: ({ provider, number }) => byPr[`${provider}:${number}`] ?? null,
+        of: (_projectId, _cwd, { provider, number }) => byPr[`${provider}:${number}`] ?? null,
         unresolved: (r) => r.threads.filter((t) => !t.resolved),
         load: h.loadReview,
       },

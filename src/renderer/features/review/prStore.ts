@@ -15,15 +15,14 @@
  * | `prReviews`      | project, checkout, number  | `prReview:load` (fetches the PR's commits into the checkout) |
  */
 import type { PrDetails, PrRef, PrReview, RelevantPr, RelevantPrs } from '@shared/types';
+import { useGit } from '@renderer/features/git';
 import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
-import type { Resource } from '@renderer/platform';
+import type { Resource, Unsubscribe } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
-import { prTargetFor, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
+import { prTargetOf, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
 import { useReviewModes } from './reviewMode';
 
-// Until gitStore's PR half is gone (9.4), it reaches PR detection through this one file.
-export { prDetectionTargets, prTargetFor } from './prDetectionTargets';
-export type { BranchPrs, PrDetectionTarget } from './prDetectionTargets';
+export type { BranchPrs } from './prDetectionTargets';
 
 /** A PR as its forge names it. Not a store key: those carry the project. */
 export const prKey = (provider: PrRef['provider'], number: number): string =>
@@ -59,15 +58,13 @@ async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
 
 /**
  * Where to look up a task's PRs, read from the projects store as the fetch
- * starts (never from when something subscribed); null for a task that is
- * gone or sits in a plain folder, which has no PRs.
+ * starts (never from when something subscribed); null when it has none to
+ * look up (`prTargetOf`).
  */
 function targetOf(taskId: string): PrDetectionTarget | null {
   const state = useProjects.getState();
   const task = selectTaskById(state, taskId);
-  const project = task && state.projects.find((p) => p.id === task.projectId);
-  if (!task || !project?.isGitRepo) return null;
-  return prTargetFor(project, task.path || project.path, task.id);
+  return prTargetOf(task && state.projects.find((p) => p.id === task.projectId), task);
 }
 
 /**
@@ -84,16 +81,26 @@ export const branchPrs: Resource<string, BranchPrs> = createResource({
   staleMs: BRANCH_PRS_FRESH_MS,
   fetch: (taskId) => {
     const target = targetOf(taskId);
-    return target ? branchPrsAt(target) : Promise.resolve(NO_PRS);
+    if (!target) return Promise.resolve(NO_PRS);
+    // The lookup is of the checkout's live branch: have git read which that
+    // is too, so a task shown but not open names the branch its PRs are from.
+    void useGit.getState().readBranch(taskId, target.cwd);
+    return branchPrsAt(target);
   },
 });
 
-/** Look up a task's PRs at a target given, not read from the projects store. */
-export const refreshBranchPrs = (target: PrDetectionTarget): Promise<BranchPrs> =>
-  branchPrs.refresh(target.taskId, () => branchPrsAt(target));
-
-/** Write that a task has no PRs, asking nothing. */
-export const clearBranchPrs = (taskId: string): void => branchPrs.set(taskId, NO_PRS);
+/**
+ * Hear each task's branch PRs whenever a lookup finds them changed, with what
+ * it held before (undefined: the first lookup). For what compares across
+ * polls (the merged and review-comment notices, outcome telemetry); it holds
+ * no task and asks nothing.
+ */
+export const onBranchPrs = (
+  listener: (taskId: string, prs: BranchPrs, before: BranchPrs | undefined) => void,
+): Unsubscribe =>
+  branchPrs.watch((taskId, state, before) => {
+    if (state.data && state.data !== before.data) listener(taskId, state.data, before.data);
+  });
 
 const detailsId = ({ projectId, number }: ProjectPr): string => `${projectId}\0${number}`;
 
@@ -133,13 +140,6 @@ function noteListed(projectId: string, prs: readonly RelevantPr[]): void {
   }
 }
 
-/**
- * Tell the cache the `updatedAt` a caller holds for a PR (a row about to show
- * its details): the same rule as a listing.
- */
-export const notePrUpdatedAt = (projectId: string, pr: Pick<RelevantPr, 'number' | 'updatedAt'>) =>
-  noteListed(projectId, [pr as RelevantPr]);
-
 /** Per project: its open PRs, newest first; null on a forge Dash has no provider for. */
 export const projectPrList: Resource<string, RelevantPr[] | null> = createResource({
   name: 'projectPrList',
@@ -166,13 +166,15 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
     const asked = useReviewModes.getState().ask(taskId);
     const reply = unwrap(await ipc().prReviewRelevant({ taskId }));
     if (!reply) throw new Error('unknown error');
-    if (signal.aborted) return reply.relevant;
+    // No listing (the forge could not be asked): the last one stays.
+    const relevant = reply.relevant ?? taskRelevant.get(taskId).data ?? null;
+    if (signal.aborted) return relevant;
     useReviewModes.getState().settle(taskId, reply.mode, asked);
     const projectId = selectTaskById(useProjects.getState(), taskId)?.projectId;
     if (projectId && reply.relevant) {
       noteListed(projectId, [...reply.relevant.from, ...reply.relevant.into]);
     }
-    return reply.relevant;
+    return relevant;
   },
 });
 

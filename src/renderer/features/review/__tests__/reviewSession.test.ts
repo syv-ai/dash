@@ -44,86 +44,21 @@ const review = (n: number, provider: PrProvider = 'github'): PrReview => ({
   files: [],
 });
 
+/** The session store, and the PR cache its writes show in (project `p1`, checkout `/wt`). */
 async function freshStore() {
   vi.resetModules();
-  return await import('../prReviewStore');
+  const session = await import('../reviewSession');
+  const { prReviews, reloadPrReview } = await import('../prStore');
+  const at = (number: number) => ({ projectId: 'p1', cwd: '/wt', number });
+  return {
+    ...session,
+    usePrReviews: session.useReviewSession,
+    load: (number: number) => reloadPrReview(at(number)),
+    held: (number: number) => prReviews.get(at(number)).data,
+  };
 }
 
-describe('prReviewStore.load', () => {
-  let api: ReturnType<typeof makeElectronApiMock>;
-  beforeEach(() => {
-    api = makeElectronApiMock();
-    installWindow(api);
-  });
-  afterEach(() => resetWindow());
-
-  it('fetches a PR review and keeps it per provider and number', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: review(4, 'ado') }));
-    const { usePrReviews, prKey } = await freshStore();
-    expect(await usePrReviews.getState().load('p1', '/wt/t1', 4)).toEqual({
-      ok: true,
-      review: review(4, 'ado'),
-    });
-    expect(api.prReviewLoad).toHaveBeenCalledWith({ projectId: 'p1', cwd: '/wt/t1', number: 4 });
-    expect(usePrReviews.getState().byPr[prKey('ado', 4)]).toEqual(review(4, 'ado'));
-  });
-
-  it('shares a fetch of the same PR already under way', async () => {
-    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: review(4) }));
-    const { usePrReviews } = await freshStore();
-    const [a, b] = await Promise.all([
-      usePrReviews.getState().load('p1', '/wt/t1', 4),
-      usePrReviews.getState().load('p1', '/wt/t1', 4),
-    ]);
-    expect(a).toEqual(b);
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(1);
-    await usePrReviews.getState().load('p1', '/wt/t1', 4);
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
-  });
-
-  it('a forced fetch supersedes one under way instead of sharing its stale answer', async () => {
-    let answerOld!: () => void;
-    const pushed = { ...review(4), head: 'h2' };
-    api.prReviewLoad = vi
-      .fn()
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            answerOld = () => resolve({ success: true, data: review(4) });
-          }),
-      )
-      .mockResolvedValue({ success: true, data: pushed });
-    const { usePrReviews, prKey } = await freshStore();
-    const older = usePrReviews.getState().load('p1', '/wt/t1', 4);
-    const forced = usePrReviews.getState().load('p1', '/wt/t1', 4, { force: true });
-    const shared = usePrReviews.getState().load('p1', '/wt/t1', 4);
-    // The forced fetch supersedes the one under way at once (9.2: latest-wins
-    // in the PR cache), and whoever waited on the older one gets its answer.
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
-    answerOld();
-    expect(await older).toEqual({ ok: true, review: pushed });
-    expect(await forced).toEqual({ ok: true, review: pushed });
-    expect(await shared).toEqual({ ok: true, review: pushed });
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
-    expect(usePrReviews.getState().byPr[prKey('github', 4)]!.head).toBe('h2');
-  });
-
-  it('keeps what it had when a fetch fails, and says why', async () => {
-    api.prReviewLoad = vi
-      .fn()
-      .mockResolvedValueOnce({ success: true, data: review(4) })
-      .mockResolvedValue({ success: false, error: 'offline' });
-    const { usePrReviews, prKey } = await freshStore();
-    await usePrReviews.getState().load('p1', '/wt/t1', 4);
-    expect(await usePrReviews.getState().load('p1', '/wt/t1', 4)).toEqual({
-      ok: false,
-      error: 'offline',
-    });
-    expect(usePrReviews.getState().byPr[prKey('github', 4)]).toEqual(review(4));
-  });
-});
-
-describe('prReviewStore writes', () => {
+describe('reviewSession writes', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
     api = makeElectronApiMock();
@@ -149,9 +84,9 @@ describe('prReviewStore writes', () => {
 
   it('resolves a thread at once, and undoes it when the PR refuses', async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
-    const { usePrReviews, prKey } = await freshStore();
-    await usePrReviews.getState().load('p1', '/wt', 4);
-    const resolved = () => usePrReviews.getState().byPr[prKey('github', 4)]!.threads[0]!.resolved;
+    const { usePrReviews, load, held } = await freshStore();
+    await load(4);
+    const resolved = () => held(4)!.threads[0]!.resolved;
 
     let answer: (v: unknown) => void = () => {};
     api.prReviewSetResolved = vi.fn(() => new Promise((r) => (answer = r)));
@@ -171,8 +106,8 @@ describe('prReviewStore writes', () => {
   it('posts a draft reply, adds it to its thread, and resolves the thread when asked', async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
     api.prReviewReply = vi.fn(() => Promise.resolve({ success: true, data: posted }));
-    const { usePrReviews, prKey } = await freshStore();
-    await usePrReviews.getState().load('p1', '/wt', 4);
+    const { usePrReviews, load, held } = await freshStore();
+    await load(4);
     const pending = usePrReviews
       .getState()
       .postReply(poster, { id: 'd1', replyTo: 'T1', text: 'Done' }, true);
@@ -187,7 +122,7 @@ describe('prReviewStore writes', () => {
       body: 'Done',
       draftId: 'd1',
     });
-    const thread = usePrReviews.getState().byPr[prKey('github', 4)]!.threads[0]!;
+    const thread = held(4)!.threads[0]!;
     expect(thread.comments).toEqual([posted]);
     expect(thread.resolved).toBe(true);
     expect(usePrReviews.getState().posting).toEqual({});
@@ -196,21 +131,21 @@ describe('prReviewStore writes', () => {
   it('keeps the thread as it was when the PR refuses the reply', async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
     api.prReviewReply = vi.fn(() => Promise.resolve({ success: false, error: 'Not Found' }));
-    const { usePrReviews, prKey } = await freshStore();
-    await usePrReviews.getState().load('p1', '/wt', 4);
+    const { usePrReviews, load, held } = await freshStore();
+    await load(4);
     expect(
       await usePrReviews.getState().postReply(poster, { id: 'd1', replyTo: 'T1', text: 'x' }, true),
     ).toEqual({ ok: false, error: { kind: 'other', message: 'Not Found' } });
     expect(api.prReviewSetResolved).not.toHaveBeenCalled();
-    expect(usePrReviews.getState().byPr[prKey('github', 4)]!.threads[0]!.comments).toEqual([]);
+    expect(held(4)!.threads[0]!.comments).toEqual([]);
   });
 
   it('says the reply went when only the resolve failed', async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withThread() }));
     api.prReviewReply = vi.fn(() => Promise.resolve({ success: true, data: posted }));
     api.prReviewSetResolved = vi.fn(() => Promise.resolve({ success: false, error: 'nope' }));
-    const { usePrReviews } = await freshStore();
-    await usePrReviews.getState().load('p1', '/wt', 4);
+    const { usePrReviews, load } = await freshStore();
+    await load(4);
     expect(
       await usePrReviews.getState().postReply(poster, { id: 'd1', replyTo: 'T1', text: 'x' }, true),
     ).toEqual({ ok: false, error: { kind: 'other', message: 'nope' }, posted: 1 });
@@ -231,9 +166,9 @@ describe('prReviewStore writes', () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withConversation() }));
     let answer: (v: unknown) => void = () => {};
     api.prReviewReplyGeneral = vi.fn(() => new Promise((r) => (answer = r)));
-    const { usePrReviews, prKey } = await freshStore();
-    await usePrReviews.getState().load('p1', '/wt', 4);
-    const conversation = () => usePrReviews.getState().byPr[prKey('github', 4)]!.conversation;
+    const { usePrReviews, load, held } = await freshStore();
+    await load(4);
+    const conversation = () => held(4)!.conversation;
 
     const pending = usePrReviews.getState().replyGeneral('p1', '/wt', review(4), said, 'Yes');
     expect(conversation()[1]).toMatchObject({ author: 'You', body: '> Split this?\n\n@ada Yes' });
@@ -254,12 +189,12 @@ describe('prReviewStore writes', () => {
   it('takes a general reply back out when the PR refuses it', async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve({ success: true, data: withConversation() }));
     api.prReviewReplyGeneral = vi.fn(() => Promise.resolve({ success: false, error: 'Forbidden' }));
-    const { usePrReviews, prKey } = await freshStore();
-    await usePrReviews.getState().load('p1', '/wt', 4);
+    const { usePrReviews, load, held } = await freshStore();
+    await load(4);
     expect(await usePrReviews.getState().replyGeneral('p1', '/wt', review(4), said, 'Yes')).toEqual(
       { ok: false, error: { kind: 'other', message: 'Forbidden' } },
     );
-    expect(usePrReviews.getState().byPr[prKey('github', 4)]!.conversation).toEqual([said]);
+    expect(held(4)!.conversation).toEqual([said]);
     expect(usePrReviews.getState().posting).toEqual({});
   });
 
@@ -303,45 +238,6 @@ describe('prReviewStore writes', () => {
     expect(api.prReviewLoad).not.toHaveBeenCalled();
   });
 
-  it("keeps main's relevant PRs and review mode per task; a mode change shows at once", async () => {
-    const relevant = { branch: 'feat', from: [], into: [] };
-    const gh = (number: number) => ({ provider: 'github' as const, number });
-    api.prReviewRelevant = vi.fn(() =>
-      Promise.resolve({ success: true, data: { relevant, mode: gh(9) } }),
-    );
-    const { usePrReviews } = await freshStore();
-    await usePrReviews.getState().loadPrs('t1');
-    expect(usePrReviews.getState().prs.t1).toEqual({ relevant, mode: gh(9) });
-    usePrReviews.getState().setMode('t1', null);
-    expect(usePrReviews.getState().prs.t1).toEqual({ relevant, mode: null });
-    expect(api.prReviewSetMode).toHaveBeenCalledWith({ taskId: 't1', pr: null });
-  });
-
-  it('keeps the last listing when the forge could not be asked', async () => {
-    const relevant = { branch: 'feat', from: [], into: [] };
-    const { usePrReviews } = await freshStore();
-    api.prReviewRelevant = vi.fn(() =>
-      Promise.resolve({ success: true, data: { relevant, mode: null } }),
-    );
-    await usePrReviews.getState().loadPrs('t1');
-    api.prReviewRelevant = vi.fn(() =>
-      Promise.resolve({ success: true, data: { relevant: null, mode: null } }),
-    );
-    await usePrReviews.getState().loadPrs('t1');
-    expect(usePrReviews.getState().prs.t1?.relevant).toBe(relevant);
-  });
-
-  it('a load under way when the mode changes keeps the new mode', async () => {
-    let answer: (v: unknown) => void = () => {};
-    api.prReviewRelevant = vi.fn(() => new Promise((r) => (answer = r)));
-    const { usePrReviews } = await freshStore();
-    const loading = usePrReviews.getState().loadPrs('t1');
-    usePrReviews.getState().setMode('t1', { provider: 'github', number: 4 });
-    answer({ success: true, data: { relevant: null, mode: null } });
-    await loading;
-    expect(usePrReviews.getState().prs.t1?.mode).toEqual({ provider: 'github', number: 4 });
-  });
-
   it('marks files viewed at once, saved behind, per task and PR', async () => {
     api.prReviewViewed = vi.fn(() => Promise.resolve({ success: true, data: { 'a.ts': 'b1' } }));
     const { usePrReviews, reviewKey } = await freshStore();
@@ -361,7 +257,7 @@ describe('prReviewStore writes', () => {
   });
 });
 
-describe('prReviewStore summaries', () => {
+describe('reviewSession summaries', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
     vi.useFakeTimers();
@@ -453,5 +349,47 @@ describe('prReviewStore summaries', () => {
     expect(api.prReviewSetSummary).toHaveBeenLastCalledWith(
       expect.objectContaining({ body: 'Mine, more', ifUnchangedSince: 'v1' }),
     );
+  });
+});
+
+describe('reviewSession: per project, and what arrives from main', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    api = makeElectronApiMock();
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  it("the composer's kind is remembered per project PR, not per PR number", async () => {
+    const { usePrReviews, kindPickKey } = await freshStore();
+    const pr = { provider: 'github' as const, number: 4 };
+    usePrReviews.getState().pickKind('pX', pr, 'note');
+    expect(usePrReviews.getState().kindPicks[kindPickKey('pX', pr)]).toBe('note');
+    expect(usePrReviews.getState().kindPicks[kindPickKey('pY', pr)]).toBeUndefined();
+  });
+
+  it('a write to a PR that is not loaded still reaches the PR, and shows nowhere', async () => {
+    const { usePrReviews, held } = await freshStore();
+    expect(await usePrReviews.getState().setResolved('p1', '/wt', review(4), 'T1', true)).toEqual({
+      ok: true,
+    });
+    expect(api.prReviewSetResolved).toHaveBeenCalledTimes(1);
+    expect(held(4)).toBeUndefined();
+  });
+
+  it("installSummarySync refetches a task's loaded summaries when main says its drafts changed, until stopped", async () => {
+    const { usePrReviews, installSummarySync } = await freshStore();
+    const { bus } = await import('@renderer/platform');
+    // Importing the store subscribed to nothing.
+    expect(api.on).not.toHaveBeenCalled();
+    await usePrReviews.getState().loadReview('t1', 'github', 4);
+    const stop = installSummarySync();
+    vi.mocked(api.prReviewGetSummary).mockClear();
+    bus.emit('diffComments:changed', { taskId: 't1' });
+    bus.emit('diffComments:changed', { taskId: 'other' });
+    expect(api.prReviewGetSummary).toHaveBeenCalledTimes(1);
+    stop();
+    bus.emit('diffComments:changed', { taskId: 't1' });
+    expect(api.prReviewGetSummary).toHaveBeenCalledTimes(1);
   });
 });

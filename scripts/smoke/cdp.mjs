@@ -31,6 +31,7 @@ const BOOT = [
   'settingsSync',
   'terminal',
   'git',
+  'comments',
   'review',
   'editor',
   'tasks',
@@ -57,6 +58,8 @@ const CHANNELS = {
   'app:orchestratorAccessRequestEnded': 1,
   'app:showFile': 1,
   'app:toast': 1,
+  // The comments store's reload and review's summaries.
+  'diffComments:changed': 2,
   'editor:treeChanged': 1,
   'memory:changed': 1,
   'ports:configChanged': 1,

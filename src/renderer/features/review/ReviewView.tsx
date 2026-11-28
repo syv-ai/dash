@@ -3,7 +3,6 @@ import { GitCompareArrows, GitPullRequestArrow } from 'lucide-react';
 import { prScope } from '@shared/prScope';
 import type { PrRef, Task } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
-import { usePrReviews } from './prReviewStore';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { useTaskReview } from './diff/useTaskReview';
@@ -19,7 +18,7 @@ import { forkHeadUrl, headFromFork } from './prList';
 import { ReviewFiles, type RepoFiles } from './ReviewFiles';
 import { ReviewHeader } from './ReviewHeader';
 import { ReviewOverview } from './ReviewOverview';
-import { useReviewData } from './useReviewData';
+import { useReviewData, useTaskPrs } from './prHooks';
 
 interface ReviewViewProps {
   task: Task;
@@ -92,7 +91,7 @@ function Review({
   const remote = useProjects(
     (s) => s.projects.find((p) => p.id === task.projectId)?.gitRemote ?? null,
   );
-  const relevant = usePrReviews((s) => s.prs[task.id]?.relevant ?? null);
+  const { relevant } = useTaskPrs(task);
   const pane = useUi((s) => s.reviewThreadsPane);
   const [finishing, setFinishing] = useState(false);
   const scope = prScope(mode.provider, mode.number);

@@ -1,8 +1,14 @@
 import { MessageSquare } from 'lucide-react';
-import { useGit } from '@renderer/features/git';
+import type { PullRequestInfo } from '@shared/types';
+import {
+  buildReviewPrompt,
+  onBranchPrs,
+  reloadPrReview,
+  unresolvedThreads,
+} from '@renderer/features/review';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
-import { clock, onSelect, storage, toast, type Unsubscribe } from '@renderer/platform';
+import { clock, storage, toast, type Unsubscribe } from '@renderer/platform';
 import { newReviewComments, type SeenReview } from './prReviewNotices';
 import { seenKey } from './seenStore';
 
@@ -23,10 +29,7 @@ export function offerReviewComments(): Unsubscribe {
   let stopped = false;
 
   const look = async (taskId: string, projectId: string, cwd: string, prNumber: number) => {
-    // Loaded on first use: review's stores still subscribe at import (TODO(P8)).
-    const { usePrReviews, buildReviewPrompt, unresolvedThreads } =
-      await import('@renderer/features/review');
-    const loaded = await usePrReviews.getState().load(projectId, cwd, prNumber);
+    const loaded = await reloadPrReview({ projectId, cwd, number: prNumber });
     if (stopped || !loaded.ok) return;
     const review = loaded.review;
     const { threads, count, next } = newReviewComments(
@@ -49,14 +52,16 @@ export function offerReviewComments(): Unsubscribe {
     });
   };
 
-  const off = onSelect(
-    useGit,
-    (s) => s.prByTask,
-    (prByTask) => {
+  // Each task's newest current PR, as the lookups find them: a change in any
+  // task's PRs is the occasion to look at every open one (at most once a
+  // minute each).
+  const newest = new Map<string, PullRequestInfo | undefined>();
+  const off = onBranchPrs((changed, found) => {
+    {
+      newest.set(changed, found.current[0]);
       const projectsState = useProjects.getState();
       const now = clock.now();
-      for (const [taskId, prs] of Object.entries(prByTask)) {
-        const pr = prs[0];
+      for (const [taskId, pr] of newest) {
         if (!pr || pr.state !== 'open' || inFlight.has(taskId)) continue;
         if (now - (lastLook[taskId] ?? 0) < MIN_INTERVAL_MS) continue;
         const task = selectTaskById(projectsState, taskId);
@@ -67,8 +72,8 @@ export function offerReviewComments(): Unsubscribe {
         inFlight.add(taskId);
         void look(taskId, task.projectId, cwd, pr.number).finally(() => inFlight.delete(taskId));
       }
-    },
-  );
+    }
+  });
   return () => {
     stopped = true;
     off();

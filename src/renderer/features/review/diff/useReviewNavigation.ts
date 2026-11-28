@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { prScope } from '@shared/prScope';
 import { useCommentsStore } from '@renderer/features/comments';
-import { prKey, usePrReviews } from '../prReviewStore';
+import { usePrReview } from '../prHooks';
 import type { EditorLayout, GroupIndex, EditorView } from '@renderer/features/editor';
 import type { TextRange } from '@renderer/lib';
 import { navStops, nextStop } from '../outline';
@@ -41,20 +41,25 @@ export interface ReviewNav {
 export function useReviewNavigation({
   view,
   taskId,
+  projectId,
+  cwd,
   layout,
   onOpenAt,
   onOpen,
 }: {
   view: EditorView;
   taskId: string | null;
+  /** The view's project and checkout: a PR's review is read per both. */
+  projectId: string | null;
+  cwd: string;
   layout: EditorLayout;
   /** Open another file and reveal `range` once it shows. */
   onOpenAt: (path: string, range: TextRange) => void;
   /** Open a file as the focused group's preview. */
   onOpen: (path: string) => void;
 }): ReviewNav {
-  const review = usePrReviews((s) =>
-    view.kind === 'pr' ? (s.byPr[prKey(view.provider, view.number)] ?? null) : null,
+  const review = usePrReview(
+    view.kind === 'pr' && projectId ? { projectId, cwd, number: view.number } : null,
   );
   const byFile = useCommentsStore((s) => (taskId && s.taskId === taskId ? s.byFile : null));
   const stops = useMemo(() => {

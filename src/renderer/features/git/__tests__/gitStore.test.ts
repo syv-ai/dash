@@ -23,16 +23,6 @@ vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
 }));
 
-const proj = (id: string, over: Partial<Project> = {}): Project =>
-  ({
-    id,
-    name: id,
-    path: `/p/${id}`,
-    isGitRepo: true,
-    gitRemote: null,
-    gitBranch: 'main',
-    ...over,
-  }) as Project;
 const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
   ({
     id,
@@ -311,13 +301,11 @@ describe('gitStore.watchActiveTask', () => {
   });
 });
 
-describe('gitStore PR re-detection when HEAD moves', () => {
+describe('gitStore: whether HEAD moved', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
-  const calls = () => vi.mocked(api.prForCheckout).mock.calls.length;
   beforeEach(() => {
     vi.useFakeTimers();
     api = makeElectronApiMock();
-    api.prForCheckout = vi.fn(() => Promise.resolve({ success: true, data: [] }));
     installWindow(api);
   });
   afterEach(() => {
@@ -358,12 +346,13 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
   });
   afterEach(() => resetWindow());
 
-  it("detectProjectPrs records each task's checked-out branch", async () => {
+  it("readBranch records a task's checked-out branch", async () => {
     api.gitCurrentBranch = vi.fn((cwd: string) =>
       Promise.resolve({ success: true, data: cwd === '/wt/t1' ? 'renamed' : null }),
     ) as unknown as typeof api.gitCurrentBranch;
     const { useGit } = await freshStores();
-    await useGit.getState().detectProjectPrs(proj('p1'), [task('t1', 'p1'), task('t2', 'p1')]);
+    await useGit.getState().readBranch('t1', '/wt/t1');
+    await useGit.getState().readBranch('t2', '/wt/t2');
     expect(api.gitCurrentBranch).toHaveBeenCalledWith('/wt/t1');
     expect(useGit.getState().branchByTask).toEqual({ t1: 'renamed', t2: null });
   });
@@ -374,8 +363,8 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
       .mockResolvedValueOnce({ success: true, data: 'renamed' })
       .mockResolvedValue({ success: false, error: 'gone' });
     const { useGit } = await freshStores();
-    await useGit.getState().detectProjectPrs(proj('p1'), [task('t1', 'p1')]);
-    await useGit.getState().detectProjectPrs(proj('p1'), [task('t1', 'p1')]);
+    await useGit.getState().readBranch('t1', '/wt/t1');
+    await useGit.getState().readBranch('t1', '/wt/t1');
     expect(useGit.getState().branchByTask.t1).toBe('renamed');
   });
 

@@ -8,27 +8,24 @@ export interface PrDetectionTarget {
   projectId: string;
 }
 
-/** The lookup for a checkout of `project` at `cwd`. */
-export function prTargetFor(project: Project, cwd: string, taskId = ''): PrDetectionTarget {
+/**
+ * The lookup for a task of `project`. Main reads the checkout's live branch,
+ * so a session that switched branches is covered and the default branch
+ * yields none; the recorded `task.branch` (fixed at creation) is not
+ * consulted. Null for a task or project that is gone, and for a plain
+ * folder's task: no branches, no PRs. Pure, so it is tested without IPC.
+ */
+export function prTargetOf(
+  project: Project | undefined,
+  task: Task | undefined,
+): PrDetectionTarget | null {
+  if (!task || !project?.isGitRepo) return null;
   return {
-    taskId,
-    cwd,
+    taskId: task.id,
+    cwd: task.path || project.path,
     defaultBranch: project.baseRef || project.gitBranch || 'main',
     projectId: project.id,
   };
-}
-
-/**
- * One lookup per task. Main reads each checkout's live branch, so a session
- * that switched branches is covered and the default branch yields none; the
- * recorded `task.branch` (fixed at creation) is not consulted; none for a
- * plain folder's tasks. Pure so it can
- * be unit-tested without touching IPC.
- */
-export function prDetectionTargets(project: Project, tasks: Task[]): PrDetectionTarget[] {
-  // A plain folder has no branches, so no PRs.
-  if (!project.isGitRepo) return [];
-  return tasks.map((t) => prTargetFor(project, t.path || project.path, t.id));
 }
 
 /** A branch's PRs: the ones standing for it now, and all of them, newest first. */

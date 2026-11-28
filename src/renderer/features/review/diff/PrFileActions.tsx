@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronUp, ChevronsRight } from 'lucide-react';
 import type { PrProvider } from '@shared/types';
-import { prKey, reviewKey, usePrReviews } from '../prReviewStore';
+import { usePrReview } from '../prHooks';
+import { reviewKey, useReviewSession } from '../reviewSession';
 import { Checkbox, IconButton } from '@renderer/ui';
 import { fileRows, nextUnviewed, viewedBlob } from '../outline';
 import type { ReviewNav } from './useReviewNavigation';
@@ -17,11 +18,16 @@ const NO_MARKS: Record<string, string> = {};
  */
 export function PrFileActions({
   pr,
+  projectId,
+  cwd,
   taskId,
   filePath,
   nav,
 }: {
   pr: { provider: PrProvider; number: number };
+  /** The PR's project and the checkout its review was fetched into. */
+  projectId: string;
+  cwd: string;
   taskId: string;
   filePath: string;
   /** The groups' navigation: its buttons step the focused group, this one
@@ -29,10 +35,10 @@ export function PrFileActions({
   nav: Pick<ReviewNav, 'canStep' | 'step' | 'open'>;
 }) {
   const { provider, number } = pr;
-  const review = usePrReviews((s) => s.byPr[prKey(provider, number)] ?? null);
-  const marks = usePrReviews((s) => s.viewed[reviewKey(taskId, provider, number)]);
+  const review = usePrReview({ projectId, cwd, number });
+  const marks = useReviewSession((s) => s.viewed[reviewKey(taskId, provider, number)]);
   useEffect(() => {
-    if (marks === undefined) void usePrReviews.getState().loadViewed(taskId, provider, number);
+    if (marks === undefined) void useReviewSession.getState().loadViewed(taskId, provider, number);
   }, [marks, taskId, provider, number]);
   // Every file's marks, in the outline's order: the next unviewed one is
   // read across them.
@@ -67,7 +73,7 @@ export function PrFileActions({
             checked={row.viewed}
             aria-label={row.viewed ? 'Mark not viewed' : 'Mark viewed'}
             onChange={() =>
-              usePrReviews
+              useReviewSession
                 .getState()
                 .setViewed(
                   taskId,

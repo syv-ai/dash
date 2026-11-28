@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { commentCountsByScope, commentScope, useCommentsStore } from '@renderer/features/comments';
 import type { WorkspaceComments, WorkspaceReviews } from '@renderer/features/editor/browser';
 import { useGit } from '@renderer/features/git';
-import { prKey, unresolvedThreads, usePrReviews } from '@renderer/features/review';
+import { reloadPrReview, unresolvedThreads, usePrReviewsOf } from '@renderer/features/review';
 
 /**
  * What the editor's workspace reads from the features above it: the open
@@ -26,14 +26,14 @@ export function useWorkspaceSources(): {
     }),
     [byFile],
   );
-  const byPr = usePrReviews((s) => s.byPr);
+  const held = usePrReviewsOf();
   const reviews = useMemo<WorkspaceReviews>(
     () => ({
-      of: ({ provider, number }) => byPr[prKey(provider, number)] ?? null,
+      of: held.of,
       unresolved: unresolvedThreads,
-      load: (projectId, cwd, number) => usePrReviews.getState().load(projectId, cwd, number),
+      load: (projectId, cwd, number) => reloadPrReview({ projectId, cwd, number }),
     }),
-    [byPr],
+    [held],
   );
   return { gitStatus, comments, reviews };
 }

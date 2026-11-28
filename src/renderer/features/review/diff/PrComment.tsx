@@ -3,7 +3,7 @@ import { Bot, ExternalLink, Pencil } from 'lucide-react';
 import { ago } from '@shared/time';
 import { isMoved, isPrComment } from '@shared/diffComments';
 import type { DiffComment, PrReactionContent, PrReviewComment } from '@shared/types';
-import { isPendingComment, type ReplyPoster } from '../prReviewStore';
+import { isPendingComment, type ReplyPoster } from '../reviewSession';
 import { DraftActions, DraftEditor } from '../DraftActions';
 import { commentRole, commentRoleTip, providerName } from '../labels';
 import { Avatar, Badge, IconButton, Markdown, TextLink, Tooltip } from '@renderer/ui';

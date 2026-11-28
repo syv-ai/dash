@@ -25,6 +25,8 @@ type GroupLayers = ReviewNav | null;
 function useGroupLayers({
   view,
   activeTaskId,
+  projectId,
+  cwd,
   layout,
   openAt,
   openPreview,
@@ -32,6 +34,8 @@ function useGroupLayers({
   const nav = useReviewNavigation({
     view,
     taskId: activeTaskId,
+    projectId,
+    cwd,
     layout,
     onOpenAt: openAt,
     onOpen: openPreview,
@@ -89,8 +93,15 @@ function usePaneLayers(pane: PaneSurface, groupNav: GroupLayers): PaneLayers {
   return {
     commentCount: comments.count,
     headerActions:
-      view.kind === 'pr' && activeTaskId && nav ? (
-        <PrFileActions pr={view} taskId={activeTaskId} filePath={filePath} nav={nav} />
+      view.kind === 'pr' && activeTaskId && projectId && nav ? (
+        <PrFileActions
+          pr={view}
+          projectId={projectId}
+          cwd={cwd}
+          taskId={activeTaskId}
+          filePath={filePath}
+          nav={nav}
+        />
       ) : null,
     compose: comments.compose,
     gutter: comments.gutter,

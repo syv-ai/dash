@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { PrDetails, RelevantPr } from '@shared/types';
 import type { ReviewVerdict } from '@shared/prVerdict';
-import { usePrDetails } from './useProjectPrs';
+import { usePrDetails } from './prHooks';
 import { cn } from '@renderer/lib';
 import { Badge, Card, Skeleton, TextLink, prStateIcon, prStatusText } from '@renderer/ui';
 import { providerName } from './labels';

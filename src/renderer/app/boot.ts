@@ -23,9 +23,8 @@ import { memoryModule } from '@renderer/features/memory';
 import { portsModule } from '@renderer/features/ports';
 import { WizardScreen } from '@renderer/features/ports/views';
 import { keymapModule } from './keymap';
-// TODO(P8): by file, because review's index loads its stores, which still
-// subscribe at import; once their init does that, take it from the index.
-import { reviewModule } from '@renderer/features/review/module';
+import { commentsModule } from '@renderer/features/comments';
+import { reviewModule } from '@renderer/features/review';
 import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
@@ -42,6 +41,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   settingsSyncModule,
   terminalModule,
   gitModule,
+  commentsModule,
   reviewModule,
   editorModule,
   tasksModule,

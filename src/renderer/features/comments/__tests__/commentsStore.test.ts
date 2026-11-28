@@ -196,11 +196,6 @@ describe('commentsStore', () => {
   });
 
   it("reloads in place when main says the loaded task's comments changed", async () => {
-    let fire: (d: { taskId: string }) => void = () => {};
-    api.onDiffCommentsChanged = vi.fn((cb: (d: { taskId: string }) => void) => {
-      fire = cb;
-      return () => {};
-    });
     api.diffCommentsList = vi
       .fn()
       .mockResolvedValueOnce({ success: true, data: [cmt({ id: 'a' })] })
@@ -209,6 +204,11 @@ describe('commentsStore', () => {
         data: [cmt({ id: 'a' }), cmt({ id: 'agent', startLine: 9 })],
       });
     const useCommentsStore = await freshStore();
+    // The comments boot module listens, from boot.
+    const { bus, runInit } = await import('@renderer/platform');
+    const { commentsModule } = await import('../module');
+    const stop = runInit(commentsModule.init);
+    const fire = (d: { taskId: string }) => bus.emit('diffComments:changed', d);
     await useCommentsStore.getState().loadForTask('t1');
 
     fire({ taskId: 'other' });
@@ -219,6 +219,7 @@ describe('commentsStore', () => {
     await vi.waitFor(() =>
       expect(useCommentsStore.getState().byFile['a.ts']!.map((c) => c.id)).toEqual(['a', 'agent']),
     );
+    stop();
   });
 
   it("addComment keeps a reply draft's thread", async () => {

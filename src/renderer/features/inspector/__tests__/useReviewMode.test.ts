@@ -20,7 +20,7 @@ const h = vi.hoisted(() => {
     prs: {} as Record<string, { relevant: unknown; mode: unknown }>,
     byPr: {} as Record<string, unknown>,
   };
-  const gitState = { prByTask: {} as Record<string, unknown[]> };
+  const found = { byTask: {} as Record<string, unknown[]> };
   const actions = {
     setMode: vi.fn(),
     load: vi.fn(async () => {}),
@@ -29,7 +29,7 @@ const h = vi.hoisted(() => {
   const prCommits = { commits: [], loading: false };
   return {
     prState,
-    gitState,
+    found,
     actions,
     prCommits,
     usePrCommits: vi.fn(() => prCommits),
@@ -50,7 +50,7 @@ vi.mock('@renderer/features/review/prHooks', () => ({
   usePrReview: (target: { number: number } | null) =>
     target ? (h.prState.byPr[`github:${target.number}`] ?? null) : null,
   useBranchPrs: (taskId: string) => {
-    const current = h.gitState.prByTask[taskId];
+    const current = h.found.byTask[taskId];
     return current && { current, all: current };
   },
 }));
@@ -161,7 +161,7 @@ function setMode(mode: PrRef | null, relevant: RelevantPrs | null = null) {
 beforeEach(() => {
   h.prState.prs = {};
   h.prState.byPr = {};
-  h.gitState.prByTask = {};
+  h.found.byTask = {};
   vi.clearAllMocks();
 });
 afterEach(() => unmountAll());
@@ -434,10 +434,10 @@ describe("useReviewMode: the branch's own PR", () => {
 
   it('before the relevant listing, an open PR the lookup found stands in', () => {
     setMode(null);
-    h.gitState.prByTask.t1 = [{ provider: 'github', number: 4, title: 'x', state: 'open' }];
+    h.found.byTask.t1 = [{ provider: 'github', number: 4, title: 'x', state: 'open' }];
     const { hook } = setup();
     expect(hook.result.own?.number).toBe(4);
-    h.gitState.prByTask.t1 = [{ provider: 'github', number: 4, title: 'x', state: 'merged' }];
+    h.found.byTask.t1 = [{ provider: 'github', number: 4, title: 'x', state: 'merged' }];
     hook.rerender();
     expect(hook.result.own).toBeNull();
   });

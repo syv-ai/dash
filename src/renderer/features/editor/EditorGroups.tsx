@@ -202,6 +202,8 @@ export function EditorGroups({
   const groupLayers = useGroups({
     view: ws.view,
     activeTaskId: ws.activeTaskId,
+    projectId: ws.projectId,
+    cwd: ws.cwd,
     layout,
     openAt,
     openPreview,

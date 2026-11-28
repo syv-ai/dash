@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import type { PrReview } from '@shared/types';
-import { usePrReviews } from './prReviewStore';
+import { useReviewSession } from './reviewSession';
 import { useUi } from '@renderer/state/ui';
 import { AllFilesSwitch, RepoTree, type ViewedColumn } from '@renderer/features/files/views';
 import { useEditorTabs } from '@renderer/features/editor';
@@ -49,7 +49,7 @@ export function ReviewFiles({
     (path: string, viewed: boolean) => {
       const row = rows.find((r) => r.file.path === path);
       if (!row) return;
-      usePrReviews
+      useReviewSession
         .getState()
         .setViewed(
           taskId,

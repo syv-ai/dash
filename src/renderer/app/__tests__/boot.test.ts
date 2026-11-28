@@ -184,6 +184,7 @@ describe('boot', () => {
       'settingsSync',
       'terminal',
       'git',
+      'comments',
       'review',
       'editor',
       'tasks',

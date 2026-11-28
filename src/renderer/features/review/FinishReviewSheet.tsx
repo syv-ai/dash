@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Bot, Check, Copy, Loader2 } from 'lucide-react';
 import type { DiffComment, PrReview, PrVerdict, PrWriteError } from '@shared/types';
 import { prScope } from '@shared/prScope';
-import { usePrReviews } from './prReviewStore';
+import { useReviewSession } from './reviewSession';
 import { useTaskReview } from './diff/useTaskReview';
 import { usePrThreadContext } from './diff/usePrThreadContext';
 import { MovedBadge } from '@renderer/features/comments/views';
@@ -122,7 +122,9 @@ function Sheet({
     posting.current = true;
     setBusy(true);
     setError(null);
-    const r = await usePrReviews.getState().submit(projectId, cwd, taskId, review, verdict, body);
+    const r = await useReviewSession
+      .getState()
+      .submit(projectId, cwd, taskId, review, verdict, body);
     posting.current = false;
     setBusy(false);
     if (r.ok && r.heldBack) {

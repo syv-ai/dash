@@ -6,7 +6,7 @@ import type {
   PrReviewThread,
   PrWriteError,
 } from '@shared/types';
-import { usePrReviews, type ReplyPoster } from '../prReviewStore';
+import { useReviewSession, type ReplyPoster } from '../reviewSession';
 import { buildReviewPrompt } from '../reviewPrompt';
 import { mentionCandidates } from '@renderer/features/comments';
 import { toast } from '@renderer/platform';
@@ -58,7 +58,7 @@ export function usePrThreadContext({
 }): PrThreadContext | null {
   return useMemo(() => {
     if (!review || !projectId) return null;
-    const store = usePrReviews.getState;
+    const store = useReviewSession.getState;
     return {
       review,
       draftScope,

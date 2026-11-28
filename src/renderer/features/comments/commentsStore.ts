@@ -418,11 +418,3 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     },
   };
 });
-
-// An agent's draft or a submit changes the loaded task's comments behind the
-// editor's back; main says so, and the store refetches them.
-if (typeof window !== 'undefined') {
-  window.electronAPI?.onDiffCommentsChanged?.(({ taskId }) => {
-    if (useCommentsStore.getState().taskId === taskId) void useCommentsStore.getState().reload();
-  });
-}

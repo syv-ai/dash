@@ -40,9 +40,9 @@ export interface WorkspaceComments {
 
 /** The PRs' reviews, as the workspace reads them. */
 export interface WorkspaceReviews {
-  /** A PR's review as last fetched, or null. The object holding this is a
-   *  new one whenever any review changes. */
-  of(pr: PrRef): PrReview | null;
+  /** A project's PR's review as last fetched into the checkout at `cwd`, or
+   *  null. The object holding this is a new one whenever any review changes. */
+  of(projectId: string, cwd: string, pr: PrRef): PrReview | null;
   /** A review's threads still open: each badges its file. */
   unresolved(review: PrReview): readonly { path: string }[];
   /** Fetch a PR's review. */
@@ -303,11 +303,14 @@ export function useEditorWorkspace({
   const clearRevealComment = useCallback(() => setRevealCommentId(null), []);
 
   // ── The PR's review threads, in a PR's view ──
-  const viewReview = useMemo(() => (view.kind === 'pr' ? reviews.of(view) : null), [reviews, view]);
+  const viewReview = useMemo(
+    () => (view.kind === 'pr' && projectId ? reviews.of(projectId, cwd, view) : null),
+    [reviews, view, projectId, cwd],
+  );
   const showPr = useCallback(
     async ({ provider, number }: PrRef): Promise<boolean> => {
       if (!projectId) return false;
-      let review = sources.current.reviews.of({ provider, number });
+      let review = sources.current.reviews.of(projectId, cwd, { provider, number });
       if (!review) {
         const loaded = await sources.current.reviews.load(projectId, cwd, number);
         if (!loaded.ok) {

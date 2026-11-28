@@ -1,15 +1,24 @@
+// Importing this does nothing: no subscription, IPC call or timer. What
+// review starts, its boot module starts (`reviewModule`).
 export { plural } from './labels';
 export { prsTabShown, taskPrList } from './prList';
-export type { ProjectPrListing } from './projectPrsStore';
-export { prKey, usePrReviews } from './prReviewStore';
-export { usePrDetails, useProjectPrList } from './useProjectPrs';
+export {
+  useBranchPrs,
+  usePrDetails,
+  usePrReview,
+  usePrReviewsOf,
+  useProjectPrList,
+  useTaskPrs,
+} from './prHooks';
+export type { ProjectPrListing } from './prHooks';
+export { ensurePrReview, onBranchPrs, prKey, reloadPrReview } from './prStore';
+export type { BranchPrs } from './prStore';
+export { modeOf, useReviewModes } from './reviewMode';
+export { reviewModule } from './module';
 export { useReviewTally } from './useReviewTally';
 export { branchPr } from './branchPr';
 export type { BranchPr } from './branchPr';
 export { firstOpenThread, threadRange } from './outline';
-export { useBranchPrs, usePrReview, useTaskPrs } from './prHooks';
-export { ensurePrReview } from './prStore';
-export { modeOf, useReviewModes } from './reviewMode';
 export { threadLocation, unresolvedThreads } from './threads';
 export { buildReviewPrompt } from './reviewPrompt';
 export type { ReviewLanding } from './landing';

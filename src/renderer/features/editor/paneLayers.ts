@@ -24,6 +24,8 @@ export interface GroupSurface {
   view: EditorView;
   /** The task whose comments show here, or null. */
   activeTaskId: string | null;
+  projectId: string | null;
+  cwd: string;
   layout: EditorLayout;
   /** Open a file and reveal `range` once it shows. */
   openAt(path: string, range: TextRange): void;

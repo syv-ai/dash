@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pencil, Reply } from 'lucide-react';
 import type { DiffComment, PrReview, PrReviewComment, PrReviewThread } from '@shared/types';
-import { isPendingComment, usePrReviews } from './prReviewStore';
+import { isPendingComment, useReviewSession } from './reviewSession';
 import { CommentInputBar, DraftBadge } from '@renderer/features/comments/views';
 import { openFileAt } from '@renderer/features/editor';
 import { CommentFrame, DraftComment, PostedComment } from './diff/PrComment';
@@ -208,7 +208,7 @@ function DraftThreadCard({
  */
 function GeneralCard({ comment, context }: { comment: PrReviewComment; context: PrThreadContext }) {
   const [replying, setReplying] = useState(false);
-  const posting = usePrReviews((s) => !!s.posting[comment.id]);
+  const posting = useReviewSession((s) => !!s.posting[comment.id]);
   const pending = isPendingComment(comment);
   const post = async (text: string) => {
     if (await context.replyGeneral(comment, text)) setReplying(false);

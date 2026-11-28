@@ -1,14 +1,7 @@
 import { create } from 'zustand';
-import type { GitStatus, PullRequestInfo, Project, Task } from '@shared/types';
-import {
-  branchPrs,
-  prDetectionTargets,
-  refreshBranchPrs,
-  type BranchPrs,
-} from '@renderer/features/review/prStore';
+import type { GitStatus, Project, Task } from '@shared/types';
 import { useProjects, selectActiveTask, selectProjectHasGit } from '@renderer/state/projects';
 import { clock } from '@renderer/platform';
-import { replaceEqualDeep } from '@renderer/lib';
 
 const GIT_POLL_INTERVAL = 5000;
 
@@ -34,10 +27,6 @@ export interface GitState {
    *  still the previous task's until the new one's read lands. */
   gitStatusCwd: string | null;
   gitLoading: boolean;
-  /** Per task, the PRs standing for its branch now, newest first (see relevantPrs). */
-  prByTask: Record<string, PullRequestInfo[]>;
-  /** Per task, every PR from its branch, newest first: the list behind its PR badge. */
-  branchPrsByTask: Record<string, PullRequestInfo[]>;
   /**
    * Each task's checked-out branch as last read (null: detached HEAD). Unlike
    * `task.branch`, the branch Dash created it on, this follows a session that
@@ -68,8 +57,8 @@ export interface GitActions {
   // Live wiring — driven by App's thin effects on active-task/project change.
   watchActiveTask: (task: Task | null) => void;
   stopWatch: () => void;
-  /** Fetch each task's PRs in parallel (main reads its live branch); fill prByTask. */
-  detectProjectPrs: (project: Project, tasks: Task[]) => Promise<void>;
+  /** Read the branch checked out in a task's folder into `branchByTask`; a failed read keeps the last. */
+  readBranch: (taskId: string, cwd: string) => Promise<void>;
 }
 
 export type GitStore = GitState & GitActions;
@@ -122,8 +111,6 @@ export const useGit = create<GitStore>((set, get) => ({
   gitStatus: null,
   gitStatusCwd: null,
   gitLoading: false,
-  prByTask: {},
-  branchPrsByTask: {},
   branchByTask: {},
   showCommitGraph: false,
   commitGraphFocusHash: null,
@@ -261,41 +248,12 @@ export const useGit = create<GitStore>((set, get) => ({
     watchTeardown = null;
   },
 
-  detectProjectPrs: async (project, tasks) => {
-    const targets = prDetectionTargets(project, tasks);
-    // A failed lookup keeps what the task showed (the PR cache's rule).
-    const [, branches] = await Promise.all([
-      Promise.all(targets.map((t) => refreshBranchPrs(t).catch(() => null))),
-      Promise.all(targets.map(async (t) => [t.taskId, await currentBranch(t.cwd)] as const)),
-    ]);
-    const read = branches.filter((r): r is readonly [string, string | null] => r[1] !== undefined);
-    set((s) => ({
-      branchByTask: replaceEqualDeep(s.branchByTask, {
-        ...s.branchByTask,
-        ...Object.fromEntries(read),
-      }),
-    }));
+  readBranch: async (taskId, cwd) => {
+    const branch = await currentBranch(cwd);
+    if (branch === undefined || get().branchByTask[taskId] === branch) return;
+    set((s) => ({ branchByTask: { ...s.branchByTask, [taskId]: branch } }));
   },
 }));
-
-/** Write tasks' PRs, keeping each list that didn't change (`replaceEqualDeep`):
- *  a poll that finds the same PRs re-renders no row. */
-function setTaskPrs(found: Record<string, BranchPrs>): void {
-  const pick = (key: keyof BranchPrs) =>
-    Object.fromEntries(Object.entries(found).map(([id, f]) => [id, f[key]]));
-  useGit.setState((s) => ({
-    prByTask: replaceEqualDeep(s.prByTask, { ...s.prByTask, ...pick('current') }),
-    branchPrsByTask: replaceEqualDeep(s.branchPrsByTask, {
-      ...s.branchPrsByTask,
-      ...pick('all'),
-    }),
-  }));
-}
-
-// The PR cache is the source: what it holds per task shows here.
-branchPrs.watch((taskId, state) => {
-  if (state.data) setTaskPrs({ [taskId]: state.data });
-});
 
 /** The branch `task` is on now, falling back to the one it was created on
  *  until it is read; none for a task of a plain folder. */

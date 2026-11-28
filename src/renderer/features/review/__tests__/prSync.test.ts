@@ -96,6 +96,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   api = makeElectronApiMock();
   api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review())));
+  api.gitCurrentBranch = vi.fn(() => Promise.resolve(ok('feature')));
   // Main keeps each task's review mode, and says it with the task's listing.
   const modes = new Map<string, unknown>();
   api.prReviewSetMode = vi.fn(({ taskId, pr }: { taskId: string; pr: unknown }) => {
@@ -245,6 +246,7 @@ describe('what refetches on a change', () => {
 
   it("lists the task's relevant PRs again on a branch change and a change in its PRs' states; never on a timer", async () => {
     const { useGit, PR_POLL_MS } = await start();
+    api.gitCurrentBranch = vi.fn(() => Promise.resolve(ok('renamed')));
     useGit.setState({ branchByTask: { t1: 'renamed' } });
     expect(listings()).toEqual(['t1']);
     // Another task's branch: not this one's listing.
@@ -318,5 +320,34 @@ describe('what refetches on a change', () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review({ state: 'merged' }))));
     await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
     expect(listings()).toEqual(['t1', 't1']);
+  });
+
+  it("entering review mode loads the task's viewed marks on the PR with its review", async () => {
+    const { useReviewModes } = await start();
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.prReviewViewed).toHaveBeenCalledWith({
+      taskId: 't1',
+      provider: 'github',
+      number: 4,
+    });
+    expect(api.prReviewViewed).toHaveBeenCalledTimes(1);
+  });
+
+  it("another task's lookups and reviews move nothing for the active one", async () => {
+    const { branchPrs, reloadPrReview } = await start();
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4, { state: 'merged' })])));
+    await branchPrs.refresh('t2');
+    await reloadPrReview({ projectId: 'p1', cwd: '/wt/t2', number: 4 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listings()).toEqual([]);
+  });
+
+  it('with no active task the timer asks nothing', async () => {
+    const { useProjects, PR_POLL_MS } = await start();
+    useProjects.setState({ activeTaskId: null });
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 4);
+    expect(lookups()).toEqual([]);
+    expect(listings()).toEqual([]);
   });
 });

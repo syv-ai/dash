@@ -72,7 +72,7 @@ import {
   selectTaskById,
   selectActiveProjectTasks,
 } from '@renderer/state/projects';
-import { usePrReviews } from '@renderer/features/review';
+import { useReviewModes } from '@renderer/features/review';
 
 /** Chrome around the pinned TUI canvas (panel padding + drawer gutter) added
  *  to the measured canvas px so the panel hugs it without clipping. */
@@ -737,7 +737,7 @@ export function App() {
     const newTaskId = useProjects.getState().activeTaskId;
     if (created && taskModalFromPr?.review && newTaskId) {
       const { pr } = taskModalFromPr;
-      usePrReviews.getState().setMode(newTaskId, { provider: pr.provider, number: pr.number });
+      useReviewModes.getState().setMode(newTaskId, { provider: pr.provider, number: pr.number });
     }
     return created;
   }

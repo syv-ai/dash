@@ -1,6 +1,6 @@
 import { CheckCheck, Loader2, Send } from 'lucide-react';
 import type { DiffComment, PrWriteError } from '@shared/types';
-import { usePrReviews, type ReplyPoster } from '../prReviewStore';
+import { useReviewSession, type ReplyPoster } from '../reviewSession';
 import { Button } from '@renderer/ui';
 import { toast } from '@renderer/platform';
 
@@ -18,9 +18,9 @@ const why = (e: PrWriteError): string =>
  * both use it.
  */
 export function PostReplyButtons({ draft, poster }: { draft: DiffComment; poster: ReplyPoster }) {
-  const posting = usePrReviews((s) => !!s.posting[draft.id]);
+  const posting = useReviewSession((s) => !!s.posting[draft.id]);
   const post = async (resolve: boolean) => {
-    const r = await usePrReviews.getState().postReply(poster, draft, resolve);
+    const r = await useReviewSession.getState().postReply(poster, draft, resolve);
     if (r.ok) toast.success(resolve ? 'Reply posted; thread resolved' : 'Reply posted');
     else if (r.posted) toast.error(`Reply posted, but the thread wasn't resolved: ${why(r.error)}`);
     else toast.error(`Could not post the reply: ${why(r.error)}`);

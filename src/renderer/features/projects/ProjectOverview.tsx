@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useRuntime } from '@renderer/state/runtime';
 import { useGit } from '@renderer/features/git';
 import {
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import type { TaskFromPr } from '@renderer/features/tasks/views';
-import { useProjectPrList, usePrReviews } from '@renderer/features/review';
+import { useBranchPrs, useProjectPrList, useReviewModes } from '@renderer/features/review';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';
@@ -61,6 +61,21 @@ function remoteDisplayName(remote: string): string {
     .replace(/^dev\.azure\.com\//, '');
 }
 
+/**
+ * A task card's PR line: the PRs from its branch, when it has any. Reading
+ * them is what has them looked up while the card shows (`useBranchPrs`).
+ */
+function TaskPrLine({ taskId }: { taskId: string }) {
+  const prs = useBranchPrs(taskId);
+  if (!prs || prs.all.length === 0) return null;
+  return (
+    <div className="flex items-start gap-1.5 text-muted-foreground">
+      <span className="shrink-0 text-muted-fade-70 mt-0.5">PR:</span>
+      <PrBadge prs={prs.current} allPrs={prs.all} size="sm" taskId={taskId} />
+    </div>
+  );
+}
+
 export function ProjectOverview({
   project,
   tasks,
@@ -77,10 +92,7 @@ export function ProjectOverview({
   onRestoreTask,
 }: ProjectOverviewProps) {
   const taskActivity = useRuntime((s) => s.taskActivity);
-  const prByTask = useGit((s) => s.prByTask);
-  const branchPrsByTask = useGit((s) => s.branchPrsByTask);
   const branchByTask = useGit((s) => s.branchByTask);
-  const detectProjectPrs = useGit((s) => s.detectProjectPrs);
   const projectTokens = useRuntime((s) => s.projectTokenStats[project.id]);
   const [showArchived, setShowArchived] = useState(false);
   // A plain folder has no PRs: its page is its tasks, with no switch
@@ -93,7 +105,7 @@ export function ProjectOverview({
     goToTask: onSelectTask,
     startTask: (pr, review) => onNewTask({ pr, review }),
     reviewInTask: (taskId, pr) => {
-      usePrReviews.getState().setMode(taskId, { provider: pr.provider, number: pr.number });
+      useReviewModes.getState().setMode(taskId, { provider: pr.provider, number: pr.number });
       onSelectTask(taskId);
     },
   };
@@ -103,14 +115,6 @@ export function ProjectOverview({
   const waitingCount = tasks.filter((t) => taskActivity[t.id]?.state === 'waiting').length;
   const errorCount = tasks.filter((t) => taskActivity[t.id]?.state === 'error').length;
   const idleCount = tasks.filter((t) => taskActivity[t.id]?.state === 'idle').length;
-
-  // Fetch each task's PR when the project view opens (or a task/branch set
-  // changes). Keyed on a stable branch signature, not the tasks array ref, so
-  // routine store updates don't re-spam the gh/ado lookups. No polling.
-  const branchSig = tasks.map((t) => `${t.id}:${t.branch}`).join('|');
-  useEffect(() => {
-    void detectProjectPrs(project, tasks);
-  }, [project.id, branchSig, detectProjectPrs]);
 
   return (
     <div className="h-full flex flex-col bg-background">
@@ -332,17 +336,7 @@ export function ProjectOverview({
                               );
                             })()}
 
-                          {(branchPrsByTask[task.id]?.length ?? 0) > 0 && (
-                            <div className="flex items-start gap-1.5 text-muted-foreground">
-                              <span className="shrink-0 text-muted-fade-70 mt-0.5">PR:</span>
-                              <PrBadge
-                                prs={prByTask[task.id] ?? []}
-                                allPrs={branchPrsByTask[task.id]}
-                                size="sm"
-                                taskId={task.id}
-                              />
-                            </div>
-                          )}
+                          <TaskPrLine taskId={task.id} />
                         </div>
 
                         {/* Footer: Updated + tokens on the left; the action toolbar

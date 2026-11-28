@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import type { PrProvider, PrReviewSummary } from '@shared/types';
-import { reviewKey, usePrReviews } from '../prReviewStore';
+import { reviewKey, useReviewSession } from '../reviewSession';
 
 export interface TaskReviewState {
   /** The review's draft summary, its PR-level comment; null when there is none. */
@@ -22,17 +22,17 @@ export function useTaskReview(
   const number = pr?.number;
   const key =
     taskId && provider && number !== undefined ? reviewKey(taskId, provider, number) : null;
-  const summary = usePrReviews((s) => (key ? (s.summaries[key] ?? null) : null));
+  const summary = useReviewSession((s) => (key ? (s.summaries[key] ?? null) : null));
 
   useEffect(() => {
     if (!taskId || !provider || number === undefined) return;
-    void usePrReviews.getState().loadReview(taskId, provider, number);
+    void useReviewSession.getState().loadReview(taskId, provider, number);
   }, [taskId, provider, number]);
 
   const setSummary = useCallback(
     (body: string) => {
       if (taskId && provider && number !== undefined)
-        usePrReviews.getState().setSummary(taskId, provider, number, body);
+        useReviewSession.getState().setSummary(taskId, provider, number, body);
     },
     [taskId, provider, number],
   );

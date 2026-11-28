@@ -1,5 +1,6 @@
 import { useGit } from '@renderer/features/git';
-import { useProjects } from '@renderer/state/projects';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
+import { onBranchPrs } from './prStore';
 import { prOutcomes, type SeenBranchPrs } from './prOutcomes';
 import { track } from '@renderer/platform';
 
@@ -29,15 +30,11 @@ function writeSeen(seen: SeenBranchPrs): void {
  */
 export function installPrOutcomeTelemetry(): () => void {
   let seen = readSeen();
-  return useGit.subscribe((state, prev) => {
-    if (state.branchPrsByTask === prev.branchPrsByTask) return;
-    const tasks = Object.values(useProjects.getState().tasksByProject).flat();
-    const branchOf = new Map(tasks.map((t) => [t.id, state.branchByTask[t.id] ?? t.branch]));
-    const listed: Parameters<typeof prOutcomes>[1] = {};
-    for (const [taskId, prs] of Object.entries(state.branchPrsByTask)) {
-      const branch = branchOf.get(taskId);
-      if (branch) listed[`${taskId}@${branch}`] = prs;
-    }
+  return onBranchPrs((taskId, prs) => {
+    const task = selectTaskById(useProjects.getState(), taskId);
+    const branch = task && (useGit.getState().branchByTask[taskId] ?? task.branch);
+    if (!branch) return;
+    const listed = { [`${taskId}@${branch}`]: prs.all };
     const { opened, merged, next } = prOutcomes(seen, listed);
     seen = next;
     writeSeen(seen);

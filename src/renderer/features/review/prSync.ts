@@ -17,7 +17,8 @@
  * - its HEAD moved (a commit, a pull, a push): its branch PRs, a burst folded
  *   into the lookup under way plus one after it;
  * - its branch, or its branch PRs' numbers and states: its relevant PRs;
- * - its review-mode PR: that PR's review, and its relevant PRs again when the
+ * - its review-mode PR: that PR's review and the task's viewed marks on it,
+ *   and its relevant PRs again when the
  *   review's state changes (main ends a mode whose PR merged or closed);
  * - its branch PRs show the mode PR's head past the loaded one (a push): the
  *   review at once, once per head seen (D96).
@@ -28,6 +29,7 @@ import { clock, type Teardown } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { branchPrs, prReviews, reloadPrReview, taskRelevant, type PrTarget } from './prStore';
 import { useReviewModes } from './reviewMode';
+import { useReviewSession } from './reviewSession';
 import { headMovedPast } from './unpushed';
 
 /** How often the active task's PRs are looked up. */
@@ -103,7 +105,10 @@ export function installPrSync(): Teardown {
     const reviewing = target ? prReviews.id(target) : '';
     if (reviewing !== reviewed) {
       reviewed = reviewing;
-      if (target) void reloadPrReview(target);
+      const pr = task && useReviewModes.getState().modes[task.id];
+      if (!task || !target || !pr) return;
+      void reloadPrReview(target);
+      void useReviewSession.getState().loadViewed(task.id, pr.provider, pr.number);
     }
   };
   stops.push(useProjects.subscribe(follow), useReviewModes.subscribe(follow));
@@ -114,9 +119,10 @@ export function installPrSync(): Teardown {
     useGit.subscribe((state, prev) => {
       const task = activeTask();
       if (!task) return;
-      if (state.branchByTask[task.id] !== prev.branchByTask[task.id]) {
-        void taskRelevant.refresh(task.id);
-      }
+      // The branch as `useTaskBranch` reads it: the first read of the one the
+      // task was created on is no change.
+      const branch = (of: typeof state) => of.branchByTask[task.id] ?? task.branch;
+      if (branch(state) !== branch(prev)) void taskRelevant.refresh(task.id);
       const [was, now] = [prev.gitStatus, state.gitStatus];
       const sameFolder = state.gitStatusCwd === task.path && prev.gitStatusCwd === task.path;
       if (was && now && was !== now && sameFolder && headMoved(was, now)) redetect(task.id);

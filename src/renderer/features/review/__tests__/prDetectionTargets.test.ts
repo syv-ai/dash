@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { prDetectionTargets } from '../prDetectionTargets';
+import { prTargetOf } from '../prDetectionTargets';
 import type { Project, Task } from '@shared/types';
 
 function project(p: Partial<Project> = {}): Project {
@@ -43,47 +43,39 @@ function task(p: Partial<Task> = {}): Task {
   } as Task;
 }
 
-describe('prDetectionTargets', () => {
-  it('includes a task with its project, for main to pick the forge, and the default branch to compare', () => {
-    const targets = prDetectionTargets(project(), [task({ id: 'a', branch: 'feature/a' })]);
-    expect(targets).toEqual([
-      {
-        taskId: 'a',
-        cwd: '/repo/../worktrees/task',
-        defaultBranch: 'main',
-        projectId: 'proj1',
-      },
-    ]);
+describe('prTargetOf', () => {
+  it('names the task with its project, for main to pick the forge, and the default branch to compare', () => {
+    expect(prTargetOf(project(), task({ id: 'a', branch: 'feature/a' }))).toEqual({
+      taskId: 'a',
+      cwd: '/repo/../worktrees/task',
+      defaultBranch: 'main',
+      projectId: 'proj1',
+    });
   });
 
-  it("looks up every task, whatever branch was recorded: main reads the checkout's live branch", () => {
-    const targets = prDetectionTargets(project({ baseRef: 'develop' }), [
-      task({ id: 'a', branch: 'develop' }),
-      task({ id: 'b', branch: 'feature/b' }),
-      task({ id: 'c', branch: '' }),
-    ]);
-    expect(targets.map((t) => t.taskId)).toEqual(['a', 'b', 'c']);
-    expect(targets[0]?.defaultBranch).toBe('develop');
+  it("looks a task up whatever branch was recorded: main reads the checkout's live branch", () => {
+    const develop = project({ baseRef: 'develop' });
+    for (const branch of ['develop', 'feature/b', '']) {
+      expect(prTargetOf(develop, task({ branch }))?.defaultBranch).toBe('develop');
+    }
   });
 
   it('falls back to gitBranch then "main" for the default branch', () => {
-    expect(
-      prDetectionTargets(project({ baseRef: null, gitBranch: 'trunk' }), [task()])[0]
-        ?.defaultBranch,
-    ).toBe('trunk');
-    expect(
-      prDetectionTargets(project({ baseRef: null, gitBranch: null }), [task()])[0]?.defaultBranch,
-    ).toBe('main');
-  });
-
-  it("looks up none of a plain folder's tasks: no branches, no PRs", () => {
-    expect(prDetectionTargets(project({ isGitRepo: false }), [task(), task({ id: 't2' })])).toEqual(
-      [],
+    expect(prTargetOf(project({ baseRef: null, gitBranch: 'trunk' }), task())?.defaultBranch).toBe(
+      'trunk',
+    );
+    expect(prTargetOf(project({ baseRef: null, gitBranch: null }), task())?.defaultBranch).toBe(
+      'main',
     );
   });
 
+  it("looks up none of a plain folder's tasks, nor a task or project that is gone", () => {
+    expect(prTargetOf(project({ isGitRepo: false }), task())).toBeNull();
+    expect(prTargetOf(undefined, task())).toBeNull();
+    expect(prTargetOf(project(), undefined)).toBeNull();
+  });
+
   it('falls back to the project path when the task has no path', () => {
-    const targets = prDetectionTargets(project(), [task({ id: 'a', path: '' })]);
-    expect(targets[0]?.cwd).toBe('/repo');
+    expect(prTargetOf(project(), task({ id: 'a', path: '' }))?.cwd).toBe('/repo');
   });
 });

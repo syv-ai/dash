@@ -15,13 +15,13 @@ export type SeenPrStates = Record<string, string>;
  */
 export function newlyMergedPrs(
   seen: SeenPrStates,
-  prByTask: Record<string, PullRequestInfo | null>,
+  newest: Record<string, PullRequestInfo | null>,
   taskIds: Set<string>,
   isArchived: (taskId: string) => boolean,
 ): { merged: string[]; next: SeenPrStates } {
   const next: SeenPrStates = { ...seen };
   const merged: string[] = [];
-  for (const [taskId, pr] of Object.entries(prByTask)) {
+  for (const [taskId, pr] of Object.entries(newest)) {
     if (!pr) continue;
     const key = `${pr.number}:${pr.state}`;
     const before = next[taskId];
