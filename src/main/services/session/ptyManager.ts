@@ -37,10 +37,6 @@ import { TASK_ID_ENV } from '@main/services/claude';
 import { dropTaskInbox } from './taskInbox';
 import type { PermissionMode, RendererSleepReason, TaskModel } from '@shared/types';
 
-// Launch configuration setters live in claudeEnv (shared with the supervisor
-// dispatch); re-exported so the IPC layer keeps one import site.
-export { setClaudeEnvVars, setSyncShellEnv, setDefaultEffort } from '@main/services/claude';
-
 export type PtyKind = 'agent' | 'shell' | 'tui' | 'service';
 
 // ── Session access port ──────────────────────────────────────

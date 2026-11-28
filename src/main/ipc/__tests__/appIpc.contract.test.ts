@@ -77,10 +77,12 @@ vi.mock('@main/services/git/GitService', () => ({ GitService: { detectRepo: m.de
 vi.mock('@main/services/session/ptyManager', () => ({
   setDesktopNotification: m.setDesktopNotification,
   setCommitAttribution: m.setCommitAttribution,
-  setClaudeEnvVars: m.setClaudeEnvVars,
-  setSyncShellEnv: m.setSyncShellEnv,
   setStopSessionsOnQuit: m.setStopSessionsOnQuit,
   setAppIsDark: m.setAppIsDark,
+}));
+vi.mock('@main/services/claude/claudeEnv', () => ({
+  setClaudeEnvVars: m.setClaudeEnvVars,
+  setSyncShellEnv: m.setSyncShellEnv,
   setDefaultEffort: m.setDefaultEffort,
 }));
 vi.mock('@main/services/claude/cliDetection', () => m.cli);

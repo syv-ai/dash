@@ -398,7 +398,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setClaudeEnvVars } = await import('@main/services/session');
+        const { setClaudeEnvVars } = await import('@main/services/claude');
         setClaudeEnvVars(vars);
       } catch (err) {
         console.error('[app:setClaudeEnvVars] Failed:', err);
@@ -411,7 +411,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setSyncShellEnv } = await import('@main/services/session');
+        const { setSyncShellEnv } = await import('@main/services/claude');
         setSyncShellEnv(enabled);
       } catch (err) {
         console.error('[app:setSyncShellEnv] Failed:', err);
@@ -476,7 +476,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setDefaultEffort } = await import('@main/services/session');
+        const { setDefaultEffort } = await import('@main/services/claude');
         setDefaultEffort(v);
       } catch (err) {
         console.error('[app:setDefaultEffort] Failed:', err);
