@@ -84,6 +84,7 @@ export function TaskMenuItems({
   const { ideId, openLabel } = usePreferredIde();
   const task = useProjects((s) => selectTaskById(s, taskId));
   const setFavorite = useProjects((s) => s.setFavorite);
+  const archiving = useProjects((s) => !!s.archivingTaskIds[taskId]);
   const hasGit = useProjects((s) => selectProjectHasGit(s, task?.projectId));
   // Read as the menu opens. While unknown, or when a setting turns it off,
   // the item stays out: Task settings shows it off with the reason.
@@ -156,9 +157,9 @@ export function TaskMenuItems({
         </Item>
       )}
       <Separator />
-      <Item onSelect={onArchive}>
+      <Item onSelect={onArchive} disabled={archiving}>
         <Archive size={13} strokeWidth={1.8} />
-        Archive
+        {archiving ? 'Archiving…' : 'Archive'}
       </Item>
       <Separator />
       <Item onSelect={onDelete} variant="destructive">

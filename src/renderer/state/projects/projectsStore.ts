@@ -28,6 +28,8 @@ export interface ProjectsState {
   adoConfiguredById: Record<string, boolean>;
   availableIDEs: Array<{ id: string; label: string }>;
   isCreatingTask: boolean;
+  /** Tasks whose archive is in flight: main waits for a session start in flight first (up to its deadline). */
+  archivingTaskIds: Record<string, true>;
   /** Id of a project just created via the wizard — the sidebar scrolls its row
    *  into view once, then clears this. */
   justCreatedProjectId: string | null;
@@ -228,6 +230,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   adoConfiguredById: {},
   availableIDEs: [],
   isCreatingTask: false,
+  archivingTaskIds: {},
   justCreatedProjectId: null,
 
   setProjects: (projects) => set({ projects }),
@@ -347,7 +350,17 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   archiveTask: async (id) => {
     const task = selectTaskById(get(), id);
     if (task?.protected && !(await confirm(protectedArchiveConfirm(task.name)))) return;
-    await window.electronAPI.archiveTask(id);
+    if (get().archivingTaskIds[id]) return;
+    set((s) => ({ archivingTaskIds: { ...s.archivingTaskIds, [id]: true } }));
+    try {
+      await window.electronAPI.archiveTask(id);
+    } finally {
+      set((s) => {
+        const archiving = { ...s.archivingTaskIds };
+        delete archiving[id];
+        return { archivingTaskIds: archiving };
+      });
+    }
   },
   restoreTask: async (id) => {
     await window.electronAPI.restoreTask(id);

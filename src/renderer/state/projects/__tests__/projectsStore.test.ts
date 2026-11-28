@@ -404,6 +404,21 @@ describe('projectsStore archive/restore/close/update', () => {
     expect(api.getTasks).not.toHaveBeenCalled();
   });
 
+  it('archiveTask marks the task archiving until main answers, and a second archive meanwhile does nothing', async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
+    let answer!: (v: unknown) => void;
+    api.archiveTask.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    const first = useProjects.getState().archiveTask('t1');
+    await Promise.resolve();
+    expect(useProjects.getState().archivingTaskIds).toEqual({ t1: true });
+    await useProjects.getState().archiveTask('t1');
+    expect(api.archiveTask).toHaveBeenCalledTimes(1);
+    answer({ success: true });
+    await first;
+    expect(useProjects.getState().archivingTaskIds).toEqual({});
+  });
+
   it('restoreTask calls IPC and leaves the reload to the push', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { archivedAt: '5' })] } });
