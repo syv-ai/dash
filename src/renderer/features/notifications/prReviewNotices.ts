@@ -1,5 +1,4 @@
 import type { PrReview, PrReviewThread } from '@shared/types';
-import { unresolvedThreads } from '@renderer/features/review';
 
 /** Per task, the PR last looked at and the ids of its review comments seen so far. */
 export interface SeenReview {
@@ -8,7 +7,8 @@ export interface SeenReview {
 }
 
 /**
- * The unresolved threads of `review` with comments not in `seen`, and what to
+ * Of `open`, the review's unresolved threads (review's `unresolvedThreads`),
+ * those with comments not in `seen`, and what to
  * remember next. The first look at a PR only records its comments, so opening
  * Dash on an old PR doesn't announce its whole history. Ids are only added,
  * so a thread resolved and reopened later isn't announced again.
@@ -16,8 +16,8 @@ export interface SeenReview {
 export function newReviewComments(
   seen: SeenReview | undefined,
   review: PrReview,
+  open: readonly PrReviewThread[],
 ): { threads: PrReviewThread[]; count: number; next: SeenReview } {
-  const open = unresolvedThreads(review);
   const ids = open.flatMap((t) => t.comments.map((c) => c.id));
   if (!seen || seen.pr !== review.number) {
     return { threads: [], count: 0, next: { pr: review.number, ids } };

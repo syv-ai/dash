@@ -1,0 +1,229 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
+import type { Project, Task } from '@shared/types';
+
+/*
+ * The toasts the notifications module raises from the stores and main: each
+ * fires once per new item.
+ */
+
+const s = vi.hoisted(() => ({
+  toast: {
+    offer: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+    custom: vi.fn(),
+    fromMain: vi.fn(),
+  },
+  load: vi.fn(),
+}));
+
+vi.mock('@renderer/platform/toast', () => ({ toast: s.toast, setToastPolicy: vi.fn() }));
+vi.mock('@renderer/platform/sounds', () => ({
+  playPeonSound: vi.fn(),
+  playNotificationSound: vi.fn(),
+}));
+vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
+vi.mock('@renderer/features/review', () => ({
+  usePrReviews: { getState: () => ({ load: s.load }) },
+  buildReviewPrompt: () => 'prompt',
+  unresolvedThreads: () => [],
+}));
+// A review here is its number and the ids of its unresolved comments.
+vi.mock('../prReviewNotices', () => ({
+  newReviewComments: (
+    seen: { pr: number; ids: string[] } | undefined,
+    review: { number: number; ids: string[] },
+  ) => {
+    const next = { pr: review.number, ids: [...new Set([...(seen?.ids ?? []), ...review.ids])] };
+    if (!seen || seen.pr !== review.number) return { threads: [], count: 0, next };
+    const count = review.ids.filter((id) => !seen.ids.includes(id)).length;
+    return { threads: [], count, next };
+  },
+}));
+
+const proj = (id: string): Project => ({ id, name: id, path: `/p/${id}` }) as Project;
+const task = (id: string, over: Partial<Task> = {}): Task =>
+  ({
+    id,
+    projectId: 'p1',
+    name: `name-${id}`,
+    branch: id,
+    path: `/w/${id}`,
+    useWorktree: false,
+    ...over,
+  }) as Task;
+const pr = (number: number, state: string) => ({ number, state }) as never;
+
+let api: ReturnType<typeof makeElectronApiMock> & Record<string, ReturnType<typeof vi.fn>>;
+let localStorage: ReturnType<typeof installWindow>;
+let stop: (() => void) | null;
+
+async function boot(seed: Record<string, string> = {}) {
+  vi.resetModules();
+  for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
+  const platform = await import('@renderer/platform');
+  const { useProjects } = await import('@renderer/state/projects');
+  const { useSettings } = await import('@renderer/state/settings');
+  void useSettings.persist.rehydrate();
+  const { useRuntime } = await import('@renderer/state/runtime');
+  const { useGit } = await import('@renderer/features/git');
+  const { notificationsModule } = await import('../module');
+  useProjects.setState({
+    projects: [proj('p1')],
+    tasksByProject: { p1: [task('t1'), task('t2')] },
+  });
+  stop = platform.runInit(notificationsModule.init);
+  return { bus: platform.bus, useProjects, useSettings, useRuntime, useGit };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  s.load.mockReset().mockResolvedValue({ ok: false });
+  api = makeElectronApiMock() as typeof api;
+  api.getAppVersion = vi.fn(() => Promise.resolve(''));
+  api.openExternal = vi.fn();
+  localStorage = installWindow(api);
+  stop = null;
+});
+afterEach(() => {
+  stop?.();
+  resetWindow();
+});
+
+describe('merged PRs', () => {
+  it('a merged PR toasts once', async () => {
+    const { useGit } = await boot();
+    useGit.setState({ prByTask: { t1: [pr(7, 'open')] } });
+    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
+    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
+    expect(s.toast.offer).toHaveBeenCalledTimes(1);
+    expect(s.toast.offer).toHaveBeenCalledWith(
+      'PR #7 merged',
+      expect.objectContaining({ key: 'pr-merged:t1' }),
+    );
+  });
+
+  it('a PR already merged at boot does not toast', async () => {
+    const { useGit } = await boot();
+    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
+    expect(s.toast.offer).not.toHaveBeenCalled();
+  });
+
+  it('a merge made while Dash was closed toasts on the next launch', async () => {
+    const { useGit } = await boot({ prStatesSeen: JSON.stringify({ t1: '7:open' }) });
+    useGit.setState({ prByTask: { t1: [pr(7, 'merged')] } });
+    expect(s.toast.offer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('review comments', () => {
+  const open = { t1: [pr(9, 'open')] };
+
+  it('a new review comment toasts once and is marked seen', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      s.load.mockResolvedValueOnce({ ok: true, review: { number: 9, ids: ['a'] } });
+      const { useGit } = await boot();
+      useGit.setState({ prByTask: open });
+      await vi.waitFor(() => expect(s.load).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(localStorage.getItem('prReviewCommentsSeen')).toContain('"a"'));
+      expect(s.toast.offer).not.toHaveBeenCalled(); // the first look only records
+
+      vi.setSystemTime(Date.now() + 61_000);
+      s.load.mockResolvedValueOnce({ ok: true, review: { number: 9, ids: ['a', 'b'] } });
+      useGit.setState({ prByTask: { t1: [pr(9, 'open')] } });
+      await vi.waitFor(() => expect(s.toast.offer).toHaveBeenCalledTimes(1));
+      expect(s.toast.offer).toHaveBeenCalledWith(
+        '1 new review comment on PR #9',
+        expect.objectContaining({ key: 'review-comments:t1' }),
+      );
+      expect(JSON.parse(localStorage.getItem('prReviewCommentsSeen')!).t1.ids).toEqual(['a', 'b']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Race #235.
+  it('two triggers while a look is in flight run one look', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let finish!: () => void;
+      s.load.mockImplementationOnce(
+        () => new Promise((r) => (finish = () => r({ ok: true, review: { number: 9, ids: [] } }))),
+      );
+      const { useGit } = await boot();
+      useGit.setState({ prByTask: open });
+      await vi.waitFor(() => expect(s.load).toHaveBeenCalledTimes(1));
+      // Past the per-task interval, with the first look still in the air.
+      vi.setSystemTime(Date.now() + 61_000);
+      useGit.setState({ prByTask: { t1: [pr(9, 'open')] } });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(s.load).toHaveBeenCalledTimes(1);
+      finish();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the shared-folder warning', () => {
+  it('fires once per run', async () => {
+    const { useProjects } = await boot();
+    const sharing = [task('a', { path: '/same' }), task('b', { path: '/same' })];
+    useProjects.setState({ tasksByProject: { p1: sharing } });
+    useProjects.setState({ tasksByProject: { p1: [...sharing] } });
+    expect(s.toast.error).toHaveBeenCalledTimes(1);
+    expect(s.toast.error).toHaveBeenCalledWith(
+      'Multiple tasks share a directory',
+      expect.objectContaining({ key: 'duplicate-task-dirs' }),
+    );
+  });
+});
+
+describe('release notes', () => {
+  it('toast once per version', async () => {
+    api.getAppVersion = vi.fn(() => Promise.resolve('2.0.0'));
+    const first = await boot({ lastSeenReleaseNotesVersion: '1.0.0' });
+    await vi.waitFor(() => expect(s.toast.offer).toHaveBeenCalledTimes(1));
+    expect(first.useSettings.getState().lastSeenReleaseNotesVersion).toBe('2.0.0');
+    stop!();
+    // The next launch of the same version stays quiet.
+    const seen = first.useSettings.getState().lastSeenReleaseNotesVersion!;
+    await boot({ lastSeenReleaseNotesVersion: seen });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.toast.offer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('billions', () => {
+  it('a live step across a billion celebrates it; the first reading does not', async () => {
+    const { useRuntime } = await boot();
+    const stats = (totalTokens: number) => ({ totalTokens, totalCostUsd: 0, taskCount: 0 });
+    useRuntime.setState({ globalTokenStats: stats(3_999_999_000) });
+    useRuntime.setState({ globalTokenStats: stats(4_000_001_000) });
+    expect(s.toast.success).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('held notices', () => {
+  it('one toast per task, counting, and the bus is released at teardown', async () => {
+    const { bus } = await boot();
+    const notice = { taskId: 't1', projectId: 'p1', taskName: 'Alpha', text: 'hi' } as never;
+    bus.emit('tasks:noticeHeld', notice);
+    bus.emit('tasks:noticeHeld', notice);
+    expect(s.toast.offer.mock.calls.map(([title]) => title)).toEqual([
+      'Alpha sent a notice no one was watching for',
+      'Alpha sent 2 notices no one was watching for',
+    ]);
+    stop!();
+    stop = null;
+    expect(bus.counts()).toEqual({});
+  });
+});

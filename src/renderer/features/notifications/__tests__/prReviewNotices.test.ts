@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import type { PrReview, PrReviewThread } from '@shared/types';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 import { unresolvedThreads } from '@renderer/features/review';
-import { newReviewComments } from '../prReviewNotices';
+import { newReviewComments as lookAt } from '../prReviewNotices';
+
+const newReviewComments = (seen: Parameters<typeof lookAt>[0], r: PrReview) =>
+  lookAt(seen, r, unresolvedThreads(r));
 
 const thread = (
   id: string,

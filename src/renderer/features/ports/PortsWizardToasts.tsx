@@ -6,7 +6,7 @@ import { Button, toastBody } from '@renderer/ui';
 /**
  * Renders the ports wizard as a persistent toast. Main drives the flow (a state
  * machine over IPC) and pushes a screen at a time via `wizard:show`; the
- * `useWizardToasts` hook (its own module, so this file's only export stays a
+ * `showWizardToasts` (notifications; its own module, so this file's only export stays a
  * component for Fast Refresh) turns each screen into a sonner toast via
  * `<WizardScreen>` and sends the user's choices back. Replaces the old side-car
  * terminal entirely.
@@ -209,7 +209,7 @@ function renderScreen(
 
 /**
  * The wizard screen for a given `show`, rendered into a sonner toast by
- * `useWizardToasts`. Wraps the internal `renderScreen` switch so this module's
+ * `showWizardToasts`. Wraps the internal `renderScreen` switch so this module's
  * only export is a React component (keeps Fast Refresh happy).
  */
 export function WizardScreen({

@@ -27,3 +27,23 @@ export function getBillionToastContent(billionN: number, totalTokens: number): B
     description: `About ${count.toLocaleString()} ${cmp.unit}.`,
   };
 }
+
+/** A single step of the global token total at or above this is a load or a
+ *  backfill, not live use, and celebrates nothing. */
+export const BILLION_JUMP_LIMIT = 50_000_000;
+
+/**
+ * The billion-token milestones the total crossed going from `prev` to `next`.
+ * None on the first reading (`prev` null), on a drop, or on a jump of
+ * BILLION_JUMP_LIMIT or more.
+ */
+export function billionMilestones(prev: number | null, next: number): number[] {
+  if (prev === null) return [];
+  const delta = next - prev;
+  if (delta <= 0 || delta >= BILLION_JUMP_LIMIT) return [];
+  const prevB = Math.floor(prev / 1_000_000_000);
+  const newB = Math.floor(next / 1_000_000_000);
+  const crossed: number[] = [];
+  for (let b = prevB + 1; b <= newB; b++) crossed.push(b);
+  return crossed;
+}

@@ -16,6 +16,8 @@ vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
   setToastPolicy: vi.fn(),
 }));
+// The ports wizard's toast view (sonner, React).
+vi.mock('@renderer/features/ports/views', () => ({ WizardScreen: () => null }));
 vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
   playPeonSound: vi.fn(),
@@ -178,6 +180,8 @@ describe('boot', () => {
       'git',
       'review',
       'editor',
+      'notifications',
+      'wizardToasts',
     ]);
   });
 

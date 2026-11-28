@@ -50,8 +50,6 @@ import { newTaskProjectId } from '@renderer/features/sidebar';
 import { confirmDeleteProject, finishProjectCreation } from '@renderer/features/projects';
 import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
-import { ToastSources } from '@renderer/features/notifications/views';
-import { useThresholdAlerts, getBillionToastContent } from '@renderer/features/notifications';
 import { useSystemHealth } from '@renderer/features/systemHealth';
 import type {
   Task,
@@ -60,15 +58,7 @@ import type {
   CreateTaskOptions,
 } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
-import {
-  billionMilestones,
-  cycledTaskId,
-  legacyShellTabEntries,
-  rotationTasksOf,
-  sharedFolderOffenders,
-  sharedFolderSummary,
-  taskNamesOf,
-} from './appTaskRules';
+import { cycledTaskId, legacyShellTabEntries, rotationTasksOf } from './appTaskRules';
 import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
 import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
 import { resolveTheme } from '@renderer/features/terminal';
@@ -88,7 +78,6 @@ import {
   selectActiveProjectTasks,
 } from '@renderer/state/projects';
 import { usePrReviews } from '@renderer/features/review';
-import { toast } from '@renderer/platform';
 
 /** Chrome around the pinned TUI canvas (panel padding + drawer gutter) added
  *  to the measured canvas px so the panel hugs it without clipping. */
@@ -208,30 +197,7 @@ export function App() {
     taskSettingsTarget ? s.statusLine[taskSettingsTarget.id]?.model : undefined,
   );
 
-  // Usage thresholds for popup notifications
-  const usageThresholds = useSettings((s) => s.usageThresholds);
-
   const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
-
-  // Token-stats rollups (runtimeStore; live-updated via its init() tokenStats subscription).
-  const globalTokenStats = useRuntime((s) => s.globalTokenStats);
-
-  // Celebrate each billion-token milestone. The threshold filters out the
-  // initial DB load (0 → multi-billion in one step) and one-shot backfill jumps
-  // for individual tasks (can add hundreds of millions). Live recomputes
-  // increment by a few thousand at a time, so any plausible single-step delta
-  // is well under 50M.
-  const prevGlobalTotalRef = useRef<number | null>(null);
-  useEffect(() => {
-    const newTotal = globalTokenStats.totalTokens;
-    const prev = prevGlobalTotalRef.current;
-    prevGlobalTotalRef.current = newTotal;
-
-    for (const b of billionMilestones(prev, newTotal)) {
-      const { title, description } = getBillionToastContent(b, newTotal);
-      toast.success(title, { description });
-    }
-  }, [globalTokenStats.totalTokens]);
 
   // Rotation — the live-session tasks Ctrl+Tab walks, minus exclusions.
   const rotationExclusions = useSettings((s) => s.rotationExclusions);
@@ -346,34 +312,6 @@ export function App() {
     }
   }, [activeTask, projects]);
 
-  // A task's notice (`dashctl tasks notify`) that no watch of whoever messaged
-  // it took: Dash holds it for their next watch, and shows it here so it isn't
-  // missed. One toast per task, updated in place with the latest and a count,
-  // until the person closes it or opens the task.
-  useEffect(() => {
-    const unseen = new Map<string, number>();
-    return window.electronAPI.onTaskNoticeHeld(({ taskId, projectId, taskName, text }) => {
-      const count = (unseen.get(taskId) ?? 0) + 1;
-      unseen.set(taskId, count);
-      const forget = () => unseen.delete(taskId);
-      toast.offer(
-        count === 1
-          ? `${taskName} sent a notice no one was watching for`
-          : `${taskName} sent ${count} notices no one was watching for`,
-        {
-          key: `task-notice-${taskId}`,
-          description: text.length > 300 ? `${text.slice(0, 300)}…` : text,
-          sticky: true,
-          onDismiss: forget,
-          action: {
-            label: 'Open task',
-            onClick: () => useProjects.getState().selectTask(projectId, taskId),
-          },
-        },
-      );
-    });
-  }, []);
-
   // Rotation: all tasks with a live session, minus exclusions. A sleeping
   // (`stopped`) session has no orb and isn't active, so it stays out.
   const rotationTasks = React.useMemo(
@@ -381,18 +319,8 @@ export function App() {
     [tasksByProject, liveTaskIds, rotationExclusions, rotationOrder],
   );
 
-  // Task name lookup (used for threshold alerts and settings)
-  const taskNames = useMemo(() => taskNamesOf(tasksByProject), [tasksByProject]);
-
-  // Threshold alerts — fires toast notifications when usage exceeds thresholds
-  useThresholdAlerts(usageThresholds, taskNames);
   useSystemHealth();
   useAutoSleep();
-
-  // Persist usage thresholds
-
-  // (Selection persistence to localStorage is handled by projectsStore's
-  // setActiveProject/setActiveTask actions.)
 
   // One-time offer to move pre-0.16 worktrees (`<parent>/worktrees/`) under
   // each project's `.claude/worktrees/`. Asked once per launch, after every
@@ -426,29 +354,6 @@ export function App() {
       await useProjects.getState().loadTasks(r.projectId);
     }
   }, []);
-
-  // Detect pre-existing duplicate non-worktree tasks at the same cwd and warn
-  // the user once per app session. The new resume strategy (`claude --continue`)
-  // assumes one active task per cwd; duplicates from before the constraint
-  // existed will cross-resume each other's sessions until manually resolved.
-  const duplicateWarningFiredRef = useRef(false);
-  useEffect(() => {
-    if (duplicateWarningFiredRef.current) return;
-    if (!allTasksLoaded(projects.length, tasksByProject)) return;
-
-    // Tasks with no branch share a folder by design (folderSharing; the
-    // sidebar marks them); only a task on a branch needs it to itself.
-    const offenders = sharedFolderOffenders(tasksByProject, projects);
-    if (offenders.length === 0) return;
-    duplicateWarningFiredRef.current = true;
-
-    const summary = sharedFolderSummary(offenders);
-    toast.error('Multiple tasks share a directory', {
-      description: `A task on a branch needs its folder to itself, or the tasks switch branches under each other. Archive the extras: ${summary}`,
-      key: 'duplicate-task-dirs',
-      lasting: true,
-    });
-  }, [tasksByProject, projects]);
 
   const cycleTask = useCallback(
     (direction: 1 | -1) => {
@@ -1464,7 +1369,6 @@ export function App() {
       <ConfirmHost />
       <ClaudeUpdateHost />
       <Toaster />
-      <ToastSources />
     </div>
   );
 }

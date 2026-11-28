@@ -1,39 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 import type { UsageThresholds } from '@shared/types';
 
 /*
- * The usage-threshold toasts (P7.3 moves them to notifications/thresholds):
- * 'a threshold crossed toasts once until it drops below'.
+ * The usage-threshold toasts (notifications/thresholds): 'a threshold
+ * crossed toasts once until it drops below'. Thresholds come from settings,
+ * task names from the projects store.
  */
-
-vi.mock(
-  'react',
-  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
-);
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
-  const { harnessedStore } = await import('@renderer/platform/__tests__/helpers/hookHarness');
   return {
     warning: vi.fn(),
-    useRuntime: harnessedStore(
-      createStore(() => ({
-        contextUsage: {} as Record<string, { percentage: number }>,
-        rateLimits: null as null | {
-          fiveHour?: { usedPercentage: number };
-          sevenDay?: { usedPercentage: number };
-        },
-        statusLine: {} as Record<string, unknown>,
-      })),
-    ),
+    useRuntime: createStore(() => ({
+      contextUsage: {} as Record<string, { percentage: number }>,
+      rateLimits: null as null | {
+        fiveHour?: { usedPercentage: number };
+        sevenDay?: { usedPercentage: number };
+      },
+      statusLine: {} as Record<string, unknown>,
+    })),
+    useSettings: createStore(() => ({ usageThresholds: {} as UsageThresholds })),
+    useProjects: createStore(() => ({
+      tasksByProject: {} as Record<string, Array<{ id: string; name: string }>>,
+    })),
   };
 });
 
-vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
+vi.mock('@renderer/state/runtime', () => ({ useRuntime: s.useRuntime }));
+vi.mock('@renderer/state/settings', () => ({ useSettings: s.useSettings }));
+vi.mock('@renderer/state/projects', () => ({ useProjects: s.useProjects }));
 vi.mock('@renderer/platform/toast', () => ({ toast: { warning: s.warning } }));
 
-const { useThresholdAlerts } = await import('../useThresholdAlerts');
+const { alertThresholds } = await import('../thresholds');
 
 const thresholds = (over: Partial<UsageThresholds> = {}): UsageThresholds =>
   ({
@@ -49,14 +47,26 @@ const ctx = (pcts: Record<string, number>) =>
     contextUsage: Object.fromEntries(Object.entries(pcts).map(([k, p]) => [k, { percentage: p }])),
   });
 const toasts = () => s.warning.mock.calls.map(([label, o]) => [label, (o as { key: string }).key]);
-const mount = (t = thresholds(), n: Record<string, string> = names) =>
-  renderHook(
-    (p: { t: UsageThresholds; n: Record<string, string> }) => useThresholdAlerts(p.t, p.n),
-    {
-      t,
-      n,
+const setNames = (n: Record<string, string>) =>
+  s.useProjects.setState({
+    tasksByProject: { p1: Object.entries(n).map(([id, name]) => ({ id, name })) },
+  });
+
+const stops: Array<() => void> = [];
+const unmountAll = () => stops.splice(0).forEach((stop) => stop());
+function mount(t = thresholds(), n: Record<string, string> = names) {
+  s.useSettings.setState({ usageThresholds: t });
+  setNames(n);
+  const stop = alertThresholds();
+  stops.push(stop);
+  return {
+    unmount: stop,
+    rerender: (p: { t: UsageThresholds; n: Record<string, string> }) => {
+      s.useSettings.setState({ usageThresholds: p.t });
+      setNames(p.n);
     },
-  );
+  };
+}
 
 beforeEach(() => {
   s.warning.mockClear();
@@ -64,7 +74,7 @@ beforeEach(() => {
 });
 afterEach(() => unmountAll());
 
-describe('useThresholdAlerts: context window', () => {
+describe('alertThresholds: context window', () => {
   it('a threshold crossed toasts once, named for the task', () => {
     mount();
     ctx({ t1: 79 });
@@ -118,7 +128,7 @@ describe('useThresholdAlerts: context window', () => {
     expect(s.warning).not.toHaveBeenCalled();
   });
 
-  it('checks what is there at mount', () => {
+  it('checks what is there at boot', () => {
     ctx({ t1: 90 });
     mount();
     expect(s.warning).toHaveBeenCalledTimes(1);
@@ -132,7 +142,7 @@ describe('useThresholdAlerts: context window', () => {
     expect(s.warning).not.toHaveBeenCalled();
   });
 
-  it('unmount stops listening', () => {
+  it('teardown stops listening', () => {
     const h = mount();
     h.unmount();
     ctx({ t1: 90 });
@@ -140,7 +150,7 @@ describe('useThresholdAlerts: context window', () => {
   });
 });
 
-describe('useThresholdAlerts: account limits', () => {
+describe('alertThresholds: account limits', () => {
   it('the 5-hour and 7-day limits toast once each, account-wide', () => {
     mount();
     s.useRuntime.setState({
@@ -163,7 +173,7 @@ describe('useThresholdAlerts: account limits', () => {
     expect(s.warning).toHaveBeenCalledTimes(1);
   });
 
-  it('Today: a threshold change keeps what already fired (the fired set outlives the effect)', () => {
+  it('a threshold change keeps what already fired', () => {
     const h = mount();
     s.useRuntime.setState({ rateLimits: { fiveHour: { usedPercentage: 95 } } });
     h.rerender({ t: thresholds({ fiveHourPercentage: 92 }), n: names });

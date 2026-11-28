@@ -1,5 +1,4 @@
-import type { Project, Task } from '@shared/types';
-import { canShareFolder } from '@shared/folderSharing';
+import type { Task } from '@shared/types';
 
 /*
  * The decisions App's effects take about tasks, lifted out of the effect
@@ -8,26 +7,6 @@ import { canShareFolder } from '@shared/folderSharing';
  */
 
 type TasksByProject = Record<string, Task[]>;
-
-/** A single step of the global token total at or above this is a load or a
- *  backfill, not live use, and celebrates nothing. */
-export const BILLION_JUMP_LIMIT = 50_000_000;
-
-/**
- * The billion-token milestones the total crossed going from `prev` to `next`.
- * None on the first reading (`prev` null), on a drop, or on a jump of
- * BILLION_JUMP_LIMIT or more.
- */
-export function billionMilestones(prev: number | null, next: number): number[] {
-  if (prev === null) return [];
-  const delta = next - prev;
-  if (delta <= 0 || delta >= BILLION_JUMP_LIMIT) return [];
-  const prevB = Math.floor(prev / 1_000_000_000);
-  const newB = Math.floor(next / 1_000_000_000);
-  const crossed: number[] = [];
-  for (let b = prevB + 1; b <= newB; b++) crossed.push(b);
-  return crossed;
-}
 
 /** The tasks Ctrl+Tab walks: live, not archived, not excluded, in the
  *  persisted rotation order (unknown tasks last). */
@@ -51,57 +30,6 @@ export function rotationTasksOf(
     tasks.sort((a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity));
   }
   return tasks;
-}
-
-export interface SharedFolderOffender {
-  projectName: string;
-  path: string;
-  tasks: string[];
-}
-
-/** Non-worktree, live tasks in one folder that may not share it (a task on a
- *  branch needs its folder to itself, see folderSharing). */
-export function sharedFolderOffenders(
-  tasksByProject: TasksByProject,
-  projects: readonly Project[],
-): SharedFolderOffender[] {
-  const offenders: SharedFolderOffender[] = [];
-  for (const [projectId, tasks] of Object.entries(tasksByProject)) {
-    const groups = new Map<string, Task[]>();
-    for (const t of tasks) {
-      if (t.useWorktree || t.archivedAt) continue;
-      const list = groups.get(t.path) ?? [];
-      list.push(t);
-      groups.set(t.path, list);
-    }
-    for (const [path, group] of groups) {
-      if (group.some((t, i) => group.some((u, j) => i < j && !canShareFolder(t, u)))) {
-        const project = projects.find((p) => p.id === projectId);
-        offenders.push({
-          projectName: project?.name ?? projectId,
-          path,
-          tasks: group.map((t) => t.name),
-        });
-      }
-    }
-  }
-  return offenders;
-}
-
-/** The shared-folder warning's list: `"project": "a", "b"; …`. */
-export function sharedFolderSummary(offenders: readonly SharedFolderOffender[]): string {
-  return offenders
-    .map((o) => `"${o.projectName}": ${o.tasks.map((n) => `"${n}"`).join(', ')}`)
-    .join('; ');
-}
-
-/** Task names by id, across projects. */
-export function taskNamesOf(tasksByProject: TasksByProject): Record<string, string> {
-  const names: Record<string, string> = {};
-  for (const tasks of Object.values(tasksByProject)) {
-    for (const t of tasks) names[t.id] = t.name;
-  }
-  return names;
 }
 
 /** The task one step from the active one, wrapping; undefined with none.

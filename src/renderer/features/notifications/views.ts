@@ -1,1 +1,2 @@
-export { ToastSources } from './ToastSources';
+// Nothing here: the toasts render through ui/Toaster.
+export {};
