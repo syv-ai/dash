@@ -26,12 +26,7 @@ import type { AgentDefinition } from '../../../shared/slashCommands';
 import { githubSlug } from '../../../shared/urls';
 import type { WorkspaceTaskDefaults } from '../../../shared/workspaceConfig';
 import type { LiveSession, messageAddress } from '@main/services/claude';
-import type {
-  InboxWriteError,
-  TaskInbox,
-  TaskMessageLog,
-  TerminalMirror,
-} from '@main/services/session';
+import type { TaskInbox, TaskMessageLog, TerminalMirror } from '@main/services/session';
 import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
 import {
   agentNameSchema,
@@ -110,6 +105,8 @@ export interface TaskCapabilityDeps {
   dropInbox(taskId: string, socket: string): void;
   /** Write one message into an inbox, once (taskInbox.postToInbox); rejects with an InboxWriteError. */
   postToInbox(inbox: TaskInbox, text: string): Promise<void>;
+  /** A postToInbox rejection that certainly did not deliver (InboxWriteError, delivered 'no'). */
+  isUndelivered(err: unknown): boolean;
   /** Where SendMessage reaches a job's live session (`uds:<socket>`); null when none runs (claudeSessionRegistry). */
   messageAddress: typeof messageAddress;
   /** A terminal that renders a session's raw repaint stream as text (TerminalMirror). */
@@ -996,7 +993,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         } catch (err) {
           deps.dropInbox(task.id, inbox.socket);
           const reason = reasonOf(err);
-          if ((err as Partial<InboxWriteError> | null)?.delivered === 'no') {
+          if (deps.isUndelivered(err)) {
             throw new ControlError(502, `${reason}; nothing was sent`);
           }
           throw new ControlError(

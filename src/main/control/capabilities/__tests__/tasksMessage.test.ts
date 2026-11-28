@@ -88,6 +88,7 @@ beforeEach(() => {
     getInbox: vi.fn(getTaskInbox),
     dropInbox: vi.fn(dropTaskInbox),
     postToInbox: vi.fn(async () => {}),
+    isUndelivered: (err: unknown) => (err as { delivered?: string }).delivered === 'no',
     transcriptPathFor: vi.fn(() => null),
     readTranscript: vi.fn(async (file: string) => transcripts[file] ?? null),
     showHeldNotice: vi.fn(),

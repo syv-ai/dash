@@ -21,6 +21,7 @@ import {
   dropTaskInbox,
   getTaskInbox,
   postToInbox,
+  InboxWriteError,
   taskMessageLog,
 } from '@main/services/session';
 import {
@@ -233,6 +234,7 @@ export function taskDeps(): TaskCapabilityDeps {
     getInbox: getTaskInbox,
     dropInbox: dropTaskInbox,
     postToInbox: (inbox, text) => postToInbox(inbox, text),
+    isUndelivered: (err) => err instanceof InboxWriteError && err.delivered === 'no',
     transcriptPathFor: sessionTranscriptPath,
     readTranscript: (file) => fs.promises.readFile(file, 'utf8').catch(() => null),
     showHeldNotice: (task, notice) =>
