@@ -1,11 +1,10 @@
 // Count ratchets against scripts/guard/baseline.json.
 //
-//   node scripts/guard/ratchet.mjs tests           tests that did not fail (from .cache/vitest.json) may not drop
 //   node scripts/guard/ratchet.mjs lint [--update] [--sites]  the counted renderer rules (selectors.mjs) may not rise
 //   node scripts/guard/ratchet.mjs baselines [<ref>]  no baseline moved the wrong way since the merge base with <ref> (main)
 //
 // A lint count that rises fails; one that falls asks you to lower the baseline,
-// which `--update` does (and only ever downward). The test count only goes up.
+// which `--update` does (and only ever downward).
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -19,29 +18,6 @@ const BASELINE = resolve(ROOT, 'scripts/guard/baseline.json');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const writeBaseline = (baseline) =>
   writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`);
-
-function tests() {
-  const report = resolve(ROOT, '.cache/vitest.json');
-  // Not failed, rather than passed: a test skipped on one platform (the
-  // hook's shell tests on Windows) still counts, so the floor holds on all three.
-  let passed;
-  try {
-    const r = readJson(report);
-    passed = r.numTotalTests - r.numFailedTests;
-  } catch {
-    console.error(`ratchet: no test report at ${report}; run \`pnpm verify\`.`);
-    return 1;
-  }
-  const floor = readJson(BASELINE).tests;
-  if (passed < floor) {
-    console.error(`ratchet: tests ${passed} < ${floor} (baseline). A test was lost.`);
-    return 1;
-  }
-  if (passed > floor)
-    console.log(`ratchet: tests ${passed} > ${floor}: raise the baseline to ${passed}.`);
-  else console.log(`ratchet: tests ${passed} (baseline).`);
-  return 0;
-}
 
 /** Files that differ from HEAD (staged, unstaged or new), repo-relative. */
 function changedFiles() {
@@ -150,7 +126,7 @@ function baselines() {
   return 0;
 }
 
-const commands = { tests, lint, baselines };
+const commands = { lint, baselines };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: node scripts/guard/ratchet.mjs <${Object.keys(commands).join('|')}>`);

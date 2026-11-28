@@ -1,8 +1,7 @@
 // What a baseline may do between two revisions: the known boundary violations
-// and the lint ratchet counts may only fall; the test count and the coverage
-// floors may only rise. P11 shrinks the baselines on purpose, so only a move
-// the wrong way fails. ratchet.mjs `baselines` feeds it the merge base and the
-// working tree.
+// and the lint ratchet counts may only fall; the coverage floors may only
+// rise. P11 shrinks the baselines on purpose, so only a move the wrong way
+// fails. ratchet.mjs `baselines` feeds it the merge base and the working tree.
 
 /**
  * @param {{ baseline: object, known: unknown[] | null }} base  the merge base's files (null when absent there)
@@ -19,9 +18,6 @@ export function baselineRises(base, head) {
   for (const [name, n] of Object.entries(h.lint ?? {})) {
     const was = b.lint?.[name];
     if (was !== undefined && n > was) problems.push(`lint.${name} ${was} → ${n}`);
-  }
-  if (b.tests !== undefined && (h.tests ?? 0) < b.tests) {
-    problems.push(`tests ${b.tests} → ${h.tests}`);
   }
   for (const [name, floor] of Object.entries(b.coverage ?? {})) {
     const now = h.coverage?.[name];

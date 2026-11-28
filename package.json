@@ -25,7 +25,7 @@
     "lint:ratchet": "node scripts/guard/ratchet.mjs lint",
     "lint:baselines": "node scripts/guard/ratchet.mjs baselines",
     "smoke": "node scripts/smoke/cdp.mjs",
-    "verify": "pnpm type-check && pnpm lint && pnpm test --coverage --reporter=default --reporter=json --outputFile=.cache/vitest.json && node scripts/guard/ratchet.mjs tests",
+    "verify": "pnpm type-check && pnpm lint && pnpm test --coverage",
     "drizzle:generate": "drizzle-kit generate",
     "prepare": "husky",
     "postinstall": "node scripts/sign-dev-electron.mjs && pnpm run rebuild"

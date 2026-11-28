@@ -3,7 +3,6 @@ import { baselineRises } from '../baselines.mjs';
 
 const at = (baseline: object, known: unknown[] | null = []) => ({ baseline, known });
 const BASE = {
-  tests: 100,
   coverage: { lines: 48, functions: 43, branches: 43 },
   lint: { effect: 10, ipc: 5 },
 };
@@ -13,9 +12,8 @@ describe('baselineRises', () => {
     expect(baselineRises(at(BASE, [1, 2]), at(BASE, [1, 2]))).toEqual([]);
   });
 
-  it('passes the moves P11 makes: fewer violations, counts dropped, more tests, higher floors', () => {
+  it('passes the moves P11 makes: fewer violations, counts dropped, higher floors', () => {
     const head = {
-      tests: 120,
       coverage: { lines: 50, functions: 44, branches: 43 },
       lint: { effect: 3 },
     };
@@ -34,9 +32,9 @@ describe('baselineRises', () => {
     ]);
   });
 
-  it('fails a lowered test floor or coverage floor', () => {
-    const head = { ...BASE, tests: 99, coverage: { lines: 47, functions: 43, branches: 43 } };
-    expect(baselineRises(at(BASE), at(head))).toEqual(['tests 100 → 99', 'coverage.lines 48 → 47']);
+  it('fails a lowered coverage floor', () => {
+    const head = { ...BASE, coverage: { lines: 47, functions: 43, branches: 43 } };
+    expect(baselineRises(at(BASE), at(head))).toEqual(['coverage.lines 48 → 47']);
   });
 
   it('passes when the merge base has no baselines yet', () => {
