@@ -288,10 +288,16 @@ describe('ptyIpc contract', () => {
 
     it('pty:snapshot:save delegates to terminalSnapshotService.saveSnapshot', () => {
       svc.saveSnapshot.mockResolvedValue(undefined);
-      // Today: the payload is forwarded unvalidated (cast to any).
-      const payload = { anything: true };
-      send('pty:snapshot:save', 's1', payload);
+      const payload = { version: 1, createdAt: '2026-01-01', cols: 80, rows: 24, data: 'x' };
+      send('pty:snapshot:save', 's1', { ...payload, extra: true });
+      // The parsed snapshot: a key it does not know is dropped.
       expect(svc.saveSnapshot).toHaveBeenCalledWith('s1', payload);
+    });
+
+    it('pty:snapshot:save drops a payload that is not a snapshot', () => {
+      send('pty:snapshot:save', 's1', { anything: true });
+      send('pty:snapshot:save', 's1', { version: 2, createdAt: '', cols: 1, rows: 1, data: '' });
+      expect(svc.saveSnapshot).not.toHaveBeenCalled();
     });
   });
 

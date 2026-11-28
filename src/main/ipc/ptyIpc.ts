@@ -32,6 +32,15 @@ import type { PermissionMode, RendererSleepReason } from '@shared/types';
 
 const sleepReasonSchema = z.enum(['manual', 'auto_sleep'] satisfies RendererSleepReason[]);
 
+/** `TerminalSnapshot` (@shared/types): what the pane serialises as it unloads. */
+const terminalSnapshotSchema = z.object({
+  version: z.literal(1),
+  createdAt: z.string(),
+  cols: z.number(),
+  rows: z.number(),
+  data: z.string(),
+});
+
 export function registerPtyIpc(): void {
   handle(
     'pty:startDirect',
@@ -211,11 +220,14 @@ export function registerPtyIpc(): void {
     }
   });
 
-  on('pty:snapshot:save', (_event, id: string, payload: unknown) => {
+  on('pty:snapshot:save', (_event, id, payload) => {
     try {
-      const v = parseArgsSafe('pty:snapshot:save', z.string(), id);
+      const v = parseArgsSafe('pty:snapshot:save', z.tuple([z.string(), terminalSnapshotSchema]), [
+        id,
+        payload,
+      ]);
       if (v === undefined) return;
-      void terminalSnapshotService.saveSnapshot(id, payload as any);
+      void terminalSnapshotService.saveSnapshot(...v);
     } catch {
       // Best effort — fire-and-forget from beforeunload
     }
