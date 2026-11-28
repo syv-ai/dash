@@ -13,6 +13,7 @@ import {
   branchPrs,
   prDetails,
   projectPrList,
+  heldPrReview,
   prReviews,
   taskRelevant,
   type BranchPrs,
@@ -55,7 +56,7 @@ export function usePrReviewsOf(): {
   return useMemo(
     () => ({
       of: (projectId: string, cwd: string, pr: PrRef) =>
-        prReviews.get({ projectId, cwd, number: pr.number }).data ?? null,
+        heldPrReview({ projectId, cwd, number: pr.number }),
     }),
     // A new object per change is the point: the reader recomputes on it.
     // eslint-disable-next-line react-hooks/exhaustive-deps

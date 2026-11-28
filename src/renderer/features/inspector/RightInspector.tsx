@@ -55,7 +55,7 @@ import { cn, matchesBinding, stateCell, type KeyBinding } from '@renderer/lib';
 import { track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useCommentsStore } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
-import { useEditorWorkspace, type EditorTarget } from '@renderer/features/editor/browser';
+import { useEditorWorkspace } from '@renderer/features/editor/browser';
 import { useWorkspaceSources } from './useWorkspaceSources';
 import { activePath, useEditorTabs, useShowOnScreen } from '@renderer/features/editor';
 import { type OpenOptions } from '@renderer/features/files';
@@ -75,7 +75,6 @@ import { useReviewCheckout } from '@renderer/features/review/browser';
 import {
   prsTabShown,
   taskPrList,
-  useReviewModes,
   useReviewTally,
   firstOpenThread,
 } from '@renderer/features/review';
@@ -263,10 +262,6 @@ export function RightInspector({
     setPickedScope(next);
     saveFilesScope(task.id, next);
   };
-  const target = useMemo<EditorTarget | null>(
-    () => (diff ? { filePath: diff.filePath, initialView: diff.initialView } : null),
-    [diff],
-  );
   // The diff's right side in review mode: the live file when the checkout is
   // at the PR's head and clean, else the head read-only, with a notice why.
   const checkout = useReviewCheckout(task);
@@ -275,15 +270,12 @@ export function RightInspector({
     ...sources,
     tabsKey: task.id,
     cwd: task.path,
-    openTaskId: task.id,
     projectId: task.projectId,
     editorOpen: editorMounted,
     // Agent lists the worktree's CLAUDE.md files, from the same listing.
     treeShown: segment === 'files' || segment === 'agent',
     historyShown: segment === 'history',
-    target,
     prLive: checkout.live,
-    onViewDropped: () => useReviewModes.getState().reconcile(task.id),
   });
   const { view, selectView } = ws;
   // Expanded, the list column folds to the rail, never to nothing (T12).
@@ -452,21 +444,14 @@ export function RightInspector({
     openEditor();
   };
   // Details' Last commit and the ahead count: History (its column unfolded),
-  // on that commit, its files unfolded. The editor opening sets its own
-  // view, so with it closed the commit is picked once it is open.
-  const [pendingCommit, setPendingCommit] = useState<string | null>(null);
+  // on that commit, its files unfolded. The workspace keeps the pick while
+  // the editor opens, and acts on it once the commit's files are in.
   const openCommit = (hash: string) => {
     showSegment('history');
     useEditorTabs.getState().setTreeCollapsed(false);
-    if (editorMounted) selectView({ kind: 'commit', hash });
-    else setPendingCommit(hash);
+    selectView({ kind: 'commit', hash });
     openEditor();
   };
-  useEffect(() => {
-    if (!editorMounted || !pendingCommit) return;
-    selectView({ kind: 'commit', hash: pendingCommit });
-    setPendingCommit(null);
-  }, [editorMounted, pendingCommit, selectView]);
   // The ahead / behind counts: History on the newest unpushed commit (they
   // are marked there), and the commit graph on the upstream's tip.
   const unpushed = useUnpushedCommits(task.path);

@@ -2,7 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreModule } from '../../platform';
 import { createMemoryStorage } from '../../platform';
 
-// What the stores behind the boot order import that Node cannot load (xterm, sonner, audio).
+// What the stores behind the boot order import that Node cannot load (xterm, Monaco, sonner, audio).
+vi.mock('@renderer/features/editor/models', () => ({
+  anyDirtyUnder: () => false,
+  dirtyVersion: () => 0,
+  isDirty: () => false,
+  releaseRetained: vi.fn(),
+  retain: vi.fn(),
+  subscribeDirty: () => () => {},
+  workingUri: (path: string) => path,
+}));
+vi.mock('@renderer/features/editor/lsp', () => ({ installLsp: vi.fn() }));
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
@@ -189,6 +199,8 @@ describe('boot', () => {
       'comments',
       'review',
       'editor',
+      'editorWorkspace',
+      'workspaceHost',
       'layout',
       'tasks',
       'systemHealth',

@@ -11,7 +11,7 @@ export {
   useTaskPrs,
 } from './prHooks';
 export type { ProjectPrListing } from './prHooks';
-export { ensurePrReview, onBranchPrs, prKey, reloadPrReview } from './prStore';
+export { ensurePrReview, heldPrReview, onBranchPrs, prKey, reloadPrReview } from './prStore';
 export type { BranchPrs } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
 export { reviewModule } from './module';

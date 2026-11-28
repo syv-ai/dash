@@ -1,12 +1,21 @@
 import { useMemo } from 'react';
-import { frozenCommit, type EditorView, type CommitSummary } from '../types';
 import type { FileChange, RepoListing } from '@shared/types';
 import { useTreeVersion } from '@renderer/features/files';
-import { useAsyncResource } from './useAsyncResource';
+import { useResource, type ShownState } from '@renderer/platform';
+import { frozenCommit, type CommitSummary, type EditorView } from '../types';
+import {
+  commitFiles,
+  commitFilesKey,
+  commitList,
+  repoListing,
+  repoListingKey,
+} from './viewResources';
 
 const NO_FILES: FileChange[] = [];
 const NO_LISTING: RepoListing = { files: [], dirs: [] };
 const NO_COMMITS: CommitSummary[] = [];
+/** History lists this many commits. */
+const HISTORY_COMMITS = 50;
 
 export interface EditorViewData {
   changedFiles: FileChange[];
@@ -32,13 +41,18 @@ export interface ViewDataEnabled {
   commits: boolean;
 }
 
+/** A read that is off (no key), or whose own answer is in. */
+const answered = (state: ShownState<unknown>, on: boolean) =>
+  !on || (!state.placeholder && (state.status === 'ready' || state.status === 'error'));
+
 /** Composes the view-dependent git reads (a commit's or PR's files, repo
  *  paths, commits) behind one hook. Owns no view/selection
  *  state — those stay in the workspace; this just turns (cwd, view,
  *  workingFiles) into the merged data the sidebar + pane consume. Without
  *  `git` (a folder that is no task's worktree) only its files are listed.
- *  The commit list reloads when `headSha` moves (a commit or checkout made
- *  anywhere), showing the old list until the new one is in. */
+ *  Each read shows what it last showed until its new answer is in; the
+ *  commit list is read again when `headSha` moves (a commit or checkout made
+ *  anywhere). */
 export function useEditorViewData(
   cwd: string,
   view: EditorView,
@@ -47,90 +61,63 @@ export function useEditorViewData(
   git: boolean,
   enabled: ViewDataEnabled = { files: true, commits: true },
 ): EditorViewData {
-  const frozen = frozenCommit(view);
+  const frozen = frozenCommit(view) !== null;
   // A frozen view's changed files serve the editor and History alike; its
   // whole tree (the repo listing) only the editor.
-  const listsCommitFiles = frozen !== null && (enabled.files || enabled.commits);
-  const isCommit = frozen !== null && enabled.files;
-  const commitHash = frozen?.hash ?? '';
-  const commitBase = frozen?.base;
+  const listsCommitFiles = frozen && (enabled.files || enabled.commits);
+  const changed = useResource(commitFiles, listsCommitFiles ? commitFilesKey(cwd, view) : null, {
+    keepPrevious: true,
+  });
 
-  const commitFiles = useAsyncResource<FileChange[]>(
-    () =>
-      window.electronAPI
-        .editorListFilesInCommit({ cwd, hash: commitHash, base: commitBase })
-        .then((r) => (r.success && r.data ? r.data : NO_FILES)),
-    [cwd, commitHash, commitBase, listsCommitFiles],
-    NO_FILES,
-    listsCommitFiles,
-  );
-
-  const repoSource = isCommit
-    ? ({ kind: 'commit', hash: commitHash } as const)
-    : ({ kind: 'working' } as const);
   // The working tree's listing follows the disk: a file made, deleted or
   // moved out by anyone reloads it (git status alone misses a listed path
-  // going away, and ignored files entirely).
-  const treeVersion = useTreeVersion(cwd, enabled.files && !isCommit);
-  const repoListing = useAsyncResource<RepoListing>(
-    () =>
-      window.electronAPI
-        .editorListRepoFiles({ cwd, source: repoSource })
-        .then((r) => (r.success && r.data ? r.data : NO_LISTING)),
-    [cwd, isCommit ? commitHash : 'working', enabled.files],
-    NO_LISTING,
-    enabled.files,
-    isCommit ? 0 : treeVersion,
-  );
+  // going away, and ignored files entirely). This holds the folder's watch;
+  // the editor's module reads the listing again on each change.
+  useTreeVersion(cwd, enabled.files && !frozen);
+  const listing = useResource(repoListing, enabled.files ? repoListingKey(cwd, view) : null, {
+    keepPrevious: true,
+  });
 
-  const commits = useAsyncResource<CommitSummary[]>(
-    () => listCommits(cwd, 50),
-    [cwd, git, enabled.commits, headSha],
-    NO_COMMITS,
-    git && enabled.commits,
+  const listsCommits = git && enabled.commits;
+  const commits = useResource(
+    commitList,
+    listsCommits ? { cwd, limit: HISTORY_COMMITS, headSha } : null,
+    { keepPrevious: true },
   );
 
   // A frozen view's files load with the editor or History; until then, none.
   const changedFiles = listsCommitFiles
-    ? commitFiles.data
+    ? (changed.data ?? NO_FILES)
     : view.kind === 'working'
       ? workingFiles
       : NO_FILES;
-  const changedFilesLoading = listsCommitFiles && commitFiles.loading;
-  const settled = (!listsCommitFiles || commitFiles.settled) && repoListing.settled;
+  const changedFilesLoading = listsCommitFiles && changed.status === 'loading';
+  const settled = answered(changed, listsCommitFiles) && answered(listing, enabled.files);
+  const tree = listing.data ?? NO_LISTING;
+  const commitsData = commits.data ?? NO_COMMITS;
+  const repoPathsLoading = listing.status === 'loading';
+  const commitsLoading = commits.status === 'loading';
 
   return useMemo(
     () => ({
       changedFiles,
       changedFilesLoading,
-      repoPaths: repoListing.data.files,
-      repoPathsLoading: repoListing.loading,
-      repoDirs: repoListing.data.dirs,
-      repoIgnored: repoListing.data.ignored ?? NO_LISTING,
+      repoPaths: tree.files,
+      repoPathsLoading,
+      repoDirs: tree.dirs,
+      repoIgnored: tree.ignored ?? NO_LISTING,
       settled,
-      commits: commits.data,
-      commitsLoading: commits.loading,
+      commits: commitsData,
+      commitsLoading,
     }),
     [
       changedFiles,
       changedFilesLoading,
-      repoListing.data,
-      repoListing.loading,
+      tree,
+      repoPathsLoading,
       settled,
-      commits.data,
-      commits.loading,
+      commitsData,
+      commitsLoading,
     ],
   );
-}
-
-/** The newest `limit` commits of HEAD at `cwd`, or of `range` (a PR's
- *  base..head); none when git can't say. */
-export function listCommits(
-  cwd: string,
-  limit: number,
-  range?: { base: string; head: string },
-): Promise<CommitSummary[]> {
-  return window.electronAPI
-    .editorListCommits({ cwd, limit, range })
-    .then((r) => (r.success && r.data ? r.data : NO_COMMITS));
 }

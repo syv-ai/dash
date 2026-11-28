@@ -1,12 +1,4 @@
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { Fragment, useCallback, useRef, type CSSProperties, type ReactNode } from 'react';
 import { FileText } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import {
@@ -20,31 +12,19 @@ import {
   type ScrollProbe,
 } from '@renderer/ui';
 import { cn, matchesBinding } from '@renderer/lib';
-import { selectLayout, useEditorTabs } from './editorTabsStore';
+import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
-import { useEditors } from './editorsStore';
 import { useSettings } from '@renderer/state/settings';
 import { EditorPane } from './EditorPane';
 import { EditorTabStrip } from './EditorTabStrip';
 import type { EditorWorkspace } from './useEditorWorkspace';
-import { openPaths, type GroupIndex } from './tabs/editorLayout';
-import {
-  anyDirtyUnder,
-  dirtyVersion,
-  isDirty,
-  releaseRetained,
-  retain,
-  subscribeDirty,
-  workingUri,
-} from './models';
-import { park, retainedOnUnmount, unpark } from './retention';
+import type { GroupIndex } from './tabs/editorLayout';
+import { isDirty, workingUri } from './models';
 import { TreeToggle } from './TreeToggle';
-import { addCloseGuard } from './closeGuard';
 import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
 import type { EditorView } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
 import { NO_LAYERS, type EditorLayers } from './paneLayers';
-import { installLsp } from './lsp';
 import { confirm } from '@renderer/platform';
 
 interface Props {
@@ -66,17 +46,14 @@ interface Props {
 /** The view a plain file (outside the worktree) shows in: as it is on disk. */
 const PLAIN_VIEW: EditorView = { kind: 'working', ref: 'HEAD' };
 
-function useDirtyVersion(): number {
-  return useSyncExternalStore(subscribeDirty, dirtyVersion);
-}
-
 /**
  * The editor's groups: one, or two side by side (resizable), each a stack of
  * case files — a tab strip on the chrome whose active tab opens into the sheet
  * below it, the pane showing that file. The host gives them the chrome to sit
  * on; each group draws its own sheet. The panes keep one Monaco widget each
  * and swap models as tabs change; files open in a tab stay loaded (unsaved
- * edits included) until their last tab closes.
+ * edits included) until their last tab closes (the workspace store holds
+ * them, and guards the editor's close: `workspace.ts`).
  */
 export function EditorGroups({
   ws,
@@ -89,43 +66,6 @@ export function EditorGroups({
 }: Props) {
   const { layout, tabsKey, cwd } = ws;
   const closeBinding = useSettings((s) => s.keybindings.closeEditorTab);
-  useEffect(installLsp, []);
-
-  // Every open file tab's working file stays alive, shown or not.
-  const holder = `tabs:${tabsKey}`;
-  useEffect(() => unpark(holder), [holder]);
-  useEffect(() => {
-    retain(
-      holder,
-      openPaths(layout).map((p) => absolutePath(cwd, p)),
-    );
-  }, [holder, layout, cwd]);
-  // Unmounted while still open (its task switched away from), the unsaved
-  // ones stay, until switching back finds them or the editor closes (its
-  // task archived or deleted meanwhile). Closed, none do.
-  useEffect(
-    () => () => {
-      const files = openPaths(selectLayout(tabsKey)(useEditorTabs.getState())).map((p) =>
-        absolutePath(cwd, p),
-      );
-      const closed = !useEditors.getState().byCwd[cwd];
-      const kept = retainedOnUnmount(files, closed, (f) => isDirty(workingUri(f)));
-      retain(holder, kept);
-      if (kept.length > 0) park(holder, cwd, releaseRetained);
-    },
-    [holder, tabsKey, cwd],
-  );
-
-  // Editing a preview tab keeps it.
-  const dirtyTick = useDirtyVersion();
-  useEffect(() => {
-    layout.groups.forEach((g, i) => {
-      if (g.preview && isDirty(workingUri(absolutePath(cwd, g.preview)))) {
-        ws.pinTab(i as GroupIndex, g.preview);
-      }
-    });
-  }, [dirtyTick, layout, cwd, ws]);
-
   // A tab naming a folder (from before it was one): close it and show the
   // folder in the tree instead.
   const { closeTab: wsCloseTab } = ws;
@@ -136,25 +76,6 @@ export function EditorGroups({
     },
     [wsCloseTab],
   );
-
-  // Every way of closing the editor lives with its host; each asks here first.
-  // Once the discard is agreed, a second ask in the same close passes.
-  useEffect(() => {
-    let agreed = false;
-    return addCloseGuard(cwd, async () => {
-      // The worktree's files, and the tabs' files outside it (A10).
-      const outside = openPaths(selectLayout(tabsKey)(useEditorTabs.getState())).filter(
-        (p) => isOutsideWorktree(p) && isDirty(workingUri(p)),
-      );
-      if (agreed || (!anyDirtyUnder(cwd) && outside.length === 0)) return true;
-      agreed = await confirm({
-        message: 'Discard unsaved changes?',
-        confirmLabel: 'Discard',
-        destructive: true,
-      });
-      return agreed;
-    });
-  }, [cwd, tabsKey]);
 
   // Closing a file's last tab drops its unsaved edits: ask first, once for
   // every such file among `paths`.

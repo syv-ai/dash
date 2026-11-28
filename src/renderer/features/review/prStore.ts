@@ -221,6 +221,10 @@ export function reloadPrReview(target: PrTarget, opts: { force?: boolean } = {})
   return opts.force ? outcome(target, prReviews.refresh(target)) : reloads.run(target);
 }
 
+/** A PR's review as last fetched, or null: read, never fetched. */
+export const heldPrReview = (target: PrTarget): PrReview | null =>
+  prReviews.get(target).data ?? null;
+
 /** A PR's review, fetched only if Dash has none yet (or the last fetch failed). */
 export const ensurePrReview = (target: PrTarget): Promise<PrLoadResult> =>
   outcome(target, prReviews.ensure(target));

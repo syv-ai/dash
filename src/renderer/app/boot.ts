@@ -9,6 +9,8 @@
  * the page by sender and releases it on navigation.
  */
 import { editorModule } from '@renderer/features/editor';
+import { editorWorkspaceModule } from '@renderer/features/editor/browser';
+import { workspaceHostModule } from '@renderer/features/inspector/browser';
 import { gitModule } from '@renderer/features/git';
 import { tasksModule } from '@renderer/features/tasks';
 import { systemHealthModule } from '@renderer/features/systemHealth';
@@ -45,6 +47,8 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   commentsModule,
   reviewModule,
   editorModule,
+  editorWorkspaceModule,
+  workspaceHostModule,
   layoutModule({ focusTask: (id) => sessionRegistry.get(id)?.focus(), expandShellDrawer }),
   tasksModule,
   systemHealthModule,

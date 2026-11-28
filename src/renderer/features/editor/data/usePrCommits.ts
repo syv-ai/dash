@@ -1,6 +1,6 @@
+import { useResource } from '@renderer/platform';
 import type { CommitSummary } from '../types';
-import { useAsyncResource } from './useAsyncResource';
-import { listCommits } from './useEditorViewData';
+import { commitList } from './viewResources';
 
 /** A PR's commits, base..head (both in the checkout), newest first. */
 export interface PrCommitsRange {
@@ -18,11 +18,10 @@ export function usePrCommits(
   cwd: string,
   range: PrCommitsRange | null,
 ): { commits: CommitSummary[]; loading: boolean } {
-  const { data, loading } = useAsyncResource(
-    () => (range ? listCommits(cwd, PR_COMMITS_LIMIT, range) : Promise.resolve(NONE)),
-    [cwd, range?.base, range?.head],
-    NONE,
-    range !== null,
+  const state = useResource(
+    commitList,
+    range ? { cwd, limit: PR_COMMITS_LIMIT, range: { base: range.base, head: range.head } } : null,
+    { keepPrevious: true },
   );
-  return { commits: data, loading };
+  return { commits: state.data ?? NONE, loading: state.status === 'loading' };
 }

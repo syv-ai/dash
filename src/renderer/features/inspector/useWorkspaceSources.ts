@@ -1,39 +1,70 @@
 import { useMemo } from 'react';
 import { commentCountsByScope, commentScope, useCommentsStore } from '@renderer/features/comments';
-import type { WorkspaceComments, WorkspaceReviews } from '@renderer/features/editor/browser';
+import {
+  connectWorkspaceHost,
+  editorWorkspace,
+  type WorkspaceComments,
+  type WorkspaceReviews,
+} from '@renderer/features/editor/browser';
 import { useGit } from '@renderer/features/git';
-import { reloadPrReview, unresolvedThreads, usePrReviewsOf } from '@renderer/features/review';
+import {
+  heldPrReview,
+  reloadPrReview,
+  unresolvedThreads,
+  usePrReviewsOf,
+  useReviewModes,
+} from '@renderer/features/review';
+import { onSelect, type StoreModule } from '@renderer/platform';
 
 /**
- * What the editor's workspace reads from the features above it: the open
- * task's git status, its comments and the PRs' reviews, each from its store.
- * The sidebar hosts the editor, so it does the handing over.
+ * What the editor's workspace is given of the features above it, outside
+ * React: the PRs' reviews, the comments' scopes and upkeep as it asks for
+ * them, review mode's say when a view is dropped, and the open task's git
+ * status as it changes. The sidebar hosts the editor, so
+ * it does the handing over.
+ */
+export const workspaceHostModule: StoreModule = {
+  name: 'workspaceHost',
+  after: ['git', 'comments', 'review', 'editorWorkspace'],
+  init({ add }) {
+    add(
+      connectWorkspaceHost({
+        reviewOf: (projectId, cwd, pr) => heldPrReview({ projectId, cwd, number: pr.number }),
+        loadReview: (projectId, cwd, number) => reloadPrReview({ projectId, cwd, number }),
+        scopeOf: commentScope,
+        pruneComments: (present) => void useCommentsStore.getState().prune(present),
+        // Review mode decides the view: it may want its PR's back.
+        viewDropped: (taskId) => useReviewModes.getState().reconcile(taskId),
+      }),
+    );
+    add(
+      onSelect(
+        useGit,
+        (s) => s.gitStatus,
+        (gitStatus) => editorWorkspace.setGitStatus(gitStatus),
+        { immediate: true },
+      ),
+    );
+  },
+};
+
+/**
+ * What the editor's workspace reads, as the sidebar renders, of the features
+ * above it: the open task's comments and the PRs' reviews, each from its store.
  */
 export function useWorkspaceSources(): {
-  gitStatus: ReturnType<typeof useGit.getState>['gitStatus'];
   comments: WorkspaceComments;
   reviews: WorkspaceReviews;
 } {
-  const gitStatus = useGit((s) => s.gitStatus);
   const byFile = useCommentsStore((s) => s.byFile);
   const comments = useMemo<WorkspaceComments>(
-    () => ({
-      byFile,
-      scopeOf: commentScope,
-      countsByScope: commentCountsByScope,
-      load: (taskId) => void useCommentsStore.getState().loadForTask(taskId),
-      prune: (present) => void useCommentsStore.getState().prune(present),
-    }),
+    () => ({ byFile, scopeOf: commentScope, countsByScope: commentCountsByScope }),
     [byFile],
   );
   const held = usePrReviewsOf();
   const reviews = useMemo<WorkspaceReviews>(
-    () => ({
-      of: held.of,
-      unresolved: unresolvedThreads,
-      load: (projectId, cwd, number) => reloadPrReview({ projectId, cwd, number }),
-    }),
+    () => ({ of: held.of, unresolved: unresolvedThreads }),
     [held],
   );
-  return { gitStatus, comments, reviews };
+  return { comments, reviews };
 }
