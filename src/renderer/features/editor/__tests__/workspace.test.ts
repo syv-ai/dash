@@ -244,10 +244,30 @@ describe('a target', () => {
 });
 
 describe('the task’s comments', () => {
+  it('switching back to a task prunes only that task’s comments', async () => {
+    boot();
+    await showFiles();
+    host.pruneComments.mockClear();
+    useProjects.setState({ activeTaskId: 'other' });
+    // Back, its listing still held: the prune names the task, whichever
+    // task's comments the comment store holds by now.
+    useProjects.setState({ activeTaskId: key });
+    expect(host.pruneComments.mock.calls.map(([taskId]) => taskId)).toEqual([key]);
+  });
+
+  it('are not touched in a folder that is not the open task’s worktree', async () => {
+    boot();
+    useProjects.setState({ activeTaskId: null });
+    editorWorkspace.open({ key: 'other', cwd, projectId: 'p1' });
+    await showFiles();
+    expect(host.pruneComments).not.toHaveBeenCalled();
+  });
+
   it('are pruned of paths that are gone, once the working tree’s paths are known', async () => {
     boot();
     await showFiles();
     expect(host.pruneComments).toHaveBeenCalledExactlyOnceWith(
+      key,
       new Set(['README.md', 'a.ts', 'b.ts']),
     );
   });

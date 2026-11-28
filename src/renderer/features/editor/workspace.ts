@@ -48,8 +48,8 @@ export interface WorkspaceHost {
   ): Promise<{ ok: true; review: PrReview } | { ok: false; error: string }>;
   /** The scope a view's comments are anchored to ('live', 'commit:<sha>', a PR's). */
   scopeOf(view: EditorView): string;
-  /** Delete the open task's comments on paths that are not among `present`. */
-  pruneComments(present: Set<string>): void;
+  /** Delete a task's comments on paths that are not among `present`. */
+  pruneComments(taskId: string, present: Set<string>): void;
   /** A view that could not be shown was dropped for the working tree (a
    *  restored commit whose sha is gone): whoever decides the view may pick another. */
   viewDropped(key: string): void;
@@ -195,7 +195,7 @@ function reconcile(key: string): void {
   const working = listedPaths(ws.cwd, WORKING);
   if (taskId && host && working && working.length > 0 && wait.prunedFor !== working) {
     wait.prunedFor = working;
-    host.pruneComments(new Set(working));
+    host.pruneComments(taskId, new Set(working));
   }
 
   // Nothing open yet: the README, when the repo has one.

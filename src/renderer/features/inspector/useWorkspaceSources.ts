@@ -15,6 +15,7 @@ import {
   useReviewModes,
 } from '@renderer/features/review';
 import { onSelect, type StoreModule } from '@renderer/platform';
+import { selectActiveTask, useProjects } from '@renderer/state/projects';
 
 /**
  * What the editor's workspace is given of the features above it, outside
@@ -25,17 +26,31 @@ import { onSelect, type StoreModule } from '@renderer/platform';
  */
 export const workspaceHostModule: StoreModule = {
   name: 'workspaceHost',
-  after: ['git', 'comments', 'review', 'editorWorkspace'],
+  after: ['projects', 'git', 'comments', 'review', 'editorWorkspace'],
   init({ add }) {
     add(
       connectWorkspaceHost({
         reviewOf: (projectId, cwd, pr) => heldPrReview({ projectId, cwd, number: pr.number }),
         loadReview: (projectId, cwd, number) => reloadPrReview({ projectId, cwd, number }),
         scopeOf: commentScope,
-        pruneComments: (present) => void useCommentsStore.getState().prune(present),
+        pruneComments: (taskId, present) => void useCommentsStore.getState().prune(taskId, present),
         // Review mode decides the view: it may want its PR's back.
         viewDropped: (taskId) => useReviewModes.getState().reconcile(taskId),
       }),
+    );
+    // The open task's notes and PR drafts: the editor's "n to send" and the
+    // PR list's per-PR counts read them.
+    add(
+      onSelect(
+        useProjects,
+        (s) => selectActiveTask(s)?.id ?? null,
+        (taskId) => {
+          if (taskId && useCommentsStore.getState().taskId !== taskId) {
+            void useCommentsStore.getState().loadForTask(taskId);
+          }
+        },
+        { immediate: true },
+      ),
     );
     add(
       onSelect(

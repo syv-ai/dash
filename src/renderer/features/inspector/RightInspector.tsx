@@ -53,7 +53,7 @@ import { AgentView } from '@renderer/features/agent/views';
 import type { AgentPane } from '@renderer/features/agent';
 import { cn, matchesBinding, stateCell, type KeyBinding } from '@renderer/lib';
 import { track, useSettledTrack } from '@renderer/platform';
-import { commentScope, useCommentsStore } from '@renderer/features/comments';
+import { commentScope } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
 import { useWorkspaceSources } from './useWorkspaceSources';
@@ -206,14 +206,6 @@ export function RightInspector({
   const shellDrawerAnimating = useUi((s) => s.shellDrawerAnimating);
   const setShellDrawerAnimating = useUi((s) => s.setShellDrawerAnimating);
   const run = useCommitRun(task.path);
-
-  // The task's notes and PR drafts: the editor's "n to send" and the PR
-  // list's per-PR counts read them.
-  useEffect(() => {
-    if (useCommentsStore.getState().taskId !== task.id) {
-      void useCommentsStore.getState().loadForTask(task.id);
-    }
-  }, [task.id]);
 
   // ── The editor's state: one workspace per task, open or not ──
   const editorMounted = diff !== null;

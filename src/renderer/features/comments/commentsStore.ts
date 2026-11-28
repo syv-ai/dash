@@ -50,7 +50,9 @@ export interface CommentsActions {
   /** Make a note a PR comment, or back. */
   setKind: (id: string, kind: DiffCommentKind) => void;
   snapshotRanges: (filePath: string, snapshots: ReadonlyArray<RangeSnapshot>) => void;
-  prune: (existingFilePaths: ReadonlySet<string>) => Promise<{ deleted: number }>;
+  /** Delete `taskId`'s comments on paths not among `existingFilePaths`: the
+   *  task named, whichever task's comments the store holds. */
+  prune: (taskId: string, existingFilePaths: ReadonlySet<string>) => Promise<{ deleted: number }>;
 }
 
 export type CommentsStore = CommentsState & CommentsActions;
@@ -400,9 +402,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       }
     },
 
-    prune: async (existingFilePaths) => {
-      const taskId = get().taskId;
-      if (!taskId) return { deleted: 0 };
+    prune: async (taskId, existingFilePaths) => {
       const resp = await window.electronAPI.diffCommentsPruneForTask({
         taskId,
         existingFilePaths: Array.from(existingFilePaths),
