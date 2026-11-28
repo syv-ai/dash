@@ -81,32 +81,37 @@ beforeEach(() => {
 describe('git IPC registration', () => {
   it('registers only invoke channels', () => {
     expect(vi.mocked(ipcMain.on)).not.toHaveBeenCalled();
-    expect(vi.mocked(ipcMain.handle).mock.calls.map(([ch]) => ch)).toEqual([
+    expect(
+      vi
+        .mocked(ipcMain.handle)
+        .mock.calls.map(([ch]) => ch)
+        .sort(),
+    ).toEqual([
+      'git:checkoutBranch',
       'git:clone',
-      'git:getStatus',
-      'git:getUpstreamCommits',
+      'git:commit',
+      'git:commitCancel',
+      'git:commitLinks',
+      'git:commitStart',
+      'git:currentBranch',
+      'git:discardFiles',
+      'git:getCommitDetail',
+      'git:getCommitGraph',
       'git:getDiff',
       'git:getDiffUntracked',
-      'git:stageFiles',
-      'git:stageAll',
-      'git:unstageFiles',
-      'git:unstageAll',
-      'git:discardFiles',
-      'git:commit',
-      'git:commitStart',
+      'git:getStatus',
+      'git:getUpstreamCommits',
       'git:gitignoreAdd',
-      'git:commitCancel',
+      'git:listBranches',
       'git:push',
       'git:remoteBranchExists',
-      'git:currentBranch',
-      'git:checkoutBranch',
-      'git:updateBranchToRemote',
-      'git:listBranches',
-      'git:getCommitGraph',
-      'git:getCommitDetail',
-      'git:commitLinks',
-      'git:watch',
+      'git:stageAll',
+      'git:stageFiles',
+      'git:unstageAll',
+      'git:unstageFiles',
       'git:unwatch',
+      'git:updateBranchToRemote',
+      'git:watch',
     ]);
   });
 });

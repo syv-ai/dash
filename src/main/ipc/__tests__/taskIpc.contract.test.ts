@@ -73,18 +73,23 @@ describe('registerTaskIpc', () => {
   });
 
   it('registers exactly the task channels, all as invoke handlers', () => {
-    expect(vi.mocked(ipcMain.handle).mock.calls.map(([ch]) => ch)).toEqual([
+    expect(
+      vi
+        .mocked(ipcMain.handle)
+        .mock.calls.map(([ch]) => ch)
+        .sort(),
+    ).toEqual([
+      'claude:bypassAvailability',
+      'task:archive',
       'task:create',
       'task:delete',
-      'task:archive',
-      'task:restore',
-      'task:setDashAccess',
-      'task:setLaunchOptions',
-      'claude:bypassAvailability',
-      'task:setFavorite',
-      'task:setProtected',
       'task:lastActive',
       'task:messageAddresses',
+      'task:restore',
+      'task:setDashAccess',
+      'task:setFavorite',
+      'task:setLaunchOptions',
+      'task:setProtected',
     ]);
     expect(ipcMain.on).not.toHaveBeenCalled();
   });
