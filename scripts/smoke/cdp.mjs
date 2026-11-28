@@ -23,7 +23,7 @@
 // A step that adds a boot module or a bus channel adds it to the lists below.
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
-const BOOT = ['platform', 'settings', 'runtime', 'projects', 'review', 'editor'];
+const BOOT = ['platform', 'settings', 'runtime', 'projects', 'terminal', 'review', 'editor'];
 /** The gallery's (GALLERY_ORDER). */
 const GALLERY_BOOT = ['platform', 'settings'];
 /** Every bus channel that has handlers while the app idles, with how many. Exactly these. */
