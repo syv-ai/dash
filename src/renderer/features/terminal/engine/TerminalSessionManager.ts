@@ -1195,7 +1195,10 @@ export class TerminalSessionManager {
     if (!resp.success) {
       isDirectSpawn = false;
       const isNativeModuleError = resp.error?.includes('[native module]');
-      if (resp.code === 'UNSUPPORTED_CLI') {
+      if (resp.code === 'CANCELLED') {
+        // A kill superseded the start (the pane closed, the task was archived,
+        // deleted or put to sleep): nothing failed, so say nothing.
+      } else if (resp.code === 'UNSUPPORTED_CLI') {
         // Missing or too-old Claude Code. MainContent normally renders the
         // ClaudeCliGate panel instead of mounting this terminal at all; if we
         // still got here, say why and stay put — a shell in the task pane

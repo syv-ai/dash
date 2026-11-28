@@ -345,6 +345,18 @@ describe('TerminalSessionManager: restart (agent)', () => {
     expect(s.isLive).toBe(true);
   });
 
+  it('a start cancelled by a kill writes nothing', async () => {
+    const s = agent();
+    api.ptyStartDirect.mockResolvedValueOnce({
+      success: false,
+      code: 'CANCELLED',
+      error: 'The terminal t1 was closed while it started',
+    } as never);
+    await s.restart();
+    expect(term().writes.join('')).not.toContain('Could not start');
+    expect(term().writes.join('')).not.toContain('closed while it started');
+  });
+
   it('a hidden task pane holds its output unwritten', async () => {
     const s = agent();
     await s.restart();
