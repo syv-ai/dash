@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: mocks.git }));
-vi.mock('@main/services/git/commitLinks', () => ({ commitLinks: mocks.commitLinks }));
+vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitLinks }));
 vi.mock('@main/services/git/FileWatcherService', () => ({
   startWatching: mocks.startWatching,
   stopWatching: mocks.stopWatching,

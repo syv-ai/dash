@@ -1,4 +1,4 @@
-import { ensureCommits, fetchHeadInto, gitStderr, runGit, type RunGit } from './localCommits';
+import { ensureCommits, fetchHeadInto, gitStderr, runGit, type RunGit } from '@main/services/git';
 
 /**
  * Where a fork PR's head lives, from the PR (`GET …/pullRequests/{id}`): the

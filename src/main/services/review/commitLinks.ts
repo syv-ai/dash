@@ -1,7 +1,7 @@
 import { forgeCommitUrl, parseForgeRepo } from '@shared/urls';
 import type { CommitLinks } from '@shared/types';
-import { GitService } from './GitService';
-import { forgeForRemote } from '@main/services/review/resolve';
+import { GitService } from '@main/services/git';
+import { forgeForRemote } from './resolve';
 
 const NONE: CommitLinks = { commitUrl: null, authorUrl: null };
 

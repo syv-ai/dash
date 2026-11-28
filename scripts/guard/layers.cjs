@@ -20,150 +20,24 @@ const idx = (layer) => ({ layer, index: true });
 const typeOnly = (layer) => ({ layer, typeOnly: true });
 
 // ── Main services (map §1.3). Tiers lowest first; a package may import the
-// index of a package in a strictly lower tier.
+// index of a package in a strictly lower tier. The order is the one the code
+// has after P3 (3.6), measured, not the map's guess: HookServer (claude) still
+// reaches session and usage, and TaskService reaches lsp and wizard; those
+// edges are in the baseline until they become ports.
 const SERVICE_TIERS = [
-  ['telemetry', 'legacy'],
-  ['health', 'usage', 'editor', 'appUpdate'],
-  ['git'],
-  ['claude', 'claude/update'],
-  ['memory', 'forge', 'projects', 'ports'],
-  ['worktree'],
-  ['session'],
-  ['comments', 'review'],
+  ['telemetry'],
+  ['appUpdate', 'git'],
+  ['projects', 'forge', 'comments', 'ports'],
+  ['review', 'claude'],
+  ['memory'],
+  ['editor', 'session'],
+  ['worktree', 'usage', 'health', 'claude/update'],
+  ['legacy'],
   ['tasks'],
 ];
 
 const S = 'src/main/services/';
 const files = (dir, names) => names.map((n) => dir + n);
-const SERVICE_WAS = {
-  telemetry: files(S, [
-    'TelemetryService',
-    'telemetryBuckets',
-    'telemetryScrub',
-    'usageLedger',
-    'errorThrottle',
-    'globalErrorHandler',
-  ]),
-  legacy: files(S, ['legacyReserveCleanup', 'legacyRtkCleanup']),
-  health: files(S, [
-    'SystemHealthService',
-    'healthHistory',
-    'machineMemory',
-    'memoryAlertState',
-    'processTree',
-  ]),
-  usage: files(S, ['UsageLimitService', 'usageLimitState', 'limitEventLog']),
-  editor: files(S, ['editorPaths', 'editorRoots', 'previewImages']),
-  appUpdate: files(S, ['AutoUpdateService', 'autoUpdateState', 'autoUpdateTelemetry']),
-  git: [
-    ...files(S, [
-      'GitService',
-      'blameParser',
-      'gitExclude',
-      'gitPresenceWatch',
-      'FileWatcherService',
-      'WorkingTreeWatcher',
-      'commitLinks',
-      'preCommitParser',
-      'projectGit',
-      'cloneMethods',
-    ]),
-    'src/main/utils/gitPresence',
-    ...files(`${S}__tests__/`, ['gitPorcelainV2', 'gitUpstream', 'gitWorktreeList']),
-  ],
-  claude: [
-    ...files(S, [
-      'claudeCli',
-      'cliDetection',
-      'claudeEnv',
-      'claudeBypassPolicy',
-      'claudeSessionRegistry',
-      'HookServer',
-      'hookPayload',
-      'hookSessionGuard',
-      'hookSettingsMerge',
-      'ptyHookSettings',
-      'scratchpad',
-      'ScratchpadService',
-      'jobsWatcher',
-      'SlashCommandService',
-      'derivedEnv',
-      'ContextUsageService',
-      'TokenStatsService',
-    ]),
-    ...files('src/main/utils/', [
-      'claudePaths',
-      'claudePricing',
-      'jsonlParser',
-      'taskTokenAggregator',
-    ]),
-  ],
-  'claude/update': files(S, ['ClaudeUpdateService', 'claudeUpdateController', 'claudeUpdatePlan']),
-  memory: files(S, ['MemoryService', 'MemoryWatcher', 'memoryFiles', 'memoryBadge']),
-  forge: files(S, [
-    'GithubService',
-    'githubPr',
-    'AzureDevOpsService',
-    'adoPr',
-    'adoErrors',
-    'adoCi',
-    'ciReport',
-    'ConnectionConfigService',
-    'prRelevance',
-    '__tests__/adoRequest',
-  ]),
-  projects: files(S, [
-    'projectEvents',
-    'projectSourcePaths',
-    'ScaffoldService',
-    'WorkspaceConfigService',
-  ]),
-  ports: files(S, [
-    'PortAllocator',
-    'PortLivenessService',
-    'PortsConfigWatcher',
-    'PortsHeuristic',
-    'PortsSetupPrompt',
-    'WorkspacePortsRuntime',
-    'WorkspacePortsService',
-    'ServiceRunner',
-    '__tests__/exportPipeline',
-  ]),
-  worktree: files(S, [
-    'WorktreeService',
-    'WorktreeMigrationService',
-    'worktreeMigrationPlan',
-    'plainFolder',
-    'FolderOccupiedError',
-  ]),
-  session: files(S, [
-    'ptyManager',
-    'ptyOutputBatcher',
-    'ptyShellConfig',
-    'hostTerminalEnv',
-    'bannerFilter',
-    'TerminalMirror',
-    'TerminalSnapshotService',
-    'ActivityMonitor',
-    'activityTelemetry',
-    'remoteControlService',
-    'SupervisorService',
-    'supervisorSession',
-    'taskSettings',
-    'taskSkills',
-    'taskSessions',
-    'taskInbox',
-    'transcriptReply',
-    'DrawerTabsService',
-    '__tests__/ptyKill',
-  ]),
-  comments: files(S, ['diffCommentsRepo', 'diffCommentEvents']),
-  review: [
-    `${S}prReview/`,
-    ...files(S, ['prReviewSummariesRepo', 'prViewedFilesRepo', 'taskReviewModesRepo']),
-  ],
-  tasks: files(S, ['TaskService', 'taskEvents', 'focusTask', 'taskNotices']),
-};
 
 // ── Renderer features (map §2.2, §2.3). Same tier rule as the services.
 const FEATURE_TIERS = [
@@ -328,14 +202,14 @@ const LAYERS = [
   {
     name: 'main-db',
     path: ['src/main/db/'],
-    was: [`${S}DatabaseService`],
+    was: [],
     mayImport: ['main-utils', 'shared'],
     hint: 'The DB module imports utils and shared only.',
   },
   ...SERVICE_TIERS.flat().map((pkg) => ({
     name: `main-service:${pkg}`,
     path: [`${S}${pkg}/`],
-    was: SERVICE_WAS[pkg],
+    was: [],
     mayImport: [
       ...below(SERVICE_TIERS, pkg).map((p) => idx(`main-service:${p}`)),
       idx('main-db'),

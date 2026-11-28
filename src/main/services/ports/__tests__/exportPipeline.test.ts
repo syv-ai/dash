@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { loadWorkspacePorts } from '../WorkspacePortsService';
 import { hashOffset, allocatePorts } from '../PortAllocator';
-import { composeWorktreeEnv, formatEnvExport } from '@main/services/claude';
+import { composeWorktreeEnv, formatEnvExport } from '../derivedEnv';
 
 // End-to-end check of the export composition the runtime performs: parse
 // ports.json → allocate (real hash) → compose ports + derived → render the

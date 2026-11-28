@@ -304,7 +304,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setDesktopNotification } = await import('@main/services/session/ptyManager');
+        const { setDesktopNotification } = await import('@main/services/session');
         setDesktopNotification(opts);
 
         // Fire a test notification when newly enabled so macOS prompts for permission
@@ -372,7 +372,7 @@ export function registerAppIpc(): void {
     }
     void (async () => {
       try {
-        const { setCommitAttribution } = await import('@main/services/session/ptyManager');
+        const { setCommitAttribution } = await import('@main/services/session');
         setCommitAttribution(value);
       } catch (err) {
         console.error('[app:setCommitAttribution] Failed:', err);
@@ -385,7 +385,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setClaudeEnvVars } = await import('@main/services/session/ptyManager');
+        const { setClaudeEnvVars } = await import('@main/services/session');
         setClaudeEnvVars(vars);
       } catch (err) {
         console.error('[app:setClaudeEnvVars] Failed:', err);
@@ -398,7 +398,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setSyncShellEnv } = await import('@main/services/session/ptyManager');
+        const { setSyncShellEnv } = await import('@main/services/session');
         setSyncShellEnv(enabled);
       } catch (err) {
         console.error('[app:setSyncShellEnv] Failed:', err);
@@ -411,7 +411,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setStopSessionsOnQuit } = await import('@main/services/session/ptyManager');
+        const { setStopSessionsOnQuit } = await import('@main/services/session');
         setStopSessionsOnQuit(v);
       } catch (err) {
         console.error('[app:setStopSessionsOnQuit] Failed:', err);
@@ -424,7 +424,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setAppIsDark } = await import('@main/services/session/ptyManager');
+        const { setAppIsDark } = await import('@main/services/session');
         setAppIsDark(v);
       } catch (err) {
         console.error('[app:setIsDark] Failed:', err);
@@ -465,7 +465,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setDefaultEffort } = await import('@main/services/session/ptyManager');
+        const { setDefaultEffort } = await import('@main/services/session');
         setDefaultEffort(v);
       } catch (err) {
         console.error('[app:setDefaultEffort] Failed:', err);
@@ -479,7 +479,7 @@ export function registerAppIpc(): void {
       // "not installed" placeholder; `refresh` re-runs it after an install/update.
       const cache = await (args?.refresh ? redetectClaudeCli() : detectClaudeCli());
       const { describeUnsupportedClaude, MIN_CLAUDE_VERSION } =
-        await import('@main/services/claude/claudeCli');
+        await import('@main/services/claude');
       const unsupportedReason = describeUnsupportedClaude(cache);
       const data: ClaudeCliInfo = {
         ...cache,

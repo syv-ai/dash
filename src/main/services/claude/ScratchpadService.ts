@@ -8,7 +8,7 @@ import { reportFindings } from '@main/claudeContract/driftReporter';
 import { broadcast } from '@main/utils/broadcast';
 import { watchFolder } from '@main/utils/watchFolder';
 import { DatabaseService } from '@main/db';
-import { listPlainFolder } from '@main/services/worktree/plainFolder';
+import { listPlainFolder } from '@main/services/git';
 import { claudeConfigDir } from './claudePaths';
 import { deriveScratchpadDir, jobScratchDir, scratchpadFromPayload } from './scratchpad';
 

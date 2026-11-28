@@ -25,7 +25,7 @@ const notOk = (r: ReturnType<typeof allowed>) => {
 describe('classify', () => {
   it('places a file by where it is today', () => {
     expect(classify('src/renderer/components/ui/Button.tsx')).toBe('r-ui');
-    expect(classify('src/main/services/GitService.ts')).toBe('main-service:git');
+    expect(classify('src/main/services/git/GitService.ts')).toBe('main-service:git');
     expect(classify('src/renderer/stores/settingsStore.ts')).toBe('r-state:settings');
     expect(classify('src/main/main.ts')).toBe('main-root');
     expect(classify('src/main/preload.ts')).toBe('preload');
@@ -41,11 +41,13 @@ describe('classify', () => {
     expect(classify('src/renderer/components/ui/PrBadge.tsx')).toBe('r-feature:review');
     expect(classify('src/renderer/components/diffEditor/comments/x.ts')).toBe('r-feature:comments');
     expect(classify('src/main/control/capabilities/appDeps.ts')).toBe('main-control:appDeps');
-    expect(classify('src/main/utils/jsonlParser.ts')).toBe('main-service:claude');
+    expect(classify('src/main/services/claude/update/ClaudeUpdateService.ts')).toBe(
+      'main-service:claude/update',
+    );
   });
 
   it('places a test with its subject', () => {
-    expect(classify('src/main/services/__tests__/ptyManager.mirror.test.ts')).toBe(
+    expect(classify('src/main/services/session/__tests__/ptyManager.mirror.test.ts')).toBe(
       'main-service:session',
     );
     expect(classify('src/main/__tests__/preload.test.ts')).toBe('preload');
@@ -70,7 +72,9 @@ describe('allowed', () => {
   });
 
   it('keeps a service off the control API', () => {
-    const r = notOk(allowed('src/main/services/ptyManager.ts', 'src/main/control/taskAccess.ts'));
+    const r = notOk(
+      allowed('src/main/services/session/ptyManager.ts', 'src/main/control/taskAccess.ts'),
+    );
     expect(r.rule).toBe('layer:main-service:session');
   });
 
@@ -85,7 +89,7 @@ describe('allowed', () => {
 
   it('allows an index-only target through its index and names the index otherwise', () => {
     expect(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/git/index.ts').ok).toBe(true);
-    const r = notOk(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/GitService.ts'));
+    const r = notOk(allowed('src/main/ipc/gitIpc.ts', 'src/main/services/git/GitService.ts'));
     expect(r.rule).toBe('deep:main-ipc');
     expect(r.hint).toContain('@main/services/git');
   });

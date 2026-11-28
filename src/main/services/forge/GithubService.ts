@@ -16,7 +16,7 @@ import {
   preparePrBranch,
   runGit,
   type RunGit,
-} from '@main/services/review/localCommits';
+} from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 

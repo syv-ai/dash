@@ -6,7 +6,7 @@ import { TelemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { hookServer } from '@main/services/claude';
 import { contextUsageService } from '@main/services/claude';
-import { stripHostTerminalEnv } from './hostTerminalEnv';
+import { stripHostTerminalEnv } from '@main/services/claude';
 import { WorkspacePortsRuntime } from '@main/services/ports';
 import { TerminalMirror } from './TerminalMirror';
 import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';

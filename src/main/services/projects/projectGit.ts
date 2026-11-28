@@ -1,8 +1,8 @@
-import { hasGit } from './gitPresence';
+import { hasGit } from '@main/services/git';
 import { DatabaseService } from '@main/db';
-import { GitService } from './GitService';
-import { startGitPresenceWatches } from './gitPresenceWatch';
-import { broadcastProjectsChanged } from '@main/services/projects/projectEvents';
+import { GitService } from '@main/services/git';
+import { startGitPresenceWatches } from '@main/services/git';
+import { broadcastProjectsChanged } from './projectEvents';
 
 /**
  * Re-read whether a project's folder is a git checkout and, when that

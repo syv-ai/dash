@@ -5,8 +5,8 @@ import { promisify } from 'util';
 import type { WorktreeMigrationProject, WorktreeMigrationResult } from '@shared/types';
 import { DatabaseService } from '@main/db';
 import { worktreeService } from './WorktreeService';
-import { listForTask, killPtyAwait, removeTaskSession } from '@main/services/session/ptyManager';
-import { supervisorService } from '@main/services/session/SupervisorService';
+import { listForTask, killPtyAwait, removeTaskSession } from '@main/services/session';
+import { supervisorService } from '@main/services/session';
 import { buildMigrationPlan, isWorktreeLockedError } from './worktreeMigrationPlan';
 
 const execFileAsync = promisify(execFile);

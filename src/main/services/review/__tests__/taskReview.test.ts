@@ -6,10 +6,7 @@ let db: Database.Database;
 vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
-import {
-  createDiffCommentsRepo,
-  type DiffCommentsRepo,
-} from '@main/services/comments/diffCommentsRepo';
+import { createDiffCommentsRepo, type DiffCommentsRepo } from '@main/services/comments';
 import { createPrReviewSummariesRepo } from '../prReviewSummariesRepo';
 import {
   createTaskReviews,

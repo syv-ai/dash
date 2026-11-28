@@ -1,0 +1,11 @@
+{
+  "moves": {
+    "src/main/services/review/localCommits.ts": "src/main/services/git/localCommits.ts",
+    "src/main/services/worktree/plainFolder.ts": "src/main/services/git/plainFolder.ts",
+    "src/main/services/git/commitLinks.ts": "src/main/services/review/commitLinks.ts",
+    "src/main/services/git/projectGit.ts": "src/main/services/projects/projectGit.ts",
+    "src/main/services/session/hostTerminalEnv.ts": "src/main/services/claude/hostTerminalEnv.ts",
+    "src/main/services/claude/derivedEnv.ts": "src/main/services/ports/derivedEnv.ts"
+  },
+  "barrels": []
+}

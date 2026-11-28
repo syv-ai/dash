@@ -6,7 +6,7 @@ import path from 'path';
 import forkPr from './fixtures/ado-fork-pr.json';
 import adoPr from './fixtures/ado-pr.json';
 import { adoForkHead, fetchAdoForkHead } from '../adoFork';
-import { runGit, type RunGit } from '../localCommits';
+import { runGit, type RunGit } from '@main/services/git';
 import { makeAdoProvider, type AdoDeps } from '../ado';
 
 const HTTPS_ORIGIN = 'https://org@dev.azure.com/org/Proj/_git/repo';

@@ -2,8 +2,8 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import * as path from 'path';
 import * as fs from 'fs';
-import { worktreeService } from '@main/services/worktree/WorktreeService';
-import { hasGit } from '@main/services/git/gitPresence';
+import { worktreeService } from '@main/services/worktree';
+import { hasGit } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 

@@ -22,11 +22,11 @@ import {
   WAIT_NOTIFICATIONS,
   type WaitKind,
 } from './hookPayload';
-import { logLimitEvent } from '@main/services/usage';
+import { logLimitEvent } from '@main/services/usage/limitEventLog';
 import { setTaskInbox } from '@main/services/session/taskInbox';
 import { noteHookSession } from '@main/services/session/taskSessions';
-import { usageLimitService } from '@main/services/usage';
-import { limitNotice } from '@main/services/usage';
+import { usageLimitService } from '@main/services/usage/UsageLimitService';
+import { limitNotice } from '@main/services/usage/usageLimitState';
 import { toastRenderer } from '@main/utils/toast';
 import { noteScratchpad } from './ScratchpadService';
 import { claudeConfigDir } from './claudePaths';

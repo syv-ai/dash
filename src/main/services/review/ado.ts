@@ -40,7 +40,7 @@ import {
   localDiffStat,
   preparePrBranch,
   runGit,
-} from './localCommits';
+} from '@main/services/git';
 import { adoForkBranchUrl, adoForkHead, fetchAdoForkHead } from './adoFork';
 import { reviewVerdict } from '@shared/prVerdict';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';

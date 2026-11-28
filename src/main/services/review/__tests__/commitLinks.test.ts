@@ -7,7 +7,7 @@ const git = vi.hoisted(() => ({
 }));
 const authorUrl = vi.hoisted(() => vi.fn(async () => 'https://github.com/someone'));
 
-vi.mock('../GitService', () => ({
+vi.mock('@main/services/git/GitService', () => ({
   GitService: {
     getOriginUrl: vi.fn(async () => git.origin),
     isOnRemote: vi.fn(async () => git.pushed),

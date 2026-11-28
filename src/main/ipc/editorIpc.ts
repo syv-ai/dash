@@ -15,7 +15,7 @@ import {
   safeRealpath,
 } from '@main/services/editor';
 import { unwatchWorkingTree, watchWorkingTree } from '@main/services/git';
-import { listPlainFolder } from '@main/services/worktree';
+import { listPlainFolder } from '@main/services/git';
 import { withinGitRepo } from '@main/services/git';
 import type {
   DirEntry,

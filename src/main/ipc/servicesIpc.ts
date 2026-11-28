@@ -12,7 +12,7 @@ import { initDrawerTabsService } from './drawerTabsIpc';
 import { startCommandPty, killPty, hasPty, readPtyText } from '@main/services/session';
 import { terminalSnapshotService } from '@main/services/session';
 import type { TaskPort } from '@shared/types';
-import { stripHostTerminalEnv } from '@main/services/session';
+import { stripHostTerminalEnv } from '@main/services/claude';
 
 /** Short-lived command via the user's login shell; never rejects. */
 function execViaShell(command: string, cwd: string): Promise<{ code: number; stderrTail: string }> {

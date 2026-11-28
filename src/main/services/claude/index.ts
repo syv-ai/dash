@@ -1,5 +1,7 @@
 export { readBypassAvailability } from './claudeBypassPolicy';
 export {
+  MIN_CLAUDE_VERSION,
+  describeUnsupportedClaude,
   findClaudePath,
   findLatestSessionId,
   isClaudeVersionAtLeast,
@@ -27,14 +29,21 @@ export {
 } from './claudeSessionRegistry';
 export { detectClaudeCli, redetectClaudeCli } from './cliDetection';
 export { contextUsageService } from './ContextUsageService';
-export { composeWorktreeEnv, formatEnvExport } from './derivedEnv';
 export type { WaitKind } from './hookPayload';
-export { hookServer } from './HookServer';
+export { hookEvents, hookServer } from './HookServer';
 export { TASK_ID_ENV } from './hookSessionGuard';
-export { setCommitAttributionValue, taskContextHook, writeHookSettings } from './hookSettings';
+export {
+  cleanupHookSettings,
+  setCommitAttributionValue,
+  taskContextHook,
+  writeHookSettings,
+} from './hookSettings';
+export { stripHostTerminalEnv } from './hostTerminalEnv';
 export { JobsWatcher } from './jobsWatcher';
 export {
   readTaskScratchpad,
+  stopScratchpadWatches,
+  taskScratchpadDir,
   unwatchTaskScratchpad,
   watchTaskScratchpad,
 } from './ScratchpadService';

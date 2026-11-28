@@ -4,7 +4,7 @@ import { parseArgs, errorResponse } from './validate';
 import { prContextFor, prContextForProject, UnsupportedForgeError } from '@main/services/review';
 import { appPrContextDeps as appDeps, appSetReviewMode, appTaskPrs } from '@main/services/review';
 import { loadPrDetails, loadPrReview } from '@main/services/review';
-import { checkoutVsHead } from '@main/services/review';
+import { checkoutVsHead } from '@main/services/git';
 import { taskReviews } from '@main/services/review';
 import { SummaryConflictError } from '@main/services/review';
 import { prsForCheckout } from '@main/services/review';
