@@ -154,7 +154,7 @@ describe('dashctl argv', () => {
     expect(findProject(nested, '/elsewhere', '/', worktrees)).toBeUndefined();
   });
 
-  it('control resolves a project path through appDeps', async () => {
+  it('runCli resolves a worktree with the mainCheckout it is given', async () => {
     const calls: unknown[] = [];
     const registry = {
       listFor: () => commands,
