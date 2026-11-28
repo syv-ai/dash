@@ -442,6 +442,24 @@ describe('a task session being removed', () => {
   });
 });
 
+describe("the old session's last hook during a restart (M5, not reproduced)", () => {
+  // Pinned, not fixed: the old session's SessionEnd fires as `claude stop`
+  // ends it, so it lands before the new job's dispatch returns, and that
+  // dispatch's busy (a first prompt) comes after it. Only a hook that outlived
+  // stop, rm and a whole dispatch could leave the new session idle.
+  it("a SessionEnd while the old job stops leaves the new session's turn busy", async () => {
+    activityMonitor.ensure('t1');
+    const stop = deferred();
+    sup.stop.mockImplementationOnce(() => stop.promise);
+    const restarted = restartAndStartTaskSession('t1', { prompt: 'Go on.' });
+    await flush();
+    activityMonitor.setIdle('t1');
+    stop.resolve();
+    await restarted;
+    expect(activityMonitor.getAll().t1?.state).toBe('busy');
+  });
+});
+
 describe('a page reload or crash', () => {
   it('kills the attach clients the page started, quietly, and leaves the session running', async () => {
     const page = fakeOwner();
