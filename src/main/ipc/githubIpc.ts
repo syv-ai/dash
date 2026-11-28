@@ -21,22 +21,4 @@ export function registerGithubIpc(): void {
       return { success: true, data: issues };
     },
   );
-
-  handle(
-    'github:get-issue',
-    [z.looseObject({ cwd: z.string(), number: z.number() })],
-    async (_event, args) => {
-      const issue = await GithubService.getIssue(args.cwd, args.number);
-      return { success: true, data: issue };
-    },
-  );
-
-  handle(
-    'github:post-branch-comment',
-    [z.looseObject({ cwd: z.string(), issueNumber: z.number(), branch: z.string() })],
-    async (_event, args) => {
-      await GithubService.postBranchComment(args.cwd, args.issueNumber, args.branch);
-      return { success: true };
-    },
-  );
 }

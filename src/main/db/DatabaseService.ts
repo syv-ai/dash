@@ -615,12 +615,6 @@ export class DatabaseService {
 
   // ── Conversations ────────────────────────────────────────
 
-  static getConversations(taskId: string): Conversation[] {
-    const db = getDb();
-    const rows = db.select().from(conversations).where(eq(conversations.taskId, taskId)).all();
-    return rows.map(this.mapConversation);
-  }
-
   static getOrCreateDefaultConversation(taskId: string): Conversation {
     const db = getDb();
 

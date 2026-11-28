@@ -1,4 +1,4 @@
-import type { Conversation, DeleteTaskOptions, IpcResponse, Project, Task } from '../../types';
+import type { DeleteTaskOptions, IpcResponse, Project, Task } from '../../types';
 import type { Direct } from '../contract';
 
 /** SQLite-backed records: projects, tasks and conversations. */
@@ -29,10 +29,4 @@ export interface DbInvoke {
     wire: [args: { projectId: string; orderedTaskIds: string[] }];
     result: IpcResponse<void>;
   };
-  'db:getConversations': Direct<'getConversations', [taskId: string], IpcResponse<Conversation[]>>;
-  'db:getOrCreateDefaultConversation': Direct<
-    'getOrCreateDefaultConversation',
-    [taskId: string],
-    IpcResponse<Conversation>
-  >;
 }

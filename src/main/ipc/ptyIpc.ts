@@ -5,14 +5,12 @@ import { permissionModeSchema } from '@shared/schemas/task';
 import {
   startDirectPty,
   startPty,
-  startCommandPty,
   writePty,
   resizePty,
   killPty,
   killPtyAwait,
   sendRemoteControl,
   listForTask,
-  setInitialPrompt,
   restartTaskSession,
   stopTaskSession,
   runTrustPrompt,
@@ -21,21 +19,11 @@ import {
   activityMonitor,
   remoteControlService,
 } from '@main/services/session';
-import { DatabaseService } from '@main/db';
 import { usageLimitService } from '@main/services/usage';
 import { contextUsageService } from '@main/services/claude';
 import { TelemetryService } from '@main/services/telemetry';
 import { ipcError } from '@main/utils/errors';
 import type { RendererSleepReason } from '@shared/types';
-
-/** `TerminalSnapshot` (@shared/types): what the pane serialises as it unloads. */
-const terminalSnapshotSchema = z.object({
-  version: z.literal(1),
-  createdAt: z.string(),
-  cols: z.number(),
-  rows: z.number(),
-  data: z.string(),
-});
 
 const sleepReasonSchema = z.enum(['manual', 'auto_sleep'] satisfies RendererSleepReason[]);
 
@@ -205,54 +193,4 @@ export function registerPtyIpc(): void {
       return { success: true, data: listForTask(taskId, opts) };
     },
   );
-
-  handle(
-    'pty:startCommand',
-    [
-      z.looseObject({
-        id: z.string(),
-        command: z.string(),
-        args: z.array(z.string()),
-        cwd: z.string(),
-        cols: z.number(),
-        rows: z.number(),
-        env: z.record(z.string(), z.string()).optional(),
-        taskId: z.string(),
-        featureId: z.string(),
-      }),
-    ],
-    async (event, opts) => {
-      const result = await startCommandPty({ ...opts, owner: event.sender });
-      return { success: true, data: result };
-    },
-  );
-
-  // Store task context prompt in DB for SessionStart hook injection
-  handle(
-    'pty:writeTaskContext',
-    [z.looseObject({ taskId: z.string(), prompt: z.string() })],
-    (_event, args) => {
-      DatabaseService.setTaskContextPrompt(args.taskId, args.prompt);
-      return { success: true };
-    },
-  );
-
-  // Stash the task's initial prompt so the first `claude` spawn auto-submits it
-  // (positional arg, submitted once the trust gate clears) instead of injecting
-  // it as silent SessionStart context the agent never acts on. One-shot: consumed
-  // by the first startDirectPty for the task. Must be set before the terminal
-  // mounts, which the renderer guarantees by awaiting this in createTask.
-  handle(
-    'pty:setInitialPrompt',
-    [z.looseObject({ taskId: z.string(), prompt: z.string() })],
-    (_event, args) => {
-      setInitialPrompt(args.taskId, args.prompt);
-      return { success: true };
-    },
-  );
-
-  // Best effort: fire-and-forget from beforeunload.
-  on('pty:snapshot:save', [z.string(), terminalSnapshotSchema], (_event, id, payload) => {
-    void terminalSnapshotService.saveSnapshot(id, payload);
-  });
 }

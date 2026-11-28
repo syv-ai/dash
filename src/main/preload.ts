@@ -75,10 +75,6 @@ const invoke = {
   reorderTasks: (projectId, orderedTaskIds) =>
     wire('db:reorderTasks', { projectId, orderedTaskIds }),
 
-  // Database - Conversations
-  getConversations: call('db:getConversations'),
-  getOrCreateDefaultConversation: call('db:getOrCreateDefaultConversation'),
-
   // Token stats
   getProjectTokenStats: call('tokenStats:getProject'),
   getGlobalTokenStats: call('tokenStats:getGlobal'),
@@ -118,8 +114,6 @@ const invoke = {
   drawerTabsSubscribe: call('drawerTabs:subscribe'),
   drawerTabsUnsubscribe: call('drawerTabs:unsubscribe'),
 
-  // Ports TUI lifecycle
-  ptyStartCommand: call('pty:startCommand'),
   requestWizard: call('wizard:requestStart'),
   wizardActive: call('wizard:active'),
   wizardCompleted: call('wizard:completed'),
@@ -139,18 +133,12 @@ const invoke = {
   ptyGetSnapshot: call('pty:snapshot:get'),
   ptyClearSnapshot: call('pty:snapshot:clear'),
 
-  // Task context for SessionStart hook
-  ptyWriteTaskContext: call('pty:writeTaskContext'),
-  ptySetInitialPrompt: call('pty:setInitialPrompt'),
   getControlInfo: call('app:getControlInfo'),
   getClaudeAttribution: call('app:getClaudeAttribution'),
 
   // GitHub
   githubCheckAvailable: call('github:check-available'),
   githubSearchIssues: (cwd, query) => wire('github:search-issues', { cwd, query }),
-  githubGetIssue: (cwd, number) => wire('github:get-issue', { cwd, number }),
-  githubPostBranchComment: (cwd, issueNumber, branch) =>
-    wire('github:post-branch-comment', { cwd, issueNumber, branch }),
 
   // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
   prForCheckout: call('pr:forCheckout'),
@@ -180,9 +168,6 @@ const invoke = {
   adoGetConfig: (projectId) => wire('ado:get-config', { projectId }),
   adoRemoveConfig: (projectId) => wire('ado:remove-config', { projectId }),
   adoSearchWorkItems: (query, projectId) => wire('ado:search-work-items', { query, projectId }),
-  adoGetWorkItem: (id, projectId) => wire('ado:get-work-item', { id, projectId }),
-  adoPostBranchComment: (workItemId, branch, projectId) =>
-    wire('ado:post-branch-comment', { workItemId, branch, projectId }),
 
   // Git detection
   detectGit: call('app:detectGit'),
@@ -201,14 +186,9 @@ const invoke = {
   projectInspectPath: call('project:inspectPath'),
   projectClone: call('project:clone'),
   projectCreateEmpty: call('project:createEmpty'),
-  projectListDir: call('project:listDir'),
 
-  // Git operations
-  gitClone: call('git:clone'),
   gitGetStatus: call('git:getStatus'),
   gitGetUpstreamCommits: call('git:getUpstreamCommits'),
-  gitGetDiff: call('git:getDiff'),
-  gitGetDiffUntracked: call('git:getDiffUntracked'),
   gitStageFiles: call('git:stageFiles'),
   gitStageAll: call('git:stageAll'),
   gitUnstageFiles: call('git:unstageFiles'),
@@ -221,8 +201,6 @@ const invoke = {
   gitPush: call('git:push'),
   gitRemoteBranchExists: call('git:remoteBranchExists'),
   gitCurrentBranch: call('git:currentBranch'),
-  gitCheckoutBranch: call('git:checkoutBranch'),
-  gitUpdateBranchToRemote: call('git:updateBranchToRemote'),
 
   // Branch listing
   gitListBranches: call('git:listBranches'),
@@ -271,7 +249,6 @@ const invoke = {
 
   // Auto-update
   autoUpdateCheck: call('autoUpdate:check'),
-  autoUpdateDownload: call('autoUpdate:download'),
   autoUpdateQuitAndInstall: call('autoUpdate:quitAndInstall'),
   autoUpdateGetEnabled: call('autoUpdate:getEnabled'),
   autoUpdateSetEnabled: call('autoUpdate:setEnabled'),
@@ -289,7 +266,6 @@ const invoke = {
   portsLivenessGet: call('ports:liveness:get'),
   portsUnwatch: call('ports:unwatch'),
   portsOpenUrl: call('ports:openUrl'),
-  portsDetect: call('ports:detect'),
   portsWatchConfig: call('ports:watchConfig'),
   portsServiceStart: call('ports:service:start'),
   portsServiceStop: call('ports:service:stop'),
@@ -312,7 +288,6 @@ const send = {
   ptyResize: post('pty:resize'),
   ptyKill: post('pty:kill'),
   wizardMessage: post('wizard:message'),
-  ptySaveSnapshot: post('pty:snapshot:save'),
   answerOrchestratorAccess: post('app:orchestratorAccessAnswer'),
   setDesktopNotification: post('app:setDesktopNotification'),
   setCommitAttribution: post('app:setCommitAttribution'),
@@ -339,7 +314,6 @@ const send = {
 /** Every static channel main sends; `on` refuses any other. */
 const STATIC_EVENTS = [
   'agent:scratchpadChanged',
-  'app:beforeQuit',
   'app:focusTask',
   'app:openPr',
   'app:orchestratorAccessRequest',
@@ -429,7 +403,6 @@ const listeners = {
   onRemoteControlStateChanged: listener('rc:stateChanged'),
   onPtyStatusLine: listener('pty:statusLine'),
   onUsageLimit: listener('pty:usageLimit'),
-  onBeforeQuit: listener('app:beforeQuit'),
   onFocusTask: listener('app:focusTask'),
   onShowFile: listener('app:showFile'),
   onOpenPr: listener('app:openPr'),

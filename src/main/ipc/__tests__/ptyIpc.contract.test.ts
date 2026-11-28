@@ -280,27 +280,6 @@ describe('ptyIpc contract', () => {
     });
   });
 
-  describe('pty:snapshot:save', () => {
-    it('pty:snapshot:save rejects a malformed argument', () => {
-      send('pty:snapshot:save', 42, { data: 'buf' });
-      expect(svc.saveSnapshot).not.toHaveBeenCalled();
-    });
-
-    it('pty:snapshot:save delegates to terminalSnapshotService.saveSnapshot', () => {
-      svc.saveSnapshot.mockResolvedValue(undefined);
-      const payload = { version: 1, createdAt: '2026-01-01', cols: 80, rows: 24, data: 'x' };
-      send('pty:snapshot:save', 's1', { ...payload, extra: true });
-      // The parsed snapshot: a key it does not know is dropped.
-      expect(svc.saveSnapshot).toHaveBeenCalledWith('s1', payload);
-    });
-
-    it('pty:snapshot:save drops a payload that is not a snapshot', () => {
-      send('pty:snapshot:save', 's1', { anything: true });
-      send('pty:snapshot:save', 's1', { version: 2, createdAt: '', cols: 1, rows: 1, data: '' });
-      expect(svc.saveSnapshot).not.toHaveBeenCalled();
-    });
-  });
-
   describe('pty:snapshot:clear', () => {
     it('pty:snapshot:clear rejects a malformed argument', async () => {
       expect(await invoke('pty:snapshot:clear', null)).toMatchObject(validation);
@@ -311,36 +290,6 @@ describe('ptyIpc contract', () => {
       svc.deleteSnapshot.mockResolvedValue(undefined);
       expect(await invoke('pty:snapshot:clear', 's1')).toEqual({ success: true });
       expect(svc.deleteSnapshot).toHaveBeenCalledWith('s1');
-    });
-  });
-
-  describe('pty:writeTaskContext', () => {
-    it('pty:writeTaskContext rejects a malformed argument', async () => {
-      expect(await invoke('pty:writeTaskContext', { taskId: 't1' })).toMatchObject(validation);
-      expect(svc.setTaskContextPrompt).not.toHaveBeenCalled();
-    });
-
-    it('pty:writeTaskContext delegates to DatabaseService.setTaskContextPrompt', async () => {
-      expect(await invoke('pty:writeTaskContext', { taskId: 't1', prompt: 'ctx' })).toEqual({
-        success: true,
-      });
-      expect(svc.setTaskContextPrompt).toHaveBeenCalledWith('t1', 'ctx');
-    });
-  });
-
-  describe('pty:setInitialPrompt', () => {
-    it('pty:setInitialPrompt rejects a malformed argument', async () => {
-      expect(await invoke('pty:setInitialPrompt', { taskId: 1, prompt: 'go' })).toMatchObject(
-        validation,
-      );
-      expect(pty.setInitialPrompt).not.toHaveBeenCalled();
-    });
-
-    it('pty:setInitialPrompt delegates to setInitialPrompt', async () => {
-      expect(await invoke('pty:setInitialPrompt', { taskId: 't1', prompt: 'go' })).toEqual({
-        success: true,
-      });
-      expect(pty.setInitialPrompt).toHaveBeenCalledWith('t1', 'go');
     });
   });
 
@@ -405,32 +354,6 @@ describe('ptyIpc contract', () => {
         data: [{ id: 's1' }],
       });
       expect(pty.listForTask).toHaveBeenCalledWith('t1', opts);
-    });
-  });
-
-  describe('pty:startCommand', () => {
-    const opts = {
-      id: 'svc1',
-      command: 'pnpm',
-      args: ['dev'],
-      cwd: '/repo',
-      cols: 80,
-      rows: 24,
-      env: { PORT: '3000' },
-      taskId: 't1',
-      featureId: 'f1',
-    };
-
-    it('pty:startCommand rejects a malformed argument', async () => {
-      expect(await invoke('pty:startCommand', { ...opts, args: 'dev' })).toMatchObject(validation);
-      expect(pty.startCommandPty).not.toHaveBeenCalled();
-    });
-
-    it('pty:startCommand delegates to startCommandPty', async () => {
-      pty.startCommandPty.mockResolvedValue({ pid: 2 });
-      expect(await invoke('pty:startCommand', opts)).toEqual({ success: true, data: { pid: 2 } });
-      // The sender is passed as `owner`, not `sender`.
-      expect(pty.startCommandPty).toHaveBeenCalledWith({ ...opts, owner: sender });
     });
   });
 });

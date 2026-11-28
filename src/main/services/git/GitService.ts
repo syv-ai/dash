@@ -10,9 +10,6 @@ import type {
   FileChangeStatus,
   GitStatus,
   GitUpstream,
-  DiffResult,
-  DiffHunk,
-  DiffLine,
   BranchInfo,
   CommitNode,
   CommitRef,
@@ -32,7 +29,6 @@ export interface GitDetection {
 }
 
 const MAX_DIFF_SIZE = 1024 * 1024; // 1MB max diff output
-const NULL_DEVICE = process.platform === 'win32' ? 'NUL' : '/dev/null';
 
 /** Run git in `cwd`; a folder in no repository throws `NotAGitRepoError` with nothing spawned. */
 async function git(cwd: string, args: string[]): Promise<string> {
@@ -696,64 +692,6 @@ export class GitService {
   }
 
   /**
-   * Get unified diff for a specific file (or all files).
-   */
-  static async getDiff(
-    cwd: string,
-    filePath?: string,
-    staged?: boolean,
-    contextLines?: number,
-  ): Promise<DiffResult> {
-    const ctx = contextLines ?? 999999;
-    const args = ['diff'];
-    if (staged) args.push('--cached');
-    args.push(`--unified=${ctx}`);
-    if (filePath) args.push('--', filePath);
-
-    try {
-      const out = await git(cwd, args);
-      return this.parseDiff(out, filePath || '(all)');
-    } catch {
-      return {
-        filePath: filePath || '(all)',
-        hunks: [],
-        isBinary: false,
-        additions: 0,
-        deletions: 0,
-      };
-    }
-  }
-
-  /**
-   * Get diff for an untracked file (show full contents as additions).
-   */
-  static async getDiffUntracked(
-    cwd: string,
-    filePath: string,
-    contextLines?: number,
-  ): Promise<DiffResult> {
-    const ctx = contextLines ?? 999999;
-    try {
-      const out = await git(cwd, [
-        'diff',
-        '--no-index',
-        `--unified=${ctx}`,
-        '--',
-        NULL_DEVICE,
-        filePath,
-      ]);
-      return this.parseDiff(out, filePath);
-    } catch (err: unknown) {
-      // git diff --no-index returns exit code 1 when files differ (which is expected)
-      const error = err as { stdout?: string; code?: number };
-      if (error.stdout) {
-        return this.parseDiff(error.stdout, filePath);
-      }
-      return { filePath, hunks: [], isBinary: false, additions: 0, deletions: 0 };
-    }
-  }
-
-  /**
    * Stage one or more files in a single git invocation. Atomic — either all
    * paths are added or none are, and we don't race on `.git/index.lock`.
    */
@@ -1324,71 +1262,5 @@ export class GitService {
     }
 
     return result;
-  }
-
-  // ── Diff Parsing ─────────────────────────────────────────
-
-  private static parseDiff(raw: string, filePath: string): DiffResult {
-    if (raw.includes('Binary files') || raw.includes('GIT binary patch')) {
-      return { filePath, hunks: [], isBinary: true, additions: 0, deletions: 0 };
-    }
-
-    const hunks: DiffHunk[] = [];
-    let totalAdd = 0;
-    let totalDel = 0;
-
-    // Split into hunks by @@ markers
-    const hunkRegex = /^@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@(.*)$/;
-    const lines = raw.split('\n');
-    let currentHunk: DiffHunk | null = null;
-    let oldLine = 0;
-    let newLine = 0;
-
-    for (const line of lines) {
-      const hunkMatch = line.match(hunkRegex);
-      if (hunkMatch) {
-        currentHunk = {
-          header: line,
-          lines: [],
-        };
-        hunks.push(currentHunk);
-        oldLine = parseInt(hunkMatch[1]!, 10);
-        newLine = parseInt(hunkMatch[2]!, 10);
-        continue;
-      }
-
-      if (!currentHunk) continue;
-
-      if (line.startsWith('+')) {
-        const diffLine: DiffLine = {
-          type: 'add',
-          content: line.substring(1),
-          oldLineNumber: null,
-          newLineNumber: newLine++,
-        };
-        currentHunk.lines.push(diffLine);
-        totalAdd++;
-      } else if (line.startsWith('-')) {
-        const diffLine: DiffLine = {
-          type: 'delete',
-          content: line.substring(1),
-          oldLineNumber: oldLine++,
-          newLineNumber: null,
-        };
-        currentHunk.lines.push(diffLine);
-        totalDel++;
-      } else if (line.startsWith(' ')) {
-        const diffLine: DiffLine = {
-          type: 'context',
-          content: line.substring(1),
-          oldLineNumber: oldLine++,
-          newLineNumber: newLine++,
-        };
-        currentHunk.lines.push(diffLine);
-      }
-      // Skip other lines (diff header, etc.)
-    }
-
-    return { filePath, hunks, isBinary: false, additions: totalAdd, deletions: totalDel };
   }
 }

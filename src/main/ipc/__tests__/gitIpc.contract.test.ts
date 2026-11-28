@@ -4,8 +4,6 @@ const mocks = vi.hoisted(() => ({
   git: {
     getStatus: vi.fn(),
     getUpstreamCommits: vi.fn(),
-    getDiff: vi.fn(),
-    getDiffUntracked: vi.fn(),
     stageFiles: vi.fn(),
     stageAll: vi.fn(),
     unstageFiles: vi.fn(),
@@ -17,8 +15,6 @@ const mocks = vi.hoisted(() => ({
     push: vi.fn(),
     remoteBranchExists: vi.fn(),
     getBranch: vi.fn(),
-    checkoutBranch: vi.fn(),
-    updateBranchToRemote: vi.fn(),
     fetchAndListBranches: vi.fn(),
     getCommitGraph: vi.fn(),
     getCommitDetail: vi.fn(),
@@ -26,9 +22,6 @@ const mocks = vi.hoisted(() => ({
   commitLinks: vi.fn(),
   startWatching: vi.fn(),
   stopWatching: vi.fn(),
-  execFile: vi.fn(),
-  existsSync: vi.fn(),
-  mkdirSync: vi.fn(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
@@ -37,16 +30,6 @@ vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitL
 vi.mock('@main/services/git/FileWatcherService', () => ({
   startWatching: mocks.startWatching,
   stopWatching: mocks.stopWatching,
-}));
-vi.mock('child_process', () => ({ execFile: mocks.execFile }));
-vi.mock('fs', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('fs')>()),
-  existsSync: mocks.existsSync,
-  mkdirSync: mocks.mkdirSync,
-}));
-vi.mock('os', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('os')>()),
-  homedir: () => '/home/test',
 }));
 
 import { ipcMain } from 'electron';
@@ -72,9 +55,6 @@ beforeEach(() => {
   mocks.commitLinks.mockReset();
   mocks.startWatching.mockReset();
   mocks.stopWatching.mockReset();
-  mocks.execFile.mockReset();
-  mocks.existsSync.mockReset().mockReturnValue(false);
-  mocks.mkdirSync.mockReset();
   sender.send.mockReset();
 });
 
@@ -87,8 +67,6 @@ describe('git IPC registration', () => {
         .mock.calls.map(([ch]) => ch)
         .sort(),
     ).toEqual([
-      'git:checkoutBranch',
-      'git:clone',
       'git:commit',
       'git:commitCancel',
       'git:commitLinks',
@@ -97,8 +75,6 @@ describe('git IPC registration', () => {
       'git:discardFiles',
       'git:getCommitDetail',
       'git:getCommitGraph',
-      'git:getDiff',
-      'git:getDiffUntracked',
       'git:getStatus',
       'git:getUpstreamCommits',
       'git:gitignoreAdd',
@@ -110,7 +86,6 @@ describe('git IPC registration', () => {
       'git:unstageAll',
       'git:unstageFiles',
       'git:unwatch',
-      'git:updateBranchToRemote',
       'git:watch',
     ]);
   });
@@ -118,11 +93,8 @@ describe('git IPC registration', () => {
 
 describe('malformed arguments', () => {
   const cases: Array<[channel: string, raw: unknown]> = [
-    ['git:clone', { url: 1 }],
     ['git:getStatus', 42],
     ['git:getUpstreamCommits', null],
-    ['git:getDiff', { cwd: '/r', staged: 'yes' }],
-    ['git:getDiffUntracked', { cwd: '/r' }],
     ['git:stageFiles', { cwd: '/r', filePaths: 'a.ts' }],
     ['git:stageAll', undefined],
     ['git:unstageFiles', { cwd: '/r', filePaths: [1] }],
@@ -145,32 +117,11 @@ describe('malformed arguments', () => {
     it(`${channel} rejects a malformed argument`, async () => {
       expect(await invoke(channel, raw)).toEqual(validation);
       for (const fn of Object.values(mocks.git)) expect(fn).not.toHaveBeenCalled();
-      expect(mocks.execFile).not.toHaveBeenCalled();
       expect(mocks.commitLinks).not.toHaveBeenCalled();
       expect(mocks.startWatching).not.toHaveBeenCalled();
       expect(mocks.stopWatching).not.toHaveBeenCalled();
     });
   }
-
-  it('git:checkoutBranch rejects a malformed argument', async () => {
-    const res = await invoke('git:checkoutBranch', { cwd: '/r' });
-    expect(res).toEqual({
-      success: false,
-      error: expect.stringContaining('git:checkoutBranch'),
-      code: 'VALIDATION',
-    });
-    expect(mocks.git.checkoutBranch).not.toHaveBeenCalled();
-  });
-
-  it('git:updateBranchToRemote rejects a malformed argument', async () => {
-    const res = await invoke('git:updateBranchToRemote', { cwd: '/r' });
-    expect(res).toEqual({
-      success: false,
-      error: expect.stringContaining('git:updateBranchToRemote'),
-      code: 'VALIDATION',
-    });
-    expect(mocks.git.updateBranchToRemote).not.toHaveBeenCalled();
-  });
 
   it('git:listBranches rejects a malformed argument', async () => {
     const res = await invoke('git:listBranches', 1);
@@ -234,22 +185,6 @@ describe('delegation', () => {
       callArgs: ['/r'],
       result: { commits: [] },
       response: { success: true, data: { commits: [] } },
-    },
-    {
-      channel: 'git:getDiff',
-      method: 'getDiff',
-      raw: { cwd: '/r', filePath: 'a.ts', staged: true, contextLines: 3 },
-      callArgs: ['/r', 'a.ts', true, 3],
-      result: { hunks: [] },
-      response: { success: true, data: { hunks: [] } },
-    },
-    {
-      channel: 'git:getDiffUntracked',
-      method: 'getDiffUntracked',
-      raw: { cwd: '/r', filePath: 'b.ts', contextLines: 5 },
-      callArgs: ['/r', 'b.ts', 5],
-      result: { hunks: [] },
-      response: { success: true, data: { hunks: [] } },
     },
     {
       channel: 'git:stageFiles',
@@ -332,22 +267,6 @@ describe('delegation', () => {
       response: { success: true, data: 'main' },
     },
     {
-      channel: 'git:checkoutBranch',
-      method: 'checkoutBranch',
-      raw: { cwd: '/r', branch: 'feat' },
-      callArgs: ['/r', 'feat'],
-      result: undefined,
-      response: { success: true },
-    },
-    {
-      channel: 'git:updateBranchToRemote',
-      method: 'updateBranchToRemote',
-      raw: { cwd: '/r', branch: 'feat' },
-      callArgs: ['/r', 'feat'],
-      result: undefined,
-      response: { success: true },
-    },
-    {
       channel: 'git:listBranches',
       method: 'fetchAndListBranches',
       raw: '/r',
@@ -380,25 +299,6 @@ describe('delegation', () => {
       expect(mocks.git[method]).toHaveBeenCalledWith(...callArgs);
     });
   }
-
-  it('git:clone delegates to execFile git clone', async () => {
-    mocks.execFile.mockImplementation(
-      (_cmd: string, _args: string[], _opts: object, cb: (e: null, r: object) => void) =>
-        cb(null, { stdout: '', stderr: '' }),
-    );
-    const res = await invoke('git:clone', { url: 'https://github.com/o/repo.git' });
-    expect(res).toEqual({
-      success: true,
-      data: { path: '/home/test/Dash/repo', name: 'repo' },
-    });
-    expect(mocks.mkdirSync).toHaveBeenCalledWith('/home/test/Dash', { recursive: true });
-    expect(mocks.execFile).toHaveBeenCalledWith(
-      'git',
-      ['clone', 'https://github.com/o/repo.git', '/home/test/Dash/repo'],
-      { timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
-      expect.any(Function),
-    );
-  });
 
   it('git:commitStart delegates to GitService.commitStreamed', async () => {
     mocks.git.commitStreamed.mockReturnValue({ cancel: vi.fn() });

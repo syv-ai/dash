@@ -60,32 +60,4 @@ export function registerAzureDevOpsIpc(): void {
       return { success: true, data: items };
     },
   );
-
-  handle(
-    'ado:get-work-item',
-    [z.looseObject({ id: z.number(), projectId: z.string().optional() })],
-    async (_event, args) => {
-      const config = ConnectionConfigService.getAdoConfig(args.projectId);
-      if (!config) return { success: false, error: 'Azure DevOps not configured' };
-      const item = await AzureDevOpsService.getWorkItem(config, args.id);
-      return { success: true, data: item };
-    },
-  );
-
-  handle(
-    'ado:post-branch-comment',
-    [
-      z.looseObject({
-        workItemId: z.number(),
-        branch: z.string(),
-        projectId: z.string().optional(),
-      }),
-    ],
-    async (_event, args) => {
-      const config = ConnectionConfigService.getAdoConfig(args.projectId);
-      if (!config) return { success: false, error: 'Azure DevOps not configured' };
-      await AzureDevOpsService.postBranchComment(config, args.workItemId, args.branch);
-      return { success: true };
-    },
-  );
 }

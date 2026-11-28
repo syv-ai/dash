@@ -17,5 +17,4 @@ export interface ProjectSourceInvoke {
     [args: { parentDir: string; name: string; initGit: boolean }],
     IpcResponse<{ path: string; name: string }>
   >;
-  'project:listDir': Direct<'projectListDir', [dir: string], IpcResponse<string[]>>;
 }

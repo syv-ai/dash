@@ -36,8 +36,6 @@ export type CommitStreamEvent =
  * renderer subscribes with `bus.on` (`renderer/platform`), all typed by this map.
  */
 export interface MainEvents {
-  // App
-  'app:beforeQuit': void;
   /** `projectId` is absent only from an older sender; then only the task is selected. */
   'app:focusTask': { taskId: string; projectId?: string };
   /** `dashctl show`: a file for a task's editor to show. */

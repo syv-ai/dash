@@ -38,16 +38,4 @@ export interface AzureDevOpsInvoke {
     wire: [args: { query: string; projectId?: string }];
     result: IpcResponse<AzureDevOpsWorkItem[]>;
   };
-  'ado:get-work-item': {
-    method: 'adoGetWorkItem';
-    params: [id: number, projectId?: string];
-    wire: [args: { id: number; projectId?: string }];
-    result: IpcResponse<AzureDevOpsWorkItem>;
-  };
-  'ado:post-branch-comment': {
-    method: 'adoPostBranchComment';
-    params: [workItemId: number, branch: string, projectId?: string];
-    wire: [args: { workItemId: number; branch: string; projectId?: string }];
-    result: IpcResponse<void>;
-  };
 }

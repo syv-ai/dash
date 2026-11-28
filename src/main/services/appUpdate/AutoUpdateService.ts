@@ -259,23 +259,6 @@ export class AutoUpdateService {
     }
   }
 
-  /** Manual retry after a failed auto-download. */
-  static async downloadUpdate(): Promise<IpcResponse<void>> {
-    if (!status.initialized) {
-      return { success: false, error: 'Auto-update not available in this build' };
-    }
-    if (status.state !== 'available') {
-      return { success: false, error: 'No update available to download' };
-    }
-    try {
-      apply({ type: 'progress', percent: 0 });
-      await autoUpdater.downloadUpdate();
-      return { success: true };
-    } catch (err) {
-      return { success: false, error: fail(err) };
-    }
-  }
-
   static async quitAndInstall(): Promise<IpcResponse<void>> {
     if (!status.initialized) {
       return { success: false, error: 'Auto-update not available in this build' };

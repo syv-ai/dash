@@ -10,16 +10,4 @@ export interface GithubInvoke {
     wire: [args: { cwd: string; query: string }];
     result: IpcResponse<GithubIssue[]>;
   };
-  'github:get-issue': {
-    method: 'githubGetIssue';
-    params: [cwd: string, number: number];
-    wire: [args: { cwd: string; number: number }];
-    result: IpcResponse<GithubIssue>;
-  };
-  'github:post-branch-comment': {
-    method: 'githubPostBranchComment';
-    params: [cwd: string, issueNumber: number, branch: string];
-    wire: [args: { cwd: string; issueNumber: number; branch: string }];
-    result: IpcResponse<void>;
-  };
 }

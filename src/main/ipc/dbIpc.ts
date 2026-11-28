@@ -79,14 +79,4 @@ export function registerDbIpc(): void {
   );
 
   // ── Conversations ────────────────────────────────────────
-
-  handle('db:getConversations', [z.string()], (_event, taskId) => {
-    const data = DatabaseService.getConversations(taskId);
-    return { success: true, data };
-  });
-
-  handle('db:getOrCreateDefaultConversation', [z.string()], (_event, taskId) => {
-    const data = DatabaseService.getOrCreateDefaultConversation(taskId);
-    return { success: true, data };
-  });
 }

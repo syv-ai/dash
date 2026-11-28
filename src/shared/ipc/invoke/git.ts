@@ -3,7 +3,6 @@ import type {
   CommitDetail,
   CommitGraphData,
   CommitLinks,
-  DiffResult,
   GitStatus,
   IpcResponse,
   UpstreamCommits,
@@ -12,27 +11,12 @@ import type { Direct } from '../contract';
 
 /** Git operations: status and diff, staging, commit (with live hook events), push, branches, the commit graph and the file watcher. */
 export interface GitInvoke {
-  'git:clone': Direct<
-    'gitClone',
-    [args: { url: string }],
-    IpcResponse<{ path: string; name: string }>
-  >;
   'git:getStatus': Direct<'gitGetStatus', [cwd: string], IpcResponse<GitStatus>>;
   /** HEAD's unpushed commits and the upstream's tip (what "n ahead" / "m behind" count). */
   'git:getUpstreamCommits': Direct<
     'gitGetUpstreamCommits',
     [cwd: string],
     IpcResponse<UpstreamCommits>
-  >;
-  'git:getDiff': Direct<
-    'gitGetDiff',
-    [args: { cwd: string; filePath?: string; staged?: boolean; contextLines?: number }],
-    IpcResponse<DiffResult>
-  >;
-  'git:getDiffUntracked': Direct<
-    'gitGetDiffUntracked',
-    [args: { cwd: string; filePath: string; contextLines?: number }],
-    IpcResponse<DiffResult>
   >;
   'git:stageFiles': Direct<
     'gitStageFiles',
@@ -80,16 +64,6 @@ export interface GitInvoke {
   >;
   /** The branch checked out at `cwd`; null on a detached HEAD. */
   'git:currentBranch': Direct<'gitCurrentBranch', [cwd: string], IpcResponse<string | null>>;
-  'git:checkoutBranch': Direct<
-    'gitCheckoutBranch',
-    [args: { cwd: string; branch: string }],
-    IpcResponse<void>
-  >;
-  'git:updateBranchToRemote': Direct<
-    'gitUpdateBranchToRemote',
-    [args: { cwd: string; branch: string }],
-    IpcResponse<void>
-  >;
   'git:listBranches': Direct<'gitListBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
   'git:getCommitGraph': Direct<
     'gitGetCommitGraph',

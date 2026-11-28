@@ -2,7 +2,7 @@ import { handle, on } from './handle';
 import { z } from 'zod';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { existsSync, mkdirSync, readdirSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
 import { buildSourceCommand } from '@main/services/git';
@@ -83,13 +83,6 @@ export function registerProjectSourceIpc(): void {
       return { success: true, data: { path: dest, name } };
     },
   );
-
-  // List a directory's entries — used by the renderer's folder-picker fallback
-  // when scaffold result detection is ambiguous.
-  handle('project:listDir', [z.string()], (_event, dir) => {
-    const entries = existsSync(dir) ? readdirSync(dir) : [];
-    return { success: true, data: entries };
-  });
 
   // Interactive scaffold (cookiecutter/copier) over the scaffold pty channel.
   on(

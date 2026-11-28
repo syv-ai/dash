@@ -142,20 +142,6 @@ describe('projectSourceIpc contract', () => {
     );
   });
 
-  it('project:listDir rejects a malformed argument', async () => {
-    expect(await invoke('project:listDir', 42)).toEqual(validation);
-  });
-
-  it('project:listDir delegates to fs.readdirSync', async () => {
-    fs.writeFileSync(path.join(tmp, 'a.txt'), '');
-    expect(await invoke('project:listDir', tmp)).toEqual({ success: true, data: ['a.txt'] });
-    // A missing directory lists as empty rather than failing.
-    expect(await invoke('project:listDir', path.join(tmp, 'nope'))).toEqual({
-      success: true,
-      data: [],
-    });
-  });
-
   it('scaffold:start rejects a malformed argument', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => send('scaffold:start', null)).not.toThrow();

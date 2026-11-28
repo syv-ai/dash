@@ -2,17 +2,10 @@ import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { errorResponse, ipcError } from './validate';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import { existsSync, mkdirSync } from 'fs';
-import { join } from 'path';
 import { randomBytes } from 'crypto';
-import { homedir } from 'os';
 import { GitService, startWatching, stopWatching } from '@main/services/git';
 import { commitLinks } from '@main/services/review';
 import type { ParserEvent } from '@main/services/git';
-
-const execFileAsync = promisify(execFile);
 
 const activeCommits = new Map<string, { cancel: () => void }>();
 
@@ -224,89 +217,4 @@ export function registerGitIpc(): void {
     stopWatching(id);
     return { success: true };
   });
-
-  // Clone a git repository
-  handle('git:clone', [z.looseObject({ url: z.string() })], async (_event, args) => {
-    const { url } = args;
-
-    // Extract repo name from URL
-    const urlPath = url.replace(/\.git$/, '').replace(/\/$/, '');
-    let repoName = urlPath.split('/').pop() || 'repo';
-
-    // Clone destination: ~/Dash/<repo-name>
-    const dashDir = join(homedir(), 'Dash');
-    if (!existsSync(dashDir)) {
-      mkdirSync(dashDir, { recursive: true });
-    }
-
-    let targetDir = join(dashDir, repoName);
-    if (existsSync(targetDir)) {
-      const suffix = randomBytes(2).toString('hex');
-      repoName = `${repoName}-${suffix}`;
-      targetDir = join(dashDir, repoName);
-    }
-
-    await execFileAsync('git', ['clone', url, targetDir], {
-      timeout: 120000,
-      maxBuffer: 10 * 1024 * 1024,
-    });
-
-    return { success: true, data: { path: targetDir, name: repoName } };
-  });
-
-  // Get diff for a specific file
-  handle(
-    'git:getDiff',
-    [
-      z.looseObject({
-        cwd: z.string(),
-        filePath: z.string().optional(),
-        staged: z.boolean().optional(),
-        contextLines: z.number().optional(),
-      }),
-    ],
-    async (_event, args) => {
-      const diff = await GitService.getDiff(
-        args.cwd,
-        args.filePath,
-        args.staged,
-        args.contextLines,
-      );
-      return { success: true, data: diff };
-    },
-  );
-
-  // Get diff for an untracked file
-  handle(
-    'git:getDiffUntracked',
-    [
-      z.looseObject({
-        cwd: z.string(),
-        filePath: z.string(),
-        contextLines: z.number().optional(),
-      }),
-    ],
-    async (_event, args) => {
-      const diff = await GitService.getDiffUntracked(args.cwd, args.filePath, args.contextLines);
-      return { success: true, data: diff };
-    },
-  );
-
-  handle(
-    'git:checkoutBranch',
-    [z.looseObject({ cwd: z.string(), branch: z.string() })],
-    async (_event, args) => {
-      await GitService.checkoutBranch(args.cwd, args.branch);
-      return { success: true };
-    },
-  );
-
-  handle(
-    'git:updateBranchToRemote',
-    [z.looseObject({ cwd: z.string(), branch: z.string() })],
-    async (_event, args) => {
-      await GitService.updateBranchToRemote(args.cwd, args.branch);
-      return { success: true };
-    },
-  );
 }

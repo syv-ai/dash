@@ -43,7 +43,6 @@ export interface EventBridge {
  * new code does not add to it.
  */
 interface ListenerChannels {
-  onBeforeQuit: 'app:beforeQuit';
   onFocusTask: 'app:focusTask';
   onShowFile: 'app:showFile';
   onOpenPr: 'app:openPr';

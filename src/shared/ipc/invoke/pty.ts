@@ -64,23 +64,6 @@ export interface PtyInvoke {
     ],
     IpcResponse<string[]>
   >;
-  'pty:startCommand': Direct<
-    'ptyStartCommand',
-    [
-      opts: {
-        id: string;
-        command: string;
-        args: string[];
-        cwd: string;
-        cols: number;
-        rows: number;
-        env?: Record<string, string>;
-        taskId: string;
-        featureId: string;
-      },
-    ],
-    IpcResponse<{ reattached: boolean }>
-  >;
   'pty:activity:getAll': Direct<'ptyGetAllActivity', [], IpcResponse<Record<string, ActivityInfo>>>;
   'pty:remoteControl:enable': Direct<'ptyRemoteControlEnable', [ptyId: string], IpcResponse<void>>;
   'pty:remoteControl:getAllStates': Direct<
@@ -97,14 +80,4 @@ export interface PtyInvoke {
   'pty:usageLimit:get': Direct<'ptyGetUsageLimit', [], IpcResponse<UsageLimitHit | null>>;
   'pty:snapshot:get': Direct<'ptyGetSnapshot', [id: string], IpcResponse<TerminalSnapshot | null>>;
   'pty:snapshot:clear': Direct<'ptyClearSnapshot', [id: string], IpcResponse<void>>;
-  'pty:writeTaskContext': Direct<
-    'ptyWriteTaskContext',
-    [args: { taskId: string; prompt: string }],
-    IpcResponse<void>
-  >;
-  'pty:setInitialPrompt': Direct<
-    'ptySetInitialPrompt',
-    [args: { taskId: string; prompt: string }],
-    IpcResponse<void>
-  >;
 }

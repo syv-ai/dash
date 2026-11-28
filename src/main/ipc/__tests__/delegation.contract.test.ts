@@ -11,7 +11,6 @@ const m = vi.hoisted(() => {
   return {
     update: {
       checkForUpdates: fn(),
-      downloadUpdate: fn(),
       quitAndInstall: fn(),
       readPreference: fn(),
       setEnabled: fn(),
@@ -20,7 +19,7 @@ const m = vi.hoisted(() => {
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
     migration: { plan: fn(), migrateProject: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
-    github: { isAvailable: fn(), searchIssues: fn(), getIssue: fn(), postBranchComment: fn() },
+    github: { isAvailable: fn(), searchIssues: fn() },
     comments: { listByTask: fn(), upsertFromUser: fn(), delete: fn(), prune: fn() },
     db: {
       getTask: fn(),
@@ -30,8 +29,6 @@ const m = vi.hoisted(() => {
       getTasks: fn(),
       saveTask: fn(),
       reorderTasks: fn(),
-      getConversations: fn(),
-      getOrCreateDefaultConversation: fn(),
     },
     claude: {
       readTaskScratchpad: fn(),
@@ -156,14 +153,6 @@ const cases: Case[] = [
     answers: ok(),
   },
   {
-    channel: 'autoUpdate:download',
-    args: [],
-    service: m.update.downloadUpdate,
-    returns: ok(),
-    calledWith: [],
-    answers: ok(),
-  },
-  {
     channel: 'autoUpdate:quitAndInstall',
     args: [],
     service: m.update.quitAndInstall,
@@ -251,21 +240,6 @@ const cases: Case[] = [
     returns: [row],
     calledWith: ['/r', 'bug'],
     answers: ok([row]),
-  },
-  {
-    channel: 'github:get-issue',
-    args: [{ cwd: '/r', number: 4 }],
-    service: m.github.getIssue,
-    returns: row,
-    calledWith: ['/r', 4],
-    answers: ok(row),
-  },
-  {
-    channel: 'github:post-branch-comment',
-    args: [{ cwd: '/r', issueNumber: 4, branch: 'b' }],
-    service: m.github.postBranchComment,
-    calledWith: ['/r', 4, 'b'],
-    answers: ok(),
   },
 
   {
@@ -359,22 +333,6 @@ const cases: Case[] = [
     service: m.db.reorderTasks,
     calledWith: ['p1', ['a', 'b']],
     answers: ok(),
-  },
-  {
-    channel: 'db:getConversations',
-    args: ['t1'],
-    service: m.db.getConversations,
-    returns: [row],
-    calledWith: ['t1'],
-    answers: ok([row]),
-  },
-  {
-    channel: 'db:getOrCreateDefaultConversation',
-    args: ['t1'],
-    service: m.db.getOrCreateDefaultConversation,
-    returns: row,
-    calledWith: ['t1'],
-    answers: ok(row),
   },
 
   {
@@ -571,8 +529,6 @@ describe('validation', () => {
     ['claudeUpdate:restart', ['later']],
     ['worktree:migrate', [{ projectId: 1 }]],
     ['github:search-issues', [{ cwd: '/r' }]],
-    ['github:get-issue', [{ cwd: '/r', number: '4' }]],
-    ['github:post-branch-comment', [{ cwd: '/r' }]],
     ['diffComments:list', [{}]],
     ['diffComments:upsert', [{}]],
     ['diffComments:delete', [{}]],
@@ -584,8 +540,6 @@ describe('validation', () => {
     ['db:getTasks', [1]],
     ['db:saveTask', [{ id: 't1' }]],
     ['db:reorderTasks', [{ projectId: 'p1' }]],
-    ['db:getConversations', [1]],
-    ['db:getOrCreateDefaultConversation', [1]],
     ['tokenStats:getProject', [1]],
     ['agent:unwatchScratchpad', [{ taskId: '' }]],
     // These six threw (a rejected invoke) until handle parsed their arguments.

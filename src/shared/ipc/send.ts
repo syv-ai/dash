@@ -1,4 +1,4 @@
-import type { TaskEffort, TerminalSnapshot } from '../types';
+import type { TaskEffort } from '../types';
 import type { SystemHealthConfig } from '../systemHealth';
 import type { PortsTuiToMain } from '../portsTuiProtocol';
 
@@ -62,7 +62,6 @@ export interface SendMap {
   'pty:input': { method: 'ptyInput'; args: [args: { id: string; data: string }] };
   'pty:resize': { method: 'ptyResize'; args: [args: { id: string; cols: number; rows: number }] };
   'pty:kill': { method: 'ptyKill'; args: [id: string] };
-  'pty:snapshot:save': { method: 'ptySaveSnapshot'; args: [id: string, payload: TerminalSnapshot] };
   'systemHealth:configure': { method: 'systemHealthConfigure'; args: [config: SystemHealthConfig] };
   'systemHealth:live': { method: 'systemHealthSetLive'; args: [live: boolean] };
   /** Wizard toast channel: main pushes screen state, renderer sends choices back. */
