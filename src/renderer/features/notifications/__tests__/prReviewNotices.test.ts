@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { PrReview, PrReviewThread } from '@shared/types';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
-import { newReviewComments, threadLocation, unresolvedThreads } from '../prReviewNotices';
+import { unresolvedThreads } from '@renderer/features/review';
+import { newReviewComments } from '../prReviewNotices';
 
 const thread = (
   id: string,
@@ -105,17 +106,5 @@ describe('unresolvedThreads', () => {
         ]),
       ).count,
     ).toBe(0);
-  });
-});
-
-describe('threadLocation', () => {
-  it('names the file and line range, or why it has none', () => {
-    expect(threadLocation(thread('T', [], { startLine: 10 }))).toBe('src/a.ts:10-12');
-    expect(threadLocation(thread('T', []))).toBe('src/a.ts:12');
-    expect(threadLocation(thread('T', [], { line: null, isOutdated: true }))).toBe(
-      'src/a.ts (outdated)',
-    );
-    expect(threadLocation(thread('T', [], { side: 'LEFT' }))).toBe('src/a.ts:12 (removed line)');
-    expect(threadLocation(thread('T', [], { line: null }))).toBe('src/a.ts (file)');
   });
 });

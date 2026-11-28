@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Bot, Loader2, MessageSquare, Send } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
 import { Button, Kbd, Segmented, Avatar, SuggestionMenu, Textarea } from '@renderer/ui';
-import { otherKind } from '@renderer/features/review/diff/prViewPolicy';
+import { otherKind } from './commentKind';
 import { useMentions } from './useMentions';
 
 /** A fresh draft's kind and the switch that picks it. */

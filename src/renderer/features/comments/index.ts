@@ -1,3 +1,5 @@
 export { commentScope, scopeLabel } from './commentScope';
 export { useCommentsStore } from './commentsStore';
 export { mentionCandidates } from './mentions';
+export { buildAgentPrompt } from './agentPrompt';
+export type { PromptItem } from './agentPrompt';

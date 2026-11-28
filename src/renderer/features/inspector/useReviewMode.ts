@@ -2,8 +2,16 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { PrRef, PrReview, RelevantPrs, Task } from '@shared/types';
 import { prScope } from '@shared/prScope';
 import { useGit } from '@renderer/features/git';
-import { prKey, usePrReviews } from './prReviewStore';
-import { unresolvedThreads } from '@renderer/features/notifications/prReviewNotices';
+import {
+  prKey,
+  usePrReviews,
+  unresolvedThreads,
+  branchPr,
+  type BranchPr,
+  firstOpenThread,
+  threadRange,
+  useTaskPrs,
+} from '@renderer/features/review';
 import type { PrEntry, EditorWorkspace } from '@renderer/features/editor/views';
 import type { CommitSummary } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
@@ -14,11 +22,8 @@ import {
   viewForMode,
   viewOnSegment,
   type CodeSegment,
-  type ReviewLanding,
-} from '@renderer/features/inspector/sidebarState';
-import { branchPr, type BranchPr } from './branchPr';
-import { firstOpenThread, threadRange } from './outline';
-import { useTaskPrs } from './useTaskPrs';
+} from './sidebarState';
+import type { ReviewLanding } from '@renderer/features/review';
 
 /** What review mode needs of the task sidebar it runs in. */
 export interface ReviewModeSidebar {

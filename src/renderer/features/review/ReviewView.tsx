@@ -8,7 +8,7 @@ import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { useTaskReview } from './diff/useTaskReview';
 import type { OpenOptions } from '@renderer/features/files';
-import type { CodeSegment } from '@renderer/features/inspector/sidebarState';
+import type { ReviewLanding } from './landing';
 import { Button, EmptyState, Notice, Segmented, Tooltip, ViewPanelBody } from '@renderer/ui';
 import { finishButton, finishOffered, unsentNoteCount } from './finishReview';
 import { FinishReviewSheet } from './FinishReviewSheet';
@@ -26,7 +26,9 @@ interface ReviewViewProps {
   /** The PR the task is in review mode for. */
   mode: PrRef;
   /** The sidebar's view, each scoped to the PR. */
-  tab: CodeSegment;
+  /** The sidebar's view: Overview, Files and Threads are drawn here, any
+   *  other as History. */
+  tab: string;
   /** Every file at the PR's head (Files' "All files"). */
   repo: RepoFiles;
   /** History's list, scoped to the PR by the host. */
@@ -42,7 +44,7 @@ interface ReviewViewProps {
   /** Show the PR's commits (History). */
   onShowCommits: () => void;
   /** Show another of the column's views (About's counts: Files, Threads). */
-  onShowTab: (tab: CodeSegment) => void;
+  onShowTab: (tab: ReviewLanding) => void;
   /** How the task's checkout differs from the PR, when it does (the diff
    *  then shows the PR's head read-only). */
   notice: string | null;

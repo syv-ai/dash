@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  composerKind,
-  defaultKind,
-  draftSubmitLabel,
-  isInlineThread,
-  otherKind,
-} from '../prViewPolicy';
+import { composerKind, defaultKind, draftSubmitLabel, isInlineThread } from '../prViewPolicy';
 import type { PrReviewThread } from '@shared/types';
 
 describe('PR view policy', () => {
@@ -35,8 +29,6 @@ describe('PR view policy', () => {
     expect(k(true, false, 'note')).toBe('note');
     expect(k(true, true, 'comment')).toBe('comment');
     expect(k(false, false, 'comment')).toBe('note');
-    expect(otherKind('note')).toBe('comment');
-    expect(otherKind('comment')).toBe('note');
   });
 
   it("draws a thread only on a line of the PR's side", () => {

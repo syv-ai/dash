@@ -5,7 +5,7 @@ import { prScope } from '@shared/prScope';
 import { usePrReviews } from './prReviewStore';
 import { useTaskReview } from './diff/useTaskReview';
 import { usePrThreadContext } from './diff/usePrThreadContext';
-import { MovedBadge } from './diff/PrComment';
+import { MovedBadge } from '@renderer/features/comments/views';
 import {
   Button,
   DetailItem,

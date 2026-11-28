@@ -33,10 +33,6 @@ export function composerKind({
   return picked ?? defaultKind({ isPrView, viewerIsAuthor });
 }
 
-/** The other kind: what ⌘⇧N flips the composer to. */
-export const otherKind = (k: DiffCommentKind): DiffCommentKind =>
-  k === 'note' ? 'comment' : 'note';
-
 /** The comment box's submit label. An edit keeps the kind it has; a new one
  *  says which it will be. */
 export function draftSubmitLabel(

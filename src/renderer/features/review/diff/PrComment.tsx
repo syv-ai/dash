@@ -7,6 +7,7 @@ import { isPendingComment, type ReplyPoster } from '../prReviewStore';
 import { DraftActions, DraftEditor } from '../DraftActions';
 import { commentRole, commentRoleTip, providerName } from '../labels';
 import { Avatar, Badge, IconButton, Markdown, TextLink, Tooltip } from '@renderer/ui';
+import { DraftBadge, MovedBadge } from '@renderer/features/comments/views';
 import { PostReplyButtons } from './PostReplyButtons';
 import { AddReaction, ReactionChips } from './Reactions';
 import type { PrThreadContext } from './usePrThreadContext';
@@ -126,25 +127,6 @@ export function PostedComment({
     >
       <Markdown text={c.body.trim() || '(no text)'} />
     </CommentFrame>
-  );
-}
-
-/** "Draft": what marks a comment that is only here. */
-export function DraftBadge() {
-  return <Badge size="sm">Draft</Badge>;
-}
-
-/** "PR moved": a line comment written on `from`, an older head of the PR, so
- *  its lines may be other code now; posting the review holds it back. */
-export function MovedBadge({ from }: { from: string }) {
-  return (
-    <Badge
-      size="sm"
-      tone="warn"
-      title={`Written on ${from.slice(0, 7)}; the PR has changed since, so these lines may be other code now. Posting the review holds it back until you keep it here, edit its lines, or delete it.`}
-    >
-      PR moved
-    </Badge>
   );
 }
 

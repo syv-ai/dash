@@ -1,0 +1,14 @@
+{
+  "moves": {
+    "src/renderer/features/tasks/agentPrompt.ts": "src/renderer/features/comments/agentPrompt.ts",
+    "src/renderer/features/comments/CommentsMenu.tsx": "src/renderer/features/review/CommentsMenu.tsx",
+    "src/renderer/features/review/useReviewMode.ts": "src/renderer/features/inspector/useReviewMode.ts"
+  },
+  "barrels": [
+    "src/renderer/features/comments",
+    "src/renderer/features/review",
+    "src/renderer/features/inspector",
+    "src/renderer/features/editor",
+    "src/renderer/features/git"
+  ]
+}

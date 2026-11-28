@@ -1,5 +1,5 @@
 import type { PullRequest, RelevantPrs, Task } from '@shared/types';
-import type { ReviewLanding } from '@renderer/features/inspector/sidebarState';
+import type { ReviewLanding } from './landing';
 import { useProjects } from '@renderer/state/projects';
 import { ListedPr } from './ListedPr';
 import { taskPrList } from './prList';

@@ -37,7 +37,7 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock('../prReviewStore', () => ({
+vi.mock('@renderer/features/review/prReviewStore', () => ({
   prKey: (provider: string, number: number) => `${provider}:${number}`,
   usePrReviews: Object.assign(<T>(sel: (s: typeof h.prState) => T) => sel(h.prState), {
     getState: () => ({ ...h.prState, ...h.actions }),

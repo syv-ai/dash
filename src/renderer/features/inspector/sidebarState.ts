@@ -19,6 +19,7 @@
  */
 
 import { treeOrder } from '@renderer/features/files';
+import type { ReviewLanding } from '@renderer/features/review';
 
 /** The view switch's views: normal mode's Files, History, Agent and PRs;
  *  review mode's Overview, Files, Threads and History. */
@@ -113,10 +114,6 @@ export function firstTreeFile(paths: readonly string[]): string | null {
 export function firstChangedTreeFile(paths: readonly string[]): string | null {
   return first(paths, treeOrder);
 }
-
-/** A view review mode can be entered on (the PRs view's links: a PR's files,
- *  threads or commits); Overview otherwise. */
-export type ReviewLanding = 'overview' | 'files' | 'threads' | 'history';
 
 /**
  * The view to show as review mode becomes known, starts or ends (each

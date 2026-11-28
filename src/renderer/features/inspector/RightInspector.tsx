@@ -81,11 +81,10 @@ import {
 import {
   prsTabShown,
   taskPrList,
-  initialSegment,
-  useReviewMode,
   useReviewTally,
   firstOpenThread,
 } from '@renderer/features/review';
+import { initialSegment, useReviewMode } from './useReviewMode';
 import type { SyncLinks } from '@renderer/features/git/views';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { DiffFileTarget } from '@renderer/features/editor';
