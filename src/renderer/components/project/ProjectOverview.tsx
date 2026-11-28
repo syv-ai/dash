@@ -10,8 +10,6 @@ import {
   GitGraph,
   Trash2,
   Globe,
-  ChevronRight,
-  ChevronDown,
   ArchiveRestore,
 } from 'lucide-react';
 import type { Project, Task } from '../../../shared/types';
@@ -30,6 +28,7 @@ import { TaskActions } from '../task/TaskActions';
 import { TokenBadge } from '../ui/TokenBadge';
 import { PrBadge } from '../ui/PrBadge';
 import { MainRepoBadge } from '../ui/MainRepoBadge';
+import { Button, DisclosureButton } from '@renderer/ui';
 import { ago } from '@shared/time';
 
 interface ProjectOverviewProps {
@@ -166,13 +165,10 @@ export function ProjectOverview({
                 <Trash2 size={15} strokeWidth={1.8} />
               </IconButton>
               <div className="w-px h-5 bg-border/40 mx-1.5" />
-              <button
-                onClick={() => onNewTask()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-sm text-primary font-medium transition-colors"
-              >
+              <Button variant="secondary" onClick={() => onNewTask()}>
                 <Plus size={14} strokeWidth={2} />
                 <span>New task</span>
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -392,17 +388,13 @@ export function ProjectOverview({
               {/* Archived tasks */}
               {archivedTasks.length > 0 && (
                 <div className="mt-6">
-                  <button
-                    onClick={() => setShowArchived((prev) => !prev)}
-                    className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-3"
+                  <DisclosureButton
+                    open={showArchived}
+                    onOpenChange={setShowArchived}
+                    className="mb-3 flex-none items-center text-sm text-muted-foreground hover:text-foreground"
                   >
-                    {showArchived ? (
-                      <ChevronDown size={14} strokeWidth={2} />
-                    ) : (
-                      <ChevronRight size={14} strokeWidth={2} />
-                    )}
                     <span>Archived ({archivedTasks.length})</span>
-                  </button>
+                  </DisclosureButton>
 
                   {showArchived && (
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">

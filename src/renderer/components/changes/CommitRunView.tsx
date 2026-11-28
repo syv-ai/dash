@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronRight, Check, X, ArrowLeft, RotateCw, Minus } from 'lucide-react';
+import { cn } from '@renderer/lib';
+import { Button, ListRow } from '@renderer/ui';
 import type { CommitRunState, HookRecord, HookStatus } from './commitRunReducer';
 
 interface CommitRunViewProps {
@@ -107,7 +109,10 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
   return (
     <div className="shrink-0 flex items-center gap-2.5 px-3.5 pt-3 pb-2.5 border-b border-border/40">
       <span
-        className={`w-7 h-7 rounded-md inline-flex items-center justify-center shrink-0 ${bgClass}`}
+        className={cn(
+          'w-7 h-7 rounded-md inline-flex items-center justify-center shrink-0',
+          bgClass,
+        )}
       >
         {isRunning ? <Spinner /> : <X size={14} strokeWidth={2.5} />}
       </span>
@@ -118,13 +123,10 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
         <span className="text-xs text-muted-foreground">{subtitle}</span>
       </div>
       {isRunning && (
-        <button
-          onClick={onCancel}
-          className="px-2.5 py-1 text-xs rounded-md border border-border/40 bg-[hsl(var(--surface-2))] text-fg-fade-80 hover:bg-[hsl(var(--destructive)/0.16)] hover:border-[hsl(var(--destructive)/0.4)] hover:text-destructive inline-flex items-center gap-1"
-        >
+        <Button variant="secondary" size="sm" onClick={onCancel} className="gap-1">
           <X size={11} strokeWidth={2.5} />
           Cancel
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -140,37 +142,38 @@ function HookItem({ hook }: { hook: HookRecord }) {
   const [open, setOpen] = useState(false);
   const expandable = hook.diagnostic.length > 0 || hook.modifiedFiles === true;
   return (
-    <div className={`rounded-md overflow-hidden ${open ? 'bg-[hsl(var(--surface-2)/0.4)]' : ''}`}>
-      <button
-        type="button"
+    <div className={cn('rounded-md overflow-hidden', open && 'bg-[hsl(var(--surface-2)/0.4)]')}>
+      <ListRow
+        size="sm"
+        aria-expanded={expandable ? open : undefined}
         onClick={() => expandable && setOpen((v) => !v)}
-        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-[hsl(var(--surface-2)/0.4)] ${
-          expandable ? 'cursor-pointer' : 'cursor-default'
-        }`}
+        className={cn('gap-2.5 rounded-none', !expandable && 'cursor-default')}
+        leading={
+          <span className="w-3.5 h-3.5 flex items-center justify-center">
+            {STATUS_ICON[hook.status]}
+          </span>
+        }
+        trailing={
+          <>
+            {hook.duration != null && (
+              <span className="tabular-nums text-xs text-muted-foreground">
+                {hook.duration.toFixed(1)}s
+              </span>
+            )}
+            {expandable && (
+              <ChevronRight
+                size={12}
+                strokeWidth={2}
+                className={cn('text-icon transition-transform', open && 'rotate-90')}
+              />
+            )}
+          </>
+        }
       >
-        <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0">
-          {STATUS_ICON[hook.status]}
-        </span>
-        <span
-          className={`flex-1 min-w-0 text-sm truncate ${
-            hook.status === 'Failed' ? 'text-destructive' : 'text-foreground'
-          }`}
-        >
+        <span className={cn('text-sm', hook.status === 'Failed' && 'text-destructive')}>
           {hook.name}
         </span>
-        {hook.duration != null && (
-          <span className="tabular-nums text-xs text-muted-foreground">
-            {hook.duration.toFixed(1)}s
-          </span>
-        )}
-        {expandable && (
-          <ChevronRight
-            size={12}
-            strokeWidth={2}
-            className={`text-icon transition-transform ${open ? 'rotate-90' : ''}`}
-          />
-        )}
-      </button>
+      </ListRow>
       {open && expandable && (
         <div className="bg-[hsl(var(--surface-0))] border-t border-border/40 px-3.5 py-2.5 max-h-60 scrollbar-thin-hover overflow-y-auto text-xs font-mono leading-relaxed whitespace-pre-wrap text-fg-fade-85">
           {hook.modifiedFiles && (
@@ -197,22 +200,20 @@ function Footer({
       {hint && <span className="text-xs text-muted-foreground px-1">{hint}</span>}
       <div className="flex gap-1.5">
         {primary && (
-          <button
-            onClick={primary.onClick}
-            className="flex-1 h-8 inline-flex items-center justify-center gap-1.5 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90"
-          >
+          <Button onClick={primary.onClick} className="flex-1">
             {primary.icon}
             {primary.label}
-          </button>
+          </Button>
         )}
         {secondary && (
-          <button
+          <Button
+            variant="secondary"
             onClick={secondary.onClick}
-            className={`${primary ? 'px-3.5' : 'flex-1'} h-8 inline-flex items-center justify-center gap-1.5 bg-[hsl(var(--surface-2))] border border-border/40 text-fg-fade-80 rounded-md text-sm hover:bg-[hsl(var(--surface-3))]`}
+            className={cn(primary ? 'px-3.5' : 'flex-1')}
           >
             {secondary.icon}
             {secondary.label}
-          </button>
+          </Button>
         )}
       </div>
     </div>

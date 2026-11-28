@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import type { CommitGraphData, CommitDetail as CommitDetailType } from '../../../shared/types';
+import { Button } from '@renderer/ui';
 import { GraphSvg } from './GraphSvg';
 import { CommitRow } from './CommitRow';
 import { CommitDetailPanel } from './CommitDetail';
@@ -198,17 +199,18 @@ export function CommitGraphView({
             {/* Load more */}
             {hasMore && (
               <div className="flex justify-center py-3" style={{ height: ROW_HEIGHT + 16 }}>
-                <button
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     void handleLoadMore();
                   }}
                   disabled={loadingMore}
-                  className="px-4 py-1.5 rounded-md text-xs font-medium bg-accent hover:bg-accent/80 text-fg-fade-80 hover:text-foreground transition-colors disabled:opacity-40"
                 >
                   {loadingMore
                     ? 'Loading...'
                     : `Load more (${graphData.totalCount - graphData.commits.length} remaining)`}
-                </button>
+                </Button>
               </div>
             )}
           </div>

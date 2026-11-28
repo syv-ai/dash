@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, GitCommit, User, Clock, FileText } from 'lucide-react';
 import type { CommitDetail as CommitDetailType } from '../../../shared/types';
 import { LineStats } from '../ui/LineStats';
+import { IconButton } from '@renderer/ui';
 import { CommitAuthor, CommitHash } from '../commits/CommitHoverCard';
 import { useCommitLinks } from '../commits/useCommitLinks';
 import { EASE, MOTION_MS } from '../../lib/motion';
@@ -51,12 +52,9 @@ export function CommitDetailPanel({
         {/* Header */}
         <div className="flex items-center justify-between px-4 h-10 border-b border-border/60 shrink-0">
           <span className="type-subheading">Details</span>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md hover:bg-accent text-icon hover:text-foreground transition-colors"
-          >
+          <IconButton size="sm" title="Close details" onClick={onClose}>
             <X size={12} strokeWidth={2} />
-          </button>
+          </IconButton>
         </div>
 
         {/* Content */}

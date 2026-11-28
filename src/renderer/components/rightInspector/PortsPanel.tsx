@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ExternalLink, Play, Square, ScrollText, Loader2 } from 'lucide-react';
 import type { TaskPort, PortLiveness } from '../../../shared/types';
 import { Tooltip } from '../ui/Tooltip';
+import { cn } from '@renderer/lib';
+import { IconButton, ListRow } from '@renderer/ui';
 
 interface PortsPanelProps {
   taskId: string;
@@ -89,73 +91,74 @@ function PortRow({
     port.envVar ? ` · $${port.envVar}` : ''
   } · ${statusText}`;
 
+  const openUrl = () => void window.electronAPI.portsOpenUrl(port.hostPort);
+  // The row opens the port; its actions are buttons of their own, so their
+  // clicks and keys stop short of it.
+  const own = (act: () => void) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    act();
+  };
+
   return (
-    <li className="group/row flex items-center gap-1.5 pl-1.5 pr-0.5 py-1.5 rounded-md hover:bg-accent">
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} aria-hidden />
-      <Tooltip content={tooltip}>
-        <button
-          type="button"
-          onClick={() => {
-            void window.electronAPI.portsOpenUrl(port.hostPort);
-          }}
-          onContextMenu={(e) => {
+    <li>
+      <ListRow
+        as="div"
+        role="button"
+        tabIndex={0}
+        size="sm"
+        className="gap-1.5 pr-0.5 pl-1.5"
+        onClick={openUrl}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            void window.electronAPI.clipboardWriteText(e.shiftKey ? String(port.hostPort) : url);
-          }}
-          className="flex-1 min-w-0 flex items-center gap-2 text-left"
-        >
-          <span className="text-sm text-foreground truncate min-w-0 flex-1">{port.label}</span>
-          <span className="text-xs text-muted-foreground tabular-nums shrink-0">
-            :{port.hostPort}
-          </span>
-        </button>
-      </Tooltip>
-      {(showRun || showStop) && (
-        <Tooltip content={showStop ? `Stop ${port.label}` : `Run: ${port.runCommand}`}>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void runStop();
-            }}
-            className={`p-[2px] rounded-md text-icon hover:bg-accent/60 transition-colors disabled:opacity-40 ${
-              showStop ? 'hover:text-destructive' : 'hover:text-foreground'
-            }`}
-          >
-            {busy ? (
-              <Loader2 size={10} strokeWidth={2} className="animate-spin" />
-            ) : showStop ? (
-              <Square size={10} strokeWidth={2} />
-            ) : (
-              <Play size={10} strokeWidth={2} />
+            openUrl();
+          }
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          void window.electronAPI.clipboardWriteText(e.shiftKey ? String(port.hostPort) : url);
+        }}
+        leading={<span className={cn('size-1.5 shrink-0 rounded-full', dotClass)} aria-hidden />}
+        trailing={
+          <>
+            <span className="text-xs text-muted-foreground tabular-nums">:{port.hostPort}</span>
+            {(showRun || showStop) && (
+              <IconButton
+                size="sm"
+                variant={showStop ? 'destructive' : 'default'}
+                title={showStop ? `Stop ${port.label}` : `Run: ${port.runCommand}`}
+                disabled={busy}
+                onClick={own(() => void runStop())}
+              >
+                {busy ? (
+                  <Loader2 size={10} strokeWidth={2} className="animate-spin" />
+                ) : showStop ? (
+                  <Square size={10} strokeWidth={2} />
+                ) : (
+                  <Play size={10} strokeWidth={2} />
+                )}
+              </IconButton>
             )}
-          </button>
+            {showLogs && (
+              <IconButton
+                size="sm"
+                title={owned ? 'Show service terminal' : `Logs: ${port.logsCommand}`}
+                onClick={own(() => void window.electronAPI.portsServiceLogs(taskId, port))}
+              >
+                <ScrollText size={10} strokeWidth={2} />
+              </IconButton>
+            )}
+            <IconButton size="sm" title="Open in browser" onClick={own(openUrl)}>
+              <ExternalLink size={10} strokeWidth={2} />
+            </IconButton>
+          </>
+        }
+      >
+        <Tooltip content={tooltip}>
+          <span className="truncate text-sm text-foreground">{port.label}</span>
         </Tooltip>
-      )}
-      {showLogs && (
-        <Tooltip content={owned ? 'Show service terminal' : `Logs: ${port.logsCommand}`}>
-          <button
-            type="button"
-            onClick={() => {
-              void window.electronAPI.portsServiceLogs(taskId, port);
-            }}
-            className="p-[2px] rounded-md text-icon hover:text-foreground hover:bg-accent/60 transition-colors"
-          >
-            <ScrollText size={10} strokeWidth={2} />
-          </button>
-        </Tooltip>
-      )}
-      <Tooltip content="Open in browser">
-        <button
-          type="button"
-          onClick={() => {
-            void window.electronAPI.portsOpenUrl(port.hostPort);
-          }}
-          className="p-[2px] rounded-md text-icon hover:text-foreground hover:bg-accent/60 transition-colors"
-        >
-          <ExternalLink size={10} strokeWidth={2} />
-        </button>
-      </Tooltip>
+      </ListRow>
     </li>
   );
 }

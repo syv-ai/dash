@@ -8748,20 +8748,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/rightInspector/PortsDrawer.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:ports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/rightInspector/PortsDrawerWrapper.tsx",
     "to": "src/renderer/components/ui/Resizable.tsx",
     "unresolvedTo": "../ui/Resizable",

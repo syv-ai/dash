@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, RefreshCw, Play, Square, Loader2 } from 'lucide-react';
-import { Tooltip } from '../ui/Tooltip';
+import { Button, IconButton } from '@renderer/ui';
 import { PortsPanel } from './PortsPanel';
 import type { PortsState } from './usePortsState';
 
@@ -34,9 +34,10 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
   return (
     <div className="flex flex-col h-full ports-drawer-enter">
       {collapsed ? (
-        <button
+        <Button
+          variant="ghost"
           onClick={onExpand}
-          className="h-full w-full flex items-center gap-2 px-4 text-fg-fade-80 hover:text-foreground transition-colors border-t border-edge/8 hover:bg-edge/4"
+          className="h-full w-full justify-start gap-2 rounded-none border-t border-edge/8 px-4 font-normal text-fg-fade-80 hover:bg-edge/4 hover:text-foreground"
         >
           <span className="text-xs font-semibold uppercase tracking-[0.08em]">{LABEL}</span>
           <span className="text-xs tabular-nums text-muted-fade-80">{status}</span>
@@ -45,7 +46,7 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
             <span className="w-1.5 h-1.5 rounded-full bg-[hsl(var(--git-added))] shadow-[0_0_6px_hsl(var(--git-added)/0.55)]" />
           )}
           <ChevronUp size={12} strokeWidth={1.8} className="ml-auto text-icon" />
-        </button>
+        </Button>
       ) : (
         <div className="ports-header flex items-center h-10 shrink-0 border-t border-edge/8">
           <span className="ports-label ml-3 text-xs font-semibold uppercase tracking-[0.08em] text-foreground">
@@ -56,59 +57,54 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
           </span>
           <div className="flex-1" />
           {state.anyRunnable && (
-            <Tooltip content="Run all services">
-              <button
-                type="button"
-                onClick={runAll}
-                disabled={state.allRunnableUp || startingAll}
-                className="p-1 mr-1 rounded-md hover:bg-accent text-icon hover:text-foreground transition-colors shrink-0 disabled:opacity-40"
-              >
-                {startingAll ? (
-                  <Loader2 size={11} strokeWidth={2} className="animate-spin" />
-                ) : (
-                  <Play size={11} strokeWidth={2} />
-                )}
-              </button>
-            </Tooltip>
+            <IconButton
+              size="sm"
+              title="Run all services"
+              onClick={runAll}
+              disabled={state.allRunnableUp || startingAll}
+              className="mr-1"
+            >
+              {startingAll ? (
+                <Loader2 size={11} strokeWidth={2} className="animate-spin" />
+              ) : (
+                <Play size={11} strokeWidth={2} />
+              )}
+            </IconButton>
           )}
           {state.anyRunnable && (
-            <Tooltip content="Stop all services">
-              <button
-                type="button"
-                onClick={stopAll}
-                disabled={!state.anyRunning || stoppingAll}
-                className="p-1 mr-1 rounded-md hover:bg-accent text-icon hover:text-destructive transition-colors shrink-0 disabled:opacity-40"
-              >
-                {stoppingAll ? (
-                  <Loader2 size={11} strokeWidth={2} className="animate-spin" />
-                ) : (
-                  <Square size={11} strokeWidth={2} />
-                )}
-              </button>
-            </Tooltip>
-          )}
-          <Tooltip content="Re-allocate from .dash/ports.json">
-            <button
-              type="button"
-              onClick={() => {
-                void state.refresh();
-              }}
-              disabled={state.refreshing}
-              className="p-1 mr-1 rounded-md hover:bg-accent text-icon hover:text-foreground transition-colors shrink-0 disabled:opacity-40"
+            <IconButton
+              size="sm"
+              variant="destructive"
+              title="Stop all services"
+              onClick={stopAll}
+              disabled={!state.anyRunning || stoppingAll}
+              className="mr-1"
             >
-              <RefreshCw
-                size={11}
-                strokeWidth={2}
-                className={state.refreshing ? 'animate-spin' : ''}
-              />
-            </button>
-          </Tooltip>
-          <button
-            onClick={onCollapse}
-            className="p-1 mr-1 rounded-md hover:bg-accent text-icon hover:text-foreground transition-colors shrink-0"
+              {stoppingAll ? (
+                <Loader2 size={11} strokeWidth={2} className="animate-spin" />
+              ) : (
+                <Square size={11} strokeWidth={2} />
+              )}
+            </IconButton>
+          )}
+          <IconButton
+            size="sm"
+            title="Re-allocate from .dash/ports.json"
+            onClick={() => {
+              void state.refresh();
+            }}
+            disabled={state.refreshing}
+            className="mr-1"
           >
+            <RefreshCw
+              size={11}
+              strokeWidth={2}
+              className={state.refreshing ? 'animate-spin' : ''}
+            />
+          </IconButton>
+          <IconButton size="sm" title="Collapse" onClick={onCollapse} className="mr-1">
             <ChevronDown size={12} strokeWidth={2} />
-          </button>
+          </IconButton>
         </div>
       )}
       {/* Scrolling list fills the resizable panel below the header; the panel
