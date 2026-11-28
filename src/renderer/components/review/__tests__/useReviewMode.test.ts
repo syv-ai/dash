@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook } from '../../../stores/__tests__/helpers/hookHarness';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, unmountAll } from '../../../stores/__tests__/helpers/hookHarness';
 import type { PrRef, PrReview, PrReviewThread, RelevantPrs } from '../../../../shared/types';
 
 /*
@@ -146,6 +146,7 @@ beforeEach(() => {
   h.gitState.prByTask = {};
   vi.clearAllMocks();
 });
+afterEach(() => unmountAll());
 
 describe('useTaskPrs (through useReviewMode)', () => {
   it('asks main for the task’s PRs on mount, and the mode is unknown until it answers', () => {

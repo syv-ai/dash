@@ -193,9 +193,19 @@ export interface HookHandle<P, T> {
   unmount(): void;
 }
 
+const live = new Set<Instance<unknown, unknown>>();
+
+/** Unmount every hook still mounted (call in afterEach): a hook left mounted
+ *  keeps its intervals and subscriptions into the next test. */
+export function unmountAll(): void {
+  for (const inst of live) inst.unmount();
+  live.clear();
+}
+
 /** Mount `hook` with `props` and run its effects. */
 export function renderHook<P, T>(hook: (props: P) => T, props?: P): HookHandle<P, T> {
   const inst = new Instance(hook, props as P);
+  live.add(inst as Instance<unknown, unknown>);
   inst.render();
   return {
     get result() {
@@ -205,6 +215,28 @@ export function renderHook<P, T>(hook: (props: P) => T, props?: P): HookHandle<P
       if (next !== undefined) inst.props = next;
       inst.render();
     },
-    unmount: () => inst.unmount(),
+    unmount: () => {
+      inst.unmount();
+      live.delete(inst as Instance<unknown, unknown>);
+    },
   };
+}
+
+/**
+ * A Zustand store a harnessed hook can read: `useStore(selector)` goes
+ * through this runtime, and `getState`/`setState`/`subscribe` are the store's
+ * own. Mock a store module with it, over a `createStore` from zustand/vanilla.
+ */
+export function harnessedStore<S>(store: {
+  getState: () => S;
+  setState: (partial: Partial<S> | ((s: S) => Partial<S>)) => void;
+  subscribe: (listener: (s: S, prev: S) => void) => () => void;
+}) {
+  const useHarnessed = <T = S>(selector: (s: S) => T = (s) => s as unknown as T): T =>
+    useSyncExternalStore(store.subscribe, () => selector(store.getState()));
+  return Object.assign(useHarnessed, {
+    getState: store.getState,
+    setState: store.setState,
+    subscribe: store.subscribe,
+  });
 }

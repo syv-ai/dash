@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook } from '../../../stores/__tests__/helpers/hookHarness';
+import { renderHook, unmountAll } from '../../../stores/__tests__/helpers/hookHarness';
 import type { TaskPort } from '../../../../shared/types';
 import { usePortsState } from '../usePortsState';
 
@@ -59,6 +59,7 @@ beforeEach(() => {
   (globalThis as unknown as { window: unknown }).window = win;
 });
 afterEach(() => {
+  unmountAll();
   delete (globalThis as unknown as { window?: unknown }).window;
 });
 
