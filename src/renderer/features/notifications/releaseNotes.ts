@@ -1,7 +1,22 @@
-// Logic for the "what's new" toast shown on the first launch after an update.
-// Pure and dependency-free so it can be unit-tested under the node runner.
+// The release notes bundled into the renderer, and which of them the What's-new
+// dialog shows.
 
 const RELEASE_TAG_BASE = 'https://github.com/syv-ai/dash/releases/tag';
+
+export interface ReleaseNote {
+  version: string;
+  /** Markdown: "What changed" and "What you do now". */
+  text: string;
+}
+
+/** `release-notes/<version>.md` at the repo root, bundled into the renderer. */
+export const bundledNotes: ReleaseNote[] = Object.entries(
+  import.meta.glob<string>('../../../../release-notes/*.md', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+).map(([path, text]) => ({ version: path.slice(path.lastIndexOf('/') + 1, -'.md'.length), text }));
 
 /** Parse a version into [major, minor, patch]. Tolerates a leading `v`, a
  *  pre-release/build suffix (`-beta.1`, `+build`), and the dev `.DEV` marker
@@ -22,7 +37,8 @@ export function normalizeVersion(version: string): string {
   return `${major}.${minor}.${patch}`;
 }
 
-/** -1 / 0 / 1 by semantic precedence of the numeric core (suffixes ignored). */
+/** -1 / 0 / 1 by semantic precedence of the numeric core. Pre-release
+ *  suffixes are ignored: `0.14.0-beta.1` equals `0.14.0`. */
 export function compareVersions(a: string, b: string): -1 | 0 | 1 {
   const pa = parseVersion(a);
   const pb = parseVersion(b);
@@ -33,13 +49,18 @@ export function compareVersions(a: string, b: string): -1 | 0 | 1 {
   return 0;
 }
 
-/** Whether to surface the release-notes toast: only when `current` is strictly
- *  newer than the last version the user was shown. An unset `lastSeen` (fresh
- *  install) returns false — the caller catches up silently so first launches
- *  stay quiet; a downgrade (e.g. running a dev build) also stays quiet. */
-export function shouldShowReleaseNotes(current: string, lastSeen: string | undefined): boolean {
-  if (!lastSeen) return false;
-  return compareVersions(current, lastSeen) === 1;
+/** The notes of every version after `since` up to `current`, newest first;
+ *  only `current`'s without `since`. Versions with no notes are skipped. */
+export function notesSince(
+  current: string,
+  since: string | undefined,
+  notes: readonly ReleaseNote[],
+): ReleaseNote[] {
+  const shown = ({ version }: ReleaseNote) =>
+    since
+      ? compareVersions(version, since) === 1 && compareVersions(version, current) <= 0
+      : compareVersions(version, current) === 0;
+  return notes.filter(shown).sort((a, b) => compareVersions(b.version, a.version));
 }
 
 /** GitHub release page for a version, e.g. `…/releases/tag/v0.13.0`. */

@@ -49,7 +49,7 @@ function block(t: Token, key: number): ReactNode {
     case 'heading': {
       const h = t as Tokens.Heading;
       return (
-        <p key={key} className={`font-semibold ${h.depth <= 2 ? 'text-[1.1em]' : ''}`}>
+        <p key={key} className={h.depth <= 2 ? 'type-heading' : 'type-subheading'}>
           {inline(h.tokens)}
         </p>
       );

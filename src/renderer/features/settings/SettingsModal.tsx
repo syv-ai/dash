@@ -130,6 +130,8 @@ interface SettingsModalProps {
   availableIDEs: Array<{ id: string; label: string }>;
   activeProjectPath?: string;
   latestRateLimits?: RateLimits;
+  /** Settings › Updates' "What's new": the running version's release notes. */
+  onShowWhatsNew: (version: string) => void;
   onClose: () => void;
 }
 
@@ -138,6 +140,7 @@ export function SettingsModal({
   availableIDEs,
   activeProjectPath,
   latestRateLimits,
+  onShowWhatsNew,
   onClose,
 }: SettingsModalProps) {
   const updateStatus = useRuntime((s) => s.updateStatus);
@@ -186,7 +189,9 @@ export function SettingsModal({
         {tab === 'keybindings' && <KeybindingsTab />}
         {tab === 'usage' && <UsageTab latestRateLimits={latestRateLimits} />}
         {tab === 'performance' && <PerformanceTab />}
-        {tab === 'updates' && <UpdatesTab appVersion={appVersion} />}
+        {tab === 'updates' && (
+          <UpdatesTab appVersion={appVersion} onShowWhatsNew={onShowWhatsNew} />
+        )}
         {tab === 'telemetry' && <TelemetryTab />}
         {tab === 'about' && (
           <AboutTab
@@ -571,7 +576,10 @@ function IdeTab({ availableIDEs }: { availableIDEs: Array<{ id: string; label: s
   );
 }
 
-function UpdatesTab({ appVersion }: { appVersion: string }) {
+function UpdatesTab({
+  appVersion,
+  onShowWhatsNew,
+}: Pick<SettingsModalProps, 'onShowWhatsNew'> & { appVersion: string }) {
   const status = useRuntime((s) => s.updateStatus);
   const check = useRuntime((s) => s.checkForUpdates);
   const install = useRuntime((s) => s.installUpdate);
@@ -589,6 +597,12 @@ function UpdatesTab({ appVersion }: { appVersion: string }) {
           note={
             <span className="tabular-nums">
               {appVersion ? `Dash ${appVersion}` : 'Loading…'}
+              {appVersion && (
+                <>
+                  {' · '}
+                  <TextLink onClick={() => onShowWhatsNew(appVersion)}>What&rsquo;s new</TextLink>
+                </>
+              )}
               {status?.lastCheckAt
                 ? ` · checked ${ago(status.lastCheckAt, Date.now(), 'long')}`
                 : ''}
@@ -642,7 +656,7 @@ function UpdatesTab({ appVersion }: { appVersion: string }) {
         />
         <SwitchField
           label="Announce new versions"
-          hint="After an update, a toast links to what changed."
+          hint="After an update, show what changed."
           checked={announce}
           onCheckedChange={setAnnounce}
         />

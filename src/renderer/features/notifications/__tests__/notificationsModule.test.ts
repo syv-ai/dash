@@ -22,6 +22,8 @@ const s = vi.hoisted(() => ({
     fromMain: vi.fn(),
   },
   load: vi.fn(),
+  /** The one bundled release note. */
+  note: { version: '0.26.0', text: '### What changed' },
   /** Who listens to the PR cache's lookups (`onBranchPrs`). */
   heard: new Set<(taskId: string, prs: { current: unknown[]; all: unknown[] }) => void>(),
 }));
@@ -42,6 +44,10 @@ vi.mock('@renderer/features/review', () => ({
   },
   buildReviewPrompt: () => 'prompt',
   unresolvedThreads: () => [],
+}));
+vi.mock('../releaseNotes', async (actual) => ({
+  ...(await actual<typeof import('../releaseNotes')>()),
+  bundledNotes: [s.note],
 }));
 // A review here is its number and the ids of its unresolved comments.
 vi.mock('../prReviewNotices', () => ({
@@ -202,18 +208,52 @@ describe('the shared-folder warning', () => {
   });
 });
 
-describe('release notes', () => {
-  it('toast once per version', async () => {
-    api.getAppVersion = vi.fn(() => Promise.resolve('2.0.0'));
-    const first = await boot({ lastSeenReleaseNotesVersion: '1.0.0' });
-    await vi.waitFor(() => expect(s.toast.offer).toHaveBeenCalledTimes(1));
-    expect(first.useSettings.getState().lastSeenReleaseNotesVersion).toBe('2.0.0');
+describe("what's new", () => {
+  // Notes for 0.26.0 only; the running version is 0.26.0 unless a test says otherwise.
+  const shown = async () => (await import('../whatsNew')).useWhatsNew.getState().shown;
+  beforeEach(() => {
+    api.getAppVersion = vi.fn(() => Promise.resolve('0.26.0'));
+  });
+
+  it('opens once per version, from the last version seen', async () => {
+    const first = await boot({ lastSeenReleaseNotesVersion: '0.25.0' });
+    await vi.waitFor(async () =>
+      expect(await shown()).toEqual({ version: '0.26.0', notes: [s.note] }),
+    );
+    expect(first.useSettings.getState().lastSeenReleaseNotesVersion).toBe('0.26.0');
     stop!();
     // The next launch of the same version stays quiet.
-    const seen = first.useSettings.getState().lastSeenReleaseNotesVersion!;
-    await boot({ lastSeenReleaseNotesVersion: seen });
+    await boot({ lastSeenReleaseNotesVersion: '0.26.0' });
     await new Promise((r) => setTimeout(r, 0));
-    expect(s.toast.offer).toHaveBeenCalledTimes(1);
+    expect(await shown()).toBeNull();
+  });
+
+  it('stays shut when updates are muted, and records the version all the same', async () => {
+    const { useSettings } = await boot({
+      lastSeenReleaseNotesVersion: '0.25.0',
+      updateNotificationsEnabled: 'false',
+    });
+    await vi.waitFor(() =>
+      expect(useSettings.getState().lastSeenReleaseNotesVersion).toBe('0.26.0'),
+    );
+    expect(await shown()).toBeNull();
+  });
+
+  it('stays shut on a fresh install', async () => {
+    const { useSettings } = await boot();
+    await vi.waitFor(() =>
+      expect(useSettings.getState().lastSeenReleaseNotesVersion).toBe('0.26.0'),
+    );
+    expect(await shown()).toBeNull();
+  });
+
+  it('stays shut for a newer version with no notes, and records it', async () => {
+    api.getAppVersion = vi.fn(() => Promise.resolve('0.27.0'));
+    const { useSettings } = await boot({ lastSeenReleaseNotesVersion: '0.26.0' });
+    await vi.waitFor(() =>
+      expect(useSettings.getState().lastSeenReleaseNotesVersion).toBe('0.27.0'),
+    );
+    expect(await shown()).toBeNull();
   });
 });
 

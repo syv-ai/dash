@@ -44,6 +44,8 @@ import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
 import { useEditors } from '@renderer/features/editor';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
+import { openWhatsNew } from '@renderer/features/notifications';
+import { WhatsNewHost } from '@renderer/features/notifications/views';
 import { useRuntime } from '@renderer/state/runtime';
 import { useShallow } from 'zustand/react/shallow';
 import {
@@ -594,6 +596,7 @@ export function App() {
           activeProjectPath={activeProject?.path}
           availableIDEs={availableIDEs}
           latestRateLimits={latestRateLimits}
+          onShowWhatsNew={openWhatsNew}
           onClose={() => setShowSettings(false)}
         />
       )}
@@ -660,6 +663,7 @@ export function App() {
       {/* After every other modal, so a confirm shows over the one that asked. */}
       <ConfirmHost />
       <ClaudeUpdateHost />
+      <WhatsNewHost />
       <Toaster />
     </div>
   );

@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
+  bundledNotes,
   compareVersions,
   normalizeVersion,
+  notesSince,
   releaseUrl,
-  shouldShowReleaseNotes,
 } from '../releaseNotes';
 
 describe('compareVersions', () => {
@@ -37,20 +38,28 @@ describe('normalizeVersion', () => {
   });
 });
 
-describe('shouldShowReleaseNotes', () => {
-  it('is false on a fresh install (no last-seen version)', () => {
-    expect(shouldShowReleaseNotes('0.13.0', undefined)).toBe(false);
+describe('notesSince', () => {
+  const notes = ['0.24.0', '0.26.0', '0.25.0', '0.27.0'].map((version) => ({
+    version,
+    text: `notes ${version}`,
+  }));
+  const versions = (current: string, since?: string) =>
+    notesSince(current, since, notes).map((n) => n.version);
+
+  it('takes every version after the last seen up to the running one, newest first', () => {
+    expect(versions('0.26.0', '0.23.0')).toEqual(['0.26.0', '0.25.0', '0.24.0']);
+    expect(versions('0.26.0', '0.25.0')).toEqual(['0.26.0']);
   });
 
-  it('is true only when the running version is strictly newer', () => {
-    expect(shouldShowReleaseNotes('0.13.0', '0.12.0')).toBe(true);
-    expect(shouldShowReleaseNotes('0.13.0', '0.13.0')).toBe(false);
-    expect(shouldShowReleaseNotes('0.12.0', '0.13.0')).toBe(false);
+  it('skips versions with no notes and holds nothing when none are bundled', () => {
+    expect(versions('0.26.1', '0.25.5')).toEqual(['0.26.0']);
+    expect(versions('0.28.1', '0.28.0')).toEqual([]);
   });
 
-  it('ignores a dev .DEV suffix when comparing', () => {
-    expect(shouldShowReleaseNotes('0.13.0.DEV', '0.13.0')).toBe(false);
-    expect(shouldShowReleaseNotes('0.14.0.DEV', '0.13.0')).toBe(true);
+  it("takes only the running version's without a last seen (Settings' reopen)", () => {
+    expect(versions('0.25.0')).toEqual(['0.25.0']);
+    expect(versions('0.25.0.DEV')).toEqual(['0.25.0']);
+    expect(versions('0.28.0')).toEqual([]);
   });
 });
 
@@ -59,5 +68,11 @@ describe('releaseUrl', () => {
     expect(releaseUrl('0.13.0')).toBe('https://github.com/syv-ai/dash/releases/tag/v0.13.0');
     expect(releaseUrl('v0.13.0')).toBe('https://github.com/syv-ai/dash/releases/tag/v0.13.0');
     expect(releaseUrl('0.13.0.DEV')).toBe('https://github.com/syv-ai/dash/releases/tag/v0.13.0');
+  });
+});
+
+describe('the bundled notes', () => {
+  it('hold no TODO', () => {
+    expect(bundledNotes.filter((n) => n.text.includes('TODO')).map((n) => n.version)).toEqual([]);
   });
 });

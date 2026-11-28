@@ -1,2 +1,1 @@
-// Nothing here: the toasts render through ui/Toaster.
-export {};
+export { WhatsNewHost } from './WhatsNewDialog';
