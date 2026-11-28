@@ -1007,7 +1007,7 @@
   background-color: hsl(var(--primary) / 0.32);
 }
 /* Lines `dashctl show` points at: a calm wash on the selection role, never a
- * state colour, across the code and its gutter (useShownLines). */
+ * state colour, across the code and its gutter (shownLinesExtension). */
 .monaco-shown-line {
   background-color: hsl(var(--select));
 }

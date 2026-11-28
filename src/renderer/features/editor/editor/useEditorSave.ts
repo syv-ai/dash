@@ -29,6 +29,9 @@ interface Args {
   filePath: string;
   /** The working file's shared model; null when the pane shows a frozen view. */
   model: monacoEditor.ITextModel | null;
+  /** The load on screen (0: none): a fresh one drops the last file's stale
+   *  and failed-save notices. */
+  loadId: number;
   /** Read the file again, taking the disk's text over the buffer. */
   reload(): void;
   /** The text just written, once it is on disk. */
@@ -38,11 +41,20 @@ interface Args {
 /** Saves the working file's model to disk, guarded by the stamp of its last
  *  load or save. The dirty flag and stamp live with the model (models.ts), so
  *  a save from one group is seen by the other. */
-export function useEditorSave({ cwd, filePath, model, reload, onSaved }: Args): SaveApi {
+export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }: Args): SaveApi {
   const [saving, setSaving] = useState(false);
   const [savedPill, setSavedPill] = useState(false);
   const [stale, setStale] = useState<StaleInfo | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // State adjusted as the load changes, in the render that sees it.
+  const [noticesOf, setNoticesOf] = useState(loadId);
+  if (noticesOf !== loadId) {
+    setNoticesOf(loadId);
+    if (loadId !== 0) {
+      setStale(null);
+      setSaveError(null);
+    }
+  }
 
   const save = useCallback(
     async (expected?: DiskStamp) => {

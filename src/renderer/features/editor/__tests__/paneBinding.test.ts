@@ -5,7 +5,6 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 import type { LoadState } from '../editor/useFileLoad';
 import type { EditorView } from '../types';
 import { FakeDiffEditor, fakeMonaco } from './helpers/fakeEditor';
@@ -13,8 +12,9 @@ import { FakeDiffEditor, fakeMonaco } from './helpers/fakeEditor';
 /*
  * What a pane binds to its Monaco widget, against a widget that only records
  * (`fakeEditor`): the models each load shows and lets go, the lines a show
- * points at, and blame's hover. Pinned before 8.6 moves these from hooks onto
- * the `EditorController`; `mountPane` is the one place that knows which.
+ * points at, and blame's hover. Pinned on the hooks that did this before 8.6;
+ * `mountPane` is the one place that changed when they became the pane's
+ * `EditorController` and its extensions.
  */
 
 const { fake } = vi.hoisted(() => {
@@ -75,14 +75,7 @@ const { fake } = vi.hoisted(() => {
 });
 
 vi.mock('../monaco-workers', () => ({ monaco: fake.monaco }));
-vi.mock(
-  'react',
-  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
-);
-
-const { usePaneModels } = await import('../editor/usePaneModels');
-const { useShownLines } = await import('../editor/useShownLines');
-const { useGitBlame } = await import('../blame/useGitBlame');
+const { createPaneBinding } = await import('../binding/paneBinding');
 
 const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
 const COMMIT: EditorView = { kind: 'commit', hash: 'abc' };
@@ -115,48 +108,56 @@ interface PaneProps {
   blame?: boolean;
 }
 
+/** What a pane hands over unchanged from render to render. */
+const OPTIONS = {};
+/** The panes still up: taken down after each test, so none holds a model into the next. */
+const mounted = new Set<ReturnType<typeof createPaneBinding>>();
+const THEME = {};
+
 /** A pane bound to a recording widget: what it shows as its props change. */
 function mountPane(initial: PaneProps) {
   const widget = new FakeDiffEditor();
-  const forceRef = { current: false };
-  const handle = renderHook((p: PaneProps) => {
-    const models = usePaneModels({
-      holder: 'pane:1',
-      cwd: '/w',
-      filePath: p.filePath,
-      view: p.view,
-      state: p.state,
-      editor: widget.asMonaco,
-      forceRef,
-    });
-    const ready =
-      p.state.kind === 'loaded' &&
-      models.attachedLoadId === p.state.loadId &&
-      p.state.filePath === p.filePath;
-    useShownLines({
-      editor: widget.asMonaco.getModifiedEditor(),
-      monaco: fakeMonaco,
-      lines: p.shown ? { start: p.shown.start, end: p.shown.end } : null,
-      nonce: p.shown?.nonce ?? null,
-      ready,
-    });
-    const blame = useGitBlame({
-      cwd: '/w',
-      filePath: p.filePath,
-      view: p.view,
-      modifiedEditor: widget.asMonaco.getModifiedEditor(),
-      monaco: fakeMonaco,
-      enabled: p.blame ?? false,
-      canBlame: ready,
-    });
-    return { models, blame: { mark: blame.rulerMark, visible: blame.rulerVisible } };
-  }, initial);
+  const binding = createPaneBinding();
+  mounted.add(binding);
+  let props = initial;
+  // As the pane renders: its context goes to the controller, again while
+  // what it reads back of its models changes.
+  const render = () => {
+    for (let seen = -1; seen !== binding.models.attached.get().attachedLoadId; ) {
+      seen = binding.models.attached.get().attachedLoadId;
+      const { filePath, view, state, shown } = props;
+      const ready = state.kind === 'loaded' && seen === state.loadId && state.filePath === filePath;
+      binding.controller.update({
+        holder: 'pane:1',
+        cwd: '/w',
+        filePath,
+        view,
+        state,
+        options: OPTIONS,
+        isDark: true,
+        terminalTheme: THEME,
+        onSave: () => {},
+        shown: shown ? { lines: { start: shown.start, end: shown.end }, nonce: shown.nonce } : null,
+        ready,
+        reveal: null,
+        onRevealed: () => {},
+        blame: props.blame ?? false,
+        blameable: ready,
+      });
+    }
+  };
+  binding.controller.bind(widget.asMonaco, fakeMonaco);
+  render();
   return {
     widget,
-    update: (next: PaneProps) => handle.rerender(next),
-    unmount: () => handle.unmount(),
+    update: (next: PaneProps) => {
+      props = next;
+      render();
+    },
+    unmount: () => binding.controller.dispose(),
     get out() {
-      return handle.result;
+      const { mark, visible } = binding.blame.shown.get();
+      return { models: binding.models.attached.get(), blame: { mark, visible } };
     },
   };
 }
@@ -189,7 +190,8 @@ beforeEach(() => {
   installWindow(makeElectronApiMock({ editorBlame }));
 });
 afterEach(async () => {
-  unmountAll();
+  for (const binding of mounted) binding.controller.dispose();
+  mounted.clear();
   await tick();
   resetWindow();
   vi.useRealTimers();

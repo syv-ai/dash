@@ -1,28 +1,22 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
-import { createPortal } from 'react-dom';
-import { Loader2, X } from 'lucide-react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { Loader2 } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
 import type { GroupIndex } from './tabs/editorLayout';
 import type { EditorLayers } from './paneLayers';
 import { useFileFade } from './editor/useFileFade';
-import { useGitBlame } from './blame/useGitBlame';
-import { useFileLoad } from './editor/useFileLoad';
-import { usePaneModels } from './editor/usePaneModels';
+import { useFileLoad, type LoadState } from './editor/useFileLoad';
 import { dirtyVersion, isDirty, subscribeDirty } from './models';
 import type { Shown } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
 import { useEditorSave } from './editor/useEditorSave';
-import { useShownLines } from './editor/useShownLines';
 import { absolutePath, isOutsideWorktree, useTreeVersion } from '@renderer/features/files';
-import { useMonacoEditor } from './editor/useMonacoEditor';
+import { BlameCard } from './blame/BlameCard';
+import { createPaneBinding, type PaneBinding } from './binding/paneBinding';
+import { useSignal } from './binding/signal';
+import { useEditorBinding } from './binding/useEditorBinding';
+import { diffOptions } from './editor/diffOptions';
+import { BLAME, SIDE_BY_SIDE, WORD_WRAP, useStoredFlag } from './editor/editorPrefs';
 import { EditorHeader } from './editor/EditorHeader';
 import { EditorViewport } from './editor/EditorViewport';
 import { ReviewRail } from './editor/ReviewRail';
@@ -30,12 +24,8 @@ import { EditorContextMenu } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
 import { previewKind } from './editor/previewDocument';
 import './monaco-workers';
-import { TextLink, Badge, Banner, Button, IconButton } from '@renderer/ui';
+import { Badge, Banner, Button } from '@renderer/ui';
 import { cn } from '@renderer/lib';
-
-const WORDWRAP_KEY = 'diffEditor.wordWrap';
-const BLAME_KEY = 'diffEditor.blame';
-const SIDE_BY_SIDE_KEY = 'diffEditor.sideBySide';
 
 interface EditorPaneProps {
   /** This pane's id, unique on the page: it holds the models it shows. */
@@ -70,12 +60,26 @@ interface EditorPaneProps {
   /** Show this range once the file is on screen (go-to-definition, openFileAt). */
   revealRange: { range: TextRange; nonce: number } | null;
   onRevealed: (nonce: number) => void;
-  /** `filePath` turned out to be a folder (a tab from before it was one). */
-  onIsDirectory: (path: string) => void;
+  /** A group's file turned out to be a folder (a tab from before it was
+   *  one). The same function for the pane's life. */
+  onIsDirectory: (group: GroupIndex, path: string) => void;
   /** Set while this is the file `dashctl show` put here last: it follows the
    *  file on disk, and each new show reads it again, opens it rendered or
    *  in its source, and points at its lines. */
   show: Shown | null;
+}
+
+const LOADING: LoadState = { kind: 'loading' };
+
+/**
+ * The last load that settled, kept while the next file loads so the editor
+ * stays mounted (no flash). Only 'loading' is held over: an empty selection
+ * must unmount the previous file, not keep showing it.
+ */
+function useLastSettled(state: LoadState): LoadState {
+  const [settled, setSettled] = useState(LOADING);
+  if (state.kind !== 'loading' && settled !== state) setSettled(state);
+  return state.kind !== 'loading' ? state : settled;
 }
 
 export function EditorPane({
@@ -101,102 +105,64 @@ export function EditorPane({
   onIsDirectory,
   show,
 }: EditorPaneProps) {
-  const { state, reload } = useFileLoad(cwd, filePath, view);
-  const isDirectory = state.kind === 'error' && state.code === 'IS_DIRECTORY';
-  const onIsDirectoryRef = useRef(onIsDirectory);
-  onIsDirectoryRef.current = onIsDirectory;
-  useEffect(() => {
-    if (isDirectory) onIsDirectoryRef.current(filePath);
-  }, [isDirectory, filePath]);
-  // The buffer's text, mirrored for the rendered preview.
-  const [draft, setDraft] = useState<string>('');
-  const [wordWrap, setWordWrap] = useState<boolean>(
-    () => localStorage.getItem(WORDWRAP_KEY) === 'on',
+  const isDirectory = useCallback(
+    (path: string) => onIsDirectory(group, path),
+    [onIsDirectory, group],
   );
-  // Inline git blame defaults ON; only an explicit 'off' disables it.
-  const [blameEnabled, setBlameEnabled] = useState<boolean>(
-    () => localStorage.getItem(BLAME_KEY) !== 'off',
-  );
-  const [sideBySide, setSideBySide] = useState<boolean>(
-    () => localStorage.getItem(SIDE_BY_SIDE_KEY) === 'on',
-  );
-  const [previewing, setPreviewing] = useState(false);
+  const { state, reload } = useFileLoad(cwd, filePath, view, isDirectory);
+  const displayed = useLastSettled(state);
+  const [wordWrap, setWordWrap] = useStoredFlag(WORD_WRAP);
+  const [blameEnabled, setBlameEnabled] = useStoredFlag(BLAME);
+  const [sideBySide, setSideBySide] = useStoredFlag(SIDE_BY_SIDE);
   const kind = previewKind(filePath);
   const canPreview = kind !== null;
 
   // A file opens in its source; one shown rendered opens rendered (again
-  // each time it is shown).
+  // each time it is shown). State adjusted as the file or the show changes,
+  // in the render that sees it.
   const showNonce = show?.nonce ?? null;
-  const showRendered = show?.rendered ?? false;
-  useEffect(() => {
-    setPreviewing(showRendered && kind !== null);
-  }, [filePath, kind, showNonce, showRendered]);
+  const opensRendered = (show?.rendered ?? false) && canPreview;
+  const opened = `${filePath}\0${showNonce}\0${opensRendered}`;
+  const [preview, setPreview] = useState({ of: opened, on: opensRendered });
+  if (preview.of !== opened) setPreview({ of: opened, on: opensRendered });
+  const previewing = preview.of === opened ? preview.on : opensRendered;
+
   // Shown again: read it again. Shown, it follows the file as it changes on
   // disk (the folder watch the file tree uses).
-  const lastShow = useRef(showNonce);
-  useEffect(() => {
-    const again = lastShow.current !== null && showNonce !== lastShow.current;
-    if (showNonce !== null && again) reload();
-    lastShow.current = showNonce;
-  }, [showNonce, reload]);
   const absFile = absolutePath(cwd, filePath);
   const diskVersion = useTreeVersion(
     absFile.slice(0, absFile.lastIndexOf('/')),
     showNonce !== null,
   );
-  useEffect(() => {
-    if (diskVersion > 0) reload();
-  }, [diskVersion, reload]);
+  const [read, setRead] = useState({ showNonce, diskVersion });
+  if (read.showNonce !== showNonce || read.diskVersion !== diskVersion) {
+    setRead({ showNonce, diskVersion });
+    const shownAgain =
+      read.showNonce !== null && showNonce !== null && showNonce !== read.showNonce;
+    if (shownAgain || diskVersion !== read.diskVersion) reload();
+  }
 
-  const blameLabelRef = useRef<HTMLDivElement | null>(null);
-  const saveCmdRef = useRef<(() => void) | null>(null);
   // State (not ref) so the popover's `container` prop sees the actual node
   // after mount — refs alone don't trigger a re-render.
   const [editorAreaEl, setEditorAreaEl] = useState<HTMLDivElement | null>(null);
 
+  // What the pane does on its Monaco widget, outside React (`binding/`).
+  const [binding] = useState(createPaneBinding);
+  const editor = useSignal(binding.controller.editor);
+  // The widget's models: the working file's shared one in the live views.
+  const { attachedLoadId, working } = useSignal(binding.models.attached);
+
   // Commit views, and a PR's head that isn't the live file, are read-only.
   const isCommitView = readOnlyView(view);
-  const { editor, monaco, displayed, handleBeforeMount, handleMount, handleUnmount } =
-    useMonacoEditor({
-      isDark,
-      terminalTheme,
-      state,
-      onSave: () => saveCmdRef.current?.(),
-      onDraftChange: setDraft,
-      isCommitView,
-    });
-  const modifiedEditor = editor?.getModifiedEditor() ?? null;
-
-  // The widget's models: the working file's shared one in the live views.
-  const forceReloadRef = useRef(false);
-  const { attachedLoadId, working } = usePaneModels({
-    holder: paneId,
-    cwd,
-    filePath,
-    view,
-    state,
-    editor,
-    forceRef: forceReloadRef,
-  });
 
   // A plain file (outside the worktree, A10) compares with the disk: once
   // saved, what was written is the original, so the saved edits stop showing
   // as changes.
   const plain = isOutsideWorktree(filePath);
   const onSaved = useCallback(
-    (content: string) => editor?.getOriginalEditor().getModel()?.setValue(content),
+    (content: string) => editor?.original.getModel()?.setValue(content),
     [editor],
   );
-  const saveApi = useEditorSave({
-    cwd,
-    filePath,
-    model: working,
-    reload: () => {
-      forceReloadRef.current = true;
-      reload();
-    },
-    onSaved: plain ? onSaved : undefined,
-  });
   const {
     saving,
     savedPill,
@@ -207,7 +173,17 @@ export function EditorPane({
     save,
     overwrite,
     reloadFromDisk,
-  } = saveApi;
+  } = useEditorSave({
+    cwd,
+    filePath,
+    model: working,
+    loadId: attachedLoadId,
+    reload: () => {
+      binding.models.forceNext();
+      reload();
+    },
+    onSaved: plain ? onSaved : undefined,
+  });
 
   const editable = !isCommitView && working !== null;
   // Shared with every other view of the file: one buffer, one dirty flag.
@@ -216,15 +192,6 @@ export function EditorPane({
   // Unchanged files open as a plain editor: never split into two columns.
   const changed =
     displayed.kind === 'loaded' && displayed.originalContent !== displayed.modifiedContent;
-
-  // A fresh load is on screen: mirror its buffer (which may hold edits made
-  // in another group) and drop the previous file's transient state.
-  useEffect(() => {
-    if (attachedLoadId === 0) return;
-    setDraft(editor?.getModifiedEditor().getValue() ?? '');
-    setStale(null);
-    setSaveError(null);
-  }, [attachedLoadId, editor, setStale, setSaveError]);
 
   // Fade-on-file-change: bumps only after the new file's content has actually
   // loaded (not on the click), so the fade-in coincides with the visual swap.
@@ -249,9 +216,9 @@ export function EditorPane({
       isFileLoaded,
       loadId: attachedLoadId,
       language: state.kind === 'loaded' ? state.language : '',
-      diffEditor: editor,
-      modifiedEditor,
-      monaco,
+      diffEditor: editor?.diff ?? null,
+      modifiedEditor: editor?.modified ?? null,
+      monaco: editor?.monaco ?? null,
       area: editorAreaEl,
       revealCommentId,
       onClearReveal,
@@ -260,65 +227,39 @@ export function EditorPane({
     groupLayers,
   );
 
-  // Lines `dashctl show` points at, once the file is on screen.
-  useShownLines({
-    editor: modifiedEditor,
-    monaco,
-    lines: show?.lines ?? null,
-    nonce: showNonce,
-    ready: isFileLoaded,
-  });
-
-  // A range asked for from outside (openFileAt): reveal it once on screen.
-  useEffect(() => {
-    if (!revealRange || !isFileLoaded || !modifiedEditor || !monaco) return;
-    modifiedEditor.revealRangeInCenter(revealRange.range, monaco.editor.ScrollType.Smooth);
-    modifiedEditor.setSelection(revealRange.range);
-    modifiedEditor.focus();
-    onRevealed(revealRange.nonce);
-  }, [revealRange, isFileLoaded, modifiedEditor, monaco, onRevealed]);
-
-  useEffect(() => {
-    localStorage.setItem(WORDWRAP_KEY, wordWrap ? 'on' : 'off');
-  }, [wordWrap]);
-
-  useEffect(() => {
-    localStorage.setItem(BLAME_KEY, blameEnabled ? 'on' : 'off');
-  }, [blameEnabled]);
-
-  useEffect(() => {
-    localStorage.setItem(SIDE_BY_SIDE_KEY, sideBySide ? 'on' : 'off');
-  }, [sideBySide]);
-
-  // Bridge useEditorSave → useMonacoEditor's ⌘S binding. The hook fires
-  // saveCmdRef.current() from the keybinding; we keep this ref pointed at
-  // the latest save callback so it never goes stale on re-render.
-  useEffect(() => {
-    saveCmdRef.current = () => void save();
-  });
-
-  // Inline git blame: on hover, a same-commit block highlight in the editor body
-  // plus a band + info card on the right overview-ruler strip. Toggled from the
-  // header (and the card's ×) via `blameEnabled`.
-  const { rulerMark, rulerVisible, rulerSlide, rulerHost, holdLabel, releaseLabel } = useGitBlame({
+  const splits = sideBySide && changed;
+  const options = useMemo(
+    () =>
+      diffOptions({
+        editable,
+        wordWrap,
+        sideBySide: splits,
+        changed,
+        commentGutter: layer.gutter,
+      }),
+    [editable, wordWrap, splits, changed, layer.gutter],
+  );
+  const theme = useMemo(() => ({ isDark, terminalTheme }), [isDark, terminalTheme]);
+  const bind = useEditorBinding(binding.controller, {
+    holder: paneId,
     cwd,
     filePath,
     view,
-    modifiedEditor,
-    monaco,
-    enabled: git && blameEnabled,
-    canBlame: isFileLoaded && state.kind === 'loaded' && !state.isBinary && !state.isLargeFile,
+    state,
+    options,
+    isDark,
+    terminalTheme,
+    onSave: () => void save(),
+    // Lines `dashctl show` points at, once the file is on screen.
+    shown: show?.lines ? { lines: show.lines, nonce: show.nonce } : null,
+    ready: isFileLoaded,
+    reveal: revealRange,
+    onRevealed,
+    // Inline git blame: on hover, a same-commit block highlight in the editor
+    // body plus a band + info card on the right overview-ruler strip.
+    blame: git && blameEnabled,
+    blameable: isFileLoaded && state.kind === 'loaded' && !state.isBinary && !state.isLargeFile,
   });
-
-  // Keep the blame card fully visible: clamp its top so it never spills past the
-  // editor area's bottom (commits on the last lines of a file). Runs before paint
-  // so the clamp is never seen unapplied.
-  useLayoutEffect(() => {
-    const el = blameLabelRef.current;
-    if (!el || !rulerMark || !editorAreaEl) return;
-    const maxTop = editorAreaEl.clientHeight - el.offsetHeight - 4;
-    el.style.top = `${Math.max(4, Math.min(rulerMark.top, maxTop))}px`;
-  }, [rulerMark, editorAreaEl]);
 
   return (
     <div className="h-full flex flex-col min-w-0 min-h-0">
@@ -327,15 +268,15 @@ export function EditorPane({
         filePath={filePath}
         view={view}
         wordWrap={wordWrap}
-        onToggleWordWrap={() => setWordWrap((w) => !w)}
+        onToggleWordWrap={() => setWordWrap(!wordWrap)}
         sideBySide={sideBySide}
-        onToggleSideBySide={() => setSideBySide((v) => !v)}
+        onToggleSideBySide={() => setSideBySide(!sideBySide)}
         canSideBySide={changed}
         blameEnabled={blameEnabled}
-        onToggleBlame={() => setBlameEnabled((b) => !b)}
+        onToggleBlame={() => setBlameEnabled(!blameEnabled)}
         canPreview={canPreview}
         previewing={previewing}
-        onTogglePreview={setPreviewing}
+        onTogglePreview={(on) => setPreview({ of: opened, on })}
         commentCount={layer.commentCount}
         reviewActions={layer.headerActions}
       />
@@ -367,19 +308,20 @@ export function EditorPane({
         </Banner>
       )}
 
-      <EditorContextMenu cwd={cwd} filePath={filePath} editor={editor} compose={layer.compose}>
+      <EditorContextMenu
+        cwd={cwd}
+        filePath={filePath}
+        editor={editor}
+        click={binding.contextClick}
+        compose={layer.compose}
+      >
         <div className="relative flex min-h-0 flex-1 flex-col">
           <EditorViewport
             displayed={displayed}
             currentState={state}
-            editable={editable}
-            wordWrap={wordWrap}
-            sideBySide={sideBySide && changed}
-            changed={changed}
-            commentGutter={layer.gutter}
-            beforeMount={handleBeforeMount}
-            onMount={handleMount}
-            onUnmount={handleUnmount}
+            options={options}
+            theme={theme}
+            onMount={bind}
             areaRef={setEditorAreaEl}
             fileFadeNonce={fileFadeNonce}
           >
@@ -399,76 +341,13 @@ export function EditorPane({
                 Loading
               </Badge>
             )}
-            {rulerMark &&
-              (() => {
-                const lineRange =
-                  rulerMark.lineStart === rulerMark.lineEnd
-                    ? `L${rulerMark.lineStart}`
-                    : `L${rulerMark.lineStart}–${rulerMark.lineEnd}`;
-                const band = (
-                  <div
-                    className="monaco-blame-ruler-band"
-                    data-visible={rulerVisible}
-                    data-slide={rulerSlide}
-                    style={{ top: rulerMark.top, height: rulerMark.height }}
-                  />
-                );
-                return (
-                  <>
-                    {rulerHost ? createPortal(band, rulerHost) : band}
-                    <div
-                      ref={blameLabelRef}
-                      className="monaco-blame-ruler-label"
-                      data-visible={rulerVisible}
-                      data-slide={rulerSlide}
-                      style={{ top: rulerMark.top }}
-                      onMouseEnter={holdLabel}
-                      onMouseLeave={releaseLabel}
-                    >
-                      <IconButton
-                        size="sm"
-                        title="Hide git blame"
-                        className="absolute top-1 right-1"
-                        onClick={() => setBlameEnabled(false)}
-                      >
-                        <X size={14} strokeWidth={1.8} />
-                      </IconButton>
-                      <span className="blame-label-author">{rulerMark.label.author}</span>
-                      <span className="blame-label-meta">
-                        {!rulerMark.label.uncommitted && (
-                          <>
-                            <span className="blame-label-sha">
-                              {onOpenCommit ? (
-                                <TextLink
-                                  title="Open this commit in the graph"
-                                  onClick={() => onOpenCommit(rulerMark.label.shortSha)}
-                                >
-                                  {rulerMark.label.shortSha}
-                                </TextLink>
-                              ) : (
-                                rulerMark.label.shortSha
-                              )}
-                            </span>
-                            {rulerMark.label.age && (
-                              <span className="blame-label-age">{rulerMark.label.age} ago</span>
-                            )}
-                          </>
-                        )}
-                        <span className="blame-label-lines">{lineRange}</span>
-                      </span>
-                      {!rulerMark.label.uncommitted && rulerMark.label.summary && (
-                        <span className="blame-label-summary">{rulerMark.label.summary}</span>
-                      )}
-                    </div>
-                  </>
-                );
-              })()}
-            <ReviewRail
-              diffEditor={editor}
-              modifiedEditor={modifiedEditor}
-              monaco={monaco}
-              marks={layer.marks}
+            <BlameCard
+              blame={binding.blame}
+              area={editorAreaEl}
+              onHide={() => setBlameEnabled(false)}
+              onOpenCommit={onOpenCommit}
             />
+            <ReviewRail editor={editor} rail={binding.rail} marks={layer.marks} />
             {layer.overlays}
           </EditorViewport>
           {/* Below the code, not over it. */}
@@ -481,11 +360,11 @@ export function EditorPane({
             toggling back to Code preserves scroll, cursor, and comment state). */}
           {kind && previewing && (
             <div className="absolute inset-0 z-30">
-              <PreviewFrame
+              <BufferPreview
+                binding={binding}
                 kind={kind}
                 cwd={cwd}
                 filePath={filePath}
-                text={draft}
                 isDark={isDark}
                 background={terminalTheme.background}
               />
@@ -495,4 +374,13 @@ export function EditorPane({
       </EditorContextMenu>
     </div>
   );
+}
+
+/** The rendered preview of the buffer as it is now, unsaved edits included. */
+function BufferPreview({
+  binding,
+  ...frame
+}: { binding: PaneBinding } & Omit<React.ComponentProps<typeof PreviewFrame>, 'text'>) {
+  const text = useSignal(binding.buffer.text);
+  return <PreviewFrame {...frame} text={text} />;
 }

@@ -296,7 +296,7 @@ export function EditorGroups({
                           projectId={plain ? null : ws.projectId}
                           revealRange={groupReveal}
                           onRevealed={clearReveal}
-                          onIsDirectory={(path) => showFolder(index, path)}
+                          onIsDirectory={showFolder}
                         />
                       ) : (
                         <EmptyState

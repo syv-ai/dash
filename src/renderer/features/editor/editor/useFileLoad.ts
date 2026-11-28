@@ -36,6 +36,9 @@ export function useFileLoad(
   cwd: string,
   filePath: string,
   view: EditorView,
+  /** `filePath` turned out to be a folder (a tab from before it was one).
+   *  The same function between loads: a new one reads the file again. */
+  onIsDirectory?: (path: string) => void,
 ): {
   state: LoadState;
   /** Read the file again (reload from disk). */
@@ -48,6 +51,10 @@ export function useFileLoad(
 
   useEffect(() => {
     let cancelled = false;
+    const failed = (resp: { error?: string; code?: IpcErrorCode }) => {
+      setState({ kind: 'error', message: resp.error ?? 'Failed to load file', code: resp.code });
+      if (resp.code === 'IS_DIRECTORY') onIsDirectory?.(filePath);
+    };
     async function load() {
       if (!filePath) {
         setState({ kind: 'empty' });
@@ -62,14 +69,7 @@ export function useFileLoad(
             ? await window.electronAPI.editorReadWorking({ cwd, filePath, ref: view.ref })
             : await window.electronAPI.editorReadAgainstBase({ cwd, filePath, base: view.base });
         if (cancelled) return;
-        if (!resp.success || !resp.data) {
-          setState({
-            kind: 'error',
-            message: resp.error ?? 'Failed to load file',
-            code: resp.code,
-          });
-          return;
-        }
+        if (!resp.success || !resp.data) return failed(resp);
         const modifiedPresent = resp.data.workingContent !== null;
         const initial = resp.data.workingContent ?? '';
         setState({
@@ -94,14 +94,7 @@ export function useFileLoad(
           base: frozen.base,
         });
         if (cancelled) return;
-        if (!resp.success || !resp.data) {
-          setState({
-            kind: 'error',
-            message: resp.error ?? 'Failed to load file',
-            code: resp.code,
-          });
-          return;
-        }
+        if (!resp.success || !resp.data) return failed(resp);
         setState({
           kind: 'loaded',
           loadId: ++loadSeq.current,
@@ -121,7 +114,7 @@ export function useFileLoad(
     return () => {
       cancelled = true;
     };
-  }, [cwd, filePath, view, reloads]);
+  }, [cwd, filePath, view, reloads, onIsDirectory]);
 
   return { state, reload };
 }

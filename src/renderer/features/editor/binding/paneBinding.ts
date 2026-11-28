@@ -1,0 +1,45 @@
+import { EditorController } from './EditorController';
+import { appearanceExtension, type AppearanceContext } from './extensions/appearance';
+import { blameExtension, type BlameContext } from './extensions/blame';
+import { bufferExtension, saveActionExtension, type SaveContext } from './extensions/buffer';
+import { contextClickExtension } from './extensions/contextClick';
+import { modelsExtension, type ModelsContext } from './extensions/models';
+import { railExtension } from './extensions/rail';
+import { revealRangeExtension, type RevealRangeContext } from './extensions/revealRange';
+import { shownLinesExtension, type ShownLinesContext } from './extensions/shownLines';
+
+/** What a pane tells its Monaco widget's extensions, as of its latest render. */
+export type PaneContext = ModelsContext &
+  AppearanceContext &
+  SaveContext &
+  ShownLinesContext &
+  RevealRangeContext &
+  BlameContext;
+
+/**
+ * One pane's binding to its Monaco widget, for the pane's life: the
+ * controller, and the extensions whose findings the pane draws from (each
+ * through signals of its own). The models come first: what follows decorates
+ * them, and is let go before they are.
+ */
+export function createPaneBinding() {
+  const models = modelsExtension();
+  const buffer = bufferExtension();
+  const blame = blameExtension();
+  const rail = railExtension();
+  const contextClick = contextClickExtension();
+  const controller = new EditorController<PaneContext>([
+    models,
+    appearanceExtension(),
+    buffer,
+    saveActionExtension(),
+    shownLinesExtension(),
+    revealRangeExtension(),
+    blame,
+    rail,
+    contextClick,
+  ]);
+  return { controller, models, buffer, blame, rail, contextClick };
+}
+
+export type PaneBinding = ReturnType<typeof createPaneBinding>;

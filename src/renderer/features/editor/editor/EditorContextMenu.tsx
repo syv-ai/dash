@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Bot, Copy, FileCode2, Hash, Link2, MessageSquare } from 'lucide-react';
 import type { editor as monacoEditor } from 'monaco-editor';
+import type { BoundEditor } from '../binding/EditorController';
+import type { ContextClickExtension } from '../binding/extensions/contextClick';
 import type { Compose } from '../paneLayers';
 import {
   ContextMenu,
@@ -10,13 +12,14 @@ import {
   ContextMenuTrigger,
 } from '@renderer/ui';
 import { absolutePath, fileRef, isOutsideWorktree, type LineRange } from '@renderer/features/files';
-import { IS_MAC, pressKind } from '@renderer/lib';
 import { copyText as copy } from '@renderer/platform';
 
 interface Props {
   cwd: string;
   filePath: string;
-  editor: monacoEditor.IStandaloneDiffEditor | null;
+  editor: BoundEditor | null;
+  /** Which side and line the latest right-click hit. */
+  click: ContextClickExtension;
   /** Write a note or comment on the lines a right-click names (the file's
    *  modified side only); absent where comments are off. */
   compose?: Compose;
@@ -52,35 +55,18 @@ function targetLines(ed: monacoEditor.ICodeEditor, clickedLine: number | null): 
  * a PR view); copy a `path:line` reference, the relative or absolute path, or
  * the selected text. Replaces Monaco's own menu, which is turned off.
  */
-export function EditorContextMenu({ cwd, filePath, editor, compose, children }: Props) {
-  const lastClick = useRef<{ side: Target['side']; line: number | null } | null>(null);
+export function EditorContextMenu({ cwd, filePath, editor, click, compose, children }: Props) {
   const [target, setTarget] = useState<Target | null>(null);
-
-  // Remember which side and line the latest right-click hit; the menu reads it
-  // when it opens (Monaco's mousedown fires before the DOM contextmenu event).
-  useEffect(() => {
-    if (!editor) return;
-    const subs = (['original', 'modified'] as const).map((side) => {
-      const ed = side === 'original' ? editor.getOriginalEditor() : editor.getModifiedEditor();
-      return ed.onMouseDown((e) => {
-        if (pressKind(e.event.browserEvent, IS_MAC) === 'context') {
-          lastClick.current = { side, line: e.target.position?.lineNumber ?? null };
-        }
-      });
-    });
-    return () => subs.forEach((s) => s.dispose());
-  }, [editor]);
 
   function onOpenChange(open: boolean) {
     if (!open || !editor) return;
-    const click = lastClick.current ?? { side: 'modified' as const, line: null };
-    lastClick.current = null;
-    const ed = click.side === 'original' ? editor.getOriginalEditor() : editor.getModifiedEditor();
+    const at = click.take() ?? { side: 'modified' as const, line: null };
+    const ed = at.side === 'original' ? editor.original : editor.modified;
     const sel = ed.getSelection();
     const model = ed.getModel();
     setTarget({
-      side: click.side,
-      lines: targetLines(ed, click.line),
+      side: at.side,
+      lines: targetLines(ed, at.line),
       selectedText: sel && model && !sel.isEmpty() ? model.getValueInRange(sel) : '',
     });
   }

@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { editor as monacoEditor } from 'monaco-editor';
+import { useMemo } from 'react';
 import { Bot, CircleCheck, MessageSquare, type LucideIcon } from 'lucide-react';
 import { ScrollRail, type RailTick } from '@renderer/ui';
 import type { RichTooltip } from '@renderer/ui';
+import type { BoundEditor } from '../binding/EditorController';
+import type { RailExtension } from '../binding/extensions/rail';
+import { useSignal } from '../binding/signal';
 import {
   railChanges,
   railMarks,
   type RailChange,
-  type RailLineChange,
   type RailMark,
   type RailMarkKind,
   type RailMarkSource,
@@ -46,11 +47,6 @@ function changeLabel(c: RailChange): string {
   return `${c.kind === 'add' ? 'Added' : 'Changed'} ${lines}`;
 }
 
-interface Layout {
-  height: number;
-  contentHeight: number;
-}
-
 /**
  * Where the open file's changes, PR threads, comment drafts and notes are, on
  * a rail in the modified editor's scrollbar column, under its slider (D80):
@@ -60,54 +56,25 @@ interface Layout {
  * and stacking are `EditorViewport`'s and `index.css`'s.
  */
 export function ReviewRail({
-  diffEditor,
-  modifiedEditor,
-  monaco,
+  editor,
+  rail,
   marks: sources,
 }: {
-  /** The diff whose changes the rail draws; side by side and inline alike. */
-  diffEditor: monacoEditor.IStandaloneDiffEditor | null;
-  modifiedEditor: monacoEditor.ICodeEditor | null;
-  monaco: typeof import('monaco-editor') | null;
+  /** The pane's widget: its modified side places the bars. */
+  editor: BoundEditor | null;
+  /** The widget's box, content height and changes (side by side and inline alike). */
+  rail: RailExtension;
   /** What to mark: the file's threads on its lines, its line drafts and
    *  notes at their live lines. */
   marks: readonly RailMarkSource[];
 }) {
-  const [layout, setLayout] = useState<Layout | null>(null);
-
-  // The rail follows the editor's box and its content's height (wrapping,
-  // view zones, folded regions all move lines).
-  useEffect(() => {
-    if (!modifiedEditor) return;
-    const read = () => {
-      const info = modifiedEditor.getLayoutInfo();
-      setLayout({
-        height: info.height,
-        contentHeight: modifiedEditor.getScrollHeight(),
-      });
-    };
-    read();
-    const subs = [
-      modifiedEditor.onDidLayoutChange(read),
-      modifiedEditor.onDidContentSizeChange(read),
-      modifiedEditor.onDidChangeModel(read),
-    ];
-    return () => subs.forEach((s) => s.dispose());
-  }, [modifiedEditor]);
-
-  // The diff's changes, recomputed by Monaco on every edit and model swap.
-  const [lineChanges, setLineChanges] = useState<readonly RailLineChange[]>([]);
-  useEffect(() => {
-    if (!diffEditor) return;
-    const read = () => setLineChanges(diffEditor.getLineChanges() ?? []);
-    read();
-    const sub = diffEditor.onDidUpdateDiff(read);
-    return () => sub.dispose();
-  }, [diffEditor]);
+  const layout = useSignal(rail.geometry);
+  const modifiedEditor = editor?.modified ?? null;
+  const monaco = editor?.monaco ?? null;
 
   const spans = useMemo(() => {
     if (!modifiedEditor || !monaco || !layout) return [];
-    return railChanges(lineChanges, {
+    return railChanges(layout.lineChanges, {
       topFor: (line) => modifiedEditor.getTopForLineNumber(line),
       lineHeight: modifiedEditor.getOption(monaco.editor.EditorOption.lineHeight),
       contentHeight: layout.contentHeight,
@@ -125,7 +92,7 @@ export function ReviewRail({
         modifiedEditor.focus();
       },
     }));
-  }, [modifiedEditor, monaco, layout, lineChanges]);
+  }, [modifiedEditor, monaco, layout]);
 
   const marks = useMemo(() => {
     if (!modifiedEditor || !monaco || !layout) return [];

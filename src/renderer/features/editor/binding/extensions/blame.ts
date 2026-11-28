@@ -1,22 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { editor as monacoEditor } from 'monaco-editor';
 import type { BlameLine } from '@shared/types';
-import type { EditorView } from '../types';
-import { refForView } from './refForView';
-import { blameLabel, contiguousBlock, type BlameLabel } from './formatBlame';
 import { MOTION_MS } from '@renderer/lib';
-
-interface Args {
-  cwd: string;
-  filePath: string;
-  view: EditorView;
-  modifiedEditor: monacoEditor.ICodeEditor | null;
-  monaco: typeof import('monaco-editor') | null;
-  /** Master on/off (header toggle). When false, nothing is fetched or drawn. */
-  enabled: boolean;
-  /** True only for a loaded, non-binary, non-large file — otherwise no blame. */
-  canBlame: boolean;
-}
+import { blameResource, type BlameKey } from '../../blame/blameResource';
+import { blameLabel, contiguousBlock, type BlameLabel } from '../../blame/formatBlame';
+import { refForView } from '../../blame/refForView';
+import type { EditorView } from '../../types';
+import type { BoundEditor, EditorExtension } from '../EditorController';
+import { createSignal, type Signal } from '../signal';
 
 /** Rest-on-a-line delay before blame first appears (ms). */
 const HOVER_DELAY_MS = 350;
@@ -27,7 +16,7 @@ const BLOCK_FADE_MS = MOTION_MS.calm;
 const LEAVE_GRACE_MS = 160;
 
 /** A pixel band on the right overview-ruler strip marking the hovered commit's
- *  extent, plus a compact label. Positioned by EditorPane (top-relative). */
+ *  extent, plus a compact label. Positioned by `BlameCard` (top-relative). */
 export interface BlameRulerMark {
   top: number;
   height: number;
@@ -37,88 +26,76 @@ export interface BlameRulerMark {
   lineEnd: number;
 }
 
-/**
- * Inline git blame for the modified editor. Fetches per-line authorship for the
- * current (cwd, filePath, view); then, on hover (after a short rest delay),
- * highlights the contiguous run of lines belonging to the hovered line's commit
- * in the editor body, and surfaces that run as a band + a compact info card on
- * the right overview-ruler strip — returned as `rulerMark`/`rulerVisible`/
- * `rulerHost` for EditorPane to position and render. The card is interactive
- * (its × disables blame); `holdLabel`/`releaseLabel` keep it shown while the
- * pointer is on it. Everything fades in/out. Blame is fetched once per view;
- * hovering only re-applies decorations — no IPC.
- */
-export function useGitBlame({
-  cwd,
-  filePath,
-  view,
-  modifiedEditor,
-  monaco,
-  enabled,
-  canBlame,
-}: Args): {
-  rulerMark: BlameRulerMark | null;
-  rulerVisible: boolean;
+/** What blame shows now, for `BlameCard` to draw. */
+export interface BlameShown {
+  /** The last geometry and label: kept while hidden, so the band and card
+   *  fade out in place. */
+  mark: BlameRulerMark | null;
+  visible: boolean;
   /** True only when the card moves directly between two commits (visible→visible)
    *  — drives the eased top/height slide. False on a fresh appear so the card
    *  doesn't glide in from the previous commit's position. */
-  rulerSlide: boolean;
-  rulerHost: HTMLElement | null;
-  /** Keep blame shown while the pointer is over the label (cancels the hide). */
-  holdLabel: () => void;
-  /** Release the label — schedule the grace-period hide. */
-  releaseLabel: () => void;
-} {
-  const [lines, setLines] = useState<BlameLine[]>([]);
-  // `rulerMark` keeps the last geometry/label so the band + label can fade/slide
-  // OUT in place; `rulerVisible` drives the in/out transition.
-  const [rulerMark, setRulerMark] = useState<BlameRulerMark | null>(null);
-  const [rulerVisible, setRulerVisible] = useState(false);
-  const [rulerSlide, setRulerSlide] = useState(false);
-  // A div inserted as the first child of Monaco's `.diffOverview` so the band
-  // paints BEHIND the ruler's diff add/delete marks; null until located.
-  const [rulerHost, setRulerHost] = useState<HTMLElement | null>(null);
-  // Stable handles for the label's mouseenter/leave — delegate to the current
-  // render effect's hide scheduling (which lives in the effect closure).
-  const holdRef = useRef<() => void>(() => {});
-  const releaseRef = useRef<() => void>(() => {});
-  const holdLabel = useCallback(() => holdRef.current(), []);
-  const releaseLabel = useCallback(() => releaseRef.current(), []);
+  slide: boolean;
+  /** A div inserted as the first child of Monaco's `.diffOverview` so the band
+   *  paints BEHIND the ruler's diff add/delete marks; null until located. */
+  host: HTMLElement | null;
+}
 
-  // Fetch blame for the current view. Keyed on the inputs that change the
-  // answer; cursor movement is deliberately not a dependency.
-  useEffect(() => {
-    if (!enabled || !canBlame || !filePath) {
-      setLines([]);
-      return;
-    }
-    let cancelled = false;
-    const ref = refForView(view);
-    void window.electronAPI
-      .editorBlame({ cwd, filePath, ref })
-      .then((resp) => {
-        if (cancelled) return;
-        setLines(resp.success && resp.data ? resp.data.lines : []);
-      })
-      .catch(() => {
-        if (!cancelled) setLines([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cwd, filePath, view, enabled, canBlame]);
+export interface BlameContext {
+  cwd: string;
+  filePath: string;
+  view: EditorView;
+  /** Blame is on (the header's toggle, in a git worktree). Off, nothing is
+   *  fetched or drawn. */
+  blame: boolean;
+  /** The file is loaded text, on screen. */
+  blameable: boolean;
+}
 
-  // Render: a block tint over the hovered commit's run, plus the ruler band +
-  // label carrying the blame text. Hidden — faded out — when the mouse leaves.
-  useEffect(() => {
-    if (!modifiedEditor || !monaco || !enabled || lines.length === 0) return;
+export interface BlameExtension extends EditorExtension<BlameContext> {
+  shown: Signal<BlameShown>;
+  /** Keep blame shown while the pointer is over the card (cancels the hide). */
+  hold(): void;
+  /** The pointer left the card: schedule the grace-period hide. */
+  release(): void;
+}
 
-    const lineHeight = modifiedEditor.getOption(monaco.editor.EditorOption.lineHeight);
-    const block = modifiedEditor.createDecorationsCollection();
+const HIDDEN: BlameShown = { mark: null, visible: false, slide: false, host: null };
+const NO_LINES: BlameLine[] = [];
+const noop = () => {};
+
+function keyOf({ cwd, filePath, view, blame, blameable }: BlameContext): BlameKey | null {
+  return blame && blameable && filePath ? { cwd, filePath, ref: refForView(view) } : null;
+}
+
+/**
+ * Inline git blame for the modified editor. Reads per-line authorship for the
+ * file and view on screen (`blameResource`); then, on hover (after a short
+ * rest delay), highlights the contiguous run of lines belonging to the hovered
+ * line's commit in the editor body, and surfaces that run as a band + a
+ * compact info card on the right overview-ruler strip (`shown`). The card is
+ * interactive (its × disables blame); `hold`/`release` keep it shown while the
+ * pointer is on it. Everything fades in/out. Hovering only re-applies
+ * decorations — no IPC.
+ */
+export function blameExtension(): BlameExtension {
+  const shown = createSignal<BlameShown>(HIDDEN);
+  const patch = (next: Partial<BlameShown>) => {
+    const now = shown.get();
+    const keys = Object.keys(next) as Array<keyof BlameShown>;
+    if (keys.some((k) => !Object.is(now[k], next[k]))) shown.set({ ...now, ...next });
+  };
+  let hold = noop;
+  let release = noop;
+
+  /** Follow the pointer over `lines`' file until the returned stop. */
+  function hover({ modified, monaco }: BoundEditor, lines: BlameLine[]): () => void {
+    const lineHeight = modified.getOption(monaco.editor.EditorOption.lineHeight);
+    const block = modified.createDecorationsCollection();
 
     // Insert a host behind the ruler's diff marks for the band to portal into.
-    // If the overview strip can't be found, EditorPane falls back to the area.
-    const overview = modifiedEditor
+    // If the overview strip can't be found, the card falls back to the area.
+    const overview = modified
       .getDomNode()
       ?.closest('.monaco-diff-editor')
       ?.querySelector('.diffOverview') as HTMLElement | null;
@@ -128,7 +105,7 @@ export function useGitBlame({
       host.className = 'monaco-blame-ruler-host';
       overview.insertBefore(host, overview.firstChild);
     }
-    setRulerHost(host);
+    patch({ host });
 
     // The commit run currently displayed (1-indexed, inclusive), or null when
     // hidden. Used to suppress re-renders while the mouse stays inside the run.
@@ -160,12 +137,12 @@ export function useGitBlame({
     // strip shows the whole file scaled into the editor's height, so this is
     // pure content→strip math (independent of scroll). Null until laid out.
     const buildMark = (run: { start: number; end: number }): BlameRulerMark | null => {
-      const viewportHeight = modifiedEditor.getLayoutInfo().height;
-      const scrollHeight = modifiedEditor.getScrollHeight();
+      const viewportHeight = modified.getLayoutInfo().height;
+      const scrollHeight = modified.getScrollHeight();
       if (!scrollHeight || !viewportHeight) return null;
       const scale = Math.min(1, viewportHeight / scrollHeight);
-      const top = modifiedEditor.getTopForLineNumber(run.start) * scale;
-      const bottom = (modifiedEditor.getTopForLineNumber(run.end) + lineHeight) * scale;
+      const top = modified.getTopForLineNumber(run.start) * scale;
+      const bottom = (modified.getTopForLineNumber(run.end) + lineHeight) * scale;
       const blame = lines[run.start - 1];
       if (!blame) return null;
       return {
@@ -182,7 +159,7 @@ export function useGitBlame({
       if (!shownRun) return;
       const run = shownRun;
       shownRun = null;
-      setRulerVisible(false); // band + label fade out, geometry retained
+      patch({ visible: false }); // band + label fade out, geometry retained
       // Fade the editor block out (out-animation), then drop the decoration.
       clearOutTimer();
       paintBlock(run, 'monaco-blame-block-out');
@@ -193,7 +170,7 @@ export function useGitBlame({
     };
 
     const show = (lineNumber: number) => {
-      const model = modifiedEditor.getModel();
+      const model = modified.getModel();
       const blame = model ? lines[lineNumber - 1] : undefined;
       const run = blame ? contiguousBlock(lines, lineNumber) : null;
       if (!model || !blame || !run) {
@@ -207,11 +184,7 @@ export function useGitBlame({
       shownRun = run;
       paintBlock(run, 'monaco-blame-block');
       const mark = buildMark(run);
-      if (mark) {
-        setRulerSlide(moving);
-        setRulerMark(mark);
-        setRulerVisible(true);
-      }
+      if (mark) patch({ slide: moving, mark, visible: true });
     };
 
     // Hover-to-line with a rest delay. Moving *within* the shown commit run is a
@@ -219,11 +192,8 @@ export function useGitBlame({
     // Pointing at a different line/run (re)starts the delay; the current blame,
     // if any, stays put until the new one is ready.
     const onLine = (lineNumber: number) => {
-      if (shownRun && lineNumber >= shownRun.start && lineNumber <= shownRun.end) {
-        clearTimer();
-        return;
-      }
       clearTimer();
+      if (shownRun && lineNumber >= shownRun.start && lineNumber <= shownRun.end) return;
       timer = setTimeout(() => {
         timer = null;
         show(lineNumber);
@@ -254,51 +224,94 @@ export function useGitBlame({
     // Pointer entered the label → pin the current commit: cancel the pending
     // hide AND any pending show (armed while crossing other lines en route), so
     // the block + band + card stay frozen to be clicked.
-    holdRef.current = () => {
+    hold = () => {
       overLabel = true;
       clearTimer();
       cancelHide();
     };
     // Pointer left the label → resume the normal grace-period hide.
-    releaseRef.current = () => {
+    release = () => {
       overLabel = false;
       scheduleHide();
     };
 
-    const moveSub = modifiedEditor.onMouseMove((e) => {
-      const ln = e.target.position?.lineNumber;
-      if (ln) {
-        cancelHide();
-        onLine(ln);
-      } else {
-        scheduleHide();
-      }
-    });
-    const leaveSub = modifiedEditor.onMouseLeave(() => scheduleHide());
     // Re-sync the ruler band when the strip's geometry changes (resize, wrap
     // toggle, content height) — not on scroll, which doesn't move the band.
     const resync = () => {
       if (!shownRun) return;
       const mark = buildMark(shownRun);
-      if (mark) setRulerMark(mark);
+      if (mark) patch({ mark });
     };
-    const layoutSub = modifiedEditor.onDidLayoutChange(resync);
-    const sizeSub = modifiedEditor.onDidContentSizeChange(resync);
+    const subs = [
+      modified.onMouseMove((e) => {
+        const ln = e.target.position?.lineNumber;
+        if (ln) {
+          cancelHide();
+          onLine(ln);
+        } else {
+          scheduleHide();
+        }
+      }),
+      modified.onMouseLeave(() => scheduleHide()),
+      modified.onDidLayoutChange(resync),
+      modified.onDidContentSizeChange(resync),
+    ];
 
     return () => {
       clearTimer();
       clearOutTimer();
       cancelHide();
-      moveSub.dispose();
-      leaveSub.dispose();
-      layoutSub.dispose();
-      sizeSub.dispose();
+      for (const sub of subs) sub.dispose();
       block.clear();
       host?.remove();
-      setRulerHost(null);
-      setRulerVisible(false);
+      hold = noop;
+      release = noop;
+      patch({ host: null, visible: false });
     };
-  }, [modifiedEditor, monaco, lines, enabled]);
+  }
 
-  return { rulerMark, rulerVisible, rulerSlide, rulerHost, holdLabel, releaseLabel };
+  return {
+    shown,
+    hold: () => hold(),
+    release: () => release(),
+    attach(editor, first) {
+      let id: string | null = null;
+      let unsubscribe = noop;
+      let lines = NO_LINES;
+      let stop: (() => void) | null = null;
+
+      const draw = (next: BlameLine[]) => {
+        if (next === lines) return;
+        lines = next;
+        stop?.();
+        stop = lines.length > 0 ? hover(editor, lines) : null;
+      };
+
+      const follow = (ctx: BlameContext) => {
+        const key = keyOf(ctx);
+        const nextId = key ? blameResource.id(key) : null;
+        if (nextId === id) return;
+        id = nextId;
+        unsubscribe();
+        unsubscribe = noop;
+        if (!key) {
+          draw(NO_LINES);
+          return;
+        }
+        const read = () => draw(blameResource.get(key).data ?? NO_LINES);
+        unsubscribe = blameResource.subscribe(key, read);
+        read();
+      };
+
+      follow(first);
+      return {
+        update: follow,
+        dispose() {
+          unsubscribe();
+          stop?.();
+          stop = null;
+        },
+      };
+    },
+  };
 }
