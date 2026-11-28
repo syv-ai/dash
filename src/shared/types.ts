@@ -668,26 +668,6 @@ export interface GitUpstream {
   branch: string;
 }
 
-export interface DiffResult {
-  filePath: string;
-  hunks: DiffHunk[];
-  isBinary: boolean;
-  additions: number;
-  deletions: number;
-}
-
-export interface DiffHunk {
-  header: string;
-  lines: DiffLine[];
-}
-
-export interface DiffLine {
-  type: 'add' | 'delete' | 'context';
-  content: string;
-  oldLineNumber: number | null;
-  newLineNumber: number | null;
-}
-
 // ── Commit Graph Types ──────────────────────────────────────
 
 export interface CommitRef {
