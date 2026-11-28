@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { toast } from '@renderer/ui';
 import type {
   ActivityInfo,
   AutoUpdateStatus,
@@ -13,15 +12,16 @@ import type {
   SupervisorSession,
   Task,
   UsageLimitHit,
-} from '../../shared/types';
-import { playNotificationSound, playPeonSound } from '../sounds';
-import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from '../lib/pace';
-import { mergeRateLimits, withLimitHit } from '../../shared/rateLimits';
-import { replaceEqualDeep } from '../lib/replaceEqualDeep';
-import type { InitScope, StoreModule } from '../platform';
+} from '@shared/types';
+import { playNotificationSound, playPeonSound } from '@renderer/sounds';
+import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from '@renderer/lib/pace';
+import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
+import { replaceEqualDeep } from '@renderer/lib/replaceEqualDeep';
+import type { InitScope, StoreModule } from '@renderer/platform';
 import { emptyTracker, observeActivity } from './activityTransitions';
-import { useProjects } from './projectsStore';
-import { useSettings } from './settingsStore';
+import { useProjects } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
+import { toast } from '@renderer/platform';
 
 interface TokenStatsRollup {
   totalTokens: number;

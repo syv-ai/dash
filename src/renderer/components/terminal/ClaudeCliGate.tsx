@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { ClaudeCliInfo } from '../../../shared/types';
-import { useRuntime } from '../../stores/runtimeStore';
+import { useRuntime } from '@renderer/state/runtime';
 import { Button } from '@renderer/ui';
 
 /**

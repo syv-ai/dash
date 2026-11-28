@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { toast } from '@renderer/ui';
 import type {
   PrReactionContent,
   PrReview,
@@ -11,6 +10,7 @@ import { usePrReviews, type ReplyPoster } from '../../../stores/prReviewStore';
 import { buildReviewPrompt } from '../../../utils/agentPrompt';
 import { typeIntoTask } from '../../../utils/typeIntoTask';
 import { mentionCandidates } from '../comments/mentions';
+import { toast } from '@renderer/platform';
 
 /** What a thread card works with, wherever it is drawn (under its line in
  *  the editor, or in the Threads tab): the PR, who owns drafts, and the

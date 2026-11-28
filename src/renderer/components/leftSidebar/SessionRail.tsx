@@ -1,6 +1,6 @@
 import { usageColor } from '../../lib/usageColor';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useSettings } from '../../stores/settingsStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import { levelCells } from '../rightInspector/UsageSection';
 import { ProgressRing } from '@renderer/ui';
 import { RailItem } from '@renderer/ui';

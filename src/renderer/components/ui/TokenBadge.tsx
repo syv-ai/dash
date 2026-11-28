@@ -1,6 +1,6 @@
 import React from 'react';
-import { formatTokens, formatTokensPrecise, formatCost } from '../../utils/format';
-import { useSettings } from '../../stores/settingsStore';
+import { formatTokens, formatTokensPrecise, formatCost } from '@renderer/lib';
+import { useSettings } from '@renderer/state/settings';
 import { Tooltip } from '@renderer/ui';
 import { Badge } from '@renderer/ui';
 import { cn } from '../../lib/cn';

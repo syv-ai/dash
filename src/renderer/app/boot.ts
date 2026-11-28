@@ -11,9 +11,9 @@
 import { editorModule } from '../components/diffEditor/module';
 import { reviewModule } from '../components/review/module';
 import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
-import { projectsModule } from '../stores/projectsStore';
-import { runtimeModule } from '../stores/runtimeStore';
-import { settingsModule } from '../stores/settingsStore';
+import { projectsModule } from '@renderer/state/projects';
+import { runtimeModule } from '@renderer/state/runtime';
+import { settingsModule } from '@renderer/state/settings';
 
 /** The app's boot order. A module's `after` must all sit above it. */
 export const BOOT_ORDER: readonly StoreModule[] = [

@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { shallow } from 'zustand/vanilla/shallow';
-import { makeElectronApiMock, installWindow, resetWindow } from './helpers/electronApiMock';
-import type { Project, Task } from '../../../shared/types';
-import type { DeleteProjectOptions } from '../../../shared/taskOptions';
-import type { CreateTaskOptions } from '../../../shared/types';
+import {
+  makeElectronApiMock,
+  installWindow,
+  resetWindow,
+} from '@renderer/stores/__tests__/helpers/electronApiMock';
+import type { Project, Task } from '@shared/types';
+import type { DeleteProjectOptions } from '@shared/taskOptions';
+import type { CreateTaskOptions } from '@shared/types';
 
-vi.mock('../../terminal/SessionRegistry', () => ({
+vi.mock('@renderer/terminal/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),
@@ -13,10 +17,10 @@ vi.mock('../../terminal/SessionRegistry', () => ({
     restartAgent: vi.fn(() => Promise.resolve()),
   },
 }));
-vi.mock('@renderer/ui/toast', () => ({
+vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
-vi.mock('../../sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
+vi.mock('@renderer/sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
 
 const proj = (id: string, over: Partial<Project> = {}): Project =>
   ({
@@ -199,7 +203,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks disposes the sessions of a task that disappeared and deselects it', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('../../terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
     useProjects.getState().setActiveTask('t1');
     // Deleted elsewhere (the control API): main only says the list changed.
@@ -216,7 +220,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks disposes the sessions of a newly archived task, keeping its snapshot', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('../../terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
     useProjects.setState({
       tasksByProject: {
         p1: [task('t1', 'p1'), task('t2', 'p1'), task('old', 'p1', { archivedAt: '1' })],
@@ -242,7 +246,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks closes the editor of a task archived or deleted in the background', async () => {
     const useProjects = await freshStore();
-    const { useEditors } = await import('../editorsStore');
+    const { useEditors } = await import('@renderer/stores/editorsStore');
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1'), task('t3', 'p1')] },
     });
@@ -258,7 +262,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('keeps an editor whose folder a live task still uses', async () => {
     const useProjects = await freshStore();
-    const { useEditors } = await import('../editorsStore');
+    const { useEditors } = await import('@renderer/stores/editorsStore');
     const shared = { path: '/p/p1', useWorktree: false };
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1', shared), task('t2', 'p1', shared)] },
@@ -274,7 +278,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks drops a response a newer load overtook, so a new task is not read as deleted', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('../../terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
     let releaseStale!: () => void;
     api.getTasks
       .mockImplementationOnce(
@@ -369,7 +373,7 @@ describe('projectsStore archive/restore/close/update', () => {
     const useProjects = await freshStore();
     api.ptyStopSession.mockResolvedValueOnce({ success: false, error: 'claude stop failed' });
     await useProjects.getState().closeTask('t1');
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     expect(toast.error).toHaveBeenCalledWith('claude stop failed');
   });
 
@@ -425,7 +429,7 @@ describe('projectsStore delete', () => {
       deleteLocalBranch: false,
       deleteRemoteBranch: false,
     });
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     expect(toast.error).toHaveBeenCalledWith('busy');
     expect(useProjects.getState().activeTaskId).toBe('t1');
   });
@@ -538,7 +542,7 @@ describe('projectsStore project archive', () => {
       deleteLocalBranches: false,
       deleteRemoteBranches: false,
     });
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     expect(toast.error).toHaveBeenCalledWith('nope');
     expect(useProjects.getState().activeProjectId).toBe('p1');
   });
@@ -621,7 +625,7 @@ describe('projectsStore createTask', () => {
       permissionMode: 'default',
     } as CreateTaskOptions);
     expect(ok).toBe(false);
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     expect(toast.error).toHaveBeenCalledWith('nope');
     expect(useProjects.getState().isCreatingTask).toBe(false);
   });
@@ -660,7 +664,7 @@ describe('projectsStore setDashAccess', () => {
     api.setTaskDashAccess.mockResolvedValue({ success: false, error: 'nope' });
     const result = await useProjects.getState().setDashAccess(task('t1', 'p1'), true);
     expect(result).toBeNull();
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     expect(toast.error).toHaveBeenCalledWith('nope');
   });
 });
@@ -698,7 +702,7 @@ describe('projectsStore setFavorite', () => {
     api.setTaskFavorite.mockResolvedValue({ success: false, error: 'nope' });
     await useProjects.getState().setFavorite(task('t1', 'p1', { favorite: true }), false);
     expect(favorite(useProjects)).toEqual([['t1', true]]);
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     expect(toast.error).toHaveBeenCalledWith('nope');
   });
 });
@@ -714,7 +718,7 @@ describe('projectsStore → terminals (P6.8 characterisation)', () => {
   afterEach(() => resetWindow());
 
   async function registry() {
-    const { sessionRegistry } = await import('../../terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
     vi.mocked(sessionRegistry.dispose).mockClear();
     vi.mocked(sessionRegistry.disposeByPrefix).mockClear();
     return () => ({

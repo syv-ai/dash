@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from '@renderer/ui';
 import type { DiffComment, FileChange, PrRef } from '../../../shared/types';
 import { needsAttention } from '../../../shared/diffComments';
 import { parsePrScope } from '../../../shared/prScope';
 import { useGit } from '../../stores/gitStore';
-import { selectProjectHasGit, selectTaskByPath, useProjects } from '../../stores/projectsStore';
+import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
 import { useCommentsStore } from '../../stores/commentsStore';
 import { prKey, usePrReviews } from '../../stores/prReviewStore';
 import { selectLayout, useEditorTabs } from '../../stores/editorTabsStore';
@@ -24,6 +23,7 @@ import {
 import { isDirty, workingUri } from './models';
 import { absolutePath, isOutsideWorktree } from './editor/fileRef';
 import { commentBadge, type FileBadges } from '../fileTree/model';
+import { toast } from '@renderer/platform';
 
 const NO_COMMENTS: Record<string, DiffComment[]> = {};
 

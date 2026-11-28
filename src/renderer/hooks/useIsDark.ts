@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useSettings } from '../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { SYSTEM_DARK_QUERY, resolveIsDark } from '../lib/theme';
 
 function subscribe(onChange: () => void): () => void {

@@ -9,9 +9,9 @@ import {
   stringSet,
   strOrUndefined,
 } from './settingsCodecs';
-import { clampKeptReady } from '../terminal/keptTerminals';
-import { TERMINAL_THEME_IDS } from '../terminal/terminalThemes';
-import type { NotificationSound } from '../sounds';
+import { clampKeptReady } from '@renderer/terminal/keptTerminals';
+import { TERMINAL_THEME_IDS } from '@renderer/terminal/terminalThemes';
+import type { NotificationSound } from '@renderer/sounds';
 import {
   PERMISSION_MODES,
   TASK_MODELS,
@@ -21,9 +21,9 @@ import {
 } from '@shared/types';
 import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
 import { clampMemoryWarningGb } from '@shared/systemHealth';
-import { AUTO_SLEEP_CHOICES, type AutoSleepAfter } from '../lib/autoSleep';
-import { parseKeybindings, type KeyBindingMap } from '../keybindings';
-import { THEME_CHOICES, type ThemeChoice } from '../lib/theme';
+import { AUTO_SLEEP_CHOICES, type AutoSleepAfter } from '@renderer/lib/autoSleep';
+import { parseKeybindings, type KeyBindingMap } from '@renderer/keybindings';
+import { THEME_CHOICES, type ThemeChoice } from '@renderer/lib/theme';
 
 /** The slice of settings managed by settingsStore. Grows as fields migrate. */
 export interface SettingsState {

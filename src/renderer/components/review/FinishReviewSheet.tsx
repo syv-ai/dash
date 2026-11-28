@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Bot, Check, Copy, Loader2 } from 'lucide-react';
-import { toast } from '@renderer/ui';
 import type { DiffComment, PrReview, PrVerdict, PrWriteError } from '../../../shared/types';
 import { prScope } from '../../../shared/prScope';
 import { usePrReviews } from '../../stores/prReviewStore';
@@ -34,6 +33,7 @@ import {
 import { diffTotals, plural, providerName } from './labels';
 import { checksRollup, checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
+import { toast } from '@renderer/platform';
 
 interface Props {
   review: PrReview;

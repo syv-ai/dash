@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseKeybindings, matchesBinding, DEFAULT_KEYBINDINGS } from '../keybindings';
+import { parseKeybindings, DEFAULT_KEYBINDINGS } from '../keybindings';
+import { matchesBinding } from '@renderer/lib';
 
 describe('parseKeybindings', () => {
   it('returns the defaults when raw is null', () => {

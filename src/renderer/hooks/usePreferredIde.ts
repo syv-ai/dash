@@ -1,5 +1,5 @@
-import { useSettings } from '../stores/settingsStore';
-import { useProjects } from '../stores/projectsStore';
+import { useSettings } from '@renderer/state/settings';
+import { useProjects } from '@renderer/state/projects';
 import { resolveIdeId } from '../components/ui/IdeIcon';
 
 /**

@@ -1,20 +1,24 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { makeElectronApiMock, installWindow, resetWindow } from './helpers/electronApiMock';
-import type { Project, Task } from '../../../shared/types';
+import {
+  makeElectronApiMock,
+  installWindow,
+  resetWindow,
+} from '@renderer/stores/__tests__/helpers/electronApiMock';
+import type { Project, Task } from '@shared/types';
 
 // uiStore imports projectsStore, which statically imports these renderer-only modules
 // that won't load under the node test env — stub them just like projectsStore.test.ts.
-vi.mock('../../terminal/SessionRegistry', () => ({
+vi.mock('@renderer/terminal/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),
     restartAllForTask: vi.fn(),
   },
 }));
-vi.mock('@renderer/ui/toast', () => ({
+vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
-vi.mock('../../sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
+vi.mock('@renderer/sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
 
 const proj = (id: string, over: Partial<Project> = {}): Project =>
   ({
@@ -42,7 +46,7 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 async function freshStores() {
   vi.resetModules();
   const { useUi } = await import('../uiStore');
-  const { useProjects } = await import('../projectsStore');
+  const { useProjects } = await import('@renderer/state/projects/projectsStore');
   return { useUi, useProjects };
 }
 

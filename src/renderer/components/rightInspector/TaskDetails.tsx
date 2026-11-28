@@ -3,9 +3,9 @@ import type { ContextUsage, EditorCommitListItem, GitStatus, Task } from '../../
 import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '../../../shared/urls';
 import { age } from '../../../shared/time';
 import { useGit } from '../../stores/gitStore';
-import { useRuntime } from '../../stores/runtimeStore';
-import { selectProjectHasGit, selectTaskById, useProjects } from '../../stores/projectsStore';
-import { useSettings } from '../../stores/settingsStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { selectProjectHasGit, selectTaskById, useProjects } from '@renderer/state/projects';
+import { useSettings } from '@renderer/state/settings';
 import { Badge } from '@renderer/ui';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui';
 import { Tooltip } from '@renderer/ui';
@@ -15,7 +15,7 @@ import { TextLink } from '@renderer/ui';
 import { SyncStatus, type SyncLinks } from '../changes/SyncStatus';
 import { CommitHash, CommitHoverCard } from '../commits/CommitHoverCard';
 import { useCommitLinks } from '../commits/useCommitLinks';
-import { useSectionOpen } from '@renderer/lib';
+import { useSectionOpen } from '@renderer/state/ui';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
 
 interface TaskDetailsProps {

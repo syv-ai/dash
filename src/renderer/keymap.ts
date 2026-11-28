@@ -1,4 +1,5 @@
-import { matchesBinding, type KeyBindingMap } from './keybindings';
+import { type KeyBindingMap } from './keybindings';
+import { matchesBinding } from '@renderer/lib';
 
 /*
  * App's global keyboard handling, lifted out of its effects unchanged so it

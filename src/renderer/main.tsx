@@ -3,7 +3,8 @@ import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import { boot, GALLERY_ORDER, startedModules } from './app/boot';
-import { bus, installElectronApiStub, reportError, storage } from './platform';
+import { bus, installElectronApiStub, reportError, setToastPolicy, storage } from './platform';
+import { toastPolicyFrom, useSettings } from './state/settings';
 import { openFileLink } from './lib/openFileLink';
 import { setFileLinkOpener } from './terminal/fileLinkOpener';
 import { ErrorBoundary } from '@renderer/ui';
@@ -24,6 +25,8 @@ if (import.meta.env.DEV) {
 // The gallery runs in a plain browser with no preload bridge: it gets the stub
 // first, and its own short order.
 if (gallery) installElectronApiStub();
+// Muted toasts never show, not even one raised during boot.
+setToastPolicy(() => toastPolicyFrom(useSettings.getState()));
 const stop = boot(gallery ? GALLERY_ORDER : undefined);
 // A boot module is never hot-swapped (this file accepts no hot update, so a
 // change to one reloads the page); this only guards against a second boot if

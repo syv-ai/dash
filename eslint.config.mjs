@@ -112,6 +112,9 @@ export default tseslint.config(
           'src/renderer/hooks/**/*.ts': 'CAMEL_CASE',
           'src/renderer/stores/**/*.{ts,tsx}': 'CAMEL_CASE',
           'src/renderer/utils/**/*.ts': 'CAMEL_CASE',
+          'src/renderer/state/**/*.ts': 'CAMEL_CASE',
+          'src/renderer/lib/**/*.ts': 'CAMEL_CASE',
+          'src/renderer/platform/**/*.ts': 'CAMEL_CASE',
         },
         // Treat `format.test.ts` / `*.d.ts` as `format` / name — ignore the
         // middle extension when checking the base name's case.
@@ -175,14 +178,15 @@ export default tseslint.config(
       'bridge/method-value': ['error', ...BRIDGE_METHOD_VALUE_RULES],
     },
   },
-  // One way to raise a toast: ui/toast (on sonner, headless).
+  // One way to raise a toast: platform/toast's queue, drawn by ui/Toaster (on
+  // sonner, headless), the one file that imports sonner.
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/renderer/ui/toast.ts', 'src/renderer/ui/Toaster.tsx'],
+    ignores: ['src/renderer/ui/Toaster.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: 'sonner', message: 'Use ui/toast.' }] },
+        { paths: [{ name: 'sonner', message: 'Raise toasts with toast from @renderer/platform.' }] },
       ],
     },
   },

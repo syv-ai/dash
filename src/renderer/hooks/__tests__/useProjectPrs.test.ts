@@ -39,7 +39,7 @@ vi.mock('../../stores/projectPrsStore', () => ({
   prDetailsOf: (projectId: string, number: number) => (st: { details: Record<string, unknown> }) =>
     st.details[`${projectId}:${number}`] ?? null,
 }));
-vi.mock('../../stores/projectsStore', () => ({
+vi.mock('@renderer/state/projects/projectsStore', () => ({
   useProjects: s.useProjects,
   selectProjectHasGit: (
     st: { projects: Array<{ id: string; isGitRepo: boolean }> },

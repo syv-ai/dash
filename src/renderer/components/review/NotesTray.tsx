@@ -11,7 +11,7 @@ import { IconButton } from '@renderer/ui';
 import { ListRow } from '@renderer/ui';
 import { groupByPath, lineLabel, trayNotes } from './outline';
 import { rowAction, rowKeys } from './rowAction';
-import { useSectionOpen } from '@renderer/lib';
+import { useSectionOpen } from '@renderer/state/ui';
 
 /**
  * The task's notes to the agent from every view, by file: To send, each sent

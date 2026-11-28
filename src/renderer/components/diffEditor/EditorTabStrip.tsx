@@ -9,11 +9,11 @@ import {
   ContextMenuItems,
   ContextMenuTrigger,
 } from '@renderer/ui';
-import { useSettings } from '../../stores/settingsStore';
-import { formatBinding } from '../../keybindings';
+import { useSettings } from '@renderer/state/settings';
 import { dirtyVersion, isDirty, subscribeDirty, workingUri } from './models';
 import { absolutePath } from './editor/fileRef';
 import { tabsInScope } from './tabs/editorLayout';
+import { formatBinding } from '@renderer/lib';
 
 interface Props {
   cwd: string;

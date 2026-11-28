@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { toast } from '@renderer/ui';
 import { useWizardToasts } from '../ports/useWizardToasts';
 import { useMergedPrToast } from './useMergedPrToast';
 import { useReleaseNotesToast } from './useReleaseNotesToast';
 import { useReviewCommentsToast } from './useReviewCommentsToast';
+import { toast } from '@renderer/platform';
 
 /** The features that raise toasts on their own (store subscriptions, the
  *  ports wizard) and the bridge for toasts main raises. Renders nothing. */

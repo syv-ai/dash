@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Hourglass } from 'lucide-react';
 import type { ClaudeUpdateMode, ClaudeUpdateState } from '../../../shared/types';
-import { useProjects } from '../../stores/projectsStore';
-import { useRuntime } from '../../stores/runtimeStore';
+import { useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
 import { Button } from '@renderer/ui';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
 import { Segmented } from '@renderer/ui';

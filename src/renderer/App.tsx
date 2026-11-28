@@ -50,7 +50,6 @@ import { OrchestratorAccessPrompt } from './components/settings/OrchestratorAcce
 import { AdoSetupModal } from './components/vcs/ado/AdoSetupModal';
 import { Toaster } from '@renderer/ui';
 import { ToastSources } from './components/notifications/ToastSources';
-import { toast } from '@renderer/ui';
 import { getBillionToastContent } from './utils/billionToast';
 import { useThresholdAlerts } from './hooks/useThresholdAlerts';
 import { useSystemHealth } from './hooks/useSystemHealth';
@@ -79,15 +78,15 @@ import { sessionRegistry } from './terminal/SessionRegistry';
 import { useKeptTerminals } from './terminal/useKeptTerminals';
 import { resolveTheme } from './terminal/terminalThemes';
 import { resolveTerminalFontValue } from './terminal/terminalFonts';
-import { useSettings } from './stores/settingsStore';
-import { useUi } from './stores/uiStore';
+import { useSettings } from '@renderer/state/settings';
+import { useUi } from '@renderer/state/ui';
 import { useGit } from './stores/gitStore';
 import { useEditors } from './stores/editorsStore';
 import { mayCloseEditor } from './components/diffEditor/closeGuard';
 import { ConfirmHost } from '@renderer/ui';
 import { changeSessionSetting } from './components/task/changeSessionSetting';
 import { ClaudeUpdateHost } from './components/claudeUpdate/ClaudeUpdateHost';
-import { liveSessionIds, useRuntime } from './stores/runtimeStore';
+import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useAppBootstrap } from './hooks/useAppBootstrap';
 import { ErrorBoundary } from '@renderer/ui';
 import { useShallow } from 'zustand/react/shallow';
@@ -97,8 +96,9 @@ import {
   selectActiveTask,
   selectTaskById,
   selectActiveProjectTasks,
-} from './stores/projectsStore';
+} from '@renderer/state/projects';
 import { usePrReviews } from './stores/prReviewStore';
+import { toast } from '@renderer/platform';
 
 /** Chrome around the pinned TUI canvas (panel padding + drawer gutter) added
  *  to the measured canvas px so the panel hugs it without clipping. */

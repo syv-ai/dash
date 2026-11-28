@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { ActivityInfo, ActivityState } from '../../../shared/types';
+import type { ActivityInfo, ActivityState } from '@shared/types';
 import { MIN_BUSY_DURATION_MS, emptyTracker, observeActivity } from '../activityTransitions';
 
 const update = (m: Record<string, ActivityState>): Record<string, ActivityInfo> =>

@@ -15,7 +15,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui';
 import { IdeIcon } from '../ui/IdeIcon';
 import { usePreferredIde } from '../../hooks/usePreferredIde';
 import { copyTaskMessageAddress } from '../../utils/copyMessageAddress';
-import { useProjects, selectProjectHasGit, selectTaskById } from '../../stores/projectsStore';
+import { useProjects, selectProjectHasGit, selectTaskById } from '@renderer/state/projects';
 import { sessionRegistry } from '../../terminal/SessionRegistry';
 import { copyText, revealLabel } from '../diffEditor/fileActions';
 import { showTaskMemory } from '../memory/showMemory';

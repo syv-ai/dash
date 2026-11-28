@@ -11,7 +11,7 @@ import { MainRepoBadge } from '../ui/MainRepoBadge';
 import { FavoriteStar } from '@renderer/ui';
 import { PrBadge } from '../ui/PrBadge';
 import type { DragHandlers } from '@renderer/ui';
-import { useRuntime } from '../../stores/runtimeStore';
+import { useRuntime } from '@renderer/state/runtime';
 import { useGit } from '../../stores/gitStore';
 import { STATE_LABELS, failureReason, isAtRest } from './taskStates';
 import { ContextLevel } from './ContextLevel';

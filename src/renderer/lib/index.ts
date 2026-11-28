@@ -1,8 +1,18 @@
 // lib's public surface (D15): named re-exports only. A module outside lib
 // imports from here (`@renderer/lib`), never from a file. Filled as callers
-// move to it.
+// move to it. Pure code only: no React, no store, no IPC.
 
 export { cn } from './cn';
 export { EASE, MOTION_MS } from './motion';
-export { useSectionOpen } from './useSectionOpen';
 export { tildePath } from './displayPath';
+export {
+  TTR_MEANING,
+  formatCost,
+  formatResetAt,
+  formatResetTime,
+  formatTokens,
+  formatTokensPrecise,
+  formatTtr,
+} from './format';
+export { bindingFromEvent, formatBinding, getBindingKeys, matchesBinding } from './keys';
+export type { KeyBinding } from './keys';

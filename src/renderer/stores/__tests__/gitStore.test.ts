@@ -11,7 +11,7 @@ vi.mock('../../terminal/SessionRegistry', () => ({
     restartAllForTask: vi.fn(),
   },
 }));
-vi.mock('@renderer/ui/toast', () => ({
+vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 vi.mock('../../sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
@@ -51,7 +51,7 @@ const status = (over: Partial<GitStatus> = {}): GitStatus => ({
 async function freshStores() {
   vi.resetModules();
   const git = await import('../gitStore');
-  const projects = await import('../projectsStore');
+  const projects = await import('@renderer/state/projects/projectsStore');
   return { useGit: git.useGit, useProjects: projects.useProjects };
 }
 

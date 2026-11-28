@@ -40,9 +40,9 @@ const s = await vi.hoisted(async () => {
   };
 });
 
-vi.mock('../../stores/projectsStore', () => ({ useProjects: s.useProjects }));
-vi.mock('../../stores/runtimeStore', () => ({ useRuntime: s.useRuntime }));
-vi.mock('../../stores/settingsStore', () => ({ useSettings: s.useSettings }));
+vi.mock('@renderer/state/projects/projectsStore', () => ({ useProjects: s.useProjects }));
+vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
+vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
 
 const { useAutoSleep } = await import('../useAutoSleep');
 const { useProjects, useRuntime, useSettings } = s;

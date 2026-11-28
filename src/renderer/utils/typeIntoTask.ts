@@ -1,6 +1,6 @@
-import { toast } from '@renderer/ui';
-import { selectTaskById, useProjects } from '../stores/projectsStore';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { sessionRegistry } from '../terminal/SessionRegistry';
+import { toast } from '@renderer/platform';
 
 const SESSION_WAIT_MS = 15_000;
 // After connecting, the pane fits and redraws; let that settle before typing.

@@ -7,7 +7,7 @@ import { EmptyState } from '@renderer/ui';
 import { Button } from '@renderer/ui';
 import { quietAtRest } from '@renderer/ui';
 import { openInIde } from '../../lib/openInIde';
-import { useSettings } from '../../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import {
   LAUNCHED_AT,
   taskGroups,

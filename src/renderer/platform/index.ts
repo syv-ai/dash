@@ -19,3 +19,16 @@ export { useNow, useResource, useWatch } from './react';
 export { platformModule, runInit } from './module';
 export type { InitScope, StoreModule, Teardown } from './module';
 export { reportError } from '../lib/telemetry';
+export { confirm, confirmQueue } from './confirm';
+export type { ConfirmOptions, PendingConfirm } from './confirm';
+export { attachToastHost, setToastPolicy, toast } from './toast';
+export type {
+  OfferOptions,
+  ShownToast,
+  ToastAction,
+  ToastCommand,
+  ToastHost,
+  ToastOptions,
+  ToastPolicy,
+  ToastResult,
+} from './toast';

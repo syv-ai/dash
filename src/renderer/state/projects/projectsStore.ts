@@ -1,8 +1,6 @@
 import { create } from 'zustand';
-import { toast } from '@renderer/ui';
-import { confirm } from '@renderer/ui';
-import { protectedArchiveConfirm } from '../lib/protectedTask';
-import { sessionRegistry } from '../terminal/SessionRegistry';
+import { protectedArchiveConfirm } from '@renderer/lib/protectedTask';
+import { sessionRegistry } from '@renderer/terminal/SessionRegistry';
 import type {
   Project,
   Task,
@@ -11,14 +9,15 @@ import type {
   TaskLaunchOptions,
   RendererSleepReason,
   CreateTaskOptions,
-} from '../../shared/types';
-import type { DeleteProjectOptions } from '../../shared/taskOptions';
-import { playPeonSound } from '../sounds';
-import { useSettings } from './settingsStore';
-import { useEditors } from './editorsStore';
-import { notifyContextInjected } from './taskToasts';
-import { track } from '../lib/telemetry';
-import type { StoreModule } from '../platform';
+} from '@shared/types';
+import type { DeleteProjectOptions } from '@shared/taskOptions';
+import { playPeonSound } from '@renderer/sounds';
+import { useSettings } from '@renderer/state/settings';
+import { useEditors } from '@renderer/stores/editorsStore';
+import { notifyContextInjected } from '@renderer/stores/taskToasts';
+import { track } from '@renderer/lib/telemetry';
+import type { StoreModule } from '@renderer/platform';
+import { toast, confirm } from '@renderer/platform';
 
 export interface ProjectsState {
   /** Projects in the project list. Archived ones live in `archivedProjects`

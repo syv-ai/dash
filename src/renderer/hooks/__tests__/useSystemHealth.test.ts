@@ -30,13 +30,13 @@ const s = await vi.hoisted(async () => {
   };
 });
 
-vi.mock('../../stores/settingsStore', () => ({ useSettings: s.useSettings }));
+vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
 vi.mock('../../stores/systemHealthStore', () => ({
   useSystemHealthStore: s.useSystemHealthStore,
   idleTasksNow: () => s.idle,
   sleepIdleTasks: s.sleepIdleTasks,
 }));
-vi.mock('@renderer/ui/toast', () => ({ toast: s.toast }));
+vi.mock('@renderer/platform/toast', () => ({ toast: s.toast }));
 vi.mock('../../lib/telemetry', () => ({ track: s.track }));
 
 const { useSystemHealth } = await import('../useSystemHealth');

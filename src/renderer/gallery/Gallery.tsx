@@ -74,7 +74,6 @@ import {
   SwitchField,
   PillTab,
   Textarea,
-  toast,
   Toaster,
   Tooltip,
 } from '@renderer/ui';
@@ -82,6 +81,7 @@ import { TokenBadge } from '../components/ui/TokenBadge';
 import { PrBadge } from '../components/ui/PrBadge';
 import { MainRepoBadge } from '../components/ui/MainRepoBadge';
 import { usageColor } from '../lib/usageColor';
+import { toast } from '@renderer/platform';
 
 type Theme = 'dark' | 'light';
 

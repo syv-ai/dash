@@ -54,7 +54,7 @@ const s = await vi.hoisted(async () => {
   };
 });
 
-vi.mock('../../stores/projectsStore', () => {
+vi.mock('@renderer/state/projects/projectsStore', () => {
   type S = ReturnType<typeof s.useProjects.getState>;
   const selectActiveProject = (st: S) => st.projects.find((p) => p.id === st.activeProjectId);
   const selectActiveTask = (st: S) =>
@@ -66,7 +66,7 @@ vi.mock('../../stores/projectsStore', () => {
   return { useProjects: s.useProjects, selectActiveProject, selectActiveTask, selectProjectHasGit };
 });
 vi.mock('../../stores/gitStore', () => ({ useGit: s.useGit }));
-vi.mock('../../stores/runtimeStore', () => ({ useRuntime: s.useRuntime }));
+vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 
 const { useAppBootstrap } = await import('../useAppBootstrap');
 

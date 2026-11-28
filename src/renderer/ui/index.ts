@@ -19,7 +19,7 @@ export {
   CommandItem,
   CommandList,
 } from './Command';
-export { confirm, ConfirmHost, type ConfirmOptions } from './ConfirmHost';
+export { ConfirmHost } from './ConfirmHost';
 export { ConfirmModal } from './ConfirmModal';
 export {
   ContextMenu,
@@ -124,7 +124,6 @@ export { useSlideIn } from './tabMotion';
 export { Textarea } from './Textarea';
 export { TextLink } from './TextLink';
 export { TimelineChart, type TimelinePoint } from './TimelineChart';
-export { toast } from './toast';
 export { Toaster } from './Toaster';
 export { type RichTooltip, Tooltip } from './Tooltip';
 export {

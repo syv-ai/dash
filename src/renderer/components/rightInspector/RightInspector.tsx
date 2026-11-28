@@ -75,16 +75,16 @@ import { firstOpenThread } from '../review/outline';
 import { useUnpushedCommits } from './useUnpushedCommits';
 import type { SyncLinks } from '../changes/SyncStatus';
 import { useGit } from '../../stores/gitStore';
-import { selectProjectHasGit, useProjects } from '../../stores/projectsStore';
+import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { DiffFileTarget } from '../../stores/editorsStore';
-import { useSettings } from '../../stores/settingsStore';
-import { useUi } from '../../stores/uiStore';
+import { useSettings } from '@renderer/state/settings';
+import { useUi } from '@renderer/state/ui';
 import { useEditorTabs } from '../../stores/editorTabsStore';
 import { useShowOnScreen } from '../diffEditor/showFile';
 import { useCommentsStore } from '../../stores/commentsStore';
-import { matchesBinding, type KeyBinding } from '../../keybindings';
 import type { ContextUsage, RateLimits, Task } from '../../../shared/types';
 import type { LimitPaces } from '../../lib/pace';
+import { matchesBinding, type KeyBinding } from '@renderer/lib';
 
 const EditorGroups = lazy(() =>
   import('../diffEditor/EditorGroups').then((m) => ({ default: m.EditorGroups })),

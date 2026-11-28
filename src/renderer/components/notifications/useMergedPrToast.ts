@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { GitMerge } from 'lucide-react';
-import { toast } from '@renderer/ui';
 import { useGit } from '../../stores/gitStore';
-import { useProjects } from '../../stores/projectsStore';
+import { useProjects } from '@renderer/state/projects';
 import { newlyMergedPrs, type SeenPrStates } from '../../utils/mergedPrNotices';
+import { toast } from '@renderer/platform';
 
 const SEEN_KEY = 'prStatesSeen';
 

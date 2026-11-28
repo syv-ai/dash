@@ -6,7 +6,7 @@ import {
   isDirty,
   release,
 } from '../components/diffEditor/models';
-import { selectActiveTask, useProjects } from '../stores/projectsStore';
+import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditorTabs } from '../stores/editorTabsStore';
 
 /*

@@ -1,7 +1,7 @@
-import { toast } from '@renderer/ui';
-import { selectTaskById, useProjects } from '../stores/projectsStore';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { typeIntoTask } from './typeIntoTask';
 import type { PullRequestInfo } from '../../shared/types';
+import { toast } from '@renderer/platform';
 
 /**
  * "Fix CI": main writes the PR's failed checks to a file in the task's

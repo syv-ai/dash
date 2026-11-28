@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { EXPAND_EASE_MS, panelEaseMs } from '@renderer/ui';
 import type { SidebarMotion } from '../components/rightInspector/RightInspector';
 import { whenFramesSettle } from './framesSettled';
-import { useUi } from '../stores/uiStore';
+import { useUi } from '@renderer/state/ui';
 import { heldAcrossRail, type Held, type PanelExtent } from './railCrossing';
 
 /** The most a planned motion's ease waits for its held layout's long frames. */

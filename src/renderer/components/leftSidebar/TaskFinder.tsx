@@ -8,7 +8,7 @@ import {
   CommandList,
 } from '@renderer/ui';
 import { StatusDot } from '@renderer/ui';
-import { useProjects } from '../../stores/projectsStore';
+import { useProjects } from '@renderer/state/projects';
 import { useTaskStateList } from './useTaskStateList';
 import { STATE_LABELS, STATE_ORDER } from './taskStates';
 

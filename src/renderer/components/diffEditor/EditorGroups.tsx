@@ -16,8 +16,7 @@ import { stepTab, useWheelTabSwitch, type ScrollProbe } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 import { selectLayout, useEditorTabs, type TextRange } from '../../stores/editorTabsStore';
 import { useEditors } from '../../stores/editorsStore';
-import { useSettings } from '../../stores/settingsStore';
-import { matchesBinding } from '../../keybindings';
+import { useSettings } from '@renderer/state/settings';
 import { EditorPane } from './EditorPane';
 import { EditorTabStrip } from './EditorTabStrip';
 import type { EditorWorkspace } from './useEditorWorkspace';
@@ -34,12 +33,13 @@ import {
 import { park, retainedOnUnmount, unpark } from './retention';
 import { TreeToggle } from './TreeToggle';
 import { addCloseGuard } from './closeGuard';
-import { confirm } from '@renderer/ui';
 import { absolutePath, isOutsideWorktree } from './editor/fileRef';
 import type { EditorView } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
 import { useReviewNavigation } from './prReview/useReviewNavigation';
 import { installLsp } from '../../lsp';
+import { confirm } from '@renderer/platform';
+import { matchesBinding } from '@renderer/lib';
 
 interface Props {
   ws: EditorWorkspace;

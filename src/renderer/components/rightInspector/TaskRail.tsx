@@ -1,8 +1,7 @@
 import { FileDiff, GitPullRequestArrow, Info, Terminal } from 'lucide-react';
 import type { ContextUsage, GitStatus, RateLimits } from '../../../shared/types';
 import { useMinuteClock } from '../../hooks/useMinuteClock';
-import { getBindingKeys } from '../../keybindings';
-import { useSettings } from '../../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { SyncArrowsStacked, syncSentence } from '../changes/SyncStatus';
 import { plural } from '../review/labels';
 import { CountBadge } from '@renderer/ui';
@@ -10,6 +9,7 @@ import { IconButton } from '@renderer/ui';
 import { Rail, RailItem } from '@renderer/ui';
 import { LevelReading, levelCells } from './UsageSection';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
+import { getBindingKeys } from '@renderer/lib';
 
 /** The PRs from and into the branch, as the rail counts them, and the
  *  branch's own PR with its unresolved threads (0: no badge). */

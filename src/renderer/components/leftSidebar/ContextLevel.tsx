@@ -2,7 +2,7 @@ import type { ContextUsage } from '../../../shared/types';
 import { Tooltip } from '@renderer/ui';
 import { LevelText } from '@renderer/ui';
 import { LevelReading, levelCells } from '../rightInspector/UsageSection';
-import { useSettings } from '../../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 
 /** The widest everyday reading: with `tabular-nums` every two-digit percent
  *  is this wide, so a column sized by it never moves as the figure changes. */

@@ -4,9 +4,9 @@ import {
   selectActiveProject,
   selectActiveTask,
   selectProjectHasGit,
-} from '../stores/projectsStore';
+} from '@renderer/state/projects';
 import { useGit } from '../stores/gitStore';
-import { useRuntime } from '../stores/runtimeStore';
+import { useRuntime } from '@renderer/state/runtime';
 
 /**
  * Wires the store-level live subscriptions + reactive bootstrap effects that used

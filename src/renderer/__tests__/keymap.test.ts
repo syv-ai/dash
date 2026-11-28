@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_KEYBINDINGS, type KeyBinding } from '../keybindings';
+import { DEFAULT_KEYBINDINGS } from '../keybindings';
 import {
   bindCycleCommit,
   handleGlobalKey,
@@ -7,6 +7,7 @@ import {
   type GlobalKeyContext,
   type GlobalKeyEvent,
 } from '../keymap';
+import { type KeyBinding } from '@renderer/lib';
 
 type Actions = {
   [K in keyof GlobalKeyContext as GlobalKeyContext[K] extends (...a: never[]) => unknown

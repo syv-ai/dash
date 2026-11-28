@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PrDetails, RelevantPr } from '@shared/types';
 import { groupProjectPrs, type ProjectPrGroups } from '@shared/projectPrs';
-import { selectProjectHasGit, useProjects } from '../stores/projectsStore';
+import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { prDetailsOf, useProjectPrs, type ProjectPrListing } from '../stores/projectPrsStore';
 
 /**

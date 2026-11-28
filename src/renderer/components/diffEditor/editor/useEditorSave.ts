@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { diskStamp, isDirty, markSaved, type DiskStamp } from '../models';
-import { confirm } from '@renderer/ui';
+import { confirm } from '@renderer/platform';
 
 export interface StaleInfo {
   currentMtimeMs: number;

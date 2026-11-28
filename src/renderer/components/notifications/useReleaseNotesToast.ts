@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { Sparkles } from 'lucide-react';
-import { toast } from '@renderer/ui';
-import { useSettings } from '../../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { normalizeVersion, releaseUrl, shouldShowReleaseNotes } from '../../utils/releaseNotes';
+import { toast } from '@renderer/platform';
 
 /**
  * On the first launch after an update, surface a once-per-version toast linking

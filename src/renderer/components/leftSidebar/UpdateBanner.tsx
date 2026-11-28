@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Download, RefreshCw, AlertTriangle, X } from 'lucide-react';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useUi } from '../../stores/uiStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { useUi } from '@renderer/state/ui';
 import { Button } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { Meter } from '@renderer/ui';

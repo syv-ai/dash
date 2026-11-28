@@ -1,5 +1,5 @@
 import type { LinkedItem } from '../../shared/types';
-import { toast } from '@renderer/ui';
+import { toast } from '@renderer/platform';
 
 /** Toast shown after a task is created with linked issues/work-items whose
  *  context will be injected by the SessionStart hook. The ids are plain text:

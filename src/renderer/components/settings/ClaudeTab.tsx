@@ -3,7 +3,7 @@ import { AlertCircle, Check, Copy } from 'lucide-react';
 import type { ClaudeCliInfo } from '../../../shared/types';
 import { shellQuote } from '../../../shared/shellQuote';
 import { useControlInfo } from '../../hooks/useControlInfo';
-import { useSettings } from '../../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { DEFAULT_EFFORTS, EFFORT_LABELS, type DefaultEffort } from '../../../shared/effort';
 import { EffortOption, effortDescription } from '../task/EffortPicker';
 import { ModelPicker } from '../task/ModelPicker';

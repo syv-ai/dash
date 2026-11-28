@@ -1,6 +1,6 @@
 import type { ContextUsage, RateLimitInfo, RateLimits } from '../../../shared/types';
 import { resetClock } from '../../../shared/rateLimits';
-import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '../../utils/format';
+import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
 import {
   LOOK_BACK_MS,
   paceOutlook,
@@ -18,7 +18,7 @@ import {
 } from '../../lib/pace';
 import { quietUsageColor, usageColor } from '../../lib/usageColor';
 import { useMinuteClock } from '../../hooks/useMinuteClock';
-import { useSettings } from '../../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { LEVEL_FIGURE, LevelText, type LevelSize } from '@renderer/ui';
 import { ProgressRing } from '@renderer/ui';
 import { Skeleton } from '@renderer/ui';

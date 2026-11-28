@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { toast } from '@renderer/ui';
-import { selectTaskById, useProjects } from '../../stores/projectsStore';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { WizardScreen, type Send } from './PortsWizardToasts';
+import { toast } from '@renderer/platform';
 
 /**
  * Drives the ports wizard toasts. Main pushes a screen at a time via

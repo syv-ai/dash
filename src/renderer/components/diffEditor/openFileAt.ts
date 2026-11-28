@@ -1,4 +1,4 @@
-import { selectActiveTask, useProjects } from '../../stores/projectsStore';
+import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditors } from '../../stores/editorsStore';
 import { useEditorTabs, type TextRange } from '../../stores/editorTabsStore';
 

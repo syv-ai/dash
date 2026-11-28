@@ -1,4 +1,4 @@
-import type { ConfirmOptions } from '@renderer/ui';
+import { type ConfirmOptions } from '@renderer/platform';
 
 /** What a protected task is, said the same way wherever a person meets it. */
 export const PROTECTED_HINT =

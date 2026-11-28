@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { toast } from '@renderer/ui';
 import { AdoConnectionForm } from '../vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '../../../shared/urls';
 import type { Project } from '../../../shared/types';
@@ -18,6 +17,7 @@ import {
   type LocalValues,
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
+import { toast } from '@renderer/platform';
 
 interface ProjectSettingsModalProps {
   project: Project;

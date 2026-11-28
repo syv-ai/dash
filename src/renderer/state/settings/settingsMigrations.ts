@@ -1,4 +1,4 @@
-import type { StorageLike } from '../platform';
+import type { StorageLike } from '@renderer/platform';
 import { SETTINGS_REGISTRY } from './settingsKeys';
 
 /** The stored settings' schema: how many of SCHEMA_STEPS have run on them. */

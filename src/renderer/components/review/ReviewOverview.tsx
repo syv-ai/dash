@@ -29,7 +29,7 @@ import {
 } from './labels';
 import { ChecksRollupIcon } from './ChecksRollupIcon';
 import { checksRollup, checksSummary } from './outline';
-import { useSectionOpen } from '@renderer/lib';
+import { useSectionOpen } from '@renderer/state/ui';
 import { cn } from '../../lib/cn';
 import type { PrCardReview } from './prList';
 import { Branch } from './ReviewHeader';

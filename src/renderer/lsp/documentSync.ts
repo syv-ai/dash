@@ -1,6 +1,6 @@
 import type { editor as monacoEditor, IDisposable } from 'monaco-editor';
 import { onWorkingModel } from '../components/diffEditor/models';
-import { useProjects } from '../stores/projectsStore';
+import { useProjects } from '@renderer/state/projects';
 import { worktreeFor } from './protocol';
 
 /*

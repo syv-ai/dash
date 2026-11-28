@@ -1,7 +1,7 @@
-import { selectTaskById, useProjects } from '../../stores/projectsStore';
-import { useUi } from '../../stores/uiStore';
-import { toast } from '@renderer/ui';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
+import { useUi } from '@renderer/state/ui';
 import { memoryTaskOf } from './memoryView';
+import { toast } from '@renderer/platform';
 
 /**
  * Show a task's memory: select the task and have its sidebar open on Agent's

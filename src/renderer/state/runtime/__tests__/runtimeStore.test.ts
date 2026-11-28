@@ -1,21 +1,25 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { makeElectronApiMock, installWindow, resetWindow } from './helpers/electronApiMock';
-import { runInit } from '../../platform';
-import type { Project, Task } from '../../../shared/types';
+import {
+  makeElectronApiMock,
+  installWindow,
+  resetWindow,
+} from '@renderer/stores/__tests__/helpers/electronApiMock';
+import { runInit } from '@renderer/platform';
+import type { Project, Task } from '@shared/types';
 
-vi.mock('../../terminal/SessionRegistry', () => ({
+vi.mock('@renderer/terminal/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),
     restartAllForTask: vi.fn(),
   },
 }));
-vi.mock('@renderer/ui/toast', () => ({
+vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 const playNotificationSound = vi.fn();
 const playPeonSound = vi.fn();
-vi.mock('../../sounds', () => ({
+vi.mock('@renderer/sounds', () => ({
   playNotificationSound: (...a: unknown[]) => playNotificationSound(...a),
   playPeonSound: (...a: unknown[]) => playPeonSound(...a),
 }));
@@ -45,8 +49,8 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 async function freshStores() {
   vi.resetModules();
   const rt = await import('../runtimeStore');
-  const projects = await import('../projectsStore');
-  const settings = await import('../settingsStore');
+  const projects = await import('@renderer/state/projects/projectsStore');
+  const settings = await import('@renderer/state/settings/settingsStore');
   return {
     useRuntime: rt.useRuntime,
     useProjects: projects.useProjects,
@@ -408,7 +412,7 @@ describe('runtimeStore.init — auto-update', () => {
   });
 
   it('surfaces a failed check instead of swallowing it', async () => {
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     api.autoUpdateCheck = vi.fn(() => Promise.resolve({ success: false, error: 'offline' }));
 
     const { useRuntime } = await freshStores();
@@ -418,7 +422,7 @@ describe('runtimeStore.init — auto-update', () => {
   });
 
   it('surfaces a failed install instead of swallowing it', async () => {
-    const { toast } = await import('@renderer/ui/toast');
+    const { toast } = await import('@renderer/platform/toast');
     api.autoUpdateQuitAndInstall = vi.fn(() =>
       Promise.resolve({ success: false, error: 'not ready' }),
     );

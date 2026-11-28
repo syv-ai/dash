@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { MemoryStick } from 'lucide-react';
 import type { MemoryAlert } from '@shared/systemHealth';
-import { toast } from '@renderer/ui/toast';
 import { memoryWarningCopy } from '../lib/memoryWarning';
 import { track } from '../lib/telemetry';
-import { useSettings } from '../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { idleTasksNow, sleepIdleTasks, useSystemHealthStore } from '../stores/systemHealthStore';
+import { toast } from '@renderer/platform';
 
 const TOAST_KEY = 'memory-warning';
 

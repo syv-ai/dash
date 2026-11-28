@@ -1,4 +1,4 @@
-import { toast } from '@renderer/ui';
+import { toast } from '@renderer/platform';
 
 /**
  * Copy where another Claude Code session's SendMessage reaches this task:

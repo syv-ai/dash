@@ -10,7 +10,7 @@ import type { Task } from '../../../../shared/types';
 vi.mock('../../../terminal/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
 }));
-vi.mock('@renderer/ui/toast', () => ({
+vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 vi.mock('../../../sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
@@ -20,7 +20,7 @@ const range = { startLineNumber: 4, startColumn: 2, endLineNumber: 4, endColumn:
 
 async function load() {
   vi.resetModules();
-  const { useProjects } = await import('../../../stores/projectsStore');
+  const { useProjects } = await import('@renderer/state/projects/projectsStore');
   const { useEditors } = await import('../../../stores/editorsStore');
   const { useEditorTabs } = await import('../../../stores/editorTabsStore');
   const { openFileAt } = await import('../openFileAt');

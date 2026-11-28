@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { PrReview } from '../../../shared/types';
 import { usePrReviews } from '../../stores/prReviewStore';
-import { useUi } from '../../stores/uiStore';
+import { useUi } from '@renderer/state/ui';
 import { AllFilesSwitch } from '../fileTree/AllFilesSwitch';
 import { RepoTree, type ViewedColumn } from '../fileTree/RepoTree';
 import type { OpenOptions } from '../diffEditor/tabs/editorLayout';

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
-import { useProjects } from '../../stores/projectsStore';
+import { useProjects } from '@renderer/state/projects';
 import { Button } from '@renderer/ui';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
 import { SettingRow } from '@renderer/ui';

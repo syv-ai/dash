@@ -4,7 +4,7 @@ import { flagNoteText, validateExtraArgs } from '../../../shared/extraArgs';
 import { EFFORT_LABELS } from '../../../shared/effort';
 import { liveModelDiffers } from '../task/sessionSettingChange';
 import { tildePath } from '../../lib/displayPath';
-import { formatCost, formatTokensPrecise } from '../../utils/format';
+import { formatCost, formatTokensPrecise } from '@renderer/lib';
 
 /** One key/value line in the Details tab. */
 export interface DetailRow {

@@ -5,7 +5,7 @@ import {
   fanOutStorage as fanOut,
   runInit,
   type StorageLike,
-} from '../../platform';
+} from '@renderer/platform';
 import { SETTINGS_REGISTRY, type SettingsState } from '../settingsKeys';
 
 const NAME = 'settings';

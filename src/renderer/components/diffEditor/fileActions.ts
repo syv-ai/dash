@@ -1,4 +1,4 @@
-import { toast } from '@renderer/ui';
+import { toast } from '@renderer/platform';
 
 /** Put `text` on the clipboard and say so (`what`: "relative path"). */
 export function copyText(text: string, what: string): void {

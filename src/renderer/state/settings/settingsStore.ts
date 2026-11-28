@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settingsKeys';
-import { fanOutStorage, storage, type StoreModule } from '../platform';
+import { fanOutStorage, storage, type StoreModule } from '@renderer/platform';
 import { runSettingsMigrations } from './settingsMigrations';
 
 /** One plain value-setter per settings field: setTheme(v), setShowTaskTokens(v), … */

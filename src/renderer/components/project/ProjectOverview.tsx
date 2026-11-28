@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useRuntime } from '../../stores/runtimeStore';
+import { useRuntime } from '@renderer/state/runtime';
 import { useGit } from '../../stores/gitStore';
 import {
   GitBranch,
@@ -15,7 +15,7 @@ import type { Project, Task } from '../../../shared/types';
 import type { TaskFromPr } from '../task/TaskModal';
 import { useProjectPrList } from '../../hooks/useProjectPrs';
 import { usePrReviews } from '../../stores/prReviewStore';
-import { selectProjectHasGit, useProjects } from '../../stores/projectsStore';
+import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';
 import { LinkedItemLinks } from '../taskHeader/LinkedItemLinks';

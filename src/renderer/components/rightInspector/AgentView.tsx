@@ -13,8 +13,8 @@ import {
 import { MEMORY_INDEX_FILE } from '../../../shared/types';
 import type { MemoryEntry, Task } from '../../../shared/types';
 import type { TaskScratchpad } from '../../../shared/agent';
-import { useProjects } from '../../stores/projectsStore';
-import { useRuntime } from '../../stores/runtimeStore';
+import { useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
 import { typeIntoTask } from '../../utils/typeIntoTask';
 import { FilesTopRow } from '../fileTree/FilesTopRow';
 import { FileTree } from '../fileTree/FileTree';
@@ -33,8 +33,6 @@ import {
 import { age } from '../../../shared/time';
 import { instructionFiles, memoryGroups, scratchpadScope, type AgentPane } from './agentTab';
 import {
-  toast,
-  confirm,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItems,
@@ -56,7 +54,9 @@ import {
   ViewTabs,
   type ViewTabsOption,
 } from '@renderer/ui';
-import { useSectionOpen, tildePath } from '@renderer/lib';
+import { tildePath } from '@renderer/lib';
+import { useSectionOpen } from '@renderer/state/ui';
+import { toast, confirm } from '@renderer/platform';
 
 /**
  * The task sidebar's Agent tab (A1): what Claude Code keeps beside the code,

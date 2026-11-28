@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { Tooltip } from '@renderer/ui';
 import { Badge } from '@renderer/ui';
 import { useTaskBranch } from '../../stores/gitStore';
-import { selectProjectHasGit, useProjects } from '../../stores/projectsStore';
+import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { folderSharers } from '../../../shared/folderSharing';
 import { sharedFolderTooltip } from '../task/sharedFolder';
 import type { Task } from '../../../shared/types';

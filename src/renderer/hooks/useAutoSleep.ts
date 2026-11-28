@@ -6,9 +6,9 @@ import {
   restingTaskIds,
   trackRest,
 } from '../lib/autoSleep';
-import { useProjects } from '../stores/projectsStore';
-import { useRuntime } from '../stores/runtimeStore';
-import { useSettings } from '../stores/settingsStore';
+import { useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 
 /** Dev-only: a shorter duration, in ms, to test auto-sleep quickly. */
 const devOverride = import.meta.env.DEV

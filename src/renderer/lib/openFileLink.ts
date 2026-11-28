@@ -1,5 +1,5 @@
 import { openFileAt } from '../components/diffEditor/openFileAt';
-import { useSettings } from '../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { linkRange, resolveLinkPath } from '../terminal/fileLinkTarget';
 
 /**

@@ -16,8 +16,8 @@ const s = await vi.hoisted(async () => {
     ),
   };
 });
-vi.mock('../../stores/settingsStore', () => ({ useSettings: s.useSettings }));
-vi.mock('../../stores/projectsStore', () => ({ useProjects: s.useProjects }));
+vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
+vi.mock('@renderer/state/projects/projectsStore', () => ({ useProjects: s.useProjects }));
 
 const { usePreferredIde } = await import('../usePreferredIde');
 

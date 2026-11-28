@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import type { PrRef, Project, Task } from '../../shared/types';
-import type { DeleteProjectOptions } from '../../shared/taskOptions';
-import { parseAdoRemote } from '../../shared/urls';
-import { useProjects } from './projectsStore';
-import { track } from '../lib/telemetry';
+import type { PrRef, Project, Task } from '@shared/types';
+import type { DeleteProjectOptions } from '@shared/taskOptions';
+import { parseAdoRemote } from '@shared/urls';
+import { useProjects } from '@renderer/state/projects';
+import { track } from '@renderer/lib/telemetry';
 
 export interface AdoSetup {
   projectId: string;

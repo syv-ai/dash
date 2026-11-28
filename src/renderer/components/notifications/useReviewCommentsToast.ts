@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { MessageSquare } from 'lucide-react';
-import { toast } from '@renderer/ui';
 import { useGit } from '../../stores/gitStore';
-import { selectTaskById, useProjects } from '../../stores/projectsStore';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { usePrReviews } from '../../stores/prReviewStore';
 import { buildReviewPrompt } from '../../utils/agentPrompt';
 import { newReviewComments, type SeenReview } from '../../utils/prReviewNotices';
 import { typeIntoTask } from '../../utils/typeIntoTask';
+import { toast } from '@renderer/platform';
 
 const SEEN_KEY = 'prReviewCommentsSeen';
 /** At most one review lookup per task this often, however often its PRs are polled. */

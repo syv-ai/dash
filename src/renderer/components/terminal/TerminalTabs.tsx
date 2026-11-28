@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Terminal, ChevronDown, ChevronsRight, Plus, Check } from 'lucide-react';
 import { sessionRegistry } from '../../terminal/SessionRegistry';
 import { nextShellLabel } from '../../utils/shellTabLabel';
-import { selectTaskById, useProjects } from '../../stores/projectsStore';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { WIZARDS } from '../../../shared/wizards';
 import { type TuiFeatureId } from '../../../shared/tuiProtocol';
 import type { Tab } from '../../../shared/drawerTabs';

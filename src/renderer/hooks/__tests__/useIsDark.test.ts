@@ -11,7 +11,7 @@ const s = await vi.hoisted(async () => {
   const { harnessedStore } = await import('../../stores/__tests__/helpers/hookHarness');
   return { useSettings: harnessedStore(createStore(() => ({ theme: 'system' as string }))) };
 });
-vi.mock('../../stores/settingsStore', () => ({ useSettings: s.useSettings }));
+vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
 
 const { useIsDark } = await import('../useIsDark');
 

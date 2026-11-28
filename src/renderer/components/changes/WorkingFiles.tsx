@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
-import { toast } from '@renderer/ui';
 import { EmptyState } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from '@renderer/ui';
@@ -29,6 +28,7 @@ import type { CommitRun } from './useCommitRun';
 import type { CommitRunState } from './commitRunReducer';
 import type { FileChange, RepoListing } from '../../../shared/types';
 import { useGit } from '../../stores/gitStore';
+import { toast } from '@renderer/platform';
 
 /** The repo at the editor's view, for all files. */
 export interface RepoView {

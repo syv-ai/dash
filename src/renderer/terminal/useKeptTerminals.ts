@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { useRuntime } from '../stores/runtimeStore';
-import { useSettings } from '../stores/settingsStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import { sessionRegistry } from './SessionRegistry';
 
 /** Remote control is on: main drops that state with the attach client. */

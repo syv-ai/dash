@@ -1,4 +1,4 @@
-import { useUi } from '../stores/uiStore';
+import { useUi } from './uiStore';
 
 /** A drawer's open state, kept for the session under `id` (shared across
  *  tasks, so "Feedback" folded in one task stays folded in the next),

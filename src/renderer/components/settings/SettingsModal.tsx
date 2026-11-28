@@ -1,5 +1,4 @@
 import React, { useEffect, useId, useState } from 'react';
-import { toast } from '@renderer/ui';
 import {
   Activity,
   AlertCircle,
@@ -29,8 +28,8 @@ import { ago } from '@shared/time';
 import { updateHeadline } from '../../utils/updateStatus';
 import { AUTO_SLEEP_CHOICES, AUTO_SLEEP_LABELS } from '../../lib/autoSleep';
 import { useIsDark } from '../../hooks/useIsDark';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useSettings } from '../../stores/settingsStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import {
   MEMORY_WARNING_MAX_GB,
   MEMORY_WARNING_MIN_GB,
@@ -56,6 +55,7 @@ import { Textarea } from '@renderer/ui';
 import { ClaudeTab } from './ClaudeTab';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';
 import { UsageTab } from './UsageTab';
+import { toast } from '@renderer/platform';
 
 const RELEASES_URL = 'https://github.com/syv-ai/dash/releases';
 

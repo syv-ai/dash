@@ -3,10 +3,9 @@ import type { ReactNode } from 'react';
 import type { Project, Task } from '../../../shared/types';
 import { branchUrl } from '../../../shared/urls';
 import { useGit } from '../../stores/gitStore';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useSettings } from '../../stores/settingsStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import { usePreferredIde } from '../../hooks/usePreferredIde';
-import { formatBinding } from '../../keybindings';
 import { Badge } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { IdeIcon } from '../ui/IdeIcon';
@@ -27,6 +26,7 @@ import { useFittedDensity } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 import { LinkedItemLinks } from './LinkedItemLinks';
 import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './headerFit';
+import { formatBinding } from '@renderer/lib';
 
 interface TaskHeaderProps {
   task: Task;

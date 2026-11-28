@@ -24,7 +24,7 @@ import { Markdown } from '@renderer/ui';
 import { TextLink } from '@renderer/ui';
 import { Composer } from './DraftActions';
 import { threadGroups, draftPlace, threadRange, type ThreadItem } from './outline';
-import { useSectionOpen } from '@renderer/lib';
+import { useSectionOpen } from '@renderer/state/ui';
 
 type Navigate = (scope: string, path: string, commentId: string) => void;
 

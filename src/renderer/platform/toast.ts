@@ -1,17 +1,19 @@
 /**
- * The app's toasts. The only module that raises a sonner toast; every toast
- * is a `ToastView` on the Toaster's surface. Durations, dedupe and the focus
- * gate come from `toastPolicy`; no caller passes a duration.
+ * The app's toasts, as a queue (D19). Every toast is a `ToastView` on the
+ * Toaster's surface: `ui/Toaster` is the one host, and it draws what this
+ * queue hands it. Durations, dedupe and the focus gate come from
+ * `toastPolicy`; no caller passes a duration.
  *
  * Same kind and title (or the same `key`) → one toast, updated in place, its
  * countdown restarted: an IPC failing in a loop gives one toast, not a stack.
+ *
+ * Nothing here reads a store: which toasts are muted comes from the policy
+ * `setToastPolicy` installs at start-up. A toast raised before the host
+ * mounts waits for it.
  */
-import { createElement, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { toast as sonner } from 'sonner';
 import type { ToastKind, ToastPayload } from '@shared/toast';
-import { useSettings } from '@renderer/stores/settingsStore';
-import { ToastView, type ToastViewKind } from './Toaster';
 import {
   LASTING_TOAST_DURATION,
   STICKY_OFFER_DURATION,
@@ -20,6 +22,7 @@ import {
   createFocusGate,
   fromPayload,
   toastId,
+  type ToastVariant,
 } from './toastPolicy';
 
 export type ToastAction = { label: string; onClick: () => void };
@@ -39,7 +42,7 @@ export interface ToastOptions {
 export interface OfferOptions extends Omit<ToastOptions, 'lasting'> {
   action: ToastAction;
   icon?: LucideIcon;
-  /** `updates` is muted by the "update notifications" setting. */
+  /** `updates` is muted by the policy's `updateNotifications`. */
   topic?: 'updates';
   /** Stays until acted on or closed (`STICKY_OFFER_DURATION`), for an offer
    *  that holds something the person would otherwise lose. */
@@ -50,22 +53,62 @@ export interface OfferOptions extends Omit<ToastOptions, 'lasting'> {
 
 export type ToastResult = { kind: ToastKind; title: string; description?: string };
 
-interface Shown extends Omit<ToastOptions, 'key' | 'lasting'> {
+/** What the person has muted. */
+export interface ToastPolicy {
+  /** Offers on the `updates` topic show. */
+  updateNotifications: boolean;
+}
+
+/** One toast for the host to draw as a `ToastView`. */
+export interface ShownToast extends Omit<ToastOptions, 'key' | 'lasting'> {
   id: string;
-  kind: ToastViewKind;
+  kind: ToastVariant;
   title: string;
   duration: number;
   icon?: LucideIcon;
   onDismiss?: () => void;
 }
 
-function show({ id, kind, title, duration, onDismiss, ...view }: Shown): string {
-  sonner.custom(() => createElement(ToastView, { id, kind, title, ...view }), {
-    id,
-    duration,
-    onDismiss,
-  });
-  return id;
+/** What the host does with the queue: draw, draw its own content, or remove. */
+export type ToastCommand =
+  | { type: 'show'; toast: ShownToast }
+  | {
+      type: 'custom';
+      id: string;
+      render: (id: string | number) => ReactElement;
+      dismissible?: boolean;
+    }
+  | { type: 'dismiss'; id: string };
+
+export type ToastHost = (command: ToastCommand) => void;
+
+let policy: (() => ToastPolicy) | null = null;
+let host: ToastHost | null = null;
+const waiting: ToastCommand[] = [];
+
+/** Where the muted topics come from; until it is set, every toast shows. */
+export function setToastPolicy(next: (() => ToastPolicy) | null): void {
+  policy = next;
+}
+
+/** The host takes every command, the ones raised before it came first.
+ *  Returns its detach; commands queue again until the next host. */
+export function attachToastHost(next: ToastHost): () => void {
+  host = next;
+  for (const command of waiting.splice(0)) next(command);
+  return () => {
+    if (host === next) host = null;
+  };
+}
+
+function send(command: ToastCommand): void {
+  if (host) host(command);
+  else waiting.push(command);
+}
+
+function show(toast: ShownToast): string {
+  send({ type: 'show', toast });
+  return toast.id;
 }
 
 function simple(kind: ToastKind) {
@@ -115,7 +158,7 @@ export const toast = {
   /** News with one action: waits for focus, keeps its ✕, stays 20 s. */
   offer(title: string, o: OfferOptions): void {
     const { key, topic, sticky, ...view } = o;
-    if (topic === 'updates' && !useSettings.getState().updateNotificationsEnabled) return;
+    if (topic === 'updates' && policy && !policy().updateNotifications) return;
     const id = toastId('offer', title, key);
     const duration = sticky ? STICKY_OFFER_DURATION : TOAST_DURATION.offer;
     offerGate().run(() => show({ ...view, id, kind: 'offer', title, duration }));
@@ -134,7 +177,7 @@ export const toast = {
     const id = toastId('progress', m.loading);
     show({ id, kind: 'progress', title: m.loading, duration: TOAST_DURATION.progress });
     const settle = (r: ToastResult | null) => {
-      if (!r) sonner.dismiss(id);
+      if (!r) send({ type: 'dismiss', id });
       else show({ ...r, id, duration: TOAST_DURATION[r.kind] });
     };
     work.then(
@@ -150,11 +193,11 @@ export const toast = {
     render: (id: string | number) => ReactElement,
     o: { dismissible?: boolean } = {},
   ): void {
-    sonner.custom(render, { id: key, duration: Infinity, dismissible: o.dismissible });
+    send({ type: 'custom', id: key, render, dismissible: o.dismissible });
   },
 
   dismiss(key: string): void {
-    sonner.dismiss(key);
+    send({ type: 'dismiss', id: key });
   },
 
   /** A toast main raised (`toastRenderer`); a link becomes an "Open" action. */

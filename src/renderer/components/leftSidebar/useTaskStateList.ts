@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useProjects } from '../../stores/projectsStore';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useSettings } from '../../stores/settingsStore';
+import { useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import { listedActivity, orderTasksByState, type TaskStateList } from './taskStates';
 
 /** Every live task across projects in state order (see orderTasksByState). */

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { CircleArrowUp } from 'lucide-react';
-import { toast } from '@renderer/ui';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useUi } from '../../stores/uiStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { useUi } from '@renderer/state/ui';
 import { ClaudeUpdateDialog } from './ClaudeUpdateDialog';
+import { toast } from '@renderer/platform';
 
 /**
  * The Claude Code update flow's app-level half: a toast the first time

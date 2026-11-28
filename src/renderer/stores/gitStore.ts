@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { GitStatus, PullRequestInfo, Project, Task } from '../../shared/types';
 import { fetchPrsFor, prDetectionTargets, prTargetFor, type BranchPrs } from './prDetectionTargets';
-import { useProjects, selectActiveTask, selectProjectHasGit } from './projectsStore';
+import { useProjects, selectActiveTask, selectProjectHasGit } from '@renderer/state/projects';
 import { clock } from '../platform';
 import { replaceEqualDeep } from '../lib/replaceEqualDeep';
 

@@ -26,8 +26,8 @@ const s = await vi.hoisted(async () => {
   };
 });
 
-vi.mock('../../stores/settingsStore', () => ({ useSettings: s.useSettings }));
-vi.mock('../../stores/runtimeStore', () => ({ useRuntime: s.useRuntime }));
+vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
+vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 vi.mock('../SessionRegistry', () => ({ sessionRegistry: { setKeptReady: s.setKeptReady } }));
 
 const { useKeptTerminals } = await import('../useKeptTerminals');

@@ -1,6 +1,6 @@
 import type { RateLimitInfo, RateLimits } from '../../shared/types';
 import { span } from '../../shared/time';
-import { formatTtr } from '../utils/format';
+import { formatTtr } from '@renderer/lib';
 
 /*
  * Pace, in two parts (D247, D248). The barometer: how fast a usage limit is

@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@renderer/ui';
 import { Tooltip } from '@renderer/ui';
-import { getBindingKeys, type KeyBinding } from '../../keybindings';
 import { useGit } from '../../stores/gitStore';
-import { useSettings } from '../../stores/settingsStore';
+import { useSettings } from '@renderer/state/settings';
 import { CommitPopover } from './CommitPopover';
 import type { CommitRun } from './useCommitRun';
+import { getBindingKeys, type KeyBinding } from '@renderer/lib';
 
 /**
  * The working tree's commit actions, as Files' footer on its changes: Stage all

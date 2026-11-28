@@ -1,9 +1,10 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
 import { Toaster as Sonner, toast as sonner } from 'sonner';
 import type { ToastKind } from '@shared/toast';
 import { cn } from '@renderer/lib/cn';
+import { attachToastHost, type ToastCommand } from '@renderer/platform';
 import { Button } from './Button';
 import { useOnResize } from './hooks/useMeasure';
 import { IconButton } from './IconButton';
@@ -11,8 +12,12 @@ import { toastBody, toastSurface } from './styles';
 import { Tooltip } from './Tooltip';
 
 /** Sonner's toaster, headless: every toast is a `ToastView` (or the ports
- *  wizard) on `toastSurface`. Raise toasts through `ui/toast`, never sonner. */
+ *  wizard) on `toastSurface`. The host of `platform/toast`'s queue: raise
+ *  toasts through it, never sonner. */
 export function Toaster() {
+  // After sonner's own toaster (a child) subscribes, so the toasts raised
+  // before the host mounted land on it.
+  useEffect(() => attachToastHost(drawToast), []);
   return (
     // `contents`: a wrapper for the key handler only; sonner places itself.
     <div className="contents" onKeyDown={dismissFocusedToast}>
@@ -27,6 +32,22 @@ export function Toaster() {
       />
     </div>
   );
+}
+
+/** Draws one command from the toast queue with sonner. */
+function drawToast(command: ToastCommand): void {
+  if (command.type === 'dismiss') {
+    sonner.dismiss(command.id);
+  } else if (command.type === 'custom') {
+    sonner.custom(command.render, {
+      id: command.id,
+      duration: Infinity,
+      dismissible: command.dismissible,
+    });
+  } else {
+    const { duration, onDismiss, ...view } = command.toast;
+    sonner.custom(() => <ToastView {...view} />, { id: view.id, duration, onDismiss });
+  }
 }
 
 /** Esc dismisses the focused toast (⌥T, then Tab to it); sonner's own Esc

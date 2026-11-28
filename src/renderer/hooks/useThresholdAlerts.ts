@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { toast } from '@renderer/ui/toast';
 import type { UsageThresholds } from '../../shared/types';
-import { useRuntime, type RuntimeState } from '../stores/runtimeStore';
+import { useRuntime, type RuntimeState } from '@renderer/state/runtime';
+import { toast } from '@renderer/platform';
 
 /** Toast once when a session's context or the account's limits cross their
  *  threshold. Subscribes to the store outside render, so a status-line push

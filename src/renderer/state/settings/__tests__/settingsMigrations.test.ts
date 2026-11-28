@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createMemoryStorage } from '../../platform';
+import { createMemoryStorage } from '@renderer/platform';
 import { SCHEMA_KEY, runSettingsMigrations } from '../settingsMigrations';
 import { defaultSettings } from '../settingsKeys';
 

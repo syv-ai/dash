@@ -15,15 +15,15 @@ import {
 } from '../../lib/memoryWarning';
 import { idleTaskIds } from '../../lib/idleTasks';
 import { memoryColor } from '../../lib/usageColor';
-import { useProjects } from '../../stores/projectsStore';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useSettings } from '../../stores/settingsStore';
+import { useProjects } from '@renderer/state/projects';
+import { useRuntime } from '@renderer/state/runtime';
+import { useSettings } from '@renderer/state/settings';
 import {
   loadHealthHistory,
   sleepIdleTasks,
   useSystemHealthStore,
 } from '../../stores/systemHealthStore';
-import { useUi } from '../../stores/uiStore';
+import { useUi } from '@renderer/state/ui';
 import { Button } from '@renderer/ui';
 import { DetailItem, DetailList } from '@renderer/ui';
 import { Dot } from '@renderer/ui';

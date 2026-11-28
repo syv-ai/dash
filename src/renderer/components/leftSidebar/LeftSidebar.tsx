@@ -11,8 +11,8 @@ import { TaskStateList } from './TaskStateList';
 import { UpdateBanner } from './UpdateBanner';
 import { useTaskStateList } from './useTaskStateList';
 import { liveRows } from './taskStates';
-import { useSettings } from '../../stores/settingsStore';
-import { useUi } from '../../stores/uiStore';
+import { useSettings } from '@renderer/state/settings';
+import { useUi } from '@renderer/state/ui';
 
 interface LeftSidebarProps {
   projects: Project[];

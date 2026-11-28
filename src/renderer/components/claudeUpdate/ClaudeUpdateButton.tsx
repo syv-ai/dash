@@ -1,6 +1,6 @@
 import { CircleArrowUp, Hourglass, RefreshCw } from 'lucide-react';
-import { useRuntime } from '../../stores/runtimeStore';
-import { useUi } from '../../stores/uiStore';
+import { useRuntime } from '@renderer/state/runtime';
+import { useUi } from '@renderer/state/ui';
 import { IconButton } from '@renderer/ui';
 import { updateIndicator, type UpdateIndicator } from './claudeUpdateCopy';
 
