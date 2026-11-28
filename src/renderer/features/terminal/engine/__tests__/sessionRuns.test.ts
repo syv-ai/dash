@@ -488,14 +488,14 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
   });
 
-  it('a start main cancelled while the pane shows: not started, and the pane offers Re-attach', async () => {
+  it('a start main cancelled while the pane shows: not started, and the pane offers a fresh start', async () => {
     const r = rig({
       ...agent,
       startPty: async () => ({ ok: false, isDirectSpawn: false, cancelled: true }),
     });
     await r.attach(pane);
     expect(r.life.ptyStarted).toBe(false);
-    expect(r.calls).toContain('setDetached:{"exitCode":0}');
+    expect(r.calls).toContain('setDetached:{"reason":"cancelled"}');
   });
 
   it('a start main cancelled after the pane went: not started, and nothing shown', async () => {

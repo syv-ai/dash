@@ -10,9 +10,15 @@ import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
 import { RESTART_WAIT_MS, type OpToken, type SessionLifecycle } from './sessionLifecycle';
 
-/** An agent pane whose attach client exited. `reconnecting`: Dash cycled the
- *  session and the pane is re-attaching on its own (no Re-attach needed). */
-export type DetachedInfo = { exitCode: number; reconnecting?: boolean };
+/**
+ * Why an agent pane shows no session. Its attach client exited (`exitCode`;
+ * `reconnecting`: Dash cycled the session and the pane is re-attaching on its
+ * own, no Re-attach needed), or main cancelled its start (`reason:
+ * 'cancelled'`: a kill superseded it, so nothing ran to exit).
+ */
+export type DetachedInfo =
+  | { exitCode: number; reconnecting?: boolean; reason?: never }
+  | { reason: 'cancelled'; exitCode?: never; reconnecting?: never };
 
 /** The calls to main a session's runs make. */
 export type PtyPort = Pick<
@@ -82,11 +88,11 @@ function tabTaskId(id: string): string {
 
 /**
  * A start main cancelled (a kill superseded it): not started, and a pane that
- * still shows the session offers its Re-attach; a pane that is gone says nothing.
+ * still shows the session offers a fresh start; a pane that is gone says nothing.
  */
 function cancelledStart(life: SessionLifecycle, host: SessionHost): void {
   life.stopped();
-  if (host.container && !life.disposed) host.setDetached({ exitCode: 0 });
+  if (host.container && !life.disposed) host.setDetached({ reason: 'cancelled' });
 }
 
 /**

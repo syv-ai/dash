@@ -8,6 +8,18 @@ import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
 import { Button, Overlay } from '@renderer/ui';
 
+/** The card over an agent pane with no session: its client exited, or its start was cancelled. */
+const DETACHED_CARD = {
+  title: 'Detached from session',
+  body: 'The session keeps running under Claude Code. Re-attach to pick up where it is, with a recap of what happened meanwhile.',
+  action: 'Re-attach',
+};
+const CANCELLED_CARD = {
+  title: "The session didn't start",
+  body: 'Its start was cancelled before the session came up. Start it again to pick up the task.',
+  action: 'Start',
+};
+
 interface TerminalPaneProps {
   id: string;
   cwd: string;
@@ -23,9 +35,12 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
     { id, cwd, permissionMode },
   );
 
+  // Re-attach after a detach, and the fresh start after a cancelled one: the same attach.
   const reattach = useCallback(() => {
     void sessionRegistry.get(id)?.reattach();
   }, [id]);
+  const cancelled = detached?.reason === 'cancelled';
+  const card = cancelled ? CANCELLED_CARD : DETACHED_CARD;
 
   return (
     <div
@@ -89,19 +104,18 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
             <PlugZap size={16} strokeWidth={1.8} />
           </div>
           <div>
-            <p className="text-base font-medium text-foreground">Detached from session</p>
-            <p className="text-sm text-muted-foreground leading-relaxed mt-1">
-              The session keeps running under Claude Code. Re-attach to pick up where it is, with a
-              recap of what happened meanwhile.
-            </p>
+            <p className="text-base font-medium text-foreground">{card.title}</p>
+            <p className="text-sm text-muted-foreground leading-relaxed mt-1">{card.body}</p>
           </div>
           <Button size="sm" onClick={reattach}>
-            Re-attach
+            {card.action}
           </Button>
-          <p className="text-xs text-muted-fade-60 leading-relaxed">
-            Inside the pane: <kbd>←</kbd> on an empty prompt opens agent view, <kbd>Esc</kbd> leaves
-            it, <kbd>Ctrl+Z</kbd> detaches.
-          </p>
+          {!cancelled && (
+            <p className="text-xs text-muted-fade-60 leading-relaxed">
+              Inside the pane: <kbd>←</kbd> on an empty prompt opens agent view, <kbd>Esc</kbd>{' '}
+              leaves it, <kbd>Ctrl+Z</kbd> detaches.
+            </p>
+          )}
         </div>
       </Overlay>
       <Overlay open={isDragOver} tone="veil">
