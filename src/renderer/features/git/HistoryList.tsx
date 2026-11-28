@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, ChevronDown, ChevronRight, GitPullRequestArrow, History } from 'lucide-react';
 import { age } from '@shared/time';
 import type { FileChange } from '@shared/types';
-import type { CommitSummary, EditorView } from './types';
+import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import {
   ListRow,
@@ -13,7 +13,7 @@ import {
   LineStats,
   lineStatsWidth,
 } from '@renderer/ui';
-import { CommitHoverCard } from '@renderer/features/git/CommitHoverCard';
+import { CommitHoverCard } from './CommitHoverCard';
 import { cn } from '@renderer/lib';
 
 /** The task's open PR in History. `threads` and `body` are null until its

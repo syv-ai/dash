@@ -411,23 +411,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/features/editor/HistoryList.tsx",
-    "to": "src/renderer/features/git/CommitHoverCard.tsx",
-    "unresolvedTo": "@renderer/features/git/CommitHoverCard",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/features/editor/useEditorWorkspace.ts",
     "to": "src/renderer/features/comments/commentScope.ts",
     "unresolvedTo": "@renderer/features/comments/commentScope",

@@ -12,7 +12,8 @@ import {
   threadRange,
   useTaskPrs,
 } from '@renderer/features/review';
-import type { PrEntry, EditorWorkspace } from '@renderer/features/editor/views';
+import type { EditorWorkspace } from '@renderer/features/editor/views';
+import type { PrEntry } from '@renderer/features/git/views';
 import type { CommitSummary } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { usePrCommits, openFileAt } from '@renderer/features/editor';

@@ -1,0 +1,6 @@
+{
+  "moves": {
+    "src/renderer/features/editor/HistoryList.tsx": "src/renderer/features/git/HistoryList.tsx"
+  },
+  "barrels": ["src/renderer/features/git", "src/renderer/features/editor"]
+}

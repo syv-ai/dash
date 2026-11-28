@@ -12,7 +12,7 @@ import {
 } from 'react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { Info, X } from 'lucide-react';
-import { WorkingFiles, type RepoView, CommitBar } from '@renderer/features/git/views';
+import { WorkingFiles, type RepoView, CommitBar, HistoryList } from '@renderer/features/git/views';
 import {
   useCommitRun,
   viewOfSection,
@@ -54,7 +54,6 @@ import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
 import { track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useCommentsStore } from '@renderer/features/comments';
 import {
-  HistoryList,
   useTreePanel,
   useEditorWorkspace,
   type EditorTarget,
