@@ -290,3 +290,140 @@ describe('runRespawn and runReattach', () => {
     expect(r.calls).toContain('startPty');
   });
 });
+
+/** The pane let go of the session, as TerminalSessionManager.detach does. */
+const detach = (r: ReturnType<typeof rig>) => {
+  r.life.detach();
+  r.hide();
+};
+
+describe('races: start, attach, restart (T1–T5)', () => {
+  it.fails('dispose during restart: no ptyStart after the kill resolves (T1)', async () => {
+    const r = rig();
+    r.hold('kill');
+    const run = r.restart();
+    await settle();
+    r.life.dispose();
+    r.release('kill');
+    await run;
+    expect(r.port.ptyStart).not.toHaveBeenCalled();
+    expect(r.calls).not.toContain('connect');
+    expect(r.calls).not.toContain('armReady');
+  });
+
+  it.fails(
+    'dispose during an agent restart: no attach client after the session restarts (T1)',
+    async () => {
+      const r = rig(agent);
+      r.hold('restart');
+      const run = r.restart();
+      await settle();
+      r.life.dispose();
+      r.release('restart');
+      await run;
+      expect(r.calls).not.toContain('startPty');
+    },
+  );
+
+  it.fails('two overlapping restarts start the PTY once (T2)', async () => {
+    const r = rig();
+    r.hold('kill');
+    const a = r.restart();
+    const b = r.restart();
+    r.release('kill');
+    await Promise.all([a, b]);
+    expect(r.port.ptyKillAwait).toHaveBeenCalledTimes(1);
+    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('a restart after the first one settled runs again', async () => {
+    const r = rig();
+    await r.restart();
+    await r.restart();
+    expect(r.port.ptyStart).toHaveBeenCalledTimes(2);
+  });
+
+  it.fails('dispose during attach: the late start is killed, nothing is written (T3)', async () => {
+    const r = rig();
+    r.hold('start');
+    const run = r.attach(pane);
+    await settle();
+    r.life.dispose();
+    r.release('start');
+    await run;
+    expect(r.port.ptyKill).toHaveBeenCalledWith('shell:t1');
+    expect(r.port.ptyKill).toHaveBeenCalledTimes(1);
+    expect(r.calls.filter((c) => c.startsWith('write:') || c === 'finishAttach')).toEqual([]);
+  });
+
+  it.fails('detach during attach creates no observer (T3)', async () => {
+    const r = rig();
+    r.hold('mount');
+    const run = r.attach(pane);
+    await settle();
+    detach(r);
+    r.release('mount');
+    await run;
+    expect(r.calls).not.toContain('observe');
+  });
+
+  it.fails('detach during attach leaves the PTY for the next attach to adopt (T3)', async () => {
+    const r = rig();
+    r.hold('start');
+    const run = r.attach(pane);
+    await settle();
+    detach(r);
+    r.release('start');
+    await run;
+    expect(r.life.ptyStarted).toBe(false);
+    expect(r.port.ptyKill).not.toHaveBeenCalled();
+    expect(r.calls).not.toContain('finishAttach');
+  });
+
+  it.fails('detach during restart keeps the session held (T4)', async () => {
+    const r = rig();
+    r.hold('kill');
+    const run = r.restart();
+    await settle();
+    detach(r);
+    expect(r.life.busy).toBe(true);
+    r.release('kill');
+    await run;
+  });
+
+  it.fails("restart during attach: the attach's late response is ignored (T5)", async () => {
+    const r = rig();
+    r.hold('snapshot');
+    const attach = r.attach(pane);
+    await settle();
+    await r.restart();
+    r.release('snapshot');
+    await attach;
+    // One start, the restart's: the attach neither starts nor finishes over it.
+    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.calls).not.toContain('finishAttach');
+  });
+
+  // Passes today: a respawn re-attaches, and an attach supersedes an attach.
+  it("respawn during attach: the attach's late response is ignored", async () => {
+    const r = rig();
+    r.hold('snapshot');
+    const first = r.attach(pane);
+    await settle();
+    const respawn = r.respawn();
+    r.release('snapshot');
+    await Promise.all([first, respawn]);
+    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+  });
+
+  it('a session mid-attach is shown before its first await, so eviction holds it', async () => {
+    const r = rig();
+    r.hold('mount');
+    const run = r.attach(pane);
+    expect(r.calls).toEqual(['show', 'mount']);
+    expect(r.host.container).toBe(pane);
+    r.release('mount');
+    await run;
+  });
+});

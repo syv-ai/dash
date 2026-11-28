@@ -421,6 +421,23 @@ describe('TerminalSessionManager: PTY exit', () => {
     expect(term().writes.join('')).toContain('press Run in the Ports panel');
   });
 
+  it("an evicted session's late pty:exit does not touch the new session", async () => {
+    const old = agent();
+    await old.restart();
+    const oldTerm = term();
+    old.dispose();
+    const fresh = agent();
+    await fresh.restart();
+    const detached = vi.fn();
+    fresh.onDetached(detached);
+    detached.mockClear();
+    api.emitExit('t1', { exitCode: 0 });
+    // Only the new session's listener hears it: one kill, its own card.
+    expect(api.ptyKill.mock.calls.filter(([id]) => id === 't1')).toHaveLength(2);
+    expect(detached).toHaveBeenCalledTimes(1);
+    expect(oldTerm.resets).toBe(1);
+  });
+
   it('a disposed session ignores its PTY’s late exit', async () => {
     const s = shell();
     await s.restart();
@@ -543,7 +560,17 @@ describe('TerminalSessionManager: detach and dispose', () => {
     expect(ready).not.toHaveBeenCalled();
   });
 
-  it('detach ends a restart’s busy state', async () => {
+  it.fails('detach during restart keeps the session busy, so eviction holds it (T4)', async () => {
+    const s = shell();
+    const release = api.holdKill();
+    const run = s.restart();
+    s.detach();
+    expect(s.isBusy).toBe(true);
+    release();
+    await run;
+  });
+
+  it('Today: detach ends a restart’s busy state', async () => {
     const s = shell();
     const release = api.holdKill();
     const run = s.restart();

@@ -665,7 +665,7 @@ export class TerminalSessionManager {
     this.onDetachedCallback = null;
     this.onReadyCallback = null;
     this.onCwdChangeCallback = null;
-    this.lifecycle.restarting = false;
+    this.lifecycle.detach();
 
     // Stop resize observer
     if (this.resizeObserver) {

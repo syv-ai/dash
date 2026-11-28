@@ -38,6 +38,11 @@ export class SessionLifecycle {
     };
   }
 
+  /** The pane let go of the session. Today: a restart in flight stops counting as busy. */
+  detach(): void {
+    this.restarting = false;
+  }
+
   dispose(): void {
     this._disposed = true;
   }
