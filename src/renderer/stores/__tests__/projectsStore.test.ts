@@ -702,3 +702,68 @@ describe('projectsStore setFavorite', () => {
     expect(toast.error).toHaveBeenCalledWith('nope');
   });
 });
+
+// P6.8 inverts projectsStore → SessionRegistry into an event the terminal
+// module hears; these must pass unchanged across that move.
+describe('projectsStore → terminals (P6.8 characterisation)', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    api = makeElectronApiMock();
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  async function registry() {
+    const { sessionRegistry } = await import('../../terminal/SessionRegistry');
+    vi.mocked(sessionRegistry.dispose).mockClear();
+    vi.mocked(sessionRegistry.disposeByPrefix).mockClear();
+    return () => ({
+      dispose: vi.mocked(sessionRegistry.dispose).mock.calls.map((c) => c[0]),
+      disposeByPrefix: vi.mocked(sessionRegistry.disposeByPrefix).mock.calls.map((c) => c[0]),
+    });
+  }
+
+  it('deleting a task disposes its terminals', async () => {
+    const useProjects = await freshStore();
+    const disposed = await registry();
+    useProjects.setState({ projects: [proj('p1')], tasksByProject: { p1: [task('t1', 'p1')] } });
+    await useProjects.getState().deleteTask(task('t1', 'p1'));
+    expect(disposed()).toEqual({
+      dispose: ['t1', 'shell:t1'],
+      disposeByPrefix: ['shell:t1:', 'service:t1:'],
+    });
+  });
+
+  it('a refused delete disposes nothing', async () => {
+    const useProjects = await freshStore();
+    const disposed = await registry();
+    api.deleteTask.mockResolvedValueOnce({ success: false, error: 'no' });
+    await useProjects.getState().deleteTask(task('t1', 'p1'));
+    expect(disposed()).toEqual({ dispose: [], disposeByPrefix: [] });
+  });
+
+  it("archiving a task disposes its terminals once main's push reloads the list", async () => {
+    const useProjects = await freshStore();
+    useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
+    const disposed = await registry();
+    await useProjects.getState().archiveTask('t1');
+    // The action alone leaves the terminals to the reload.
+    expect(disposed()).toEqual({ dispose: [], disposeByPrefix: [] });
+    api.getTasks.mockResolvedValue({
+      success: true,
+      data: [task('t1', 'p1', { archivedAt: '1' })],
+    });
+    await useProjects.getState().loadTasks('p1');
+    expect(disposed()).toEqual({
+      dispose: ['t1', 'shell:t1'],
+      disposeByPrefix: ['shell:t1:', 'service:t1:'],
+    });
+  });
+
+  it('putting a task to sleep disposes its agent and shell terminals, not its service tabs', async () => {
+    const useProjects = await freshStore();
+    const disposed = await registry();
+    await useProjects.getState().closeTask('t1');
+    expect(disposed()).toEqual({ dispose: ['t1', 'shell:t1'], disposeByPrefix: ['shell:t1:'] });
+  });
+});

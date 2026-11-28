@@ -1,9 +1,9 @@
 {
-  "tests": 3948,
+  "tests": 3952,
   "coverage": {
-    "lines": 48,
-    "functions": 43,
-    "branches": 43
+    "lines": 52,
+    "functions": 46,
+    "branches": 47
   },
   "lint": {
     "effect": 224,
