@@ -906,7 +906,8 @@ export async function runTrustPrompt(options: {
     assertSamePage(options.sender, page);
     // Killed while it awaited: the user left the task, which is a decline.
     if (intent.superseded) return false;
-    return showTrustPrompt(options, root, claudePath);
+    // Awaited, so the intent lasts as long as the prompt does.
+    return await showTrustPrompt(options, root, claudePath);
   } finally {
     startIntents.end(intent);
   }
