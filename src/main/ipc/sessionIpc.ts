@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { z } from 'zod';
@@ -22,7 +22,7 @@ const execFileAsync = promisify(execFile);
  * through the pty:* handlers (their lifecycle follows the task).
  */
 export function registerSessionIpc(): void {
-  ipcMain.handle('session:list', async (_event, args?: { refresh?: boolean }) => {
+  handle('session:list', async (_event, args?: { refresh?: boolean }) => {
     try {
       parseArgs(
         'session:list',
@@ -38,7 +38,7 @@ export function registerSessionIpc(): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'session:attach',
     async (
       event,
@@ -64,7 +64,7 @@ export function registerSessionIpc(): void {
     },
   );
 
-  ipcMain.handle('session:stop', async (_event, jobId: string) => {
+  handle('session:stop', async (_event, jobId: string) => {
     try {
       parseArgs('session:stop', z.string(), jobId);
       await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
@@ -75,7 +75,7 @@ export function registerSessionIpc(): void {
     }
   });
 
-  ipcMain.handle('session:remove', async (_event, jobId: string) => {
+  handle('session:remove', async (_event, jobId: string) => {
     try {
       parseArgs('session:remove', z.string(), jobId);
       await killPtyAwait(`${FOREIGN_SESSION_PTY_PREFIX}${jobId}`);
@@ -90,7 +90,7 @@ export function registerSessionIpc(): void {
   // Turn a foreign session into a Dash task at its cwd. The branch is read
   // from the directory; `useWorktree` says whether the cwd is a linked
   // worktree of the project (git-common-dir differs from git-dir).
-  ipcMain.handle('session:adopt', async (_event, args: { projectId: string; jobId: string }) => {
+  handle('session:adopt', async (_event, args: { projectId: string; jobId: string }) => {
     try {
       parseArgs('session:adopt', z.looseObject({ projectId: z.string(), jobId: z.string() }), args);
       const row = (await supervisorService.refresh('adopt')).find((r) => r.id === args.jobId);

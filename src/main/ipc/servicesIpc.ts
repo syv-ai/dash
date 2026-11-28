@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs } from './validate';
 import { getServiceRunner } from '@main/services/session';
@@ -21,7 +21,7 @@ const taskPortSchema = z.looseObject({
 });
 
 export function registerServicesIpc(): void {
-  ipcMain.handle('ports:service:start', async (_e, taskId: string, port: TaskPort) => {
+  handle('ports:service:start', async (_e, taskId: string, port: TaskPort) => {
     parseArgs('ports:service:start', z.string(), taskId);
     parseArgs('ports:service:start', taskPortSchema, port);
     const r = await getServiceRunner().start(taskId, port);
@@ -29,7 +29,7 @@ export function registerServicesIpc(): void {
       ? { success: true as const }
       : { success: false as const, error: r.message ?? 'start failed' };
   });
-  ipcMain.handle('ports:service:stop', async (_e, taskId: string, port: TaskPort) => {
+  handle('ports:service:stop', async (_e, taskId: string, port: TaskPort) => {
     parseArgs('ports:service:stop', z.string(), taskId);
     parseArgs('ports:service:stop', taskPortSchema, port);
     const r = await getServiceRunner().stop(taskId, port);
@@ -37,7 +37,7 @@ export function registerServicesIpc(): void {
       ? { success: true as const }
       : { success: false as const, error: r.message ?? 'stop failed' };
   });
-  ipcMain.handle('ports:service:logs', async (_e, taskId: string, port: TaskPort) => {
+  handle('ports:service:logs', async (_e, taskId: string, port: TaskPort) => {
     parseArgs('ports:service:logs', z.string(), taskId);
     parseArgs('ports:service:logs', taskPortSchema, port);
     const r = await getServiceRunner().logs(taskId, port);
@@ -45,19 +45,19 @@ export function registerServicesIpc(): void {
       ? { success: true as const }
       : { success: false as const, error: r.message ?? 'logs failed' };
   });
-  ipcMain.handle('ports:service:startAll', async (_e, taskId: string) => {
+  handle('ports:service:startAll', async (_e, taskId: string) => {
     parseArgs('ports:service:startAll', z.string(), taskId);
     return { success: true as const, data: await getServiceRunner().startAll(taskId) };
   });
-  ipcMain.handle('ports:service:stopAll', async (_e, taskId: string) => {
+  handle('ports:service:stopAll', async (_e, taskId: string) => {
     parseArgs('ports:service:stopAll', z.string(), taskId);
     return { success: true as const, data: await getServiceRunner().stopAll(taskId) };
   });
-  ipcMain.handle('ports:service:status', (_e, taskId: string) => {
+  handle('ports:service:status', (_e, taskId: string) => {
     parseArgs('ports:service:status', z.string(), taskId);
     return { success: true as const, data: getServiceRunner().status(taskId) };
   });
-  ipcMain.handle('ports:service:releaseTab', (_e, taskId: string, tabId: string) => {
+  handle('ports:service:releaseTab', (_e, taskId: string, tabId: string) => {
     parseArgs('ports:service:releaseTab', z.string(), taskId);
     parseArgs('ports:service:releaseTab', z.string(), tabId);
     getServiceRunner().releaseTab(taskId, tabId);

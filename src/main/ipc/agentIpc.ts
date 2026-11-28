@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError, errorResponse, parseArgs } from './validate';
 import { DatabaseService } from '@main/db';
@@ -21,7 +21,7 @@ function parseTaskArgs(channel: string, raw: unknown): { taskId: string } {
 
 /** The task sidebar's Agent tab: the task session's scratchpad. */
 export function registerAgentIpc(): void {
-  ipcMain.handle('agent:scratchpad', async (_event, raw: unknown) => {
+  handle('agent:scratchpad', async (_event, raw: unknown) => {
     try {
       const { taskId } = parseTaskArgs('agent:scratchpad', raw);
       return { success: true, data: await readTaskScratchpad(taskId) };
@@ -30,7 +30,7 @@ export function registerAgentIpc(): void {
     }
   });
 
-  ipcMain.handle('agent:watchScratchpad', (_event, raw: unknown) => {
+  handle('agent:watchScratchpad', (_event, raw: unknown) => {
     try {
       watchTaskScratchpad(parseTaskArgs('agent:watchScratchpad', raw).taskId);
       return { success: true, data: null };
@@ -39,7 +39,7 @@ export function registerAgentIpc(): void {
     }
   });
 
-  ipcMain.handle('agent:unwatchScratchpad', (_event, raw: unknown) => {
+  handle('agent:unwatchScratchpad', (_event, raw: unknown) => {
     try {
       // Not checked against the DB: a deleted task's watch must still close.
       unwatchTaskScratchpad(parseArgs('agent:unwatchScratchpad', taskArgsSchema, raw).taskId);

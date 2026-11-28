@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle, on } from './handle';
 import { z } from 'zod';
 import { parseArgs, parseArgsSafe, errorResponse } from './validate';
 import { permissionModeSchema } from '@shared/schemas/task';
@@ -33,7 +33,7 @@ import type { PermissionMode, RendererSleepReason } from '@shared/types';
 const sleepReasonSchema = z.enum(['manual', 'auto_sleep'] satisfies RendererSleepReason[]);
 
 export function registerPtyIpc(): void {
-  ipcMain.handle(
+  handle(
     'pty:startDirect',
     async (
       event,
@@ -80,7 +80,12 @@ export function registerPtyIpc(): void {
           // The pane runs the same trust prompt for both, in `root`; an
           // added folder is named, since it isn't the task's own.
           return error.kind === 'addDir'
-            ? { ...ipcError(error.message, 'UNTRUSTED_ADD_DIR'), data: { folder: error.root } }
+            ? {
+                success: false,
+                error: error.message,
+                code: 'UNTRUSTED_ADD_DIR',
+                data: { folder: error.root },
+              }
             : ipcError(error.message, 'UNTRUSTED_WORKSPACE');
         }
         return errorResponse(error);
@@ -90,7 +95,7 @@ export function registerPtyIpc(): void {
 
   // Show Claude Code's trust prompt in the task pane after a dispatch was
   // refused as untrusted; resolves once it is accepted or abandoned.
-  ipcMain.handle(
+  handle(
     'pty:trustWorkspace',
     async (event, args: { id: string; cols: number; rows: number; isDark?: boolean }) => {
       try {
@@ -112,7 +117,7 @@ export function registerPtyIpc(): void {
     },
   );
 
-  ipcMain.handle(
+  handle(
     'pty:start',
     async (event, args: { id: string; cwd: string; cols: number; rows: number }) => {
       try {
@@ -132,14 +137,14 @@ export function registerPtyIpc(): void {
     },
   );
 
-  // Fire-and-forget channels (ipcMain.on instead of handle)
-  ipcMain.on('pty:input', (_event, args: { id: string; data: string }) => {
+  // Fire-and-forget channels (`on` instead of `handle`)
+  on('pty:input', (_event, args: { id: string; data: string }) => {
     const v = parseArgsSafe('pty:input', z.looseObject({ id: z.string(), data: z.string() }), args);
     if (v === undefined) return;
     writePty(args.id, args.data);
   });
 
-  ipcMain.on('pty:resize', (_event, args: { id: string; cols: number; rows: number }) => {
+  on('pty:resize', (_event, args: { id: string; cols: number; rows: number }) => {
     const v = parseArgsSafe(
       'pty:resize',
       z.looseObject({ id: z.string(), cols: z.number(), rows: z.number() }),
@@ -149,7 +154,7 @@ export function registerPtyIpc(): void {
     resizePty(args.id, args.cols, args.rows);
   });
 
-  ipcMain.on('pty:kill', (_event, id: string) => {
+  on('pty:kill', (_event, id: string) => {
     const v = parseArgsSafe('pty:kill', z.string(), id);
     if (v === undefined) return;
     killPty(id);
@@ -158,7 +163,7 @@ export function registerPtyIpc(): void {
   // Awaitable kill: resolves only after the child has exited (or the grace
   // window elapsed). The renderer awaits this before respawning so a fresh
   // `claude --resume` never races the dying process for the session jsonl.
-  ipcMain.handle('pty:kill-await', async (_event, id: string) => {
+  handle('pty:kill-await', async (_event, id: string) => {
     try {
       parseArgs('pty:kill-await', z.string(), id);
       await killPtyAwait(id);
@@ -172,7 +177,7 @@ export function registerPtyIpc(): void {
   // client goes with it). Killing the agent PTY alone only detaches the
   // client — the session keeps running — so the renderer's "Put to sleep"
   // path calls this instead of pty:kill.
-  ipcMain.handle('pty:stopSession', async (_event, taskId: string, reason: unknown) => {
+  handle('pty:stopSession', async (_event, taskId: string, reason: unknown) => {
     try {
       parseArgs('pty:stopSession', z.string(), taskId);
       await stopTaskSession(taskId, parseArgs('pty:stopSession', sleepReasonSchema, reason));
@@ -185,7 +190,7 @@ export function registerPtyIpc(): void {
   // Re-dispatch the task's session (stop + rm; the next startDirect resumes
   // the same session id in a fresh job with a fresh environment). The
   // renderer's restart path awaits this before re-attaching.
-  ipcMain.handle('pty:restartSession', async (_event, taskId: string) => {
+  handle('pty:restartSession', async (_event, taskId: string) => {
     try {
       parseArgs('pty:restartSession', z.string(), taskId);
       await restartTaskSession(taskId);
@@ -196,7 +201,7 @@ export function registerPtyIpc(): void {
   });
 
   // Snapshot handlers (shell and service tabs; agent panes repaint on attach)
-  ipcMain.handle('pty:snapshot:get', async (_event, id: string) => {
+  handle('pty:snapshot:get', async (_event, id: string) => {
     try {
       parseArgs('pty:snapshot:get', z.string(), id);
       const data = await terminalSnapshotService.getSnapshot(id);
@@ -206,7 +211,7 @@ export function registerPtyIpc(): void {
     }
   });
 
-  ipcMain.on('pty:snapshot:save', (_event, id: string, payload: unknown) => {
+  on('pty:snapshot:save', (_event, id: string, payload: unknown) => {
     try {
       const v = parseArgsSafe('pty:snapshot:save', z.string(), id);
       if (v === undefined) return;
@@ -216,7 +221,7 @@ export function registerPtyIpc(): void {
     }
   });
 
-  ipcMain.handle('pty:snapshot:clear', async (_event, id: string) => {
+  handle('pty:snapshot:clear', async (_event, id: string) => {
     try {
       parseArgs('pty:snapshot:clear', z.string(), id);
       await terminalSnapshotService.deleteSnapshot(id);
@@ -227,7 +232,7 @@ export function registerPtyIpc(): void {
   });
 
   // Store task context prompt in DB for SessionStart hook injection
-  ipcMain.handle('pty:writeTaskContext', (_event, args: { taskId: string; prompt: string }) => {
+  handle('pty:writeTaskContext', (_event, args: { taskId: string; prompt: string }) => {
     try {
       parseArgs(
         'pty:writeTaskContext',
@@ -246,7 +251,7 @@ export function registerPtyIpc(): void {
   // it as silent SessionStart context the agent never acts on. One-shot: consumed
   // by the first startDirectPty for the task. Must be set before the terminal
   // mounts, which the renderer guarantees by awaiting this in createTask.
-  ipcMain.handle('pty:setInitialPrompt', (_event, args: { taskId: string; prompt: string }) => {
+  handle('pty:setInitialPrompt', (_event, args: { taskId: string; prompt: string }) => {
     try {
       parseArgs(
         'pty:setInitialPrompt',
@@ -261,12 +266,12 @@ export function registerPtyIpc(): void {
   });
 
   // Activity monitor
-  ipcMain.handle('pty:activity:getAll', () => {
+  handle('pty:activity:getAll', () => {
     return { success: true, data: activityMonitor.getAll() };
   });
 
   // Remote control
-  ipcMain.handle('pty:remoteControl:enable', (_event, ptyId: string) => {
+  handle('pty:remoteControl:enable', (_event, ptyId: string) => {
     try {
       parseArgs('pty:remoteControl:enable', z.string(), ptyId);
       sendRemoteControl(ptyId);
@@ -276,19 +281,19 @@ export function registerPtyIpc(): void {
     }
   });
 
-  ipcMain.handle('pty:remoteControl:getAllStates', () => {
+  handle('pty:remoteControl:getAllStates', () => {
     return { success: true, data: remoteControlService.getAllStates() };
   });
 
   // Status line data (context + cost + rate limits)
-  ipcMain.handle('pty:statusLine:getAll', () => {
+  handle('pty:statusLine:getAll', () => {
     return { success: true, data: contextUsageService.getAllStatusLine() };
   });
 
   // The account's usage limit hit, or null (UsageLimitService)
-  ipcMain.handle('pty:usageLimit:get', () => ({ success: true, data: usageLimitService.get() }));
+  handle('pty:usageLimit:get', () => ({ success: true, data: usageLimitService.get() }));
 
-  ipcMain.handle(
+  handle(
     'pty:listForTask',
     (_event, taskId: string, opts?: { kinds?: PtyKind[]; featureId?: string }) => {
       parseArgs('pty:listForTask', z.string(), taskId);
@@ -306,7 +311,7 @@ export function registerPtyIpc(): void {
     },
   );
 
-  ipcMain.handle(
+  handle(
     'pty:startCommand',
     async (
       event,

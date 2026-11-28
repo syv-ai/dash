@@ -393,6 +393,14 @@ export interface IpcResponse<T = unknown> {
   code?: IpcErrorCode;
 }
 
+/** `pty:startDirect` refused: a folder the task adds (`--add-dir`) is not trusted yet. */
+export interface UntrustedAddDirFailure {
+  success: false;
+  error: string;
+  code: 'UNTRUSTED_ADD_DIR';
+  data: { folder: string };
+}
+
 export interface WorktreeInfo {
   id: string;
   name: string;

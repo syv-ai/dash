@@ -1,6 +1,7 @@
+import { handle } from './handle';
 import * as fs from 'fs';
 import * as path from 'path';
-import { ipcMain, shell } from 'electron';
+import { shell } from 'electron';
 import { z } from 'zod';
 import { IpcError, parseArgs, errorResponse, ipcError } from './validate';
 import {
@@ -36,7 +37,7 @@ function parseProjectArgs(channel: string, raw: unknown): { projectPath: string 
 }
 
 export function registerMemoryIpc(): void {
-  ipcMain.handle('memory:get', async (_event, raw: unknown) => {
+  handle('memory:get', async (_event, raw: unknown) => {
     try {
       const { projectPath } = parseProjectArgs('memory:get', raw);
       return { success: true, data: await readProjectMemory(projectPath) };
@@ -45,7 +46,7 @@ export function registerMemoryIpc(): void {
     }
   });
 
-  ipcMain.handle('memory:newCounts', async () => {
+  handle('memory:newCounts', async () => {
     try {
       return { success: true, data: await newMemoryCounts() };
     } catch (error) {
@@ -54,7 +55,7 @@ export function registerMemoryIpc(): void {
   });
 
   // The project's memory was looked at (the Agent tab's Memory pane): its memories are no longer new.
-  ipcMain.handle('memory:markSeen', (_event, raw: unknown) => {
+  handle('memory:markSeen', (_event, raw: unknown) => {
     try {
       const { projectId } = parseArgs('memory:markSeen', z.object({ projectId: z.string() }), raw);
       if (DatabaseService.getProjects().some((p) => p.id === projectId)) markMemorySeen(projectId);
@@ -65,7 +66,7 @@ export function registerMemoryIpc(): void {
   });
 
   // The Memory pane's Delete: to the OS trash, so it can be put back.
-  ipcMain.handle('memory:delete', async (_event, raw: unknown) => {
+  handle('memory:delete', async (_event, raw: unknown) => {
     try {
       const { projectPath } = parseProjectArgs('memory:delete', raw);
       const { file } = parseArgs('memory:delete', memoryDeleteArgsSchema, raw);
@@ -78,7 +79,7 @@ export function registerMemoryIpc(): void {
 
   // Reveal the folder in the OS file manager. The dir is recomputed here, not
   // taken from the renderer, so this can only ever open a memory folder.
-  ipcMain.handle('memory:openDir', async (_event, raw: unknown) => {
+  handle('memory:openDir', async (_event, raw: unknown) => {
     try {
       const { projectPath } = parseProjectArgs('memory:openDir', raw);
       const dir = await resolveMemoryDir(projectPath);

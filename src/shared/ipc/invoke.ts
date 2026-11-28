@@ -1,12 +1,22 @@
+import type { AgentInvoke } from './invoke/agent';
 import type { AppInvoke } from './invoke/app';
 import type { AutoUpdateInvoke } from './invoke/autoUpdate';
 import type { ClaudeUpdateInvoke } from './invoke/claudeUpdate';
 import type { DbInvoke } from './invoke/db';
+import type { DrawerTabsInvoke } from './invoke/drawerTabs';
+import type { LspInvoke } from './invoke/lsp';
+import type { MemoryInvoke } from './invoke/memory';
+import type { PortsInvoke } from './invoke/ports';
 import type { ProjectSourceInvoke } from './invoke/projectSource';
+import type { PtyInvoke } from './invoke/pty';
+import type { ServicesInvoke } from './invoke/services';
+import type { SessionInvoke } from './invoke/session';
+import type { SlashCommandInvoke } from './invoke/slashCommand';
 import type { SystemHealthInvoke } from './invoke/systemHealth';
 import type { TaskInvoke } from './invoke/task';
 import type { TelemetryInvoke } from './invoke/telemetry';
 import type { TokenStatsInvoke } from './invoke/tokenStats';
+import type { WizardInvoke } from './invoke/wizard';
 import type { WorkspaceConfigInvoke } from './invoke/workspaceConfig';
 import type { WorktreeInvoke } from './invoke/worktree';
 
@@ -18,15 +28,25 @@ import type { WorktreeInvoke } from './invoke/worktree';
  */
 export interface InvokeMap
   extends
+    AgentInvoke,
     AppInvoke,
     AutoUpdateInvoke,
     ClaudeUpdateInvoke,
     DbInvoke,
+    DrawerTabsInvoke,
+    LspInvoke,
+    MemoryInvoke,
+    PortsInvoke,
     ProjectSourceInvoke,
+    PtyInvoke,
+    ServicesInvoke,
+    SessionInvoke,
+    SlashCommandInvoke,
     SystemHealthInvoke,
     TaskInvoke,
     TelemetryInvoke,
     TokenStatsInvoke,
+    WizardInvoke,
     WorkspaceConfigInvoke,
     WorktreeInvoke {}
 

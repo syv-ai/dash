@@ -1,4 +1,5 @@
-import { ipcMain, type BrowserWindow } from 'electron';
+import { handle, on } from './handle';
+import { type BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { decideWizardStart, getTuiHost, getWizard, type RequestStartPayload } from '@main/wizard';
@@ -6,7 +7,7 @@ import { DatabaseService } from '@main/db';
 import { initDrawerTabsService } from '@main/services/session';
 
 export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | null }): void {
-  ipcMain.handle(
+  handle(
     'wizard:requestStart',
     async (_e, payload: RequestStartPayload & { featureId: string; force?: boolean }) => {
       parseArgs(
@@ -63,11 +64,11 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
 
   // The renderer's toast controller sends user choices (and exit/close) back
   // here; route them into the matching wizard's channel.
-  ipcMain.on('wizard:message', (_e, p: { featureId: string; taskId: string; msg: unknown }) => {
+  on('wizard:message', (_e, p: { featureId: string; taskId: string; msg: unknown }) => {
     getTuiHost().routeMessage(p.featureId, p.taskId, p.msg);
   });
 
-  ipcMain.handle('wizard:active', async (_e, q: { featureId: string; taskId: string }) => {
+  handle('wizard:active', async (_e, q: { featureId: string; taskId: string }) => {
     parseArgs('wizard:active', z.looseObject({ featureId: z.string(), taskId: z.string() }), q);
     await getTuiHost().reloadSettled();
     return {
@@ -76,7 +77,7 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
     };
   });
 
-  ipcMain.handle('wizard:completed', async (_e, q: { featureId: string; cwd: string }) => {
+  handle('wizard:completed', async (_e, q: { featureId: string; cwd: string }) => {
     parseArgs('wizard:completed', z.looseObject({ featureId: z.string(), cwd: z.string() }), q);
     const wizard = getWizard(q.featureId);
     return {

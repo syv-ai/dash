@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError, errorResponse, parseArgs } from './validate';
 import { DatabaseService } from '@main/db';
@@ -22,7 +22,7 @@ function projectPathArg(channel: string, raw: unknown): string {
 
 /** The New task dialog's `/` menu and Agent picker: what one of Dash's projects' sessions can use. */
 export function registerSlashCommandIpc(): void {
-  ipcMain.handle('slashCommands:list', async (_event, raw: unknown) => {
+  handle('slashCommands:list', async (_event, raw: unknown) => {
     try {
       return {
         success: true,
@@ -35,7 +35,7 @@ export function registerSlashCommandIpc(): void {
 
   // `extraArgs`: the new task's (the project's default), whose --plugin-dir
   // plugins it can run agents of too.
-  ipcMain.handle('agents:list', async (_event, raw: unknown) => {
+  handle('agents:list', async (_event, raw: unknown) => {
     try {
       const projectPath = projectPathArg('agents:list', raw);
       const { extraArgs } = parseArgs('agents:list', agentsArgsSchema, raw);

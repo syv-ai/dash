@@ -27,8 +27,9 @@
  *
  * A renderer's documents close when it reloads or goes away.
  */
+import { handle, on } from './handle';
 import * as path from 'path';
-import { ipcMain, type WebContents } from 'electron';
+import { type WebContents } from 'electron';
 import { z } from 'zod';
 import { URI } from 'vscode-uri';
 import { LSP_REQUEST_METHODS, type LspStatusEvent } from '@shared/lsp';
@@ -100,7 +101,7 @@ function logDropped(channel: string, err: unknown): void {
 }
 
 export function registerLspIpc(): void {
-  ipcMain.handle('lsp:open', (event, raw: unknown) => {
+  handle('lsp:open', (event, raw: unknown) => {
     try {
       const args = parseArgs('lsp:open', lspOpenSchema, raw);
       assertInsideTask('lsp:open', args);
@@ -111,7 +112,7 @@ export function registerLspIpc(): void {
     }
   });
 
-  ipcMain.handle('lsp:request', async (event, raw: unknown) => {
+  handle('lsp:request', async (event, raw: unknown) => {
     try {
       const args = parseArgs('lsp:request', lspRequestSchema, raw);
       return { success: true, data: await languageServers.request(event.sender.id, args) };
@@ -120,7 +121,7 @@ export function registerLspIpc(): void {
     }
   });
 
-  ipcMain.handle('lsp:status', (_event, raw: unknown) => {
+  handle('lsp:status', (_event, raw: unknown) => {
     try {
       const args = parseArgs('lsp:status', lspStatusSchema, raw);
       const data: LspStatusEvent = {
@@ -133,7 +134,7 @@ export function registerLspIpc(): void {
     }
   });
 
-  ipcMain.on('lsp:change', (_event, raw: unknown) => {
+  on('lsp:change', (_event, raw: unknown) => {
     const args = parseArgsSafe('lsp:change', lspChangeSchema, raw);
     if (!args) return;
     try {
@@ -143,12 +144,12 @@ export function registerLspIpc(): void {
     }
   });
 
-  ipcMain.on('lsp:close', (_event, raw: unknown) => {
+  on('lsp:close', (_event, raw: unknown) => {
     const args = parseArgsSafe('lsp:close', lspCloseSchema, raw);
     if (args) languageServers.close(args.uri);
   });
 
-  ipcMain.on('lsp:cancel', (event, raw: unknown) => {
+  on('lsp:cancel', (event, raw: unknown) => {
     const args = parseArgsSafe('lsp:cancel', lspCancelSchema, raw);
     if (args) languageServers.cancel(event.sender.id, args.requestId);
   });

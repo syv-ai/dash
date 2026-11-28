@@ -1,6 +1,7 @@
+import { handle } from './handle';
 import * as fs from 'fs';
 import * as path from 'path';
-import { ipcMain, shell } from 'electron';
+import { shell } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse, ipcError } from './validate';
 import {
@@ -13,7 +14,7 @@ import {
 import { DatabaseService } from '@main/db';
 
 export function registerPortsIpc(): void {
-  ipcMain.handle('ports:list', (_event, taskId: string) => {
+  handle('ports:list', (_event, taskId: string) => {
     try {
       parseArgs('ports:list', z.string(), taskId);
       const data = WorkspacePortsRuntime.getPortsForTask(taskId);
@@ -30,7 +31,7 @@ export function registerPortsIpc(): void {
     }
   });
 
-  ipcMain.handle('ports:refresh', (_event, taskId: string) => {
+  handle('ports:refresh', (_event, taskId: string) => {
     try {
       parseArgs('ports:refresh', z.string(), taskId);
       const task = DatabaseService.getTask(taskId);
@@ -53,12 +54,12 @@ export function registerPortsIpc(): void {
 
   // Liveness snapshot for the focused task — useful for restoring state after
   // a renderer reload without waiting for the next 2s tick.
-  ipcMain.handle('ports:liveness:get', (_event, taskId: string) => {
+  handle('ports:liveness:get', (_event, taskId: string) => {
     parseArgs('ports:liveness:get', z.string(), taskId);
     return { success: true, data: portLivenessService.getStates(taskId) };
   });
 
-  ipcMain.handle('ports:unwatch', (_event, taskId: string) => {
+  handle('ports:unwatch', (_event, taskId: string) => {
     parseArgs('ports:unwatch', z.string(), taskId);
     portLivenessService.unwatchTask(taskId);
     return { success: true };
@@ -68,7 +69,7 @@ export function registerPortsIpc(): void {
   // .dash/ports.json so external edits (manual tweaks, deletion, agent writes
   // outside the setup flow) are reflected in the drawer without a manual
   // refresh. Lives for the task's lifetime; no unwatch.
-  ipcMain.handle('ports:watchConfig', (_event, taskId: string) => {
+  handle('ports:watchConfig', (_event, taskId: string) => {
     try {
       parseArgs('ports:watchConfig', z.string(), taskId);
       const task = DatabaseService.getTask(taskId);
@@ -80,7 +81,7 @@ export function registerPortsIpc(): void {
     }
   });
 
-  ipcMain.handle('ports:openUrl', (_event, port: number) => {
+  handle('ports:openUrl', (_event, port: number) => {
     parseArgs('ports:openUrl', z.number(), port);
     void shell.openExternal(`http://localhost:${port}`);
     return { success: true };
@@ -91,7 +92,7 @@ export function registerPortsIpc(): void {
   // hiding the panel. Returns `needsPorts: false` when the heuristic finds
   // nothing, which the panel treats identically to "already configured" —
   // the section stays hidden.
-  ipcMain.handle('ports:detect', (_event, taskId: string) => {
+  handle('ports:detect', (_event, taskId: string) => {
     try {
       parseArgs('ports:detect', z.string(), taskId);
       const task = DatabaseService.getTask(taskId);
