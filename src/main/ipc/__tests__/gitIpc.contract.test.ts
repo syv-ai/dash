@@ -152,9 +152,19 @@ describe('malformed arguments', () => {
     });
   }
 
-  // Today: these and git:listBranches hand-roll their catch, so a validation failure
+  it('git:checkoutBranch rejects a malformed argument', async () => {
+    const res = await invoke('git:checkoutBranch', { cwd: '/r' });
+    expect(res).toEqual({
+      success: false,
+      error: expect.stringContaining('git:checkoutBranch'),
+      code: 'VALIDATION',
+    });
+    expect(mocks.git.checkoutBranch).not.toHaveBeenCalled();
+  });
+
+  // Today: this and git:listBranches hand-roll their catch, so a validation failure
   // loses `code: 'VALIDATION'`.
-  for (const channel of ['git:checkoutBranch', 'git:updateBranchToRemote']) {
+  for (const channel of ['git:updateBranchToRemote']) {
     it(`${channel} rejects a malformed argument`, async () => {
       const res = await invoke(channel, { cwd: '/r' });
       expect(res).toEqual({ success: false, error: expect.stringContaining(channel) });
