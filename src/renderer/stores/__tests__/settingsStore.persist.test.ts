@@ -1,16 +1,23 @@
 import { describe, it, expect } from 'vitest';
 import type { StorageValue } from 'zustand/middleware';
-import { createMemoryStorage, fanOutStorage, type StorageLike } from '../fanOutStorage';
-import type { SettingsState } from '../settingsKeys';
+import {
+  createMemoryStorage,
+  fanOutStorage as fanOut,
+  type StorageLike,
+} from '../../platform';
+import { SETTINGS_REGISTRY, type SettingsState } from '../settingsKeys';
 
 const NAME = 'settings';
+
+/** The settings store's persist storage: every registered field under its own key. */
+const fanOutStorage = (backing: StorageLike) => fanOut<SettingsState>(SETTINGS_REGISTRY, backing);
 
 /** getItem is synchronous in this adapter; narrow away the Promise/null arms. */
 function read(backing: ReturnType<typeof createMemoryStorage>): StorageValue<SettingsState> {
   return fanOutStorage(backing).getItem(NAME) as StorageValue<SettingsState>;
 }
 
-describe('fanOutStorage (PersistStorage)', () => {
+describe('settings persistence (fanOutStorage over the registry)', () => {
   it('setItem fans each field out to its own key in legacy encoding', () => {
     const mem = createMemoryStorage();
     fanOutStorage(mem).setItem(NAME, {

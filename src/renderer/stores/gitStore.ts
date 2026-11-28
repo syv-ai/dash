@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { GitStatus, PullRequestInfo, Project, Task } from '../../shared/types';
 import { fetchPrsFor, prDetectionTargets, prTargetFor, type BranchPrs } from './prDetectionTargets';
 import { useProjects, selectActiveTask, selectProjectHasGit } from './projectsStore';
-import { focusedInterval } from '../lib/focusedInterval';
+import { clock } from '../platform';
 import { replaceEqualDeep } from '../lib/replaceEqualDeep';
 
 const GIT_POLL_INTERVAL = 5000;
@@ -256,7 +256,9 @@ export const useGit = create<GitStore>((set, get) => ({
     // The poll catches what no watcher sees (an edit to a file already
     // changed); it rests while Dash is in the background and reads at once on
     // coming back. Git's own events still refresh it meanwhile.
-    const stopPoll = focusedInterval(() => void get().refreshGitStatus(cwd), GIT_POLL_INTERVAL);
+    const stopPoll = clock.every(GIT_POLL_INTERVAL, () => void get().refreshGitStatus(cwd), {
+      pauseWhen: 'unfocused',
+    });
     watchTeardown = () => {
       offGit();
       offTree();

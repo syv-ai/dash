@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { createMemoryStorage, type StorageLike } from '../../fanOutStorage';
+import { createMemoryStorage, type StorageLike } from '../../../platform/storage';
 
 /** A vi.fn-backed stand-in for window.electronAPI; add/override methods per test. */
 export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {

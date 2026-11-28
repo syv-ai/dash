@@ -3006,20 +3006,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/stores/gitStore.ts",
-    "to": "src/renderer/lib/focusedInterval.ts",
-    "unresolvedTo": "../lib/focusedInterval",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/gitStore.ts",
     "to": "src/renderer/lib/replaceEqualDeep.ts",
     "unresolvedTo": "../lib/replaceEqualDeep",
     "dependencyTypes": [
@@ -11251,55 +11237,12 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/stores/__tests__/settingsMigrations.test.ts",
-    "to": "src/renderer/stores/fanOutStorage.ts",
-    "unresolvedTo": "../fanOutStorage",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-state:settings"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/stores/settingsKeys.ts",
     "to": "src/renderer/sounds.ts",
     "unresolvedTo": "../sounds",
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-state:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/settingsMigrations.ts",
-    "to": "src/renderer/stores/fanOutStorage.ts",
-    "unresolvedTo": "./fanOutStorage",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-state:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/settingsStore.ts",
-    "to": "src/renderer/stores/fanOutStorage.ts",
-    "unresolvedTo": "./fanOutStorage",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -12548,35 +12491,6 @@
     "rule": {
       "severity": "error",
       "name": "layer:r-lib"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/__tests__/fanOutStorage.test.ts",
-    "to": "src/renderer/stores/settingsKeys.ts",
-    "unresolvedTo": "../settingsKeys",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-platform"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/fanOutStorage.ts",
-    "to": "src/renderer/stores/settingsKeys.ts",
-    "unresolvedTo": "./settingsKeys",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-platform"
     }
   },
   {

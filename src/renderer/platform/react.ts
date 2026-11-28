@@ -4,6 +4,7 @@
  * files where a React effect is allowed (D10).
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { clock } from './clock';
 import { IDLE, withPrevious, type Resource, type ResourceState } from './resource';
 import type { Watch } from './watch';
 
@@ -46,4 +47,11 @@ export function useWatch<K>(watch: Watch<K>, key: K | null): void {
     return watch.acquire(key);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `id` stands for `key`
   }, [watch, id]);
+}
+
+/** The time now (epoch ms), read again every `periodMs` while the window shows. */
+export function useNow(periodMs: number): number {
+  const [now, setNow] = useState(() => clock.now());
+  useEffect(() => clock.every(periodMs, () => setNow(clock.now())), [periodMs]);
+  return now;
 }

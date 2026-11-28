@@ -1,4 +1,4 @@
-import type { StorageLike } from './fanOutStorage';
+import type { StorageLike } from '../platform';
 import { SETTINGS_REGISTRY } from './settingsKeys';
 
 /** The stored settings' schema: how many of SCHEMA_STEPS have run on them. */

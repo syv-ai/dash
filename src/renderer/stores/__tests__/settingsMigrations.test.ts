@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createMemoryStorage } from '../fanOutStorage';
+import { createMemoryStorage } from '../../platform';
 import { SCHEMA_KEY, runSettingsMigrations } from '../settingsMigrations';
 import { defaultSettings } from '../settingsKeys';
 
