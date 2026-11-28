@@ -125,6 +125,19 @@ export function registerProjectSourceIpc(): void {
         rows: number;
       },
     ) => {
+      const valid = parseArgsSafe(
+        'scaffold:start',
+        z.looseObject({
+          sessionId: z.string(),
+          methodId: z.string(),
+          url: z.string(),
+          parentDir: z.string(),
+          cols: z.number(),
+          rows: z.number(),
+        }),
+        args,
+      );
+      if (!valid) return;
       const method = getCloneMethod(args.methodId);
       if (!method || !method.interactive) return;
       let parentDir: string;

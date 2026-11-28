@@ -157,11 +157,25 @@ describe('projectSourceIpc contract', () => {
   });
 
   it('scaffold:start rejects a malformed argument', () => {
-    // Today: scaffold:start has no schema; a null payload throws a TypeError out of the
-    // listener, and an unknown methodId is silently dropped.
-    expect(() => send('scaffold:start', null)).toThrow(TypeError);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => send('scaffold:start', null)).not.toThrow();
+    send('scaffold:start', { methodId: 'cookiecutter' });
+    expect(mocks.getCloneMethod).not.toHaveBeenCalled();
+    expect(mocks.startScaffold).not.toHaveBeenCalled();
+    expect(mocks.broadcast).not.toHaveBeenCalled();
+  });
+
+  it('scaffold:start drops a method Dash does not know', () => {
     mocks.getCloneMethod.mockReturnValue(undefined);
-    send('scaffold:start', { methodId: 'nope' });
+    send('scaffold:start', {
+      sessionId: 's1',
+      methodId: 'nope',
+      url: 'https://github.com/o/tpl',
+      parentDir: tmp,
+      cols: 80,
+      rows: 24,
+    });
+    expect(mocks.getCloneMethod).toHaveBeenCalledWith('nope');
     expect(mocks.startScaffold).not.toHaveBeenCalled();
     expect(mocks.broadcast).not.toHaveBeenCalled();
   });
