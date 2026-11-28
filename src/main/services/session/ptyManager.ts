@@ -948,8 +948,14 @@ async function removeTaskSessionNow(taskId: string): Promise<void> {
  * next startDirectPty resumes the same session id in a fresh job. The
  * renderer's restart path calls this before re-attaching. `fresh`: the next
  * start begins a new conversation instead (same task, worktree and flags).
+ * A start in flight is waited for, then its job restarted: the session that
+ * comes up after a restart is always dispatched after it.
  */
-export async function restartTaskSession(
+export function restartTaskSession(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
+  return sessionOps.run(taskId, 'restart', () => restartTaskSessionNow(taskId, opts));
+}
+
+async function restartTaskSessionNow(
   taskId: string,
   opts: { reattach?: boolean; fresh?: boolean } = {},
 ): Promise<void> {
@@ -1003,7 +1009,7 @@ export async function restartAndStartTaskSession(
 ): Promise<{ jobId: string } | { needsTrust: string }> {
   try {
     const { jobId } = await sessionOps.queueStart(taskId, async () => {
-      await restartTaskSession(taskId, { reattach: true, fresh: opts.fresh });
+      await restartTaskSessionNow(taskId, { reattach: true, fresh: opts.fresh });
       if (opts.prompt) setInitialPrompt(taskId, opts.prompt);
       return startTaskSessionNow(taskId, {});
     });

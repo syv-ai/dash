@@ -387,6 +387,22 @@ describe('a session lifecycle op during a session start', () => {
     expect(sup.remove).toHaveBeenCalledWith('job-a');
   });
 
+  it('a restart during a start re-dispatches', async () => {
+    const owner = fakeOwner();
+    const dispatched = holdDispatch();
+    const attach = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    await flush();
+    const restarted = restartTaskSession('t1');
+    dispatched('job-a');
+    await Promise.allSettled([attach, restarted]);
+    expect(sup.stop).toHaveBeenCalledWith('job-a');
+    expect(sup.remove).toHaveBeenCalledWith('job-a');
+    // The pane's restart path re-attaches once the restart resolves.
+    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
+    expect(sup.dispatch).toHaveBeenCalledTimes(2);
+    expect(ptySpawn.mock.calls.at(-1)![1]).toEqual(['attach', 'job-new']);
+  });
+
   it("a kill while a foreign session's attach starts spawns no client", async () => {
     const start = startSessionAttach({ jobId: 'j9', cwd: '/x', cols: 80, rows: 24 });
     const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
