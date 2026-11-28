@@ -1,104 +1,6 @@
 [
   {
     "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/focusTask.ts",
-    "unresolvedTo": "../../services/focusTask",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/prReview/appDeps.ts",
-    "unresolvedTo": "../../services/prReview/appDeps",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/prReview/loadReview.ts",
-    "unresolvedTo": "../../services/prReview/loadReview",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/prReview/resolve.ts",
-    "unresolvedTo": "../../services/prReview/resolve",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/prReview/taskReview.ts",
-    "unresolvedTo": "../../services/prReview/taskReview",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/taskEvents.ts",
-    "unresolvedTo": "../../services/taskEvents",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/TaskService.ts",
-    "unresolvedTo": "../../services/TaskService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/appIpc.ts",
     "to": "src/main/services/claude/claudeCli.ts",
     "unresolvedTo": "@main/services/claude/claudeCli",
@@ -133,191 +35,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/ipc/dbIpc.ts",
-    "to": "src/main/services/TaskService.ts",
-    "unresolvedTo": "../services/TaskService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/diffCommentsIpc.ts",
-    "to": "src/main/services/diffCommentsRepo.ts",
-    "unresolvedTo": "../services/diffCommentsRepo",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/lspIpc.ts",
     "to": "src/main/lsp/languageServers.ts",
     "unresolvedTo": "../lsp/languageServers",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReview/appDeps.ts",
-    "unresolvedTo": "../services/prReview/appDeps",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReview/checkoutPrs.ts",
-    "unresolvedTo": "../services/prReview/checkoutPrs",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReview/ciReportFile.ts",
-    "unresolvedTo": "../services/prReview/ciReportFile",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReview/loadReview.ts",
-    "unresolvedTo": "../services/prReview/loadReview",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReview/localCommits.ts",
-    "unresolvedTo": "../services/prReview/localCommits",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReview/resolve.ts",
-    "unresolvedTo": "../services/prReview/resolve",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReview/taskReview.ts",
-    "unresolvedTo": "../services/prReview/taskReview",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prReviewSummariesRepo.ts",
-    "unresolvedTo": "../services/prReviewSummariesRepo",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/prViewedFilesRepo.ts",
-    "unresolvedTo": "../services/prViewedFilesRepo",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/taskIpc.ts",
-    "to": "src/main/services/taskEvents.ts",
-    "unresolvedTo": "../services/taskEvents",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/taskIpc.ts",
-    "to": "src/main/services/TaskService.ts",
-    "unresolvedTo": "../services/TaskService",
     "dependencyTypes": [
       "local",
       "import"
@@ -378,6 +98,23 @@
     "to": "src/main/claudeContract/driftReporter.ts",
     "unresolvedTo": "./claudeContract/driftReporter",
     "dependencyTypes": [
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-root"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/main.ts",
+    "to": "src/main/db/DatabaseService.ts",
+    "unresolvedTo": "@main/db/DatabaseService",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -539,20 +276,6 @@
       "aliased",
       "aliased-tsconfig",
       "aliased-tsconfig-paths",
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-root"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/main.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "./services/DatabaseService",
-    "dependencyTypes": [
       "local",
       "dynamic-import"
     ],
@@ -819,9 +542,12 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/taskEvents.ts",
-    "unresolvedTo": "./services/taskEvents",
+    "to": "src/main/services/tasks/taskEvents.ts",
+    "unresolvedTo": "@main/services/tasks/taskEvents",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -880,187 +606,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/claude/HookServer.ts",
-    "to": "src/main/db/client.ts",
-    "unresolvedTo": "@main/db/client",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/claude/HookServer.ts",
-    "to": "src/main/db/schema.ts",
-    "unresolvedTo": "@main/db/schema",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/claude/ScratchpadService.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/claude/TokenStatsService.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/claude/update/ClaudeUpdateService.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude/update"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/__tests__/diffCommentsRepo.test.ts",
-    "to": "src/main/db/migrate.ts",
-    "unresolvedTo": "../../db/migrate",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/diffCommentsRepo.ts",
-    "to": "src/main/db/client.ts",
-    "unresolvedTo": "../db/client",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/editor/editorRoots.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/git/projectGit.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/health/SystemHealthService.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:health"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/memory/memoryBadge.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:memory"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/memory/MemoryService.ts",
     "to": "src/main/services/claude/claudePaths.ts",
     "unresolvedTo": "../claude/claudePaths",
@@ -1085,135 +630,6 @@
     "rule": {
       "severity": "error",
       "name": "deep:main-service:ports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/ports/WorkspacePortsRuntime.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:ports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/__tests__/prReviewSummariesRepo.test.ts",
-    "to": "src/main/db/migrate.ts",
-    "unresolvedTo": "../../db/migrate",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/__tests__/prViewedFilesRepo.test.ts",
-    "to": "src/main/db/migrate.ts",
-    "unresolvedTo": "../../db/migrate",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/__tests__/taskReviewModesRepo.test.ts",
-    "to": "src/main/db/migrate.ts",
-    "unresolvedTo": "../../db/migrate",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/__tests__/taskReview.test.ts",
-    "to": "src/main/db/migrate.ts",
-    "unresolvedTo": "../../../db/migrate",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/appDeps.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../DatabaseService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReviewSummariesRepo.ts",
-    "to": "src/main/db/client.ts",
-    "unresolvedTo": "../db/client",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prViewedFilesRepo.ts",
-    "to": "src/main/db/client.ts",
-    "unresolvedTo": "../db/client",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/taskReviewModesRepo.ts",
-    "to": "src/main/db/client.ts",
-    "unresolvedTo": "../db/client",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
     }
   },
   {
@@ -1265,88 +681,6 @@
     "rule": {
       "severity": "error",
       "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/session/ptyManager.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/session/SupervisorService.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/session/taskSessions.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "./DatabaseService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/worktree/WorktreeMigrationService.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "@main/services/DatabaseService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:worktree"
     }
   },
   {
@@ -12708,9 +12042,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/__tests__/review.test.ts",
-    "to": "src/main/db/migrate.ts",
-    "unresolvedTo": "../../../db/migrate",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12722,9 +12059,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/__tests__/review.test.ts",
-    "to": "src/main/services/diffCommentsRepo.ts",
-    "unresolvedTo": "../../../services/diffCommentsRepo",
+    "to": "src/main/services/comments/diffCommentsRepo.ts",
+    "unresolvedTo": "@main/services/comments/diffCommentsRepo",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12736,9 +12076,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/__tests__/review.test.ts",
-    "to": "src/main/services/prReview/taskReview.ts",
-    "unresolvedTo": "../../../services/prReview/taskReview",
+    "to": "src/main/services/review/prReviewSummariesRepo.ts",
+    "unresolvedTo": "@main/services/review/prReviewSummariesRepo",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12750,9 +12093,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/__tests__/review.test.ts",
-    "to": "src/main/services/prReviewSummariesRepo.ts",
-    "unresolvedTo": "../../../services/prReviewSummariesRepo",
+    "to": "src/main/services/review/taskReview.ts",
+    "unresolvedTo": "@main/services/review/taskReview",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12834,9 +12180,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/__tests__/tasksMessage.test.ts",
-    "to": "src/main/services/taskNotices.ts",
-    "unresolvedTo": "../../../services/taskNotices",
+    "to": "src/main/services/tasks/taskNotices.ts",
+    "unresolvedTo": "@main/services/tasks/taskNotices",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12866,11 +12215,13 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/review.ts",
-    "to": "src/main/services/prReview/taskReview.ts",
-    "unresolvedTo": "../../services/prReview/taskReview",
+    "to": "src/main/services/review/prReviewSummariesRepo.ts",
+    "unresolvedTo": "@main/services/review/prReviewSummariesRepo",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -12881,10 +12232,14 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/review.ts",
-    "to": "src/main/services/prReviewSummariesRepo.ts",
-    "unresolvedTo": "../../services/prReviewSummariesRepo",
+    "to": "src/main/services/review/taskReview.ts",
+    "unresolvedTo": "@main/services/review/taskReview",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
+      "type-only",
       "import"
     ],
     "rule": {
@@ -13012,9 +12367,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/taskNotices.ts",
-    "unresolvedTo": "../../services/taskNotices",
+    "to": "src/main/services/tasks/taskNotices.ts",
+    "unresolvedTo": "@main/services/tasks/taskNotices",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13026,9 +12384,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/index.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13074,6 +12435,23 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/appDeps.ts",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:main-control:appDeps"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/appDeps.ts",
     "to": "src/main/ipc/servicesIpc.ts",
     "unresolvedTo": "../../ipc/servicesIpc",
     "dependencyTypes": [
@@ -13087,16 +12465,70 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../../services/DatabaseService",
+    "from": "src/main/db/__tests__/DatabaseService.tasks.test.ts",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
     "rule": {
       "severity": "error",
-      "name": "layer:main-control:appDeps"
+      "name": "layer:main-db"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/db/DatabaseService.ts",
+    "to": "src/main/services/git/gitPresenceWatch.ts",
+    "unresolvedTo": "@main/services/git/gitPresenceWatch",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:main-db"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/db/DatabaseService.ts",
+    "to": "src/main/services/memory/MemoryWatcher.ts",
+    "unresolvedTo": "@main/services/memory/MemoryWatcher",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:main-db"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/db/DatabaseService.ts",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:main-db"
     }
   },
   {
@@ -13118,78 +12550,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/__tests__/DatabaseService.tasks.test.ts",
-    "to": "src/main/services/worktree/FolderOccupiedError.ts",
-    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/DatabaseService.ts",
-    "to": "src/main/services/git/gitPresenceWatch.ts",
-    "unresolvedTo": "@main/services/git/gitPresenceWatch",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/DatabaseService.ts",
-    "to": "src/main/services/memory/MemoryWatcher.ts",
-    "unresolvedTo": "@main/services/memory/MemoryWatcher",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/DatabaseService.ts",
-    "to": "src/main/services/worktree/FolderOccupiedError.ts",
-    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/agentIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13215,9 +12582,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/dbIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13229,9 +12599,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/drawerTabsIpc.ts",
-    "to": "src/main/db/client.ts",
-    "unresolvedTo": "../db/client",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13243,9 +12616,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/lspIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13257,9 +12633,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/memoryIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13271,9 +12650,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/portsIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13285,9 +12667,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/projectSourceIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13299,9 +12684,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/ptyIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13313,9 +12701,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/servicesIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13327,9 +12718,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/sessionIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13341,9 +12735,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/slashCommandIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13355,9 +12752,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/taskIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13369,9 +12769,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/wizardIpc.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13708,8 +13111,8 @@
   {
     "type": "dependency",
     "from": "src/main/services/forge/GithubService.ts",
-    "to": "src/main/services/prReview/localCommits.ts",
-    "unresolvedTo": "@main/services/prReview/localCommits",
+    "to": "src/main/services/review/localCommits.ts",
+    "unresolvedTo": "@main/services/review/localCommits",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -13725,8 +13128,8 @@
   {
     "type": "dependency",
     "from": "src/main/services/git/commitLinks.ts",
-    "to": "src/main/services/prReview/resolve.ts",
-    "unresolvedTo": "@main/services/prReview/resolve",
+    "to": "src/main/services/review/resolve.ts",
+    "unresolvedTo": "@main/services/review/resolve",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -13809,10 +13212,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/prReview/__tests__/taskReview.test.ts",
-    "to": "src/main/services/diffCommentsRepo.ts",
-    "unresolvedTo": "../../diffCommentsRepo",
+    "from": "src/main/services/review/__tests__/taskReview.test.ts",
+    "to": "src/main/services/comments/diffCommentsRepo.ts",
+    "unresolvedTo": "@main/services/comments/diffCommentsRepo",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13823,10 +13229,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/prReview/taskReview.ts",
-    "to": "src/main/services/diffCommentEvents.ts",
-    "unresolvedTo": "../diffCommentEvents",
+    "from": "src/main/services/review/taskReview.ts",
+    "to": "src/main/services/comments/diffCommentEvents.ts",
+    "unresolvedTo": "@main/services/comments/diffCommentEvents",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13837,10 +13246,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/prReview/taskReview.ts",
-    "to": "src/main/services/diffCommentsRepo.ts",
-    "unresolvedTo": "../diffCommentsRepo",
+    "from": "src/main/services/review/taskReview.ts",
+    "to": "src/main/services/comments/diffCommentsRepo.ts",
+    "unresolvedTo": "@main/services/comments/diffCommentsRepo",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13851,10 +13263,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
+    "from": "src/main/services/tasks/TaskService.ts",
     "to": "src/main/lsp/languageServers.ts",
-    "unresolvedTo": "../lsp/languageServers",
+    "unresolvedTo": "@main/lsp/languageServers",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -13865,7 +13280,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
+    "from": "src/main/services/tasks/TaskService.ts",
     "to": "src/main/wizard/hostInstance.ts",
     "unresolvedTo": "@main/wizard/hostInstance",
     "dependencyTypes": [
@@ -13965,9 +13380,12 @@
   {
     "type": "dependency",
     "from": "src/main/wizard/ports/index.ts",
-    "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "../../services/DatabaseService",
+    "to": "src/main/db/index.ts",
+    "unresolvedTo": "@main/db",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],

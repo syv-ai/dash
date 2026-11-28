@@ -3,7 +3,7 @@ import * as path from 'path';
 import { loadWorkspacePorts, loadPortOverrides } from './WorkspacePortsService';
 import { allocatePorts } from './PortAllocator';
 import { composeWorktreeEnv, formatEnvExport } from '../claude/derivedEnv';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import type { TaskPort } from '@shared/types';
 
 const GITIGNORE_FILE = '.gitignore';

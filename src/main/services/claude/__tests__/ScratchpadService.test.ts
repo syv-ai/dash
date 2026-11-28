@@ -11,7 +11,7 @@ const { sent, tasks } = vi.hoisted(() => ({
 vi.mock('@main/utils/broadcast', () => ({
   broadcast: (...args: unknown[]) => sent.push(args),
 }));
-vi.mock('@main/services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getTask: (id: string) => tasks[id] },
 }));
 

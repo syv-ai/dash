@@ -2,10 +2,10 @@ import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { deleteTaskOptionsSchema, projectInputSchema, taskInputSchema } from './schemas';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
 import { stopTaskSession } from '@main/services/session';
-import { TaskService } from '../services/TaskService';
+import { TaskService } from '@main/services/tasks';
 import type { DeleteTaskOptions } from '@shared/types';
 
 export function registerDbIpc(): void {

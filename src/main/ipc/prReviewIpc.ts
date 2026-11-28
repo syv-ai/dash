@@ -1,24 +1,16 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import {
-  prContextFor,
-  prContextForProject,
-  UnsupportedForgeError,
-} from '../services/prReview/resolve';
-import {
-  appPrContextDeps as appDeps,
-  appSetReviewMode,
-  appTaskPrs,
-} from '../services/prReview/appDeps';
-import { loadPrDetails, loadPrReview } from '../services/prReview/loadReview';
-import { checkoutVsHead } from '../services/prReview/localCommits';
-import { taskReviews } from '../services/prReview/taskReview';
-import { SummaryConflictError } from '../services/prReviewSummariesRepo';
-import { prsForCheckout } from '../services/prReview/checkoutPrs';
-import { writeCiReport } from '../services/prReview/ciReportFile';
+import { prContextFor, prContextForProject, UnsupportedForgeError } from '@main/services/review';
+import { appPrContextDeps as appDeps, appSetReviewMode, appTaskPrs } from '@main/services/review';
+import { loadPrDetails, loadPrReview } from '@main/services/review';
+import { checkoutVsHead } from '@main/services/review';
+import { taskReviews } from '@main/services/review';
+import { SummaryConflictError } from '@main/services/review';
+import { prsForCheckout } from '@main/services/review';
+import { writeCiReport } from '@main/services/review';
 import { GitService } from '@main/services/git';
-import { prViewedFilesRepo } from '../services/prViewedFilesRepo';
+import { prViewedFilesRepo } from '@main/services/review';
 import { PR_REACTIONS } from '@shared/prReactions';
 import type { GeneralReplyTarget } from '@shared/prGeneralReply';
 import type { PrProvider, PrReactionContent, PrRef, PrVerdict } from '@shared/types';

@@ -3,7 +3,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { WorktreeMigrationProject, WorktreeMigrationResult } from '@shared/types';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { worktreeService } from './WorktreeService';
 import { listForTask, killPtyAwait, removeTaskSession } from '@main/services/session/ptyManager';
 import { supervisorService } from '@main/services/session/SupervisorService';

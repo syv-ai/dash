@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const noted = vi.hoisted(() => [] as Array<[string, string]>);
-vi.mock('@main/services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     noteTaskSession: (taskId: string, sessionId: string) => {
       if (taskId === 'gone') throw new Error('FOREIGN KEY constraint failed');

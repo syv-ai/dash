@@ -35,8 +35,8 @@ import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/cl
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkHookPayload, type NotificationType } from '@main/claudeContract/hookSchemas';
 import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
-import { getDb } from '@main/db/client';
-import { tasks } from '@main/db/schema';
+import { getDb } from '@main/db';
+import { tasks } from '@main/db';
 import type { UsageLimitHit } from '@shared/types';
 
 /**

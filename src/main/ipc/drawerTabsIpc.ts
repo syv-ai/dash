@@ -2,7 +2,7 @@ import { ipcMain, BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { parseArgs } from './validate';
 import { DrawerTabsService } from '@main/services/session';
-import { getRawDb } from '../db/client';
+import { getRawDb } from '@main/db';
 import type { AddTabOpts, BulkUpsertEntry } from '../../shared/drawerTabs';
 
 const tabKindSchema = z.enum(['shell', 'tui', 'service']);

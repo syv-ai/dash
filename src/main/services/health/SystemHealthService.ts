@@ -16,7 +16,7 @@ import {
   type SystemHealthSnapshot,
   type TaskMemory,
 } from '@shared/systemHealth';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { supervisorService } from '@main/services/session/SupervisorService';
 import { TelemetryService } from '@main/services/telemetry';
 import { countBucket, memoryBucket } from '@main/services/telemetry';

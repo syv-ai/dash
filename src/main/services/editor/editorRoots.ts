@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { resolveMemoryDir } from '@main/services/memory/MemoryService';
 import { taskScratchpadDir } from '@main/services/claude/ScratchpadService';
 

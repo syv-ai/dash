@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { parseArgs, errorResponse, ipcError } from './validate';
 import { WorkspacePortsRuntime } from '@main/services/ports';
 import { portLivenessService } from '@main/services/ports';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { detectPortsNeed } from '@main/services/ports';
 import { loadWorkspacePorts } from '@main/services/ports';
 import { ensureWatching as ensurePortsConfigWatch } from '@main/services/ports';

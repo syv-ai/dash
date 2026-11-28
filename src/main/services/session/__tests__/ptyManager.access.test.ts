@@ -17,7 +17,7 @@ vi.mock('../SupervisorService', () => ({
 }));
 
 const tasks = new Map<string, Task>();
-vi.mock('@main/services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
     getTask: (id: string) => tasks.get(id),

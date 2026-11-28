@@ -25,7 +25,7 @@ import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/s
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
 import { isWorkspaceTrusted } from '@main/services/claude';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import {

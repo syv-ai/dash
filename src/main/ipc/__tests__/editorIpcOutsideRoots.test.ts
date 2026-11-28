@@ -7,7 +7,7 @@ vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }));
 
 // One task at `worktree` in `project`; its scratchpad is `scratch`.
 const world = vi.hoisted(() => ({ worktree: '', project: '', scratch: '' }));
-vi.mock('../../services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [{ id: 'p1', path: world.project }],
     getTasksByPath: (p: string) =>

@@ -12,8 +12,8 @@ import type {
 import { parsePrScope, prScope } from '../../../shared/prScope';
 import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '../../../shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { TaskReviews } from '../../services/prReview/taskReview';
-import { SummaryConflictError } from '../../services/prReviewSummariesRepo';
+import type { TaskReviews } from '@main/services/review/taskReview';
+import { SummaryConflictError } from '@main/services/review/prReviewSummariesRepo';
 
 export interface ReviewCapabilityDeps {
   /** Where the project's PRs live (from its remote). */

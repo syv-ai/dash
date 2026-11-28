@@ -29,7 +29,7 @@ vi.mock('electron', () => ({ app: { on: vi.fn(), removeListener: vi.fn() }, powe
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
 }));
-vi.mock('@main/services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getTasksWithSessions: () => [], setTaskSession: vi.fn() },
 }));
 vi.mock('../ActivityMonitor', () => ({

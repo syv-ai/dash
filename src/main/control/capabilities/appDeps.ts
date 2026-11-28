@@ -1,6 +1,6 @@
 import * as fs from 'fs';
-import { DatabaseService } from '../../services/DatabaseService';
-import { TaskService } from '../../services/TaskService';
+import { DatabaseService } from '@main/db';
+import { TaskService } from '@main/services/tasks';
 import { activityMonitor, activityEvents } from '@main/services/session';
 import { contextUsageService } from '@main/services/claude';
 import { supervisorService } from '@main/services/session';
@@ -13,10 +13,10 @@ import {
   writeWorkspaceConfig,
 } from '@main/services/projects';
 import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
-import { taskEvents } from '../../services/taskEvents';
+import { taskEvents } from '@main/services/tasks';
 import { broadcastProjectsChanged } from '@main/services/projects';
 import { TelemetryService } from '@main/services/telemetry';
-import { focusTaskInWindow, openPrInWindow, showInWindow } from '../../services/focusTask';
+import { focusTaskInWindow, openPrInWindow, showInWindow } from '@main/services/tasks';
 import { outsideRoots } from '@main/services/editor';
 import {
   getUntrustedRoot,
@@ -42,10 +42,10 @@ import type { ServiceCapabilityDeps } from './services';
 import type { TaskCapabilityDeps } from './tasks';
 import type { ReviewCapabilityDeps } from './review';
 import type { ShowCapabilityDeps } from './show';
-import { taskReviews } from '../../services/prReview/taskReview';
-import { prContextFor, prProviderFor } from '../../services/prReview/resolve';
-import { appPrContextDeps, appDefaultReviewPr } from '../../services/prReview/appDeps';
-import { loadPrReview } from '../../services/prReview/loadReview';
+import { taskReviews } from '@main/services/review';
+import { prContextFor, prProviderFor } from '@main/services/review';
+import { appPrContextDeps, appDefaultReviewPr } from '@main/services/review';
+import { loadPrReview } from '@main/services/review';
 import { GithubService } from '@main/services/forge';
 import { AzureDevOpsService } from '@main/services/forge';
 import { ConnectionConfigService } from '@main/services/forge';

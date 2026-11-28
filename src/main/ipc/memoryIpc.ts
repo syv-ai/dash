@@ -4,7 +4,7 @@ import { ipcMain, shell } from 'electron';
 import { z } from 'zod';
 import { IpcError, parseArgs, errorResponse, ipcError } from './validate';
 import { deleteMemory, readProjectMemory, resolveMemoryDir } from '@main/services/memory';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { markMemorySeen, newMemoryCounts } from '@main/services/memory';
 
 export const memoryProjectArgsSchema = z.object({

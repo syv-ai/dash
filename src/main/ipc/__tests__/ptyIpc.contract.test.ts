@@ -46,7 +46,7 @@ const svc = vi.hoisted(() => ({
   remoteGetAllStates: vi.fn(),
   capture: vi.fn(),
 }));
-vi.mock('../../services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { setTaskContextPrompt: svc.setTaskContextPrompt },
 }));
 vi.mock('@main/services/session/TerminalSnapshotService', () => ({

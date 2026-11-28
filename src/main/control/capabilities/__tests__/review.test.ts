@@ -9,10 +9,13 @@ import { FORGE_CAPABILITIES } from '../../../../shared/forgeCapabilities';
 let db: Database.Database;
 vi.mock('../../../db/client', () => ({ getRawDb: () => db }));
 
-import { runMigrations } from '../../../db/migrate';
-import { createDiffCommentsRepo, type DiffCommentsRepo } from '../../../services/diffCommentsRepo';
-import { createPrReviewSummariesRepo } from '../../../services/prReviewSummariesRepo';
-import { createTaskReviews } from '../../../services/prReview/taskReview';
+import { runMigrations } from '@main/db';
+import {
+  createDiffCommentsRepo,
+  type DiffCommentsRepo,
+} from '@main/services/comments/diffCommentsRepo';
+import { createPrReviewSummariesRepo } from '@main/services/review/prReviewSummariesRepo';
+import { createTaskReviews } from '@main/services/review/taskReview';
 
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
 

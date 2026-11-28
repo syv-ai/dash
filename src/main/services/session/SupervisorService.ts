@@ -7,7 +7,7 @@ import type { SupervisorSession } from '@shared/types';
 import { findClaudePath } from '@main/services/claude';
 import { claudeConfigDir } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { JobsWatcher } from '@main/services/claude';
 import {
   activityFromSupervisor,

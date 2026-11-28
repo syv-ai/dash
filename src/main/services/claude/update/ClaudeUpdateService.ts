@@ -14,7 +14,7 @@ import {
 } from './claudeUpdatePlan';
 import { findClaudePath } from '@main/services/claude/claudeCli';
 import { detectClaudeCli, redetectClaudeCli } from '@main/services/claude/cliDetection';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { restartAndStartTaskSession } from '@main/services/session/ptyManager';
 import { supervisorService } from '@main/services/session/SupervisorService';
 import { TelemetryService } from '@main/services/telemetry';

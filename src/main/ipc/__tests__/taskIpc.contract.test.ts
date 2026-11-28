@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   readBypassAvailability: vi.fn(),
 }));
 
-vi.mock('../../services/TaskService', () => ({
+vi.mock('@main/services/tasks/TaskService', () => ({
   TaskService: {
     create: mocks.create,
     delete: mocks.delete,
@@ -28,7 +28,7 @@ vi.mock('../../services/TaskService', () => ({
     restore: mocks.restore,
   },
 }));
-vi.mock('../../services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getTask: mocks.getTask,
     setTaskDashAccess: mocks.setTaskDashAccess,
@@ -37,7 +37,7 @@ vi.mock('../../services/DatabaseService', () => ({
     setTaskProtected: mocks.setTaskProtected,
   },
 }));
-vi.mock('../../services/taskEvents', () => ({
+vi.mock('@main/services/tasks/taskEvents', () => ({
   taskEvents: { emitChanged: mocks.emitChanged },
 }));
 vi.mock('@main/services/claude/claudeSessionRegistry', () => ({

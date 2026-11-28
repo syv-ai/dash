@@ -11,7 +11,7 @@ import {
   setTaskInbox,
   type TaskInbox,
 } from '@main/services/session/taskInbox';
-import { resetTaskNotices } from '../../../services/taskNotices';
+import { resetTaskNotices } from '@main/services/tasks/taskNotices';
 import { createReplyReader, registerTaskCapabilities, type TaskCapabilityDeps } from '../tasks';
 
 const orch = { kind: 'orchestrator' } as const;

@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { diffCommentInputSchema } from './schemas';
-import { DraftConflictError, diffCommentsRepo } from '../services/diffCommentsRepo';
+import { DraftConflictError, diffCommentsRepo } from '@main/services/comments';
 import type { DiffComment, DiffCommentInput, IpcResponse } from '@shared/types';
 
 export function registerDiffCommentsIpc(): void {

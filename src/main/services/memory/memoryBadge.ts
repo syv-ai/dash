@@ -1,5 +1,5 @@
 import { broadcast } from '@main/utils/broadcast';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { newMemoryCount, resolveMemoryDir } from './MemoryService';
 import { setMemoryChangeNotifier, startMemoryWatches, watchedMemoryDir } from './MemoryWatcher';
 

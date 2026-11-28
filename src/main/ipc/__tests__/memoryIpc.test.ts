@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
 }));
 
 const knownProjects = vi.hoisted(() => ({ paths: [] as string[] }));
-vi.mock('../../services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: { getProjects: () => knownProjects.paths.map((path) => ({ path })) },
 }));
 

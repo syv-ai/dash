@@ -1,4 +1,4 @@
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 
 /** Pairs already recorded this run, so a hook per turn costs no write. */
 const noted = new Set<string>();

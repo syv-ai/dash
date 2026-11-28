@@ -2,9 +2,9 @@ import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { createTaskInputSchema, deleteTaskOptionsSchema, taskEffortSchema } from './schemas';
-import { TaskService } from '../services/TaskService';
-import { DatabaseService } from '../services/DatabaseService';
-import { taskEvents } from '../services/taskEvents';
+import { TaskService } from '@main/services/tasks';
+import { DatabaseService } from '@main/db';
+import { taskEvents } from '@main/services/tasks';
 import { messageAddresses, sessionLastActiveMs } from '@main/services/claude';
 import { readBypassAvailability } from '@main/services/claude';
 import type {

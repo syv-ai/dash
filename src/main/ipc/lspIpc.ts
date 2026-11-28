@@ -34,7 +34,7 @@ import { URI } from 'vscode-uri';
 import { LSP_REQUEST_METHODS, type LspStatusEvent } from '@shared/lsp';
 import { parseArgs, parseArgsSafe, errorResponse, IpcError } from './validate';
 import { resolveInsideCwd } from '@main/services/editor';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { languageServers } from '../lsp/languageServers';
 
 function isFileUri(value: string): boolean {

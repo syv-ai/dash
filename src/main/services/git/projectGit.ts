@@ -1,5 +1,5 @@
 import { hasGit } from './gitPresence';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { GitService } from './GitService';
 import { startGitPresenceWatches } from './gitPresenceWatch';
 import { broadcastProjectsChanged } from '@main/services/projects/projectEvents';

@@ -20,7 +20,7 @@ import {
   UntrustedWorkspaceError,
   type PtyKind,
 } from '@main/services/session';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { terminalSnapshotService } from '@main/services/session';
 import { activityMonitor } from '@main/services/session';
 import { usageLimitService } from '@main/services/usage';

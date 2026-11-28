@@ -5,7 +5,7 @@ import { execFile, spawn } from 'child_process';
 import { z } from 'zod';
 import { parseArgs } from './validate';
 import { ServiceRunner } from '@main/services/ports';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { WorkspacePortsRuntime } from '@main/services/ports';
 import { portLivenessService } from '@main/services/ports';
 import { initDrawerTabsService } from './drawerTabsIpc';

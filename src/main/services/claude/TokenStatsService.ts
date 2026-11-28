@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron';
 import { broadcast } from '@main/utils/broadcast';
-import { DatabaseService } from '@main/services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { aggregateTokenStatsForTaskPath } from './taskTokenAggregator';
 import type { TokenStatsRollup } from '@shared/types';
 

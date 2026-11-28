@@ -4,7 +4,7 @@ import { promisify } from 'util';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { supervisorService } from '@main/services/session';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import {
   startSessionAttach,
   killPtyAwait,

@@ -51,7 +51,7 @@ import {
   sendNotice,
   takeHeldNotices,
   type TaskNotice,
-} from '../../services/taskNotices';
+} from '@main/services/tasks/taskNotices';
 import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';

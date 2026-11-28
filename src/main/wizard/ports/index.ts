@@ -14,7 +14,7 @@ import {
   events as portsConfigEvents,
   ensureWatching as ensurePortsConfigWatch,
 } from '@main/services/ports';
-import { DatabaseService } from '../../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import { setInitialPrompt } from '@main/services/session';
 import { toastRenderer } from '../../utils/toast';

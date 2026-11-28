@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { IpcError, errorResponse, parseArgs } from './validate';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { listAgents, listSlashCommands } from '@main/services/claude';
 import { pluginDirsOf } from '@shared/pluginDirs';
 

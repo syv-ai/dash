@@ -105,7 +105,7 @@ void app.whenReady().then(async () => {
   });
 
   // Initialize database
-  const { DatabaseService } = await import('./services/DatabaseService');
+  const { DatabaseService } = await import('@main/db/DatabaseService');
   DatabaseService.initialize();
 
   // Start hook server (must be ready before any PTY spawns). Hooks are keyed
@@ -182,7 +182,7 @@ void app.whenReady().then(async () => {
   // once for the daily usage snapshot (docs/telemetry.md).
   const { trackActivity, sessionCounts } = await import('@main/services/session/activityTelemetry');
   const { hookEvents } = await import('@main/services/claude/HookServer');
-  const { taskEvents } = await import('./services/taskEvents');
+  const { taskEvents } = await import('@main/services/tasks/taskEvents');
   trackActivity(
     { activity: activityEvents, hooks: hookEvents, tasks: taskEvents },
     (event, props) => TelemetryService.capture(event, props),

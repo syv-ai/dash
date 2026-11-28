@@ -4,7 +4,7 @@ import { parseArgs, errorResponse } from './validate';
 import { getTuiHost } from '@main/wizard/hostInstance';
 import { getWizard, type RequestStartPayload } from '../wizard/wizardRegistry';
 import { decideWizardStart } from '../wizard/decideWizardStart';
-import { DatabaseService } from '../services/DatabaseService';
+import { DatabaseService } from '@main/db';
 import { initDrawerTabsService } from './drawerTabsIpc';
 
 export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | null }): void {

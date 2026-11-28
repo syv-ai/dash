@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
 }));
 
 const tasks = vi.hoisted(() => ({ byPath: new Map<string, { archivedAt: string | null }[]>() }));
-vi.mock('../../services/DatabaseService', () => ({
+vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getTasksByPath: (p: string) => tasks.byPath.get(p) ?? [],
     getProjects: () => [],
