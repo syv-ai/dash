@@ -1,7 +1,8 @@
 import type { TaskEffort } from './effort';
-import type { ReviewVerdict } from './prVerdict';
+import type { PrReviewer, ReviewVerdict } from './prVerdict';
 
 export type { TaskEffort } from './effort';
+export type { PrReviewer } from './prVerdict';
 
 export interface Project {
   id: string;
@@ -826,30 +827,6 @@ export interface PrReviewThread {
 
 /** Where a PR stands on its forge. */
 export type PrState = 'open' | 'draft' | 'merged' | 'closed';
-
-/** A reviewer and where their review stands. GitHub's states are approved /
- *  changes_requested / commented / pending; ADO's vote adds
- *  approved_with_suggestions / waiting / rejected. */
-export interface PrReviewer {
-  name: string;
-  /** Their page on the forge; null where it has none (ADO). */
-  url: string | null;
-  state:
-    | 'approved'
-    | 'changes_requested'
-    | 'commented'
-    | 'pending'
-    | 'approved_with_suggestions'
-    | 'waiting'
-    | 'rejected';
-  /** Their review is required to merge (ADO's required reviewer). GitHub
-   *  doesn't say per reviewer: code owners and branch protection decide. */
-  required?: true;
-  /** They declined to review (ADO); GitHub has no such answer. */
-  declined?: true;
-  /** A group or team asked to review, not one person. */
-  group?: true;
-}
 
 /** The person's own latest review of a PR (GitHub's review, ADO's vote). */
 export interface PrViewerReview {

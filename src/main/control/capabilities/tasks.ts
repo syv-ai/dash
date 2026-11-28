@@ -3,7 +3,6 @@ import { z } from 'zod';
 import type {
   ActivityInfo,
   ActivityTiming,
-  ContextUsage,
   CreateTaskInput,
   CreateTaskResult,
   CreateTaskRunOptions,
@@ -13,12 +12,11 @@ import type {
   LinkedItem,
   PermissionMode,
   Project,
-  SessionPermissionMode,
   StatusLineData,
   Task,
   TaskLaunchOptions,
 } from '../../../shared/types';
-import { TASK_EFFORTS, type TaskEffort } from '../../../shared/effort';
+import { TASK_EFFORTS } from '../../../shared/effort';
 import { launchOptionsProblem } from '../../../shared/launchOptions';
 import { flagNoteText, validateExtraArgs } from '../../../shared/extraArgs';
 import { normalizeAddDirs } from '../../../shared/addDirs';
@@ -56,54 +54,7 @@ import {
 } from '../../services/taskNotices';
 import { callerString } from '../callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
-
-/** The task state the API reports. */
-export type TaskApiState = 'idle' | 'working' | 'waiting' | 'error' | 'stopped' | 'needs-trust';
-
-export interface TaskView {
-  id: string;
-  projectId: string;
-  name: string;
-  branch: string;
-  path: string;
-  state: TaskApiState;
-  detail?: string;
-  parentTaskId: string | null;
-  dashAccess: boolean;
-  archived: boolean;
-  createdAt: string;
-  /** Where SendMessage reaches the live session (`uds:<socket>`); null when it is not running. */
-  messageAddress: string | null;
-  /** `needs-approval`: the task runs in bypassPermissions, so a message from a
-   *  session that prompts waits for a person to deliver it in Dash. */
-  messaging: 'direct' | 'needs-approval';
-  /** How the session launches (tasks.configure changes the first three). */
-  effort: TaskEffort | null;
-  addDirs: string[];
-  extraArgs: string | null;
-  agent: string | null;
-  /** The task's own env vars for its session. */
-  env: Record<string, string>;
-  denyInsteadOfPrompting: boolean;
-  /** No agent can archive or delete it; a person can, in Dash. */
-  protected: boolean;
-  /** The tool call at work, or the one a wait asks about: its name, Dash's
-   *  label and its input cut short (the command, path, URL…). */
-  tool: { name: string; label: string; input?: string } | null;
-  /** The mode the session reports (Shift+Tab can change it); null before its first hook. */
-  permissionMode: SessionPermissionMode | null;
-  /** The session's last hook, ISO; null when none since Dash started. */
-  lastActiveAt: string | null;
-  /** When the current wait began, ISO; null unless waiting. */
-  waitingSince: string | null;
-  /** The context window, from the session's status line; null until it reports. */
-  context: ContextUsage | null;
-  /** The current session's cost so far (status line), USD; null until it reports. */
-  costUsd: number | null;
-  /** All the task's sessions, from their transcripts. */
-  totalTokens: number;
-  totalCostUsd: number;
-}
+import type { TaskApiState, TaskView } from './taskState';
 
 /** Everything the task capabilities touch outside `control/`; index.ts wires the real services. */
 export interface TaskCapabilityDeps {

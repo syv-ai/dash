@@ -19071,37 +19071,6 @@
   },
   {
     "type": "cycle",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/control/capabilities/taskWatch.ts",
-    "unresolvedTo": "./taskWatch",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-type-cycle"
-    },
-    "cycle": [
-      {
-        "name": "src/main/control/capabilities/taskWatch.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/main/control/capabilities/tasks.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "src/renderer/components/CommitGraph/CommitGraphModal.tsx",
     "to": "src/renderer/components/CommitGraph/CommitGraphView.tsx",
     "unresolvedTo": "./CommitGraphView",
@@ -19542,39 +19511,6 @@
         "name": "src/renderer/utils/fixCi.ts",
         "dependencyTypes": [
           "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/shared/prVerdict.ts",
-    "to": "src/shared/types.ts",
-    "unresolvedTo": "./types",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-type-cycle"
-    },
-    "cycle": [
-      {
-        "name": "src/shared/types.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
-          "import"
-        ]
-      },
-      {
-        "name": "src/shared/prVerdict.ts",
-        "dependencyTypes": [
-          "local",
-          "type-only",
           "import"
         ]
       }

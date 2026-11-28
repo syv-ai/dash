@@ -1,5 +1,5 @@
 import type { StreamSink } from '../registry';
-import type { TaskView } from './tasks';
+import type { TaskView } from './taskState';
 
 /** A line of `dashctl tasks watch`. */
 export type TaskWatchEvent =
