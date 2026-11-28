@@ -28,7 +28,7 @@ import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';
 import { terminalSnapshotService } from './TerminalSnapshotService';
 import { ensureShellConfig, shellHistoryPath } from './ptyShellConfig';
 import { supervisorService, DispatchError, DISPATCH_TIMEOUT_MS } from './SupervisorService';
-import { createSessionOps, createStartIntents } from './sessionOps';
+import { createSessionOps, createStartIntents, SupersededStartError } from './sessionOps';
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
@@ -666,6 +666,7 @@ async function startTaskSessionNow(
   writeHookSettings(task.path, taskId);
   const hadActivity = activityMonitor.has(taskId);
   activityMonitor.ensure(taskId);
+  const wasShelved = DatabaseService.isTaskShelved(task);
 
   try {
     const jobId = await ensureTaskSession({
@@ -689,6 +690,7 @@ async function startTaskSessionNow(
       env,
       wakeStopped: opts.wakeStopped,
     });
+    if (jobId !== task.jobId && !wasShelved) await reapIfUnwanted(taskId, jobId);
     return { jobId, cwd: task.path, env, claudePath };
   } catch (err) {
     // No session started: drop the entry made above, or the task shows an
@@ -697,6 +699,20 @@ async function startTaskSessionNow(
     if (!hadActivity) activityMonitor.unregister(taskId);
     throw err;
   }
+}
+
+/**
+ * After a dispatch: a task deleted or shelved while it ran, by a delete or
+ * archive that stopped waiting for it (sessionOps' cap, a quit), must not
+ * keep the job it made. Stop and forget it, and refuse the start.
+ */
+async function reapIfUnwanted(taskId: string, jobId: string): Promise<void> {
+  const task = DatabaseService.getTask(taskId);
+  if (task && !DatabaseService.isTaskShelved(task)) return;
+  await supervisorService.stop(jobId).catch(() => {});
+  await supervisorService.remove(jobId).catch(() => {});
+  if (task) DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+  throw new SupersededStartError(taskId);
 }
 
 /**
@@ -886,8 +902,16 @@ export async function startSessionAttach(options: {
 /** Why a session was put to sleep (`session_slept.reason`, docs/telemetry.md). */
 export type SleepReason = RendererSleepReason | 'task_archived' | 'project_archived' | 'quit';
 
-/** Stop the task's session (`claude stop`); the attach client goes with it. */
-export async function stopTaskSession(taskId: string, reason: SleepReason): Promise<void> {
+/**
+ * Stop the task's session (`claude stop`); the attach client goes with it. A
+ * start in flight is waited for first (sessionOps), so the job it is about to
+ * record is the one stopped.
+ */
+export function stopTaskSession(taskId: string, reason: SleepReason): Promise<void> {
+  return sessionOps.run(taskId, 'stop', () => stopTaskSessionNow(taskId, reason));
+}
+
+async function stopTaskSessionNow(taskId: string, reason: SleepReason): Promise<void> {
   dropTaskInbox(taskId);
   await killPtyInternal(taskId, { notifyOwner: true });
   const task = DatabaseService.getTask(taskId);
@@ -900,9 +924,14 @@ export async function stopTaskSession(taskId: string, reason: SleepReason): Prom
 /**
  * Forget the task's session (`claude stop` + `claude rm`; the transcript is
  * kept). Task delete uses this; the next open of an archived-then-restored
- * task starts a fresh job that resumes the recorded session id.
+ * task starts a fresh job that resumes the recorded session id. Waits for a
+ * start in flight first, as stopTaskSession does.
  */
-export async function removeTaskSession(taskId: string): Promise<void> {
+export function removeTaskSession(taskId: string): Promise<void> {
+  return sessionOps.run(taskId, 'remove', () => removeTaskSessionNow(taskId));
+}
+
+async function removeTaskSessionNow(taskId: string): Promise<void> {
   dropTaskInbox(taskId);
   await killPtyInternal(taskId);
   const task = DatabaseService.getTask(taskId);

@@ -33,6 +33,8 @@ vi.mock('../SupervisorService', () => ({
 }));
 
 const tasks = new Map<string, Task>();
+/** Tasks whose rows were marked stopped (markTaskSessionStopped). */
+const stoppedRows = vi.hoisted(() => [] as string[]);
 const sessions: Array<[string, unknown]> = [];
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
@@ -42,7 +44,8 @@ vi.mock('@main/db/DatabaseService', () => ({
       sessions.push([id, s]);
       Object.assign(tasks.get(id) ?? {}, s);
     },
-    markTaskSessionStopped: () => {},
+    markTaskSessionStopped: (id: string) => stoppedRows.push(id),
+    isTaskShelved: (t: Task) => Boolean(t.archivedAt),
     getTasksWithSessions: () => [],
     sharesTranscriptDir: () => folder.shared,
   },
@@ -117,6 +120,8 @@ import {
   startSessionAttach,
   sendRemoteControl,
   stopTaskSession,
+  removeTaskSession,
+  startTaskSession,
   restartTaskSession,
   restartAndStartTaskSession,
   hasPty,
@@ -142,7 +147,8 @@ beforeEach(() => {
   activityMonitor.unregister('t1');
   tasks.clear();
   sessions.length = 0;
-  for (const fn of [sup.find, sup.dispatch, sup.stop]) fn.mockClear();
+  for (const fn of [sup.find, sup.dispatch, sup.stop, sup.remove]) fn.mockClear();
+  stoppedRows.length = 0;
   spawned.length = 0;
   ptySpawn.mockReset();
   ptySpawn.mockImplementation(() => {
@@ -330,6 +336,55 @@ describe('a session lifecycle op during a session start', () => {
     await refused;
     expect(ptySpawn).not.toHaveBeenCalled();
     expect(hasPty('t1')).toBe(false);
+  });
+
+  it('delete during a start stops and removes the job it dispatched', async () => {
+    const dispatched = holdDispatch();
+    const start = startTaskSession('t1');
+    await flush();
+    const removed = removeTaskSession('t1');
+    dispatched('job-a');
+    await Promise.all([start, removed]);
+    expect(sup.stop).toHaveBeenCalledWith('job-a');
+    expect(sup.remove).toHaveBeenCalledWith('job-a');
+  });
+
+  it('archive during a start leaves no running job', async () => {
+    const dispatched = holdDispatch();
+    const start = startTaskSession('t1');
+    await flush();
+    const stopped = stopTaskSession('t1', 'task_archived');
+    dispatched('job-a');
+    await Promise.all([start, stopped]);
+    expect(sup.stop).toHaveBeenCalledWith('job-a');
+    expect(stoppedRows).toEqual(['t1']);
+  });
+
+  it('delete while the pane attaches leaves no attach client', async () => {
+    const dispatched = holdDispatch();
+    const start = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    await flush();
+    const removed = removeTaskSession('t1');
+    dispatched('job-a');
+    await Promise.allSettled([start, removed]);
+    expect(sup.remove).toHaveBeenCalledWith('job-a');
+    expect(hasPty('t1')).toBe(false);
+  });
+
+  it('a delete that stopped waiting reaps the job once the dispatch lands', async () => {
+    const dispatched = holdDispatch();
+    const start = startTaskSession('t1');
+    const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
+    await flush();
+    const removed = removeTaskSession('t1');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await removed;
+    expect(sup.stop).not.toHaveBeenCalled();
+    tasks.delete('t1');
+    dispatched('job-a');
+    await refused;
+    expect(sup.stop).toHaveBeenCalledWith('job-a');
+    expect(sup.remove).toHaveBeenCalledWith('job-a');
   });
 
   it("a kill while a foreign session's attach starts spawns no client", async () => {

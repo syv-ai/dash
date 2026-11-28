@@ -40,6 +40,7 @@ vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
     getTask: (id: string) => tasks.get(id),
+    isTaskShelved: () => false,
     setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
     sharesTranscriptDir: () => false,
     getTasksWithSessions: () => [],
