@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/cn';
 import { focusRing } from './styles';
+import { Tooltip, type TooltipContent } from './Tooltip';
 
 /** Each size's row height (px), for a list that places rows before it
  *  measures them (`VirtualList`'s `estimateSize`). In step with the `size`
@@ -92,6 +93,12 @@ export type ListRowProps = Omit<React.ComponentProps<'button'>, 'children'> &
     /** `div` when `trailing` holds buttons (buttons can't nest); the caller
      *  then owns the row's role, focus and keyboard handling. */
     as?: 'button' | 'div';
+    /** A one-line row's label as a button of its own, beside `trailing`'s (the row is
+     *  then a `div`, whatever `as` says): its click, its context menu, and
+     *  its `tooltip`, which keyboard focus shows too (a port row). */
+    labelButton?: Omit<React.ComponentProps<'button'>, 'children' | 'type'> & {
+      tooltip?: TooltipContent;
+    };
     /** Tree depth: each level indents the row by `indentStep`. */
     indent?: number;
     /** Pixels per tree level; TREE_INDENT_PX unless a tree spaces its levels wider. */
@@ -123,6 +130,7 @@ export function ListRow({
   trailing,
   size,
   as = 'button',
+  labelButton,
   indent,
   indentStep = TREE_INDENT_PX,
   className,
@@ -131,7 +139,7 @@ export function ListRow({
   type = 'button',
   ...props
 }: ListRowProps) {
-  const Comp = as;
+  const Comp = labelButton ? 'div' : as;
   const text = <span className={cn('min-w-0 truncate', strong && STRONG)}>{children}</span>;
   const label = badges ? (
     <span className="flex min-w-0 items-center gap-1.5">
@@ -143,7 +151,7 @@ export function ListRow({
   );
   return (
     <Comp
-      type={as === 'button' ? type : undefined}
+      type={Comp === 'button' ? type : undefined}
       data-selected={selected}
       aria-current={selected ? 'true' : undefined}
       className={cn(
@@ -180,6 +188,8 @@ export function ListRow({
             {label}
             <span className="truncate type-caption">{description}</span>
           </span>
+        ) : labelButton ? (
+          <LabelButton {...labelButton}>{label}</LabelButton>
         ) : (
           <span className="flex min-w-0 flex-1">{label}</span>
         )}
@@ -188,5 +198,25 @@ export function ListRow({
         )}
       </span>
     </Comp>
+  );
+}
+
+/** `ListRow`'s label as its own button, filling the label's room. */
+function LabelButton({
+  tooltip,
+  className,
+  children,
+  ...props
+}: NonNullable<ListRowProps['labelButton']> & { children: React.ReactNode }) {
+  return (
+    <Tooltip content={tooltip}>
+      <button
+        type="button"
+        className={cn('flex min-w-0 flex-1 rounded-sm text-left', focusRing, className)}
+        {...props}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }

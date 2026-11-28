@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { ExternalLink, Play, Square, ScrollText, Loader2 } from 'lucide-react';
 import type { TaskPort, PortLiveness } from '../../../shared/types';
-import { Tooltip } from '../ui/Tooltip';
 import { cn } from '@renderer/lib';
 import { IconButton, ListRow } from '@renderer/ui';
 
@@ -92,34 +91,19 @@ function PortRow({
   } · ${statusText}`;
 
   const openUrl = () => void window.electronAPI.portsOpenUrl(port.hostPort);
-  // The row opens the port; its actions are buttons of their own, so their
-  // clicks and keys stop short of it.
-  const own = (act: () => void) => (e: React.MouseEvent) => {
-    e.stopPropagation();
-    act();
-  };
 
   return (
     <li>
       <ListRow
-        as="div"
-        role="button"
-        tabIndex={0}
         size="sm"
         className="gap-1.5 pr-0.5 pl-1.5"
-        onClick={openUrl}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' || e.key === ' ') {
+        labelButton={{
+          tooltip,
+          onClick: openUrl,
+          onContextMenu: (e) => {
             e.preventDefault();
-            openUrl();
-          }
-        }}
-        onContextMenu={(e) => {
-          // The label copies the URL; an action button keeps its own menu.
-          if ((e.target as Element).closest('button')) return;
-          e.preventDefault();
-          void window.electronAPI.clipboardWriteText(e.shiftKey ? String(port.hostPort) : url);
+            void window.electronAPI.clipboardWriteText(e.shiftKey ? String(port.hostPort) : url);
+          },
         }}
         leading={<span className={cn('size-1.5 shrink-0 rounded-full', dotClass)} aria-hidden />}
         trailing={
@@ -131,7 +115,7 @@ function PortRow({
                 variant={showStop ? 'destructive' : 'default'}
                 title={showStop ? `Stop ${port.label}` : `Run: ${port.runCommand}`}
                 disabled={busy}
-                onClick={own(() => void runStop())}
+                onClick={() => void runStop()}
               >
                 {busy ? (
                   <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
@@ -146,20 +130,18 @@ function PortRow({
               <IconButton
                 size="sm"
                 title={owned ? 'Show service terminal' : `Logs: ${port.logsCommand}`}
-                onClick={own(() => void window.electronAPI.portsServiceLogs(taskId, port))}
+                onClick={() => void window.electronAPI.portsServiceLogs(taskId, port)}
               >
                 <ScrollText size={14} strokeWidth={1.8} />
               </IconButton>
             )}
-            <IconButton size="sm" title="Open in browser" onClick={own(openUrl)}>
+            <IconButton size="sm" title="Open in browser" onClick={openUrl}>
               <ExternalLink size={14} strokeWidth={1.8} />
             </IconButton>
           </>
         }
       >
-        <Tooltip content={tooltip}>
-          <span className="truncate text-sm text-foreground">{port.label}</span>
-        </Tooltip>
+        {port.label}
       </ListRow>
     </li>
   );
