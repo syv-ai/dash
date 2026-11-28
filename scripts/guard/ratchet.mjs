@@ -2,6 +2,7 @@
 //
 //   node scripts/guard/ratchet.mjs tests           tests that did not fail (from .cache/vitest.json) may not drop
 //   node scripts/guard/ratchet.mjs lint [--update] [--sites]  the counted renderer rules (selectors.mjs) may not rise
+//   node scripts/guard/ratchet.mjs baselines [<ref>]  no baseline moved the wrong way since the merge base with <ref> (main)
 //
 // A lint count that rises fails; one that falls asks you to lower the baseline,
 // which `--update` does (and only ever downward). The test count only goes up.
@@ -10,6 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { baselineRises } from './baselines.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const BASELINE = resolve(ROOT, 'scripts/guard/baseline.json');
@@ -108,7 +110,47 @@ async function lint() {
   return failed ? 1 : 0;
 }
 
-const commands = { tests, lint };
+const KNOWN = '.dependency-cruiser-known-violations.json';
+
+/** A file's JSON at a revision, or null when the revision lacks it. */
+function jsonAt(rev, file) {
+  try {
+    return JSON.parse(
+      execFileSync('git', ['show', `${rev}:${file}`], {
+        cwd: ROOT,
+        encoding: 'utf8',
+        maxBuffer: 1 << 28,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function baselines() {
+  const ref = process.argv[3] ?? 'main';
+  let base;
+  try {
+    base = execFileSync('git', ['merge-base', 'HEAD', ref], { cwd: ROOT, encoding: 'utf8' }).trim();
+  } catch {
+    console.error(`ratchet: no merge base with ${ref}; pass the branch to compare with.`);
+    return 1;
+  }
+  const problems = baselineRises(
+    { baseline: jsonAt(base, 'scripts/guard/baseline.json'), known: jsonAt(base, KNOWN) },
+    { baseline: readJson(BASELINE), known: readJson(resolve(ROOT, KNOWN)) },
+  );
+  if (problems.length) {
+    console.error(`ratchet: baselines moved the wrong way since ${ref} (${base.slice(0, 8)}):`);
+    for (const p of problems) console.error(`  ${p}`);
+    return 1;
+  }
+  console.log(`ratchet: baselines hold against ${ref} (${base.slice(0, 8)}).`);
+  return 0;
+}
+
+const commands = { tests, lint, baselines };
 const command = commands[process.argv[2]];
 if (!command) {
   console.error(`usage: node scripts/guard/ratchet.mjs <${Object.keys(commands).join('|')}>`);
