@@ -491,6 +491,15 @@ describe('TaskService.delete', () => {
     expect(liveness.forgetTask).toHaveBeenCalledWith('del');
   });
 
+  it('removes the session before the worktree, so a start it waits for never runs in a folder being deleted', async () => {
+    seedTask();
+    const order: string[] = [];
+    removeTaskSession.mockImplementationOnce(async () => void order.push('session'));
+    worktree.removeWorktree.mockImplementationOnce(async () => void order.push('worktree'));
+    await TaskService.delete('del', { deleteWorktreeDir: true });
+    expect(order).toEqual(['session', 'worktree']);
+  });
+
   it('leaves an in-place task directory alone', async () => {
     seedTask({ useWorktree: false, path: '/repo/app' });
     await TaskService.delete('del', { deleteWorktreeDir: true });

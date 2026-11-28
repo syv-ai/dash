@@ -292,8 +292,15 @@ export class TaskService {
     if (!task) return;
     const project = DatabaseService.getProjects().find((p) => p.id === task.projectId);
     // Shell and service terminals run in the worktree (and hold its ports);
-    // end them before it goes. The agent PTY goes with the session below.
+    // end them before it goes.
     await stopTaskProcesses(id, 'delete');
+    // Forget the task's supervisor session (transcript kept) while the row
+    // still carries the job id, and before the worktree goes: the removal
+    // waits for a session start in flight, which must not run in a folder
+    // being deleted. The agent PTY goes with it.
+    await removeTaskSession(id).catch((err) =>
+      console.warn('[TaskService] delete: session removal failed:', err),
+    );
     if (task.useWorktree && project) {
       try {
         await worktreeService.removeWorktree(project.path, task.path, task.branch, {
@@ -309,11 +316,6 @@ export class TaskService {
       }
     }
 
-    // Forget the task's supervisor session (transcript kept) while the row
-    // still carries the job id.
-    await removeTaskSession(id).catch((err) =>
-      console.warn('[TaskService] delete: session removal failed:', err),
-    );
     DatabaseService.deleteTask(id);
     // Close the ports and liveness watchers, drop any never-consumed initial
     // prompt, and dismiss a lingering ports-setup toast for this task.
