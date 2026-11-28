@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -53,11 +52,8 @@ import type { AgentPane } from '@renderer/features/agent';
 import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
 import { track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useCommentsStore } from '@renderer/features/comments';
-import {
-  useTreePanel,
-  useEditorWorkspace,
-  type EditorTarget,
-} from '@renderer/features/editor/views';
+import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
+import { useEditorWorkspace, type EditorTarget } from '@renderer/features/editor/browser';
 import { activePath, useEditorTabs, useShowOnScreen } from '@renderer/features/editor';
 import { type OpenOptions } from '@renderer/features/files';
 import {
@@ -71,12 +67,8 @@ import {
   type SidebarView,
 } from './sidebarState';
 import { LIST_DEFAULTS, loadListWidth, saveListWidth, type ListMode } from './inspectorWidths';
-import {
-  PrsView,
-  ReviewBanner,
-  ReviewView,
-  useReviewCheckout,
-} from '@renderer/features/review/views';
+import { PrsView, ReviewBanner, ReviewView } from '@renderer/features/review/views';
+import { useReviewCheckout } from '@renderer/features/review/browser';
 import {
   prsTabShown,
   taskPrList,
@@ -91,10 +83,6 @@ import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import type { ContextUsage, RateLimits, Task } from '@shared/types';
 import type { LimitPaces } from '@renderer/state/runtime';
-
-const EditorGroups = lazy(() =>
-  import('@renderer/features/editor/EditorGroups').then((m) => ({ default: m.EditorGroups })),
-);
 
 /** What the sidebar's list shows: the files (the changes, or the whole repo
  *  with them) and the commits, or in review mode the PR's overview, files, comments and commits

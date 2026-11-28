@@ -3,7 +3,7 @@ import type { CheckoutVsHead, Task } from '@shared/types';
 import { useGit, useTaskBranch } from '@renderer/features/git';
 import { modeReviewOf, usePrReviews } from './prReviewStore';
 import { checkoutNotice, nextLiveAt, reviewCheckout, type ReviewCheckout } from './checkout';
-import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '@renderer/features/editor/views';
+import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '@renderer/features/editor/browser';
 
 /**
  * What the diff's right side is in the task's review mode (see

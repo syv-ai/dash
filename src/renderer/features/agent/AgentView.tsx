@@ -54,7 +54,7 @@ import {
 } from '@renderer/ui';
 import { tildePath } from '@renderer/lib';
 import { useSectionOpen } from '@renderer/state/ui';
-import { typeIntoTask } from '@renderer/features/terminal/views';
+import { typeIntoTask } from '@renderer/features/terminal/browser';
 
 /**
  * The task sidebar's Agent tab (A1): what Claude Code keeps beside the code,

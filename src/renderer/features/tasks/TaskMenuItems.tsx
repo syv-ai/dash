@@ -19,7 +19,7 @@ import { useProjects, selectProjectHasGit, selectTaskById } from '@renderer/stat
 import { copyText, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { changeSessionSetting, useBypassAvailability } from './changeSessionSetting';
-import { sessionRegistry } from '@renderer/features/terminal/views';
+import { sessionRegistry } from '@renderer/features/terminal/browser';
 
 /** What the favourite toggle says. */
 const favoriteLabel = (favorite: boolean) =>

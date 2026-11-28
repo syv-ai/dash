@@ -92,6 +92,7 @@ describe('allowed', () => {
     const from = 'src/renderer/features/editor/EditorPane.tsx';
     expect(allowed(from, 'src/renderer/features/terminal/index.ts').ok).toBe(true);
     expect(allowed(from, 'src/renderer/features/terminal/views.ts').ok).toBe(true);
+    expect(allowed(from, 'src/renderer/features/terminal/browser.ts').ok).toBe(true);
     const r = notOk(allowed(from, 'src/renderer/features/terminal/TerminalPane.tsx'));
     expect(r.rule).toBe('deep:r-feature:editor');
     expect(r.hint).toContain('views.ts');
@@ -155,6 +156,39 @@ describe('allowed', () => {
 // The rules dependency-cruiser runs and `allowed` are generated from one table;
 // prove they agree on every edge in the tree.
 describe('toDepcruiseRules', () => {
+  it('holds a feature’s index.ts and browser.ts off every feature view, however far away', () => {
+    const rules = layers.toDepcruiseRules() as {
+      name: string;
+      from: { path?: string };
+      to: { path?: string; reachable?: boolean };
+    }[];
+    const rule = (name: string) => rules.find((r) => r.name === name)!;
+    for (const [name, surface] of [
+      ['no-tsx-in-index', 'src/renderer/features/tasks/index.ts'],
+      ['no-tsx-in-browser', 'src/renderer/features/tasks/browser.ts'],
+    ] as const) {
+      const { from, to } = rule(name);
+      expect(to.reachable).toBe(true);
+      expect(new RegExp(from.path!).test(surface)).toBe(true);
+      expect(new RegExp(to.path!).test('src/renderer/features/tasks/TaskModal.tsx')).toBe(true);
+      // ui's barrel is .tsx throughout and loads under Node: not a view of a feature.
+      expect(new RegExp(to.path!).test('src/renderer/ui/Button.tsx')).toBe(false);
+    }
+  });
+
+  it('lets a views.ts re-export components only', () => {
+    const { from, to } = (
+      layers.toDepcruiseRules() as {
+        name: string;
+        from: { path: string };
+        to: { pathNot: string };
+      }[]
+    ).find((r) => r.name === 'views-are-components')!;
+    expect(new RegExp(from.path).test('src/renderer/features/tasks/views.ts')).toBe(true);
+    expect(new RegExp(to.pathNot).test('src/renderer/features/tasks/TaskModal.tsx')).toBe(true);
+    expect(new RegExp(to.pathNot).test('src/renderer/features/tasks/autoSleep.ts')).toBe(false);
+  });
+
   it('flags exactly the edges allowed() refuses', () => {
     // The CLI, as `pnpm lint:boundaries` runs it, minus the baseline.
     // It exits non-zero on the violations it reports, so read stdout either way.

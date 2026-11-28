@@ -7,7 +7,7 @@ import { Button, DetailSection, IconButton, ListRow } from '@renderer/ui';
 import { groupByPath, lineLabel, trayNotes } from './outline';
 import { rowAction, rowKeys } from './rowAction';
 import { useSectionOpen } from '@renderer/state/ui';
-import { sendComments } from '@renderer/features/comments/views';
+import { sendComments } from '@renderer/features/comments/browser';
 
 /**
  * The task's notes to the agent from every view, by file: To send, each sent

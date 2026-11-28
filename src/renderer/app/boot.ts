@@ -9,15 +9,14 @@
  * the page by sender and releases it on navigation.
  */
 import { editorModule } from '@renderer/features/editor';
-// By file: review's index loads its stores, which still subscribe at import
-// (P8 moves that into their init).
+// TODO(P8): by file, because review's index loads its stores, which still
+// subscribe at import; once their init does that, take it from the index.
 import { reviewModule } from '@renderer/features/review/module';
 import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';
-// By file too: it holds xterm's registry, which terminal's Node-safe index leaves out.
-import { terminalModule } from '@renderer/features/terminal/module';
+import { terminalModule } from '@renderer/features/terminal/browser';
 
 /** The app's boot order. A module's `after` must all sit above it. */
 export const BOOT_ORDER: readonly StoreModule[] = [

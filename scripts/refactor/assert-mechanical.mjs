@@ -21,7 +21,7 @@ import { findSpecifiers, isLocal, parse, resolveSpecifier } from './specifiers.m
 
 const CODE = /\.[cm]?[jt]sx?$/;
 const MAPS = /^scripts\/refactor\/maps\//;
-const SURFACE = /(^|\/)(index|views)\.ts$/;
+const SURFACE = /(^|\/)(index|views|browser)\.ts$/;
 const TEST = /(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 const show = (rev, file) => git('show', `${rev}:${file}`);

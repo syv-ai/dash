@@ -15,5 +15,3 @@ export { TaskModal } from './TaskModal';
 export type { TaskFromPr, TaskModalDefaults } from './TaskModal';
 export { TaskSettingsModal } from './TaskSettingsModal';
 // Browser-only: it restarts sessions through xterm's registry.
-export { changeSessionSetting } from './changeSessionSetting';
-export { useAutoSleep } from './useAutoSleep';

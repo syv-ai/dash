@@ -14,12 +14,8 @@ import {
   ConfirmHost,
   ErrorBoundary,
 } from '@renderer/ui';
-import {
-  expandShellDrawer,
-  RemoteControlModal,
-  sessionRegistry,
-  useKeptTerminals,
-} from '@renderer/features/terminal/views';
+import { expandShellDrawer, RemoteControlModal } from '@renderer/features/terminal/views';
+import { sessionRegistry, useKeptTerminals } from '@renderer/features/terminal/browser';
 import { LeftSidebar, LEFT_SIDEBAR_MIN_PX, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
 import { openInIde } from '@renderer/features/ide';
@@ -34,19 +30,14 @@ import {
   widthOnExpandedToggle,
   widthOnShow,
 } from '@renderer/features/inspector';
-import { headerModelName } from '@renderer/features/tasks';
+import { headerModelName, useAutoSleep } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
 import { usePlannedMotion } from './usePlannedMotion';
 import type { PanelExtent } from '@renderer/ui';
 import { whenFramesSettle } from '@renderer/lib';
 import { CommitGraphModal } from '@renderer/features/git/views';
-import {
-  TaskModal,
-  DeleteTaskModal,
-  TaskSettingsModal,
-  changeSessionSetting,
-  useAutoSleep,
-} from '@renderer/features/tasks/views';
+import { TaskModal, DeleteTaskModal, TaskSettingsModal } from '@renderer/features/tasks/views';
+import { changeSessionSetting } from '@renderer/features/tasks/browser';
 import {
   NewProjectDialog,
   DeleteProjectModal,
@@ -58,8 +49,8 @@ import {
 import { newTaskProjectId } from '@renderer/features/sidebar';
 import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
-import { ToastSources, useThresholdAlerts } from '@renderer/features/notifications/views';
-import { getBillionToastContent } from '@renderer/features/notifications';
+import { ToastSources } from '@renderer/features/notifications/views';
+import { useThresholdAlerts, getBillionToastContent } from '@renderer/features/notifications';
 import { useSystemHealth } from '@renderer/features/systemHealth';
 import type {
   Task,

@@ -18,40 +18,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/app/boot.ts",
-    "to": "src/renderer/features/terminal/module.ts",
-    "unresolvedTo": "@renderer/features/terminal/module",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/features/editor/EditorGroups.tsx",
-    "unresolvedTo": "@renderer/features/editor/EditorGroups",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/features/editor/editor/railMarks.ts",
     "to": "src/renderer/features/review/outline.ts",
     "unresolvedTo": "@renderer/features/review/outline",

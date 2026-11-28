@@ -305,15 +305,17 @@ function indexFileOf(name) {
   const folder = BY_NAME.get(name).path.find((p) => p.endsWith('/'));
   return folder ? `${folder}index.ts` : null;
 }
-/** Its surface files: index.ts, and views.ts beside it, where a feature keeps
+/** Its surface files: index.ts, and beside it views.ts and browser.ts, where a feature keeps
  *  its components so its index stays Node-safe (D15). */
 const surfaceOf = (name) => {
   const index = indexFileOf(name);
-  return index ? [index, index.replace(/index\.ts$/, 'views.ts')] : [];
+  return index
+    ? ['index.ts', 'views.ts', 'browser.ts'].map((f) => index.replace(/index\.ts$/, f))
+    : [];
 };
 const indexRegex = (name) => {
   const file = indexFileOf(name);
-  return file ? `^${esc(file.replace(/index\.ts$/, ''))}(?:index|views)\\.ts$` : '^$.';
+  return file ? `^${esc(file.replace(/index\.ts$/, ''))}(?:index|views|browser)\\.ts$` : '^$.';
 };
 
 const toRel = (file) => file.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -372,7 +374,7 @@ function allowed(fromFile, toFile, opts = {}) {
     return {
       ok: false,
       rule: `deep:${fromLayer}`,
-      hint: `${fromLayer} may import ${toLayer} only through ${surface ?? 'its index'}${surface ? ` (${aliasOf(surface)}, or its views.ts for components)` : ''}.`,
+      hint: `${fromLayer} may import ${toLayer} only through ${surface ?? 'its index'}${surface ? ` (${aliasOf(surface)}, its views.ts for components, its browser.ts for browser-only code)` : ''}.`,
     };
   }
   if (grant.typeOnly && !opts.typeOnly) {
@@ -395,6 +397,11 @@ function aliasOf(file) {
 // ── dependency-cruiser rules ────────────────────────────────────────────────
 
 const TYPE_DEPS = ['type-only', 'pre-compilation-only', 'type-import'];
+
+// A component of a feature or the app shell. ui's primitives are not judged:
+// its one barrel is .tsx throughout, and loads under Node.
+const FEATURE_VIEW = '^src/renderer/(?:features|app)/.+\\.tsx$';
+const INDEX_TS = '^src/renderer/.+/index\\.ts$';
 
 function toDepcruiseRules() {
   const rules = [
@@ -438,9 +445,30 @@ function toDepcruiseRules() {
     {
       name: 'no-tsx-in-index',
       severity: 'error',
-      comment: "An index.ts re-exports no .tsx module: put components in the module's views.ts.",
-      from: { path: '^src/renderer/.+/index\\.ts$', pathNot: '^src/renderer/ui/' },
-      to: { path: '\\.tsx$' },
+      comment:
+        "An index.ts reaches no component of a feature, directly or through what it imports: put components in the module's views.ts.",
+      from: { path: INDEX_TS, pathNot: '^src/renderer/ui/' },
+      to: { path: FEATURE_VIEW, reachable: true },
+    },
+    // The other two surfaces of a feature: views.ts is its components and
+    // nothing else, so a helper is never reached through a barrel of views;
+    // browser.ts is its browser-only code that is no component (what holds
+    // xterm or Monaco), and reaches no view either.
+    {
+      name: 'views-are-components',
+      severity: 'error',
+      comment:
+        'A views.ts re-exports components (.tsx) only: logic goes on index.ts, browser-only code that is no component on browser.ts.',
+      from: { path: '^src/renderer/features/[^/]+/views\\.ts$' },
+      to: { path: CODE, pathNot: '\\.tsx$' },
+    },
+    {
+      name: 'no-tsx-in-browser',
+      severity: 'error',
+      comment:
+        'A browser.ts reaches no component of a feature: a helper that needs a view belongs in that view.',
+      from: { path: '^src/renderer/features/[^/]+/browser\\.ts$' },
+      to: { path: FEATURE_VIEW, reachable: true },
     },
     // A cycle whose every edge survives compilation breaks module load order.
     {
