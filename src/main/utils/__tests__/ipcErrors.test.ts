@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { IpcError, errorResponse, ipcError } from '../ipcErrors';
+import { IpcError, errorResponse, ipcError } from '../errors';
 
 describe('IpcError', () => {
   it('is an Error carrying a code', () => {

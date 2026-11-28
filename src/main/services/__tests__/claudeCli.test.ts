@@ -1,10 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+
+const probe = vi.hoisted(() => ({ installed: false, version: null, path: null }));
+vi.mock('../cliDetection', () => ({
+  claudeCli: () => probe,
+  detectClaudeCli: vi.fn(async () => probe),
+  devClaudeBinOverride: () => null,
+}));
 import {
   pickLatestSessionId,
   versionMeetsMinimum,
   describeUnsupportedClaude,
-  devClaudeBinOverride,
   MIN_CLAUDE_VERSION,
+  requireSupportedClaude,
 } from '../claudeCli';
 
 describe('pickLatestSessionId', () => {
@@ -66,13 +73,11 @@ describe('Claude Code version floor', () => {
   });
 });
 
-describe('devClaudeBinOverride', () => {
-  it('names DASH_CLAUDE_BIN on a dev run only', () => {
-    const env = { DASH_CLAUDE_BIN: '/tmp/claude-wrapper' };
-    expect(devClaudeBinOverride(['electron', 'entry.js', '--dev'], env)).toBe(
-      '/tmp/claude-wrapper',
-    );
-    expect(devClaudeBinOverride(['Dash'], env)).toBeNull();
-    expect(devClaudeBinOverride(['electron', '--dev'], {})).toBeNull();
+describe('requireSupportedClaude', () => {
+  it('requireSupportedClaude throws UNSUPPORTED_CLI when the CLI is missing', async () => {
+    await expect(requireSupportedClaude()).rejects.toMatchObject({
+      name: 'IpcError',
+      code: 'UNSUPPORTED_CLI',
+    });
   });
 });

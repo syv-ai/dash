@@ -132,7 +132,7 @@ describe('lsp IPC', () => {
   });
 
   it('surfaces the manager’s error codes', async () => {
-    const { IpcError } = await import('../ipcErrors');
+    const { IpcError } = await import('@main/utils/errors');
     manager.request.mockRejectedValueOnce(new IpcError('Request cancelled', 'CANCELLED'));
     expect(
       await invoke('lsp:request', {

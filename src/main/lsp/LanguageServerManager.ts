@@ -3,7 +3,7 @@ import * as path from 'path';
 import { CancellationTokenSource } from 'vscode-jsonrpc/node';
 import type { Diagnostic, TextDocumentItem } from 'vscode-languageserver-protocol';
 import { URI } from 'vscode-uri';
-import { IpcError } from '../ipc/ipcErrors';
+import { IpcError } from '@main/utils/errors';
 import type { LspDiagnosticsEvent, LspServerStatus } from '@shared/lsp';
 import { LanguageServer, type RestartPolicy } from './LanguageServer';
 import {

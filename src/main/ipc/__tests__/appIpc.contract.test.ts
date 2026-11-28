@@ -33,10 +33,10 @@ const m = vi.hoisted(() => {
     setDefaultEffort: vi.fn(),
     setOrchestratorAccess: vi.fn(),
     controlInfo: vi.fn(),
-    main: {
+    probe: { installed: true, version: '2.2.0', path: '/bin/claude' },
+    cli: {
       detectClaudeCli: vi.fn(),
       redetectClaudeCli: vi.fn(),
-      claudeCliCache: { installed: true, version: '2.2.0', path: '/bin/claude' },
     },
     describeUnsupportedClaude: vi.fn(),
   };
@@ -85,7 +85,7 @@ vi.mock('../../control', () => ({
   setOrchestratorAccess: m.setOrchestratorAccess,
   controlInfo: m.controlInfo,
 }));
-vi.mock('../../main', () => m.main);
+vi.mock('../../services/cliDetection', () => m.cli);
 vi.mock('../../services/claudeCli', () => ({
   describeUnsupportedClaude: m.describeUnsupportedClaude,
   MIN_CLAUDE_VERSION: '2.1.0',
@@ -257,25 +257,29 @@ describe('app IPC handle channels', () => {
   it('app:detectClaude rejects a malformed argument', async () => {
     // Today: the argument is never validated; a malformed one is read as "no refresh".
     m.describeUnsupportedClaude.mockReturnValue(null);
+    m.cli.detectClaudeCli.mockResolvedValue(m.probe);
+    m.cli.redetectClaudeCli.mockResolvedValue(m.probe);
     expect(await invoke('app:detectClaude', 'refresh')).toMatchObject({ success: true });
-    expect(m.main.detectClaudeCli).toHaveBeenCalled();
-    expect(m.main.redetectClaudeCli).not.toHaveBeenCalled();
+    expect(m.cli.detectClaudeCli).toHaveBeenCalled();
+    expect(m.cli.redetectClaudeCli).not.toHaveBeenCalled();
   });
 
-  it('app:detectClaude delegates to main.redetectClaudeCli', async () => {
+  it('app:detectClaude delegates to cliDetection.redetectClaudeCli', async () => {
     m.describeUnsupportedClaude.mockReturnValue(null);
+    m.cli.detectClaudeCli.mockResolvedValue(m.probe);
+    m.cli.redetectClaudeCli.mockResolvedValue(m.probe);
     expect(await invoke('app:detectClaude', { refresh: true })).toEqual({
       success: true,
       data: {
-        ...m.main.claudeCliCache,
+        ...m.probe,
         minVersion: '2.1.0',
         supported: true,
         unsupportedReason: null,
       },
     });
-    expect(m.main.redetectClaudeCli).toHaveBeenCalled();
-    expect(m.main.detectClaudeCli).not.toHaveBeenCalled();
-    expect(m.describeUnsupportedClaude).toHaveBeenCalledWith(m.main.claudeCliCache);
+    expect(m.cli.redetectClaudeCli).toHaveBeenCalled();
+    expect(m.cli.detectClaudeCli).not.toHaveBeenCalled();
+    expect(m.describeUnsupportedClaude).toHaveBeenCalledWith(m.probe);
   });
 
   it('app:openInIDE rejects a malformed argument', async () => {

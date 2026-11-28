@@ -4,7 +4,8 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { claudeProjectDir } from '../utils/claudePaths';
-import { IpcError } from '../ipc/ipcErrors';
+import { IpcError } from '@main/utils/errors';
+import { claudeCli, detectClaudeCli, devClaudeBinOverride } from './cliDetection';
 import { compareClaudeVersions, parseClaudeVersion } from '../claudeContract/claudeVersions';
 
 const execFileAsync = promisify(execFile);
@@ -80,19 +81,7 @@ export function findLatestSessionId(cwd: string, previousPath?: string | null): 
 let cachedClaudePath: string | null = null;
 
 /**
- * Dev runs only (`--dev`): `DASH_CLAUDE_BIN` names the `claude` Dash runs, for
- * example a wrapper that reports a newer `--version` to simulate a Claude Code
- * update. Ignored in the packaged app.
- */
-export function devClaudeBinOverride(
-  argv: readonly string[] = process.argv,
-  env: NodeJS.ProcessEnv = process.env,
-): string | null {
-  return argv.includes('--dev') && env.DASH_CLAUDE_BIN ? env.DASH_CLAUDE_BIN : null;
-}
-
-/**
- * Resolve the `claude` executable: startup-detected cache (main.ts) →
+ * Resolve the `claude` executable: startup-detected cache (cliDetection) →
  * `which`/`where.exe` → direct probe of common install locations. Cached per
  * process after the first successful resolution.
  */
@@ -105,15 +94,11 @@ export async function findClaudePath(): Promise<string | null> {
     return cachedClaudePath;
   }
 
-  // 1. Check the startup-detected cache from main.ts
-  try {
-    const { claudeCliCache } = await import('../main');
-    if (claudeCliCache.path) {
-      cachedClaudePath = claudeCliCache.path;
-      return cachedClaudePath;
-    }
-  } catch {
-    // Best effort
+  // 1. Check the startup-detected cache
+  const detected = claudeCli().path;
+  if (detected) {
+    cachedClaudePath = detected;
+    return cachedClaudePath;
   }
 
   // 2. Try `which`/`where.exe` (works when PATH is correct)
@@ -215,23 +200,8 @@ export function describeUnsupportedClaude(cache: {
  * floor for starting a task session, whoever asks (pane or control API).
  */
 export async function requireSupportedClaude(): Promise<void> {
-  // Dynamic import for the same circular-import reason as readCachedVersion.
-  const main = await import('../main');
-  await main.detectClaudeCli();
-  const reason = describeUnsupportedClaude(main.claudeCliCache);
+  const reason = describeUnsupportedClaude(await detectClaudeCli());
   if (reason) throw new IpcError(reason, 'UNSUPPORTED_CLI');
-}
-
-function readCachedVersion(): string | null {
-  try {
-    // Lazy require to avoid the circular import that a static import of main.ts
-    // would create (main → ptyManager → claudeCli → main). At call time, main
-    // is fully loaded.
-    const main = require('../main') as typeof import('../main');
-    return main.claudeCliCache.version;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -240,11 +210,11 @@ function readCachedVersion(): string | null {
  * MIN_CLAUDE_VERSION must still be gated here (GH #127).
  *
  * Returns false when the version is unknown, which keeps the new keys out of
- * the file — the safer default. main.ts populates claudeCliCache after the
+ * the file — the safer default. cliDetection caches the version after the
  * async --version probe; by the time a PTY spawns, it's almost always set.
  */
 export function isClaudeVersionAtLeast(major: number, minor: number, patch: number): boolean {
-  const parsed = parseClaudeVersion(readCachedVersion());
+  const parsed = parseClaudeVersion(claudeCli().version);
   if (!parsed) return false;
   return compareClaudeVersions(parsed, [major, minor, patch]) >= 0;
 }

@@ -14,6 +14,7 @@ import { taskEffortSchema } from './schemas';
 import type { TaskEffort } from '@shared/effort';
 import { claudeUserSettingsFile } from '../utils/claudePaths';
 import { GitService } from '../services/GitService';
+import { detectClaudeCli, redetectClaudeCli } from '../services/cliDetection';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { existsSync, readFileSync } from 'fs';
@@ -474,14 +475,11 @@ export function registerAppIpc(): void {
 
   ipcMain.handle('app:detectClaude', async (_event, args?: { refresh?: boolean }) => {
     try {
-      const main = await import('../main');
       // Await the startup probe so an early call can't observe the pre-probe
       // "not installed" placeholder; `refresh` re-runs it after an install/update.
-      if (args?.refresh) await main.redetectClaudeCli();
-      else await main.detectClaudeCli();
+      const cache = await (args?.refresh ? redetectClaudeCli() : detectClaudeCli());
       const { describeUnsupportedClaude, MIN_CLAUDE_VERSION } =
         await import('../services/claudeCli');
-      const cache = main.claudeCliCache;
       const unsupportedReason = describeUnsupportedClaude(cache);
       const data: ClaudeCliInfo = {
         ...cache,
@@ -491,7 +489,7 @@ export function registerAppIpc(): void {
       };
       return { success: true, data };
     } catch (error) {
-      console.error('[app:detectClaude] Failed to import main module:', error);
+      console.error('[app:detectClaude] Failed:', error);
       return errorResponse(error);
     }
   });

@@ -11,7 +11,7 @@ import {
   FOREIGN_SESSION_PTY_PREFIX,
 } from '../services/ptyManager';
 import { TelemetryService } from '../services/TelemetryService';
-import { IpcError } from './ipcErrors';
+import { IpcError } from '@main/utils/errors';
 import { withinGitRepo } from '../utils/gitPresence';
 
 const execFileAsync = promisify(execFile);

@@ -27,7 +27,7 @@ import { usageLimitService } from '../services/UsageLimitService';
 import { contextUsageService } from '../services/ContextUsageService';
 import { remoteControlService } from '../services/remoteControlService';
 import { TelemetryService } from '../services/TelemetryService';
-import { ipcError } from './ipcErrors';
+import { ipcError } from '@main/utils/errors';
 import type { PermissionMode, RendererSleepReason } from '@shared/types';
 
 const sleepReasonSchema = z.enum(['manual', 'auto_sleep'] satisfies RendererSleepReason[]);

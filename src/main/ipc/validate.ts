@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { IpcError } from './ipcErrors';
+import { IpcError } from '@main/utils/errors';
 
 // Re-exported so handlers get validation + error-response helpers from one place.
-export { IpcError, errorResponse, ipcError } from './ipcErrors';
+export { IpcError, errorResponse, ipcError } from '@main/utils/errors';
 
 /**
  * Runtime validation for IPC handler arguments.

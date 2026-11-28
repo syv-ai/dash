@@ -1,11 +1,8 @@
 import { app, BrowserWindow } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import { installGlobalErrorHandlers } from './services/globalErrorHandler';
-
-const execFileAsync = promisify(execFile);
+import { detectClaudeCli } from './services/cliDetection';
 
 // ── Stderr EPIPE Guard ───────────────────────────────────────
 process.stderr.on('error', (err) => {
@@ -269,70 +266,6 @@ void app.whenReady().then(async () => {
   // Detect Claude CLI (cache for settings UI)
   void detectClaudeCli();
 });
-
-// ── Claude CLI Detection ──────────────────────────────────────
-export let claudeCliCache: { installed: boolean; version: string | null; path: string | null } = {
-  installed: false,
-  version: null,
-  path: null,
-};
-
-let claudeCliDetection: Promise<void> | null = null;
-
-/**
- * Probe `claude --version` once and cache the result. Memoised so the task
- * spawn gate (pty:startDirect) and the settings UI can `await` the same probe
- * instead of racing the fire-and-forget call at the end of startup.
- */
-export function detectClaudeCli(): Promise<void> {
-  if (!claudeCliDetection) claudeCliDetection = probeClaudeCli();
-  return claudeCliDetection;
-}
-
-/** Re-run the probe (after the user installs or updates the CLI). */
-export function redetectClaudeCli(): Promise<void> {
-  claudeCliDetection = probeClaudeCli();
-  return claudeCliDetection;
-}
-
-/** `claude_cli_missing` goes once a run (the gate's "Check again" re-probes). */
-let claudeCliMissingSent = false;
-
-async function probeClaudeCli(): Promise<void> {
-  try {
-    const { devClaudeBinOverride } = await import('./services/claudeCli');
-    let claudePath = devClaudeBinOverride();
-    if (!claudePath) {
-      const findCmd = process.platform === 'win32' ? 'where.exe' : 'which';
-      const { stdout } = await execFileAsync(findCmd, ['claude']);
-      // where.exe may return multiple lines; take the first
-      claudePath = stdout.trim().split(/\r?\n/)[0]!.trim();
-    }
-    // .cmd files on Windows must be invoked through cmd.exe
-    const { stdout: versionOut } =
-      process.platform === 'win32'
-        ? await execFileAsync('cmd.exe', ['/c', claudePath, '--version'])
-        : await execFileAsync(claudePath, ['--version']);
-    claudeCliCache = {
-      installed: true,
-      version: versionOut.trim(),
-      path: claudePath,
-    };
-    const { checkVersionOutput } = await import('./claudeContract/cliSchemas');
-    const { setInstalledClaudeVersion, claudeVersionFor } =
-      await import('./claudeContract/claudeVersions');
-    const { reportFindings } = await import('./claudeContract/driftReporter');
-    setInstalledClaudeVersion(versionOut);
-    reportFindings('cli-version', checkVersionOutput(versionOut), claudeVersionFor());
-  } catch {
-    claudeCliCache = { installed: false, version: null, path: null };
-    if (!claudeCliMissingSent) {
-      claudeCliMissingSent = true;
-      const { TelemetryService } = await import('./services/TelemetryService');
-      TelemetryService.capture('claude_cli_missing');
-    }
-  }
-}
 
 // ── App Lifecycle ─────────────────────────────────────────────
 app.on('second-instance', () => {

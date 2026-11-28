@@ -13,6 +13,7 @@ import {
   type LiveSessionVersion,
 } from './claudeUpdatePlan';
 import { findClaudePath } from './claudeCli';
+import { detectClaudeCli, redetectClaudeCli } from './cliDetection';
 import { DatabaseService } from './DatabaseService';
 import { restartAndStartTaskSession } from './ptyManager';
 import { supervisorService } from './SupervisorService';
@@ -125,11 +126,9 @@ class ClaudeUpdateServiceImpl {
       const { mtimeMs } = await fs.promises.stat(real);
       const key = `${real}:${mtimeMs}`;
       if (key === this.binaryKey) return;
-      // Dynamic import: main.ts imports this module (as for claudeCli.ts).
-      const main = await import('../main');
-      await (this.binaryKey === null ? main.detectClaudeCli() : main.redetectClaudeCli());
+      const { version } = await (this.binaryKey === null ? detectClaudeCli() : redetectClaudeCli());
       this.binaryKey = key;
-      this.controller.setInstalled(main.claudeCliCache.version);
+      this.controller.setInstalled(version);
     } catch (err) {
       console.warn('[ClaudeUpdate] install check failed:', err);
     }

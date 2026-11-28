@@ -74,6 +74,7 @@ const SERVICE_WAS = {
   claude: [
     ...files(S, [
       'claudeCli',
+      'cliDetection',
       'claudeEnv',
       'claudeBypassPolicy',
       'claudeSessionRegistry',
