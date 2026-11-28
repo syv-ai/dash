@@ -269,12 +269,14 @@ describe('app IPC handle channels', () => {
   });
 
   it('app:detectClaude rejects a malformed argument', async () => {
-    // Today: the argument is never validated; a malformed one is read as "no refresh".
-    m.describeUnsupportedClaude.mockReturnValue(null);
-    m.cli.detectClaudeCli.mockResolvedValue(m.probe);
-    m.cli.redetectClaudeCli.mockResolvedValue(m.probe);
-    expect(await invoke('app:detectClaude', 'refresh')).toMatchObject({ success: true });
-    expect(m.cli.detectClaudeCli).toHaveBeenCalled();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const malformed of ['refresh', { refresh: 'yes' }]) {
+      expect(await invoke('app:detectClaude', malformed)).toMatchObject({
+        success: false,
+        code: 'VALIDATION',
+      });
+    }
+    expect(m.cli.detectClaudeCli).not.toHaveBeenCalled();
     expect(m.cli.redetectClaudeCli).not.toHaveBeenCalled();
   });
 

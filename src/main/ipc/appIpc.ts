@@ -478,11 +478,16 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  handle('app:detectClaude', async (_event, args?: { refresh?: boolean }) => {
+  handle('app:detectClaude', async (_event, args) => {
     try {
+      const refresh = parseArgs(
+        'app:detectClaude',
+        z.object({ refresh: z.boolean().optional() }).optional(),
+        args,
+      )?.refresh;
       // Await the startup probe so an early call can't observe the pre-probe
       // "not installed" placeholder; `refresh` re-runs it after an install/update.
-      const cache = await (args?.refresh ? redetectClaudeCli() : detectClaudeCli());
+      const cache = await (refresh ? redetectClaudeCli() : detectClaudeCli());
       const { describeUnsupportedClaude, MIN_CLAUDE_VERSION } =
         await import('@main/services/claude');
       const unsupportedReason = describeUnsupportedClaude(cache);
