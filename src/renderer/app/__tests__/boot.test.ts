@@ -19,6 +19,10 @@ vi.mock('@renderer/platform/toast', () => ({
 }));
 // The ports wizard's toast view (sonner, React).
 vi.mock('@renderer/features/ports/views', () => ({ WizardScreen: () => null }));
+// The layout's drawer opener (the terminal's views, xterm), and `ui`'s
+// toaster, which the layout's `ui` index loads (sonner injects CSS on import).
+vi.mock('@renderer/features/terminal/views', () => ({ expandShellDrawer: vi.fn() }));
+vi.mock('sonner', () => ({ Toaster: () => null, toast: {} }));
 vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
   playPeonSound: vi.fn(),
@@ -187,6 +191,7 @@ describe('boot', () => {
       'comments',
       'review',
       'editor',
+      'layout',
       'tasks',
       'systemHealth',
       'ports',

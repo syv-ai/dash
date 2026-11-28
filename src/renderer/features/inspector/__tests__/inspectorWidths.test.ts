@@ -15,6 +15,17 @@ import {
 
 const bounds = { min: 14, max: 65 };
 
+/** `localStorage` over `store`, as `platform/storage` reads it (`window.localStorage`). */
+function stubStorage(store: Map<string, string>) {
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    },
+  });
+}
+
 describe('handOffWidth', () => {
   it('gives the room a collapsing left sidebar frees to the task sidebar', () => {
     expect(handOffWidth({ inspector: 50, leftBefore: 18, leftAfter: 3, ...bounds })).toBe(65);
@@ -91,10 +102,7 @@ describe('stored widths', () => {
     const store = new Map<string, string>([
       ['dash:inspector-widths', JSON.stringify({ narrow: 30, wide: 55 })],
     ]);
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => store.set(k, v),
-    });
+    stubStorage(store);
     expect(loadInspectorWidths()).toEqual({ narrow: 30, expanded: 55 });
     saveInspectorWidth('expanded', 60);
     expect(JSON.parse(store.get('dash:inspector-widths')!)).toEqual({ narrow: 30, wide: 60 });
@@ -131,10 +139,7 @@ describe('list column widths', () => {
     const store = new Map<string, string>([
       ['dash:inspector-widths', JSON.stringify({ narrow: 30, wide: 55 })],
     ]);
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => store.set(k, v),
-    });
+    stubStorage(store);
     saveListWidth('review', panelAt(50));
     saveInspectorWidth('narrow', 27);
     expect(JSON.parse(store.get('dash:inspector-widths')!)).toEqual({
@@ -146,12 +151,23 @@ describe('list column widths', () => {
     expect(loadListWidth('normal')).toBe(30);
   });
 
+  it('each mode keeps its own expanded list width through storage', () => {
+    stubStorage(new Map());
+    saveListWidth('normal', panelAt(28));
+    saveListWidth('review', panelAt(52));
+    expect(loadListWidth('normal')).toBe(28);
+    expect(loadListWidth('review')).toBe(52);
+  });
+
+  it('a bad stored value reads as the defaults', () => {
+    stubStorage(new Map([['dash:inspector-widths', '{not json']]));
+    expect(loadInspectorWidths()).toEqual({ narrow: 26, expanded: 50 });
+    expect(loadListWidth('review')).toBe(45);
+  });
+
   it('never stores the rail of a folded column as its width', () => {
     const store = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => store.set(k, v),
-    });
+    stubStorage(store);
     saveListWidth('normal', panelAt(6.048, true));
     expect(store.has('dash:inspector-widths')).toBe(false);
     saveListWidth('normal', panelAt(33));

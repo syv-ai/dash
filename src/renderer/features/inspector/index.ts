@@ -8,3 +8,4 @@ export {
   widthOnExpandedToggle,
   widthOnShow,
 } from './inspectorWidths';
+export { viewRowMinPx } from './viewRowFit';

@@ -22,6 +22,7 @@ import { filesModule } from '@renderer/features/files';
 import { memoryModule } from '@renderer/features/memory';
 import { portsModule } from '@renderer/features/ports';
 import { WizardScreen } from '@renderer/features/ports/views';
+import { expandShellDrawer } from '@renderer/features/terminal/views';
 import { keymapModule } from './keymap';
 import { commentsModule } from '@renderer/features/comments';
 import { reviewModule } from '@renderer/features/review';
@@ -30,7 +31,8 @@ import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';
 import { settingsSyncModule } from '@renderer/features/settings/browser';
-import { terminalModule } from '@renderer/features/terminal/browser';
+import { sessionRegistry, terminalModule } from '@renderer/features/terminal/browser';
+import { layoutModule } from './layout/layoutStore';
 
 /** The app's boot order. A module's `after` must all sit above it. */
 export const BOOT_ORDER: readonly StoreModule[] = [
@@ -44,6 +46,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   commentsModule,
   reviewModule,
   editorModule,
+  layoutModule({ focusTask: (id) => sessionRegistry.get(id)?.focus(), expandShellDrawer }),
   tasksModule,
   systemHealthModule,
   portsModule,

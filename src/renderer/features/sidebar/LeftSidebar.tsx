@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Plus, Search, Settings } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
@@ -36,21 +35,11 @@ interface LeftSidebarProps {
   onReorderProjects?: (reordered: Project[]) => void;
   onReorderTasks?: (projectId: string, reordered: Task[]) => void;
   onReorderTasksCommit?: (projectId: string, reordered: Task[]) => void;
-  /** The sidebar's least width (px), once its tabs are measured: the view
-   *  tabs' labels in full and create and find beside them. Narrower, the
-   *  sidebar goes to its rail (T16). */
-  onMinWidth?: (px: number) => void;
+  /** The view tabs' least width (px), once measured: the host keeps the
+   *  sidebar at least as wide as its view row then needs
+   *  (`leftSidebarMinPx`). */
+  onTabsMinWidth?: (px: number) => void;
 }
-
-/** The view row's room besides the tabs: its 8px gutters, the three 2px gaps
- *  (tabs, spacer, create, find) and create and find (24px each; create shows
- *  in the Projects view only, but the room holds in both, so the least width
- *  doesn't change with the view). */
-const VIEW_ROW_REST_PX = 16 + 6 + 48;
-
-/** The sidebar's least width (px) whatever its view row needs: room for a
- *  task's name, marks and context percent before it snaps to the rail (T28). */
-export const LEFT_SIDEBAR_MIN_PX = 240;
 
 const isMac = window.electronAPI.getPlatform() === 'darwin';
 
@@ -70,13 +59,6 @@ export function LeftSidebar(props: LeftSidebarProps) {
   const setView = useSettings((s) => s.setSidebarView);
   const keybindings = useSettings((s) => s.keybindings);
   const setTaskFinderOpen = useUi((s) => s.setTaskFinderOpen);
-  const [tabsMinPx, setTabsMinPx] = useState<number>();
-  const { onMinWidth } = props;
-  useEffect(() => {
-    if (tabsMinPx !== undefined) {
-      onMinWidth?.(Math.max(LEFT_SIDEBAR_MIN_PX, tabsMinPx + VIEW_ROW_REST_PX));
-    }
-  }, [tabsMinPx, onMinWidth]);
 
   const settingsButton = (
     <IconButton title="Settings" shortcut={keybindings.openSettings} onClick={props.onOpenSettings}>
@@ -128,7 +110,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
           aria-label="Sidebar view"
           value={view}
           onChange={setView}
-          onMinWidth={setTabsMinPx}
+          onMinWidth={props.onTabsMinWidth}
           options={viewOptions}
         />
         <div className="min-w-0 flex-1" />

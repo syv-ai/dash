@@ -34,6 +34,7 @@ const BOOT = [
   'comments',
   'review',
   'editor',
+  'layout',
   'tasks',
   'systemHealth',
   'ports',

@@ -39,9 +39,7 @@ export interface UiState {
   prRequest: { taskId: string; pr: PrRef } | null;
   settingsInitialTab: string | undefined;
   remoteControlModalPtyId: string | null;
-  // Panel-animation flags (driven by App's panel toggle handlers)
-  sidebarAnimating: boolean;
-  changesAnimating: boolean;
+  // The terminal drawer's animate flag (the shell's panels' are the layout store's)
   shellDrawerAnimating: boolean;
   // The update the sidebar banner was closed for. Session-only: a ready
   // update installs on quit, and a newer version brings the banner back.
@@ -78,8 +76,6 @@ export interface UiActions {
   setPrRequest: (v: { taskId: string; pr: PrRef } | null) => void;
   setSettingsInitialTab: (v: string | undefined) => void;
   setRemoteControlModalPtyId: (v: string | null) => void;
-  setSidebarAnimating: (v: boolean) => void;
-  setChangesAnimating: (v: boolean) => void;
   setShellDrawerAnimating: (v: boolean) => void;
   setDismissedUpdateVersion: (v: string | null) => void;
   setReviewThreadsPane: (v: ReviewThreadsPane) => void;
@@ -107,8 +103,6 @@ const initialState: UiState = {
   prRequest: null,
   settingsInitialTab: undefined,
   remoteControlModalPtyId: null,
-  sidebarAnimating: false,
-  changesAnimating: false,
   shellDrawerAnimating: false,
   dismissedUpdateVersion: null,
   reviewThreadsPane: 'threads',
@@ -141,8 +135,6 @@ export const useUi = create<UiStore>((set) => ({
   setPrRequest: (v) => set({ prRequest: v }),
   setSettingsInitialTab: (v) => set({ settingsInitialTab: v }),
   setRemoteControlModalPtyId: (v) => set({ remoteControlModalPtyId: v }),
-  setSidebarAnimating: (v) => set({ sidebarAnimating: v }),
-  setChangesAnimating: (v) => set({ changesAnimating: v }),
   setShellDrawerAnimating: (v) => set({ shellDrawerAnimating: v }),
   setDismissedUpdateVersion: (v) => set({ dismissedUpdateVersion: v }),
   setReviewThreadsPane: (v) => set({ reviewThreadsPane: v }),

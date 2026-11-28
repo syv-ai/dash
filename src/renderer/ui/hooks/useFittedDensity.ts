@@ -20,13 +20,15 @@ export function firstFitting<D>(
  * copies of the row, one per measured density, widest first; `rootRef` is the
  * room it has. `pick` turns the room and the copies' widths into a density.
  * Re-measures as either resizes. `needs`: the copies' natural widths, rounded
- * up (empty until measured).
+ * up (empty until measured); `onNeeds` hears them as they change, from the
+ * measurement itself, so a host that keeps room for the row needs no effect.
  */
 export function useFittedDensity<D>(
   pick: (available: number, needs: readonly number[]) => D,
   initial: D,
   /** Re-observes the copies when it changes (their number, say). */
   rowsKey: unknown,
+  onNeeds?: (needs: readonly number[]) => void,
 ) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const sizerRef = React.useRef<HTMLDivElement>(null);
@@ -34,11 +36,15 @@ export function useFittedDensity<D>(
   const [needs, setNeeds] = React.useState<readonly number[]>([]);
   const pickRef = React.useRef(pick);
   pickRef.current = pick;
+  const onNeedsRef = React.useRef(onNeeds);
+  onNeedsRef.current = onNeeds;
 
   React.useLayoutEffect(() => {
     const root = rootRef.current;
     const sizer = sizerRef.current;
     if (!root || !sizer) return;
+    // What `onNeeds` last heard: each mount reports its first measure.
+    let reported: readonly number[] = [];
     const fit = () => {
       // Not rendered (a hidden ancestor, e.g. the collapsed task sidebar):
       // every copy measures 0, which would report a least width of nothing
@@ -56,9 +62,13 @@ export function useFittedDensity<D>(
         (row) => row.getBoundingClientRect().width / (scale || 1),
       );
       const rounded = widths.map(Math.ceil);
-      setNeeds((was) =>
-        was.length === rounded.length && was.every((w, i) => w === rounded[i]) ? was : rounded,
-      );
+      const same = (was: readonly number[]) =>
+        was.length === rounded.length && was.every((w, i) => w === rounded[i]);
+      setNeeds((was) => (same(was) ? was : rounded));
+      if (!same(reported)) {
+        reported = rounded;
+        onNeedsRef.current?.(rounded);
+      }
       setDensity(pickRef.current(root.clientWidth, widths));
     };
     fit();

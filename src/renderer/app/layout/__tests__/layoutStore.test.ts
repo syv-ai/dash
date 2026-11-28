@@ -1,0 +1,388 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Task } from '@shared/types';
+import { runInit } from '@renderer/platform';
+import { useProjects } from '@renderer/state/projects';
+import { useEditors } from '@renderer/features/editor';
+import { viewRowMinPx } from '@renderer/features/inspector';
+import { LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
+import { RAIL_PX, type PanelImperativeHandle } from '@renderer/ui';
+import {
+  createLayout,
+  INSPECTOR_MAX_PCT,
+  inspectorMinSize,
+  sidebarMinSize,
+  TUI_PANEL_MIN_PCT,
+  type Layout,
+} from '../layoutStore';
+
+/*
+ * The shell's layout, against fake panels: the task sidebar's states
+ * (collapsed, narrow, expanded) and the moves between them, the widths each
+ * keeps, and the least widths its view rows ask for. The panels model the
+ * library only as far as the layout reads it: a size in % of the shell, a
+ * rail when collapsed, `resize` opening a collapsed panel.
+ */
+
+vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
+// `ui`'s index loads its toaster, which injects its CSS on import.
+vi.mock('sonner', () => ({ Toaster: () => null, toast: {} }));
+
+const GROUP_PX = 1278;
+const px = (pct: number) => (pct / 100) * GROUP_PX;
+const pctOf = (width: number) => (width / GROUP_PX) * 100;
+
+/** A panel as the layout drives it. */
+class FakePanel {
+  collapsed: boolean;
+  pct: number;
+  resizes: string[] = [];
+  constructor(pct: number, collapsed = false) {
+    this.pct = pct;
+    this.collapsed = collapsed;
+  }
+  getSize() {
+    const asPercentage = this.collapsed ? pctOf(RAIL_PX) : this.pct;
+    return { asPercentage, inPixels: px(asPercentage) };
+  }
+  isCollapsed = () => this.collapsed;
+  collapse = () => void (this.collapsed = true);
+  expand = () => void (this.collapsed = false);
+  resize = (size: string) => {
+    this.resizes.push(size);
+    this.pct = parseFloat(size);
+    this.collapsed = false;
+  };
+  get handle() {
+    return this as unknown as PanelImperativeHandle;
+  }
+}
+
+/** A frame's body in the shell; `listPx`: the split's list panel, if split. */
+function body(listPx: () => number | undefined) {
+  return {
+    closest: () => ({ clientWidth: GROUP_PX }),
+    querySelector: (sel: string) => {
+      const width = listPx();
+      return sel.includes('list') && width !== undefined
+        ? { getBoundingClientRect: () => ({ width }) }
+        : null;
+    },
+    contains: () => false,
+  } as unknown as HTMLDivElement;
+}
+
+const task = { id: 't1', projectId: 'p1', name: 't1', path: '/w/t1' } as Task;
+let storage: Map<string, string>;
+let reducedMotion = false;
+let layout: Layout;
+let left: FakePanel;
+let inspector: FakePanel;
+let stop: () => void;
+
+/** The split's list, as wide as the narrow column (it is while expanded). */
+let listPx: number | undefined;
+
+function mount(opts: { inspectorCollapsed?: boolean; inspectorMounted?: boolean } = {}) {
+  left = new FakePanel(pctOf(240));
+  inspector = new FakePanel(26, opts.inspectorCollapsed);
+  layout.refs.sidebarPanel.current = left.handle;
+  layout.refs.sidebarBody.current = body(() => undefined);
+  layout.refs.inspectorBody.current = body(() => listPx);
+  if (opts.inspectorMounted !== false) layout.refs.inspectorPanel(inspector.handle);
+}
+
+/** Every timer and frame of a planned motion, to its end. */
+const settle = () => vi.advanceTimersByTime(2000);
+const state = () => layout.useLayout.getState();
+const stored = () => JSON.parse(storage.get('dash:inspector-widths') ?? '{}');
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  storage = new Map();
+  reducedMotion = false;
+  vi.stubGlobal('window', {
+    innerWidth: GROUP_PX,
+    matchMedia: () => ({ matches: reducedMotion }),
+    localStorage: {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => storage.set(k, v),
+      removeItem: (k: string) => storage.delete(k),
+    },
+  });
+  vi.stubGlobal('document', { activeElement: null });
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
+    setTimeout(() => cb(Date.now()), 16),
+  );
+  vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+  useEditors.setState({ byCwd: {} });
+  useProjects.setState({
+    tasksByProject: { p1: [task] },
+    activeProjectId: 'p1',
+    activeTaskId: 't1',
+  });
+  layout = createLayout();
+  listPx = undefined;
+  stop = runInit(layout.module({ focusTask: vi.fn(), expandShellDrawer: (d) => d.expand() }).init);
+});
+
+afterEach(() => {
+  stop();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const openFile = () => {
+  useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+  // The split mounts with the expanding render, its list at the narrow width.
+  listPx = px(26);
+};
+
+describe('least widths', () => {
+  it("the app sidebar's least width is the max of its floor and its view row", () => {
+    expect(sidebarMinSize(state())).toBe(LEFT_SIDEBAR_MIN_PX);
+    layout.actions.setSidebarTabsPx(100);
+    expect(sidebarMinSize(state())).toBe(LEFT_SIDEBAR_MIN_PX);
+    layout.actions.setSidebarTabsPx(200);
+    expect(sidebarMinSize(state())).toBe(200 + 70);
+  });
+
+  it("the inspector's min width is its floor share until its tabs measure, then its view row's", () => {
+    expect(inspectorMinSize(state())).toBe(`${TUI_PANEL_MIN_PCT}%`);
+    layout.actions.setInspectorTabsPx(180);
+    expect(inspectorMinSize(state())).toBe(viewRowMinPx(180));
+  });
+});
+
+describe('narrow ⇄ expanded', () => {
+  it('opening a file expands: held first, the list at the narrow width, then one ease', () => {
+    mount();
+    openFile();
+    expect(state().expanded).toBe(true);
+    const held = state().motion!;
+    expect(held).toMatchObject({ to: 'expanded', phase: 'held' });
+    // The list keeps the narrow column's px inside the held width.
+    expect(((held.listPct! / 100) * (held.width - 8)) | 0).toBe(px(26) | 0);
+    // Nothing moves until the editor has mounted and frames settle.
+    expect(left.collapsed).toBe(false);
+    layout.actions.editorMounted(true);
+    vi.advanceTimersByTime(300);
+    expect(state().motionPhase).toBe('easing');
+    expect(state()).toMatchObject({ changesAnimating: true, sidebarAnimating: true });
+    expect(left.collapsed).toBe(true);
+    expect(px(inspector.pct)).toBeCloseTo(held.width, 0);
+    settle();
+    expect(state()).toMatchObject({
+      motion: null,
+      motionPhase: null,
+      changesAnimating: false,
+      sidebarAnimating: false,
+    });
+    // The narrow width it left is kept for going back.
+    expect(stored().narrow).toBe(26);
+  });
+
+  it('an editor that never reports mounted is waited for 300ms, no longer', () => {
+    mount();
+    openFile();
+    vi.advanceTimersByTime(299);
+    expect(state().motionPhase).toBe('held');
+    vi.advanceTimersByTime(300);
+    expect(state().motionPhase).toBe('easing');
+  });
+
+  it('going narrow (a double-click on the active view) eases to the list and gives the left sidebar back', () => {
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    const expandedPct = inspector.pct;
+    layout.actions.narrowEditor();
+    expect(state().expanded).toBe(false);
+    expect(state().motion).toMatchObject({ to: 'narrow', phase: 'held' });
+    settle();
+    expect(left.collapsed).toBe(false);
+    expect(inspector.pct).toBeCloseTo(26, 5);
+    // The expanded width is kept without the room the left sidebar lent it.
+    expect(stored().wide).toBeCloseTo(expandedPct - (pctOf(240) - pctOf(RAIL_PX)), 5);
+  });
+
+  it('a double-click again expands from where it went narrow, at the kept expanded width', () => {
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    const first = inspector.pct;
+    layout.actions.narrowEditor();
+    settle();
+    openFile();
+    settle();
+    expect(inspector.pct).toBeCloseTo(first, 5);
+    expect(left.collapsed).toBe(true);
+  });
+
+  it('a left sidebar toggled while expanded stays as the user left it on going narrow', () => {
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    layout.actions.toggleSidebar();
+    settle();
+    expect(left.collapsed).toBe(false);
+    layout.actions.toggleSidebar();
+    settle();
+    expect(left.collapsed).toBe(true);
+    layout.actions.narrowEditor();
+    settle();
+    expect(left.collapsed).toBe(true);
+  });
+
+  it('the expanded width is planned from storage: what an earlier run kept', () => {
+    storage.set('dash:inspector-widths', JSON.stringify({ narrow: 26, wide: 40 }));
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    // 40% plus the room the left sidebar freed (whole pixels).
+    expect(px(inspector.pct)).toBeCloseTo(px(40 + pctOf(240) - pctOf(RAIL_PX)), -0.5);
+  });
+
+  it('a change of the active task before the task sidebar mounts is planned once it mounts', () => {
+    useProjects.setState({ activeTaskId: null });
+    mount({ inspectorMounted: false });
+    useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+    useProjects.setState({ activeTaskId: 't1' });
+    expect(state().expanded).toBe(true);
+    expect(state().motion).toBeNull();
+    layout.refs.inspectorPanel(inspector.handle);
+    expect(state().motion).toMatchObject({ to: 'expanded', phase: 'held' });
+  });
+});
+
+describe('collapsed', () => {
+  it('hiding holds the content at its width, then collapses to the rail; showing comes back at that width', () => {
+    mount();
+    layout.actions.toggleInspector();
+    expect(state().motion).toMatchObject({ to: 'hidden', width: Math.round(px(26)) });
+    settle();
+    expect(inspector.collapsed).toBe(true);
+    expect(stored().narrow).toBe(26);
+    layout.actions.toggleInspector();
+    expect(state().motion).toMatchObject({ to: 'shown', width: Math.round(px(26)) });
+    settle();
+    expect(inspector.collapsed).toBe(false);
+    expect(inspector.pct).toBe(26);
+  });
+
+  it('going narrow behind the rail keeps it collapsed and runs no motion of its own', () => {
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    layout.actions.toggleInspector();
+    settle();
+    layout.actions.narrowEditor();
+    // The left sidebar comes back on its own, through a motion with no hold.
+    expect(state().motion).toBeNull();
+    settle();
+    expect(inspector.collapsed).toBe(true);
+    expect(left.collapsed).toBe(false);
+  });
+
+  it('expanding a collapsed sidebar shows it', () => {
+    mount({ inspectorCollapsed: true });
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    expect(inspector.collapsed).toBe(false);
+  });
+
+  it("the rail's show from expanded goes narrow first, then shows at the narrow width with the left sidebar back", () => {
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    layout.actions.toggleInspector();
+    settle();
+    layout.actions.showInspectorNarrow({ terminal: false });
+    expect(state().expanded).toBe(false);
+    settle();
+    expect(inspector.collapsed).toBe(false);
+    expect(inspector.pct).toBeCloseTo(26, 5);
+    expect(left.collapsed).toBe(false);
+  });
+
+  it("the rail's terminal show opens the drawer before the ease", () => {
+    mount({ inspectorCollapsed: true });
+    const drawer = new FakePanel(40, true);
+    layout.refs.shellDrawerPanel.current = drawer.handle;
+    layout.actions.showInspectorNarrow({ terminal: true });
+    vi.advanceTimersByTime(260);
+    expect(drawer.collapsed).toBe(false);
+    settle();
+    expect(inspector.collapsed).toBe(false);
+  });
+
+  it('Escape closes the editor only while it shows expanded', () => {
+    mount();
+    expect(layout.actions.editorShown()).toBe(false);
+    openFile();
+    expect(layout.actions.editorShown()).toBe(true);
+    inspector.collapsed = true;
+    expect(layout.actions.editorShown()).toBe(false);
+  });
+});
+
+describe('widths', () => {
+  it('a width below the min is clamped: the hand-off keeps the task sidebar within its bounds', () => {
+    const lent = pctOf(240) - pctOf(RAIL_PX);
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    // The left sidebar comes back: the room it takes comes from the task sidebar.
+    inspector.pct = 50;
+    layout.actions.toggleSidebar();
+    settle();
+    expect(parseFloat(inspector.resizes.at(-1)!)).toBeCloseTo(50 - lent, 5);
+    // It goes: the room it frees goes to the task sidebar, within its widest.
+    inspector.pct = INSPECTOR_MAX_PCT - 1;
+    layout.actions.toggleSidebar();
+    settle();
+    expect(parseFloat(inspector.resizes.at(-1)!)).toBe(INSPECTOR_MAX_PCT);
+    // Back again from near its least: never under it.
+    inspector.pct = TUI_PANEL_MIN_PCT + 1;
+    layout.actions.toggleSidebar();
+    settle();
+    expect(parseFloat(inspector.resizes.at(-1)!)).toBe(TUI_PANEL_MIN_PCT);
+  });
+
+  it('a side-car TUI hugs its canvas within the narrow bounds, and gives the width back', () => {
+    mount();
+    layout.actions.tuiPanelActive(true, 40);
+    expect(inspector.pct).toBe(TUI_PANEL_MIN_PCT);
+    layout.actions.tuiPanelActive(false);
+    expect(inspector.pct).toBe(26);
+  });
+});
+
+describe('motion', () => {
+  it('under reduced motion the ease takes no time', () => {
+    reducedMotion = true;
+    mount();
+    layout.actions.toggleInspector();
+    // Frames settle (the cap), then the ease is 0ms.
+    vi.advanceTimersByTime(251);
+    expect(state().motion).toBeNull();
+    expect(inspector.collapsed).toBe(true);
+  });
+
+  it('a new motion cancels the one running', () => {
+    mount();
+    layout.actions.toggleInspector();
+    layout.actions.toggleSidebar();
+    settle();
+    expect(inspector.collapsed).toBe(false);
+    expect(left.collapsed).toBe(true);
+  });
+});

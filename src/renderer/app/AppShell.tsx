@@ -1,39 +1,24 @@
-import React, { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   ResizablePanelGroup,
   ResizablePanel,
   ResizableHandle,
   panelEaseMs,
   EXPAND_EASE_MS,
-  type PanelImperativeHandle,
   RAIL_PX,
   HeldFrame,
   Toaster,
   ConfirmHost,
   ErrorBoundary,
 } from '@renderer/ui';
-import { expandShellDrawer, RemoteControlModal } from '@renderer/features/terminal/views';
+import { RemoteControlModal } from '@renderer/features/terminal/views';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
-import { LeftSidebar, LEFT_SIDEBAR_MIN_PX, TaskFinder } from '@renderer/features/sidebar/views';
+import { LeftSidebar, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
 import { openInIde } from '@renderer/features/ide';
 import { useIsDark } from '@renderer/features/settings';
-import {
-  handOffWidth,
-  loadInspectorWidths,
-  narrowFromList,
-  planExpand,
-  saveInspectorWidth,
-  SIDEBAR_GUTTER_PX,
-  widthOnExpandedToggle,
-  widthOnShow,
-} from '@renderer/features/inspector';
 import { confirmDeleteTask, headerModelName } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
-import { usePlannedMotion } from './usePlannedMotion';
-import type { PanelExtent } from '@renderer/ui';
-import { whenFramesSettle } from '@renderer/lib';
 import { CommitGraphModal } from '@renderer/features/git/views';
 import { TaskModal, DeleteTaskModal, TaskSettingsModal } from '@renderer/features/tasks/views';
 import { changeSessionSetting } from '@renderer/features/tasks/browser';
@@ -53,19 +38,15 @@ import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
 import type { Task, WorktreeMigrationResult, CreateTaskOptions } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
-import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
-import { viewCommands } from './keymap';
-import { useCommand } from '@renderer/platform';
 import { resolveTheme } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
-import { useEditors, mayCloseEditor } from '@renderer/features/editor';
+import { useEditors } from '@renderer/features/editor';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
 import { useRuntime } from '@renderer/state/runtime';
 import { useShallow } from 'zustand/react/shallow';
 import {
-  allTasksLoaded,
   useProjects,
   selectActiveProject,
   selectActiveTask,
@@ -73,38 +54,19 @@ import {
   selectActiveProjectTasks,
 } from '@renderer/state/projects';
 import { useReviewModes } from '@renderer/features/review';
+import {
+  INSPECTOR_MAX_PCT,
+  inspectorMinSize,
+  layout,
+  MAIN_MIN_PX,
+  sidebarMinSize,
+  useLayout,
+} from './layout/layoutStore';
+import { openNewTask, useNewTask } from './newTask';
 
-/** Chrome around the pinned TUI canvas (panel padding + drawer gutter) added
- *  to the measured canvas px so the panel hugs it without clipping. */
-const TUI_PANEL_CHROME_PX = 52;
-/** Trim the hugged panel width — the canvas has built-in right whitespace, so
- *  the panel can sit narrower than the full canvas without clipping content. */
-const TUI_PANEL_WIDTH_SCALE = 0.85;
-/** Bounds for the hugged right-panel width (%): the panel's min, and the
- *  widest a narrow sidebar opens at. */
-const TUI_PANEL_MIN_PCT = 14;
-const TUI_PANEL_MAX_PCT = 40;
-/** The task sidebar's widest (expanded): wide enough that the centre can go
- *  down to its own floor, MAIN_MIN_PX, beside a review. */
-const INSPECTOR_MAX_PCT = 85;
-/** The centre (the agent's terminal) at its narrowest, in px: its header's
- *  name, branch and actions still fit, and the TUI reflows to it. */
-const MAIN_MIN_PX = 280;
-/** The shell's two resize handles and rounding, in px: what an expanding
- *  task sidebar leaves beside the centre's MAIN_MIN_PX. */
-const SHELL_SLACK_PX = 8;
-/** The split's list column at its widest share (%), as `RightInspector`
- *  bounds it in normal mode (review mode's 60 is looser). */
-const LIST_MAX_PCT = 50;
 /** The shell group's panels; the task sidebar mounts only with an active task. */
 const SHELL_PANELS = ['sidebar', 'main'];
 const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
-/** How long expanding waits for an editor opening for the first time to
- *  mount before it eases anyway (it then fades in when it arrives). */
-const EDITOR_MOUNT_WAIT_MS = 300;
-/** The most a show opening the terminal waits for its held layout to lay
- *  out before it opens the drawer. */
-const SHOW_LAYOUT_WAIT_MS = 250;
 
 export function App() {
   // Projects/tasks domain state lives in projectsStore; subscribe via selectors.
@@ -112,7 +74,6 @@ export function App() {
   const tasksByProject = useProjects((s) => s.tasksByProject);
   const activeProjectId = useProjects((s) => s.activeProjectId);
   const activeTaskId = useProjects((s) => s.activeTaskId);
-  const isCreatingTask = useProjects((s) => s.isCreatingTask);
   // Pre-resolved for the TaskModal so the issue picker + branch banner render at
   // their final size on first paint, instead of popping in mid-mount.
   const ghAvailable = useProjects((s) => s.ghAvailable);
@@ -125,7 +86,6 @@ export function App() {
   const showTaskModal = useUi((s) => s.showTaskModal);
   const setShowTaskModal = useUi((s) => s.setShowTaskModal);
   const taskModalProjectId = useUi((s) => s.taskModalProjectId);
-  const setTaskModalProjectId = useUi((s) => s.setTaskModalProjectId);
   const showAddProjectModal = useUi((s) => s.showAddProjectModal);
   const setShowAddProjectModal = useUi((s) => s.setShowAddProjectModal);
   const deleteTaskTarget = useUi((s) => s.deleteTaskTarget);
@@ -145,7 +105,6 @@ export function App() {
   const settingsInitialTab = useUi((s) => s.settingsInitialTab);
   const setSettingsInitialTab = useUi((s) => s.setSettingsInitialTab);
   const isDark = useIsDark();
-  const keybindings = useSettings((s) => s.keybindings);
   const terminalTheme = useSettings((s) => s.terminalTheme);
   const availableIDEs = useProjects((s) => s.availableIDEs);
 
@@ -181,9 +140,7 @@ export function App() {
   const setCommitGraphFocusHash = useGit((s) => s.setCommitGraphFocusHash);
 
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
-  const setSidebarCollapsed = useSettings((s) => s.setSidebarCollapsed);
   const changesPanelCollapsed = useSettings((s) => s.changesPanelCollapsed);
-  const setChangesPanelCollapsed = useSettings((s) => s.setChangesPanelCollapsed);
 
   // Panels take their collapsed state at launch as their default size, and
   // keep it: a changing defaultSize re-registers the panel, which forgets the
@@ -192,14 +149,17 @@ export function App() {
     const { sidebarCollapsed, changesPanelCollapsed } = useSettings.getState();
     return { sidebar: sidebarCollapsed, inspector: changesPanelCollapsed };
   });
-  const sidebarPanelRef = useRef<PanelImperativeHandle>(null);
-  const changesPanelRef = useRef<PanelImperativeHandle>(null);
-  const shellDrawerPanelRef = useRef<PanelImperativeHandle>(null);
-  const sidebarAnimating = useUi((s) => s.sidebarAnimating);
-  const setSidebarAnimating = useUi((s) => s.setSidebarAnimating);
-  const changesAnimating = useUi((s) => s.changesAnimating);
-  const setChangesAnimating = useUi((s) => s.setChangesAnimating);
-  const setShellDrawerAnimating = useUi((s) => s.setShellDrawerAnimating);
+  // The shell's layout (`layout/layoutStore`): the panels' handles, their
+  // least widths and the planned motion every move of theirs takes.
+  const { refs, actions } = layout;
+  const expanded = useLayout((s) => s.expanded);
+  const sidebarMotion = useLayout((s) => s.motion);
+  const leftHold = useLayout((s) => s.leftHold);
+  const motionPhase = useLayout((s) => s.motionPhase);
+  const sidebarAnimating = useLayout((s) => s.sidebarAnimating);
+  const changesAnimating = useLayout((s) => s.changesAnimating);
+  const sidebarMinPx = useLayout(sidebarMinSize);
+  const inspectorMinPx = useLayout(inspectorMinSize);
   const activeProject = useProjects(selectActiveProject);
 
   // Color of the active terminal bg — used to make the main-pane header strip
@@ -219,31 +179,6 @@ export function App() {
   // Each task's editor lives in its sidebar (expanded while shown, kept out
   // of sight while narrow), Claude's own folders for the task included (A10).
   const inlineEditor = activeTask ? (editors[activeTask.path] ?? null) : null;
-  const expanded = !!inlineEditor && !inlineEditor.hidden;
-
-  // Close `cwd`'s editor (asking about unsaved edits) and hand the keyboard
-  // back to the task's Claude Code TUI. RAF defers past React's commit so the
-  // editor is gone before xterm grabs focus. An editor shown in its task's
-  // sidebar goes narrow first, through the planned motion (D264), and closes
-  // once it has eased (`pendingCloseRef`, settled below), so the panel's
-  // edge eases rather than the split dropping at once.
-  const pendingCloseRef = useRef<string | null>(null);
-  const closeEditorOf = useCallback((cwd: string) => {
-    void mayCloseEditor(cwd).then((ok) => {
-      if (!ok) return;
-      const editors = useEditors.getState();
-      const shown =
-        editors.byCwd[cwd]?.hidden === false &&
-        selectActiveTask(useProjects.getState())?.path === cwd &&
-        changesPanelRef.current?.isCollapsed() === false;
-      if (shown) {
-        pendingCloseRef.current = cwd;
-        editors.hide(cwd);
-      } else editors.close(cwd);
-      const id = useProjects.getState().activeTaskId;
-      if (id) requestAnimationFrame(() => sessionRegistry.get(id)?.focus());
-    });
-  }, []);
 
   // All non-archived tasks for the active project (for cycling).
   // selectActiveProjectTasks filters → a fresh array every call, so it must be wrapped in
@@ -266,405 +201,9 @@ export function App() {
     }
   }, []);
 
-  // Reads the panels, not the settings, so the keyboard handler's closure
-  // can't go stale. With the task sidebar expanded, the room
-  // the left sidebar frees goes to the task sidebar and the room it takes
-  // comes back from it: the centre keeps its width. Otherwise the centre
-  // gives and takes, as the library does.
-  const inspectorExpandedRef = useRef(false);
-  // While expanding collapsed the left sidebar (D259): the room it freed (%
-  // of the shell), given back as the sidebar goes narrow. Null once the user
-  // toggles the left sidebar themselves.
-  const leftFreedByExpandRef = useRef<number | null>(null);
-  // The left sidebar's body: the motion reads its panel's end layout in px
-  // from the shell's width (the panel's own px is mid-transition).
-  const sidebarBodyRef = useRef<HTMLDivElement>(null);
-  const measureLeft = useCallback((): PanelExtent | null => {
-    const panel = sidebarPanelRef.current;
-    const groupPx = sidebarBodyRef.current?.closest(
-      '[data-slot="resizable-panel-group"]',
-    )?.clientWidth;
-    if (!panel || !groupPx) return null;
-    return {
-      px: (panel.getSize().asPercentage / 100) * groupPx,
-      collapsed: panel.isCollapsed(),
-    };
-  }, []);
-  // The shell's planned motion, for every way its sidebars move (narrow ⇄
-  // expanded, closing the editor, hide ⇄ show, ⌘B); `easeNow` is the slower
-  // ease while one runs, so no panel's `animate` flag clears mid-ease.
-  const {
-    motion: sidebarMotion,
-    leftHold,
-    phase: motionPhase,
-    run: runMotion,
-    stop: stopMotion,
-    easeNow,
-  } = usePlannedMotion(measureLeft);
-  // ⌘B and the left sidebar's own toggle take the planned motion too (D266):
-  // the task sidebar's content isn't held (it keeps its width, or reflows
-  // as it takes or gives the room); the left sidebar's content follows the
-  // motion's rail rule (`sidebarRail`), held at its width and faded (`leftHold`).
-  const toggleSidebar = useCallback(() => {
-    if (!sidebarPanelRef.current) return;
-    // The user's call now: going narrow leaves the left sidebar as it is.
-    leftFreedByExpandRef.current = null;
-    runMotion({
-      movesLeft: true,
-      move: () => {
-        const panel = sidebarPanelRef.current;
-        if (!panel) return;
-        const inspector = changesPanelRef.current;
-        const handOff = inspectorExpandedRef.current && !!inspector && !inspector.isCollapsed();
-        const leftBefore = panel.getSize().asPercentage;
-        const inspectorBefore = inspector?.getSize().asPercentage ?? 0;
-        if (panel.isCollapsed()) panel.expand();
-        else panel.collapse();
-        if (!handOff || !inspector) return;
-        inspector.resize(
-          `${handOffWidth({
-            inspector: inspectorBefore,
-            leftBefore,
-            leftAfter: panel.getSize().asPercentage,
-            min: TUI_PANEL_MIN_PCT,
-            max: INSPECTOR_MAX_PCT,
-          })}%`,
-        );
-      },
-    });
-  }, [runMotion]);
-
-  // Collapsing (to its rail) hides the task sidebar without closing the
-  // editor: it stays mounted out of sight (tabs, panes, unsaved edits) and
-  // expanding brings it back at the width it left. Collapsing takes the
-  // keyboard from it back to the task's Claude Code TUI.
-  // `expandedAtCollapseRef`: whether the width the panel comes back at is
-  // the expanded one (set however it collapsed).
-  const expandedAtCollapseRef = useRef(false);
-  // The task sidebar's least width (px), which its view tabs report.
-  const [inspectorMinPx, setInspectorMinPx] = useState<number>();
-  // The left sidebar's (px), likewise: dragged narrower, it snaps to its
-  // rail (the panel's own collapse) instead of truncating its tabs (T16).
-  // Until its tabs have measured (launched on its rail), its floor: so it
-  // opens straight to the width it keeps, which the motion holds it at.
-  const [sidebarMinPx, setSidebarMinPx] = useState<number>();
-  // The width before a side-car TUI sized the panel to hug it (below).
-  const changesSizeBeforeTui = useRef<number | null>(null);
-  const inspectorBodyRef = useRef<HTMLDivElement>(null);
-  // The width (%) the panel had when the user last hid it: showing goes back
-  // to it (the library's own is out of reach, and the motion holds the
-  // content at it before the panel opens).
-  const shownPctRef = useRef<number | null>(null);
-  // Hide ⇄ show is the planned motion too (D264): hiding, the content stays
-  // as it is, clipped by the closing panel, until it has closed; showing, it
-  // is there at the width the panel opens to before it opens. The editor,
-  // expanded, keeps its width and doesn't fade.
-  // Showing; `restoreLeft`: the left sidebar comes back in the same ease
-  // (the rail's show, narrowing a sidebar whose expanding collapsed it);
-  // `withTerminal`: the terminal drawer opens in the held layout, before the
-  // ease, so the content the panel opens on is its end layout, and the active
-  // terminal takes the keyboard once the motion is over.
-  const showInspector = useCallback(
-    (restoreLeft: boolean, withTerminal = false) => {
-      const panel = changesPanelRef.current;
-      if (!panel?.isCollapsed()) return;
-      const groupPx =
-        inspectorBodyRef.current?.closest('[data-slot="resizable-panel-group"]')?.clientWidth ??
-        window.innerWidth;
-      const expanded = inspectorExpandedRef.current;
-      const widths = loadInspectorWidths();
-      const restored = shownPctRef.current ?? (expanded ? widths.expanded : widths.narrow);
-      const pct =
-        widthOnShow({
-          expandedAtCollapse: expandedAtCollapseRef.current,
-          expanded,
-          restored,
-          widths,
-          narrowMax: TUI_PANEL_MAX_PCT,
-        }) ?? restored;
-      runMotion({
-        hold: { width: Math.round((groupPx * pct) / 100), to: 'shown' },
-        // Once the held layout has laid out: the drawer's group, hidden
-        // behind the rail till now, has its height to open in.
-        ready: withTerminal
-          ? (go) =>
-              whenFramesSettle(() => {
-                const drawer = shellDrawerPanelRef.current;
-                if (drawer?.isCollapsed()) expandShellDrawer(drawer);
-                go();
-              }, SHOW_LAYOUT_WAIT_MS)
-          : undefined,
-        movesLeft: restoreLeft,
-        // The library clamps the width (its bounds, the centre's least).
-        move: () => {
-          if (restoreLeft) sidebarPanelRef.current?.expand();
-          panel.resize(`${pct}%`);
-          return Math.round((groupPx * panel.getSize().asPercentage) / 100);
-        },
-        // As the `focusTerminal` shortcut does, in the drawer.
-        done: withTerminal
-          ? () =>
-              inspectorBodyRef.current
-                ?.querySelector<HTMLElement>('.terminal-drawer .xterm-helper-textarea')
-                ?.focus()
-          : undefined,
-      });
-    },
-    [runMotion],
-  );
-  const toggleInspector = useCallback(() => {
-    const panel = changesPanelRef.current;
-    if (!panel) return;
-    if (panel.isCollapsed()) {
-      showInspector(false);
-      return;
-    }
-    shownPctRef.current = panel.getSize().asPercentage;
-    // The TUI's hugging width isn't a width the user chose.
-    if (changesSizeBeforeTui.current === null) {
-      saveInspectorWidth(
-        inspectorExpandedRef.current ? 'expanded' : 'narrow',
-        panel.getSize().asPercentage,
-      );
-    }
-    const hadFocus = inspectorBodyRef.current?.contains(document.activeElement) ?? false;
-    runMotion({
-      hold: { width: Math.round(panel.getSize().inPixels), to: 'hidden' },
-      move: () => panel.collapse(),
-    });
-    const id = useProjects.getState().activeTaskId;
-    if (hadFocus && id) requestAnimationFrame(() => sessionRegistry.get(id)?.focus());
-  }, [runMotion, showInspector]);
-
-  // Expanding eases the task sidebar to its expanded width, going narrow back
-  // to its narrow one, each remembered. One panel, resized: swapping panels
-  // re-registers them, and the width jumps.
-  //
-  // The motion is planned so nothing arrives mid-ease (D177, D258, D259): the
-  // sidebar takes its expanded layout first (split, the editor mounted but
-  // clear), held at the expanded width and clipped by the panel, its list
-  // exactly as wide as the narrow column was, so the list never moves and
-  // only the panel's edge does. Expanding collapses the left sidebar in the
-  // same ease, its room going to the editor; going narrow gives it back
-  // unless the user has toggled it since. The ease (EXPAND_EASE_MS,
-  // `ease-calm`, for every panel and the editor's fade) then starts, and the
-  // editor fades in over it (out, going narrow). Going narrow, the split
-  // holds until the ease ends, the narrow column taking the list's width. An
-  // editor opening for the first time is waited for (up to
-  // EDITOR_MOUNT_WAIT_MS), so Monaco's start-up lands before the ease, not
-  // in it.
-  // A layout effect, ahead of the one below: a show that narrows first
-  // (`showInspectorNarrow`) reads it right after that commit.
-  useLayoutEffect(() => {
-    inspectorExpandedRef.current = expanded;
-  }, [expanded]);
-  const editorMounted = useRef(false);
-  const onEditorMounted = useRef<(() => void) | null>(null);
-  const handleEditorMounted = useCallback((mounted: boolean) => {
-    editorMounted.current = mounted;
-    if (mounted) onEditorMounted.current?.();
-  }, []);
-  const prevExpandedRef = useRef(expanded);
-  // What the sidebar was told last: it keeps its split through the commit
-  // that goes narrow, so the list is still there to measure here.
-  const [expandedShown, setExpandedShown] = useState(expanded);
-  // A layout effect: the held layout must land with the render that
-  // expands, or the editor shows for a frame before it clears.
-  useLayoutEffect(() => {
-    if (prevExpandedRef.current === expanded) return;
-    prevExpandedRef.current = expanded;
-    setExpandedShown(expanded);
-    const panel = changesPanelRef.current;
-    const left = sidebarPanelRef.current;
-    if (!panel || !left) return;
-    const collapsed = panel.isCollapsed();
-    const groupPx =
-      inspectorBodyRef.current?.closest('[data-slot="resizable-panel-group"]')?.clientWidth ??
-      window.innerWidth;
-    const widths = loadInspectorWidths();
-    // Expanding collapses the left sidebar; going narrow restores it if
-    // expanding did.
-    const collapseLeft = expanded && !left.isCollapsed();
-    const restoreLeft = !expanded && leftFreedByExpandRef.current !== null && left.isCollapsed();
-    const freedPct = collapseLeft ? left.getSize().asPercentage - (RAIL_PX / groupPx) * 100 : 0;
-    if (!collapsed) {
-      // The expanded width is kept without the room the left sidebar lent it.
-      saveInspectorWidth(
-        expanded ? 'narrow' : 'expanded',
-        panel.getSize().asPercentage - (restoreLeft ? (leftFreedByExpandRef.current ?? 0) : 0),
-      );
-    }
-    if (!expanded) leftFreedByExpandRef.current = null;
-    let width = widthOnExpandedToggle({ expanded, collapsed, widths });
-    let listPct: number | undefined;
-    if (width !== null && expanded) {
-      // The narrow column's width, which the split's list keeps.
-      const listPx = collapsed ? (widths.narrow / 100) * groupPx : panel.getSize().inPixels;
-      const leftAfterPx = collapseLeft ? RAIL_PX : left.getSize().inPixels;
-      const plan = planExpand({
-        groupPx,
-        listPx,
-        expandedPct: widths.expanded,
-        freedPx: (freedPct / 100) * groupPx,
-        maxPx: Math.min(
-          (INSPECTOR_MAX_PCT / 100) * groupPx,
-          groupPx - leftAfterPx - MAIN_MIN_PX - SHELL_SLACK_PX,
-        ),
-        listMaxPct: LIST_MAX_PCT,
-      });
-      width = plan.panelPct;
-      listPct = plan.listPct;
-    } else if (width !== null) {
-      // The list panel, which the narrow column keeps.
-      const list = inspectorBodyRef.current?.querySelector('[data-panel][id="list"]');
-      const listPx = list?.getBoundingClientRect().width;
-      if (listPx) {
-        width = narrowFromList({ groupPx, listPx, min: TUI_PANEL_MIN_PCT, max: TUI_PANEL_MAX_PCT });
-        // The split holds till the ease ends, its list where it was.
-        listPct = (listPx / (panel.getSize().inPixels - SIDEBAR_GUTTER_PX)) * 100;
-      }
-    }
-    // The editor closing (`closeEditorOf`) closes once it has gone narrow;
-    // expanding again keeps it.
-    const settleClose = () => {
-      const cwd = pendingCloseRef.current;
-      pendingCloseRef.current = null;
-      if (cwd && useEditors.getState().byCwd[cwd]?.hidden) useEditors.getState().close(cwd);
-    };
-    if (expanded) pendingCloseRef.current = null;
-    if (width === null) {
-      stopMotion();
-      settleClose();
-      // Narrow behind a collapsed task sidebar: the left sidebar comes back
-      // on its own, through the planned motion so its content fades in at
-      // its width (`leftHold`).
-      if (restoreLeft) runMotion({ movesLeft: true, move: () => left.expand() });
-      return;
-    }
-    const targetWidth = width;
-    // The expanded width: where expanding goes, where narrowing comes from.
-    const heldPx = Math.round(Math.max(panel.getSize().inPixels, (groupPx * targetWidth) / 100));
-    return runMotion({
-      hold: { width: heldPx, to: expanded ? 'expanded' : 'narrow', listPct },
-      // An editor opening for the first time is waited for, so Monaco's
-      // start-up lands before the ease, not in it.
-      ready:
-        expanded && !editorMounted.current
-          ? (go) => {
-              const timer = setTimeout(() => onEditorMounted.current?.(), EDITOR_MOUNT_WAIT_MS);
-              onEditorMounted.current = () => {
-                onEditorMounted.current = null;
-                clearTimeout(timer);
-                go();
-              };
-              return () => {
-                onEditorMounted.current = null;
-                clearTimeout(timer);
-              };
-            }
-          : undefined,
-      movesLeft: collapseLeft || restoreLeft,
-      // Room is freed before it is taken, so the centre's minimum never
-      // clamps a panel mid-plan.
-      move: () => {
-        if (collapseLeft) {
-          left.collapse();
-          leftFreedByExpandRef.current = freedPct;
-        }
-        panel.resize(`${targetWidth}%`);
-        if (restoreLeft) left.expand();
-      },
-      done: settleClose,
-    });
-  }, [expanded, runMotion, stopMotion]);
-  const narrowEditor = useCallback(() => {
-    if (activeTask) useEditors.getState().hide(activeTask.path);
-  }, [activeTask]);
-  // The rail's clicks show the sidebar narrow. Hidden expanded, it goes
-  // narrow behind the rail first (committed at once, so the show plans from
-  // the narrow width and layout), then shows; the left sidebar, if
-  // expanding collapsed it, comes back in the show's ease, not on its own.
-  const showInspectorNarrow = useCallback(
-    ({ terminal }: { terminal: boolean }) => {
-      if (!changesPanelRef.current?.isCollapsed()) return;
-      const wasExpanded = inspectorExpandedRef.current;
-      const restoreLeft =
-        wasExpanded &&
-        leftFreedByExpandRef.current !== null &&
-        !!sidebarPanelRef.current?.isCollapsed();
-      if (wasExpanded) {
-        // Restored below, by the show.
-        leftFreedByExpandRef.current = null;
-        flushSync(narrowEditor);
-      }
-      showInspector(restoreLeft, terminal);
-    },
-    [narrowEditor, showInspector],
-  );
-
-  // Reads the panel, not the setting, so the keyboard handler's closure can't go stale.
-  const toggleShellDrawer = useCallback(() => {
-    const panel = shellDrawerPanelRef.current;
-    if (!panel) return;
-    setShellDrawerAnimating(true);
-    if (panel.isCollapsed()) panel.expand();
-    else panel.collapse();
-  }, [setShellDrawerAnimating]);
-
-  // What only the shell can do, for the keymap's bindings (app/keymap.ts).
-  useCommand(viewCommands, 'toggleSidebar', { run: toggleSidebar });
-  useCommand(viewCommands, 'toggleInspector', { run: toggleInspector });
-  useCommand(viewCommands, 'toggleShellDrawer', { run: toggleShellDrawer });
-  // Narrow or collapsed, the sidebar keeps the editor out of sight; Escape
-  // doesn't close what can't be seen.
-  useCommand(viewCommands, 'closeEditor', {
-    enabled: () => !!inlineEditor && expanded && !changesPanelRef.current?.isCollapsed(),
-    run: () => {
-      if (inlineEditor) closeEditorOf(inlineEditor.target.cwd);
-    },
-  });
-  useCommand(viewCommands, 'newTask', {
-    run: (projectId) => void handleNewTask(projectId),
-  });
-
-  // While a side-car TUI is the active drawer tab, smoothly size the right
-  // panel (the drawer lives inside it) to hug the TUI's pinned canvas — clack
-  // can't reflow, so the panel fits the canvas, not the reverse. Restore the
-  // user's width when the TUI finishes / closes / is cancelled. The drawer
-  // stays mounted while the sidebar is collapsed: that never expands it.
-  const handleTuiPanelActive = useCallback((active: boolean, canvasPx?: number) => {
-    const panel = changesPanelRef.current;
-    if (!panel) return;
-    if (active) {
-      // canvasPx may arrive 0/undefined on the first frame; ignore until a
-      // real measurement lands so we don't snap to a bogus width.
-      if (!canvasPx || changesSizeBeforeTui.current !== null) return;
-      if (panel.isCollapsed()) return;
-      const targetPct = Math.max(
-        TUI_PANEL_MIN_PCT,
-        Math.min(
-          TUI_PANEL_MAX_PCT,
-          (((canvasPx + TUI_PANEL_CHROME_PX) * TUI_PANEL_WIDTH_SCALE) / window.innerWidth) * 100,
-        ),
-      );
-      changesSizeBeforeTui.current = panel.getSize().asPercentage;
-      setChangesAnimating(true);
-      panel.resize(`${targetPct}%`);
-      setTimeout(() => setChangesAnimating(false), panelEaseMs());
-    } else {
-      const prev = changesSizeBeforeTui.current;
-      changesSizeBeforeTui.current = null;
-      if (prev === null || panel.isCollapsed()) return;
-      setChangesAnimating(true);
-      panel.resize(`${prev}%`);
-      setTimeout(() => setChangesAnimating(false), panelEaseMs());
-    }
-  }, []);
-
   // ── Data Loading (projectsStore actions) ─────────────────
 
   const loadProjects = useProjects((s) => s.loadProjects);
-  const loadTasksForProject = useProjects((s) => s.loadTasks);
   const handleReorderProjects = useProjects((s) => s.reorderProjects);
   const handleReorderTasks = useProjects((s) => s.reorderTasks);
   const handleReorderTasksCommit = useProjects((s) => s.commitTaskReorder);
@@ -704,28 +243,9 @@ export function App() {
     useProjects.getState().selectTask(projectId, taskId);
   }
 
-  // Loaded before the modal mounts so its fields render with the project's
-  // taskDefaults already applied (prefill only).
-  const [taskModalDefaults, setTaskModalDefaults] = useState<TaskModalDefaults | null>(null);
-
-  // The PR a task is being started from (the project page's Pull requests),
-  // set each time the modal opens.
-  const [taskModalFromPr, setTaskModalFromPr] = useState<TaskFromPr | null>(null);
-
-  async function handleNewTask(projectId: string, fromPr?: TaskFromPr) {
-    setActiveProjectId(projectId);
-    setTaskModalFromPr(fromPr ?? null);
-    setTaskModalProjectId(projectId);
-    // Read from the store (not a closure) so a freshly-created project resolves.
-    const project = useProjects.getState().projects.find((p) => p.id === projectId);
-    let defaults: TaskModalDefaults | null = null;
-    if (project) {
-      const resp = await window.electronAPI.readWorkspaceConfig(project.path);
-      defaults = resp.success ? (resp.data?.taskDefaults ?? null) : null;
-    }
-    setTaskModalDefaults(defaults);
-    setShowTaskModal(true);
-  }
+  // The new-task dialog's PR and project defaults, read as it opens (`openNewTask`).
+  const taskModalFromPr = useNewTask((s) => s.fromPr);
+  const taskModalDefaults = useNewTask((s) => s.defaults);
 
   async function handleCreateTask(options: CreateTaskOptions): Promise<boolean> {
     // Modal-selected project (App-owned) takes precedence over the active one.
@@ -803,26 +323,20 @@ export function App() {
       >
         <ResizablePanel
           id="sidebar"
-          panelRef={sidebarPanelRef}
+          panelRef={refs.sidebarPanel}
           animate={sidebarAnimating}
           defaultSize={startedCollapsed.sidebar ? RAIL_PX : '18%'}
-          minSize={sidebarMinPx ?? LEFT_SIDEBAR_MIN_PX}
+          minSize={sidebarMinPx}
           maxSize="28%"
           collapsible
           collapsedSize={RAIL_PX}
           dragOpen
-          onCollapse={() => {
-            setSidebarCollapsed(true);
-            setTimeout(() => setSidebarAnimating(false), easeNow());
-          }}
-          onExpand={() => {
-            setSidebarCollapsed(false);
-            setTimeout(() => setSidebarAnimating(false), easeNow());
-          }}
+          onCollapse={actions.sidebarCollapsed}
+          onExpand={actions.sidebarExpanded}
         >
           {/* Crossing between its rail and its content in an ease, held at
               its open width and faded (`leftHold`). */}
-          <HeldFrame held={leftHold} railed={sidebarRail} bodyRef={sidebarBodyRef}>
+          <HeldFrame held={leftHold} railed={sidebarRail} bodyRef={refs.sidebarBody}>
             <ErrorBoundary area="The sidebar">
               <LeftSidebar
                 projects={projects}
@@ -842,7 +356,7 @@ export function App() {
                 tasksByProject={tasksByProject}
                 activeTaskId={activeTaskId}
                 onSelectTask={handleSelectTask}
-                onNewTask={(id) => void handleNewTask(id)}
+                onNewTask={(id) => void openNewTask(id)}
                 onDeleteTask={handleDeleteTask}
                 onArchiveTask={(id) => {
                   void handleArchiveTask(id);
@@ -867,7 +381,7 @@ export function App() {
                 onReorderTasksCommit={(projectId, reordered) => {
                   void handleReorderTasksCommit(projectId, reordered);
                 }}
-                onMinWidth={setSidebarMinPx}
+                onTabsMinWidth={actions.setSidebarTabsPx}
               />
             </ErrorBoundary>
           </HeldFrame>
@@ -887,8 +401,8 @@ export function App() {
               terminalBg={terminalBg}
               sidebarCollapsed={sidebarCollapsed}
               inspectorCollapsed={changesPanelCollapsed}
-              onToggleSidebar={toggleSidebar}
-              onToggleInspector={toggleInspector}
+              onToggleSidebar={actions.toggleSidebar}
+              onToggleInspector={actions.toggleInspector}
               onSelectTask={setActiveTaskId}
               onEnableRemoteControl={() => activeTask && setRemoteControlModalPtyId(activeTask.id)}
               modelName={activeTask ? headerModelName(activeLiveModel, activeTask.model) : null}
@@ -896,7 +410,7 @@ export function App() {
                 if (activeTask) void openInIde(activeTask.path);
               }}
               onNewTask={(fromPr) => {
-                if (activeProjectId) void handleNewTask(activeProjectId, fromPr);
+                if (activeProjectId) void openNewTask(activeProjectId, fromPr);
               }}
               onProjectSettings={() => {
                 if (activeProject) setProjectSettingsTarget(activeProject);
@@ -928,38 +442,17 @@ export function App() {
             <ResizableHandle />
             <ResizablePanel
               id="changes"
-              panelRef={changesPanelRef}
+              panelRef={refs.inspectorPanel}
               animate={changesAnimating}
               defaultSize={startedCollapsed.inspector ? RAIL_PX : '26%'}
               // Never narrower than its view tabs' labels, once measured.
-              minSize={inspectorMinPx ?? `${TUI_PANEL_MIN_PCT}%`}
+              minSize={inspectorMinPx}
               maxSize={`${INSPECTOR_MAX_PCT}%`}
               collapsible
               collapsedSize={RAIL_PX}
               dragOpen
-              onCollapse={() => {
-                expandedAtCollapseRef.current = inspectorExpandedRef.current;
-                setChangesPanelCollapsed(true);
-                setTimeout(() => setChangesAnimating(false), easeNow());
-              }}
-              onExpand={({ dragged }) => {
-                setChangesPanelCollapsed(false);
-                setTimeout(() => setChangesAnimating(false), easeNow());
-                // The panel comes back at the width it collapsed from, unless
-                // it went narrow or expanded meanwhile, or the layout was
-                // saved expanded (Dash quit with the editor shown). Dragged
-                // out of its rail, it keeps the width the drag left it.
-                const panel = changesPanelRef.current;
-                if (!panel || dragged) return;
-                const width = widthOnShow({
-                  expandedAtCollapse: expandedAtCollapseRef.current,
-                  expanded: inspectorExpandedRef.current,
-                  restored: panel.getSize().asPercentage,
-                  widths: loadInspectorWidths(),
-                  narrowMax: TUI_PANEL_MAX_PCT,
-                });
-                if (width !== null) panel.resize(`${width}%`);
-              }}
+              onCollapse={actions.inspectorCollapsed}
+              onExpand={actions.inspectorExpanded}
             >
               {/* Collapsed, it shows its rail once it has closed and until it
                   opens (`railed`), the rest mounted out of sight; Monaco and
@@ -970,7 +463,7 @@ export function App() {
               <HeldFrame
                 held={sidebarMotion && { width: sidebarMotion.width }}
                 railed={taskRailed}
-                bodyRef={inspectorBodyRef}
+                bodyRef={refs.inspectorBody}
               >
                 <ErrorBoundary key={activeTask.id} area="The task sidebar">
                   <RightInspector
@@ -980,24 +473,24 @@ export function App() {
                     paces={paces}
                     contextUsage={activeContextUsage}
                     diff={inlineEditor?.target ?? null}
-                    expanded={expanded || expandedShown}
+                    expanded={expanded}
                     motion={sidebarMotion}
-                    onEditorMounted={handleEditorMounted}
+                    onEditorMounted={actions.editorMounted}
                     terminalTheme={resolvedTerminalTheme}
                     isDark={isDark}
                     onViewDiff={handleViewDiff}
                     onOpenEditor={() => {
                       useEditors.getState().open({ cwd: activeTask.path, filePath: '' });
                     }}
-                    onNarrow={narrowEditor}
-                    onCloseDiff={() => closeEditorOf(activeTask.path)}
+                    onNarrow={actions.narrowEditor}
+                    onCloseDiff={() => actions.closeEditor(activeTask.path)}
                     onCommitFinished={refreshActiveGitStatus}
-                    shellDrawerRef={shellDrawerPanelRef}
-                    onTuiActiveChange={handleTuiPanelActive}
+                    shellDrawerRef={refs.shellDrawerPanel}
+                    onTuiActiveChange={actions.tuiPanelActive}
                     onTaskSettings={() => handleTaskSettings(activeTask.id)}
-                    onMinWidth={setInspectorMinPx}
+                    onTabsMinWidth={actions.setInspectorTabsPx}
                     railed={taskRailed}
-                    onShow={showInspectorNarrow}
+                    onShow={actions.showInspectorNarrow}
                   />
                 </ErrorBoundary>
               </HeldFrame>

@@ -90,7 +90,7 @@ import type { LimitPaces } from '@renderer/state/runtime';
  *  (the view switch, always in words), or the task's details. */
 type Segment = SidebarView;
 
-/** The sidebar mid-motion (App's `usePlannedMotion`): its content is held at
+/** The sidebar mid-motion (the shell's planned motion): its content is held at
  *  `width` (px), first still (`held`: the layout paints), then while the
  *  panel's edge eases (`easing`), so the content clips rather than reflows.
  *  Between narrow and expanded it holds the expanded layout at the expanded
@@ -161,9 +161,10 @@ interface RightInspectorProps {
   shellDrawerRef: RefObject<PanelImperativeHandle | null>;
   onTuiActiveChange: (active: boolean, canvasPx?: number) => void;
   onTaskSettings: () => void;
-  /** The narrowest the sidebar may go (px) so its view tabs read in full;
-   *  reported once measured, and again as the views change. */
-  onMinWidth?: (px: number) => void;
+  /** The view tabs' least width (px), once measured and again as the views
+   *  change: the host keeps the sidebar at least as wide as its view row
+   *  then needs (`viewRowMinPx`), so the labels read in full. */
+  onTabsMinWidth?: (px: number) => void;
   /** Collapsed (and not mid-motion): it shows its rail (`TaskRail`), the rest
    *  kept mounted out of sight (the editor's tabs and unsaved edits, the
    *  terminals) and out of reach of the keyboard. */
@@ -207,7 +208,7 @@ export function RightInspector({
   shellDrawerRef,
   onTuiActiveChange,
   onTaskSettings,
-  onMinWidth,
+  onTabsMinWidth,
   railed,
   onShow,
 }: RightInspectorProps) {
@@ -537,8 +538,8 @@ export function RightInspector({
   // move; otherwise the mode's own.
   // Kept while split (`splitAt`): the library re-sizes a panel whose default
   // changes, so the motion's end must not hand it another. The motion's
-  // width arrives a render after the split (App plans it in a layout
-  // effect, before the paint) and wins.
+  // width arrives with the render that splits (the layout store plans it as
+  // the editor's state changes) and wins.
   const motionListPct = motion?.listPct;
   const motionListPctRef = useRef(motionListPct);
   motionListPctRef.current = motionListPct;
@@ -564,9 +565,10 @@ export function RightInspector({
   // never goes narrower than they and the row's chrome need.
   const [tabsMinPx, setTabsMinPx] = useState<number>();
   const listMinPx = tabsMinPx === undefined ? undefined : viewRowMinPx(tabsMinPx);
-  useEffect(() => {
-    if (listMinPx !== undefined) onMinWidth?.(listMinPx);
-  }, [listMinPx, onMinWidth]);
+  const onTabsMeasured = (px: number) => {
+    setTabsMinPx(px);
+    onTabsMinWidth?.(px);
+  };
 
   // PRs: normal mode's tab while the branch has PRs from or into it; once
   // the last goes, its view leaves for Files, as History's does once the
@@ -627,7 +629,7 @@ export function RightInspector({
           value={segment}
           onChange={(next) => next !== 'details' && onPickSegment(next, false)}
           onReselect={(next) => next !== 'details' && onPickSegment(next, true)}
-          onMinWidth={setTabsMinPx}
+          onMinWidth={onTabsMeasured}
           options={viewTabs}
         />
       }

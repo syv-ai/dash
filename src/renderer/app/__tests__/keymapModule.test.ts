@@ -5,15 +5,18 @@ import { DEFAULT_KEYBINDINGS, useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useProjects } from '@renderer/state/projects';
 import type { Project, Task } from '@shared/types';
-import { keyContext, keymapModule, TaskCycle, viewCommands } from '../keymap';
+import { keyContext, keymapModule, TaskCycle } from '../keymap';
+import { layout } from '../layout/layoutStore';
 
 /*
- * The keymap module: the one keydown listener, reading the stores and the
- * registered view commands at the key.
+ * The keymap module: the one keydown listener, reading the stores and running
+ * their actions (the layout's included) at the key.
  */
 
 vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
+// The layout reads `ui`'s index, whose toaster injects its CSS on import.
+vi.mock('sonner', () => ({ Toaster: () => null, toast: {} }));
 
 let listeners: Map<string, Set<(e: unknown) => void>>;
 let stop: () => void;
@@ -64,15 +67,12 @@ afterEach(() => {
 });
 
 describe('keymapModule', () => {
-  it('a binding runs the command a view registered for it', () => {
-    const run = vi.fn();
-    const off = viewCommands.register('toggleSidebar', { run });
+  it('a binding runs the layout action for it', () => {
+    const run = vi.spyOn(layout.actions, 'toggleSidebar').mockImplementation(() => {});
     const e = press({ metaKey: true, key: 'b', code: 'KeyB' });
     expect(run).toHaveBeenCalledTimes(1);
     expect(e.preventDefault).toHaveBeenCalled();
-    off();
-    press({ metaKey: true, key: 'b', code: 'KeyB' });
-    expect(run).toHaveBeenCalledTimes(1);
+    run.mockRestore();
   });
 
   it('a store binding acts on the store: ⌘, opens settings, ⌘2 picks the second task', () => {
@@ -102,10 +102,10 @@ describe('keymapModule', () => {
     expect(useUi.getState().showSettings).toBe(true);
   });
 
-  it('Escape asks the editor command whether it shows', () => {
-    const run = vi.fn();
+  it('Escape asks the layout whether the editor shows', () => {
     let shown = false;
-    const off = viewCommands.register('closeEditor', { run, enabled: () => shown });
+    const run = vi.spyOn(layout.actions, 'closeEditor').mockImplementation(() => {});
+    const enabled = vi.spyOn(layout.actions, 'editorShown').mockImplementation(() => shown);
     useUi.setState({ showSettings: true });
     press({ key: 'Escape', code: 'Escape' });
     expect(run).not.toHaveBeenCalled();
@@ -113,9 +113,10 @@ describe('keymapModule', () => {
     shown = true;
     useUi.setState({ showSettings: true });
     press({ key: 'Escape', code: 'Escape' });
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith('/w/a');
     expect(useUi.getState().showSettings).toBe(true);
-    off();
+    run.mockRestore();
+    enabled.mockRestore();
   });
 
   it('the key context reads the stores when asked, not when it is built', () => {

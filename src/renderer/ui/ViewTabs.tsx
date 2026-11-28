@@ -140,12 +140,12 @@ export function ViewTabs<T extends string>({
     fitViewTabs,
     'full',
     options.length,
+    ([, least]) => {
+      if (least !== undefined) onMinWidth?.(least);
+    },
   );
   const [fullNeed, minNeed] = needs;
   const counted = density !== 'uncounted';
-  React.useEffect(() => {
-    if (minNeed !== undefined) onMinWidth?.(minNeed);
-  }, [minNeed, onMinWidth]);
   const reselect = useReselect(value, onReselect);
   useWheelTabSwitch(rootRef, (step) => {
     const next = stepTab(

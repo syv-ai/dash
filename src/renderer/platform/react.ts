@@ -3,9 +3,8 @@
  * `resource.ts`, `watch.ts` and `clock.ts`, where Node tests reach them. One
  * of the few files where a React effect is allowed (D10).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
-import type { Command, CommandMap, CommandRegistry } from './commands';
 import {
   IDLE,
   IDLE_SHOWN,
@@ -68,30 +67,6 @@ export function useNow(periodMs: number): number {
   const [now, setNow] = useState(() => clock.now());
   useEffect(() => clock.every(periodMs, () => setNow(clock.now())), [periodMs]);
   return now;
-}
-
-/**
- * Register `command` under `id` in `registry` while the component is mounted.
- * The latest render's `run` and `enabled` are called, so they may close over
- * props and state; the registration itself happens once per id.
- */
-export function useCommand<M extends CommandMap<M>, K extends keyof M>(
-  registry: CommandRegistry<M>,
-  id: K,
-  command: Command<M[K]>,
-): void {
-  const latest = useRef(command);
-  useLayoutEffect(() => {
-    latest.current = command;
-  });
-  useEffect(
-    () =>
-      registry.register(id, {
-        run: (...args) => latest.current.run(...args),
-        enabled: () => latest.current.enabled?.() ?? true,
-      }),
-    [registry, id],
-  );
 }
 
 /**

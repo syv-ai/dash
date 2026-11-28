@@ -3,13 +3,13 @@
  * and expanded (the editor beside it). It is one panel resized between them,
  * so the shell layout persists whichever is showing; this keeps the other.
  */
+import { storage, type StorageKey } from '@renderer/platform';
 
 export interface InspectorWidths {
   narrow: number;
   expanded: number;
 }
 
-const KEY = 'dash:inspector-widths';
 const DEFAULTS: InspectorWidths = { narrow: 26, expanded: 50 };
 
 /** As stored: the expanded width keeps its first name, `wide`; `list` and
@@ -25,22 +25,31 @@ function valid(n: unknown): n is number {
   return typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 100;
 }
 
-function readStored(): Stored {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-    return saved && typeof saved === 'object' ? (saved as Stored) : {};
-  } catch {
-    return {};
-  }
+/** One JSON object under `name`; anything else reads as `empty`. */
+function jsonKey<T>(name: string, empty: T): StorageKey<T> {
+  return {
+    name,
+    decode: (raw) => {
+      const saved: unknown = raw === null ? null : JSON.parse(raw);
+      return saved && typeof saved === 'object' ? (saved as T) : empty;
+    },
+    encode: (value) => JSON.stringify(value),
+  };
 }
 
-function writeStored(patch: Stored): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ ...readStored(), ...patch }));
-  } catch {
-    // Storage full or unavailable: the default width serves next time.
-  }
-}
+const WIDTHS = jsonKey<Stored>('dash:inspector-widths', {});
+
+/** Where the normal mode's column was kept before it had a mode: the panel
+ *  library's own layout for the split. */
+const LEGACY_LIST = jsonKey<{ list?: unknown } | null>(
+  'react-resizable-panels:task-sidebar-columns:list:main',
+  null,
+);
+
+const readStored = (): Stored => storage.get(WIDTHS);
+
+/** Storage full or unavailable: the default width serves next time. */
+const writeStored = (patch: Stored): void => storage.set(WIDTHS, { ...readStored(), ...patch });
 
 export function loadInspectorWidths(): InspectorWidths {
   const saved = readStored();
@@ -69,10 +78,6 @@ export type ListMode = 'normal' | 'review';
 /** Each mode's default list column width (%). */
 export const LIST_DEFAULTS: Record<ListMode, number> = { normal: 30, review: 45 };
 
-/** Where the normal mode's column was kept before it had a mode: the panel
- *  library's own layout for the split. */
-const LEGACY_LIST_KEY = 'react-resizable-panels:task-sidebar-columns:list:main';
-
 /** A mode's list column width (%) from what is stored: its own, else (normal
  *  mode) the library's legacy layout, else the mode's default. */
 export function listWidthFrom(mode: ListMode, stored: Stored, legacy: unknown): number {
@@ -84,13 +89,7 @@ export function listWidthFrom(mode: ListMode, stored: Stored, legacy: unknown): 
 }
 
 export function loadListWidth(mode: ListMode): number {
-  let legacy: unknown = null;
-  try {
-    legacy = JSON.parse(localStorage.getItem(LEGACY_LIST_KEY) ?? 'null');
-  } catch {
-    // Unreadable: the default serves.
-  }
-  return listWidthFrom(mode, readStored(), legacy);
+  return listWidthFrom(mode, readStored(), storage.get(LEGACY_LIST));
 }
 
 /** The list column's panel as the store reads it (`PanelImperativeHandle`). */

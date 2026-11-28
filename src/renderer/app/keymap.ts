@@ -1,19 +1,20 @@
 import { useSettings, type KeyBindingMap } from '@renderer/state/settings';
 import { matchesBinding } from '@renderer/lib';
-import { createCommands, ipc, onSelect, type StoreModule } from '@renderer/platform';
-import { selectActiveProjectTasks, useProjects } from '@renderer/state/projects';
+import { ipc, onSelect, type StoreModule } from '@renderer/platform';
+import { selectActiveProjectTasks, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
 import { newTaskProjectId } from '@renderer/features/sidebar';
 import { cycledTaskId, rotationTasksOf } from './appTaskRules';
+import { layout } from './layout/layoutStore';
+import { openNewTask } from './newTask';
 
 /*
  * The app's global keyboard handling: one keydown listener (`keymapModule`)
- * whose context reads the stores at the key, and runs what only a view can
- * do (a panel's handle, a dialog's local state) as a command the view
- * registers in `viewCommands` (`useCommand`). The decisions are
- * `handleGlobalKey`'s, pinned in Node.
+ * whose context reads the stores at the key and runs their actions, the
+ * shell's panels included (`layout`, which holds their handles). The
+ * decisions are `handleGlobalKey`'s, pinned in Node.
  */
 
 /** What the global handler reads of a key event. */
@@ -286,21 +287,9 @@ export function bindCycleCommit(
   };
 }
 
-/** What the shell's view registers for the keymap to run (`useCommand`), by id. */
-export type ViewCommands = {
-  toggleSidebar: [];
-  toggleInspector: [];
-  toggleShellDrawer: [];
-  /** Enabled while the active task's editor shows expanded. */
-  closeEditor: [];
-  newTask: [projectId: string];
-};
-
-export const viewCommands = createCommands<ViewCommands>();
-
 /**
  * The context `handleGlobalKey` reads. Built once; every field reads the
- * stores and commands when the handler asks, so a key reads only what its
+ * stores when the handler asks, so a key reads only what its
  * binding needs, as it is at the key.
  */
 export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
@@ -332,8 +321,8 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       setActiveProject(next.projectId);
       setActiveTask(next.id);
     },
-    toggleSidebar: () => viewCommands.run('toggleSidebar'),
-    toggleInspector: () => viewCommands.run('toggleInspector'),
+    toggleSidebar: () => layout.actions.toggleSidebar(),
+    toggleInspector: () => layout.actions.toggleInspector(),
     toggleTaskFinder: () => ui().setTaskFinderOpen((v) => !v),
     newTask: () => {
       const { activeProjectId, projects: list, tasksByProject } = projects();
@@ -342,7 +331,7 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
         list,
         Object.values(tasksByProject).flat(),
       );
-      if (projectId) viewCommands.run('newTask', projectId);
+      if (projectId) void openNewTask(projectId);
     },
     cycleTask: (direction) => {
       const next = cycledTaskId(activeTasks(), projects().activeTaskId, direction);
@@ -365,8 +354,11 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       return !!ui().deleteProjectTarget;
     },
     closeDeleteProject: () => ui().setDeleteProjectTarget(null),
-    editorShown: () => viewCommands.enabled('closeEditor'),
-    closeEditor: () => viewCommands.run('closeEditor'),
+    editorShown: () => layout.actions.editorShown(),
+    closeEditor: () => {
+      const task = selectActiveTask(projects());
+      if (task) layout.actions.closeEditor(task.path);
+    },
     get commitGraphOpen() {
       return repo().showCommitGraph;
     },
@@ -401,7 +393,7 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       document
         .querySelector<HTMLTextAreaElement>('.terminal-container .xterm-helper-textarea')
         ?.focus(),
-    toggleShellDrawer: () => viewCommands.run('toggleShellDrawer'),
+    toggleShellDrawer: () => layout.actions.toggleShellDrawer(),
   };
 }
 
