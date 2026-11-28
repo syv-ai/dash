@@ -1,5 +1,4 @@
 import { handle } from './handle';
-import { BrowserWindow } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { initDrawerTabsService } from '@main/services/session';
@@ -64,10 +63,8 @@ export function registerDrawerTabsIpc(): void {
   handle('drawerTabs:subscribe', [z.string()], (e, taskId) => {
     const key = `${e.sender.id}:${taskId}`;
     if (subscriptions.has(key)) return { success: true as const };
-    const win = BrowserWindow.fromWebContents(e.sender);
-    const unsub = svc.onChange(taskId, (tid) => {
-      if (win && !win.isDestroyed()) sendTo(e.sender, 'drawerTabs:changed', tid);
-    });
+    // sendTo skips a destroyed sender itself.
+    const unsub = svc.onChange(taskId, (tid) => sendTo(e.sender, 'drawerTabs:changed', tid));
     subscriptions.set(key, unsub);
     return { success: true as const };
   });

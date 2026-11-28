@@ -54,15 +54,11 @@ const m = vi.hoisted(() => {
     stopTaskSession: fn(),
     deleteProject: fn(),
     sendTo: fn(),
-    window: { isDestroyed: () => false },
     tuiHost: { routeMessage: fn() },
   };
 });
 
-vi.mock('electron', () => ({
-  ipcMain: { handle: vi.fn(), on: vi.fn() },
-  BrowserWindow: { fromWebContents: () => m.window },
-}));
+vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/utils/broadcast', () => ({ sendTo: m.sendTo }));
 vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 vi.mock('@main/services/appUpdate', () => ({ AutoUpdateService: m.update }));
