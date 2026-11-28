@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TERMINAL_THEME_IDS } from '@renderer/state/settings';
 import { TERMINAL_THEMES, darkTheme, lightTheme } from '../terminalThemes';
-import { hslChannelsToHex } from '@renderer/features/editor/monacoTheme';
+import { hslChannelsToHex } from '@renderer/lib';
 
 const css = readFileSync(join(__dirname, '../../../../index.css'), 'utf8');
 

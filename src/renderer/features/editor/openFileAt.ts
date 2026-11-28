@@ -1,6 +1,7 @@
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditors } from './editorsStore';
-import { useEditorTabs, type TextRange } from './editorTabsStore';
+import { useEditorTabs } from './editorTabsStore';
+import type { TextRange } from '@renderer/lib';
 
 /**
  * Open a file in the active task's editor (opening the editor if it is

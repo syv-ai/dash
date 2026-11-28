@@ -7,7 +7,7 @@ import type {
   PrFile,
   PrReviewThread,
 } from '@shared/types';
-import type { TextRange } from '@renderer/features/editor';
+import type { TextRange } from '@renderer/lib';
 import type { FileBadges } from '@renderer/features/files';
 import { threadLocation } from '@renderer/features/notifications/prReviewNotices';
 import { isInlineThread } from './diff/prViewPolicy';

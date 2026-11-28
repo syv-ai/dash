@@ -5,7 +5,8 @@ import { useGit } from '@renderer/features/git';
 import { prKey, usePrReviews } from './prReviewStore';
 import { unresolvedThreads } from '@renderer/features/notifications/prReviewNotices';
 import type { PrEntry, EditorWorkspace } from '@renderer/features/editor/views';
-import type { CommitSummary, OpenOptions } from '@renderer/features/editor';
+import type { CommitSummary } from '@renderer/features/editor';
+import type { OpenOptions } from '@renderer/features/files';
 import { usePrCommits, openFileAt } from '@renderer/features/editor';
 import {
   firstChangedTreeFile,

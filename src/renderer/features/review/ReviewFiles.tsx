@@ -3,7 +3,8 @@ import type { PrReview } from '@shared/types';
 import { usePrReviews } from './prReviewStore';
 import { useUi } from '@renderer/state/ui';
 import { AllFilesSwitch, RepoTree, type ViewedColumn } from '@renderer/features/files/views';
-import type { OpenOptions, EditorView } from '@renderer/features/editor';
+import { useEditorTabs } from '@renderer/features/editor';
+import type { OpenOptions } from '@renderer/features/files';
 import { prFileChanges, treeBadges, viewedBlob, viewedPaths, type FileRow } from './outline';
 
 /** Every file at the PR's head, as the editor's workspace lists them. */
@@ -61,26 +62,16 @@ export function ReviewFiles({
     [rows, taskId, review.provider, review.number],
   );
   const viewed = useMemo<ViewedColumn>(() => ({ paths, onToggle }), [paths, onToggle]);
-  // The tree lists by the PR's own files, not the editor's view, so it reads
-  // the same while the editor catches up (or is closed, narrow).
-  const view = useMemo<EditorView>(
-    () => ({
-      kind: 'pr',
-      provider: review.provider,
-      number: review.number,
-      base: review.base,
-      head: review.head,
-    }),
-    [review.provider, review.number, review.base, review.head],
-  );
   const allFiles = useUi((s) => s.reviewAllFiles);
+  const expand = useEditorTabs((s) => s.expandFolder);
 
   return (
     <div className="h-full min-h-0">
       <RepoTree
         cwd={cwd}
         git
-        view={view}
+        working={false}
+        expand={expand}
         allPaths={allFiles ? repo.paths : []}
         repoDirs={allFiles ? repo.dirs : undefined}
         changedFiles={changes}

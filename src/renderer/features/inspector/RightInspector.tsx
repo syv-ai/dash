@@ -59,12 +59,8 @@ import {
   useEditorWorkspace,
   type EditorTarget,
 } from '@renderer/features/editor/views';
-import {
-  activePath,
-  type OpenOptions,
-  useEditorTabs,
-  useShowOnScreen,
-} from '@renderer/features/editor';
+import { activePath, useEditorTabs, useShowOnScreen } from '@renderer/features/editor';
+import { type OpenOptions } from '@renderer/features/files';
 import {
   firstListedChange,
   firstTreeFile,

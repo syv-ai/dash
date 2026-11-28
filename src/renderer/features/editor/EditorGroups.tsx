@@ -20,7 +20,8 @@ import {
   type ScrollProbe,
 } from '@renderer/ui';
 import { cn, matchesBinding } from '@renderer/lib';
-import { selectLayout, useEditorTabs, type TextRange } from './editorTabsStore';
+import { selectLayout, useEditorTabs } from './editorTabsStore';
+import type { TextRange } from '@renderer/lib';
 import { useEditors } from './editorsStore';
 import { useSettings } from '@renderer/state/settings';
 import { EditorPane } from './EditorPane';

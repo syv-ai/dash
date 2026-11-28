@@ -3,7 +3,7 @@ import { ArrowUp, ChevronDown, ChevronRight, GitPullRequestArrow, History } from
 import { age } from '@shared/time';
 import type { FileChange } from '@shared/types';
 import type { CommitSummary, EditorView } from './types';
-import type { OpenOptions } from './tabs/editorLayout';
+import type { OpenOptions } from '@renderer/features/files';
 import {
   ListRow,
   CountBadge,

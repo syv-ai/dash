@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hslChannelsToHex } from '../monacoTheme';
+import { hslChannelsToHex } from '../color';
 
 describe('hslChannelsToHex', () => {
   it('converts opaque channels', () => {

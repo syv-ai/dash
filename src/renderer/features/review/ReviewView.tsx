@@ -7,7 +7,7 @@ import { usePrReviews } from './prReviewStore';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { useTaskReview } from './diff/useTaskReview';
-import type { OpenOptions } from '@renderer/features/editor';
+import type { OpenOptions } from '@renderer/features/files';
 import type { CodeSegment } from '@renderer/features/inspector/sidebarState';
 import { Button, EmptyState, Notice, Segmented, Tooltip, ViewPanelBody } from '@renderer/ui';
 import { finishButton, finishOffered, unsentNoteCount } from './finishReview';

@@ -581,95 +581,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/features/files/FileTree.tsx",
-    "to": "src/renderer/features/editor/editorTabsStore.ts",
-    "unresolvedTo": "@renderer/features/editor/editorTabsStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/files/FileTree.tsx",
-    "to": "src/renderer/features/editor/tabs/editorLayout.ts",
-    "unresolvedTo": "@renderer/features/editor/tabs/editorLayout",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/files/RepoTree.tsx",
-    "to": "src/renderer/features/editor/tabs/editorLayout.ts",
-    "unresolvedTo": "@renderer/features/editor/tabs/editorLayout",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/files/RepoTree.tsx",
-    "to": "src/renderer/features/editor/types.ts",
-    "unresolvedTo": "@renderer/features/editor/types",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/files/TreeItem.tsx",
-    "to": "src/renderer/features/editor/tabs/editorLayout.ts",
-    "unresolvedTo": "@renderer/features/editor/tabs/editorLayout",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/features/git/gitStore.ts",
     "to": "src/renderer/features/review/prDetectionTargets.ts",
     "unresolvedTo": "@renderer/features/review/prDetectionTargets",
@@ -804,41 +715,6 @@
     "rule": {
       "severity": "error",
       "name": "layer:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/terminal/engine/__tests__/terminalThemes.test.ts",
-    "to": "src/renderer/features/editor/monacoTheme.ts",
-    "unresolvedTo": "@renderer/features/editor/monacoTheme",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:terminal"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/terminal/engine/fileLinkTarget.ts",
-    "to": "src/renderer/features/editor/editorTabsStore.ts",
-    "unresolvedTo": "@renderer/features/editor/editorTabsStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:terminal"
     }
   }
 ]

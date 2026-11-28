@@ -1,0 +1,11 @@
+/** How a file is opened in the editor: what a row's click, ⌥-click or menu
+ *  asks for, and what the editor's tabs do with it. */
+export interface OpenOptions {
+  /** "Open in new pane": the group that isn't focused, splitting first if
+   *  there is only one. */
+  toSide?: boolean;
+  /** Only add the tab; the group keeps its active file. */
+  background?: boolean;
+  /** Open in passing: take the group's preview tab instead of a new one. */
+  preview?: boolean;
+}

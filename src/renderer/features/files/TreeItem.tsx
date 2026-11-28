@@ -34,7 +34,7 @@ import { IdeIcon } from '@renderer/features/ide/views';
 import { openInIde, usePreferredIde } from '@renderer/features/ide';
 import { absolutePath } from './fileRef';
 import { copyText, revealLabel } from '@renderer/platform';
-import type { OpenOptions } from '@renderer/features/editor/tabs/editorLayout';
+import type { OpenOptions } from './openOptions';
 import type { DiffCommentKind, FileChangeStatus } from '@shared/types';
 import {
   isChanged,

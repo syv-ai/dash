@@ -2,8 +2,7 @@ import * as React from 'react';
 import { useMemo } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { IconButton, LineStats } from '@renderer/ui';
-import type { OpenOptions } from '@renderer/features/editor/tabs/editorLayout';
-import type { EditorView } from '@renderer/features/editor/types';
+import type { OpenOptions } from './openOptions';
 import type { FileChange, RepoListing } from '@shared/types';
 import { FilesTopRow } from './FilesTopRow';
 import { FileTree } from './FileTree';
@@ -32,7 +31,11 @@ interface RepoTreeProps {
   /** `cwd` is a task's worktree. Otherwise it is plain files: no changes to
    *  filter on, no ignored files. */
   git: boolean;
-  view: EditorView;
+  /** The files are the working tree's: gitignored ones show, and the tree
+   *  follows the disk. A commit's or a PR's files do neither. */
+  working: boolean;
+  /** Unfold down to a folder (`FileTree`'s `expand`). */
+  expand?: { path: string; nonce: number } | null;
   /** All file paths in the current view's source (whole repo, sorted). */
   allPaths: readonly string[];
   /** Directories the listing names as one entry (symlinked ones): shown as
@@ -80,7 +83,8 @@ const NO_LISTING: RepoListing = { files: [], dirs: [] };
 export function RepoTree({
   cwd,
   git,
-  view,
+  working,
+  expand,
   allPaths,
   repoDirs = NO_DIRS,
   repoIgnored = NO_LISTING,
@@ -107,10 +111,10 @@ export function RepoTree({
   // fully ignored folders to one entry (quiet, read when opened), which keeps
   // `node_modules/` from flooding the tree. They come with the repo's paths,
   // so they show (quiet) in the same frame as the rest.
-  const showIgnored = git && !changedOnly && view.kind === 'working';
+  const showIgnored = git && !changedOnly && working;
   const ignored = showIgnored ? repoIgnored : NO_LISTING;
   // The disk changed under the tree: its open lazy folders read again.
-  const treeVersion = useTreeVersion(cwd, !changedOnly && view.kind === 'working');
+  const treeVersion = useTreeVersion(cwd, !changedOnly && working);
 
   const tree = useMemo(
     () =>
@@ -143,6 +147,7 @@ export function RepoTree({
           sections={sections}
           cwd={cwd}
           listingVersion={treeVersion}
+          expand={expand}
           selected={selected}
           onOpenFile={(row, opts) => onOpenFile(row.file.path, opts)}
           canOpenToSide={canOpenToSide}

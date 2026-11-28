@@ -1,3 +1,5 @@
+import type { OpenOptions } from '@renderer/features/files';
+
 /*
  * The editor's tabs and groups, as plain data: at most two groups side by
  * side, each an ordered list of open files (repo-relative paths) with one
@@ -29,16 +31,6 @@ export interface EditorLayout {
 const EMPTY_GROUP: EditorGroup = { tabs: [], active: null, preview: null };
 
 export const EMPTY_LAYOUT: EditorLayout = { groups: [EMPTY_GROUP], focused: 0 };
-
-export interface OpenOptions {
-  /** "Open in new pane": the group that isn't focused, splitting first if
-   *  there is only one. */
-  toSide?: boolean;
-  /** Only add the tab; the group keeps its active file. */
-  background?: boolean;
-  /** Open in passing: take the group's preview tab instead of a new one. */
-  preview?: boolean;
-}
 
 const MAX_GROUPS = 2;
 

@@ -22,7 +22,8 @@ import {
   type FolderTally,
   type ItemRow,
 } from '@renderer/features/files';
-import type { OpenOptions, EditorView } from '@renderer/features/editor';
+import { useEditorTabs, type EditorView } from '@renderer/features/editor';
+import type { OpenOptions } from '@renderer/features/files';
 import type { FilesScope } from './filesScope';
 import { CommitRunView } from './CommitRunView';
 import { DiscardFolderConfirm } from './DiscardFolderConfirm';
@@ -225,6 +226,7 @@ function ChangedFiles({
   badges?: ReadonlyMap<string, FileBadges>;
   onOpenComment?: (path: string, commentId: string) => void;
 }) {
+  const expand = useEditorTabs((s) => s.expandFolder);
   const sections = useMemo(() => changeSections(files), [files]);
   const selected = useMemo(
     () => changeSelection(activePath, view, files),
@@ -262,6 +264,7 @@ function ChangedFiles({
       <FileTree
         sections={sections}
         cwd={cwd}
+        expand={expand}
         selected={selected}
         onOpenFile={(row, opts) => onOpenChange(row.file.path, row.section === 'staged', opts)}
         canOpenToSide={canOpenToSide}
@@ -302,6 +305,7 @@ function AllFiles({
   canOpenToSide: boolean;
   repo: RepoView;
 }) {
+  const expand = useEditorTabs((s) => s.expandFolder);
   const badges = useMemo(
     () => (working ? withStaged(repo.badges, files) : repo.badges),
     [working, repo.badges, files],
@@ -311,7 +315,8 @@ function AllFiles({
       <RepoTree
         cwd={cwd}
         git={repo.git}
-        view={view}
+        working={view.kind === 'working'}
+        expand={expand}
         allPaths={repo.paths}
         repoDirs={repo.dirs}
         repoIgnored={repo.ignored}

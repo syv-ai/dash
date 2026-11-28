@@ -1,3 +1,4 @@
+import type { TextRange } from '@renderer/lib';
 import { create } from 'zustand';
 import {
   EMPTY_LAYOUT,
@@ -13,18 +14,10 @@ import {
   serializeLayout,
   type EditorLayout,
   type GroupIndex,
-  type OpenOptions,
 } from './tabs/editorLayout';
+import type { OpenOptions } from '@renderer/features/files';
 import { track } from '@renderer/platform';
 import type { LineRange } from '@shared/showFile';
-
-/** A span of text, 1-based (Monaco's IRange shape, so LSP ranges convert to it). */
-export interface TextRange {
-  startLineNumber: number;
-  startColumn: number;
-  endLineNumber: number;
-  endColumn: number;
-}
 
 /** Show `path` at `range` once its pane has it on screen. */
 export interface RevealRequest {

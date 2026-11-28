@@ -13,13 +13,8 @@ import { useEditorViewData, type EditorViewData } from './data/useEditorViewData
 import { pickFirstChangedFile } from './data/viewData';
 import { readStoredView, writeStoredView } from './data/viewPersistence';
 import { commentScope, commentCountsByScope } from '@renderer/features/comments/commentScope';
-import {
-  activePath,
-  openPaths,
-  type EditorLayout,
-  type GroupIndex,
-  type OpenOptions,
-} from './tabs/editorLayout';
+import { activePath, openPaths, type EditorLayout, type GroupIndex } from './tabs/editorLayout';
+import type { OpenOptions } from '@renderer/features/files';
 import { isDirty, workingUri } from './models';
 import {
   absolutePath,

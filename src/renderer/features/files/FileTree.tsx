@@ -1,8 +1,7 @@
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LIST_ROW_PX, Tree, TreeHeading, type TreeHandle } from '@renderer/ui';
-import { useEditorTabs } from '@renderer/features/editor/editorTabsStore';
-import type { OpenOptions } from '@renderer/features/editor/tabs/editorLayout';
+import type { OpenOptions } from './openOptions';
 import {
   flattenTree,
   folderRowIndex,
@@ -50,6 +49,9 @@ export interface FileTreeProps {
   spaceAction?: (row: ItemRow) => (() => void) | null;
   /** 8px above the first row, when nothing heads the tree. */
   gapAbove?: boolean;
+  /** Unfold the tree down to `path` (a folder) and bring its row into view,
+   *  once per `nonce`: a tab that turned out to name a folder asks for it. */
+  expand?: { path: string; nonce: number } | null;
 }
 
 /** A file row's height; a section header's (`TreeHeading`). */
@@ -77,6 +79,7 @@ export function FileTree({
   actions,
   spaceAction,
   gapAbove,
+  expand = null,
 }: FileTreeProps) {
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const [listings, setListings] = useState<ReadonlyMap<string, Listing>>(() => new Map());
@@ -121,7 +124,6 @@ export function FileTree({
 
   // A tab that names a folder asked to show it: open it and the folders
   // holding it, then bring its row into view, focused.
-  const expand = useEditorTabs((s) => s.expandFolder);
   const revealing = useRef<string | null>(null);
   useEffect(() => {
     if (!expand) return;

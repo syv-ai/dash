@@ -1,4 +1,4 @@
-import type { TextRange } from '@renderer/features/editor/editorTabsStore';
+import type { TextRange } from '@renderer/lib';
 
 /**
  * A file link's path as an absolute POSIX path, `.` and `..` resolved against

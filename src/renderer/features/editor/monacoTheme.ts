@@ -1,3 +1,4 @@
+import { hslChannelsToHex } from '@renderer/lib';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 
 // Bump the version suffix whenever defineMonacoThemeFromTerminal's output
@@ -6,30 +7,6 @@ import type { ITheme as XtermTheme } from '@xterm/xterm';
 // fresh defineTheme + setTheme on already-open editors.
 export const MONACO_THEME_DARK = 'dash-terminal-dark-v11';
 export const MONACO_THEME_LIGHT = 'dash-terminal-light-v11';
-
-/** HSL channels ("220 4% 47%", optionally "/ 0.06") as #rrggbbaa. */
-export function hslChannelsToHex(channels: string, alpha = 1): string | null {
-  const m = channels.trim().match(/^(-?[\d.]+)\s+([\d.]+)%\s+([\d.]+)%(?:\s*\/\s*([\d.]+))?$/);
-  if (!m) return null;
-  const h = (((Number(m[1]) % 360) + 360) % 360) / 360;
-  const sat = Number(m[2]) / 100;
-  const l = Number(m[3]) / 100;
-  const a = (m[4] === undefined ? 1 : Number(m[4])) * alpha;
-  const q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat;
-  const p = 2 * l - q;
-  const channel = (t: number) => {
-    const u = t < 0 ? t + 1 : t > 1 ? t - 1 : t;
-    if (u < 1 / 6) return p + (q - p) * 6 * u;
-    if (u < 1 / 2) return q;
-    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
-    return p;
-  };
-  const hex = (v: number) =>
-    Math.round(Math.min(1, Math.max(0, v)) * 255)
-      .toString(16)
-      .padStart(2, '0');
-  return `#${hex(channel(h + 1 / 3))}${hex(channel(h))}${hex(channel(h - 1 / 3))}${hex(a)}`;
-}
 
 /** A role token (`--ink-3`, `--select`, …) as Monaco wants a colour, from the
  *  theme now on the page; `fallback` when it can't be read. */
