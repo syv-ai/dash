@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IpcError } from '@main/utils/errors';
+import { createSessionOps, createStartIntents, SupersededStartError } from '../sessionOps';
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  let reject!: (err: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const CAP_MS = 1_000;
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+/** Let every queued continuation run. */
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+describe('sessionOps', () => {
+  it('a start joins the start in flight', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const d = deferred<string>();
+    const work = vi.fn(() => d.promise);
+    const a = ops.start('t', work);
+    const b = ops.start('t', work);
+    d.resolve('job-1');
+    expect(await a).toBe('job-1');
+    expect(await b).toBe('job-1');
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it('a stop waits for the start in flight, then runs', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const started = deferred<string>();
+    const order: string[] = [];
+    void ops.start('t', async () => {
+      const job = await started.promise;
+      order.push('start');
+      return job;
+    });
+    const stopped = ops.run('t', 'stop', async () => void order.push('stop'));
+    await flush();
+    expect(order).toEqual([]);
+    started.resolve('job-1');
+    await stopped;
+    expect(order).toEqual(['start', 'stop']);
+  });
+
+  it('a start after a stop is queued behind it, not joined to the start before', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const first = deferred<string>();
+    const stop = deferred();
+    void ops.start('t', () => first.promise);
+    void ops.run('t', 'stop', () => stop.promise);
+    const second = vi.fn(async () => 'job-2');
+    const again = ops.start('t', second);
+    first.resolve('job-1');
+    await flush();
+    expect(second).not.toHaveBeenCalled();
+    stop.resolve();
+    expect(await again).toBe('job-2');
+  });
+
+  it('queueStart runs after the start in flight, and a later start joins it', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const first = deferred<string>();
+    void ops.start('t', () => first.promise);
+    const restart = vi.fn(async () => 'job-2');
+    const queued = ops.queueStart('t', restart);
+    const joiner = vi.fn(async () => 'never');
+    const joined = ops.start('t', joiner);
+    await flush();
+    expect(restart).not.toHaveBeenCalled();
+    first.resolve('job-1');
+    expect(await queued).toBe('job-2');
+    expect(await joined).toBe('job-2');
+    expect(joiner).not.toHaveBeenCalled();
+  });
+
+  it('a stop waits for a start at most the cap', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    void ops.start('t', () => new Promise<string>(() => {}));
+    const stop = vi.fn(async () => {});
+    void ops.run('t', 'stop', stop);
+    await vi.advanceTimersByTimeAsync(CAP_MS - 1);
+    expect(stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed op does not hold up the next', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const failed = ops.start('t', async () => {
+      throw new Error('dispatch failed');
+    });
+    const stop = vi.fn(async () => {});
+    const stopped = ops.run('t', 'stop', stop);
+    await expect(failed).rejects.toThrow('dispatch failed');
+    await stopped;
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("one task's ops never wait for another's", async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    void ops.start('a', () => new Promise<string>(() => {}));
+    const stop = vi.fn(async () => {});
+    await ops.run('b', 'stop', stop);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('start intents', () => {
+  it('a kill after a start read its intent makes the start unwanted', () => {
+    const intents = createStartIntents();
+    const intent = intents.current('t');
+    intents.supersede('t');
+    expect(() => intents.assertWanted('t', intent)).toThrow(SupersededStartError);
+  });
+
+  it('a start read after the kill is wanted', () => {
+    const intents = createStartIntents();
+    intents.supersede('t');
+    const intent = intents.current('t');
+    expect(() => intents.assertWanted('t', intent)).not.toThrow();
+  });
+
+  it('a superseded start answers as a cancelled request, not a failure', () => {
+    const err = new SupersededStartError('t');
+    expect(err).toBeInstanceOf(IpcError);
+    expect(err.code).toBe('CANCELLED');
+  });
+});

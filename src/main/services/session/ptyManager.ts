@@ -27,7 +27,8 @@ import { TerminalMirror } from './TerminalMirror';
 import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';
 import { terminalSnapshotService } from './TerminalSnapshotService';
 import { ensureShellConfig, shellHistoryPath } from './ptyShellConfig';
-import { supervisorService, DispatchError } from './SupervisorService';
+import { supervisorService, DispatchError, DISPATCH_TIMEOUT_MS } from './SupervisorService';
+import { createSessionOps } from './sessionOps';
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
@@ -625,10 +626,8 @@ function projectAppendSystemPrompt(projectId: string): string | undefined {
   }
 }
 
-/** Per task, the start in flight: a second caller (a pane and the control API
- *  at once) awaits it instead of reading the same empty job id and
- *  dispatching a second job. */
-const sessionStarts = new Map<string, Promise<TaskSessionStart>>();
+/** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
+const sessionOps = createSessionOps<TaskSessionStart>({ waitCapMs: DISPATCH_TIMEOUT_MS });
 
 /**
  * Make sure the task's session runs under the supervisor, reading everything
@@ -640,13 +639,7 @@ function ensureTaskSessionFor(
   taskId: string,
   opts: { isDark?: boolean; wakeStopped?: boolean },
 ): Promise<TaskSessionStart> {
-  const inFlight = sessionStarts.get(taskId);
-  if (inFlight) return inFlight;
-  const start = startTaskSessionNow(taskId, opts).finally(() => {
-    if (sessionStarts.get(taskId) === start) sessionStarts.delete(taskId);
-  });
-  sessionStarts.set(taskId, start);
-  return start;
+  return sessionOps.start(taskId, () => startTaskSessionNow(taskId, opts));
 }
 
 async function startTaskSessionNow(
@@ -720,28 +713,6 @@ export async function startTaskSession(
     if (err instanceof UntrustedWorkspaceError) return { needsTrust: err.root };
     throw err;
   }
-}
-
-/**
- * Run `work` as the task's session start, after any start in flight (joining
- * one would skip `work`). It is registered before it runs, so a pane start
- * made from inside it — the re-attach an exit notification asks for — waits
- * for it instead of racing it.
- */
-async function queueSessionStart(
-  taskId: string,
-  work: () => Promise<TaskSessionStart>,
-): Promise<TaskSessionStart> {
-  for (let s = sessionStarts.get(taskId); s; s = sessionStarts.get(taskId)) {
-    await s.catch(() => {});
-  }
-  const start = Promise.resolve()
-    .then(work)
-    .finally(() => {
-      if (sessionStarts.get(taskId) === start) sessionStarts.delete(taskId);
-    });
-  sessionStarts.set(taskId, start);
-  return start;
 }
 
 /**
@@ -991,7 +962,7 @@ export async function restartAndStartTaskSession(
   opts: { fresh?: boolean; prompt?: string } = {},
 ): Promise<{ jobId: string } | { needsTrust: string }> {
   try {
-    const { jobId } = await queueSessionStart(taskId, async () => {
+    const { jobId } = await sessionOps.queueStart(taskId, async () => {
       await restartTaskSession(taskId, { reattach: true, fresh: opts.fresh });
       if (opts.prompt) setInitialPrompt(taskId, opts.prompt);
       return startTaskSessionNow(taskId, {});
@@ -1540,7 +1511,7 @@ export function __testReset(): void {
   untrustedRoots.clear();
   freshStarts.clear();
   pendingInitialPrompts.clear();
-  sessionStarts.clear();
+  sessionOps.reset();
   lastIsDark = true;
 }
 

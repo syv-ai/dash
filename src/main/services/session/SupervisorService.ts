@@ -37,7 +37,8 @@ export const POLL_BLURRED_MS = 60_000;
 export const POLL_HIDDEN_MS = 5 * 60_000;
 /** How long a jobs-folder change waits, so a burst of them costs one listing. */
 const WATCH_COALESCE_MS = 1_000;
-const DISPATCH_TIMEOUT_MS = 60_000;
+/** How long a dispatch may take; also how long a stop waits for a start (sessionOps). */
+export const DISPATCH_TIMEOUT_MS = 60_000;
 const LIST_TIMEOUT_MS = 15_000;
 
 /** A dispatch: where and with what env, plus everything its argv is built from. */
