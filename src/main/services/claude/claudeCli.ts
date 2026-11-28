@@ -5,7 +5,12 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { claudeProjectDir } from './claudePaths';
 import { IpcError } from '@main/utils/errors';
-import { claudeCli, detectClaudeCli, devClaudeBinOverride } from './cliDetection';
+import {
+  CLI_PROBE_TIMEOUT_MS,
+  claudeCli,
+  detectClaudeCli,
+  devClaudeBinOverride,
+} from './cliDetection';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 
 const execFileAsync = promisify(execFile);
@@ -104,7 +109,7 @@ export async function findClaudePath(): Promise<string | null> {
   // 2. Try `which`/`where.exe` (works when PATH is correct)
   try {
     const findCmd = process.platform === 'win32' ? 'where.exe' : 'which';
-    const { stdout } = await execFileAsync(findCmd, ['claude']);
+    const { stdout } = await execFileAsync(findCmd, ['claude'], { timeout: CLI_PROBE_TIMEOUT_MS });
     // where.exe may return multiple lines; prefer .cmd on Windows
     const lines = stdout.trim().split(/\r?\n/).filter(Boolean);
     const resolved =

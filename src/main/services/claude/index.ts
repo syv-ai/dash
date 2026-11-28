@@ -30,7 +30,7 @@ export {
   sessionTranscriptPath,
 } from './claudeSessionRegistry';
 export type { LiveSession } from './claudeSessionRegistry';
-export { detectClaudeCli, redetectClaudeCli } from './cliDetection';
+export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';
 export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';

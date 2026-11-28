@@ -16,6 +16,7 @@ import {
   setCommitAttributionValue,
   taskContextHook,
   TASK_ID_ENV,
+  CLI_PROBE_TIMEOUT_MS,
 } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
@@ -374,6 +375,7 @@ async function ensureTaskSession(opts: {
   /** The start's deadline (sessionOps): aborts the CLI call in flight. */
   signal: AbortSignal;
 }): Promise<string> {
+  opts.signal.throwIfAborted();
   // Before any respawn or dispatch: the job reads it on each. Without it the
   // session still runs, just without its env, allow rules and dashctl.
   let settingsPath: string | undefined;
@@ -410,6 +412,7 @@ async function ensureTaskSession(opts: {
       }),
     )
     .catch((err) => console.warn(`[ptyManager] skills for task ${opts.id} failed:`, err));
+  opts.signal.throwIfAborted();
   let resumeSessionId = opts.sessionId;
   if (opts.jobId) {
     let row;
@@ -649,12 +652,13 @@ function projectAppendSystemPrompt(projectId: string): string | undefined {
 /** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
 /**
  * How long a session start may take, its CLI calls together: each one's own
- * timeout along a healthy start's longest path, a moved job's find, stop and
- * rm, then a dispatch and its session-id lookup. A stop or delete waits at
- * most this long for one.
+ * timeout along a healthy start's longest path, the first start's CLI probes
+ * (`which claude`, `claude --version`), a moved job's find, stop and rm, then
+ * a dispatch and its session-id lookup. A stop or delete waits at most this
+ * long for one.
  */
 export const START_DEADLINE_MS =
-  3 * LIST_TIMEOUT_MS + DISPATCH_TIMEOUT_MS + RESOLVE_SESSION_BUDGET_MS;
+  2 * CLI_PROBE_TIMEOUT_MS + 3 * LIST_TIMEOUT_MS + DISPATCH_TIMEOUT_MS + RESOLVE_SESSION_BUDGET_MS;
 
 /** A restart-and-start: the restart's find, stop and rm, then a whole start. */
 const RESTART_START_DEADLINE_MS = 3 * LIST_TIMEOUT_MS + START_DEADLINE_MS;
@@ -663,6 +667,26 @@ const sessionOps = createSessionOps<TaskSessionStart>({ startDeadlineMs: START_D
 
 /** Set by killAll: a start still in flight then must not leave a job behind. */
 let quitting = false;
+
+/**
+ * `work`, unless `signal` aborts first: for a start's awaits on what takes no
+ * signal (the shared CLI probe). Throws the signal's reason, once aborted, even
+ * when `work` settled first.
+ */
+async function untilAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  signal.throwIfAborted();
+  let onAbort!: () => void;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([work, aborted]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+    signal.throwIfAborted();
+  }
+}
 
 /** Whether a start's CLI result arrived too late to keep (its deadline, the quit). */
 function unwanted(signal: AbortSignal): boolean {
@@ -697,11 +721,12 @@ async function startTaskSessionNow(
   signal: AbortSignal,
 ): Promise<TaskSessionStart> {
   // Hard floor: never start a task session on a missing or too-old CLI.
-  await requireSupportedClaude();
+  // After every await: a start past its deadline touches nothing more.
+  await untilAborted(signal, requireSupportedClaude());
   const task = DatabaseService.getTask(taskId);
   if (!task) throw new Error(`Task not found: ${taskId}`);
 
-  const claudePath = await findClaudePath();
+  const claudePath = await untilAborted(signal, findClaudePath());
   if (!claudePath) {
     throw new Error('Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code');
   }

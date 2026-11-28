@@ -52,8 +52,12 @@ vi.mock('@main/db/DatabaseService', () => ({
 }));
 /** Whether another task works in t1's folder. */
 const folder = vi.hoisted(() => ({ shared: false }));
+const claude = vi.hoisted(() => ({
+  writeHookSettings: vi.fn((_cwd: string, _taskId: string) => ({ ok: true })),
+  requireSupportedClaude: vi.fn(async () => {}),
+}));
 vi.mock('@main/services/claude/hookSettings', () => ({
-  writeHookSettings: () => ({ ok: true }),
+  writeHookSettings: claude.writeHookSettings,
   setCommitAttributionValue: () => {},
 }));
 vi.mock('../taskSettings', () => ({
@@ -69,7 +73,7 @@ const latestSession = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
   findLatestSessionId: () => latestSession.value,
-  requireSupportedClaude: async () => {},
+  requireSupportedClaude: claude.requireSupportedClaude,
 }));
 const defaultEffort = vi.hoisted(() => ({ value: null as string | null }));
 vi.mock('@main/services/claude/claudeEnv', () => ({
@@ -155,6 +159,7 @@ beforeEach(() => {
   sessions.length = 0;
   for (const fn of [sup.find, sup.dispatch, sup.stop, sup.remove, sup.respawn]) fn.mockClear();
   stoppedRows.length = 0;
+  claude.writeHookSettings.mockClear();
   spawned.length = 0;
   ptySpawn.mockReset();
   ptySpawn.mockImplementation(() => {
@@ -420,6 +425,22 @@ describe('a session lifecycle op during a session start', () => {
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
     expect(await startTaskSession('t1')).toEqual({ jobId: 'job-new' });
     expect(tasks.get('t1')!.jobId).toBe('job-new');
+  });
+
+  it('a start past its deadline touches nothing once its held step returns', async () => {
+    const check = deferred();
+    claude.requireSupportedClaude.mockImplementationOnce(() => check.promise);
+    activityMonitor.unregister('t1');
+    const start = startTaskSession('t1');
+    const late = expect(start).rejects.toThrow(/took longer than/);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
+    await late;
+    check.resolve();
+    await flush();
+    expect(claude.writeHookSettings).not.toHaveBeenCalled();
+    expect(activityMonitor.has('t1')).toBe(false);
+    expect(sup.find).not.toHaveBeenCalled();
+    expect(sup.dispatch).not.toHaveBeenCalled();
   });
 
   it('a restart-and-start has time for the restart and a whole start', async () => {

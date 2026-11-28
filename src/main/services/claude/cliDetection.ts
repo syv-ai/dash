@@ -7,6 +7,9 @@ import { TelemetryService } from '@main/services/telemetry';
 
 const execFileAsync = promisify(execFile);
 
+/** How long `which claude` or `claude --version` may take before Dash gives up on it. */
+export const CLI_PROBE_TIMEOUT_MS = 10_000;
+
 /** What the startup `claude --version` probe found. */
 export interface ClaudeCliProbe {
   installed: boolean;
@@ -60,15 +63,19 @@ async function probe(): Promise<ClaudeCliProbe> {
     let claudePath = devClaudeBinOverride();
     if (!claudePath) {
       const findCmd = process.platform === 'win32' ? 'where.exe' : 'which';
-      const { stdout } = await execFileAsync(findCmd, ['claude']);
+      const { stdout } = await execFileAsync(findCmd, ['claude'], {
+        timeout: CLI_PROBE_TIMEOUT_MS,
+      });
       // where.exe may return multiple lines; take the first
       claudePath = stdout.trim().split(/\r?\n/)[0]!.trim();
     }
     // .cmd files on Windows must be invoked through cmd.exe
     const { stdout: versionOut } =
       process.platform === 'win32'
-        ? await execFileAsync('cmd.exe', ['/c', claudePath, '--version'])
-        : await execFileAsync(claudePath, ['--version']);
+        ? await execFileAsync('cmd.exe', ['/c', claudePath, '--version'], {
+            timeout: CLI_PROBE_TIMEOUT_MS,
+          })
+        : await execFileAsync(claudePath, ['--version'], { timeout: CLI_PROBE_TIMEOUT_MS });
     cache = { installed: true, version: versionOut.trim(), path: claudePath };
     setInstalledClaudeVersion(versionOut);
     reportFindings('cli-version', checkVersionOutput(versionOut), claudeVersionFor());

@@ -4,15 +4,22 @@ import { devClaudeBinOverride } from '../cliDetection';
 // `promisify(execFile)` on a plain mock resolves with the callback's value, so
 // the mock hands back `{ stdout }` the way the real custom promisify does.
 const fake = vi.hoisted(() => ({
-  calls: [] as { cmd: string; args: string[] }[],
+  calls: [] as { cmd: string; args: string[]; opts?: { timeout?: number } }[],
   answers: {} as Record<string, string | Error>,
   capture: vi.fn(),
   reportFindings: vi.fn(),
 }));
 
 vi.mock('child_process', () => ({
-  execFile: (cmd: string, args: string[], cb: (err: unknown, out?: unknown) => void) => {
-    fake.calls.push({ cmd, args });
+  execFile: (
+    cmd: string,
+    args: string[],
+    optsOrCb: unknown,
+    maybeCb?: (err: unknown, out?: unknown) => void,
+  ) => {
+    const cb = (maybeCb ?? optsOrCb) as (err: unknown, out?: unknown) => void;
+    const opts = maybeCb ? (optsOrCb as { timeout?: number }) : undefined;
+    fake.calls.push({ cmd, args, opts });
     const answer = fake.answers[cmd] ?? new Error(`ENOENT ${cmd}`);
     if (answer instanceof Error) cb(answer);
     else cb(null, { stdout: answer, stderr: '' });
@@ -59,6 +66,16 @@ describe('cliDetection', () => {
     await Promise.all([m.detectClaudeCli(), m.detectClaudeCli()]);
     await m.detectClaudeCli();
     expect(fake.calls.map((c) => c.cmd)).toEqual(['which', '/bin/claude']);
+  });
+
+  it('each probe gives up after its timeout, so a session start never hangs on it', async () => {
+    fake.answers = { which: '/bin/claude\n', '/bin/claude': '2.1.300 (Claude Code)\n' };
+    const m = await load();
+    await m.detectClaudeCli();
+    expect(fake.calls.map((c) => c.opts?.timeout)).toEqual([
+      m.CLI_PROBE_TIMEOUT_MS,
+      m.CLI_PROBE_TIMEOUT_MS,
+    ]);
   });
 
   it('redetect probes again', async () => {
@@ -116,7 +133,7 @@ describe('cliDetection', () => {
     };
     const m = await load();
     await m.detectClaudeCli();
-    expect(fake.calls).toEqual([
+    expect(fake.calls.map(({ cmd, args }) => ({ cmd, args }))).toEqual([
       { cmd: 'where.exe', args: ['claude'] },
       { cmd: 'cmd.exe', args: ['/c', 'C:\\npm\\claude.cmd', '--version'] },
     ]);
