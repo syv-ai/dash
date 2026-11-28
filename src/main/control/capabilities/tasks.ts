@@ -34,7 +34,7 @@ import {
   taskModelSchema,
 } from '../../ipc/schemas';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { Caller } from '../callers';
+import type { Caller } from '@main/utils/callers';
 import { defaultBaseRef } from './projects';
 import {
   InboxWriteError,
@@ -52,7 +52,7 @@ import {
   takeHeldNotices,
   type TaskNotice,
 } from '../../services/taskNotices';
-import { callerString } from '../callers';
+import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
 

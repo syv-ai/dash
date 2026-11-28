@@ -2,7 +2,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { writeFileAtomic } from '../utils/atomicWrite';
-import { callerString, type Caller } from './callers';
+import { callerString, type Caller } from '@main/utils/callers';
 import { controlPaths, type ControlPaths } from './paths';
 
 /**

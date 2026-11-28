@@ -1,5 +1,5 @@
 import { shellQuote } from '../../shared/shellQuote';
-import { callerString, type Caller } from './callers';
+import { callerString, type Caller } from '@main/utils/callers';
 import { commandName } from './cli';
 import { initializedPaths, tokenFor } from './tokens';
 

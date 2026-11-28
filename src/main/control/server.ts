@@ -1,6 +1,6 @@
 import * as http from 'http';
 import * as fs from 'fs';
-import { parseCaller, type Caller } from './callers';
+import { parseCaller, type Caller } from '@main/utils/callers';
 import { controlPaths, type ControlPaths } from './paths';
 import { ControlError, type Registry, type StreamSink } from './registry';
 import { runCli, type BuildInfo, type CliDeps } from './cli';

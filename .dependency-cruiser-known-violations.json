@@ -17122,20 +17122,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/taskNotices.ts",
-    "to": "src/main/control/callers.ts",
-    "unresolvedTo": "../control/callers",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/TaskService.ts",
     "to": "src/main/lsp/languageServers.ts",
     "unresolvedTo": "../lsp/languageServers",

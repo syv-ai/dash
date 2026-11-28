@@ -1,5 +1,5 @@
 import type { Project, Task } from '../../shared/types';
-import type { Caller } from './callers';
+import type { Caller } from '@main/utils/callers';
 
 /**
  * Who may see or act on what. The only place scoping rules live; reached

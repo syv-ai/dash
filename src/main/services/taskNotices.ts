@@ -13,7 +13,7 @@
  * does deleting the task. No `electron` import, so this loads
  * under vitest.
  */
-import { callerString } from '../control/callers';
+import { callerString } from '@main/utils/callers';
 
 export interface TaskNotice {
   /** The task that sent it. */
