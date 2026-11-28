@@ -57,7 +57,7 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
               disabled={checking}
               className="mt-3"
             >
-              <RefreshCw size={12} strokeWidth={1.8} className={checking ? 'animate-spin' : ''} />
+              <RefreshCw size={14} strokeWidth={1.8} className={checking ? 'animate-spin' : ''} />
               Check again
             </Button>
           </div>

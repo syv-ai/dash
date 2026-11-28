@@ -1136,31 +1136,11 @@
   border-color: hsl(var(--border));
   box-shadow: 0 6px 18px color-mix(in srgb, hsl(var(--shade)) 26%, transparent);
 }
-.blame-label-close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-sm);
-  color: hsl(var(--ink-3));
-  cursor: pointer;
-  transition:
-    color var(--motion-quick) var(--ease-settle),
-    background-color var(--motion-quick) var(--ease-settle);
-}
-.blame-label-close:hover {
-  color: hsl(var(--foreground));
-  background-color: hsl(var(--surface-2));
-}
 .blame-label-author {
   font-size: var(--text-xs);
   font-weight: 600;
   color: hsl(var(--ink)); /* the card's title line */
-  padding-right: 16px; /* clear the × button */
+  padding-right: 20px; /* clear the × button */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

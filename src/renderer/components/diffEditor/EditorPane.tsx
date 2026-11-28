@@ -575,7 +575,7 @@ export function EditorPane({
             )}
             {state.kind === 'loading' && displayed.kind === 'loaded' && (
               <Badge className="absolute top-2 right-2 z-10 shadow-xs">
-                <Loader2 size={10} className="animate-spin text-icon" />
+                <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
                 Loading
               </Badge>
             )}
@@ -608,10 +608,10 @@ export function EditorPane({
                       <IconButton
                         size="sm"
                         title="Hide git blame"
-                        className="blame-label-close"
+                        className="absolute top-1 right-1"
                         onClick={() => setBlameEnabled(false)}
                       >
-                        <X size={11} strokeWidth={2} />
+                        <X size={14} strokeWidth={1.8} />
                       </IconButton>
                       <span className="blame-label-author">{rulerMark.label.author}</span>
                       <span className="blame-label-meta">

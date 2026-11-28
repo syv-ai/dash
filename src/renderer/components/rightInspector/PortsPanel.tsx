@@ -134,11 +134,11 @@ function PortRow({
                 onClick={own(() => void runStop())}
               >
                 {busy ? (
-                  <Loader2 size={10} strokeWidth={2} className="animate-spin" />
+                  <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
                 ) : showStop ? (
-                  <Square size={10} strokeWidth={2} />
+                  <Square size={14} strokeWidth={1.8} />
                 ) : (
-                  <Play size={10} strokeWidth={2} />
+                  <Play size={14} strokeWidth={1.8} />
                 )}
               </IconButton>
             )}
@@ -148,11 +148,11 @@ function PortRow({
                 title={owned ? 'Show service terminal' : `Logs: ${port.logsCommand}`}
                 onClick={own(() => void window.electronAPI.portsServiceLogs(taskId, port))}
               >
-                <ScrollText size={10} strokeWidth={2} />
+                <ScrollText size={14} strokeWidth={1.8} />
               </IconButton>
             )}
             <IconButton size="sm" title="Open in browser" onClick={own(openUrl)}>
-              <ExternalLink size={10} strokeWidth={2} />
+              <ExternalLink size={14} strokeWidth={1.8} />
             </IconButton>
           </>
         }

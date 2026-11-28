@@ -53,7 +53,7 @@ export function CommitDetailPanel({
         <div className="flex items-center justify-between px-4 h-10 border-b border-border/60 shrink-0">
           <span className="type-subheading">Details</span>
           <IconButton size="sm" title="Close details" onClick={onClose}>
-            <X size={12} strokeWidth={2} />
+            <X size={14} strokeWidth={1.8} />
           </IconButton>
         </div>
 

@@ -123,8 +123,8 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
         <span className="text-xs text-muted-foreground">{subtitle}</span>
       </div>
       {isRunning && (
-        <Button variant="secondary" size="sm" onClick={onCancel} className="gap-1">
-          <X size={11} strokeWidth={2.5} />
+        <Button variant="destructive" size="sm" onClick={onCancel} className="gap-1">
+          <X size={14} strokeWidth={1.8} />
           Cancel
         </Button>
       )}
