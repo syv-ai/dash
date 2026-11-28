@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { registerCommand, runInit } from '@renderer/platform';
+import { runInit } from '@renderer/platform';
 import { DEFAULT_KEYBINDINGS, useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useProjects } from '@renderer/state/projects';
 import type { Project, Task } from '@shared/types';
-import { keyContext, keymapModule, TaskCycle, VIEW_COMMANDS } from '../keymap';
+import { keyContext, keymapModule, TaskCycle, viewCommands } from '../keymap';
 
 /*
  * The keymap module: the one keydown listener, reading the stores and the
@@ -66,7 +66,7 @@ afterEach(() => {
 describe('keymapModule', () => {
   it('a binding runs the command a view registered for it', () => {
     const run = vi.fn();
-    const off = registerCommand(VIEW_COMMANDS.toggleSidebar, { run });
+    const off = viewCommands.register('toggleSidebar', { run });
     const e = press({ metaKey: true, key: 'b', code: 'KeyB' });
     expect(run).toHaveBeenCalledTimes(1);
     expect(e.preventDefault).toHaveBeenCalled();
@@ -105,7 +105,7 @@ describe('keymapModule', () => {
   it('Escape asks the editor command whether it shows', () => {
     const run = vi.fn();
     let shown = false;
-    const off = registerCommand(VIEW_COMMANDS.closeEditor, { run, enabled: () => shown });
+    const off = viewCommands.register('closeEditor', { run, enabled: () => shown });
     useUi.setState({ showSettings: true });
     press({ key: 'Escape', code: 'Escape' });
     expect(run).not.toHaveBeenCalled();

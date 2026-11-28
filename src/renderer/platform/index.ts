@@ -16,8 +16,8 @@ export type { Loaded, Resource, ResourceOptions, ResourceState, ShownState } fro
 export { createWatch } from './watch';
 export type { Release, Watch, WatchOptions } from './watch';
 export { useCommand, useNow, useResource, useStartupWindow, useWatch } from './react';
-export { commandEnabled, registerCommand, runCommand } from './commands';
-export type { Command } from './commands';
+export { createCommands } from './commands';
+export type { Command, CommandMap, CommandRegistry } from './commands';
 export { platformModule, runInit } from './module';
 export type { InitScope, StoreModule, Teardown } from './module';
 export { reportError } from './telemetry';

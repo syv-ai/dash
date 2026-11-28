@@ -1,6 +1,6 @@
 import { useSettings, type KeyBindingMap } from '@renderer/state/settings';
 import { matchesBinding } from '@renderer/lib';
-import { commandEnabled, ipc, onSelect, runCommand, type StoreModule } from '@renderer/platform';
+import { createCommands, ipc, onSelect, type StoreModule } from '@renderer/platform';
 import { selectActiveProjectTasks, useProjects } from '@renderer/state/projects';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
@@ -10,10 +10,10 @@ import { cycledTaskId, rotationTasksOf } from './appTaskRules';
 
 /*
  * The app's global keyboard handling: one keydown listener (`keymapModule`)
- * whose context reads the stores at the key, and runs
- * what only a view can do (a panel's handle, a dialog's local state) as a
- * command the view registers (`useCommand`, ids in `VIEW_COMMANDS`). The
- * decisions are `handleGlobalKey`'s, pinned in Node.
+ * whose context reads the stores at the key, and runs what only a view can
+ * do (a panel's handle, a dialog's local state) as a command the view
+ * registers in `viewCommands` (`useCommand`). The decisions are
+ * `handleGlobalKey`'s, pinned in Node.
  */
 
 /** What the global handler reads of a key event. */
@@ -286,16 +286,17 @@ export function bindCycleCommit(
   };
 }
 
-/** What the shell's view registers for the keymap to run (`useCommand`). */
-export const VIEW_COMMANDS = {
-  toggleSidebar: 'shell.toggleSidebar',
-  toggleInspector: 'shell.toggleInspector',
-  toggleShellDrawer: 'shell.toggleShellDrawer',
+/** What the shell's view registers for the keymap to run (`useCommand`), by id. */
+export type ViewCommands = {
+  toggleSidebar: [];
+  toggleInspector: [];
+  toggleShellDrawer: [];
   /** Enabled while the active task's editor shows expanded. */
-  closeEditor: 'shell.closeEditor',
-  /** Its argument is the project to start the task in. */
-  newTask: 'shell.newTask',
-} as const;
+  closeEditor: [];
+  newTask: [projectId: string];
+};
+
+export const viewCommands = createCommands<ViewCommands>();
 
 /**
  * The context `handleGlobalKey` reads. Built once; every field reads the
@@ -331,8 +332,8 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       setActiveProject(next.projectId);
       setActiveTask(next.id);
     },
-    toggleSidebar: () => runCommand(VIEW_COMMANDS.toggleSidebar),
-    toggleInspector: () => runCommand(VIEW_COMMANDS.toggleInspector),
+    toggleSidebar: () => viewCommands.run('toggleSidebar'),
+    toggleInspector: () => viewCommands.run('toggleInspector'),
     toggleTaskFinder: () => ui().setTaskFinderOpen((v) => !v),
     newTask: () => {
       const { activeProjectId, projects: list, tasksByProject } = projects();
@@ -341,7 +342,7 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
         list,
         Object.values(tasksByProject).flat(),
       );
-      if (projectId) runCommand(VIEW_COMMANDS.newTask, projectId);
+      if (projectId) viewCommands.run('newTask', projectId);
     },
     cycleTask: (direction) => {
       const next = cycledTaskId(activeTasks(), projects().activeTaskId, direction);
@@ -364,8 +365,8 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       return !!ui().deleteProjectTarget;
     },
     closeDeleteProject: () => ui().setDeleteProjectTarget(null),
-    editorShown: () => commandEnabled(VIEW_COMMANDS.closeEditor),
-    closeEditor: () => runCommand(VIEW_COMMANDS.closeEditor),
+    editorShown: () => viewCommands.enabled('closeEditor'),
+    closeEditor: () => viewCommands.run('closeEditor'),
     get commitGraphOpen() {
       return repo().showCommitGraph;
     },
@@ -400,7 +401,7 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       document
         .querySelector<HTMLTextAreaElement>('.terminal-container .xterm-helper-textarea')
         ?.focus(),
-    toggleShellDrawer: () => runCommand(VIEW_COMMANDS.toggleShellDrawer),
+    toggleShellDrawer: () => viewCommands.run('toggleShellDrawer'),
   };
 }
 

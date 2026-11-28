@@ -54,7 +54,7 @@ import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
 import type { Task, WorktreeMigrationResult, CreateTaskOptions } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
 import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
-import { VIEW_COMMANDS } from './keymap';
+import { viewCommands } from './keymap';
 import { useCommand } from '@renderer/platform';
 import { resolveTheme } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
@@ -612,21 +612,19 @@ export function App() {
   }, [setShellDrawerAnimating]);
 
   // What only the shell can do, for the keymap's bindings (app/keymap.ts).
-  useCommand(VIEW_COMMANDS.toggleSidebar, { run: toggleSidebar });
-  useCommand(VIEW_COMMANDS.toggleInspector, { run: toggleInspector });
-  useCommand(VIEW_COMMANDS.toggleShellDrawer, { run: toggleShellDrawer });
+  useCommand(viewCommands, 'toggleSidebar', { run: toggleSidebar });
+  useCommand(viewCommands, 'toggleInspector', { run: toggleInspector });
+  useCommand(viewCommands, 'toggleShellDrawer', { run: toggleShellDrawer });
   // Narrow or collapsed, the sidebar keeps the editor out of sight; Escape
   // doesn't close what can't be seen.
-  useCommand(VIEW_COMMANDS.closeEditor, {
+  useCommand(viewCommands, 'closeEditor', {
     enabled: () => !!inlineEditor && expanded && !changesPanelRef.current?.isCollapsed(),
     run: () => {
       if (inlineEditor) closeEditorOf(inlineEditor.target.cwd);
     },
   });
-  useCommand(VIEW_COMMANDS.newTask, {
-    run: (projectId) => {
-      if (projectId) void handleNewTask(projectId);
-    },
+  useCommand(viewCommands, 'newTask', {
+    run: (projectId) => void handleNewTask(projectId),
   });
 
   // While a side-car TUI is the active drawer tab, smoothly size the right

@@ -5,7 +5,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
-import { registerCommand, type Command } from './commands';
+import type { Command, CommandMap, CommandRegistry } from './commands';
 import {
   IDLE,
   IDLE_SHOWN,
@@ -71,22 +71,26 @@ export function useNow(periodMs: number): number {
 }
 
 /**
- * Register `command` under `id` while the component is mounted. The latest
- * render's `run` and `enabled` are called, so they may close over props and
- * state; the registration itself happens once per id.
+ * Register `command` under `id` in `registry` while the component is mounted.
+ * The latest render's `run` and `enabled` are called, so they may close over
+ * props and state; the registration itself happens once per id.
  */
-export function useCommand(id: string, command: Command): void {
+export function useCommand<M extends CommandMap<M>, K extends keyof M>(
+  registry: CommandRegistry<M>,
+  id: K,
+  command: Command<M[K]>,
+): void {
   const latest = useRef(command);
   useLayoutEffect(() => {
     latest.current = command;
   });
   useEffect(
     () =>
-      registerCommand(id, {
-        run: (arg) => latest.current.run(arg),
+      registry.register(id, {
+        run: (...args) => latest.current.run(...args),
         enabled: () => latest.current.enabled?.() ?? true,
       }),
-    [id],
+    [registry, id],
   );
 }
 
