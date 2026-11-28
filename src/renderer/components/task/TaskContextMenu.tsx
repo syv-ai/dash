@@ -6,7 +6,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from '../ui/ContextMenu';
+} from '@renderer/ui';
 import { useRuntime } from '../../stores/runtimeStore';
 import { hasLiveSession } from './TaskActions';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus, type MenuParts } from './TaskMenuItems';

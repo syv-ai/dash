@@ -11,7 +11,7 @@ vi.mock('../../terminal/SessionRegistry', () => ({
     restartAllForTask: vi.fn(),
   },
 }));
-vi.mock('../../components/ui/toast', () => ({
+vi.mock('@renderer/ui/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 vi.mock('../../sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));

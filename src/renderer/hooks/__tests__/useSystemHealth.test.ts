@@ -36,7 +36,7 @@ vi.mock('../../stores/systemHealthStore', () => ({
   idleTasksNow: () => s.idle,
   sleepIdleTasks: s.sleepIdleTasks,
 }));
-vi.mock('../../components/ui/toast', () => ({ toast: s.toast }));
+vi.mock('@renderer/ui/toast', () => ({ toast: s.toast }));
 vi.mock('../../lib/telemetry', () => ({ track: s.track }));
 
 const { useSystemHealth } = await import('../useSystemHealth');

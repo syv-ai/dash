@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { CircleArrowUp } from 'lucide-react';
-import { toast } from '../ui/toast';
+import { toast } from '@renderer/ui';
 import { useRuntime } from '../../stores/runtimeStore';
 import { useUi } from '../../stores/uiStore';
 import { ClaudeUpdateDialog } from './ClaudeUpdateDialog';

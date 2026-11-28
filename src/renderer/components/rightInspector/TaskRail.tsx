@@ -5,9 +5,9 @@ import { getBindingKeys } from '../../keybindings';
 import { useSettings } from '../../stores/settingsStore';
 import { SyncArrowsStacked, syncSentence } from '../changes/SyncStatus';
 import { plural } from '../review/labels';
-import { CountBadge } from '../ui/CountBadge';
-import { IconButton } from '../ui/IconButton';
-import { Rail, RailItem } from '../ui/Rail';
+import { CountBadge } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { Rail, RailItem } from '@renderer/ui';
 import { LevelReading, levelCells } from './UsageSection';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
 

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { toast } from '../ui/toast';
+import { toast } from '@renderer/ui';
 import { useWizardToasts } from '../ports/useWizardToasts';
 import { useMergedPrToast } from './useMergedPrToast';
 import { useReleaseNotesToast } from './useReleaseNotesToast';

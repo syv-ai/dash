@@ -6,8 +6,8 @@ import {
   defaultEffortFrom,
   type TaskEffort,
 } from '../../../shared/effort';
-import { SettingRow } from '../ui/Field';
-import { Select, type SelectOption } from '../ui/Select';
+import { SettingRow } from '@renderer/ui';
+import { Select, type SelectOption } from '@renderer/ui';
 import { useSettings } from '../../stores/settingsStore';
 
 type Choice = TaskEffort | 'default';

@@ -1,4 +1,4 @@
-import { toast } from '../components/ui/toast';
+import { toast } from '@renderer/ui';
 
 /**
  * Copy where another Claude Code session's SendMessage reaches this task:

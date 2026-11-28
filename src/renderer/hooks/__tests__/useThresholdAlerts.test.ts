@@ -31,7 +31,7 @@ const s = await vi.hoisted(async () => {
 });
 
 vi.mock('../../stores/runtimeStore', () => ({ useRuntime: s.useRuntime }));
-vi.mock('../../components/ui/toast', () => ({ toast: { warning: s.warning } }));
+vi.mock('@renderer/ui/toast', () => ({ toast: { warning: s.warning } }));
 
 const { useThresholdAlerts } = await import('../useThresholdAlerts');
 

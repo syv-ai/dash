@@ -6,16 +6,16 @@ import { useGit } from '../../stores/gitStore';
 import { useRuntime } from '../../stores/runtimeStore';
 import { selectProjectHasGit, selectTaskById, useProjects } from '../../stores/projectsStore';
 import { useSettings } from '../../stores/settingsStore';
-import { Badge } from '../ui/Badge';
-import { DetailItem, DetailList, DetailSection } from '../ui/DetailList';
-import { Tooltip } from '../ui/Tooltip';
-import { Markdown } from '../ui/Markdown';
+import { Badge } from '@renderer/ui';
+import { DetailItem, DetailList, DetailSection } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
+import { Markdown } from '@renderer/ui';
 import { PrRow } from '../ui/PrBadge';
-import { TextLink } from '../ui/TextLink';
+import { TextLink } from '@renderer/ui';
 import { SyncStatus, type SyncLinks } from '../changes/SyncStatus';
 import { CommitHash, CommitHoverCard } from '../commits/CommitHoverCard';
 import { useCommitLinks } from '../commits/useCommitLinks';
-import { useSectionOpen } from '../../lib/useSectionOpen';
+import { useSectionOpen } from '@renderer/lib';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
 
 interface TaskDetailsProps {

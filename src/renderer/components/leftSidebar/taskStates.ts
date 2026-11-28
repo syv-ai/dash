@@ -5,7 +5,7 @@ import type {
   Project,
   Task,
 } from '../../../shared/types';
-import type { AgentState } from '../ui/StatusDot';
+import type { AgentState } from '@renderer/ui';
 
 /** One shared entry per state, for the tasks whose list row shows no more than it. */
 const BARE: Record<ActivityState, ActivityInfo> = {

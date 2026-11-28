@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
-import { nextSuggestion } from '../../ui/SuggestionMenu';
+import { nextSuggestion } from '@renderer/ui';
 import { filterMentions, insertMention, mentionAt, type MentionQuery } from './mentions';
 
 /**

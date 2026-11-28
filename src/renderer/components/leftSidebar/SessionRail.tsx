@@ -2,9 +2,9 @@ import { usageColor } from '../../lib/usageColor';
 import { useRuntime } from '../../stores/runtimeStore';
 import { useSettings } from '../../stores/settingsStore';
 import { levelCells } from '../rightInspector/UsageSection';
-import { ProgressRing } from '../ui/ProgressRing';
-import { RailItem } from '../ui/Rail';
-import { StatusDot } from '../ui/StatusDot';
+import { ProgressRing } from '@renderer/ui';
+import { RailItem } from '@renderer/ui';
+import { StatusDot } from '@renderer/ui';
 import { railInitials } from './railInitials';
 import { STATE_LABELS, type TaskStateRow } from './taskStates';
 

@@ -12,23 +12,23 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { cn } from '../../lib/cn';
-import { CharColumn } from '../ui/CharColumn';
+import { CharColumn } from '@renderer/ui';
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
   type ContextMenuAction,
-} from '../ui/ContextMenu';
-import { Button } from '../ui/Button';
-import { CountBadge } from '../ui/CountBadge';
-import { HoverSwapSlot } from '../ui/HoverSwapSlot';
-import { IconButton } from '../ui/IconButton';
+} from '@renderer/ui';
+import { Button } from '@renderer/ui';
+import { CountBadge } from '@renderer/ui';
+import { HoverSwapSlot } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
 import { IdeIcon } from '../ui/IdeIcon';
-import { LineStats } from '../ui/LineStats';
-import { ListRow, type LIST_ROW_PX } from '../ui/ListRow';
-import { Tooltip } from '../ui/Tooltip';
-import { TreeRow, type TreeRowContext } from '../ui/Tree';
+import { LineStats } from '@renderer/ui';
+import { ListRow, type LIST_ROW_PX } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
+import { TreeRow, type TreeRowContext } from '@renderer/ui';
 import { usePreferredIde } from '../../hooks/usePreferredIde';
 import { openInIde } from '../../lib/openInIde';
 import { absolutePath } from '../diffEditor/editor/fileRef';

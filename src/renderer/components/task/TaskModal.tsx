@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
-import { SearchableMultiSelect } from '../ui/SearchableMultiSelect';
+import { SearchableMultiSelect } from '@renderer/ui';
 import type {
   BranchInfo,
   CreateTaskOptions,
@@ -14,23 +14,23 @@ import type {
 import { forgeCapabilitiesFor } from '../../../shared/forgeCapabilities';
 import { branchSlug } from '../../../shared/slug';
 import { linkedAdoWorkItem, linkedGithubIssue } from '../../../shared/taskContext';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../ui/Dialog';
-import { Field, SettingRow } from '../ui/Field';
-import { Input } from '../ui/Input';
-import { useModalClose } from '../ui/Modal';
-import { Notice } from '../ui/Notice';
-import { SuggestionMenu } from '../ui/SuggestionMenu';
-import { Textarea } from '../ui/Textarea';
+import { Badge } from '@renderer/ui';
+import { Button } from '@renderer/ui';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
+import { Field, SettingRow } from '@renderer/ui';
+import { Input } from '@renderer/ui';
+import { useModalClose } from '@renderer/ui';
+import { Notice } from '@renderer/ui';
+import { SuggestionMenu } from '@renderer/ui';
+import { Textarea } from '@renderer/ui';
 import { PermissionModePicker } from './PermissionModePicker';
 import { useSettings } from '../../stores/settingsStore';
 import { ModelPicker } from './ModelPicker';
 import { getTaskCreatability } from './taskModalCreatability';
-import { Expandable } from '../ui/Expandable';
+import { Expandable } from '@renderer/ui';
 import { isDirectCheckout } from './directCheckout';
-import { Segmented } from '../ui/Segmented';
-import { SwitchField } from '../ui/SwitchField';
+import { Segmented } from '@renderer/ui';
+import { SwitchField } from '@renderer/ui';
 import { useControlInfo } from '../../hooks/useControlInfo';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';

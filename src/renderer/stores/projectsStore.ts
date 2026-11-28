@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { toast } from '../components/ui/toast';
-import { confirm } from '../components/ui/ConfirmHost';
+import { toast } from '@renderer/ui';
+import { confirm } from '@renderer/ui';
 import { protectedArchiveConfirm } from '../lib/protectedTask';
 import { sessionRegistry } from '../terminal/SessionRegistry';
 import type {

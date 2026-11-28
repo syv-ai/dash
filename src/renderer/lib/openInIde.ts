@@ -1,4 +1,4 @@
-import { toast } from '../components/ui/toast';
+import { toast } from '@renderer/ui';
 
 export async function openInIde(folderPath: string): Promise<void> {
   const preferredIDE = localStorage.getItem('preferredIDE') || 'auto';

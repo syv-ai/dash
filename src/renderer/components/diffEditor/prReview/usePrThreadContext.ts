@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { toast } from '../../ui/toast';
+import { toast } from '@renderer/ui';
 import type {
   PrReactionContent,
   PrReview,

@@ -1,6 +1,6 @@
 import type { DiffComment, PrReviewThread } from '../../../../shared/types';
 import { threadHeadline } from '../../review/outline';
-import { railBar } from '../../ui/railBar';
+import { railBar } from '@renderer/ui';
 
 /*
  * The review rail's marks, as data: one per PR thread on a line, comment draft

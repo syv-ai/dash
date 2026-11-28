@@ -1,8 +1,8 @@
 import React from 'react';
 import { formatTokens, formatTokensPrecise, formatCost } from '../../utils/format';
 import { useSettings } from '../../stores/settingsStore';
-import { Tooltip } from './Tooltip';
-import { Badge } from './Badge';
+import { Tooltip } from '@renderer/ui';
+import { Badge } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 
 interface TokenBadgeProps {

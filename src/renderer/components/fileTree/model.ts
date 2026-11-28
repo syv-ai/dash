@@ -13,7 +13,7 @@ import type {
   RepoListing,
 } from '../../../shared/types';
 import { treeOrder, folderOrder } from './treeOrder';
-import { treeKey as navKey, type TreeKeyAction, type TreeNode } from '../ui/treeNav';
+import { treeKey as navKey, type TreeKeyAction, type TreeNode } from '@renderer/ui';
 
 export type { TreeKeyAction };
 

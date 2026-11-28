@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ConfirmModal } from '../ui/ConfirmModal';
+import { ConfirmModal } from '@renderer/ui';
 import { useSettings } from '../../stores/settingsStore';
 
 /** Asks, when `dashctl` from outside Dash finds orchestrator access off,

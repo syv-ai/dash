@@ -6,7 +6,7 @@ import { boot, GALLERY_ORDER, startedModules } from './app/boot';
 import { bus, installElectronApiStub, reportError, storage } from './platform';
 import { openFileLink } from './lib/openFileLink';
 import { setFileLinkOpener } from './terminal/fileLinkOpener';
-import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { ErrorBoundary } from '@renderer/ui';
 import { resolveTerminalFontValue, DEFAULT_FONT_MONO_STACK } from './terminal/terminalFonts';
 
 // `?gallery` shows the primitives gallery instead of the app (dev only: the

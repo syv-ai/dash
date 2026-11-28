@@ -16,15 +16,15 @@ import {
   usePrThreadContext,
   type PrThreadContext,
 } from '../diffEditor/prReview/usePrThreadContext';
-import { Avatar } from '../ui/Avatar';
-import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
-import { DetailSection } from '../ui/DetailList';
-import { Markdown } from '../ui/Markdown';
-import { TextLink } from '../ui/TextLink';
+import { Avatar } from '@renderer/ui';
+import { Button } from '@renderer/ui';
+import { Card } from '@renderer/ui';
+import { DetailSection } from '@renderer/ui';
+import { Markdown } from '@renderer/ui';
+import { TextLink } from '@renderer/ui';
 import { Composer } from './DraftActions';
 import { threadGroups, draftPlace, threadRange, type ThreadItem } from './outline';
-import { useSectionOpen } from '../../lib/useSectionOpen';
+import { useSectionOpen } from '@renderer/lib';
 
 type Navigate = (scope: string, path: string, commentId: string) => void;
 

@@ -1,4 +1,4 @@
-import { Modal, useModalClose } from '../ui/Modal';
+import { Modal, useModalClose } from '@renderer/ui';
 import {
   Command,
   CommandEmpty,
@@ -6,8 +6,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from '../ui/Command';
-import { StatusDot } from '../ui/StatusDot';
+} from '@renderer/ui';
+import { StatusDot } from '@renderer/ui';
 import { useProjects } from '../../stores/projectsStore';
 import { useTaskStateList } from './useTaskStateList';
 import { STATE_LABELS, STATE_ORDER } from './taskStates';

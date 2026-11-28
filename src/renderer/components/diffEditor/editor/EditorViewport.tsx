@@ -3,7 +3,7 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import { Loader2 } from 'lucide-react';
 import type { LoadState } from './useFileLoad';
 import { DiffEditorHost } from './DiffEditorHost';
-import { RAIL_WIDTH_PX } from '../../ui/railBar';
+import { RAIL_WIDTH_PX } from '@renderer/ui';
 import { EASE, MOTION_MS, reducedMotion } from '../../../lib/motion';
 
 /** The opacity a newly shown file settles in from. */

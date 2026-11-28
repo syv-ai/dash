@@ -6,20 +6,20 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../ui/DropdownMenu';
+} from '@renderer/ui';
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from '../ui/ContextMenu';
+} from '@renderer/ui';
 import type { MenuParts } from '../task/TaskMenuItems';
 import { ProjectMenuItems } from './ProjectMenuItems';
 import type { Project, Task } from '../../../shared/types';
-import { useDragReorder } from '../../hooks/useDragReorder';
-import { IconButton } from '../ui/IconButton';
-import { HoverSwapSlot } from '../ui/HoverSwapSlot';
+import { useDragReorder } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { HoverSwapSlot } from '@renderer/ui';
 import {
   BranchChevron,
   Tree,
@@ -27,13 +27,13 @@ import {
   ownNode,
   type TreeHandle,
   type TreeRowContext,
-} from '../ui/Tree';
-import { LIST_ROW_PX } from '../ui/ListRow';
-import { StatusDot } from '../ui/StatusDot';
-import { EmptyState } from '../ui/EmptyState';
-import { Button } from '../ui/Button';
-import { Tooltip } from '../ui/Tooltip';
-import { CountBadge } from '../ui/CountBadge';
+} from '@renderer/ui';
+import { LIST_ROW_PX } from '@renderer/ui';
+import { StatusDot } from '@renderer/ui';
+import { EmptyState } from '@renderer/ui';
+import { Button } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
+import { CountBadge } from '@renderer/ui';
 import { formatTokens, formatCost } from '../../utils/format';
 import { TaskCard, TASK_INDENT_PX } from './TaskCard';
 import { ForeignSessionsSection } from './ForeignSessionsSection';

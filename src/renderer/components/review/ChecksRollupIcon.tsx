@@ -1,6 +1,6 @@
 import type { CiState } from '../../../shared/types';
 import { CheckStateIcon } from '../ui/CheckStateIcon';
-import { Tooltip } from '../ui/Tooltip';
+import { Tooltip } from '@renderer/ui';
 import { checkLook, ciLabel } from '../ui/prStatusColors';
 
 /** A PR's checks rolled up into one solid icon (`checkLook`): a tick when all

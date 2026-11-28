@@ -1,4 +1,4 @@
-import { firstFitting } from '../ui/useFittedDensity';
+import { firstFitting } from '@renderer/ui';
 
 /**
  * How the usage row gives way as it narrows, in order: it drops the pace,

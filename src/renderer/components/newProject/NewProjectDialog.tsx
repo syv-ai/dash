@@ -3,14 +3,14 @@ import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '../../stores/projectsStore';
-import { Button } from '../ui/Button';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../ui/Dialog';
-import { SettingRow } from '../ui/Field';
-import { Input } from '../ui/Input';
-import { useModalClose } from '../ui/Modal';
-import { PathInput } from '../ui/PathInput';
-import { Select } from '../ui/Select';
-import { Switch } from '../ui/Switch';
+import { Button } from '@renderer/ui';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
+import { SettingRow } from '@renderer/ui';
+import { Input } from '@renderer/ui';
+import { useModalClose } from '@renderer/ui';
+import { PathInput } from '@renderer/ui';
+import { Select } from '@renderer/ui';
+import { Switch } from '@renderer/ui';
 import {
   classifySource,
   isPathInput,

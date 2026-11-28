@@ -9,16 +9,16 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import type { BranchInfo, PullRequest, PullRequestState } from '../../../shared/types';
-import { Popover, PopoverTrigger, PopoverContent } from '../ui/Popover';
-import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from '../ui/Command';
-import { Segmented } from '../ui/Segmented';
+import { Popover, PopoverTrigger, PopoverContent } from '@renderer/ui';
+import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from '@renderer/ui';
+import { Segmented } from '@renderer/ui';
 import { cn } from '../../lib/cn';
-import { Badge } from '../ui/Badge';
-import { Notice } from '../ui/Notice';
+import { Badge } from '@renderer/ui';
+import { Notice } from '@renderer/ui';
 import { PrNumberBadge } from '../ui/PrBadge';
 import { prStatusText } from '../ui/prStatusColors';
-import { SelectTrigger } from '../ui/Select';
-import { TextLink } from '../ui/TextLink';
+import { SelectTrigger } from '@renderer/ui';
+import { TextLink } from '@renderer/ui';
 
 type PickerTab = 'branch' | 'pr';
 

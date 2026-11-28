@@ -19,28 +19,28 @@ import { ShellDrawerWrapper, expandShellDrawer } from '../terminal/ShellDrawerWr
 import { PortsDrawerWrapper } from './PortsDrawerWrapper';
 import { UsageSection } from './UsageSection';
 import { TaskRail } from './TaskRail';
-import { RAIL_PX } from '../ui/Rail';
+import { RAIL_PX } from '@renderer/ui';
 import type { RailShow } from './rail';
 import { ViewRow } from './ViewRow';
 import { viewRowMinPx } from './viewRowFit';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from './AgentView';
 import type { AgentPane } from './agentTab';
-import { IconButton } from '../ui/IconButton';
+import { IconButton } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 import { track } from '../../lib/telemetry';
 import { useSettledTrack } from '../../lib/useSettledTrack';
-import { ViewPanel, ViewTabs, type ViewTabsOption } from '../ui/ViewTabs';
-import { MovableSlot, useMovable } from '../ui/Movable';
-import { HeldFrame } from '../ui/HeldFrame';
-import { folderSheet, folderStripSlot } from '../ui/FolderTab';
+import { ViewPanel, ViewTabs, type ViewTabsOption } from '@renderer/ui';
+import { MovableSlot, useMovable } from '@renderer/ui';
+import { HeldFrame } from '@renderer/ui';
+import { folderSheet, folderStripSlot } from '@renderer/ui';
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
   panelEaseMs,
   type PanelImperativeHandle,
-} from '../ui/Resizable';
+} from '@renderer/ui';
 import { commentScope } from '../diffEditor/comments/commentScope';
 import { HistoryList } from '../diffEditor/HistoryList';
 import { useEditorWorkspace, type EditorTarget } from '../diffEditor/useEditorWorkspace';

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LIST_ROW_PX } from '../ui/ListRow';
-import { Tree, TreeHeading, type TreeHandle } from '../ui/Tree';
+import { LIST_ROW_PX } from '@renderer/ui';
+import { Tree, TreeHeading, type TreeHandle } from '@renderer/ui';
 import { useEditorTabs } from '../../stores/editorTabsStore';
 import type { OpenOptions } from '../diffEditor/tabs/editorLayout';
 import {

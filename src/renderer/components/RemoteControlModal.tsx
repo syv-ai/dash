@@ -2,8 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Check, Copy, Loader2, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import type { RemoteControlState } from '../../shared/types';
-import { Button } from './ui/Button';
-import { Dialog, DialogBody, DialogHeader } from './ui/Dialog';
+import { Button } from '@renderer/ui';
+import { Dialog, DialogBody, DialogHeader } from '@renderer/ui';
 
 interface RemoteControlModalProps {
   ptyId: string;

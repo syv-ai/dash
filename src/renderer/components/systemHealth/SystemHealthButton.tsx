@@ -24,15 +24,15 @@ import {
   useSystemHealthStore,
 } from '../../stores/systemHealthStore';
 import { useUi } from '../../stores/uiStore';
-import { Button } from '../ui/Button';
-import { DetailItem, DetailList } from '../ui/DetailList';
-import { Dot } from '../ui/Dot';
-import { IconButton } from '../ui/IconButton';
-import { InfoTip } from '../ui/InfoTip';
-import { ListRow } from '../ui/ListRow';
-import { Popover, PopoverContent, PopoverTrigger } from '../ui/Popover';
-import { TextLink } from '../ui/TextLink';
-import { TimelineChart, type TimelinePoint } from '../ui/TimelineChart';
+import { Button } from '@renderer/ui';
+import { DetailItem, DetailList } from '@renderer/ui';
+import { Dot } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { InfoTip } from '@renderer/ui';
+import { ListRow } from '@renderer/ui';
+import { Popover, PopoverContent, PopoverTrigger } from '@renderer/ui';
+import { TextLink } from '@renderer/ui';
+import { TimelineChart, type TimelinePoint } from '@renderer/ui';
 
 /** The heaviest tasks the popover lists. */
 const TOP_TASKS = 5;

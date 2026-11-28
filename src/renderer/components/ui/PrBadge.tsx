@@ -1,7 +1,7 @@
 import { Wrench } from 'lucide-react';
-import { Tooltip } from './Tooltip';
-import { IconButton } from './IconButton';
-import { Popover, PopoverContent, PopoverTrigger } from './Popover';
+import { Tooltip } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { Popover, PopoverContent, PopoverTrigger } from '@renderer/ui';
 import {
   ciLabel,
   ciPulse,
@@ -10,9 +10,9 @@ import {
   prStatusText,
   prStatusTint,
 } from './prStatusColors';
-import { badgeVariants } from './Badge';
-import { buttonVariants } from './Button';
-import { menuItem, menuLabel } from './styles';
+import { badgeVariants } from '@renderer/ui';
+import { buttonVariants } from '@renderer/ui';
+import { menuItem, menuLabel } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 import { fixCi } from '../../utils/fixCi';
 import type { PrState, PullRequestInfo, PullRequestState } from '../../../shared/types';

@@ -3,8 +3,8 @@ import { Anchor, Bot, MessageSquare, Pencil, Undo2, X } from 'lucide-react';
 import type { DiffCommentKind } from '../../../../shared/types';
 import type { Shade } from './types';
 import { BUBBLE_FADE, BubbleShell } from './BubbleShell';
-import { Markdown } from '../../ui/Markdown';
-import { IconButton } from '../../ui/IconButton';
+import { Markdown } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
 import { BubbleHeader } from './BubbleHeader';
 
 interface Props {

@@ -19,11 +19,11 @@ import {
 import { quietUsageColor, usageColor } from '../../lib/usageColor';
 import { useMinuteClock } from '../../hooks/useMinuteClock';
 import { useSettings } from '../../stores/settingsStore';
-import { LEVEL_FIGURE, LevelText, type LevelSize } from '../ui/LevelText';
-import { ProgressRing } from '../ui/ProgressRing';
-import { Skeleton } from '../ui/Skeleton';
-import { Tooltip, type RichTooltip } from '../ui/Tooltip';
-import { useFittedDensity } from '../ui/useFittedDensity';
+import { LEVEL_FIGURE, LevelText, type LevelSize } from '@renderer/ui';
+import { ProgressRing } from '@renderer/ui';
+import { Skeleton } from '@renderer/ui';
+import { Tooltip, type RichTooltip } from '@renderer/ui';
+import { useFittedDensity } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
 import { useLimitsPending } from './useLimitsPending';

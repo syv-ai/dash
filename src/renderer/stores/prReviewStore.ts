@@ -14,7 +14,7 @@ import type {
 } from '../../shared/types';
 import { toggleReaction } from '../../shared/prReactions';
 import { generalReplyBody } from '../../shared/prGeneralReply';
-import { toast } from '../components/ui/toast';
+import { toast } from '@renderer/ui';
 
 /** The store key of a PR's review. */
 export const prKey = (provider: PrProvider, number: number): string => `${provider}:${number}`;

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { EXPAND_EASE_MS, panelEaseMs } from '../components/ui/Resizable';
+import { EXPAND_EASE_MS, panelEaseMs } from '@renderer/ui';
 import type { SidebarMotion } from '../components/rightInspector/RightInspector';
 import { whenFramesSettle } from './framesSettled';
 import { useUi } from '../stores/uiStore';

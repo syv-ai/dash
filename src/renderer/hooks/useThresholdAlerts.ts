@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { toast } from '../components/ui/toast';
+import { toast } from '@renderer/ui/toast';
 import type { UsageThresholds } from '../../shared/types';
 import { useRuntime, type RuntimeState } from '../stores/runtimeStore';
 

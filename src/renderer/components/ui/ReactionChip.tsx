@@ -1,6 +1,6 @@
 import { cn } from '../../lib/cn';
-import { focusRing } from './styles';
-import { Tooltip } from './Tooltip';
+import { focusRing } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
 
 /**
  * One reaction on a comment, as a toggle: its emoji and count, pressed (the

@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
-import { toast } from '../ui/toast';
-import { EmptyState } from '../ui/EmptyState';
-import { IconButton } from '../ui/IconButton';
-import { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from '../ui/Popover';
+import { toast } from '@renderer/ui';
+import { EmptyState } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from '@renderer/ui';
 import { AllFilesSwitch } from '../fileTree/AllFilesSwitch';
 import { FilesTopRow } from '../fileTree/FilesTopRow';
 import { FileTree } from '../fileTree/FileTree';

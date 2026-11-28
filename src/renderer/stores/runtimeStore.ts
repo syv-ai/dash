@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { toast } from '../components/ui/toast';
+import { toast } from '@renderer/ui';
 import type {
   ActivityInfo,
   AutoUpdateStatus,

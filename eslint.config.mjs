@@ -105,6 +105,9 @@ export default tseslint.config(
           // …but a co-located hook stays camelCase even when it needs JSX and
           // must therefore be .tsx (useWizardToasts.tsx).
           'src/renderer/components/**/use*.tsx': 'CAMEL_CASE',
+          'src/renderer/ui/**/!(use*).tsx': 'PASCAL_CASE',
+          'src/renderer/ui/**/use*.tsx': 'CAMEL_CASE',
+          'src/renderer/ui/hooks/**/*.ts': 'CAMEL_CASE',
           // Function/value modules are camelCase (hooks, stores, utils).
           'src/renderer/hooks/**/*.ts': 'CAMEL_CASE',
           'src/renderer/stores/**/*.{ts,tsx}': 'CAMEL_CASE',
@@ -117,7 +120,7 @@ export default tseslint.config(
     },
   },
   // Design-system lint (renderer only). Warnings, not errors, while the UI
-  // overhaul migrates call sites; components/ui/ owns raw styling and is exempt.
+  // overhaul migrates call sites; ui/ owns raw styling and is exempt.
   // The theme is discovered from src/renderer/index.css (the one stylesheet
   // importing Tailwind); components are whatever is imported from a ui/ folder.
   {
@@ -125,8 +128,8 @@ export default tseslint.config(
     plugins: { shadcn },
     settings: {
       shadcn: {
-        componentImports: ['(^|/)ui/[A-Z][A-Za-z]*$'],
-        note: 'Tokens and type scale live in src/renderer/index.css; primitives in src/renderer/components/ui/.',
+        componentImports: ['^@renderer/ui$', '(^|/)ui/[A-Z][A-Za-z]*$'],
+        note: 'Tokens and type scale live in src/renderer/index.css; primitives in src/renderer/ui/.',
       },
     },
     rules: {
@@ -148,7 +151,7 @@ export default tseslint.config(
     rules: { 'guard/raw-element': ['error', COUNTED.raw.rule] },
   },
   {
-    files: ['src/renderer/components/ui/**'],
+    files: ['src/renderer/ui/**'],
     rules: {
       'shadcn/no-arbitrary-values': 'off',
       'shadcn/no-raw-colors': 'off',
@@ -172,14 +175,14 @@ export default tseslint.config(
       'bridge/method-value': ['error', ...BRIDGE_METHOD_VALUE_RULES],
     },
   },
-  // One way to raise a toast: components/ui/toast (on sonner, headless).
+  // One way to raise a toast: ui/toast (on sonner, headless).
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/renderer/components/ui/toast.ts', 'src/renderer/components/ui/Toaster.tsx'],
+    ignores: ['src/renderer/ui/toast.ts', 'src/renderer/ui/Toaster.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: 'sonner', message: 'Use components/ui/toast.' }] },
+        { paths: [{ name: 'sonner', message: 'Use ui/toast.' }] },
       ],
     },
   },

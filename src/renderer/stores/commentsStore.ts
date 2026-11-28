@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { DiffComment, DiffCommentInput, DiffCommentKind } from '../../shared/types';
 import { clearedBySent } from '../../shared/diffComments';
-import { toast } from '../components/ui/toast';
+import { toast } from '@renderer/ui';
 
 interface AddInput {
   filePath: string;

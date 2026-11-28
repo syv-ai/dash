@@ -5,13 +5,13 @@ import type { DiffComment } from '../../../shared/types';
 import { useCommentsStore } from '../../stores/commentsStore';
 import { scopeLabel } from '../diffEditor/comments/commentScope';
 import { sendComments } from '../diffEditor/comments/sendComments';
-import { Button } from '../ui/Button';
-import { DetailSection } from '../ui/DetailList';
-import { IconButton } from '../ui/IconButton';
-import { ListRow } from '../ui/ListRow';
+import { Button } from '@renderer/ui';
+import { DetailSection } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { ListRow } from '@renderer/ui';
 import { groupByPath, lineLabel, trayNotes } from './outline';
 import { rowAction, rowKeys } from './rowAction';
-import { useSectionOpen } from '../../lib/useSectionOpen';
+import { useSectionOpen } from '@renderer/lib';
 
 /**
  * The task's notes to the agent from every view, by file: To send, each sent

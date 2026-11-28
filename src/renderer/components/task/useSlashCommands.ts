@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import type { SlashCommand } from '../../../shared/slashCommands';
-import { nextSuggestion } from '../ui/SuggestionMenu';
+import { nextSuggestion } from '@renderer/ui';
 import {
   filterSlashCommands,
   insertSlashCommand,

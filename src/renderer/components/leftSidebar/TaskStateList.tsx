@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
 import { FolderPlus } from 'lucide-react';
 import type { Project, Task } from '../../../shared/types';
-import { Tree, TreeRow, ownNode, type TreeRowContext } from '../ui/Tree';
-import type { AgentState } from '../ui/StatusDot';
-import { EmptyState } from '../ui/EmptyState';
-import { Button } from '../ui/Button';
-import { quietAtRest } from '../ui/styles';
+import { Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui';
+import type { AgentState } from '@renderer/ui';
+import { EmptyState } from '@renderer/ui';
+import { Button } from '@renderer/ui';
+import { quietAtRest } from '@renderer/ui';
 import { openInIde } from '../../lib/openInIde';
 import { useSettings } from '../../stores/settingsStore';
 import {

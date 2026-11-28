@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Task } from '../../../../shared/types';
-import type { AgentState } from '../../ui/StatusDot';
+import type { AgentState } from '@renderer/ui';
 import type { TaskGroups, TaskStateRow } from '../taskStates';
 import { taskTreeRows } from '../taskTree';
 

@@ -8,7 +8,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from '../../ui/ContextMenu';
+} from '@renderer/ui';
 import { absolutePath, fileRef, isOutsideWorktree, type LineRange } from './fileRef';
 import { IS_MAC, pressKind } from '../../../lib/mousePress';
 import { copyText as copy } from '../fileActions';

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { Button } from '../ui/Button';
-import { Tooltip } from '../ui/Tooltip';
+import { Button } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
 import { getBindingKeys, type KeyBinding } from '../../keybindings';
 import { useGit } from '../../stores/gitStore';
 import { useSettings } from '../../stores/settingsStore';

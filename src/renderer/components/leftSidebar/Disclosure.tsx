@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { ListRow } from '../ui/ListRow';
-import { BranchChevron } from '../ui/Tree';
+import { ListRow } from '@renderer/ui';
+import { BranchChevron } from '@renderer/ui';
 
 /** A quiet chevron row that shows and hides a list beneath it (archived tasks, other sessions). */
 export function Disclosure({

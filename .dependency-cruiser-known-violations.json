@@ -282,104 +282,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/App.tsx",
-    "to": "src/renderer/components/ui/ConfirmHost.tsx",
-    "unresolvedTo": "./components/ui/ConfirmHost",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/App.tsx",
-    "to": "src/renderer/components/ui/ErrorBoundary.tsx",
-    "unresolvedTo": "./components/ui/ErrorBoundary",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/App.tsx",
-    "to": "src/renderer/components/ui/HeldFrame.tsx",
-    "unresolvedTo": "./components/ui/HeldFrame",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/App.tsx",
-    "to": "src/renderer/components/ui/Rail.tsx",
-    "unresolvedTo": "./components/ui/Rail",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/App.tsx",
-    "to": "src/renderer/components/ui/Resizable.tsx",
-    "unresolvedTo": "./components/ui/Resizable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/App.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "./components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/App.tsx",
-    "to": "src/renderer/components/ui/Toaster.tsx",
-    "unresolvedTo": "./components/ui/Toaster",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/App.tsx",
     "to": "src/renderer/components/vcs/ado/AdoSetupModal.tsx",
     "unresolvedTo": "./components/vcs/ado/AdoSetupModal",
     "dependencyTypes": [
@@ -801,34 +703,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/MainContent.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "./ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/MainContent.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "./ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/MainContent.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../lib/cn",
     "dependencyTypes": [
@@ -984,20 +858,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/lib/usePlannedMotion.ts",
-    "to": "src/renderer/components/ui/Resizable.tsx",
-    "unresolvedTo": "../components/ui/Resizable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/lib/usePlannedMotion.ts",
     "to": "src/renderer/lib/framesSettled.ts",
     "unresolvedTo": "./framesSettled",
     "dependencyTypes": [
@@ -1014,20 +874,6 @@
     "from": "src/renderer/lib/usePlannedMotion.ts",
     "to": "src/renderer/stores/uiStore.ts",
     "unresolvedTo": "../stores/uiStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/main.tsx",
-    "to": "src/renderer/components/ui/ErrorBoundary.tsx",
-    "unresolvedTo": "./components/ui/ErrorBoundary",
     "dependencyTypes": [
       "local",
       "import"
@@ -1124,20 +970,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/claudeUpdate/ClaudeUpdateButton.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:claudeUpdate"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/claudeUpdate/ClaudeUpdateButton.tsx",
     "to": "src/renderer/stores/runtimeStore.ts",
     "unresolvedTo": "../../stores/runtimeStore",
     "dependencyTypes": [
@@ -1154,48 +986,6 @@
     "from": "src/renderer/components/claudeUpdate/ClaudeUpdateButton.tsx",
     "to": "src/renderer/stores/uiStore.ts",
     "unresolvedTo": "../../stores/uiStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:claudeUpdate"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/claudeUpdate/ClaudeUpdateDialog.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:claudeUpdate"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/claudeUpdate/ClaudeUpdateDialog.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:claudeUpdate"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/claudeUpdate/ClaudeUpdateDialog.tsx",
-    "to": "src/renderer/components/ui/Segmented.tsx",
-    "unresolvedTo": "../ui/Segmented",
     "dependencyTypes": [
       "local",
       "import"
@@ -1236,20 +1026,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/claudeUpdate/ClaudeUpdateHost.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:claudeUpdate"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/claudeUpdate/ClaudeUpdateHost.tsx",
     "to": "src/renderer/stores/runtimeStore.ts",
     "unresolvedTo": "../../stores/runtimeStore",
     "dependencyTypes": [
@@ -1273,20 +1049,6 @@
     "rule": {
       "severity": "error",
       "name": "deep:r-feature:claudeUpdate"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/BubbleHeader.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
     }
   },
   {
@@ -1319,152 +1081,12 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentBubble.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentBubble.tsx",
-    "to": "src/renderer/components/ui/Markdown.tsx",
-    "unresolvedTo": "../../ui/Markdown",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "to": "src/renderer/components/ui/Avatar.tsx",
-    "unresolvedTo": "../../ui/Avatar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "to": "src/renderer/components/ui/Kbd.tsx",
-    "unresolvedTo": "../../ui/Kbd",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "to": "src/renderer/components/ui/Segmented.tsx",
-    "unresolvedTo": "../../ui/Segmented",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "to": "src/renderer/components/ui/SuggestionMenu.tsx",
-    "unresolvedTo": "../../ui/SuggestionMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "to": "src/renderer/components/ui/Textarea.tsx",
-    "unresolvedTo": "../../ui/Textarea",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/diffEditor/comments/commentScope.ts",
     "to": "src/renderer/components/diffEditor/types.ts",
     "unresolvedTo": "../types",
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentsMenu.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentsMenu.tsx",
-    "to": "src/renderer/components/ui/Popover.tsx",
-    "unresolvedTo": "../../ui/Popover",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -1516,65 +1138,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/useMentions.ts",
-    "to": "src/renderer/components/ui/SuggestionMenu.tsx",
-    "unresolvedTo": "../../ui/SuggestionMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/commentsStore.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:comments"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/OrchestratorAccessPrompt.tsx",
-    "to": "src/renderer/components/ui/ConfirmModal.tsx",
-    "unresolvedTo": "../ui/ConfirmModal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:control"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/settings/OrchestratorAccessPrompt.tsx",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/utils/copyMessageAddress.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
     "dependencyTypes": [
       "local",
       "import"
@@ -1629,36 +1195,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/diffEditor/editor/EditorContextMenu.tsx",
-    "to": "src/renderer/components/ui/ContextMenu.tsx",
-    "unresolvedTo": "../../ui/ContextMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/editor/EditorContextMenu.tsx",
     "to": "src/renderer/lib/mousePress.ts",
     "unresolvedTo": "../../../lib/mousePress",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/editor/EditorViewport.tsx",
-    "to": "src/renderer/components/ui/railBar.ts",
-    "unresolvedTo": "../../ui/railBar",
     "dependencyTypes": [
       "local",
       "import"
@@ -1684,136 +1222,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/editor/railMarks.ts",
-    "to": "src/renderer/components/ui/railBar.ts",
-    "unresolvedTo": "../../ui/railBar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/editor/ReviewRail.tsx",
-    "to": "src/renderer/components/ui/ScrollRail.tsx",
-    "unresolvedTo": "../../ui/ScrollRail",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/editor/ReviewRail.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/editor/useEditorSave.ts",
-    "to": "src/renderer/components/ui/ConfirmHost.tsx",
-    "unresolvedTo": "../../ui/ConfirmHost",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/diffEditor/editor/usePreviewImages.ts",
     "to": "src/renderer/components/fileTree/useTreeVersion.ts",
     "unresolvedTo": "../../fileTree/useTreeVersion",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorGroups.tsx",
-    "to": "src/renderer/components/ui/ConfirmHost.tsx",
-    "unresolvedTo": "../ui/ConfirmHost",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorGroups.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "../ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorGroups.tsx",
-    "to": "src/renderer/components/ui/FolderTab.tsx",
-    "unresolvedTo": "../ui/FolderTab",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorGroups.tsx",
-    "to": "src/renderer/components/ui/Resizable.tsx",
-    "unresolvedTo": "../ui/Resizable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorGroups.tsx",
-    "to": "src/renderer/components/ui/useWheelTabSwitch.ts",
-    "unresolvedTo": "../ui/useWheelTabSwitch",
     "dependencyTypes": [
       "local",
       "import"
@@ -1868,48 +1279,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/diffEditor/EditorTabStrip.tsx",
-    "to": "src/renderer/components/ui/ContextMenu.tsx",
-    "unresolvedTo": "../ui/ContextMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorTabStrip.tsx",
-    "to": "src/renderer/components/ui/FolderTab.tsx",
-    "unresolvedTo": "../ui/FolderTab",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorTabStrip.tsx",
-    "to": "src/renderer/components/ui/useWheelTabSwitch.ts",
-    "unresolvedTo": "../ui/useWheelTabSwitch",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/EditorTabStrip.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
     "dependencyTypes": [
@@ -1937,135 +1306,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/fileActions.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/HistoryList.tsx",
-    "to": "src/renderer/components/ui/CountBadge.tsx",
-    "unresolvedTo": "../ui/CountBadge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/HistoryList.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "../ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/HistoryList.tsx",
-    "to": "src/renderer/components/ui/HoverCard.tsx",
-    "unresolvedTo": "../ui/HoverCard",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/HistoryList.tsx",
-    "to": "src/renderer/components/ui/LineStats.tsx",
-    "unresolvedTo": "../ui/LineStats",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/HistoryList.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/HistoryList.tsx",
-    "to": "src/renderer/components/ui/Markdown.tsx",
-    "unresolvedTo": "../ui/Markdown",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/diffEditor/HistoryList.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/LspStatusIndicator.tsx",
-    "to": "src/renderer/components/ui/Dot.tsx",
-    "unresolvedTo": "../ui/Dot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/LspStatusIndicator.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
     "dependencyTypes": [
       "local",
       "import"
@@ -2091,51 +1334,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/TreeToggle.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/TreeToggle.tsx",
-    "to": "src/renderer/components/ui/Resizable.tsx",
-    "unresolvedTo": "../ui/Resizable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/diffEditor/useEditorWorkspace.ts",
     "to": "src/renderer/components/fileTree/model.ts",
     "unresolvedTo": "../fileTree/model",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/useEditorWorkspace.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
     "dependencyTypes": [
       "local",
       "import"
@@ -2232,260 +1433,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/fileTree/AllFilesSwitch.tsx",
-    "to": "src/renderer/components/ui/Switch.tsx",
-    "unresolvedTo": "../ui/Switch",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/AllFilesSwitch.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/AllFilesSwitch.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/FilesTopRow.tsx",
-    "to": "src/renderer/components/ui/useFittedDensity.ts",
-    "unresolvedTo": "../ui/useFittedDensity",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/FileTree.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/FileTree.tsx",
-    "to": "src/renderer/components/ui/Tree.tsx",
-    "unresolvedTo": "../ui/Tree",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/model.ts",
-    "to": "src/renderer/components/ui/treeNav.ts",
-    "unresolvedTo": "../ui/treeNav",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/RepoTree.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/RepoTree.tsx",
-    "to": "src/renderer/components/ui/LineStats.tsx",
-    "unresolvedTo": "../ui/LineStats",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/CharColumn.tsx",
-    "unresolvedTo": "../ui/CharColumn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/ContextMenu.tsx",
-    "unresolvedTo": "../ui/ContextMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/CountBadge.tsx",
-    "unresolvedTo": "../ui/CountBadge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/HoverSwapSlot.tsx",
-    "unresolvedTo": "../ui/HoverSwapSlot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/LineStats.tsx",
-    "unresolvedTo": "../ui/LineStats",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:files"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/fileTree/TreeItem.tsx",
-    "to": "src/renderer/components/ui/Tree.tsx",
-    "unresolvedTo": "../ui/Tree",
     "dependencyTypes": [
       "local",
       "import"
@@ -2555,204 +1504,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/changes/CommitBar.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitBar.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitBar.tsx",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/CheckboxField.tsx",
-    "unresolvedTo": "../ui/CheckboxField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/Kbd.tsx",
-    "unresolvedTo": "../ui/Kbd",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/LineStats.tsx",
-    "unresolvedTo": "../ui/LineStats",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/Popover.tsx",
-    "unresolvedTo": "../ui/Popover",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/Textarea.tsx",
-    "unresolvedTo": "../ui/Textarea",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/CommitPopover.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/DiscardFolderConfirm.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/SyncStatus.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/SyncStatus.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/SyncStatus.tsx",
-    "to": "src/renderer/components/ui/useFittedDensity.ts",
-    "unresolvedTo": "../ui/useFittedDensity",
     "dependencyTypes": [
       "local",
       "import"
@@ -2878,138 +1631,12 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/changes/WorkingFiles.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "../ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/WorkingFiles.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/WorkingFiles.tsx",
-    "to": "src/renderer/components/ui/Popover.tsx",
-    "unresolvedTo": "../ui/Popover",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/changes/WorkingFiles.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/CommitGraph/CommitGraphModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/CommitGraph/CommitGraphModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/commits/CommitHoverCard.tsx",
     "to": "src/renderer/components/diffEditor/types.ts",
     "unresolvedTo": "../diffEditor/types",
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/commits/CommitHoverCard.tsx",
-    "to": "src/renderer/components/ui/HoverCard.tsx",
-    "unresolvedTo": "../ui/HoverCard",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/commits/CommitHoverCard.tsx",
-    "to": "src/renderer/components/ui/LineStats.tsx",
-    "unresolvedTo": "../ui/LineStats",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:git"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/commits/CommitHoverCard.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -3456,104 +2083,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/rightInspector/RightInspector.tsx",
-    "to": "src/renderer/components/ui/FolderTab.tsx",
-    "unresolvedTo": "../ui/FolderTab",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/RightInspector.tsx",
-    "to": "src/renderer/components/ui/HeldFrame.tsx",
-    "unresolvedTo": "../ui/HeldFrame",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/RightInspector.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/RightInspector.tsx",
-    "to": "src/renderer/components/ui/Movable.tsx",
-    "unresolvedTo": "../ui/Movable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/RightInspector.tsx",
-    "to": "src/renderer/components/ui/Rail.tsx",
-    "unresolvedTo": "../ui/Rail",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/RightInspector.tsx",
-    "to": "src/renderer/components/ui/Resizable.tsx",
-    "unresolvedTo": "../ui/Resizable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/RightInspector.tsx",
-    "to": "src/renderer/components/ui/ViewTabs.tsx",
-    "unresolvedTo": "../ui/ViewTabs",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/RightInspector.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
     "dependencyTypes": [
@@ -3808,92 +2337,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/rightInspector/TaskDetails.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskDetails.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskDetails.tsx",
-    "to": "src/renderer/components/ui/Markdown.tsx",
-    "unresolvedTo": "../ui/Markdown",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskDetails.tsx",
     "to": "src/renderer/components/ui/PrBadge.tsx",
     "unresolvedTo": "../ui/PrBadge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskDetails.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskDetails.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskDetails.tsx",
-    "to": "src/renderer/lib/useSectionOpen.ts",
-    "unresolvedTo": "../../lib/useSectionOpen",
     "dependencyTypes": [
       "local",
       "import"
@@ -4004,48 +2449,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/rightInspector/TaskRail.tsx",
-    "to": "src/renderer/components/ui/CountBadge.tsx",
-    "unresolvedTo": "../ui/CountBadge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskRail.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskRail.tsx",
-    "to": "src/renderer/components/ui/Rail.tsx",
-    "unresolvedTo": "../ui/Rail",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/TaskRail.tsx",
     "to": "src/renderer/hooks/useMinuteClock.ts",
     "unresolvedTo": "../../hooks/useMinuteClock",
     "dependencyTypes": [
@@ -4074,34 +2477,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/rightInspector/ViewRow.tsx",
-    "to": "src/renderer/components/ui/FolderTab.tsx",
-    "unresolvedTo": "../ui/FolderTab",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/ViewRow.tsx",
-    "to": "src/renderer/components/ui/useFittedDensity.ts",
-    "unresolvedTo": "../ui/useFittedDensity",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/ViewRow.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
     "dependencyTypes": [
@@ -4111,20 +2486,6 @@
     "rule": {
       "severity": "error",
       "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/memory/showMemory.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:memory"
     }
   },
   {
@@ -4171,34 +2532,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/notifications/ToastSources.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:notifications"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/notifications/useMergedPrToast.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:notifications"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/notifications/useMergedPrToast.ts",
     "to": "src/renderer/stores/gitStore.ts",
     "unresolvedTo": "../../stores/gitStore",
@@ -4228,36 +2561,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/notifications/useReleaseNotesToast.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:notifications"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/notifications/useReleaseNotesToast.ts",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:notifications"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/notifications/useReviewCommentsToast.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
     "dependencyTypes": [
       "local",
       "import"
@@ -4340,20 +2645,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/hooks/useThresholdAlerts.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:notifications"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/hooks/useThresholdAlerts.ts",
     "to": "src/renderer/stores/runtimeStore.ts",
     "unresolvedTo": "../stores/runtimeStore",
     "dependencyTypes": [
@@ -4367,10 +2658,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/stores/taskToasts.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
+    "from": "src/renderer/hooks/useThresholdAlerts.ts",
+    "to": "src/renderer/ui/toast.ts",
+    "unresolvedTo": "@renderer/ui/toast",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -4381,48 +2675,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ports/PortsWizardToasts.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:ports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ports/PortsWizardToasts.tsx",
-    "to": "src/renderer/components/ui/styles.ts",
-    "unresolvedTo": "../ui/styles",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:ports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ports/useWizardToasts.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:ports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/ports/useWizardToasts.tsx",
     "to": "src/renderer/stores/projectsStore.ts",
     "unresolvedTo": "../../stores/projectsStore",
@@ -4437,233 +2689,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/rightInspector/PortsDrawerWrapper.tsx",
-    "to": "src/renderer/components/ui/Resizable.tsx",
-    "unresolvedTo": "../ui/Resizable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:ports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/PathInput.tsx",
-    "unresolvedTo": "../ui/PathInput",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
-    "to": "src/renderer/components/ui/Switch.tsx",
-    "unresolvedTo": "../ui/Switch",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/newProject/NewProjectDialog.tsx",
     "to": "src/renderer/stores/projectsStore.ts",
     "unresolvedTo": "../../stores/projectsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ActivityDot.tsx",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ActivityDot.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ConfigureForm.tsx",
-    "to": "src/renderer/components/ui/Expandable.tsx",
-    "unresolvedTo": "../ui/Expandable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ConfigureForm.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ConfigureForm.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ConfigureForm.tsx",
-    "to": "src/renderer/components/ui/SwitchField.tsx",
-    "unresolvedTo": "../ui/SwitchField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ConfigureForm.tsx",
-    "to": "src/renderer/components/ui/Textarea.tsx",
-    "unresolvedTo": "../ui/Textarea",
     "dependencyTypes": [
       "local",
       "import"
@@ -4678,90 +2706,6 @@
     "from": "src/renderer/components/project/ConfigureForm.tsx",
     "to": "src/renderer/hooks/useControlInfo.ts",
     "unresolvedTo": "../../hooks/useControlInfo",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/DeleteProjectModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/DeleteProjectModal.tsx",
-    "to": "src/renderer/components/ui/CheckboxField.tsx",
-    "unresolvedTo": "../ui/CheckboxField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/DeleteProjectModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/DeleteProjectModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/LocalDefaultsForm.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/LocalDefaultsForm.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
     "dependencyTypes": [
       "local",
       "import"
@@ -4915,90 +2859,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/project/ProjectPrs.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectPrs.tsx",
-    "to": "src/renderer/components/ui/CountBadge.tsx",
-    "unresolvedTo": "../ui/CountBadge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectPrs.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "../ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectPrs.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectPrs.tsx",
-    "to": "src/renderer/components/ui/Skeleton.tsx",
-    "unresolvedTo": "../ui/Skeleton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectPrs.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectPrs.tsx",
     "to": "src/renderer/hooks/useProjectPrs.ts",
     "unresolvedTo": "../../hooks/useProjectPrs",
     "dependencyTypes": [
@@ -5068,317 +2928,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/project/ProjectSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/ProjectSettingsModal.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/Checkbox.tsx",
-    "unresolvedTo": "../ui/Checkbox",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/CheckboxField.tsx",
-    "unresolvedTo": "../ui/CheckboxField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/project/WorktreeMigrationModal.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoConnectionForm.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoConnectionForm.tsx",
-    "to": "src/renderer/components/ui/SwitchField.tsx",
-    "unresolvedTo": "../../ui/SwitchField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoFormFields.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoFormFields.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoFormFields.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoSetupModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoSetupModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoSetupModal.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/vcs/ado/AdoSetupModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../../ui/Modal",
     "dependencyTypes": [
       "local",
       "import"
@@ -5418,247 +2970,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/lib/openInIde.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PostReplyButtons.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PostReplyButtons.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrComment.tsx",
-    "to": "src/renderer/components/ui/Avatar.tsx",
-    "unresolvedTo": "../../ui/Avatar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrComment.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrComment.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrComment.tsx",
-    "to": "src/renderer/components/ui/Markdown.tsx",
-    "unresolvedTo": "../../ui/Markdown",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrComment.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrComment.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrFileActions.tsx",
-    "to": "src/renderer/components/ui/Checkbox.tsx",
-    "unresolvedTo": "../../ui/Checkbox",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrFileActions.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
     "to": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
     "unresolvedTo": "../comments/CommentInputBar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/components/ui/Avatar.tsx",
-    "unresolvedTo": "../../ui/Avatar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/components/ui/Card.tsx",
-    "unresolvedTo": "../../ui/Card",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/components/ui/DisclosureButton.tsx",
-    "unresolvedTo": "../../ui/DisclosureButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../../ui/TextLink",
     "dependencyTypes": [
       "local",
       "import"
@@ -5684,79 +2998,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/Reactions.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/Reactions.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/Reactions.tsx",
-    "to": "src/renderer/components/ui/Popover.tsx",
-    "unresolvedTo": "../../ui/Popover",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/Reactions.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/diffEditor/prReview/usePrThreadContext.ts",
     "to": "src/renderer/components/diffEditor/comments/mentions.ts",
     "unresolvedTo": "../comments/mentions",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/usePrThreadContext.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../../ui/toast",
     "dependencyTypes": [
       "local",
       "import"
@@ -5870,20 +3114,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/review/ChecksRollupIcon.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/review/DraftActions.tsx",
     "to": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
     "unresolvedTo": "../diffEditor/comments/CommentInputBar",
@@ -5899,232 +3129,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/review/DraftActions.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/DraftActions.tsx",
     "to": "src/renderer/stores/commentsStore.ts",
     "unresolvedTo": "../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/LineStats.tsx",
-    "unresolvedTo": "../ui/LineStats",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/Textarea.tsx",
-    "unresolvedTo": "../ui/Textarea",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/FinishReviewSheet.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ListedPr.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ListedPr.tsx",
-    "to": "src/renderer/components/ui/Card.tsx",
-    "unresolvedTo": "../ui/Card",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ListedPr.tsx",
-    "to": "src/renderer/components/ui/Skeleton.tsx",
-    "unresolvedTo": "../ui/Skeleton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ListedPr.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
     "dependencyTypes": [
       "local",
       "import"
@@ -6167,76 +3173,6 @@
     "from": "src/renderer/components/review/NotesTray.tsx",
     "to": "src/renderer/components/diffEditor/comments/sendComments.ts",
     "unresolvedTo": "../diffEditor/comments/sendComments",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/lib/useSectionOpen.ts",
-    "unresolvedTo": "../../lib/useSectionOpen",
     "dependencyTypes": [
       "local",
       "import"
@@ -6309,20 +3245,6 @@
     "from": "src/renderer/components/review/PrsView.tsx",
     "to": "src/renderer/stores/projectsStore.ts",
     "unresolvedTo": "../../stores/projectsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewBanner.tsx",
-    "to": "src/renderer/components/ui/Banner.tsx",
-    "unresolvedTo": "../ui/Banner",
     "dependencyTypes": [
       "local",
       "import"
@@ -6407,20 +3329,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/review/ReviewHeader.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewHeader.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
     "dependencyTypes": [
@@ -6435,106 +3343,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/components/ui/LineStats.tsx",
-    "unresolvedTo": "../ui/LineStats",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/components/ui/Markdown.tsx",
-    "unresolvedTo": "../ui/Markdown",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/lib/useSectionOpen.ts",
-    "unresolvedTo": "../../lib/useSectionOpen",
     "dependencyTypes": [
       "local",
       "import"
@@ -6552,90 +3362,6 @@
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "../ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
-    "to": "src/renderer/components/ui/Segmented.tsx",
-    "unresolvedTo": "../ui/Segmented",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
-    "to": "src/renderer/components/ui/ViewTabs.tsx",
-    "unresolvedTo": "../ui/ViewTabs",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -6704,104 +3430,6 @@
     "from": "src/renderer/components/review/ThreadsTab.tsx",
     "to": "src/renderer/components/diffEditor/openFileAt.ts",
     "unresolvedTo": "../diffEditor/openFileAt",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/components/ui/Avatar.tsx",
-    "unresolvedTo": "../ui/Avatar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/components/ui/Card.tsx",
-    "unresolvedTo": "../ui/Card",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/components/ui/Markdown.tsx",
-    "unresolvedTo": "../ui/Markdown",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/lib/useSectionOpen.ts",
-    "unresolvedTo": "../../lib/useSectionOpen",
     "dependencyTypes": [
       "local",
       "import"
@@ -7000,120 +3628,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/ui/PrBadge.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "./Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/PrBadge.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "./Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/PrBadge.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "./IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/PrBadge.tsx",
-    "to": "src/renderer/components/ui/Popover.tsx",
-    "unresolvedTo": "./Popover",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/PrBadge.tsx",
-    "to": "src/renderer/components/ui/styles.ts",
-    "unresolvedTo": "./styles",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/PrBadge.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "./Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/PrBadge.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/ReactionChip.tsx",
-    "to": "src/renderer/components/ui/styles.ts",
-    "unresolvedTo": "./styles",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/ReactionChip.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "./Tooltip",
     "dependencyTypes": [
       "local",
       "import"
@@ -7196,39 +3712,14 @@
   {
     "type": "dependency",
     "from": "src/renderer/stores/__tests__/prReviewStore.test.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../../components/ui/toast",
+    "to": "src/renderer/ui/toast.ts",
+    "unresolvedTo": "@renderer/ui/toast",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/prReviewStore.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/utils/fixCi.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
     ],
     "rule": {
       "severity": "error",
@@ -7352,258 +3843,6 @@
     "from": "src/renderer/components/settings/SettingsModal.tsx",
     "to": "src/renderer/components/settings/UsageTab.tsx",
     "unresolvedTo": "./UsageTab",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Code.tsx",
-    "unresolvedTo": "../ui/Code",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Dot.tsx",
-    "unresolvedTo": "../ui/Dot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Meter.tsx",
-    "unresolvedTo": "../ui/Meter",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Segmented.tsx",
-    "unresolvedTo": "../ui/Segmented",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Slider.tsx",
-    "unresolvedTo": "../ui/Slider",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Swatch.tsx",
-    "unresolvedTo": "../ui/Swatch",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/SwitchField.tsx",
-    "unresolvedTo": "../ui/SwitchField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/Textarea.tsx",
-    "unresolvedTo": "../ui/Textarea",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:settings"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/SettingsModal.tsx",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
     "dependencyTypes": [
       "local",
       "import"
@@ -7741,52 +3980,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/__tests__/taskTree.test.ts",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/leftSidebar/ContextLevel.tsx",
     "to": "src/renderer/components/rightInspector/UsageSection.tsx",
     "unresolvedTo": "../rightInspector/UsageSection",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ContextLevel.tsx",
-    "to": "src/renderer/components/ui/LevelText.tsx",
-    "unresolvedTo": "../ui/LevelText",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ContextLevel.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
     "dependencyTypes": [
       "local",
       "import"
@@ -7812,107 +4008,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/Disclosure.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/Disclosure.tsx",
-    "to": "src/renderer/components/ui/Tree.tsx",
-    "unresolvedTo": "../ui/Tree",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/leftSidebar/ForeignSessionsSection.tsx",
     "to": "src/renderer/components/session/SessionAttachModal.tsx",
     "unresolvedTo": "../session/SessionAttachModal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ForeignSessionsSection.tsx",
-    "to": "src/renderer/components/ui/DropdownMenu.tsx",
-    "unresolvedTo": "../ui/DropdownMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ForeignSessionsSection.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ForeignSessionsSection.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ForeignSessionsSection.tsx",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ForeignSessionsSection.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
     "dependencyTypes": [
       "local",
       "import"
@@ -7981,34 +4079,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/leftSidebar/LeftSidebar.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/LeftSidebar.tsx",
-    "to": "src/renderer/components/ui/ViewTabs.tsx",
-    "unresolvedTo": "../ui/ViewTabs",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/LeftSidebar.tsx",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
     "dependencyTypes": [
@@ -8027,21 +4097,6 @@
     "unresolvedTo": "../../stores/uiStore",
     "dependencyTypes": [
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/projectActivity.ts",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -8166,174 +4221,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/ContextMenu.tsx",
-    "unresolvedTo": "../ui/ContextMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/CountBadge.tsx",
-    "unresolvedTo": "../ui/CountBadge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/DropdownMenu.tsx",
-    "unresolvedTo": "../ui/DropdownMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "../ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/HoverSwapSlot.tsx",
-    "unresolvedTo": "../ui/HoverSwapSlot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/components/ui/Tree.tsx",
-    "unresolvedTo": "../ui/Tree",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
-    "to": "src/renderer/hooks/useDragReorder.ts",
-    "unresolvedTo": "../../hooks/useDragReorder",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/ProjectsSection.tsx",
     "to": "src/renderer/lib/openInIde.ts",
     "unresolvedTo": "../../lib/openInIde",
     "dependencyTypes": [
@@ -8417,66 +4304,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/projectTree.ts",
-    "to": "src/renderer/components/ui/treeNav.ts",
-    "unresolvedTo": "../ui/treeNav",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/leftSidebar/SessionRail.tsx",
     "to": "src/renderer/components/rightInspector/UsageSection.tsx",
     "unresolvedTo": "../rightInspector/UsageSection",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/SessionRail.tsx",
-    "to": "src/renderer/components/ui/ProgressRing.tsx",
-    "unresolvedTo": "../ui/ProgressRing",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/SessionRail.tsx",
-    "to": "src/renderer/components/ui/Rail.tsx",
-    "unresolvedTo": "../ui/Rail",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/SessionRail.tsx",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
     "dependencyTypes": [
       "local",
       "import"
@@ -8559,34 +4389,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/leftSidebar/TaskCard.tsx",
-    "to": "src/renderer/components/ui/FavoriteStar.tsx",
-    "unresolvedTo": "../ui/FavoriteStar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskCard.tsx",
-    "to": "src/renderer/components/ui/HoverSwapSlot.tsx",
-    "unresolvedTo": "../ui/HoverSwapSlot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskCard.tsx",
     "to": "src/renderer/components/ui/MainRepoBadge.tsx",
     "unresolvedTo": "../ui/MainRepoBadge",
     "dependencyTypes": [
@@ -8605,63 +4407,6 @@
     "unresolvedTo": "../ui/PrBadge",
     "dependencyTypes": [
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskCard.tsx",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskCard.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskCard.tsx",
-    "to": "src/renderer/components/ui/Tree.tsx",
-    "unresolvedTo": "../ui/Tree",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskCard.tsx",
-    "to": "src/renderer/hooks/useDragReorder.ts",
-    "unresolvedTo": "../../hooks/useDragReorder",
-    "dependencyTypes": [
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -8714,121 +4459,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/leftSidebar/TaskFinder.tsx",
-    "to": "src/renderer/components/ui/Command.tsx",
-    "unresolvedTo": "../ui/Command",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskFinder.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskFinder.tsx",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskFinder.tsx",
     "to": "src/renderer/stores/projectsStore.ts",
     "unresolvedTo": "../../stores/projectsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskStateList.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskStateList.tsx",
-    "to": "src/renderer/components/ui/EmptyState.tsx",
-    "unresolvedTo": "../ui/EmptyState",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskStateList.tsx",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskStateList.tsx",
-    "to": "src/renderer/components/ui/styles.ts",
-    "unresolvedTo": "../ui/styles",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/TaskStateList.tsx",
-    "to": "src/renderer/components/ui/Tree.tsx",
-    "unresolvedTo": "../ui/Tree",
     "dependencyTypes": [
       "local",
       "import"
@@ -8857,78 +4489,6 @@
     "from": "src/renderer/components/leftSidebar/TaskStateList.tsx",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/taskStates.ts",
-    "to": "src/renderer/components/ui/StatusDot.tsx",
-    "unresolvedTo": "../ui/StatusDot",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/taskTree.ts",
-    "to": "src/renderer/components/ui/treeNav.ts",
-    "unresolvedTo": "../ui/treeNav",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/UpdateBanner.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/UpdateBanner.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/leftSidebar/UpdateBanner.tsx",
-    "to": "src/renderer/components/ui/Meter.tsx",
-    "unresolvedTo": "../ui/Meter",
     "dependencyTypes": [
       "local",
       "import"
@@ -9006,132 +4566,6 @@
     "rule": {
       "severity": "error",
       "name": "deep:r-feature:sidebar"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/DetailList.tsx",
-    "unresolvedTo": "../ui/DetailList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/Dot.tsx",
-    "unresolvedTo": "../ui/Dot",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/InfoTip.tsx",
-    "unresolvedTo": "../ui/InfoTip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/ListRow.tsx",
-    "unresolvedTo": "../ui/ListRow",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/Popover.tsx",
-    "unresolvedTo": "../ui/Popover",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/systemHealth/SystemHealthButton.tsx",
-    "to": "src/renderer/components/ui/TimelineChart.tsx",
-    "unresolvedTo": "../ui/TimelineChart",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
     }
   },
   {
@@ -9207,20 +4641,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/hooks/useSystemHealth.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:systemHealth"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/hooks/useSystemHealth.ts",
     "to": "src/renderer/lib/telemetry.ts",
     "unresolvedTo": "../lib/telemetry",
     "dependencyTypes": [
@@ -9238,6 +4658,23 @@
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../stores/settingsStore",
     "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-feature:systemHealth"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/hooks/useSystemHealth.ts",
+    "to": "src/renderer/ui/toast.ts",
+    "unresolvedTo": "@renderer/ui/toast",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -9291,34 +4728,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/session/SessionAttachModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/session/SessionAttachModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/session/SessionAttachModal.tsx",
     "to": "src/renderer/terminal/ptyExitFallback.ts",
     "unresolvedTo": "../../terminal/ptyExitFallback",
     "dependencyTypes": [
@@ -9335,146 +4744,6 @@
     "from": "src/renderer/components/session/SessionAttachModal.tsx",
     "to": "src/renderer/terminal/SessionRegistry.ts",
     "unresolvedTo": "../../terminal/SessionRegistry",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/AddDirsField.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/AddDirsField.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/AddDirsField.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/AddDirsField.tsx",
-    "to": "src/renderer/components/ui/PathInput.tsx",
-    "unresolvedTo": "../ui/PathInput",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/AgentPicker.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/AgentPicker.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/Command.tsx",
-    "unresolvedTo": "../ui/Command",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/Popover.tsx",
-    "unresolvedTo": "../ui/Popover",
     "dependencyTypes": [
       "local",
       "import"
@@ -9515,78 +4784,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/task/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/Segmented.tsx",
-    "unresolvedTo": "../ui/Segmented",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/BranchPrPicker.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/changeSessionSetting.ts",
-    "to": "src/renderer/components/ui/ConfirmHost.tsx",
-    "unresolvedTo": "../ui/ConfirmHost",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/changeSessionSetting.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../ui/toast",
     "dependencyTypes": [
       "local",
       "import"
@@ -9640,275 +4839,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/task/DeleteTaskModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/DeleteTaskModal.tsx",
-    "to": "src/renderer/components/ui/CheckboxField.tsx",
-    "unresolvedTo": "../ui/CheckboxField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/DeleteTaskModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/DeleteTaskModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/DeleteTaskModal.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/EffortPicker.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/EffortPicker.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/task/EffortPicker.tsx",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/EnvVarsField.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/EnvVarsField.tsx",
-    "to": "src/renderer/components/ui/EnvVarList.tsx",
-    "unresolvedTo": "../ui/EnvVarList",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/EnvVarsField.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/ExtraArgsField.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/ExtraArgsField.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/ModelPicker.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/ModelPicker.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/PermissionModePicker.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/PermissionModePicker.tsx",
-    "to": "src/renderer/components/ui/Select.tsx",
-    "unresolvedTo": "../ui/Select",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskActions.tsx",
-    "to": "src/renderer/components/ui/DropdownMenu.tsx",
-    "unresolvedTo": "../ui/DropdownMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskActions.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskContextMenu.tsx",
-    "to": "src/renderer/components/ui/ContextMenu.tsx",
-    "unresolvedTo": "../ui/ContextMenu",
     "dependencyTypes": [
       "local",
       "import"
@@ -9963,20 +4896,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/task/TaskMenuItems.tsx",
-    "to": "src/renderer/components/ui/DropdownMenu.tsx",
-    "unresolvedTo": "../ui/DropdownMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskMenuItems.tsx",
     "to": "src/renderer/stores/projectsStore.ts",
     "unresolvedTo": "../../stores/projectsStore",
     "dependencyTypes": [
@@ -10019,188 +4938,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "../ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Expandable.tsx",
-    "unresolvedTo": "../ui/Expandable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Modal.tsx",
-    "unresolvedTo": "../ui/Modal",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Notice.tsx",
-    "unresolvedTo": "../ui/Notice",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/SearchableMultiSelect.tsx",
-    "unresolvedTo": "../ui/SearchableMultiSelect",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Segmented.tsx",
-    "unresolvedTo": "../ui/Segmented",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/SuggestionMenu.tsx",
-    "unresolvedTo": "../ui/SuggestionMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/SwitchField.tsx",
-    "unresolvedTo": "../ui/SwitchField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
-    "to": "src/renderer/components/ui/Textarea.tsx",
-    "unresolvedTo": "../ui/Textarea",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskModal.tsx",
     "to": "src/renderer/hooks/useControlInfo.ts",
     "unresolvedTo": "../../hooks/useControlInfo",
     "dependencyTypes": [
@@ -10231,76 +4968,6 @@
     "from": "src/renderer/components/task/TaskModal.tsx",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "../ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Expandable.tsx",
-    "unresolvedTo": "../ui/Expandable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskSettingsModal.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/task/TaskSettingsModal.tsx",
-    "to": "src/renderer/components/ui/SwitchField.tsx",
-    "unresolvedTo": "../ui/SwitchField",
     "dependencyTypes": [
       "local",
       "import"
@@ -10368,90 +5035,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/task/useSlashCommands.ts",
-    "to": "src/renderer/components/ui/SuggestionMenu.tsx",
-    "unresolvedTo": "../ui/SuggestionMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/LinkedItemLinks.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/LinkedItemLinks.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "../ui/Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
-    "to": "src/renderer/components/ui/DropdownMenu.tsx",
-    "unresolvedTo": "../ui/DropdownMenu",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
-    "to": "src/renderer/components/ui/IconButton.tsx",
-    "unresolvedTo": "../ui/IconButton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
     "to": "src/renderer/components/ui/PrBadge.tsx",
     "unresolvedTo": "../ui/PrBadge",
@@ -10467,50 +5050,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
-    "to": "src/renderer/components/ui/TextLink.tsx",
-    "unresolvedTo": "../ui/TextLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
     "to": "src/renderer/components/ui/TokenBadge.tsx",
     "unresolvedTo": "../ui/TokenBadge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
-    "to": "src/renderer/components/ui/useFittedDensity.ts",
-    "unresolvedTo": "../ui/useFittedDensity",
     "dependencyTypes": [
       "local",
       "import"
@@ -10567,34 +5108,6 @@
     "from": "src/renderer/components/taskHeader/TaskHeader.tsx",
     "to": "src/renderer/stores/settingsStore.ts",
     "unresolvedTo": "../../stores/settingsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/MainRepoBadge.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "./Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/MainRepoBadge.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "./Tooltip",
     "dependencyTypes": [
       "local",
       "import"
@@ -10676,49 +5189,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/lib/protectedTask.ts",
-    "to": "src/renderer/components/ui/ConfirmHost.tsx",
-    "unresolvedTo": "../components/ui/ConfirmHost",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/RemoteControlModal.tsx",
-    "to": "src/renderer/components/ui/Button.tsx",
-    "unresolvedTo": "./ui/Button",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:terminal"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/RemoteControlModal.tsx",
-    "to": "src/renderer/components/ui/Dialog.tsx",
-    "unresolvedTo": "./ui/Dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:terminal"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/terminal/ClaudeCliGate.tsx",
     "to": "src/renderer/stores/runtimeStore.ts",
     "unresolvedTo": "../../stores/runtimeStore",
@@ -10734,36 +5204,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/terminal/ShellDrawerWrapper.tsx",
-    "to": "src/renderer/components/ui/Resizable.tsx",
-    "unresolvedTo": "../ui/Resizable",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:terminal"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/terminal/ShellDrawerWrapper.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:terminal"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/terminal/TerminalResizeVeil.tsx",
-    "to": "src/renderer/components/ui/FolderTab.tsx",
-    "unresolvedTo": "../ui/FolderTab",
     "dependencyTypes": [
       "local",
       "import"
@@ -10832,20 +5274,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/utils/typeIntoTask.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:terminal"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/utils/typeIntoTask.ts",
     "to": "src/renderer/stores/projectsStore.ts",
     "unresolvedTo": "../stores/projectsStore",
     "dependencyTypes": [
@@ -10855,90 +5283,6 @@
     "rule": {
       "severity": "error",
       "name": "deep:r-feature:terminal"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/usageDensity.ts",
-    "to": "src/renderer/components/ui/useFittedDensity.ts",
-    "unresolvedTo": "../ui/useFittedDensity",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/UsageSection.tsx",
-    "to": "src/renderer/components/ui/LevelText.tsx",
-    "unresolvedTo": "../ui/LevelText",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/UsageSection.tsx",
-    "to": "src/renderer/components/ui/ProgressRing.tsx",
-    "unresolvedTo": "../ui/ProgressRing",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/UsageSection.tsx",
-    "to": "src/renderer/components/ui/Skeleton.tsx",
-    "unresolvedTo": "../ui/Skeleton",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/UsageSection.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "../ui/Tooltip",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/rightInspector/UsageSection.tsx",
-    "to": "src/renderer/components/ui/useFittedDensity.ts",
-    "unresolvedTo": "../ui/useFittedDensity",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
     }
   },
   {
@@ -11000,62 +5344,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/components/settings/UsageTab.tsx",
-    "to": "src/renderer/components/ui/Field.tsx",
-    "unresolvedTo": "../ui/Field",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/UsageTab.tsx",
-    "to": "src/renderer/components/ui/Input.tsx",
-    "unresolvedTo": "../ui/Input",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/UsageTab.tsx",
-    "to": "src/renderer/components/ui/Meter.tsx",
-    "unresolvedTo": "../ui/Meter",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/UsageTab.tsx",
-    "to": "src/renderer/components/ui/SwitchField.tsx",
-    "unresolvedTo": "../ui/SwitchField",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/settings/UsageTab.tsx",
     "to": "src/renderer/stores/runtimeStore.ts",
     "unresolvedTo": "../../stores/runtimeStore",
     "dependencyTypes": [
@@ -11086,34 +5374,6 @@
     "from": "src/renderer/components/settings/UsageTab.tsx",
     "to": "src/renderer/utils/format.ts",
     "unresolvedTo": "../../utils/format",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/TokenBadge.tsx",
-    "to": "src/renderer/components/ui/Badge.tsx",
-    "unresolvedTo": "./Badge",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:usage"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/TokenBadge.tsx",
-    "to": "src/renderer/components/ui/Tooltip.tsx",
-    "unresolvedTo": "./Tooltip",
     "dependencyTypes": [
       "local",
       "import"
@@ -12524,20 +6784,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/stores/__tests__/projectsStore.test.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-state:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/__tests__/projectsStore.test.ts",
     "to": "src/renderer/stores/editorsStore.ts",
     "unresolvedTo": "../editorsStore",
     "dependencyTypes": [
@@ -12565,26 +6811,15 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/stores/projectsStore.ts",
-    "to": "src/renderer/components/ui/ConfirmHost.tsx",
-    "unresolvedTo": "../components/ui/ConfirmHost",
+    "from": "src/renderer/stores/__tests__/projectsStore.test.ts",
+    "to": "src/renderer/ui/toast.ts",
+    "unresolvedTo": "@renderer/ui/toast",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-state:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/projectsStore.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
-    "dependencyTypes": [
-      "local",
-      "import"
+      "dynamic-import"
     ],
     "rule": {
       "severity": "error",
@@ -12649,16 +6884,19 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/stores/__tests__/runtimeStore.test.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../../components/ui/toast",
+    "from": "src/renderer/stores/projectsStore.ts",
+    "to": "src/renderer/ui/index.ts",
+    "unresolvedTo": "@renderer/ui",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
-      "dynamic-import"
+      "import"
     ],
     "rule": {
       "severity": "error",
-      "name": "layer:r-state:runtime"
+      "name": "layer:r-state:projects"
     }
   },
   {
@@ -12677,12 +6915,15 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/stores/runtimeStore.ts",
-    "to": "src/renderer/components/ui/toast.ts",
-    "unresolvedTo": "../components/ui/toast",
+    "from": "src/renderer/stores/__tests__/runtimeStore.test.ts",
+    "to": "src/renderer/ui/toast.ts",
+    "unresolvedTo": "@renderer/ui/toast",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
-      "import"
+      "dynamic-import"
     ],
     "rule": {
       "severity": "error",
@@ -12709,6 +6950,23 @@
     "to": "src/renderer/stores/projectsStore.ts",
     "unresolvedTo": "./projectsStore",
     "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-state:runtime"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/stores/runtimeStore.ts",
+    "to": "src/renderer/ui/index.ts",
+    "unresolvedTo": "@renderer/ui",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12831,10 +7089,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ui/Badge.tsx",
+    "from": "src/renderer/ui/Badge.tsx",
     "to": "src/renderer/components/ui/prStatusColors.ts",
-    "unresolvedTo": "./prStatusColors",
+    "unresolvedTo": "@renderer/components/ui/prStatusColors",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12845,10 +7106,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ui/Banner.tsx",
+    "from": "src/renderer/ui/Banner.tsx",
     "to": "src/renderer/components/ui/prStatusColors.ts",
-    "unresolvedTo": "./prStatusColors",
+    "unresolvedTo": "@renderer/components/ui/prStatusColors",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12859,10 +7123,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ui/Checkbox.tsx",
+    "from": "src/renderer/ui/Checkbox.tsx",
     "to": "src/renderer/components/ui/CheckStateIcon.tsx",
-    "unresolvedTo": "./CheckStateIcon",
+    "unresolvedTo": "@renderer/components/ui/CheckStateIcon",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12873,10 +7140,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ui/HeldFrame.tsx",
+    "from": "src/renderer/ui/HeldFrame.tsx",
     "to": "src/renderer/lib/railCrossing.ts",
-    "unresolvedTo": "../../lib/railCrossing",
+    "unresolvedTo": "@renderer/lib/railCrossing",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "type-only",
       "import"
@@ -12888,10 +7158,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ui/IconButton.tsx",
+    "from": "src/renderer/ui/IconButton.tsx",
     "to": "src/renderer/keybindings.ts",
-    "unresolvedTo": "../../keybindings",
+    "unresolvedTo": "@renderer/keybindings",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12902,10 +7175,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ui/Resizable.tsx",
+    "from": "src/renderer/ui/Resizable.tsx",
     "to": "src/renderer/lib/railCrossing.ts",
-    "unresolvedTo": "../../lib/railCrossing",
+    "unresolvedTo": "@renderer/lib/railCrossing",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -12916,10 +7192,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/ui/toast.ts",
+    "from": "src/renderer/ui/toast.ts",
     "to": "src/renderer/stores/settingsStore.ts",
-    "unresolvedTo": "../../stores/settingsStore",
+    "unresolvedTo": "@renderer/stores/settingsStore",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],

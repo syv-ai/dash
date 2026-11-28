@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import type { DiffComment, PrReviewThread } from '../../../../shared/types';
 import { Bot, CircleCheck, MessageSquare, type LucideIcon } from 'lucide-react';
-import { ScrollRail, type RailTick } from '../../ui/ScrollRail';
-import type { RichTooltip } from '../../ui/Tooltip';
+import { ScrollRail, type RailTick } from '@renderer/ui';
+import type { RichTooltip } from '@renderer/ui';
 import {
   railChanges,
   railMarks,

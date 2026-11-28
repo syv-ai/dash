@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { toast } from '../ui/toast';
+import { toast } from '@renderer/ui';
 import {
   Activity,
   AlertCircle,
@@ -36,23 +36,23 @@ import {
   MEMORY_WARNING_MIN_GB,
   clampMemoryWarningGb,
 } from '../../../shared/systemHealth';
-import { Button } from '../ui/Button';
-import { Code } from '../ui/Code';
-import { DetailItem, DetailList } from '../ui/DetailList';
-import { Dialog, NavDialogLayout, type NavDialogItem } from '../ui/Dialog';
-import { Dot } from '../ui/Dot';
-import { FormSection, SettingRow } from '../ui/Field';
-import { IconButton } from '../ui/IconButton';
-import { Input } from '../ui/Input';
-import { Meter } from '../ui/Meter';
-import { Notice } from '../ui/Notice';
-import { Segmented } from '../ui/Segmented';
-import { Select } from '../ui/Select';
-import { Slider } from '../ui/Slider';
-import { SwatchStrip } from '../ui/Swatch';
-import { SwitchField } from '../ui/SwitchField';
-import { TextLink } from '../ui/TextLink';
-import { Textarea } from '../ui/Textarea';
+import { Button } from '@renderer/ui';
+import { Code } from '@renderer/ui';
+import { DetailItem, DetailList } from '@renderer/ui';
+import { Dialog, NavDialogLayout, type NavDialogItem } from '@renderer/ui';
+import { Dot } from '@renderer/ui';
+import { FormSection, SettingRow } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { Input } from '@renderer/ui';
+import { Meter } from '@renderer/ui';
+import { Notice } from '@renderer/ui';
+import { Segmented } from '@renderer/ui';
+import { Select } from '@renderer/ui';
+import { Slider } from '@renderer/ui';
+import { SwatchStrip } from '@renderer/ui';
+import { SwitchField } from '@renderer/ui';
+import { TextLink } from '@renderer/ui';
+import { Textarea } from '@renderer/ui';
 import { ClaudeTab } from './ClaudeTab';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';
 import { UsageTab } from './UsageTab';

@@ -6,10 +6,10 @@ import { usageColor } from '../../lib/usageColor';
 import { useRuntime } from '../../stores/runtimeStore';
 import { useSettings } from '../../stores/settingsStore';
 import { formatCost, formatResetTime, formatTokens } from '../../utils/format';
-import { FormSection, SettingRow } from '../ui/Field';
-import { Input } from '../ui/Input';
-import { Meter } from '../ui/Meter';
-import { SwitchField } from '../ui/SwitchField';
+import { FormSection, SettingRow } from '@renderer/ui';
+import { Input } from '@renderer/ui';
+import { Meter } from '@renderer/ui';
+import { SwitchField } from '@renderer/ui';
 import { LIMIT_LABELS } from '../rightInspector/UsageSection';
 
 const LIMIT_KEYS = Object.keys(LIMIT_LABELS) as LimitKey[];

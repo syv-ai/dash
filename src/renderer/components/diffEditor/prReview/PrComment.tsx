@@ -6,12 +6,12 @@ import type { DiffComment, PrReactionContent, PrReviewComment } from '../../../.
 import { isPendingComment, type ReplyPoster } from '../../../stores/prReviewStore';
 import { DraftActions, DraftEditor } from '../../review/DraftActions';
 import { commentRole, commentRoleTip, providerName } from '../../review/labels';
-import { Avatar } from '../../ui/Avatar';
-import { Badge } from '../../ui/Badge';
-import { IconButton } from '../../ui/IconButton';
-import { Markdown } from '../../ui/Markdown';
-import { TextLink } from '../../ui/TextLink';
-import { Tooltip } from '../../ui/Tooltip';
+import { Avatar } from '@renderer/ui';
+import { Badge } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
+import { Markdown } from '@renderer/ui';
+import { TextLink } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
 import { PostReplyButtons } from './PostReplyButtons';
 import { AddReaction, ReactionChips } from './Reactions';
 import type { PrThreadContext } from './usePrThreadContext';

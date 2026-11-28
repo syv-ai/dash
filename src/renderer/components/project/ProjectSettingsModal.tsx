@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { toast } from '../ui/toast';
+import { toast } from '@renderer/ui';
 import { AdoConnectionForm } from '../vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '../../../shared/urls';
 import type { Project } from '../../../shared/types';
-import { Button } from '../ui/Button';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../ui/Dialog';
-import { FormSection } from '../ui/Field';
-import { useModalClose } from '../ui/Modal';
+import { Button } from '@renderer/ui';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
+import { FormSection } from '@renderer/ui';
+import { useModalClose } from '@renderer/ui';
 import { ConfigureForm } from './ConfigureForm';
 import {
   configToValues,

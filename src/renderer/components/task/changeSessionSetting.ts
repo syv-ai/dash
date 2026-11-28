@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BypassAvailability, Task } from '../../../shared/types';
-import { confirm } from '../ui/ConfirmHost';
-import { toast } from '../ui/toast';
+import { confirm } from '@renderer/ui';
+import { toast } from '@renderer/ui';
 import { useProjects } from '../../stores/projectsStore';
 import { useRuntime } from '../../stores/runtimeStore';
 import { sessionRegistry } from '../../terminal/SessionRegistry';

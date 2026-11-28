@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { MessageSquare } from 'lucide-react';
-import { toast } from '../ui/toast';
+import { toast } from '@renderer/ui';
 import { useGit } from '../../stores/gitStore';
 import { selectTaskById, useProjects } from '../../stores/projectsStore';
 import { usePrReviews } from '../../stores/prReviewStore';

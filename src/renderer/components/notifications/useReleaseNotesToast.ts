@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Sparkles } from 'lucide-react';
-import { toast } from '../ui/toast';
+import { toast } from '@renderer/ui';
 import { useSettings } from '../../stores/settingsStore';
 import { normalizeVersion, releaseUrl, shouldShowReleaseNotes } from '../../utils/releaseNotes';
 

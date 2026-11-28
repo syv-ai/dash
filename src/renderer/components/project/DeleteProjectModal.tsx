@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Trash2, Loader2 } from 'lucide-react';
 import type { Project, Task } from '../../../shared/types';
-import { Button } from '../ui/Button';
-import { CheckboxField } from '../ui/CheckboxField';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../ui/Dialog';
-import { useModalClose } from '../ui/Modal';
+import { Button } from '@renderer/ui';
+import { CheckboxField } from '@renderer/ui';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
+import { useModalClose } from '@renderer/ui';
 import type { DeleteProjectOptions } from '../../../shared/taskOptions';
 
 const PROTECTED_BRANCHES = new Set([

@@ -1,5 +1,5 @@
 import { cn } from '../../lib/cn';
-import { sheetSurface } from '../ui/FolderTab';
+import { sheetSurface } from '@renderer/ui';
 import { useEffect, useState } from 'react';
 import { sessionRegistry } from '../../terminal/SessionRegistry';
 import { ResizeVeil } from '../../terminal/resizeVeil';

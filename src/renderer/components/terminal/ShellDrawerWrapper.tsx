@@ -11,7 +11,7 @@ import {
   ResizablePanel,
   ResizableHandle,
   type PanelImperativeHandle,
-} from '../ui/Resizable';
+} from '@renderer/ui';
 import { TerminalTabs } from './TerminalTabs';
 import { cn } from '../../lib/cn';
 

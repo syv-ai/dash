@@ -4,16 +4,16 @@ import type { Project, SupervisorSession } from '../../../shared/types';
 import { useRuntime } from '../../stores/runtimeStore';
 import { useProjects } from '../../stores/projectsStore';
 import { age } from '../../../shared/time';
-import { IconButton } from '../ui/IconButton';
-import { ListRow } from '../ui/ListRow';
-import { StatusDot, type AgentState } from '../ui/StatusDot';
-import { Tooltip } from '../ui/Tooltip';
+import { IconButton } from '@renderer/ui';
+import { ListRow } from '@renderer/ui';
+import { StatusDot, type AgentState } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../ui/DropdownMenu';
+} from '@renderer/ui';
 import { SessionAttachModal } from '../session/SessionAttachModal';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { Disclosure } from './Disclosure';

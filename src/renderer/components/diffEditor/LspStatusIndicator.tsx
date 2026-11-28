@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import type { LspServerState, LspServerStatus } from '../../../shared/lsp';
 import { refreshLspStatus } from '../../stores/lspStatusStore';
 import { useLspHealth } from '../../lsp/healthWatch';
-import { Dot, type DotTone } from '../ui/Dot';
-import { Tooltip } from '../ui/Tooltip';
+import { Dot, type DotTone } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
 
 /** A server's dot (H4): it isn't an agent, so no agent colour; red only
  *  when it failed, a breathing neutral dot while it comes up. */

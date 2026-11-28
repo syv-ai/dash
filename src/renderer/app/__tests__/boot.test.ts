@@ -6,7 +6,7 @@ import { createMemoryStorage } from '../../platform';
 vi.mock('../../terminal/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
 }));
-vi.mock('../../components/ui/toast', () => ({
+vi.mock('@renderer/ui/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
 vi.mock('../../sounds', () => ({ playNotificationSound: vi.fn(), playPeonSound: vi.fn() }));

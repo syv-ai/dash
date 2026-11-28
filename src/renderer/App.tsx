@@ -8,7 +8,7 @@ import {
   panelEaseMs,
   EXPAND_EASE_MS,
   type PanelImperativeHandle,
-} from './components/ui/Resizable';
+} from '@renderer/ui';
 import { expandShellDrawer } from './components/terminal/ShellDrawerWrapper';
 import { LeftSidebar, LEFT_SIDEBAR_MIN_PX } from './components/leftSidebar/LeftSidebar';
 import { MainContent } from './components/MainContent';
@@ -26,10 +26,10 @@ import {
 } from './lib/inspectorWidths';
 import { headerModelName } from './lib/modelName';
 import { RightInspector } from './components/rightInspector/RightInspector';
-import { RAIL_PX } from './components/ui/Rail';
+import { RAIL_PX } from '@renderer/ui';
 import { usePlannedMotion } from './lib/usePlannedMotion';
 import type { PanelExtent } from './lib/railCrossing';
-import { HeldFrame } from './components/ui/HeldFrame';
+import { HeldFrame } from '@renderer/ui';
 import { whenFramesSettle } from './lib/framesSettled';
 import { CommitGraphModal } from './components/CommitGraph/CommitGraphModal';
 import { TaskModal } from './components/task/TaskModal';
@@ -48,9 +48,9 @@ import { ProjectSettingsModal } from './components/project/ProjectSettingsModal'
 import { TaskSettingsModal } from './components/task/TaskSettingsModal';
 import { OrchestratorAccessPrompt } from './components/settings/OrchestratorAccessPrompt';
 import { AdoSetupModal } from './components/vcs/ado/AdoSetupModal';
-import { Toaster } from './components/ui/Toaster';
+import { Toaster } from '@renderer/ui';
 import { ToastSources } from './components/notifications/ToastSources';
-import { toast } from './components/ui/toast';
+import { toast } from '@renderer/ui';
 import { getBillionToastContent } from './utils/billionToast';
 import { useThresholdAlerts } from './hooks/useThresholdAlerts';
 import { useSystemHealth } from './hooks/useSystemHealth';
@@ -84,12 +84,12 @@ import { useUi } from './stores/uiStore';
 import { useGit } from './stores/gitStore';
 import { useEditors } from './stores/editorsStore';
 import { mayCloseEditor } from './components/diffEditor/closeGuard';
-import { ConfirmHost } from './components/ui/ConfirmHost';
+import { ConfirmHost } from '@renderer/ui';
 import { changeSessionSetting } from './components/task/changeSessionSetting';
 import { ClaudeUpdateHost } from './components/claudeUpdate/ClaudeUpdateHost';
 import { liveSessionIds, useRuntime } from './stores/runtimeStore';
 import { useAppBootstrap } from './hooks/useAppBootstrap';
-import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { ErrorBoundary } from '@renderer/ui';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useProjects,

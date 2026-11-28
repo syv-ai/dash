@@ -1,4 +1,4 @@
-import { toast } from '../components/ui/toast';
+import { toast } from '@renderer/ui';
 import { selectTaskById, useProjects } from '../stores/projectsStore';
 import { typeIntoTask } from './typeIntoTask';
 import type { PullRequestInfo } from '../../shared/types';

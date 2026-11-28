@@ -7,12 +7,12 @@ import { prKey } from '../../stores/prReviewStore';
 import { useProjects } from '../../stores/projectsStore';
 import { useRuntime } from '../../stores/runtimeStore';
 import { PrCard } from '../review/ListedPr';
-import { Button } from '../ui/Button';
-import { CountBadge } from '../ui/CountBadge';
-import { EmptyState } from '../ui/EmptyState';
-import { Notice } from '../ui/Notice';
-import { Skeleton } from '../ui/Skeleton';
-import { Tooltip } from '../ui/Tooltip';
+import { Button } from '@renderer/ui';
+import { CountBadge } from '@renderer/ui';
+import { EmptyState } from '@renderer/ui';
+import { Notice } from '@renderer/ui';
+import { Skeleton } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
 import { ActivityDot } from './ActivityDot';
 import { PR_GROUPS, prListView, prRowRoute, type PrRowRoute } from './projectPrRows';
 

@@ -7,13 +7,13 @@ import { useRuntime } from '../../stores/runtimeStore';
 import { useSettings } from '../../stores/settingsStore';
 import { usePreferredIde } from '../../hooks/usePreferredIde';
 import { formatBinding } from '../../keybindings';
-import { Badge } from '../ui/Badge';
-import { IconButton } from '../ui/IconButton';
+import { Badge } from '@renderer/ui';
+import { IconButton } from '@renderer/ui';
 import { IdeIcon } from '../ui/IdeIcon';
 import { PrBadge } from '../ui/PrBadge';
 import { TokenBadge } from '../ui/TokenBadge';
-import { TextLink } from '../ui/TextLink';
-import { Tooltip } from '../ui/Tooltip';
+import { TextLink } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,9 +21,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from '../ui/DropdownMenu';
+} from '@renderer/ui';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../task/TaskMenuItems';
-import { useFittedDensity } from '../ui/useFittedDensity';
+import { useFittedDensity } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 import { LinkedItemLinks } from './LinkedItemLinks';
 import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './headerFit';

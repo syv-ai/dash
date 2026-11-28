@@ -4,13 +4,13 @@ import { age } from '@shared/time';
 import type { FileChange } from '../../../shared/types';
 import type { CommitSummary, EditorView } from './types';
 import type { OpenOptions } from './tabs/editorLayout';
-import { ListRow } from '../ui/ListRow';
-import { CountBadge } from '../ui/CountBadge';
-import { EmptyState } from '../ui/EmptyState';
-import { Markdown } from '../ui/Markdown';
-import { HoverCard } from '../ui/HoverCard';
+import { ListRow } from '@renderer/ui';
+import { CountBadge } from '@renderer/ui';
+import { EmptyState } from '@renderer/ui';
+import { Markdown } from '@renderer/ui';
+import { HoverCard } from '@renderer/ui';
 import { CommitHoverCard } from '../commits/CommitHoverCard';
-import { LineStats, lineStatsWidth } from '../ui/LineStats';
+import { LineStats, lineStatsWidth } from '@renderer/ui';
 import { cn } from '../../lib/cn';
 
 /** The task's open PR in History. `threads` and `body` are null until its

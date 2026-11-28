@@ -21,7 +21,7 @@ export const IPC_RULE = {
 /** A raw form element outside the ui/ primitives. */
 export const RAW_ELEMENT_RULE = {
   selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]',
-  message: '[raw] Use the components/ui/ primitive instead of a raw form element.',
+  message: '[raw] Use the ui/ primitive instead of a raw form element.',
 };
 
 /** bus.emit is for tests; production code receives events, it does not fake them. */

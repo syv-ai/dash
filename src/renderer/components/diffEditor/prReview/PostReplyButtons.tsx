@@ -1,8 +1,8 @@
 import { CheckCheck, Loader2, Send } from 'lucide-react';
-import { toast } from '../../ui/toast';
+import { toast } from '@renderer/ui';
 import type { DiffComment, PrWriteError } from '../../../../shared/types';
 import { usePrReviews, type ReplyPoster } from '../../../stores/prReviewStore';
-import { Button } from '../../ui/Button';
+import { Button } from '@renderer/ui';
 
 const why = (e: PrWriteError): string =>
   e.kind === 'other'

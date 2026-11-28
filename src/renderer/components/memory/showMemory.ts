@@ -1,6 +1,6 @@
 import { selectTaskById, useProjects } from '../../stores/projectsStore';
 import { useUi } from '../../stores/uiStore';
-import { toast } from '../ui/toast';
+import { toast } from '@renderer/ui';
 import { memoryTaskOf } from './memoryView';
 
 /**

@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { useMemo } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { IconButton } from '../ui/IconButton';
-import { LineStats } from '../ui/LineStats';
+import { IconButton } from '@renderer/ui';
+import { LineStats } from '@renderer/ui';
 import type { OpenOptions } from '../diffEditor/tabs/editorLayout';
 import type { EditorView } from '../diffEditor/types';
 import type { FileChange, RepoListing } from '../../../shared/types';
