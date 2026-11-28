@@ -1,10 +1,6 @@
 import { app, BrowserWindow } from 'electron';
 
-// ── Single Instance Lock ──────────────────────────────────────
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
-  app.quit();
-}
+// The single-instance lock is taken in entry.ts, before this loads.
 
 // ── App Ready ─────────────────────────────────────────────────
 let mainWindow: BrowserWindow | null = null;
