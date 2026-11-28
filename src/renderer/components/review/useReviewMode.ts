@@ -16,7 +16,7 @@ import {
   viewOnSegment,
   type CodeSegment,
   type ReviewLanding,
-} from '../rightInspector/sidebarState';
+} from '@renderer/features/inspector/sidebarState';
 import { branchPr, type BranchPr } from './branchPr';
 import { firstOpenThread, threadRange } from './outline';
 import { useTaskPrs } from './useTaskPrs';

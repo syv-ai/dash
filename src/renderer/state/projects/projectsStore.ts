@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { protectedArchiveConfirm } from '@renderer/lib/protectedTask';
+import { protectedArchiveConfirm } from '@renderer/features/tasks/protectedTask';
 import { sessionRegistry } from '@renderer/features/terminal/engine/SessionRegistry';
 import type {
   Project,

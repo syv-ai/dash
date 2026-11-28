@@ -7,7 +7,7 @@ import type {
   PrWriteError,
 } from '../../../../shared/types';
 import { usePrReviews, type ReplyPoster } from '../../../stores/prReviewStore';
-import { buildReviewPrompt } from '../../../utils/agentPrompt';
+import { buildReviewPrompt } from '@renderer/features/tasks/agentPrompt';
 import { mentionCandidates } from '../comments/mentions';
 import { toast } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/views';

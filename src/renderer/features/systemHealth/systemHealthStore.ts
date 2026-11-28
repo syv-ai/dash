@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
 import { appendPoint } from './healthHistory';
-import { idleTaskIds } from '@renderer/lib/idleTasks';
+import { idleTaskIds } from '@renderer/features/tasks/idleTasks';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 

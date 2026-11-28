@@ -15,7 +15,7 @@ import {
 } from '@renderer/features/files';
 import type { OpenOptions } from '@renderer/features/editor';
 import type { EditorView } from '@renderer/features/editor';
-import type { FilesScope } from '@renderer/components/rightInspector/filesScope';
+import type { FilesScope } from '@renderer/features/inspector/filesScope';
 import { CommitRunView } from './CommitRunView';
 import { DiscardFolderConfirm } from './DiscardFolderConfirm';
 import { isOutOfSync, SyncText, SyncTextLeast, type SyncLinks } from './SyncStatus';

@@ -2,15 +2,15 @@ import type { CSSProperties, ReactNode } from 'react';
 import { FolderOpen, PanelLeft } from 'lucide-react';
 import { TerminalPane } from '@renderer/features/terminal/views';
 import { ClaudeCliGate } from '@renderer/features/terminal/views';
-import { ProjectOverview } from './project/ProjectOverview';
-import { TaskHeader } from './taskHeader/TaskHeader';
+import { ProjectOverview } from '@renderer/features/projects/views';
+import { TaskHeader } from '@renderer/features/tasks/views';
 import { IconButton } from '@renderer/ui';
 import { EmptyState } from '@renderer/ui';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { cn } from '../lib/cn';
 import type { Project, Task } from '../../shared/types';
-import type { TaskFromPr } from './task/TaskModal';
+import type { TaskFromPr } from '@renderer/features/tasks/views';
 
 interface MainContentProps {
   activeTask: Task | null;

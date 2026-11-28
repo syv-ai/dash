@@ -79,7 +79,7 @@ import {
 } from '@renderer/ui';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '../components/ui/PrBadge';
-import { MainRepoBadge } from '../components/ui/MainRepoBadge';
+import { MainRepoBadge } from '@renderer/features/tasks/views';
 import { usageColor } from '@renderer/features/usage';
 import { toast } from '@renderer/platform';
 

@@ -26,7 +26,7 @@ import { TERMINAL_FONTS, resolveTerminalFontValue } from '@renderer/features/ter
 import { KEPT_READY_MAX, KEPT_READY_MIN } from '@renderer/features/terminal';
 import { ago } from '@shared/time';
 import { updateHeadline } from '@renderer/features/claudeUpdate';
-import { AUTO_SLEEP_CHOICES, AUTO_SLEEP_LABELS } from '../../lib/autoSleep';
+import { AUTO_SLEEP_CHOICES, AUTO_SLEEP_LABELS } from '@renderer/features/tasks';
 import { useIsDark } from '../../hooks/useIsDark';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';

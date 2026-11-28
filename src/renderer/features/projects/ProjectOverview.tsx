@@ -1,0 +1,457 @@
+import React, { useEffect, useState } from 'react';
+import { useRuntime } from '@renderer/state/runtime';
+import { useGit } from '@renderer/features/git';
+import {
+  GitBranch,
+  Plus,
+  FolderOpen,
+  Settings,
+  GitGraph,
+  Trash2,
+  Globe,
+  ArchiveRestore,
+} from 'lucide-react';
+import type { Project, Task } from '@shared/types';
+import type { TaskFromPr } from '@renderer/features/tasks/TaskModal';
+import { useProjectPrList } from '@renderer/hooks/useProjectPrs';
+import { usePrReviews } from '@renderer/stores/prReviewStore';
+import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
+import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
+import { ActivityDot } from './ActivityDot';
+import { LinkedItemLinks } from '@renderer/features/tasks/header/LinkedItemLinks';
+import { TaskActions } from '@renderer/features/tasks/TaskActions';
+import { ago } from '@shared/time';
+import {
+  ViewPanel,
+  ViewTabs,
+  IconButton,
+  TextLink,
+  Tooltip,
+  Button,
+  DisclosureButton,
+} from '@renderer/ui';
+import { TokenBadge } from '@renderer/features/usage/views';
+import { PrBadge } from '@renderer/components/ui/PrBadge';
+import { MainRepoBadge } from '@renderer/features/tasks/MainRepoBadge';
+import { openInIde } from './openInIde';
+
+interface ProjectOverviewProps {
+  project: Project;
+  tasks: Task[];
+  archivedTasks: Task[];
+  onSelectTask: (id: string) => void;
+  /** Open the new-task flow; from a PR, on its head (Pull requests' Start task). */
+  onNewTask: (fromPr?: TaskFromPr) => void;
+  onProjectSettings: () => void;
+  onShowCommitGraph: () => void;
+  onDeleteProject: () => void;
+  onCloseTask: (id: string) => void;
+  onTaskSettings: (id: string) => void;
+  onDeleteTask: (id: string) => void;
+  onArchiveTask: (id: string) => void;
+  onRestoreTask: (id: string) => void;
+}
+
+/** The project page's views. */
+type ProjectView = 'tasks' | 'prs';
+const VIEWS: readonly ProjectView[] = ['tasks', 'prs'];
+
+function remoteDisplayName(remote: string): string {
+  return remote
+    .replace(/^https?:\/\//, '')
+    .replace(/\.git$/, '')
+    .replace(/^github\.com\//, '')
+    .replace(/^dev\.azure\.com\//, '');
+}
+
+export function ProjectOverview({
+  project,
+  tasks,
+  archivedTasks,
+  onSelectTask,
+  onNewTask,
+  onProjectSettings,
+  onShowCommitGraph,
+  onDeleteProject,
+  onCloseTask,
+  onTaskSettings,
+  onDeleteTask,
+  onArchiveTask,
+  onRestoreTask,
+}: ProjectOverviewProps) {
+  const taskActivity = useRuntime((s) => s.taskActivity);
+  const prByTask = useGit((s) => s.prByTask);
+  const branchPrsByTask = useGit((s) => s.branchPrsByTask);
+  const branchByTask = useGit((s) => s.branchByTask);
+  const detectProjectPrs = useGit((s) => s.detectProjectPrs);
+  const projectTokens = useRuntime((s) => s.projectTokenStats[project.id]);
+  const [showArchived, setShowArchived] = useState(false);
+  // A plain folder has no PRs: its page is its tasks, with no switch
+  // (as its tasks' sidebars have no git views, `normalViews`).
+  const hasGit = useProjects((s) => selectProjectHasGit(s, project.id));
+  const [picked, setView] = useState<ProjectView>('tasks');
+  const view: ProjectView = hasGit ? picked : 'tasks';
+  const prCount = useProjectPrList(project.id).listing?.prs?.length;
+  const prActions: ProjectPrActions = {
+    goToTask: onSelectTask,
+    startTask: (pr, review) => onNewTask({ pr, review }),
+    reviewInTask: (taskId, pr) => {
+      usePrReviews.getState().setMode(taskId, { provider: pr.provider, number: pr.number });
+      onSelectTask(taskId);
+    },
+  };
+  // Card whose "…" menu is open: its toolbar stays visible off-hover.
+  const [menuOpenTaskId, setMenuOpenTaskId] = useState<string | null>(null);
+  const busyCount = tasks.filter((t) => taskActivity[t.id]?.state === 'busy').length;
+  const waitingCount = tasks.filter((t) => taskActivity[t.id]?.state === 'waiting').length;
+  const errorCount = tasks.filter((t) => taskActivity[t.id]?.state === 'error').length;
+  const idleCount = tasks.filter((t) => taskActivity[t.id]?.state === 'idle').length;
+
+  // Fetch each task's PR when the project view opens (or a task/branch set
+  // changes). Keyed on a stable branch signature, not the tasks array ref, so
+  // routine store updates don't re-spam the gh/ado lookups. No polling.
+  const branchSig = tasks.map((t) => `${t.id}:${t.branch}`).join('|');
+  useEffect(() => {
+    void detectProjectPrs(project, tasks);
+  }, [project.id, branchSig, detectProjectPrs]);
+
+  return (
+    <div className="h-full flex flex-col bg-background">
+      {/* Fixed header */}
+      <div className="shrink-0 border-b border-border/40 px-14 pt-8 pb-6">
+        <div className="w-full">
+          <div className="flex items-start justify-between">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-9 h-9 rounded-lg bg-accent/60 flex items-center justify-center shrink-0">
+                  <FolderOpen size={16} className="text-icon" strokeWidth={1.8} />
+                </div>
+                <h1 className="type-title truncate">{project.name}</h1>
+              </div>
+
+              {/* Project metadata */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 ml-12 text-xs text-muted-foreground">
+                {project.path && (
+                  <Tooltip content={project.path}>
+                    <span className="truncate max-w-[300px]">{project.path}</span>
+                  </Tooltip>
+                )}
+                {project.gitRemote && (
+                  <span className="flex min-w-0 items-center gap-1">
+                    <Globe size={11} strokeWidth={1.8} />
+                    <span className="truncate max-w-50">
+                      <TextLink href={project.gitRemote} title={project.gitRemote}>
+                        {remoteDisplayName(project.gitRemote)}
+                      </TextLink>
+                    </span>
+                  </span>
+                )}
+                {project.baseRef && (
+                  <span className="flex items-center gap-1">
+                    <GitBranch size={11} strokeWidth={1.8} />
+                    {project.baseRef}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-1 shrink-0 ml-4">
+              {project.isGitRepo && (
+                <IconButton onClick={onShowCommitGraph} title="Commit graph">
+                  <GitGraph size={15} strokeWidth={1.8} />
+                </IconButton>
+              )}
+              <IconButton onClick={onProjectSettings} title="Project settings">
+                <Settings size={15} strokeWidth={1.8} />
+              </IconButton>
+              <IconButton onClick={onDeleteProject} title="Delete project" variant="destructive">
+                <Trash2 size={15} strokeWidth={1.8} />
+              </IconButton>
+              <div className="w-px h-5 bg-border/40 mx-1.5" />
+              <Button variant="secondary" onClick={() => onNewTask()}>
+                <Plus size={14} strokeWidth={2} />
+                <span>New task</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Stats row */}
+          {tasks.length > 0 && (
+            <div className="flex items-center gap-4 mt-3 ml-12 text-xs text-muted-foreground">
+              <span>
+                {tasks.length} task{tasks.length === 1 ? '' : 's'}
+              </span>
+              {busyCount > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                  {busyCount} busy
+                </span>
+              )}
+              {waitingCount > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                  {waitingCount} waiting
+                </span>
+              )}
+              {errorCount > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
+                  {errorCount} error
+                </span>
+              )}
+              {idleCount > 0 && (
+                <span className="flex items-center gap-1.5">
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  {idleCount} idle
+                </span>
+              )}
+              {projectTokens && projectTokens.totalTokens > 0 && (
+                <TokenBadge
+                  totalTokens={projectTokens.totalTokens}
+                  totalCostUsd={projectTokens.totalCostUsd}
+                  size="sm"
+                />
+              )}
+            </div>
+          )}
+
+          {hasGit && (
+            <ViewTabs<ProjectView>
+              variant="pill"
+              aria-label="Project view"
+              className="mt-4 ml-12"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'tasks', label: 'Tasks', count: tasks.length, countLabel: 'Tasks' },
+                {
+                  value: 'prs',
+                  label: 'Pull requests',
+                  count: prCount,
+                  countLabel: 'Open pull requests',
+                },
+              ]}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Scrollable content */}
+      <div className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto px-14 py-6">
+        <ViewPanel value={view} order={VIEWS} onChange={setView}>
+          {view === 'prs' ? (
+            <ProjectPrs project={project} actions={prActions} />
+          ) : (
+            <div className="w-full">
+              {tasks.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <p className="text-base text-muted-foreground mb-4">
+                    No tasks yet — create one to start a Claude session.
+                  </p>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent/40 text-xs text-muted-foreground">
+                    <kbd className="px-1.5 py-0.5 rounded-md bg-accent text-xs font-medium">
+                      Cmd
+                    </kbd>
+                    <span>+</span>
+                    <kbd className="px-1.5 py-0.5 rounded-md bg-accent text-xs font-medium">N</kbd>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {tasks.map((task) => {
+                    const activity = taskActivity[task.id];
+                    const linkedItems = task.linkedItems ?? [];
+
+                    return (
+                      // role=button (not <button>) so the interactive children below
+                      // (Open-in-IDE, issue links, Delete) are valid DOM — a <button>
+                      // can't contain other buttons or anchors.
+                      <div
+                        key={task.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelectTask(task.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectTask(task.id);
+                          }
+                        }}
+                        className="relative flex flex-col p-4 rounded-xl border border-border bg-[hsl(var(--surface-2))] hover:bg-[hsl(var(--surface-3))] hover:border-foreground/20 transition-all text-left group overflow-hidden min-w-0 cursor-pointer"
+                      >
+                        {/* Task name + status */}
+                        <div className="flex items-start gap-2.5 mb-3 pr-6 min-w-0">
+                          <div className="mt-1.5 shrink-0">
+                            <ActivityDot info={activity} />
+                          </div>
+                          <span className="text-base font-medium text-foreground flex-1 min-w-0 wrap-break-word">
+                            {task.name}
+                          </span>
+                          {!task.useWorktree && (
+                            <span className="mt-[3px] shrink-0">
+                              <MainRepoBadge task={task} />
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Details */}
+                        <div className="flex flex-col gap-1.5 flex-1 text-xs w-full overflow-hidden">
+                          {project.isGitRepo && (branchByTask[task.id] ?? task.branch) && (
+                            <div className="text-muted-foreground truncate">
+                              <span className="text-muted-fade-70">Branch: </span>
+                              {branchByTask[task.id] ?? task.branch}
+                            </div>
+                          )}
+
+                          {task.useWorktree && task.path && (
+                            <div className="text-muted-foreground truncate">
+                              <span className="text-muted-fade-70">Worktree: </span>
+                              <span className="text-xs">
+                                {task.path.split(/[\\/]/).slice(-2).join('/')}
+                              </span>
+                            </div>
+                          )}
+
+                          {linkedItems.length > 0 &&
+                            (() => {
+                              const isAdo = linkedItems.some((i) => i.provider === 'ado');
+                              const label = isAdo
+                                ? linkedItems.length === 1
+                                  ? 'Work item:'
+                                  : 'Work items:'
+                                : linkedItems.length === 1
+                                  ? 'Issue:'
+                                  : 'Issues:';
+                              return (
+                                <div className="flex items-start gap-1.5 text-muted-foreground">
+                                  <span className="shrink-0 text-muted-fade-70">{label}</span>
+                                  <LinkedItemLinks
+                                    items={linkedItems}
+                                    gitRemote={project.gitRemote ?? null}
+                                    max={3}
+                                  />
+                                </div>
+                              );
+                            })()}
+
+                          {(branchPrsByTask[task.id]?.length ?? 0) > 0 && (
+                            <div className="flex items-start gap-1.5 text-muted-foreground">
+                              <span className="shrink-0 text-muted-fade-70 mt-0.5">PR:</span>
+                              <PrBadge
+                                prs={prByTask[task.id] ?? []}
+                                allPrs={branchPrsByTask[task.id]}
+                                size="sm"
+                                taskId={task.id}
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Footer: Updated + tokens on the left; the action toolbar
+                        fades in on hover, right-aligned on the same row.
+                        opacity-0 still reserves layout, so nothing shifts. */}
+                        <div className="mt-3 pt-2.5 border-t border-border/50 flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0 text-xs text-muted-foreground">
+                            <span className="shrink-0">
+                              Updated {ago(task.updatedAt, Date.now())}
+                            </span>
+                            {task.totalTokens > 0 && (
+                              <TokenBadge
+                                totalTokens={task.totalTokens}
+                                totalCostUsd={task.totalCostUsd}
+                                size="sm"
+                              />
+                            )}
+                          </div>
+                          <div
+                            className={`transition-opacity shrink-0 ${
+                              menuOpenTaskId === task.id
+                                ? 'opacity-100'
+                                : 'opacity-0 group-hover:opacity-100'
+                            }`}
+                          >
+                            <TaskActions
+                              taskId={task.id}
+                              activityState={activity?.state}
+                              onOpenIde={() => void openInIde(task.path || project.path)}
+                              onClose={() => onCloseTask(task.id)}
+                              onSettings={() => onTaskSettings(task.id)}
+                              onArchive={() => onArchiveTask(task.id)}
+                              onDelete={() => onDeleteTask(task.id)}
+                              onMenuOpenChange={(open) => setMenuOpenTaskId(open ? task.id : null)}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Archived tasks */}
+              {archivedTasks.length > 0 && (
+                <div className="mt-6">
+                  <DisclosureButton
+                    open={showArchived}
+                    onOpenChange={setShowArchived}
+                    className="mb-3 flex-none items-center"
+                  >
+                    <span className="type-label">Archived ({archivedTasks.length})</span>
+                  </DisclosureButton>
+
+                  {showArchived && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                      {archivedTasks.map((task) => (
+                        <div
+                          key={task.id}
+                          className="flex flex-col p-4 rounded-xl border border-border/50 bg-[hsl(var(--surface-1))] text-left group"
+                        >
+                          <div className="flex items-center gap-2.5 mb-2">
+                            <span className="text-base text-muted-foreground truncate flex-1">
+                              {task.name}
+                            </span>
+                          </div>
+
+                          {project.isGitRepo && task.branch && (
+                            <div className="flex items-center gap-1.5 text-xs text-muted-fade-70 mb-1.5">
+                              <span className="shrink-0 text-muted-fade-50">Branch:</span>
+                              <span className="truncate">{task.branch}</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between mt-2 pt-2.5 border-t border-border/30">
+                            <span className="text-xs text-muted-fade-70">
+                              Archived {ago(task.archivedAt!, Date.now())}
+                            </span>
+                            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <IconButton
+                                onClick={() => onRestoreTask(task.id)}
+                                title="Restore task"
+                                size="sm"
+                              >
+                                <ArchiveRestore size={12} strokeWidth={1.8} />
+                              </IconButton>
+                              <IconButton
+                                onClick={() => onDeleteTask(task.id)}
+                                title="Delete task"
+                                variant="destructive"
+                                size="sm"
+                              >
+                                <Trash2 size={12} strokeWidth={1.8} />
+                              </IconButton>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </ViewPanel>
+      </div>
+    </div>
+  );
+}

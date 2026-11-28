@@ -1,5 +1,5 @@
 import { useCommentsStore } from '../../../stores/commentsStore';
-import { buildCommentPrompt, type BuildPromptArgs } from '../../../utils/agentPrompt';
+import { buildCommentPrompt, type BuildPromptArgs } from '@renderer/features/tasks/agentPrompt';
 import { typeIntoTask } from '@renderer/features/terminal/views';
 
 /** The open file, when there is one: its comments sort first and may carry

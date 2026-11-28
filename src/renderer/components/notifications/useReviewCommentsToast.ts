@@ -3,7 +3,7 @@ import { MessageSquare } from 'lucide-react';
 import { useGit } from '@renderer/features/git';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { usePrReviews } from '../../stores/prReviewStore';
-import { buildReviewPrompt } from '../../utils/agentPrompt';
+import { buildReviewPrompt } from '@renderer/features/tasks';
 import { newReviewComments, type SeenReview } from '../../utils/prReviewNotices';
 import { toast } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/views';

@@ -21,7 +21,7 @@ import {
 } from '@shared/types';
 import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
 import { clampMemoryWarningGb } from '@shared/systemHealth';
-import { AUTO_SLEEP_CHOICES, type AutoSleepAfter } from '@renderer/lib/autoSleep';
+import { AUTO_SLEEP_CHOICES, type AutoSleepAfter } from '@renderer/features/tasks/autoSleep';
 import { parseKeybindings, type KeyBindingMap } from '@renderer/keybindings';
 import { THEME_CHOICES, type ThemeChoice } from '@renderer/lib/theme';
 

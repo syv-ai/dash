@@ -1,0 +1,162 @@
+import { useMemo, type ReactNode } from 'react';
+import { FolderPlus } from 'lucide-react';
+import type { Project, Task } from '@shared/types';
+import { Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui';
+import type { AgentState } from '@renderer/ui';
+import { EmptyState } from '@renderer/ui';
+import { Button } from '@renderer/ui';
+import { quietAtRest } from '@renderer/ui';
+import { openInIde } from '@renderer/features/projects';
+import { useSettings } from '@renderer/state/settings';
+import {
+  LAUNCHED_AT,
+  taskGroups,
+  type TaskStateList as Rows,
+  type TaskStateRow,
+} from './taskStates';
+import { taskTreeRows, type TaskTreeRow } from './taskTree';
+import { TaskCard } from './TaskCard';
+
+export interface TaskRowActions {
+  onSelectTask: (projectId: string, taskId: string) => void;
+  onCloseTask: (id: string) => void;
+  onTaskSettings: (id: string) => void;
+  onArchiveTask: (id: string) => void;
+  onDeleteTask: (id: string) => void;
+}
+
+interface TaskStateListProps extends TaskRowActions {
+  rows: Rows;
+  projects: Project[];
+  activeTaskId: string | null;
+  onOpenFolder: () => void;
+}
+
+/**
+ * The left sidebar's default view: favourites first (any state), then every
+ * live task across projects by state (`taskGroups`), and the sleeping ones
+ * folded under "Sleeping tasks", open or closed as last left. Each row
+ * is a `TaskCard`, as in the Projects view, with a second line: its project
+ * (and why, for needs-you and failed).
+ */
+export function TaskStateList({
+  rows: list,
+  projects,
+  activeTaskId,
+  onOpenFolder,
+  ...actions
+}: TaskStateListProps) {
+  const sleepingOpen = useSettings((s) => s.sleepingTasksOpen);
+  const setSleepingOpen = useSettings((s) => s.setSleepingTasksOpen);
+  const rows = useMemo(
+    () => taskTreeRows(taskGroups(list, LAUNCHED_AT), sleepingOpen),
+    [list, sleepingOpen],
+  );
+
+  if (projects.length === 0) {
+    return (
+      <EmptyState
+        icon={<FolderPlus size={14} strokeWidth={1.8} />}
+        title="Add a project to start"
+        action={
+          <Button size="sm" variant="secondary" onClick={onOpenFolder}>
+            Add project
+          </Button>
+        }
+      />
+    );
+  }
+  if (list.active.length === 0 && list.idle.length === 0) {
+    return <EmptyState title="No tasks yet" />;
+  }
+
+  const projectPath = (task: Task) => projects.find((p) => p.id === task.projectId)?.path;
+
+  return (
+    <Tree
+      aria-label="Tasks"
+      rows={rows}
+      nodeOf={ownNode}
+      variant="sidebar"
+      className="min-h-0 flex-1"
+      isSelected={(r) => r.kind === 'task' && r.row.task.id === activeTaskId}
+      onToggle={() => setSleepingOpen(!sleepingOpen)}
+      estimateSize={estimate}
+      renderRow={(r, ctx) => {
+        if (r.kind === 'gap') return <div className="h-4" />;
+        if (r.kind === 'sleeping') {
+          return (
+            <TreeRow ctx={ctx} faint size="sm" onActivate={() => setSleepingOpen(!sleepingOpen)}>
+              {`Sleeping tasks (${r.count})`}
+            </TreeRow>
+          );
+        }
+        return (
+          <TaskStateRowItem
+            row={r.row}
+            ctx={ctx}
+            projectPath={projectPath(r.row.task)}
+            {...actions}
+          />
+        );
+      }}
+    />
+  );
+}
+
+/** A row's height before it is measured: a task is two lines. */
+function estimate(r: TaskTreeRow): number {
+  if (r.kind === 'gap') return 16;
+  if (r.kind === 'sleeping') return 32;
+  return 54;
+}
+
+function TaskStateRowItem({
+  row,
+  ctx,
+  projectPath,
+  onSelectTask,
+  onCloseTask,
+  onTaskSettings,
+  onArchiveTask,
+  onDeleteTask,
+}: TaskRowActions & {
+  row: TaskStateRow;
+  ctx: TreeRowContext;
+  projectPath?: string;
+}) {
+  const { task, state, reason, projectName } = row;
+  return (
+    <TaskCard
+      task={task}
+      ctx={ctx}
+      state={state}
+      // Flush at every depth: a sleeping task lines up with the live ones
+      // (the tree still nests it under "Sleeping tasks" for keys and AT).
+      indentStep={0}
+      spacedEnd
+      description={
+        (projectName || reason) && (
+          <>
+            {projectName && <span className={quietAtRest}>{projectName}</span>}
+            {projectName && reason && ' · '}
+            {reason && <ReasonText state={state}>{reason}</ReasonText>}
+          </>
+        )
+      }
+      onSelect={() => onSelectTask(task.projectId, task.id)}
+      onOpenIde={() => void openInIde(task.path || projectPath || '')}
+      onClose={() => onCloseTask(task.id)}
+      onSettings={() => onTaskSettings(task.id)}
+      onArchive={() => onArchiveTask(task.id)}
+      onDelete={() => onDeleteTask(task.id)}
+    />
+  );
+}
+
+/** A reason line in its state's colour (needs purple, failed red). */
+function ReasonText({ state, children }: { state: AgentState; children: ReactNode }) {
+  return (
+    <span className={state === 'fail' ? 'text-state-fail' : 'text-state-needs'}>{children}</span>
+  );
+}

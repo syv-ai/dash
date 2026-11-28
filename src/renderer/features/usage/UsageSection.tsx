@@ -26,7 +26,7 @@ import { Tooltip, type RichTooltip } from '@renderer/ui';
 import { useFittedDensity } from '@renderer/ui';
 import { cn } from '@renderer/lib/cn';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
-import { useLimitsPending } from '@renderer/components/rightInspector/useLimitsPending';
+import { useLimitsPending } from '@renderer/features/inspector/useLimitsPending';
 
 interface UsageSectionProps {
   /** The task session's context window use; absent until its first reply. */

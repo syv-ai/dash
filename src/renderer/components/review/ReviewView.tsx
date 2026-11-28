@@ -8,7 +8,7 @@ import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { useTaskReview } from '../diffEditor/prReview/useTaskReview';
 import type { OpenOptions } from '@renderer/features/editor';
-import type { CodeSegment } from '../rightInspector/sidebarState';
+import type { CodeSegment } from '@renderer/features/inspector/sidebarState';
 import { Button } from '@renderer/ui';
 import { EmptyState } from '@renderer/ui';
 import { Notice } from '@renderer/ui';
