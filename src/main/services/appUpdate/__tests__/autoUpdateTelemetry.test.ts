@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { installedUpdate, UpdateTelemetry, updateErrorCode } from '../autoUpdateTelemetry';
+import { UpdateTelemetry, updateErrorCode } from '../autoUpdateTelemetry';
 
 describe('UpdateTelemetry', () => {
   it('reports an available and a downloaded update once per version, with both versions', () => {
@@ -49,19 +49,5 @@ describe('updateErrorCode', () => {
     expect(updateErrorCode({ code: '/Users/me/Library/x' })).toBe('unknown');
     expect(updateErrorCode({ code: 42 })).toBe('unknown');
     expect(updateErrorCode('boom')).toBe('unknown');
-  });
-});
-
-describe('installedUpdate', () => {
-  it('reports a launch on another version than the last one', () => {
-    expect(installedUpdate('0.25.0', '0.26.0')).toEqual({
-      event: 'app_update_installed',
-      properties: { from_version: '0.25.0', to_version: '0.26.0' },
-    });
-  });
-
-  it('says nothing on a first launch or the same version', () => {
-    expect(installedUpdate(undefined, '0.26.0')).toBeNull();
-    expect(installedUpdate('0.26.0', '0.26.0')).toBeNull();
   });
 });

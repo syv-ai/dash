@@ -1,5 +1,5 @@
 import type { AutoUpdateState } from '@shared/types';
-import type { TelemetryEvent } from '@main/services/session/activityTelemetry';
+import type { TelemetryEvent } from '@main/services/telemetry';
 
 /** electron-updater's codes (`ERR_UPDATER_…`) and Node's (`ENOTFOUND`); a path or message never passes. */
 const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_.:-]{0,47}$/;
@@ -59,15 +59,3 @@ export class UpdateTelemetry {
 
 const versionProp = (v: string | null): TelemetryEvent['properties'] =>
   v ? { to_version: v } : {};
-
-/** A launch on another version than the last one (the update took). */
-export function installedUpdate(
-  lastVersion: string | undefined,
-  currentVersion: string,
-): TelemetryEvent | null {
-  if (!lastVersion || lastVersion === currentVersion) return null;
-  return {
-    event: 'app_update_installed',
-    properties: { from_version: lastVersion, to_version: currentVersion },
-  };
-}

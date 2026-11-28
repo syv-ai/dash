@@ -1,13 +1,7 @@
 import type { EventEmitter } from 'events';
 import type { ActivityInfo } from '@shared/types';
 import type { WaitKind } from '@main/services/claude';
-import { countBucket, durationBucket } from '@main/services/telemetry';
-
-/** One analytics event, shape only (docs/telemetry.md). */
-export interface TelemetryEvent {
-  event: string;
-  properties: Record<string, string | number | boolean>;
-}
+import { countBucket, durationBucket, type TelemetryEvent } from '@main/services/telemetry';
 
 interface TaskTrack {
   state: ActivityInfo['state'];
