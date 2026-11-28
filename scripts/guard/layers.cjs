@@ -444,11 +444,14 @@ function toDepcruiseRules() {
     },
     // D15: an index.ts is Node-safe, so a store test or a boot module that
     // imports it loads no view. ui's one barrel is the exception.
+    // `export type … from './X.tsx'` is flagged too, though it is erased: a
+    // `reachable` rule takes paths only (no `dependencyTypesNot`), so it
+    // cannot tell a type-only edge. Move the type to a .ts file beside it.
     {
       name: 'no-tsx-in-index',
       severity: 'error',
       comment:
-        "An index.ts reaches no component of a feature, directly or through what it imports: put components in the module's views.ts.",
+        "An index.ts reaches no component of a feature, directly or through what it imports, `export type` included (the rule cannot tell a type-only edge): put components in the module's views.ts, a type a view shares in a .ts file.",
       from: { path: INDEX_TS, pathNot: '^src/renderer/ui/' },
       to: { path: FEATURE_VIEW, reachable: true },
     },
@@ -470,8 +473,10 @@ function toDepcruiseRules() {
     {
       name: 'views-are-components',
       severity: 'error',
+      // `export type … from './x.ts'` is flagged on purpose: a type is no
+      // component either, and belongs on index.ts.
       comment:
-        'A views.ts re-exports components (.tsx) only: logic goes on index.ts, browser-only code that is no component on browser.ts.',
+        'A views.ts re-exports components (.tsx) only, types included: logic and types go on index.ts, browser-only code that is no component on browser.ts.',
       from: { path: '^src/renderer/features/[^/]+/views\\.ts$' },
       to: { path: CODE, pathNot: '\\.tsx$' },
     },
