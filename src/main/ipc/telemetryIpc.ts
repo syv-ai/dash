@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs } from './validate';
 import { TelemetryService } from '@main/services/telemetry';
@@ -19,7 +19,7 @@ const RENDERER_ALLOWED_EVENTS = new Set([
 ]);
 
 export function registerTelemetryIpc(): void {
-  ipcMain.handle(
+  handle(
     'telemetry:capture',
     (_event, args: { event: string; properties?: Record<string, unknown> }) => {
       parseArgs(
@@ -37,7 +37,7 @@ export function registerTelemetryIpc(): void {
 
   // A renderer error (src/renderer/lib/telemetry.ts): rebuilt as an Error so
   // posthog-node parses its stack; scrubbed and throttled in TelemetryService.
-  ipcMain.handle('telemetry:exception', (_event, report: unknown) => {
+  handle('telemetry:exception', (_event, report: unknown) => {
     const r = rendererErrorSchema.safeParse(report);
     if (!r.success) return;
     const err = new Error(r.data.message);
@@ -46,11 +46,11 @@ export function registerTelemetryIpc(): void {
     TelemetryService.captureException(err, { source: `renderer:${r.data.source}` });
   });
 
-  ipcMain.handle('telemetry:getStatus', () => {
+  handle('telemetry:getStatus', () => {
     return { success: true, data: TelemetryService.getStatus() };
   });
 
-  ipcMain.handle('telemetry:setEnabled', (_event, enabled: boolean) => {
+  handle('telemetry:setEnabled', (_event, enabled: boolean) => {
     parseArgs('telemetry:setEnabled', z.boolean(), enabled);
     TelemetryService.setEnabled(enabled);
     return { success: true, data: null };

@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
@@ -31,7 +31,7 @@ const launchOptionsInputSchema = z.looseObject({
 
 /** Task lifecycle from the task dialog and sidebar; TaskService does the work. */
 export function registerTaskIpc(): void {
-  ipcMain.handle('task:create', async (_event, input: CreateTaskInput) => {
+  handle('task:create', async (_event, input: CreateTaskInput) => {
     try {
       parseArgs('task:create', createTaskInputSchema, input);
       // The pane that mounts next starts the session (and runs the trust
@@ -43,7 +43,7 @@ export function registerTaskIpc(): void {
     }
   });
 
-  ipcMain.handle('task:delete', async (_event, id: string, options?: DeleteTaskOptions) => {
+  handle('task:delete', async (_event, id: string, options?: DeleteTaskOptions) => {
     try {
       parseArgs('task:delete', z.string(), id);
       parseArgs('task:delete', deleteTaskOptionsSchema.optional(), options);
@@ -54,7 +54,7 @@ export function registerTaskIpc(): void {
     }
   });
 
-  ipcMain.handle('task:archive', async (_event, id: string) => {
+  handle('task:archive', async (_event, id: string) => {
     try {
       parseArgs('task:archive', z.string(), id);
       await TaskService.archive(id);
@@ -64,7 +64,7 @@ export function registerTaskIpc(): void {
     }
   });
 
-  ipcMain.handle('task:restore', async (_event, id: string) => {
+  handle('task:restore', async (_event, id: string) => {
     try {
       parseArgs('task:restore', z.string(), id);
       await TaskService.restore(id);
@@ -76,7 +76,7 @@ export function registerTaskIpc(): void {
 
   // Only the flag: the renderer restarts a running session afterwards, and the
   // session start writes or drops its dashctl access (taskAccess.ts).
-  ipcMain.handle('task:setDashAccess', (_event, input: SetTaskDashAccessInput) => {
+  handle('task:setDashAccess', (_event, input: SetTaskDashAccessInput) => {
     try {
       parseArgs(
         'task:setDashAccess',
@@ -95,7 +95,7 @@ export function registerTaskIpc(): void {
 
   // Only the options: the renderer restarts a running session afterwards
   // (changeSessionSetting), and the next dispatch passes them.
-  ipcMain.handle('task:setLaunchOptions', (_event, input: SetTaskLaunchOptionsInput) => {
+  handle('task:setLaunchOptions', (_event, input: SetTaskLaunchOptionsInput) => {
     try {
       parseArgs('task:setLaunchOptions', launchOptionsInputSchema, input);
       const task = DatabaseService.getTask(input.taskId);
@@ -112,7 +112,7 @@ export function registerTaskIpc(): void {
 
   // Keyed by folder, so a task not made yet (the New task dialog) asks for its
   // project's. Read per ask: a settings file can change while Dash runs.
-  ipcMain.handle('claude:bypassAvailability', async (_event, cwd: string) => {
+  handle('claude:bypassAvailability', async (_event, cwd: string) => {
     try {
       parseArgs('claude:bypassAvailability', z.string().min(1), cwd);
       return { success: true, data: await readBypassAvailability(cwd) };
@@ -121,7 +121,7 @@ export function registerTaskIpc(): void {
     }
   });
 
-  ipcMain.handle('task:setFavorite', (_event, input: SetTaskFavoriteInput) => {
+  handle('task:setFavorite', (_event, input: SetTaskFavoriteInput) => {
     try {
       parseArgs(
         'task:setFavorite',
@@ -139,7 +139,7 @@ export function registerTaskIpc(): void {
   });
 
   // Only the flag: it takes effect at the next archive or delete over dashctl.
-  ipcMain.handle('task:setProtected', (_event, input: SetTaskProtectedInput) => {
+  handle('task:setProtected', (_event, input: SetTaskProtectedInput) => {
     try {
       parseArgs(
         'task:setProtected',
@@ -157,7 +157,7 @@ export function registerTaskIpc(): void {
   });
 
   // When the task's conversation last changed: its transcript's mtime.
-  ipcMain.handle('task:lastActive', (_event, id: string) => {
+  handle('task:lastActive', (_event, id: string) => {
     try {
       parseArgs('task:lastActive', z.string(), id);
       const task = DatabaseService.getTask(id);
@@ -169,7 +169,7 @@ export function registerTaskIpc(): void {
   });
 
   // Read at the moment of copying: the socket changes whenever the session restarts.
-  ipcMain.handle('task:messageAddresses', (_event, id: string) => {
+  handle('task:messageAddresses', (_event, id: string) => {
     try {
       parseArgs('task:messageAddresses', z.string(), id);
       const task = DatabaseService.getTask(id);

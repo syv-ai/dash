@@ -1,14 +1,6 @@
+import { handle, on } from './handle';
 import type { ControlInfo, ClaudeCliInfo } from '@shared/types';
-import {
-  ipcMain,
-  dialog,
-  app,
-  shell,
-  BrowserWindow,
-  Notification,
-  clipboard,
-  nativeTheme,
-} from 'electron';
+import { dialog, app, shell, BrowserWindow, Notification, clipboard, nativeTheme } from 'electron';
 import { z } from 'zod';
 import { parseArgs, parseArgsSafe, errorResponse, ipcError } from './validate';
 import { taskEffortSchema } from '@shared/schemas/task';
@@ -212,14 +204,14 @@ const NO_CONTROL: AppControlPort = {
 };
 
 export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
-  ipcMain.handle('app:getVersion', async () => {
+  handle('app:getVersion', async () => {
     if (!app.isPackaged) {
       return getDevVersion();
     }
     return app.getVersion();
   });
 
-  ipcMain.handle('app:openExternal', async (_event, url: string) => {
+  handle('app:openExternal', async (_event, url: string) => {
     parseArgs('app:openExternal', z.string(), url);
     await shell.openExternal(url);
   });
@@ -227,13 +219,13 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
   // Electron's clipboard module bypasses the web clipboard API, which is
   // unreliable on Linux (Wayland permission prompts, silent failures when
   // the page loses focus between keydown and the async write).
-  ipcMain.on('app:clipboardWriteText', (_event, text: string) => {
+  on('app:clipboardWriteText', (_event, text: string) => {
     const v = parseArgsSafe('app:clipboardWriteText', z.string(), text);
     if (v === undefined) return;
     clipboard.writeText(text);
   });
   // Reveal a file or folder in the OS file manager (Finder on macOS).
-  ipcMain.on('app:showItemInFolder', (_event, path: string) => {
+  on('app:showItemInFolder', (_event, path: string) => {
     const v = parseArgsSafe(
       'app:showItemInFolder',
       z.string().refine((p) => isAbsolute(p)),
@@ -242,14 +234,14 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     if (v === undefined) return;
     shell.showItemInFolder(v);
   });
-  ipcMain.handle('app:clipboardReadText', () => {
+  handle('app:clipboardReadText', () => {
     return clipboard.readText();
   });
-  ipcMain.handle('app:clipboardHasImage', () => {
+  handle('app:clipboardHasImage', () => {
     return clipboard.availableFormats().some((f) => f.startsWith('image/'));
   });
 
-  ipcMain.handle('app:showOpenDialog', async () => {
+  handle('app:showOpenDialog', async () => {
     try {
       const win = BrowserWindow.getFocusedWindow();
       const result = win
@@ -266,7 +258,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  ipcMain.handle('app:pickExecutable', async () => {
+  handle('app:pickExecutable', async () => {
     try {
       const win = BrowserWindow.getFocusedWindow();
       // On macOS, treat .app bundles as directories so the user can drill into
@@ -287,7 +279,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  ipcMain.handle('app:detectGit', async (_event, folderPath: string) => {
+  handle('app:detectGit', async (_event, folderPath: string) => {
     try {
       parseArgs('app:detectGit', z.string(), folderPath);
       return { success: true, data: await GitService.detectRepo(folderPath) };
@@ -296,7 +288,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  ipcMain.handle('git:init', async (_event, folderPath: string) => {
+  handle('git:init', async (_event, folderPath: string) => {
     try {
       parseArgs('git:init', z.string(), folderPath);
       await execFileAsync('git', ['init'], { cwd: folderPath, timeout: 10000 });
@@ -306,7 +298,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  ipcMain.on('app:setDesktopNotification', (_event, opts: { enabled: boolean }) => {
+  on('app:setDesktopNotification', (_event, opts: { enabled: boolean }) => {
     const v = parseArgsSafe(
       'app:setDesktopNotification',
       z.looseObject({ enabled: z.boolean() }),
@@ -340,7 +332,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
   });
 
   // Read effective commit attribution from Claude Code settings hierarchy
-  ipcMain.handle(
+  handle(
     'app:getClaudeAttribution',
     (_event, projectPath?: string): { success: boolean; data?: string | null; error?: string } => {
       try {
@@ -374,7 +366,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     },
   );
 
-  ipcMain.on('app:setCommitAttribution', (_event, value: string | undefined) => {
+  on('app:setCommitAttribution', (_event, value: string | undefined) => {
     if (
       value !== undefined &&
       parseArgsSafe('app:setCommitAttribution', z.string(), value) === undefined
@@ -391,7 +383,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  ipcMain.on('app:setClaudeEnvVars', (_event, vars: Record<string, string>) => {
+  on('app:setClaudeEnvVars', (_event, vars: Record<string, string>) => {
     const v = parseArgsSafe('app:setClaudeEnvVars', z.record(z.string(), z.string()), vars);
     if (v === undefined) return;
     void (async () => {
@@ -404,7 +396,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  ipcMain.on('app:setSyncShellEnv', (_event, enabled: boolean) => {
+  on('app:setSyncShellEnv', (_event, enabled: boolean) => {
     const v = parseArgsSafe('app:setSyncShellEnv', z.boolean(), enabled);
     if (v === undefined) return;
     void (async () => {
@@ -417,7 +409,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  ipcMain.on('app:setStopSessionsOnQuit', (_event, enabled: boolean) => {
+  on('app:setStopSessionsOnQuit', (_event, enabled: boolean) => {
     const v = parseArgsSafe('app:setStopSessionsOnQuit', z.boolean(), enabled);
     if (v === undefined) return;
     void (async () => {
@@ -430,7 +422,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  ipcMain.on('app:setIsDark', (_event, isDark: boolean) => {
+  on('app:setIsDark', (_event, isDark: boolean) => {
     const v = parseArgsSafe('app:setIsDark', z.boolean(), isDark);
     if (v === undefined) return;
     void (async () => {
@@ -443,12 +435,12 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  ipcMain.on('app:setThemeSource', (_event, source: unknown) => {
+  on('app:setThemeSource', (_event, source: unknown) => {
     const v = parseArgsSafe('app:setThemeSource', z.enum(['system', 'light', 'dark']), source);
     if (v !== undefined) nativeTheme.themeSource = v;
   });
 
-  ipcMain.on('app:setOrchestratorAccess', (_event, enabled: boolean) => {
+  on('app:setOrchestratorAccess', (_event, enabled: boolean) => {
     const v = parseArgsSafe('app:setOrchestratorAccess', z.boolean(), enabled);
     if (v === undefined) return;
     void (async () => {
@@ -460,7 +452,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  ipcMain.handle('app:getControlInfo', async () => {
+  handle('app:getControlInfo', async () => {
     try {
       return { success: true, data: await control.controlInfo() };
     } catch (error) {
@@ -469,7 +461,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
   });
 
   // Settings → Claude's Effort, Ultracode included, as the default (defaultEffortFrom).
-  ipcMain.on('app:setDefaultEffort', (_event, effort: TaskEffort | null) => {
+  on('app:setDefaultEffort', (_event, effort: TaskEffort | null) => {
     const v = parseArgsSafe('app:setDefaultEffort', taskEffortSchema.nullable(), effort);
     if (v === undefined) return;
     void (async () => {
@@ -482,7 +474,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  ipcMain.handle('app:detectClaude', async (_event, args?: { refresh?: boolean }) => {
+  handle('app:detectClaude', async (_event, args?: { refresh?: boolean }) => {
     try {
       // Await the startup probe so an early call can't observe the pre-probe
       // "not installed" placeholder; `refresh` re-runs it after an install/update.
@@ -503,7 +495,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'app:openInIDE',
     async (
       _event,
@@ -584,7 +576,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     },
   );
 
-  ipcMain.handle('app:detectAvailableIDEs', async () => {
+  handle('app:detectAvailableIDEs', async () => {
     try {
       const detected = await detectIdes();
       return {
@@ -596,7 +588,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'app:openInEditor',
     async (_event, args: { cwd: string; filePath: string; line?: number; col?: number }) => {
       try {

@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle, on } from './handle';
 import { z } from 'zod';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
@@ -45,7 +45,7 @@ function uniqueName(parentDir: string, base: string): string {
 export function registerProjectSourceIpc(): void {
   // What a path typed into the New Project dialog is: a repo, a folder, a folder
   // to create, or part of a project already.
-  ipcMain.handle('project:inspectPath', (_event, input: string) => {
+  handle('project:inspectPath', (_event, input: string) => {
     try {
       parseArgs('project:inspectPath', z.string().min(1).max(4096), input);
       return { success: true, data: inspectPath(input, DatabaseService.getProjects()) };
@@ -55,7 +55,7 @@ export function registerProjectSourceIpc(): void {
   });
 
   // Non-interactive git clone into a chosen parent dir.
-  ipcMain.handle('project:clone', async (_event, args: { url: string; parentDir: string }) => {
+  handle('project:clone', async (_event, args: { url: string; parentDir: string }) => {
     try {
       parseArgs('project:clone', z.looseObject({ url: z.string(), parentDir: z.string() }), args);
       const parentDir = expandUserPath(args.parentDir);
@@ -75,7 +75,7 @@ export function registerProjectSourceIpc(): void {
   });
 
   // Create an empty project directory, optionally `git init`.
-  ipcMain.handle(
+  handle(
     'project:createEmpty',
     async (_event, args: { parentDir: string; name: string; initGit: boolean }) => {
       try {
@@ -101,7 +101,7 @@ export function registerProjectSourceIpc(): void {
 
   // List a directory's entries — used by the renderer's folder-picker fallback
   // when scaffold result detection is ambiguous.
-  ipcMain.handle('project:listDir', (_event, dir: string) => {
+  handle('project:listDir', (_event, dir: string) => {
     try {
       parseArgs('project:listDir', z.string(), dir);
       const entries = existsSync(dir) ? readdirSync(dir) : [];
@@ -112,7 +112,7 @@ export function registerProjectSourceIpc(): void {
   });
 
   // Interactive scaffold (cookiecutter/copier) over the scaffold pty channel.
-  ipcMain.on(
+  on(
     'scaffold:start',
     (
       _event,
@@ -149,7 +149,7 @@ export function registerProjectSourceIpc(): void {
     },
   );
 
-  ipcMain.on('scaffold:input', (_event, args: { sessionId: string; data: string }) => {
+  on('scaffold:input', (_event, args: { sessionId: string; data: string }) => {
     const v = parseArgsSafe(
       'scaffold:input',
       z.looseObject({ sessionId: z.string(), data: z.string() }),
@@ -158,19 +158,16 @@ export function registerProjectSourceIpc(): void {
     if (v === undefined) return;
     writeScaffold(args.sessionId, args.data);
   });
-  ipcMain.on(
-    'scaffold:resize',
-    (_event, args: { sessionId: string; cols: number; rows: number }) => {
-      const v = parseArgsSafe(
-        'scaffold:resize',
-        z.looseObject({ sessionId: z.string(), cols: z.number(), rows: z.number() }),
-        args,
-      );
-      if (v === undefined) return;
-      resizeScaffold(args.sessionId, args.cols, args.rows);
-    },
-  );
-  ipcMain.on('scaffold:kill', (_event, args: { sessionId: string }) => {
+  on('scaffold:resize', (_event, args: { sessionId: string; cols: number; rows: number }) => {
+    const v = parseArgsSafe(
+      'scaffold:resize',
+      z.looseObject({ sessionId: z.string(), cols: z.number(), rows: z.number() }),
+      args,
+    );
+    if (v === undefined) return;
+    resizeScaffold(args.sessionId, args.cols, args.rows);
+  });
+  on('scaffold:kill', (_event, args: { sessionId: string }) => {
     const v = parseArgsSafe('scaffold:kill', z.looseObject({ sessionId: z.string() }), args);
     if (v === undefined) return;
     killScaffold(args.sessionId);

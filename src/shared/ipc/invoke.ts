@@ -1,4 +1,14 @@
+import type { AppInvoke } from './invoke/app';
+import type { AutoUpdateInvoke } from './invoke/autoUpdate';
+import type { ClaudeUpdateInvoke } from './invoke/claudeUpdate';
+import type { DbInvoke } from './invoke/db';
+import type { ProjectSourceInvoke } from './invoke/projectSource';
+import type { SystemHealthInvoke } from './invoke/systemHealth';
+import type { TaskInvoke } from './invoke/task';
+import type { TelemetryInvoke } from './invoke/telemetry';
 import type { TokenStatsInvoke } from './invoke/tokenStats';
+import type { WorkspaceConfigInvoke } from './invoke/workspaceConfig';
+import type { WorktreeInvoke } from './invoke/worktree';
 
 /**
  * Every channel the renderer invokes and awaits, one interface per handler
@@ -6,7 +16,19 @@ import type { TokenStatsInvoke } from './invoke/tokenStats';
  * (`main/ipc/handle.ts`), the preload exposes each as its `method`, and
  * `InvokeBridge` (`./bridge`) derives `window.electronAPI` from it.
  */
-export type InvokeMap = TokenStatsInvoke;
+export interface InvokeMap
+  extends
+    AppInvoke,
+    AutoUpdateInvoke,
+    ClaudeUpdateInvoke,
+    DbInvoke,
+    ProjectSourceInvoke,
+    SystemHealthInvoke,
+    TaskInvoke,
+    TelemetryInvoke,
+    TokenStatsInvoke,
+    WorkspaceConfigInvoke,
+    WorktreeInvoke {}
 
 export type InvokeChannel = keyof InvokeMap;
 

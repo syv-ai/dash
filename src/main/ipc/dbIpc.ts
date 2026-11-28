@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { deleteTaskOptionsSchema, projectInputSchema, taskInputSchema } from './schemas';
@@ -11,7 +11,7 @@ import type { DeleteTaskOptions } from '@shared/types';
 export function registerDbIpc(): void {
   // ── Projects ─────────────────────────────────────────────
 
-  ipcMain.handle('db:getProjects', () => {
+  handle('db:getProjects', () => {
     try {
       const data = DatabaseService.getProjects();
       return { success: true, data };
@@ -20,7 +20,7 @@ export function registerDbIpc(): void {
     }
   });
 
-  ipcMain.handle('db:saveProject', (_event, project) => {
+  handle('db:saveProject', (_event, project) => {
     try {
       parseArgs('db:saveProject', projectInputSchema, project);
       const isNew = !project.id;
@@ -32,7 +32,7 @@ export function registerDbIpc(): void {
     }
   });
 
-  ipcMain.handle('db:deleteProject', async (_event, id: string, options: DeleteTaskOptions) => {
+  handle('db:deleteProject', async (_event, id: string, options: DeleteTaskOptions) => {
     try {
       parseArgs('db:deleteProject', z.string(), id);
       parseArgs('db:deleteProject', deleteTaskOptionsSchema, options);
@@ -43,7 +43,7 @@ export function registerDbIpc(): void {
     }
   });
 
-  ipcMain.handle('db:archiveProject', async (_event, id: string) => {
+  handle('db:archiveProject', async (_event, id: string) => {
     try {
       parseArgs('db:archiveProject', z.string(), id);
       // Every live session in the project sleeps (`claude stop`), as with an
@@ -65,7 +65,7 @@ export function registerDbIpc(): void {
     }
   });
 
-  ipcMain.handle('db:restoreProject', (_event, id: string) => {
+  handle('db:restoreProject', (_event, id: string) => {
     try {
       parseArgs('db:restoreProject', z.string(), id);
       DatabaseService.setProjectArchived(id, false);
@@ -78,7 +78,7 @@ export function registerDbIpc(): void {
 
   // ── Tasks ────────────────────────────────────────────────
 
-  ipcMain.handle('db:getTasks', (_event, projectId: string) => {
+  handle('db:getTasks', (_event, projectId: string) => {
     try {
       parseArgs('db:getTasks', z.string(), projectId);
       const data = DatabaseService.getTasks(projectId);
@@ -88,7 +88,7 @@ export function registerDbIpc(): void {
     }
   });
 
-  ipcMain.handle('db:saveTask', (_event, task) => {
+  handle('db:saveTask', (_event, task) => {
     try {
       parseArgs('db:saveTask', taskInputSchema, task);
       // Updates only: a new task goes through task:create (TaskService), which
@@ -101,26 +101,23 @@ export function registerDbIpc(): void {
     }
   });
 
-  ipcMain.handle(
-    'db:reorderTasks',
-    (_event, args: { projectId: string; orderedTaskIds: string[] }) => {
-      try {
-        parseArgs(
-          'db:reorderTasks',
-          z.looseObject({ projectId: z.string(), orderedTaskIds: z.array(z.string()) }),
-          args,
-        );
-        DatabaseService.reorderTasks(args.projectId, args.orderedTaskIds);
-        return { success: true };
-      } catch (error) {
-        return errorResponse(error);
-      }
-    },
-  );
+  handle('db:reorderTasks', (_event, args: { projectId: string; orderedTaskIds: string[] }) => {
+    try {
+      parseArgs(
+        'db:reorderTasks',
+        z.looseObject({ projectId: z.string(), orderedTaskIds: z.array(z.string()) }),
+        args,
+      );
+      DatabaseService.reorderTasks(args.projectId, args.orderedTaskIds);
+      return { success: true };
+    } catch (error) {
+      return errorResponse(error);
+    }
+  });
 
   // ── Conversations ────────────────────────────────────────
 
-  ipcMain.handle('db:getConversations', (_event, taskId: string) => {
+  handle('db:getConversations', (_event, taskId: string) => {
     try {
       parseArgs('db:getConversations', z.string(), taskId);
       const data = DatabaseService.getConversations(taskId);
@@ -130,7 +127,7 @@ export function registerDbIpc(): void {
     }
   });
 
-  ipcMain.handle('db:getOrCreateDefaultConversation', (_event, taskId: string) => {
+  handle('db:getOrCreateDefaultConversation', (_event, taskId: string) => {
     try {
       parseArgs('db:getOrCreateDefaultConversation', z.string(), taskId);
       const data = DatabaseService.getOrCreateDefaultConversation(taskId);

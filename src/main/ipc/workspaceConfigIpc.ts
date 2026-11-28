@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { permissionModeSchema } from '@shared/schemas/task';
@@ -35,25 +35,22 @@ const localTaskDefaultsSchema = z.object({
 export function registerWorkspaceConfigIpc(): void {
   // `shared: true` reads config.json without the config.local.json overlay
   // (for editors that save back to config.json).
-  ipcMain.handle(
-    'workspaceConfig:read',
-    (_event, projectPath: string, opts?: { shared?: boolean }) => {
-      try {
-        parseArgs('workspaceConfig:read', z.string(), projectPath);
-        parseArgs(
-          'workspaceConfig:read',
-          z.object({ shared: z.boolean().optional() }).optional(),
-          opts,
-        );
-        const load = opts?.shared ? loadSharedWorkspaceConfig : loadWorkspaceConfig;
-        return { success: true, data: load(projectPath) };
-      } catch (error) {
-        return errorResponse(error);
-      }
-    },
-  );
+  handle('workspaceConfig:read', (_event, projectPath: string, opts?: { shared?: boolean }) => {
+    try {
+      parseArgs('workspaceConfig:read', z.string(), projectPath);
+      parseArgs(
+        'workspaceConfig:read',
+        z.object({ shared: z.boolean().optional() }).optional(),
+        opts,
+      );
+      const load = opts?.shared ? loadSharedWorkspaceConfig : loadWorkspaceConfig;
+      return { success: true, data: load(projectPath) };
+    } catch (error) {
+      return errorResponse(error);
+    }
+  });
 
-  ipcMain.handle(
+  handle(
     'workspaceConfig:write',
     (_event, args: { projectPath: string; config: WorkspaceConfig }) => {
       try {
@@ -71,7 +68,7 @@ export function registerWorkspaceConfigIpc(): void {
   );
 
   // The personal, local-only task defaults (`config.local.json`), alone.
-  ipcMain.handle('workspaceConfig:readLocal', (_event, projectPath: string) => {
+  handle('workspaceConfig:readLocal', (_event, projectPath: string) => {
     try {
       parseArgs('workspaceConfig:readLocal', z.string(), projectPath);
       return { success: true, data: loadLocalTaskDefaults(projectPath) };
@@ -80,7 +77,7 @@ export function registerWorkspaceConfigIpc(): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'workspaceConfig:writeLocal',
     async (_event, args: { projectPath: string; defaults: LocalTaskDefaults }) => {
       try {
