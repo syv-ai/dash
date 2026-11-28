@@ -10,3 +10,5 @@ export { useShowOnScreen } from './showFile';
 export { activePath } from './tabs/editorLayout';
 export type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 export type { CommitSummary, EditorView } from './types';
+export type { RailMarkKind, RailMarkSource } from './editor/railMarks';
+export type { Compose, EditorLayers, GroupSurface, PaneLayers, PaneSurface } from './paneLayers';

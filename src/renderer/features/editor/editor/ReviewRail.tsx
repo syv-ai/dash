@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
-import type { DiffComment, PrReviewThread } from '@shared/types';
 import { Bot, CircleCheck, MessageSquare, type LucideIcon } from 'lucide-react';
 import { ScrollRail, type RailTick } from '@renderer/ui';
 import type { RichTooltip } from '@renderer/ui';
@@ -11,6 +10,7 @@ import {
   type RailLineChange,
   type RailMark,
   type RailMarkKind,
+  type RailMarkSource,
 } from './railMarks';
 
 const TICK: Record<RailMarkKind, RailTick> = {
@@ -63,17 +63,15 @@ export function ReviewRail({
   diffEditor,
   modifiedEditor,
   monaco,
-  threads,
-  comments,
+  marks: sources,
 }: {
   /** The diff whose changes the rail draws; side by side and inline alike. */
   diffEditor: monacoEditor.IStandaloneDiffEditor | null;
   modifiedEditor: monacoEditor.ICodeEditor | null;
   monaco: typeof import('monaco-editor') | null;
-  /** The file's threads drawn on its lines. */
-  threads: readonly PrReviewThread[];
-  /** The file's line drafts and notes, at their live lines. */
-  comments: readonly Pick<DiffComment, 'id' | 'kind' | 'startLine' | 'endLine' | 'text'>[];
+  /** What to mark: the file's threads on its lines, its line drafts and
+   *  notes at their live lines. */
+  marks: readonly RailMarkSource[];
 }) {
   const [layout, setLayout] = useState<Layout | null>(null);
 
@@ -132,7 +130,7 @@ export function ReviewRail({
   const marks = useMemo(() => {
     if (!modifiedEditor || !monaco || !layout) return [];
     const lineHeight = modifiedEditor.getOption(monaco.editor.EditorOption.lineHeight);
-    return railMarks(threads, comments, {
+    return railMarks(sources, {
       topFor: (line) => modifiedEditor.getTopForLineNumber(line),
       lineHeight,
       contentHeight: layout.contentHeight,
@@ -150,7 +148,7 @@ export function ReviewRail({
         modifiedEditor.focus();
       },
     }));
-  }, [modifiedEditor, monaco, layout, threads, comments]);
+  }, [modifiedEditor, monaco, layout, sources]);
 
   if (!layout) return null;
   return (

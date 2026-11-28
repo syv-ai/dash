@@ -43,7 +43,7 @@ import { addCloseGuard } from './closeGuard';
 import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
 import type { EditorView } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
-import { useReviewNavigation } from '@renderer/features/review/diff/useReviewNavigation';
+import { NO_LAYERS, type EditorLayers } from './paneLayers';
 import { installLsp } from './lsp';
 import { confirm } from '@renderer/platform';
 
@@ -54,6 +54,11 @@ interface Props {
   /** The host's editor-wide actions (closing the editor), at the editor's
    *  top-right corner. */
   actions?: ReactNode;
+  /** What is drawn on the files besides their code: notes and comments, a
+   *  PR's threads (see `paneLayers`). The same object for the editor's life. */
+  layers?: EditorLayers;
+  /** Show a commit blame names in the host's history. */
+  onOpenCommit?: (shortSha: string) => void;
 }
 
 /** The view a plain file (outside the worktree) shows in: as it is on disk. */
@@ -71,7 +76,14 @@ function useDirtyVersion(): number {
  * and swap models as tabs change; files open in a tab stay loaded (unsaved
  * edits included) until their last tab closes.
  */
-export function EditorGroups({ ws, terminalTheme, isDark, actions }: Props) {
+export function EditorGroups({
+  ws,
+  terminalTheme,
+  isDark,
+  actions,
+  layers = NO_LAYERS,
+  onOpenCommit,
+}: Props) {
   const { layout, tabsKey, cwd } = ws;
   const closeBinding = useSettings((s) => s.keybindings.closeEditorTab);
   useEffect(installLsp, []);
@@ -184,14 +196,15 @@ export function EditorGroups({ ws, terminalTheme, isDark, actions }: Props) {
     (path: string) => useEditorTabs.getState().open(tabsKey, path, { preview: true }),
     [tabsKey],
   );
-  // A PR view's next/previous thread or draft: each pane's toolbar buttons
-  // drive the focused group's pane (the one clicked into), ⌥F9 each pane's own.
-  const reviewNav = useReviewNavigation({
+  // What the layers keep for all the panes: a PR view's next/previous thread
+  // or draft, which each pane's toolbar buttons and ⌥F9 drive.
+  const { useGroups } = layers;
+  const groupLayers = useGroups({
     view: ws.view,
-    taskId: ws.activeTaskId,
+    activeTaskId: ws.activeTaskId,
     layout,
-    onOpenAt: openAt,
-    onOpen: openPreview,
+    openAt,
+    openPreview,
   });
   // Editor-wide, so once: at the end of the last group's tab row, the
   // editor's top-right corner however it splits (the tree toggle holds the
@@ -260,7 +273,10 @@ export function EditorGroups({ ws, terminalTheme, isDark, actions }: Props) {
                         <EditorPane
                           paneId={`pane:${tabsKey}:${i}`}
                           group={index}
-                          reviewNav={ws.view.kind === 'pr' && !plain ? reviewNav : undefined}
+                          layers={layers}
+                          groupLayers={groupLayers}
+                          inWorktree={!plain}
+                          onOpenCommit={onOpenCommit}
                           cwd={cwd}
                           git={ws.git && !plain}
                           filePath={filePath}

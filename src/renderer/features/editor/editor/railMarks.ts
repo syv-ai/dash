@@ -1,15 +1,30 @@
-import type { DiffComment, PrReviewThread } from '@shared/types';
-import { threadHeadline } from '@renderer/features/review/outline';
 import { railBar } from '@renderer/ui';
 
 /*
  * The review rail's marks, as data: one per PR thread on a line, comment draft
  * and note in the open file, spanning its lines where they sit in the file. Pure, so
- * the placement and paint order are tested without Monaco (D80).
+ * the placement and paint order are tested without Monaco (D80). What there
+ * is to mark reaches the rail as `RailMarkSource`s, from the features that
+ * own threads and comments (the editor's layers).
  */
 
 /** What a mark stands for; the rail draws each kind as its own tick. */
 export type RailMarkKind = 'resolved' | 'thread' | 'note' | 'comment';
+
+/** Something to mark on the rail: what it is, where, and what its hover says. */
+export interface RailMarkSource {
+  id: string;
+  kind: RailMarkKind;
+  /** The line a click reveals. */
+  line: number;
+  /** The lines it spans, in either order. */
+  startLine: number;
+  endLine: number;
+  /** Who wrote it: "@ana", or "Comment" / "Note to agent" for your own. */
+  who: string;
+  /** Its first line of text. */
+  text: string;
+}
 
 export interface RailMark {
   id: string;
@@ -49,28 +64,16 @@ const clip = (text: string, max: number): string =>
 /** Later kinds paint over earlier ones where ticks meet: your own on top. */
 const PAINT_ORDER: readonly RailMarkKind[] = ['resolved', 'thread', 'note', 'comment'];
 
-const firstLine = (text: string): string =>
-  text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .find(Boolean) ?? '';
-
 function preview(line: number, who: string, text: string): string {
   return clip(`L${line} · ${who}: ${text || '(no text)'}`, PREVIEW_CHARS);
 }
 
 /**
- * The marks for a file: `threads` drawn on its lines and `comments` (line
- * drafts and notes; reply drafts sit in their thread's card), each spanning
- * its line range (a thread from its `startLine`, when multi-line, to `line`).
- * A file shorter than the rail keeps its marks beside their lines; a longer
- * one is scaled into the rail, as a minimap would.
+ * The marks for a file, each spanning its source's lines. A file shorter than
+ * the rail keeps its marks beside their lines; a longer one is scaled into
+ * the rail, as a minimap would. Within a kind, marks keep their line order.
  */
-export function railMarks(
-  threads: readonly PrReviewThread[],
-  comments: readonly Pick<DiffComment, 'id' | 'kind' | 'startLine' | 'endLine' | 'text'>[],
-  geometry: RailGeometry,
-): RailMark[] {
+export function railMarks(sources: readonly RailMarkSource[], geometry: RailGeometry): RailMark[] {
   const { topFor, lineHeight, contentHeight, railHeight } = geometry;
   const span = Math.max(contentHeight, railHeight);
   if (span <= 0) return [];
@@ -80,34 +83,18 @@ export function railMarks(
     return { at, size: frac(topFor(Math.max(first, last)) + lineHeight) - at };
   };
 
-  const marks: RailMark[] = [];
-  for (const t of threads) {
-    if (t.line === null) continue;
-    const who = `@${t.comments[0]?.author ?? 'ghost'}`;
-    const text = clip(threadHeadline(t), TEXT_CHARS);
-    marks.push({
-      id: t.id,
-      kind: t.resolved ? 'resolved' : 'thread',
-      line: t.line,
-      ...place(t.startLine ?? t.line, t.line),
-      preview: preview(t.line, who, text),
-      who,
+  const marks = sources.map((s): RailMark => {
+    const text = clip(s.text, TEXT_CHARS);
+    return {
+      id: s.id,
+      kind: s.kind,
+      line: s.line,
+      ...place(s.startLine, s.endLine),
+      preview: preview(s.line, s.who, text),
+      who: s.who,
       text,
-    });
-  }
-  for (const c of comments) {
-    const who = c.kind === 'note' ? 'Note to agent' : 'Comment';
-    const text = clip(firstLine(c.text), TEXT_CHARS);
-    marks.push({
-      id: c.id,
-      kind: c.kind,
-      line: c.startLine,
-      ...place(c.startLine, c.endLine),
-      preview: preview(c.startLine, who, text),
-      who,
-      text,
-    });
-  }
+    };
+  });
   return marks.sort(
     (a, b) => PAINT_ORDER.indexOf(a.kind) - PAINT_ORDER.indexOf(b.kind) || a.line - b.line,
   );

@@ -1,0 +1,117 @@
+import type { ReactNode } from 'react';
+import type { editor as monacoEditor } from 'monaco-editor';
+import type { DiffCommentKind } from '@shared/types';
+import type { LineRange } from '@renderer/features/files';
+import type { TextRange } from '@renderer/lib';
+import type { RailMarkSource } from './editor/railMarks';
+import type { EditorLayout, GroupIndex } from './tabs/editorLayout';
+import type { EditorView } from './types';
+
+/*
+ * The editor's layers port. What is drawn on a file besides its code (notes
+ * and comments, a PR's review threads, the steps between them) belongs to
+ * features above the editor. The editor does not import them: its host hands
+ * it `EditorLayers`, two hooks the editor calls with what it lends (a
+ * surface), and which answer with what to draw in the slots the editor keeps
+ * (`PaneLayers`).
+ */
+
+type Monaco = typeof import('monaco-editor');
+
+/** What the editor's groups lend their layers: the workspace's view and tabs. */
+export interface GroupSurface {
+  /** The workspace's view (a pane may show another: a file outside the worktree). */
+  view: EditorView;
+  /** The task whose comments show here, or null. */
+  activeTaskId: string | null;
+  layout: EditorLayout;
+  /** Open a file and reveal `range` once it shows. */
+  openAt(path: string, range: TextRange): void;
+  /** Open a file as the focused group's preview. */
+  openPreview(path: string): void;
+}
+
+/** What a pane lends its layers: the file it shows and the editor showing it. */
+export interface PaneSurface {
+  /** The editor group the pane shows. */
+  group: GroupIndex;
+  cwd: string;
+  filePath: string;
+  /** The view the file shows in. */
+  view: EditorView;
+  /** The task whose comments show here, or null. */
+  activeTaskId: string | null;
+  /** The project `cwd` belongs to, or null. */
+  projectId: string | null;
+  /** The file is in the workspace's folder; one outside it opens plain. */
+  inWorktree: boolean;
+  /** The file's load is on screen: decorations go on the models now shown. */
+  isFileLoaded: boolean;
+  /** The load on screen; a new number with each fresh one (0 before the first). */
+  loadId: number;
+  /** The loaded file's language id ('' until it loads). */
+  language: string;
+  diffEditor: monacoEditor.IStandaloneDiffEditor | null;
+  /** The diff's modified side: where layers draw. */
+  modifiedEditor: monacoEditor.IStandaloneCodeEditor | null;
+  monaco: Monaco | null;
+  /** The editor area: overlays are positioned in it. */
+  area: HTMLDivElement | null;
+  /** A comment to reveal once it lives on this file, then `onClearReveal`. */
+  revealCommentId: string | null;
+  onClearReveal(): void;
+  /** Jump to a comment, switching to its view and file as needed. */
+  onNavigateToComment(scope: string, filePath: string, commentId: string): void;
+}
+
+/** The context menu's Add comment / Add note here. */
+export interface Compose {
+  /** A comment can be written here (a PR view); else it shows disabled with why. */
+  canComment: boolean;
+  onCompose: (lines: LineRange, kind: DiffCommentKind) => void;
+}
+
+/** What the layers draw on a pane, slot by slot. */
+export interface PaneLayers {
+  /** Comments in the open view: shown after a commit view's "Showing …" label. */
+  commentCount: number;
+  /** Reading controls in the file's toolbar, ahead of its toggles. */
+  headerActions: ReactNode;
+  /** Writing on the lines a right-click names; absent where comments are off. */
+  compose: Compose | undefined;
+  /** Something sits in the gutter beside the line numbers: keep room for it. */
+  gutter: boolean;
+  /** The review rail's marks, in the order they paint within a kind. */
+  marks: readonly RailMarkSource[];
+  /** Drawn over the code, inside the editor area. */
+  overlays: ReactNode;
+  /** Below the code, not over it. */
+  footer: ReactNode;
+}
+
+/**
+ * The layers a host hands the editor. Both are hooks, called on every render
+ * of the groups and of each pane: pass the same two for the editor's life.
+ */
+export interface EditorLayers<Groups = unknown> {
+  /** Once for the editor's groups: what its panes share. */
+  useGroups(surface: GroupSurface): Groups;
+  /** Once per pane, with what `useGroups` answered. */
+  usePane(pane: PaneSurface, groups: Groups): PaneLayers;
+}
+
+const NOTHING: PaneLayers = {
+  commentCount: 0,
+  headerActions: null,
+  compose: undefined,
+  gutter: false,
+  marks: [],
+  overlays: null,
+  footer: null,
+};
+
+/** An editor with code alone. */
+export const NO_LAYERS: EditorLayers = {
+  useGroups: () => null,
+  usePane: () => NOTHING,
+};

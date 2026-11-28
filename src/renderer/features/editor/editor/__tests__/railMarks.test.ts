@@ -1,27 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import type { PrReviewThread } from '@shared/types';
-import { railChanges, railMarks, type RailGeometry } from '../railMarks';
+import { railChanges, railMarks, type RailGeometry, type RailMarkSource } from '../railMarks';
 
-const thread = (id: string, over: Partial<PrReviewThread> = {}): PrReviewThread => ({
+/** A PR thread's mark on line 3, as review hands it over. */
+const thread = (id: string, over: Partial<RailMarkSource> = {}): RailMarkSource => {
+  const line = over.line ?? 3;
+  return {
+    id,
+    kind: 'thread',
+    line,
+    startLine: line,
+    endLine: line,
+    who: '@ana',
+    text: 'Rename this',
+    ...over,
+  };
+};
+
+/** A note's or a comment draft's mark, as comments hand it over. */
+const own = (
+  id: string,
+  kind: 'note' | 'comment',
+  startLine: number,
+  endLine: number,
+  text: string,
+): RailMarkSource => ({
   id,
-  path: 'a.ts',
-  line: 3,
-  startLine: null,
-  side: 'RIGHT',
-  isOutdated: false,
-  resolved: false,
-  comments: [
-    {
-      id: `${id}-c`,
-      author: 'ana',
-      body: 'Rename this\nplease',
-      createdAt: '',
-      url: '',
-      authorUrl: null,
-      reactions: [],
-    },
-  ],
-  ...over,
+  kind,
+  line: startLine,
+  startLine,
+  endLine,
+  who: kind === 'note' ? 'Note to agent' : 'Comment',
+  text,
 });
 
 /** 10px lines, no view zones. */
@@ -35,14 +44,14 @@ const geometry = (over: Partial<RailGeometry> = {}): RailGeometry => ({
 
 describe('railMarks', () => {
   it('scales a long file into the rail by its content height', () => {
-    const [m] = railMarks([thread('t', { line: 50 })], [], geometry());
+    const [m] = railMarks([thread('t', { line: 50 })], geometry());
     // Line 50 is 490–500px of 1000.
     expect(m!.at).toBeCloseTo(0.49);
     expect(m!.size).toBeCloseTo(0.01);
   });
 
   it('keeps a short file beside its lines', () => {
-    const [m] = railMarks([thread('t', { line: 5 })], [], geometry({ contentHeight: 100 }));
+    const [m] = railMarks([thread('t', { line: 5 })], geometry({ contentHeight: 100 }));
     // Line 5 is 40–50px of a 500px rail.
     expect(m!.at).toBeCloseTo(0.08);
     expect(m!.size).toBeCloseTo(0.02);
@@ -50,14 +59,13 @@ describe('railMarks', () => {
 
   it('places by the editor geometry, so view zones above push marks down', () => {
     const zoned = geometry({ topFor: (line) => (line - 1) * 10 + (line > 2 ? 200 : 0) });
-    const [m] = railMarks([thread('t', { line: 3 })], [], zoned);
+    const [m] = railMarks([thread('t', { line: 3 })], zoned);
     expect(m!.at).toBeCloseTo(0.22);
   });
 
   it('spans a multi-line thread or draft over its lines', () => {
     const [t, c] = railMarks(
-      [thread('t', { startLine: 10, line: 19 })],
-      [{ id: 'c', kind: 'comment', startLine: 30, endLine: 34, text: '' }],
+      [thread('t', { startLine: 10, endLine: 19, line: 19 }), own('c', 'comment', 30, 34, '')],
       geometry(),
     );
     // Lines 10–19 are 90–190px, 30–34 are 290–340px, of 1000.
@@ -67,12 +75,19 @@ describe('railMarks', () => {
     expect(c!.size).toBeCloseTo(0.05);
   });
 
-  it('kinds threads, drafts and notes; skips threads off the code', () => {
+  it('spans its lines whichever way round they are given', () => {
+    const [m] = railMarks([thread('t', { startLine: 19, endLine: 10, line: 19 })], geometry());
+    expect(m!.at).toBeCloseTo(0.09);
+    expect(m!.size).toBeCloseTo(0.1);
+  });
+
+  it('paints resolved threads, then open ones, then notes, then comments', () => {
     const marks = railMarks(
-      [thread('open'), thread('done', { resolved: true }), thread('off', { line: null })],
       [
-        { id: 'n', kind: 'note', startLine: 1, endLine: 1, text: 'Check this' },
-        { id: 'c', kind: 'comment', startLine: 2, endLine: 2, text: 'Typo' },
+        thread('open'),
+        thread('done', { kind: 'resolved' }),
+        own('n', 'note', 1, 1, 'Check this'),
+        own('c', 'comment', 2, 2, 'Typo'),
       ],
       geometry(),
     );
@@ -86,8 +101,7 @@ describe('railMarks', () => {
 
   it('paints your own over threads, each kind by line', () => {
     const marks = railMarks(
-      [thread('late', { line: 9 }), thread('early', { line: 2 })],
-      [{ id: 'c', kind: 'comment', startLine: 1, endLine: 1, text: '' }],
+      [thread('late', { line: 9 }), thread('early', { line: 2 }), own('c', 'comment', 1, 1, '')],
       geometry(),
     );
     expect(marks.map((m) => m.id)).toEqual(['early', 'late', 'c']);
@@ -95,10 +109,10 @@ describe('railMarks', () => {
 
   it('previews one line with where and who', () => {
     const marks = railMarks(
-      [thread('t', { startLine: 1 })],
       [
-        { id: 'n', kind: 'note', startLine: 7, endLine: 7, text: '\n  Check the guard \nmore' },
-        { id: 'c', kind: 'comment', startLine: 8, endLine: 8, text: '' },
+        thread('t', { startLine: 1 }),
+        own('n', 'note', 7, 7, 'Check the guard'),
+        own('c', 'comment', 8, 8, ''),
       ],
       geometry(),
     );
@@ -110,19 +124,14 @@ describe('railMarks', () => {
   });
 
   it('cuts a long preview', () => {
-    const [m] = railMarks(
-      [],
-      [{ id: 'n', kind: 'note', startLine: 1, endLine: 1, text: 'x'.repeat(300) }],
-      geometry(),
-    );
+    const [m] = railMarks([own('n', 'note', 1, 1, 'x'.repeat(300))], geometry());
     expect(m!.preview).toHaveLength(64);
     expect(m!.preview.endsWith('…')).toBe(true);
   });
 
   it('keeps who and a few lines of the words apart for the hover card', () => {
     const [t, n] = railMarks(
-      [thread('t', { startLine: 1 })],
-      [{ id: 'n', kind: 'note', startLine: 7, endLine: 7, text: 'y'.repeat(300) }],
+      [thread('t', { startLine: 1 }), own('n', 'note', 7, 7, 'y'.repeat(300))],
       geometry(),
     );
     expect(t).toMatchObject({ who: '@ana', text: 'Rename this' });
@@ -132,12 +141,11 @@ describe('railMarks', () => {
   });
 
   it('clamps to the rail and is empty before layout', () => {
-    const [m] = railMarks([thread('t', { line: 500 })], [], geometry());
+    const [m] = railMarks([thread('t', { line: 500 })], geometry());
     expect(m!.at).toBe(1);
-    expect(railMarks([thread('t')], [], geometry({ contentHeight: 0, railHeight: 0 }))).toEqual([]);
+    expect(railMarks([thread('t')], geometry({ contentHeight: 0, railHeight: 0 }))).toEqual([]);
   });
 });
-
 describe('railChanges', () => {
   const change = (o1: number, o2: number, m1: number, m2: number) => ({
     originalStartLineNumber: o1,

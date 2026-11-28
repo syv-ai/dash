@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Copy, FileCode2, Hash, Link2, MessageSquare } from 'lucide-react';
 import type { editor as monacoEditor } from 'monaco-editor';
-import type { DiffCommentKind } from '@shared/types';
+import type { Compose } from '../paneLayers';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -22,12 +22,6 @@ interface Props {
   compose?: Compose;
   /** The editor area. Must accept a ref (it becomes the right-click trigger). */
   children: React.ReactElement;
-}
-
-export interface Compose {
-  /** A comment can be written here (a PR view); else it shows disabled with why. */
-  canComment: boolean;
-  onCompose: (lines: LineRange, kind: DiffCommentKind) => void;
 }
 
 interface Target {

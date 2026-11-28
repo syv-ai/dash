@@ -2,37 +2,17 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, X } from 'lucide-react';
-import type { editor as monacoEditor } from 'monaco-editor';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
-import type { LiveComment } from '@renderer/features/comments/types';
-import type { DiffComment } from '@shared/types';
-import { useCommentsStore } from '@renderer/features/comments/commentsStore';
-import { useGit } from '@renderer/features/git/gitStore';
-import { PrThreadOverlay } from '@renderer/features/review/diff/PrThreadOverlay';
-import type { ReviewNav } from '@renderer/features/review/diff/useReviewNavigation';
-import { PrFileActions } from '@renderer/features/review/diff/PrFileActions';
 import type { GroupIndex } from './tabs/editorLayout';
-import { trayNotes } from '@renderer/features/review/outline';
-import { usePrView } from '@renderer/features/review/diff/usePrView';
-import { draftSubmitLabel as prDraftSubmitLabel } from '@renderer/features/review/diff/prViewPolicy';
-import { useGutterSelection } from '@renderer/features/comments/useGutterSelection';
-import { useFileComments } from '@renderer/features/comments/useFileComments';
-import { commentScope, scopeLabel } from '@renderer/features/comments/commentScope';
-import { useCommentShades } from '@renderer/features/comments/useCommentShades';
-import { useCommentBands } from '@renderer/features/comments/useCommentBands';
-import { useCommentDraft } from '@renderer/features/comments/useCommentDraft';
-import { useCommentPrompt } from '@renderer/features/comments/useCommentPrompt';
+import type { EditorLayers } from './paneLayers';
 import { useFileFade } from './editor/useFileFade';
-import { CommentOverlay } from '@renderer/features/comments/overlay/CommentOverlay';
-import { CommentsMenu } from '@renderer/features/review/CommentsMenu';
 import { useGitBlame } from './blame/useGitBlame';
 import { useFileLoad } from './editor/useFileLoad';
 import { usePaneModels } from './editor/usePaneModels';
@@ -46,7 +26,7 @@ import { useMonacoEditor } from './editor/useMonacoEditor';
 import { EditorHeader } from './editor/EditorHeader';
 import { EditorViewport } from './editor/EditorViewport';
 import { ReviewRail } from './editor/ReviewRail';
-import { EditorContextMenu, type Compose } from './editor/EditorContextMenu';
+import { EditorContextMenu } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
 import { previewKind } from './editor/previewDocument';
 import './monaco-workers';
@@ -56,7 +36,6 @@ import { cn } from '@renderer/lib';
 const WORDWRAP_KEY = 'diffEditor.wordWrap';
 const BLAME_KEY = 'diffEditor.blame';
 const SIDE_BY_SIDE_KEY = 'diffEditor.sideBySide';
-const NO_COMMENTS: Record<string, DiffComment[]> = {};
 
 interface EditorPaneProps {
   /** This pane's id, unique on the page: it holds the models it shows. */
@@ -79,10 +58,15 @@ interface EditorPaneProps {
   projectId: string | null;
   /** The editor group this pane shows. */
   group: GroupIndex;
-  /** In a PR view: the groups' next/previous thread or draft (see
-   *  `useReviewNavigation`), which this pane lends its editor and whose
-   *  buttons sit in its toolbar. */
-  reviewNav?: ReviewNav;
+  /** What is drawn on the file besides its code (see `paneLayers`), and
+   *  what the groups' layers answered, which the pane's are called with. */
+  layers: EditorLayers;
+  groupLayers: unknown;
+  /** The file is in the workspace's folder; one outside it opens plain. */
+  inWorktree: boolean;
+  /** Show a commit blame names in the host's history; without it the sha is
+   *  plain text. */
+  onOpenCommit?: (shortSha: string) => void;
   /** Show this range once the file is on screen (go-to-definition, openFileAt). */
   revealRange: { range: TextRange; nonce: number } | null;
   onRevealed: (nonce: number) => void;
@@ -108,18 +92,15 @@ export function EditorPane({
   onClearReveal,
   projectId,
   group,
-  reviewNav,
+  layers,
+  groupLayers,
+  inWorktree,
+  onOpenCommit,
   revealRange,
   onRevealed,
   onIsDirectory,
   show,
 }: EditorPaneProps) {
-  // The store holds the active task's comments: they belong here only while
-  // this is that task's folder (activeTaskId is null otherwise).
-  const commentsOn = useCommentsStore((s) => !s.disabled && s.taskId === activeTaskId);
-  const storedByFile = useCommentsStore((s) => s.byFile);
-  const commentsByFile = commentsOn ? storedByFile : NO_COMMENTS;
-  const commentsDisabled = !commentsOn;
   const { state, reload } = useFileLoad(cwd, filePath, view);
   const isDirectory = state.kind === 'error' && state.code === 'IS_DIRECTORY';
   const onIsDirectoryRef = useRef(onIsDirectory);
@@ -168,35 +149,13 @@ export function EditorPane({
   }, [diskVersion, reload]);
 
   const blameLabelRef = useRef<HTMLDivElement | null>(null);
-  const selectionDecorations = useRef<monacoEditor.IEditorDecorationsCollection | null>(null);
   const saveCmdRef = useRef<(() => void) | null>(null);
   // State (not ref) so the popover's `container` prop sees the actual node
   // after mount — refs alone don't trigger a re-render.
   const [editorAreaEl, setEditorAreaEl] = useState<HTMLDivElement | null>(null);
-  // Lifted out of CommentOverlay so the band-rendering effect can also
-  // intensify the rows owned by the hovered comment (bidirectional
-  // hover-highlight).
-  const [hoveredCommentId, setHoveredCommentId] = useState<string | null>(null);
 
   // Commit views, and a PR's head that isn't the live file, are read-only.
   const isCommitView = readOnlyView(view);
-  // A PR view shows the PR's review threads beside your notes and comments.
-  const isPrView = view.kind === 'pr';
-  // Comments anchor to the view's content state: 'live' (working/branch share
-  // the working file) vs 'commit:<hash>'. The editor shows only this scope's
-  // comments; the menu spans all scopes (grouped by view).
-  const scope = commentScope(view);
-  // Origin tag on bubbles whenever the open view isn't the plain working tree
-  // (a PR view tags each one note or comment instead).
-  const bubbleScopeLabel = view.kind === 'working' || isPrView ? undefined : scopeLabel(scope);
-  // Comment count for the open commit — surfaced in the header's "Showing …" pill.
-  const scopeCommentCount = useMemo(() => {
-    let n = 0;
-    for (const list of Object.values(commentsByFile))
-      for (const c of list) if (c.viewScope === scope) n++;
-    return n;
-  }, [commentsByFile, scope]);
-
   const { editor, monaco, displayed, handleBeforeMount, handleMount, handleUnmount } =
     useMonacoEditor({
       isDark,
@@ -250,11 +209,6 @@ export function EditorPane({
     reloadFromDisk,
   } = saveApi;
 
-  const { pendingRange, setPendingRange, dragging } = useGutterSelection(
-    modifiedEditor,
-    monaco,
-    !commentsDisabled,
-  );
   const editable = !isCommitView && working !== null;
   // Shared with every other view of the file: one buffer, one dirty flag.
   useSyncExternalStore(subscribeDirty, dirtyVersion);
@@ -268,76 +222,43 @@ export function EditorPane({
   useEffect(() => {
     if (attachedLoadId === 0) return;
     setDraft(editor?.getModifiedEditor().getValue() ?? '');
-    setPendingRange(null);
     setStale(null);
     setSaveError(null);
-  }, [attachedLoadId, editor, setPendingRange, setStale, setSaveError]);
+  }, [attachedLoadId, editor, setStale, setSaveError]);
 
   // Fade-on-file-change: bumps only after the new file's content has actually
   // loaded (not on the click), so the fade-in coincides with the visual swap.
   const fileFadeNonce = useFileFade(filePath, state.kind === 'loaded');
 
-  // ── Comments binding ────────────────────────────────────
-  // Owns Monaco decoration lifecycle for the current filePath. Hydration
-  // and snapshot are both scoped via closure inside the hook, which kills
-  // the previous file-ref-races (the source of the phantom-comment bug).
   // Loaded and on screen: decorations go on the models the widget shows.
   // (and of this file: the render that switches files still holds the last one's load).
   const isFileLoaded =
     state.kind === 'loaded' && attachedLoadId === state.loadId && state.filePath === filePath;
-  // The PR view's review, threads and policy; inert in any other view.
-  const pr = usePrView({
-    view,
-    scope,
-    activeTaskId,
-    projectId,
-    cwd,
-    filePath,
-    isFileLoaded,
-  });
-  // A PR view's head: the version of the files its line drafts are written on.
-  const prHead = view.kind === 'pr' ? view.head : null;
-  const binding = useFileComments({
-    enabled: commentsOn,
-    filePath,
-    isFileLoaded,
-    editor,
-    monaco,
-    scope,
-    newKind: pr.newKind,
-    commit: prHead,
-  });
-  const liveComments = binding.liveComments;
-  const shadeById = useCommentShades(liveComments);
-
-  // Scroll to a live comment + select + focus. Shared by the cross-file
-  // reveal effect and the same-file dropdown navigation. Returns true on a
-  // successful jump so callers can clear handoff tokens conditionally.
-  const revealLive = useCallback(
-    (c: LiveComment): boolean => {
-      if (!modifiedEditor || !monaco) return false;
-      const model = modifiedEditor.getModel();
-      if (!model) return false;
-      const range = model.getDecorationRange(c.decorationId);
-      if (!range) return false;
-      modifiedEditor.revealRangeInCenter(range, monaco.editor.ScrollType.Smooth);
-      modifiedEditor.setSelection(range);
-      modifiedEditor.focus();
-      return true;
+  // What the layers above the editor draw on this file: notes and comments,
+  // and in a PR view its review threads.
+  const { usePane } = layers;
+  const layer = usePane(
+    {
+      group,
+      cwd,
+      filePath,
+      view,
+      activeTaskId,
+      projectId,
+      inWorktree,
+      isFileLoaded,
+      loadId: attachedLoadId,
+      language: state.kind === 'loaded' ? state.language : '',
+      diffEditor: editor,
+      modifiedEditor,
+      monaco,
+      area: editorAreaEl,
+      revealCommentId,
+      onClearReveal,
+      onNavigateToComment,
     },
-    [modifiedEditor, monaco],
+    groupLayers,
   );
-
-  // Cross-file navigation from CommentsMenu: when the user clicks a comment
-  // that lives in a different file, the parent flips selectedPath + sets
-  // revealCommentId. This effect waits for the target id to show up in the
-  // current file's hydrated `comments`, then reveals and clears the token.
-  useEffect(() => {
-    if (!revealCommentId) return;
-    const target = liveComments.find((c) => c.id === revealCommentId);
-    if (!target) return;
-    if (revealLive(target)) onClearReveal();
-  }, [revealCommentId, liveComments, revealLive, onClearReveal]);
 
   // Lines `dashctl show` points at, once the file is on screen.
   useShownLines({
@@ -376,41 +297,6 @@ export function EditorPane({
     saveCmdRef.current = () => void save();
   });
 
-  // Selection highlight
-  useEffect(() => {
-    if (!modifiedEditor || !monaco) return;
-    if (!selectionDecorations.current) {
-      selectionDecorations.current = modifiedEditor.createDecorationsCollection();
-    }
-    if (!pendingRange) {
-      selectionDecorations.current.clear();
-      return;
-    }
-    selectionDecorations.current.set([
-      {
-        range: new monaco.Range(pendingRange.start, 1, pendingRange.end, 1),
-        options: {
-          isWholeLine: true,
-          className: 'monaco-select-line',
-          // Tints the line-number gutter for the selected range so the user
-          // gets feedback that's distinct from a text selection.
-          marginClassName: 'monaco-select-line-margin',
-        },
-      },
-    ]);
-  }, [pendingRange, modifiedEditor, monaco]);
-
-  // Shade-aware band rendering (per-row decoration collection for the open
-  // file). Owns its own decorations ref inside the hook.
-  useCommentBands({
-    modifiedEditor,
-    monaco,
-    liveComments,
-    shadeById,
-    disabled: commentsDisabled,
-    hoveredCommentId,
-  });
-
   // Inline git blame: on hover, a same-commit block highlight in the editor body
   // plus a band + info card on the right overview-ruler strip. Toggled from the
   // header (and the card's ×) via `blameEnabled`.
@@ -434,67 +320,6 @@ export function EditorPane({
     el.style.top = `${Math.max(4, Math.min(rulerMark.top, maxTop))}px`;
   }, [rulerMark, editorAreaEl]);
 
-  // In-progress comment (fresh-create vs dbl-click-to-edit) state.
-  const draftApi = useCommentDraft({ modifiedEditor, setPendingRange, binding });
-
-  // When a fresh comment draft opens, scroll its anchor line into the centre so
-  // there's room above for the bubble (which renders above the line). Without
-  // this, a draft placed on the last line(s) of a file is clipped at the editor's
-  // bottom with no way to scroll to it (scrollBeyondLastLine is off). Deferred a
-  // frame so the bubble's view-zone exists and the reveal accounts for it.
-  useEffect(() => {
-    if (dragging || !pendingRange || draftApi.editingId || !modifiedEditor || !monaco) return;
-    const raf = requestAnimationFrame(() => {
-      modifiedEditor.revealLineInCenter(pendingRange.start, monaco.editor.ScrollType.Smooth);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [pendingRange, dragging, draftApi.editingId, modifiedEditor, monaco]);
-
-  // The task's notes still to send: the menu below the code shows with any.
-  const unsentNotes = useMemo(() => trayNotes(commentsByFile).unsent.length, [commentsByFile]);
-
-  // One comment to the agent, with its live range and code ("Send now").
-  const sendComment = useCommentPrompt({
-    activeTaskId,
-    filePath,
-    modifiedEditor,
-    monaco,
-    liveComments,
-    language: state.kind === 'loaded' ? state.language : '',
-    scope,
-  });
-
-  // The PR view's next/previous thread or draft.
-  const attachReviewNav = reviewNav?.attach;
-  useEffect(() => {
-    if (!attachReviewNav || !modifiedEditor || !monaco) return;
-    return attachReviewNav(group, modifiedEditor, monaco);
-  }, [attachReviewNav, group, modifiedEditor, monaco]);
-
-  const editingKind = draftApi.editingId
-    ? liveComments.find((c) => c.id === draftApi.editingId)?.kind
-    : undefined;
-  const draftSubmitLabel = prDraftSubmitLabel(isPrView, pr.newKind, editingKind);
-
-  // The context menu's Add comment / Add note here: the composer on those
-  // lines, its kind preset (in a PR view the pick sticks, as the switch's does).
-  const compose = useMemo<Compose | undefined>(
-    () =>
-      commentsDisabled
-        ? undefined
-        : {
-            canComment: pr.setNewKind !== null && pr.draftScope !== null,
-            onCompose: (lines, kind) => {
-              pr.setNewKind?.(kind);
-              setPendingRange(lines);
-            },
-          },
-    [commentsDisabled, pr.setNewKind, pr.draftScope, setPendingRange],
-  );
-
-  const showCommentsMenu = !commentsDisabled && unsentNotes > 0 && !isPrView;
-  const store = useCommentsStore.getState;
-
   return (
     <div className="h-full flex flex-col min-w-0 min-h-0">
       <EditorHeader
@@ -511,12 +336,8 @@ export function EditorPane({
         canPreview={canPreview}
         previewing={previewing}
         onTogglePreview={setPreviewing}
-        commentCount={scopeCommentCount}
-        reviewActions={
-          view.kind === 'pr' && activeTaskId && reviewNav ? (
-            <PrFileActions pr={view} taskId={activeTaskId} filePath={filePath} nav={reviewNav} />
-          ) : null
-        }
+        commentCount={layer.commentCount}
+        reviewActions={layer.headerActions}
       />
 
       {stale && (
@@ -546,7 +367,7 @@ export function EditorPane({
         </Banner>
       )}
 
-      <EditorContextMenu cwd={cwd} filePath={filePath} editor={editor} compose={compose}>
+      <EditorContextMenu cwd={cwd} filePath={filePath} editor={editor} compose={layer.compose}>
         <div className="relative flex min-h-0 flex-1 flex-col">
           <EditorViewport
             displayed={displayed}
@@ -555,7 +376,7 @@ export function EditorPane({
             wordWrap={wordWrap}
             sideBySide={sideBySide && changed}
             changed={changed}
-            commentGutter={liveComments.length > 0}
+            commentGutter={layer.gutter}
             beforeMount={handleBeforeMount}
             onMount={handleMount}
             onUnmount={handleUnmount}
@@ -617,16 +438,16 @@ export function EditorPane({
                         {!rulerMark.label.uncommitted && (
                           <>
                             <span className="blame-label-sha">
-                              <TextLink
-                                title="Open this commit in the graph"
-                                onClick={() =>
-                                  useGit
-                                    .getState()
-                                    .openCommitGraphAtCommit(rulerMark.label.shortSha)
-                                }
-                              >
-                                {rulerMark.label.shortSha}
-                              </TextLink>
+                              {onOpenCommit ? (
+                                <TextLink
+                                  title="Open this commit in the graph"
+                                  onClick={() => onOpenCommit(rulerMark.label.shortSha)}
+                                >
+                                  {rulerMark.label.shortSha}
+                                </TextLink>
+                              ) : (
+                                rulerMark.label.shortSha
+                              )}
                             </span>
                             {rulerMark.label.age && (
                               <span className="blame-label-age">{rulerMark.label.age} ago</span>
@@ -642,62 +463,18 @@ export function EditorPane({
                   </>
                 );
               })()}
-            {isPrView && pr.threadContext && (
-              <PrThreadOverlay
-                threads={pr.inlineThreads}
-                context={pr.threadContext}
-                modifiedEditor={modifiedEditor}
-                area={editorAreaEl}
-              />
-            )}
             <ReviewRail
               diffEditor={editor}
               modifiedEditor={modifiedEditor}
               monaco={monaco}
-              threads={pr.inlineThreads}
-              comments={liveComments}
+              marks={layer.marks}
             />
-            <CommentOverlay
-              liveComments={liveComments}
-              shadeById={shadeById}
-              scopeLabel={bubbleScopeLabel}
-              modifiedEditor={modifiedEditor}
-              monaco={monaco}
-              area={editorAreaEl}
-              hoveredId={hoveredCommentId}
-              onHoveredIdChange={setHoveredCommentId}
-              onEditComment={draftApi.beginEdit}
-              onDeleteComment={binding.remove}
-              onReopenComment={(id) => store().markUnsent(id)}
-              onPromoteComment={pr.canPromote ? (id) => store().setKind(id, 'comment') : undefined}
-              onDemoteComment={(id) => store().setKind(id, 'note')}
-              draftSubmitLabel={draftSubmitLabel}
-              draftKind={{ value: pr.newKind, onChange: pr.setNewKind }}
-              onSendNowDraft={
-                activeTaskId
-                  ? (text) => {
-                      const id = draftApi.submit(text, dragging ? null : pendingRange);
-                      if (id) sendComment(id);
-                    }
-                  : undefined
-              }
-              prHead={prHead}
-              onAnchorComment={(id) => prHead && store().setCommit(id, prHead)}
-              pendingRange={dragging ? null : pendingRange}
-              pendingText={draftApi.pendingText}
-              editingId={draftApi.editingId}
-              onSubmitDraft={(text) => draftApi.submit(text, dragging ? null : pendingRange)}
-              onCancelDraft={draftApi.cancel}
-            />
+            {layer.overlays}
           </EditorViewport>
           {/* Below the code, not over it. */}
-          {showCommentsMenu && activeTaskId && (
+          {layer.footer && (
             <div className="flex shrink-0 justify-end border-t border-edge/6 px-3 py-1">
-              <CommentsMenu
-                taskId={activeTaskId}
-                unsent={unsentNotes}
-                onNavigate={onNavigateToComment}
-              />
+              {layer.footer}
             </div>
           )}
           {/* Rendered preview overlays the editor (kept mounted underneath so

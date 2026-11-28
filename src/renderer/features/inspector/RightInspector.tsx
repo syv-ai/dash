@@ -68,7 +68,7 @@ import {
   type SidebarView,
 } from './sidebarState';
 import { LIST_DEFAULTS, loadListWidth, saveListWidth, type ListMode } from './inspectorWidths';
-import { PrsView, ReviewBanner, ReviewView } from '@renderer/features/review/views';
+import { PrsView, ReviewBanner, ReviewView, paneLayers } from '@renderer/features/review/views';
 import { useReviewCheckout } from '@renderer/features/review/browser';
 import {
   prsTabShown,
@@ -124,6 +124,9 @@ function editorMotionClass(motion: SidebarMotion | null): string | false {
     !shown && 'opacity-0',
   );
 }
+
+/** Blame's commit link in the editor: the commit, in the graph. */
+const openCommitInGraph = (shortSha: string) => useGit.getState().openCommitGraphAtCommit(shortSha);
 
 interface RightInspectorProps {
   task: Task;
@@ -940,6 +943,8 @@ export function RightInspector({
                           <Suspense fallback={null}>
                             <EditorGroups
                               ws={ws}
+                              layers={paneLayers}
+                              onOpenCommit={openCommitInGraph}
                               terminalTheme={terminalTheme}
                               isDark={isDark}
                               actions={
