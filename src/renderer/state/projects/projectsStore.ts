@@ -127,8 +127,9 @@ export function onTaskFolderReleased(listener: (path: string) => void): () => vo
 
 /** Per project, the latest loadTasks call; an older response that lands later is stale. */
 const taskLoadSeq = new Map<string, number>();
-/** The latest loadProjects call, likewise. */
+/** The latest loadProjects call, likewise, and its run: a superseded call joins it. */
 let projectsLoadSeq = 0;
+let latestProjectsLoad: Promise<void> = Promise.resolve();
 
 /**
  * UI cleanup for a task main deleted (from the dialog or the control API):
@@ -183,6 +184,38 @@ function applyProjectOrder(projectList: Project[]): Project[] {
 
 export type ProjectsStore = ProjectsState & ProjectsActions;
 
+/** Fetch the project list and apply it, unless a later loadProjects call began meanwhile. */
+async function landProjects(seq: number): Promise<void> {
+  const resp = await window.electronAPI.getProjects();
+  if (seq !== projectsLoadSeq) return;
+  if (!resp.success || !resp.data) return;
+  // On Windows, older projects may have been saved with the full path as the
+  // name; derive the folder name so the sidebar shows short names.
+  const all = resp.data.map((p) => {
+    const looksLikePath = p.name.includes('\\') || p.name.includes('/');
+    return looksLikePath ? { ...p, name: p.name.split(/[\\/]/).pop() || p.name } : p;
+  });
+  const projects = all.filter((p) => !p.archivedAt);
+  const archivedProjects = all
+    .filter((p) => p.archivedAt)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  useProjects.setState((s) => {
+    // Drop the tasks of projects that left the list (archived) so nothing
+    // keeps rendering or polling them.
+    const ids = new Set(projects.map((p) => p.id));
+    const tasksByProject = Object.fromEntries(
+      Object.entries(s.tasksByProject).filter(([id]) => ids.has(id)),
+    );
+    return { projects: applyProjectOrder(projects), archivedProjects, tasksByProject };
+  });
+  if (projects.length > 0) {
+    const prev = useProjects.getState().activeProjectId;
+    if (!prev || !projects.some((p) => p.id === prev)) {
+      useProjects.getState().setActiveProject(projects[0]!.id);
+    }
+  }
+}
+
 export const useProjects = create<ProjectsStore>((set, get) => ({
   projects: [],
   archivedProjects: [],
@@ -231,33 +264,12 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
 
   loadProjects: async () => {
     const seq = ++projectsLoadSeq;
-    const resp = await window.electronAPI.getProjects();
-    if (seq !== projectsLoadSeq) return;
-    if (!resp.success || !resp.data) return;
-    // On Windows, older projects may have been saved with the full path as the
-    // name; derive the folder name so the sidebar shows short names.
-    const all = resp.data.map((p) => {
-      const looksLikePath = p.name.includes('\\') || p.name.includes('/');
-      return looksLikePath ? { ...p, name: p.name.split(/[\\/]/).pop() || p.name } : p;
-    });
-    const projects = all.filter((p) => !p.archivedAt);
-    const archivedProjects = all
-      .filter((p) => p.archivedAt)
-      .sort((a, b) => a.name.localeCompare(b.name));
-    set((s) => {
-      // Drop the tasks of projects that left the list (archived) so nothing
-      // keeps rendering or polling them.
-      const ids = new Set(projects.map((p) => p.id));
-      const tasksByProject = Object.fromEntries(
-        Object.entries(s.tasksByProject).filter(([id]) => ids.has(id)),
-      );
-      return { projects: applyProjectOrder(projects), archivedProjects, tasksByProject };
-    });
-    if (projects.length > 0) {
-      const prev = useProjects.getState().activeProjectId;
-      if (!prev || !projects.some((p) => p.id === prev)) {
-        useProjects.getState().setActiveProject(projects[0]!.id);
-      }
+    let run = (latestProjectsLoad = landProjects(seq));
+    await run;
+    // Superseded: the caller reads the list, so wait for the one that lands.
+    while (run !== latestProjectsLoad) {
+      run = latestProjectsLoad;
+      await run;
     }
   },
   loadTasks: async (projectId) => {

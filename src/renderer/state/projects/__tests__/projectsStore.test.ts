@@ -198,6 +198,32 @@ describe('projectsStore loadProjects / loadTasks', () => {
     expect(useProjects.getState().projects[0]!.name).toBe('app');
   });
 
+  it('a superseded loadProjects resolves after the winning list lands', async () => {
+    const useProjects = await freshStore();
+    let releaseWinner!: () => void;
+    api.getProjects
+      .mockResolvedValueOnce({ success: true, data: [proj('p1')] })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            releaseWinner = () => resolve({ success: true, data: [proj('p1'), proj('p2')] });
+          }),
+      );
+    let superseded = false;
+    const first = useProjects
+      .getState()
+      .loadProjects()
+      .then(() => (superseded = true));
+    const winner = useProjects.getState().loadProjects();
+    // The first response lands, but a newer call is in flight: the first waits for it.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(superseded).toBe(false);
+    releaseWinner();
+    await first;
+    expect(useProjects.getState().projects.map((p) => p.id)).toEqual(['p1', 'p2']);
+    await winner;
+  });
+
   it('loadTasks stores tasks under the project id', async () => {
     const useProjects = await freshStore();
     api.getTasks.mockResolvedValue({ success: true, data: [task('t1', 'p1')] });
