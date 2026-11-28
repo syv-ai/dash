@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
 vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
-import { activityMonitor } from '@main/services/ActivityMonitor';
+import { activityMonitor } from '@main/services/session/ActivityMonitor';
 import { installDriftReporter } from '@main/claudeContract/driftReporter';
 import { noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import type { DriftReport } from '@main/claudeContract/types';

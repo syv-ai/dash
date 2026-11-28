@@ -13,7 +13,7 @@ import type { BrowserWindow } from 'electron';
 import type { AutoUpdateStatus, IpcResponse } from '@shared/types';
 import { initialStatus, reduce, shouldCheck, type UpdateEvent } from './autoUpdateState';
 import { UpdateTelemetry } from './autoUpdateTelemetry';
-import type { TelemetryEvent } from '@main/services/activityTelemetry';
+import type { TelemetryEvent } from '@main/services/session/activityTelemetry';
 import { TelemetryService } from '@main/services/telemetry';
 
 /**

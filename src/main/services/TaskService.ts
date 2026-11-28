@@ -33,14 +33,14 @@ import {
   removeTaskSession,
   listForTask,
   killPtyAwait,
-} from './ptyManager';
+} from '@main/services/session';
 import { portLivenessService } from '@main/services/ports';
-import { removeShellHistory } from './ptyShellConfig';
+import { removeShellHistory } from '@main/services/session';
 import { getTuiHost } from '@main/wizard/hostInstance';
 import { taskEvents } from './taskEvents';
 import { FolderOccupiedError } from '@main/services/worktree';
-import { removeTaskSettings } from './taskSettings';
-import { forgetTask as forgetTaskInbox } from './taskInbox';
+import { removeTaskSettings } from '@main/services/session';
+import { forgetTask as forgetTaskInbox } from '@main/services/session';
 import { languageServers } from '../lsp/languageServers';
 import { forgetTaskNotices } from './taskNotices';
 

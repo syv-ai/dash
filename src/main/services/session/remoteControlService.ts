@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron';
 import type { RemoteControlState } from '@shared/types';
-import { claudeVersionFor } from '../claudeContract/claudeVersions';
-import { reportFindings } from '../claudeContract/driftReporter';
+import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
+import { reportFindings } from '@main/claudeContract/driftReporter';
 
 const MAX_BUFFER = 8 * 1024;
 const WATCH_TIMEOUT = 15_000;

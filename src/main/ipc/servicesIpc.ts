@@ -9,10 +9,10 @@ import { DatabaseService } from '../services/DatabaseService';
 import { WorkspacePortsRuntime } from '@main/services/ports';
 import { portLivenessService } from '@main/services/ports';
 import { initDrawerTabsService } from './drawerTabsIpc';
-import { startCommandPty, killPty, hasPty, readPtyText } from '../services/ptyManager';
-import { terminalSnapshotService } from '../services/TerminalSnapshotService';
+import { startCommandPty, killPty, hasPty, readPtyText } from '@main/services/session';
+import { terminalSnapshotService } from '@main/services/session';
 import type { TaskPort } from '@shared/types';
-import { stripHostTerminalEnv } from '../services/hostTerminalEnv';
+import { stripHostTerminalEnv } from '@main/services/session';
 
 /** Short-lived command via the user's login shell; never rejects. */
 function execViaShell(command: string, cwd: string): Promise<{ code: number; stderrTail: string }> {

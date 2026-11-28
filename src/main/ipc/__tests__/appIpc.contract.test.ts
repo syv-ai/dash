@@ -74,7 +74,7 @@ vi.mock('@main/services/claude/claudePaths', () => ({
   claudeUserSettingsFile: m.claudeUserSettingsFile,
 }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: { detectRepo: m.detectRepo } }));
-vi.mock('../../services/ptyManager', () => ({
+vi.mock('@main/services/session/ptyManager', () => ({
   setDesktopNotification: m.setDesktopNotification,
   setCommitAttribution: m.setCommitAttribution,
   setClaudeEnvVars: m.setClaudeEnvVars,

@@ -33,7 +33,7 @@ const pty = vi.hoisted(() => {
     runTrustPrompt: vi.fn(),
   };
 });
-vi.mock('../../services/ptyManager', () => pty);
+vi.mock('@main/services/session/ptyManager', () => pty);
 
 const svc = vi.hoisted(() => ({
   setTaskContextPrompt: vi.fn(),
@@ -49,14 +49,14 @@ const svc = vi.hoisted(() => ({
 vi.mock('../../services/DatabaseService', () => ({
   DatabaseService: { setTaskContextPrompt: svc.setTaskContextPrompt },
 }));
-vi.mock('../../services/TerminalSnapshotService', () => ({
+vi.mock('@main/services/session/TerminalSnapshotService', () => ({
   terminalSnapshotService: {
     getSnapshot: svc.getSnapshot,
     saveSnapshot: svc.saveSnapshot,
     deleteSnapshot: svc.deleteSnapshot,
   },
 }));
-vi.mock('../../services/ActivityMonitor', () => ({
+vi.mock('@main/services/session/ActivityMonitor', () => ({
   activityMonitor: { getAll: svc.activityGetAll },
 }));
 vi.mock('@main/services/usage/UsageLimitService', () => ({
@@ -65,7 +65,7 @@ vi.mock('@main/services/usage/UsageLimitService', () => ({
 vi.mock('@main/services/claude/ContextUsageService', () => ({
   contextUsageService: { getAllStatusLine: svc.getAllStatusLine },
 }));
-vi.mock('../../services/remoteControlService', () => ({
+vi.mock('@main/services/session/remoteControlService', () => ({
   remoteControlService: { getAllStates: svc.remoteGetAllStates },
 }));
 vi.mock('@main/services/telemetry/TelemetryService', () => ({

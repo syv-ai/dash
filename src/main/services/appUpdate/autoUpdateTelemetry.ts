@@ -1,5 +1,5 @@
 import type { AutoUpdateState } from '@shared/types';
-import type { TelemetryEvent } from '@main/services/activityTelemetry';
+import type { TelemetryEvent } from '@main/services/session/activityTelemetry';
 
 /** electron-updater's codes (`ERR_UPDATER_…`) and Node's (`ENOTFOUND`); a path or message never passes. */
 const ERROR_CODE = /^[A-Za-z][A-Za-z0-9_.:-]{0,47}$/;

@@ -12,8 +12,8 @@ vi.mock('electron', () => ({
 vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
-import { activityMonitor } from '@main/services/ActivityMonitor';
-import { getTaskInbox, resetTaskInboxes } from '@main/services/taskInbox';
+import { activityMonitor } from '@main/services/session/ActivityMonitor';
+import { getTaskInbox, resetTaskInboxes } from '@main/services/session/taskInbox';
 import { claudeConfigDir } from '../claudePaths';
 
 let port = 0;

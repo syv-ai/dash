@@ -34,7 +34,7 @@ vi.mock('@main/services/DatabaseService', () => ({
 
 const killed: string[] = [];
 const sessionsRemoved: string[] = [];
-vi.mock('@main/services/ptyManager', () => ({
+vi.mock('@main/services/session/ptyManager', () => ({
   listForTask: (taskId: string) => [taskId, `shell:${taskId}`],
   killPtyAwait: async (id: string) => {
     killed.push(id);

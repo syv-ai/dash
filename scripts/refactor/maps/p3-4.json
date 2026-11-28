@@ -1,0 +1,24 @@
+{
+  "moves": {
+    "src/main/services/ptyManager.ts": "src/main/services/session/ptyManager.ts",
+    "src/main/services/ptyOutputBatcher.ts": "src/main/services/session/ptyOutputBatcher.ts",
+    "src/main/services/ptyShellConfig.ts": "src/main/services/session/ptyShellConfig.ts",
+    "src/main/services/hostTerminalEnv.ts": "src/main/services/session/hostTerminalEnv.ts",
+    "src/main/services/bannerFilter.ts": "src/main/services/session/bannerFilter.ts",
+    "src/main/services/TerminalMirror.ts": "src/main/services/session/TerminalMirror.ts",
+    "src/main/services/TerminalSnapshotService.ts": "src/main/services/session/TerminalSnapshotService.ts",
+    "src/main/services/ActivityMonitor.ts": "src/main/services/session/ActivityMonitor.ts",
+    "src/main/services/activityTelemetry.ts": "src/main/services/session/activityTelemetry.ts",
+    "src/main/services/remoteControlService.ts": "src/main/services/session/remoteControlService.ts",
+    "src/main/services/SupervisorService.ts": "src/main/services/session/SupervisorService.ts",
+    "src/main/services/supervisorSession.ts": "src/main/services/session/supervisorSession.ts",
+    "src/main/services/taskSettings.ts": "src/main/services/session/taskSettings.ts",
+    "src/main/services/taskSkills.ts": "src/main/services/session/taskSkills.ts",
+    "src/main/services/taskSessions.ts": "src/main/services/session/taskSessions.ts",
+    "src/main/services/taskInbox.ts": "src/main/services/session/taskInbox.ts",
+    "src/main/services/transcriptReply.ts": "src/main/services/session/transcriptReply.ts",
+    "src/main/services/DrawerTabsService.ts": "src/main/services/session/DrawerTabsService.ts",
+    "src/main/services/__tests__/ptyKill.test.ts": "src/main/services/session/__tests__/ptyKill.test.ts"
+  },
+  "barrels": ["src/main/services/session"]
+}

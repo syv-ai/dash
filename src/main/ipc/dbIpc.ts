@@ -4,7 +4,7 @@ import { parseArgs, errorResponse } from './validate';
 import { deleteTaskOptionsSchema, projectInputSchema, taskInputSchema } from './schemas';
 import { DatabaseService } from '../services/DatabaseService';
 import { TelemetryService } from '@main/services/telemetry';
-import { stopTaskSession } from '../services/ptyManager';
+import { stopTaskSession } from '@main/services/session';
 import { TaskService } from '../services/TaskService';
 import type { DeleteTaskOptions } from '@shared/types';
 

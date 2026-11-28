@@ -78,7 +78,7 @@ const startTaskSession = vi.fn(
 const stopTaskSession = vi.fn(async (_id: string, _reason: string) => {});
 const removeTaskSession = vi.fn(async (_id: string) => {});
 const ptysForTask = vi.hoisted(() => ({ list: [] as string[], killed: [] as string[] }));
-vi.mock('../ptyManager', () => ({
+vi.mock('@main/services/session/ptyManager', () => ({
   // Kind by id shape: `shell:<id>…`, `service:<id>:…`, the bare task id is the agent.
   listForTask: (_taskId: string, opts?: { kinds?: string[] }) =>
     ptysForTask.list.filter((id) => opts?.kinds?.some((k) => id.startsWith(`${k}:`))),
@@ -133,9 +133,9 @@ vi.mock('@main/services/forge/AzureDevOpsService', () => ({
 vi.mock('@main/services/forge/ConnectionConfigService', () => ({
   ConnectionConfigService: { getAdoConfig: () => null },
 }));
-vi.mock('../ptyShellConfig', () => ({ removeShellHistory: vi.fn() }));
+vi.mock('@main/services/session/ptyShellConfig', () => ({ removeShellHistory: vi.fn() }));
 const removeTaskSettings = vi.fn((_id: string) => {});
-vi.mock('../taskSettings', () => ({
+vi.mock('@main/services/session/taskSettings', () => ({
   removeTaskSettings: (id: string) => removeTaskSettings(id),
 }));
 vi.mock('@main/wizard/hostInstance', () => ({

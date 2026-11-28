@@ -21,11 +21,11 @@ import {
 import { buildClaudeEnv, buildSessionEnv, getDefaultEffort } from '@main/services/claude';
 import { supervisorService, DispatchError } from './SupervisorService';
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
-import { parseUntrustedAddDir, parseUntrustedRoot } from '../claudeContract/supervisorOutput';
+import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
 import { isWorkspaceTrusted } from '@main/services/claude';
-import { DatabaseService } from './DatabaseService';
+import { DatabaseService } from '@main/services/DatabaseService';
 import { writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
 import {

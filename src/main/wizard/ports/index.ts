@@ -16,7 +16,7 @@ import {
 } from '@main/services/ports';
 import { DatabaseService } from '../../services/DatabaseService';
 import { worktreeService } from '@main/services/worktree';
-import { setInitialPrompt } from '../../services/ptyManager';
+import { setInitialPrompt } from '@main/services/session';
 import { toastRenderer } from '../../utils/toast';
 
 const FEATURE_ID = 'ports';

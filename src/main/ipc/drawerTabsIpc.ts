@@ -1,7 +1,7 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { parseArgs } from './validate';
-import { DrawerTabsService } from '../services/DrawerTabsService';
+import { DrawerTabsService } from '@main/services/session';
 import { getRawDb } from '../db/client';
 import type { AddTabOpts, BulkUpsertEntry } from '../../shared/drawerTabs';
 

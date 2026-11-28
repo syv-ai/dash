@@ -304,7 +304,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setDesktopNotification } = await import('../services/ptyManager');
+        const { setDesktopNotification } = await import('@main/services/session/ptyManager');
         setDesktopNotification(opts);
 
         // Fire a test notification when newly enabled so macOS prompts for permission
@@ -372,7 +372,7 @@ export function registerAppIpc(): void {
     }
     void (async () => {
       try {
-        const { setCommitAttribution } = await import('../services/ptyManager');
+        const { setCommitAttribution } = await import('@main/services/session/ptyManager');
         setCommitAttribution(value);
       } catch (err) {
         console.error('[app:setCommitAttribution] Failed:', err);
@@ -385,7 +385,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setClaudeEnvVars } = await import('../services/ptyManager');
+        const { setClaudeEnvVars } = await import('@main/services/session/ptyManager');
         setClaudeEnvVars(vars);
       } catch (err) {
         console.error('[app:setClaudeEnvVars] Failed:', err);
@@ -398,7 +398,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setSyncShellEnv } = await import('../services/ptyManager');
+        const { setSyncShellEnv } = await import('@main/services/session/ptyManager');
         setSyncShellEnv(enabled);
       } catch (err) {
         console.error('[app:setSyncShellEnv] Failed:', err);
@@ -411,7 +411,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setStopSessionsOnQuit } = await import('../services/ptyManager');
+        const { setStopSessionsOnQuit } = await import('@main/services/session/ptyManager');
         setStopSessionsOnQuit(v);
       } catch (err) {
         console.error('[app:setStopSessionsOnQuit] Failed:', err);
@@ -424,7 +424,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setAppIsDark } = await import('../services/ptyManager');
+        const { setAppIsDark } = await import('@main/services/session/ptyManager');
         setAppIsDark(v);
       } catch (err) {
         console.error('[app:setIsDark] Failed:', err);
@@ -465,7 +465,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setDefaultEffort } = await import('../services/ptyManager');
+        const { setDefaultEffort } = await import('@main/services/session/ptyManager');
         setDefaultEffort(v);
       } catch (err) {
         console.error('[app:setDefaultEffort] Failed:', err);

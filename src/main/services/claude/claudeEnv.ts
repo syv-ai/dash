@@ -1,5 +1,5 @@
 import * as os from 'os';
-import { stripHostTerminalEnv } from '@main/services/hostTerminalEnv';
+import { stripHostTerminalEnv } from '@main/services/session/hostTerminalEnv';
 import { WorkspacePortsRuntime } from '@main/services/ports/WorkspacePortsRuntime';
 import type { TaskEffort } from '@shared/effort';
 // Keys a user/task/ports override must never replace. The hook server port

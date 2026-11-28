@@ -8,7 +8,7 @@ import type {
 } from '@shared/types';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
-import { SUPERVISOR_STATES, SUPERVISOR_STATUSES } from '../claudeContract/supervisorOutput';
+import { SUPERVISOR_STATES, SUPERVISOR_STATUSES } from '@main/claudeContract/supervisorOutput';
 
 /**
  * Pure helpers behind SupervisorService: the `claude --bg` argument policy,

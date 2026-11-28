@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { app } from 'electron';
-import { writeFileAtomic } from '../utils/atomicWrite';
+import { writeFileAtomic } from '@main/utils/atomicWrite';
 import type { SessionSettings } from './supervisorSession';
 
 /** `<userData>/task-settings/<taskId>.json`: each task's `--settings` file. */

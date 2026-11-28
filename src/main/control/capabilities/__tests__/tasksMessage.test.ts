@@ -10,7 +10,7 @@ import {
   resetTaskInboxes,
   setTaskInbox,
   type TaskInbox,
-} from '../../../services/taskInbox';
+} from '@main/services/session/taskInbox';
 import { resetTaskNotices } from '../../../services/taskNotices';
 import { createReplyReader, registerTaskCapabilities, type TaskCapabilityDeps } from '../tasks';
 

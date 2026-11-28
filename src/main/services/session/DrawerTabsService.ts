@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import crypto from 'crypto';
-import type { Tab, AddTabOpts, BulkUpsertEntry } from '../../shared/drawerTabs';
+import type { Tab, AddTabOpts, BulkUpsertEntry } from '@shared/drawerTabs';
 
 type Listener = (taskId: string) => void;
 

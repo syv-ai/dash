@@ -85,7 +85,7 @@ describe('feedbackSkill', () => {
 
   it("asks for the form's own fields, and offers its kinds verbatim", () => {
     const form = fs.readFileSync(
-      path.join(__dirname, '../../../../.github/ISSUE_TEMPLATE', FEEDBACK_TEMPLATE),
+      path.join(__dirname, '../../../../../.github/ISSUE_TEMPLATE', FEEDBACK_TEMPLATE),
       'utf8',
     );
     const text = feedbackSkill('0.19.0');

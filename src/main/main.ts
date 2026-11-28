@@ -112,8 +112,8 @@ void app.whenReady().then(async () => {
   // by task id and fire for a task's session whether or not an attach client
   // is open, so a task with a recorded supervisor job is always accepted.
   const { hookServer } = await import('@main/services/claude/HookServer');
-  const { hasPty, setSessionAccess } = await import('./services/ptyManager');
-  const { activityMonitor: activity } = await import('./services/ActivityMonitor');
+  const { hasPty, setSessionAccess } = await import('@main/services/session/ptyManager');
+  const { activityMonitor: activity } = await import('@main/services/session/ActivityMonitor');
   hookServer.setPtyValidator((id) => {
     if (hasPty(id) || activity.has(id)) return true;
     const task = DatabaseService.getTask(id);
@@ -160,7 +160,7 @@ void app.whenReady().then(async () => {
 
   // Kill PTYs owned by this window on close (CMD+W on macOS)
   mainWindow.on('close', () => {
-    void import('./services/ptyManager').then(({ killByOwner }) => {
+    void import('@main/services/session/ptyManager').then(({ killByOwner }) => {
       killByOwner(mainWindow!.webContents);
     });
   });
@@ -169,17 +169,18 @@ void app.whenReady().then(async () => {
   // clients, and the next page never re-adopts them (shells it does). Release
   // them at the commit of the next page, before its scripts run; `did-navigate`
   // is main-frame only and skips navigations `will-frame-navigate` refused.
-  const { releasePageClients } = await import('./services/ptyManager');
+  const { releasePageClients } = await import('@main/services/session/ptyManager');
   const page = mainWindow.webContents;
   page.on('did-navigate', () => releasePageClients(page));
   page.on('render-process-gone', () => releasePageClients(page));
 
   // Start activity monitor — must happen after window creation
-  const { activityMonitor, activityEvents } = await import('./services/ActivityMonitor');
+  const { activityMonitor, activityEvents } =
+    await import('@main/services/session/ActivityMonitor');
   activityMonitor.start(mainWindow.webContents);
   // Turns, waits and failed turns as analytics, and the sessions working at
   // once for the daily usage snapshot (docs/telemetry.md).
-  const { trackActivity, sessionCounts } = await import('./services/activityTelemetry');
+  const { trackActivity, sessionCounts } = await import('@main/services/session/activityTelemetry');
   const { hookEvents } = await import('@main/services/claude/HookServer');
   const { taskEvents } = await import('./services/taskEvents');
   trackActivity(
@@ -201,7 +202,7 @@ void app.whenReady().then(async () => {
 
   // Supervisor reconcile loop: `claude agents --json` is the truth for task
   // sessions Dash was not around to see (restart, idle stop, sleep).
-  const { supervisorService } = await import('./services/SupervisorService');
+  const { supervisorService } = await import('@main/services/session/SupervisorService');
   supervisorService.setSender(mainWindow.webContents);
   supervisorService.startPolling();
 
@@ -210,7 +211,7 @@ void app.whenReady().then(async () => {
   claudeUpdateService.start(mainWindow.webContents);
 
   // Remote control service needs a sender for state change events
-  const { remoteControlService } = await import('./services/remoteControlService');
+  const { remoteControlService } = await import('@main/services/session/remoteControlService');
   remoteControlService.setSender(mainWindow.webContents);
 
   // Start context usage service — broadcasts status line data to renderer
@@ -238,7 +239,7 @@ void app.whenReady().then(async () => {
   // Crash resilience: persist terminal mirrors every 60s (quit and kill
   // paths persist too — this only bounds what a hard crash can lose).
   setInterval(() => {
-    void import('./services/ptyManager').then(({ persistAllMirrors }) => {
+    void import('@main/services/session/ptyManager').then(({ persistAllMirrors }) => {
       persistAllMirrors();
     });
   }, 60_000);
@@ -247,7 +248,7 @@ void app.whenReady().then(async () => {
   try {
     const { removeLegacyRtk } = await import('@main/services/legacy/legacyRtkCleanup');
     if (removeLegacyRtk()) {
-      const { refreshActivePtyHooks } = await import('./services/ptyManager');
+      const { refreshActivePtyHooks } = await import('@main/services/session/ptyManager');
       refreshActivePtyHooks();
     }
   } catch (err) {
@@ -289,11 +290,11 @@ app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       const { createWindow } = await import('./window');
       mainWindow = createWindow();
-      const { activityMonitor } = await import('./services/ActivityMonitor');
+      const { activityMonitor } = await import('@main/services/session/ActivityMonitor');
       activityMonitor.start(mainWindow.webContents);
-      const { supervisorService } = await import('./services/SupervisorService');
+      const { supervisorService } = await import('@main/services/session/SupervisorService');
       supervisorService.setSender(mainWindow.webContents);
-      const { remoteControlService } = await import('./services/remoteControlService');
+      const { remoteControlService } = await import('@main/services/session/remoteControlService');
       remoteControlService.setSender(mainWindow.webContents);
       const { contextUsageService } = await import('@main/services/claude/ContextUsageService');
       contextUsageService.setSender(mainWindow.webContents);
@@ -362,7 +363,7 @@ app.on('before-quit', (event) => {
 
     // Stop the supervisor reconcile loop before the PTYs go.
     try {
-      const { supervisorService } = await import('./services/SupervisorService');
+      const { supervisorService } = await import('@main/services/session/SupervisorService');
       supervisorService.stopPolling();
       const { systemHealthService } = await import('@main/services/health/SystemHealthService');
       systemHealthService.stop();
@@ -373,7 +374,7 @@ app.on('before-quit', (event) => {
     // Kill all PTYs (also stops activity monitor). Task sessions keep running
     // under the supervisor; only the attach clients and shells exit here.
     try {
-      const { killAll } = await import('./services/ptyManager');
+      const { killAll } = await import('@main/services/session/ptyManager');
       await killAll();
     } catch {
       // Best effort

@@ -3,13 +3,13 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { supervisorService } from '../services/SupervisorService';
+import { supervisorService } from '@main/services/session';
 import { DatabaseService } from '../services/DatabaseService';
 import {
   startSessionAttach,
   killPtyAwait,
   FOREIGN_SESSION_PTY_PREFIX,
-} from '../services/ptyManager';
+} from '@main/services/session';
 import { TelemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { withinGitRepo } from '@main/services/git';

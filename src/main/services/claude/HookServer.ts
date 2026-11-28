@@ -5,7 +5,7 @@ import * as path from 'path';
 import { EventEmitter } from 'events';
 import { app, BrowserWindow, Notification } from 'electron';
 import { eq } from 'drizzle-orm';
-import { activityMonitor } from '@main/services/ActivityMonitor';
+import { activityMonitor } from '@main/services/session/ActivityMonitor';
 import { contextUsageService } from './ContextUsageService';
 import { tokenStatsService } from './TokenStatsService';
 import {
@@ -23,8 +23,8 @@ import {
   type WaitKind,
 } from './hookPayload';
 import { logLimitEvent } from '@main/services/usage';
-import { setTaskInbox } from '@main/services/taskInbox';
-import { noteHookSession } from '@main/services/taskSessions';
+import { setTaskInbox } from '@main/services/session/taskInbox';
+import { noteHookSession } from '@main/services/session/taskSessions';
 import { usageLimitService } from '@main/services/usage';
 import { limitNotice } from '@main/services/usage';
 import { toastRenderer } from '@main/utils/toast';

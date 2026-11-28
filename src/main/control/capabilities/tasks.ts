@@ -26,7 +26,7 @@ import type { AgentDefinition } from '../../../shared/slashCommands';
 import { githubSlug } from '../../../shared/urls';
 import type { WorkspaceTaskDefaults } from '../../../shared/workspaceConfig';
 import { messageAddress, type LiveSession } from '@main/services/claude/claudeSessionRegistry';
-import { TerminalMirror } from '../../services/TerminalMirror';
+import { TerminalMirror } from '@main/services/session/TerminalMirror';
 import {
   agentNameSchema,
   permissionModeSchema,
@@ -42,8 +42,8 @@ import {
   recordTaskMessage,
   taskMessages,
   type TaskInbox,
-} from '../../services/taskInbox';
-import { messageHeader, replyAfterMessage } from '../../services/transcriptReply';
+} from '@main/services/session/taskInbox';
+import { messageHeader, replyAfterMessage } from '@main/services/session/transcriptReply';
 import {
   listenForNotices,
   rememberReturnAddress,

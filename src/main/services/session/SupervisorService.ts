@@ -7,7 +7,7 @@ import type { SupervisorSession } from '@shared/types';
 import { findClaudePath } from '@main/services/claude';
 import { claudeConfigDir } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
-import { DatabaseService } from './DatabaseService';
+import { DatabaseService } from '@main/services/DatabaseService';
 import { JobsWatcher } from '@main/services/claude';
 import {
   activityFromSupervisor,
@@ -16,10 +16,14 @@ import {
   parseAgentsJson,
   sameSessions,
 } from './supervisorSession';
-import { checkAgentsJson, checkDispatchOutput, exitCodeDrift } from '../claudeContract/cliSchemas';
-import { isDispatchFailure, parseDispatchOutput } from '../claudeContract/supervisorOutput';
-import { claudeVersionFor } from '../claudeContract/claudeVersions';
-import { reportFindings } from '../claudeContract/driftReporter';
+import {
+  checkAgentsJson,
+  checkDispatchOutput,
+  exitCodeDrift,
+} from '@main/claudeContract/cliSchemas';
+import { isDispatchFailure, parseDispatchOutput } from '@main/claudeContract/supervisorOutput';
+import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
+import { reportFindings } from '@main/claudeContract/driftReporter';
 
 const execFileAsync = promisify(execFile);
 

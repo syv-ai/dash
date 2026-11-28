@@ -33,7 +33,7 @@ vi.mock('../SupervisorService', () => ({
 
 const tasks = new Map<string, Task>();
 const sessions: Array<[string, unknown]> = [];
-vi.mock('../DatabaseService', () => ({
+vi.mock('@main/services/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
     getTask: (id: string) => tasks.get(id),

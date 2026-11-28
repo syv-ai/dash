@@ -19,13 +19,13 @@ import {
   runTrustPrompt,
   UntrustedWorkspaceError,
   type PtyKind,
-} from '../services/ptyManager';
+} from '@main/services/session';
 import { DatabaseService } from '../services/DatabaseService';
-import { terminalSnapshotService } from '../services/TerminalSnapshotService';
-import { activityMonitor } from '../services/ActivityMonitor';
+import { terminalSnapshotService } from '@main/services/session';
+import { activityMonitor } from '@main/services/session';
 import { usageLimitService } from '@main/services/usage';
 import { contextUsageService } from '@main/services/claude';
-import { remoteControlService } from '../services/remoteControlService';
+import { remoteControlService } from '@main/services/session';
 import { TelemetryService } from '@main/services/telemetry';
 import { ipcError } from '@main/utils/errors';
 import type { PermissionMode, RendererSleepReason } from '@shared/types';
