@@ -413,9 +413,9 @@ describe('app IPC on channels', () => {
   it('app:setClaudeEnvVars delegates to ptyManager.setClaudeEnvVars', async () => {
     const vars = { FOO: 'bar' };
     send('app:setClaudeEnvVars', vars);
-    // Today: the raw argument is forwarded, not the parsed value.
+    // The parsed value is forwarded, not what crossed the wire.
     await vi.waitFor(() => expect(m.setClaudeEnvVars).toHaveBeenCalledWith(vars));
-    expect(m.setClaudeEnvVars.mock.calls[0]?.[0]).toBe(vars);
+    expect(m.setClaudeEnvVars.mock.calls[0]?.[0]).not.toBe(vars);
   });
 
   it('app:setSyncShellEnv rejects a malformed argument', async () => {

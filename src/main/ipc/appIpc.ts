@@ -387,9 +387,9 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  on('app:setClaudeEnvVars', (_event, vars: Record<string, string>) => {
-    const v = parseArgsSafe('app:setClaudeEnvVars', z.record(z.string(), z.string()), vars);
-    if (v === undefined) return;
+  on('app:setClaudeEnvVars', (_event, raw) => {
+    const vars = parseArgsSafe('app:setClaudeEnvVars', z.record(z.string(), z.string()), raw);
+    if (vars === undefined) return;
     void (async () => {
       try {
         const { setClaudeEnvVars } = await import('@main/services/claude');
