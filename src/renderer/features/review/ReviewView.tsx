@@ -25,10 +25,9 @@ interface ReviewViewProps {
   task: Task;
   /** The PR the task is in review mode for. */
   mode: PrRef;
-  /** The sidebar's view, each scoped to the PR. */
-  /** The sidebar's view: Overview, Files and Threads are drawn here, any
-   *  other as History. */
-  tab: string;
+  /** The sidebar's view: Overview, Files and Threads are drawn here, History
+   *  by the host. */
+  tab: ReviewLanding;
   /** Every file at the PR's head (Files' "All files"). */
   repo: RepoFiles;
   /** History's list, scoped to the PR by the host. */
