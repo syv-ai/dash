@@ -40,6 +40,21 @@ const variantStyles = {
   warn: 'text-warn hover:bg-hover hover:text-warn',
 } as const;
 
+/** A disabled button's handlers: a click, or the Enter or Space that would
+ *  make one, stops at the button, so it never reaches a clickable row or
+ *  card the button sits in. */
+export const inertHandlers = {
+  onClick(e: Pick<React.SyntheticEvent, 'preventDefault' | 'stopPropagation'>) {
+    e.preventDefault();
+    e.stopPropagation();
+  },
+  onKeyDown(e: Pick<React.KeyboardEvent, 'key' | 'preventDefault' | 'stopPropagation'>) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    e.stopPropagation();
+  },
+};
+
 /** Rest state with the hover feedback removed, for `disabled`. */
 const DISABLED = 'opacity-40 hover:bg-transparent hover:text-icon';
 
@@ -50,6 +65,7 @@ const DISABLED = 'opacity-40 hover:bg-transparent hover:text-icon';
  */
 export function IconButton({
   onClick,
+  onKeyDown,
   title,
   shortcut,
   description,
@@ -72,16 +88,8 @@ export function IconButton({
       <button
         type="button"
         aria-label={title}
-        // Disabled, a click still stops here: it must not fall through to a
-        // clickable row or card the button sits in.
-        onClick={
-          disabled
-            ? (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }
-            : onClick
-        }
+        onClick={disabled ? inertHandlers.onClick : onClick}
+        onKeyDown={disabled ? inertHandlers.onKeyDown : onKeyDown}
         aria-disabled={disabled || undefined}
         aria-pressed={pressed}
         className={cn(
