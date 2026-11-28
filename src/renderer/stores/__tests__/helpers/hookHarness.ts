@@ -1,4 +1,7 @@
 /*
+ * TEMPORARY: scaffolding until P8 moves these hooks' logic into stores, which
+ * test without React. P11 deletes this file and its test. Don't build on it.
+ *
  * A minimal stand-in for React's hook runtime, so a hook's effects can be
  * pinned in Node without jsdom (refactor plan D11): which IPC calls a hook
  * makes, in what order, and what it returns, as its deps change and when it
