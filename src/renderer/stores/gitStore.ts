@@ -254,8 +254,9 @@ export const useGit = create<GitStore>((set, get) => ({
       if (e.cwd === cwd) void get().refreshGitStatus(cwd);
     });
     // The poll catches what no watcher sees (an edit to a file already
-    // changed); it rests while Dash is in the background and reads at once on
-    // coming back. Git's own events still refresh it meanwhile.
+    // changed); it rests while Dash is in the background, and on coming back
+    // reads at once only if a poll was missed meanwhile (else the next one is
+    // at most a period away). Git's own events still refresh it meanwhile.
     const stopPoll = clock.every(GIT_POLL_INTERVAL, () => void get().refreshGitStatus(cwd), {
       pauseWhen: 'unfocused',
     });

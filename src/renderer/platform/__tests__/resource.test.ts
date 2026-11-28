@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isAbortError } from '../flight';
-import { createResource, IDLE, withPrevious, type ResourceOptions } from '../resource';
+import {
+  createResource,
+  IDLE,
+  IDLE_SHOWN,
+  shown,
+  type Loaded,
+  type ResourceOptions,
+} from '../resource';
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -10,7 +17,7 @@ interface Deferred<T> {
 }
 
 /** A resource whose every fetch is held until the test settles it. */
-function held<T = string>(over: Partial<ResourceOptions<string, T>> = {}) {
+function held<T extends Loaded = string>(over: Partial<ResourceOptions<string, T>> = {}) {
   const calls: Array<Deferred<T> & { key: string }> = [];
   const resource = createResource<string, T>({
     name: 'test',
@@ -220,18 +227,51 @@ describe('createResource', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  it('get() of an unknown key returns the frozen idle object useResource(null) reads', () => {
+  it('get() of an unknown key is the frozen idle object, and useResource shows one frozen object for it and for a null key', () => {
     const { resource, calls } = held();
     expect(resource.get('never')).toBe(IDLE);
     expect(Object.isFrozen(IDLE)).toBe(true);
-    expect(IDLE).toEqual({
-      data: undefined,
-      error: undefined,
-      status: 'idle',
-      stale: false,
-      placeholder: false,
-    });
+    expect(IDLE).toEqual({ data: undefined, error: undefined, status: 'idle', stale: false });
+    // What the hook returns for a key never fetched is what it returns for null.
+    expect(shown(resource.get('never'), 'never')).toBe(IDLE_SHOWN);
+    expect(Object.isFrozen(IDLE_SHOWN)).toBe(true);
+    expect(IDLE_SHOWN).toEqual({ ...IDLE, placeholder: false });
     expect(calls).toHaveLength(0);
+  });
+
+  it('null is data: a null result is ready, and its refetch is silent', async () => {
+    // `undefined` is not: the type refuses a T that allows it, since no data is how "never loaded" reads.
+    // @ts-expect-error T may not include undefined
+    createResource<string, string | undefined>({
+      name: 't',
+      key: (k) => k,
+      fetch: async () => 'v',
+    });
+
+    const { resource, calls } = held<string | null>();
+    const listener = vi.fn();
+    resource.subscribe('k', listener);
+    calls[0]!.resolve(null);
+    await settled();
+    expect(resource.get('k')).toMatchObject({ data: null, status: 'ready' });
+    const ready = resource.get('k');
+    void resource.refresh('k');
+    expect(resource.get('k')).toBe(ready);
+  });
+
+  it('subscriberFor evicts nothing: rendering more rows than keep does not drop cached data', () => {
+    const { resource, calls } = held({ keep: 2 });
+    resource.set('a', 'A');
+    // The render of a list: a, then three rows never seen.
+    for (const key of ['a', 'b', 'c', 'd']) resource.subscriberFor(key);
+    expect(resource.get('a').data).toBe('A');
+    // The commit: a subscribes, and has its data without a fetch.
+    resource.subscribe('a', () => {});
+    expect(resource.get('a').data).toBe('A');
+    expect(calls.map((c) => c.key)).not.toContain('a');
+    // The rows that never subscribed go at the next fetch.
+    void resource.ensure('e');
+    expect(resource.get('b')).toBe(IDLE);
   });
 
   it('an ensure started by subscribe swallows AbortError and failures', async () => {
@@ -275,21 +315,48 @@ describe('createResource', () => {
   it("keepPrevious returns the previous key's data with placeholder: true until the new key has data", async () => {
     const { resource, calls } = held();
     resource.set('a', 'for a');
-    const shown = resource.get('a').data;
+    const previous = { id: 'a', data: resource.get('a').data! };
 
     void resource.ensure('b');
-    const loading = withPrevious(resource.get('b'), shown);
+    const loading = shown(resource.get('b'), 'b', previous);
     expect(loading).toMatchObject({ data: 'for a', placeholder: true, status: 'loading' });
     // The resource itself still says b has nothing.
     expect(resource.get('b').data).toBeUndefined();
 
     calls[0]!.resolve('for b');
     await settled();
-    const ready = resource.get('b');
-    expect(withPrevious(ready, shown)).toBe(ready);
-    expect(ready).toMatchObject({ data: 'for b', placeholder: false });
-    // Nothing shown before: the state as it is.
-    expect(withPrevious(IDLE, undefined)).toBe(IDLE);
+    expect(shown(resource.get('b'), 'b', previous)).toEqual({
+      data: 'for b',
+      error: undefined,
+      status: 'ready',
+      stale: false,
+      placeholder: false,
+    });
+    // Without keepPrevious: the state as it is.
+    expect(shown(resource.get('a'), 'a')).toEqual({ ...resource.get('a'), placeholder: false });
+  });
+
+  it("keepPrevious never brings back the same key's own data after a clear", async () => {
+    const { resource, calls } = held();
+    resource.subscribe('k', () => {});
+    calls[0]!.resolve('old');
+    await settled();
+    const previous = { id: 'k', data: resource.get('k').data! };
+
+    resource.clear('k');
+    expect(shown(resource.get('k'), 'k', previous)).toMatchObject({
+      data: undefined,
+      placeholder: false,
+      status: 'loading',
+    });
+    // Nor when the reload after the clear fails.
+    calls[1]!.reject(new Error('offline'));
+    await settled();
+    expect(shown(resource.get('k'), 'k', previous)).toMatchObject({
+      data: undefined,
+      placeholder: false,
+      status: 'error',
+    });
   });
 
   it('ensure refetches once staleMs has passed', async () => {
@@ -324,6 +391,29 @@ describe('createResource', () => {
     // A load-more extends the data it read, and lands when nothing superseded it.
     const more = resource.refresh('k', async () => [...resource.get('k').data!, 'page 2']);
     expect(await more).toEqual(['newer', 'page 2']);
+  });
+
+  it("a poll's refresh drops a load-more in flight; an ensure joins it", async () => {
+    const { resource, calls } = held<string[]>();
+    resource.set('k', ['page 1']);
+    let releaseMore!: (value: string[]) => void;
+    const more = () => new Promise<string[]>((resolve) => (releaseMore = resolve));
+
+    const dropped = resource.refresh('k', more);
+    const poll = resource.refresh('k');
+    releaseMore(['page 1', 'page 2']);
+    await expect(dropped).rejects.toSatisfy(isAbortError);
+    calls[0]!.resolve(['page 1']);
+    expect(await poll).toEqual(['page 1']);
+
+    // An ensure made while a load-more is in flight joins it: no fetch of its own.
+    resource.invalidate('k');
+    const again = resource.refresh('k', more);
+    const joined = resource.ensure('k');
+    expect(calls).toHaveLength(1);
+    releaseMore(['page 1', 'page 2']);
+    expect(await joined).toEqual(['page 1', 'page 2']);
+    expect(await again).toEqual(['page 1', 'page 2']);
   });
 
   it('clear forgets the data; a subscribed key loads again from nothing', async () => {

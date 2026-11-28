@@ -67,6 +67,65 @@ describe('clock.every', () => {
     expect(tick).toHaveBeenCalledTimes(1);
   });
 
+  it('away between two ticks and back: no read at once, the next tick is the next read', () => {
+    const win = fakeWindow();
+    const poll = vi.fn();
+    win.clock.every(5000, poll, { pauseWhen: 'unfocused' });
+    vi.advanceTimersByTime(1000);
+    win.set({ focused: false });
+    vi.advanceTimersByTime(3000);
+    win.set({ focused: true });
+    expect(poll).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(poll).toHaveBeenCalledTimes(1);
+  });
+
+  it('a catch-up just before the shared tick stands in for it', () => {
+    const win = fakeWindow();
+    const poll = vi.fn();
+    win.clock.every(5000, poll, { pauseWhen: 'unfocused' });
+    win.set({ focused: false });
+    vi.advanceTimersByTime(9990);
+    win.set({ focused: true });
+    expect(poll).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(10);
+    expect(poll).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    expect(poll).toHaveBeenCalledTimes(2);
+  });
+
+  it('a catch-up early in the period does not cost the tick that follows', () => {
+    const win = fakeWindow();
+    const poll = vi.fn();
+    win.clock.every(5000, poll, { pauseWhen: 'unfocused' });
+    win.set({ focused: false });
+    vi.advanceTimersByTime(5100);
+    win.set({ focused: true });
+    expect(poll).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(4900);
+    expect(poll).toHaveBeenCalledTimes(2);
+  });
+
+  it('a reader unsubscribed by an earlier reader in the same tick does not run', () => {
+    const win = fakeWindow();
+    const later = vi.fn();
+    let stopLater = () => {};
+    win.clock.every(1000, () => stopLater());
+    stopLater = win.clock.every(1000, later);
+    vi.advanceTimersByTime(1000);
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it('a reader that joins a shared timer gets its first tick with the others, however soon', () => {
+    const win = fakeWindow();
+    win.clock.every(5000, () => {});
+    vi.advanceTimersByTime(4999);
+    const joined = vi.fn();
+    win.clock.every(5000, joined);
+    vi.advanceTimersByTime(1);
+    expect(joined).toHaveBeenCalledTimes(1);
+  });
+
   it('starts paused when the window opens hidden', () => {
     const win = fakeWindow({ visible: false, focused: false });
     const tick = vi.fn();

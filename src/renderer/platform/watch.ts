@@ -11,7 +11,10 @@
  *   at least (`lingerMs` more if set), and a re-acquire before then cancels it.
  *   So React StrictMode's mount, unmount, mount starts once and stops nothing.
  * - A `Release` is idempotent.
+ * - A `start` that fails is reported (`reportError`) and leaves its holders
+ *   unwatched; the next acquire of the key tries again.
  */
+import { reportError } from '../lib/telemetry';
 
 export type Release = () => void;
 
@@ -51,6 +54,7 @@ export function createWatch<K>(options: WatchOptions<K>): Watch<K> {
       const failed = (error: unknown) => {
         slot.phase = 'stopped';
         console.error('[watch] start failed', error);
+        reportError('window', error);
         if (slot.holders === 0 && slot.leaving === null) slots.delete(id);
       };
       slot.phase = 'starting';

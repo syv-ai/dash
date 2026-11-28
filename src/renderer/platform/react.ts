@@ -1,11 +1,19 @@
 /**
  * The platform primitives as hooks. Thin on purpose: the rules live in
- * `resource.ts` and `watch.ts`, where Node tests reach them. One of the few
- * files where a React effect is allowed (D10).
+ * `resource.ts`, `watch.ts` and `clock.ts`, where Node tests reach them. One
+ * of the few files where a React effect is allowed (D10).
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
-import { IDLE, withPrevious, type Resource, type ResourceState } from './resource';
+import {
+  IDLE,
+  IDLE_SHOWN,
+  shown,
+  type Loaded,
+  type Resource,
+  type ResourceState,
+  type ShownState,
+} from './resource';
 import type { Watch } from './watch';
 
 const subscribeToNothing = () => () => {};
@@ -14,27 +22,32 @@ const subscribeToNothing = () => () => {};
  * Read a resource's key, fetching it if needed. A null key reads the frozen
  * idle state and fetches nothing.
  *
- * `keepPrevious`: while the new key has no data yet, the data last shown stays,
- * with `placeholder: true`. Use it where a blank frame between keys would
- * flicker and the old data is harmless (file content, a commit page); leave it
- * off where the old data under the new key is the bug (anything acted on).
+ * `keepPrevious`: while the new key has no data yet, the data last shown
+ * under another key stays, with `placeholder: true`. Use it where a blank
+ * frame between keys would flicker and the old data is harmless (file content,
+ * a commit page); leave it off where the old data under the new key is the
+ * bug (anything acted on).
  */
-export function useResource<K, T>(
+export function useResource<K, T extends Loaded>(
   resource: Resource<K, T>,
   key: K | null,
   options: { keepPrevious?: boolean } = {},
-): ResourceState<T> {
+): ShownState<T> {
   const state = useSyncExternalStore<ResourceState<T>>(
     key === null ? subscribeToNothing : resource.subscriberFor(key),
     () => (key === null ? IDLE : resource.get(key)),
   );
-  const keep = options.keepPrevious === true && key !== null;
-  const [previous, setPrevious] = useState<T | undefined>(undefined);
-  // Derived state, set while rendering: no effect, no frame with the wrong data.
-  if (keep && state.data !== undefined && state.data !== previous) setPrevious(state.data);
+  const id = key === null ? null : resource.id(key);
+  const keep = options.keepPrevious === true;
+  // The data last shown, with the key it belongs to. Derived state, set while
+  // rendering: no effect, no frame with the wrong data.
+  const [previous, setPrevious] = useState<{ id: string; data: T }>();
+  if (keep && id !== null && state.data !== undefined) {
+    if (previous?.id !== id || previous.data !== state.data) setPrevious({ id, data: state.data });
+  }
   return useMemo(
-    () => (keep ? withPrevious(state, previous) : state),
-    [keep, state, previous],
+    () => (id === null ? IDLE_SHOWN : shown(state, id, keep ? previous : undefined)),
+    [id, state, keep, previous],
   );
 }
 

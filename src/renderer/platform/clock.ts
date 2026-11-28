@@ -15,14 +15,20 @@ export interface EveryOptions {
    * - `'unfocused'`: also while another app is in front, for work that costs
    *   (a poll) and that nobody reads from the background;
    * - `'never'`.
-   * A tick held back is not lost: the reader runs once when the window is back.
+   * A tick held back is not lost: the reader runs once when the window is
+   * back. If that catch-up falls in the second half of the period, it stands
+   * in for the tick that follows, so the reader never runs twice in a moment.
    */
   pauseWhen?: 'hidden' | 'unfocused' | 'never';
 }
 
 export interface Clock {
   now(): number;
-  /** Run `fn` every `periodMs`. Readers of one period share one timer, so they tick together. */
+  /**
+   * Run `fn` every `periodMs`. Readers of one period share one timer, so they
+   * tick together: a reader that joins gets its first tick with the others,
+   * which may be any time up to a period away, not a full period after it joined.
+   */
   every(periodMs: number, fn: () => void, options?: EveryOptions): Unsubscribe;
   /** Run `fn` once after `delayMs`, unless cancelled first. */
   after(delayMs: number, fn: () => void): Unsubscribe;
@@ -41,10 +47,15 @@ interface Reader {
   pauseWhen: NonNullable<EveryOptions['pauseWhen']>;
   /** A tick came while this reader was paused. */
   missed: boolean;
+  /** When it last caught up on a missed tick, until the next tick has looked at it. */
+  caughtUpAt: number | null;
 }
 
 export function createClock(activity: WindowActivity): Clock {
-  const periods = new Map<number, { timer: ReturnType<typeof setInterval>; readers: Set<Reader> }>();
+  const periods = new Map<
+    number,
+    { timer: ReturnType<typeof setInterval>; readers: Set<Reader> }
+  >();
   let stopWatchingWindow: Unsubscribe | null = null;
 
   const paused = ({ pauseWhen }: Reader) =>
@@ -61,16 +72,24 @@ export function createClock(activity: WindowActivity): Clock {
     }
   }
 
-  function tick(readers: Set<Reader>): void {
+  function tick(readers: Set<Reader>, periodMs: number): void {
+    // A copy, so a reader may subscribe or unsubscribe; one removed before its turn does not run.
     for (const reader of [...readers]) {
+      if (!readers.has(reader)) continue;
+      const caughtUpAt = reader.caughtUpAt;
+      reader.caughtUpAt = null;
       if (paused(reader)) reader.missed = true;
-      else run(reader);
+      else if (caughtUpAt === null || Date.now() - caughtUpAt >= periodMs / 2) run(reader);
     }
   }
 
   function catchUp(): void {
     for (const { readers } of [...periods.values()]) {
-      for (const reader of [...readers]) if (reader.missed && !paused(reader)) run(reader);
+      for (const reader of [...readers]) {
+        if (!readers.has(reader) || !reader.missed || paused(reader)) continue;
+        reader.caughtUpAt = Date.now();
+        run(reader);
+      }
     }
   }
 
@@ -78,11 +97,16 @@ export function createClock(activity: WindowActivity): Clock {
     now: () => Date.now(),
 
     every(periodMs, fn, options = {}) {
-      const reader: Reader = { fn, pauseWhen: options.pauseWhen ?? 'hidden', missed: false };
+      const reader: Reader = {
+        fn,
+        pauseWhen: options.pauseWhen ?? 'hidden',
+        missed: false,
+        caughtUpAt: null,
+      };
       let period = periods.get(periodMs);
       if (!period) {
         const readers = new Set<Reader>();
-        period = { readers, timer: setInterval(() => tick(readers), periodMs) };
+        period = { readers, timer: setInterval(() => tick(readers, periodMs), periodMs) };
         periods.set(periodMs, period);
       }
       period.readers.add(reader);

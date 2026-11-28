@@ -19,6 +19,12 @@ import { replaceEqualDeep } from '../lib/replaceEqualDeep';
 import type { Unsubscribe } from './bus';
 import { abortError, createGeneration, type Generation } from './flight';
 
+/**
+ * What a resource may hold: anything but `undefined`, which is how "not loaded"
+ * reads. A fetch with nothing to return resolves `null`.
+ */
+export type Loaded = NonNullable<unknown> | null;
+
 export interface ResourceState<T> {
   /** Undefined until the first success for this key. */
   data: T | undefined;
@@ -28,14 +34,15 @@ export interface ResourceState<T> {
   status: 'idle' | 'loading' | 'ready' | 'error';
   /** The data is known to be out of date: after `invalidate()`, or a failed refetch. */
   stale: boolean;
-  /** `data` is another key's, held by `useResource`'s `keepPrevious`. Always false from `get`. */
-  placeholder: boolean;
 }
+
+/** What `useResource` returns: the state, and whether `data` is another key's (`keepPrevious`). */
+export type ShownState<T> = ResourceState<T> & { placeholder: boolean };
 
 type Fetch<K, T> = (key: K, signal: AbortSignal) => Promise<T>;
 type Match<K> = K | ((key: K) => boolean);
 
-export interface Resource<K, T> {
+export interface Resource<K, T extends Loaded> {
   /** The key's state: the same object until something changes. An unknown key gets the one frozen idle state. */
   get(key: K): ResourceState<T>;
   /** Fetch if absent, stale or failed; joins a fetch already in flight. */
@@ -43,8 +50,14 @@ export interface Resource<K, T> {
   /**
    * Always fetches, superseding the one in flight. With `via`, through that
    * function instead of the resource's own (one task's slice of a batch reply,
-   * a load-more that extends `get(key).data`): it is ordered by when it began,
-   * so a newer fetch or `set` for the key beats it however late it lands.
+   * a load-more that extends `get(key).data`). A `via` fetch is the key's
+   * fetch in flight like any other, ordered by when it began:
+   * - a later `refresh`, `set`, `invalidate` or `clear` drops it, however late
+   *   it lands. So a poll's `refresh` during a load-more drops the load-more
+   *   (its promise rejects with an `AbortError`): run it again, or hold the
+   *   poll while it is in flight.
+   * - an `ensure` made while it is in flight joins it and resolves with its
+   *   result, not the resource's own fetch.
    */
   refresh(key: K, via?: Fetch<K, T>): Promise<T>;
   /** Mark stale; refetch the keys that have subscribers. A fetch in flight is superseded: it began before the change. */
@@ -53,13 +66,15 @@ export interface Resource<K, T> {
   set(key: K, data: T): void;
   /** The first subscriber triggers `ensure(key)`. */
   subscribe(key: K, listener: () => void): Unsubscribe;
-  /** `subscribe` bound to a key, the same function for the same key: for `useSyncExternalStore`. */
+  /** `subscribe` bound to a key, the same function for the same key: for `useSyncExternalStore`. Safe in render: it evicts nothing. */
   subscriberFor(key: K): (listener: () => void) => Unsubscribe;
+  /** The key as the resource compares it (`options.key`). */
+  id(key: K): string;
   /** Forget the data (and supersede any fetch); keys that have subscribers load again from nothing. */
   clear(match?: Match<K>): void;
 }
 
-export interface ResourceOptions<K, T> {
+export interface ResourceOptions<K, T extends Loaded> {
   /** For errors and devtools. */
   name: string;
   key: (key: K) => string;
@@ -79,19 +94,30 @@ export const IDLE: ResourceState<never> = Object.freeze({
   error: undefined,
   status: 'idle',
   stale: false,
-  placeholder: false,
 });
 
+/** `IDLE` as `useResource` returns it: one frozen object for a null key and a key never fetched. */
+export const IDLE_SHOWN: ShownState<never> = Object.freeze({ ...IDLE, placeholder: false });
+
 /**
- * `useResource`'s `keepPrevious`: while `state` has no data yet, show the data
- * last shown (`previous`), flagged as a placeholder.
+ * What `useResource` shows for the key `id`. With `previous` (`keepPrevious`):
+ * while the key has no data yet, the data last shown under another key stays,
+ * flagged as a placeholder. Never the same key's own earlier data: after a
+ * `clear`, a key shows nothing until it has loaded again.
  */
-export function withPrevious<T>(state: ResourceState<T>, previous: T | undefined): ResourceState<T> {
-  if (state.data !== undefined || previous === undefined) return state;
-  return { ...state, data: previous, placeholder: true };
+export function shown<T>(
+  state: ResourceState<T>,
+  id: string,
+  previous?: { id: string; data: T },
+): ShownState<T> {
+  if (state === IDLE) return IDLE_SHOWN;
+  if (state.data === undefined && previous && previous.id !== id) {
+    return { ...state, data: previous.data, placeholder: true };
+  }
+  return { ...state, placeholder: false };
 }
 
-interface Entry<K, T> {
+interface Entry<K, T extends Loaded> {
   key: K;
   state: ResourceState<T>;
   listeners: Set<() => void>;
@@ -101,7 +127,9 @@ interface Entry<K, T> {
   subscribe: (listener: () => void) => Unsubscribe;
 }
 
-export function createResource<K, T>(options: ResourceOptions<K, T>): Resource<K, T> {
+export function createResource<K, T extends Loaded>(
+  options: ResourceOptions<K, T>,
+): Resource<K, T> {
   const { name, staleMs = Infinity, keep = 32 } = options;
   /** In use order: the least recently used first. */
   const entries = new Map<string, Entry<K, T>>();
@@ -247,7 +275,10 @@ export function createResource<K, T>(options: ResourceOptions<K, T>): Resource<K
     },
 
     subscribe: (key, listener) => subscribe(entryOf(key), listener),
-    subscriberFor: (key) => unheld(key).subscribe,
+    // Render calls this: no eviction here, or a list longer than `keep` would
+    // drop cached rows before they could subscribe.
+    subscriberFor: (key) => entryOf(key).subscribe,
+    id: options.key,
 
     clear(match) {
       for (const entry of matching(match)) {
