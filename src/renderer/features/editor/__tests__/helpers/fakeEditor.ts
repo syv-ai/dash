@@ -1,0 +1,214 @@
+import type { editor as monacoEditor } from 'monaco-editor';
+
+/*
+ * A Monaco diff editor that only records: which listeners and decorations
+ * what binds to it made, and whether each was let go. Tests fire its events
+ * by name and count what is left (`'dispose leaves no listener'`).
+ */
+
+type Listener = (payload: unknown) => void;
+
+/** Every listener and decoration made on one fake widget (both its sides). */
+export class Ledger {
+  created = 0;
+  disposed = 0;
+  /** Listeners still attached. */
+  get live(): number {
+    return this.created - this.disposed;
+  }
+}
+
+class Emitter {
+  private readonly listeners = new Map<string, Set<Listener>>();
+  constructor(private readonly ledger: Ledger) {}
+
+  on(event: string, listener: Listener): { dispose(): void } {
+    let set = this.listeners.get(event);
+    if (!set) this.listeners.set(event, (set = new Set()));
+    // Each call is its own subscription.
+    const mine: Listener = (payload) => listener(payload);
+    set.add(mine);
+    this.ledger.created++;
+    let done = false;
+    return {
+      dispose: () => {
+        if (done) return;
+        done = true;
+        set.delete(mine);
+        this.ledger.disposed++;
+      },
+    };
+  }
+
+  fire(event: string, payload?: unknown): void {
+    for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
+  }
+
+  count(event: string): number {
+    return this.listeners.get(event)?.size ?? 0;
+  }
+}
+
+export interface FakeDecoration {
+  range: { startLineNumber: number; endLineNumber: number };
+  options: { className?: string; isWholeLine?: boolean; marginClassName?: string };
+}
+
+export interface FakeTextModel {
+  uri: { toString(): string };
+  getValue(): string;
+}
+
+const LINE_HEIGHT = 18;
+
+export class FakeCodeEditor {
+  private readonly events: Emitter;
+  private readonly collections = new Set<FakeDecoration[]>();
+  model: FakeTextModel | null = null;
+  position: { lineNumber: number; column: number } | null = null;
+  selection: unknown = null;
+  /** Calls that move the view, in order: `['revealLinesInCenter', 3, 5]`. */
+  readonly calls: unknown[][] = [];
+  readonly actions: Array<{ id: string; run(): void }> = [];
+  height = 400;
+  scrollHeight = 1800;
+
+  constructor(ledger: Ledger) {
+    this.events = new Emitter(ledger);
+  }
+
+  // ── What tests drive ──
+  fire(event: string, payload?: unknown): void {
+    this.events.fire(event, payload);
+  }
+  listeners(event: string): number {
+    return this.events.count(event);
+  }
+  /** Every decoration now on the editor, across its collections. */
+  decorations(): FakeDecoration[] {
+    return [...this.collections].flat();
+  }
+  setModelSilently(model: FakeTextModel | null): void {
+    this.model = model;
+  }
+
+  // ── Monaco's surface ──
+  onMouseMove = (l: Listener) => this.events.on('mouseMove', l);
+  onMouseLeave = (l: Listener) => this.events.on('mouseLeave', l);
+  onMouseDown = (l: Listener) => this.events.on('mouseDown', l);
+  onDidLayoutChange = (l: Listener) => this.events.on('layoutChange', l);
+  onDidContentSizeChange = (l: Listener) => this.events.on('contentSizeChange', l);
+  onDidChangeModel = (l: Listener) => this.events.on('changeModel', l);
+  onDidChangeModelContent = (l: Listener) => this.events.on('changeModelContent', l);
+  onDidChangeCursorPosition = (l: Listener) => this.events.on('changeCursorPosition', l);
+
+  createDecorationsCollection(initial: FakeDecoration[] = []) {
+    let mine: FakeDecoration[] = [...initial];
+    this.collections.add(mine);
+    const swap = (next: FakeDecoration[]) => {
+      this.collections.delete(mine);
+      mine = next;
+      this.collections.add(mine);
+    };
+    return { set: (next: FakeDecoration[]) => swap([...next]), clear: () => swap([]) };
+  }
+  getOption = () => LINE_HEIGHT;
+  getDomNode = () => null;
+  getLayoutInfo = () => ({ height: this.height });
+  getScrollHeight = () => this.scrollHeight;
+  getTopForLineNumber = (line: number) => (line - 1) * LINE_HEIGHT;
+  getModel = () => this.model;
+  getValue = () => this.model?.getValue() ?? '';
+  getSelection = () => this.selection;
+  getTargetAtClientPoint = () => null;
+  setPosition(position: { lineNumber: number; column: number }) {
+    this.position = position;
+  }
+  setSelection(selection: unknown) {
+    this.selection = selection;
+    this.calls.push(['setSelection', selection]);
+  }
+  revealLinesInCenter(start: number, end: number) {
+    this.calls.push(['revealLinesInCenter', start, end]);
+  }
+  revealRangeInCenter(range: unknown) {
+    this.calls.push(['revealRangeInCenter', range]);
+  }
+  focus() {
+    this.calls.push(['focus']);
+  }
+  addAction(action: { id: string; run(): void }) {
+    this.actions.push(action);
+    return { dispose: () => {} };
+  }
+}
+
+export class FakeDiffEditor {
+  readonly ledger = new Ledger();
+  readonly original = new FakeCodeEditor(this.ledger);
+  readonly modified = new FakeCodeEditor(this.ledger);
+  private readonly events = new Emitter(this.ledger);
+  private viewStates = 0;
+  /** The view states handed back to the widget, in order. */
+  readonly restored: unknown[] = [];
+  readonly options: unknown[] = [];
+  lineChanges: unknown[] | null = null;
+
+  fire(event: string, payload?: unknown): void {
+    this.events.fire(event, payload);
+  }
+
+  getModifiedEditor = () => this.modified;
+  getOriginalEditor = () => this.original;
+  getModel() {
+    const { model: original } = this.original;
+    const { model: modified } = this.modified;
+    return original && modified ? { original, modified } : null;
+  }
+  setModel(models: { original: FakeTextModel; modified: FakeTextModel } | null) {
+    this.original.setModelSilently(models?.original ?? null);
+    this.modified.setModelSilently(models?.modified ?? null);
+    this.original.fire('changeModel');
+    this.modified.fire('changeModel');
+  }
+  /** A token naming the file on screen when it was taken. */
+  saveViewState() {
+    return { at: this.modified.model?.uri.toString(), n: ++this.viewStates };
+  }
+  restoreViewState(state: unknown) {
+    this.restored.push(state);
+  }
+  onDidUpdateDiff = (l: Listener) => this.events.on('updateDiff', l);
+  getLineChanges = () => this.lineChanges;
+  updateOptions(options: unknown) {
+    this.options.push(options);
+  }
+
+  /** The widget as Monaco types it. */
+  get asMonaco(): monacoEditor.IStandaloneDiffEditor {
+    return this as unknown as monacoEditor.IStandaloneDiffEditor;
+  }
+}
+
+class FakeRange {
+  constructor(
+    public startLineNumber: number,
+    public startColumn: number,
+    public endLineNumber: number,
+    public endColumn: number,
+  ) {}
+}
+
+/** The part of the `monaco` namespace the editor's bindings read. */
+export const fakeMonaco = {
+  Range: FakeRange,
+  KeyMod: { CtrlCmd: 2048 },
+  KeyCode: { KeyS: 49 },
+  editor: {
+    ScrollType: { Smooth: 0, Immediate: 1 },
+    EditorOption: { lineHeight: 75 },
+    MouseTargetType: { GUTTER_GLYPH_MARGIN: 2, GUTTER_LINE_NUMBERS: 3, GUTTER_LINE_DECORATIONS: 4 },
+    defineTheme: () => {},
+    setTheme: () => {},
+  },
+} as unknown as typeof import('monaco-editor');
