@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
 vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
-import { NO_HOOK_PORTS, type HookPorts } from '../hookPorts';
+import { noopHookPorts, type HookPorts } from '../hookPorts';
 import { claudeConfigDir } from '../claudePaths';
 
 let port = 0;
@@ -32,20 +32,20 @@ const inboxHeaders = {
 type Inbox = Parameters<HookPorts['setTaskInbox']>[1];
 const inboxes = new Map<string, Inbox>();
 const getTaskInbox = (taskId: string, socket: string) => inboxes.get(`${taskId}|${socket}`);
-const activity = { ...NO_HOOK_PORTS.activity };
+const activity = { ...noopHookPorts().activity };
 
 describe('HookServer inbox reports', () => {
   beforeAll(async () => {
     hookServer.setPtyValidator(() => true);
     hookServer.connect({
-      ...NO_HOOK_PORTS,
+      ...noopHookPorts(),
       activity,
       setTaskInbox: (taskId, inbox) => void inboxes.set(`${taskId}|${inbox.socket}`, inbox),
     });
     port = await hookServer.start();
   });
   afterAll(() => {
-    hookServer.connect(NO_HOOK_PORTS);
+    hookServer.connect(noopHookPorts());
     return hookServer.stop();
   });
   beforeEach(() => inboxes.clear());

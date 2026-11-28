@@ -11,7 +11,7 @@ vi.mock('electron', () => ({
 vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
-import { NO_HOOK_PORTS, type HookPorts } from '../hookPorts';
+import { NO_HOOK_PORTS, noopHookPorts, type HookPorts } from '../hookPorts';
 
 let port = 0;
 const post = (endpoint: string, body: unknown) =>
@@ -28,14 +28,19 @@ describe('HookServer ports', () => {
     port = await hookServer.start();
   });
   afterAll(() => {
-    hookServer.connect(NO_HOOK_PORTS);
+    hookServer.connect(noopHookPorts());
     return hookServer.stop();
   });
 
-  it('answers a hook before main.ts connects the ports, reporting nowhere', async () => {
+  it('answers a hook before main.ts connects the ports, saying once they are not wired', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     hookServer.connect(NO_HOOK_PORTS);
     const res = await post('stop', { hook_event_name: 'Stop', session_id: 's' });
     expect(res.status).toBe(200);
+    expect(
+      error.mock.calls.filter(([m]) => String(m).includes('hookServer is not wired')),
+    ).toHaveLength(1);
+    error.mockRestore();
   });
 
   it('a rate-limit StopFailure sets the error, logs the evidence and tells usage of the hit', async () => {
@@ -45,8 +50,8 @@ describe('HookServer ports', () => {
       limitNotice: vi.fn(() => ({ title: '', body: '' })),
       logLimitEvent: vi.fn(),
     };
-    const activity = { ...NO_HOOK_PORTS.activity, setError: vi.fn() };
-    hookServer.connect({ ...NO_HOOK_PORTS, activity, usage });
+    const activity = { ...noopHookPorts().activity, setError: vi.fn() };
+    hookServer.connect({ ...noopHookPorts(), activity, usage });
     const res = await post('stop-failure', {
       hook_event_name: 'StopFailure',
       error: 'rate_limit',
@@ -63,11 +68,11 @@ describe('HookServer ports', () => {
 
   it('a Stop ends the turn and notes the session', async () => {
     const activity = {
-      ...NO_HOOK_PORTS.activity,
+      ...noopHookPorts().activity,
       endTurn: vi.fn((_ptyId: string, _running?: readonly string[]) => false),
     };
     const noteHookSession = vi.fn();
-    hookServer.connect({ ...NO_HOOK_PORTS, activity, noteHookSession });
+    hookServer.connect({ ...noopHookPorts(), activity, noteHookSession });
     await post('stop', { hook_event_name: 'Stop', session_id: 's' });
     await settle();
     expect(activity.endTurn.mock.calls[0]?.[0]).toBe('t1');

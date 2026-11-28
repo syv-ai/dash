@@ -67,8 +67,8 @@ export interface HookPorts {
 
 const none = () => {};
 
-/** Until hookServer.connect: each does nothing, and the first says the server is not wired. */
-export const NO_HOOK_PORTS: HookPorts = unwiredPort('hookServer', {
+/** Ports that do nothing: what each answers before its service starts (and a test's base). */
+export const noopHookPorts = (): HookPorts => ({
   activity: {
     notePermissionMode: none,
     setBusy: none,
@@ -93,3 +93,6 @@ export const NO_HOOK_PORTS: HookPorts = unwiredPort('hookServer', {
     logLimitEvent: none,
   },
 });
+
+/** Until hookServer.connect: each does nothing, and the first says the server is not wired. */
+export const NO_HOOK_PORTS: HookPorts = unwiredPort('hookServer', noopHookPorts());

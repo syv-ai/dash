@@ -38,6 +38,7 @@ vi.mock('@main/db/client', () => ({
 }));
 
 import { hookServer } from '../HookServer';
+import { noopHookPorts } from '../hookPorts';
 import { contextUsageService } from '../ContextUsageService';
 
 let port = 0;
@@ -60,6 +61,7 @@ describe('HookServer statusLine routing', () => {
 
   beforeAll(async () => {
     hookServer.setPtyValidator((id) => live(id));
+    hookServer.connect(noopHookPorts());
     port = await hookServer.start();
   });
   afterAll(() => hookServer.stop());

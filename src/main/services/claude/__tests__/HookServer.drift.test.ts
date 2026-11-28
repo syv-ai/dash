@@ -12,14 +12,14 @@ vi.mock('electron', () => ({
 vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
-import { NO_HOOK_PORTS } from '../hookPorts';
+import { noopHookPorts } from '../hookPorts';
 import { installDriftReporter } from '@main/claudeContract/driftReporter';
 import { noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import type { DriftReport } from '@main/claudeContract/types';
 
 let port = 0;
 const sent: DriftReport[] = [];
-const activity = { ...NO_HOOK_PORTS.activity };
+const activity = { ...noopHookPorts().activity };
 const post = (endpoint: string, body: unknown) =>
   fetch(`http://127.0.0.1:${port}/hook/${endpoint}?ptyId=t1`, {
     method: 'POST',
@@ -41,12 +41,12 @@ describe('HookServer contract drift', () => {
   beforeAll(async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     hookServer.setPtyValidator(() => true);
-    hookServer.connect({ ...NO_HOOK_PORTS, activity });
+    hookServer.connect({ ...noopHookPorts(), activity });
     port = await hookServer.start();
     noteTaskClaudeVersion('t1', '2.1.332');
   });
   afterAll(() => {
-    hookServer.connect(NO_HOOK_PORTS);
+    hookServer.connect(noopHookPorts());
     return hookServer.stop();
   });
   beforeEach(() => {

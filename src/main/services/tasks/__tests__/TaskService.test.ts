@@ -144,6 +144,9 @@ import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/db';
 
+// As main.ts wires it; the lifecycle tests below swap in spies.
+setTaskLifecyclePort({ disposeLanguageServers: async () => {}, cancelWizards: async () => {} });
+
 const UI = { startSession: false, source: 'ui' } as const;
 
 function newBranchInput(over: Partial<CreateTaskInput> = {}): CreateTaskInput {
