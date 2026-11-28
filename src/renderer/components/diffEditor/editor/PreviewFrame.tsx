@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { useMeasure } from '@renderer/ui';
 import { cn } from '../../../lib/cn';
 import { roleColor } from '../monacoTheme';
 import { previewDocument, type PreviewKind, type PreviewPalette } from './previewDocument';
@@ -55,18 +56,8 @@ export function PreviewFrame({ kind, cwd, filePath, text, isDark, background }: 
   );
   // The frame mounts only while it has a size: one made out of sight (the
   // narrow sidebar keeps the editor mounted, hidden) never painted once shown.
-  const box = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry!.contentRect;
-      setShown(width > 0 && height > 0);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const [box, size] = useMeasure<HTMLDivElement>();
+  const shown = !!size && size.width > 0 && size.height > 0;
   return (
     <div ref={box} className="h-full w-full">
       {shown && (

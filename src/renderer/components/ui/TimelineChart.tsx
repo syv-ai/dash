@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { cn } from '../../lib/cn';
 import { EASE, MOTION_MS, reducedMotion } from '../../lib/motion';
+import { useMeasure } from './hooks/useMeasure';
 import {
   areaPath,
   gradientStops,
@@ -50,22 +51,6 @@ interface TimelineChartProps {
   className?: string;
 }
 
-/** The container's width, followed as it changes. */
-function useWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = React.useState(0);
-  React.useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const ro = new ResizeObserver(
-      ([entry]) => entry && setWidth(Math.round(entry.contentRect.width)),
-    );
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return width;
-}
-
 /**
  * A single series over time as a hand-rolled SVG line (dataviz marks: a 2px
  * round line, a 10% wash under it, a solid hairline baseline, an r4 end dot
@@ -86,8 +71,8 @@ export function TimelineChart({
   'aria-label': ariaLabel,
   className,
 }: TimelineChartProps) {
-  const boxRef = React.useRef<HTMLDivElement>(null);
-  const width = useWidth(boxRef);
+  const [boxRef, box] = useMeasure<HTMLDivElement>();
+  const width = box?.width ?? 0;
   const gradientId = React.useId();
   const [hover, setHover] = React.useState<number | null>(null);
 

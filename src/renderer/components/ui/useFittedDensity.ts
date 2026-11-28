@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { observeSize } from './hooks/observeSize';
 
 /**
  * The first of `densities` (widest first) whose natural width fits
@@ -61,10 +62,8 @@ export function useFittedDensity<D>(
       setDensity(pickRef.current(root.clientWidth, widths));
     };
     fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(root);
-    for (const row of sizer.children) observer.observe(row);
-    return () => observer.disconnect();
+    const offs = [root, ...sizer.children].map((el) => observeSize(el, fit, { immediate: false }));
+    return () => offs.forEach((off) => off());
   }, [rowsKey]);
 
   return { rootRef, sizerRef, density, needs };

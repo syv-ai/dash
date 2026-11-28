@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
 import { Toaster as Sonner, toast as sonner } from 'sonner';
 import type { ToastKind } from '@shared/toast';
 import { cn } from '../../lib/cn';
 import { Button } from './Button';
+import { useOnResize } from './hooks/useMeasure';
 import { IconButton } from './IconButton';
 import { toastBody, toastSurface } from './styles';
 import { Tooltip } from './Tooltip';
@@ -37,15 +38,14 @@ function dismissFocusedToast(e: KeyboardEvent<HTMLDivElement>) {
   if (id) sonner.dismiss(id);
 }
 
-/** Whether a line-clamped child cuts its text, so the whole of it can go in a tooltip. */
+/** Whether a line-clamped child cuts its text, so the whole of it can go in
+ *  a tooltip: measured as the text changes and as the toast resizes. */
 function useClamped<T extends HTMLElement>(text: string) {
-  const ref = useRef<T>(null);
   const [clamped, setClamped] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setClamped([...el.children].some((c) => c.scrollHeight > c.clientHeight + 1));
-  }, [text]);
+  const ref = useOnResize<T>(
+    (_, el) => setClamped([...el.children].some((c) => c.scrollHeight > c.clientHeight + 1)),
+    { remeasureOn: text },
+  );
   return [ref, clamped] as const;
 }
 

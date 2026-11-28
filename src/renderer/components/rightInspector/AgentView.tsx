@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AtSign,
   Brain,
@@ -53,6 +45,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/DropdownMenu';
 import { DetailSection } from '../ui/DetailList';
+import { useOnResize } from '@renderer/ui';
 import { EmptyState } from '../ui/EmptyState';
 import { IconButton } from '../ui/IconButton';
 import { Input } from '../ui/Input';
@@ -216,8 +209,7 @@ function agentPaneTabs(memoryCount: number | undefined): ViewTabsOption<AgentPan
  *  keyboard too. Inset 22px, its text in line with the pill tabs' and the
  *  rows' labels. */
 function PaneScope({ text, tooltip }: { text: string; tooltip: string }) {
-  const ref = useRef<HTMLParagraphElement>(null);
-  const cut = useTruncated(ref, text);
+  const [ref, cut] = useTruncated<HTMLParagraphElement>(text);
   return (
     <Tooltip content={cut ? { title: text, body: tooltip } : tooltip}>
       <p
@@ -231,19 +223,14 @@ function PaneScope({ text, tooltip }: { text: string; tooltip: string }) {
   );
 }
 
-/** Whether `ref`'s `text` overflows its box (truncated), kept up as the box
- *  resizes and the text changes. */
-function useTruncated(ref: RefObject<HTMLElement | null>, text: string): boolean {
+/** Whether the ref's `text` overflows its box (truncated), kept up as the
+ *  box resizes and the text changes. */
+function useTruncated<E extends HTMLElement>(text: string) {
   const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => setCut(el.scrollWidth > el.clientWidth);
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref, text]);
-  return cut;
+  const ref = useOnResize<E>((_, el) => setCut(el.scrollWidth > el.clientWidth), {
+    remeasureOn: text,
+  });
+  return [ref, cut] as const;
 }
 
 /** Surface a failed action instead of dropping it. */

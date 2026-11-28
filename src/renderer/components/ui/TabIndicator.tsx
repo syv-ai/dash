@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { cn } from '../../lib/cn';
 import { EASE, reducedMotion } from '../../lib/motion';
+import { observeSize } from './hooks/observeSize';
 import { TAB_SLIDE_MS } from './tabMotion';
 
 /** The selected tab among a strip's: a shown one, not a measuring copy. */
@@ -109,12 +110,13 @@ export function TabIndicator({ active, className }: { active: unknown; className
     const el = ref.current;
     const strip = el?.parentElement;
     if (!el || !strip) return;
-    const ro = new ResizeObserver(() => place(shown.current.active));
-    ro.observe(strip);
-    if (el.offsetParent && el.offsetParent !== strip) ro.observe(el.offsetParent);
+    const follow = () => place(shown.current.active);
+    const host = el.offsetParent && el.offsetParent !== strip ? el.offsetParent : null;
     const tab = strip.querySelector(SELECTED);
-    if (tab) ro.observe(tab);
-    return () => ro.disconnect();
+    const offs = [strip, host, tab]
+      .filter((n): n is Element => !!n)
+      .map((n) => observeSize(n, follow, { immediate: false }));
+    return () => offs.forEach((off) => off());
   }, [active, place]);
 
   return (
