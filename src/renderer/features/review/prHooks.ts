@@ -4,7 +4,7 @@
  * (`prSync`) keeps what is shown up to date. Every reader names its project,
  * by itself or through its task.
  */
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { PrDetails, PrRef, PrReview, RelevantPr, RelevantPrs, Task } from '@shared/types';
 import { groupProjectPrs, type ProjectPrGroups } from '@shared/projectPrs';
 import { useResource } from '@renderer/platform';

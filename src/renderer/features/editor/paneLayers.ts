@@ -109,13 +109,13 @@ export interface PaneLayers {
  * render of the groups and of each pane: pass the same object for the
  * editor's life.
  */
-export interface EditorLayers<Groups = unknown, Bound extends PaneBound = PaneBound> {
+export interface EditorLayers<Groups = unknown> {
   /** Once for the editor's groups: what its panes share. */
   useGroups(surface: GroupSurface): Groups;
   /** Once per pane, as it mounts: what the layers hold on it. */
-  bindPane(): Bound;
+  bindPane(): PaneBound;
   /** Once per pane, with what `useGroups` and its `bindPane` answered. */
-  usePane(pane: PaneSurface, groups: Groups, bound: Bound): PaneLayers;
+  usePane(pane: PaneSurface, groups: Groups, bound: PaneBound): PaneLayers;
 }
 
 const NOTHING: PaneLayers = {
