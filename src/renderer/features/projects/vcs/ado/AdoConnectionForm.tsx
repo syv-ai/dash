@@ -6,7 +6,7 @@ import { adoConfig, adoDraft, removeAdoConfig, type AdoDraft } from './adoConfig
 import { Button, SwitchField } from '@renderer/ui';
 
 interface AdoConnectionFormProps {
-  projectId?: string;
+  projectId: string;
 }
 
 /**
@@ -15,7 +15,7 @@ interface AdoConnectionFormProps {
  * by project and by whether the config has loaded, so the draft starts again
  * for another project and once more when the config lands.
  */
-export function AdoConnectionForm({ projectId = '' }: AdoConnectionFormProps) {
+export function AdoConnectionForm({ projectId }: AdoConnectionFormProps) {
   const config = useResource(adoConfig, projectId);
   const settled = config.status === 'ready' || config.status === 'error';
   return (

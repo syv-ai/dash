@@ -11,7 +11,7 @@ const adoConfigSchema = z.looseObject({
 export function registerAzureDevOpsIpc(): void {
   handle(
     'ado:check-configured',
-    [z.looseObject({ projectId: z.string().optional() })],
+    [z.looseObject({ projectId: z.string() })],
     async (_event, args) => {
       return { success: true, data: ConnectionConfigService.isAdoConfigured(args.projectId) };
     },
@@ -25,34 +25,26 @@ export function registerAzureDevOpsIpc(): void {
 
   handle(
     'ado:save-config',
-    [z.looseObject({ config: adoConfigSchema, projectId: z.string().optional() })],
+    [z.looseObject({ config: adoConfigSchema, projectId: z.string() })],
     async (_event, args) => {
       ConnectionConfigService.saveAdoConfig(args.config, args.projectId);
       return { success: true };
     },
   );
 
-  handle(
-    'ado:get-config',
-    [z.looseObject({ projectId: z.string().optional() })],
-    async (_event, args) => {
-      const config = ConnectionConfigService.getAdoConfig(args.projectId);
-      return { success: true, data: config };
-    },
-  );
+  handle('ado:get-config', [z.looseObject({ projectId: z.string() })], async (_event, args) => {
+    const config = ConnectionConfigService.getAdoConfig(args.projectId);
+    return { success: true, data: config };
+  });
 
-  handle(
-    'ado:remove-config',
-    [z.looseObject({ projectId: z.string().optional() })],
-    async (_event, args) => {
-      ConnectionConfigService.removeAdoConfig(args.projectId);
-      return { success: true };
-    },
-  );
+  handle('ado:remove-config', [z.looseObject({ projectId: z.string() })], async (_event, args) => {
+    ConnectionConfigService.removeAdoConfig(args.projectId);
+    return { success: true };
+  });
 
   handle(
     'ado:search-work-items',
-    [z.looseObject({ query: z.string(), projectId: z.string().optional() })],
+    [z.looseObject({ query: z.string(), projectId: z.string() })],
     async (_event, args) => {
       const config = ConnectionConfigService.getAdoConfig(args.projectId);
       if (!config) return { success: false, error: 'Azure DevOps not configured' };

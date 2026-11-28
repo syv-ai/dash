@@ -1,8 +1,10 @@
 /**
- * A project's Azure DevOps connection as main holds it, keyed by the project
- * (`''`: none named). The form's draft is seeded from this key only, so the
- * previous project's organisation and PAT can never be saved to another.
- * Written through on save and remove: nothing else changes it.
+ * A project's Azure DevOps connection as main holds it, keyed by the project;
+ * main keeps no shared default, so a project's connection is only its own.
+ * The form's draft is seeded from this key only, so the previous project's
+ * organisation and PAT can never be saved to another. Dash writes it only
+ * through save and remove, which update the cache too; an edit to main's
+ * config.json from outside Dash shows on the next read.
  */
 import type { AzureDevOpsConfig } from '@shared/types';
 import { createResource, ipc, unwrap } from '@renderer/platform';
@@ -10,7 +12,7 @@ import { createResource, ipc, unwrap } from '@renderer/platform';
 export const adoConfig = createResource<string, AzureDevOpsConfig | null>({
   name: 'adoConfig',
   key: (projectId) => projectId,
-  fetch: async (projectId) => unwrap(await ipc().adoGetConfig(projectId || undefined)) ?? null,
+  fetch: async (projectId) => unwrap(await ipc().adoGetConfig(projectId)) ?? null,
 });
 
 export interface AdoDraft {
@@ -29,11 +31,11 @@ export function adoDraft(config: AzureDevOpsConfig | null | undefined): AdoDraft
 }
 
 export async function saveAdoConfig(projectId: string, config: AzureDevOpsConfig): Promise<void> {
-  unwrap(await ipc().adoSaveConfig(config, projectId || undefined));
+  unwrap(await ipc().adoSaveConfig(config, projectId));
   adoConfig.set(projectId, config);
 }
 
 export async function removeAdoConfig(projectId: string): Promise<void> {
-  unwrap(await ipc().adoRemoveConfig(projectId || undefined));
+  unwrap(await ipc().adoRemoveConfig(projectId));
   adoConfig.set(projectId, null);
 }

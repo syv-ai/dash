@@ -5,8 +5,8 @@ import type { Direct } from '../contract';
 export interface AzureDevOpsInvoke {
   'ado:check-configured': {
     method: 'adoCheckConfigured';
-    params: [projectId?: string];
-    wire: [args: { projectId?: string }];
+    params: [projectId: string];
+    wire: [args: { projectId: string }];
     result: IpcResponse<boolean>;
   };
   'ado:test-connection': Direct<
@@ -16,26 +16,26 @@ export interface AzureDevOpsInvoke {
   >;
   'ado:save-config': {
     method: 'adoSaveConfig';
-    params: [config: AzureDevOpsConfig, projectId?: string];
-    wire: [args: { config: AzureDevOpsConfig; projectId?: string }];
+    params: [config: AzureDevOpsConfig, projectId: string];
+    wire: [args: { config: AzureDevOpsConfig; projectId: string }];
     result: IpcResponse<void>;
   };
   'ado:get-config': {
     method: 'adoGetConfig';
-    params: [projectId?: string];
-    wire: [args: { projectId?: string }];
+    params: [projectId: string];
+    wire: [args: { projectId: string }];
     result: IpcResponse<AzureDevOpsConfig | null>;
   };
   'ado:remove-config': {
     method: 'adoRemoveConfig';
-    params: [projectId?: string];
-    wire: [args: { projectId?: string }];
+    params: [projectId: string];
+    wire: [args: { projectId: string }];
     result: IpcResponse<void>;
   };
   'ado:search-work-items': {
     method: 'adoSearchWorkItems';
-    params: [query: string, projectId?: string];
-    wire: [args: { query: string; projectId?: string }];
+    params: [query: string, projectId: string];
+    wire: [args: { query: string; projectId: string }];
     result: IpcResponse<AzureDevOpsWorkItem[]>;
   };
 }

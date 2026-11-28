@@ -11,11 +11,11 @@ interface StoredAdoEntry {
 }
 
 interface StoredConfig {
-  ado?: Record<string, StoredAdoEntry>; // keyed by projectId or 'default'
+  /** Keyed by project: a project's connection is only its own. */
+  ado?: Record<string, StoredAdoEntry>;
 }
 
 const CONFIG_FILE = 'config.json';
-const DEFAULT_KEY = 'default';
 
 export class ConnectionConfigService {
   private static getConfigPath(): string {
@@ -26,13 +26,7 @@ export class ConnectionConfigService {
     try {
       const configPath = this.getConfigPath();
       if (fs.existsSync(configPath)) {
-        const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-        // Migrate legacy flat ado config to keyed format
-        if (raw.ado && typeof raw.ado.encryptedPat === 'string') {
-          raw.ado = { [DEFAULT_KEY]: raw.ado };
-          this.writeConfig(raw);
-        }
-        return raw;
+        return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
       }
     } catch {
       // Corrupted config — return empty
@@ -62,15 +56,9 @@ export class ConnectionConfigService {
     return Buffer.from(pat, 'utf-8').toString('base64');
   }
 
-  /**
-   * Get ADO config for a project. Falls back to default config if no
-   * project-specific config exists.
-   */
-  static getAdoConfig(projectId?: string): AzureDevOpsConfig | null {
-    const config = this.readConfig();
-    if (!config.ado) return null;
-
-    const entry = (projectId && config.ado[projectId]) || config.ado[DEFAULT_KEY];
+  /** The project's own ADO config, or null when it has none. */
+  static getAdoConfig(projectId: string): AzureDevOpsConfig | null {
+    const entry = this.readConfig().ado?.[projectId];
     if (!entry) return null;
 
     try {
@@ -85,12 +73,11 @@ export class ConnectionConfigService {
     }
   }
 
-  static saveAdoConfig(adoConfig: AzureDevOpsConfig, projectId?: string): void {
+  static saveAdoConfig(adoConfig: AzureDevOpsConfig, projectId: string): void {
     const config = this.readConfig();
     if (!config.ado) config.ado = {};
 
-    const key = projectId || DEFAULT_KEY;
-    config.ado[key] = {
+    config.ado[projectId] = {
       organizationUrl: adoConfig.organizationUrl,
       project: normalizeAdoProject(adoConfig.project),
       encryptedPat: this.encryptPat(adoConfig.pat),
@@ -99,12 +86,11 @@ export class ConnectionConfigService {
     this.writeConfig(config);
   }
 
-  static removeAdoConfig(projectId?: string): void {
+  static removeAdoConfig(projectId: string): void {
     const config = this.readConfig();
     if (!config.ado) return;
 
-    const key = projectId || DEFAULT_KEY;
-    delete config.ado[key];
+    delete config.ado[projectId];
 
     // Clean up empty ado object
     if (Object.keys(config.ado).length === 0) {
@@ -115,10 +101,7 @@ export class ConnectionConfigService {
   }
 
   /** Check presence of ADO config without decrypting the PAT */
-  static isAdoConfigured(projectId?: string): boolean {
-    const config = this.readConfig();
-    if (!config.ado) return false;
-    if (projectId && config.ado[projectId]) return true;
-    return config.ado[DEFAULT_KEY] != null;
+  static isAdoConfigured(projectId: string): boolean {
+    return this.readConfig().ado?.[projectId] != null;
   }
 }

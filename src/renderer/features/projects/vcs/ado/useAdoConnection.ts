@@ -27,7 +27,7 @@ interface AdoConnectionState {
 }
 
 interface UseAdoConnectionOptions {
-  projectId?: string;
+  projectId: string;
   initialOrgUrl?: string;
   initialProject?: string;
   initialPat?: string;
@@ -76,7 +76,7 @@ export function useAdoConnection({
     setSaving(true);
     try {
       const normalized = normalizeUrl(orgUrl);
-      await saveAdoConfig(projectId ?? '', { organizationUrl: normalized, project, pat });
+      await saveAdoConfig(projectId, { organizationUrl: normalized, project, pat });
       setOrgUrl(normalized);
       onSaved?.();
     } catch (err) {

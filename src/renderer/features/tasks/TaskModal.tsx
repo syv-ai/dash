@@ -243,8 +243,12 @@ function TaskModalBody({
     [projectPath],
   );
 
+  // Only offered when the project has a connection (`showAdo`), so a project is named.
   const searchAdoWorkItems = useCallback(
-    (query: string) => window.electronAPI.adoSearchWorkItems(query, projectId),
+    (query: string) =>
+      projectId
+        ? window.electronAPI.adoSearchWorkItems(query, projectId)
+        : Promise.resolve({ success: true as const, data: [] }),
     [projectId],
   );
 
