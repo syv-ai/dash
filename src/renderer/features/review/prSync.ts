@@ -166,12 +166,16 @@ export function installPrSync(): Teardown {
       void reloadPrReview(target, { force: true });
     }),
     prReviews.watch((target, state, before) => {
-      if (state.data?.state === before.data?.state) return;
+      const [now, was] = [state.data, before.data];
+      if (now === was) return;
       const task = activeTask();
       const mine = modeTarget(task);
-      if (task && mine && prReviews.id(mine) === prReviews.id(target)) {
-        void taskRelevant.refresh(task.id);
+      if (!task || !mine || prReviews.id(mine) !== prReviews.id(target)) return;
+      // Loaded, or pushed to: the editor follows the PR to its range now.
+      if (now && (now.base !== was?.base || now.head !== was?.head)) {
+        useReviewModes.getState().headMoved(task.id, { base: now.base, head: now.head });
       }
+      if (now?.state !== was?.state) void taskRelevant.refresh(task.id);
     }),
   );
 

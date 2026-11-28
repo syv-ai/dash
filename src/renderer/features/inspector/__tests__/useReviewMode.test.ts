@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { PrRef, PrReview, PrReviewThread, RelevantPrs } from '@shared/types';
 
 /*
- * Review mode's state machine as the task sidebar drives it (useReviewMode
- * with useTaskPrs), pinned before 10.3 moves it into a store: what entering,
- * a mode arriving or ending, a push, and the jumps do to the sidebar's view
- * and the editor's. The stores are stand-ins: their state is set by the test
- * and re-rendered, as a Zustand change would.
+ * Review mode as the task sidebar shows it: useReviewMode on the real mode
+ * store (`reviewMode`'s machine), with main's IPC and the PR cache's readers
+ * as stand-ins. What entering, a mode arriving or ending, a push, and the
+ * jumps do to the sidebar's view and the editor's. Each test has its own
+ * task: the mode store is the module's one.
  */
 
 vi.mock(
@@ -17,21 +22,19 @@ vi.mock(
 
 const h = vi.hoisted(() => {
   const prState = {
-    prs: {} as Record<string, { relevant: unknown; mode: unknown }>,
+    relevant: {} as Record<string, unknown>,
     byPr: {} as Record<string, unknown>,
   };
   const found = { byTask: {} as Record<string, unknown[]> };
-  const actions = {
-    setMode: vi.fn(),
-    load: vi.fn(async () => {}),
-    loadPrs: vi.fn(async () => {}),
-  };
+  const actions = { loadPrs: vi.fn(async () => {}) };
   const prCommits = { commits: [], loading: false };
   return {
     prState,
     found,
     actions,
     prCommits,
+    /** The real mode store's reader, once it is imported (below). */
+    modeOf: (_taskId: string): PrRef | null | undefined => undefined,
     usePrCommits: vi.fn(() => prCommits),
     openFileAt: vi.fn(),
   };
@@ -39,14 +42,11 @@ const h = vi.hoisted(() => {
 
 // The PR cache's readers, standing on the test's state.
 vi.mock('@renderer/features/review/prHooks', () => ({
-  useTaskPrs: (t: { id: string }) => {
-    const entry = h.prState.prs[t.id];
-    return {
-      relevant: entry?.relevant ?? null,
-      mode: entry ? entry.mode : undefined,
-      refresh: () => void h.actions.loadPrs(),
-    };
-  },
+  useTaskPrs: (t: { id: string }) => ({
+    relevant: h.prState.relevant[t.id] ?? null,
+    mode: h.modeOf(t.id),
+    refresh: () => void h.actions.loadPrs(),
+  }),
   usePrReview: (target: { number: number } | null) =>
     target ? (h.prState.byPr[`github:${target.number}`] ?? null) : null,
   useBranchPrs: (taskId: string) => {
@@ -54,28 +54,23 @@ vi.mock('@renderer/features/review/prHooks', () => ({
     return current && { current, all: current };
   },
 }));
-vi.mock('@renderer/features/review/reviewMode', () => ({
-  useReviewModes: {
-    getState: () => ({ setMode: h.actions.setMode, modes: {} }),
-    subscribe: () => () => {},
-  },
-  modeOf: (taskId: string) => {
-    const entry = h.prState.prs[taskId];
-    return entry ? entry.mode : undefined;
-  },
-}));
 
 vi.mock('@renderer/features/editor/data/usePrCommits', () => ({ usePrCommits: h.usePrCommits }));
 vi.mock('@renderer/features/editor/openFileAt', () => ({ openFileAt: h.openFileAt }));
 
 const { useReviewMode, initialSegment } = await import('../useReviewMode');
+const { useReviewModes, modeOf } = await import('@renderer/features/review');
+h.modeOf = modeOf;
 const { usePrCommits, openFileAt, prCommits } = h;
 
 /** A sidebar view (sidebarState's CodeSegment). */
 type CodeSegment = Parameters<ReturnType<typeof useReviewMode>['onSegment']>[0];
 
-const task = { id: 't1', branch: 'feat', path: '/w', projectId: 'p1' };
+let tasks = 0;
+let task = { id: 't0', branch: 'feat', path: '/w', projectId: 'p1' };
 const PR: PrRef = { provider: 'github', number: 7 } as PrRef;
+const PR8: PrRef = { provider: 'github', number: 8 } as PrRef;
+let api: ReturnType<typeof makeElectronApiMock>;
 
 type View =
   | { kind: 'working'; ref?: string }
@@ -122,7 +117,7 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
     selectView: vi.fn((v: View) => {
       state.view = v;
     }),
-    showPr: vi.fn(async (pr: PrRef) => {
+    showPr: vi.fn(async (pr: PrRef, _signal?: AbortSignal) => {
       const r = h.prState.byPr[`${pr.provider}:${pr.number}`] as PrReview | undefined;
       state.view = {
         kind: 'pr',
@@ -155,16 +150,24 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
 
 /** Main settles the task's mode (as a `prs:changed` reload would). */
 function setMode(mode: PrRef | null, relevant: RelevantPrs | null = null) {
-  h.prState.prs.t1 = { relevant, mode };
+  h.prState.relevant[task.id] = relevant;
+  const { ask, settle } = useReviewModes.getState();
+  settle(task.id, mode, ask(task.id));
 }
 
 beforeEach(() => {
-  h.prState.prs = {};
+  task = { ...task, id: `t${++tasks}` };
+  h.prState.relevant = {};
   h.prState.byPr = {};
   h.found.byTask = {};
   vi.clearAllMocks();
+  api = makeElectronApiMock();
+  installWindow(api);
 });
-afterEach(() => unmountAll());
+afterEach(() => {
+  unmountAll();
+  resetWindow();
+});
 
 describe('useTaskPrs (through useReviewMode)', () => {
   it('the mode is unknown until main answers', () => {
@@ -181,10 +184,11 @@ describe('useTaskPrs (through useReviewMode)', () => {
 });
 
 describe('useReviewMode: entering', () => {
-  it('enter asks the store to set the mode for the task', () => {
+  it('enter puts the task in review mode for the PR at once, and saves it', () => {
     const { hook } = setup();
     hook.result.enter(PR);
-    expect(h.actions.setMode).toHaveBeenCalledWith('t1', { provider: 'github', number: 7 });
+    expect(modeOf(task.id)).toEqual(PR);
+    expect(api.prReviewSetMode).toHaveBeenCalledWith({ taskId: task.id, pr: PR });
   });
 
   it('once the mode arrives the sidebar shows Overview and the editor the PR', () => {
@@ -195,7 +199,7 @@ describe('useReviewMode: entering', () => {
     h.prState.byPr['github:7'] = review();
     hook.rerender();
     expect(sidebar.showSegment).toHaveBeenCalledWith('overview');
-    expect(ws.showPr).toHaveBeenCalledWith(PR);
+    expect(ws.showPr).toHaveBeenCalledWith(PR, expect.any(AbortSignal));
     expect(hook.result.mode).toEqual(PR);
     expect(hook.result.review?.head).toBe('h1');
   });
@@ -205,14 +209,57 @@ describe('useReviewMode: entering', () => {
     setMode(null);
     hook.rerender();
     hook.result.enter(PR, 'threads');
-    setMode(PR);
-    hook.rerender();
     expect(sidebar.showSegment).toHaveBeenLastCalledWith('threads');
+  });
+
+  it('entering another PR with a landing shows that view (R5)', () => {
+    setMode(PR);
+    const { hook, ws, sidebar } = setup({ segment: 'overview' });
+    hook.result.enter(PR8, 'threads');
+    expect(sidebar.showSegment).toHaveBeenLastCalledWith('threads');
+    expect(ws.showPr).toHaveBeenLastCalledWith(PR8, expect.any(AbortSignal));
+  });
+
+  it('entering another PR with no landing keeps the view the sidebar shows', () => {
+    setMode(PR);
+    const { hook, ws, sidebar } = setup({ segment: 'history' });
+    hook.result.enter(PR8);
+    expect(sidebar.showSegment).not.toHaveBeenCalled();
+    expect(ws.showPr).toHaveBeenLastCalledWith(PR8, expect.any(AbortSignal));
+  });
+
+  it('leaving review mode while its PR loads aborts the show (R1)', () => {
+    setMode(null);
+    const { hook, ws } = setup();
+    hook.result.enter(PR);
+    const signal = ws.showPr.mock.calls[0]![1] as AbortSignal | undefined;
+    expect(signal?.aborted).toBe(false);
+    hook.result.exit();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('switching PR while the first loads aborts the first show (R1)', () => {
+    setMode(null);
+    const { hook, ws } = setup();
+    hook.result.enter(PR);
+    hook.result.enter(PR8);
+    expect(ws.showPr.mock.calls.map(([pr, signal]) => [pr.number, signal?.aborted])).toEqual([
+      [7, true],
+      [8, false],
+    ]);
+  });
+
+  it('leaving the task while its PR loads aborts the show (R1)', () => {
+    setMode(null);
+    const { hook, ws } = setup();
+    hook.result.enter(PR);
+    hook.unmount();
+    expect(ws.showPr.mock.calls[0]![1]?.aborted).toBe(true);
   });
 
   it("a task already in review mode at mount is not switched: it starts on initialSegment's Overview", () => {
     setMode(PR);
-    expect(initialSegment('t1')).toBe('overview');
+    expect(initialSegment(task.id)).toBe('overview');
     const { sidebar } = setup({ segment: 'overview' });
     expect(sidebar.showSegment).not.toHaveBeenCalled();
   });
@@ -232,9 +279,20 @@ describe('useReviewMode: entering', () => {
       view: { kind: 'pr', provider: 'github', number: 7, base: 'b1', head: 'h1' },
     });
     expect(ws.showPr).not.toHaveBeenCalled();
+    // The review loading at the head shown moves nothing; a push does.
+    useReviewModes.getState().headMoved(task.id, { base: 'b1', head: 'h1' });
+    expect(ws.showPr).not.toHaveBeenCalled();
     h.prState.byPr['github:7'] = review({ head: 'h2' });
+    useReviewModes.getState().headMoved(task.id, { base: 'b1', head: 'h2' });
     hook.rerender();
     expect(ws.showPr).toHaveBeenCalledTimes(1);
+  });
+
+  it('a push leaves a commit picked in History alone', () => {
+    setMode(PR);
+    const { ws } = setup({ segment: 'history', view: { kind: 'commit' } });
+    useReviewModes.getState().headMoved(task.id, { base: 'b1', head: 'h2' });
+    expect(ws.showPr).not.toHaveBeenCalled();
   });
 
   it('a commit picked in review mode is left alone', () => {
@@ -247,14 +305,20 @@ describe('useReviewMode: entering', () => {
 });
 
 describe('useReviewMode: exiting', () => {
-  it('exit clears the mode in the store', () => {
+  it('exit ends the mode at once, saves that, and applies the exit rule', () => {
     setMode(PR);
-    const { hook } = setup({ segment: 'overview' });
+    const { hook, ws, sidebar } = setup({
+      segment: 'threads',
+      view: { kind: 'pr', provider: 'github', number: 7, base: 'b1', head: 'h1' },
+    });
     hook.result.exit();
-    expect(h.actions.setMode).toHaveBeenCalledWith('t1', null);
+    expect(modeOf(task.id)).toBeNull();
+    expect(api.prReviewSetMode).toHaveBeenLastCalledWith({ taskId: task.id, pr: null });
+    expect(ws.selectView).toHaveBeenCalledWith({ kind: 'working', ref: 'HEAD' });
+    expect(sidebar.showSegment).toHaveBeenCalledWith('files');
   });
 
-  it('when the mode ends the editor goes back to the working tree and Overview leaves for Files', () => {
+  it('when main ends the mode the editor goes back to the working tree and Overview leaves for Files', () => {
     setMode(PR);
     h.prState.byPr['github:7'] = review();
     const { hook, ws, sidebar, state } = setup({
@@ -286,7 +350,7 @@ describe('useReviewMode: exiting', () => {
 });
 
 describe('useReviewMode: navigate', () => {
-  it('a note outside the PR ends the mode first and jumps once the exit has moved the editor', () => {
+  it('a note outside the PR ends the mode first, and jumps once the exit has moved the editor', () => {
     setMode(PR);
     h.prState.byPr['github:7'] = review();
     const { hook, ws, sidebar } = setup({
@@ -294,11 +358,8 @@ describe('useReviewMode: navigate', () => {
       view: { kind: 'pr', provider: 'github', number: 7, base: 'b1', head: 'h1' },
     });
     hook.result.navigate('working', 'src/a.ts', 'c1');
-    expect(h.actions.setMode).toHaveBeenCalledWith('t1', null);
-    expect(ws.navigateToComment).not.toHaveBeenCalled();
+    expect(modeOf(task.id)).toBeNull();
     expect(sidebar.openEditor).toHaveBeenCalledTimes(1);
-    setMode(null);
-    hook.rerender();
     expect(ws.selectView).toHaveBeenCalledWith({ kind: 'working', ref: 'HEAD' });
     expect(ws.navigateToComment).toHaveBeenCalledWith('working', 'src/a.ts', 'c1');
     const exitAt = ws.selectView.mock.invocationCallOrder[0]!;
@@ -310,7 +371,7 @@ describe('useReviewMode: navigate', () => {
     const { hook, ws } = setup({ segment: 'overview' });
     hook.result.navigate('pr:github:7', 'src/a.ts', 'c1');
     expect(ws.navigateToComment).toHaveBeenCalledWith('pr:github:7', 'src/a.ts', 'c1');
-    expect(h.actions.setMode).not.toHaveBeenCalled();
+    expect(modeOf(task.id)).toEqual(PR);
   });
 
   it('out of review mode it jumps at once', () => {
@@ -429,15 +490,15 @@ describe("useReviewMode: the branch's own PR", () => {
     setMode(null, relevant(9));
     const { hook } = setup();
     hook.result.historyPr!.onOpen();
-    expect(h.actions.setMode).toHaveBeenCalledWith('t1', { provider: 'github', number: 9 });
+    expect(modeOf(task.id)).toEqual({ provider: 'github', number: 9 });
   });
 
   it('before the relevant listing, an open PR the lookup found stands in', () => {
     setMode(null);
-    h.found.byTask.t1 = [{ provider: 'github', number: 4, title: 'x', state: 'open' }];
+    h.found.byTask[task.id] = [{ provider: 'github', number: 4, title: 'x', state: 'open' }];
     const { hook } = setup();
     expect(hook.result.own?.number).toBe(4);
-    h.found.byTask.t1 = [{ provider: 'github', number: 4, title: 'x', state: 'merged' }];
+    h.found.byTask[task.id] = [{ provider: 'github', number: 4, title: 'x', state: 'merged' }];
     hook.rerender();
     expect(hook.result.own).toBeNull();
   });
@@ -461,10 +522,10 @@ describe("useReviewMode: the branch's own PR", () => {
 
 describe('initialSegment', () => {
   it('Overview for a task the store knows is in review mode, else Files', () => {
-    expect(initialSegment('t1')).toBe('files');
+    expect(initialSegment(task.id)).toBe('files');
     setMode(null);
-    expect(initialSegment('t1')).toBe('files');
+    expect(initialSegment(task.id)).toBe('files');
     setMode(PR);
-    expect(initialSegment('t1')).toBe('overview');
+    expect(initialSegment(task.id)).toBe('overview');
   });
 });

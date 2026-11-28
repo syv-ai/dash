@@ -37,7 +37,15 @@ const pr = (number: number, over: Partial<PullRequestInfo> = {}): PullRequestInf
   ...over,
 });
 const review = (over: Partial<PrReview> = {}): PrReview =>
-  ({ provider: 'github', number: 4, head: 'h1', state: 'open', threads: [], ...over }) as PrReview;
+  ({
+    provider: 'github',
+    number: 4,
+    base: 'b',
+    head: 'h1',
+    state: 'open',
+    threads: [],
+    ...over,
+  }) as PrReview;
 const status = (over: Partial<GitStatus> = {}): GitStatus =>
   ({
     branch: 'feature',
@@ -400,6 +408,19 @@ describe('what refetches on a change', () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review({ state: 'merged' }))));
     await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
     expect(listings()).toEqual(['t1', 't1']);
+  });
+
+  it("tells the mode when its PR's review loads or its range moves, not on a reload at the same range", async () => {
+    const { useReviewModes, PR_POLL_MS } = await start();
+    const moved = vi.spyOn(useReviewModes.getState(), 'headMoved');
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(moved.mock.calls).toEqual([['t1', { base: 'b', head: 'h1' }]]);
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
+    expect(moved).toHaveBeenCalledTimes(1);
+    api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review({ head: 'h2' }))));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
+    expect(moved.mock.calls[1]).toEqual(['t1', { base: 'b', head: 'h2' }]);
   });
 
   it("entering review mode loads the task's viewed marks on the PR with its review", async () => {

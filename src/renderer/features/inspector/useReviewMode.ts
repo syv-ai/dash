@@ -4,7 +4,6 @@ import { prScope } from '@shared/prScope';
 import {
   ensurePrReview,
   modeOf,
-  prKey,
   useBranchPrs,
   usePrReview,
   useReviewModes,
@@ -74,12 +73,12 @@ export interface ReviewMode {
 }
 
 /**
- * Review mode's state machine for the task sidebar (spec Revision 3):
- * entering and exiting, the editor following the mode's PR (its view at the
- * loaded head, a push re-pointing it), Overview being the mode's alone, the
- * branch's own PR (one source for the rail's PRs badge and History's row), and the
- * PR's commits for History. The rules are `sidebarState`'s; this applies
- * them to the sidebar's segment and the editor's workspace.
+ * Review mode in the task sidebar (spec Revision 3): entering and exiting,
+ * the surface the mode's machine moves (`reviewMode`: the editor following
+ * the mode's PR, Overview being the mode's alone), the branch's own PR (one
+ * source for the rail's PRs badge and History's row), and the PR's commits
+ * for History. The rules are `sidebarState`'s; this applies them to the
+ * sidebar's segment and the editor's workspace.
  */
 export function useReviewMode(
   task: Pick<Task, 'id' | 'branch' | 'path' | 'projectId'>,
@@ -89,7 +88,6 @@ export function useReviewMode(
   const taskPrs = useTaskPrs(task);
   const mode = taskPrs.mode ?? null;
   const reviewing = mode !== null;
-  const modeKey = mode ? prKey(mode.provider, mode.number) : null;
   const { projectId, path: cwd } = task;
   const review = usePrReview(mode ? { projectId, cwd, number: mode.number } : null);
   const { view, selectView, showPr } = ws;
@@ -107,45 +105,44 @@ export function useReviewMode(
     if (next === 'working') selectView({ kind: 'working', ref: 'HEAD' });
     else if (next === 'pr' && mode) void showPr(mode);
   };
-  // The editor follows review mode: the PR's view at its loaded head while
-  // in it (a push re-points it), never a PR's view out of it. However the
-  // mode ends (✕, main ending it, a jump to a note outside the PR), one rule
-  // applies on the render it ends (`viewOnExit`), then any jump waiting on it.
-  const follow = viewForMode({ mode, view, review });
-  const latest = useRef({ mode, view, review, showView });
-  latest.current = { mode, view, review, showView };
-  const modeBefore = useRef(modeKey);
-  const afterExit = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    const ended = modeBefore.current !== null && modeKey === null;
-    modeBefore.current = modeKey;
-    const now = latest.current;
-    now.showView(viewForMode({ mode: now.mode, ended, view: now.view, review: now.review }));
-    const then = afterExit.current;
-    afterExit.current = null;
-    then?.();
-  }, [follow, modeKey, review?.head]);
+  // The editor and the sidebar follow review mode (`reviewMode`'s machine says
+  // when; the rules are `sidebarState`'s, applied to what shows now): the
+  // PR's view at its loaded head while in it (a push re-points it), never a
+  // PR's view out of it, and however the mode ends (✕, main ending it, a
+  // save main refused, a jump to a note outside the PR) the one exit rule.
   // A task found in review mode, or entering it, shows Overview (or the view
-  // it was entered on); Overview
-  // and Threads are the mode's alone, so ending the mode leaves them for
-  // Files. Read off the mode before (the sidebar starts on `initialSegment`'s).
-  const known = taskPrs.mode === undefined ? undefined : reviewing;
-  const knownBefore = useRef(known);
-  // The view `enter` was asked to land on, until the mode starts.
-  const landOn = useRef<ReviewLanding | null>(null);
-  useEffect(() => {
-    const was = knownBefore.current;
-    knownBefore.current = known;
-    const next = segmentOnMode({ segment, was, now: known, landOn: landOn.current });
-    if (known && !was) landOn.current = null;
-    if (next !== segment && next !== 'details') showSegment(next);
-  }, [segment, known, showSegment]);
+  // it was entered on); Overview and Threads are the mode's alone, so ending
+  // the mode leaves them for Files.
+  const latest = useRef({ view, segment, selectView, showPr, showSegment });
+  latest.current = { view, segment, selectView, showPr, showSegment };
+  useEffect(
+    () =>
+      useReviewModes.getState().attach(task.id, {
+        showPr: (pr, at, signal) => {
+          const now = latest.current;
+          if (viewForMode({ mode: pr, view: now.view, review: at }) === 'pr') {
+            void now.showPr(pr, signal);
+          }
+        },
+        showWorking: (ended) => {
+          const now = latest.current;
+          if (viewForMode({ mode: null, ended, view: now.view, review: null }) === 'working') {
+            now.selectView({ kind: 'working', ref: 'HEAD' });
+          }
+        },
+        showSegment: (on, landOn) => {
+          const now = latest.current;
+          const next =
+            landOn ??
+            segmentOnMode({ segment: now.segment, was: on === 'exit', now: on === 'enter' });
+          if (next !== now.segment && next !== 'details') now.showSegment(next);
+        },
+      }),
+    [task.id],
+  );
 
-  const enter = (pr: PrRef, on?: ReviewLanding) => {
-    landOn.current = on ?? null;
-    useReviewModes.getState().setMode(task.id, { provider: pr.provider, number: pr.number });
-  };
-  // Ending it is all an exit does: the follow effect moves the editor.
+  const enter = (pr: PrRef, on?: ReviewLanding) =>
+    useReviewModes.getState().setMode(task.id, pr, on);
   const exit = () => useReviewModes.getState().setMode(task.id, null);
   const openFile = (path: string, opts?: OpenOptions) => {
     if (mode && view.kind !== 'pr') void showPr(mode);
@@ -204,12 +201,9 @@ export function useReviewMode(
     onSegment: (to) => showView(viewOnSegment({ reviewing, to, viewKind: view.kind })),
     navigate: (scope, path, commentId) => {
       // Review mode shows its PR only: a note written elsewhere (the working
-      // tree, a commit) is shown outside it, once the exit has moved the editor.
-      const jump = () => ws.navigateToComment(scope, path, commentId);
-      if (mode && scope !== prScope(mode.provider, mode.number)) {
-        afterExit.current = jump;
-        exit();
-      } else jump();
+      // tree, a commit) is shown outside it: the exit moves the editor first.
+      if (mode && scope !== prScope(mode.provider, mode.number)) exit();
+      ws.navigateToComment(scope, path, commentId);
       sidebar.openEditor();
     },
   };
