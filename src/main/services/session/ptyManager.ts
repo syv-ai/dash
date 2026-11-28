@@ -1145,6 +1145,31 @@ export async function restartAndStartTaskSession(
   }
 }
 
+type PtyExit = { exitCode: number; signal?: number };
+
+/**
+ * Register a spawned plain PTY (a shell or a command; not Claude's) and wire
+ * its output and exit. The mirror always consumes, so output from before any
+ * renderer attaches (a service's startup banner) is recovered on reattach.
+ */
+function trackPty(id: string, record: PtyRecord, onExit?: (info: PtyExit) => void): void {
+  ptys.set(id, record);
+  const output = (record.output = outputFor(id, record));
+  record.proc.onData((data: string) => {
+    record.mirror?.write(data);
+    output.push(data);
+  });
+  record.proc.onExit(({ exitCode, signal }: PtyExit) => {
+    // Replaced by a new spawn (kill and restart on reattach).
+    if (ptys.get(id) !== record) return;
+    output.flush();
+    if (record.owner) sendTo(record.owner, `pty:exit:${id}`, { exitCode, signal });
+    persistAndDisposeMirror(id, record);
+    ptys.delete(id);
+    onExit?.({ exitCode, signal });
+  });
+}
+
 /**
  * Spawn interactive shell (fallback path).
  */
@@ -1245,27 +1270,9 @@ export async function startPty(options: {
     output: null,
   };
 
-  ptys.set(options.id, record);
-  const output = (record.output = outputFor(options.id, record));
-  // Shell PTYs are not tracked by ActivityMonitor — only direct-spawn (Claude)
-  // PTYs surface activity state to the renderer. The unregister() call on
-  // shell PTY exit (below) is a no-op for unknown ids, so it's safe.
-
-  proc.onData((data: string) => {
-    record.mirror?.write(data);
-    output.push(data);
-  });
-
-  proc.onExit(({ exitCode, signal }: { exitCode: number; signal?: number }) => {
-    // Skip if this PTY was replaced by a new spawn (kill+restart on reattach)
-    if (ptys.get(options.id) !== record) return;
-    activityMonitor.unregister(options.id);
-    output.flush();
-    if (record.owner) sendTo(record.owner, `pty:exit:${options.id}`, { exitCode, signal });
-    persistAndDisposeMirror(options.id, record);
-    ptys.delete(options.id);
-  });
-
+  // Shell PTYs are not tracked by ActivityMonitor: only direct-spawn (Claude)
+  // PTYs surface activity state to the renderer.
+  trackPty(options.id, record);
   return { reattached: false, isDirectSpawn: false };
 }
 
@@ -1620,7 +1627,7 @@ export async function startCommandPty(options: {
    * removes the record first, so the guarded handler below never reaches it.
    * Callers that kill notify themselves; this hook covers self-death.
    */
-  onExit?: (info: { exitCode: number; signal?: number }) => void;
+  onExit?: (info: PtyExit) => void;
 }): Promise<{ reattached: boolean }> {
   const existing = ptys.get(options.id);
   if (existing) {
@@ -1651,26 +1658,7 @@ export async function startCommandPty(options: {
     output: null,
   };
 
-  ptys.set(options.id, record);
-  const output = (record.output = outputFor(options.id, record));
-
-  proc.onData((data: string) => {
-    // The mirror always consumes — output emitted before any renderer
-    // attaches (service startup banners) is recovered from its serialized
-    // state on reattach.
-    record.mirror?.write(data);
-    output.push(data);
-  });
-
-  proc.onExit(({ exitCode, signal }: { exitCode: number; signal?: number }) => {
-    if (ptys.get(options.id) !== record) return;
-    output.flush();
-    if (record.owner) sendTo(record.owner, `pty:exit:${options.id}`, { exitCode, signal });
-    persistAndDisposeMirror(options.id, record);
-    ptys.delete(options.id);
-    options.onExit?.({ exitCode, signal });
-  });
-
+  trackPty(options.id, record, options.onExit);
   return { reattached: false };
 }
 

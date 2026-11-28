@@ -346,6 +346,54 @@ export function toGitPath(relPath: string): string {
   return process.platform === 'win32' ? relPath.replace(/\\/g, '/') : relPath;
 }
 
+/** `abs` relative to the worktree's real path, as git names it. */
+function gitRelativePath(cwd: string, abs: string): string {
+  const cwdAbs = path.resolve(cwd);
+  let cwdReal = cwdAbs;
+  try {
+    cwdReal = safeRealpath(cwdAbs);
+  } catch {
+    /* cwdAbs is fine */
+  }
+  return toGitPath(path.relative(cwdReal, abs));
+}
+
+interface WorkingFile {
+  /** Null when the file is deleted, binary or too large. */
+  workingContent: string | null;
+  mtimeMs: number;
+  sizeBytes: number;
+  isBinary: boolean;
+  isLargeFile: boolean;
+}
+
+/** The file on disk, for a diff's working side. */
+async function readWorkingFile(abs: string, filePath: string): Promise<WorkingFile> {
+  const file: WorkingFile = {
+    workingContent: null,
+    mtimeMs: 0,
+    sizeBytes: 0,
+    isBinary: false,
+    isLargeFile: false,
+  };
+  try {
+    const stat = await fs.stat(abs);
+    assertNotDirectory(stat, filePath);
+    file.mtimeMs = stat.mtimeMs;
+    file.sizeBytes = stat.size;
+    if (stat.size > LARGE_FILE_BYTES) {
+      file.isLargeFile = true;
+    } else {
+      const buf = await fs.readFile(abs);
+      if (isBinaryBuffer(buf)) file.isBinary = true;
+      else file.workingContent = buf.toString('utf8');
+    }
+  } catch (err: unknown) {
+    if ((err as { code?: string }).code !== 'ENOENT') throw err;
+  }
+  return file;
+}
+
 export function registerEditorIpc(): void {
   // ── editor:readWorking ────────────────────────────────────────
   handle(
@@ -369,57 +417,22 @@ export function registerEditorIpc(): void {
       const plain = resolved.plain || !withinGitRepo(args.cwd);
       let originalContent = '';
       if (!plain) {
-        const cwdAbs = path.resolve(args.cwd);
-        let cwdReal = cwdAbs;
-        try {
-          cwdReal = safeRealpath(cwdAbs);
-        } catch {
-          /* cwdAbs is fine */
-        }
-        const relForGit = toGitPath(path.relative(cwdReal, abs));
+        const relForGit = gitRelativePath(args.cwd, abs);
         const spec = args.ref === 'HEAD' ? `HEAD:${relForGit}` : `:0:${relForGit}`;
         originalContent = await gitShow(args.cwd, spec);
       }
 
-      let workingContent: string | null = null;
-      let mtimeMs = 0;
-      let sizeBytes = 0;
-      let isBinary = false;
-      let isLargeFile = false;
-
-      try {
-        const stat = await fs.stat(abs);
-        assertNotDirectory(stat, args.filePath);
-        mtimeMs = stat.mtimeMs;
-        sizeBytes = stat.size;
-        if (stat.size > LARGE_FILE_BYTES) {
-          isLargeFile = true;
-        } else {
-          const buf = await fs.readFile(abs);
-          if (isBinaryBuffer(buf)) {
-            isBinary = true;
-          } else {
-            workingContent = buf.toString('utf8');
-          }
-        }
-      } catch (err: unknown) {
-        if ((err as { code?: string }).code !== 'ENOENT') throw err;
-        // workingContent stays null — file deleted on disk.
-      }
+      const working = await readWorkingFile(abs, args.filePath);
 
       // A plain file (scratchpad, memory, a plain folder's) has no HEAD to compare with: the
       // file as it is on disk is the original, so only unsaved edits show as changes.
-      if (plain) originalContent = workingContent ?? '';
+      if (plain) originalContent = working.workingContent ?? '';
 
       return {
         success: true,
         data: {
           originalContent,
-          workingContent,
-          mtimeMs,
-          sizeBytes,
-          isBinary,
-          isLargeFile,
+          ...working,
           language: detectLanguage(args.filePath),
         },
       };
@@ -439,14 +452,7 @@ export function registerEditorIpc(): void {
     ],
     async (_event, args) => {
       const abs = resolveInsideCwd(args.cwd, args.filePath);
-      const cwdAbs = path.resolve(args.cwd);
-      let cwdReal = cwdAbs;
-      try {
-        cwdReal = safeRealpath(cwdAbs);
-      } catch {
-        /* cwdAbs is fine */
-      }
-      const relForGit = toGitPath(path.relative(cwdReal, abs));
+      const relForGit = gitRelativePath(args.cwd, abs);
 
       // Try `base` (a PR's merge-base) or else the parent for original. If the
       // hash has no parent (root commit), gitShow falls through to '' — every
@@ -483,14 +489,7 @@ export function registerEditorIpc(): void {
     ],
     async (_event, args) => {
       const abs = resolveInsideCwd(args.cwd, args.filePath);
-      const cwdAbs = path.resolve(args.cwd);
-      let cwdReal = cwdAbs;
-      try {
-        cwdReal = safeRealpath(cwdAbs);
-      } catch {
-        /* cwdAbs is fine */
-      }
-      const relForGit = toGitPath(path.relative(cwdReal, abs));
+      const relForGit = gitRelativePath(args.cwd, abs);
       const blameArgs = [
         'blame',
         '--incremental',
@@ -739,51 +738,16 @@ export function registerEditorIpc(): void {
     [z.looseObject({ cwd: z.string(), filePath: z.string(), base: z.string() })],
     async (_event, args) => {
       const abs = resolveReadableInsideCwd(args.cwd, args.filePath);
-      const cwdAbs = path.resolve(args.cwd);
-      let cwdReal = cwdAbs;
-      try {
-        cwdReal = safeRealpath(cwdAbs);
-      } catch {
-        /* cwdAbs is fine */
-      }
-      const relForGit = toGitPath(path.relative(cwdReal, abs));
+      const relForGit = gitRelativePath(args.cwd, abs);
       const originalContent = await gitShow(args.cwd, `${args.base}:${relForGit}`);
 
-      let workingContent: string | null = null;
-      let mtimeMs = 0;
-      let sizeBytes = 0;
-      let isBinary = false;
-      let isLargeFile = false;
-
-      try {
-        const stat = await fs.stat(abs);
-        assertNotDirectory(stat, args.filePath);
-        mtimeMs = stat.mtimeMs;
-        sizeBytes = stat.size;
-        if (stat.size > LARGE_FILE_BYTES) {
-          isLargeFile = true;
-        } else {
-          const buf = await fs.readFile(abs);
-          if (isBinaryBuffer(buf)) {
-            isBinary = true;
-          } else {
-            workingContent = buf.toString('utf8');
-          }
-        }
-      } catch (err: unknown) {
-        if ((err as { code?: string }).code !== 'ENOENT') throw err;
-        // workingContent stays null — file deleted on disk relative to base.
-      }
+      const working = await readWorkingFile(abs, args.filePath);
 
       return {
         success: true,
         data: {
           originalContent,
-          workingContent,
-          mtimeMs,
-          sizeBytes,
-          isBinary,
-          isLargeFile,
+          ...working,
           language: detectLanguage(args.filePath),
         },
       };

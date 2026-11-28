@@ -29,6 +29,8 @@ export interface GitDetection {
 }
 
 const MAX_DIFF_SIZE = 1024 * 1024; // 1MB max diff output
+/** A commit as `parseCommit` reads it: hash, short hash, parents, author, time, subject, refs. */
+const COMMIT_FORMAT = '%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D';
 
 /** Run git in `cwd`; a folder in no repository throws `NotAGitRepoError` with nothing spawned. */
 async function git(cwd: string, args: string[]): Promise<string> {
@@ -1063,7 +1065,7 @@ export class GitService {
       '--topo-order',
       `--max-count=${limit}`,
       `--skip=${skip}`,
-      '--format=%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D',
+      `--format=${COMMIT_FORMAT}`,
     ];
 
     let output: string;
@@ -1074,18 +1076,7 @@ export class GitService {
     }
 
     const lines = output.split('\n').filter(Boolean);
-    const commits: CommitNode[] = lines.map((line) => {
-      const parts = line.split('\0');
-      return {
-        hash: parts[0]!,
-        shortHash: parts[1]!,
-        parents: parts[2] ? parts[2].split(' ') : [],
-        authorName: parts[3]!,
-        authorDate: parseInt(parts[4]!, 10) || 0,
-        subject: parts[5]!,
-        refs: this.parseRefs(parts[6] || ''),
-      };
-    });
+    const commits = lines.map((line) => this.parseCommit(line));
 
     const graphCommits = this.assignLanes(commits);
 
@@ -1104,11 +1095,10 @@ export class GitService {
     return { commits: graphCommits, totalCount, maxLanes };
   }
 
-  static async getCommitDetail(cwd: string, hash: string): Promise<CommitDetail> {
-    const format = '%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D';
-    const out = await git(cwd, ['log', '-1', `--format=${format}`, hash]);
-    const parts = out.trim().split('\0');
-    const commit: CommitNode = {
+  /** One line of `COMMIT_FORMAT` output. */
+  private static parseCommit(line: string): CommitNode {
+    const parts = line.split('\0');
+    return {
       hash: parts[0]!,
       shortHash: parts[1]!,
       parents: parts[2] ? parts[2].split(' ') : [],
@@ -1117,6 +1107,11 @@ export class GitService {
       subject: parts[5]!,
       refs: this.parseRefs(parts[6] || ''),
     };
+  }
+
+  static async getCommitDetail(cwd: string, hash: string): Promise<CommitDetail> {
+    const out = await git(cwd, ['log', '-1', `--format=${COMMIT_FORMAT}`, hash]);
+    const commit = this.parseCommit(out.trim());
 
     // Get body
     let body = '';

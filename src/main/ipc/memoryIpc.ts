@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { shell } from 'electron';
 import { z } from 'zod';
-import { IpcError, errorResponse, ipcError } from './validate';
+import { errorResponse, ipcError } from './validate';
 import {
   deleteMemory,
   readProjectMemory,
@@ -12,6 +12,7 @@ import {
   newMemoryCounts,
 } from '@main/services/memory';
 import { DatabaseService } from '@main/db';
+import { dashProject } from './dashProject';
 
 export const memoryProjectArgsSchema = z.object({
   projectPath: z.string().refine((p) => path.isAbsolute(p), 'must be an absolute path'),
@@ -19,21 +20,6 @@ export const memoryProjectArgsSchema = z.object({
 
 /** A file of the memory folder itself, by name; MemoryService checks it is a memory. */
 const memoryDeleteArgsSchema = memoryProjectArgsSchema.extend({ file: z.string().min(1) });
-
-/**
- * The memory channels all name a project: the path must be one of Dash's own
- * projects, so the renderer can't point these handlers at the memory of an
- * arbitrary folder.
- */
-function dashProject(channel: string, projectPath: string): string {
-  if (!DatabaseService.getProjects().some((p) => p.path === projectPath)) {
-    throw new IpcError(
-      `Invalid IPC arguments for ${channel}: projectPath is not a Dash project`,
-      'VALIDATION',
-    );
-  }
-  return projectPath;
-}
 
 export function registerMemoryIpc(): void {
   handle('memory:get', [memoryProjectArgsSchema], async (_event, { projectPath }) => ({

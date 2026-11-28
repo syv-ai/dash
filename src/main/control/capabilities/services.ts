@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { PortLiveness, Task, TaskPort } from '../../../shared/types';
 import type { OpResult } from '@main/services/ports';
 import { ControlError, defineCapability, type Registry } from '../registry';
+import type { CallerKind } from '@main/utils/callers';
 import { assertNotArchived } from './tasks';
 
 export interface ServiceCapabilityDeps {
@@ -29,6 +30,19 @@ const TASK_ID_FIELD = z
   .optional()
   .describe('The task; an agent inside a task may leave it out for its own');
 
+/** What names one of a task's services. */
+const SERVICE_FIELDS = {
+  taskId: TASK_ID_FIELD,
+  label: z.string().describe('From `dashctl services list`'),
+};
+
+/** Called on a task: an agent inside one may leave the task out for its own. */
+const ON_TASK = {
+  callers: ['orchestrator', 'task'] as CallerKind[],
+  target: { taskId: 'taskId' as const },
+  defaultTargetToSelf: true,
+};
+
 export function registerServiceCapabilities(registry: Registry, deps: ServiceCapabilityDeps): void {
   /** start/stop act on the task's worktree, so an archived task is refused. */
   const activePortOrThrow = (taskId: string, label: string): TaskPort => {
@@ -53,10 +67,8 @@ export function registerServiceCapabilities(registry: Registry, deps: ServiceCap
       summary:
         "List a task's services from .dash/ports.json: label, env var, port, URL, whether something listens on it (liveness), whether it has a run command, and whether Dash runs it.",
       input: z.object({ taskId: TASK_ID_FIELD }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         const ports = deps.getPorts(taskId);
@@ -88,15 +100,10 @@ export function registerServiceCapabilities(registry: Registry, deps: ServiceCap
       name: 'services.start',
       summary:
         "Start a task's service with its run command, in a Dash terminal tab. Returns ok, or ok: false with the reason.",
-      input: z.object({
-        taskId: TASK_ID_FIELD,
-        label: z.string().describe('From `dashctl services list`'),
-      }),
-      callers: ['orchestrator', 'task'],
+      input: z.object(SERVICE_FIELDS),
+      ...ON_TASK,
       cli: { args: ['label'] },
       readOnly: false,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) =>
         deps.runner.start(input.taskId!, activePortOrThrow(input.taskId!, input.label)),
     }),
@@ -107,15 +114,10 @@ export function registerServiceCapabilities(registry: Registry, deps: ServiceCap
       name: 'services.stop',
       summary:
         "Stop a task's service: the one Dash runs, else its stop command, else whatever listens on its port. Returns ok, or ok: false with the reason.",
-      input: z.object({
-        taskId: TASK_ID_FIELD,
-        label: z.string().describe('From `dashctl services list`'),
-      }),
-      callers: ['orchestrator', 'task'],
+      input: z.object(SERVICE_FIELDS),
+      ...ON_TASK,
       cli: { args: ['label'] },
       readOnly: false,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) =>
         deps.runner.stop(input.taskId!, activePortOrThrow(input.taskId!, input.label)),
     }),
@@ -127,15 +129,12 @@ export function registerServiceCapabilities(registry: Registry, deps: ServiceCap
       summary:
         "Read the last `--lines` lines of a service's output as plain text. Only for a service Dash started (`dashctl services start`); refused otherwise.",
       input: z.object({
-        taskId: TASK_ID_FIELD,
-        label: z.string().describe('From `dashctl services list`'),
+        ...SERVICE_FIELDS,
         lines: z.number().int().min(1).max(400).default(100),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       cli: { args: ['label'] },
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const port = portOrThrow(input.taskId!, input.label);
         const text = await deps.runner.output(input.taskId!, port.label, input.lines);

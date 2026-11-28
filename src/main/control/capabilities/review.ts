@@ -12,6 +12,7 @@ import type {
 import { parsePrScope, prScope } from '../../../shared/prScope';
 import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '../../../shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
+import type { CallerKind } from '@main/utils/callers';
 import type { SummaryConflictError, TaskReviews } from '@main/services/review';
 
 export interface ReviewCapabilityDeps {
@@ -51,6 +52,14 @@ const PROVIDER = z
   .enum(['github', 'ado'])
   .optional()
   .describe("Where the PR lives; defaults to the project's remote");
+/** What names a PR: the task, and the PR's number and provider, both defaulted. */
+const PR_FIELDS = { taskId: TASK_ID_FIELD, number: NUMBER, provider: PROVIDER };
+/** Called on a task: an agent inside one may leave the task out for its own. */
+const ON_TASK = {
+  callers: ['orchestrator', 'task'] as CallerKind[],
+  target: { taskId: 'taskId' as const },
+  defaultTargetToSelf: true,
+};
 const BODY = z.string().trim().min(1).max(65_536).describe('The comment, in Markdown');
 const LINE = z.number().int().min(1);
 const PATH = z.string().min(1).describe("Repo-relative path in the PR's version of the file");
@@ -291,18 +300,14 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       summary:
         "Read a PR's overview, without its threads. It has the title, description, author, branches, state, reviewers, checks and changed files; `viewerIsAuthor` says whether it is the person's own PR.",
       input: z.object({
-        taskId: TASK_ID_FIELD,
-        number: NUMBER,
-        provider: PROVIDER,
+        ...PR_FIELDS,
         conversation: z
           .boolean()
           .optional()
           .describe("Add the PR's general comments and review summaries, oldest first"),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         const review = await reviewOf(taskId, await prFor(taskId, input.number, input.provider));
@@ -317,18 +322,14 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       summary:
         "Read a PR's review threads on its files, unresolved ones by default. Each has its file and lines, whether it is resolved or outdated, and its comments.",
       input: z.object({
-        taskId: TASK_ID_FIELD,
-        number: NUMBER,
-        provider: PROVIDER,
+        ...PR_FIELDS,
         state: z
           .enum(['unresolved', 'resolved', 'all'])
           .optional()
           .describe('Which threads; defaults to unresolved'),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         const review = await reviewOf(taskId, await prFor(taskId, input.number, input.provider));
@@ -347,9 +348,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       summary:
         "List a task's notes and draft review comments (on lines, or replies to threads), the user's and the agent's: on one PR, or with --all-prs on every PR the task has drafts on. A line draft's status says whether it was written on the PR's head now ('current'), on an older one ('moved': Submit holds it back), or isn't known.",
       input: z.object({
-        taskId: TASK_ID_FIELD,
-        number: NUMBER,
-        provider: PROVIDER,
+        ...PR_FIELDS,
         allPrs: z
           .boolean()
           .optional()
@@ -358,10 +357,8 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         author: AUTHOR.optional().describe("Only the person's, or only an agent's"),
         path: PATH.optional().describe('Only drafts on this file'),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         if (input.allPrs && input.number !== undefined) {
@@ -398,11 +395,9 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         taskId: TASK_ID_FIELD,
         id: z.string().describe('From `dashctl review drafts-list`'),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       cli: { args: ['id'] },
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const draft = draftOrThrow(input.taskId!, input.id);
         return view(draft, (await headsFor(input.taskId!, [draft]))(draft));
@@ -416,9 +411,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       summary:
         "Write a note or draft a review comment on a PR's lines (a comment there starts a thread), or draft a reply to one of its threads, in the task's diff editor. Nothing is posted: the person reviews, edits and posts comments; notes stay local. For a comment on the whole PR, use `dashctl review summary-set` instead.",
       input: z.object({
-        taskId: TASK_ID_FIELD,
-        number: NUMBER,
-        provider: PROVIDER,
+        ...PR_FIELDS,
         path: PATH.optional().describe(
           "Repo-relative path in the PR's version of the file; not with --reply-to",
         ),
@@ -437,11 +430,9 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
           ),
         commit: COMMIT.optional(),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       cli: { stdin: 'body' },
       readOnly: false,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         const pr = await prFor(taskId, input.number, input.provider);
@@ -490,11 +481,9 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         commit: COMMIT.optional(),
         ifUnchangedSince: IF_UNCHANGED_SINCE,
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       cli: { args: ['id'], stdin: 'body' },
       readOnly: false,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         const changes = [
@@ -601,11 +590,9 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
           'With one id: refuse (409) unless the draft is still at this version, the updatedAt you last read',
         ),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       cli: { args: ['ids'] },
       readOnly: false,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         const ids = [...new Set(input.ids ?? [])];
@@ -660,11 +647,9 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       name: 'review.summary_get',
       summary:
         "The task's draft summary for a PR: the review's PR-level comment, posted with the verdict on Submit, and its updatedAt. Null when there is none.",
-      input: z.object({ taskId: TASK_ID_FIELD, number: NUMBER, provider: PROVIDER }),
-      callers: ['orchestrator', 'task'],
+      input: z.object(PR_FIELDS),
+      ...ON_TASK,
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const pr = await prFor(input.taskId!, input.number, input.provider);
         return deps.reviews.getSummary(input.taskId!, pr);
@@ -678,19 +663,15 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       summary:
         "Draft the review's summary: the PR-level comment (not on any line) the person posts with the verdict on Submit. Replaces the current draft, the person's too; an empty body clears it. Nothing is posted.",
       input: z.object({
-        taskId: TASK_ID_FIELD,
-        number: NUMBER,
-        provider: PROVIDER,
+        ...PR_FIELDS,
         body: z.string().max(65_536).describe('The summary, in Markdown; empty clears it'),
         ifUnchangedSince: IF_UNCHANGED_SINCE.describe(
           "Refuse (409) unless the summary is still at this version, the updatedAt you last read ('' for none)",
         ),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       cli: { stdin: 'body' },
       readOnly: false,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         const pr = await prFor(taskId, input.number, input.provider);
@@ -719,11 +700,9 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       name: 'review.open',
       summary:
         'Bring Dash to the front on the task in review mode for a PR: where the person reads your drafts on it and posts them. Use it for a PR the task is not reviewing yet.',
-      input: z.object({ taskId: TASK_ID_FIELD, number: NUMBER, provider: PROVIDER }),
-      callers: ['orchestrator', 'task'],
+      input: z.object(PR_FIELDS),
+      ...ON_TASK,
       readOnly: false,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const taskId = input.taskId!;
         deps.openPr(deps.getTask(taskId)!, await prFor(taskId, input.number, input.provider));
