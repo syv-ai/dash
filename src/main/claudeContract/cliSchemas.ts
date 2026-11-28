@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseClaudeVersion } from '../services/claudeCli';
+import { parseClaudeVersion } from './claudeVersions';
 import {
   SUPERVISOR_STATES,
   SUPERVISOR_STATUSES,
@@ -7,7 +7,7 @@ import {
   parseDispatchOutput,
   parseUntrustedAddDir,
   parseUntrustedRoot,
-} from '../services/supervisorSession';
+} from './supervisorOutput';
 import { checkShape } from './check';
 import { driftValue, type DriftFinding } from './types';
 

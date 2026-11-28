@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseClaudeVersion } from '../services/claudeCli';
+import { parseClaudeVersion } from './claudeVersions';
 import { checkShape } from './check';
 import { driftValue, type DriftFinding } from './types';
 

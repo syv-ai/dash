@@ -65,3 +65,10 @@ export function driftValue(value: unknown): string | undefined {
   const s = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
   return typeof s === 'string' && IDENTIFIER.test(s) ? s : undefined;
 }
+
+/**
+ * A frontmatter block as Dash reads it: each top-level key's text, or for a
+ * key with no value of its own (`metadata:`), its indented keys one level
+ * down. Not a YAML parser — the repo has none, and these files are flat.
+ */
+export type Frontmatter = Record<string, string | Record<string, string>>;

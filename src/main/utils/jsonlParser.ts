@@ -10,7 +10,7 @@ import {
 } from '../../shared/sessionTypes';
 import { reportFindings } from '../claudeContract/driftReporter';
 import { checkTranscriptEntryType } from '../claudeContract/internalSchemas';
-import { parseClaudeVersion } from '../services/claudeCli';
+import { parseClaudeVersion } from '../claudeContract/claudeVersions';
 
 export function extractToolCalls(content: ContentBlock[] | string): ToolCallInfo[] {
   if (typeof content === 'string') return [];

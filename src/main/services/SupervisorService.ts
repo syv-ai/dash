@@ -13,12 +13,11 @@ import {
   activityFromSupervisor,
   buildDispatchArgs,
   type DispatchArgsOptions,
-  isDispatchFailure,
   parseAgentsJson,
-  parseDispatchOutput,
   sameSessions,
 } from './supervisorSession';
 import { checkAgentsJson, checkDispatchOutput, exitCodeDrift } from '../claudeContract/cliSchemas';
+import { isDispatchFailure, parseDispatchOutput } from '../claudeContract/supervisorOutput';
 import { claudeVersionFor } from '../claudeContract/claudeVersions';
 import { reportFindings } from '../claudeContract/driftReporter';
 

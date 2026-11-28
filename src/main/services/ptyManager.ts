@@ -20,12 +20,8 @@ import {
 } from './claudeCli';
 import { buildClaudeEnv, buildSessionEnv, getDefaultEffort } from './claudeEnv';
 import { supervisorService, DispatchError } from './SupervisorService';
-import {
-  buildSessionSettings,
-  ExtraArgsError,
-  parseUntrustedAddDir,
-  parseUntrustedRoot,
-} from './supervisorSession';
+import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
+import { parseUntrustedAddDir, parseUntrustedRoot } from '../claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
 import { isWorkspaceTrusted } from '../utils/claudePaths';

@@ -11,10 +11,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { claudeConfigDir, claudeProjectDir } from '../utils/claudePaths';
 import type { Task, TaskMessageAddresses } from '@shared/types';
-import { claudeVersionFor } from '../claudeContract/claudeVersions';
+import { claudeVersionFor, parseClaudeVersion } from '../claudeContract/claudeVersions';
 import { reportFindings } from '../claudeContract/driftReporter';
 import { checkSessionEntry } from '../claudeContract/internalSchemas';
-import { parseClaudeVersion } from './claudeCli';
 
 /** A registry file's fields Dash uses. */
 export interface SessionEntry {

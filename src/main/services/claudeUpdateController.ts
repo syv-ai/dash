@@ -10,7 +10,7 @@ import {
   nextDeferredStep,
   type LiveSessionVersion,
 } from './claudeUpdatePlan';
-import { parseClaudeVersion } from './claudeCli';
+import { parseClaudeVersion } from '../claudeContract/claudeVersions';
 
 export interface ClaudeUpdateDeps {
   getActivity: () => Record<string, ActivityInfo>;

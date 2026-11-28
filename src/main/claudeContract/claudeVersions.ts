@@ -1,4 +1,23 @@
-import { parseClaudeVersion } from '../services/claudeCli';
+export type ParsedVersion = readonly [major: number, minor: number, patch: number];
+
+/**
+ * Parse the leading `M.m.p` of a `claude --version` string ("2.1.278 (Claude
+ * Code)"). Null for anything that doesn't start with three dotted numbers.
+ */
+export function parseClaudeVersion(version: string | null | undefined): ParsedVersion | null {
+  if (!version) return null;
+  const m = version.match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+/** Standard semver-style ordering on the parsed triple: -1, 0 or 1. */
+export function compareClaudeVersions(a: ParsedVersion, b: ParsedVersion): -1 | 0 | 1 {
+  for (let i = 0; i < 3; i++) {
+    if (a[i]! !== b[i]!) return a[i]! < b[i]! ? -1 : 1;
+  }
+  return 0;
+}
 
 /**
  * The Claude Code version a drift report carries. Hook payloads name no

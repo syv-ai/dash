@@ -1,5 +1,5 @@
 import type { ActivityInfo } from '@shared/types';
-import { compareClaudeVersions, parseClaudeVersion } from './claudeCli';
+import { compareClaudeVersions, parseClaudeVersion } from '../claudeContract/claudeVersions';
 
 /**
  * Pure decisions behind ClaudeUpdateService: which live sessions run an older

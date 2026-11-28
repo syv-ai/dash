@@ -4,7 +4,7 @@ import { parseJsonlLine } from './jsonlParser';
 import { claudeProjectDir } from './claudePaths';
 import { computeCostUsd } from './claudePricing';
 import type { ParsedSessionMessage } from '../../shared/sessionTypes';
-import { parseClaudeVersion } from '../services/claudeCli';
+import { parseClaudeVersion } from '../claudeContract/claudeVersions';
 import { reportFindings } from '../claudeContract/driftReporter';
 import { checkTranscriptUsage } from '../claudeContract/internalSchemas';
 

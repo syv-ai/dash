@@ -1,8 +1,7 @@
 import * as path from 'path';
 import { z } from 'zod';
-import type { Frontmatter } from '../services/memoryFiles';
 import { checkShape } from './check';
-import type { DriftFinding } from './types';
+import type { DriftFinding, Frontmatter } from './types';
 
 /**
  * What the task sidebar's Agent tab reads of Claude Code's own files: a
