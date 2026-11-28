@@ -302,13 +302,13 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     }
   });
 
-  on('app:setDesktopNotification', (_event, opts: { enabled: boolean }) => {
-    const v = parseArgsSafe(
+  on('app:setDesktopNotification', (_event, raw) => {
+    const opts = parseArgsSafe(
       'app:setDesktopNotification',
-      z.looseObject({ enabled: z.boolean() }),
-      opts,
+      z.object({ enabled: z.boolean() }),
+      raw,
     );
-    if (v === undefined) return;
+    if (opts === undefined) return;
     void (async () => {
       try {
         const { setDesktopNotification } = await import('@main/services/session');

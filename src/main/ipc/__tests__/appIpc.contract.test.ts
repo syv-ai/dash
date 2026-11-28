@@ -376,11 +376,13 @@ describe('app IPC on channels', () => {
   });
 
   it('app:setDesktopNotification delegates to ptyManager.setDesktopNotification', async () => {
-    const opts = { enabled: true };
-    send('app:setDesktopNotification', opts);
-    // Today: the raw argument is forwarded, not the parsed value.
-    await vi.waitFor(() => expect(m.setDesktopNotification).toHaveBeenCalledWith(opts));
-    expect(m.setDesktopNotification.mock.calls[0]?.[0]).toBe(opts);
+    const raw = { enabled: true, extra: 'dropped' };
+    send('app:setDesktopNotification', raw);
+    // The parsed value is forwarded, not what crossed the wire.
+    await vi.waitFor(() =>
+      expect(m.setDesktopNotification).toHaveBeenCalledWith({ enabled: true }),
+    );
+    expect(m.setDesktopNotification.mock.calls[0]?.[0]).not.toBe(raw);
     await vi.waitFor(() => expect(m.notificationShow).toHaveBeenCalled());
     expect(m.notificationCtor).toHaveBeenCalledWith({
       title: 'Dash',
