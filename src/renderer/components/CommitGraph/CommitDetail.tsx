@@ -5,6 +5,7 @@ import { LineStats } from '../ui/LineStats';
 import { CommitAuthor, CommitHash } from '../commits/CommitHoverCard';
 import { useCommitLinks } from '../commits/useCommitLinks';
 import { EASE, MOTION_MS } from '../../lib/motion';
+import { fullDate } from '@shared/time';
 
 interface CommitDetailProps {
   detail: CommitDetailType | null;
@@ -14,16 +15,6 @@ interface CommitDetailProps {
   cwd: string;
   onClose: () => void;
   onClosed: () => void;
-}
-
-function formatFullDate(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 export function CommitDetailPanel({
@@ -96,7 +87,7 @@ export function CommitDetailPanel({
                 </div>
                 <div className="type-caption flex items-center gap-2">
                   <Clock size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
-                  <span>{formatFullDate(detail.commit.authorDate)}</span>
+                  <span>{fullDate(detail.commit.authorDate * 1000)}</span>
                 </div>
               </div>
 

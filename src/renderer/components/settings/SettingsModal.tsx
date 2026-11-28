@@ -25,7 +25,8 @@ import type { NotificationSound } from '../../sounds';
 import { TERMINAL_THEMES, resolveTheme } from '../../terminal/terminalThemes';
 import { TERMINAL_FONTS, resolveTerminalFontValue } from '../../terminal/terminalFonts';
 import { KEPT_READY_MAX, KEPT_READY_MIN } from '../../terminal/keptTerminals';
-import { formatCheckedAt, updateHeadline } from '../../utils/updateStatus';
+import { ago } from '@shared/time';
+import { updateHeadline } from '../../utils/updateStatus';
 import { AUTO_SLEEP_CHOICES, AUTO_SLEEP_LABELS } from '../../lib/autoSleep';
 import { useIsDark } from '../../hooks/useIsDark';
 import { useRuntime } from '../../stores/runtimeStore';
@@ -575,7 +576,7 @@ function UpdatesTab({ appVersion }: { appVersion: string }) {
           note={
             <span className="tabular-nums">
               {appVersion ? `Dash ${appVersion}` : 'Loading…'}
-              {status?.lastCheckAt ? ` · checked ${formatCheckedAt(status.lastCheckAt)}` : ''}
+              {status?.lastCheckAt ? ` · checked ${ago(status.lastCheckAt, Date.now())}` : ''}
             </span>
           }
           control={

@@ -1,5 +1,5 @@
 import type { ActivityState, SessionPermissionMode, Task, TaskModel } from '../../../shared/types';
-import { formatTimeAgo } from '../../../shared/relativeTime';
+import { ago, fullDate } from '../../../shared/time';
 import { flagNoteText, validateExtraArgs } from '../../../shared/extraArgs';
 import { EFFORT_LABELS } from '../../../shared/effort';
 import { liveModelDiffers } from '../task/sessionSettingChange';
@@ -74,8 +74,8 @@ const ACTIVITY_LABELS: Record<Exclude<ActivityState, 'stopped'>, string> = {
  *  or that it never started. */
 function sessionState(task: Task, activity: ActivityState | null): string {
   if (activity && activity !== 'stopped') return ACTIVITY_LABELS[activity];
-  const stopped = formatWhen(task.sessionStoppedAt);
-  if (stopped) return `Stopped ${stopped}`;
+  const stopped = parseDbTime(task.sessionStoppedAt);
+  if (stopped) return `Stopped ${fullDate(stopped)}`;
   if (activity === 'stopped') return 'Stopped';
   return task.jobId ? 'Not attached' : 'Not started';
 }
@@ -96,15 +96,6 @@ export function parseDbTime(value: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function formatWhen(value: string | null | undefined): string | null {
-  const d = parseDbTime(value);
-  return d ? formatDate(d) : null;
-}
-
-function formatDate(d: Date): string {
-  return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
-
 /**
  * When the task's session last did something: "Active now" while it works;
  * else its conversation's last change (or, without a transcript, when it
@@ -119,8 +110,8 @@ export function lastActiveRow(
   if (ms === null) return null;
   return {
     label: 'Last active',
-    value: formatTimeAgo(ms / 1000, input.now / 1000),
-    title: formatDate(new Date(ms)),
+    value: ago(ms, input.now, 'long'),
+    title: fullDate(ms),
   };
 }
 
@@ -186,7 +177,7 @@ export function taskDetailSections(input: TaskDetailsInput): TaskDetailSections 
         label: 'Protected',
         value: "Agents can't archive or delete it",
       },
-      !!created && { label: 'Created', value: formatWhen(task.createdAt) ?? '' },
+      !!created && { label: 'Created', value: fullDate(created) },
       lastActiveRow(input),
     ]),
     session: present([

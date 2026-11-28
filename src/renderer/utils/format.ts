@@ -4,6 +4,8 @@
  * for helpers genuinely shared across the main and renderer processes.
  */
 
+import { dateTime, span, type ClockOptions } from '@shared/time';
+
 const TOKEN_UNITS = ['', 'k', 'M', 'B', 'T'] as const;
 
 /**
@@ -53,77 +55,25 @@ export function formatCost(n: number): string {
   return `$${n.toFixed(2)}`;
 }
 
-/** Elapsed duration from milliseconds: `59s`, `1m 30s`, `2h 1m`. */
-export function formatDuration(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  if (m < 60) return `${m}m ${rem}s`;
-  const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
-}
-
-/** A span ahead, to the minute: `30m`, `2h 10m`, `2d 3h`. */
-export function formatSpan(ms: number): string {
-  const min = Math.round(ms / 60000);
-  if (min < 60) return `${min}m`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${h}h ${min % 60}m`;
-  const d = Math.floor(h / 24);
-  return h % 24 > 0 ? `${d}d ${h % 24}h` : `${d}d`;
-}
-
 /** What "TTR" stands for, for a tooltip that shows one. */
 export const TTR_MEANING = 'TTR = Time To Reset.';
 
 /** The time to a reset `ms` ahead, "TTR 2d 20h"; "TTR now" once it is due. */
 export function formatTtr(ms: number): string {
-  return ms <= 0 ? 'TTR now' : `TTR ${formatSpan(ms)}`;
+  return ms <= 0 ? 'TTR now' : `TTR ${span(ms)}`;
 }
 
 /** Relative reset time from an epoch-seconds timestamp: `now`, `in 30m`, `in 2d 3h`. */
 export function formatResetTime(epochSeconds: number, nowMs = Date.now()): string {
   if (!epochSeconds) return '';
   const diffMs = epochSeconds * 1000 - nowMs;
-  return diffMs <= 0 ? 'now' : `in ${formatSpan(diffMs)}`;
-}
-
-/** The locale and zone a clock time is read in; both default to the system's. */
-export interface ClockOptions {
-  locale?: string;
-  timeZone?: string;
+  return diffMs <= 0 ? 'now' : `in ${span(diffMs)}`;
 }
 
 /**
- * When an epoch-seconds timestamp falls, in full (`formatDateTime`). '' for
+ * When an epoch-seconds timestamp falls, in full (`dateTime`). '' for
  * 0 (no reset time known).
  */
 export function formatResetAt(epochSeconds: number, clock?: ClockOptions): string {
-  return epochSeconds ? formatDateTime(new Date(epochSeconds * 1000), clock) : '';
-}
-
-/**
- * A moment in full, in the user's locale: the weekday, then the short date
- * and time (`Thu 26/11/2026, 09:00`).
- */
-export function formatDateTime(at: Date, { locale, timeZone }: ClockOptions = {}): string {
-  const weekday = new Intl.DateTimeFormat(locale, { timeZone, weekday: 'short' }).format(at);
-  const when = new Intl.DateTimeFormat(locale, {
-    timeZone,
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(at);
-  return `${weekday} ${when}`;
-}
-
-/** How long ago, in words: `just now`, `5 minutes ago`, `3 hours ago`, `2 days ago`. */
-export function formatAgo(ms: number): string {
-  const min = Math.floor(ms / 60000);
-  if (min < 1) return 'just now';
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'} ago`;
-  if (min < 60) return unit(min, 'minute');
-  const h = Math.floor(min / 60);
-  if (h < 24) return unit(h, 'hour');
-  return unit(Math.floor(h / 24), 'day');
+  return epochSeconds ? dateTime(epochSeconds * 1000, clock) : '';
 }

@@ -6,7 +6,7 @@ import type {
   PrReviewer,
   PrState,
 } from '../../../shared/types';
-import { formatDateTime, type ClockOptions } from '../../utils/format';
+import { dateTime, type ClockOptions } from '../../../shared/time';
 
 /** The forge's name, as people say it. */
 export const providerName = (p: PrProvider): string => (p === 'ado' ? 'Azure DevOps' : 'GitHub');
@@ -101,7 +101,7 @@ export function threadsResolved(
  *  '' when it doesn't parse. */
 export function prDateTime(iso: string, clock?: ClockOptions): string {
   const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : formatDateTime(new Date(ms), clock);
+  return Number.isNaN(ms) ? '' : dateTime(ms, clock);
 }
 
 /** What the author does with the PR's commits, by its state: "wants to merge"

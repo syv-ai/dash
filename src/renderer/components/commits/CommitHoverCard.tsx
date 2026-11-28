@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react';
-import { formatRelativeTime } from '../../../shared/relativeTime';
+import { age } from '../../../shared/time';
 import type { CommitSummary } from '../diffEditor/types';
 import { HoverCard, type HoverCardTrigger } from '../ui/HoverCard';
 import { LineStats } from '../ui/LineStats';
@@ -25,7 +25,7 @@ export function CommitHoverCard({
 }) {
   const [peeked, setPeeked] = useState(false);
   const links = useCommitLinks(cwd, commit.hash, peeked);
-  const when = formatRelativeTime(commit.authorDate, Date.now() / 1000);
+  const when = age(commit.authorDate * 1000, Date.now());
   return (
     <HoverCard
       trigger={trigger}

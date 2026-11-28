@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Bot, ExternalLink, Pencil } from 'lucide-react';
-import { formatTimeAgo } from '../../../../shared/relativeTime';
+import { ago } from '../../../../shared/time';
 import { isMoved, isPrComment } from '../../../../shared/diffComments';
 import type { DiffComment, PrReactionContent, PrReviewComment } from '../../../../shared/types';
 import { isPendingComment, type ReplyPoster } from '../../../stores/prReviewStore';
@@ -102,7 +102,7 @@ export function PostedComment({
       subtitle={
         at > 0 && (
           <span className="whitespace-nowrap" title={new Date(at).toLocaleString()}>
-            {formatTimeAgo(at / 1000, Date.now() / 1000)}
+            {ago(at, Date.now(), 'long')}
           </span>
         )
       }

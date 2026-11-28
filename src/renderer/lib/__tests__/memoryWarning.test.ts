@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoryAlert, SystemHealthSnapshot } from '@shared/systemHealth';
 import {
-  formatAgo,
   formatMemory,
   healthSummary,
   headroomLabel,
@@ -80,18 +79,6 @@ describe('healthSummary', () => {
   it('gives the usage against the threshold, and the pressure where there is one', () => {
     expect(healthSummary(snapshot)).toBe('6.8 GB of 8 GB · Memory pressure Normal');
     expect(healthSummary({ ...snapshot, pressure: null })).toBe('6.8 GB of 8 GB');
-  });
-});
-
-describe('formatAgo', () => {
-  it.each([
-    [0, 'Now'],
-    [40_000, '40 s ago'],
-    [12 * 60_000, '12 min ago'],
-    [60 * 60_000, '1 h ago'],
-    [80 * 60_000, '1 h 20 min ago'],
-  ])('%i ms → %s', (ms, text) => {
-    expect(formatAgo(ms)).toBe(text);
   });
 });
 

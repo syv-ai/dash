@@ -30,6 +30,7 @@ import { TaskActions } from '../task/TaskActions';
 import { TokenBadge } from '../ui/TokenBadge';
 import { PrBadge } from '../ui/PrBadge';
 import { MainRepoBadge } from '../ui/MainRepoBadge';
+import { ago } from '@shared/time';
 
 interface ProjectOverviewProps {
   project: Project;
@@ -46,17 +47,6 @@ interface ProjectOverviewProps {
   onDeleteTask: (id: string) => void;
   onArchiveTask: (id: string) => void;
   onRestoreTask: (id: string) => void;
-}
-
-function timeAgo(dateStr: string): string {
-  const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
 }
 
 /** The project page's views. */
@@ -363,7 +353,9 @@ export function ProjectOverview({
                         opacity-0 still reserves layout, so nothing shifts. */}
                         <div className="mt-3 pt-2.5 border-t border-border/50 flex items-center justify-between gap-2 min-w-0">
                           <div className="flex items-center gap-2 min-w-0 text-xs text-muted-foreground">
-                            <span className="shrink-0">Updated {timeAgo(task.updatedAt)}</span>
+                            <span className="shrink-0">
+                              Updated {ago(task.updatedAt, Date.now())}
+                            </span>
                             {task.totalTokens > 0 && (
                               <TokenBadge
                                 totalTokens={task.totalTokens}
@@ -434,7 +426,7 @@ export function ProjectOverview({
 
                           <div className="flex items-center justify-between mt-2 pt-2.5 border-t border-border/30">
                             <span className="text-xs text-muted-fade-70">
-                              Archived {timeAgo(task.archivedAt!)}
+                              Archived {ago(task.archivedAt!, Date.now())}
                             </span>
                             <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                               <IconButton

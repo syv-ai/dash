@@ -1,5 +1,6 @@
 import type { RateLimitInfo, RateLimits } from '../../shared/types';
-import { formatSpan, formatTtr } from '../utils/format';
+import { span } from '../../shared/time';
+import { formatTtr } from '../utils/format';
 
 /*
  * Pace, in two parts (D247, D248). The barometer: how fast a usage limit is
@@ -247,7 +248,7 @@ export function formatAverage(perHour: number): string {
 export function formatProjection(p: Projection): string {
   const where =
     p.toLimitMs !== null
-      ? `100% in ${formatSpan(p.toLimitMs)}`
+      ? `100% in ${span(p.toLimitMs)}`
       : `~${Math.round(p.atResetPct)}% at reset`;
   return `${formatAverage(p.perHour)} → ${where}; ${formatTtr(p.resetsInMs)}`;
 }

@@ -1,5 +1,4 @@
 import type { ProjectPrGroups } from '../../../shared/projectPrs';
-import { formatRelativeTime } from '../../../shared/relativeTime';
 import type { RelevantPr } from '../../../shared/types';
 import type { ProjectPrListing } from '../../stores/projectPrsStore';
 import { plural } from '../review/labels';

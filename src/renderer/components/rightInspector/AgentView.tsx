@@ -61,7 +61,7 @@ import { ListRow } from '../ui/ListRow';
 import { Notice } from '../ui/Notice';
 import { Tooltip } from '../ui/Tooltip';
 import { ViewPanel, ViewTabs, type ViewTabsOption } from '../ui/ViewTabs';
-import { formatRelativeTime } from '../../../shared/relativeTime';
+import { age } from '../../../shared/time';
 import { useSectionOpen } from '../../lib/useSectionOpen';
 import { tildePath } from '../../lib/displayPath';
 import { instructionFiles, memoryGroups, scratchpadScope, type AgentPane } from './agentTab';
@@ -411,7 +411,7 @@ function MemoryPane({
   };
 
   const noMemory = entries.length === 0 && !hasIndex;
-  const now = Date.now() / 1000;
+  const now = Date.now();
   return (
     <div className="scrollbar-thin-hover min-h-0 flex-1 overflow-y-auto pt-2 pb-2">
       <div className="px-1.5">
@@ -478,7 +478,7 @@ function MemoryPane({
                         selected={activePath === pathOf(entry.file)}
                         description={entry.description || undefined}
                         title={[
-                          `${entry.file} · edited ${formatRelativeTime(entry.mtimeMs / 1000, now)}`,
+                          `${entry.file} · edited ${age(entry.mtimeMs, now)}`,
                           ...(listed ? memoryIssueTexts(listed) : []),
                         ].join('\n')}
                         // Each flag a caution badge, as the task header's

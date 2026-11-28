@@ -3,7 +3,7 @@ import { MoreHorizontal, Plug, Square, Trash2, Import } from 'lucide-react';
 import type { Project, SupervisorSession } from '../../../shared/types';
 import { useRuntime } from '../../stores/runtimeStore';
 import { useProjects } from '../../stores/projectsStore';
-import { formatRelativeTime } from '../../../shared/relativeTime';
+import { age } from '../../../shared/time';
 import { IconButton } from '../ui/IconButton';
 import { ListRow } from '../ui/ListRow';
 import { StatusDot, type AgentState } from '../ui/StatusDot';
@@ -77,9 +77,7 @@ export function ForeignSessionsSection({ project, onSelectTask }: ForeignSession
           const label = row.name || row.cwd.split('/').filter(Boolean).pop() || 'session';
           const isBusy = busyId === row.id;
           const meta = `${row.id ? row.id : 'interactive'}${
-            row.startedAt
-              ? ` · ${formatRelativeTime(Math.floor(row.startedAt / 1000), Math.floor(Date.now() / 1000))}`
-              : ''
+            row.startedAt ? ` · ${age(row.startedAt, Date.now())}` : ''
           }`;
           return (
             <div key={key} className="group/foreign">

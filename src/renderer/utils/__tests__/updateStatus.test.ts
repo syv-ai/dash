@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { updateHeadline, formatCheckedAt } from '../updateStatus';
+import { updateHeadline } from '../updateStatus';
 import type { AutoUpdateStatus } from '../../../shared/types';
 
 function status(over: Partial<AutoUpdateStatus> = {}): AutoUpdateStatus {
@@ -51,22 +51,5 @@ describe('updateHeadline', () => {
   it('does not claim to be up to date after a failed check', () => {
     expect(updateHeadline(status())).toBe('You’re up to date');
     expect(updateHeadline(status({ lastError: 'HTTP 404' }))).toBe('Last check failed');
-  });
-});
-
-describe('formatCheckedAt', () => {
-  const now = 1_700_000_000_000;
-  const mins = (n: number) => n * 60_000;
-
-  it('reads coarsely across the ranges', () => {
-    expect(formatCheckedAt(now - 5_000, now)).toBe('just now');
-    expect(formatCheckedAt(now - mins(3), now)).toBe('3m ago');
-    expect(formatCheckedAt(now - mins(90), now)).toBe('1h ago');
-    expect(formatCheckedAt(now - mins(60 * 25), now)).toBe('yesterday');
-    expect(formatCheckedAt(now - mins(60 * 24 * 4), now)).toBe('4d ago');
-  });
-
-  it('tolerates a clock that jumped backwards', () => {
-    expect(formatCheckedAt(now + mins(5), now)).toBe('just now');
   });
 });

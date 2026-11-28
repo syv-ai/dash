@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ContextUsage, EditorCommitListItem, GitStatus, Task } from '../../../shared/types';
 import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '../../../shared/urls';
-import { formatRelativeTime } from '../../../shared/relativeTime';
+import { age } from '../../../shared/time';
 import { useGit } from '../../stores/gitStore';
 import { useRuntime } from '../../stores/runtimeStore';
 import { selectProjectHasGit, selectTaskById, useProjects } from '../../stores/projectsStore';
@@ -367,7 +367,7 @@ function LastCommit({
       />
       <span className="type-caption shrink-0 tabular-nums">
         <CommitHash hash={commit.shortHash} url={links.commitUrl} /> ·{' '}
-        {formatRelativeTime(commit.authorDate, Date.now() / 1000)}
+        {age(commit.authorDate * 1000, Date.now())}
       </span>
     </span>
   );

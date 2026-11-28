@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, ChevronDown, ChevronRight, GitPullRequestArrow, History } from 'lucide-react';
-import { formatRelativeTime } from '@shared/relativeTime';
+import { age } from '@shared/time';
 import type { FileChange } from '../../../shared/types';
 import type { CommitSummary, EditorView } from './types';
 import type { OpenOptions } from './tabs/editorLayout';
@@ -184,7 +184,7 @@ function CommitRow({
   onSelect: () => void;
 }) {
   const Chevron = unfolded ? ChevronDown : ChevronRight;
-  const when = formatRelativeTime(commit.authorDate, Date.now() / 1000);
+  const when = age(commit.authorDate * 1000, Date.now());
   return (
     <CommitHoverCard
       commit={commit}

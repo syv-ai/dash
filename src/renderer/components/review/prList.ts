@@ -7,7 +7,7 @@ import type {
   RelevantPrs,
 } from '../../../shared/types';
 import { forkPrOfBranch } from '../../../shared/prBranch';
-import { formatAgo } from '../../utils/format';
+import { ago } from '../../../shared/time';
 import { githubProfileUrl } from '../../../shared/urls';
 import { shownPrState } from '../ui/prStatusColors';
 import { diffTotals } from './labels';
@@ -112,20 +112,20 @@ const YOUR_REVIEW_VERBS: Record<NonNullable<PrReview['viewerReview']>['state'], 
 /**
  * A PR card's line about the person, always one so the card keeps its size:
  * "You approved it 2 days ago" (their latest review), else "You opened it 3
- * hours ago" (theirs), "Your review is requested", or "You haven't reviewed
+ * hr ago" (theirs), "Your review is requested", or "You haven't reviewed
  * it". `now` in ms; a time the forge didn't give is left out.
  */
 export function yourStanding(
   d: Pick<PrDetails, 'viewerReview' | 'viewerIsAuthor' | 'viewerIsRequestedReviewer' | 'createdAt'>,
   now: number,
 ): string {
-  const ago = (iso: string) => {
-    const t = Date.parse(iso);
-    return Number.isNaN(t) ? '' : ` ${formatAgo(Math.max(0, now - t))}`;
+  const since = (iso: string) => {
+    const when = ago(Date.parse(iso), now, 'long');
+    return when && ` ${when}`;
   };
   if (d.viewerReview)
-    return `You ${YOUR_REVIEW_VERBS[d.viewerReview.state]}${ago(d.viewerReview.at)}`;
-  if (d.viewerIsAuthor) return `You opened it${ago(d.createdAt)}`;
+    return `You ${YOUR_REVIEW_VERBS[d.viewerReview.state]}${since(d.viewerReview.at)}`;
+  if (d.viewerIsAuthor) return `You opened it${since(d.createdAt)}`;
   if (d.viewerIsRequestedReviewer) return 'Your review is requested';
   return "You haven't reviewed it";
 }

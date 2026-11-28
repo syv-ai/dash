@@ -1,5 +1,5 @@
 import type { BlameLine } from '@shared/types';
-import { formatRelativeTime } from '@shared/relativeTime';
+import { age } from '@shared/time';
 
 /** The fields surfaced in the ruler label card, ready to render as rows. */
 export interface BlameLabel {
@@ -20,7 +20,7 @@ export function blameLabel(line: BlameLine, now: number): BlameLabel {
   }
   return {
     author: line.author,
-    age: formatRelativeTime(line.authorTime, now),
+    age: age(line.authorTime * 1000, now * 1000),
     shortSha: line.shortSha,
     summary: line.summary,
     uncommitted: false,

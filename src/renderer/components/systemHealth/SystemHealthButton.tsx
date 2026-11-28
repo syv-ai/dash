@@ -4,9 +4,8 @@ import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
 import type { Task } from '@shared/types';
 import { AUTO_SLEEP_LABELS } from '../../lib/autoSleep';
 import { cn } from '../../lib/cn';
+import { ago, duration } from '@shared/time';
 import {
-  formatAgo,
-  formatDuration,
   formatMemory,
   headroomLabel,
   healthSummary,
@@ -252,7 +251,7 @@ function MemoryTimeline({ snapshot }: { snapshot: SystemHealthSnapshot }) {
           {formatMemory(shown.value)}
         </span>
         <span className="type-label tabular-nums">
-          {hovered ? formatAgo(latest.at - hovered.at) : headroomLabel(latest.value, threshold)}
+          {hovered ? ago(hovered.at, latest.at, 'exact') : headroomLabel(latest.value, threshold)}
         </span>
       </div>
       <TimelineChart
@@ -265,10 +264,10 @@ function MemoryTimeline({ snapshot }: { snapshot: SystemHealthSnapshot }) {
         trace
         surface="dialog-well"
         onHover={setHovered}
-        aria-label={`Dash and its sessions over the last ${formatDuration(to - from)}: now ${formatMemory(latest.value)} of a ${formatMemory(threshold)} warning`}
+        aria-label={`Dash and its sessions over the last ${duration(to - from)}: now ${formatMemory(latest.value)} of a ${formatMemory(threshold)} warning`}
       />
       <div className="flex justify-between">
-        <span className="type-caption tabular-nums">{formatAgo(to - from)}</span>
+        <span className="type-caption tabular-nums">{ago(from, to, 'exact')}</span>
         <span className="type-caption">Now</span>
       </div>
     </div>

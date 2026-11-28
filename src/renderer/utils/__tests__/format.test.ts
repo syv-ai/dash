@@ -3,7 +3,6 @@ import {
   formatTokens,
   formatTokensPrecise,
   formatCost,
-  formatDuration,
   formatResetAt,
   formatResetTime,
   formatTtr,
@@ -86,24 +85,6 @@ describe('formatCost', () => {
   it('formats >=100 without cents', () => {
     expect(formatCost(123.45)).toBe('$123');
     expect(formatCost(1500)).toBe('$1500');
-  });
-});
-
-describe('formatDuration', () => {
-  it('formats seconds', () => {
-    expect(formatDuration(0)).toBe('0s');
-    expect(formatDuration(59000)).toBe('59s');
-  });
-
-  it('formats minutes and seconds', () => {
-    expect(formatDuration(60000)).toBe('1m 0s');
-    expect(formatDuration(90000)).toBe('1m 30s');
-    expect(formatDuration(3599000)).toBe('59m 59s');
-  });
-
-  it('formats hours and minutes', () => {
-    expect(formatDuration(3600000)).toBe('1h 0m');
-    expect(formatDuration(7261000)).toBe('2h 1m');
   });
 });
 

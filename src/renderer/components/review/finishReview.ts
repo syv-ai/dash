@@ -1,5 +1,5 @@
 import { isMoved, isPrComment } from '../../../shared/diffComments';
-import { formatTimeAgo } from '../../../shared/relativeTime';
+import { ago } from '../../../shared/time';
 import type {
   DiffComment,
   PrProvider,
@@ -113,7 +113,7 @@ export const OWN_REVIEW_LABELS: Record<PrViewerReview['state'], string> = {
 export function ownReviewLine(review: PrViewerReview | null, now: number): string {
   if (!review) return 'None';
   const at = Date.parse(review.at);
-  const when = at > 0 ? formatTimeAgo(at / 1000, now / 1000) : '';
+  const when = at > 0 ? ago(at, now, 'long') : '';
   return [
     [OWN_REVIEW_LABELS[review.state], when].filter(Boolean).join(' '),
     review.stale && 'new commits since',
