@@ -45,7 +45,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/DropdownMenu';
 import { DetailSection } from '../ui/DetailList';
-import { useOnResize } from '@renderer/ui';
+import { useTruncated } from '@renderer/ui';
 import { EmptyState } from '../ui/EmptyState';
 import { IconButton } from '../ui/IconButton';
 import { Input } from '../ui/Input';
@@ -221,16 +221,6 @@ function PaneScope({ text, tooltip }: { text: string; tooltip: string }) {
       </p>
     </Tooltip>
   );
-}
-
-/** Whether the ref's `text` overflows its box (truncated), kept up as the
- *  box resizes and the text changes. */
-function useTruncated<E extends HTMLElement>(text: string) {
-  const [cut, setCut] = useState(false);
-  const ref = useOnResize<E>((_, el) => setCut(el.scrollWidth > el.clientWidth), {
-    remeasureOn: text,
-  });
-  return [ref, cut] as const;
 }
 
 /** Surface a failed action instead of dropping it. */

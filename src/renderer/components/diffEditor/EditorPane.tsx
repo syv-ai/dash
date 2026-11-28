@@ -527,9 +527,8 @@ export function EditorPane({
           actions={[
             { label: 'Overwrite', onAction: () => void overwrite(), variant: 'destructive' },
             { label: 'Reload from disk', onAction: () => void reloadFromDisk() },
+            { label: 'Cancel', onAction: () => setStale(null), variant: 'ghost' },
           ]}
-          dismissLabel="Cancel"
-          onDismiss={() => setStale(null)}
         >
           This file changed on disk since you opened it.
         </Banner>
@@ -539,10 +538,10 @@ export function EditorPane({
         <Banner
           tone="fail"
           className="mx-2 mt-2 shrink-0"
-          title={saveError}
-          actions={[{ label: 'Retry', onAction: () => void save() }]}
-          dismissLabel="Dismiss"
-          onDismiss={() => setSaveError(null)}
+          actions={[
+            { label: 'Retry', onAction: () => void save() },
+            { label: 'Dismiss', onAction: () => setSaveError(null), variant: 'ghost' },
+          ]}
         >
           Couldn’t save: {saveError}
         </Banner>

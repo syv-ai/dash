@@ -190,17 +190,17 @@ function Banners() {
         actions={[
           { label: 'Overwrite', onAction: () => {}, variant: 'destructive' },
           { label: 'Reload from disk', onAction: () => {} },
+          { label: 'Cancel', onAction: () => {}, variant: 'ghost' },
         ]}
-        dismissLabel="Cancel"
-        onDismiss={() => {}}
       >
         This file changed on disk since you opened it.
       </Banner>
       <Banner
         tone="fail"
-        actions={[{ label: 'Retry', onAction: () => {} }]}
-        dismissLabel="Dismiss"
-        onDismiss={() => {}}
+        actions={[
+          { label: 'Retry', onAction: () => {} },
+          { label: 'Dismiss', onAction: () => {}, variant: 'ghost' },
+        ]}
       >
         Couldn’t save: EACCES: permission denied
       </Banner>
