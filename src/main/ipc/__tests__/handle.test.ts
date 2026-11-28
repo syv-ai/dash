@@ -80,22 +80,34 @@ describe('handle', () => {
 });
 
 describe('on', () => {
-  it('registers on ipcMain.on with the wire arguments', () => {
+  it('registers on ipcMain.on and hands the listener the parsed arguments', () => {
     const seen: unknown[] = [];
-    on('pty:kill', (_event, id) => void seen.push(id));
+    on('pty:kill', [z.string().trim()], (_event, id) => void seen.push(id));
     const [channel, listener] = ipc.on.mock.calls[0]! as [
       string,
-      (e: IpcMainEvent, id: string) => void,
+      (e: IpcMainEvent, ...args: unknown[]) => void,
     ];
     expect(channel).toBe('pty:kill');
-    listener({} as IpcMainEvent, 't1');
+    listener({} as IpcMainEvent, ' t1 ');
     expect(seen).toEqual(['t1']);
+  });
+
+  it('drops and logs a bad argument without calling the listener', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fn = vi.fn();
+    ipc.on.mockClear();
+    on('pty:kill', [z.string()], fn);
+    const listener = ipc.on.mock.calls[0]![1] as (e: IpcMainEvent, ...args: unknown[]) => void;
+    listener({} as IpcMainEvent, 123);
+    expect(fn).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('dropping pty:kill'));
+    error.mockRestore();
   });
 
   it('rejects a channel or arguments outside the contract', () => {
     // @ts-expect-error an invoke channel, not a send
-    on('tokenStats:getGlobal', () => {});
+    on('tokenStats:getGlobal', [], () => {});
     // @ts-expect-error pty:kill carries an id string
-    on('pty:kill', (_event, id: number) => void id);
+    on('pty:kill', [z.number()], () => {});
   });
 });

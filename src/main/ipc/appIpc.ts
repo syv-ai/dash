@@ -2,9 +2,8 @@ import { handle, on } from './handle';
 import type { ControlInfo, ClaudeCliInfo } from '@shared/types';
 import { dialog, app, shell, BrowserWindow, Notification, clipboard, nativeTheme } from 'electron';
 import { z } from 'zod';
-import { parseArgsSafe, errorResponse, ipcError } from './validate';
+import { errorResponse, ipcError } from './validate';
 import { taskEffortSchema } from '@shared/schemas/task';
-import type { TaskEffort } from '@shared/effort';
 import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { GitService } from '@main/services/git';
 import { execFile } from 'child_process';
@@ -219,21 +218,11 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
   // Electron's clipboard module bypasses the web clipboard API, which is
   // unreliable on Linux (Wayland permission prompts, silent failures when
   // the page loses focus between keydown and the async write).
-  on('app:clipboardWriteText', (_event, text: string) => {
-    const v = parseArgsSafe('app:clipboardWriteText', z.string(), text);
-    if (v === undefined) return;
-    clipboard.writeText(text);
-  });
+  on('app:clipboardWriteText', [z.string()], (_event, text) => clipboard.writeText(text));
   // Reveal a file or folder in the OS file manager (Finder on macOS).
-  on('app:showItemInFolder', (_event, path: string) => {
-    const v = parseArgsSafe(
-      'app:showItemInFolder',
-      z.string().refine((p) => isAbsolute(p)),
-      path,
-    );
-    if (v === undefined) return;
-    shell.showItemInFolder(v);
-  });
+  on('app:showItemInFolder', [z.string().refine((p) => isAbsolute(p))], (_event, path) =>
+    shell.showItemInFolder(path),
+  );
   handle('app:clipboardReadText', () => {
     return clipboard.readText();
   });
@@ -288,13 +277,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     return { success: true, data: null };
   });
 
-  on('app:setDesktopNotification', (_event, raw) => {
-    const opts = parseArgsSafe(
-      'app:setDesktopNotification',
-      z.object({ enabled: z.boolean() }),
-      raw,
-    );
-    if (opts === undefined) return;
+  on('app:setDesktopNotification', [z.object({ enabled: z.boolean() })], (_event, opts) => {
     void (async () => {
       try {
         const { setDesktopNotification } = await import('@main/services/session');
@@ -356,13 +339,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     },
   );
 
-  on('app:setCommitAttribution', (_event, value: string | undefined) => {
-    if (
-      value !== undefined &&
-      parseArgsSafe('app:setCommitAttribution', z.string(), value) === undefined
-    ) {
-      return;
-    }
+  on('app:setCommitAttribution', [z.string().optional()], (_event, value) => {
     void (async () => {
       try {
         const { setCommitAttribution } = await import('@main/services/session');
@@ -373,9 +350,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  on('app:setClaudeEnvVars', (_event, raw) => {
-    const vars = parseArgsSafe('app:setClaudeEnvVars', z.record(z.string(), z.string()), raw);
-    if (vars === undefined) return;
+  on('app:setClaudeEnvVars', [z.record(z.string(), z.string())], (_event, vars) => {
     void (async () => {
       try {
         const { setClaudeEnvVars } = await import('@main/services/claude');
@@ -386,9 +361,7 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  on('app:setSyncShellEnv', (_event, enabled: boolean) => {
-    const v = parseArgsSafe('app:setSyncShellEnv', z.boolean(), enabled);
-    if (v === undefined) return;
+  on('app:setSyncShellEnv', [z.boolean()], (_event, enabled) => {
     void (async () => {
       try {
         const { setSyncShellEnv } = await import('@main/services/claude');
@@ -399,43 +372,36 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     })();
   });
 
-  on('app:setStopSessionsOnQuit', (_event, enabled: boolean) => {
-    const v = parseArgsSafe('app:setStopSessionsOnQuit', z.boolean(), enabled);
-    if (v === undefined) return;
+  on('app:setStopSessionsOnQuit', [z.boolean()], (_event, enabled) => {
     void (async () => {
       try {
         const { setStopSessionsOnQuit } = await import('@main/services/session');
-        setStopSessionsOnQuit(v);
+        setStopSessionsOnQuit(enabled);
       } catch (err) {
         console.error('[app:setStopSessionsOnQuit] Failed:', err);
       }
     })();
   });
 
-  on('app:setIsDark', (_event, isDark: boolean) => {
-    const v = parseArgsSafe('app:setIsDark', z.boolean(), isDark);
-    if (v === undefined) return;
+  on('app:setIsDark', [z.boolean()], (_event, isDark) => {
     void (async () => {
       try {
         const { setAppIsDark } = await import('@main/services/session');
-        setAppIsDark(v);
+        setAppIsDark(isDark);
       } catch (err) {
         console.error('[app:setIsDark] Failed:', err);
       }
     })();
   });
 
-  on('app:setThemeSource', (_event, source: unknown) => {
-    const v = parseArgsSafe('app:setThemeSource', z.enum(['system', 'light', 'dark']), source);
-    if (v !== undefined) nativeTheme.themeSource = v;
+  on('app:setThemeSource', [z.enum(['system', 'light', 'dark'])], (_event, source) => {
+    nativeTheme.themeSource = source;
   });
 
-  on('app:setOrchestratorAccess', (_event, enabled: boolean) => {
-    const v = parseArgsSafe('app:setOrchestratorAccess', z.boolean(), enabled);
-    if (v === undefined) return;
+  on('app:setOrchestratorAccess', [z.boolean()], (_event, enabled) => {
     void (async () => {
       try {
-        await control.setOrchestratorAccess(v);
+        await control.setOrchestratorAccess(enabled);
       } catch (err) {
         console.error('[app:setOrchestratorAccess] Failed:', err);
       }
@@ -451,13 +417,11 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
   });
 
   // Settings → Claude's Effort, Ultracode included, as the default (defaultEffortFrom).
-  on('app:setDefaultEffort', (_event, effort: TaskEffort | null) => {
-    const v = parseArgsSafe('app:setDefaultEffort', taskEffortSchema.nullable(), effort);
-    if (v === undefined) return;
+  on('app:setDefaultEffort', [taskEffortSchema.nullable()], (_event, effort) => {
     void (async () => {
       try {
         const { setDefaultEffort } = await import('@main/services/claude');
-        setDefaultEffort(v);
+        setDefaultEffort(effort);
       } catch (err) {
         console.error('[app:setDefaultEffort] Failed:', err);
       }

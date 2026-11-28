@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
-import { parseArgsSafe, parseWire } from '../validate';
+import { parseWire } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
 import { projectInputSchema, taskInputSchema } from '../schemas';
 import { permissionModeSchema } from '@shared/schemas/task';
@@ -36,20 +36,6 @@ describe('parseWire', () => {
   });
 });
 
-describe('parseArgsSafe', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it('returns the value on valid input', () => {
-    expect(parseArgsSafe('pty:kill', z.string(), 'abc')).toBe('abc');
-  });
-
-  it('returns undefined and logs on invalid input (no throw)', () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(parseArgsSafe('pty:kill', z.string(), 123)).toBeUndefined();
-    expect(err).toHaveBeenCalledWith(expect.stringContaining('dropping pty:kill'));
-  });
-});
-
 describe('domain schemas', () => {
   it('projectInputSchema requires name and path', () => {
     expect(projectInputSchema.safeParse({ name: 'p', path: '/p' }).success).toBe(true);
@@ -66,6 +52,17 @@ describe('domain schemas', () => {
       taskInputSchema.safeParse({ projectId: 'a', name: 'n', branch: 'b', path: '/p' }).success,
     ).toBe(true);
     expect(taskInputSchema.safeParse({ name: 'n' }).success).toBe(false);
+  });
+
+  it('taskInputSchema holds each linked item to its provider', () => {
+    const task = { projectId: 'a', name: 'n', branch: 'b', path: '/p' };
+    const github = { provider: 'github', id: 1, title: 't', url: 'u' };
+    const ado = { provider: 'ado', id: 2, title: 't', url: 'u', type: 'Bug', state: 'New' };
+    expect(taskInputSchema.safeParse({ ...task, linkedItems: [github, ado] }).success).toBe(true);
+    const adoWithoutType = { provider: 'ado', id: 2, title: 't', url: 'u', state: 'New' };
+    expect(taskInputSchema.safeParse({ ...task, linkedItems: [adoWithoutType] }).success).toBe(
+      false,
+    );
   });
 
   it('taskInputSchema rejects an invalid permissionMode', () => {

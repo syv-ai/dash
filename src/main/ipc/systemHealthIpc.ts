@@ -1,6 +1,5 @@
 import { handle, on } from './handle';
 import { z } from 'zod';
-import { parseArgsSafe } from './validate';
 import { systemHealthService } from '@main/services/health';
 import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHealth';
 
@@ -8,21 +7,17 @@ import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHeal
  *  opening or closing (`live`), which samples faster while it is open; and
  *  the timeline it draws (`history`), asked for once as it opens. */
 export function registerSystemHealthIpc(): void {
-  on('systemHealth:configure', (_event, config: unknown) => {
-    const v = parseArgsSafe(
-      'systemHealth:configure',
+  on(
+    'systemHealth:configure',
+    [
       z.object({
         alerts: z.boolean(),
         indicator: z.boolean(),
         thresholdGb: z.number().min(MEMORY_WARNING_MIN_GB).max(MEMORY_WARNING_MAX_GB),
       }),
-      config,
-    );
-    if (v) systemHealthService.configure(v);
-  });
+    ],
+    (_event, config) => systemHealthService.configure(config),
+  );
   handle('systemHealth:history', () => systemHealthService.historyPoints());
-  on('systemHealth:live', (_event, live: unknown) => {
-    const v = parseArgsSafe('systemHealth:live', z.boolean(), live);
-    if (v !== undefined) systemHealthService.setLive(v);
-  });
+  on('systemHealth:live', [z.boolean()], (_event, live) => systemHealthService.setLive(live));
 }

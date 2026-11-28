@@ -34,7 +34,8 @@ export type Parsed<S extends readonly unknown[]> = {
  * Validate an invoke channel's wire arguments, one schema each, and answer the
  * parsed values (zod's output: defaults applied, unknown keys of a strict
  * object dropped). On failure throws an `IpcError` (code `VALIDATION`) with a
- * compact, readable message, which `handle` answers through `errorResponse`.
+ * compact, readable message, which `handle` answers through `errorResponse`
+ * (and `on` logs).
  * An argument past the schemas is ignored, as a missing one is `undefined`.
  */
 export function parseWire(
@@ -55,20 +56,4 @@ export function parseWire(
     throw new IpcError(`Invalid IPC arguments for ${channel}: ${issues.join('; ')}`, 'VALIDATION');
   }
   return parsed;
-}
-
-/**
- * Validate `raw` for a fire-and-forget (`ipcMain.on`) channel, which has no
- * caller to throw back to. Returns the typed value, or `undefined` (logging the
- * reason) when validation fails so the handler can drop the message.
- */
-export function parseArgsSafe<T>(
-  channel: string,
-  schema: z.ZodType<T>,
-  raw: unknown,
-): T | undefined {
-  const result = schema.safeParse(raw);
-  if (result.success) return result.data;
-  console.error(`[ipc] dropping ${channel}: ${formatIssues(result.error)}`);
-  return undefined;
 }

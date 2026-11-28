@@ -33,7 +33,7 @@ import { type WebContents } from 'electron';
 import { z } from 'zod';
 import { URI } from 'vscode-uri';
 import { LSP_REQUEST_METHODS, type LspStatusEvent } from '@shared/lsp';
-import { parseArgsSafe, IpcError } from './validate';
+import { IpcError } from './validate';
 import { resolveInsideCwd } from '@main/services/editor';
 import { DatabaseService } from '@main/db';
 import { languageServers } from '@main/lsp';
@@ -119,9 +119,7 @@ export function registerLspIpc(): void {
     return { success: true, data };
   });
 
-  on('lsp:change', (_event, raw: unknown) => {
-    const args = parseArgsSafe('lsp:change', lspChangeSchema, raw);
-    if (!args) return;
+  on('lsp:change', [lspChangeSchema], (_event, args) => {
     try {
       languageServers.change(args);
     } catch (err) {
@@ -129,13 +127,9 @@ export function registerLspIpc(): void {
     }
   });
 
-  on('lsp:close', (_event, raw: unknown) => {
-    const args = parseArgsSafe('lsp:close', lspCloseSchema, raw);
-    if (args) languageServers.close(args.uri);
-  });
+  on('lsp:close', [lspCloseSchema], (_event, args) => languageServers.close(args.uri));
 
-  on('lsp:cancel', (event, raw: unknown) => {
-    const args = parseArgsSafe('lsp:cancel', lspCancelSchema, raw);
-    if (args) languageServers.cancel(event.sender.id, args.requestId);
-  });
+  on('lsp:cancel', [lspCancelSchema], (event, args) =>
+    languageServers.cancel(event.sender.id, args.requestId),
+  );
 }

@@ -5,6 +5,24 @@ import { errorResponse } from './validate';
 import { decideWizardStart, getTuiHost, getWizard } from '@main/wizard';
 import { DatabaseService } from '@main/db';
 import { initDrawerTabsService } from '@main/services/session';
+import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
+
+/** `PortsTuiToMain`: what the ports wizard's toast sends back. */
+const portsTuiToMainSchema = z.union([
+  z.object({ type: z.literal('ready'), version: z.number() }),
+  z.object({
+    type: z.literal('choice'),
+    screen: z.literal('onboarding'),
+    value: z.enum(['setup', 'not-now', 'not-relevant']),
+  }),
+  z.object({
+    type: z.literal('choice'),
+    screen: z.literal('done'),
+    value: z.enum(['restart', 'later']),
+  }),
+  z.object({ type: z.literal('exit'), reason: z.enum(['user', 'shutdown-ack', 'error']) }),
+  z.object({ type: z.literal('error'), message: z.string() }),
+]) satisfies z.ZodType<PortsTuiToMain>;
 
 export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | null }): void {
   handle(
@@ -62,9 +80,11 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
 
   // The renderer's toast controller sends user choices (and exit/close) back
   // here; route them into the matching wizard's channel.
-  on('wizard:message', (_e, p: { featureId: string; taskId: string; msg: unknown }) => {
-    getTuiHost().routeMessage(p.featureId, p.taskId, p.msg);
-  });
+  on(
+    'wizard:message',
+    [z.looseObject({ featureId: z.string(), taskId: z.string(), msg: portsTuiToMainSchema })],
+    (_e, p) => getTuiHost().routeMessage(p.featureId, p.taskId, p.msg),
+  );
 
   handle(
     'wizard:active',

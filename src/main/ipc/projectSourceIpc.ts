@@ -5,7 +5,6 @@ import { promisify } from 'util';
 import { existsSync, mkdirSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
-import { parseArgsSafe } from './validate';
 import { buildSourceCommand } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
 import { broadcast } from '../utils/broadcast';
@@ -95,30 +94,17 @@ export function registerProjectSourceIpc(): void {
   // Interactive scaffold (cookiecutter/copier) over the scaffold pty channel.
   on(
     'scaffold:start',
-    (
-      _event,
-      args: {
-        sessionId: string;
-        methodId: string;
-        url: string;
-        parentDir: string;
-        cols: number;
-        rows: number;
-      },
-    ) => {
-      const valid = parseArgsSafe(
-        'scaffold:start',
-        z.looseObject({
-          sessionId: z.string(),
-          methodId: z.string(),
-          url: z.string(),
-          parentDir: z.string(),
-          cols: z.number(),
-          rows: z.number(),
-        }),
-        args,
-      );
-      if (!valid) return;
+    [
+      z.looseObject({
+        sessionId: z.string(),
+        methodId: z.string(),
+        url: z.string(),
+        parentDir: z.string(),
+        cols: z.number(),
+        rows: z.number(),
+      }),
+    ],
+    (_event, args) => {
       const method = getCloneMethod(args.methodId);
       if (!method || !method.interactive) return;
       let parentDir: string;
@@ -143,27 +129,17 @@ export function registerProjectSourceIpc(): void {
     },
   );
 
-  on('scaffold:input', (_event, args: { sessionId: string; data: string }) => {
-    const v = parseArgsSafe(
-      'scaffold:input',
-      z.looseObject({ sessionId: z.string(), data: z.string() }),
-      args,
-    );
-    if (v === undefined) return;
-    writeScaffold(args.sessionId, args.data);
-  });
-  on('scaffold:resize', (_event, args: { sessionId: string; cols: number; rows: number }) => {
-    const v = parseArgsSafe(
-      'scaffold:resize',
-      z.looseObject({ sessionId: z.string(), cols: z.number(), rows: z.number() }),
-      args,
-    );
-    if (v === undefined) return;
-    resizeScaffold(args.sessionId, args.cols, args.rows);
-  });
-  on('scaffold:kill', (_event, args: { sessionId: string }) => {
-    const v = parseArgsSafe('scaffold:kill', z.looseObject({ sessionId: z.string() }), args);
-    if (v === undefined) return;
-    killScaffold(args.sessionId);
-  });
+  on(
+    'scaffold:input',
+    [z.looseObject({ sessionId: z.string(), data: z.string() })],
+    (_event, { sessionId, data }) => writeScaffold(sessionId, data),
+  );
+  on(
+    'scaffold:resize',
+    [z.looseObject({ sessionId: z.string(), cols: z.number(), rows: z.number() })],
+    (_event, { sessionId, cols, rows }) => resizeScaffold(sessionId, cols, rows),
+  );
+  on('scaffold:kill', [z.looseObject({ sessionId: z.string() })], (_event, { sessionId }) =>
+    killScaffold(sessionId),
+  );
 }

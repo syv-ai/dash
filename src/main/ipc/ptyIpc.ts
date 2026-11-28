@@ -1,6 +1,6 @@
 import { handle, on } from './handle';
 import { z } from 'zod';
-import { parseArgsSafe, errorResponse } from './validate';
+import { errorResponse } from './validate';
 import { permissionModeSchema } from '@shared/schemas/task';
 import {
   startDirectPty,
@@ -119,27 +119,17 @@ export function registerPtyIpc(): void {
   );
 
   // Fire-and-forget channels (`on` instead of `handle`)
-  on('pty:input', (_event, args: { id: string; data: string }) => {
-    const v = parseArgsSafe('pty:input', z.looseObject({ id: z.string(), data: z.string() }), args);
-    if (v === undefined) return;
-    writePty(args.id, args.data);
+  on('pty:input', [z.looseObject({ id: z.string(), data: z.string() })], (_event, { id, data }) => {
+    writePty(id, data);
   });
 
-  on('pty:resize', (_event, args: { id: string; cols: number; rows: number }) => {
-    const v = parseArgsSafe(
-      'pty:resize',
-      z.looseObject({ id: z.string(), cols: z.number(), rows: z.number() }),
-      args,
-    );
-    if (v === undefined) return;
-    resizePty(args.id, args.cols, args.rows);
-  });
+  on(
+    'pty:resize',
+    [z.looseObject({ id: z.string(), cols: z.number(), rows: z.number() })],
+    (_event, { id, cols, rows }) => resizePty(id, cols, rows),
+  );
 
-  on('pty:kill', (_event, id: string) => {
-    const v = parseArgsSafe('pty:kill', z.string(), id);
-    if (v === undefined) return;
-    killPty(id);
-  });
+  on('pty:kill', [z.string()], (_event, id) => killPty(id));
 
   // Awaitable kill: resolves only after the child has exited (or the grace
   // window elapsed). The renderer awaits this before respawning so a fresh
@@ -261,16 +251,8 @@ export function registerPtyIpc(): void {
     },
   );
 
-  on('pty:snapshot:save', (_event, id, payload) => {
-    try {
-      const v = parseArgsSafe('pty:snapshot:save', z.tuple([z.string(), terminalSnapshotSchema]), [
-        id,
-        payload,
-      ]);
-      if (v === undefined) return;
-      void terminalSnapshotService.saveSnapshot(...v);
-    } catch {
-      // Best effort — fire-and-forget from beforeunload
-    }
+  // Best effort: fire-and-forget from beforeunload.
+  on('pty:snapshot:save', [z.string(), terminalSnapshotSchema], (_event, id, payload) => {
+    void terminalSnapshotService.saveSnapshot(id, payload);
   });
 }

@@ -55,6 +55,7 @@ const m = vi.hoisted(() => {
     deleteProject: fn(),
     sendTo: fn(),
     window: { isDestroyed: () => false },
+    tuiHost: { routeMessage: fn() },
   };
 });
 
@@ -82,7 +83,7 @@ vi.mock('@main/services/session', () => ({
 vi.mock('@main/services/tasks', () => ({ TaskService: { deleteProject: m.deleteProject } }));
 vi.mock('@main/wizard', () => ({
   decideWizardStart: vi.fn(),
-  getTuiHost: vi.fn(),
+  getTuiHost: () => m.tuiHost,
   getWizard: vi.fn(),
 }));
 
@@ -541,6 +542,17 @@ describe('delegation', () => {
 
     expect(await invoke('drawerTabs:unsubscribe', 't1')).toEqual(ok());
     expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it('wizard:message routes a ports message to its wizard and drops anything else', () => {
+    const msg = { type: 'choice', screen: 'done', value: 'restart' };
+    send('wizard:message', { featureId: 'ports', taskId: 't1', msg });
+    expect(m.tuiHost.routeMessage).toHaveBeenCalledWith('ports', 't1', msg);
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    send('wizard:message', { featureId: 'ports', taskId: 't1', msg: { type: 'choice' } });
+    send('wizard:message', { featureId: 'ports', msg });
+    expect(m.tuiHost.routeMessage).toHaveBeenCalledOnce();
   });
 
   it('the systemHealth sends reach the service only when well formed', () => {

@@ -71,10 +71,26 @@ export function handle(
   });
 }
 
-/** Register the listener of a fire-and-forget channel. */
-export function on<C extends SendChannel>(
+/**
+ * Register the listener of a fire-and-forget channel, one schema per argument
+ * as for `handle`. With no caller to answer, a bad argument is logged and the
+ * message dropped; `fn` only ever sees the parsed values.
+ */
+export function on<C extends SendChannel, S extends WireSchemas<SendMap[C]['args']>>(
   channel: C,
-  fn: (event: IpcMainEvent, ...args: SendMap[C]['args']) => void,
+  schemas: S,
+  fn: (event: IpcMainEvent, ...args: Extract<Parsed<S>, unknown[]>) => void,
 ): void {
-  ipcMain.on(channel, fn as Parameters<typeof ipcMain.on>[1]);
+  const list = schemas as readonly z.ZodType[];
+  const listener = fn as (event: IpcMainEvent, ...args: unknown[]) => void;
+  ipcMain.on(channel, (event, ...raw: unknown[]) => {
+    let args: unknown[];
+    try {
+      args = parseWire(channel, list, raw);
+    } catch (error) {
+      console.error(`[ipc] dropping ${channel}: ${(error as Error).message}`);
+      return;
+    }
+    listener(event, ...args);
+  });
 }
