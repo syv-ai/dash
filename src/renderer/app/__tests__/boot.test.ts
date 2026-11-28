@@ -288,8 +288,9 @@ describe('boot', () => {
     expect(first.length).toBeGreaterThan(0);
     expect(new Set(first).size).toBe(first.length); // one handler per channel
     // error, unhandledrejection, the OS appearance, the keymap's keydown, keyup and blur,
-    // and the clock's focus, blur and visibility (review's PR poll ticks from boot)
-    expect(outside.windowListeners()).toBe(9);
+    // the clock's focus, blur and visibility (review's PR poll ticks from boot), and the
+    // PR poll's own focus (the review reloads on it)
+    expect(outside.windowListeners()).toBe(10);
 
     stop();
     expect(outside.live()).toEqual([]);
@@ -299,6 +300,6 @@ describe('boot', () => {
     // A second boot after teardown ends in the same state (rule 6).
     boot();
     expect(outside.live().sort()).toEqual(first);
-    expect(outside.windowListeners()).toBe(9);
+    expect(outside.windowListeners()).toBe(10);
   });
 });

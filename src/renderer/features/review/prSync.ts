@@ -4,11 +4,13 @@
  * there is one of each however many views show PRs, and each rule reads the
  * stores as it fires, never as they were when something mounted.
  *
- * The timer (`PR_POLL_MS`, resting while Dash is in the background and
- * catching up once on the way back):
- * - every tick: the active task's branch PRs;
- * - every `REVIEW_TICKS`: the review of the PR the active task is in review mode for;
- * - every `SWEEP_TICKS`: the branch PRs of every task a view shows (a resource
+ * The timers, each resting while Dash is in the background and catching up
+ * once on the way back, on its own:
+ * - every `PR_POLL_MS`: the active task's branch PRs;
+ * - every `REVIEW_POLL_MS`: the review of the PR the active task is in review
+ *   mode for, and at once whenever the window regains focus (back from
+ *   reading a reply on the forge);
+ * - every `SWEEP_MS`: the branch PRs of every task a view shows (a resource
  *   refetches the keys that have subscribers: the sidebar's rows of expanded
  *   projects, a project page's cards) and marks the rest stale.
  *
@@ -27,17 +29,24 @@ import type { PullRequestInfo, Task } from '@shared/types';
 import { headMoved, useGit } from '@renderer/features/git';
 import { clock, type Teardown } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
-import { branchPrs, prReviews, reloadPrReview, taskRelevant, type PrTarget } from './prStore';
+import {
+  BRANCH_PRS_FRESH_MS,
+  branchPrs,
+  prReviews,
+  reloadPrReview,
+  taskRelevant,
+  type PrTarget,
+} from './prStore';
 import { useReviewModes } from './reviewMode';
 import { useReviewSession } from './reviewSession';
 import { headMovedPast } from './unpushed';
 
 /** How often the active task's PRs are looked up. */
 export const PR_POLL_MS = 30_000;
-/** The review-mode PR's review: every other tick (60 s, D8). */
-export const REVIEW_TICKS = 2;
-/** Every shown task's PRs: every tenth tick (5 min). */
-export const SWEEP_TICKS = 10;
+/** How often the review-mode PR's review is reloaded (D8). */
+export const REVIEW_POLL_MS = 60_000;
+/** How often every shown task's PRs are: as old as a shown one may get. */
+export const SWEEP_MS = BRANCH_PRS_FRESH_MS;
 
 const activeTask = (): Task | null => selectActiveTask(useProjects.getState()) ?? null;
 
@@ -52,6 +61,7 @@ const prStates = (prs: readonly PullRequestInfo[] | undefined): string =>
 
 export function installPrSync(): Teardown {
   const stops: Teardown[] = [];
+  let stopped = false;
 
   /** Per task with a lookup under way from a HEAD move: whether another is owed. */
   const redetecting = new Map<string, { again: boolean }>();
@@ -65,28 +75,33 @@ export function installPrSync(): Teardown {
     redetecting.set(taskId, mine);
     const done = () => {
       redetecting.delete(taskId);
-      if (mine.again) redetect(taskId);
+      if (mine.again && !stopped) redetect(taskId);
     };
     branchPrs.refresh(taskId).then(done, done);
   };
 
-  // ── The one timer ──
-  let ticks = 0;
-  stops.push(
-    clock.every(
-      PR_POLL_MS,
-      () => {
-        ticks += 1;
-        const task = activeTask();
-        if (ticks % SWEEP_TICKS === 0) branchPrs.invalidate((taskId) => taskId !== task?.id);
-        if (!task) return;
-        void branchPrs.refresh(task.id);
-        const target = ticks % REVIEW_TICKS === 0 ? modeTarget(task) : null;
-        if (target) void reloadPrReview(target);
-      },
-      { pauseWhen: 'unfocused' },
-    ),
-  );
+  const reloadReview = (): void => {
+    const target = modeTarget(activeTask());
+    if (target) void reloadPrReview(target);
+  };
+
+  // ── The timers: each catches up on its own ──
+  const every = (periodMs: number, fn: () => void): void => {
+    stops.push(clock.every(periodMs, fn, { pauseWhen: 'unfocused' }));
+  };
+  every(PR_POLL_MS, () => {
+    const task = activeTask();
+    if (task) void branchPrs.refresh(task.id);
+  });
+  every(REVIEW_POLL_MS, reloadReview);
+  every(SWEEP_MS, () => {
+    const active = activeTask()?.id;
+    branchPrs.invalidate((taskId) => taskId !== active);
+  });
+  if (typeof window !== 'undefined') {
+    window.addEventListener('focus', reloadReview);
+    stops.push(() => window.removeEventListener('focus', reloadReview));
+  }
 
   // ── The active task, and the PR it reviews ──
   let shown = '';
@@ -161,6 +176,8 @@ export function installPrSync(): Teardown {
   );
 
   return () => {
+    stopped = true;
+    redetecting.clear();
     for (const stop of stops.reverse()) stop();
   };
 }

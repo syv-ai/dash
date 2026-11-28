@@ -51,12 +51,22 @@ const status = (over: Partial<GitStatus> = {}): GitStatus =>
 const ok = (data: unknown) => ({ success: true, data });
 const mode = { provider: 'github' as const, number: 4 };
 
-/** What the clock reads of the window. */
-const win = { hidden: false, focused: true, listeners: new Set<() => void>() };
+/** What the clock reads of the window, and who listens for which of its events. */
+const win = { hidden: false, focused: true, listeners: new Map<string, Set<() => void>>() };
+const listen = (event: string, fn: () => void) => {
+  const set = win.listeners.get(event) ?? new Set();
+  win.listeners.set(event, set);
+  set.add(fn);
+};
+const unlisten = (event: string, fn: () => void) => void win.listeners.get(event)?.delete(fn);
+const fire = (...events: string[]) => {
+  for (const event of events) for (const fn of [...(win.listeners.get(event) ?? [])]) fn();
+};
+/** Back in front, as Dash sees it after another app: visible and focused. */
 const comeBack = () => {
   win.hidden = false;
   win.focused = true;
-  for (const listener of [...win.listeners]) listener();
+  fire('visibilitychange', 'focus');
 };
 
 let api: ReturnType<typeof makeElectronApiMock>;
@@ -107,10 +117,7 @@ beforeEach(() => {
     Promise.resolve(ok({ relevant: null, mode: modes.get(taskId) ?? null })),
   ) as unknown as typeof api.prReviewRelevant;
   const window = installWindow(api) && (globalThis as unknown as { window: object }).window;
-  Object.assign(window, {
-    addEventListener: (_e: string, fn: () => void) => win.listeners.add(fn),
-    removeEventListener: (_e: string, fn: () => void) => win.listeners.delete(fn),
-  });
+  Object.assign(window, { addEventListener: listen, removeEventListener: unlisten });
   Object.assign(win, { hidden: false, focused: true });
   win.listeners.clear();
   (globalThis as unknown as { document: unknown }).document = {
@@ -118,8 +125,8 @@ beforeEach(() => {
       return win.hidden;
     },
     hasFocus: () => win.focused,
-    addEventListener: (_e: string, fn: () => void) => win.listeners.add(fn),
-    removeEventListener: (_e: string, fn: () => void) => win.listeners.delete(fn),
+    addEventListener: listen,
+    removeEventListener: unlisten,
   };
 });
 afterEach(() => {
@@ -131,10 +138,11 @@ afterEach(() => {
 });
 
 describe('the one PR poller', () => {
-  it('one timer regardless of how many views are mounted', async () => {
+  it('one timer per period regardless of how many views are mounted', async () => {
     const { branchPrs, taskRelevant, prReviews } = await start();
     const timers = vi.getTimerCount();
-    expect(timers).toBe(1);
+    // Branch PRs, the review, the sweep.
+    expect(timers).toBe(3);
     // Views are subscriptions to the cache: they start no timer of their own.
     const views = [
       branchPrs.subscribe('t1', () => {}),
@@ -215,6 +223,58 @@ describe('the one PR poller', () => {
     expect(lookups()).toEqual(['/wt/t1']);
   });
 
+  it('reloads the review at once when the window regains focus', async () => {
+    const { useReviewModes } = await start();
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(api.prReviewLoad).mockClear();
+    win.focused = false;
+    fire('blur');
+    await vi.advanceTimersByTimeAsync(10_000);
+    comeBack();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loads()).toBe(1);
+    // In normal mode a focus reloads nothing.
+    useReviewModes.getState().setMode('t1', null);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(api.prReviewLoad).mockClear();
+    fire('focus');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loads()).toBe(0);
+  });
+
+  it('each poll catches up on its own: the review after 10 min hidden, whatever the tick count', async () => {
+    const { useReviewModes } = await start();
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(api.prReviewLoad).mockClear();
+    vi.mocked(api.prForCheckout).mockClear();
+    win.hidden = true;
+    fire('visibilitychange');
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    // Shown again with no focus event: only the clock's catch-up runs.
+    win.hidden = false;
+    fire('visibilitychange');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t1']);
+    expect(loads()).toBe(1);
+  });
+
+  it('after 30 min away, the coming back sweeps the shown tasks', async () => {
+    const { branchPrs } = await start([task('t1'), task('t2'), task('t3')]);
+    const leave = branchPrs.subscribe('t2', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(api.prForCheckout).mockClear();
+    win.focused = false;
+    fire('blur');
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(lookups()).toEqual([]);
+    comeBack();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups().sort()).toEqual(['/wt/t1', '/wt/t2']);
+    leave();
+  });
+
   it('stops everything on teardown', async () => {
     const { useProjects, PR_POLL_MS } = await start();
     stop?.();
@@ -292,6 +352,26 @@ describe('what refetches on a change', () => {
     // Another folder's status (the task just switched from) moves nothing.
     useGit.setState({ gitStatus: status({ headSha: 'z' }), gitStatusCwd: '/wt/t2' });
     expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
+  });
+
+  it('a lookup owed by a HEAD move is not made after teardown', async () => {
+    const answers: Array<(v: unknown) => void> = [];
+    api.prForCheckout = vi.fn(
+      () => new Promise((resolve) => answers.push(resolve)),
+    ) as unknown as typeof api.prForCheckout;
+    const { useGit } = await start();
+    answers.length = 0;
+    const at = (headSha: string) =>
+      useGit.setState({ gitStatus: status({ headSha }), gitStatusCwd: '/wt/t1' });
+    at('a');
+    at('b');
+    at('c');
+    expect(lookups()).toEqual(['/wt/t1']);
+    stop?.();
+    stop = null;
+    answers[0]!(ok([]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t1']);
   });
 
   it("forces one review reload when the lookup sees the mode PR's head past the loaded one (D96)", async () => {
