@@ -511,9 +511,11 @@ async function ensureTaskSession(opts: {
   const { jobId, sessionId } = dispatched;
   if (unwanted(opts.signal)) {
     // Landed after the start's deadline or the quit: whatever ran since did
-    // not see this job, so it is never recorded. Undo it.
+    // not see this job, so it is never recorded. Undo it, and keep its first
+    // prompt for the start that follows (unless the task is gone).
     await supervisorService.stop(jobId).catch(() => {});
     await supervisorService.remove(jobId).catch(() => {});
+    if (prompt !== undefined && DatabaseService.getTask(opts.id)) setInitialPrompt(opts.id, prompt);
     throw unwantedError(opts.id, opts.signal);
   }
   const extra = validateExtraArgs(opts.extraArgs);
@@ -665,7 +667,11 @@ const RESTART_START_DEADLINE_MS = 3 * LIST_TIMEOUT_MS + START_DEADLINE_MS;
 
 const sessionOps = createSessionOps<TaskSessionStart>({ startDeadlineMs: START_DEADLINE_MS });
 
-/** Set by killAll: a start still in flight then must not leave a job behind. */
+/**
+ * Set by killAll. With `stopSessionsOnQuit` on, a start still in flight then
+ * must not leave a job behind; off (the default), sessions outlive Dash, so
+ * a job that lands in the exit window is recorded as usual.
+ */
 let quitting = false;
 
 /**
@@ -688,9 +694,9 @@ async function untilAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T
   }
 }
 
-/** Whether a start's CLI result arrived too late to keep (its deadline, the quit). */
+/** Whether a start's CLI result arrived too late to keep (its deadline, a stopping quit). */
 function unwanted(signal: AbortSignal): boolean {
-  return signal.aborted || quitting;
+  return signal.aborted || (quitting && stopSessionsOnQuit);
 }
 
 function unwantedError(taskId: string, signal: AbortSignal): Error {
@@ -780,9 +786,9 @@ async function startTaskSessionNow(
  * for the start and stops the job itself (sessionOps); this catches the paths
  * that don't wait: a project archive stops only the tasks that have a job, so
  * a task whose first start is in flight is shelved under it. A quit is not
- * one of these: killAll marks the start unwanted, and the dispatch undoes its
- * own job if it lands before Dash exits. A deleted task's job is forgotten; a shelved one's is only stopped,
- * so restoring the task resumes it. The start is refused.
+ * one of these: see `quitting`. A deleted task's job is forgotten; a shelved
+ * one's is only stopped, so restoring the task resumes it. The start is
+ * refused.
  */
 async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
   const task = DatabaseService.getTask(taskId);
@@ -1475,7 +1481,8 @@ export function killPtyAwait(id: string): Promise<void> {
  * one gets a `claude stop` first (best effort, bounded by the quit safety net).
  */
 export async function killAll(): Promise<void> {
-  // A start still dispatching undoes its job if it lands before Dash exits.
+  // A start still dispatching: with stopSessionsOnQuit, its job is undone if
+  // it lands before Dash exits; without, it is recorded (sessions outlive Dash).
   quitting = true;
   const pending: Promise<void>[] = [];
   for (const [id, record] of ptys) {

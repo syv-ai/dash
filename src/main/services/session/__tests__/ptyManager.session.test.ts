@@ -134,6 +134,8 @@ import {
   outlivesPage,
   __testReset,
   killAll,
+  setInitialPrompt,
+  setStopSessionsOnQuit,
   START_DEADLINE_MS,
   __setPtyModuleForTest,
   setSessionAccess,
@@ -456,17 +458,47 @@ describe('a session lifecycle op during a session start', () => {
     expect(await restarted).toEqual({ jobId: 'job-b' });
   });
 
-  it('a start in flight at quit undoes the job its dispatch lands with', async () => {
+  it('a start in flight at quit, with sessions stopped on quit, undoes the job it lands with', async () => {
+    setStopSessionsOnQuit(true);
+    try {
+      const dispatched = holdDispatch();
+      const start = startTaskSession('t1');
+      const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
+      await flush();
+      await killAll();
+      dispatched('job-a');
+      await refused;
+      expect(jobsOf(sup.stop)).toEqual(['job-a']);
+      expect(jobsOf(sup.remove)).toEqual(['job-a']);
+      expect(tasks.get('t1')!.jobId).toBeNull();
+    } finally {
+      setStopSessionsOnQuit(false);
+    }
+  });
+
+  it('a start in flight at quit, with sessions outliving Dash, records the job it lands with', async () => {
     const dispatched = holdDispatch();
     const start = startTaskSession('t1');
-    const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
     await flush();
     await killAll();
     dispatched('job-a');
-    await refused;
-    expect(jobsOf(sup.stop)).toEqual(['job-a']);
+    expect(await start).toEqual({ jobId: 'job-a' });
+    expect(sup.stop).not.toHaveBeenCalled();
+    expect(tasks.get('t1')!.jobId).toBe('job-a');
+  });
+
+  it('an undone dispatch keeps its first prompt for the next start', async () => {
+    setInitialPrompt('t1', 'Go on.');
+    const dispatched = holdDispatch();
+    const start = startTaskSession('t1');
+    const late = expect(start).rejects.toThrow(/took longer than/);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
+    await late;
+    dispatched('job-a');
+    await flush();
     expect(jobsOf(sup.remove)).toEqual(['job-a']);
-    expect(tasks.get('t1')!.jobId).toBeNull();
+    await startTaskSession('t1');
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(expect.objectContaining({ prompt: 'Go on.' }));
   });
 
   it('a restart during a start re-dispatches', async () => {
