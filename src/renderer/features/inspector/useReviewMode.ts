@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { PrRef, PrReview, RelevantPrs, Task } from '@shared/types';
 import { prScope } from '@shared/prScope';
-import { useGit } from '@renderer/features/git';
 import {
+  ensurePrReview,
+  modeOf,
   prKey,
-  usePrReviews,
+  useBranchPrs,
+  usePrReview,
+  useReviewModes,
   unresolvedThreads,
   branchPr,
   type BranchPr,
@@ -87,24 +90,18 @@ export function useReviewMode(
   const mode = taskPrs.mode ?? null;
   const reviewing = mode !== null;
   const modeKey = mode ? prKey(mode.provider, mode.number) : null;
-  const review = usePrReviews((s) => (modeKey ? (s.byPr[modeKey] ?? null) : null));
+  const { projectId, path: cwd } = task;
+  const review = usePrReview(mode ? { projectId, cwd, number: mode.number } : null);
   const { view, selectView, showPr } = ws;
   const { segment, showSegment } = sidebar;
 
   // ── The branch's own PR: the rail's PRs badge and History's row ──
-  const detected = useGit((s) => s.prByTask[task.id]);
+  const detected = useBranchPrs(task.id)?.current;
   const ownPr = branchPr(taskPrs.relevant, detected);
-  const ownReview = usePrReviews((s) =>
-    ownPr ? s.byPr[prKey(ownPr.provider, ownPr.number)] : undefined,
-  );
+  // Reading its review fetches it once if nothing has yet (D123).
+  const ownTarget = ownPr ? { projectId, cwd, number: ownPr.number } : null;
+  const ownReview = usePrReview(ownTarget);
   const ownThreads = ownReview ? unresolvedThreads(ownReview).length : 0;
-  // Its review is fetched once if nothing has yet (D123).
-  const ownNumber = ownPr?.number;
-  const ownLoaded = !!ownReview;
-  useEffect(() => {
-    if (ownNumber !== undefined && !ownLoaded)
-      void usePrReviews.getState().load(task.projectId, task.path, ownNumber);
-  }, [ownNumber, ownLoaded, task.projectId, task.path]);
 
   const showView = (next: 'pr' | 'working' | null) => {
     if (next === 'working') selectView({ kind: 'working', ref: 'HEAD' });
@@ -146,10 +143,10 @@ export function useReviewMode(
 
   const enter = (pr: PrRef, on?: ReviewLanding) => {
     landOn.current = on ?? null;
-    usePrReviews.getState().setMode(task.id, { provider: pr.provider, number: pr.number });
+    useReviewModes.getState().setMode(task.id, { provider: pr.provider, number: pr.number });
   };
   // Ending it is all an exit does: the follow effect moves the editor.
-  const exit = () => usePrReviews.getState().setMode(task.id, null);
+  const exit = () => useReviewModes.getState().setMode(task.id, null);
   const openFile = (path: string, opts?: OpenOptions) => {
     if (mode && view.kind !== 'pr') void showPr(mode);
     sidebar.openFile(path, opts ?? { preview: true });
@@ -172,8 +169,8 @@ export function useReviewMode(
           additions: ownPr.additions ?? null,
           deletions: ownPr.deletions ?? null,
           onPeek: () => {
-            if (!ownReview)
-              void usePrReviews.getState().load(task.projectId, task.path, ownPr.number);
+            // A fetch that failed is tried again.
+            if (!ownReview && ownTarget) void ensurePrReview(ownTarget);
           },
           onOpen: () => enter(ownPr),
         }
@@ -221,10 +218,10 @@ export function useReviewMode(
 /** The view the task sidebar opens on: Overview for a task already in
  *  review mode (as far as the store knows), else Files. */
 export function initialSegment(taskId: string): 'overview' | 'files' {
-  const entry = usePrReviews.getState().prs[taskId];
+  const mode = modeOf(taskId);
   return segmentOnMode({
     segment: 'files',
     was: undefined,
-    now: entry ? entry.mode !== null : undefined,
+    now: mode === undefined ? undefined : mode !== null,
   });
 }

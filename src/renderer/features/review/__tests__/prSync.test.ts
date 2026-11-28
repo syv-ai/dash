@@ -1,0 +1,322 @@
+/*
+ * The one PR poller and its refetch rules. Replaces the pins on the pollers
+ * it took over (9.3): gitStore.detectPr's 30 s poll and debounce, the
+ * sidebar's 5 min interval (#132), useReviewData's 60 s reload (#143) and
+ * useTaskPrs's relisting effect.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
+import type { GitStatus, PrReview, Project, PullRequestInfo, Task } from '@shared/types';
+
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
+  sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
+}));
+vi.mock('@renderer/platform/toast', () => ({
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },
+}));
+vi.mock('@renderer/platform/sounds', () => ({
+  playPeonSound: vi.fn(),
+  playNotificationSound: vi.fn(),
+}));
+
+const proj = (id: string): Project =>
+  ({ id, name: id, path: `/p/${id}`, isGitRepo: true, gitBranch: 'main' }) as Project;
+const task = (id: string, over: Partial<Task> = {}): Task =>
+  ({ id, projectId: 'p1', name: id, branch: 'feature', path: `/wt/${id}`, ...over }) as Task;
+const pr = (number: number, over: Partial<PullRequestInfo> = {}): PullRequestInfo => ({
+  number,
+  title: `PR ${number}`,
+  url: `u${number}`,
+  state: 'open',
+  provider: 'github',
+  current: true,
+  ...over,
+});
+const review = (over: Partial<PrReview> = {}): PrReview =>
+  ({ provider: 'github', number: 4, head: 'h1', state: 'open', threads: [], ...over }) as PrReview;
+const status = (over: Partial<GitStatus> = {}): GitStatus =>
+  ({
+    branch: 'feature',
+    headSha: 'a',
+    hasUpstream: true,
+    ahead: 0,
+    behind: 0,
+    files: [],
+    ...over,
+  }) as GitStatus;
+const ok = (data: unknown) => ({ success: true, data });
+const mode = { provider: 'github' as const, number: 4 };
+
+/** What the clock reads of the window. */
+const win = { hidden: false, focused: true, listeners: new Set<() => void>() };
+const comeBack = () => {
+  win.hidden = false;
+  win.focused = true;
+  for (const listener of [...win.listeners]) listener();
+};
+
+let api: ReturnType<typeof makeElectronApiMock>;
+let stop: (() => void) | null = null;
+
+/** Boot the poller with task `t1` (and `t2`) of project `p1`, `t1` active. */
+async function start(tasks: Task[] = [task('t1'), task('t2')]) {
+  vi.resetModules();
+  const { useProjects } = await import('@renderer/state/projects');
+  useProjects.setState({
+    projects: [proj('p1')],
+    tasksByProject: { p1: tasks },
+    activeProjectId: 'p1',
+    activeTaskId: 't1',
+  });
+  const { useGit } = await import('@renderer/features/git');
+  const store = await import('../prStore');
+  const { useReviewModes } = await import('../reviewMode');
+  const { installPrSync, PR_POLL_MS } = await import('../prSync');
+  stop = installPrSync();
+  // The first lookups, for the task found active.
+  await vi.advanceTimersByTimeAsync(0);
+  for (const fn of [api.prForCheckout, api.prReviewRelevant, api.prReviewLoad]) {
+    vi.mocked(fn).mockClear();
+  }
+  return { useProjects, useGit, useReviewModes, PR_POLL_MS, ...store };
+}
+
+/** The first argument of each call to a bridge method. */
+const asked = (method: unknown) =>
+  vi.mocked(method as (a: Record<string, string>) => unknown).mock.calls.map(([a]) => a);
+const lookups = () => asked(api.prForCheckout).map((a) => a.cwd);
+const listings = () => asked(api.prReviewRelevant).map((a) => a.taskId);
+const loads = () => vi.mocked(api.prReviewLoad).mock.calls.length;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  api = makeElectronApiMock();
+  api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review())));
+  // Main keeps each task's review mode, and says it with the task's listing.
+  const modes = new Map<string, unknown>();
+  api.prReviewSetMode = vi.fn(({ taskId, pr }: { taskId: string; pr: unknown }) => {
+    modes.set(taskId, pr);
+    return Promise.resolve(ok(undefined));
+  }) as unknown as typeof api.prReviewSetMode;
+  api.prReviewRelevant = vi.fn(({ taskId }: { taskId: string }) =>
+    Promise.resolve(ok({ relevant: null, mode: modes.get(taskId) ?? null })),
+  ) as unknown as typeof api.prReviewRelevant;
+  const window = installWindow(api) && (globalThis as unknown as { window: object }).window;
+  Object.assign(window, {
+    addEventListener: (_e: string, fn: () => void) => win.listeners.add(fn),
+    removeEventListener: (_e: string, fn: () => void) => win.listeners.delete(fn),
+  });
+  Object.assign(win, { hidden: false, focused: true });
+  win.listeners.clear();
+  (globalThis as unknown as { document: unknown }).document = {
+    get hidden() {
+      return win.hidden;
+    },
+    hasFocus: () => win.focused,
+    addEventListener: (_e: string, fn: () => void) => win.listeners.add(fn),
+    removeEventListener: (_e: string, fn: () => void) => win.listeners.delete(fn),
+  };
+});
+afterEach(() => {
+  stop?.();
+  stop = null;
+  vi.useRealTimers();
+  delete (globalThis as unknown as { document?: unknown }).document;
+  resetWindow();
+});
+
+describe('the one PR poller', () => {
+  it('one timer regardless of how many views are mounted', async () => {
+    const { branchPrs, taskRelevant, prReviews } = await start();
+    const timers = vi.getTimerCount();
+    expect(timers).toBe(1);
+    // Views are subscriptions to the cache: they start no timer of their own.
+    const views = [
+      branchPrs.subscribe('t1', () => {}),
+      branchPrs.subscribe('t2', () => {}),
+      taskRelevant.subscribe('t1', () => {}),
+      prReviews.subscribe({ projectId: 'p1', cwd: '/wt/t1', number: 4 }, () => {}),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBe(timers);
+    for (const leave of views) leave();
+    stop?.();
+    stop = null;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  // #132: the sidebar's interval closed over the projects and tasks of when it was set.
+  it('the poll reads the current projects and tasks, not the ones at subscribe time', async () => {
+    const { useProjects, PR_POLL_MS } = await start();
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(lookups()).toEqual(['/wt/t1']);
+    // The worktree moved: a change the old poll's signature left out.
+    useProjects.setState({ tasksByProject: { p1: [task('t1', { path: '/moved' }), task('t2')] } });
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(api.prForCheckout).mockClear();
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(lookups()).toEqual(['/moved']);
+  });
+
+  it("looks up the active task every 30 s and its review-mode PR's review every 60 s", async () => {
+    const { useReviewModes, PR_POLL_MS } = await start();
+    expect(PR_POLL_MS).toBe(30_000);
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    // Entering the mode loads its review at once.
+    expect(api.prReviewLoad).toHaveBeenCalledWith({ projectId: 'p1', cwd: '/wt/t1', number: 4 });
+    expect(loads()).toBe(1);
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(lookups()).toEqual(['/wt/t1']);
+    expect(loads()).toBe(1);
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
+    expect(loads()).toBe(2);
+    // Normal mode: no review to reload.
+    useReviewModes.getState().setMode('t1', null);
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
+    expect(loads()).toBe(2);
+  });
+
+  it('every 5 min, looks up every task a view shows and no others', async () => {
+    const { branchPrs, PR_POLL_MS } = await start([task('t1'), task('t2'), task('t3')]);
+    const leave = branchPrs.subscribe('t2', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t2']);
+    vi.mocked(api.prForCheckout).mockClear();
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 9);
+    expect(lookups()).toEqual(Array(9).fill('/wt/t1'));
+    vi.mocked(api.prForCheckout).mockClear();
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(lookups().sort()).toEqual(['/wt/t1', '/wt/t2']);
+    leave();
+  });
+
+  // #143: the review poll paused only when hidden, on its own interval.
+  it('rests while Dash is in the background and catches up once on the way back', async () => {
+    const { useReviewModes, PR_POLL_MS } = await start();
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(api.prReviewLoad).mockClear();
+    win.focused = false;
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 6);
+    expect(lookups()).toEqual([]);
+    expect(loads()).toBe(0);
+    comeBack();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t1']);
+    win.hidden = true;
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 4);
+    expect(lookups()).toEqual(['/wt/t1']);
+  });
+
+  it('stops everything on teardown', async () => {
+    const { useProjects, PR_POLL_MS } = await start();
+    stop?.();
+    stop = null;
+    useProjects.setState({ activeTaskId: 't2' });
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 10);
+    expect(lookups()).toEqual([]);
+    expect(listings()).toEqual([]);
+  });
+});
+
+describe('what refetches on a change', () => {
+  it("a task switch looks up and lists the new task at once; a task found in review mode loads its PR's review", async () => {
+    api.prReviewRelevant = vi.fn(({ taskId }: { taskId: string }) =>
+      Promise.resolve(ok({ relevant: null, mode: taskId === 't2' ? mode : null })),
+    ) as unknown as typeof api.prReviewRelevant;
+    const { useProjects } = await start();
+    useProjects.setState({ activeTaskId: 't2' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t2']);
+    // Once for the switch, once more as the mode PR's review first loads.
+    expect(listings()).toEqual(['t2', 't2']);
+    expect(api.prReviewLoad).toHaveBeenCalledWith({ projectId: 'p1', cwd: '/wt/t2', number: 4 });
+    // Any other change to the projects store asks nothing.
+    useProjects.setState({ projects: [proj('p1'), proj('p2')] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t2']);
+  });
+
+  it("lists the task's relevant PRs again on a branch change and a change in its PRs' states; never on a timer", async () => {
+    const { useGit, PR_POLL_MS } = await start();
+    useGit.setState({ branchByTask: { t1: 'renamed' } });
+    expect(listings()).toEqual(['t1']);
+    // Another task's branch: not this one's listing.
+    useGit.setState({ branchByTask: { t1: 'renamed', t2: 'other' } });
+    expect(listings()).toEqual(['t1']);
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4)])));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(listings()).toEqual(['t1', 't1']);
+    // The same PRs with new checks: no relisting.
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4, { ci: 'passing' })])));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(listings()).toEqual(['t1', 't1']);
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4, { state: 'merged' })])));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(listings()).toEqual(['t1', 't1', 't1']);
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 20);
+    expect(listings()).toEqual(['t1', 't1', 't1']);
+  });
+
+  it("a HEAD move looks the task's PRs up again; a burst folds into the lookup under way and one after it", async () => {
+    const answers: Array<(v: unknown) => void> = [];
+    api.prForCheckout = vi.fn(
+      () => new Promise((resolve) => answers.push(resolve)),
+    ) as unknown as typeof api.prForCheckout;
+    const { useGit } = await start();
+    answers.length = 0;
+    const at = (over: Partial<GitStatus>) =>
+      useGit.setState({ gitStatus: status(over), gitStatusCwd: '/wt/t1' });
+    at({});
+    // A file edit is not a HEAD move.
+    at({ files: [{ path: 'a' }] as GitStatus['files'] });
+    expect(lookups()).toEqual([]);
+    at({ headSha: 'b' });
+    at({ headSha: 'c' });
+    at({ headSha: 'd', ahead: 1 });
+    expect(lookups()).toEqual(['/wt/t1']);
+    answers[0]!(ok([]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
+    answers[1]!(ok([]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
+    // Another folder's status (the task just switched from) moves nothing.
+    useGit.setState({ gitStatus: status({ headSha: 'z' }), gitStatusCwd: '/wt/t2' });
+    expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
+  });
+
+  it("forces one review reload when the lookup sees the mode PR's head past the loaded one (D96)", async () => {
+    const { useReviewModes, PR_POLL_MS } = await start();
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(loads()).toBe(1);
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4, { headSha: 'h2' })])));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS);
+    expect(loads()).toBe(2);
+    // The forge still answering the old head doesn't retry for the same detected head.
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4, { headSha: 'h2', ci: 'passing' })])));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 3);
+    // The 60 s reloads only (at 60 s and 120 s).
+    expect(loads()).toBe(4);
+  });
+
+  it("lists again when the review-mode PR's loaded state changes", async () => {
+    const { useReviewModes, PR_POLL_MS } = await start();
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    // The first load (no state before it) lists once.
+    expect(listings()).toEqual(['t1']);
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
+    expect(listings()).toEqual(['t1']);
+    api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review({ state: 'merged' }))));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
+    expect(listings()).toEqual(['t1', 't1']);
+  });
+});

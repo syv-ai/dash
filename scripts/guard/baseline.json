@@ -6,7 +6,7 @@
     "branches": 47
   },
   "lint": {
-    "effect": 145,
+    "effect": 141,
     "ipc": 229,
     "raw": 0,
     "bus-emit": 0

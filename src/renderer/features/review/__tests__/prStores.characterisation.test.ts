@@ -84,8 +84,6 @@ const relevant = (...from: number[]): RelevantPrs => ({
   from: from.map(listed),
   into: [],
 });
-/** gitStore's PR_REDETECT_DEBOUNCE, which its feature index doesn't export (9.3 deletes it). */
-const PR_REDETECT_DEBOUNCE = 1_500;
 const details = (title: string) => ({ title }) as unknown as PrDetails;
 
 const ok = (data: unknown) => ({ success: true, data });
@@ -114,100 +112,9 @@ afterEach(() => {
   resetWindow();
 });
 
+// The active task's own detection (`detectPr`, its 30 s poll and debounce)
+// left gitStore in 9.3 for the one poller: see prSync.test.ts.
 describe("gitStore's PR half", () => {
-  it('detectPr sets prByTask for the active task', async () => {
-    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(7), pr(3, { current: false })])));
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1', { baseRef: 'develop' }), task('t1', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(api.prForCheckout).toHaveBeenCalledWith({
-      projectId: 'p1',
-      cwd: '/wt/t1',
-      defaultBranch: 'develop',
-    });
-    expect(useGit.getState().prs).toEqual([pr(7)]);
-    expect(useGit.getState().prByTask.t1).toEqual([pr(7)]);
-    expect(useGit.getState().branchPrsByTask.t1).toEqual([pr(7), pr(3, { current: false })]);
-  });
-
-  it('on the default branch or a plain folder, writes empty lists and asks nothing', async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'main');
-    useGit.getState().detectPr(proj('p2', { isGitRepo: false }), task('t2', 'p2'), 'feature');
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(api.prForCheckout).not.toHaveBeenCalled();
-    expect(useGit.getState().prByTask).toEqual({ t1: [], t2: [] });
-    expect(useGit.getState().branchPrsByTask).toEqual({ t1: [], t2: [] });
-  });
-
-  it('polls the active task every 30 s until stopPrDetect', async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(api.prForCheckout).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(api.prForCheckout).toHaveBeenCalledTimes(2);
-    useGit.getState().stopPrDetect();
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(api.prForCheckout).toHaveBeenCalledTimes(2);
-  });
-
-  it('a branch change re-detects after the debounce', async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'renamed');
-    await vi.advanceTimersByTimeAsync(PR_REDETECT_DEBOUNCE - 1);
-    expect(api.prForCheckout).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(api.prForCheckout).toHaveBeenCalledTimes(2);
-  });
-
-  it("a task switch clears `prs` at once and keeps every task's prByTask (nothing is evicted)", async () => {
-    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(7)])));
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
-    api.prForCheckout = vi.fn(() => new Promise(() => {}));
-    useGit.getState().detectPr(proj('p1'), task('t2', 'p1'), 'feature');
-    expect(useGit.getState().prs).toEqual([]);
-    expect(useGit.getState().prByTask.t1).toEqual([pr(7)]);
-    useGit.getState().stopPrDetect();
-    expect(useGit.getState().prByTask.t1).toEqual([pr(7)]);
-  });
-
-  it('an answer for a task no longer detected is dropped', async () => {
-    const late = deferred<unknown>();
-    api.prForCheckout = vi
-      .fn()
-      .mockImplementationOnce(() => late.promise)
-      .mockResolvedValue(ok([pr(9)]));
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    useGit.getState().detectPr(proj('p1'), task('t2', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
-    late.resolve(ok([pr(7)]));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(useGit.getState().prs).toEqual([pr(9)]);
-    expect(useGit.getState().prByTask.t1).toBeUndefined();
-  });
-
-  it("a poll that finds the same PRs keeps the lists; a PR's new state or checks replace them", async () => {
-    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(7, { ci: 'pending' })])));
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
-    const first = useGit.getState().prByTask.t1;
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(useGit.getState().prByTask.t1).toBe(first);
-    api.prForCheckout = vi.fn(() =>
-      Promise.resolve(ok([pr(7, { state: 'merged', ci: 'passing' })])),
-    );
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(useGit.getState().prByTask.t1).toEqual([pr(7, { state: 'merged', ci: 'passing' })]);
-    expect(useGit.getState().prs).toEqual([pr(7, { state: 'merged', ci: 'passing' })]);
-  });
-
   it("detectProjectPrs fetches every task of the project at once and keeps a failed task's last PRs", async () => {
     api.prForCheckout = vi.fn(({ cwd }: { cwd: string }) =>
       Promise.resolve(ok(cwd === '/wt/t1' ? [pr(1)] : [pr(2)])),
@@ -230,15 +137,7 @@ describe("gitStore's PR half", () => {
     expect(useGit.getState().prByTask).toEqual({});
   });
 
-  it("the task's own detect and the project sweep each ask for the same task (no sharing)", async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    await useGit.getState().detectProjectPrs(proj('p1'), [task('t1', 'p1')]);
-    const asks = { projectId: 'p1', cwd: '/wt/t1', defaultBranch: 'main' };
-    expect(vi.mocked(api.prForCheckout).mock.calls).toEqual([[asks], [asks]]);
-  });
-
-  // G2: two pollers write one PR slot unordered.
+  // G2: two pollers wrote one PR slot unordered; now both go through the PR cache.
   it('an older PR listing for a task does not overwrite a newer one', async () => {
     const sweep = deferred<unknown>();
     api.prForCheckout = vi
@@ -246,9 +145,9 @@ describe("gitStore's PR half", () => {
       .mockImplementationOnce(() => sweep.promise)
       .mockResolvedValue(ok([pr(7, { state: 'merged' })]));
     const { useGit } = await freshStores();
+    const { refreshBranchPrs, prTargetFor } = await import('../prStore');
     const swept = useGit.getState().detectProjectPrs(proj('p1'), [task('t1', 'p1')]);
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
+    await refreshBranchPrs(prTargetFor(proj('p1'), '/wt/t1', 't1'));
     expect(useGit.getState().prByTask.t1).toEqual([pr(7, { state: 'merged' })]);
     sweep.resolve(ok([pr(7)]));
     await swept;
@@ -487,8 +386,7 @@ describe('how the three caches meet today', () => {
     const { useGit, useProjectPrs, usePrReviews, prKey } = await freshStores();
     await usePrReviews.getState().load('p1', '/wt/t1', 4);
     await useProjectPrs.getState().loadList('p1');
-    useGit.getState().detectPr(proj('p1'), task('t1', 'p1'), 'feature');
-    await vi.advanceTimersByTimeAsync(0);
+    await useGit.getState().detectProjectPrs(proj('p1'), [task('t1', 'p1')]);
     expect(useGit.getState().prByTask.t1?.[0]?.state).toBe('merged');
     expect(usePrReviews.getState().byPr[prKey('github', 4)]?.state).toBe('open');
     expect(useProjectPrs.getState().lists.p1?.prs?.[0]?.state).toBe('open');

@@ -20,6 +20,7 @@ import {
   useFittedDensity,
 } from '@renderer/ui';
 import { IdeIcon } from '@renderer/features/ide/views';
+import { useBranchPrs } from '@renderer/features/review';
 import { PrBadge } from '@renderer/features/review/views';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../TaskMenuItems';
@@ -68,8 +69,7 @@ export function TaskHeader({
   onDeleteTask,
 }: TaskHeaderProps) {
   const gitStatus = useGit((s) => s.gitStatus);
-  const prs = useGit((s) => s.prs);
-  const allPrs = useGit((s) => s.branchPrsByTask[task.id]);
+  const branchPrs = useBranchPrs(task.id);
   const remoteControlOn = useRuntime((s) => !!s.remoteControlStates[task.id]);
   const keybindings = useSettings((s) => s.keybindings);
   const showTokens = useSettings((s) => s.showTaskTokens);
@@ -135,7 +135,14 @@ export function TaskHeader({
         precise
       />
     ),
-    pr: <PrBadge prs={prs} allPrs={allPrs} taskId={task.id} variant="button" />,
+    pr: (
+      <PrBadge
+        prs={branchPrs?.current ?? []}
+        allPrs={branchPrs?.all}
+        taskId={task.id}
+        variant="button"
+      />
+    ),
   };
   // A label that renders nothing (no tokens, no PR) measures 0
   // and takes no slot, so it leaves no stray gap. Unmeasured, all show.

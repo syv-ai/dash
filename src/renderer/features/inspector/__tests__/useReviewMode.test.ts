@@ -37,16 +37,34 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock('@renderer/features/review/prReviewStore', () => ({
-  prKey: (provider: string, number: number) => `${provider}:${number}`,
-  usePrReviews: Object.assign(<T>(sel: (s: typeof h.prState) => T) => sel(h.prState), {
-    getState: () => ({ ...h.prState, ...h.actions }),
-  }),
+// The PR cache's readers, standing on the test's state.
+vi.mock('@renderer/features/review/prHooks', () => ({
+  useTaskPrs: (t: { id: string }) => {
+    const entry = h.prState.prs[t.id];
+    return {
+      relevant: entry?.relevant ?? null,
+      mode: entry ? entry.mode : undefined,
+      refresh: () => void h.actions.loadPrs(),
+    };
+  },
+  usePrReview: (target: { number: number } | null) =>
+    target ? (h.prState.byPr[`github:${target.number}`] ?? null) : null,
+  useBranchPrs: (taskId: string) => {
+    const current = h.gitState.prByTask[taskId];
+    return current && { current, all: current };
+  },
 }));
-vi.mock('@renderer/features/git/gitStore', () => ({
-  useGit: <T>(sel: (s: typeof h.gitState) => T) => sel(h.gitState),
-  useTaskBranch: (t: { branch: string }) => t.branch,
+vi.mock('@renderer/features/review/reviewMode', () => ({
+  useReviewModes: {
+    getState: () => ({ setMode: h.actions.setMode, modes: {} }),
+    subscribe: () => () => {},
+  },
+  modeOf: (taskId: string) => {
+    const entry = h.prState.prs[taskId];
+    return entry ? entry.mode : undefined;
+  },
 }));
+
 vi.mock('@renderer/features/editor/data/usePrCommits', () => ({ usePrCommits: h.usePrCommits }));
 vi.mock('@renderer/features/editor/openFileAt', () => ({ openFileAt: h.openFileAt }));
 
@@ -149,9 +167,8 @@ beforeEach(() => {
 afterEach(() => unmountAll());
 
 describe('useTaskPrs (through useReviewMode)', () => {
-  it('asks main for the task’s PRs on mount, and the mode is unknown until it answers', () => {
+  it('the mode is unknown until main answers', () => {
     const { hook } = setup();
-    expect(h.actions.loadPrs).toHaveBeenCalledWith('t1');
     expect(hook.result.mode).toBeNull();
     expect(hook.result.relevant).toBeNull();
   });
@@ -159,14 +176,7 @@ describe('useTaskPrs (through useReviewMode)', () => {
   it('refreshPrs lists again', () => {
     const { hook } = setup();
     hook.result.refreshPrs();
-    expect(h.actions.loadPrs).toHaveBeenCalledTimes(2);
-  });
-
-  it("lists again when the branch's own PRs change", () => {
-    const { hook } = setup();
-    h.gitState.prByTask.t1 = [{ number: 1, state: 'open' }];
-    hook.rerender();
-    expect(h.actions.loadPrs).toHaveBeenCalledTimes(2);
+    expect(h.actions.loadPrs).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -394,10 +404,9 @@ describe("useReviewMode: the branch's own PR", () => {
       into: [],
     }) as unknown as RelevantPrs;
 
-  it('loads its review once if nothing has, and offers it to History in normal mode', () => {
+  it('reads its review, and offers it to History in normal mode', () => {
     setMode(null, relevant(9));
     const { hook } = setup();
-    expect(h.actions.load).toHaveBeenCalledWith('p1', '/w', 9);
     expect(hook.result.own).toMatchObject({ number: 9, threads: 0 });
     expect(hook.result.historyPr).toMatchObject({
       number: 9,
@@ -413,7 +422,6 @@ describe("useReviewMode: the branch's own PR", () => {
       threads: [thread({}), thread({ resolved: true })],
     });
     hook.rerender();
-    expect(h.actions.load).toHaveBeenCalledTimes(1);
     expect(hook.result.historyPr).toMatchObject({ body: 'b', threads: 1 });
   });
 

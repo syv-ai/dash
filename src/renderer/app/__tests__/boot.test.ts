@@ -87,6 +87,11 @@ function installWindow(
   vi.stubGlobal('document', {
     documentElement: { classList: { toggle: vi.fn() }, style: { setProperty: vi.fn() } },
     hasFocus: () => true,
+    // The clock listens for visibility here (review's PR poll ticks from boot).
+    addEventListener: (type: string, listener: unknown) =>
+      window.addEventListener(`document:${type}`, listener),
+    removeEventListener: (type: string, listener: unknown) =>
+      window.removeEventListener(`document:${type}`, listener),
   });
   const windowListeners = () => [...listeners.values()].reduce((n, set) => n + set.size, 0);
   const live = () => subscriptions.filter((s) => s.undone === 0).map((s) => s.name);
@@ -281,8 +286,9 @@ describe('boot', () => {
     const first = outside.live().sort();
     expect(first.length).toBeGreaterThan(0);
     expect(new Set(first).size).toBe(first.length); // one handler per channel
-    // error, unhandledrejection, the OS appearance, the keymap's keydown, keyup and blur
-    expect(outside.windowListeners()).toBe(6);
+    // error, unhandledrejection, the OS appearance, the keymap's keydown, keyup and blur,
+    // and the clock's focus, blur and visibility (review's PR poll ticks from boot)
+    expect(outside.windowListeners()).toBe(9);
 
     stop();
     expect(outside.live()).toEqual([]);
@@ -292,6 +298,6 @@ describe('boot', () => {
     // A second boot after teardown ends in the same state (rule 6).
     boot();
     expect(outside.live().sort()).toEqual(first);
-    expect(outside.windowListeners()).toBe(6);
+    expect(outside.windowListeners()).toBe(9);
   });
 });

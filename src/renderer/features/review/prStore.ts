@@ -40,6 +40,9 @@ export interface PrTarget extends ProjectPr {
   cwd: string;
 }
 
+/** How long a task's looked-up PRs count as fresh: the poller's sweep period (`prSync`). */
+export const BRANCH_PRS_FRESH_MS = 5 * 60_000;
+
 const NO_PRS: BranchPrs = { current: [], all: [] };
 
 async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
@@ -75,8 +78,10 @@ function targetOf(taskId: string): PrDetectionTarget | null {
 export const branchPrs: Resource<string, BranchPrs> = createResource({
   name: 'branchPrs',
   key: (taskId) => taskId,
-  // Every task Dash has looked at stays: the notices compare across polls.
   keep: 512,
+  // A row shown again (a project expanded, a page reopened) asks again only
+  // once its last lookup is this old: as old as the sweep lets a shown one get.
+  staleMs: BRANCH_PRS_FRESH_MS,
   fetch: (taskId) => {
     const target = targetOf(taskId);
     return target ? branchPrsAt(target) : Promise.resolve(NO_PRS);
@@ -139,6 +144,8 @@ export const notePrUpdatedAt = (projectId: string, pr: Pick<RelevantPr, 'number'
 export const projectPrList: Resource<string, RelevantPr[] | null> = createResource({
   name: 'projectPrList',
   key: (projectId) => projectId,
+  // Listed again each time a view starts showing it, the last listing staying meanwhile.
+  staleMs: 0,
   fetch: async (projectId, signal) => {
     const prs = unwrap(await ipc().prListProject({ projectId })) ?? null;
     if (prs && !signal.aborted) noteListed(projectId, prs);

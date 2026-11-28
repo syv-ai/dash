@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runInit } from '@renderer/platform';
 
 /*
- * The active task's git wiring, from boot: the git module's watch and the
- * review module's PR detection, what each store is told and when it is told
- * again. (The token rollups moved to the runtime module, pinned there.)
+ * The active task's git wiring, from boot: the git module's watch, what the
+ * store is told and when it is told again. (The token rollups moved to the
+ * runtime module, and PR detection to review's `prSync`, each pinned there.)
  */
 
 const s = await vi.hoisted(async () => {
@@ -24,10 +24,6 @@ const s = await vi.hoisted(async () => {
   const git = {
     watchActiveTask: vi.fn((t: T | null) => void log.push(`watch:${t?.id ?? null}`)),
     stopWatch: vi.fn(() => void log.push('stopWatch')),
-    detectPr: vi.fn((p: P | null, t: T | null, b: string | null) =>
-      log.push(`detect:${p?.id ?? null}:${t?.id ?? null}:${b}`),
-    ),
-    stopPrDetect: vi.fn(() => void log.push('stopPrDetect')),
   };
   const projects = createStore(() => ({
     projects: [] as P[],
@@ -61,14 +57,12 @@ vi.mock('@renderer/state/projects/projectsStore', () => {
 });
 vi.mock('@renderer/features/git/gitStore', () => ({ useGit: s.useGit }));
 vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
-vi.mock('../prOutcomeTelemetry', () => ({ installPrOutcomeTelemetry: () => () => {} }));
 
-const { gitModule } = await import('@renderer/features/git');
-const { reviewModule } = await import('../module');
+const { gitModule } = await import('../module');
 
 let stops: Array<() => void> = [];
 function boot() {
-  stops = [runInit(gitModule.init), runInit(reviewModule.init)];
+  stops = [runInit(gitModule.init)];
   return {
     unmount: () =>
       stops
@@ -95,23 +89,23 @@ afterEach(() => stops.splice(0).forEach((stop) => stop()));
 vi.stubGlobal('window', { electronAPI: { on: () => () => {} } });
 
 describe('the active task’s git wiring', () => {
-  it('at boot: the git watch, then PR detection', () => {
+  it('at boot: the git watch', () => {
     boot();
-    expect(s.log).toEqual(['watch:t1', 'detect:p1:t1:main']);
+    expect(s.log).toEqual(['watch:t1']);
   });
 
-  it('switching task re-wires the watch and the detection, each stopping its old one first', () => {
+  it('switching task re-wires the watch, stopping the old one first', () => {
     boot();
     s.log.length = 0;
     s.useProjects.setState({ activeTaskId: 't2' });
-    expect(s.log).toEqual(['stopWatch', 'watch:t2', 'stopPrDetect', 'detect:p1:t2:main']);
+    expect(s.log).toEqual(['stopWatch', 'watch:t2']);
   });
 
-  it('a branch change re-runs only PR detection', () => {
+  it('a branch change re-wires nothing', () => {
     boot();
     s.log.length = 0;
     s.useGit.setState({ gitStatus: { branch: 'feat' } });
-    expect(s.log).toEqual(['stopPrDetect', 'detect:p1:t1:feat']);
+    expect(s.log).toEqual([]);
   });
 
   it("a plain folder's task gets no git watch", () => {
@@ -120,11 +114,10 @@ describe('the active task’s git wiring', () => {
     expect(s.git.watchActiveTask).toHaveBeenCalledWith(null);
   });
 
-  it('with no active task, the watch is cleared and detection runs with nothing', () => {
+  it('with no active task, the watch is cleared', () => {
     s.useProjects.setState({ activeTaskId: null });
     boot();
-    expect(s.log).toContain('watch:null');
-    expect(s.log).toContain('detect:p1:null:main');
+    expect(s.log).toEqual(['watch:null']);
   });
 
   it('a store change that touches none of its inputs re-wires nothing', () => {
@@ -138,6 +131,6 @@ describe('the active task’s git wiring', () => {
     const h = boot();
     s.log.length = 0;
     h.unmount();
-    expect(s.log.sort()).toEqual(['stopPrDetect', 'stopWatch']);
+    expect(s.log).toEqual(['stopWatch']);
   });
 });

@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import type { PrRef, PrReview } from '@shared/types';
-import { useGit } from '@renderer/features/git';
-import { prKey, reviewKey, usePrReviews } from './prReviewStore';
-import { headMovedPast } from './unpushed';
-
-/** How often a visible Review view refetches its PR (D8). */
-export const REVIEW_RELOAD_MS = 60_000;
+import { useResource } from '@renderer/platform';
+import { reviewKey, usePrReviews } from './prReviewStore';
+import { prReviews } from './prStore';
 
 const NO_MARKS: Record<string, string> = {};
 
@@ -19,11 +16,11 @@ export interface ReviewData {
 }
 
 /**
- * The target PR's review and the task's viewed marks, fetched as the Review
- * view mounts, every `REVIEW_RELOAD_MS` while it shows (and the window is
- * visible), whenever the window regains focus, and at once when the task's
- * PR lookup finds the PR's head moved past the loaded one (a push, D96).
- * There is no manual refresh.
+ * The target PR's review and the task's viewed marks. `prSync` fetches the
+ * review as the task enters review mode, every 60 s while Dash is in front
+ * (catching up at once on the way back), and at once when the task's PR
+ * lookup finds the PR's head moved past the loaded one (a push, D96). There
+ * is no manual refresh.
  */
 export function useReviewData({
   taskId,
@@ -37,53 +34,16 @@ export function useReviewData({
   target: PrRef;
 }): ReviewData {
   const { provider, number } = target;
-  const review = usePrReviews((s) => s.byPr[prKey(provider, number)] ?? null);
+  const state = useResource(prReviews, { projectId, cwd, number });
   const marks = usePrReviews((s) => s.viewed[reviewKey(taskId, provider, number)] ?? NO_MARKS);
-  const [error, setError] = useState<string | null>(null);
-
-  // `force`: the PR is known to have moved, so a fetch already under way
-  // (started before the push) can't answer for it.
-  const reload = useCallback(
-    (force: boolean) => {
-      const store = usePrReviews.getState();
-      void store.loadViewed(taskId, provider, number);
-      void store.load(projectId, cwd, number, { force }).then((r) => {
-        setError(r.ok ? null : r.error);
-      });
-    },
-    [taskId, projectId, cwd, provider, number],
-  );
-  const refresh = useCallback(() => reload(false), [reload]);
-
   useEffect(() => {
-    refresh();
-    const id = setInterval(() => {
-      if (document.visibilityState === 'visible') refresh();
-    }, REVIEW_RELOAD_MS);
-    // Coming back to Dash (say, after reading a reply on the forge) catches
-    // up at once instead of on the next tick.
-    window.addEventListener('focus', refresh);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [refresh]);
-
-  // The task's own PR lookup (refetched as HEAD moves) sees a push before the
-  // next reload would: reload when its head differs from the loaded one.
-  const detectedHead = useGit(
-    (s) => s.prByTask[taskId]?.find((p) => p.provider === provider && p.number === number)?.headSha,
-  );
-  const loadedHead = review?.head;
-  const stale = headMovedPast(detectedHead, loadedHead);
-  // Once per detected head: a reload that still lands the old head (the
-  // forge lagging) doesn't retry until the lookup moves again.
-  const reloadedFor = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!stale || reloadedFor.current === detectedHead) return;
-    reloadedFor.current = detectedHead;
-    reload(true);
-  }, [stale, detectedHead, reload]);
-
-  return { review, marks, error };
+    void usePrReviews.getState().loadViewed(taskId, provider, number);
+  }, [taskId, provider, number]);
+  const error =
+    state.status !== 'error'
+      ? null
+      : state.error instanceof Error
+        ? state.error.message
+        : String(state.error);
+  return { review: state.data ?? null, marks, error };
 }

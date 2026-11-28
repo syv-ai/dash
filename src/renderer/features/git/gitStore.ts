@@ -2,9 +2,7 @@ import { create } from 'zustand';
 import type { GitStatus, PullRequestInfo, Project, Task } from '@shared/types';
 import {
   branchPrs,
-  clearBranchPrs,
   prDetectionTargets,
-  prTargetFor,
   refreshBranchPrs,
   type BranchPrs,
 } from '@renderer/features/review/prStore';
@@ -13,10 +11,6 @@ import { clock } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib';
 
 const GIT_POLL_INTERVAL = 5000;
-const PR_POLL_INTERVAL = 30_000;
-/** How long a burst of HEAD moves (a rebase, a pull, commit then push)
- *  settles before the task's PRs are fetched again. */
-export const PR_REDETECT_DEBOUNCE = 1_500;
 
 type Updater<T> = T | ((prev: T) => T);
 const apply = <T>(v: Updater<T>, prev: T): T =>
@@ -40,9 +34,7 @@ export interface GitState {
    *  still the previous task's until the new one's read lands. */
   gitStatusCwd: string | null;
   gitLoading: boolean;
-  /** The PRs standing for the active task's branch now, newest first (see relevantPrs). */
-  prs: PullRequestInfo[];
-  /** The same per task, for the sidebar rows and ProjectView cards. */
+  /** Per task, the PRs standing for its branch now, newest first (see relevantPrs). */
   prByTask: Record<string, PullRequestInfo[]>;
   /** Per task, every PR from its branch, newest first: the list behind its PR badge. */
   branchPrsByTask: Record<string, PullRequestInfo[]>;
@@ -76,8 +68,6 @@ export interface GitActions {
   // Live wiring — driven by App's thin effects on active-task/project change.
   watchActiveTask: (task: Task | null) => void;
   stopWatch: () => void;
-  detectPr: (project: Project | null, task: Task | null, branch: string | null) => void;
-  stopPrDetect: () => void;
   /** Fetch each task's PRs in parallel (main reads its live branch); fill prByTask. */
   detectProjectPrs: (project: Project, tasks: Task[]) => Promise<void>;
 }
@@ -125,23 +115,13 @@ export function headMoved(a: GitStatus, b: GitStatus): boolean {
   );
 }
 
-// Non-reactive singleton resources (only ever one active task watched / one PR poll).
+// Non-reactive singleton resource (only ever one active task watched).
 let watchTeardown: (() => void) | null = null;
-let prTeardown: (() => void) | null = null;
-/** The active PR detection's debounced refetch; null while none runs. */
-let prRedetect: (() => void) | null = null;
-/** The task the PR detection runs for: its answer is dropped once another is detected. */
-let prDetected: string | null = null;
-/** What the PR detection last ran for: a re-run because the task's branch
- *  changed waits out the debounce; a task switch (or anything else) fetches
- *  at once. */
-let prLast: { taskId: string; branch: string | null } | null = null;
 
 export const useGit = create<GitStore>((set, get) => ({
   gitStatus: null,
   gitStatusCwd: null,
   gitLoading: false,
-  prs: [],
   prByTask: {},
   branchPrsByTask: {},
   branchByTask: {},
@@ -163,7 +143,6 @@ export const useGit = create<GitStore>((set, get) => ({
         const t = activeTask();
         const branch = resp.data.branch || null;
         const prev = get().gitStatusCwd === cwd ? get().gitStatus : null;
-        if (t?.path === cwd && prev && headMoved(prev, resp.data)) prRedetect?.();
         set({
           // Keep the old object when nothing changed, so a poll of a big
           // worktree doesn't re-render every file row.
@@ -280,55 +259,6 @@ export const useGit = create<GitStore>((set, get) => ({
   stopWatch: () => {
     watchTeardown?.();
     watchTeardown = null;
-  },
-
-  detectPr: (project, task, branch) => {
-    prTeardown?.();
-    prTeardown = null;
-    // A lookup still under way for the task detected before is dropped.
-    if (prDetected && prDetected !== task?.id) branchPrs.invalidate(prDetected);
-    prDetected = task?.id ?? null;
-    set({ prs: [] });
-    const branchMoved = !!task && prLast?.taskId === task.id && prLast.branch !== branch;
-    prLast = task && { taskId: task.id, branch };
-
-    const defaultBranch = project?.baseRef || project?.gitBranch || 'main';
-    if (!branch || !project?.isGitRepo || branch === defaultBranch) {
-      if (task) clearBranchPrs(task.id);
-      return;
-    }
-
-    let cancelled = false;
-    let redetectTimer: ReturnType<typeof setTimeout> | undefined;
-    const target = prTargetFor(project, task?.path || project.path, task?.id);
-
-    // Through the PR cache, which keeps the latest answer per task; a failed
-    // or superseded lookup keeps what the task showed.
-    const fetchPrs = async () => {
-      const found = await refreshBranchPrs(target).catch(() => null);
-      if (cancelled || found === null) return;
-      set((s) => ({ prs: replaceEqualDeep(s.prs, found.current) }));
-    };
-
-    const redetectSoon = () => {
-      clearTimeout(redetectTimer);
-      redetectTimer = setTimeout(() => void fetchPrs(), PR_REDETECT_DEBOUNCE);
-    };
-    if (branchMoved) redetectSoon();
-    else void fetchPrs();
-    const interval = setInterval(() => void fetchPrs(), PR_POLL_INTERVAL);
-    prRedetect = redetectSoon;
-    prTeardown = () => {
-      cancelled = true;
-      clearInterval(interval);
-      clearTimeout(redetectTimer);
-      prRedetect = null;
-    };
-  },
-
-  stopPrDetect: () => {
-    prTeardown?.();
-    prTeardown = null;
   },
 
   detectProjectPrs: async (project, tasks) => {

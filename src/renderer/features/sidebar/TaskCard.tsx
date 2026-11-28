@@ -14,7 +14,7 @@ import {
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui';
 import { useRuntime } from '@renderer/state/runtime';
-import { useGit } from '@renderer/features/git';
+import { useBranchPrs } from '@renderer/features/review';
 import { STATE_LABELS, failureReason, isAtRest } from './taskStates';
 import { ContextLevel } from './ContextLevel';
 import { cn } from '@renderer/lib';
@@ -84,8 +84,8 @@ export function TaskCard({
   const activityInfo = useRuntime((s) => s.taskActivity[task.id]);
   const usage = useRuntime((s) => s.contextUsage[task.id]);
   const hasRemoteControl = useRuntime((s) => !!s.remoteControlStates[task.id]);
-  const prs = useGit((s) => s.prByTask[task.id]);
-  const allPrs = useGit((s) => s.branchPrsByTask[task.id]);
+  // Reading them holds the lookup: a row that shows is kept up to date (`prSync`).
+  const branchPrs = useBranchPrs(task.id);
 
   const badges = (task.favorite || !task.useWorktree) && (
     <>
@@ -147,8 +147,13 @@ export function TaskCard({
                 </span>
               </Tooltip>
             )}
-            {(prs || allPrs) && (
-              <PrBadge prs={prs ?? []} allPrs={allPrs} variant="icon" taskId={task.id} />
+            {branchPrs && (
+              <PrBadge
+                prs={branchPrs.current}
+                allPrs={branchPrs.all}
+                variant="icon"
+                taskId={task.id}
+              />
             )}
             {/* One column at the row's end: the
                 percent at rest, the sleep button in its place on hover or
