@@ -5,7 +5,7 @@ import checkFile from 'eslint-plugin-check-file';
 import globals from 'globals';
 import { plugin as shadcn } from '@shadcn/lint';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
-import { COUNTED } from './scripts/guard/selectors.mjs';
+import { BRIDGE_METHOD_VALUE_RULES, COUNTED } from './scripts/guard/selectors.mjs';
 
 // Motion is calm (U6): every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -158,6 +158,18 @@ export default tseslint.config(
       'shadcn/require-static-classes': 'off',
       // ui/ may use raw elements, but its motion takes the tokens too.
       'no-restricted-syntax': ['warn', ...adHocMotion],
+    },
+  },
+  // A bridge method is called, never passed as a value (selectors.mjs). Tests
+  // may read a mocked one (`expect(ipc().x).toHaveBeenCalled()`).
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    ignores: ['src/renderer/**/__tests__/**'],
+    plugins: {
+      bridge: { rules: { 'method-value': builtinRules.get('no-restricted-syntax') } },
+    },
+    rules: {
+      'bridge/method-value': ['error', ...BRIDGE_METHOD_VALUE_RULES],
     },
   },
   // One way to raise a toast: components/ui/toast (on sonner, headless).

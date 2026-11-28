@@ -30,6 +30,20 @@ export const BUS_EMIT_RULE = {
   message: '[bus-emit] bus.emit is for tests; production code subscribes with bus.on.',
 };
 
+/**
+ * A bridge method passed as a value rather than called: it forwards every
+ * argument across IPC, so `onClick={ipc().autoUpdateCheck}` sends the React
+ * event to main. Not counted: an error from the start (eslint.config.mjs).
+ */
+export const BRIDGE_METHOD_VALUE_RULES = [
+  "MemberExpression[object.type='CallExpression'][object.callee.name='ipc']",
+  "MemberExpression[object.type='MemberExpression'][object.object.name='window'][object.property.name='electronAPI']",
+].map((member) => ({
+  selector: `${member}:not(CallExpression > MemberExpression.callee)`,
+  message:
+    'Call a bridge method; passing it as a value forwards every argument (a React event, say) across IPC. Wrap it: () => ipc().method().',
+}));
+
 const TESTS = ['src/renderer/**/__tests__/**'];
 
 export const UI_FILES = ['src/renderer/components/ui/**', 'src/renderer/ui/**'];
