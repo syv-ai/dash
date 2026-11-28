@@ -2,5 +2,19 @@
   "enabledPlugins": {
     "syv-skills@syv-skills": true
   },
-  "extraKnownMarketplaces": {}
+  "extraKnownMarketplaces": {},
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/guard/claude-hook.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
 }
