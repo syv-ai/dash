@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { cva } from 'class-variance-authority';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 import { RAIL_HIT_MIN_PX, RAIL_WIDTH_PX, railBar } from './railBar';
 import { Tooltip, type TooltipContent } from './Tooltip';

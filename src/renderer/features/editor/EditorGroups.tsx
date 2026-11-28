@@ -9,11 +9,17 @@ import {
 } from 'react';
 import { FileText } from 'lucide-react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@renderer/ui';
-import { EmptyState } from '@renderer/ui';
-import { folderSheet } from '@renderer/ui';
-import { stepTab, useWheelTabSwitch, type ScrollProbe } from '@renderer/ui';
-import { cn } from '@renderer/lib/cn';
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+  EmptyState,
+  folderSheet,
+  stepTab,
+  useWheelTabSwitch,
+  type ScrollProbe,
+} from '@renderer/ui';
+import { cn, matchesBinding } from '@renderer/lib';
 import { selectLayout, useEditorTabs, type TextRange } from './editorTabsStore';
 import { useEditors } from './editorsStore';
 import { useSettings } from '@renderer/state/settings';
@@ -39,7 +45,6 @@ import { LspStatusIndicator } from './LspStatusIndicator';
 import { useReviewNavigation } from '@renderer/features/review/diff/useReviewNavigation';
 import { installLsp } from './lsp';
 import { confirm } from '@renderer/platform';
-import { matchesBinding } from '@renderer/lib';
 
 interface Props {
   ws: EditorWorkspace;

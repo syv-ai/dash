@@ -8,12 +8,7 @@ import { CommentFrame, DraftBadge, DraftComment, PostedComment } from './diff/Pr
 import { PrThreadCard } from './diff/PrThreadCard';
 import { isInlineThread } from './diff/prViewPolicy';
 import { usePrThreadContext, type PrThreadContext } from './diff/usePrThreadContext';
-import { Avatar } from '@renderer/ui';
-import { Button } from '@renderer/ui';
-import { Card } from '@renderer/ui';
-import { DetailSection } from '@renderer/ui';
-import { Markdown } from '@renderer/ui';
-import { TextLink } from '@renderer/ui';
+import { Avatar, Button, Card, DetailSection, Markdown, TextLink } from '@renderer/ui';
 import { Composer } from './DraftActions';
 import { threadGroups, draftPlace, threadRange, type ThreadItem } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';

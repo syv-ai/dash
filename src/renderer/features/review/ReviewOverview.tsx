@@ -11,13 +11,8 @@ import {
 } from 'lucide-react';
 import type { PrCheck, PrIssue, PrReview, PrReviewer } from '@shared/types';
 import { githubProfileUrl } from '@shared/urls';
-import { DetailSection } from '@renderer/ui';
-import { LineStats } from '@renderer/ui';
-import { ListRow } from '@renderer/ui';
-import { Markdown } from '@renderer/ui';
-import { TextLink } from '@renderer/ui';
+import { DetailSection, LineStats, ListRow, Markdown, TextLink, Tooltip } from '@renderer/ui';
 import { CheckStateIcon } from './CheckStateIcon';
-import { Tooltip } from '@renderer/ui';
 import {
   CHECK_LABELS,
   diffTotals,
@@ -30,7 +25,7 @@ import {
 import { ChecksRollupIcon } from './ChecksRollupIcon';
 import { checksRollup, checksSummary } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import type { PrCardReview } from './prList';
 import { Branch } from './ReviewHeader';
 

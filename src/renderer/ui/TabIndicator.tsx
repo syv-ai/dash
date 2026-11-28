@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
-import { EASE, reducedMotion } from '@renderer/lib/motion';
+import { cn, EASE, reducedMotion } from '@renderer/lib';
 import { observeSize } from './hooks/observeSize';
 import { TAB_SLIDE_MS } from './tabMotion';
 

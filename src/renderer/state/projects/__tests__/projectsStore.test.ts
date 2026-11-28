@@ -5,9 +5,8 @@ import {
   installWindow,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { Project, Task } from '@shared/types';
+import type { Project, Task, CreateTaskOptions } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import type { CreateTaskOptions } from '@shared/types';
 
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => {
   const sessionRegistry = {

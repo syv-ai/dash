@@ -2,9 +2,7 @@ import { useState } from 'react';
 import { Download, RefreshCw, AlertTriangle, X } from 'lucide-react';
 import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
-import { Button } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { Meter } from '@renderer/ui';
+import { Button, IconButton, Meter } from '@renderer/ui';
 
 /**
  * Persistent update surface at the foot of the sidebar. It stays put until the

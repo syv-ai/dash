@@ -2,8 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { ChevronDown, ChevronUp, ChevronsRight } from 'lucide-react';
 import type { PrProvider } from '@shared/types';
 import { prKey, reviewKey, usePrReviews } from '../prReviewStore';
-import { Checkbox } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
+import { Checkbox, IconButton } from '@renderer/ui';
 import { fileRows, nextUnviewed, viewedBlob } from '../outline';
 import type { ReviewNav } from './useReviewNavigation';
 

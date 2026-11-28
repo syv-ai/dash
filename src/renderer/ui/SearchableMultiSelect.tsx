@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
 import type { IpcResponse } from '@shared/types';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { badgeVariants } from './Badge';
 import { CheckboxMark } from './Checkbox';
 import { Popover, PopoverAnchor, PopoverContent } from './Popover';

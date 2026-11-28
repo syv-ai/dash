@@ -1,4 +1,4 @@
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { sheetSurface } from '@renderer/ui';
 import { useEffect, useState } from 'react';
 import { sessionRegistry } from './engine/SessionRegistry';

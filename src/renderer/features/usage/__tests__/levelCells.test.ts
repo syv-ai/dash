@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { RateLimits } from '@shared/types';
 import { mergeRateLimits, resetClock } from '@shared/rateLimits';
-import { formatTtr } from '@renderer/lib/format';
+import { formatTtr } from '@renderer/lib';
 import { levelCells, limitCell } from '../UsageSection';
 
 const rateLimits: RateLimits = {

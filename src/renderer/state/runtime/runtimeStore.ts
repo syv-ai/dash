@@ -13,7 +13,7 @@ import type {
   Task,
   UsageLimitHit,
 } from '@shared/types';
-import { playNotificationSound, playPeonSound } from '@renderer/platform';
+import { playNotificationSound, playPeonSound, toast } from '@renderer/platform';
 import {
   limitPaces,
   recordLimits,
@@ -21,12 +21,11 @@ import {
   type LimitPaces,
 } from '@renderer/features/usage/pace';
 import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
-import { replaceEqualDeep } from '@renderer/lib/replaceEqualDeep';
+import { replaceEqualDeep } from '@renderer/lib';
 import type { InitScope, StoreModule } from '@renderer/platform';
 import { emptyTracker, observeActivity } from './activityTransitions';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { toast } from '@renderer/platform';
 
 interface TokenStatsRollup {
   totalTokens: number;

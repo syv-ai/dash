@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /** Up to two letters for `name`: a display name's first and last words'
  *  ("Ann Reviewer" → "AR"), a login's first letter ("nthomsencph" → "N"). */

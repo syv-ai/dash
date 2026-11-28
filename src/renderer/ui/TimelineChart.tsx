@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
-import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib/motion';
+import { cn, EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
 import { useMeasure } from './hooks/useMeasure';
 import {
   areaPath,

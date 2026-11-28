@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { GitCommitHorizontal, Upload, X } from 'lucide-react';
-import { Popover, PopoverTrigger, PopoverContent, PopoverArrow } from '@renderer/ui';
-import { Button } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { CheckboxField } from '@renderer/ui';
-import { Textarea } from '@renderer/ui';
-import { Kbd } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
-import { LineStats } from '@renderer/ui';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  PopoverArrow,
+  Button,
+  IconButton,
+  CheckboxField,
+  Textarea,
+  Kbd,
+  Tooltip,
+  LineStats,
+} from '@renderer/ui';
 import { useGit } from './gitStore';
 import type { CommitRun } from './useCommitRun';
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 interface HoverSwapSlotProps {
   /** The row's quiet trailing values (an orb, a count, a percentage). Give them

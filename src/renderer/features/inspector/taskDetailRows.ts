@@ -3,8 +3,7 @@ import { ago, fullDate, parseDbTime } from '@shared/time';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { EFFORT_LABELS } from '@shared/effort';
 import { liveModelDiffers } from '@renderer/features/tasks';
-import { tildePath } from '@renderer/lib/displayPath';
-import { formatCost, formatTokensPrecise } from '@renderer/lib';
+import { tildePath, formatCost, formatTokensPrecise } from '@renderer/lib';
 
 /** One key/value line in the Details tab. */
 export interface DetailRow {

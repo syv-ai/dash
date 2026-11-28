@@ -6,8 +6,7 @@ import {
   type VirtualItem,
   type Virtualizer,
 } from '@tanstack/react-virtual';
-import { cn } from '@renderer/lib/cn';
-import { EASE, reducedMotion } from '@renderer/lib/motion';
+import { cn, EASE, reducedMotion } from '@renderer/lib';
 import {
   LIST_MOTION_MS,
   enterKeyframes,

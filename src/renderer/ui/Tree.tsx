@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn, tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
 import { ListRow, type ListRowProps } from './ListRow';
 import { VirtualList, type VirtualListHandle } from './VirtualList';
-import { tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
 
 const VARIANTS = {
   panel: { className: '', gap: 0 },

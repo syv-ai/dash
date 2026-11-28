@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /**
  * The chevron of everything that folds (a drawer's header, a thread card's,

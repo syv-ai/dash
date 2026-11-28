@@ -1,21 +1,23 @@
 import type { ReactNode } from 'react';
 import { Globe } from 'lucide-react';
 import type { Task, ActivityInfo } from '@shared/types';
-import { SleepTaskButton } from '@renderer/features/tasks/views';
-import { TaskContextMenu } from '@renderer/features/tasks/views';
-import { TreeRow, type TreeRowContext } from '@renderer/ui';
-import { StatusDot, type AgentState } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
-import { HoverSwapSlot } from '@renderer/ui';
-import { MainRepoBadge } from '@renderer/features/tasks/views';
-import { FavoriteStar } from '@renderer/ui';
+import { SleepTaskButton, TaskContextMenu, MainRepoBadge } from '@renderer/features/tasks/views';
+import {
+  TreeRow,
+  type TreeRowContext,
+  StatusDot,
+  type AgentState,
+  Tooltip,
+  HoverSwapSlot,
+  FavoriteStar,
+} from '@renderer/ui';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui';
 import { useRuntime } from '@renderer/state/runtime';
 import { useGit } from '@renderer/features/git';
 import { STATE_LABELS, failureReason, isAtRest } from './taskStates';
 import { ContextLevel } from './ContextLevel';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 interface TaskCardProps {
   task: Task;

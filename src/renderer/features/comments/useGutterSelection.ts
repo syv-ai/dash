@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
-import { IS_MAC, pressKind } from '@renderer/lib/mousePress';
+import { IS_MAC, pressKind } from '@renderer/lib';
 import type { LineRange } from './types';
 
 /** Owns the click-and-drag-on-line-numbers selection mechanic (primary button only). Returns the

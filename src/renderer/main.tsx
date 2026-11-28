@@ -6,9 +6,12 @@ import { boot, GALLERY_ORDER, startedModules } from './app/boot';
 import { bus, installElectronApiStub, reportError, setToastPolicy, storage } from './platform';
 import { toastPolicyFrom, useSettings } from './state/settings';
 import { openFileLink } from '@renderer/features/editor';
-import { setFileLinkOpener } from '@renderer/features/terminal';
+import {
+  setFileLinkOpener,
+  resolveTerminalFontValue,
+  DEFAULT_FONT_MONO_STACK,
+} from '@renderer/features/terminal';
 import { ErrorBoundary } from '@renderer/ui';
-import { resolveTerminalFontValue, DEFAULT_FONT_MONO_STACK } from '@renderer/features/terminal';
 
 // `?gallery` shows the primitives gallery instead of the app (dev only: the
 // branch is dead code in production builds, so the gallery isn't bundled).

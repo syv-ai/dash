@@ -19,11 +19,21 @@ import {
 } from 'lucide-react';
 import appIcon from '../../../../build/icon.svg';
 import type { AutoUpdateStatus, ClaudeCliInfo, RateLimits } from '@shared/types';
-import { NOTIFICATION_SOUNDS, SOUND_LABELS, playNotificationSound } from '@renderer/platform';
+import {
+  NOTIFICATION_SOUNDS,
+  SOUND_LABELS,
+  playNotificationSound,
+  toast,
+} from '@renderer/platform';
 import type { NotificationSound } from '@renderer/platform';
-import { TERMINAL_THEMES, resolveTheme } from '@renderer/features/terminal';
-import { TERMINAL_FONTS, resolveTerminalFontValue } from '@renderer/features/terminal';
-import { KEPT_READY_MAX, KEPT_READY_MIN } from '@renderer/features/terminal';
+import {
+  TERMINAL_THEMES,
+  resolveTheme,
+  TERMINAL_FONTS,
+  resolveTerminalFontValue,
+  KEPT_READY_MAX,
+  KEPT_READY_MIN,
+} from '@renderer/features/terminal';
 import { ago } from '@shared/time';
 import { updateHeadline } from '@renderer/features/claudeUpdate';
 import { AUTO_SLEEP_CHOICES, AUTO_SLEEP_LABELS } from '@renderer/features/tasks';
@@ -35,27 +45,32 @@ import {
   MEMORY_WARNING_MIN_GB,
   clampMemoryWarningGb,
 } from '@shared/systemHealth';
-import { Button } from '@renderer/ui';
-import { Code } from '@renderer/ui';
-import { DetailItem, DetailList } from '@renderer/ui';
-import { Dialog, NavDialogLayout, type NavDialogItem } from '@renderer/ui';
-import { Dot } from '@renderer/ui';
-import { FormSection, SettingRow } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { Input } from '@renderer/ui';
-import { Meter } from '@renderer/ui';
-import { Notice } from '@renderer/ui';
-import { Segmented } from '@renderer/ui';
-import { Select } from '@renderer/ui';
-import { Slider } from '@renderer/ui';
-import { SwatchStrip } from '@renderer/ui';
-import { SwitchField } from '@renderer/ui';
-import { TextLink } from '@renderer/ui';
-import { Textarea } from '@renderer/ui';
+import {
+  Button,
+  Code,
+  DetailItem,
+  DetailList,
+  Dialog,
+  NavDialogLayout,
+  type NavDialogItem,
+  Dot,
+  FormSection,
+  SettingRow,
+  IconButton,
+  Input,
+  Meter,
+  Notice,
+  Segmented,
+  Select,
+  Slider,
+  SwatchStrip,
+  SwitchField,
+  TextLink,
+  Textarea,
+} from '@renderer/ui';
 import { ClaudeTab } from './ClaudeTab';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';
 import { UsageTab } from '@renderer/features/usage/views';
-import { toast } from '@renderer/platform';
 
 const RELEASES_URL = 'https://github.com/syv-ai/dash/releases';
 

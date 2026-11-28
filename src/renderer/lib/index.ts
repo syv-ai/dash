@@ -3,7 +3,10 @@
 // move to it. Pure code only: no React, no store, no IPC.
 
 export { cn } from './cn';
-export { EASE, MOTION_MS } from './motion';
+export { EASE, MOTION_MS, reducedMotion } from './motion';
+export { IS_MAC, pressKind } from './mousePress';
+export { whenFramesSettle } from './framesSettled';
+export { replaceEqualDeep } from './replaceEqualDeep';
 export { tildePath } from './displayPath';
 export {
   TTR_MEANING,

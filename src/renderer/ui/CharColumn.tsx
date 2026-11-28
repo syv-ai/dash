@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /**
  * A cell `chars` tabular digits wide, so a column of counts lines up down a

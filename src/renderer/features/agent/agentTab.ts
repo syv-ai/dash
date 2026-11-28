@@ -9,7 +9,7 @@
 import { MEMORY_TYPES } from '@shared/types';
 import type { MemoryEntry, MemoryType, Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
-import { tildePath } from '@renderer/lib/displayPath';
+import { tildePath } from '@renderer/lib';
 import { treeOrder } from '@renderer/features/files';
 
 /** The Agent tab's panes. */

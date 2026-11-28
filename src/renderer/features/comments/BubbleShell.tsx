@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn, EASE, MOTION_MS } from '@renderer/lib';
 import type { Shade } from './types';
-import { EASE, MOTION_MS } from '@renderer/lib/motion';
 
 /** A bubble's fade (in as it opens, out as it folds), inside the editor's
  *  view zone that grows over `MOTION_MS.slow` (`useViewzones`). */

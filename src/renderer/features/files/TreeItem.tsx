@@ -11,24 +11,26 @@ import {
   Link2,
   MessageSquare,
 } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
-import { CharColumn } from '@renderer/ui';
+import { cn } from '@renderer/lib';
 import {
+  CharColumn,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
   type ContextMenuAction,
+  Button,
+  CountBadge,
+  HoverSwapSlot,
+  IconButton,
+  LineStats,
+  ListRow,
+  type LIST_ROW_PX,
+  Tooltip,
+  TreeRow,
+  type TreeRowContext,
 } from '@renderer/ui';
-import { Button } from '@renderer/ui';
-import { CountBadge } from '@renderer/ui';
-import { HoverSwapSlot } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
 import { IdeIcon } from '@renderer/features/projects/IdeIcon';
-import { LineStats } from '@renderer/ui';
-import { ListRow, type LIST_ROW_PX } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
-import { TreeRow, type TreeRowContext } from '@renderer/ui';
 import { usePreferredIde } from '@renderer/features/projects/usePreferredIde';
 import { openInIde } from '@renderer/features/projects/openInIde';
 import { absolutePath } from '@renderer/features/editor/editor/fileRef';

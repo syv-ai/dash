@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /** `warn`: a caution that still lets the person go on (the `warn` role,
  *  never agent state), in its tint and with its icon colour; the text keeps

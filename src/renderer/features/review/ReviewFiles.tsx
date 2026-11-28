@@ -2,10 +2,8 @@ import { useCallback, useMemo } from 'react';
 import type { PrReview } from '@shared/types';
 import { usePrReviews } from './prReviewStore';
 import { useUi } from '@renderer/state/ui';
-import { AllFilesSwitch } from '@renderer/features/files/views';
-import { RepoTree, type ViewedColumn } from '@renderer/features/files/views';
-import type { OpenOptions } from '@renderer/features/editor';
-import type { EditorView } from '@renderer/features/editor';
+import { AllFilesSwitch, RepoTree, type ViewedColumn } from '@renderer/features/files/views';
+import type { OpenOptions, EditorView } from '@renderer/features/editor';
 import { prFileChanges, treeBadges, viewedBlob, viewedPaths, type FileRow } from './outline';
 
 /** Every file at the PR's head, as the editor's workspace lists them. */

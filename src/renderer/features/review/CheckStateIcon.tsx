@@ -1,5 +1,5 @@
 import type { PrCheck } from '@shared/types';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { checkLook } from './prStatusColors';
 
 /**

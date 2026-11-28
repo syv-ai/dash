@@ -13,8 +13,7 @@ import {
 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import type { TaskFromPr } from '@renderer/features/tasks/TaskModal';
-import { useProjectPrList } from '@renderer/features/review';
-import { usePrReviews } from '@renderer/features/review';
+import { useProjectPrList, usePrReviews } from '@renderer/features/review';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';

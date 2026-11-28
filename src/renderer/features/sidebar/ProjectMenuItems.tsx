@@ -3,8 +3,7 @@ import type { Project } from '@shared/types';
 import { IdeIcon } from '@renderer/features/projects/views';
 import type { MenuParts } from '@renderer/features/tasks/views';
 import { copyText, revealLabel } from '@renderer/features/editor';
-import { usePreferredIde } from '@renderer/features/projects';
-import { openInIde } from '@renderer/features/projects';
+import { usePreferredIde, openInIde } from '@renderer/features/projects';
 
 export interface ProjectMenuHandlers {
   project: Project;

@@ -1,6 +1,5 @@
 import type { ActivityInfo } from '@shared/types';
-import { StatusDot, type AgentState } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
+import { StatusDot, type AgentState, Tooltip } from '@renderer/ui';
 
 /** A task's agent state on the project page: the same StatusDot (and
  *  colours) as the sidebar, with the reason in a tooltip. */

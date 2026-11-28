@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
 

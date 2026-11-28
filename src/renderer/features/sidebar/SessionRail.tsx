@@ -2,9 +2,7 @@ import { usageColor } from '@renderer/features/usage';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { levelCells } from '@renderer/features/usage/views';
-import { ProgressRing } from '@renderer/ui';
-import { RailItem } from '@renderer/ui';
-import { StatusDot } from '@renderer/ui';
+import { ProgressRing, RailItem, StatusDot } from '@renderer/ui';
 import { railInitials } from './railInitials';
 import { STATE_LABELS, type TaskStateRow } from './taskStates';
 

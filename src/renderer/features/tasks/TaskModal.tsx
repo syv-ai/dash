@@ -1,6 +1,24 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
-import { SearchableMultiSelect } from '@renderer/ui';
+import {
+  SearchableMultiSelect,
+  Badge,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  SettingRow,
+  Input,
+  useModalClose,
+  Notice,
+  SuggestionMenu,
+  Textarea,
+  Expandable,
+  Segmented,
+  SwitchField,
+} from '@renderer/ui';
 import type {
   BranchInfo,
   CreateTaskOptions,
@@ -14,23 +32,11 @@ import type {
 import { forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import { branchSlug } from '@shared/slug';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
-import { Badge } from '@renderer/ui';
-import { Button } from '@renderer/ui';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
-import { Field, SettingRow } from '@renderer/ui';
-import { Input } from '@renderer/ui';
-import { useModalClose } from '@renderer/ui';
-import { Notice } from '@renderer/ui';
-import { SuggestionMenu } from '@renderer/ui';
-import { Textarea } from '@renderer/ui';
 import { PermissionModePicker } from './PermissionModePicker';
 import { useSettings } from '@renderer/state/settings';
 import { ModelPicker } from './ModelPicker';
 import { getTaskCreatability } from './taskModalCreatability';
-import { Expandable } from '@renderer/ui';
 import { isDirectCheckout } from './directCheckout';
-import { Segmented } from '@renderer/ui';
-import { SwitchField } from '@renderer/ui';
 import { useControlInfo } from '@renderer/features/control';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Bot, ChevronUp } from 'lucide-react';
-import { Button } from '@renderer/ui';
-import { Popover, PopoverContent, PopoverTrigger } from '@renderer/ui';
+import { Button, Popover, PopoverContent, PopoverTrigger } from '@renderer/ui';
 import { NotesTray } from '@renderer/features/review/NotesTray';
 
 interface Props {

@@ -1,6 +1,6 @@
 import type { ContextUsage, RateLimitInfo, RateLimits } from '@shared/types';
 import { resetClock } from '@shared/rateLimits';
-import { formatResetAt, formatTokens, formatTtr, TTR_MEANING } from '@renderer/lib';
+import { formatResetAt, formatTokens, formatTtr, TTR_MEANING, cn } from '@renderer/lib';
 import {
   LOOK_BACK_MS,
   paceOutlook,
@@ -19,12 +19,16 @@ import {
 import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import { LEVEL_FIGURE, LevelText, type LevelSize } from '@renderer/ui';
-import { ProgressRing } from '@renderer/ui';
-import { Skeleton } from '@renderer/ui';
-import { Tooltip, type RichTooltip } from '@renderer/ui';
-import { useFittedDensity } from '@renderer/ui';
-import { cn } from '@renderer/lib/cn';
+import {
+  LEVEL_FIGURE,
+  LevelText,
+  type LevelSize,
+  ProgressRing,
+  Skeleton,
+  Tooltip,
+  type RichTooltip,
+  useFittedDensity,
+} from '@renderer/ui';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
 import { useLimitsPending } from '@renderer/features/inspector/useLimitsPending';
 

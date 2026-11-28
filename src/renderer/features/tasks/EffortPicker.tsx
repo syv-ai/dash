@@ -1,8 +1,7 @@
 import React from 'react';
 import { Gauge } from 'lucide-react';
 import { EFFORT_LABELS, TASK_EFFORTS, defaultEffortFrom, type TaskEffort } from '@shared/effort';
-import { SettingRow } from '@renderer/ui';
-import { Select, type SelectOption } from '@renderer/ui';
+import { SettingRow, Select, type SelectOption } from '@renderer/ui';
 import { useSettings } from '@renderer/state/settings';
 
 type Choice = TaskEffort | 'default';

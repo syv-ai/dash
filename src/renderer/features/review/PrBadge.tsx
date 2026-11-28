@@ -19,7 +19,7 @@ import {
   prStatusText,
   prStatusTint,
 } from './prStatusColors';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import type { PrState, PullRequestInfo, PullRequestState } from '@shared/types';
 

@@ -2,19 +2,26 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ContextUsage, EditorCommitListItem, GitStatus, Task } from '@shared/types';
 import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '@shared/urls';
 import { age } from '@shared/time';
-import { useGit } from '@renderer/features/git';
+import { useGit, useCommitLinks } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { selectProjectHasGit, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { Badge } from '@renderer/ui';
-import { DetailItem, DetailList, DetailSection } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
-import { Markdown } from '@renderer/ui';
+import {
+  Badge,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  Tooltip,
+  Markdown,
+  TextLink,
+} from '@renderer/ui';
 import { PrRow } from '@renderer/features/review/views';
-import { TextLink } from '@renderer/ui';
-import { SyncStatus, type SyncLinks } from '@renderer/features/git/views';
-import { CommitHash, CommitHoverCard } from '@renderer/features/git/views';
-import { useCommitLinks } from '@renderer/features/git';
+import {
+  SyncStatus,
+  type SyncLinks,
+  CommitHash,
+  CommitHoverCard,
+} from '@renderer/features/git/views';
 import { useSectionOpen } from '@renderer/state/ui';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
 

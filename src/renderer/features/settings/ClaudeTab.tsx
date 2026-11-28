@@ -5,9 +5,12 @@ import { shellQuote } from '@shared/shellQuote';
 import { useControlInfo } from '@renderer/features/control';
 import { useSettings } from '@renderer/state/settings';
 import { DEFAULT_EFFORTS, EFFORT_LABELS, type DefaultEffort } from '@shared/effort';
-import { EffortOption, effortDescription } from '@renderer/features/tasks/views';
-import { ModelPicker } from '@renderer/features/tasks/views';
-import { PermissionModePicker } from '@renderer/features/tasks/views';
+import {
+  EffortOption,
+  effortDescription,
+  ModelPicker,
+  PermissionModePicker,
+} from '@renderer/features/tasks/views';
 import {
   Code,
   FormSection,

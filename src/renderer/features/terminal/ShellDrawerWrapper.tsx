@@ -13,7 +13,7 @@ import {
   type PanelImperativeHandle,
 } from '@renderer/ui';
 import { TerminalTabs } from './TerminalTabs';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 interface ShellDrawerWrapperProps {
   taskId: string;

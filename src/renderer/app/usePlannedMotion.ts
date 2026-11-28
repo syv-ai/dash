@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { EXPAND_EASE_MS, panelEaseMs } from '@renderer/ui';
 import type { SidebarMotion } from '@renderer/features/inspector/views';
-import { whenFramesSettle } from '@renderer/lib/framesSettled';
+import { whenFramesSettle } from '@renderer/lib';
 import { useUi } from '@renderer/state/ui';
 import { heldAcrossRail, type Held, type PanelExtent } from './railCrossing';
 

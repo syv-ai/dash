@@ -62,9 +62,9 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
-  // One import per module in main (a type-only one may stand beside it).
+  // One import per module (a type-only one may stand beside it).
   {
-    files: ['src/main/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
     },

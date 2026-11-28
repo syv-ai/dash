@@ -1,11 +1,15 @@
 import React, { useId } from 'react';
 import { type ConfigureValues } from './configureValues';
 import { PermissionModePicker } from '@renderer/features/tasks/PermissionModePicker';
-import { Expandable } from '@renderer/ui';
-import { Field, FormSection, SettingRow } from '@renderer/ui';
-import { Input } from '@renderer/ui';
-import { SwitchField } from '@renderer/ui';
-import { Textarea } from '@renderer/ui';
+import {
+  Expandable,
+  Field,
+  FormSection,
+  SettingRow,
+  Input,
+  SwitchField,
+  Textarea,
+} from '@renderer/ui';
 import { useControlInfo } from '@renderer/features/control';
 
 const APPEND_HINT =

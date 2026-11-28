@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import type { Held } from '@renderer/app/railCrossing';
 import { useRailDrag } from './Resizable';
 

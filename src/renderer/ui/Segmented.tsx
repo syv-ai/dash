@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { CountBadge } from './CountBadge';
 import { focusRing } from './styles';
 import { Tooltip, type TooltipContent } from './Tooltip';

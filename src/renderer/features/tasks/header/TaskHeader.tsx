@@ -6,27 +6,26 @@ import { useGit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { usePreferredIde } from '@renderer/features/projects/usePreferredIde';
-import { Badge } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { IdeIcon } from '@renderer/features/projects/IdeIcon';
-import { PrBadge } from '@renderer/features/review/views';
-import { TokenBadge } from '@renderer/features/usage/views';
-import { TextLink } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
 import {
+  Badge,
+  IconButton,
+  TextLink,
+  Tooltip,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
+  useFittedDensity,
 } from '@renderer/ui';
+import { IdeIcon } from '@renderer/features/projects/IdeIcon';
+import { PrBadge } from '@renderer/features/review/views';
+import { TokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../TaskMenuItems';
-import { useFittedDensity } from '@renderer/ui';
-import { cn } from '@renderer/lib/cn';
+import { cn, formatBinding } from '@renderer/lib';
 import { LinkedItemLinks } from './LinkedItemLinks';
 import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './headerFit';
-import { formatBinding } from '@renderer/lib';
 
 interface TaskHeaderProps {
   task: Task;

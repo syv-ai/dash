@@ -1,12 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Bot, Loader2, MessageSquare, Send } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
-import { Button } from '@renderer/ui';
-import { Kbd } from '@renderer/ui';
-import { Segmented } from '@renderer/ui';
-import { Avatar } from '@renderer/ui';
-import { SuggestionMenu } from '@renderer/ui';
-import { Textarea } from '@renderer/ui';
+import { Button, Kbd, Segmented, Avatar, SuggestionMenu, Textarea } from '@renderer/ui';
 import { otherKind } from '@renderer/features/review/diff/prViewPolicy';
 import { useMentions } from './useMentions';
 

@@ -1,4 +1,4 @@
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 import { Tooltip } from './Tooltip';
 

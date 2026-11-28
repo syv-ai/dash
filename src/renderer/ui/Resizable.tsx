@@ -19,8 +19,7 @@ import {
   type SeparatorProps,
 } from 'react-resizable-panels';
 import { flushSync } from 'react-dom';
-import { cn } from '@renderer/lib/cn';
-import { MOTION_MS, reducedMotion } from '@renderer/lib/motion';
+import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
 import {
   heldAcrossRail,
   RAIL_DRAG_SLOP_PX,

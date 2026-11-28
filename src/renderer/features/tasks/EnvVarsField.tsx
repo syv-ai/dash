@@ -1,8 +1,6 @@
 import React from 'react';
 import { ENV_KEY, envProblems } from '@shared/taskEnv';
-import { Button } from '@renderer/ui';
-import { EnvVarList } from '@renderer/ui';
-import { Field, NoteLine } from '@renderer/ui';
+import { Button, EnvVarList, Field, NoteLine } from '@renderer/ui';
 import { sameEnv } from './sessionSettingChange';
 
 const HINT =

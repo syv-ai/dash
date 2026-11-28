@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /** `neutral`: a state worth showing with no colour; `fail`: something broke. */
 export type DotTone = 'neutral' | 'fail';

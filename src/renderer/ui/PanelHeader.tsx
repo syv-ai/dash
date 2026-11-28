@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /**
  * The title row of a sidebar or panel: a quiet title (a group label) on the left, icon

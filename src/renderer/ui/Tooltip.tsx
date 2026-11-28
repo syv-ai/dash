@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import type { LucideIcon } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { Kbd } from './Kbd';
 
 /** The window's top strip doubles as the macOS titlebar drag region; keep

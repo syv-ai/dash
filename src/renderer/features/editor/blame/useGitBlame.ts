@@ -4,7 +4,7 @@ import type { BlameLine } from '@shared/types';
 import type { EditorView } from '../types';
 import { refForView } from './refForView';
 import { blameLabel, contiguousBlock, type BlameLabel } from './formatBlame';
-import { MOTION_MS } from '@renderer/lib/motion';
+import { MOTION_MS } from '@renderer/lib';
 
 interface Args {
   cwd: string;

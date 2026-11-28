@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import type { LineRange, LiveComment } from '../types';
-import { MOTION_MS } from '@renderer/lib/motion';
+import { MOTION_MS } from '@renderer/lib';
 import { BUBBLE_FADE } from '../BubbleShell';
 
 // Vertical padding inside the viewzone — asymmetric so the bubble sits closer

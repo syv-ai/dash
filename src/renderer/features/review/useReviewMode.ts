@@ -4,11 +4,9 @@ import { prScope } from '@shared/prScope';
 import { useGit } from '@renderer/features/git';
 import { prKey, usePrReviews } from './prReviewStore';
 import { unresolvedThreads } from '@renderer/features/notifications/prReviewNotices';
-import type { PrEntry } from '@renderer/features/editor/views';
-import type { CommitSummary } from '@renderer/features/editor';
-import { usePrCommits } from '@renderer/features/editor';
-import { openFileAt } from '@renderer/features/editor';
-import type { OpenOptions } from '@renderer/features/editor';
+import type { PrEntry, EditorWorkspace } from '@renderer/features/editor/views';
+import type { CommitSummary, OpenOptions } from '@renderer/features/editor';
+import { usePrCommits, openFileAt } from '@renderer/features/editor';
 import {
   firstChangedTreeFile,
   segmentOnMode,
@@ -20,7 +18,6 @@ import {
 import { branchPr, type BranchPr } from './branchPr';
 import { firstOpenThread, threadRange } from './outline';
 import { useTaskPrs } from './useTaskPrs';
-import type { EditorWorkspace } from '@renderer/features/editor/views';
 
 /** What review mode needs of the task sidebar it runs in. */
 export interface ReviewModeSidebar {

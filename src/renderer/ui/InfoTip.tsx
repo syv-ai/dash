@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Info } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 import { Tooltip, type TooltipContent } from './Tooltip';
 

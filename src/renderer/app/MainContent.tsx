@@ -1,14 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FolderOpen, PanelLeft } from 'lucide-react';
-import { TerminalPane } from '@renderer/features/terminal/views';
-import { ClaudeCliGate } from '@renderer/features/terminal/views';
+import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
 import { TaskHeader } from '@renderer/features/tasks/views';
-import { IconButton } from '@renderer/ui';
-import { EmptyState } from '@renderer/ui';
+import { IconButton, EmptyState } from '@renderer/ui';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import type { Project, Task } from '@shared/types';
 import type { TaskFromPr } from '@renderer/features/tasks/views';
 

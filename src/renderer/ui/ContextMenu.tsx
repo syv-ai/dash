@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu';
 import type { LucideIcon } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { useDomEvent } from './hooks/useDomEvent';
 import { Kbd } from './Kbd';
 import {

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { Popover, PopoverAnchor, PopoverContent } from './Popover';
 
 /** What a hover card's anchor spreads on itself to open and close it. */

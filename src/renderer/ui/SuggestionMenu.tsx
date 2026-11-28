@@ -1,6 +1,6 @@
 import * as React from 'react';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { menuItem, menuLabel, menuSurface } from './styles';
 
 export interface Suggestion {

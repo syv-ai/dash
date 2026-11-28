@@ -1,7 +1,6 @@
 import React from 'react';
 import { CommitGraphView } from './CommitGraphView';
-import { DialogHeader } from '@renderer/ui';
-import { Modal } from '@renderer/ui';
+import { DialogHeader, Modal } from '@renderer/ui';
 
 import type { TaskBranchInfo } from './types';
 

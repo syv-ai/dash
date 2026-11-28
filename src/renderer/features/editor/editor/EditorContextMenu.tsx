@@ -10,7 +10,7 @@ import {
   ContextMenuTrigger,
 } from '@renderer/ui';
 import { absolutePath, fileRef, isOutsideWorktree, type LineRange } from './fileRef';
-import { IS_MAC, pressKind } from '@renderer/lib/mousePress';
+import { IS_MAC, pressKind } from '@renderer/lib';
 import { copyText as copy } from '../fileActions';
 
 interface Props {

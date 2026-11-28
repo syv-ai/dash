@@ -6,34 +6,30 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@renderer/ui';
-import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from '@renderer/ui';
-import type { MenuParts } from '@renderer/features/tasks/views';
-import { ProjectMenuItems } from './ProjectMenuItems';
-import type { Project, Task } from '@shared/types';
-import { useDragReorder } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { HoverSwapSlot } from '@renderer/ui';
-import {
+  useDragReorder,
+  IconButton,
+  HoverSwapSlot,
   BranchChevron,
   Tree,
   TreeRow,
   ownNode,
   type TreeHandle,
   type TreeRowContext,
+  LIST_ROW_PX,
+  StatusDot,
+  EmptyState,
+  Button,
+  Tooltip,
+  CountBadge,
 } from '@renderer/ui';
-import { LIST_ROW_PX } from '@renderer/ui';
-import { StatusDot } from '@renderer/ui';
-import { EmptyState } from '@renderer/ui';
-import { Button } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
-import { CountBadge } from '@renderer/ui';
+import type { MenuParts } from '@renderer/features/tasks/views';
+import { ProjectMenuItems } from './ProjectMenuItems';
+import type { Project, Task } from '@shared/types';
 import { formatTokens, formatCost } from '@renderer/lib';
 import { TaskCard, TASK_INDENT_PX } from './TaskCard';
 import { ForeignSessionsSection } from './ForeignSessionsSection';
@@ -42,8 +38,7 @@ import { projectTreeRows, type ProjectTreeRow } from './projectTree';
 import { getProjectActivity, projectActivityDot } from './projectActivity';
 import { agentState, listedActivity } from './taskStates';
 import { useShallow } from 'zustand/react/shallow';
-import { newMemoriesLabel } from '@renderer/features/memory';
-import { showProjectMemory } from '@renderer/features/memory';
+import { newMemoriesLabel, showProjectMemory } from '@renderer/features/memory';
 import { openInIde } from '@renderer/features/projects';
 import { useSettings } from '@renderer/state/settings';
 import { useRuntime } from '@renderer/state/runtime';

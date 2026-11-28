@@ -3,7 +3,7 @@ import { HeartPulse } from 'lucide-react';
 import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
 import type { Task } from '@shared/types';
 import { AUTO_SLEEP_LABELS } from '@renderer/features/tasks/autoSleep';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { ago, duration } from '@shared/time';
 import {
   formatMemory,
@@ -20,15 +20,21 @@ import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { loadHealthHistory, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
 import { useUi } from '@renderer/state/ui';
-import { Button } from '@renderer/ui';
-import { DetailItem, DetailList } from '@renderer/ui';
-import { Dot } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { InfoTip } from '@renderer/ui';
-import { ListRow } from '@renderer/ui';
-import { Popover, PopoverContent, PopoverTrigger } from '@renderer/ui';
-import { TextLink } from '@renderer/ui';
-import { TimelineChart, type TimelinePoint } from '@renderer/ui';
+import {
+  Button,
+  DetailItem,
+  DetailList,
+  Dot,
+  IconButton,
+  InfoTip,
+  ListRow,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  TextLink,
+  TimelineChart,
+  type TimelinePoint,
+} from '@renderer/ui';
 
 /** The heaviest tasks the popover lists. */
 const TOP_TASKS = 5;

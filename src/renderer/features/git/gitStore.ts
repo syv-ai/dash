@@ -8,7 +8,7 @@ import {
 } from '@renderer/features/review/prDetectionTargets';
 import { useProjects, selectActiveTask, selectProjectHasGit } from '@renderer/state/projects';
 import { clock } from '@renderer/platform';
-import { replaceEqualDeep } from '@renderer/lib/replaceEqualDeep';
+import { replaceEqualDeep } from '@renderer/lib';
 
 const GIT_POLL_INTERVAL = 5000;
 const PR_POLL_INTERVAL = 30_000;

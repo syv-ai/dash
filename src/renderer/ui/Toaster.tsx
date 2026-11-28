@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
 import { Toaster as Sonner, toast as sonner } from 'sonner';
 import type { ToastKind } from '@shared/toast';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { attachToastHost, type ToastCommand } from '@renderer/platform';
 import { Button } from './Button';
 import { useOnResize } from './hooks/useMeasure';

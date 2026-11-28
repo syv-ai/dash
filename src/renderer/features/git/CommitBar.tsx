@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { Button } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
+import { Button, Tooltip } from '@renderer/ui';
 import { useGit } from './gitStore';
 import { useSettings } from '@renderer/state/settings';
 import { CommitPopover } from './CommitPopover';

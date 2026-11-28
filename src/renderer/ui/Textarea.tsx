@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { fieldBase } from './styles';
 
 /** Grow with the text between `minRows` (default 1) and `maxRows` (default

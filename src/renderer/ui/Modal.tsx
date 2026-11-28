@@ -7,8 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { cn } from '@renderer/lib/cn';
-import { MOTION_MS, reducedMotion } from '@renderer/lib/motion';
+import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
 
 // Lets nested close buttons (Settings's sidebar X, Skills's header X) trigger the
 // fade-out + scale-out animation instead of calling the parent's onClose directly,

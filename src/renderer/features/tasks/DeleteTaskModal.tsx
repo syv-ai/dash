@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Trash2, Loader2, Shield } from 'lucide-react';
 import type { Task } from '@shared/types';
-import { Button } from '@renderer/ui';
-import { CheckboxField } from '@renderer/ui';
-import { Notice } from '@renderer/ui';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
-import { useModalClose } from '@renderer/ui';
+import {
+  Button,
+  CheckboxField,
+  Notice,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  useModalClose,
+} from '@renderer/ui';
 
 interface RemoveWorktreeOptions {
   deleteWorktreeDir: boolean;

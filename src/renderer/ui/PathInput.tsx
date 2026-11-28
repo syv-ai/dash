@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { FolderOpen } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { IconButton } from './IconButton';
 import { Input } from './Input';
 

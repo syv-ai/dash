@@ -1,4 +1,4 @@
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { Badge } from './Badge';
 
 /**

@@ -1,6 +1,5 @@
 import type { ContextUsage } from '@shared/types';
-import { Tooltip } from '@renderer/ui';
-import { LevelText } from '@renderer/ui';
+import { Tooltip, LevelText } from '@renderer/ui';
 import { LevelReading, levelCells } from '@renderer/features/usage/views';
 import { useSettings } from '@renderer/state/settings';
 

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MOTION_MS } from '@renderer/lib/motion';
+import { MOTION_MS } from '@renderer/lib';
 
 /** The timer functions a flash runs on; tests pass fakes. */
 export interface FlashTimers {

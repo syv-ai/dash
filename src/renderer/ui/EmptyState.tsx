@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /**
  * What an empty list or pane shows: an icon (or a larger illustration), one

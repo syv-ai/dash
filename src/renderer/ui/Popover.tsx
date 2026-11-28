@@ -1,6 +1,6 @@
 import * as React from 'react';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { menuSurface } from './styles';
 
 export const Popover = PopoverPrimitive.Root;

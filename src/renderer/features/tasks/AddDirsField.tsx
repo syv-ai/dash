@@ -1,10 +1,7 @@
 import React from 'react';
 import { Plus, X } from 'lucide-react';
 import { addDirProblem, normalizeAddDirs, sameAddDirs } from '@shared/addDirs';
-import { Button } from '@renderer/ui';
-import { Field, NoteLine } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { PathInput } from '@renderer/ui';
+import { Button, Field, NoteLine, IconButton, PathInput } from '@renderer/ui';
 
 const HINT =
   "More folders Claude may read and edit in this task's session (claude --add-dir), each a full path. Claude Code must trust each one: if it doesn't yet, the task asks you to accept its trust prompt for that folder.";

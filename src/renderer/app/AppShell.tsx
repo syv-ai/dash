@@ -8,9 +8,19 @@ import {
   panelEaseMs,
   EXPAND_EASE_MS,
   type PanelImperativeHandle,
+  RAIL_PX,
+  HeldFrame,
+  Toaster,
+  ConfirmHost,
+  ErrorBoundary,
 } from '@renderer/ui';
-import { expandShellDrawer } from '@renderer/features/terminal/views';
-import { LeftSidebar, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar/views';
+import {
+  expandShellDrawer,
+  RemoteControlModal,
+  sessionRegistry,
+  useKeptTerminals,
+} from '@renderer/features/terminal/views';
+import { LeftSidebar, LEFT_SIDEBAR_MIN_PX, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
 import { openInIde } from '@renderer/features/projects';
 import { useIsDark } from '@renderer/features/settings';
@@ -26,41 +36,37 @@ import {
 } from './inspectorWidths';
 import { headerModelName } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
-import { RAIL_PX } from '@renderer/ui';
 import { usePlannedMotion } from './usePlannedMotion';
 import type { PanelExtent } from './railCrossing';
-import { HeldFrame } from '@renderer/ui';
-import { whenFramesSettle } from '@renderer/lib/framesSettled';
+import { whenFramesSettle } from '@renderer/lib';
 import { CommitGraphModal } from '@renderer/features/git/views';
-import { TaskModal } from '@renderer/features/tasks/views';
-import { NewProjectDialog } from '@renderer/features/projects/views';
-import { DeleteTaskModal } from '@renderer/features/tasks/views';
-import { DeleteProjectModal } from '@renderer/features/projects/views';
-import { TaskFinder } from '@renderer/features/sidebar/views';
-import { newTaskProjectId } from '@renderer/features/sidebar';
 import {
-  WorktreeMigrationModal,
-  isWorktreeMigrationDismissed,
-} from '@renderer/features/projects/views';
-import {
-  RemoteControlModal,
-  sessionRegistry,
-  useKeptTerminals,
-} from '@renderer/features/terminal/views';
-import { SettingsModal } from '@renderer/features/settings/views';
-import { ProjectSettingsModal } from '@renderer/features/projects/views';
-import {
+  TaskModal,
+  DeleteTaskModal,
   TaskSettingsModal,
   changeSessionSetting,
   useAutoSleep,
 } from '@renderer/features/tasks/views';
+import {
+  NewProjectDialog,
+  DeleteProjectModal,
+  WorktreeMigrationModal,
+  isWorktreeMigrationDismissed,
+  ProjectSettingsModal,
+  AdoSetupModal,
+} from '@renderer/features/projects/views';
+import { newTaskProjectId } from '@renderer/features/sidebar';
+import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
-import { AdoSetupModal } from '@renderer/features/projects/views';
-import { Toaster } from '@renderer/ui';
 import { ToastSources, useThresholdAlerts } from '@renderer/features/notifications/views';
 import { getBillionToastContent } from '@renderer/features/notifications';
 import { useSystemHealth } from '@renderer/features/systemHealth';
-import type { Task, WorktreeMigrationProject, WorktreeMigrationResult } from '@shared/types';
+import type {
+  Task,
+  WorktreeMigrationProject,
+  WorktreeMigrationResult,
+  CreateTaskOptions,
+} from '@shared/types';
 import { defaultEffortFrom } from '@shared/effort';
 import { folderSharers } from '@shared/folderSharing';
 import {
@@ -78,20 +84,15 @@ import {
   withoutUnseen,
 } from './appTaskRules';
 import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
-import type { CreateTaskOptions } from '@shared/types';
 import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
-import { resolveTheme } from '@renderer/features/terminal';
-import { resolveTerminalFontValue } from '@renderer/features/terminal';
+import { resolveTheme, resolveTerminalFontValue } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
-import { useEditors } from '@renderer/features/editor';
-import { mayCloseEditor } from '@renderer/features/editor';
-import { ConfirmHost } from '@renderer/ui';
+import { useEditors, mayCloseEditor } from '@renderer/features/editor';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useAppBootstrap } from './useAppBootstrap';
-import { ErrorBoundary } from '@renderer/ui';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useProjects,

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { clampPercent } from './Meter';
 
 /** A level's figure type: `LevelText`, and the reading inside a

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /** Inline code in running text (a command, a path, an env var): mono in the
  *  `code-ink` rose on a faint tint, a touch smaller than the text around it.

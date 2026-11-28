@@ -6,17 +6,22 @@ import { usePrReviews } from './prReviewStore';
 import { useTaskReview } from './diff/useTaskReview';
 import { usePrThreadContext } from './diff/usePrThreadContext';
 import { MovedBadge } from './diff/PrComment';
-import { Button } from '@renderer/ui';
-import { DetailItem, DetailList } from '@renderer/ui';
-import { Dialog, DialogFooter, DialogHeader } from '@renderer/ui';
-import { Field } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { LineStats } from '@renderer/ui';
+import {
+  Button,
+  DetailItem,
+  DetailList,
+  Dialog,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  IconButton,
+  LineStats,
+  TextLink,
+  useModalClose,
+  Select,
+  Textarea,
+} from '@renderer/ui';
 import { prStateIcon, prStatusText } from './prStatusColors';
-import { TextLink } from '@renderer/ui';
-import { useModalClose } from '@renderer/ui';
-import { Select } from '@renderer/ui';
-import { Textarea } from '@renderer/ui';
 import { ThreadItems } from './ThreadsTab';
 import { ChecksRollupIcon } from './ChecksRollupIcon';
 import {

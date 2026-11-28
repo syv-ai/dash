@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib/motion';
+import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
 
 /*
  * How a tab switch moves: the selected tab's indicator glides from the old

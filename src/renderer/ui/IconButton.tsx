@@ -1,9 +1,8 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn, getBindingKeys, type KeyBinding } from '@renderer/lib';
 import { buttonVariants } from './Button';
 import { pressedTint } from './styles';
 import { Tooltip } from './Tooltip';
-import { getBindingKeys, type KeyBinding } from '@renderer/lib';
 
 interface IconButtonProps extends Omit<React.ComponentProps<'button'>, 'title'> {
   /** Tooltip text, also the accessible name (not a native title, which would double up). */

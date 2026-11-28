@@ -3,7 +3,7 @@ import { Check, Copy } from 'lucide-react';
 import { useFlash } from './hooks/useFlash';
 import { DisclosureChevron } from './DisclosureChevron';
 import { IconButton } from './IconButton';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 
 /**

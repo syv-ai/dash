@@ -1,12 +1,17 @@
 import React, { useEffect, useId, useState } from 'react';
 import type { Task } from '@shared/types';
-import { Dialog, DialogBody, DialogHeader } from '@renderer/ui';
-import { FormSection, SettingRow } from '@renderer/ui';
-import { Input } from '@renderer/ui';
+import {
+  Dialog,
+  DialogBody,
+  DialogHeader,
+  FormSection,
+  SettingRow,
+  Input,
+  SwitchField,
+  Expandable,
+} from '@renderer/ui';
 import { PermissionModePicker } from './PermissionModePicker';
 import { ModelPicker } from './ModelPicker';
-import { SwitchField } from '@renderer/ui';
-import { Expandable } from '@renderer/ui';
 import { ExtraArgsField } from './ExtraArgsField';
 import { AddDirsField } from './AddDirsField';
 import { EnvVarsField } from './EnvVarsField';

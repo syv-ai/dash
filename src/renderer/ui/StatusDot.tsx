@@ -1,5 +1,5 @@
 import { cva } from 'class-variance-authority';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /** `done`: finished, not yet seen; `idle`: a live session at rest (seen);
  *  `asleep`: no live session (sleeping, or never run). */

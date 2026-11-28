@@ -2,10 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { AdoConnectionForm } from './vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
-import { Button } from '@renderer/ui';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
-import { FormSection } from '@renderer/ui';
-import { useModalClose } from '@renderer/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  FormSection,
+  useModalClose,
+} from '@renderer/ui';
 import { ConfigureForm } from './ConfigureForm';
 import {
   configToValues,

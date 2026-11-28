@@ -1,20 +1,28 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
-import { EmptyState } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from '@renderer/ui';
-import { AllFilesSwitch } from '@renderer/features/files/views';
-import { FilesTopRow } from '@renderer/features/files/views';
-import { FileTree } from '@renderer/features/files/views';
-import { RepoTree, TreeHeader, TreeTally } from '@renderer/features/files/views';
+import {
+  EmptyState,
+  IconButton,
+  Popover,
+  PopoverArrow,
+  PopoverContent,
+  PopoverTrigger,
+} from '@renderer/ui';
+import {
+  AllFilesSwitch,
+  FilesTopRow,
+  FileTree,
+  RepoTree,
+  TreeHeader,
+  TreeTally,
+} from '@renderer/features/files/views';
 import {
   buildTree,
   type FileBadges,
   type FolderTally,
   type ItemRow,
 } from '@renderer/features/files';
-import type { OpenOptions } from '@renderer/features/editor';
-import type { EditorView } from '@renderer/features/editor';
+import type { OpenOptions, EditorView } from '@renderer/features/editor';
 import type { FilesScope } from '@renderer/features/inspector/filesScope';
 import { CommitRunView } from './CommitRunView';
 import { DiscardFolderConfirm } from './DiscardFolderConfirm';

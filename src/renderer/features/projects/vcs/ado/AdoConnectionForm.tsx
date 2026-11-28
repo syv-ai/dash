@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useAdoConnection, useAdoConnectionLoader } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
-import { Button } from '@renderer/ui';
-import { SwitchField } from '@renderer/ui';
+import { Button, SwitchField } from '@renderer/ui';
 
 interface AdoConnectionFormProps {
   projectId?: string;

@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
 import { FolderGit2, Loader2, AlertCircle, Check } from 'lucide-react';
 import type { WorktreeMigrationProject, WorktreeMigrationResult } from '@shared/types';
-import { Badge } from '@renderer/ui';
-import { Button } from '@renderer/ui';
-import { cn } from '@renderer/lib/cn';
-import { DetailItem, DetailList } from '@renderer/ui';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui';
-import { useModalClose } from '@renderer/ui';
-import { Notice } from '@renderer/ui';
-import { Checkbox } from '@renderer/ui';
-import { CheckboxField } from '@renderer/ui';
+import {
+  Badge,
+  Button,
+  DetailItem,
+  DetailList,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  useModalClose,
+  Notice,
+  Checkbox,
+  CheckboxField,
+} from '@renderer/ui';
+import { cn } from '@renderer/lib';
 
 /** localStorage flag for "Don't ask again"; the plan is re-offered every launch otherwise. */
 export const WORKTREE_MIGRATION_DISMISSED_KEY = 'dash.worktreeMigration.dismissed';

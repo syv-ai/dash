@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 export type TabProps = Omit<React.ComponentProps<'div'>, 'onSelect'> & {
   active?: boolean | null;

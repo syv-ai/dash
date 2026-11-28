@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
-import { MOTION_MS } from '@renderer/lib/motion';
+import { cn, MOTION_MS } from '@renderer/lib';
 import { usePresence } from './hooks/usePresence';
 
 /**

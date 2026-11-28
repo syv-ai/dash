@@ -4,11 +4,12 @@ import type { Project, SupervisorSession } from '@shared/types';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { age } from '@shared/time';
-import { IconButton } from '@renderer/ui';
-import { ListRow } from '@renderer/ui';
-import { StatusDot, type AgentState } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
 import {
+  IconButton,
+  ListRow,
+  StatusDot,
+  type AgentState,
+  Tooltip,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,

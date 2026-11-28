@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 const skeletonVariants = cva('bg-select motion-safe:animate-skeleton', {
   variants: {

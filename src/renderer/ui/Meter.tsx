@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /** A state, or `warn`: caution, a level past its limit (not agent state). */
 export type MeterTone = 'neutral' | 'warn' | 'needs' | 'fail' | 'work' | 'done';

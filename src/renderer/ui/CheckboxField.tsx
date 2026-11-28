@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { Checkbox } from './Checkbox';
 
 /**

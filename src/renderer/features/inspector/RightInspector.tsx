@@ -12,43 +12,50 @@ import {
 } from 'react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { Info, X } from 'lucide-react';
-import { WorkingFiles, type RepoView } from '@renderer/features/git/views';
-import { CommitBar } from '@renderer/features/git/views';
-import { useCommitRun } from '@renderer/features/git';
+import { WorkingFiles, type RepoView, CommitBar } from '@renderer/features/git/views';
+import { useCommitRun, viewOfSection, useUnpushedCommits, useGit } from '@renderer/features/git';
 import { ShellDrawerWrapper, expandShellDrawer } from '@renderer/features/terminal/views';
 import { PortsDrawerWrapper } from '@renderer/features/ports/views';
 import { UsageSection } from '@renderer/features/usage/views';
 import { TaskRail } from './TaskRail';
-import { RAIL_PX } from '@renderer/ui';
-import type { RailShow } from './rail';
-import { ViewRow } from './ViewRow';
-import { viewRowMinPx } from './viewRowFit';
-import { TaskDetails } from './TaskDetails';
-import { AgentView } from '@renderer/features/agent/views';
-import type { AgentPane } from '@renderer/features/agent';
-import { IconButton } from '@renderer/ui';
-import { cn } from '@renderer/lib/cn';
-import { track } from '@renderer/platform';
-import { useSettledTrack } from '@renderer/platform';
-import { ViewPanel, ViewTabs, type ViewTabsOption } from '@renderer/ui';
-import { MovableSlot, useMovable } from '@renderer/ui';
-import { HeldFrame } from '@renderer/ui';
-import { folderSheet, folderStripSlot } from '@renderer/ui';
 import {
+  RAIL_PX,
+  IconButton,
+  ViewPanel,
+  ViewTabs,
+  type ViewTabsOption,
+  MovableSlot,
+  useMovable,
+  HeldFrame,
+  folderSheet,
+  folderStripSlot,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
   panelEaseMs,
   type PanelImperativeHandle,
 } from '@renderer/ui';
-import { commentScope } from '@renderer/features/comments';
-import { HistoryList } from '@renderer/features/editor/views';
-import { activePath, type OpenOptions } from '@renderer/features/editor';
+import type { RailShow } from './rail';
+import { ViewRow } from './ViewRow';
+import { viewRowMinPx } from './viewRowFit';
+import { TaskDetails } from './TaskDetails';
+import { AgentView } from '@renderer/features/agent/views';
+import type { AgentPane } from '@renderer/features/agent';
+import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
+import { track, useSettledTrack } from '@renderer/platform';
+import { commentScope, useCommentsStore } from '@renderer/features/comments';
 import {
+  HistoryList,
   useTreePanel,
   useEditorWorkspace,
   type EditorTarget,
 } from '@renderer/features/editor/views';
+import {
+  activePath,
+  type OpenOptions,
+  useEditorTabs,
+  useShowOnScreen,
+} from '@renderer/features/editor';
 import {
   firstListedChange,
   firstTreeFile,
@@ -60,33 +67,33 @@ import {
   type SidebarView,
 } from './sidebarState';
 import { defaultFilesScope, loadFilesScope, saveFilesScope, type FilesScope } from './filesScope';
-import { viewOfSection } from '@renderer/features/git';
 import {
   LIST_DEFAULTS,
   loadListWidth,
   saveListWidth,
   type ListMode,
 } from '@renderer/app/inspectorWidths';
-import { PrsView } from '@renderer/features/review/views';
-import { prsTabShown, taskPrList } from '@renderer/features/review';
-import { ReviewBanner } from '@renderer/features/review/views';
-import { ReviewView, useReviewCheckout } from '@renderer/features/review/views';
-import { initialSegment, useReviewMode } from '@renderer/features/review';
-import { useReviewTally } from '@renderer/features/review';
-import { firstOpenThread } from '@renderer/features/review';
-import { useUnpushedCommits } from '@renderer/features/git';
+import {
+  PrsView,
+  ReviewBanner,
+  ReviewView,
+  useReviewCheckout,
+} from '@renderer/features/review/views';
+import {
+  prsTabShown,
+  taskPrList,
+  initialSegment,
+  useReviewMode,
+  useReviewTally,
+  firstOpenThread,
+} from '@renderer/features/review';
 import type { SyncLinks } from '@renderer/features/git/views';
-import { useGit } from '@renderer/features/git';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { DiffFileTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
-import { useEditorTabs } from '@renderer/features/editor';
-import { useShowOnScreen } from '@renderer/features/editor';
-import { useCommentsStore } from '@renderer/features/comments';
 import type { ContextUsage, RateLimits, Task } from '@shared/types';
 import type { LimitPaces } from '@renderer/features/usage';
-import { matchesBinding, type KeyBinding } from '@renderer/lib';
 
 const EditorGroups = lazy(() =>
   import('@renderer/features/editor/EditorGroups').then((m) => ({ default: m.EditorGroups })),

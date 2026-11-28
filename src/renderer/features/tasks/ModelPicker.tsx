@@ -1,8 +1,7 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 import type { TaskModel } from '@shared/types';
-import { Field, SettingRow } from '@renderer/ui';
-import { Select, type SelectOption } from '@renderer/ui';
+import { Field, SettingRow, Select, type SelectOption } from '@renderer/ui';
 import { MODEL_LABELS } from './sessionSettingChange';
 
 const OPTIONS: SelectOption<TaskModel>[] = (

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /** A key or shortcut hint (⌘K): ink-2 on the hover tint. */
 export function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 
 /**
  * A card: a raised sheet (rounded-xl, hairline) that sets one item apart from

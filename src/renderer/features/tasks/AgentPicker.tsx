@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bot } from 'lucide-react';
 import type { AgentDefinition } from '@shared/slashCommands';
-import { SettingRow } from '@renderer/ui';
-import { Select, type SelectOption } from '@renderer/ui';
+import { SettingRow, Select, type SelectOption } from '@renderer/ui';
 
 const NONE = '';
 

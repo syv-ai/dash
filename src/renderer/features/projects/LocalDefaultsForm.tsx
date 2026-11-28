@@ -1,8 +1,7 @@
 import React from 'react';
 import { AddDirsField } from '@renderer/features/tasks/AddDirsField';
 import { ExtraArgsField } from '@renderer/features/tasks/ExtraArgsField';
-import { FormSection } from '@renderer/ui';
-import { Notice } from '@renderer/ui';
+import { FormSection, Notice } from '@renderer/ui';
 import type { LocalValues } from './configureValues';
 
 /**

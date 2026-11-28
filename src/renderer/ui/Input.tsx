@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib/cn';
+import { cn } from '@renderer/lib';
 import { fieldBase } from './styles';
 
 /** Single-line text field: hover-tint fill, no border; focus = line ring on

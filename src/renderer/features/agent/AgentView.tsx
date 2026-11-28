@@ -15,12 +15,11 @@ import type { MemoryEntry, Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { FilesTopRow } from '@renderer/features/files/views';
-import { FileTree } from '@renderer/features/files/views';
+import { FilesTopRow, FileTree } from '@renderer/features/files/views';
 import { buildTree, type TreeSection } from '@renderer/features/files';
 import { copyText, revealLabel } from '@renderer/features/editor/fileActions';
-import { useProjectMemory } from '@renderer/features/memory';
 import {
+  useProjectMemory,
   MEMORY_ISSUE_LABELS,
   MEMORY_TYPE_LABELS,
   listMemories,

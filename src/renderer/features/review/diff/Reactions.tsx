@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { SmilePlus, ThumbsUp } from 'lucide-react';
 import { REACTIONS } from '@shared/prReactions';
 import type { PrReactionContent, PrReviewComment } from '@shared/types';
-import { Button } from '@renderer/ui';
-import { IconButton } from '@renderer/ui';
-import { Popover, PopoverContent, PopoverTrigger } from '@renderer/ui';
-import { ReactionChip } from '@renderer/ui';
-import { Tooltip } from '@renderer/ui';
+import {
+  Button,
+  IconButton,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  ReactionChip,
+  Tooltip,
+} from '@renderer/ui';
 
 /**
  * A posted comment's reactions: one chip per reaction someone gave, pressed
