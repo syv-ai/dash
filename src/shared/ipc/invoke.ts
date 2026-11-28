@@ -24,7 +24,6 @@ import type { TelemetryInvoke } from './invoke/telemetry';
 import type { TokenStatsInvoke } from './invoke/tokenStats';
 import type { WizardInvoke } from './invoke/wizard';
 import type { WorkspaceConfigInvoke } from './invoke/workspaceConfig';
-import type { WorktreeInvoke } from './invoke/worktree';
 
 /**
  * Every channel the renderer invokes and awaits, one interface per handler
@@ -59,8 +58,7 @@ export interface InvokeMap
     TelemetryInvoke,
     TokenStatsInvoke,
     WizardInvoke,
-    WorkspaceConfigInvoke,
-    WorktreeInvoke {}
+    WorkspaceConfigInvoke {}
 
 export type InvokeChannel = keyof InvokeMap;
 

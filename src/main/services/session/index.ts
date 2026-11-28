@@ -16,7 +16,6 @@ export {
   listForTask,
   readPtyText,
   recheckWorkspaceTrust,
-  refreshActivePtyHooks,
   releasePageClients,
   removeTaskSession,
   resizePty,

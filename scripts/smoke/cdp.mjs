@@ -43,7 +43,6 @@ const BOOT = [
   'agent',
   'claudeUpdate',
   'control',
-  'worktreeMigration',
   'notifications',
   'wizardToasts',
   'keymap',

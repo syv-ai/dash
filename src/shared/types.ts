@@ -276,38 +276,6 @@ export interface DeleteTaskOptions {
   deleteRemoteBranch?: boolean;
 }
 
-/** One legacy-layout task the launch dialog offers to move. */
-export interface WorktreeMigrationTask {
-  taskId: string;
-  taskName: string;
-  branch: string;
-  archived: boolean;
-  fromPath: string;
-  toPath: string;
-  /** The legacy directory exists but is no longer a git worktree (no `.git`
-   *  inside — git pruned or removed it and only leftovers remain). Nothing to
-   *  move; the dialog offers to remove the task instead. */
-  stale: boolean;
-}
-
-/** Per-project group of the migration plan (only projects with legacy tasks). */
-export interface WorktreeMigrationProject {
-  projectId: string;
-  projectName: string;
-  projectPath: string;
-  legacyDir: string;
-  targetDir: string;
-  tasks: WorktreeMigrationTask[];
-}
-
-export interface WorktreeMigrationResult {
-  projectId: string;
-  moved: string[];
-  /** Stale tasks deleted (row + leftover directory) at the user's request. */
-  removed: string[];
-  failed: Array<{ taskId: string; taskName: string; error: string }>;
-}
-
 export interface Conversation {
   id: string;
   taskId: string;

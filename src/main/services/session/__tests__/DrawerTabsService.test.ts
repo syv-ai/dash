@@ -113,21 +113,6 @@ describe('DrawerTabsService', () => {
     expect(calls.length).toBe(2);
   });
 
-  it('bulkUpsert() seeds tabs and active for migration', () => {
-    svc.bulkUpsert([
-      {
-        taskId: 't1',
-        tabs: [
-          { id: 'shell:t1', kind: 'shell', label: '1', position: 0 },
-          { id: 'shell:t1:1', kind: 'shell', label: '2', position: 1 },
-        ],
-        activeTabId: 'shell:t1:1',
-      },
-    ]);
-    expect(svc.list('t1').map((t) => t.id)).toEqual(['shell:t1', 'shell:t1:1']);
-    expect(svc.getActive('t1')).toBe('shell:t1:1');
-  });
-
   it('sweepEphemeralTabs() removes all tui rows and clears stale active pointers', () => {
     const shell = svc.add('t1', { kind: 'shell', label: '1' });
     const tui = svc.add('t1', { kind: 'tui', featureId: 'ports', label: 'Ports' });
@@ -154,24 +139,5 @@ describe('DrawerTabsService', () => {
     svc.add('t1', { kind: 'shell', label: '1' });
     expect(svc.sweepEphemeralTabs()).toEqual([]);
     expect(svc.list('t1')).toHaveLength(1);
-  });
-
-  it('bulkUpsert() silently skips entries for tasks that no longer exist', () => {
-    // Old localStorage keys can outlive their tasks; the migration shim
-    // forwards them all, and FK enforcement would otherwise throw.
-    svc.bulkUpsert([
-      {
-        taskId: 'gone',
-        tabs: [{ id: 'shell:gone', kind: 'shell', label: '1', position: 0 }],
-        activeTabId: 'shell:gone',
-      },
-      {
-        taskId: 't1',
-        tabs: [{ id: 'shell:t1', kind: 'shell', label: '1', position: 0 }],
-        activeTabId: 'shell:t1',
-      },
-    ]);
-    expect(svc.list('gone')).toEqual([]);
-    expect(svc.list('t1').map((t) => t.id)).toEqual(['shell:t1']);
   });
 });

@@ -52,15 +52,14 @@ The source of truth for what Dash sends to PostHog. Change this file in the same
 
 ### Projects and tasks
 
-| Event                                                                      | When                                | Properties                   |
-| -------------------------------------------------------------------------- | ----------------------------------- | ---------------------------- |
-| `project_added`                                                            | a project is added                  | `source` (`ui`, `api`)       |
-| `project_archived` / `_restored` / `_deleted`                              | lifecycle                           |                              |
-| `task_created`                                                             | a task is created                   | `kind`, `source`             |
-| `task_archived` / `_restored` / `_deleted`                                 | lifecycle                           |                              |
-| `worktree_created`, `worktree_created_existing_branch`, `worktree_removed` | git worktree lifecycle              |                              |
-| `worktree_migrated`                                                        | the 0.16 worktree move              | `moved`, `removed`, `failed` |
-| `session_adopted`                                                          | a supervisor session becomes a task |                              |
+| Event                                                                      | When                                | Properties             |
+| -------------------------------------------------------------------------- | ----------------------------------- | ---------------------- |
+| `project_added`                                                            | a project is added                  | `source` (`ui`, `api`) |
+| `project_archived` / `_restored` / `_deleted`                              | lifecycle                           |                        |
+| `task_created`                                                             | a task is created                   | `kind`, `source`       |
+| `task_archived` / `_restored` / `_deleted`                                 | lifecycle                           |                        |
+| `worktree_created`, `worktree_created_existing_branch`, `worktree_removed` | git worktree lifecycle              |                        |
+| `session_adopted`                                                          | a supervisor session becomes a task |                        |
 
 ### Sessions and turns
 

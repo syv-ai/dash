@@ -17,9 +17,3 @@ export interface AddTabOpts {
   /** Pre-existing id (e.g. a PTY id for a shell tab) — optional. */
   id?: string;
 }
-
-export interface BulkUpsertEntry {
-  taskId: string;
-  tabs: Array<Pick<Tab, 'id' | 'kind' | 'label' | 'position'>>;
-  activeTabId: string | null;
-}

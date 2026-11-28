@@ -12,19 +12,6 @@ const addTabOptsSchema = z.looseObject({
   id: z.string().optional(),
 });
 
-const bulkUpsertEntrySchema = z.looseObject({
-  taskId: z.string(),
-  tabs: z.array(
-    z.looseObject({
-      id: z.string(),
-      kind: tabKindSchema,
-      label: z.string(),
-      position: z.number(),
-    }),
-  ),
-  activeTabId: z.string().nullable(),
-});
-
 export function registerDrawerTabsIpc(): void {
   const svc = initDrawerTabsService();
 
@@ -55,11 +42,6 @@ export function registerDrawerTabsIpc(): void {
 
   handle('drawerTabs:setActive', [z.string(), z.string()], (_e, taskId, tabId) => {
     svc.setActive(taskId, tabId);
-    return { success: true as const };
-  });
-
-  handle('drawerTabs:bulkUpsert', [z.array(bulkUpsertEntrySchema)], (_e, entries) => {
-    svc.bulkUpsert(entries);
     return { success: true as const };
   });
 

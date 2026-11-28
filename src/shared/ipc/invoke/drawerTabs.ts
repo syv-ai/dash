@@ -1,5 +1,5 @@
 import type { IpcResponse } from '../../types';
-import type { AddTabOpts, BulkUpsertEntry, Tab } from '../../drawerTabs';
+import type { AddTabOpts, Tab } from '../../drawerTabs';
 import type { Direct } from '../contract';
 
 /** Per-task drawer tab state, owned by the main process. */
@@ -21,11 +21,6 @@ export interface DrawerTabsInvoke {
   'drawerTabs:setActive': Direct<
     'drawerTabsSetActive',
     [taskId: string, tabId: string],
-    IpcResponse<void>
-  >;
-  'drawerTabs:bulkUpsert': Direct<
-    'drawerTabsBulkUpsert',
-    [entries: BulkUpsertEntry[]],
     IpcResponse<void>
   >;
   'drawerTabs:subscribe': Direct<'drawerTabsSubscribe', [taskId: string], IpcResponse<void>>;

@@ -127,7 +127,6 @@ function entry<K extends keyof SettingsState>(
 }
 
 export const SETTINGS_REGISTRY: RegistryEntry[] = [
-  // System for a new install; an install from before it keeps dark (settingsMigrations).
   entry('theme', 'theme', strEnum(THEME_CHOICES, 'system')),
   entry('showTaskTokens', 'showTaskTokens', boolDefaultTrue()),
   entry('showTaskCost', 'showTaskCost', boolDefaultTrue()),
@@ -151,12 +150,11 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('terminalTheme', 'terminalTheme', strEnum<string>(TERMINAL_THEME_IDS, 'default')),
   entry('terminalFontFamily', 'terminalFontFamily', str('system')),
   // parseFloat gives NaN for absent, empty or garbage values; clampKeptReady
-  // maps NaN to the default. Replaces webglHeldLimit (see settingsMigrations).
+  // maps NaN to the default.
   entry('terminalsKeptReady', 'terminalsKeptReady', {
     decode: (raw) => clampKeptReady(parseFloat(raw ?? '')),
     encode: (v) => String(v),
   }),
-  // Ultracode was a switch of its own; settingsMigrations folds it in here.
   entry('effortLevel', 'claudeEffortLevel', strEnum(DEFAULT_EFFORTS, 'auto')),
   // The keys New task kept its last pick in; they now hold the default.
   entry('newTaskModel', 'taskModel', strEnum(TASK_MODELS, 'default')),

@@ -98,7 +98,6 @@ describe('settingsModule', () => {
   it('a persist store is empty until init rehydrates it', async () => {
     const localStorage = createMemoryStorage();
     localStorage.setItem('theme', 'light');
-    localStorage.setItem('yoloMode', 'true');
     const getItem = vi.spyOn(localStorage, 'getItem');
     (globalThis as unknown as { window: unknown }).window = { localStorage };
 
@@ -109,9 +108,6 @@ describe('settingsModule', () => {
 
     const stop = runInit(settingsModule.init);
     expect(useSettings.getState().theme).toBe('light');
-    // The migrations ran first, so the hydration saw what they wrote.
-    expect(useSettings.getState().newTaskPermissionMode).toBe('bypassPermissions');
-    expect(localStorage.getItem('yoloMode')).toBeNull();
     stop();
   });
 

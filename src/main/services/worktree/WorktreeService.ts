@@ -443,21 +443,6 @@ export class WorktreeService {
   }
 
   /**
-   * Pre-0.16 location, `<parent-of-repo>/worktrees/`. Only the migration
-   * (WorktreeMigrationService) and the legacy reserve sweep still look here.
-   */
-  getLegacyWorktreesDir(projectPath: string): string {
-    return path.join(path.dirname(path.resolve(projectPath)), 'worktrees');
-  }
-
-  /** True when `worktreePath` sits under the project's pre-0.16 worktrees dir. */
-  isLegacyWorktreePath(projectPath: string, worktreePath: string): boolean {
-    const legacy = this.getLegacyWorktreesDir(projectPath);
-    const rel = path.relative(legacy, path.resolve(worktreePath));
-    return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
-  }
-
-  /**
    * Create the worktrees dir if needed and make sure the main checkout ignores
    * it (via `.git/info/exclude`, never the tracked `.gitignore`). Returns the dir.
    */

@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settingsKeys';
 import { fanOutStorage, setToastPolicy, storage, type StoreModule } from '@renderer/platform';
-import { runSettingsMigrations } from './settingsMigrations';
 import { toastPolicyFrom } from './toastPolicy';
 
 /** One plain value-setter per settings field: setTheme(v), setShowTaskTokens(v), … */
@@ -71,7 +70,6 @@ export const settingsModule: StoreModule = {
   name: 'settings',
   after: ['platform'],
   init({ add }) {
-    runSettingsMigrations(storage.zustand);
     // Synchronous: the storage is, so the first render sees the stored settings.
     void useSettings.persist.rehydrate();
     setToastPolicy(() => toastPolicyFrom(useSettings.getState()));

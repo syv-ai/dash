@@ -198,7 +198,6 @@ describe('boot', () => {
       'agent',
       'claudeUpdate',
       'control',
-      'worktreeMigration',
       'notifications',
       'wizardToasts',
       'keymap',

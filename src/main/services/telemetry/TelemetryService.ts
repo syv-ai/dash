@@ -55,7 +55,6 @@ const ALLOWED_EVENTS = new Set([
   'worktree_created',
   'worktree_created_existing_branch',
   'worktree_removed',
-  'worktree_migrated',
   'terminal_started',
   'session_adopted',
 

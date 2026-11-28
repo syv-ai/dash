@@ -18,7 +18,6 @@ const m = vi.hoisted(() => {
       getStatus: fn(),
     },
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
-    migration: { plan: fn(), migrateProject: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
     github: { isAvailable: fn(), searchIssues: fn() },
     comments: { listByTask: fn(), upsertFromUser: fn(), delete: fn(), prune: fn() },
@@ -46,7 +45,6 @@ const m = vi.hoisted(() => {
       add: fn(),
       close: fn(),
       setActive: fn(),
-      bulkUpsert: fn(),
       onChange: fn(),
     },
     stopTaskSession: fn(),
@@ -61,7 +59,6 @@ vi.mock('@main/utils/broadcast', () => ({ sendTo: m.sendTo }));
 vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 vi.mock('@main/services/appUpdate', () => ({ AutoUpdateService: m.update }));
 vi.mock('@main/services/claude/update', () => ({ claudeUpdateService: m.claudeUpdate }));
-vi.mock('@main/services/worktree', () => ({ worktreeMigrationService: m.migration }));
 vi.mock('@main/services/telemetry', () => ({ TelemetryService: m.telemetry }));
 vi.mock('@main/services/forge', () => ({ GithubService: m.github }));
 vi.mock('@main/services/comments', () => ({
@@ -93,7 +90,6 @@ import { registerSlashCommandIpc } from '../slashCommandIpc';
 import { registerSystemHealthIpc } from '../systemHealthIpc';
 import { registerTelemetryIpc } from '../telemetryIpc';
 import { registerTokenStatsIpc } from '../tokenStatsIpc';
-import { registerWorktreeIpc } from '../worktreeIpc';
 import { registerWizardIpc } from '../wizardIpc';
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
@@ -111,7 +107,6 @@ for (const register of [
   registerSystemHealthIpc,
   registerTelemetryIpc,
   registerTokenStatsIpc,
-  registerWorktreeIpc,
 ]) {
   register();
 }
@@ -208,23 +203,6 @@ const cases: Case[] = [
     service: m.claudeUpdate.cancel,
     calledWith: [],
     answers: ok(),
-  },
-
-  {
-    channel: 'worktree:migrationPlan',
-    args: [],
-    service: m.migration.plan,
-    returns: [row],
-    calledWith: [],
-    answers: ok([row]),
-  },
-  {
-    channel: 'worktree:migrate',
-    args: [{ projectId: 'p1' }],
-    service: m.migration.migrateProject,
-    returns: { moved: [], removed: [], failed: [] },
-    calledWith: ['p1', { removeStale: false }],
-    answers: ok({ moved: [], removed: [], failed: [] }),
   },
 
   {
@@ -392,13 +370,6 @@ const cases: Case[] = [
     calledWith: ['t1', 'tab1'],
     answers: ok(),
   },
-  {
-    channel: 'drawerTabs:bulkUpsert',
-    args: [[]],
-    service: m.tabs.bulkUpsert,
-    calledWith: [[]],
-    answers: ok(),
-  },
 
   {
     channel: 'systemHealth:history',
@@ -556,7 +527,6 @@ describe('delegation', () => {
 describe('validation', () => {
   const malformed: Array<[InvokeChannel, unknown[]]> = [
     ['claudeUpdate:restart', ['later']],
-    ['worktree:migrate', [{ projectId: 1 }]],
     ['github:search-issues', [{ cwd: '/r' }]],
     ['diffComments:list', [{}]],
     ['diffComments:upsert', [{}]],
@@ -580,7 +550,6 @@ describe('validation', () => {
     ['drawerTabs:add', ['t1', { kind: 'nope' }]],
     ['drawerTabs:close', [1]],
     ['drawerTabs:setActive', ['t1', 2]],
-    ['drawerTabs:bulkUpsert', [[{ taskId: 't1' }]]],
     ['drawerTabs:subscribe', [undefined]],
     ['drawerTabs:unsubscribe', [{}]],
     ['wizard:active', [{ featureId: 'ports' }]],

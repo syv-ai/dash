@@ -108,8 +108,6 @@ describe('TelemetryService properties', () => {
     const t = await packaged();
     expect(t.capture('task_created', { kind: 'worktree-new-branch', source: 'ui' })).toBe(true);
     expect(props()).toMatchObject({ kind: 'worktree-new-branch', source: 'ui' });
-    t.capture('worktree_migrated', { moved: 2, removed: 1, failed: 0 });
-    expect(props()).toMatchObject({ moved: 2, removed: 1, failed: 0 });
   });
 
   it('drops the old free-text exception properties from plain capture', async () => {

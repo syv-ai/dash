@@ -91,10 +91,6 @@ const invoke = {
   agentWatchScratchpad: call('agent:watchScratchpad'),
   agentUnwatchScratchpad: call('agent:unwatchScratchpad'),
 
-  // Worktree
-  worktreeMigrationPlan: call('worktree:migrationPlan'),
-  worktreeMigrate: call('worktree:migrate'),
-
   // PTY
   ptyStartDirect: call('pty:startDirect'),
   ptyTrustWorkspace: call('pty:trustWorkspace'),
@@ -111,7 +107,6 @@ const invoke = {
   drawerTabsEnsureShell: call('drawerTabs:ensureShell'),
   drawerTabsClose: call('drawerTabs:close'),
   drawerTabsSetActive: call('drawerTabs:setActive'),
-  drawerTabsBulkUpsert: call('drawerTabs:bulkUpsert'),
   drawerTabsSubscribe: call('drawerTabs:subscribe'),
   drawerTabsUnsubscribe: call('drawerTabs:unsubscribe'),
 

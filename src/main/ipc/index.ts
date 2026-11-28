@@ -4,7 +4,6 @@ import { instrumentIpcHandlers } from './instrumentIpc';
 import { registerAppIpc, type AppControlPort } from './appIpc';
 import { registerDbIpc } from './dbIpc';
 import { registerTaskIpc } from './taskIpc';
-import { registerWorktreeIpc } from './worktreeIpc';
 import { registerPtyIpc } from './ptyIpc';
 import { registerGitIpc } from './gitIpc';
 import { registerGithubIpc } from './githubIpc';
@@ -36,7 +35,6 @@ export function registerAllIpc(ports: { control: AppControlPort }): void {
   registerAppIpc(ports.control);
   registerDbIpc();
   registerTaskIpc();
-  registerWorktreeIpc();
   registerPtyIpc();
   registerGitIpc();
   registerGithubIpc();

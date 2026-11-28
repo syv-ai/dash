@@ -30,7 +30,6 @@ const SERVICE_TIERS = [
   ['memory'],
   ['editor', 'session'],
   ['worktree', 'usage', 'health', 'claude/update'],
-  ['legacy'],
   ['tasks'],
 ];
 

@@ -414,11 +414,6 @@ export class DatabaseService {
   }
 
   /**
-   * Record a worktree move (WorktreeMigrationService). `previousPath` keeps the
-   * first pre-move location: a task moved twice still points at the oldest
-   * transcript dir, and the intermediate one is a subdirectory of neither.
-   */
-  /**
    * Record the task's supervisor session after a dispatch, or clear the job
    * after `claude rm` (pass `jobId: null`; keep `sessionId` so the next
    * dispatch resumes the conversation). `sessionStoppedAt` is reset here and
@@ -488,22 +483,6 @@ export class DatabaseService {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.jobId, jobId)).get();
     return row ? this.mapTask(row) : undefined;
-  }
-
-  static relocateTask(id: string, newPath: string, previousPath: string): Task {
-    const db = getDb();
-    const current = db.select().from(tasks).where(eq(tasks.id, id)).get();
-    if (!current) throw new Error(`Task ${id} not found`);
-    db.update(tasks)
-      .set({
-        path: newPath,
-        previousPath: current.previousPath ?? previousPath,
-        updatedAt: new Date().toISOString(),
-      })
-      .where(eq(tasks.id, id))
-      .run();
-    const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
-    return this.mapTask(row!);
   }
 
   static updateTaskTokenStats(

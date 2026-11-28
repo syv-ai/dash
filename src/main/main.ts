@@ -189,29 +189,6 @@ void app.whenReady().then(async () => {
     });
   }, 60_000);
 
-  // Remove what RTK left; rewrite live sessions' hooks so its hook goes too.
-  try {
-    const { removeLegacyRtk } = await import('@main/services/legacy');
-    if (removeLegacyRtk()) {
-      const { refreshActivePtyHooks } = await import('@main/services/session');
-      refreshActivePtyHooks();
-    }
-  } catch (err) {
-    console.error('[removeLegacyRtk]', err);
-  }
-
-  // Remove the worktree pool's leftovers from before 0.17 (background, non-blocking)
-  setTimeout(() => {
-    void (async () => {
-      try {
-        const { removeLegacyReserves } = await import('@main/services/legacy');
-        await removeLegacyReserves(DatabaseService.getProjects().map((p) => p.path));
-      } catch {
-        // Best effort
-      }
-    })();
-  }, 2000);
-
   // Detect Claude CLI (cache for settings UI)
   void import('@main/services/claude').then(({ detectClaudeCli }) => detectClaudeCli());
 });

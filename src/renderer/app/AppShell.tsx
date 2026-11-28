@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -12,7 +12,6 @@ import {
 } from '@renderer/ui';
 import { Toaster } from '@renderer/ui/browser';
 import { RemoteControlModal } from '@renderer/features/terminal/views';
-import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { LeftSidebar, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
 import { openInIde } from '@renderer/features/ide';
@@ -25,18 +24,13 @@ import { changeSessionSetting } from '@renderer/features/tasks/browser';
 import {
   NewProjectDialog,
   DeleteProjectModal,
-  WorktreeMigrationModal,
   ProjectSettingsModal,
   AdoSetupModal,
 } from '@renderer/features/projects/views';
-import {
-  confirmDeleteProject,
-  finishProjectCreation,
-  useWorktreeMigration,
-} from '@renderer/features/projects';
+import { confirmDeleteProject, finishProjectCreation } from '@renderer/features/projects';
 import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
-import type { Task, WorktreeMigrationResult, CreateTaskOptions } from '@shared/types';
+import type { Task, CreateTaskOptions } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
 import { resolveTheme } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
@@ -187,21 +181,6 @@ export function App() {
   // useShallow; a raw subscription feeds useSyncExternalStore an ever-changing snapshot and
   // loops infinitely. (selectActiveProject/Task return existing objects, so they're stable.)
   const activeProjectTasks = useProjects(useShallow(selectActiveProjectTasks));
-
-  const worktreeMigrationPlan = useWorktreeMigration((s) => s.plan);
-
-  const handleWorktreesMigrated = useCallback(async (results: WorktreeMigrationResult[]) => {
-    // Main killed the moved tasks' PTYs before `git worktree move`; drop the
-    // renderer's cached terminals (they hold the old cwd) so the panes remount
-    // against the new path once the reloaded tasks arrive.
-    for (const r of results) {
-      for (const taskId of [...r.moved, ...r.removed]) {
-        await sessionRegistry.dispose(taskId);
-        await sessionRegistry.disposeTaskShells(taskId);
-      }
-      await useProjects.getState().loadTasks(r.projectId);
-    }
-  }, []);
 
   // ── Data Loading (projectsStore actions) ─────────────────
 
@@ -606,14 +585,6 @@ export function App() {
           task={deleteTaskTarget}
           onClose={() => setDeleteTaskTarget(null)}
           onConfirm={confirmDeleteTask}
-        />
-      )}
-
-      {worktreeMigrationPlan && (
-        <WorktreeMigrationModal
-          plan={worktreeMigrationPlan}
-          onClose={useWorktreeMigration.getState().close}
-          onMigrated={handleWorktreesMigrated}
         />
       )}
 

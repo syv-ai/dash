@@ -33,17 +33,6 @@ describe('WorktreeService worktree location', () => {
     expect(worktreeService.getWorktreesDir('/code/app')).toBe(
       path.join(path.resolve('/code/app'), '.claude', 'worktrees'),
     );
-    expect(worktreeService.getLegacyWorktreesDir('/code/app')).toBe(
-      path.join(path.resolve('/code'), 'worktrees'),
-    );
-  });
-
-  it('recognises pre-0.16 worktree paths', () => {
-    expect(worktreeService.isLegacyWorktreePath('/code/app', '/code/worktrees/x-abc')).toBe(true);
-    expect(
-      worktreeService.isLegacyWorktreePath('/code/app', '/code/app/.claude/worktrees/x-abc'),
-    ).toBe(false);
-    expect(worktreeService.isLegacyWorktreePath('/code/app', '/code/worktrees')).toBe(false);
   });
 
   it('creates the dir and excludes it via .git/info/exclude, idempotently', async () => {

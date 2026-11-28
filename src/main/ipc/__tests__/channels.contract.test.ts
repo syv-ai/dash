@@ -282,7 +282,6 @@ describe('IPC channel set', () => {
           "diffComments:pruneForTask",
           "diffComments:upsert",
           "drawerTabs:add",
-          "drawerTabs:bulkUpsert",
           "drawerTabs:close",
           "drawerTabs:ensureShell",
           "drawerTabs:getActive",
@@ -412,8 +411,6 @@ describe('IPC channel set', () => {
           "workspaceConfig:readLocal",
           "workspaceConfig:write",
           "workspaceConfig:writeLocal",
-          "worktree:migrate",
-          "worktree:migrationPlan",
         ],
         "send": [
           "app:clipboardWriteText",

@@ -263,7 +263,7 @@ export function setCommitAttribution(value: string | undefined): void {
  * re-reads settings per tool call, so this flips hooks live — also for a
  * session nobody is attached to right now. A failed write toasts on its own.
  */
-export function refreshActivePtyHooks(): void {
+function refreshActivePtyHooks(): void {
   const targets = new Map<string, string>();
   for (const [id, rec] of ptys) {
     // Shell PTYs (terminal drawer) share cwd with the task PTY but don't run

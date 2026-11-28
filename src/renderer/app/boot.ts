@@ -11,7 +11,6 @@
 import { editorModule } from '@renderer/features/editor';
 import { gitModule } from '@renderer/features/git';
 import { tasksModule } from '@renderer/features/tasks';
-import { worktreeMigrationModule } from '@renderer/features/projects';
 import { systemHealthModule } from '@renderer/features/systemHealth';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { wizardToastsModule } from '@renderer/features/notifications';
@@ -55,7 +54,6 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   agentModule,
   claudeUpdateModule,
   controlModule,
-  worktreeMigrationModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),
   keymapModule(layout.actions),
