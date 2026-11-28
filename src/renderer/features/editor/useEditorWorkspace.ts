@@ -98,8 +98,10 @@ export interface EditorWorkspace {
    *  Tabs the new view has nothing for close (see `selectView`). */
   selectView(next: EditorView): void;
   /** Show the PR's view at the head its review was last loaded at, loading
-   *  it first if it isn't; resolves false (with a toast) when it couldn't be. */
-  showPr(pr: PrRef): Promise<boolean>;
+   *  it first if it isn't; resolves false (with a toast) when it couldn't be.
+   *  Once `signal` aborts (what asked no longer wants it: review mode moved
+   *  on while the review loaded) it shows nothing and says nothing. */
+  showPr(pr: PrRef, signal?: AbortSignal): Promise<boolean>;
   data: EditorViewData;
   layout: EditorLayout;
   openFile(path: string, opts?: OpenOptions): void;
@@ -308,11 +310,12 @@ export function useEditorWorkspace({
     [reviews, view, projectId, cwd],
   );
   const showPr = useCallback(
-    async ({ provider, number }: PrRef): Promise<boolean> => {
+    async ({ provider, number }: PrRef, signal?: AbortSignal): Promise<boolean> => {
       if (!projectId) return false;
       let review = sources.current.reviews.of(projectId, cwd, { provider, number });
       if (!review) {
         const loaded = await sources.current.reviews.load(projectId, cwd, number);
+        if (signal?.aborted) return false;
         if (!loaded.ok) {
           toast.error(`Could not load PR #${number}: ${loaded.error}`);
           return false;

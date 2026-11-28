@@ -282,6 +282,24 @@ describe('useEditorWorkspace', () => {
       expect(hook.result.view.kind).toBe('working');
     });
 
+    it('shows nothing and says nothing once its signal aborted while the review loaded (R1)', async () => {
+      let land!: (result: unknown) => void;
+      h.loadReview.mockReturnValue(new Promise((resolve) => (land = resolve)));
+      const leaving = new AbortController();
+      const hook = render();
+      const shown = hook.result.showPr({ provider: 'github', number: 7 }, leaving.signal);
+      leaving.abort();
+      land({ ok: true, review: review() });
+      await expect(shown).resolves.toBe(false);
+      expect(hook.result.view.kind).toBe('working');
+
+      h.loadReview.mockReturnValue(new Promise((resolve) => (land = resolve)));
+      const failing = hook.result.showPr({ provider: 'github', number: 7 }, leaving.signal);
+      land({ ok: false, error: 'offline' });
+      await expect(failing).resolves.toBe(false);
+      expect(h.toastError).not.toHaveBeenCalled();
+    });
+
     it('does nothing without a project', async () => {
       const hook = render({ projectId: null });
       await expect(hook.result.showPr({ provider: 'github', number: 7 })).resolves.toBe(false);
