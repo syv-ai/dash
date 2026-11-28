@@ -18,12 +18,13 @@ import {
   Sun,
 } from 'lucide-react';
 import appIcon from '../../../../build/icon.svg';
-import type { AutoUpdateStatus, ClaudeCliInfo, RateLimits } from '@shared/types';
+import type { AutoUpdateStatus, RateLimits } from '@shared/types';
 import {
   NOTIFICATION_SOUNDS,
   SOUND_LABELS,
   playNotificationSound,
   toast,
+  useResource,
 } from '@renderer/platform';
 import type { NotificationSound } from '@renderer/platform';
 import {
@@ -72,6 +73,7 @@ import {
   Textarea,
 } from '@renderer/ui';
 import { ClaudeTab } from './ClaudeTab';
+import { claudeCli, dashVersion, setTelemetryEnabled, telemetryStatus } from './resources';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';
 import { UsageTab } from '@renderer/features/usage/views';
 
@@ -146,15 +148,8 @@ export function SettingsModal({
     if (!initialSection) return;
     document.getElementById(sectionId(initialSection))?.scrollIntoView({ block: 'start' });
   }, [initialSection]);
-  const [claudeInfo, setClaudeInfo] = useState<ClaudeCliInfo | null>(null);
-  const [appVersion, setAppVersion] = useState('');
-
-  useEffect(() => {
-    void window.electronAPI.detectClaude().then((resp) => {
-      if (resp.success) setClaudeInfo(resp.data ?? null);
-    });
-    void window.electronAPI.getAppVersion().then(setAppVersion);
-  }, []);
+  const claudeInfo = useResource(claudeCli, 'cli').data ?? null;
+  const appVersion = useResource(dashVersion, 'app').data ?? '';
 
   const updateAvailable = updateStatus?.state === 'available' || updateStatus?.state === 'ready';
   const groups = NAV_GROUPS.map((g) => ({
@@ -657,17 +652,8 @@ function UpdatesTab({ appVersion }: { appVersion: string }) {
 }
 
 function TelemetryTab() {
-  const [enabled, setEnabled] = useState(true);
-  const [envDisabled, setEnvDisabled] = useState(false);
-
-  useEffect(() => {
-    void window.electronAPI.telemetryGetStatus().then((resp) => {
-      if (resp.success && resp.data) {
-        setEnabled(resp.data.enabled);
-        setEnvDisabled(resp.data.envDisabled);
-      }
-    });
-  }, []);
+  const { enabled = true, envDisabled = false } =
+    useResource(telemetryStatus, 'telemetry').data ?? {};
 
   return (
     <>
@@ -680,10 +666,7 @@ function TelemetryTab() {
           }}
           checked={enabled && !envDisabled}
           disabled={envDisabled}
-          onCheckedChange={(next) => {
-            setEnabled(next);
-            void window.electronAPI.telemetrySetEnabled(next);
-          }}
+          onCheckedChange={setTelemetryEnabled}
         >
           {envDisabled && (
             <Notice icon={<AlertCircle size={14} strokeWidth={1.8} />}>

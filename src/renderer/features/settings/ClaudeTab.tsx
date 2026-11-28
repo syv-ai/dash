@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { AlertCircle, Check, Copy } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/types';
 import { shellQuote } from '@shared/shellQuote';
 import { useControlInfo } from '@renderer/features/control';
+import { useResource } from '@renderer/platform';
+import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
 import { DEFAULT_EFFORTS, EFFORT_LABELS, type DefaultEffort } from '@shared/effort';
 import {
@@ -141,14 +143,10 @@ function NewTaskDefaults() {
 function CommitsSection({ activeProjectPath }: { activeProjectPath?: string }) {
   const attribution = useSettings((s) => s.commitAttribution);
   const setAttribution = useSettings((s) => s.setCommitAttribution);
-  const [claudeDefault, setClaudeDefault] = useState<string | null>(null);
+  // Not the previous project's while this one's loads (race #68): the
+  // hint names it, and Custom starts from it.
+  const claudeDefault = useResource(claudeAttribution, activeProjectPath ?? '').data ?? null;
   const isDefault = attribution === undefined;
-
-  useEffect(() => {
-    void window.electronAPI.getClaudeAttribution(activeProjectPath).then((resp) => {
-      if (resp.success && resp.data != null) setClaudeDefault(resp.data);
-    });
-  }, [activeProjectPath]);
 
   return (
     <FormSection title="Commits">

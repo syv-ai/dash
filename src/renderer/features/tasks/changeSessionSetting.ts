@@ -1,32 +1,23 @@
-import { useEffect, useState } from 'react';
 import type { BypassAvailability, Task } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { planSessionSettingChange, type SessionSettingChange } from './sessionSettingChange';
-import { confirm, toast } from '@renderer/platform';
+import { confirm, toast, useResource } from '@renderer/platform';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
+import { bypassAvailability } from './resources';
 
-/** Whether Claude Code's settings let a session in `cwd` skip permissions; null until known. */
-export async function fetchBypassAvailability(cwd: string): Promise<BypassAvailability | null> {
-  const resp = await window.electronAPI.getBypassAvailability(cwd);
-  return resp.success && resp.data ? resp.data : null;
+/** Whether Claude Code's settings let a session in `cwd` skip permissions, read now; null when unknown. */
+function readBypassAvailability(cwd: string): Promise<BypassAvailability | null> {
+  return bypassAvailability.refresh(cwd).catch(() => null);
 }
 
 /**
  * Bypass availability for a session in `cwd` (a task's checkout, or the
- * project a new task starts in), read when the caller mounts (a menu opens).
+ * project a new task starts in), read when the caller mounts (a menu opens);
+ * null until known, and never another folder's.
  */
 export function useBypassAvailability(cwd: string | undefined): BypassAvailability | null {
-  const [bypass, setBypass] = useState<BypassAvailability | null>(null);
-  useEffect(() => {
-    if (!cwd) return;
-    let live = true;
-    void fetchBypassAvailability(cwd).then((b) => live && setBypass(b));
-    return () => {
-      live = false;
-    };
-  }, [cwd]);
-  return bypass;
+  return useResource(bypassAvailability, cwd ?? null).data ?? null;
 }
 
 /** A live session, or a parked job that would wake with its old flags. */
@@ -72,7 +63,7 @@ export async function changeSessionSetting(
     task,
     change,
     hasSession: taskHasSession(task),
-    bypass: toBypass ? await fetchBypassAvailability(task.path) : null,
+    bypass: toBypass ? await readBypassAvailability(task.path) : null,
   });
   if (plan.kind === 'none') return null;
   if (plan.kind === 'blocked') {
