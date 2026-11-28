@@ -337,10 +337,7 @@ export function registerGitIpc(): void {
       await GitService.updateBranchToRemote(args.cwd, args.branch);
       return { success: true };
     } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-      };
+      return errorResponse(error);
     }
   });
 
