@@ -1,0 +1,267 @@
+/**
+ * A keyed async value with one implementation of latest-wins. A store builds
+ * its fetched data on this; components read it with `useResource`.
+ *
+ * What it guarantees:
+ * 1. Per key, only the most recent `ensure`/`refresh`/`set`/`invalidate` is
+ *    applied: an older response is dropped even if it lands last.
+ * 2. `get(key)` never returns another key's data.
+ * 3. A rejected fetch sets `status: 'error'` and keeps the data it had, stale.
+ * 4. A superseded fetch's promise rejects with an `AbortError` (`isAbortError`)
+ *    and writes nothing. No promise this module returns is ever an unhandled
+ *    rejection: the state carries the failure, so `void r.refresh(key)` is safe.
+ *
+ * A refetch of a key that has data is silent until it lands: the state object
+ * only changes when what it says changes, so a poll that finds nothing new
+ * notifies nobody.
+ */
+import { replaceEqualDeep } from '../lib/replaceEqualDeep';
+import type { Unsubscribe } from './bus';
+import { abortError, createGeneration, type Generation } from './flight';
+
+export interface ResourceState<T> {
+  /** Undefined until the first success for this key. */
+  data: T | undefined;
+  /** The last failure, cleared by the next success. */
+  error: unknown;
+  /** `loading` only while there is no data to show; a refetch keeps `ready` (or `error`). */
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  /** The data is known to be out of date: after `invalidate()`, or a failed refetch. */
+  stale: boolean;
+  /** `data` is another key's, held by `useResource`'s `keepPrevious`. Always false from `get`. */
+  placeholder: boolean;
+}
+
+type Fetch<K, T> = (key: K, signal: AbortSignal) => Promise<T>;
+type Match<K> = K | ((key: K) => boolean);
+
+export interface Resource<K, T> {
+  /** The key's state: the same object until something changes. An unknown key gets the one frozen idle state. */
+  get(key: K): ResourceState<T>;
+  /** Fetch if absent, stale or failed; joins a fetch already in flight. */
+  ensure(key: K): Promise<T>;
+  /**
+   * Always fetches, superseding the one in flight. With `via`, through that
+   * function instead of the resource's own (one task's slice of a batch reply,
+   * a load-more that extends `get(key).data`): it is ordered by when it began,
+   * so a newer fetch or `set` for the key beats it however late it lands.
+   */
+  refresh(key: K, via?: Fetch<K, T>): Promise<T>;
+  /** Mark stale; refetch the keys that have subscribers. A fetch in flight is superseded: it began before the change. */
+  invalidate(match?: Match<K>): void;
+  /** Write through (an event that carries the data); supersedes any fetch in flight. */
+  set(key: K, data: T): void;
+  /** The first subscriber triggers `ensure(key)`. */
+  subscribe(key: K, listener: () => void): Unsubscribe;
+  /** `subscribe` bound to a key, the same function for the same key: for `useSyncExternalStore`. */
+  subscriberFor(key: K): (listener: () => void) => Unsubscribe;
+  /** Forget the data (and supersede any fetch); keys that have subscribers load again from nothing. */
+  clear(match?: Match<K>): void;
+}
+
+export interface ResourceOptions<K, T> {
+  /** For errors and devtools. */
+  name: string;
+  key: (key: K) => string;
+  /** `signal` aborts when the fetch is superseded or its key cleared. */
+  fetch: Fetch<K, T>;
+  /** How long a success stays fresh for `ensure`. Default: forever. */
+  staleMs?: number;
+  /** How many keys without a subscriber are kept; the least recently used go first. Default 32. */
+  keep?: number;
+  /** Default: structural (`replaceEqualDeep`), so equal data keeps its identity. */
+  equal?: (a: T, b: T) => boolean;
+}
+
+/** The state of a key that was never fetched, and of `useResource(r, null)`. */
+export const IDLE: ResourceState<never> = Object.freeze({
+  data: undefined,
+  error: undefined,
+  status: 'idle',
+  stale: false,
+  placeholder: false,
+});
+
+/**
+ * `useResource`'s `keepPrevious`: while `state` has no data yet, show the data
+ * last shown (`previous`), flagged as a placeholder.
+ */
+export function withPrevious<T>(state: ResourceState<T>, previous: T | undefined): ResourceState<T> {
+  if (state.data !== undefined || previous === undefined) return state;
+  return { ...state, data: previous, placeholder: true };
+}
+
+interface Entry<K, T> {
+  key: K;
+  state: ResourceState<T>;
+  listeners: Set<() => void>;
+  generation: Generation;
+  flight: Promise<T> | null;
+  fetchedAt: number;
+  subscribe: (listener: () => void) => Unsubscribe;
+}
+
+export function createResource<K, T>(options: ResourceOptions<K, T>): Resource<K, T> {
+  const { name, staleMs = Infinity, keep = 32 } = options;
+  /** In use order: the least recently used first. */
+  const entries = new Map<string, Entry<K, T>>();
+
+  function entryOf(key: K): Entry<K, T> {
+    const id = options.key(key);
+    const known = entries.get(id);
+    if (known) {
+      // Touch: the most recently used sits last.
+      entries.delete(id);
+      entries.set(id, known);
+      return known;
+    }
+    const entry: Entry<K, T> = {
+      key,
+      state: IDLE,
+      listeners: new Set(),
+      generation: createGeneration(),
+      flight: null,
+      fetchedAt: -Infinity,
+      subscribe: (listener) => subscribe(entry, listener),
+    };
+    entries.set(id, entry);
+    return entry;
+  }
+
+  /** `entryOf` for a caller that does not subscribe: the key takes one of the `keep` places. */
+  function unheld(key: K): Entry<K, T> {
+    const entry = entryOf(key);
+    evict(entry);
+    return entry;
+  }
+
+  /** Drop the least recently used keys nobody subscribes to, beyond `keep`. `spare` is the one in hand. */
+  function evict(spare?: Entry<K, T>): void {
+    let idle = 0;
+    for (const entry of entries.values()) if (entry.listeners.size === 0) idle++;
+    for (const [id, entry] of entries) {
+      if (idle <= keep) return;
+      if (entry.listeners.size > 0 || entry === spare) continue;
+      entry.generation.end();
+      entries.delete(id);
+      idle--;
+    }
+  }
+
+  function write(entry: Entry<K, T>, next: Partial<ResourceState<T>>): void {
+    const state = { ...entry.state, ...next };
+    const keys = Object.keys(state) as Array<keyof ResourceState<T>>;
+    if (keys.every((k) => Object.is(state[k], entry.state[k]))) return;
+    entry.state = state;
+    for (const listener of [...entry.listeners]) listener();
+  }
+
+  function land(entry: Entry<K, T>, incoming: T): T {
+    const had = entry.state.data;
+    const data =
+      had === undefined
+        ? incoming
+        : options.equal
+          ? options.equal(had, incoming)
+            ? had
+            : incoming
+          : replaceEqualDeep(had, incoming);
+    entry.flight = null;
+    entry.fetchedAt = Date.now();
+    write(entry, { data, error: undefined, status: 'ready', stale: false });
+    return data;
+  }
+
+  function start(entry: Entry<K, T>, fetch: Fetch<K, T>): Promise<T> {
+    const token = entry.generation.begin();
+    const superseded = () => abortError(`${name}: superseded`);
+    const flight: Promise<T> = (async () => fetch(entry.key, token.signal))().then(
+      (data) => {
+        if (!token.current) throw superseded();
+        return land(entry, data);
+      },
+      (error: unknown) => {
+        if (!token.current) throw superseded();
+        entry.flight = null;
+        write(entry, { error, status: 'error', stale: entry.state.data !== undefined });
+        throw error;
+      },
+    );
+    // The state carries the failure; a caller who awaits still gets the throw.
+    flight.catch(() => {});
+    entry.flight = flight;
+    if (entry.state.data === undefined) write(entry, { status: 'loading' });
+    return flight;
+  }
+
+  function ensure(entry: Entry<K, T>): Promise<T> {
+    if (entry.flight) return entry.flight;
+    const { status, stale, data } = entry.state;
+    const fresh = status === 'ready' && !stale && Date.now() - entry.fetchedAt < staleMs;
+    return fresh ? Promise.resolve(data as T) : start(entry, options.fetch);
+  }
+
+  function subscribe(entry: Entry<K, T>, listener: () => void): Unsubscribe {
+    // Each call is its own subscription, even with a listener seen before.
+    const mine = () => listener();
+    // An entry evicted since `subscriberFor` handed this out comes back.
+    const held = entries.get(options.key(entry.key)) === entry ? entry : entryOf(entry.key);
+    const first = held.listeners.size === 0;
+    held.listeners.add(mine);
+    if (first) void ensure(held);
+    return () => {
+      if (held.listeners.delete(mine) && held.listeners.size === 0) evict();
+    };
+  }
+
+  function matching(match: Match<K> | undefined): Array<Entry<K, T>> {
+    if (match === undefined) return [...entries.values()];
+    if (typeof match === 'function') {
+      const test = match as (key: K) => boolean;
+      return [...entries.values()].filter((entry) => test(entry.key));
+    }
+    const entry = entries.get(options.key(match));
+    return entry ? [entry] : [];
+  }
+
+  return {
+    get: (key) => entries.get(options.key(key))?.state ?? IDLE,
+    ensure: (key) => ensure(unheld(key)),
+    refresh: (key, via) => start(unheld(key), via ?? options.fetch),
+
+    invalidate(match) {
+      for (const entry of matching(match)) {
+        entry.generation.end();
+        entry.flight = null;
+        entry.fetchedAt = -Infinity;
+        if (entry.state.data !== undefined) write(entry, { stale: true });
+        if (entry.listeners.size > 0) void start(entry, options.fetch);
+        else if (entry.state.status === 'loading') write(entry, { status: 'idle' });
+      }
+    },
+
+    set(key, data) {
+      const entry = unheld(key);
+      entry.generation.end();
+      land(entry, data);
+    },
+
+    subscribe: (key, listener) => subscribe(entryOf(key), listener),
+    subscriberFor: (key) => unheld(key).subscribe,
+
+    clear(match) {
+      for (const entry of matching(match)) {
+        entry.generation.end();
+        entry.flight = null;
+        entry.fetchedAt = -Infinity;
+        if (entry.listeners.size === 0) {
+          entries.delete(options.key(entry.key));
+          continue;
+        }
+        // Silently back to nothing: `start` then says `loading`, in one notification.
+        entry.state = IDLE;
+        void start(entry, options.fetch);
+      }
+    },
+  };
+}
