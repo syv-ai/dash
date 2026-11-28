@@ -222,8 +222,16 @@ export function reloadPrReview(target: PrTarget, opts: { force?: boolean } = {})
 export const ensurePrReview = (target: PrTarget): Promise<PrLoadResult> =>
   outcome(target, prReviews.ensure(target));
 
-/** Change a loaded review in place (a write shown before the PR confirms it). Nothing loaded: nothing happens. */
+/**
+ * Change a loaded review in place (a write shown before the PR confirms it).
+ * Nothing loaded: nothing happens. The edit supersedes a fetch under way, so
+ * that one is made again: a reload waiting on it (a forced one, D96) then
+ * answers with what the PR holds now, not the review from before it.
+ */
 export function editPrReview(target: PrTarget, edit: (review: PrReview) => PrReview): void {
   const review = prReviews.get(target).data;
-  if (review) prReviews.set(target, edit(review));
+  if (!review) return;
+  const superseding = prReviews.fetching(target);
+  prReviews.set(target, edit(review));
+  if (superseding) void prReviews.refresh(target);
 }

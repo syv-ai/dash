@@ -188,6 +188,24 @@ describe('prReviews', () => {
     await polled;
     expect(prReviews.get(target).data?.title).toBe('edited');
   });
+
+  it('an edit during a forced reload fetches again, so the reload still answers with the new head', async () => {
+    const forced = deferred<unknown>();
+    api.prReviewLoad = vi
+      .fn()
+      .mockResolvedValueOnce(ok(review(4)))
+      .mockImplementationOnce(() => forced.promise)
+      .mockResolvedValue(ok(review(4, { head: 'h2' })));
+    const { reloadPrReview, editPrReview, prReviews } = await fresh();
+    const target = { projectId: 'p1', cwd: '/wt/t1', number: 4 };
+    await reloadPrReview(target);
+    const reload = reloadPrReview(target, { force: true });
+    editPrReview(target, (r) => ({ ...r, title: 'edited' }));
+    forced.resolve(ok(review(4, { head: 'h2' })));
+    const result = await reload;
+    expect(result.ok && result.review.head).toBe('h2');
+    expect(prReviews.get(target).data?.head).toBe('h2');
+  });
 });
 
 describe('taskRelevant and the review mode', () => {

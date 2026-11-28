@@ -143,8 +143,11 @@ describe('createResource', () => {
 
   it('set supersedes a fetch in flight', async () => {
     const { resource, calls } = held();
+    expect(resource.fetching('k')).toBe(false);
     const fetching = resource.ensure('k');
+    expect(resource.fetching('k')).toBe(true);
     resource.set('k', 'pushed');
+    expect(resource.fetching('k')).toBe(false);
     calls[0]!.resolve('fetched');
     await expect(fetching).rejects.toSatisfy(isAbortError);
     expect(resource.get('k')).toMatchObject({ data: 'pushed', status: 'ready', stale: false });

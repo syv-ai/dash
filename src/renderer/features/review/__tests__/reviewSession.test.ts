@@ -198,6 +198,60 @@ describe('reviewSession writes', () => {
     expect(usePrReviews.getState().posting).toEqual({});
   });
 
+  /** A bridge call held until the test answers it. */
+  function deferred<T = unknown>() {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+
+  it('a poll that began before the PR confirmed a resolve does not flip it back', async () => {
+    const poll = deferred();
+    api.prReviewLoad = vi
+      .fn()
+      .mockResolvedValueOnce({ success: true, data: withThread() })
+      .mockImplementationOnce(() => poll.promise);
+    const write = deferred();
+    api.prReviewSetResolved = vi.fn(() => write.promise);
+    const { usePrReviews, load, held } = await freshStore();
+    await load(4);
+    const pending = usePrReviews.getState().setResolved('p1', '/wt', review(4), 'T1', true);
+    // The poll starts after the edit, and the forge answers it before the write lands.
+    const polled = load(4);
+    poll.resolve({ success: true, data: withThread() });
+    await polled;
+    write.resolve({ success: true });
+    expect(await pending).toEqual({ ok: true });
+    expect(held(4)!.threads[0]!.resolved).toBe(true);
+  });
+
+  it('a poll that began before the PR confirmed a general reply does not lose it', async () => {
+    const poll = deferred();
+    api.prReviewLoad = vi
+      .fn()
+      .mockResolvedValueOnce({ success: true, data: withConversation() })
+      .mockImplementationOnce(() => poll.promise)
+      .mockResolvedValue({
+        success: true,
+        data: { ...withConversation(), conversation: [said, posted] },
+      });
+    const write = deferred();
+    api.prReviewReplyGeneral = vi.fn(() => write.promise);
+    const { usePrReviews, load, held } = await freshStore();
+    await load(4);
+    const pending = usePrReviews.getState().replyGeneral('p1', '/wt', review(4), said, 'Yes');
+    const polled = load(4);
+    poll.resolve({ success: true, data: withConversation() });
+    await polled;
+    expect(held(4)!.conversation).toEqual([said]);
+    write.resolve({ success: true, data: posted });
+    expect(await pending).toEqual({ ok: true });
+    expect(held(4)!.conversation).toEqual([said, posted]);
+    // A poll that already has it: once, not twice.
+    await load(4);
+    expect(held(4)!.conversation).toEqual([said, posted]);
+  });
+
   it('refetches the review after a submit that posted', async () => {
     api.prReviewSubmit = vi.fn(() =>
       Promise.resolve({ success: true, data: { postedDraftIds: ['d1'] } }),

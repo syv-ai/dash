@@ -64,6 +64,8 @@ export interface Resource<K, T extends Loaded> {
   invalidate(match?: Match<K>): void;
   /** Write through (an event that carries the data); supersedes any fetch in flight. */
   set(key: K, data: T): void;
+  /** Whether a fetch for the key is in flight (one a `set` would supersede). */
+  fetching(key: K): boolean;
   /** The first subscriber triggers `ensure(key)`. */
   subscribe(key: K, listener: () => void): Unsubscribe;
   /** `subscribe` bound to a key, the same function for the same key: for `useSyncExternalStore`. Safe in render: it evicts nothing. */
@@ -283,6 +285,8 @@ export function createResource<K, T extends Loaded>(
       entry.generation.end();
       land(entry, data);
     },
+
+    fetching: (key) => entries.get(options.key(key))?.flight != null,
 
     subscribe: (key, listener) => subscribe(entryOf(key), listener),
     // Render calls this: no eviction here, or a list longer than `keep` would

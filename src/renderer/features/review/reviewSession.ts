@@ -145,6 +145,22 @@ interface ReviewSessionState {
 
 const ipcError = (message: string): PrWriteError => ({ kind: 'other', message });
 
+/**
+ * `list` with `comment` in the place of the one it stands for (`was`, or one
+ * with its own id), or at the end: a write applied again over a poll that
+ * already has it, or lost it, shows it once.
+ */
+function putComment(
+  list: PrReviewComment[],
+  comment: PrReviewComment,
+  was: string = comment.id,
+): PrReviewComment[] {
+  const mine = (c: PrReviewComment) => c.id === was || c.id === comment.id;
+  const at = list.findIndex(mine);
+  if (at < 0) return [...list, comment];
+  return list.flatMap((c, i) => (i === at ? [comment] : mine(c) ? [] : [c]));
+}
+
 export const useReviewSession = create<ReviewSessionState>((set, get) => {
   const flip = (target: PrTarget, threadId: string, resolved: boolean) =>
     editPrReview(target, (review) => ({
@@ -156,7 +172,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
     editPrReview(target, (review) => ({
       ...review,
       threads: review.threads.map((t) =>
-        t.id === threadId ? { ...t, comments: [...t.comments, comment] } : t,
+        t.id === threadId ? { ...t, comments: putComment(t.comments, comment) } : t,
       ),
     }));
   /** Swap comment `commentId` (in a thread or the conversation) for `fn` of it. */
@@ -375,9 +391,10 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       } catch (err) {
         error = ipcError(String(err));
       }
-      if (!error) return { ok: true };
-      flip(key, threadId, !resolved);
-      return { ok: false, error };
+      // Shown again once confirmed (a poll that began before the PR had it
+      // brought the old state back), or undone if refused.
+      flip(key, threadId, error ? !resolved : resolved);
+      return error ? { ok: false, error } : { ok: true };
     },
 
     react: async (projectId, cwd, review, commentId, content, on) => {
@@ -402,9 +419,9 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       } catch (err) {
         error = ipcError(String(err));
       }
-      if (!error) return { ok: true };
-      flipTo(!on);
-      return { ok: false, error };
+      // As a resolve: shown again once confirmed, or undone.
+      flipTo(error ? !on : on);
+      return error ? { ok: false, error } : { ok: true };
     },
 
     postReply: async ({ projectId, cwd, taskId, review }, draft, resolve) => {
@@ -460,7 +477,8 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         });
         if (resp.success && resp.data) {
           const posted = resp.data;
-          mapConversation(key, (list) => list.map((c) => (c.id === pending.id ? posted : c)));
+          // In the pending one's place, or at the end if a poll since dropped it.
+          mapConversation(key, (list) => putComment(list, posted, pending.id));
         } else error = ipcError(resp.error ?? 'unknown error');
       } catch (err) {
         error = ipcError(String(err));
