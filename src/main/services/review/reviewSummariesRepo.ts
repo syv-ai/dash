@@ -5,7 +5,7 @@ import type { PrProvider, PrReviewSummary } from '@shared/types';
 
 /** A task's draft summary for a PR: the review's PR-level comment, which
  *  Submit posts and clears. */
-export interface PrReviewSummariesRepo {
+export interface ReviewSummariesRepo {
   getSummary(taskId: string, provider: PrProvider, number: number): PrReviewSummary | null;
   /** An empty body clears it. With `ifUnchangedSince` (an updatedAt, or '' for
    *  "there is none"), throws a SummaryConflictError unless it's still that one. */
@@ -27,7 +27,7 @@ export class SummaryConflictError extends Error {
 }
 
 /** The one owner of `pr_review_summaries` SQL. */
-export function createPrReviewSummariesRepo(db: Database): PrReviewSummariesRepo {
+export function createReviewSummariesRepo(db: Database): ReviewSummariesRepo {
   const s: Record<string, Statement> = {
     get: db.prepare(
       `SELECT body, author, updated_at FROM pr_review_summaries WHERE task_id = ? AND provider = ? AND number = ?`,
@@ -73,13 +73,13 @@ export function createPrReviewSummariesRepo(db: Database): PrReviewSummariesRepo
   };
 }
 
-let repo: PrReviewSummariesRepo | null = null;
+let repo: ReviewSummariesRepo | null = null;
 
 /** The app's repo over its database. */
-export function prReviewSummariesRepo(): PrReviewSummariesRepo {
+export function reviewSummariesRepo(): ReviewSummariesRepo {
   if (repo) return repo;
   const db = getRawDb();
   if (!db) throw new Error('db unavailable');
-  repo = createPrReviewSummariesRepo(db);
+  repo = createReviewSummariesRepo(db);
   return repo;
 }

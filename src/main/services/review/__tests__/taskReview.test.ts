@@ -7,7 +7,7 @@ vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
 import { createDiffCommentsRepo, type DiffCommentsRepo } from '@main/services/comments';
-import { createPrReviewSummariesRepo } from '../reviewSummariesRepo';
+import { createReviewSummariesRepo } from '../reviewSummariesRepo';
 import {
   createTaskReviews,
   type ReplyTarget,
@@ -65,7 +65,7 @@ beforeEach(() => {
   changed = [];
   reviews = createTaskReviews({
     comments,
-    summaries: createPrReviewSummariesRepo(db),
+    summaries: createReviewSummariesRepo(db),
     changed: (taskId) => void changed.push(taskId),
   });
   comments.upsertFromUser(draft({ id: 'c1' }));

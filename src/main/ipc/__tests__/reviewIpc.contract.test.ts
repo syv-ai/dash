@@ -21,13 +21,13 @@ vi.mock('@main/services/review', () => ({
   SummaryConflictError: class extends Error {},
   prsForCheckout: vi.fn(),
   writeCiReport: vi.fn(),
-  prViewedFilesRepo: vi.fn(),
+  viewedFilesRepo: vi.fn(),
 }));
 
 import { ipcMain } from 'electron';
-import { registerPrReviewIpc } from '../reviewIpc';
+import { registerReviewIpc } from '../reviewIpc';
 
-registerPrReviewIpc();
+registerReviewIpc();
 const handlers = new Map(
   vi.mocked(ipcMain.handle).mock.calls.map(([ch, fn]) => [ch, fn as (...a: unknown[]) => unknown]),
 );

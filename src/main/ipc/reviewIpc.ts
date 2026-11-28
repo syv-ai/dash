@@ -14,7 +14,7 @@ import {
   SummaryConflictError,
   prsForCheckout,
   writeCiReport,
-  prViewedFilesRepo,
+  viewedFilesRepo,
 } from '@main/services/review';
 import { checkoutVsHead, GitService } from '@main/services/git';
 import { PR_REACTIONS } from '@shared/prReactions';
@@ -39,7 +39,7 @@ const verdict = z.enum([
  * the project and checkout; main picks the provider from the project's remote,
  * so the renderer never does.
  */
-export function registerPrReviewIpc(): void {
+export function registerReviewIpc(): void {
   /** The open PRs from and into the task's branch, and the PR it is in review
    *  mode for, ended when it no longer holds (see `settleReviewMode`). */
   handle('prReview:relevant', [z.looseObject({ taskId: z.string() })], async (_e, args) => {
@@ -193,7 +193,7 @@ export function registerPrReviewIpc(): void {
 
   /** The PR's files the task marked viewed: path → the blob they were viewed at. */
   handle('prReview:viewed', [z.looseObject(reviewOf)], (_e, args) => {
-    return { success: true, data: prViewedFilesRepo().list(args.taskId, args) };
+    return { success: true, data: viewedFilesRepo().list(args.taskId, args) };
   });
 
   /** Mark a PR file viewed at its head blob; a null blob unmarks it. */
@@ -201,7 +201,7 @@ export function registerPrReviewIpc(): void {
     'prReview:setViewed',
     [z.looseObject({ ...reviewOf, path: z.string(), blob: z.string().nullable() })],
     (_e, args) => {
-      prViewedFilesRepo().set(args.taskId, args, args.path, args.blob);
+      viewedFilesRepo().set(args.taskId, args, args.path, args.blob);
       return { success: true };
     },
   );

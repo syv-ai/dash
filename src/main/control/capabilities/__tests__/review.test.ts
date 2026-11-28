@@ -16,7 +16,7 @@ import {
 } from '@main/services/comments/diffCommentsRepo';
 import {
   SummaryConflictError,
-  createPrReviewSummariesRepo,
+  createReviewSummariesRepo,
 } from '@main/services/review/reviewSummariesRepo';
 import { createTaskReviews } from '@main/services/review/taskReview';
 
@@ -195,7 +195,7 @@ beforeEach(() => {
     },
     reviews: createTaskReviews({
       comments,
-      summaries: createPrReviewSummariesRepo(db),
+      summaries: createReviewSummariesRepo(db),
       changed: (taskId) => void changed.push(taskId),
     }),
     isSummaryConflict: (err): err is SummaryConflictError => err instanceof SummaryConflictError,

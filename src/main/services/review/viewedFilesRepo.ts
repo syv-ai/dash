@@ -5,7 +5,7 @@ import type { PrRef } from '@shared/types';
 /** The PR files a task's reviewer marked viewed, each with the head blob it
  *  was viewed at. Whether a mark still holds (the blob at the current head
  *  matches) is the reader's call. */
-export interface PrViewedFilesRepo {
+export interface ViewedFilesRepo {
   /** path → blob. */
   list(taskId: string, pr: PrRef): Record<string, string>;
   /** Mark `path` viewed at `blob`; null unmarks it. */
@@ -13,7 +13,7 @@ export interface PrViewedFilesRepo {
 }
 
 /** The one owner of `pr_viewed_files` SQL. */
-export function createPrViewedFilesRepo(db: Database): PrViewedFilesRepo {
+export function createViewedFilesRepo(db: Database): ViewedFilesRepo {
   const s: Record<string, Statement> = {
     list: db.prepare(
       `SELECT path, blob FROM pr_viewed_files WHERE task_id = ? AND provider = ? AND number = ?`,
@@ -40,13 +40,13 @@ export function createPrViewedFilesRepo(db: Database): PrViewedFilesRepo {
   };
 }
 
-let repo: PrViewedFilesRepo | null = null;
+let repo: ViewedFilesRepo | null = null;
 
 /** The app's repo over its database. */
-export function prViewedFilesRepo(): PrViewedFilesRepo {
+export function viewedFilesRepo(): ViewedFilesRepo {
   if (repo) return repo;
   const db = getRawDb();
   if (!db) throw new Error('db unavailable');
-  repo = createPrViewedFilesRepo(db);
+  repo = createViewedFilesRepo(db);
   return repo;
 }

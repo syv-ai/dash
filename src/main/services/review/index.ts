@@ -4,7 +4,7 @@ export { writeCiReport } from './ciReportFile';
 export { commitLinks } from './commitLinks';
 export { loadPrDetails, loadPrReview } from './loadReview';
 export { SummaryConflictError } from './reviewSummariesRepo';
-export { prViewedFilesRepo } from './viewedFilesRepo';
+export { viewedFilesRepo } from './viewedFilesRepo';
 export { UnsupportedForgeError, prContextFor, prContextForProject, prProviderFor } from './resolve';
 export { taskReviews } from './taskReview';
 export type { TaskReviews } from './taskReview';

@@ -15,7 +15,7 @@ import { registerTelemetryIpc } from './telemetryIpc';
 import { registerSessionIpc } from './sessionIpc';
 import { registerEditorIpc } from './editorIpc';
 import { registerDiffCommentsIpc } from './diffCommentsIpc';
-import { registerPrReviewIpc } from './reviewIpc';
+import { registerReviewIpc } from './reviewIpc';
 import { registerTokenStatsIpc } from './tokenStatsIpc';
 import { registerPortsIpc } from './portsIpc';
 import { registerDrawerTabsIpc } from './drawerTabsIpc';
@@ -47,7 +47,7 @@ export function registerAllIpc(ports: { control: AppControlPort }): void {
   registerSessionIpc();
   registerEditorIpc();
   registerDiffCommentsIpc();
-  registerPrReviewIpc();
+  registerReviewIpc();
   registerTokenStatsIpc();
   registerPortsIpc();
   registerDrawerTabsIpc();

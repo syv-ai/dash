@@ -15,7 +15,7 @@ import {
   type DiffCommentsRepo,
   emitDiffCommentsChanged,
 } from '@main/services/comments';
-import { prReviewSummariesRepo, type PrReviewSummariesRepo } from './reviewSummariesRepo';
+import { reviewSummariesRepo, type ReviewSummariesRepo } from './reviewSummariesRepo';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Where a write goes: the PR's adapter and the context to call it with. */
@@ -44,7 +44,7 @@ export interface TaskReviews {
   deleteAgentDrafts(taskId: string, ids: readonly string[]): void;
   getSummary(taskId: string, pr: PrRef): PrReviewSummary | null;
   /** Replace the draft summary; an empty body clears it. With `ifUnchangedSince`,
-   *  only if it's still that version (see PrReviewSummariesRepo.setSummary). */
+   *  only if it's still that version (see ReviewSummariesRepo.setSummary). */
   setSummary(taskId: string, pr: PrRef, summary: PrReviewSummary, ifUnchangedSince?: string): void;
   /**
    * Post the task's comments on the PR (not its notes) with a verdict and
@@ -74,7 +74,7 @@ export interface TaskReviews {
 
 export interface TaskReviewDeps {
   comments: DiffCommentsRepo;
-  summaries: PrReviewSummariesRepo;
+  summaries: ReviewSummariesRepo;
   /** Tell an open diff editor the task's review drafts changed. */
   changed(taskId: string): void;
 }
@@ -178,7 +178,7 @@ let instance: TaskReviews | null = null;
 export function taskReviews(): TaskReviews {
   instance ??= createTaskReviews({
     comments: diffCommentsRepo(),
-    summaries: prReviewSummariesRepo(),
+    summaries: reviewSummariesRepo(),
     changed: emitDiffCommentsChanged,
   });
   return instance;

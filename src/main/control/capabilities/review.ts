@@ -20,7 +20,7 @@ export interface ReviewCapabilityDeps {
   providerFor(projectId: string): PrProvider | null;
   getTask(id: string): Task | undefined;
   reviews: TaskReviews;
-  /** A conditional summary write found the summary changed (prReviewSummariesRepo). */
+  /** A conditional summary write found the summary changed (reviewSummariesRepo). */
   isSummaryConflict(err: unknown): err is SummaryConflictError;
   /** The PR the task is in review mode for, else its branch's own open PR, else null. */
   defaultPr(taskId: string): Promise<PrRef | null>;

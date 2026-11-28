@@ -5,11 +5,11 @@ let db: Database.Database;
 vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
-import { createPrViewedFilesRepo } from '../viewedFilesRepo';
+import { createViewedFilesRepo } from '../viewedFilesRepo';
 
 const pr = { provider: 'github', number: 4 } as const;
 
-describe('prViewedFilesRepo', () => {
+describe('viewedFilesRepo', () => {
   beforeEach(() => {
     db = new Database(':memory:');
     runMigrations({ hasGit: () => false });
@@ -20,7 +20,7 @@ describe('prViewedFilesRepo', () => {
   });
 
   it('keeps the blob each file was viewed at, per task and PR, until unmarked', () => {
-    const repo = createPrViewedFilesRepo(db);
+    const repo = createViewedFilesRepo(db);
     expect(repo.list('t1', pr)).toEqual({});
     repo.set('t1', pr, 'src/a.ts', 'blob1');
     repo.set('t1', pr, 'src/b.ts', 'blob2');
@@ -33,7 +33,7 @@ describe('prViewedFilesRepo', () => {
   });
 
   it('goes with its task', () => {
-    const repo = createPrViewedFilesRepo(db);
+    const repo = createViewedFilesRepo(db);
     repo.set('t1', pr, 'src/a.ts', 'blob1');
     db.prepare(`DELETE FROM tasks WHERE id = 't1'`).run();
     expect(repo.list('t1', pr)).toEqual({});

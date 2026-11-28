@@ -5,9 +5,9 @@ let db: Database.Database;
 vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
-import { createPrReviewSummariesRepo, SummaryConflictError } from '../reviewSummariesRepo';
+import { createReviewSummariesRepo, SummaryConflictError } from '../reviewSummariesRepo';
 
-describe('prReviewSummariesRepo', () => {
+describe('reviewSummariesRepo', () => {
   beforeEach(() => {
     db = new Database(':memory:');
     runMigrations({ hasGit: () => false });
@@ -18,7 +18,7 @@ describe('prReviewSummariesRepo', () => {
   });
 
   it('writes the summary only if it is still the version named', () => {
-    const repo = createPrReviewSummariesRepo(db);
+    const repo = createReviewSummariesRepo(db);
     repo.setSummary('t1', 'ado', 7, { body: 'first', author: 'agent' }, '');
     const first = repo.getSummary('t1', 'ado', 7)!.updatedAt!;
     expect(() => repo.setSummary('t1', 'ado', 7, { body: 'x', author: 'user' }, '')).toThrow(
@@ -33,7 +33,7 @@ describe('prReviewSummariesRepo', () => {
   });
 
   it('keeps a draft summary per task and PR, and clears it when emptied', () => {
-    const repo = createPrReviewSummariesRepo(db);
+    const repo = createReviewSummariesRepo(db);
     expect(repo.getSummary('t1', 'ado', 7)).toBeNull();
     repo.setSummary('t1', 'ado', 7, { body: 'Looks good', author: 'agent' });
     expect(repo.getSummary('t1', 'ado', 7)).toMatchObject({ body: 'Looks good', author: 'agent' });
