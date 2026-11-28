@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import './index.css';
+import { bus, installElectronApiStub } from './platform';
 import { installErrorReporting, reportError } from './lib/telemetry';
 import { installPrOutcomeTelemetry } from './lib/prOutcomeTelemetry';
 import { installShowRequests } from './components/diffEditor/showFile';
@@ -18,6 +19,9 @@ const resolvedFont = resolveTerminalFontValue(savedFontId);
 if (resolvedFont !== DEFAULT_FONT_MONO_STACK) {
   document.documentElement.style.setProperty('--terminal-font', resolvedFont);
 }
+
+// For the CDP smoke run: `__dashBus.counts()` shows the handlers per channel.
+if (import.meta.env.DEV) window.__dashBus = bus;
 
 installErrorReporting();
 installPrOutcomeTelemetry();
@@ -41,18 +45,15 @@ const root = ReactDOM.createRoot(document.getElementById('root')!, {
 // `?gallery` shows the primitives gallery instead of the app (dev only: the
 // branch is dead code in production builds, so the gallery isn't bundled).
 if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('gallery')) {
-  void import('./gallery/electronApiStub')
-    .then(({ installElectronApiStub }) => {
-      installElectronApiStub();
-      return import('./gallery/Gallery');
-    })
-    .then(({ Gallery }) =>
-      root.render(
-        <React.StrictMode>
-          <Gallery />
-        </React.StrictMode>,
-      ),
-    );
+  // The gallery runs in a plain browser, with no preload bridge.
+  installElectronApiStub();
+  void import('./gallery/Gallery').then(({ Gallery }) =>
+    root.render(
+      <React.StrictMode>
+        <Gallery />
+      </React.StrictMode>,
+    ),
+  );
 } else {
   root.render(
     <React.StrictMode>
