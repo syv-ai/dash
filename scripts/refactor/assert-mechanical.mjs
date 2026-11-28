@@ -5,7 +5,9 @@
 //
 // Passes when every changed code file, renamed or not, has the same tokens on
 // both sides once module specifiers are masked (so a rewritten import, or one
-// that prettier re-wrapped, passes; any other change fails), every added file
+// that prettier re-wrapped, passes; any other change fails), every specifier
+// still names the module it named at <base> (at its new path, or through a
+// barrel that re-exports it; imports and the vi.mock family alike), every added file
 // is an index.ts of `export … from` lines, nothing was deleted outright, and
 // the only other files touched are move maps (scripts/refactor/maps/).
 // It also checks that every vi.mock-family specifier in a test at <head>
@@ -79,6 +81,18 @@ function range(arg) {
   return [base, head || 'HEAD'];
 }
 
+/** Paths at a revision, as a set. */
+const treeAt = (rev) =>
+  new Set(git('ls-tree', '-r', '--name-only', rev).split('\n').filter(Boolean));
+
+/** The files an index.ts re-exports from, resolved at `rev`. */
+function reexported(index, text, exists) {
+  return findSpecifiers(index, text)
+    .filter((s) => s.kind === 'static')
+    .map((s) => resolveSpecifier(index, s.value, exists))
+    .filter(Boolean);
+}
+
 function main() {
   const arg = process.argv[2];
   if (!arg) {
@@ -87,11 +101,23 @@ function main() {
   }
   const [base, head] = range(arg);
   const problems = [];
-  const changes = git('diff', '--name-status', '-M', '-z', base, head).split('\0').filter(Boolean);
-  for (let i = 0; i < changes.length; ) {
-    const status = changes[i++];
-    const oldFile = changes[i++];
-    const newFile = status.startsWith('R') || status.startsWith('C') ? changes[i++] : oldFile;
+  const raw = git('diff', '--name-status', '-M', '-z', base, head).split('\0').filter(Boolean);
+  const changes = [];
+  for (let i = 0; i < raw.length; ) {
+    const status = raw[i++];
+    const oldFile = raw[i++];
+    const newFile = status.startsWith('R') || status.startsWith('C') ? raw[i++] : oldFile;
+    changes.push({ status, oldFile, newFile });
+  }
+  const renamed = new Map(
+    changes.filter((c) => c.status.startsWith('R')).map((c) => [c.oldFile, c.newFile]),
+  );
+  const atBase = treeAt(base);
+  const atHead = treeAt(head);
+  const inBase = (rel) => atBase.has(rel);
+  const inHead = (rel) => atHead.has(rel);
+
+  for (const { status, oldFile, newFile } of changes) {
     if (MAPS.test(newFile)) continue;
     if (status === 'D') {
       problems.push(`${oldFile}: deleted, not moved`);
@@ -108,19 +134,54 @@ function main() {
       }
       continue;
     }
-    const diff = firstDifference(oldFile, show(base, oldFile), newFile, newText);
-    if (diff) problems.push(`${newFile}:${diff.line}: not an import change: ${diff.text}`);
+    const oldText = show(base, oldFile);
+    const diff = firstDifference(oldFile, oldText, newFile, newText);
+    if (diff) {
+      problems.push(`${newFile}:${diff.line}: not an import change: ${diff.text}`);
+      continue;
+    }
+    // Same tokens, so the specifiers pair up in order. Each must still name the
+    // same module: the one it named at <base>, at its <head> path, or a barrel
+    // index.ts that re-exports it.
+    const before = findSpecifiers(oldFile, oldText);
+    const after = findSpecifiers(newFile, newText);
+    after.forEach((s, k) => {
+      const was = before[k];
+      const at = `${newFile}:${lineOf(newText, s.start)}`;
+      if (!isLocal(was.value) && !isLocal(s.value)) {
+        if (was.value !== s.value) problems.push(`${at}: '${was.value}' became '${s.value}'`);
+        return;
+      }
+      const oldTarget = isLocal(was.value) ? resolveSpecifier(oldFile, was.value, inBase) : null;
+      const expected = oldTarget ? (renamed.get(oldTarget) ?? oldTarget) : null;
+      const actual = isLocal(s.value) ? resolveSpecifier(newFile, s.value, inHead) : null;
+      if (!expected) {
+        if (was.value !== s.value)
+          problems.push(`${at}: '${was.value}' (no file) became '${s.value}'`);
+        return;
+      }
+      const ok =
+        actual === expected ||
+        (actual !== null &&
+          /(^|\/)index\.ts$/.test(actual) &&
+          s.kind === 'static' &&
+          reexported(actual, show(head, actual), inHead).includes(expected));
+      if (!ok) {
+        problems.push(
+          `${at}: '${s.value}' names ${actual ?? 'no file'}, but '${was.value}' named ${oldTarget}${expected !== oldTarget ? ` (now ${expected})` : ''}`,
+        );
+      }
+    });
   }
 
   // Every mock in a test at <head> names a file that exists at <head>.
-  const files = new Set(git('ls-tree', '-r', '--name-only', head).split('\n').filter(Boolean));
-  for (const file of [...files].filter(
+  for (const file of [...atHead].filter(
     (f) => TEST.test(f) && CODE.test(f) && f.startsWith('src/'),
   )) {
     const text = show(head, file);
     for (const s of findSpecifiers(file, text)) {
       if (s.kind !== 'mock' || !isLocal(s.value)) continue;
-      if (!resolveSpecifier(file, s.value, (rel) => files.has(rel))) {
+      if (!resolveSpecifier(file, s.value, inHead)) {
         problems.push(
           `${file}:${lineOf(text, s.start)}: ${lineText(text, lineOf(text, s.start))} names no file`,
         );

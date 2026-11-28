@@ -83,6 +83,30 @@ describe('assert-mechanical.mjs', () => {
     expect(r.stderr).toContain('src/renderer/lib/b.ts:2: not an import change');
   });
 
+  it('fails a specifier rewritten to another real file', () => {
+    const t = join(tree, 'src/renderer/lib/__tests__/b.test.ts');
+    writeFileSync(t, readFileSync(t, 'utf8').replace("vi.mock('../a')", "vi.mock('../b')"));
+    commit('retarget');
+    const r = node(ASSERT, 'base..HEAD');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(
+      "src/renderer/lib/__tests__/b.test.ts:1: '../b' names src/renderer/lib/b.ts, but '../a' named src/renderer/lib/a.ts",
+    );
+  });
+
+  it('fails an import rewritten to another real file', () => {
+    put('src/renderer/lib/c.ts', 'export const a = 3;\n');
+    commit('c');
+    git('tag', '-f', 'base');
+    const b = join(tree, 'src/renderer/lib/b.ts');
+    writeFileSync(
+      b,
+      readFileSync(b, 'utf8').replace("import { a } from './a'", "import { a } from './c'"),
+    );
+    commit('retarget');
+    expect(node(ASSERT, 'base..HEAD').status).toBe(1);
+  });
+
   it('still fails when started through a symlinked path', () => {
     put('src/renderer/lib/d.ts', 'export const d = 4;\n');
     commit('add');
