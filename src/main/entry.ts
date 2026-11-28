@@ -30,5 +30,8 @@ Module._resolveFilename = function (
   );
 };
 
-// 3. Load main process
+// 3. The stderr guard, the last-resort error handlers and the PATH fix (boot.ts)
+require('./boot');
+
+// 4. Load main process
 require('./main');

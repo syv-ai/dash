@@ -24,7 +24,7 @@ export type LaunchResolution = { ok: true; launch: ServerLaunch } | { ok: false;
 export interface ResolveEnv {
   platform: NodeJS.Platform;
   arch: string;
-  /** PATH to search. `fixPath()` in main.ts has already merged the login shell's PATH. */
+  /** PATH to search. `fixPath()` in boot.ts has already merged the login shell's PATH. */
   pathEnv: string;
   /** Electron's binary: bundled JS servers run on it with ELECTRON_RUN_AS_NODE. */
   execPath: string;

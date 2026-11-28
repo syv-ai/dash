@@ -26,7 +26,7 @@ let installed = false;
  */
 export function reportMainProcessError(kind: ErrorKind, error: unknown): void {
   const err = error instanceof Error ? error : new Error(String(error));
-  // Always log (stderr is EPIPE-guarded in main.ts).
+  // Always log (stderr is EPIPE-guarded in boot.ts).
   console.error(`[globalError] ${kind}:`, err);
   TelemetryService.captureException(err, { source: kind, severity: 'error' });
 }
