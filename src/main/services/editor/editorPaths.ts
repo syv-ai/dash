@@ -1,5 +1,6 @@
 import { realpathSync } from 'fs';
 import path from 'path';
+import { IpcError } from '@main/utils/errors';
 
 /*
  * Where an editor path may lead (A10): inside a task's worktree, or inside one
@@ -32,8 +33,15 @@ function resolveTargetReal(target: string): string {
   }
 }
 
+/** A path that leads out of where the editor may go: a refusal, not a failure. */
+class PathEscapeError extends IpcError {
+  constructor(message: string) {
+    super(message, 'VALIDATION');
+  }
+}
+
 /** The path is inside cwd, but a symlink on the way leads out of it. */
-class SymlinkEscapeError extends Error {
+class SymlinkEscapeError extends PathEscapeError {
   constructor(
     /** The path as named, inside cwd. */
     readonly target: string,
@@ -45,13 +53,13 @@ class SymlinkEscapeError extends Error {
 
 export function resolveInsideCwd(cwd: string, filePath: string): string {
   if (filePath.includes('\0')) {
-    throw new Error('Invalid filePath: contains null byte');
+    throw new PathEscapeError('Invalid filePath: contains null byte');
   }
   const cwdAbs = path.resolve(cwd);
   const target = path.isAbsolute(filePath) ? filePath : path.resolve(cwdAbs, filePath);
   const rel = path.relative(cwdAbs, target);
   if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new Error(`Resolved path escapes cwd: ${target}`);
+    throw new PathEscapeError(`Resolved path escapes cwd: ${target}`);
   }
   let cwdReal: string;
   try {
@@ -110,6 +118,6 @@ export function resolveEditorPath(
     return { abs, plain: false };
   }
   const root = outside.find((dir) => namedInside(dir, filePath));
-  if (!root) throw new Error(`Resolved path escapes cwd: ${filePath}`);
+  if (!root) throw new PathEscapeError(`Resolved path escapes cwd: ${filePath}`);
   return { abs: resolveInsideCwd(root, filePath), plain: true };
 }

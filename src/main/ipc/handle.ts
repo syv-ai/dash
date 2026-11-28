@@ -2,7 +2,8 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import type { z } from 'zod';
 import type { IpcResponse } from '@shared/types';
 import type { InvokeChannel, InvokeMap, SendChannel, SendMap } from '@shared/ipc';
-import { errorResponse } from '@main/utils/errors';
+import { errorResponse, IpcError } from '@main/utils/errors';
+import { reportIpcException } from './instrumentIpc';
 import { parseWire, type Parsed, type WireSchemas } from './validate';
 
 /**
@@ -40,7 +41,8 @@ type Handler<C extends InvokeChannel> = (
  *   what the contract says crosses. `fn` gets the parsed values (zod's output).
  *   A bad argument answers `{ success: false, code: 'VALIDATION' }` without
  *   running `fn`, and a throw from `fn` answers through `errorResponse`: never
- *   a rejected invoke.
+ *   a rejected invoke. A throw other than an `IpcError` also goes to the
+ *   exception sink (`reportIpcException`), as a rejection would.
  */
 export function handle<C extends Bare>(channel: C, fn: Handler<C>): void;
 export function handle<C extends Answering, S extends WireSchemas<Wire<C>>>(
@@ -66,6 +68,9 @@ export function handle(
     try {
       return await fn(event, ...parseWire(channel, schemas, raw));
     } catch (error) {
+      // An IpcError is an expected answer (a bad argument, a domain refusal);
+      // anything else is a bug or a failure underneath, reported with its stack.
+      if (!(error instanceof IpcError)) reportIpcException(error, channel);
       return errorResponse(error);
     }
   });

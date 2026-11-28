@@ -1,5 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
+import { IpcError } from './validate';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
 import { taskEffortSchema } from '@shared/schemas/task';
 import { TaskService, taskEvents } from '@main/services/tasks';
@@ -55,7 +56,7 @@ export function registerTaskIpc(): void {
     [z.looseObject({ taskId: z.string(), enabled: z.boolean() })],
     (_event, input) => {
       const task = DatabaseService.getTask(input.taskId);
-      if (!task) throw new Error(`Task not found: ${input.taskId}`);
+      if (!task) throw new IpcError(`Task not found: ${input.taskId}`, 'NOT_FOUND');
       DatabaseService.setTaskDashAccess(input.taskId, input.enabled);
       taskEvents.emitChanged(task.projectId);
       return { success: true, data: DatabaseService.getTask(input.taskId) };
@@ -66,9 +67,9 @@ export function registerTaskIpc(): void {
   // (changeSessionSetting), and the next dispatch passes them.
   handle('task:setLaunchOptions', [launchOptionsInputSchema], (_event, { taskId, ...options }) => {
     const task = DatabaseService.getTask(taskId);
-    if (!task) throw new Error(`Task not found: ${taskId}`);
+    if (!task) throw new IpcError(`Task not found: ${taskId}`, 'NOT_FOUND');
     const problem = launchOptionsProblem(options);
-    if (problem) throw new Error(problem);
+    if (problem) throw new IpcError(problem, 'VALIDATION');
     DatabaseService.setTaskLaunchOptions(taskId, options);
     taskEvents.emitChanged(task.projectId);
     return { success: true, data: DatabaseService.getTask(taskId) };
@@ -85,7 +86,7 @@ export function registerTaskIpc(): void {
     [z.looseObject({ taskId: z.string(), favorite: z.boolean() })],
     (_event, input) => {
       const task = DatabaseService.getTask(input.taskId);
-      if (!task) throw new Error(`Task not found: ${input.taskId}`);
+      if (!task) throw new IpcError(`Task not found: ${input.taskId}`, 'NOT_FOUND');
       DatabaseService.setTaskFavorite(input.taskId, input.favorite);
       taskEvents.emitChanged(task.projectId);
       return { success: true, data: DatabaseService.getTask(input.taskId) };
@@ -98,7 +99,7 @@ export function registerTaskIpc(): void {
     [z.looseObject({ taskId: z.string(), protected: z.boolean() })],
     (_event, input) => {
       const task = DatabaseService.getTask(input.taskId);
-      if (!task) throw new Error(`Task not found: ${input.taskId}`);
+      if (!task) throw new IpcError(`Task not found: ${input.taskId}`, 'NOT_FOUND');
       DatabaseService.setTaskProtected(input.taskId, input.protected);
       taskEvents.emitChanged(task.projectId);
       return { success: true, data: DatabaseService.getTask(input.taskId) };
@@ -108,14 +109,14 @@ export function registerTaskIpc(): void {
   // When the task's conversation last changed: its transcript's mtime.
   handle('task:lastActive', [z.string()], (_event, id) => {
     const task = DatabaseService.getTask(id);
-    if (!task) throw new Error(`Task not found: ${id}`);
+    if (!task) throw new IpcError(`Task not found: ${id}`, 'NOT_FOUND');
     return { success: true, data: sessionLastActiveMs(task) };
   });
 
   // Read at the moment of copying: the socket changes whenever the session restarts.
   handle('task:messageAddresses', [z.string()], (_event, id) => {
     const task = DatabaseService.getTask(id);
-    if (!task) throw new Error(`Task not found: ${id}`);
+    if (!task) throw new IpcError(`Task not found: ${id}`, 'NOT_FOUND');
     return { success: true, data: messageAddresses(task.jobId) };
   });
 }

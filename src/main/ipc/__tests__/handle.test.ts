@@ -7,6 +7,7 @@ vi.mock('electron', () => ({ ipcMain: ipc }));
 import { z } from 'zod';
 import { handle, on } from '../handle';
 import { instrumentIpcHandlers } from '../instrumentIpc';
+import { IpcError } from '@main/utils/errors';
 
 const rollup = { totalTokens: 1, totalCostUsd: 2, taskCount: 3 };
 type Listener = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>;
@@ -54,17 +55,43 @@ describe('handle', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it('answers a throw from the handler instead of rejecting', async () => {
-    ipc.handle = vi.fn();
+  it('answers a throw instead of rejecting, and reports it to the exception sink', async () => {
+    const registered = new Map<string, Listener>();
+    ipc.handle = vi.fn(
+      (channel: string, listener: Listener) => void registered.set(channel, listener),
+    );
+    const sink = { failure: vi.fn(), exception: vi.fn() };
+    instrumentIpcHandlers(ipc, sink);
+    const boom = new Error('boom');
     handle('tokenStats:getProject', [z.string()], () => {
-      throw new Error('boom');
+      throw boom;
     });
-    const listener = ipc.handle.mock.calls[0]![1] as Listener;
-    expect(await listener({} as IpcMainInvokeEvent, 'p1')).toEqual({
+    expect(await registered.get('tokenStats:getProject')!({} as IpcMainInvokeEvent, 'p1')).toEqual({
       success: false,
       error: 'boom',
       code: 'UNKNOWN',
     });
+    expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getProject');
+  });
+
+  it('answers an IpcError as a plain failure, not an exception', async () => {
+    const registered = new Map<string, Listener>();
+    ipc.handle = vi.fn(
+      (channel: string, listener: Listener) => void registered.set(channel, listener),
+    );
+    const sink = { failure: vi.fn(), exception: vi.fn() };
+    instrumentIpcHandlers(ipc, sink);
+    handle('tokenStats:getProject', [z.string()], () => {
+      throw new IpcError('no such project', 'NOT_FOUND');
+    });
+    const listener = registered.get('tokenStats:getProject')!;
+    expect(await listener({} as IpcMainInvokeEvent, 'p1')).toMatchObject({ code: 'NOT_FOUND' });
+    expect(await listener({} as IpcMainInvokeEvent, 1)).toMatchObject({ code: 'VALIDATION' });
+    expect(sink.exception).not.toHaveBeenCalled();
+    expect(sink.failure.mock.calls).toEqual([
+      ['tokenStats:getProject', 'NOT_FOUND'],
+      ['tokenStats:getProject', 'VALIDATION'],
+    ]);
   });
 
   it('rejects a channel, arguments or an answer outside the contract', () => {

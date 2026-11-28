@@ -1,6 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { errorResponse } from './validate';
+import { errorResponse, IpcError } from './validate';
 import { deleteTaskOptionsSchema, projectInputSchema, taskInputSchema } from './schemas';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
@@ -64,7 +64,8 @@ export function registerDbIpc(): void {
   handle('db:saveTask', [taskInputSchema], (_event, task) => {
     // Updates only: a new task goes through task:create (TaskService), which
     // owns the creation side effects (ports, telemetry, first prompt).
-    if (!task.id) throw new Error('db:saveTask updates an existing task; use task:create');
+    if (!task.id)
+      throw new IpcError('db:saveTask updates an existing task; use task:create', 'VALIDATION');
     const data = DatabaseService.saveTask(task);
     return { success: true, data };
   });
