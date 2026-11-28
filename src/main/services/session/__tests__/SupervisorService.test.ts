@@ -225,3 +225,20 @@ describe('a listing that began before a lifecycle verb', () => {
     await vi.waitFor(() => expect(readingsOf('t1')).toEqual(['stopped']));
   });
 });
+
+describe("a session start's signal", () => {
+  it('reaches every CLI call a start makes', async () => {
+    const { signal } = new AbortController();
+    const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background' };
+    responses = [{ stdout: 'backgrounded · abcd1234 · t\n' }, listing([row])];
+    await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }, { signal });
+    await supervisorService.find('abcd1234', { signal });
+    await supervisorService.respawn('abcd1234', { signal });
+    await supervisorService.stop('abcd1234', { signal });
+    await supervisorService.remove('abcd1234', { signal });
+    const verbs = ['--bg', 'agents', 'agents', 'respawn', 'stop', 'rm'];
+    const signalled = calls.filter((c) => c.opts.signal === signal).map((c) => c.args[0]);
+    // The background refreshes the verbs fire are no start's: they take none.
+    expect(signalled).toEqual(verbs);
+  });
+});

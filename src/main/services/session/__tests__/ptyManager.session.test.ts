@@ -191,6 +191,9 @@ function holdDispatch() {
   return (jobId: string) => d.resolve({ jobId, sessionId: `sess-${jobId}` });
 }
 
+/** A session start's deadline (ptyManager's START_DEADLINE_MS). */
+const START_DEADLINE_MS = 120_000;
+
 /** Let the awaited session lookup and spawn run. */
 async function flush(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
@@ -456,6 +459,37 @@ describe('a session lifecycle op during a session start', () => {
     killPty('session:j9');
     await refused;
     expect(ptySpawn).not.toHaveBeenCalled();
+  });
+});
+
+describe("a session start's signal", () => {
+  /** The signal a supervisor verb's call `n` was given. */
+  const signalOf = (fn: { mock: { calls: unknown[][] } }, n = 0) =>
+    (fn.mock.calls[n]![1] as { signal?: AbortSignal } | undefined)?.signal;
+
+  it('reaches the lookup and the wake, and the deadline aborts it', async () => {
+    sup.find.mockResolvedValueOnce({ cwd: '/wt/t1', sessionId: 's1', state: 'stopped' });
+    await startTaskSession('t1');
+    expect(signalOf(sup.find)).toBeInstanceOf(AbortSignal);
+    expect(signalOf(sup.respawn)).toBe(signalOf(sup.find));
+    sup.find.mockImplementationOnce(() => new Promise(() => {}));
+    void startTaskSession('t1').catch(() => {});
+    await flush();
+    const held = signalOf(sup.find, 1)!;
+    expect(held.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
+    expect(held.aborted).toBe(true);
+  });
+
+  it('reaches the dispatch, and the deadline aborts it', async () => {
+    tasks.get('t1')!.jobId = null;
+    holdDispatch();
+    void startTaskSession('t1').catch(() => {});
+    await flush();
+    const signal = signalOf(sup.dispatch)!;
+    expect(signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(START_DEADLINE_MS);
+    expect(signal.aborted).toBe(true);
   });
 });
 
