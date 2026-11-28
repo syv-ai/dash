@@ -27,8 +27,9 @@ import {
 } from '@renderer/ui';
 import { cn } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';
-import { type ShownState, useResource } from '@renderer/platform';
-import { failureText, openPrs, preparePrBranch, type PreparedPr } from './resources';
+import { useResource } from '@renderer/platform';
+import type { PrPick } from './prPick';
+import { failureText, openPrs, preparePrBranch } from './resources';
 
 type PickerTab = 'branch' | 'pr';
 
@@ -59,7 +60,7 @@ interface BranchPrPickerProps {
   /** The PR the dialog opened on (a task started from the project page's
    *  Pull requests) and its preparation: the list is open on it meanwhile,
    *  its row shows the fetch under way, and a failure stays in sight. */
-  initialPick?: { pr: PullRequest; state: ShownState<PreparedPr> };
+  initialPick?: PrPick | null;
 }
 
 /**
@@ -108,16 +109,13 @@ export function BranchPrPicker({
 
   // The initial pick, once it settles: a landing closes the list as a pick does.
   const [initialSettled, setInitialSettled] = useState(false);
-  if (initialPick && !initialSettled) {
-    const { pr, state } = initialPick;
-    if (state.data) {
-      setInitialSettled(true);
-      setPickedPr({ number: pr.number, head: state.data.branch, state: pr.state });
+  if (initialPick && initialPick.status !== 'preparing' && !initialSettled) {
+    setInitialSettled(true);
+    const { pr } = initialPick;
+    if (initialPick.status === 'ready') {
+      setPickedPr({ number: pr.number, head: initialPick.prepared.branch, state: pr.state });
       setOpen(false);
-    } else if (state.status === 'error') {
-      setInitialSettled(true);
-      setPrepareError(failureText(state.error));
-    }
+    } else setPrepareError(initialPick.error);
   }
   const preparing = preparingId ?? (initialPick && !initialSettled ? initialPick.pr.number : null);
   const prError = prepareError ?? (prList.status === 'error' ? failureText(prList.error) : null);

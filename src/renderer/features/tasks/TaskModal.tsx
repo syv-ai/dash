@@ -52,14 +52,13 @@ import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
 import { useResource } from '@renderer/platform';
-import { branchList, failureText, nextOpening, openingPr } from './resources';
+import { branchList, failureText } from './resources';
 import { defaultBranch, withPrBranches } from './branchChoice';
+import { usePrPick } from './prPick';
 import type { TaskEffort } from '@shared/effort';
 
 interface TaskModalProps {
   projectPath: string;
-  /** The PR the task starts from, its head picked as the modal opens. */
-  fromPr?: PullRequest | null;
   projectId?: string;
   isGitRepo: boolean;
   gitRemote: string | null;
@@ -82,7 +81,6 @@ export function TaskModal(props: TaskModalProps) {
     <Dialog size="xl" onClose={props.onClose} overflow="visible">
       <TaskModalBody
         projectPath={props.projectPath}
-        fromPr={props.fromPr}
         projectId={props.projectId}
         isGitRepo={props.isGitRepo}
         gitRemote={props.gitRemote}
@@ -100,8 +98,6 @@ export function TaskModal(props: TaskModalProps) {
 
 interface TaskModalBodyProps {
   projectPath: string;
-  /** The PR the task starts from, its head picked as the modal opens. */
-  fromPr?: PullRequest | null;
   projectId?: string;
   isGitRepo: boolean;
   gitRemote: string | null;
@@ -157,7 +153,6 @@ const NO_BRANCHES: BranchInfo[] = [];
 
 function TaskModalBody({
   projectPath,
-  fromPr,
   projectId,
   isGitRepo,
   gitRemote,
@@ -317,17 +312,14 @@ function TaskModalBody({
     if (!name.trim()) setName(prTitle.slice(0, 60));
   }
 
-  // The PR the dialog opened on: its head is fetched once per opening, and
-  // used as a pick from the list would be once it lands.
-  const [opening] = useState(nextOpening);
-  const fromPrPick = useResource(
-    openingPr,
-    fromPr && projectId ? { projectId, cwd: projectPath, pr: fromPr, opening } : null,
-  );
+  // The PR the dialog opened on (`startPrPick`, as it opened): once its
+  // head lands it is used as a pick from the list would be.
+  const pick = usePrPick((s) => s.pick);
+  const fromPr = pick && pick.projectId === projectId ? pick : null;
   const [fromPrUsed, setFromPrUsed] = useState(false);
-  if (fromPr && fromPrPick.data && !fromPrUsed) {
+  if (fromPr?.status === 'ready' && !fromPrUsed) {
     setFromPrUsed(true);
-    handlePrPrepared(fromPrPick.data.branch, fromPr.title, fromPrPick.data.checkedOut);
+    handlePrPrepared(fromPr.prepared.branch, fromPr.pr.title, fromPr.prepared.checkedOut);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -533,7 +525,7 @@ function TaskModalBody({
                   projectPath={projectPath}
                   projectId={projectId}
                   onSelectPr={handlePrPrepared}
-                  initialPick={fromPr && projectId ? { pr: fromPr, state: fromPrPick } : undefined}
+                  initialPick={fromPr}
                 />
 
                 {/* Selected branch is checked out elsewhere, so a worktree on it

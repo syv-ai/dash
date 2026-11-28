@@ -517,7 +517,6 @@ export function App() {
           return (
             <TaskModal
               projectPath={modalProject?.path ?? ''}
-              fromPr={taskModalFromPr?.pr}
               projectId={modalProjectId || undefined}
               isGitRepo={modalProject?.isGitRepo ?? false}
               gitRemote={modalProject?.gitRemote ?? null}

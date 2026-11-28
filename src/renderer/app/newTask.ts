@@ -1,4 +1,5 @@
 import { ipc } from '@renderer/platform';
+import { startPrPick } from '@renderer/features/tasks';
 import { useProjects } from '@renderer/state/projects';
 import { useUi, type TaskFromPr, type TaskModalDefaults } from '@renderer/state/ui';
 
@@ -15,13 +16,14 @@ interface TaskModalPrefill {
 }
 
 /**
- * Ready the dialog for `projectId` (from `fromPr` if given). The seam for
- * any work the dialog waits on: the project's task defaults today; a PR's
- * branch prepared for the task joins them here.
+ * Ready the dialog for `projectId` (from `fromPr` if given): the project's
+ * task defaults, read before it shows, and the PR's head, fetched into a
+ * branch from now on (the dialog shows how that goes, `usePrPick`).
  */
-async function prefillFor(projectId: string, _fromPr?: TaskFromPr): Promise<TaskModalPrefill> {
+async function prefillFor(projectId: string, fromPr?: TaskFromPr): Promise<TaskModalPrefill> {
   // Read from the store (not a closure) so a freshly-created project resolves.
   const project = useProjects.getState().projects.find((p) => p.id === projectId);
+  startPrPick(fromPr && project ? { projectId, cwd: project.path, pr: fromPr.pr } : null);
   if (!project) return { defaults: null };
   const resp = await ipc().readWorkspaceConfig(project.path);
   return { defaults: resp.success ? (resp.data?.taskDefaults ?? null) : null };

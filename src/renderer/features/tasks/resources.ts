@@ -73,7 +73,7 @@ export const openPrs = createResource<{ projectId: string; cwd: string }, PullRe
   staleMs: 0,
 });
 
-export interface PrPick {
+export interface PrSource {
   projectId: string;
   cwd: string;
   pr: PullRequest;
@@ -87,7 +87,7 @@ export interface PreparedPr {
 }
 
 /** Fetch a PR's head into a local branch, for a task on it. */
-export async function preparePrBranch({ projectId, cwd, pr }: PrPick): Promise<PreparedPr> {
+export async function preparePrBranch({ projectId, cwd, pr }: PrSource): Promise<PreparedPr> {
   const resp = await ipc().prPrepareBranch({
     projectId,
     cwd,
@@ -96,17 +96,3 @@ export async function preparePrBranch({ projectId, cwd, pr }: PrPick): Promise<P
   });
   return dataOr(resp, 'Failed to prepare PR branch');
 }
-
-/**
- * The PR a New task dialog opens on, prepared once per opening (`opening`
- * tells two openings apart): its subscription is what starts it.
- */
-export const openingPr = createResource<PrPick & { opening: number }, PreparedPr>({
-  name: 'openingPr',
-  key: ({ projectId, cwd, pr, opening }) => `${opening}\0${projectId}\0${cwd}\0${pr.number}`,
-  fetch: (pick) => preparePrBranch(pick),
-});
-
-let openings = 0;
-/** A new opening's number, for `openingPr`'s key. */
-export const nextOpening = (): number => ++openings;
