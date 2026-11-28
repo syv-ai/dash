@@ -18,8 +18,10 @@
     "package:win": "pnpm build && electron-builder --win",
     "test": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
     "test:watch": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs",
+    "test:coverage": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --coverage",
     "type-check": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit",
     "lint": "eslint src",
+    "verify": "pnpm type-check && pnpm lint && pnpm test --reporter=default --reporter=json --outputFile=.cache/vitest.json && node scripts/guard/ratchet.mjs tests",
     "drizzle:generate": "drizzle-kit generate",
     "prepare": "husky",
     "postinstall": "node scripts/sign-dev-electron.mjs && pnpm run rebuild"
@@ -157,6 +159,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.3",
+    "@vitest/coverage-v8": "^4.1.9",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-web-links": "^0.12.0",
     "@xterm/addon-webgl": "^0.19.0",

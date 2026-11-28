@@ -18,3 +18,5 @@ state.md
 mockups/sidebar/
 mockups/*
 experiments/cc-startup-signal/
+.cache/
+coverage/
