@@ -31,11 +31,9 @@ void app.whenReady().then(async () => {
     },
   });
 
-  // Start hook server (must be ready before any PTY spawns). Hooks are keyed
-  // by task id and fire for a task's session whether or not an attach client
-  // is open, so a task with a recorded supervisor job is always accepted.
+  // Start hook server (must be ready before any PTY spawns).
   const { hookServer } = await import('@main/services/claude');
-  const { hasPty, setSessionAccess, noteHookSession, setTaskInbox } =
+  const { isHookTarget, setSessionAccess, noteHookSession, setTaskInbox } =
     await import('@main/services/session');
   const { activityMonitor: activity } = await import('@main/services/session');
   const { limitNotice, logLimitEvent, usageLimitService } = await import('@main/services/usage');
@@ -51,13 +49,7 @@ void app.whenReady().then(async () => {
       logLimitEvent,
     },
   });
-  hookServer.setPtyValidator((id) => {
-    if (hasPty(id) || activity.has(id)) return true;
-    const task = DatabaseService.getTask(id);
-    if (!task?.jobId || DatabaseService.isTaskShelved(task)) return false;
-    activity.ensure(id);
-    return true;
-  });
+  hookServer.setPtyValidator(isHookTarget);
   await hookServer.start();
 
   // Archiving and deleting a task reach lsp and the wizard host through

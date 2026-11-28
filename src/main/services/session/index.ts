@@ -1,6 +1,7 @@
 export { activityEvents, activityMonitor } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
 export { DrawerTabsService } from './DrawerTabsService';
+export { isHookTarget } from './hookTarget';
 export {
   FOREIGN_SESSION_PTY_PREFIX,
   UntrustedWorkspaceError,

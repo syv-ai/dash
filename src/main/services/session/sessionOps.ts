@@ -25,11 +25,25 @@ const noop = () => {};
  *   the job id a start in flight is about to record. Its wait on a start is
  *   bounded by `waitCapMs`, the start's own timeout: a stuck start must not
  *   hold a delete forever.
+ * - `isRemoving` is a tombstone: true from a remove's call until it settles,
+ *   so a hook from the dying session can't bring the task back (race M4).
  *
  * `S` is what every start of a task resolves to.
  */
 export function createSessionOps<S>(opts: { waitCapMs: number }) {
   const tails = new Map<string, Op<S>>();
+  /** Per task, the removes called and not yet settled. */
+  const removing = new Map<string, number>();
+
+  function trackRemoval(taskId: string, result: Promise<unknown>): void {
+    removing.set(taskId, (removing.get(taskId) ?? 0) + 1);
+    const done = () => {
+      const left = (removing.get(taskId) ?? 1) - 1;
+      if (left > 0) removing.set(taskId, left);
+      else removing.delete(taskId);
+    };
+    void result.then(done, done);
+  }
 
   function behind(prev: Op<S> | undefined, kind: SessionOpKind): Promise<void> {
     if (!prev) return Promise.resolve();
@@ -65,11 +79,15 @@ export function createSessionOps<S>(opts: { waitCapMs: number }) {
     },
     queueStart,
     run<T>(taskId: string, kind: Exclude<SessionOpKind, 'start'>, work: () => Promise<T>) {
-      return enqueue(taskId, kind, work).result;
+      const { result } = enqueue(taskId, kind, work);
+      if (kind === 'remove') trackRemoval(taskId, result);
+      return result;
     },
+    isRemoving: (taskId: string): boolean => removing.has(taskId),
     /** Forget every queue (tests, between cases). */
     reset(): void {
       tails.clear();
+      removing.clear();
     },
   };
 }

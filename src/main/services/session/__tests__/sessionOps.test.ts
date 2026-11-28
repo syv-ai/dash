@@ -113,6 +113,39 @@ describe('sessionOps', () => {
   });
 });
 
+describe('sessionOps removal tombstone', () => {
+  it('a task is removing from the remove call until it settles, the wait included', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    const started = deferred<string>();
+    const removal = deferred();
+    void ops.start('t', () => started.promise);
+    const removed = ops.run('t', 'remove', () => removal.promise);
+    expect(ops.isRemoving('t')).toBe(true);
+    started.resolve('job-1');
+    await flush();
+    expect(ops.isRemoving('t')).toBe(true);
+    removal.resolve();
+    await removed;
+    expect(ops.isRemoving('t')).toBe(false);
+  });
+
+  it('a failed removal ends the tombstone too', async () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    await expect(
+      ops.run('t', 'remove', async () => {
+        throw new Error('rm failed');
+      }),
+    ).rejects.toThrow();
+    expect(ops.isRemoving('t')).toBe(false);
+  });
+
+  it('a stop is no removal', () => {
+    const ops = createSessionOps<string>({ waitCapMs: CAP_MS });
+    void ops.run('t', 'stop', () => new Promise<void>(() => {}));
+    expect(ops.isRemoving('t')).toBe(false);
+  });
+});
+
 describe('start intents', () => {
   it('a kill after a start read its intent makes the start unwanted', () => {
     const intents = createStartIntents();

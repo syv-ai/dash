@@ -935,11 +935,20 @@ async function removeTaskSessionNow(taskId: string): Promise<void> {
   dropTaskInbox(taskId);
   await killPtyInternal(taskId);
   const task = DatabaseService.getTask(taskId);
-  activityMonitor.unregister(taskId);
-  if (!task?.jobId) return;
-  await supervisorService.stop(task.jobId).catch(() => {});
-  await supervisorService.remove(task.jobId);
-  DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+  try {
+    if (!task?.jobId) return;
+    await supervisorService.stop(task.jobId).catch(() => {});
+    await supervisorService.remove(task.jobId);
+    DatabaseService.setTaskSession(taskId, { jobId: null, sessionId: task.sessionId });
+  } finally {
+    // Last: a listing during the stop or rm can make the entry again.
+    activityMonitor.unregister(taskId);
+  }
+}
+
+/** Whether the task's session is being removed (isHookTarget refuses its hooks). */
+export function isRemovingSession(taskId: string): boolean {
+  return sessionOps.isRemoving(taskId);
 }
 
 /**

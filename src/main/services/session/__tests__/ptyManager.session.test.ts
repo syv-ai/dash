@@ -133,6 +133,7 @@ import {
   setSessionAccess,
 } from '../ptyManager';
 import { activityMonitor } from '../ActivityMonitor';
+import { isHookTarget } from '../hookTarget';
 
 __setPtyModuleForTest({ spawn: ptySpawn });
 setSessionAccess({ sessionAccess: () => null });
@@ -409,6 +410,35 @@ describe('a session lifecycle op during a session start', () => {
     killPty('session:j9');
     await refused;
     expect(ptySpawn).not.toHaveBeenCalled();
+  });
+});
+
+describe('a task session being removed', () => {
+  it('a hook or a listing during removal does not bring the activity entry back', async () => {
+    activityMonitor.ensure('t1');
+    const stop = deferred();
+    sup.stop.mockImplementationOnce(() => stop.promise);
+    const removed = removeTaskSession('t1');
+    await flush();
+    // The dying session's SessionEnd hook, and the listing the stop triggers.
+    expect(isHookTarget('t1')).toBe(false);
+    activityMonitor.applySupervisor('t1', { state: 'stopped' }, 15_000);
+    stop.resolve();
+    await removed;
+    expect(activityMonitor.has('t1')).toBe(false);
+  });
+
+  it("a removal that fails still drops the task's activity entry", async () => {
+    activityMonitor.ensure('t1');
+    sup.remove.mockRejectedValueOnce(new Error('rm failed'));
+    await expect(removeTaskSession('t1')).rejects.toThrow('rm failed');
+    expect(activityMonitor.has('t1')).toBe(false);
+  });
+
+  it('hooks are accepted again once the removal is done', async () => {
+    await removeTaskSession('t1');
+    tasks.get('t1')!.jobId = 'job-2';
+    expect(isHookTarget('t1')).toBe(true);
   });
 });
 
