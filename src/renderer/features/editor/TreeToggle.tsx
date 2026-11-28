@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { IconButton, panelEaseMs, type PanelImperativeHandle, type PanelSize } from '@renderer/ui';
-import { heldAcrossRail, type Held } from '@renderer/app/railCrossing';
+import {
+  IconButton,
+  panelEaseMs,
+  type PanelImperativeHandle,
+  type PanelSize,
+  heldAcrossRail,
+  type Held,
+} from '@renderer/ui';
 import { useEditorTabs } from './editorTabsStore';
 
 /*

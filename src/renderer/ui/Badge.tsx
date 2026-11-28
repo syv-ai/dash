@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { prStatusTint } from '@renderer/features/review/prStatusColors';
+import { prStatusTint } from './prStatusColors';
 
 /**
  * The badge base: a small rounded-sm tag. `neutral` is ink on the hover

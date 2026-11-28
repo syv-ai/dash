@@ -37,7 +37,7 @@ import {
 import { headerModelName } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
 import { usePlannedMotion } from './usePlannedMotion';
-import type { PanelExtent } from './railCrossing';
+import type { PanelExtent } from '@renderer/ui';
 import { whenFramesSettle } from '@renderer/lib';
 import { CommitGraphModal } from '@renderer/features/git/views';
 import {

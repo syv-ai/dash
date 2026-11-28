@@ -700,23 +700,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/features/editor/TreeToggle.tsx",
-    "to": "src/renderer/app/railCrossing.ts",
-    "unresolvedTo": "@renderer/app/railCrossing",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/features/editor/useEditorWorkspace.ts",
     "to": "src/renderer/features/comments/commentScope.ts",
     "unresolvedTo": "@renderer/features/comments/commentScope",
@@ -1776,92 +1759,6 @@
     "rule": {
       "severity": "error",
       "name": "layer:r-state:ui"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/ui/Badge.tsx",
-    "to": "src/renderer/features/review/prStatusColors.ts",
-    "unresolvedTo": "@renderer/features/review/prStatusColors",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-ui"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/ui/Banner.tsx",
-    "to": "src/renderer/features/review/prStatusColors.ts",
-    "unresolvedTo": "@renderer/features/review/prStatusColors",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-ui"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/ui/Checkbox.tsx",
-    "to": "src/renderer/features/review/CheckStateIcon.tsx",
-    "unresolvedTo": "@renderer/features/review/CheckStateIcon",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-ui"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/ui/HeldFrame.tsx",
-    "to": "src/renderer/app/railCrossing.ts",
-    "unresolvedTo": "@renderer/app/railCrossing",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-ui"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/ui/Resizable.tsx",
-    "to": "src/renderer/app/railCrossing.ts",
-    "unresolvedTo": "@renderer/app/railCrossing",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-ui"
     }
   }
 ]

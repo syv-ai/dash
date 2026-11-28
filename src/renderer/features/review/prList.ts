@@ -2,6 +2,7 @@ import type {
   PrDetails,
   PrGitField,
   PrReview,
+  PrState,
   PrViewerInvolvement,
   RelevantPr,
   RelevantPrs,
@@ -9,8 +10,20 @@ import type {
 import { forkPrOfBranch } from '@shared/prBranch';
 import { ago } from '@shared/time';
 import { githubProfileUrl } from '@shared/urls';
-import { shownPrState } from './prStatusColors';
 import { diffTotals } from './labels';
+
+/** The state a PR shows: a draft says draft, whatever its forge state. */
+export const shownPrState = (pr: { state: PrState; draft?: boolean }): PrState =>
+  pr.draft ? 'draft' : pr.state;
+
+/** The state every PR in a list shows alike; null when they differ or the
+ *  list is empty (a mixed or empty list stays neutral). */
+export function sharedPrState(prs: readonly { state: PrState; draft?: boolean }[]): PrState | null {
+  const first = prs[0];
+  if (!first) return null;
+  const state = shownPrState(first);
+  return prs.every((p) => shownPrState(p) === state) ? state : null;
+}
 
 /**
  * The PRs view's PRs, in order: the branch's own PRs first (opened from it),

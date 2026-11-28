@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { branchUrl } from '@shared/urls';
 import { cn } from '@renderer/lib';
-import { TextLink } from '@renderer/ui';
-import { prStateIcon, prStatusText } from './prStatusColors';
+import { TextLink, prStateIcon, prStatusText } from '@renderer/ui';
 import { mergeVerb, plural, providerName } from './labels';
 import type { PrHead } from './prList';
 

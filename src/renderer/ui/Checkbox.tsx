@@ -1,6 +1,6 @@
 import { Check, Minus } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { CheckStateIcon } from '@renderer/features/review/CheckStateIcon';
+import { CheckStateIcon } from './CheckStateIcon';
 import { focusRing } from './styles';
 
 /**

@@ -20,8 +20,9 @@ import {
   useModalClose,
   Select,
   Textarea,
+  prStateIcon,
+  prStatusText,
 } from '@renderer/ui';
-import { prStateIcon, prStatusText } from './prStatusColors';
 import { ThreadItems } from './ThreadsTab';
 import { ChecksRollupIcon } from './ChecksRollupIcon';
 import {

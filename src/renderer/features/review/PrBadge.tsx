@@ -10,17 +10,15 @@ import {
   badgeVariants,
   menuItem,
   menuLabel,
-} from '@renderer/ui';
-import {
-  ciLabel,
   ciPulse,
   ciText,
   prStateIcon,
   prStatusText,
   prStatusTint,
-} from './prStatusColors';
+} from '@renderer/ui';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
+import { ciLabel } from './labels';
 import type { PrState, PullRequestInfo, PullRequestState } from '@shared/types';
 
 interface PrBadgeProps {

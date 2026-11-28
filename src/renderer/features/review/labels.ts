@@ -1,4 +1,5 @@
 import type {
+  CiState,
   PrCheck,
   PrFile,
   PrProvider,
@@ -114,3 +115,12 @@ export const mergeVerb = (state: PrState, you = false): string =>
       : you
         ? 'want to merge'
         : 'wants to merge';
+
+/** A PR's rolled-up checks, in words. */
+export function ciLabel(ci: CiState): string {
+  return ci === 'failing'
+    ? 'checks failing'
+    : ci === 'pending'
+      ? 'checks running'
+      : 'checks passing';
+}

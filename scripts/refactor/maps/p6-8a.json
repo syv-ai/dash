@@ -1,0 +1,8 @@
+{
+  "moves": {
+    "src/renderer/features/review/CheckStateIcon.tsx": "src/renderer/ui/CheckStateIcon.tsx",
+    "src/renderer/features/review/prStatusColors.ts": "src/renderer/ui/prStatusColors.ts",
+    "src/renderer/app/railCrossing.ts": "src/renderer/ui/railCrossing.ts"
+  },
+  "barrels": ["src/renderer/ui"]
+}

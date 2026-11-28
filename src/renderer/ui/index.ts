@@ -137,3 +137,14 @@ export {
   type TreeRowContext,
 } from './Tree';
 export { ViewPanel, ViewPanelBody, ViewTabs, type ViewTabsOption } from './ViewTabs';
+export { CheckStateIcon } from './CheckStateIcon';
+export {
+  checkLook,
+  ciPulse,
+  ciText,
+  prStateIcon,
+  prStatusText,
+  prStatusTint,
+} from './prStatusColors';
+export { heldAcrossRail } from './railCrossing';
+export type { Held, PanelExtent } from './railCrossing';

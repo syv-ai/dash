@@ -7,6 +7,7 @@ import {
   taskPrList,
   forkHeadUrl,
   yourStanding,
+  sharedPrState,
 } from '../prList';
 
 const listed = (number: number): RelevantPr => ({
@@ -160,5 +161,26 @@ describe('yourStanding', () => {
     expect(d({ viewerIsAuthor: true })).toBe('You opened it 3 hours ago');
     expect(d({ viewerIsRequestedReviewer: true })).toBe('Your review is requested');
     expect(d({})).toBe("You haven't reviewed it");
+  });
+});
+
+describe('sharedPrState', () => {
+  const open = { state: 'open' as const, draft: false };
+  const draft = { state: 'open' as const, draft: true };
+  const merged = { state: 'merged' as const };
+
+  it('is the state every PR shows alike', () => {
+    expect(sharedPrState([open, open])).toBe('open');
+    expect(sharedPrState([draft, draft])).toBe('draft');
+    expect(sharedPrState([merged])).toBe('merged');
+  });
+
+  it('counts a draft as draft, not open', () => {
+    expect(sharedPrState([open, draft])).toBeNull();
+  });
+
+  it('is null for a mixed or empty list', () => {
+    expect(sharedPrState([open, merged])).toBeNull();
+    expect(sharedPrState([])).toBeNull();
   });
 });

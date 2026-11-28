@@ -1,7 +1,6 @@
 import type { CiState } from '@shared/types';
-import { CheckStateIcon } from './CheckStateIcon';
-import { Tooltip } from '@renderer/ui';
-import { checkLook, ciLabel } from './prStatusColors';
+import { CheckStateIcon, Tooltip, checkLook } from '@renderer/ui';
+import { ciLabel } from './labels';
 
 /** A PR's checks rolled up into one solid icon (`checkLook`): a tick when all
  *  pass (or skip), a cross when any fails, an amber pulse while any runs
