@@ -22,6 +22,8 @@ import { PR_REACTIONS } from '@shared/prReactions';
 const where = { projectId: z.string(), cwd: z.string() };
 const provider = z.enum(['github', 'ado']);
 const reviewOf = { taskId: z.string(), provider, number: z.number() };
+/** Text the person wrote: not blank, and posted as written (a leading indent is a code block). */
+const nonBlankText = z.string().refine((s) => s.trim().length > 0, 'must not be blank');
 const reaction = z.enum(PR_REACTIONS);
 const verdict = z.enum([
   'comment',
@@ -269,7 +271,7 @@ export function registerPrReviewIpc(): void {
         taskId: z.string(),
         number: z.number(),
         threadId: z.string(),
-        body: z.string().trim().min(1),
+        body: nonBlankText,
         draftId: z.string().optional(),
       }),
     ],
@@ -294,7 +296,7 @@ export function registerPrReviewIpc(): void {
         ...where,
         number: z.number(),
         to: z.object({ id: z.string().min(1), author: z.string(), body: z.string() }),
-        body: z.string().trim().min(1),
+        body: nonBlankText,
       }),
     ],
     async (_e, args) => {
