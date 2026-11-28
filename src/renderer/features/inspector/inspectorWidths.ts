@@ -39,13 +39,6 @@ function jsonKey<T>(name: string, empty: T): StorageKey<T> {
 
 const WIDTHS = jsonKey<Stored>('dash:inspector-widths', {});
 
-/** Where the normal mode's column was kept before it had a mode: the panel
- *  library's own layout for the split. */
-const LEGACY_LIST = jsonKey<{ list?: unknown } | null>(
-  'react-resizable-panels:task-sidebar-columns:list:main',
-  null,
-);
-
 const readStored = (): Stored => storage.get(WIDTHS);
 
 /** Storage full or unavailable: the default width serves next time. */
@@ -78,18 +71,14 @@ export type ListMode = 'normal' | 'review';
 /** Each mode's default list column width (%). */
 export const LIST_DEFAULTS: Record<ListMode, number> = { normal: 30, review: 45 };
 
-/** A mode's list column width (%) from what is stored: its own, else (normal
- *  mode) the library's legacy layout, else the mode's default. */
-export function listWidthFrom(mode: ListMode, stored: Stored, legacy: unknown): number {
+/** A mode's list column width (%) from what is stored, else the mode's default. */
+export function listWidthFrom(mode: ListMode, stored: Stored): number {
   const own = mode === 'review' ? stored.reviewList : stored.list;
-  if (valid(own)) return own;
-  const old = legacy && typeof legacy === 'object' ? (legacy as { list?: unknown }).list : null;
-  if (mode === 'normal' && valid(old)) return old;
-  return LIST_DEFAULTS[mode];
+  return valid(own) ? own : LIST_DEFAULTS[mode];
 }
 
 export function loadListWidth(mode: ListMode): number {
-  return listWidthFrom(mode, readStored(), storage.get(LEGACY_LIST));
+  return listWidthFrom(mode, readStored());
 }
 
 /** The list column's panel as the store reads it (`PanelImperativeHandle`). */

@@ -166,9 +166,8 @@ void app.whenReady().then(async () => {
   // Needs the main window for feature broadcasts (ports:restart-task), which
   // registerAllIpc doesn't have yet.
   const { registerWizardIpc, cleanupWizardsAtBoot } = await import('./ipc');
-  const { registerPortsWizard, migrateLegacyPortsDismissals } = await import('./wizard');
+  const { registerPortsWizard } = await import('./wizard');
   registerPortsWizard();
-  migrateLegacyPortsDismissals();
   cleanupWizardsAtBoot();
   registerWizardIpc({ getMainWindow: () => mainWindow });
   const { registerServicesIpc } = await import('./ipc');

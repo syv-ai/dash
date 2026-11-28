@@ -119,20 +119,14 @@ describe('list column widths', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('defaults per mode: the tree 30%, review mode 45%', () => {
-    expect(listWidthFrom('normal', {}, null)).toBe(30);
-    expect(listWidthFrom('review', {}, null)).toBe(45);
+    expect(listWidthFrom('normal', {})).toBe(30);
+    expect(listWidthFrom('review', {})).toBe(45);
   });
 
   it('keeps each mode its own dragged width', () => {
     const stored = { list: 28, reviewList: 52 };
-    expect(listWidthFrom('normal', stored, null)).toBe(28);
-    expect(listWidthFrom('review', stored, null)).toBe(52);
-  });
-
-  it("takes normal mode's width from the panel library's old layout until it has its own", () => {
-    expect(listWidthFrom('normal', {}, { list: 33.97, main: 66.03 })).toBe(33.97);
-    expect(listWidthFrom('review', {}, { list: 33.97, main: 66.03 })).toBe(45);
-    expect(listWidthFrom('normal', { list: 25 }, { list: 33.97 })).toBe(25);
+    expect(listWidthFrom('normal', stored)).toBe(28);
+    expect(listWidthFrom('review', stored)).toBe(52);
   });
 
   it('stores beside the sidebar widths without dropping them', () => {

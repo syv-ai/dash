@@ -1,4 +1,4 @@
-import { app, type BrowserWindow } from 'electron';
+import type { BrowserWindow } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
 import path from 'path';
 import * as fs from 'fs';
@@ -176,32 +176,5 @@ async function handleMigrate(args: {
       description: err instanceof Error ? err.message : String(err),
     });
     throw err;
-  }
-}
-
-/**
- * One-time best-effort migration from the legacy dismissed-projects.json file
- * (used by the pre-DB ports onboarding) into feature_dismissals. Runs at
- * boot; deletes the file once each id has been marked dismissed.
- */
-export function migrateLegacyPortsDismissals(): void {
-  const legacyPath = path.join(app.getPath('userData'), 'dismissed-projects.json');
-  let state: Record<string, true> = {};
-  try {
-    state = JSON.parse(fs.readFileSync(legacyPath, 'utf8'));
-  } catch {
-    return; // no file, nothing to migrate
-  }
-  for (const pid of Object.keys(state)) {
-    try {
-      DatabaseService.markFeatureDismissed(pid, FEATURE_ID);
-    } catch {
-      /* unknown project — skip */
-    }
-  }
-  try {
-    fs.unlinkSync(legacyPath);
-  } catch {
-    /* already gone */
   }
 }
