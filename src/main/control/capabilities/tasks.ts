@@ -43,7 +43,7 @@ import {
   taskMessages,
   type TaskInbox,
 } from '@main/services/session/taskInbox';
-import { messageHeader, replyAfterMessage } from '@main/services/session/transcriptReply';
+import { messageHeader, replyAfterMessage } from './transcriptReply';
 import {
   listenForNotices,
   rememberReturnAddress,

@@ -189,23 +189,6 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/session/transcriptReply.ts",
-    "unresolvedTo": "@main/services/session/transcriptReply",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
     "to": "src/main/services/tasks/taskNotices.ts",
     "unresolvedTo": "@main/services/tasks/taskNotices",
     "dependencyTypes": [

@@ -1,0 +1,6 @@
+{
+  "moves": {
+    "src/main/services/session/transcriptReply.ts": "src/main/control/capabilities/transcriptReply.ts"
+  },
+  "barrels": []
+}
