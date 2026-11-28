@@ -184,6 +184,28 @@ describe('drawerTabs: the shell seed', () => {
   });
 });
 
+describe('drawerTabs: focus requests', () => {
+  it("main's request to surface a tab reaches the task's drawer and makes the tab active", async () => {
+    const release = store.drawerTabsFeed.acquire('t1');
+    const heard = vi.fn();
+    const off = store.onDrawerFocusRequest('t1', heard);
+    bus.emit('ports:service:focusTab', { taskId: 't2', tabId: 'service:t2:web', reset: false });
+    bus.emit('ports:service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: true });
+    expect(heard.mock.calls).toEqual([[{ tabId: 'service:t1:web', reset: true }]]);
+    expect(api.drawerTabsSetActive.mock.calls).toEqual([['t1', 'service:t1:web']]);
+    off();
+    release();
+  });
+
+  it('without the feed held, a request does nothing', () => {
+    const heard = vi.fn();
+    store.onDrawerFocusRequest('t1', heard);
+    bus.emit('ports:service:focusTab', { taskId: 't1', tabId: 'service:t1:web', reset: false });
+    expect(heard).not.toHaveBeenCalled();
+    expect(api.drawerTabsSetActive).not.toHaveBeenCalled();
+  });
+});
+
 describe('drawerTabs: actions', () => {
   it('a new shell tab is labelled one past the highest and made active', async () => {
     await store.addShellTab('t1', 'shell:t1:tX', ['1', '3', 'web']);

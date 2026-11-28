@@ -77,7 +77,7 @@ const CHANNELS = {
   'wizard:show': 1,
 };
 /** What a shown task's terminal drawer adds: its one tab feed (drawerTabsFeed), however often it was switched to. */
-const DRAWER = { 'drawerTabs:changed': 1, 'ports:service:changed': 1 };
+const DRAWER = { 'drawerTabs:changed': 1, 'ports:service:changed': 1, 'ports:service:focusTab': 1 };
 /** Per-id channel families, whose handlers come and go with what is open. */
 const PER_ID = [/^pty:(data|exit):/];
 

@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
 import type { SearchAddon, ISearchOptions } from '@xterm/addon-search';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button, IconButton, Input, Tooltip } from '@renderer/ui';
-import { useSearchResults } from './engine/useXtermHost';
+import { useTerminalSearch } from './engine/useXtermHost';
 
 interface TerminalSearchProps {
   searchAddon: SearchAddon;
@@ -12,15 +12,7 @@ interface TerminalSearchProps {
 export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
   const [query, setQuery] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const results = useSearchResults(searchAddon);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  // Auto-focus + select-all on mount so re-opening with a prior query lets
-  // the user just start typing to overwrite.
-  useEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, []);
 
   const searchOptions: ISearchOptions = useMemo(
     () => ({
@@ -36,6 +28,7 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
     }),
     [caseSensitive],
   );
+  const results = useTerminalSearch(searchAddon, inputRef, query, searchOptions);
 
   const findNext = useCallback(() => {
     if (query) searchAddon.findNext(query, searchOptions);
@@ -49,12 +42,6 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
     searchAddon.clearDecorations();
     onClose();
   }, [searchAddon, onClose]);
-
-  // Live update on query/case-sensitivity changes.
-  useEffect(() => {
-    if (query) searchAddon.findNext(query, searchOptions);
-    else searchAddon.clearDecorations();
-  }, [query, searchOptions, searchAddon]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {

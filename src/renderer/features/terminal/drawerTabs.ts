@@ -90,6 +90,28 @@ function refetchOnExit(taskId: string): Unsubscribe {
   };
 }
 
+/** Main asks a task's drawer to surface tab `tabId` (a service's Logs button); `reset`: it respawned that tab's PTY. */
+export interface DrawerFocusRequest {
+  tabId: string;
+  reset: boolean;
+}
+
+const focusListeners = new Map<string, Set<(request: DrawerFocusRequest) => void>>();
+
+/** Hear the focus requests for a task's drawer (what only the mounted drawer can do: expand, re-link). */
+export function onDrawerFocusRequest(
+  taskId: string,
+  listener: (request: DrawerFocusRequest) => void,
+): Unsubscribe {
+  let listeners = focusListeners.get(taskId);
+  if (!listeners) focusListeners.set(taskId, (listeners = new Set()));
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) focusListeners.delete(taskId);
+  };
+}
+
 /** Main's change feed for a task's tabs, held while its drawer is mounted. */
 export const drawerTabsFeed = createWatch<string>({
   key: (taskId) => taskId,
@@ -104,6 +126,11 @@ export const drawerTabsFeed = createWatch<string>({
         if (id === taskId) refetch();
       }),
       refetchOnExit(taskId),
+      bus.on('ports:service:focusTab', ({ taskId: id, tabId, reset }) => {
+        if (id !== taskId) return;
+        for (const listener of [...(focusListeners.get(taskId) ?? [])]) listener({ tabId, reset });
+        selectDrawerTab(taskId, tabId);
+      }),
     ];
     void seedShellTab(taskId);
     return () => {

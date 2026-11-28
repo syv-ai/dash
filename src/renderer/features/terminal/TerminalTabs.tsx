@@ -1,7 +1,12 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Terminal, ChevronDown, ChevronsRight, Plus, Check } from 'lucide-react';
 import { sessionRegistry } from './engine/SessionRegistry';
-import { useDrawerTabHost, useFocusOnExpand } from './engine/useXtermHost';
+import {
+  useDrawerFocusRequests,
+  useDrawerTabHost,
+  useFocusOnExpand,
+  useTuiDrawer,
+} from './engine/useXtermHost';
 import {
   addShellTab,
   closeDrawerTab,
@@ -37,10 +42,6 @@ import {
   DropdownMenuSeparator,
 } from '@renderer/ui';
 
-/** Minimum drawer height (px) for a side-car TUI's CTA start screen. */
-const MIN_TUI_DRAWER_PX = 300;
-/** Rough canvas px (52 cols × ~8px) if the real measurement never lands. */
-const TUI_COLS_FALLBACK_PX = 420;
 /** Px reserved for the `» N` overflow chip when tabs don't all fit. */
 const OVERFLOW_TRIGGER_PX = 32;
 /** Fallback width for a tab whose real width hasn't been measured yet. */
@@ -137,58 +138,19 @@ export function TerminalTabs({
   const [trackWidth, setTrackWidth] = useState(0);
   const [, setWidthsVersion] = useState(0);
 
-  // Activating a TUI tab marks it seen (stops the hot pulse) and grows the
-  // drawer so the CTA screen fits.
-  useEffect(() => {
-    const activeTab = tabs.find((t) => t.id === activeTabId);
-    if (activeTab?.kind !== 'tui') return;
-    setSeenTuiIds((prev) => {
-      if (prev.has(activeTab.id)) return prev;
-      const next = new Set(prev);
-      next.add(activeTab.id);
-      return next;
-    });
-    onEnsureHeight?.(MIN_TUI_DRAWER_PX);
-  }, [activeTabId, tabs, onEnsureHeight]);
-
-  // Report whether a side-car TUI is the active tab so the host can size the
-  // panel to hug its pinned canvas. The canvas is fixed-width, so its px is
-  // stable once rendered — measure after a couple of frames. Reset to false
-  // on unmount (task switch) so the panel restores for the next task.
-  const activeKind = tabs.find((t) => t.id === activeTabId)?.kind;
-  useEffect(() => {
-    if (activeKind !== 'tui') {
-      onTuiActiveChange?.(false);
-      return;
-    }
-    // The pinned canvas lays out a frame or two after attach — poll briefly
-    // for a real width, then fall back to a rough estimate so the panel still
-    // sizes if measurement never lands.
-    let raf = 0;
-    let tries = 0;
-    const measure = () => {
-      const session = activeTabId ? sessionRegistry.get(activeTabId) : undefined;
-      const px = session?.getCanvasWidthPx() ?? 0;
-      if (px > 0) {
-        onTuiActiveChange?.(true, px);
-      } else if (tries++ < 8) {
-        raf = requestAnimationFrame(measure);
-      } else {
-        onTuiActiveChange?.(true, TUI_COLS_FALLBACK_PX);
-      }
-    };
-    raf = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(raf);
-  }, [activeKind, activeTabId, onTuiActiveChange]);
-  useEffect(() => {
-    return () => onTuiActiveChange?.(false);
-  }, [onTuiActiveChange]);
+  const activeTab = tabs.find((t) => t.id === activeTabId);
+  const activeKind = activeTab?.kind;
+  // Activating a TUI tab marks it seen (stops the hot pulse): derived while
+  // rendering, no effect.
+  if (activeTab?.kind === 'tui' && !seenTuiIds.has(activeTab.id)) {
+    setSeenTuiIds(new Set(seenTuiIds).add(activeTab.id));
+  }
+  useTuiDrawer(activeKind === 'tui' ? activeTabId : null, onEnsureHeight, onTuiActiveChange);
 
   // Attach the active tab's session to the container. 'service' tabs are
   // TUI-like for attach purposes: the PTY was spawned by main (never
   // self-spawn a shell) and output won't redraw on reattach, so the snapshot
   // replays.
-  const activeTab = tabs.find((t) => t.id === activeTabId);
   useDrawerTabHost(
     containerRef,
     activeTab
@@ -198,22 +160,7 @@ export function TerminalTabs({
   );
 
   // Logs button with a Dash-owned tab: main asks us to surface that tab.
-  useEffect(() => {
-    const off = window.electronAPI.onPortsServiceFocusTab(({ taskId: tid, tabId, reset }) => {
-      if (tid !== taskId) return;
-      onExpand();
-      // reset: main respawned this service's PTY under the same id. The cached
-      // session is still bound to the dead process — re-link it (without
-      // killing the new PTY, which dispose() would) so the fresh run's output
-      // actually shows.
-      if (reset) {
-        const session = sessionRegistry.get(tabId);
-        if (session) void session.resetForRespawn();
-      }
-      selectDrawerTab(taskId, tabId);
-    });
-    return off;
-  }, [taskId, onExpand]);
+  useDrawerFocusRequests(taskId, onExpand);
 
   // Focus terminal when the user explicitly expands the drawer
   useFocusOnExpand(collapsed, activeTabId);
