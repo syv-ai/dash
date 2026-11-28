@@ -18,6 +18,7 @@ import { useSettings } from './settingsStore';
 import { useEditors } from './editorsStore';
 import { notifyContextInjected } from './taskToasts';
 import { track } from '../lib/telemetry';
+import type { StoreModule } from '../platform';
 
 export interface ProjectsState {
   /** Projects in the project list. Archived ones live in `archivedProjects`
@@ -46,7 +47,7 @@ function persistKey(key: string, value: string | null) {
   else store.removeItem(key);
 }
 
-function initialActive(key: string): string | null {
+function storedActive(key: string): string | null {
   return ls()?.getItem(key) ?? null;
 }
 
@@ -160,8 +161,9 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   projects: [],
   archivedProjects: [],
   tasksByProject: {},
-  activeProjectId: initialActive('activeProjectId'),
-  activeTaskId: initialActive('activeTaskId'),
+  // The stored selection comes in with `projectsModule`, not on import.
+  activeProjectId: null,
+  activeTaskId: null,
   branchesByProject: {},
   ghAvailable: false,
   adoConfiguredById: {},
@@ -504,3 +506,16 @@ export const selectActiveTask = (s: ProjectsState): Task | null =>
 
 export const selectActiveProjectTasks = (s: ProjectsState): Task[] =>
   s.activeProjectId ? (s.tasksByProject[s.activeProjectId] ?? []).filter((t) => !t.archivedAt) : [];
+
+/** Brings back the project and task that were open; the lists load from `App` until 7.2 moves them here. */
+export const projectsModule: StoreModule = {
+  name: 'projects',
+  after: ['runtime'],
+  init() {
+    useProjects.setState({
+      activeProjectId: storedActive('activeProjectId'),
+      activeTaskId: storedActive('activeTaskId'),
+    });
+    return () => {};
+  },
+};

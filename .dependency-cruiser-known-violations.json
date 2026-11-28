@@ -659,6 +659,76 @@
   },
   {
     "type": "dependency",
+    "from": "src/renderer/app/boot.ts",
+    "to": "src/renderer/components/diffEditor/module.ts",
+    "unresolvedTo": "../components/diffEditor/module",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-app"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/app/boot.ts",
+    "to": "src/renderer/components/review/module.ts",
+    "unresolvedTo": "../components/review/module",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-app"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/app/boot.ts",
+    "to": "src/renderer/stores/projectsStore.ts",
+    "unresolvedTo": "../stores/projectsStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-app"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/app/boot.ts",
+    "to": "src/renderer/stores/runtimeStore.ts",
+    "unresolvedTo": "../stores/runtimeStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-app"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/app/boot.ts",
+    "to": "src/renderer/stores/settingsStore.ts",
+    "unresolvedTo": "../stores/settingsStore",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-app"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "src/renderer/components/MainContent.tsx",
     "to": "src/renderer/components/project/ProjectOverview.tsx",
     "unresolvedTo": "./project/ProjectOverview",
@@ -956,20 +1026,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/main.tsx",
-    "to": "src/renderer/components/diffEditor/showFile.ts",
-    "unresolvedTo": "./components/diffEditor/showFile",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/main.tsx",
     "to": "src/renderer/components/ui/ErrorBoundary.tsx",
     "unresolvedTo": "./components/ui/ErrorBoundary",
     "dependencyTypes": [
@@ -986,34 +1042,6 @@
     "from": "src/renderer/main.tsx",
     "to": "src/renderer/lib/openFileLink.ts",
     "unresolvedTo": "./lib/openFileLink",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/main.tsx",
-    "to": "src/renderer/lib/prOutcomeTelemetry.ts",
-    "unresolvedTo": "./lib/prOutcomeTelemetry",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/main.tsx",
-    "to": "src/renderer/lib/telemetry.ts",
-    "unresolvedTo": "./lib/telemetry",
     "dependencyTypes": [
       "local",
       "import"

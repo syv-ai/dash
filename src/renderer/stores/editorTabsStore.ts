@@ -189,7 +189,8 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
     },
     expandFolder: null,
     requestExpandFolder: (path) => set({ expandFolder: { path, nonce: ++nonce } }),
-    treeCollapsed: readTreeCollapsed(),
+    // The stored fold comes in with `restoreTreeCollapsed`, not on import.
+    treeCollapsed: false,
     setTreeCollapsed: (collapsed) => {
       if (get().treeCollapsed === collapsed) return;
       set({ treeCollapsed: collapsed });
@@ -205,4 +206,9 @@ export const useEditorTabs = create<EditorTabsState>((set, get) => {
 /** A workspace's layout (the empty one until it loads). */
 export function selectLayout(key: string) {
   return (s: EditorTabsState): EditorLayout => s.layouts[key] ?? EMPTY_LAYOUT;
+}
+
+/** Bring back the stored fold of the editor's list column (the editor module's init). */
+export function restoreTreeCollapsed(): void {
+  useEditorTabs.setState({ treeCollapsed: readTreeCollapsed() });
 }

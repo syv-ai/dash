@@ -1,0 +1,96 @@
+/**
+ * Boot: every store module's `init`, once, in the order listed here, before
+ * React renders (`main.tsx`). The contract each `init` keeps is in
+ * `platform/module.ts`.
+ *
+ * A module here is not hot-swapped: editing one, or anything it imports,
+ * reloads the page (`vite.config.ts`), and a reload is always safe because
+ * main keys what it holds for the page by sender and releases it on navigation.
+ */
+import { editorModule } from '../components/diffEditor/module';
+import { reviewModule } from '../components/review/module';
+import { platformModule, reportError, type StoreModule, type Teardown } from '../platform';
+import { projectsModule } from '../stores/projectsStore';
+import { runtimeModule } from '../stores/runtimeStore';
+import { settingsModule } from '../stores/settingsStore';
+
+/** The app's boot order. A module's `after` must all sit above it. */
+export const BOOT_ORDER: readonly StoreModule[] = [
+  platformModule,
+  settingsModule,
+  runtimeModule,
+  projectsModule,
+  reviewModule,
+  editorModule,
+];
+
+/** The primitives gallery's order (`?gallery`, no main process): only what a primitive can depend on. */
+export const GALLERY_ORDER: readonly StoreModule[] = [platformModule, settingsModule];
+
+/** What is wrong with a boot order: a name used twice, or an `after` that does not come first. */
+export function orderProblems(modules: readonly StoreModule[]): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const { name, after = [] } of modules) {
+    if (seen.has(name)) problems.push(`${name} is listed twice`);
+    for (const dependency of after) {
+      if (!seen.has(dependency)) problems.push(`${name} must come after ${dependency}`);
+    }
+    seen.add(name);
+  }
+  return problems;
+}
+
+/** A failed init is reported with its module's name; the app carries on without that module. */
+function reportInitFailure(module: string, error: unknown): void {
+  console.error(`[boot] ${module} failed to start`, error);
+  const cause = error instanceof Error ? error : new Error(String(error));
+  const failure = new Error(`boot: ${module}: ${cause.message}`);
+  failure.name = cause.name;
+  failure.stack = cause.stack;
+  // Telemetry's sources have no `boot` yet: it goes as the uncaught error it would have been.
+  reportError('window', failure);
+}
+
+let booted = false;
+let started: string[] = [];
+
+/** The modules whose `init` ran in the current boot, in order: for the CDP smoke script. */
+export const startedModules = (): readonly string[] => started;
+
+/**
+ * Run each module's `init` in order; the returned teardown runs theirs in
+ * reverse. Throws if the app is already booted, or the order is wrong (a
+ * mistake in the list, caught at the first run). An `init` that throws is
+ * reported and skipped: the rest still start.
+ */
+export function boot(modules: readonly StoreModule[] = BOOT_ORDER): Teardown {
+  if (booted) throw new Error('boot: already booted; run the teardown first');
+  const problems = orderProblems(modules);
+  if (problems.length > 0) throw new Error(`boot: ${problems.join('; ')}`);
+  booted = true;
+  started = [];
+
+  const teardowns: Array<{ name: string; stop: Teardown }> = [];
+  for (const module of modules) {
+    try {
+      teardowns.push({ name: module.name, stop: module.init() });
+      started.push(module.name);
+    } catch (error) {
+      reportInitFailure(module.name, error);
+    }
+  }
+
+  return () => {
+    if (!booted) return;
+    booted = false;
+    started = [];
+    for (const { name, stop } of teardowns.reverse()) {
+      try {
+        stop();
+      } catch (error) {
+        console.error(`[boot] ${name} failed to stop`, error);
+      }
+    }
+  };
+}

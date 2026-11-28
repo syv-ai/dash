@@ -18,6 +18,7 @@ import { playNotificationSound, playPeonSound } from '../sounds';
 import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from '../lib/pace';
 import { mergeRateLimits, withLimitHit } from '../../shared/rateLimits';
 import { replaceEqualDeep } from '../lib/replaceEqualDeep';
+import type { StoreModule } from '../platform';
 import { emptyTracker, observeActivity } from './activityTransitions';
 import { useProjects } from './projectsStore';
 import { useSettings } from './settingsStore';
@@ -398,3 +399,10 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     return () => cleanups.forEach((fn) => fn());
   },
 }));
+
+/** Activity, status lines, limits, sessions, remote control, token writeback, updates. */
+export const runtimeModule: StoreModule = {
+  name: 'runtime',
+  after: ['settings'],
+  init: () => useRuntime.getState().init(),
+};

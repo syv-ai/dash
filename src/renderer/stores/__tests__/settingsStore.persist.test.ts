@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { StorageValue } from 'zustand/middleware';
 import {
   createMemoryStorage,
@@ -86,5 +86,41 @@ describe('settings persistence (fanOutStorage over the registry)', () => {
       version: 0,
     });
     expect(mem.getItem('commitAttribution')).toBeNull();
+  });
+});
+
+describe('settingsModule', () => {
+  afterEach(() => {
+    delete (globalThis as unknown as { window?: unknown }).window;
+  });
+
+  it('a persist store is empty until init rehydrates it', async () => {
+    const localStorage = createMemoryStorage();
+    localStorage.setItem('theme', 'light');
+    localStorage.setItem('yoloMode', 'true');
+    const getItem = vi.spyOn(localStorage, 'getItem');
+    (globalThis as unknown as { window: unknown }).window = { localStorage };
+
+    vi.resetModules();
+    const { useSettings, settingsModule } = await import('../settingsStore');
+    expect(getItem).not.toHaveBeenCalled();
+    expect(useSettings.getState().theme).toBe('system');
+
+    const stop = settingsModule.init();
+    expect(useSettings.getState().theme).toBe('light');
+    // The migrations ran first, so the hydration saw what they wrote.
+    expect(useSettings.getState().newTaskPermissionMode).toBe('bypassPermissions');
+    expect(localStorage.getItem('yoloMode')).toBeNull();
+    stop();
+  });
+
+  it('a change after hydration is stored under its own key', async () => {
+    const localStorage = createMemoryStorage();
+    (globalThis as unknown as { window: unknown }).window = { localStorage };
+    vi.resetModules();
+    const { useSettings, settingsModule } = await import('../settingsStore');
+    settingsModule.init();
+    useSettings.getState().setTheme('dark');
+    expect(localStorage.getItem('theme')).toBe('dark');
   });
 });

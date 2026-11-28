@@ -1,0 +1,231 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StoreModule } from '../../platform';
+import { createMemoryStorage } from '../../platform';
+
+// What the stores behind the boot order import that Node cannot load (xterm, sonner, audio).
+vi.mock('../../terminal/SessionRegistry', () => ({
+  sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
+}));
+vi.mock('../../components/ui/toast', () => ({
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+}));
+vi.mock('../../sounds', () => ({ playNotificationSound: vi.fn(), playPeonSound: vi.fn() }));
+
+/**
+ * A window that records everything a module can do to the outside: each
+ * bridge method called, each subscription and whether it was undone, each
+ * `localStorage` access and window listener.
+ */
+function installWindow(
+  seed: Record<string, string> = {},
+  bridge: Record<string, (...args: never[]) => unknown> = {},
+) {
+  const calls: string[] = [];
+  const subscriptions: Array<{ name: string; undone: number }> = [];
+  const electronAPI = new Proxy(
+    {},
+    {
+      get: (_target, name) => {
+        if (typeof name !== 'string') return undefined;
+        if (bridge[name]) return bridge[name];
+        return (...args: unknown[]) => {
+          calls.push(name);
+          if (name === 'on' || /^on[A-Z]/.test(name)) {
+            const subscription = { name: name === 'on' ? `on ${String(args[0])}` : name, undone: 0 };
+            subscriptions.push(subscription);
+            return () => void subscription.undone++;
+          }
+          return Promise.resolve({ success: false, error: 'test' });
+        };
+      },
+    },
+  );
+  const memory = createMemoryStorage();
+  for (const [name, value] of Object.entries(seed)) memory.setItem(name, value);
+  const localStorage = {
+    getItem: vi.fn(memory.getItem),
+    setItem: vi.fn(memory.setItem),
+    removeItem: vi.fn(memory.removeItem),
+  };
+  const listeners = new Map<string, Set<unknown>>();
+  const window = {
+    electronAPI,
+    localStorage,
+    addEventListener: vi.fn((type: string, listener: unknown) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(listener);
+    }),
+    removeEventListener: vi.fn((type: string, listener: unknown) => {
+      listeners.get(type)?.delete(listener);
+    }),
+  };
+  vi.stubGlobal('window', window);
+  const windowListeners = () => [...listeners.values()].reduce((n, set) => n + set.size, 0);
+  const live = () => subscriptions.filter((s) => s.undone === 0).map((s) => s.name);
+  return { calls, subscriptions, live, localStorage, window, windowListeners };
+}
+
+/** A fresh copy of the boot module and everything behind it. */
+async function freshBoot() {
+  vi.resetModules();
+  return import('../boot');
+}
+
+function recorded(log: string[], name: string, after?: string[]): StoreModule {
+  return {
+    name,
+    after,
+    init: () => {
+      log.push(`init ${name}`);
+      return () => log.push(`stop ${name}`);
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('boot', () => {
+  it('boot runs inits in order and teardown in reverse', async () => {
+    installWindow();
+    const { boot, startedModules } = await freshBoot();
+    const log: string[] = [];
+    const stop = boot([recorded(log, 'a'), recorded(log, 'b', ['a']), recorded(log, 'c', ['b'])]);
+    expect(log).toEqual(['init a', 'init b', 'init c']);
+    expect(startedModules()).toEqual(['a', 'b', 'c']);
+    stop();
+    expect(startedModules()).toEqual([]);
+    expect(log.slice(3)).toEqual(['stop c', 'stop b', 'stop a']);
+    // The teardown is idempotent.
+    stop();
+    expect(log).toHaveLength(6);
+  });
+
+  it('boot twice without teardown throws', async () => {
+    installWindow();
+    const { boot } = await freshBoot();
+    const log: string[] = [];
+    boot([recorded(log, 'a')]);
+    expect(() => boot([recorded(log, 'a')])).toThrow(/already booted/);
+    expect(log).toEqual(['init a']);
+  });
+
+  it('boot after teardown works again', async () => {
+    installWindow();
+    const { boot } = await freshBoot();
+    const log: string[] = [];
+    boot([recorded(log, 'a')])();
+    boot([recorded(log, 'a')])();
+    expect(log).toEqual(['init a', 'stop a', 'init a', 'stop a']);
+  });
+
+  it('a list out of order is refused before anything runs', async () => {
+    installWindow();
+    const { boot, orderProblems } = await freshBoot();
+    const log: string[] = [];
+    const wrong = [recorded(log, 'b', ['a']), recorded(log, 'a'), recorded(log, 'a')];
+    expect(orderProblems(wrong)).toEqual(['b must come after a', 'a is listed twice']);
+    expect(() => boot(wrong)).toThrow(/b must come after a/);
+    expect(log).toEqual([]);
+    // Refused, not booted: a right list still boots.
+    boot([recorded(log, 'a')]);
+    expect(log).toEqual(['init a']);
+  });
+
+  it('every module in BOOT_ORDER has its after earlier in the list', async () => {
+    installWindow();
+    const { BOOT_ORDER, GALLERY_ORDER, orderProblems } = await freshBoot();
+    expect(orderProblems(BOOT_ORDER)).toEqual([]);
+    expect(orderProblems(GALLERY_ORDER)).toEqual([]);
+    expect(BOOT_ORDER.map((m) => m.name)).toEqual([
+      'platform',
+      'settings',
+      'runtime',
+      'projects',
+      'review',
+      'editor',
+    ]);
+  });
+
+  it('importing every module in BOOT_ORDER has no side effect', async () => {
+    vi.useFakeTimers();
+    try {
+      const outside = installWindow({ theme: 'light', activeTaskId: 't1' });
+      const { BOOT_ORDER } = await freshBoot();
+      expect(BOOT_ORDER.length).toBeGreaterThan(0);
+      expect(outside.calls).toEqual([]);
+      expect(outside.localStorage.getItem).not.toHaveBeenCalled();
+      expect(outside.localStorage.setItem).not.toHaveBeenCalled();
+      expect(outside.localStorage.removeItem).not.toHaveBeenCalled();
+      expect(outside.window.addEventListener).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an init that throws is reported with its module name and the next module still inits', async () => {
+    const telemetryException = vi.fn((_report: unknown) => Promise.resolve({ success: true }));
+    installWindow({}, { telemetryException });
+    const { boot, startedModules } = await freshBoot();
+    const log: string[] = [];
+    const broken: StoreModule = {
+      name: 'broken',
+      after: ['a'],
+      init: () => {
+        throw new TypeError('no bridge');
+      },
+    };
+    const stop = boot([recorded(log, 'a'), broken, recorded(log, 'c', ['broken'])]);
+    expect(log).toEqual(['init a', 'init c']);
+    expect(startedModules()).toEqual(['a', 'c']);
+    expect(telemetryException).toHaveBeenCalledTimes(1);
+    expect(telemetryException).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'TypeError', message: 'boot: broken: no bridge' }),
+    );
+    // Only what started is stopped.
+    stop();
+    expect(log.slice(2)).toEqual(['stop c', 'stop a']);
+  });
+
+  it('a teardown that throws does not keep the others from running', async () => {
+    installWindow();
+    const { boot } = await freshBoot();
+    const log: string[] = [];
+    const sticky: StoreModule = {
+      name: 'sticky',
+      init: () => () => {
+        throw new Error('stuck');
+      },
+    };
+    boot([recorded(log, 'a'), sticky])();
+    expect(log).toEqual(['init a', 'stop a']);
+  });
+
+  it('BOOT_ORDER subscribes once per boot and its teardown undoes every subscription', async () => {
+    const outside = installWindow();
+    const { boot } = await freshBoot();
+
+    const stop = boot();
+    const first = outside.live().sort();
+    expect(first.length).toBeGreaterThan(0);
+    expect(new Set(first).size).toBe(first.length); // one handler per channel
+    expect(outside.windowListeners()).toBe(2); // error, unhandledrejection
+
+    stop();
+    expect(outside.live()).toEqual([]);
+    expect(outside.subscriptions.every((s) => s.undone === 1)).toBe(true);
+    expect(outside.windowListeners()).toBe(0);
+
+    // A second boot after teardown ends in the same state (rule 6).
+    boot();
+    expect(outside.live().sort()).toEqual(first);
+    expect(outside.windowListeners()).toBe(2);
+  });
+});

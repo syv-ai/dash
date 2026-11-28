@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settingsKeys';
-import { fanOutStorage, storage } from '../platform';
+import { fanOutStorage, storage, type StoreModule } from '../platform';
 import { runSettingsMigrations } from './settingsMigrations';
 
 /** One plain value-setter per settings field: setTheme(v), setShowTaskTokens(v), … */
@@ -19,8 +19,6 @@ interface UpdaterActions {
 type SettingsActions = Omit<ValueSetters, keyof UpdaterActions> & UpdaterActions;
 
 export type SettingsStore = SettingsState & SettingsActions;
-
-runSettingsMigrations(storage.zustand);
 
 export const useSettings = create<SettingsStore>()(
   persist(
@@ -55,6 +53,24 @@ export const useSettings = create<SettingsStore>()(
     {
       name: 'settings',
       storage: fanOutStorage<SettingsState>(SETTINGS_REGISTRY),
+      // Hydrated by `settingsModule`, not on import (the init contract, rule 7).
+      skipHydration: true,
     },
   ),
 );
+
+/**
+ * Brings the stored settings in: the one-off migrations, then the hydration.
+ * Until it has run the store holds the defaults, so nothing may set a setting
+ * before boot (the write would persist a default over the stored value).
+ */
+export const settingsModule: StoreModule = {
+  name: 'settings',
+  after: ['platform'],
+  init() {
+    runSettingsMigrations(storage.zustand);
+    // Synchronous: the storage is, so the first render sees the stored settings.
+    void useSettings.persist.rehydrate();
+    return () => {};
+  },
+};

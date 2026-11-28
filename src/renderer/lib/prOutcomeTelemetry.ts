@@ -25,11 +25,11 @@ function writeSeen(seen: SeenBranchPrs): void {
 /**
  * Task outcomes from the PR polling Dash already does (docs/telemetry.md):
  * `pr_opened` for a PR new to a task's branch, `branch_merged` when one is
- * merged. The provider only. Call once at startup.
+ * merged. The provider only. Runs until the returned stop.
  */
-export function installPrOutcomeTelemetry(): void {
+export function installPrOutcomeTelemetry(): () => void {
   let seen = readSeen();
-  useGit.subscribe((state, prev) => {
+  return useGit.subscribe((state, prev) => {
     if (state.branchPrsByTask === prev.branchPrsByTask) return;
     const tasks = Object.values(useProjects.getState().tasksByProject).flat();
     const branchOf = new Map(tasks.map((t) => [t.id, state.branchByTask[t.id] ?? t.branch]));

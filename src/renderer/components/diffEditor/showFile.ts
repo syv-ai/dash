@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { bus } from '../../platform';
 import { useEditorTabs } from '../../stores/editorTabsStore';
 import { previewKind } from './editor/previewDocument';
 
@@ -9,10 +10,11 @@ import { previewKind } from './editor/previewDocument';
  * for the open task, else when the person next opens it.
  */
 
-/** Listen for main's show requests, for every task (from `main.tsx`). A
- *  Markdown or HTML file opens rendered, unless lines or its source are asked for. */
-export function installShowRequests(): void {
-  window.electronAPI.onShowFile(({ taskId, path, lines, source }) =>
+/** Listen for main's show requests, for every task, until the returned stop
+ *  (a boot module, `app/boot.ts`). A Markdown or HTML file opens rendered,
+ *  unless lines or its source are asked for. */
+export function installShowRequests(): () => void {
+  return bus.on('app:showFile', ({ taskId, path, lines, source }) =>
     useEditorTabs.getState().show(taskId, path, {
       lines,
       rendered: !source && !lines && previewKind(path) !== null,

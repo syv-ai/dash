@@ -16,3 +16,6 @@ export type { Resource, ResourceOptions, ResourceState } from './resource';
 export { createWatch } from './watch';
 export type { Release, Watch, WatchOptions } from './watch';
 export { useNow, useResource, useWatch } from './react';
+export { platformModule } from './module';
+export type { StoreModule, Teardown } from './module';
+export { reportError } from '../lib/telemetry';

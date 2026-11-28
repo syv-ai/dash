@@ -25,8 +25,14 @@ export function reportError(source: ErrorSource, error: unknown): void {
   }
 }
 
-/** Report the renderer's uncaught errors and unhandled rejections. Call once at startup. */
-export function installErrorReporting(): void {
-  window.addEventListener('error', (e) => reportError('window', e.error ?? e.message));
-  window.addEventListener('unhandledrejection', (e) => reportError('unhandledrejection', e.reason));
+/** Report the renderer's uncaught errors and unhandled rejections, until the returned stop. */
+export function installErrorReporting(): () => void {
+  const onError = (e: ErrorEvent) => reportError('window', e.error ?? e.message);
+  const onRejection = (e: PromiseRejectionEvent) => reportError('unhandledrejection', e.reason);
+  window.addEventListener('error', onError);
+  window.addEventListener('unhandledrejection', onRejection);
+  return () => {
+    window.removeEventListener('error', onError);
+    window.removeEventListener('unhandledrejection', onRejection);
+  };
 }
