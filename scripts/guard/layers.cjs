@@ -396,6 +396,7 @@ const LAYERS = [
     mayImport: [
       'main-ipc',
       'main-db',
+      'main-control',
       'preload',
       ...serviceLayers,
       'main-wizard',

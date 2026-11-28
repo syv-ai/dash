@@ -1,6 +1,9 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { randomUUID } from 'crypto';
 
+/** The renderer's answer (preload `answerOrchestratorAccess`; the preload can't import it). */
+export const ACCESS_ANSWER_CHANNEL = 'app:orchestratorAccessAnswer';
+
 /** How long the prompt waits for the person; `dashctl` waits a little longer. */
 const ANSWER_TIMEOUT_MS = 90_000;
 
@@ -21,7 +24,7 @@ export function askInWindow(): Promise<boolean> {
   return new Promise((resolve) => {
     const finish = (allowed: boolean) => {
       clearTimeout(timer);
-      ipcMain.removeListener('app:orchestratorAccessAnswer', onAnswer);
+      ipcMain.removeListener(ACCESS_ANSWER_CHANNEL, onAnswer);
       resolve(allowed);
     };
     const onAnswer = (_event: unknown, answer: unknown) => {
@@ -32,7 +35,7 @@ export function askInWindow(): Promise<boolean> {
       if (!win.isDestroyed()) win.webContents.send('app:orchestratorAccessRequestEnded', { id });
       finish(false);
     }, ANSWER_TIMEOUT_MS);
-    ipcMain.on('app:orchestratorAccessAnswer', onAnswer);
+    ipcMain.on(ACCESS_ANSWER_CHANNEL, onAnswer);
     win.webContents.send('app:orchestratorAccessRequest', { id });
   });
 }
