@@ -15,7 +15,7 @@ import { registerTelemetryIpc } from './telemetryIpc';
 import { registerSessionIpc } from './sessionIpc';
 import { registerEditorIpc } from './editorIpc';
 import { registerDiffCommentsIpc } from './diffCommentsIpc';
-import { registerPrReviewIpc } from './prReviewIpc';
+import { registerPrReviewIpc } from './reviewIpc';
 import { registerTokenStatsIpc } from './tokenStatsIpc';
 import { registerPortsIpc } from './portsIpc';
 import { registerDrawerTabsIpc } from './drawerTabsIpc';

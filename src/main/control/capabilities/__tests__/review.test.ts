@@ -17,7 +17,7 @@ import {
 import {
   SummaryConflictError,
   createPrReviewSummariesRepo,
-} from '@main/services/review/prReviewSummariesRepo';
+} from '@main/services/review/reviewSummariesRepo';
 import { createTaskReviews } from '@main/services/review/taskReview';
 
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;

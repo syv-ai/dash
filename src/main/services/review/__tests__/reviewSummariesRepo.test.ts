@@ -5,7 +5,7 @@ let db: Database.Database;
 vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
-import { createPrReviewSummariesRepo, SummaryConflictError } from '../prReviewSummariesRepo';
+import { createPrReviewSummariesRepo, SummaryConflictError } from '../reviewSummariesRepo';
 
 describe('prReviewSummariesRepo', () => {
   beforeEach(() => {

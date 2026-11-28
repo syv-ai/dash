@@ -15,7 +15,7 @@ import {
   type DiffCommentsRepo,
   emitDiffCommentsChanged,
 } from '@main/services/comments';
-import { prReviewSummariesRepo, type PrReviewSummariesRepo } from './prReviewSummariesRepo';
+import { prReviewSummariesRepo, type PrReviewSummariesRepo } from './reviewSummariesRepo';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Where a write goes: the PR's adapter and the context to call it with. */

@@ -5,7 +5,7 @@ let db: Database.Database;
 vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
 
 import { runMigrations } from '@main/db';
-import { createPrViewedFilesRepo } from '../prViewedFilesRepo';
+import { createPrViewedFilesRepo } from '../viewedFilesRepo';
 
 const pr = { provider: 'github', number: 4 } as const;
 

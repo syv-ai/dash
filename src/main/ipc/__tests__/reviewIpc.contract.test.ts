@@ -25,7 +25,7 @@ vi.mock('@main/services/review', () => ({
 }));
 
 import { ipcMain } from 'electron';
-import { registerPrReviewIpc } from '../prReviewIpc';
+import { registerPrReviewIpc } from '../reviewIpc';
 
 registerPrReviewIpc();
 const handlers = new Map(
