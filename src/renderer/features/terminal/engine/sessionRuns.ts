@@ -1,0 +1,266 @@
+/**
+ * The async sequencing of a terminal session: attach, restart, respawn and
+ * re-attach, as functions of its lifecycle, its PTY port and a host (the
+ * session's xterm side). They hold every await, so the races between them are
+ * here, and run in Node with fakes for the port and the host.
+ */
+import type { ElectronAPI } from '@renderer/platform';
+import type { TerminalSnapshot } from '@shared/types';
+import { clackBlock } from './clackLines';
+import { isPromptOnlySnapshot } from './snapshotFilter';
+import type { OpToken, SessionLifecycle } from './sessionLifecycle';
+
+/** The calls to main a session's runs make. */
+export type PtyPort = Pick<
+  ElectronAPI,
+  | 'ptyStart'
+  | 'ptyKill'
+  | 'ptyKillAwait'
+  | 'ptyRestartSession'
+  | 'ptyGetSnapshot'
+  | 'ptyListForTask'
+>;
+
+/** What the runs ask of the session's xterm side. */
+export interface SessionHost {
+  readonly id: string;
+  readonly cwd: string;
+  readonly shellOnly: boolean;
+  /** The PTY is main's (a side-car TUI or a service run): never spawn one here. */
+  readonly isTui: boolean;
+  /** A session started outside Dash, attached by job id. */
+  readonly foreign: boolean;
+
+  /** Shown in `container`: the held output written, the recency marked. */
+  show(container: HTMLElement): void;
+  /** xterm opened in (or moved back into) `container`, and its GPU renderer attached. */
+  mount(container: HTMLElement): Promise<void>;
+  /** Fits follow `container`'s size. */
+  observe(container: HTMLElement): void;
+  /** PTY output is buffered from here until `finishAttach`, and the grid sized to the pane. */
+  bufferStartup(): void;
+  write(data: string): void;
+  activity(kind: 'attach' | 'output'): void;
+  setDetached(info: null): void;
+  /** Starts (or attaches to) the agent session. `ok`: it got one (else it wrote why). */
+  startPty(): Promise<{ ok: boolean; isDirectSpawn: boolean }>;
+  /** The size to spawn a PTY at. */
+  spawnSize(): { cols: number; rows: number };
+  /** The attach's synchronous end: cursor, buffered output, listeners, the first fit. */
+  finishAttach(
+    result: { isDirectSpawn: boolean; showShellPlaceholder: boolean; autoFocus?: boolean },
+    token: OpToken,
+  ): void;
+
+  /** A restart begins: ready re-armed, the pane told, output buffered, listeners dropped. */
+  beginRestart(): void;
+  resetTerminal(): void;
+  connectPtyListeners(): void;
+  dropPtyListeners(): void;
+  /** Writes what was buffered and stops buffering. */
+  flushBuffered(): void;
+  armReadyFallback(): void;
+  /** Stops buffering without writing. */
+  clearBuffer(): void;
+  /** The pane the session is shown in, if any. */
+  readonly container: HTMLElement | null;
+}
+
+/** The task id inside a main-spawned tab's id: `tui:<featureId>:<taskId>`,
+ *  `service:<taskId>:<slug>[:logs]` (legacy: `<feature>-tui:<taskId>`). */
+function tabTaskId(id: string): string {
+  const parts = id.split(':');
+  return id.startsWith('tui:') ? (parts[2] ?? '') : (parts[1] ?? '');
+}
+
+export async function runAttach(
+  life: SessionLifecycle,
+  port: PtyPort,
+  host: SessionHost,
+  container: HTMLElement,
+  opts?: { autoFocus?: boolean },
+): Promise<void> {
+  const token = life.begin('attach');
+  if (life.disposed) return;
+  host.show(container);
+  await host.mount(container);
+  // After yielding, check if a newer attach() has started (React remount)
+  if (!token.current) return;
+  host.observe(container);
+
+  let reattached = false;
+  let isDirectSpawn = false;
+  // A fresh shell spawn with nothing to restore gets the dim `folder $` ghost.
+  let showShellPlaceholder = false;
+  if (!life.ptyStarted) {
+    host.bufferStartup();
+
+    if (host.shellOnly) {
+      // A TUI or service tab whose backing PTY is gone: the orchestrator or
+      // side-car died. Falling back to a shell would hide the failure behind
+      // a plausible-looking prompt, so say so and stop.
+      if (host.isTui) {
+        const targets = await port.ptyListForTask(tabTaskId(host.id), {
+          kinds: ['tui', 'service'],
+        });
+        const exists = targets.success && targets.data && targets.data.includes(host.id);
+        if (!exists) {
+          host.write(
+            clackBlock(
+              'error',
+              'Backing process not running for this tab.',
+              'Press Run in the Ports panel to start it again.',
+            ),
+          );
+          life.ptyStarted = true;
+          return;
+        }
+      }
+
+      let existingSnapshot: TerminalSnapshot | null = null;
+      try {
+        const snapshotResp = await port.ptyGetSnapshot(host.id);
+        if (snapshotResp.success && snapshotResp.data) {
+          existingSnapshot = snapshotResp.data;
+        }
+      } catch (err) {
+        // A legitimate "no snapshot" is a success with empty data, so reaching
+        // the catch means IPC itself misbehaved.
+        console.warn('[terminal] ptyGetSnapshot failed:', err);
+      }
+      if (!token.current) return;
+
+      const size = host.spawnSize();
+      let shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
+      if (!token.current) return;
+      reattached = shellResp.data?.reattached ?? false;
+
+      // Self-heal: an old bug could have spawned Claude into this shell-mode
+      // PTY id, and ptyStart reattaches blindly. Kill the stray and respawn a
+      // real shell; its snapshot is the Claude session's, so drop it too.
+      if (reattached && shellResp.data?.isDirectSpawn) {
+        console.warn(
+          `[terminal] stray direct-spawn at shell id ${host.id} — killing and respawning as shell`,
+        );
+        port.ptyKill(host.id);
+        existingSnapshot = null;
+        await new Promise((r) => setTimeout(r, 50));
+        shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
+        if (!token.current) return;
+        reattached = shellResp.data?.reattached ?? false;
+      }
+      life.ptyStarted = true;
+
+      // Reattach: restore from main's mirror (it has the output emitted while
+      // no renderer was attached). Fresh spawn: replay the persisted snapshot,
+      // unless it holds nothing but an idle prompt (the new shell prints its
+      // own, whose first line is the cwd's basename).
+      const promptLabel = host.cwd.split('/').filter(Boolean).pop() ?? host.cwd;
+      const snapshotData =
+        existingSnapshot?.data && !isPromptOnlySnapshot(existingSnapshot.data, promptLabel)
+          ? existingSnapshot.data
+          : null;
+      const restoreData = reattached ? (shellResp.data?.serializedState ?? null) : snapshotData;
+      showShellPlaceholder = !reattached && !restoreData;
+      if (restoreData) {
+        try {
+          host.write(restoreData);
+          // Fresh spawn under replayed content: park the cursor at col 0 so
+          // the shell's PROMPT_SP mark (%) overwrites itself.
+          if (!reattached) host.write('\r\n');
+        } catch (err) {
+          console.warn('[terminal] writing restored state to xterm failed:', err);
+        }
+      }
+    } else {
+      // Claude Code: main finds (or dispatches) the task's session and spawns
+      // a `claude attach` client, which repaints the whole screen.
+      if (!life.reconnecting) host.setDetached(null);
+      // Veil the pane until the new client paints (K4).
+      host.activity('attach');
+      const result = await host.startPty();
+      if (!token.current) return;
+      life.ptyStarted = true;
+      isDirectSpawn = result.isDirectSpawn;
+      // A failed start wrote its message: lift the veil off it.
+      if (!result.ok) host.activity('output');
+    }
+  }
+
+  host.finishAttach({ isDirectSpawn, showShellPlaceholder, autoFocus: opts?.autoFocus }, token);
+}
+
+/**
+ * Kills the PTY and starts it again, so the process picks up what changed
+ * since it was spawned (env vars, settings). A shell is killed and respawned;
+ * an agent pane is re-dispatched (a foreign session only gets a fresh attach
+ * client). The old listeners go first, so the exit fallback doesn't run.
+ */
+export async function runRestart(
+  life: SessionLifecycle,
+  port: PtyPort,
+  host: SessionHost,
+): Promise<void> {
+  if (life.disposed) return;
+  life.begin('restart');
+  life.restarting = true;
+  host.beginRestart();
+
+  if (host.shellOnly) {
+    // main drops the record at once, then waits for the child to exit, so
+    // the respawn below spawns fresh.
+    await port.ptyKillAwait(host.id);
+    life.ptyStarted = false;
+    await port.ptyStart({ id: host.id, cwd: host.cwd, ...host.spawnSize() });
+    life.ptyStarted = true;
+  } else {
+    if (!host.foreign) {
+      await port.ptyRestartSession(host.id);
+    } else {
+      await port.ptyKillAwait(host.id);
+    }
+    life.ptyStarted = false;
+    host.resetTerminal();
+    host.setDetached(null);
+    await host.startPty();
+    life.ptyStarted = true;
+  }
+  host.connectPtyListeners();
+  // Buffered since the top, to absorb bytes in flight during the respawn; left
+  // on, output would never reach xterm.
+  host.flushBuffered();
+  host.armReadyFallback();
+}
+
+/**
+ * Re-links to a PTY main just respawned under the same id (a service's Run
+ * again). It does not kill the PTY, which main already started: drops the
+ * stale listeners, wipes the dead run's output and attaches again.
+ */
+export async function runRespawn(
+  life: SessionLifecycle,
+  host: SessionHost,
+  attach: (container: HTMLElement, opts: { autoFocus: boolean }) => Promise<void>,
+): Promise<void> {
+  if (life.disposed) return;
+  life.begin('respawn');
+  host.dropPtyListeners();
+  host.clearBuffer();
+  life.ptyStarted = false;
+  host.resetTerminal();
+  const container = host.container;
+  if (container) await attach(container, { autoFocus: true });
+}
+
+/** Re-attach after a detach (the Detached card's Re-attach). */
+export async function runReattach(
+  life: SessionLifecycle,
+  host: SessionHost,
+  attach: (container: HTMLElement, opts: { autoFocus: boolean }) => Promise<void>,
+): Promise<void> {
+  const container = host.container;
+  if (life.disposed || !container || life.ptyStarted) return;
+  life.begin('reattach');
+  host.clearBuffer();
+  await attach(container, { autoFocus: true });
+}

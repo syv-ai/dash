@@ -1,0 +1,292 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SessionLifecycle } from '../sessionLifecycle';
+import {
+  runAttach,
+  runReattach,
+  runRespawn,
+  runRestart,
+  type PtyPort,
+  type SessionHost,
+} from '../sessionRuns';
+
+/*
+ * A session's runs against a fake port and host: the order of what they do,
+ * and where each await can be overtaken. `calls` holds both sides in order.
+ */
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+}
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+type Gate = 'kill' | 'start' | 'restart' | 'snapshot' | 'startPty' | 'mount';
+
+function rig(over: Partial<SessionHost> = {}) {
+  const calls: string[] = [];
+  const gates = new Map<Gate, Deferred<void>>();
+  /** Hold the next call through `gate` until `release(gate)`. */
+  const hold = (gate: Gate) => gates.set(gate, deferred());
+  const release = (gate: Gate) => {
+    gates.get(gate)!.resolve();
+    gates.delete(gate);
+  };
+  const pass = async (gate: Gate) => {
+    await gates.get(gate)?.promise;
+  };
+  const port = {
+    ptyKill: vi.fn((id: string) => void calls.push(`kill:${id}`)),
+    ptyKillAwait: vi.fn(async (id: string) => {
+      calls.push(`killAwait:${id}`);
+      await pass('kill');
+      return { success: true };
+    }),
+    ptyStart: vi.fn(async (o: { id: string }) => {
+      calls.push(`start:${o.id}`);
+      await pass('start');
+      return { success: true, data: { reattached: false } };
+    }),
+    ptyRestartSession: vi.fn(async (id: string) => {
+      calls.push(`restartSession:${id}`);
+      await pass('restart');
+      return { success: true };
+    }),
+    ptyGetSnapshot: vi.fn(async (id: string) => {
+      calls.push(`snapshot:${id}`);
+      await pass('snapshot');
+      return { success: true, data: null };
+    }),
+    ptyListForTask: vi.fn(async () => ({ success: true, data: [] as string[] })),
+  };
+  let container: HTMLElement | null = null;
+  const record =
+    (name: string) =>
+    (..._args: unknown[]) =>
+      void calls.push(name);
+  const host: SessionHost = {
+    id: 'shell:t1',
+    cwd: '/w/repo',
+    shellOnly: true,
+    isTui: false,
+    foreign: false,
+    get container() {
+      return container;
+    },
+    show: (c) => {
+      container = c;
+      calls.push('show');
+    },
+    mount: async () => {
+      calls.push('mount');
+      await pass('mount');
+    },
+    observe: record('observe'),
+    bufferStartup: record('bufferStartup'),
+    write: (data) => void calls.push(`write:${data}`),
+    activity: (kind) => void calls.push(`activity:${kind}`),
+    setDetached: record('setDetached(null)'),
+    startPty: async () => {
+      calls.push('startPty');
+      await pass('startPty');
+      return { ok: true, isDirectSpawn: true };
+    },
+    spawnSize: () => ({ cols: 80, rows: 24 }),
+    finishAttach: record('finishAttach'),
+    beginRestart: record('beginRestart'),
+    resetTerminal: record('resetTerminal'),
+    connectPtyListeners: record('connect'),
+    dropPtyListeners: record('drop'),
+    flushBuffered: record('flush'),
+    armReadyFallback: record('armReady'),
+    clearBuffer: record('clearBuffer'),
+    ...over,
+  };
+  const life = new SessionLifecycle();
+  const attach = (c: HTMLElement, opts?: { autoFocus?: boolean }) =>
+    runAttach(life, port as unknown as PtyPort, host, c, opts);
+  return {
+    calls,
+    port,
+    host,
+    life,
+    hold,
+    release,
+    attach,
+    restart: () => runRestart(life, port as unknown as PtyPort, host),
+    respawn: () => runRespawn(life, host, attach),
+    reattach: () => runReattach(life, host, attach),
+    hide: () => (container = null),
+  };
+}
+
+const agent = { id: 't1', shellOnly: false } as const;
+const pane = {} as HTMLElement;
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('runRestart', () => {
+  it('restart (shell) kills, then starts', async () => {
+    const r = rig();
+    await r.restart();
+    expect(r.calls).toEqual([
+      'beginRestart',
+      'killAwait:shell:t1',
+      'start:shell:t1',
+      'connect',
+      'flush',
+      'armReady',
+    ]);
+    expect(r.life.ptyStarted).toBe(true);
+  });
+
+  it('restart (agent) restarts the session, resets, then starts the PTY', async () => {
+    const r = rig(agent);
+    await r.restart();
+    expect(r.calls).toEqual([
+      'beginRestart',
+      'restartSession:t1',
+      'resetTerminal',
+      'setDetached(null)',
+      'startPty',
+      'connect',
+      'flush',
+      'armReady',
+    ]);
+  });
+
+  it('a foreign session is killed and attached again, not re-dispatched', async () => {
+    const r = rig({ id: 'session:j1', shellOnly: false, foreign: true });
+    await r.restart();
+    expect(r.calls.slice(0, 3)).toEqual(['beginRestart', 'killAwait:session:j1', 'resetTerminal']);
+  });
+
+  it('is busy from its start', async () => {
+    const r = rig();
+    const run = r.restart();
+    expect(r.life.busy).toBe(true);
+    await run;
+  });
+
+  it('a disposed session does not restart', async () => {
+    const r = rig();
+    r.life.dispose();
+    await r.restart();
+    expect(r.calls).toEqual([]);
+  });
+});
+
+describe('runAttach', () => {
+  it('attach (shell) shows, mounts, observes, reads the snapshot, starts the shell, then finishes', async () => {
+    const r = rig();
+    await r.attach(pane);
+    expect(r.calls).toEqual([
+      'show',
+      'mount',
+      'observe',
+      'bufferStartup',
+      'snapshot:shell:t1',
+      'start:shell:t1',
+      'finishAttach',
+    ]);
+    expect(r.life.ptyStarted).toBe(true);
+  });
+
+  it('a fresh shell with a snapshot of more than a prompt replays it, then parks the cursor', async () => {
+    const r = rig();
+    r.port.ptyGetSnapshot.mockResolvedValueOnce({
+      success: true,
+      data: { data: 'old output\r\n' },
+    } as never);
+    await r.attach(pane);
+    expect(r.calls).toContain('write:old output\r\n');
+    expect(r.calls).toContain('write:\r\n');
+  });
+
+  it('attach (agent) clears the Detached card, veils, starts the session, then finishes', async () => {
+    const r = rig(agent);
+    await r.attach(pane);
+    expect(r.calls).toEqual([
+      'show',
+      'mount',
+      'observe',
+      'bufferStartup',
+      'setDetached(null)',
+      'activity:attach',
+      'startPty',
+      'finishAttach',
+    ]);
+  });
+
+  it('a started session only shows, mounts, observes and finishes', async () => {
+    const r = rig();
+    r.life.ptyStarted = true;
+    await r.attach(pane);
+    expect(r.calls).toEqual(['show', 'mount', 'observe', 'finishAttach']);
+  });
+
+  it('a later attach makes the earlier one stop at its next await', async () => {
+    const r = rig();
+    r.hold('snapshot');
+    const first = r.attach(pane);
+    await settle();
+    const second = r.attach(pane);
+    r.release('snapshot');
+    await Promise.all([first, second]);
+    // The first never starts: only the second's start and finish happen.
+    expect(r.calls.filter((c) => c.startsWith('start:'))).toHaveLength(1);
+    expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+  });
+
+  it('a TUI tab whose PTY is gone says so, counts as started and finishes nothing', async () => {
+    const r = rig({ id: 'tui:ports:t1', isTui: true });
+    await r.attach(pane);
+    expect(r.calls.at(-1)).toContain('Backing process not running');
+    expect(r.port.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['tui', 'service'] });
+    expect(r.life.ptyStarted).toBe(true);
+  });
+
+  it('a disposed session does not attach', async () => {
+    const r = rig();
+    r.life.dispose();
+    await r.attach(pane);
+    expect(r.calls).toEqual([]);
+  });
+});
+
+describe('runRespawn and runReattach', () => {
+  it('respawn re-attaches when mounted', async () => {
+    const r = rig();
+    await r.attach(pane);
+    r.calls.length = 0;
+    await r.respawn();
+    expect(r.calls.slice(0, 4)).toEqual(['drop', 'clearBuffer', 'resetTerminal', 'show']);
+    expect(r.calls).toContain('start:shell:t1');
+  });
+
+  it('respawn without a pane only resets, for the next attach', async () => {
+    const r = rig();
+    await r.respawn();
+    expect(r.calls).toEqual(['drop', 'clearBuffer', 'resetTerminal']);
+    expect(r.life.ptyStarted).toBe(false);
+  });
+
+  it('reattach attaches only a shown session whose PTY is not started', async () => {
+    const r = rig(agent);
+    await r.reattach();
+    expect(r.calls).toEqual([]);
+    await r.attach(pane);
+    r.calls.length = 0;
+    await r.reattach();
+    expect(r.calls).toEqual([]);
+    r.life.ptyStarted = false;
+    await r.reattach();
+    expect(r.calls[0]).toBe('clearBuffer');
+    expect(r.calls).toContain('startPty');
+  });
+});

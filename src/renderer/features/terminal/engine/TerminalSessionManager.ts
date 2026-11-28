@@ -29,7 +29,16 @@ import { MouseModeTracker } from './mouseModeFilter';
 import { HiddenOutput } from './hiddenOutput';
 import { macShellKeySequence } from './shellKeys';
 import { TUI_COLS, TUI_ROWS } from '@shared/tuiProtocol';
-import { SessionLifecycle } from './sessionLifecycle';
+import { SessionLifecycle, type OpToken } from './sessionLifecycle';
+import {
+  runAttach,
+  runReattach,
+  runRespawn,
+  runRestart,
+  type PtyPort,
+  type SessionHost,
+} from './sessionRuns';
+import { ipc } from '@renderer/platform';
 
 // Heap mark above which a terminal trims its own scrollback to relieve pressure.
 // `performance.memory.usedJSHeapSize` is the WHOLE renderer heap (React, Monaco,
@@ -65,6 +74,9 @@ export class TerminalSessionManager {
   private fitAddon: FitAddon;
   private searchAddon: SearchAddon;
   private readonly lifecycle = new SessionLifecycle();
+  private readonly port: PtyPort;
+  /** The xterm side of the session's runs (see sessionRuns). */
+  private readonly host: SessionHost;
   private resizeObserver: ResizeObserver | null = null;
   private dataBuffer: string[] | null = null;
   private unsubData: (() => void) | null = null;
@@ -154,6 +166,8 @@ export class TerminalSessionManager {
     onActivity?: (activity: TerminalActivity) => void;
     /** Called on every attach to a pane (see keptTerminals). */
     onShown?: () => void;
+    /** main, for the runs (default: the bridge). */
+    port?: PtyPort;
   }) {
     this.id = opts.id;
     this.onActivity = opts.onActivity ?? null;
@@ -168,6 +182,8 @@ export class TerminalSessionManager {
     this.themeId = opts.themeId ?? 'default';
     this.scrollbackCap = this.shellOnly ? SHELL_SCROLLBACK : AGENT_SCROLLBACK;
     this.gpu = this.createGpu();
+    this.port = opts.port ?? ipc();
+    this.host = this.createHost();
 
     this.terminal = new Terminal({
       scrollback: this.scrollbackCap,
@@ -365,6 +381,40 @@ export class TerminalSessionManager {
     });
   }
 
+  private createHost(): SessionHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the host's getter reads the live pane
+    const session = this;
+    return {
+      id: this.id,
+      cwd: this.cwd,
+      shellOnly: this.shellOnly,
+      isTui: this.isTui,
+      foreign: foreignSessionJobId(this.id) !== null,
+      get container() {
+        return session.currentContainer;
+      },
+      show: (container) => this.show(container),
+      mount: (container) => this.mount(container),
+      observe: (container) => this.observe(container),
+      bufferStartup: () => this.bufferStartup(),
+      write: (data) => this.terminal.write(data),
+      activity: (kind) => this.onActivity?.(kind),
+      setDetached: (info) => this.setDetached(info),
+      startPty: () => this.startPty(),
+      spawnSize: () => this.spawnSize(),
+      finishAttach: (result, token) => this.finishAttach(result, token),
+      beginRestart: () => this.beginRestart(),
+      resetTerminal: () => this.resetTerminal(),
+      connectPtyListeners: () => this.connectPtyListeners(),
+      dropPtyListeners: () => this.dropPtyListeners(),
+      flushBuffered: () => this.flushBuffered(),
+      armReadyFallback: () => this.armReadyFallback(),
+      clearBuffer: () => {
+        this.dataBuffer = null;
+      },
+    };
+  }
+
   /** `terminal.reset()` drops every DEC private mode, so the mouse-mode
    *  tracker must forget them too or the next real DECSET would be swallowed. */
   private resetTerminal(): void {
@@ -441,15 +491,19 @@ export class TerminalSessionManager {
     return null;
   }
 
-  async attach(container: HTMLElement, opts?: { autoFocus?: boolean }) {
-    const token = this.lifecycle.begin('attach');
-    if (this.lifecycle.disposed) return;
+  attach(container: HTMLElement, opts?: { autoFocus?: boolean }): Promise<void> {
+    return runAttach(this.lifecycle, this.port, this.host, container, opts);
+  }
+
+  private show(container: HTMLElement): void {
     this.currentContainer = container;
     // In the same task as the switch to shown, so later output lands after it.
     this.writeHeldOutput();
     this.onShown?.();
     this.terminal.options.scrollback = this.scrollbackCap;
+  }
 
+  private async mount(container: HTMLElement): Promise<void> {
     if (!this.opened) {
       // First time: open xterm in this container
       this.terminal.open(container);
@@ -471,8 +525,6 @@ export class TerminalSessionManager {
       }
       // Load GPU addon after terminal is in DOM
       await this.gpu?.attach();
-      // After yielding, check if a newer attach() has started (React remount)
-      if (!token.current) return;
     } else {
       // Re-attach: move the xterm element back into the visible container
       const xtermEl = this.terminal.element;
@@ -483,9 +535,10 @@ export class TerminalSessionManager {
       // released it or it was lost while detached. Swapping renderers
       // repaints every row, and the fit below re-reads the cell size.
       await this.gpu?.attach();
-      if (!token.current) return;
     }
+  }
 
+  private observe(container: HTMLElement): void {
     // Resize observer
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
@@ -500,206 +553,86 @@ export class TerminalSessionManager {
     // Reset per attach — only a fresh shell spawn below re-arms the ghost, so
     // a reattach (which already has real content) never clears the screen.
     this.placeholderActive = false;
+  }
 
-    // Start PTY if not started (first attach)
-    let reattached = false;
-    let isDirectSpawn = false;
-    // A fresh shell spawn with nothing to restore gets the dim `folder $` ghost.
-    let showShellPlaceholder = false;
-    if (!this.lifecycle.ptyStarted) {
-      // Buffer PTY data while we start the process and restore the snapshot.
-      // connectPtyListeners() checks dataBuffer and pushes into it instead
-      // of writing directly to the terminal. We flush after setup completes.
-      this.dataBuffer = [];
+  private bufferStartup(): void {
+    // Buffer PTY data while we start the process and restore the snapshot.
+    // connectPtyListeners() checks dataBuffer and pushes into it instead
+    // of writing directly to the terminal. We flush after setup completes.
+    this.dataBuffer = [];
+    this.connectPtyListeners();
+
+    // Size the grid to the pane before spawning so the PTY's initial cols
+    // match the visible width. Otherwise the process spawns against xterm's
+    // default 80 cols and visibly reflows once the first rAF fit lands.
+    if (!this.pinnedTui) {
+      const initDims = this.proposeDims();
+      if (initDims && initDims.cols > 0 && initDims.rows > 0) {
+        this.terminal.resize(initDims.cols, initDims.rows);
+      }
+    }
+  }
+
+  private finishAttach(
+    result: { isDirectSpawn: boolean; showShellPlaceholder: boolean; autoFocus?: boolean },
+    token: OpToken,
+  ): void {
+    // Hide xterm's real cursor for direct spawns — Ink renders its own
+    // character cursor in the input field; xterm's cursor just blinks
+    // at the wrong position (end of buffer). Skip for shell-only.
+    // Pinned TUIs are non-interactive: clack draws its own caret, so xterm's
+    // would just blink in the empty row below the frame.
+    if ((result.isDirectSpawn && !this.shellOnly) || this.pinnedTui) {
+      this.terminal.write('\x1b[?25l');
+    }
+
+    // If we buffered PTY data during startup, flush it now that the
+    // snapshot has been restored and the terminal is ready.
+    if (this.dataBuffer !== null) {
+      const buffered = this.dataBuffer;
+      this.dataBuffer = null;
+      for (const chunk of buffered) {
+        this.terminal.write(chunk);
+      }
+      if (buffered.length > 0) this.onActivity?.('output');
+    }
+
+    // Re-attach path: listeners weren't set up above, connect them now
+    if (!this.unsubData) {
       this.connectPtyListeners();
-
-      // Size the grid to the pane before spawning so the PTY's initial cols
-      // match the visible width. Otherwise the process spawns against xterm's
-      // default 80 cols and visibly reflows once the first rAF fit lands.
-      if (!this.pinnedTui) {
-        const initDims = this.proposeDims();
-        if (initDims && initDims.cols > 0 && initDims.rows > 0) {
-          this.terminal.resize(initDims.cols, initDims.rows);
-        }
-      }
-
-      if (this.shellOnly) {
-        // TUI tabs are backed by a PTY that main spawned via startCommandPty
-        // (Clack side-car). If the user reaches this attach path and no PTY
-        // exists for the id, the orchestrator/side-car died — falling back to
-        // a shell would silently hide the failure behind a plausible-looking
-        // prompt. Render an error line and bail instead.
-        if (this.isTui) {
-          // Extract the taskId from the tab id. Chassis TUI tabs are
-          // `tui:<featureId>:<taskId>`; service tabs are
-          // `service:<taskId>:<slug>[:logs]`; legacy shapes were
-          // `<feature>-tui:<taskId>`.
-          const parts = this.id.split(':');
-          const taskIdGuess = this.id.startsWith('tui:') ? (parts[2] ?? '') : (parts[1] ?? '');
-          const targets = await window.electronAPI.ptyListForTask(taskIdGuess, {
-            kinds: ['tui', 'service'],
-          });
-          const exists = targets.success && targets.data && targets.data.includes(this.id);
-          if (!exists) {
-            this.terminal.write(
-              clackBlock(
-                'error',
-                'Backing process not running for this tab.',
-                'Press Run in the Ports panel to start it again.',
-              ),
-            );
-            this.lifecycle.ptyStarted = true;
-            return;
-          }
-        }
-
-        // Shell-only mode: just spawn a shell, skip Claude CLI
-        let existingSnapshot: TerminalSnapshot | null = null;
-        try {
-          const snapshotResp = await window.electronAPI.ptyGetSnapshot(this.id);
-          if (snapshotResp.success && snapshotResp.data) {
-            existingSnapshot = snapshotResp.data;
-          }
-        } catch (err) {
-          // Snapshot fetch via IPC: legitimate "no snapshot" arrives as a
-          // success with empty data, so reaching the catch means IPC itself
-          // misbehaved — log so a permanently broken bridge is debuggable.
-          console.warn('[terminal] ptyGetSnapshot failed:', err);
-        }
-        if (!token.current) return;
-
-        const size = this.spawnSize();
-        let shellResp = await window.electronAPI.ptyStart({ id: this.id, cwd: this.cwd, ...size });
-        if (!token.current) return;
-        reattached = shellResp.data?.reattached ?? false;
-
-        // Self-heal: a buggy earlier `restart()` (pre-shellOnly branch)
-        // could have spawned Claude into this shell-mode PTY id. ptyStart
-        // reattaches blindly, so without this we'd render Claude's TUI in
-        // the drawer. Kill the stray and respawn as a real shell. The
-        // snapshot is also discarded — it's from the Claude session and
-        // would replay garbled into a shell terminal.
-        if (reattached && shellResp.data?.isDirectSpawn) {
-          console.warn(
-            `[terminal] stray direct-spawn at shell id ${this.id} — killing and respawning as shell`,
-          );
-          window.electronAPI.ptyKill(this.id);
-          existingSnapshot = null;
-          await new Promise((r) => setTimeout(r, 50));
-          shellResp = await window.electronAPI.ptyStart({ id: this.id, cwd: this.cwd, ...size });
-          if (!token.current) return;
-          reattached = shellResp.data?.reattached ?? false;
-        }
-        this.lifecycle.ptyStarted = true;
-
-        // Reattach: restore from the main-process mirror — authoritative,
-        // includes output emitted while no renderer was attached, and fixes
-        // the blank idle shell after reload (a shell never repaints its
-        // prompt unprompted). Fresh spawn: replay the persisted file
-        // snapshot (app-restart restore) — unless it holds nothing but an
-        // idle prompt: the new shell prints its own, and replaying would
-        // stack a duplicate.
-        // The shell prompt's first line is the cwd basename — pass it so a
-        // bare `<folder>\n$ ` snapshot is recognized as prompt-only and not
-        // replayed under the fresh shell's own prompt (which would duplicate).
-        const promptLabel = this.cwd.split('/').filter(Boolean).pop() ?? this.cwd;
-        const snapshotData =
-          existingSnapshot?.data && !isPromptOnlySnapshot(existingSnapshot.data, promptLabel)
-            ? existingSnapshot.data
-            : null;
-        const restoreData = reattached ? (shellResp.data?.serializedState ?? null) : snapshotData;
-        // Fresh spawn, nothing replayed → blank for ~1.5s of dotfile init. Arm
-        // the ghost prompt (painted in the rAF below, once the grid is sized).
-        showShellPlaceholder = !reattached && !restoreData;
-        if (restoreData) {
-          try {
-            this.terminal.write(restoreData);
-            // Fresh spawn under replayed content: park the cursor at col 0
-            // so the incoming shell's PROMPT_SP mark (%) overwrites itself
-            // instead of smearing onto the restored last line.
-            if (!reattached) this.terminal.write('\r\n');
-          } catch (err) {
-            // xterm rejected the buffered bytes — usually a corrupt or
-            // malformed control sequence in the snapshot. Without logging,
-            // the user just sees a half-rendered terminal with no clue why.
-            console.warn('[terminal] writing restored state to xterm failed:', err);
-          }
-        }
-      } else {
-        // Claude Code mode: main finds (or dispatches) the task's session under
-        // Claude Code's supervisor and spawns a `claude attach` client into
-        // this PTY. The client repaints the whole screen on attach, so there is
-        // no snapshot or mirror state to restore — a renderer reload simply
-        // attaches again.
-        if (!this.lifecycle.reconnecting) this.setDetached(null);
-        // Veil the pane until the new client paints (K4).
-        this.onActivity?.('attach');
-        const result = await this.startPty();
-        if (!token.current) return;
-        isDirectSpawn = result.isDirectSpawn;
-        // A failed start wrote its message: lift the veil off it.
-        if (!this.lastStartOk) this.onActivity?.('output');
-      }
     }
 
-    {
-      // Hide xterm's real cursor for direct spawns — Ink renders its own
-      // character cursor in the input field; xterm's cursor just blinks
-      // at the wrong position (end of buffer). Skip for shell-only.
-      // Pinned TUIs are non-interactive: clack draws its own caret, so xterm's
-      // would just blink in the empty row below the frame.
-      if ((isDirectSpawn && !this.shellOnly) || this.pinnedTui) {
-        this.terminal.write('\x1b[?25l');
+    requestAnimationFrame(() => {
+      if (!token.current) return;
+      // Disable focus reporting before focusing — a restored snapshot or
+      // previous Ink process may have left it enabled, and the focus event
+      // would send \x1b[I as PTY input before the new Ink process is ready,
+      // causing stray "O"/"I" chars in the input field.
+      this.terminal.write('\x1b[?1004l');
+      // TUI sessions keep their pinned canvas — fitting here mid-drawer
+      // animation shrank the PTY to transitional dims and the side-car's
+      // clack frame (which never repaints on resize) rendered garbled.
+      // fitTerminal() sizes the xterm grid + syncs the PTY in one place.
+      if (!this.pinnedTui) this.fitTerminal();
+      if (result.autoFocus !== false) {
+        this.terminal.focus();
       }
 
-      // If we buffered PTY data during startup, flush it now that the
-      // snapshot has been restored and the terminal is ready.
-      if (this.dataBuffer !== null) {
-        const buffered = this.dataBuffer;
-        this.dataBuffer = null;
-        for (const chunk of buffered) {
-          this.terminal.write(chunk);
-        }
-        if (buffered.length > 0) this.onActivity?.('output');
+      // Paint the dim `folder` / `$` ghost now that the grid is sized. Mirrors
+      // the two-line zsh prompt (folder name, then `$` on the next line) so the
+      // real prompt lands in the same spot — the wipe-on-first-data below makes
+      // the swap seamless.
+      if (result.showShellPlaceholder) {
+        const folder = this.cwd.split('/').filter(Boolean).pop() ?? this.cwd;
+        this.terminal.write(`\x1b[2m${folder}\r\n$ \x1b[0m`);
+        this.placeholderActive = true;
       }
 
-      // Re-attach path: listeners weren't set up above, connect them now
-      if (!this.unsubData) {
-        this.connectPtyListeners();
+      if (this.savedViewportY !== null) {
+        this.forceScrollToLine(this.savedViewportY);
+        this.savedViewportY = null;
       }
-
-      requestAnimationFrame(() => {
-        if (!token.current) return;
-        // Disable focus reporting before focusing — a restored snapshot or
-        // previous Ink process may have left it enabled, and the focus event
-        // would send \x1b[I as PTY input before the new Ink process is ready,
-        // causing stray "O"/"I" chars in the input field.
-        this.terminal.write('\x1b[?1004l');
-        // TUI sessions keep their pinned canvas — fitting here mid-drawer
-        // animation shrank the PTY to transitional dims and the side-car's
-        // clack frame (which never repaints on resize) rendered garbled.
-        // fitTerminal() sizes the xterm grid + syncs the PTY in one place.
-        if (!this.pinnedTui) this.fitTerminal();
-        if (opts?.autoFocus !== false) {
-          this.terminal.focus();
-        }
-
-        // Paint the dim `folder` / `$` ghost now that the grid is sized. Mirrors
-        // the two-line zsh prompt (folder name, then `$` on the next line) so the
-        // real prompt lands in the same spot — the wipe-on-first-data below makes
-        // the swap seamless.
-        if (showShellPlaceholder) {
-          const folder = this.cwd.split('/').filter(Boolean).pop() ?? this.cwd;
-          this.terminal.write(`\x1b[2m${folder}\r\n$ \x1b[0m`);
-          this.placeholderActive = true;
-        }
-
-        if (this.savedViewportY !== null) {
-          this.forceScrollToLine(this.savedViewportY);
-          this.savedViewportY = null;
-        }
-      });
-    }
+    });
   }
 
   /**
@@ -711,22 +644,8 @@ export class TerminalSessionManager {
    * this, the cached session keeps ptyStarted=true and never reconnects, so a
    * live service renders a blank terminal.
    */
-  async resetForRespawn(): Promise<void> {
-    if (this.lifecycle.disposed) return;
-    if (this.unsubData) {
-      this.unsubData();
-      this.unsubData = null;
-    }
-    if (this.unsubExit) {
-      this.unsubExit();
-      this.unsubExit = null;
-    }
-    this.dataBuffer = null;
-    this.lifecycle.ptyStarted = false;
-    this.resetTerminal();
-    if (this.currentContainer) {
-      await this.attach(this.currentContainer, { autoFocus: true });
-    }
+  resetForRespawn(): Promise<void> {
+    return runRespawn(this.lifecycle, this.host, (container, opts) => this.attach(container, opts));
   }
 
   detach() {
@@ -862,10 +781,10 @@ export class TerminalSessionManager {
   }
 
   /** Re-attach after a detach (Detached card → Re-attach). */
-  async reattach(): Promise<void> {
-    if (this.lifecycle.disposed || !this.currentContainer || this.lifecycle.ptyStarted) return;
-    this.dataBuffer = null;
-    await this.attach(this.currentContainer, { autoFocus: true });
+  reattach(): Promise<void> {
+    return runReattach(this.lifecycle, this.host, (container, opts) =>
+      this.attach(container, opts),
+    );
   }
 
   /**
@@ -886,13 +805,14 @@ export class TerminalSessionManager {
    * shell-fallback path doesn't fire — we want a clean re-spawn, not the
    * "process died, give me a shell" recovery.
    */
-  async restart(): Promise<void> {
-    if (this.lifecycle.disposed) return;
-    this.lifecycle.restarting = true;
+  restart(): Promise<void> {
+    return runRestart(this.lifecycle, this.port, this.host);
+  }
+
+  private beginRestart(): void {
     this.readyFired = false;
     this.onRestartingCallback?.();
     this.dataBuffer = [];
-
     if (this.unsubExit) {
       this.unsubExit();
       this.unsubExit = null;
@@ -901,36 +821,22 @@ export class TerminalSessionManager {
       this.unsubData();
       this.unsubData = null;
     }
+  }
 
-    if (this.shellOnly) {
-      // Await the graceful kill: main drops the PTY record synchronously and
-      // then waits for the child to exit, so the respawn below spawns fresh.
-      await window.electronAPI.ptyKillAwait(this.id);
-      this.lifecycle.ptyStarted = false;
-      await window.electronAPI.ptyStart({ id: this.id, cwd: this.cwd, ...this.spawnSize() });
-      this.lifecycle.ptyStarted = true;
-    } else {
-      // Agent pane: a restart is a re-dispatch. Main kills the attach client,
-      // stops and forgets the supervisor job, and the attach below starts a
-      // fresh job that resumes the same session id with a fresh environment.
-      // A foreign session only gets a fresh attach client.
-      if (!foreignSessionJobId(this.id)) {
-        await window.electronAPI.ptyRestartSession(this.id);
-      } else {
-        await window.electronAPI.ptyKillAwait(this.id);
-      }
-      this.lifecycle.ptyStarted = false;
-      this.resetTerminal();
-      this.setDetached(null);
-      await this.startPty();
+  private dropPtyListeners(): void {
+    if (this.unsubData) {
+      this.unsubData();
+      this.unsubData = null;
     }
-    this.connectPtyListeners();
+    if (this.unsubExit) {
+      this.unsubExit();
+      this.unsubExit = null;
+    }
+  }
 
-    // Flush + stop buffering. We set dataBuffer = [] at the top to absorb
-    // any in-flight bytes during the kill/respawn window, but if we leave
-    // it non-null, onPtyData keeps pushing into it forever and never
-    // writes to xterm — the terminal looks frozen until the next attach()
-    // (e.g. on task switch) hits its own flush path. Mirrors attach().
+  /** Write what was buffered and stop buffering: left on, onPtyData would keep
+   *  pushing into the buffer and the terminal would look frozen. */
+  private flushBuffered(): void {
     if (this.dataBuffer !== null) {
       const buffered = this.dataBuffer;
       this.dataBuffer = null;
@@ -938,7 +844,9 @@ export class TerminalSessionManager {
         this.terminal.write(chunk);
       }
     }
+  }
 
+  private armReadyFallback(): void {
     if (this.readyFallbackTimer) clearTimeout(this.readyFallbackTimer);
     this.readyFallbackTimer = setTimeout(() => {
       this.fireReady();
@@ -1242,10 +1150,7 @@ export class TerminalSessionManager {
     }
   }
 
-  private async startPty(): Promise<{
-    reattached: boolean;
-    isDirectSpawn: boolean;
-  }> {
+  private async startPty(): Promise<{ ok: boolean; isDirectSpawn: boolean }> {
     const { cols, rows } = this.spawnSize();
 
     // A foreign session (started outside Dash) is attached by job id; a task
@@ -1321,9 +1226,7 @@ export class TerminalSessionManager {
       }
     }
 
-    this.lifecycle.ptyStarted = true;
-
-    return { reattached: false, isDirectSpawn };
+    return { ok: resp.success, isDirectSpawn };
   }
 
   /**
