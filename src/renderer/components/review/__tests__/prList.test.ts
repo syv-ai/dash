@@ -157,7 +157,7 @@ describe('yourStanding', () => {
   });
 
   it("says it's theirs, asked of them, or not reviewed, so the line is always there", () => {
-    expect(d({ viewerIsAuthor: true })).toBe('You opened it 3 hr ago');
+    expect(d({ viewerIsAuthor: true })).toBe('You opened it 3 hours ago');
     expect(d({ viewerIsRequestedReviewer: true })).toBe('Your review is requested');
     expect(d({})).toBe("You haven't reviewed it");
   });

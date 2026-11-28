@@ -36,14 +36,18 @@ describe('ago', () => {
     expect(ago(NOW - 4 * D, NOW)).toBe('4d ago');
   });
 
-  it('long: spoken units, a plural for days only', () => {
+  it('long: units spelled out, "yesterday" for one day', () => {
     expect(ago(NOW - 20_000, NOW, 'long')).toBe('just now');
-    expect(ago(NOW - 4 * MIN, NOW, 'long')).toBe('4 min ago');
-    expect(ago(NOW - 2 * H, NOW, 'long')).toBe('2 hr ago');
-    expect(ago(NOW - D, NOW, 'long')).toBe('1 day ago');
-    expect(ago(NOW - 3 * D, NOW, 'long')).toBe('3 days ago');
-    expect(ago(NOW - 5 * 30 * D, NOW, 'long')).toBe('5 mo ago');
-    expect(ago(NOW - 2 * 365 * D, NOW, 'long')).toBe('2 yr ago');
+    expect(ago(NOW - MIN, NOW, 'long')).toBe('1 minute ago');
+    expect(ago(NOW - 4 * MIN, NOW, 'long')).toBe('4 minutes ago');
+    expect(ago(NOW - H, NOW, 'long')).toBe('1 hour ago');
+    expect(ago(NOW - 3 * H, NOW, 'long')).toBe('3 hours ago');
+    expect(ago(NOW - D, NOW, 'long')).toBe('yesterday');
+    expect(ago(NOW - 2 * D, NOW, 'long')).toBe('2 days ago');
+    expect(ago(NOW - 30 * D, NOW, 'long')).toBe('1 month ago');
+    expect(ago(NOW - 5 * 30 * D, NOW, 'long')).toBe('5 months ago');
+    expect(ago(NOW - 365 * D, NOW, 'long')).toBe('1 year ago');
+    expect(ago(NOW - 2 * 365 * D, NOW, 'long')).toBe('2 years ago');
   });
 
   it('exact: "Now" under 5 s, else the duration', () => {

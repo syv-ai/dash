@@ -576,7 +576,9 @@ function UpdatesTab({ appVersion }: { appVersion: string }) {
           note={
             <span className="tabular-nums">
               {appVersion ? `Dash ${appVersion}` : 'Loading…'}
-              {status?.lastCheckAt ? ` · checked ${ago(status.lastCheckAt, Date.now())}` : ''}
+              {status?.lastCheckAt
+                ? ` · checked ${ago(status.lastCheckAt, Date.now(), 'long')}`
+                : ''}
             </span>
           }
           control={

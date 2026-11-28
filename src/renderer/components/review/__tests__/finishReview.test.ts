@@ -136,7 +136,7 @@ describe('Finish review metadata', () => {
     expect(ownReviewLine(null, now)).toBe('None');
     expect(
       ownReviewLine({ state: 'approved', at: '2026-11-27T09:00:00Z', stale: false }, now),
-    ).toBe('Approved 3 hr ago');
+    ).toBe('Approved 3 hours ago');
     expect(ownReviewLine({ state: 'changes_requested', at: '', stale: true }, now)).toBe(
       'Changes requested · new commits since',
     );

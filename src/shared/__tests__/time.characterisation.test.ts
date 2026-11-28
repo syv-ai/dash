@@ -68,7 +68,7 @@ describe('compact ages: blame, commit hover, history, agent files, foreign sessi
   });
 });
 
-describe("short ago: commit graph row, project page's tasks, the updater's last check", () => {
+describe("short ago: commit graph row, project page's tasks", () => {
   it('ago short', () => {
     expect(table((ms) => ago(NOW - ms, NOW))).toMatchInlineSnapshot(`
       {
@@ -116,22 +116,22 @@ describe("short ago: commit graph row, project page's tasks, the updater's last 
   });
 });
 
-describe('long ago: last active, own review, PR comment, PR card standing', () => {
+describe("long ago: last active, own review, PR comment, PR card standing, the updater's last check", () => {
   it('ago long', () => {
     expect(table((ms) => ago(NOW - ms, NOW, 'long'))).toMatchInlineSnapshot(`
       {
         "0 s": "just now",
         "2 d": "2 days ago",
-        "23 h": "23 hr ago",
-        "24 h": "1 day ago",
-        "30 d": "1 mo ago",
-        "360 d": "12 mo ago",
-        "365 d": "1 yr ago",
-        "59 m": "59 min ago",
+        "23 h": "23 hours ago",
+        "24 h": "yesterday",
+        "30 d": "1 month ago",
+        "360 d": "12 months ago",
+        "365 d": "1 year ago",
+        "59 m": "59 minutes ago",
         "59 s": "just now",
         "6 d": "6 days ago",
-        "60 m": "1 hr ago",
-        "60 s": "1 min ago",
+        "60 m": "1 hour ago",
+        "60 s": "1 minute ago",
         "7 d": "7 days ago",
         "future": "just now",
         "invalid": "",

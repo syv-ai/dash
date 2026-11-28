@@ -56,21 +56,21 @@ export function age(at: Moment, now: number): string {
   return `${n}${unit}`;
 }
 
-const LONG_UNIT: Record<Exclude<Unit, 's'>, (n: number) => string> = {
-  m: () => 'min',
-  h: () => 'hr',
-  d: (n) => (n === 1 ? 'day' : 'days'),
-  mo: () => 'mo',
-  y: () => 'yr',
+const LONG_UNIT: Record<Exclude<Unit, 's'>, string> = {
+  m: 'minute',
+  h: 'hour',
+  d: 'day',
+  mo: 'month',
+  y: 'year',
 };
 
 /**
  * How long ago a moment was. `short`: `just now` under a minute, then `12m
  * ago`, `3h ago`, `5d ago`, `8mo ago`, `2y ago`. `long`, the spoken form:
- * `just now`, `4 min ago`, `2 hr ago`, `1 day ago`, `5 mo ago`, `2 yr ago`.
- * `exact`, for a timeline's two points: `Now` under 5 s, else the
- * `duration` with "ago" (`40 s ago`, `1 h 20 min ago`). A future moment
- * clamps to now; '' for an unknown one.
+ * `just now`, `1 minute ago`, `3 hours ago`, `yesterday`, `2 days ago`, `1
+ * month ago`, `2 years ago`. `exact`, for a timeline's two points: `Now`
+ * under 5 s, else the `duration` with "ago" (`40 s ago`, `1 h 20 min ago`).
+ * A future moment clamps to now; '' for an unknown one.
  */
 export function ago(at: Moment, now: number, style: 'short' | 'long' | 'exact' = 'short'): string {
   const ms = toMs(at);
@@ -80,7 +80,9 @@ export function ago(at: Moment, now: number, style: 'short' | 'long' | 'exact' =
   if (s < MIN) return 'just now';
   const [n, unit] = bucket(s);
   if (style === 'short') return `${n}${unit} ago`;
-  return `${n} ${LONG_UNIT[unit as Exclude<Unit, 's'>](n)} ago`;
+  if (unit === 'd' && n === 1) return 'yesterday';
+  const word = LONG_UNIT[unit as Exclude<Unit, 's'>];
+  return `${n} ${word}${n === 1 ? '' : 's'} ago`;
 }
 
 /** An elapsed duration, rounded: `40 s`, `12 min`, `1 h`, `1 h 20 min`. */

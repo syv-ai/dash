@@ -56,7 +56,7 @@ function useLastCommit(
 
 /**
  * When the task's conversation last changed, re-read whenever its session's
- * state moves, with a clock that ticks each half minute so "4 min ago" ages.
+ * state moves, with a clock that ticks each half minute so "4 minutes ago" ages.
  */
 function useLastActive(taskId: string, activity: unknown): { ms: number | null; now: number } {
   const [ms, setMs] = useState<number | null>(null);

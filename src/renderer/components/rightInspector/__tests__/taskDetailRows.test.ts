@@ -179,13 +179,13 @@ describe('lastActiveRow', () => {
 
   it("is the conversation's last change, the exact time in the tooltip", () => {
     const row = lastActiveRow(input({ activity: 'idle', lastActiveMs: NOW - 4 * 60_000 }))!;
-    expect(row.value).toBe('4 min ago');
+    expect(row.value).toBe('4 minutes ago');
     expect(row.title).toBeTruthy();
   });
 
   it('falls back to when the session stopped, and is null for one that never ran', () => {
     const stopped = lastActiveRow(input({}, { sessionStoppedAt: '2026-11-24T10:00:00.000Z' }));
-    expect(stopped?.value).toBe('2 hr ago');
+    expect(stopped?.value).toBe('2 hours ago');
     expect(lastActiveRow(input())).toBeNull();
   });
 });
