@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/* Remote control's dialog: turning it on as it opens, and the QR per link. */
+
+let api: { ptyRemoteControlEnable: ReturnType<typeof vi.fn> };
+let rc: typeof import('../remoteControl');
+let runtime: typeof import('@renderer/state/runtime');
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  api = { ptyRemoteControlEnable: vi.fn(async () => ({ success: true })) };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  vi.resetModules();
+  rc = await import('../remoteControl');
+  runtime = await import('@renderer/state/runtime');
+});
+afterEach(() => {
+  vi.useRealTimers();
+  delete (globalThis as unknown as { window?: unknown }).window;
+});
+
+describe('remoteControlDialog', () => {
+  it('opening it on a session with no state turns remote control on, once however often it mounts', async () => {
+    const a = rc.remoteControlDialog.acquire('t1');
+    a();
+    const b = rc.remoteControlDialog.acquire('t1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.ptyRemoteControlEnable).toHaveBeenCalledTimes(1);
+    expect(api.ptyRemoteControlEnable).toHaveBeenCalledWith('t1');
+    b();
+  });
+
+  it('a session that has a state is left alone', () => {
+    runtime.useRuntime.setState({
+      remoteControlStates: { t1: { url: 'https://claude.ai/rc/x' } } as never,
+    });
+    rc.remoteControlDialog.acquire('t1')();
+    expect(api.ptyRemoteControlEnable).not.toHaveBeenCalled();
+  });
+
+  it('opening it again after it closed asks again', async () => {
+    rc.remoteControlDialog.acquire('t1')();
+    await vi.advanceTimersByTimeAsync(0);
+    rc.remoteControlDialog.acquire('t1')();
+    expect(api.ptyRemoteControlEnable).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('remoteControlQr', () => {
+  it("each link gets its own code, never another link's", async () => {
+    vi.useRealTimers();
+    const one = await rc.remoteControlQr.ensure('https://claude.ai/rc/one');
+    const two = await rc.remoteControlQr.ensure('https://claude.ai/rc/two');
+    expect(one).toMatch(/^data:image\/png;base64,/);
+    expect(two).not.toBe(one);
+    expect(rc.remoteControlQr.get('https://claude.ai/rc/one').data).toBe(one);
+  });
+});

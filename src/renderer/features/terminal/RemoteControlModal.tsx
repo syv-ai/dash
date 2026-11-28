@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Check, Copy, Loader2, X } from 'lucide-react';
-import QRCode from 'qrcode';
+import { useResource, useWatch } from '@renderer/platform';
+import { remoteControlDialog, remoteControlQr } from './remoteControl';
 import type { RemoteControlState } from '@shared/types';
 import { Button, Dialog, DialogBody, DialogHeader } from '@renderer/ui';
 
@@ -24,37 +25,13 @@ interface RemoteControlBodyProps {
 }
 
 function RemoteControlBody({ ptyId, state }: RemoteControlBodyProps) {
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [enabling, setEnabling] = useState(false);
-  const enabledRef = useRef(false);
-
-  // Send /rc when modal opens if no active state
-  useEffect(() => {
-    if (!state && !enabledRef.current) {
-      enabledRef.current = true;
-      setEnabling(true);
-      void window.electronAPI.ptyRemoteControlEnable(ptyId);
-    }
-  }, [ptyId, state]);
-
-  // Update enabling state when we get a URL
-  useEffect(() => {
-    if (state?.url) {
-      setEnabling(false);
-    }
-  }, [state?.url]);
-
-  // Generate QR code when URL arrives
-  useEffect(() => {
-    if (!state?.url) return;
-    console.log('[RemoteControl] QR code URL:', state.url);
-    void QRCode.toDataURL(state.url, {
-      width: 200,
-      margin: 2,
-      color: { dark: '#000000', light: '#ffffff' },
-    }).then(setQrDataUrl);
-  }, [state?.url]);
+  useWatch(remoteControlDialog, ptyId);
+  // Opened with no state: the dialog asked for remote control, and says so
+  // until the link arrives.
+  const [askedOnOpen] = useState(state === null);
+  const enabling = askedOnOpen && !state?.url;
+  const qrDataUrl = useResource(remoteControlQr, state?.url ?? null).data ?? null;
 
   const handleCopy = useCallback(() => {
     if (!state?.url) return;
