@@ -171,12 +171,16 @@ describe('SessionRegistry: dispose', () => {
     expect(registry.has('shell:t2')).toBe(true);
   });
 
-  it("Today: the prefix is a raw string, so 'shell:t1' also takes task t10's shells", async () => {
-    // App's handleWorktreesMigrated calls disposeByPrefix(`shell:${taskId}`)
-    // with no trailing colon.
-    registry.getOrCreate({ id: 'shell:t10', cwd: '/w', shellOnly: true });
-    await registry.disposeByPrefix('shell:t1');
-    expect(registry.has('shell:t10')).toBe(false);
+  it("a task's shells are its own id and its colon-ended prefix, so t1's leave t10's", async () => {
+    // As App's handleWorktreesMigrated and projectsStore dispose them: the
+    // prefix is a raw string, so it needs the trailing colon.
+    for (const id of ['shell:t1', 'shell:t1:2', 'shell:t10']) {
+      registry.getOrCreate({ id, cwd: '/w', shellOnly: true });
+    }
+    await registry.dispose('shell:t1');
+    await registry.disposeByPrefix('shell:t1:');
+    expect(registry.has('shell:t1') || registry.has('shell:t1:2')).toBe(false);
+    expect(registry.has('shell:t10')).toBe(true);
   });
 
   it('disposeAll drops every session', async () => {

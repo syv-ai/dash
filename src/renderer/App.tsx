@@ -657,7 +657,10 @@ export function App() {
     for (const r of results) {
       for (const taskId of [...r.moved, ...r.removed]) {
         await sessionRegistry.dispose(taskId);
-        await sessionRegistry.disposeByPrefix(`shell:${taskId}`);
+        // Shell ids are `shell:<taskId>[:N]`: a bare prefix would take t10's
+        // shells along with t1's.
+        await sessionRegistry.dispose(`shell:${taskId}`);
+        await sessionRegistry.disposeByPrefix(`shell:${taskId}:`);
       }
       await useProjects.getState().loadTasks(r.projectId);
     }
