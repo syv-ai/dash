@@ -246,7 +246,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks closes the editor of a task archived or deleted in the background', async () => {
     const useProjects = await freshStore();
-    const { useEditors } = await import('@renderer/stores/editorsStore');
+    const { useEditors } = await import('@renderer/features/editor/editorsStore');
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1'), task('t3', 'p1')] },
     });
@@ -262,7 +262,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('keeps an editor whose folder a live task still uses', async () => {
     const useProjects = await freshStore();
-    const { useEditors } = await import('@renderer/stores/editorsStore');
+    const { useEditors } = await import('@renderer/features/editor/editorsStore');
     const shared = { path: '/p/p1', useWorktree: false };
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1', shared), task('t2', 'p1', shared)] },

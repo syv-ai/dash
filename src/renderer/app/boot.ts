@@ -8,7 +8,7 @@
  * one imports, changes. A reload is always safe: main keys what it holds for
  * the page by sender and releases it on navigation.
  */
-import { editorModule } from '../components/diffEditor/module';
+import { editorModule } from '@renderer/features/editor';
 import { reviewModule } from '../components/review/module';
 import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
 import { projectsModule } from '@renderer/state/projects';

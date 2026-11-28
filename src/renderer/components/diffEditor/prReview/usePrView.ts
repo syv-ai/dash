@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { DiffCommentKind, PrReview, PrReviewThread } from '../../../../shared/types';
 import { useCommentsStore } from '../../../stores/commentsStore';
 import { prKey, usePrReviews } from '../../../stores/prReviewStore';
-import type { EditorView } from '../types';
+import type { EditorView } from '@renderer/features/editor';
 import { composerKind, isInlineThread } from './prViewPolicy';
 import { usePrThreadContext, type PrThreadContext } from './usePrThreadContext';
 

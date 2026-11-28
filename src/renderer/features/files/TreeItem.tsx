@@ -31,9 +31,9 @@ import { Tooltip } from '@renderer/ui';
 import { TreeRow, type TreeRowContext } from '@renderer/ui';
 import { usePreferredIde } from '@renderer/hooks/usePreferredIde';
 import { openInIde } from '@renderer/lib/openInIde';
-import { absolutePath } from '@renderer/components/diffEditor/editor/fileRef';
-import { copyText, revealLabel } from '@renderer/components/diffEditor/fileActions';
-import type { OpenOptions } from '@renderer/components/diffEditor/tabs/editorLayout';
+import { absolutePath } from '@renderer/features/editor/editor/fileRef';
+import { copyText, revealLabel } from '@renderer/features/editor/fileActions';
+import type { OpenOptions } from '@renderer/features/editor/tabs/editorLayout';
 import type { DiffCommentKind, FileChangeStatus } from '@shared/types';
 import {
   isChanged,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { darkTheme, lightTheme } from '../terminalThemes';
-import { hslChannelsToHex } from '@renderer/components/diffEditor/monacoTheme';
+import { hslChannelsToHex } from '@renderer/features/editor/monacoTheme';
 
 const css = readFileSync(join(__dirname, '../../../../index.css'), 'utf8');
 

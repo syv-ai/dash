@@ -2,8 +2,8 @@ import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LIST_ROW_PX } from '@renderer/ui';
 import { Tree, TreeHeading, type TreeHandle } from '@renderer/ui';
-import { useEditorTabs } from '@renderer/stores/editorTabsStore';
-import type { OpenOptions } from '@renderer/components/diffEditor/tabs/editorLayout';
+import { useEditorTabs } from '@renderer/features/editor/editorTabsStore';
+import type { OpenOptions } from '@renderer/features/editor/tabs/editorLayout';
 import {
   flattenTree,
   folderRowIndex,

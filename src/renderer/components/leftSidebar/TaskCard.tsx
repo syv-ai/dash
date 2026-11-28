@@ -12,7 +12,7 @@ import { FavoriteStar } from '@renderer/ui';
 import { PrBadge } from '../ui/PrBadge';
 import type { DragHandlers } from '@renderer/ui';
 import { useRuntime } from '@renderer/state/runtime';
-import { useGit } from '../../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import { STATE_LABELS, failureReason, isAtRest } from './taskStates';
 import { ContextLevel } from './ContextLevel';
 import { cn } from '../../lib/cn';

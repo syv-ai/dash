@@ -13,7 +13,7 @@ import type {
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { playPeonSound } from '@renderer/sounds';
 import { useSettings } from '@renderer/state/settings';
-import { useEditors } from '@renderer/stores/editorsStore';
+import { useEditors } from '@renderer/features/editor/editorsStore';
 import { notifyContextInjected } from '@renderer/stores/taskToasts';
 import { track } from '@renderer/lib/telemetry';
 import type { StoreModule } from '@renderer/platform';

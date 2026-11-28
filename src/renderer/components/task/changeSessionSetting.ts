@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import type { BypassAvailability, Task } from '../../../shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { sessionRegistry } from '@renderer/features/terminal';
 import { planSessionSettingChange, type SessionSettingChange } from './sessionSettingChange';
 import { confirm, toast } from '@renderer/platform';
+import { sessionRegistry } from '@renderer/features/terminal/views';
 
 /** Whether Claude Code's settings let a session in `cwd` skip permissions; null until known. */
 export async function fetchBypassAvailability(cwd: string): Promise<BypassAvailability | null> {

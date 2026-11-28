@@ -31,7 +31,7 @@ import { usePlannedMotion } from './lib/usePlannedMotion';
 import type { PanelExtent } from './lib/railCrossing';
 import { HeldFrame } from '@renderer/ui';
 import { whenFramesSettle } from './lib/framesSettled';
-import { CommitGraphModal } from './components/CommitGraph/CommitGraphModal';
+import { CommitGraphModal } from '@renderer/features/git/views';
 import { TaskModal } from './components/task/TaskModal';
 import { NewProjectDialog } from './components/newProject/NewProjectDialog';
 import { DeleteTaskModal } from './components/task/DeleteTaskModal';
@@ -42,7 +42,11 @@ import {
   WorktreeMigrationModal,
   isWorktreeMigrationDismissed,
 } from './components/project/WorktreeMigrationModal';
-import { RemoteControlModal } from '@renderer/features/terminal/views';
+import {
+  RemoteControlModal,
+  sessionRegistry,
+  useKeptTerminals,
+} from '@renderer/features/terminal/views';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { ProjectSettingsModal } from './components/project/ProjectSettingsModal';
 import { TaskSettingsModal } from './components/task/TaskSettingsModal';
@@ -74,15 +78,13 @@ import {
 import type { TaskFromPr, TaskModalDefaults } from './components/task/TaskModal';
 import type { CreateTaskOptions } from '../shared/types';
 import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
-import { sessionRegistry } from '@renderer/features/terminal';
-import { useKeptTerminals } from '@renderer/features/terminal';
 import { resolveTheme } from '@renderer/features/terminal';
 import { resolveTerminalFontValue } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
-import { useGit } from './stores/gitStore';
-import { useEditors } from './stores/editorsStore';
-import { mayCloseEditor } from './components/diffEditor/closeGuard';
+import { useGit } from '@renderer/features/git';
+import { useEditors } from '@renderer/features/editor';
+import { mayCloseEditor } from '@renderer/features/editor';
 import { ConfirmHost } from '@renderer/ui';
 import { changeSessionSetting } from './components/task/changeSessionSetting';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';

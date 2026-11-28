@@ -43,12 +43,12 @@ vi.mock('../../../stores/prReviewStore', () => ({
     getState: () => ({ ...h.prState, ...h.actions }),
   }),
 }));
-vi.mock('../../../stores/gitStore', () => ({
+vi.mock('@renderer/features/git/gitStore', () => ({
   useGit: <T>(sel: (s: typeof h.gitState) => T) => sel(h.gitState),
   useTaskBranch: (t: { branch: string }) => t.branch,
 }));
-vi.mock('../../diffEditor/data/usePrCommits', () => ({ usePrCommits: h.usePrCommits }));
-vi.mock('../../diffEditor/openFileAt', () => ({ openFileAt: h.openFileAt }));
+vi.mock('@renderer/features/editor/data/usePrCommits', () => ({ usePrCommits: h.usePrCommits }));
+vi.mock('@renderer/features/editor/openFileAt', () => ({ openFileAt: h.openFileAt }));
 
 const { useReviewMode, initialSegment } = await import('../useReviewMode');
 const { usePrCommits, openFileAt, prCommits } = h;

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useRuntime } from '@renderer/state/runtime';
-import { useGit } from '../../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import {
   GitBranch,
   Plus,

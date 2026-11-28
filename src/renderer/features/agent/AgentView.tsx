@@ -15,11 +15,10 @@ import type { MemoryEntry, Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { typeIntoTask } from '@renderer/features/terminal';
 import { FilesTopRow } from '@renderer/features/files/views';
 import { FileTree } from '@renderer/features/files/views';
 import { buildTree, type TreeSection } from '@renderer/features/files';
-import { copyText, revealLabel } from '@renderer/components/diffEditor/fileActions';
+import { copyText, revealLabel } from '@renderer/features/editor/fileActions';
 import { useProjectMemory } from '@renderer/features/memory';
 import {
   MEMORY_ISSUE_LABELS,
@@ -57,6 +56,7 @@ import {
 import { tildePath } from '@renderer/lib';
 import { useSectionOpen } from '@renderer/state/ui';
 import { toast, confirm } from '@renderer/platform';
+import { typeIntoTask } from '@renderer/features/terminal/views';
 
 /**
  * The task sidebar's Agent tab (A1): what Claude Code keeps beside the code,

@@ -1,8 +1,7 @@
 import type { SupervisorSession } from '../../../shared/types';
 import { DialogHeader } from '@renderer/ui';
 import { Modal } from '@renderer/ui';
-import { TerminalPane } from '@renderer/features/terminal/views';
-import { sessionRegistry } from '@renderer/features/terminal';
+import { TerminalPane, sessionRegistry } from '@renderer/features/terminal/views';
 import { FOREIGN_SESSION_PTY_PREFIX } from '@renderer/features/terminal';
 
 interface SessionAttachModalProps {

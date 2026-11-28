@@ -15,7 +15,7 @@ import { useControlInfo } from '@renderer/features/control';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { PROTECTED_HINT } from '../../lib/protectedTask';
-import { useTaskBranch } from '../../stores/gitStore';
+import { useTaskBranch } from '@renderer/features/git';
 import { useBypassAvailability } from './changeSessionSetting';
 import {
   sessionModeNote,

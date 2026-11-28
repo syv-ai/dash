@@ -3,7 +3,7 @@ import { Pencil, Reply } from 'lucide-react';
 import type { DiffComment, PrReview, PrReviewComment, PrReviewThread } from '../../../shared/types';
 import { isPendingComment, usePrReviews } from '../../stores/prReviewStore';
 import { CommentInputBar } from '../diffEditor/comments/CommentInputBar';
-import { openFileAt } from '../diffEditor/openFileAt';
+import { openFileAt } from '@renderer/features/editor';
 import {
   CommentFrame,
   DraftBadge,

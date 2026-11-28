@@ -1,6 +1,6 @@
 import { useCommentsStore } from '../../../stores/commentsStore';
-import { typeIntoTask } from '@renderer/features/terminal';
 import { buildCommentPrompt, type BuildPromptArgs } from '../../../utils/agentPrompt';
+import { typeIntoTask } from '@renderer/features/terminal/views';
 
 /** The open file, when there is one: its comments sort first and may carry
  *  a code excerpt from its live model. */

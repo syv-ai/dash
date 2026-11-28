@@ -4,7 +4,7 @@
  * tasks, then "Sleeping tasks", a branch holding the sleeping ones.
  */
 import type { TaskGroups, TaskStateRow } from './taskStates';
-import { type TreeNode } from '@renderer/lib';
+import type { TreeNode } from '@renderer/lib';
 
 export type TaskTreeRow = TreeNode &
   (

@@ -48,7 +48,7 @@ import { openInIde } from '../../lib/openInIde';
 import { useSettings } from '@renderer/state/settings';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
-import { useGit } from '../../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };

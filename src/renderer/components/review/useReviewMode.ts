@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { PrRef, PrReview, RelevantPrs, Task } from '../../../shared/types';
 import { prScope } from '../../../shared/prScope';
-import { useGit } from '../../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import { prKey, usePrReviews } from '../../stores/prReviewStore';
 import { unresolvedThreads } from '../../utils/prReviewNotices';
-import type { PrEntry } from '../diffEditor/HistoryList';
-import type { CommitSummary } from '../diffEditor/types';
-import { usePrCommits } from '../diffEditor/data/usePrCommits';
-import { openFileAt } from '../diffEditor/openFileAt';
-import type { OpenOptions } from '../diffEditor/tabs/editorLayout';
-import type { EditorWorkspace } from '../diffEditor/useEditorWorkspace';
+import type { PrEntry } from '@renderer/features/editor/views';
+import type { CommitSummary } from '@renderer/features/editor';
+import { usePrCommits } from '@renderer/features/editor';
+import { openFileAt } from '@renderer/features/editor';
+import type { OpenOptions } from '@renderer/features/editor';
 import {
   firstChangedTreeFile,
   segmentOnMode,
@@ -21,6 +20,7 @@ import {
 import { branchPr, type BranchPr } from './branchPr';
 import { firstOpenThread, threadRange } from './outline';
 import { useTaskPrs } from './useTaskPrs';
+import type { EditorWorkspace } from '@renderer/features/editor/views';
 
 /** What review mode needs of the task sidebar it runs in. */
 export interface ReviewModeSidebar {

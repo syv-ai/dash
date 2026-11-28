@@ -1,4 +1,4 @@
-import { useGit } from '../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import { useProjects } from '@renderer/state/projects';
 import { prOutcomes, type SeenBranchPrs } from '../utils/prOutcomes';
 import { track } from './telemetry';

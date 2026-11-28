@@ -1,7 +1,7 @@
 import { parsePrScope, prScope } from '../../../../shared/prScope';
 import { needsAttention } from '../../../../shared/diffComments';
 import type { DiffCommentKind } from '../../../../shared/types';
-import type { EditorView } from '../types';
+import type { EditorView } from '@renderer/features/editor';
 
 /** The content-identity a comment is anchored to.
  *

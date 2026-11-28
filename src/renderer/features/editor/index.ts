@@ -1,0 +1,14 @@
+export { mayCloseEditor } from './closeGuard';
+export { usePrCommits } from './data/usePrCommits';
+export { useEditors } from './editorsStore';
+export type { DiffFileTarget } from './editorsStore';
+export { useEditorTabs } from './editorTabsStore';
+export type { TextRange } from './editorTabsStore';
+export { copyText, revealLabel } from './fileActions';
+export { editorModule } from './module';
+export { openFileAt } from './openFileAt';
+export { openFileLink } from './openFileLink';
+export { useShowOnScreen } from './showFile';
+export { activePath } from './tabs/editorLayout';
+export type { EditorLayout, GroupIndex, OpenOptions } from './tabs/editorLayout';
+export type { CommitSummary, EditorView } from './types';

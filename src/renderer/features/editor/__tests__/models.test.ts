@@ -1,0 +1,362 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/*
+ * The editor's model registry (models.ts): who holds a model, when it is
+ * disposed, and its dirty flag, pinned against a fake monaco before 8.6 moves
+ * the editor onto EditorController (`'model retain/release balance across
+ * open, switch and close'`).
+ */
+
+const { fake } = vi.hoisted(() => {
+  class FakeModel {
+    static all: FakeModel[] = [];
+    private value: string;
+    private alt = 1;
+    private nextAlt = 2;
+    private history: number[] = [];
+    private listeners = new Set<() => void>();
+    disposed = false;
+    constructor(
+      text: string,
+      public language: string,
+      public uri: { toString(): string },
+    ) {
+      this.value = text;
+      FakeModel.all.push(this);
+    }
+    getValue() {
+      return this.value;
+    }
+    /** A user edit: a new alternative version id. */
+    edit(text: string) {
+      this.history.push(this.alt);
+      this.alt = this.nextAlt++;
+      this.value = text;
+      for (const l of this.listeners) l();
+    }
+    /** Undo: back to the previous version id. */
+    undo(text: string) {
+      this.alt = this.history.pop() ?? this.alt;
+      this.value = text;
+      for (const l of this.listeners) l();
+    }
+    setValue(text: string) {
+      this.edit(text);
+    }
+    getAlternativeVersionId() {
+      return this.alt;
+    }
+    getLanguageId() {
+      return this.language;
+    }
+    onDidChangeContent(cb: () => void) {
+      this.listeners.add(cb);
+      return { dispose: () => this.listeners.delete(cb) };
+    }
+    listenerCount() {
+      return this.listeners.size;
+    }
+    dispose() {
+      this.disposed = true;
+    }
+  }
+  const uri = (s: string) => ({ toString: () => s });
+  const monaco = {
+    Uri: {
+      file: (p: string) => uri(`file://${p}`),
+      from: (u: { scheme: string; path: string; query: string }) =>
+        uri(`${u.scheme}:${u.path}?${u.query}`),
+      parse: (s: string) => uri(s),
+    },
+    editor: {
+      createModel: vi.fn(
+        (text: string, lang: string, u: { toString(): string }) => new FakeModel(text, lang, u),
+      ),
+      setModelLanguage: vi.fn((m: FakeModel, lang: string) => {
+        m.language = lang;
+      }),
+    },
+  };
+  return { fake: { FakeModel, monaco } };
+});
+type FakeModel = InstanceType<typeof fake.FakeModel>;
+
+vi.mock('../monaco-workers', () => ({ monaco: fake.monaco }));
+
+let m: typeof import('../models');
+const stamp = (mtimeMs = 1, sizeBytes = 1) => ({ mtimeMs, sizeBytes });
+const tick = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  fake.FakeModel.all = [];
+  fake.monaco.editor.createModel.mockClear();
+  vi.resetModules();
+  m = await import('../models');
+});
+afterEach(() => vi.useRealTimers());
+
+const working = (holder: string, path = '/w/a.ts', text = 'disk', force = false) =>
+  m.acquireWorking(holder, path, text, 'typescript', stamp(), force) as unknown as FakeModel;
+
+describe('models: uris', () => {
+  it('a working file is file://<abs>; a revision is git:<abs>?<rev>', () => {
+    expect(m.workingUri('/w/a.ts')).toBe('file:///w/a.ts');
+    expect(m.snapshotUri('/w/a.ts', 'HEAD')).toBe('git:/w/a.ts?HEAD');
+  });
+});
+
+describe('models: retain / release balance', () => {
+  it('one model per working path, shared by every holder', () => {
+    const a = working('pane1');
+    const b = working('pane2');
+    expect(a).toBe(b);
+    expect(fake.monaco.editor.createModel).toHaveBeenCalledTimes(1);
+  });
+
+  it('a released model is disposed a macrotask later, not at once', async () => {
+    const model = working('pane1');
+    m.release('pane1', model as never);
+    expect(model.disposed).toBe(false);
+    await tick();
+    expect(model.disposed).toBe(true);
+  });
+
+  it('stays while another holder shows it, and goes with the last release', async () => {
+    const model = working('pane1');
+    working('pane2');
+    m.release('pane1', model as never);
+    await tick();
+    expect(model.disposed).toBe(false);
+    m.release('pane2', model as never);
+    await tick();
+    expect(model.disposed).toBe(true);
+  });
+
+  it('switching file: acquiring the next before the macrotask keeps a re-shown model', async () => {
+    const model = working('pane1');
+    m.release('pane1', model as never);
+    expect(working('pane1')).toBe(model);
+    await tick();
+    expect(model.disposed).toBe(false);
+  });
+
+  it('a released model reopened after disposal is a fresh one', async () => {
+    const first = working('pane1');
+    m.release('pane1', first as never);
+    await tick();
+    const second = working('pane1');
+    expect(second).not.toBe(first);
+  });
+
+  it("a tab layout's retain keeps a released working file alive with its edits", async () => {
+    const model = working('pane1');
+    model.edit('unsaved');
+    m.retain('tabs', ['/w/a.ts']);
+    m.release('pane1', model as never);
+    await tick();
+    expect(model.disposed).toBe(false);
+    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(true);
+  });
+
+  it('closing the tab (retain without it) disposes the file nobody shows', async () => {
+    const model = working('pane1');
+    m.retain('tabs', ['/w/a.ts']);
+    m.release('pane1', model as never);
+    await tick();
+    m.retain('tabs', []);
+    await tick();
+    expect(model.disposed).toBe(true);
+  });
+
+  it('releaseRetained drops everything the layout kept', async () => {
+    const a = working('p', '/w/a.ts');
+    const b = working('p', '/w/b.ts');
+    m.retain('tabs', ['/w/a.ts', '/w/b.ts']);
+    m.release('p', a as never);
+    m.release('p', b as never);
+    m.releaseRetained('tabs');
+    await tick();
+    expect(a.disposed && b.disposed).toBe(true);
+  });
+
+  it('two layouts retaining one file: it stays until both let go', async () => {
+    const model = working('p');
+    m.retain('left', ['/w/a.ts']);
+    m.retain('right', ['/w/a.ts']);
+    m.release('p', model as never);
+    m.releaseRetained('left');
+    await tick();
+    expect(model.disposed).toBe(false);
+    m.releaseRetained('right');
+    await tick();
+    expect(model.disposed).toBe(true);
+  });
+
+  it('holdUntilRetained keeps a model until a layout takes it, then the layout owns it', async () => {
+    const model = working('p');
+    m.holdUntilRetained(model as never);
+    m.release('p', model as never);
+    await tick();
+    expect(model.disposed).toBe(false);
+    m.retain('tabs', ['/w/a.ts']);
+    m.releaseRetained('tabs');
+    await tick();
+    expect(model.disposed).toBe(true);
+  });
+
+  it('holdUntilRetained on a model a layout already retains adds no hold', async () => {
+    const model = working('p');
+    m.retain('tabs', ['/w/a.ts']);
+    m.holdUntilRetained(model as never);
+    m.release('p', model as never);
+    m.releaseRetained('tabs');
+    await tick();
+    expect(model.disposed).toBe(true);
+  });
+
+  it('dispose drops the content listener', async () => {
+    const model = working('p');
+    expect(model.listenerCount()).toBe(1);
+    m.release('p', model as never);
+    await tick();
+    expect(model.listenerCount()).toBe(0);
+  });
+
+  it('every model created over open, switch and close is disposed once nothing holds it', async () => {
+    const a = working('pane', '/w/a.ts');
+    const head = m.acquireSnapshot('pane', '/w/a.ts', 'HEAD', 'old', 'typescript');
+    // switch to b
+    m.release('pane', a as never);
+    m.release('pane', head);
+    const b = working('pane', '/w/b.ts');
+    // close
+    m.release('pane', b as never);
+    await tick();
+    expect(fake.FakeModel.all.every((x) => x.disposed)).toBe(true);
+  });
+});
+
+describe('models: what an acquire does to an open model', () => {
+  it('a clean open model takes the disk text', () => {
+    const model = working('p', '/w/a.ts', 'v1');
+    working('p2', '/w/a.ts', 'v2');
+    expect(model.getValue()).toBe('v2');
+    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(false);
+  });
+
+  it('unsaved edits win over the disk', () => {
+    const model = working('p', '/w/a.ts', 'v1');
+    model.edit('mine');
+    working('p2', '/w/a.ts', 'v2');
+    expect(model.getValue()).toBe('mine');
+    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(true);
+  });
+
+  it('force (reload from disk) takes the disk text and is clean', () => {
+    const model = working('p', '/w/a.ts', 'v1');
+    model.edit('mine');
+    working('p2', '/w/a.ts', 'v2', true);
+    expect(model.getValue()).toBe('v2');
+    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(false);
+  });
+
+  it('sets the language when it changes, plaintext when none', () => {
+    const model = working('p');
+    m.acquireWorking('p', '/w/a.ts', 'disk', '', stamp());
+    expect(model.language).toBe('plaintext');
+  });
+
+  it('a snapshot follows a moving revision but is never a working file', () => {
+    const listener = { opened: vi.fn(), closed: vi.fn() };
+    m.onWorkingModel(listener);
+    const s1 = m.acquireSnapshot('p', '/w/a.ts', 'HEAD', 'one', 'typescript');
+    const s2 = m.acquireSnapshot('p2', '/w/a.ts', 'HEAD', 'two', 'typescript');
+    expect(s2).toBe(s1);
+    expect(s1.getValue()).toBe('two');
+    expect(listener.opened).not.toHaveBeenCalled();
+    expect(m.isDirty(m.snapshotUri('/w/a.ts', 'HEAD'))).toBe(false);
+    expect(m.diskStamp(s1)).toBeNull();
+  });
+});
+
+describe('models: dirty flags', () => {
+  it('an edit makes the file dirty and undoing back to the save makes it clean', () => {
+    const changes = vi.fn();
+    m.subscribeDirty(changes);
+    const model = working('p');
+    const uri = m.workingUri('/w/a.ts');
+    model.edit('x');
+    expect(m.isDirty(uri)).toBe(true);
+    model.edit('xy');
+    model.undo('x');
+    model.undo('disk');
+    expect(m.isDirty(uri)).toBe(false);
+    // Notified per flip, not per edit.
+    expect(changes).toHaveBeenCalledTimes(2);
+    expect(m.dirtyVersion()).toBe(2);
+  });
+
+  it('markSaved at the written version: edits made since stay dirty', () => {
+    const model = working('p');
+    model.edit('saving');
+    const written = model.getAlternativeVersionId();
+    model.edit('typed after');
+    m.markSaved(model as never, stamp(2, 2), written);
+    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(true);
+    expect(m.diskStamp(model as never)).toEqual(stamp(2, 2));
+    m.markSaved(model as never, stamp(3, 3));
+    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(false);
+  });
+
+  it('anyDirtyUnder looks inside the folder only', () => {
+    working('p', '/w/sub/a.ts').edit('x');
+    working('p', '/w/subway.ts').edit('x');
+    expect(m.anyDirtyUnder('/w/sub/')).toBe(true);
+    expect(m.anyDirtyUnder('/w/other')).toBe(false);
+    m.markSaved(fake.FakeModel.all[0] as never, stamp());
+    expect(m.anyDirtyUnder('/w/sub')).toBe(false);
+  });
+
+  it('disposing a dirty model notifies, a clean one does not', async () => {
+    const changes = vi.fn();
+    const dirty = working('p', '/w/a.ts');
+    const clean = working('p', '/w/b.ts');
+    dirty.edit('x');
+    m.subscribeDirty(changes);
+    m.release('p', clean as never);
+    await tick();
+    expect(changes).not.toHaveBeenCalled();
+    m.release('p', dirty as never);
+    await tick();
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(false);
+  });
+
+  it('unsubscribing stops the notifications', () => {
+    const changes = vi.fn();
+    m.subscribeDirty(changes)();
+    working('p').edit('x');
+    expect(changes).not.toHaveBeenCalled();
+  });
+});
+
+describe('models: the working-model feed (language servers)', () => {
+  it('reports open and close of working files, and already-open ones on subscribe', async () => {
+    const early = working('p', '/w/a.ts');
+    const listener = { opened: vi.fn(), closed: vi.fn() };
+    const off = m.onWorkingModel(listener);
+    expect(listener.opened).toHaveBeenCalledWith(early);
+    const b = working('p', '/w/b.ts');
+    expect(listener.opened).toHaveBeenCalledWith(b);
+    working('p2', '/w/b.ts');
+    expect(listener.opened).toHaveBeenCalledTimes(2);
+    m.release('p', b as never);
+    m.release('p2', b as never);
+    await tick();
+    expect(listener.closed).toHaveBeenCalledWith(b);
+    off();
+    working('p', '/w/c.ts');
+    expect(listener.opened).toHaveBeenCalledTimes(2);
+  });
+});

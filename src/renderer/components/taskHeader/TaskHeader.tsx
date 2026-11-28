@@ -2,7 +2,7 @@ import { ChevronRight, GitGraph, Globe, MoreHorizontal, PanelLeft, PanelRight } 
 import type { ReactNode } from 'react';
 import type { Project, Task } from '../../../shared/types';
 import { branchUrl } from '../../../shared/urls';
-import { useGit } from '../../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { usePreferredIde } from '../../hooks/usePreferredIde';

@@ -7,7 +7,7 @@ import {
   type GlobalKeyContext,
   type GlobalKeyEvent,
 } from '../keymap';
-import { type KeyBinding } from '@renderer/lib';
+import type { KeyBinding } from '@renderer/lib';
 
 type Actions = {
   [K in keyof GlobalKeyContext as GlobalKeyContext[K] extends (...a: never[]) => unknown

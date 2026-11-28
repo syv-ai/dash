@@ -8,9 +8,9 @@ import type {
 } from '../../../../shared/types';
 import { usePrReviews, type ReplyPoster } from '../../../stores/prReviewStore';
 import { buildReviewPrompt } from '../../../utils/agentPrompt';
-import { typeIntoTask } from '@renderer/features/terminal';
 import { mentionCandidates } from '../comments/mentions';
 import { toast } from '@renderer/platform';
+import { typeIntoTask } from '@renderer/features/terminal/views';
 
 /** What a thread card works with, wherever it is drawn (under its line in
  *  the editor, or in the Threads tab): the PR, who owns drafts, and the

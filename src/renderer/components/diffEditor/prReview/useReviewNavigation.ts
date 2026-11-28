@@ -3,10 +3,10 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import { prScope } from '../../../../shared/prScope';
 import { useCommentsStore } from '../../../stores/commentsStore';
 import { prKey, usePrReviews } from '../../../stores/prReviewStore';
-import type { TextRange } from '../../../stores/editorTabsStore';
+import type { TextRange } from '@renderer/features/editor';
 import { navStops, nextStop } from '../../review/outline';
-import type { EditorLayout, GroupIndex } from '../tabs/editorLayout';
-import type { EditorView } from '../types';
+import type { EditorLayout, GroupIndex } from '@renderer/features/editor';
+import type { EditorView } from '@renderer/features/editor';
 
 export type NavDirection = 1 | -1;
 

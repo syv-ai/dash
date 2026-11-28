@@ -7,7 +7,7 @@ import { usePrReviews } from '../../stores/prReviewStore';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 import { useTaskReview } from '../diffEditor/prReview/useTaskReview';
-import type { OpenOptions } from '../diffEditor/tabs/editorLayout';
+import type { OpenOptions } from '@renderer/features/editor';
 import type { CodeSegment } from '../rightInspector/sidebarState';
 import { Button } from '@renderer/ui';
 import { EmptyState } from '@renderer/ui';

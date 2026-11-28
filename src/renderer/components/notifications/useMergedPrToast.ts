@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { GitMerge } from 'lucide-react';
-import { useGit } from '../../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import { useProjects } from '@renderer/state/projects';
 import { newlyMergedPrs, type SeenPrStates } from '../../utils/mergedPrNotices';
 import { toast } from '@renderer/platform';

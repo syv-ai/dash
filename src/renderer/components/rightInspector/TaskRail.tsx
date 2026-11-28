@@ -2,7 +2,7 @@ import { FileDiff, GitPullRequestArrow, Info, Terminal } from 'lucide-react';
 import type { ContextUsage, GitStatus, RateLimits } from '../../../shared/types';
 import { useMinuteClock } from '../../hooks/useMinuteClock';
 import { useSettings } from '@renderer/state/settings';
-import { SyncArrowsStacked, syncSentence } from '../changes/SyncStatus';
+import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { plural } from '../review/labels';
 import { CountBadge } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';

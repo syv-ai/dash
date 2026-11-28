@@ -2,7 +2,7 @@ import { Archive, Brain, FolderOpen, GitGraph, Link2, Plus, Settings, Trash2 } f
 import type { Project } from '../../../shared/types';
 import { IdeIcon } from '../ui/IdeIcon';
 import type { MenuParts } from '../task/TaskMenuItems';
-import { copyText, revealLabel } from '../diffEditor/fileActions';
+import { copyText, revealLabel } from '@renderer/features/editor';
 import { usePreferredIde } from '../../hooks/usePreferredIde';
 import { openInIde } from '../../lib/openInIde';
 

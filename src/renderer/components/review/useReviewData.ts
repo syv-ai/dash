@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PrRef, PrReview } from '../../../shared/types';
-import { useGit } from '../../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import { prKey, reviewKey, usePrReviews } from '../../stores/prReviewStore';
 import { headMovedPast } from './unpushed';
 

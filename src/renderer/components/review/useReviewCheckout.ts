@@ -1,9 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CheckoutVsHead, Task } from '../../../shared/types';
-import { useGit, useTaskBranch } from '../../stores/gitStore';
+import { useGit, useTaskBranch } from '@renderer/features/git';
 import { modeReviewOf, usePrReviews } from '../../stores/prReviewStore';
-import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '../diffEditor/models';
 import { checkoutNotice, nextLiveAt, reviewCheckout, type ReviewCheckout } from './checkout';
+import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '@renderer/features/editor/views';
 
 /**
  * What the diff's right side is in the task's review mode (see

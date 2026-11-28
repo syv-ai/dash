@@ -5,7 +5,7 @@ import {
   selectActiveTask,
   selectProjectHasGit,
 } from '@renderer/state/projects';
-import { useGit } from '../stores/gitStore';
+import { useGit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 
 /**

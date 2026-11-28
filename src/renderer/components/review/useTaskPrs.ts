@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { PrRef, RelevantPrs, Task } from '../../../shared/types';
-import { useGit, useTaskBranch } from '../../stores/gitStore';
+import { useGit, useTaskBranch } from '@renderer/features/git';
 import { prKey, usePrReviews } from '../../stores/prReviewStore';
 
 export interface TaskPrsView {

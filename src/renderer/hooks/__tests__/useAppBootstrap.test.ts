@@ -65,7 +65,7 @@ vi.mock('@renderer/state/projects/projectsStore', () => {
     st.projects.find((p) => p.id === id)?.isGitRepo ?? true;
   return { useProjects: s.useProjects, selectActiveProject, selectActiveTask, selectProjectHasGit };
 });
-vi.mock('../../stores/gitStore', () => ({ useGit: s.useGit }));
+vi.mock('@renderer/features/git/gitStore', () => ({ useGit: s.useGit }));
 vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 
 const { useAppBootstrap } = await import('../useAppBootstrap');

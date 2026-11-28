@@ -16,10 +16,10 @@ import { IdeIcon } from '../ui/IdeIcon';
 import { usePreferredIde } from '../../hooks/usePreferredIde';
 import { copyTaskMessageAddress } from '@renderer/features/control';
 import { useProjects, selectProjectHasGit, selectTaskById } from '@renderer/state/projects';
-import { sessionRegistry } from '@renderer/features/terminal';
-import { copyText, revealLabel } from '../diffEditor/fileActions';
+import { copyText, revealLabel } from '@renderer/features/editor';
 import { showTaskMemory } from '@renderer/features/memory';
 import { changeSessionSetting, useBypassAvailability } from './changeSessionSetting';
+import { sessionRegistry } from '@renderer/features/terminal/views';
 
 /** What the favourite toggle says. */
 const favoriteLabel = (favorite: boolean) =>

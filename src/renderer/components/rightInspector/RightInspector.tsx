@@ -12,9 +12,9 @@ import {
 } from 'react';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { Info, X } from 'lucide-react';
-import { WorkingFiles, type RepoView } from '../changes/WorkingFiles';
-import { CommitBar } from '../changes/CommitBar';
-import { useCommitRun } from '../changes/useCommitRun';
+import { WorkingFiles, type RepoView } from '@renderer/features/git/views';
+import { CommitBar } from '@renderer/features/git/views';
+import { useCommitRun } from '@renderer/features/git';
 import { ShellDrawerWrapper, expandShellDrawer } from '@renderer/features/terminal/views';
 import { PortsDrawerWrapper } from '@renderer/features/ports/views';
 import { UsageSection } from '@renderer/features/usage/views';
@@ -42,10 +42,13 @@ import {
   type PanelImperativeHandle,
 } from '@renderer/ui';
 import { commentScope } from '../diffEditor/comments/commentScope';
-import { HistoryList } from '../diffEditor/HistoryList';
-import { useEditorWorkspace, type EditorTarget } from '../diffEditor/useEditorWorkspace';
-import { activePath, type OpenOptions } from '../diffEditor/tabs/editorLayout';
-import { useTreePanel } from '../diffEditor/TreeToggle';
+import { HistoryList } from '@renderer/features/editor/views';
+import { activePath, type OpenOptions } from '@renderer/features/editor';
+import {
+  useTreePanel,
+  useEditorWorkspace,
+  type EditorTarget,
+} from '@renderer/features/editor/views';
 import {
   firstListedChange,
   firstTreeFile,
@@ -57,7 +60,7 @@ import {
   type SidebarView,
 } from './sidebarState';
 import { defaultFilesScope, loadFilesScope, saveFilesScope, type FilesScope } from './filesScope';
-import { viewOfSection } from '../changes/changeSections';
+import { viewOfSection } from '@renderer/features/git';
 import {
   LIST_DEFAULTS,
   loadListWidth,
@@ -72,22 +75,22 @@ import { useReviewCheckout } from '../review/useReviewCheckout';
 import { initialSegment, useReviewMode } from '../review/useReviewMode';
 import { useReviewTally } from '../review/useReviewTally';
 import { firstOpenThread } from '../review/outline';
-import { useUnpushedCommits } from './useUnpushedCommits';
-import type { SyncLinks } from '../changes/SyncStatus';
-import { useGit } from '../../stores/gitStore';
+import { useUnpushedCommits } from '@renderer/features/git';
+import type { SyncLinks } from '@renderer/features/git/views';
+import { useGit } from '@renderer/features/git';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
-import type { DiffFileTarget } from '../../stores/editorsStore';
+import type { DiffFileTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
-import { useEditorTabs } from '../../stores/editorTabsStore';
-import { useShowOnScreen } from '../diffEditor/showFile';
+import { useEditorTabs } from '@renderer/features/editor';
+import { useShowOnScreen } from '@renderer/features/editor';
 import { useCommentsStore } from '../../stores/commentsStore';
 import type { ContextUsage, RateLimits, Task } from '../../../shared/types';
 import type { LimitPaces } from '@renderer/features/usage';
 import { matchesBinding, type KeyBinding } from '@renderer/lib';
 
 const EditorGroups = lazy(() =>
-  import('../diffEditor/EditorGroups').then((m) => ({ default: m.EditorGroups })),
+  import('@renderer/features/editor/EditorGroups').then((m) => ({ default: m.EditorGroups })),
 );
 
 /** What the sidebar's list shows: the files (the changes, or the whole repo

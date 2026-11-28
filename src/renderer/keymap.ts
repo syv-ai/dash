@@ -1,4 +1,4 @@
-import { type KeyBindingMap } from './keybindings';
+import type { KeyBindingMap } from './keybindings';
 import { matchesBinding } from '@renderer/lib';
 
 /*
