@@ -4,7 +4,10 @@
  * hidden clock), so callers and tests choose it.
  */
 
-/** A moment: epoch ms, a Date, or a date string `Date` parses. */
+/**
+ * A moment: epoch ms, a Date, or a date string: ISO, or SQLite's
+ * `CURRENT_TIMESTAMP` (`YYYY-MM-DD HH:MM:SS`), which is UTC with no zone mark.
+ */
 export type Moment = number | Date | string;
 
 /** The locale and zone a clock time is read in; both default to the system's. */
@@ -21,11 +24,26 @@ const DAY = 24 * HOUR;
 const MONTH = 30 * DAY;
 const YEAR = 365 * DAY;
 
+/** SQLite's `CURRENT_TIMESTAMP`: UTC, but `Date` would read it as local time. */
+const SQLITE_UTC = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/;
+
+function parseString(value: string): Date {
+  return new Date(SQLITE_UTC.test(value) ? `${value.replace(' ', 'T')}Z` : value);
+}
+
+/** A DB timestamp as a Date: ISO strings, or SQLite's UTC `CURRENT_TIMESTAMP`;
+ *  null when it is empty or unparseable. */
+export function parseDbTime(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const d = parseString(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 /** The moment in epoch ms; NaN when it is unknown (falsy or unparseable). */
 function toMs(at: Moment): number {
   if (!at) return NaN;
   if (typeof at === 'number') return at;
-  return (typeof at === 'string' ? new Date(at) : at).getTime();
+  return (typeof at === 'string' ? parseString(at) : at).getTime();
 }
 
 /** Whole seconds from `at` to `now`, a future `at` clamped to 0; NaN when unknown. */
@@ -107,7 +125,8 @@ export function span(ms: number): string {
 }
 
 function toDate(at: Moment): Date {
-  return at instanceof Date ? at : new Date(at);
+  if (at instanceof Date) return at;
+  return typeof at === 'string' ? parseString(at) : new Date(at);
 }
 
 /**

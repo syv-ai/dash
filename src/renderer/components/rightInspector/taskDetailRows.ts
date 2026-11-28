@@ -1,5 +1,5 @@
 import type { ActivityState, SessionPermissionMode, Task, TaskModel } from '../../../shared/types';
-import { ago, fullDate } from '../../../shared/time';
+import { ago, fullDate, parseDbTime } from '../../../shared/time';
 import { flagNoteText, validateExtraArgs } from '../../../shared/extraArgs';
 import { EFFORT_LABELS } from '../../../shared/effort';
 import { liveModelDiffers } from '../task/sessionSettingChange';
@@ -87,14 +87,6 @@ const MODEL_LABELS: Record<TaskModel, string> = {
   haiku: 'Haiku',
   fable: 'Fable',
 };
-
-/** A DB timestamp as a Date: ISO strings, or SQLite's UTC "YYYY-MM-DD HH:MM:SS". */
-export function parseDbTime(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const iso = /[TZ]/.test(value) ? value : `${value.replace(' ', 'T')}Z`;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
 
 /**
  * When the task's session last did something: "Active now" while it works;

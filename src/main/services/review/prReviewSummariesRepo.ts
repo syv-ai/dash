@@ -1,5 +1,6 @@
 import type { Database, Statement } from 'better-sqlite3';
 import { getRawDb } from '@main/db';
+import { parseDbTime } from '@shared/time';
 import type { PrProvider, PrReviewSummary } from '@shared/types';
 
 /** A task's draft summary for a PR: the review's PR-level comment, which
@@ -65,8 +66,8 @@ export function createPrReviewSummariesRepo(db: Database): PrReviewSummariesRepo
         return;
       }
       // updatedAt is the summary's version: a write always moves it on.
-      const last = Date.parse(current?.updatedAt ?? '');
-      const now = Number.isNaN(last) ? Date.now() : Math.max(Date.now(), last + 1);
+      const last = parseDbTime(current?.updatedAt)?.getTime();
+      const now = last === undefined ? Date.now() : Math.max(Date.now(), last + 1);
       s.put!.run(taskId, provider, number, body, author, new Date(now).toISOString());
     },
   };

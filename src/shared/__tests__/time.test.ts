@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { age, ago, dateTime, duration, fullDate, span } from '../time';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { age, ago, dateTime, duration, fullDate, parseDbTime, span } from '../time';
 
 const NOW = 1_700_000_000_000;
 const MIN = 60_000;
@@ -107,5 +107,44 @@ describe('dateTime and fullDate', () => {
   it('fullDate is the medium date and short time', () => {
     expect(fullDate(at, clock)).toBe('26 Nov 2026, 09:00');
     expect(fullDate(at, { locale: 'en-US', timeZone: 'UTC' })).toBe('Nov 26, 2026, 9:00 AM');
+  });
+});
+
+describe("SQLite's CURRENT_TIMESTAMP", () => {
+  // A zone off UTC, so reading the string as local time would show.
+  const tz = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = 'America/New_York';
+  });
+  afterAll(() => {
+    process.env.TZ = tz;
+  });
+
+  const UTC_10AM = Date.UTC(2026, 10, 20, 10, 0, 0);
+
+  it('parses as UTC, not local time', () => {
+    expect(parseDbTime('2026-11-20 10:00:00')?.getTime()).toBe(UTC_10AM);
+    expect(parseDbTime('2026-11-20 10:00:00.250')?.getTime()).toBe(UTC_10AM + 250);
+  });
+
+  it('leaves ISO strings to their own zone', () => {
+    expect(parseDbTime('2026-11-20T10:00:00.000Z')?.getTime()).toBe(UTC_10AM);
+    expect(parseDbTime('2026-11-20T12:00:00+02:00')?.getTime()).toBe(UTC_10AM);
+  });
+
+  it('is null for empty or garbage values', () => {
+    expect(parseDbTime(null)).toBeNull();
+    expect(parseDbTime('')).toBeNull();
+    expect(parseDbTime('soon')).toBeNull();
+  });
+
+  it('is read as UTC by every formatter that takes a string', () => {
+    expect(ago('2026-11-20 10:00:00', UTC_10AM + 5 * MIN)).toBe('5m ago');
+    expect(fullDate('2026-11-20 10:00:00', { locale: 'en-US', timeZone: 'UTC' })).toBe(
+      fullDate(UTC_10AM, { locale: 'en-US', timeZone: 'UTC' }),
+    );
+    expect(dateTime('2026-11-20 10:00:00', { locale: 'en-US', timeZone: 'UTC' })).toBe(
+      dateTime(UTC_10AM, { locale: 'en-US', timeZone: 'UTC' }),
+    );
   });
 });

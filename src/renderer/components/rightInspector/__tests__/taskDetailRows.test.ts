@@ -4,7 +4,6 @@ import {
   envRow,
   extraArgsRow,
   lastActiveRow,
-  parseDbTime,
   taskDetailSections,
   type TaskDetailsInput,
 } from '../taskDetailRows';
@@ -187,19 +186,6 @@ describe('lastActiveRow', () => {
     const stopped = lastActiveRow(input({}, { sessionStoppedAt: '2026-11-24T10:00:00.000Z' }));
     expect(stopped?.value).toBe('2 hours ago');
     expect(lastActiveRow(input())).toBeNull();
-  });
-});
-
-describe('parseDbTime', () => {
-  it("reads ISO strings and SQLite's UTC CURRENT_TIMESTAMP", () => {
-    expect(parseDbTime('2026-11-20T10:00:00.000Z')?.toISOString()).toBe('2026-11-20T10:00:00.000Z');
-    expect(parseDbTime('2026-11-20 10:00:00')?.toISOString()).toBe('2026-11-20T10:00:00.000Z');
-  });
-
-  it('is null for empty or garbage values', () => {
-    expect(parseDbTime(null)).toBeNull();
-    expect(parseDbTime('')).toBeNull();
-    expect(parseDbTime('soon')).toBeNull();
   });
 });
 
