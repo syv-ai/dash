@@ -114,10 +114,15 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
     get view() {
       return state.view;
     },
+    // As React state: what a call shows lands after it, never inside it.
     selectView: vi.fn((v: View) => {
-      state.view = v;
+      queueMicrotask(() => {
+        state.view = v;
+      });
     }),
-    showPr: vi.fn(async (pr: PrRef, _signal?: AbortSignal) => {
+    showPr: vi.fn(async (pr: PrRef, signal?: AbortSignal) => {
+      await Promise.resolve();
+      if (signal?.aborted) return false;
       const r = h.prState.byPr[`${pr.provider}:${pr.number}`] as PrReview | undefined;
       state.view = {
         kind: 'pr',
@@ -126,15 +131,18 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
         base: r?.base ?? '',
         head: r?.head ?? '',
       };
+      return true;
     }),
-    navigateToComment: vi.fn(),
+    revealComment: vi.fn(),
   };
   const sidebar = {
     get segment() {
       return state.segment;
     },
     showSegment: vi.fn((s: CodeSegment) => {
-      state.segment = s;
+      queueMicrotask(() => {
+        state.segment = s;
+      });
     }),
     openFile: vi.fn(),
     openEditor: vi.fn(),
@@ -318,7 +326,7 @@ describe('useReviewMode: exiting', () => {
     expect(sidebar.showSegment).toHaveBeenCalledWith('files');
   });
 
-  it('when main ends the mode the editor goes back to the working tree and Overview leaves for Files', () => {
+  it('when main ends the mode the editor goes back to the working tree and Overview leaves for Files', async () => {
     setMode(PR);
     h.prState.byPr['github:7'] = review();
     const { hook, ws, sidebar, state } = setup({
@@ -329,6 +337,7 @@ describe('useReviewMode: exiting', () => {
     hook.rerender();
     expect(ws.selectView).toHaveBeenCalledWith({ kind: 'working', ref: 'HEAD' });
     expect(sidebar.showSegment).toHaveBeenCalledWith('files');
+    await Promise.resolve();
     expect(state.view.kind).toBe('working');
   });
 
@@ -350,35 +359,127 @@ describe('useReviewMode: exiting', () => {
 });
 
 describe('useReviewMode: navigate', () => {
-  it('a note outside the PR ends the mode first, and jumps once the exit has moved the editor', () => {
+  const PR_VIEW: View = { kind: 'pr', provider: 'github', number: 7, base: 'b1', head: 'h1' };
+
+  it('a working note from review mode exits it first, then opens the note', () => {
     setMode(PR);
     h.prState.byPr['github:7'] = review();
-    const { hook, ws, sidebar } = setup({
-      segment: 'overview',
-      view: { kind: 'pr', provider: 'github', number: 7, base: 'b1', head: 'h1' },
-    });
-    hook.result.navigate('working', 'src/a.ts', 'c1');
+    const { hook, ws, sidebar } = setup({ segment: 'overview', view: PR_VIEW });
+    hook.result.navigate('live', 'src/a.ts', 'c1');
     expect(modeOf(task.id)).toBeNull();
     expect(sidebar.openEditor).toHaveBeenCalledTimes(1);
-    expect(ws.selectView).toHaveBeenCalledWith({ kind: 'working', ref: 'HEAD' });
-    expect(ws.navigateToComment).toHaveBeenCalledWith('working', 'src/a.ts', 'c1');
+    expect(ws.selectView.mock.calls).toEqual([[{ kind: 'working', ref: 'HEAD' }]]);
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
     const exitAt = ws.selectView.mock.invocationCallOrder[0]!;
-    expect(ws.navigateToComment.mock.invocationCallOrder[0]!).toBeGreaterThan(exitAt);
+    expect(ws.revealComment.mock.invocationCallOrder[0]!).toBeGreaterThan(exitAt);
   });
 
-  it("a note of the PR's own jumps at once, staying in the mode", () => {
+  it('a working note from a commit picked in review mode exits it too', () => {
     setMode(PR);
-    const { hook, ws } = setup({ segment: 'overview' });
+    const { hook, ws } = setup({ segment: 'history', view: { kind: 'commit' } });
+    hook.result.navigate('live', 'src/a.ts', 'c1');
+    expect(modeOf(task.id)).toBeNull();
+    expect(ws.selectView.mock.calls).toEqual([[{ kind: 'working', ref: 'HEAD' }]]);
+  });
+
+  it("a commit's note from review mode exits it and shows the commit", () => {
+    setMode(PR);
+    const { hook, ws } = setup({ segment: 'overview', view: PR_VIEW });
+    hook.result.navigate('commit:abc', 'src/a.ts', 'c1');
+    expect(modeOf(task.id)).toBeNull();
+    expect(ws.selectView).toHaveBeenLastCalledWith({ kind: 'commit', hash: 'abc' });
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
+  });
+
+  it("a note of the PR's own opens at once, staying in the mode", () => {
+    setMode(PR);
+    const { hook, ws } = setup({ segment: 'overview', view: PR_VIEW });
     hook.result.navigate('pr:github:7', 'src/a.ts', 'c1');
-    expect(ws.navigateToComment).toHaveBeenCalledWith('pr:github:7', 'src/a.ts', 'c1');
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
+    expect(ws.showPr).not.toHaveBeenCalled();
     expect(modeOf(task.id)).toEqual(PR);
   });
 
-  it('out of review mode it jumps at once', () => {
+  it("a note of the PR's own from a commit picked in History shows the PR again", () => {
+    setMode(PR);
+    const { hook, ws } = setup({ segment: 'history', view: { kind: 'commit' } });
+    hook.result.navigate('pr:github:7', 'src/a.ts', 'c1');
+    expect(ws.showPr).toHaveBeenCalledWith(PR);
+    expect(modeOf(task.id)).toEqual(PR);
+  });
+
+  it("a note on a PR from normal mode enters that PR's review mode", () => {
     setMode(null);
     const { hook, ws } = setup();
-    hook.result.navigate('working', 'a', 'c');
-    expect(ws.navigateToComment).toHaveBeenCalled();
+    hook.result.navigate('pr:github:8', 'src/a.ts', 'c1');
+    expect(modeOf(task.id)).toEqual(PR8);
+    expect(ws.showPr).toHaveBeenCalledWith(PR8, expect.any(AbortSignal));
+    expect(ws.revealComment).toHaveBeenCalledWith('src/a.ts', 'c1');
+  });
+
+  it("a note on another PR from review mode enters that PR's, not normal mode", () => {
+    setMode(PR);
+    const { hook, ws } = setup({ segment: 'overview', view: PR_VIEW });
+    hook.result.navigate('pr:github:8', 'src/a.ts', 'c1');
+    expect(modeOf(task.id)).toEqual(PR8);
+    expect(ws.showPr).toHaveBeenLastCalledWith(PR8, expect.any(AbortSignal));
+    expect(ws.selectView).not.toHaveBeenCalled();
+  });
+
+  it('out of review mode a working note opens at once, leaving a commit shown', () => {
+    setMode(null);
+    const { hook, ws } = setup({ view: { kind: 'commit' } });
+    hook.result.navigate('live', 'a', 'c');
+    expect(ws.selectView.mock.calls).toEqual([[{ kind: 'working', ref: 'HEAD' }]]);
+    expect(ws.revealComment).toHaveBeenCalledWith('a', 'c');
+  });
+
+  it("out of review mode a commit's note shows the commit", () => {
+    setMode(null);
+    const { hook, ws } = setup();
+    hook.result.navigate('commit:abc', 'a', 'c');
+    expect(ws.selectView.mock.calls).toEqual([[{ kind: 'commit', hash: 'abc' }]]);
+  });
+});
+
+describe('useReviewMode: the surface between renders', () => {
+  it('exit then enter at once shows the PR again: the exit is not read off the last render', () => {
+    setMode(PR);
+    h.prState.byPr['github:7'] = review();
+    const { hook, ws } = setup({
+      segment: 'overview',
+      view: { kind: 'pr', provider: 'github', number: 7, base: 'b1', head: 'h1' },
+    });
+    hook.result.exit();
+    hook.result.enter(PR);
+    expect(ws.selectView).toHaveBeenCalledTimes(1);
+    expect(ws.showPr).toHaveBeenCalledTimes(1);
+  });
+
+  it('enter then exit at once returns to the working tree and to Files', () => {
+    setMode(null);
+    h.prState.byPr['github:7'] = review();
+    const { hook, ws, sidebar } = setup();
+    hook.result.enter(PR);
+    hook.result.exit();
+    expect(ws.selectView.mock.calls).toEqual([[{ kind: 'working', ref: 'HEAD' }]]);
+    expect(sidebar.showSegment.mock.calls).toEqual([['overview'], ['files']]);
+  });
+
+  it('a restored commit that is gone returns to the PR in review mode, and stays on the working tree out of it', () => {
+    setMode(PR);
+    const { hook, ws } = setup({ segment: 'history', view: { kind: 'commit' } });
+    expect(ws.showPr).not.toHaveBeenCalled();
+    hook.result.viewDropped();
+    expect(ws.showPr).toHaveBeenCalledWith(PR, expect.any(AbortSignal));
+
+    setMode(null);
+    hook.rerender();
+    ws.showPr.mockClear();
+    ws.selectView.mockClear();
+    hook.result.viewDropped();
+    expect(ws.showPr).not.toHaveBeenCalled();
+    expect(ws.selectView).not.toHaveBeenCalled();
   });
 });
 

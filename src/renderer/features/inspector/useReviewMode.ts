@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { PrRef, PrReview, RelevantPrs, Task } from '@shared/types';
-import { prScope } from '@shared/prScope';
+import { parsePrScope } from '@shared/prScope';
 import {
   ensurePrReview,
   modeOf,
@@ -16,7 +16,7 @@ import {
 } from '@renderer/features/review';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { PrEntry } from '@renderer/features/git/views';
-import type { CommitSummary } from '@renderer/features/editor';
+import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { usePrCommits, openFileAt } from '@renderer/features/editor';
 import {
@@ -27,6 +27,17 @@ import {
   type CodeSegment,
 } from './sidebarState';
 import type { ReviewLanding } from '@renderer/features/review';
+
+const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
+
+/** Show `next`, and have `shown` (what shows as of the last render) say so before the next one. */
+function selectIn(
+  shown: { view: EditorView; selectView: (next: EditorView) => void },
+  next: EditorView,
+): void {
+  shown.view = next;
+  shown.selectView(next);
+}
 
 /** What review mode needs of the task sidebar it runs in. */
 export interface ReviewModeSidebar {
@@ -67,9 +78,12 @@ export interface ReviewMode {
   expandOn: (on: CodeSegment) => boolean;
   /** What picking a view does to the editor's view (leaving History). */
   onSegment: (to: CodeSegment) => void;
-  /** Show a draft or note where it was written, leaving review mode for one
-   *  outside the PR. */
+  /** Show a draft or note where it was written: a PR's in review mode for
+   *  that PR (entering it), any other outside review mode (leaving it). */
   navigate: (scope: string, path: string, commentId: string) => void;
+  /** The editor dropped a view it could not show for the working tree (a
+   *  restored commit that is gone): in review mode, the PR's view instead. */
+  viewDropped: () => void;
 }
 
 /**
@@ -82,7 +96,7 @@ export interface ReviewMode {
  */
 export function useReviewMode(
   task: Pick<Task, 'id' | 'branch' | 'path' | 'projectId'>,
-  ws: Pick<EditorWorkspace, 'view' | 'selectView' | 'showPr' | 'navigateToComment'>,
+  ws: Pick<EditorWorkspace, 'view' | 'selectView' | 'showPr' | 'revealComment'>,
   sidebar: ReviewModeSidebar,
 ): ReviewMode {
   const taskPrs = useTaskPrs(task);
@@ -101,10 +115,6 @@ export function useReviewMode(
   const ownReview = usePrReview(ownTarget);
   const ownThreads = ownReview ? unresolvedThreads(ownReview).length : 0;
 
-  const showView = (next: 'pr' | 'working' | null) => {
-    if (next === 'working') selectView({ kind: 'working', ref: 'HEAD' });
-    else if (next === 'pr' && mode) void showPr(mode);
-  };
   // The editor and the sidebar follow review mode (`reviewMode`'s machine says
   // when; the rules are `sidebarState`'s, applied to what shows now): the
   // PR's view at its loaded head while in it (a push re-points it), never a
@@ -113,21 +123,30 @@ export function useReviewMode(
   // A task found in review mode, or entering it, shows Overview (or the view
   // it was entered on); Overview and Threads are the mode's alone, so ending
   // the mode leaves them for Files.
+  //
+  // What shows now is the last render's, plus what was asked for since: two
+  // changes in one tick (an exit, then a jump) must not read the same render.
   const latest = useRef({ view, segment, selectView, showPr, showSegment });
   latest.current = { view, segment, selectView, showPr, showSegment };
+  const select = (next: EditorView) => selectIn(latest.current, next);
+  const showView = (next: 'pr' | 'working' | null) => {
+    if (next === 'working') select(WORKING);
+    else if (next === 'pr' && mode) void showPr(mode);
+  };
   useEffect(
     () =>
       useReviewModes.getState().attach(task.id, {
         showPr: (pr, at, signal) => {
           const now = latest.current;
-          if (viewForMode({ mode: pr, view: now.view, review: at }) === 'pr') {
-            void now.showPr(pr, signal);
-          }
+          if (viewForMode({ mode: pr, view: now.view, review: at }) !== 'pr') return;
+          // The view it is on its way to: the range is the editor's to find.
+          now.view = { kind: 'pr', ...pr, base: at?.base ?? '', head: at?.head ?? '' };
+          void now.showPr(pr, signal);
         },
         showWorking: (ended) => {
-          const now = latest.current;
-          if (viewForMode({ mode: null, ended, view: now.view, review: null }) === 'working') {
-            now.selectView({ kind: 'working', ref: 'HEAD' });
+          const { view: shown } = latest.current;
+          if (viewForMode({ mode: null, ended, view: shown, review: null }) === 'working') {
+            selectIn(latest.current, WORKING);
           }
         },
         showSegment: (on, landOn) => {
@@ -135,7 +154,9 @@ export function useReviewMode(
           const next =
             landOn ??
             segmentOnMode({ segment: now.segment, was: on === 'exit', now: on === 'enter' });
-          if (next !== now.segment && next !== 'details') now.showSegment(next);
+          if (next === now.segment || next === 'details') return;
+          now.segment = next;
+          now.showSegment(next);
         },
       }),
     [task.id],
@@ -200,11 +221,24 @@ export function useReviewMode(
     },
     onSegment: (to) => showView(viewOnSegment({ reviewing, to, viewKind: view.kind })),
     navigate: (scope, path, commentId) => {
-      // Review mode shows its PR only: a note written elsewhere (the working
-      // tree, a commit) is shown outside it: the exit moves the editor first.
-      if (mode && scope !== prScope(mode.provider, mode.number)) exit();
-      ws.navigateToComment(scope, path, commentId);
+      // A PR's note shows in review mode for that PR, and review mode shows
+      // its PR only: a note written elsewhere (the working tree, a commit)
+      // is shown outside it, the exit moving the editor first.
+      const pr = parsePrScope(scope);
+      if (pr) {
+        if (!mode || mode.provider !== pr.provider || mode.number !== pr.number) enter(pr);
+        else if (view.kind !== 'pr') void showPr(mode);
+      } else {
+        if (mode) exit();
+        if (scope.startsWith('commit:')) select({ kind: 'commit', hash: scope.slice(7) });
+        else if (!mode && view.kind !== 'working') select(WORKING);
+      }
+      ws.revealComment(path, commentId);
       sidebar.openEditor();
+    },
+    viewDropped: () => {
+      latest.current.view = WORKING;
+      useReviewModes.getState().reconcile(task.id);
     },
   };
 }

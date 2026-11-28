@@ -307,42 +307,28 @@ describe('useEditorWorkspace', () => {
     });
   });
 
-  describe('navigateToComment', () => {
-    const settle = () => new Promise((r) => setTimeout(r, 0));
+  it('a restored commit whose sha is gone falls back to the working tree, and says so', () => {
+    const onViewDropped = vi.fn();
+    h.data = { ...h.data, settled: true };
+    const hook = render({
+      editorOpen: true,
+      target: { filePath: '', initialView: { kind: 'commit', hash: 'gone' } },
+      onViewDropped,
+    });
+    h.data = { ...h.data, settled: false };
+    expect(hook.result.view).toEqual({ kind: 'working', ref: 'HEAD' });
+    expect(onViewDropped).toHaveBeenCalledTimes(1);
+  });
 
-    it("switches to a commit comment's view, opens its file and asks for the reveal", async () => {
+  describe('revealComment', () => {
+    it('opens the file and asks for the reveal, leaving the view to who jumps', () => {
       const hook = render();
-      hook.result.navigateToComment('commit:abc', 'a.ts', 'c1');
-      await settle();
-      expect(hook.result.view).toEqual({ kind: 'commit', hash: 'abc' });
+      hook.result.revealComment('a.ts', 'c1');
+      expect(hook.result.view).toEqual({ kind: 'working', ref: 'HEAD' });
       expect(h.tabs.open).toHaveBeenCalledWith('t1', 'a.ts', undefined);
       expect(hook.result.revealCommentId).toBe('c1');
       hook.result.clearRevealComment();
       expect(hook.result.revealCommentId).toBeNull();
-    });
-
-    it('returns to the working tree for a live comment', async () => {
-      const hook = render({
-        target: { filePath: '', initialView: { kind: 'commit', hash: 'abc' } },
-      });
-      hook.result.navigateToComment('live', 'a.ts', 'c1');
-      await settle();
-      expect(hook.result.view).toEqual({ kind: 'working', ref: 'HEAD' });
-    });
-
-    it("shows a PR draft's PR first, and stays put when it cannot", async () => {
-      const hook = render();
-      hook.result.navigateToComment('pr:github:7', 'a.ts', 'c1');
-      await settle();
-      expect(h.tabs.open).not.toHaveBeenCalled();
-      expect(hook.result.revealCommentId).toBeNull();
-
-      h.byPr = { 'github:7': review() };
-      hook.rerender();
-      hook.result.navigateToComment('pr:github:7', 'a.ts', 'c1');
-      await settle();
-      expect(hook.result.view).toEqual(PR_VIEW);
-      expect(hook.result.revealCommentId).toBe('c1');
     });
   });
 });

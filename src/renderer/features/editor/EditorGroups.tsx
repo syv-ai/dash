@@ -59,6 +59,8 @@ interface Props {
   layers?: EditorLayers;
   /** Show a commit blame names in the host's history. */
   onOpenCommit?: (shortSha: string) => void;
+  /** Jump to a comment in its own view (scope): the host decides what showing that view takes. */
+  onNavigateToComment: (scope: string, filePath: string, commentId: string) => void;
 }
 
 /** The view a plain file (outside the worktree) shows in: as it is on disk. */
@@ -83,6 +85,7 @@ export function EditorGroups({
   actions,
   layers = NO_LAYERS,
   onOpenCommit,
+  onNavigateToComment,
 }: Props) {
   const { layout, tabsKey, cwd } = ws;
   const closeBinding = useSettings((s) => s.keybindings.closeEditorTab);
@@ -288,7 +291,7 @@ export function EditorGroups({
                           terminalTheme={terminalTheme}
                           isDark={isDark}
                           revealCommentId={ws.revealCommentId}
-                          onNavigateToComment={ws.navigateToComment}
+                          onNavigateToComment={onNavigateToComment}
                           onClearReveal={ws.clearRevealComment}
                           projectId={plain ? null : ws.projectId}
                           revealRange={groupReveal}

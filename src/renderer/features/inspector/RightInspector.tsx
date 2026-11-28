@@ -263,6 +263,9 @@ export function RightInspector({
   // at the PR's head and clean, else the head read-only, with a notice why.
   const checkout = useReviewCheckout(task);
   const sources = useWorkspaceSources();
+  // Review mode decides the view the editor falls back to; it takes the
+  // workspace, so the workspace reaches it through this.
+  const viewDropped = useRef(() => {});
   const ws = useEditorWorkspace({
     ...sources,
     tabsKey: task.id,
@@ -275,6 +278,7 @@ export function RightInspector({
     historyShown: segment === 'history',
     target,
     prLive: checkout.live,
+    onViewDropped: () => viewDropped.current(),
   });
   const { view, selectView } = ws;
   // Expanded, the list column folds to the rail, never to nothing (T12).
@@ -290,6 +294,7 @@ export function RightInspector({
 
   // ── Review mode: the PRs from and into the branch, and the one reviewed ──
   const review = useReviewMode(task, ws, { segment, showSegment, openFile, openEditor });
+  viewDropped.current = review.viewDropped;
   const { mode } = review;
   const reviewing = mode !== null;
   const tally = useReviewTally(task.id, review.review);
@@ -690,10 +695,7 @@ export function RightInspector({
     loading: ws.data.repoPathsLoading || ws.data.changedFilesLoading,
     badges: ws.badgeCounts,
     // A badge opens the file at its first note, in the editor.
-    openComment: (path, commentId) => {
-      ws.navigateToComment(commentScope(view), path, commentId);
-      openEditor();
-    },
+    openComment: (path, commentId) => review.navigate(commentScope(view), path, commentId),
   };
   const filesView = (
     <WorkingFiles
@@ -931,6 +933,7 @@ export function RightInspector({
                               ws={ws}
                               layers={paneLayers}
                               onOpenCommit={openCommitInGraph}
+                              onNavigateToComment={review.navigate}
                               terminalTheme={terminalTheme}
                               isDark={isDark}
                               actions={

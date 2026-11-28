@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DiffComment, FileChange, GitStatus, PrRef, PrReview } from '@shared/types';
 import { needsAttention } from '@shared/diffComments';
-import { parsePrScope } from '@shared/prScope';
 import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
 import type { EditorView } from './types';
@@ -83,6 +82,9 @@ interface Args {
   gitStatus: Pick<GitStatus, 'files' | 'headSha'> | null;
   comments: WorkspaceComments;
   reviews: WorkspaceReviews;
+  /** A view that could not be shown was dropped for the working tree (a
+   *  restored commit whose sha is gone): whoever decides the view may pick another. */
+  onViewDropped?: () => void;
 }
 
 export interface EditorWorkspace {
@@ -118,7 +120,9 @@ export interface EditorWorkspace {
   /** A comment to reveal once its file shows (cross-file navigation). */
   revealCommentId: string | null;
   clearRevealComment(): void;
-  navigateToComment(scope: string, path: string, commentId: string): void;
+  /** Open a comment's file and reveal the comment once the pane showing it
+   *  hydrates. The view it belongs to is the caller's to show first. */
+  revealComment(path: string, commentId: string): void;
 }
 
 /** The README at the repo's root, if it has one. */
@@ -147,6 +151,7 @@ export function useEditorWorkspace({
   gitStatus,
   comments,
   reviews,
+  onViewDropped,
 }: Args): EditorWorkspace {
   // Git belongs to a task's worktree, and the task's comments to the active
   // task's. A tab outside the worktree (A10) is plain: see EditorGroups; so is
@@ -158,8 +163,8 @@ export function useEditorWorkspace({
   });
   const activeTaskId = worktreeTaskId === openTaskId ? openTaskId : null;
   // What the effects and the jumps call, as of the last render.
-  const sources = useRef({ comments, reviews });
-  sources.current = { comments, reviews };
+  const sources = useRef({ comments, reviews, onViewDropped });
+  sources.current = { comments, reviews, onViewDropped };
 
   // ── Tabs ──
   useEffect(() => {
@@ -290,7 +295,9 @@ export function useEditorWorkspace({
     // the listing (skipped while closed) has not started and reads empty.
     if (!settled) return;
     validated.current = true;
-    if (repoPaths.length === 0) setView({ kind: 'working', ref: 'HEAD' });
+    if (repoPaths.length > 0) return;
+    setView({ kind: 'working', ref: 'HEAD' });
+    sources.current.onViewDropped?.();
   }, [editorOpen, view, repoPaths, settled]);
 
   // ── Comments ──
@@ -336,25 +343,12 @@ export function useEditorWorkspace({
     [projectId, cwd, selectView],
   );
 
-  // Jump to a comment: switch to its view (scope) if needed, open its file,
-  // and let the pane showing it reveal the comment once it hydrates.
-  const navigateToComment = useCallback(
-    (scope: string, path: string, commentId: string) => {
-      void (async () => {
-        const pr = parsePrScope(scope);
-        if (pr) {
-          const here = view.kind === 'pr' && view.number === pr.number;
-          if (!here && !(await showPr(pr))) return;
-        } else if (scope.startsWith('commit:')) {
-          setView({ kind: 'commit', hash: scope.slice(7) });
-        } else if (view.kind === 'commit' || view.kind === 'pr') {
-          setView({ kind: 'working', ref: 'HEAD' });
-        }
-        openFile(path);
-        setRevealCommentId(commentId);
-      })();
+  const revealComment = useCallback(
+    (path: string, commentId: string) => {
+      openFile(path);
+      setRevealCommentId(commentId);
     },
-    [view, showPr, openFile],
+    [openFile],
   );
 
   // Your notes and comments in this view, and in a PR view its unresolved
@@ -415,6 +409,6 @@ export function useEditorWorkspace({
     commentCountByScope,
     revealCommentId,
     clearRevealComment,
-    navigateToComment,
+    revealComment,
   };
 }
