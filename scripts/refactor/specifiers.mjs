@@ -1,0 +1,119 @@
+// Module specifiers in a source file, and how they resolve. Shared by the move
+// codemod (move.mjs) and its checker (assert-mechanical.mjs), so both agree on
+// what an import is. Dev-time only; deleted with scripts/refactor/ in P11.
+
+import ts from 'typescript';
+import { posix } from 'node:path';
+
+/** Aliases as every config spells them (CLAUDE.md, Path aliases). */
+export const ALIASES = {
+  '@main/': 'src/main/',
+  '@renderer/': 'src/renderer/',
+  '@shared/': 'src/shared/',
+};
+
+const MOCKS = new Set(['mock', 'doMock', 'unmock', 'doUnmock', 'importActual', 'importMock']);
+
+const isLiteral = (node) =>
+  node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node));
+
+export const scriptKind = (file) =>
+  /\.tsx$/.test(file)
+    ? ts.ScriptKind.TSX
+    : /\.[cm]?jsx?$/.test(file)
+      ? ts.ScriptKind.JSX
+      : ts.ScriptKind.TS;
+
+export const parse = (file, text) =>
+  ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file));
+
+/**
+ * Every module specifier in `text`: `{ start, end, value, kind, node, decl }`,
+ * where start/end bound the literal's text without its quotes, kind is
+ * `static` (import/export … from), `dynamic` (import()), `require`, `type`
+ * (`import('x')` in a type) or `mock` (the vi.mock family), and `decl` is the
+ * import/export declaration of a static one.
+ */
+export function findSpecifiers(file, text) {
+  const out = [];
+  const add = (literal, kind, decl = null) => {
+    const start = literal.getStart() + 1;
+    out.push({ start, end: literal.getEnd() - 1, value: literal.text, kind, node: literal, decl });
+  };
+  const visit = (node) => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      isLiteral(node.moduleSpecifier)
+    ) {
+      add(node.moduleSpecifier, 'static', node);
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
+      if (isLiteral(node.moduleReference.expression))
+        add(node.moduleReference.expression, 'require');
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      isLiteral(node.argument.literal)
+    ) {
+      add(node.argument.literal, 'type');
+    } else if (ts.isCallExpression(node) && isLiteral(node.arguments[0])) {
+      const callee = node.expression;
+      if (callee.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0], 'dynamic');
+      else if (ts.isIdentifier(callee) && callee.text === 'require')
+        add(node.arguments[0], 'require');
+      else if (
+        ts.isPropertyAccessExpression(callee) &&
+        ts.isIdentifier(callee.expression) &&
+        callee.expression.text === 'vi' &&
+        MOCKS.has(callee.name.text)
+      ) {
+        add(node.arguments[0], 'mock');
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parse(file, text));
+  return out;
+}
+
+const CANDIDATES = [
+  '',
+  '.ts',
+  '.tsx',
+  '.d.ts',
+  '.mts',
+  '.cts',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '/index.ts',
+  '/index.tsx',
+];
+
+/** Whether a specifier names a file in the repo (relative or aliased), not a package. */
+export const isLocal = (spec) =>
+  spec.startsWith('.') || Object.keys(ALIASES).some((a) => spec.startsWith(a));
+
+/**
+ * The repo-relative file a specifier in `fromRel` names, or null for a package
+ * or a path with no file. `exists(rel)` answers for the tree being read.
+ */
+export function resolveSpecifier(fromRel, spec, exists) {
+  let base;
+  if (spec.startsWith('.')) base = posix.join(posix.dirname(fromRel), spec);
+  else {
+    const alias = Object.keys(ALIASES).find((a) => spec.startsWith(a));
+    if (!alias) return null;
+    base = ALIASES[alias] + spec.slice(alias.length);
+  }
+  base = posix.normalize(base);
+  // ESM-style `./x.js` naming `x.ts`.
+  const stripped = base.replace(/\.[cm]?js$/, '');
+  for (const stem of stripped === base ? [base] : [base, stripped]) {
+    for (const ext of CANDIDATES) if (exists(stem + ext)) return stem + ext;
+  }
+  return null;
+}

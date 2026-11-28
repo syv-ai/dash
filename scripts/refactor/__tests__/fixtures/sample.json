@@ -1,0 +1,4 @@
+{
+  "moves": { "src/renderer/lib/pace.ts": "src/renderer/features/usage/pace.ts" },
+  "barrels": ["src/renderer/features/usage"]
+}

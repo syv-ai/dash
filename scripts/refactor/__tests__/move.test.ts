@@ -1,0 +1,106 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+
+const MOVE = resolve(__dirname, '../move.mjs');
+
+let tree: string;
+const git = (...args: string[]) =>
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {
+    cwd: tree,
+    encoding: 'utf8',
+  });
+const put = (rel: string, text: string) => {
+  mkdirSync(dirname(join(tree, rel)), { recursive: true });
+  writeFileSync(join(tree, rel), text);
+};
+const read = (rel: string) => readFileSync(join(tree, rel), 'utf8');
+
+function move(map: object, ...flags: string[]) {
+  writeFileSync(join(tree, 'map.json'), JSON.stringify(map));
+  const r = spawnSync(process.execPath, [MOVE, 'map.json', ...flags], {
+    cwd: tree,
+    encoding: 'utf8',
+  });
+  if (r.status !== 0) throw new Error(r.stderr);
+  return r.stdout;
+}
+
+const FILES = 'src/renderer/features/files';
+
+beforeEach(() => {
+  tree = mkdtempSync(join(tmpdir(), 'dash-move-'));
+  git('init', '-q');
+  put('src/renderer/lib/a.ts', 'export const a = 1;\nexport type A = number;\n');
+  put('src/renderer/lib/b.ts', "import { a } from './a';\nexport const b = a;\n");
+  put(
+    'src/renderer/lib/__tests__/a.test.ts',
+    "import { a } from '../a';\nvi.mock('../a');\nvoid a;\n",
+  );
+  put(
+    'src/renderer/lib/__tests__/b.test.ts',
+    "vi.mock('../a');\nimport { b } from '../b';\nvoid b;\n",
+  );
+  put('src/renderer/lib/c.ts', 'export const c = 3;\n');
+  put('src/renderer/lib/c.test.ts', "import { c } from './c';\nvoid c;\n");
+  put(
+    'src/renderer/components/memory/View.tsx',
+    "import { a, type A } from '../../lib/a';\nexport const v: A = a;\n",
+  );
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+});
+
+afterEach(() => rmSync(tree, { recursive: true, force: true }));
+
+describe('move.mjs', () => {
+  it('rewrites a relative importer across modules to the barrel alias', () => {
+    move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] });
+    expect(read('src/renderer/lib/b.ts')).toContain("from '@renderer/features/files'");
+    expect(read('src/renderer/components/memory/View.tsx')).toContain(
+      "import { a, type A } from '@renderer/features/files';",
+    );
+    expect(read(`${FILES}/index.ts`)).toBe(
+      "export { a } from './a';\nexport type { A } from './a';\n",
+    );
+  });
+
+  it('rewrites a vi.mock string to the moved file, not the barrel', () => {
+    move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] });
+    expect(read('src/renderer/lib/__tests__/b.test.ts')).toContain(
+      "vi.mock('@renderer/features/files/a');",
+    );
+  });
+
+  it('writes a cross-module import as an alias to the file without a barrel', () => {
+    move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` } });
+    expect(read('src/renderer/lib/b.ts')).toContain("from '@renderer/features/files/a'");
+  });
+
+  it('keeps an import inside one module relative', () => {
+    move({
+      moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts`, 'src/renderer/lib/b.ts': `${FILES}/b.ts` },
+    });
+    expect(read(`${FILES}/b.ts`)).toBe("import { a } from './a';\nexport const b = a;\n");
+  });
+
+  it('moves a file’s tests into the new module’s __tests__', () => {
+    move({
+      moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts`, 'src/renderer/lib/c.ts': `${FILES}/c.ts` },
+    });
+    expect(read(`${FILES}/__tests__/a.test.ts`)).toContain("vi.mock('../a');");
+    expect(read(`${FILES}/__tests__/c.test.ts`)).toContain("from '../c'");
+    expect(existsSync(join(tree, 'src/renderer/lib/c.test.ts'))).toBe(false);
+  });
+
+  it('changes nothing with --dry', () => {
+    const out = move(
+      { moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] },
+      '--dry',
+    );
+    expect(out).toContain(`src/renderer/lib/a.ts → ${FILES}/a.ts`);
+    expect(git('status', '--porcelain')).toBe('?? map.json\n');
+  });
+});
