@@ -3,7 +3,7 @@ import {
   makeElectronApiMock,
   installWindow,
   resetWindow,
-} from '@renderer/stores/__tests__/helpers/electronApiMock';
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task } from '@shared/types';
 
 // uiStore imports projectsStore, which statically imports these renderer-only modules

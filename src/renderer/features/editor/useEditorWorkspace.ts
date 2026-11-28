@@ -4,18 +4,15 @@ import { needsAttention } from '@shared/diffComments';
 import { parsePrScope } from '@shared/prScope';
 import { useGit } from '@renderer/features/git/gitStore';
 import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
-import { useCommentsStore } from '@renderer/stores/commentsStore';
-import { prKey, usePrReviews } from '@renderer/stores/prReviewStore';
+import { useCommentsStore } from '@renderer/features/comments/commentsStore';
+import { prKey, usePrReviews } from '@renderer/features/review/prReviewStore';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
 import { unresolvedThreads } from '@renderer/features/notifications/prReviewNotices';
 import type { EditorView } from './types';
 import { useEditorViewData, type EditorViewData } from './data/useEditorViewData';
 import { pickFirstChangedFile } from './data/viewData';
 import { readStoredView, writeStoredView } from './data/viewPersistence';
-import {
-  commentScope,
-  commentCountsByScope,
-} from '@renderer/components/diffEditor/comments/commentScope';
+import { commentScope, commentCountsByScope } from '@renderer/features/comments/commentScope';
 import {
   activePath,
   openPaths,

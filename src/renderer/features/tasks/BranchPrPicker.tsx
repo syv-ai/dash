@@ -15,8 +15,8 @@ import { Segmented } from '@renderer/ui';
 import { cn } from '@renderer/lib/cn';
 import { Badge } from '@renderer/ui';
 import { Notice } from '@renderer/ui';
-import { PrNumberBadge } from '@renderer/components/ui/PrBadge';
-import { prStatusText } from '@renderer/components/ui/prStatusColors';
+import { PrNumberBadge } from '@renderer/features/review/views';
+import { prStatusText } from '@renderer/features/review';
 import { SelectTrigger } from '@renderer/ui';
 import { TextLink } from '@renderer/ui';
 

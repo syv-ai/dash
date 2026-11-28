@@ -100,23 +100,20 @@ export default tseslint.config(
       'check-file/filename-naming-convention': [
         'error',
         {
-          // Components are PascalCase (MainContent.tsx, TaskModal.tsx)…
-          'src/renderer/components/**/!(use*).tsx': 'PASCAL_CASE',
+          // Components are PascalCase (AppShell.tsx, TaskModal.tsx)…
+          'src/renderer/app/**/!(use*).tsx': 'PASCAL_CASE',
+          'src/renderer/features/**/!(use*).tsx': 'PASCAL_CASE',
+          'src/renderer/ui/**/!(use*).tsx': 'PASCAL_CASE',
           // …but a co-located hook stays camelCase even when it needs JSX and
           // must therefore be .tsx (useWizardToasts.tsx).
-          'src/renderer/components/**/use*.tsx': 'CAMEL_CASE',
-          'src/renderer/app/**/!(use*).tsx': 'PASCAL_CASE',
           'src/renderer/app/**/use*.tsx': 'CAMEL_CASE',
-          'src/renderer/app/**/*.ts': 'CAMEL_CASE',
-          'src/renderer/features/**/!(use*).tsx': 'PASCAL_CASE',
           'src/renderer/features/**/use*.tsx': 'CAMEL_CASE',
-          'src/renderer/ui/**/!(use*).tsx': 'PASCAL_CASE',
           'src/renderer/ui/**/use*.tsx': 'CAMEL_CASE',
+          // Function/value modules are camelCase (hooks, stores, helpers). A
+          // feature's .ts files mix classes (SessionRegistry) and modules, as
+          // main does, so they are not globbed.
+          'src/renderer/app/**/*.ts': 'CAMEL_CASE',
           'src/renderer/ui/hooks/**/*.ts': 'CAMEL_CASE',
-          // Function/value modules are camelCase (hooks, stores, utils).
-          'src/renderer/hooks/**/*.ts': 'CAMEL_CASE',
-          'src/renderer/stores/**/*.{ts,tsx}': 'CAMEL_CASE',
-          'src/renderer/utils/**/*.ts': 'CAMEL_CASE',
           'src/renderer/state/**/*.ts': 'CAMEL_CASE',
           'src/renderer/lib/**/*.ts': 'CAMEL_CASE',
           'src/renderer/platform/**/*.ts': 'CAMEL_CASE',

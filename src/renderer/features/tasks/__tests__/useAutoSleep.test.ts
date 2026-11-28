@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/stores/__tests__/helpers/hookHarness';
+import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 
 /*
  * Auto-sleep as the app root mounts it (P7.6 moves it into a boot module):
@@ -9,12 +9,12 @@ import { renderHook, unmountAll } from '@renderer/stores/__tests__/helpers/hookH
 
 vi.mock(
   'react',
-  async () => (await import('@renderer/stores/__tests__/helpers/hookHarness')).fakeReact,
+  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
 );
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
-  const { harnessedStore } = await import('@renderer/stores/__tests__/helpers/hookHarness');
+  const { harnessedStore } = await import('@renderer/platform/__tests__/helpers/hookHarness');
   const closeTask = vi.fn(async () => {});
   return {
     closeTask,

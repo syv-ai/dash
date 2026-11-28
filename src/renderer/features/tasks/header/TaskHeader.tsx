@@ -9,7 +9,7 @@ import { usePreferredIde } from '@renderer/features/projects/usePreferredIde';
 import { Badge } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { IdeIcon } from '@renderer/features/projects/IdeIcon';
-import { PrBadge } from '@renderer/components/ui/PrBadge';
+import { PrBadge } from '@renderer/features/review/views';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { TextLink } from '@renderer/ui';
 import { Tooltip } from '@renderer/ui';

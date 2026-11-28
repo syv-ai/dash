@@ -100,7 +100,7 @@ import {
   selectTaskById,
   selectActiveProjectTasks,
 } from '@renderer/state/projects';
-import { usePrReviews } from '@renderer/stores/prReviewStore';
+import { usePrReviews } from '@renderer/features/review';
 import { toast } from '@renderer/platform';
 
 /** Chrome around the pinned TUI canvas (panel padding + drawer gutter) added

@@ -9,7 +9,9 @@
  * the page by sender and releases it on navigation.
  */
 import { editorModule } from '@renderer/features/editor';
-import { reviewModule } from '../components/review/module';
+// By file: review's index loads its stores, which still subscribe at import
+// (P8 moves that into their init).
+import { reviewModule } from '@renderer/features/review/module';
 import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';

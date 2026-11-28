@@ -10,7 +10,7 @@ import { Badge } from '@renderer/ui';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui';
 import { Tooltip } from '@renderer/ui';
 import { Markdown } from '@renderer/ui';
-import { PrRow } from '@renderer/components/ui/PrBadge';
+import { PrRow } from '@renderer/features/review/views';
 import { TextLink } from '@renderer/ui';
 import { SyncStatus, type SyncLinks } from '@renderer/features/git/views';
 import { CommitHash, CommitHoverCard } from '@renderer/features/git/views';

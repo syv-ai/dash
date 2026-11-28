@@ -4,7 +4,7 @@ import type { PrState } from '@shared/types';
 import { cn } from '@renderer/lib/cn';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
-import { prStatusTint } from '@renderer/components/ui/prStatusColors';
+import { prStatusTint } from '@renderer/features/review/prStatusColors';
 import { Tooltip } from './Tooltip';
 import { useTruncated } from './hooks/useTruncated';
 

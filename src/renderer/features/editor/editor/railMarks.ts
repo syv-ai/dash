@@ -1,5 +1,5 @@
 import type { DiffComment, PrReviewThread } from '@shared/types';
-import { threadHeadline } from '@renderer/components/review/outline';
+import { threadHeadline } from '@renderer/features/review/outline';
 import { railBar } from '@renderer/ui';
 
 /*

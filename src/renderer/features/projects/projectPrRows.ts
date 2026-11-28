@@ -1,7 +1,7 @@
 import type { ProjectPrGroups } from '@shared/projectPrs';
 import type { RelevantPr } from '@shared/types';
-import type { ProjectPrListing } from '@renderer/stores/projectPrsStore';
-import { plural } from '@renderer/components/review/labels';
+import type { ProjectPrListing } from '@renderer/features/review';
+import { plural } from '@renderer/features/review';
 
 /** The project page's groups of PRs, in order, as the page names them. */
 export const PR_GROUPS: readonly {

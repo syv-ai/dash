@@ -36,7 +36,7 @@ import { addCloseGuard } from './closeGuard';
 import { absolutePath, isOutsideWorktree } from './editor/fileRef';
 import type { EditorView } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
-import { useReviewNavigation } from '@renderer/components/diffEditor/prReview/useReviewNavigation';
+import { useReviewNavigation } from '@renderer/features/review/diff/useReviewNavigation';
 import { installLsp } from './lsp';
 import { confirm } from '@renderer/platform';
 import { matchesBinding } from '@renderer/lib';

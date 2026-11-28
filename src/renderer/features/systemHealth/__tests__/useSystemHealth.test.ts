@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/stores/__tests__/helpers/hookHarness';
+import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 import type { MemoryAlert } from '@shared/systemHealth';
 
 /*
@@ -10,12 +10,12 @@ import type { MemoryAlert } from '@shared/systemHealth';
 
 vi.mock(
   'react',
-  async () => (await import('@renderer/stores/__tests__/helpers/hookHarness')).fakeReact,
+  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
 );
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
-  const { harnessedStore } = await import('@renderer/stores/__tests__/helpers/hookHarness');
+  const { harnessedStore } = await import('@renderer/platform/__tests__/helpers/hookHarness');
   const setSnapshot = vi.fn();
   return {
     toast: { offer: vi.fn(), warning: vi.fn() },

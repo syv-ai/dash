@@ -3,7 +3,7 @@ import {
   makeElectronApiMock,
   installWindow,
   resetWindow,
-} from '@renderer/stores/__tests__/helpers/electronApiMock';
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task, GitStatus } from '@shared/types';
 
 // gitStore imports projectsStore (for the active task) → renderer-only modules that don't load

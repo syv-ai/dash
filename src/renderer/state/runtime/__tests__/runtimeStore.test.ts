@@ -3,7 +3,7 @@ import {
   makeElectronApiMock,
   installWindow,
   resetWindow,
-} from '@renderer/stores/__tests__/helpers/electronApiMock';
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { runInit } from '@renderer/platform';
 import type { Project, Task } from '@shared/types';
 

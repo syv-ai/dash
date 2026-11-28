@@ -1,0 +1,25 @@
+import type { CiState } from '@shared/types';
+import { CheckStateIcon } from './CheckStateIcon';
+import { Tooltip } from '@renderer/ui';
+import { checkLook, ciLabel } from './prStatusColors';
+
+/** A PR's checks rolled up into one solid icon (`checkLook`): a tick when all
+ *  pass (or skip), a cross when any fails, an amber pulse while any runs
+ *  (Overview's folded Checks band, the PRs view's folded drawers). */
+export function ChecksRollupIcon({ ci }: { ci: CiState }) {
+  const { icon } = checkLook(ci);
+  const label = ciLabel(ci);
+  return (
+    <Tooltip
+      content={{
+        icon,
+        title: 'Checks',
+        body: label.charAt(0).toUpperCase() + label.slice(1),
+      }}
+    >
+      <span className="flex">
+        <CheckStateIcon state={ci} label={label} />
+      </span>
+    </Tooltip>
+  );
+}

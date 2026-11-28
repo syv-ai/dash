@@ -5,7 +5,7 @@ import {
   prDetectionTargets,
   prTargetFor,
   type BranchPrs,
-} from '@renderer/stores/prDetectionTargets';
+} from '@renderer/features/review/prDetectionTargets';
 import { useProjects, selectActiveTask, selectProjectHasGit } from '@renderer/state/projects';
 import { clock } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib/replaceEqualDeep';

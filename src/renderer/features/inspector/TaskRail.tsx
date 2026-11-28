@@ -3,7 +3,7 @@ import type { ContextUsage, GitStatus, RateLimits } from '@shared/types';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
-import { plural } from '@renderer/components/review/labels';
+import { plural } from '@renderer/features/review';
 import { CountBadge } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { Rail, RailItem } from '@renderer/ui';

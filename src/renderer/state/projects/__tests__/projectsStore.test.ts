@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   installWindow,
   resetWindow,
-} from '@renderer/stores/__tests__/helpers/electronApiMock';
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Project, Task } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import type { CreateTaskOptions } from '@shared/types';

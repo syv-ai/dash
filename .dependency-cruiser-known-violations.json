@@ -18,40 +18,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/app/AppShell.tsx",
-    "to": "src/renderer/stores/prReviewStore.ts",
-    "unresolvedTo": "@renderer/stores/prReviewStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/app/boot.ts",
-    "to": "src/renderer/components/review/module.ts",
-    "unresolvedTo": "../components/review/module",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-app"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/app/gallery/Gallery.tsx",
-    "to": "src/renderer/components/ui/PrBadge.tsx",
-    "unresolvedTo": "@renderer/components/ui/PrBadge",
+    "to": "src/renderer/features/review/module.ts",
+    "unresolvedTo": "@renderer/features/review/module",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -117,10 +86,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/BubbleShell.tsx",
+    "from": "src/renderer/features/comments/BubbleShell.tsx",
     "to": "src/renderer/lib/cn.ts",
-    "unresolvedTo": "../../../lib/cn",
+    "unresolvedTo": "@renderer/lib/cn",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -131,10 +103,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/BubbleShell.tsx",
+    "from": "src/renderer/features/comments/BubbleShell.tsx",
     "to": "src/renderer/lib/motion.ts",
-    "unresolvedTo": "../../../lib/motion",
+    "unresolvedTo": "@renderer/lib/motion",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -145,10 +120,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/overlay/useViewzones.ts",
+    "from": "src/renderer/features/comments/overlay/useViewzones.ts",
     "to": "src/renderer/lib/motion.ts",
-    "unresolvedTo": "../../../../lib/motion",
+    "unresolvedTo": "@renderer/lib/motion",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -159,10 +137,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/useGutterSelection.ts",
+    "from": "src/renderer/features/comments/useGutterSelection.ts",
     "to": "src/renderer/lib/mousePress.ts",
-    "unresolvedTo": "../../../lib/mousePress",
+    "unresolvedTo": "@renderer/lib/mousePress",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -378,159 +359,6 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/diffEditor/comments/commentScope.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/commentScope",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/outline.ts",
-    "unresolvedTo": "@renderer/components/review/outline",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/prList.ts",
-    "unresolvedTo": "@renderer/components/review/prList",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/PrsView.tsx",
-    "unresolvedTo": "@renderer/components/review/PrsView",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/ReviewBanner.tsx",
-    "unresolvedTo": "@renderer/components/review/ReviewBanner",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/ReviewView.tsx",
-    "unresolvedTo": "@renderer/components/review/ReviewView",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/useReviewCheckout.ts",
-    "unresolvedTo": "@renderer/components/review/useReviewCheckout",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/useReviewMode.ts",
-    "unresolvedTo": "@renderer/components/review/useReviewMode",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/components/review/useReviewTally.ts",
-    "unresolvedTo": "@renderer/components/review/useReviewTally",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
     "to": "src/renderer/features/editor/EditorGroups.tsx",
     "unresolvedTo": "@renderer/features/editor/EditorGroups",
     "dependencyTypes": [
@@ -564,60 +392,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/features/inspector/RightInspector.tsx",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "@renderer/stores/commentsStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/features/inspector/taskDetailRows.ts",
     "to": "src/renderer/lib/displayPath.ts",
     "unresolvedTo": "@renderer/lib/displayPath",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/TaskDetails.tsx",
-    "to": "src/renderer/components/ui/PrBadge.tsx",
-    "unresolvedTo": "@renderer/components/ui/PrBadge",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:inspector"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/inspector/TaskRail.tsx",
-    "to": "src/renderer/components/review/labels.ts",
-    "unresolvedTo": "@renderer/components/review/labels",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -649,163 +426,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/features/notifications/useReviewCommentsToast.ts",
-    "to": "src/renderer/stores/prReviewStore.ts",
-    "unresolvedTo": "@renderer/stores/prReviewStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:notifications"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/ProjectOverview.tsx",
-    "to": "src/renderer/components/ui/PrBadge.tsx",
-    "unresolvedTo": "@renderer/components/ui/PrBadge",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/ProjectOverview.tsx",
-    "to": "src/renderer/hooks/useProjectPrs.ts",
-    "unresolvedTo": "@renderer/hooks/useProjectPrs",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/ProjectOverview.tsx",
-    "to": "src/renderer/stores/prReviewStore.ts",
-    "unresolvedTo": "@renderer/stores/prReviewStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/projectPrRows.ts",
-    "to": "src/renderer/components/review/labels.ts",
-    "unresolvedTo": "@renderer/components/review/labels",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/projectPrRows.ts",
-    "to": "src/renderer/stores/projectPrsStore.ts",
-    "unresolvedTo": "@renderer/stores/projectPrsStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/ProjectPrs.tsx",
-    "to": "src/renderer/components/review/ListedPr.tsx",
-    "unresolvedTo": "@renderer/components/review/ListedPr",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/ProjectPrs.tsx",
-    "to": "src/renderer/hooks/useProjectPrs.ts",
-    "unresolvedTo": "@renderer/hooks/useProjectPrs",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/features/projects/ProjectPrs.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "@renderer/lib/cn",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/projects/ProjectPrs.tsx",
-    "to": "src/renderer/stores/prReviewStore.ts",
-    "unresolvedTo": "@renderer/stores/prReviewStore",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -837,273 +460,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "unresolvedTo": "../comments/CommentInputBar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/PrThreadCard.tsx",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "../../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/usePrThreadContext.ts",
-    "to": "src/renderer/components/diffEditor/comments/mentions.ts",
-    "unresolvedTo": "../comments/mentions",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/usePrView.ts",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "../../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/useReviewNavigation.ts",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "../../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/DraftActions.tsx",
-    "to": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "unresolvedTo": "../diffEditor/comments/CommentInputBar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/DraftActions.tsx",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ListedPr.tsx",
-    "to": "src/renderer/lib/cn.ts",
-    "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/components/diffEditor/comments/commentScope.ts",
-    "unresolvedTo": "../diffEditor/comments/commentScope",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/components/diffEditor/comments/sendComments.ts",
-    "unresolvedTo": "../diffEditor/comments/sendComments",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/NotesTray.tsx",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewHeader.tsx",
-    "to": "src/renderer/lib/cn.ts",
-    "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewOverview.tsx",
-    "to": "src/renderer/lib/cn.ts",
-    "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/ThreadsTab.tsx",
-    "to": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "unresolvedTo": "../diffEditor/comments/CommentInputBar",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/useReviewTally.ts",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "../../stores/commentsStore",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/CheckStateIcon.tsx",
-    "to": "src/renderer/lib/cn.ts",
-    "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/PrBadge.tsx",
-    "to": "src/renderer/lib/cn.ts",
-    "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/ui/ReactionChip.tsx",
-    "to": "src/renderer/lib/cn.ts",
-    "unresolvedTo": "../../lib/cn",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/stores/__tests__/prReviewStore.test.ts",
+    "from": "src/renderer/features/review/__tests__/prReviewStore.test.ts",
     "to": "src/renderer/platform/toast.ts",
     "unresolvedTo": "@renderer/platform/toast",
     "dependencyTypes": [
@@ -1120,9 +477,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/features/sidebar/TaskCard.tsx",
-    "to": "src/renderer/components/ui/PrBadge.tsx",
-    "unresolvedTo": "@renderer/components/ui/PrBadge",
+    "from": "src/renderer/features/review/CheckStateIcon.tsx",
+    "to": "src/renderer/lib/cn.ts",
+    "unresolvedTo": "@renderer/lib/cn",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1132,7 +489,75 @@
     ],
     "rule": {
       "severity": "error",
-      "name": "deep:r-feature:sidebar"
+      "name": "deep:r-feature:review"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/review/ListedPr.tsx",
+    "to": "src/renderer/lib/cn.ts",
+    "unresolvedTo": "@renderer/lib/cn",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-feature:review"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/review/PrBadge.tsx",
+    "to": "src/renderer/lib/cn.ts",
+    "unresolvedTo": "@renderer/lib/cn",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-feature:review"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/review/ReviewHeader.tsx",
+    "to": "src/renderer/lib/cn.ts",
+    "unresolvedTo": "@renderer/lib/cn",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-feature:review"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/review/ReviewOverview.tsx",
+    "to": "src/renderer/lib/cn.ts",
+    "unresolvedTo": "@renderer/lib/cn",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:r-feature:review"
     }
   },
   {
@@ -1172,59 +597,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/tasks/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/PrBadge.tsx",
-    "unresolvedTo": "@renderer/components/ui/PrBadge",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/tasks/BranchPrPicker.tsx",
-    "to": "src/renderer/components/ui/prStatusColors.ts",
-    "unresolvedTo": "@renderer/components/ui/prStatusColors",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/tasks/BranchPrPicker.tsx",
     "to": "src/renderer/lib/cn.ts",
     "unresolvedTo": "@renderer/lib/cn",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/tasks/header/TaskHeader.tsx",
-    "to": "src/renderer/components/ui/PrBadge.tsx",
-    "unresolvedTo": "@renderer/components/ui/PrBadge",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1494,10 +868,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/BubbleHeader.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/PrComment.tsx",
-    "unresolvedTo": "../prReview/PrComment",
+    "from": "src/renderer/features/comments/BubbleHeader.tsx",
+    "to": "src/renderer/features/review/diff/PrComment.tsx",
+    "unresolvedTo": "@renderer/features/review/diff/PrComment",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -1508,10 +885,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentInputBar.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/prViewPolicy.ts",
-    "unresolvedTo": "../prReview/prViewPolicy",
+    "from": "src/renderer/features/comments/CommentInputBar.tsx",
+    "to": "src/renderer/features/review/diff/prViewPolicy.ts",
+    "unresolvedTo": "@renderer/features/review/diff/prViewPolicy",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -1522,10 +902,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/CommentsMenu.tsx",
-    "to": "src/renderer/components/review/NotesTray.tsx",
-    "unresolvedTo": "../../review/NotesTray",
+    "from": "src/renderer/features/comments/CommentsMenu.tsx",
+    "to": "src/renderer/features/review/NotesTray.tsx",
+    "unresolvedTo": "@renderer/features/review/NotesTray",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -1536,7 +919,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/comments/sendComments.ts",
+    "from": "src/renderer/features/comments/sendComments.ts",
     "to": "src/renderer/features/tasks/agentPrompt.ts",
     "unresolvedTo": "@renderer/features/tasks/agentPrompt",
     "dependencyTypes": [
@@ -1554,8 +937,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/editor/railMarks.ts",
-    "to": "src/renderer/components/review/outline.ts",
-    "unresolvedTo": "@renderer/components/review/outline",
+    "to": "src/renderer/features/review/outline.ts",
+    "unresolvedTo": "@renderer/features/review/outline",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1571,8 +954,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorGroups.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/useReviewNavigation.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/prReview/useReviewNavigation",
+    "to": "src/renderer/features/review/diff/useReviewNavigation.ts",
+    "unresolvedTo": "@renderer/features/review/diff/useReviewNavigation",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1588,8 +971,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/commentScope.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/commentScope",
+    "to": "src/renderer/features/comments/commentScope.ts",
+    "unresolvedTo": "@renderer/features/comments/commentScope",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1605,8 +988,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/CommentsMenu.tsx",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/CommentsMenu",
+    "to": "src/renderer/features/comments/CommentsMenu.tsx",
+    "unresolvedTo": "@renderer/features/comments/CommentsMenu",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1622,8 +1005,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/overlay/CommentOverlay.tsx",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/overlay/CommentOverlay",
+    "to": "src/renderer/features/comments/commentsStore.ts",
+    "unresolvedTo": "@renderer/features/comments/commentsStore",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1639,26 +1022,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/types.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/types",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/useCommentBands.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/useCommentBands",
+    "to": "src/renderer/features/comments/overlay/CommentOverlay.tsx",
+    "unresolvedTo": "@renderer/features/comments/overlay/CommentOverlay",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1674,178 +1039,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/useCommentDraft.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/useCommentDraft",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/useCommentPrompt.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/useCommentPrompt",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/useCommentShades.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/useCommentShades",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/useFileComments.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/useFileComments",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/useFileFade.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/useFileFade",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/comments/useGutterSelection.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/useGutterSelection",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/PrFileActions.tsx",
-    "unresolvedTo": "@renderer/components/diffEditor/prReview/PrFileActions",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/PrThreadOverlay.tsx",
-    "unresolvedTo": "@renderer/components/diffEditor/prReview/PrThreadOverlay",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/prViewPolicy.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/prReview/prViewPolicy",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/usePrView.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/prReview/usePrView",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/diffEditor/prReview/useReviewNavigation.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/prReview/useReviewNavigation",
+    "to": "src/renderer/features/comments/types.ts",
+    "unresolvedTo": "@renderer/features/comments/types",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1862,8 +1057,110 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/components/review/outline.ts",
-    "unresolvedTo": "@renderer/components/review/outline",
+    "to": "src/renderer/features/comments/useCommentBands.ts",
+    "unresolvedTo": "@renderer/features/comments/useCommentBands",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/comments/useCommentDraft.ts",
+    "unresolvedTo": "@renderer/features/comments/useCommentDraft",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/comments/useCommentPrompt.ts",
+    "unresolvedTo": "@renderer/features/comments/useCommentPrompt",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/comments/useCommentShades.ts",
+    "unresolvedTo": "@renderer/features/comments/useCommentShades",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/comments/useFileComments.ts",
+    "unresolvedTo": "@renderer/features/comments/useFileComments",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/comments/useFileFade.ts",
+    "unresolvedTo": "@renderer/features/comments/useFileFade",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/comments/useGutterSelection.ts",
+    "unresolvedTo": "@renderer/features/comments/useGutterSelection",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1896,8 +1193,94 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/EditorPane.tsx",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "@renderer/stores/commentsStore",
+    "to": "src/renderer/features/review/diff/PrFileActions.tsx",
+    "unresolvedTo": "@renderer/features/review/diff/PrFileActions",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/review/diff/PrThreadOverlay.tsx",
+    "unresolvedTo": "@renderer/features/review/diff/PrThreadOverlay",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/review/diff/prViewPolicy.ts",
+    "unresolvedTo": "@renderer/features/review/diff/prViewPolicy",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/review/diff/usePrView.ts",
+    "unresolvedTo": "@renderer/features/review/diff/usePrView",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/review/diff/useReviewNavigation.ts",
+    "unresolvedTo": "@renderer/features/review/diff/useReviewNavigation",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/EditorPane.tsx",
+    "to": "src/renderer/features/review/outline.ts",
+    "unresolvedTo": "@renderer/features/review/outline",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1947,8 +1330,25 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/useEditorWorkspace.ts",
-    "to": "src/renderer/components/diffEditor/comments/commentScope.ts",
-    "unresolvedTo": "@renderer/components/diffEditor/comments/commentScope",
+    "to": "src/renderer/features/comments/commentScope.ts",
+    "unresolvedTo": "@renderer/features/comments/commentScope",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:r-feature:editor"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/renderer/features/editor/useEditorWorkspace.ts",
+    "to": "src/renderer/features/comments/commentsStore.ts",
+    "unresolvedTo": "@renderer/features/comments/commentsStore",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -1998,25 +1398,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/editor/useEditorWorkspace.ts",
-    "to": "src/renderer/stores/commentsStore.ts",
-    "unresolvedTo": "@renderer/stores/commentsStore",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:r-feature:editor"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/features/editor/useEditorWorkspace.ts",
-    "to": "src/renderer/stores/prReviewStore.ts",
-    "unresolvedTo": "@renderer/stores/prReviewStore",
+    "to": "src/renderer/features/review/prReviewStore.ts",
+    "unresolvedTo": "@renderer/features/review/prReviewStore",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -2206,8 +1589,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/git/gitStore.ts",
-    "to": "src/renderer/stores/prDetectionTargets.ts",
-    "unresolvedTo": "@renderer/stores/prDetectionTargets",
+    "to": "src/renderer/features/review/prDetectionTargets.ts",
+    "unresolvedTo": "@renderer/features/review/prDetectionTargets",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -2394,7 +1777,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/diffEditor/prReview/usePrThreadContext.ts",
+    "from": "src/renderer/features/review/diff/usePrThreadContext.ts",
     "to": "src/renderer/features/tasks/agentPrompt.ts",
     "unresolvedTo": "@renderer/features/tasks/agentPrompt",
     "dependencyTypes": [
@@ -2411,7 +1794,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/review/outline.ts",
+    "from": "src/renderer/features/review/outline.ts",
     "to": "src/renderer/features/notifications/prReviewNotices.ts",
     "unresolvedTo": "@renderer/features/notifications/prReviewNotices",
     "dependencyTypes": [
@@ -2428,7 +1811,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/review/PrsView.tsx",
+    "from": "src/renderer/features/review/PrsView.tsx",
     "to": "src/renderer/features/inspector/sidebarState.ts",
     "unresolvedTo": "@renderer/features/inspector/sidebarState",
     "dependencyTypes": [
@@ -2446,7 +1829,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/review/ReviewView.tsx",
+    "from": "src/renderer/features/review/ReviewView.tsx",
     "to": "src/renderer/features/inspector/sidebarState.ts",
     "unresolvedTo": "@renderer/features/inspector/sidebarState",
     "dependencyTypes": [
@@ -2464,7 +1847,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/review/useReviewMode.ts",
+    "from": "src/renderer/features/review/useReviewMode.ts",
     "to": "src/renderer/features/inspector/sidebarState.ts",
     "unresolvedTo": "@renderer/features/inspector/sidebarState",
     "dependencyTypes": [
@@ -2481,7 +1864,7 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/review/useReviewMode.ts",
+    "from": "src/renderer/features/review/useReviewMode.ts",
     "to": "src/renderer/features/notifications/prReviewNotices.ts",
     "unresolvedTo": "@renderer/features/notifications/prReviewNotices",
     "dependencyTypes": [
@@ -3010,8 +2393,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/ui/Badge.tsx",
-    "to": "src/renderer/components/ui/prStatusColors.ts",
-    "unresolvedTo": "@renderer/components/ui/prStatusColors",
+    "to": "src/renderer/features/review/prStatusColors.ts",
+    "unresolvedTo": "@renderer/features/review/prStatusColors",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -3027,8 +2410,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/ui/Banner.tsx",
-    "to": "src/renderer/components/ui/prStatusColors.ts",
-    "unresolvedTo": "@renderer/components/ui/prStatusColors",
+    "to": "src/renderer/features/review/prStatusColors.ts",
+    "unresolvedTo": "@renderer/features/review/prStatusColors",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -3044,8 +2427,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/ui/Checkbox.tsx",
-    "to": "src/renderer/components/ui/CheckStateIcon.tsx",
-    "unresolvedTo": "@renderer/components/ui/CheckStateIcon",
+    "to": "src/renderer/features/review/CheckStateIcon.tsx",
+    "unresolvedTo": "@renderer/features/review/CheckStateIcon",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

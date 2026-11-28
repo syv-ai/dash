@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let api: { getControlInfo: ReturnType<typeof vi.fn> };
 let useControlInfo: typeof import('../useControlInfo').useControlInfo;
-type Harness = typeof import('@renderer/stores/__tests__/helpers/hookHarness');
+type Harness = typeof import('@renderer/platform/__tests__/helpers/hookHarness');
 let renderHook: Harness['renderHook'];
 let unmountAll: Harness['unmountAll'];
 
@@ -15,7 +15,7 @@ beforeEach(async () => {
   // The module caches for the app's lifetime: each test starts cold.
   vi.resetModules();
   // The harness comes fresh too: the hook's React is the new instance.
-  const harness = await import('@renderer/stores/__tests__/helpers/hookHarness');
+  const harness = await import('@renderer/platform/__tests__/helpers/hookHarness');
   ({ renderHook, unmountAll } = harness);
   vi.doMock('react', () => harness.fakeReact);
   ({ useControlInfo } = await import('../useControlInfo'));

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/stores/__tests__/helpers/hookHarness';
+import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 import type { TaskPort } from '@shared/types';
 import { usePortsState } from '../usePortsState';
 
 vi.mock(
   'react',
-  async () => (await import('@renderer/stores/__tests__/helpers/hookHarness')).fakeReact,
+  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
 );
 
 type Cb<T> = (payload: T) => void;

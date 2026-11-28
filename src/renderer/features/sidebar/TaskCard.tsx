@@ -9,7 +9,7 @@ import { Tooltip } from '@renderer/ui';
 import { HoverSwapSlot } from '@renderer/ui';
 import { MainRepoBadge } from '@renderer/features/tasks/views';
 import { FavoriteStar } from '@renderer/ui';
-import { PrBadge } from '@renderer/components/ui/PrBadge';
+import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui';
 import { useRuntime } from '@renderer/state/runtime';
 import { useGit } from '@renderer/features/git';

@@ -3,7 +3,7 @@ import {
   installWindow,
   makeElectronApiMock,
   resetWindow,
-} from '@renderer/stores/__tests__/helpers/electronApiMock';
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { selectLayout, useEditorTabs } from '../editorTabsStore';
 
 type Storage = ReturnType<typeof installWindow>;

@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '../../stores/__tests__/helpers/hookHarness';
+import { renderHook, unmountAll } from './helpers/hookHarness';
 
-vi.mock(
-  'react',
-  async () => (await import('../../stores/__tests__/helpers/hookHarness')).fakeReact,
-);
+vi.mock('react', async () => (await import('./helpers/hookHarness')).fakeReact);
 
 const { useMinuteClock } = await import('../useMinuteClock');
 

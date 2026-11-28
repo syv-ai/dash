@@ -78,7 +78,7 @@ import {
   Tooltip,
 } from '@renderer/ui';
 import { TokenBadge } from '@renderer/features/usage/views';
-import { PrBadge } from '@renderer/components/ui/PrBadge';
+import { PrBadge } from '@renderer/features/review/views';
 import { MainRepoBadge } from '@renderer/features/tasks/views';
 import { usageColor } from '@renderer/features/usage';
 import { toast } from '@renderer/platform';

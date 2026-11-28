@@ -13,8 +13,8 @@ import {
 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import type { TaskFromPr } from '@renderer/features/tasks/TaskModal';
-import { useProjectPrList } from '@renderer/hooks/useProjectPrs';
-import { usePrReviews } from '@renderer/stores/prReviewStore';
+import { useProjectPrList } from '@renderer/features/review';
+import { usePrReviews } from '@renderer/features/review';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';
@@ -31,7 +31,7 @@ import {
   DisclosureButton,
 } from '@renderer/ui';
 import { TokenBadge } from '@renderer/features/usage/views';
-import { PrBadge } from '@renderer/components/ui/PrBadge';
+import { PrBadge } from '@renderer/features/review/views';
 import { MainRepoBadge } from '@renderer/features/tasks/MainRepoBadge';
 import { openInIde } from './openInIde';
 

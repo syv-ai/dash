@@ -1,12 +1,12 @@
 import { CircleAlert, GitPullRequestArrow, Plus } from 'lucide-react';
 import type { ProjectPr } from '@shared/projectPrs';
 import type { Project, PullRequest, RelevantPr } from '@shared/types';
-import { useProjectPrList, usePrDetails } from '@renderer/hooks/useProjectPrs';
+import { useProjectPrList, usePrDetails } from '@renderer/features/review';
 import { cn } from '@renderer/lib/cn';
-import { prKey } from '@renderer/stores/prReviewStore';
+import { prKey } from '@renderer/features/review';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { PrCard } from '@renderer/components/review/ListedPr';
+import { PrCard } from '@renderer/features/review/views';
 import { Button } from '@renderer/ui';
 import { CountBadge } from '@renderer/ui';
 import { EmptyState } from '@renderer/ui';

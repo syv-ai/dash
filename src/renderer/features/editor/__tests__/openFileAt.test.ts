@@ -3,7 +3,7 @@ import {
   installWindow,
   makeElectronApiMock,
   resetWindow,
-} from '@renderer/stores/__tests__/helpers/electronApiMock';
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Task } from '@shared/types';
 
 // The stores pull in renderer-only modules; stub them like the store tests do.

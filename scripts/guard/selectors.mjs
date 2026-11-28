@@ -1,8 +1,6 @@
 // The one owner of what the counted renderer rules match and where each is
 // allowed (D10). eslint.config.mjs and eslint.ratchet.config.mjs import these;
 // scripts/guard/ratchet.mjs counts what they find against baseline.json.
-// Each glob list holds today's path and the final one (P6), so the rules hold
-// through the moves.
 
 /** A React effect: allowed only in the sanctioned primitives. */
 export const EFFECT_RULE = {
@@ -46,7 +44,7 @@ export const BRIDGE_METHOD_VALUE_RULES = [
 
 const TESTS = ['src/renderer/**/__tests__/**'];
 
-export const UI_FILES = ['src/renderer/components/ui/**', 'src/renderer/ui/**'];
+export const UI_FILES = ['src/renderer/ui/**'];
 
 export const SANCTIONED_EFFECT_FILES = [
   ...UI_FILES,

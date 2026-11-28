@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { MessageSquare } from 'lucide-react';
 import { useGit } from '@renderer/features/git';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
-import { usePrReviews } from '@renderer/stores/prReviewStore';
+import { usePrReviews } from '@renderer/features/review';
 import { buildReviewPrompt } from '@renderer/features/tasks';
 import { newReviewComments, type SeenReview } from './prReviewNotices';
 import { toast } from '@renderer/platform';

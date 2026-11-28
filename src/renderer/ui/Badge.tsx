@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib/cn';
-import { prStatusTint } from '@renderer/components/ui/prStatusColors';
+import { prStatusTint } from '@renderer/features/review/prStatusColors';
 
 /**
  * The badge base: a small rounded-sm tag. `neutral` is ink on the hover
@@ -49,4 +49,25 @@ export type BadgeProps = React.ComponentProps<'span'> & VariantProps<typeof badg
 
 export function Badge({ className, tone, size, weight, ...props }: BadgeProps) {
   return <span className={cn(badgeVariants({ tone, size, weight }), className)} {...props} />;
+}
+
+export type BadgeButtonProps = React.ComponentProps<'button'> & VariantProps<typeof badgeVariants>;
+
+/** A badge that is pressed: a popover's trigger drawn as its badge (a PR's
+ *  number and state). The same look as `Badge`. */
+export function BadgeButton({
+  className,
+  tone,
+  size,
+  weight,
+  type = 'button',
+  ...props
+}: BadgeButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cn(badgeVariants({ tone, size, weight }), className)}
+      {...props}
+    />
+  );
 }

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/stores/__tests__/helpers/hookHarness';
+import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 
 vi.mock(
   'react',
-  async () => (await import('@renderer/stores/__tests__/helpers/hookHarness')).fakeReact,
+  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
 );
 
 const { useStartupWindow } = await import('../useStartupWindow');

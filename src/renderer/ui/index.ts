@@ -3,7 +3,7 @@
 // Inside ui, files import each other by path.
 
 export { Avatar } from './Avatar';
-export { Badge, badgeVariants } from './Badge';
+export { Badge, BadgeButton, badgeVariants } from './Badge';
 export { Banner } from './Banner';
 export { Button, buttonVariants } from './Button';
 export { Card } from './Card';
@@ -99,6 +99,7 @@ export { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from './Popover
 export { ProgressRing } from './ProgressRing';
 export { Rail, RAIL_PX, RailItem } from './Rail';
 export { RAIL_WIDTH_PX, railBar } from './railBar';
+export { ReactionChip } from './ReactionChip';
 export {
   EXPAND_EASE_MS,
   panelEaseMs,

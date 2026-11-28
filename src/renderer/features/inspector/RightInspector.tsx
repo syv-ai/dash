@@ -41,7 +41,7 @@ import {
   panelEaseMs,
   type PanelImperativeHandle,
 } from '@renderer/ui';
-import { commentScope } from '@renderer/components/diffEditor/comments/commentScope';
+import { commentScope } from '@renderer/features/comments';
 import { HistoryList } from '@renderer/features/editor/views';
 import { activePath, type OpenOptions } from '@renderer/features/editor';
 import {
@@ -67,14 +67,13 @@ import {
   saveListWidth,
   type ListMode,
 } from '@renderer/app/inspectorWidths';
-import { PrsView } from '@renderer/components/review/PrsView';
-import { prsTabShown, taskPrList } from '@renderer/components/review/prList';
-import { ReviewBanner } from '@renderer/components/review/ReviewBanner';
-import { ReviewView } from '@renderer/components/review/ReviewView';
-import { useReviewCheckout } from '@renderer/components/review/useReviewCheckout';
-import { initialSegment, useReviewMode } from '@renderer/components/review/useReviewMode';
-import { useReviewTally } from '@renderer/components/review/useReviewTally';
-import { firstOpenThread } from '@renderer/components/review/outline';
+import { PrsView } from '@renderer/features/review/views';
+import { prsTabShown, taskPrList } from '@renderer/features/review';
+import { ReviewBanner } from '@renderer/features/review/views';
+import { ReviewView, useReviewCheckout } from '@renderer/features/review/views';
+import { initialSegment, useReviewMode } from '@renderer/features/review';
+import { useReviewTally } from '@renderer/features/review';
+import { firstOpenThread } from '@renderer/features/review';
 import { useUnpushedCommits } from '@renderer/features/git';
 import type { SyncLinks } from '@renderer/features/git/views';
 import { useGit } from '@renderer/features/git';
@@ -84,7 +83,7 @@ import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useEditorTabs } from '@renderer/features/editor';
 import { useShowOnScreen } from '@renderer/features/editor';
-import { useCommentsStore } from '@renderer/stores/commentsStore';
+import { useCommentsStore } from '@renderer/features/comments';
 import type { ContextUsage, RateLimits, Task } from '@shared/types';
 import type { LimitPaces } from '@renderer/features/usage';
 import { matchesBinding, type KeyBinding } from '@renderer/lib';
