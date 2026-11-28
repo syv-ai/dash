@@ -187,6 +187,28 @@ describe('runRestart', () => {
     await run;
   });
 
+  it('a restart whose start throws still flushes the buffer and lets the session go', async () => {
+    const r = rig({
+      ...agent,
+      startPty: async () => {
+        throw new Error('ipc gone');
+      },
+    });
+    await expect(r.restart()).rejects.toThrow('ipc gone');
+    expect(r.calls).toContain('flush');
+    expect(r.calls).toContain('armReady');
+    expect(r.life.awaitingReady).toBe(false);
+    expect(r.life.busy).toBe(false);
+  });
+
+  it('a restart whose session restart throws still flushes the buffer', async () => {
+    const r = rig(agent);
+    r.port.ptyRestartSession.mockRejectedValueOnce(new Error('ipc gone'));
+    await expect(r.restart()).rejects.toThrow('ipc gone');
+    expect(r.calls).toContain('flush');
+    expect(r.life.busy).toBe(false);
+  });
+
   it('a disposed session does not restart', async () => {
     const r = rig();
     r.life.dispose();

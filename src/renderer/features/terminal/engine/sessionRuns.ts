@@ -275,7 +275,30 @@ async function restartOnce(life: SessionLifecycle, port: PtyPort, host: SessionH
   const token = life.begin('restart');
   life.awaitingReady = true;
   host.beginRestart();
+  try {
+    await restartPty(token, life, port, host);
+  } catch (err) {
+    // Nothing will say ready: the session is free for the next restart or attach.
+    life.awaitingReady = false;
+    throw err;
+  } finally {
+    // Buffered since the top, to absorb bytes in flight during the respawn;
+    // left on, even after a throw, output would never reach xterm. The ready
+    // fallback lifts the overlay if nothing says ready.
+    if (token.current) {
+      host.flushBuffered();
+      host.armReadyFallback();
+    }
+  }
+}
 
+/** A restart's PTY half: the kill and the start. A dispose ends it at its next await. */
+async function restartPty(
+  token: OpToken,
+  life: SessionLifecycle,
+  port: PtyPort,
+  host: SessionHost,
+): Promise<void> {
   if (host.shellOnly) {
     // main drops the record at once, then waits for the child to exit, so
     // the respawn below spawns fresh.
@@ -304,10 +327,6 @@ async function restartOnce(life: SessionLifecycle, port: PtyPort, host: SessionH
     if (result.cancelled) cancelledStart(life, host);
     else life.setStarted(token, true);
   }
-  // Buffered since the top, to absorb bytes in flight during the respawn; left
-  // on, output would never reach xterm.
-  host.flushBuffered();
-  host.armReadyFallback();
 }
 
 /**
