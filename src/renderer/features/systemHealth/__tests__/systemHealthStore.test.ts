@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  HEALTH_HISTORY_MS,
+  type HealthPoint,
+  type SystemHealthSnapshot,
+} from '@shared/systemHealth';
+
+/*
+ * The health popover's data: the timeline (main's record, then each
+ * snapshot's point), and main's live sampling, held while the popover is open.
+ */
+
+vi.mock('@renderer/state/runtime', () => ({
+  idleTaskIds: () => [],
+  useRuntime: { getState: () => ({ taskActivity: {} }) },
+}));
+vi.mock('@renderer/state/projects', () => ({
+  useProjects: { getState: () => ({ activeTaskId: null, closeTask: vi.fn() }) },
+}));
+
+type Store = typeof import('../systemHealthStore');
+let store: Store;
+
+function later<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+let api: {
+  systemHealthSetLive: ReturnType<typeof vi.fn>;
+  systemHealthHistory: ReturnType<typeof vi.fn>;
+};
+
+beforeEach(async () => {
+  vi.resetModules();
+  api = {
+    systemHealthSetLive: vi.fn(),
+    systemHealthHistory: vi.fn(() => Promise.resolve([] as HealthPoint[])),
+  };
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  store = await import('../systemHealthStore');
+});
+afterEach(() => {
+  delete (globalThis as unknown as { window?: unknown }).window;
+});
+
+const settle = () => new Promise((r) => setTimeout(r, 0));
+const snap = (at: number) =>
+  ({ sampledAt: at, totalBytes: at, level: 'ok' }) as unknown as SystemHealthSnapshot;
+const pt = (at: number): HealthPoint => ({ at, totalBytes: at });
+const times = () => store.useSystemHealthStore.getState().history.map((p) => p.at);
+
+describe('systemHealthStore: the timeline', () => {
+  it('each snapshot adds its point; one no newer than the last is ignored', () => {
+    const { setSnapshot } = store.useSystemHealthStore.getState();
+    [1, 2, 2, 1, 3].forEach((at) => setSnapshot(snap(at)));
+    expect(times()).toEqual([1, 2, 3]);
+  });
+
+  it('drops what falls out of the window behind the newest point', () => {
+    const { setSnapshot } = store.useSystemHealthStore.getState();
+    setSnapshot(snap(0));
+    setSnapshot(snap(HEALTH_HISTORY_MS + 1));
+    expect(times()).toEqual([HEALTH_HISTORY_MS + 1]);
+  });
+
+  it("main's record comes first, then the points snapshots brought meanwhile", () => {
+    const { setSnapshot, setHistory } = store.useSystemHealthStore.getState();
+    setSnapshot(snap(30));
+    setHistory([pt(10), pt(20), pt(30)]);
+    expect(times()).toEqual([10, 20, 30]);
+    setSnapshot(snap(40));
+    expect(times()).toEqual([10, 20, 30, 40]);
+  });
+
+  it('turning the icon off forgets the timeline', () => {
+    const { setSnapshot } = store.useSystemHealthStore.getState();
+    setSnapshot(snap(1));
+    setSnapshot(null);
+    expect(times()).toEqual([]);
+    setSnapshot(snap(2));
+    expect(times()).toEqual([2]);
+  });
+});
+
+describe('systemHealthStore: live mode', () => {
+  it('health live mode is acquired while the popover is open', async () => {
+    api.systemHealthHistory.mockResolvedValue([pt(5)]);
+    const release = store.healthLive.acquire('popover');
+    expect(api.systemHealthSetLive.mock.calls).toEqual([[true]]);
+    await settle();
+    expect(times()).toEqual([5]);
+    release();
+    await settle();
+    expect(api.systemHealthSetLive.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('history load after close is dropped', async () => {
+    const answer = later<HealthPoint[]>();
+    api.systemHealthHistory.mockReturnValue(answer.promise);
+    const release = store.healthLive.acquire('popover');
+    release();
+    await settle();
+    answer.resolve([pt(5)]);
+    await settle();
+    expect(times()).toEqual([]);
+  });
+
+  it('a failed history load leaves the timeline as it was', async () => {
+    api.systemHealthHistory.mockRejectedValue(new Error('gone'));
+    store.useSystemHealthStore.getState().setSnapshot(snap(1));
+    store.healthLive.acquire('popover');
+    await settle();
+    expect(times()).toEqual([1]);
+  });
+});

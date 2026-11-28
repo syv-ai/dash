@@ -1,2 +1,2 @@
 export { copyTaskMessageAddress } from './copyMessageAddress';
-export { useControlInfo } from './useControlInfo';
+export { controlModule, useControlInfo } from './store';

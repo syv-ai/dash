@@ -1,29 +1,12 @@
-import React, { useEffect, useState } from 'react';
 import { ConfirmModal } from '@renderer/ui';
-import { useSettings } from '@renderer/state/settings';
+import { answerAccessRequest, useAccessRequest } from './store';
 
 /** Asks, when `dashctl` from outside Dash finds orchestrator access off,
  *  whether to turn it on. Allow sets the same Settings switch; Deny (or
  *  closing) leaves it off. Main closes a prompt nobody answered in time. */
 export function OrchestratorAccessPrompt() {
-  const [requestId, setRequestId] = useState<string | null>(null);
-  const setOrchestratorAccess = useSettings((s) => s.setOrchestratorAccess);
-
-  useEffect(
-    () =>
-      // `?.`: a renderer hot-reloaded over an older preload has no such bridge yet.
-      window.electronAPI.onOrchestratorAccessRequest?.(({ id, open }) =>
-        setRequestId((current) => (open ? id : current === id ? null : current)),
-      ),
-    [],
-  );
-
+  const requestId = useAccessRequest((s) => s.requestId);
   if (requestId === null) return null;
-  const answer = (allowed: boolean) => {
-    if (allowed) setOrchestratorAccess(true);
-    window.electronAPI.answerOrchestratorAccess({ id: requestId, allowed });
-    setRequestId(null);
-  };
 
   return (
     <ConfirmModal
@@ -31,8 +14,8 @@ export function OrchestratorAccessPrompt() {
       message="It could create and drive tasks, read what they show, and run their services. Turn it off again in Settings → Claude."
       confirmLabel="Allow"
       cancelLabel="Deny"
-      onConfirm={() => answer(true)}
-      onCancel={() => answer(false)}
+      onConfirm={() => answerAccessRequest(true)}
+      onCancel={() => answerAccessRequest(false)}
     />
   );
 }

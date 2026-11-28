@@ -1,6 +1,12 @@
 import { create } from 'zustand';
-import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
-import { appendPoint } from './healthHistory';
+import {
+  HEALTH_HISTORY_MS,
+  HEALTH_HISTORY_POINTS,
+  HealthHistory,
+  type HealthPoint,
+  type SystemHealthSnapshot,
+} from '@shared/systemHealth';
+import { createWatch, ipc } from '@renderer/platform';
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 
@@ -16,31 +22,55 @@ interface SystemHealthState {
   setHistory: (history: readonly HealthPoint[]) => void;
 }
 
+const newRing = () => new HealthHistory(HEALTH_HISTORY_POINTS, HEALTH_HISTORY_MS);
+/** The same ring main keeps (`@shared/systemHealth`); `history` is what it reads. */
+let ring = newRing();
+
 export const useSystemHealthStore = create<SystemHealthState>((set) => ({
   snapshot: null,
   history: [],
-  setSnapshot: (snapshot) =>
-    set((s) =>
-      snapshot
-        ? {
-            snapshot,
-            history: appendPoint(s.history, {
-              at: snapshot.sampledAt,
-              totalBytes: snapshot.totalBytes,
-            }),
-          }
-        : { snapshot: null, history: [] },
-    ),
+  setSnapshot: (snapshot) => {
+    if (!snapshot) {
+      ring = newRing();
+      set({ snapshot: null, history: [] });
+      return;
+    }
+    ring.push({ at: snapshot.sampledAt, totalBytes: snapshot.totalBytes });
+    set({ snapshot, history: ring.points() });
+  },
   // Main's record, plus any point a snapshot brought while the ask was on its way.
-  setHistory: (history) =>
-    set((s) => ({ history: s.history.reduce((h, p) => appendPoint(h, p), history) })),
+  setHistory: (history) => {
+    const had = ring.points();
+    ring = newRing();
+    for (const point of [...history, ...had]) ring.push(point);
+    set({ history: ring.points() });
+  },
 }));
 
-/** Ask main for the timeline so far (the popover opening). */
-export async function loadHealthHistory(): Promise<void> {
-  const history = await window.electronAPI.systemHealthHistory();
-  useSystemHealthStore.getState().setHistory(history);
-}
+/**
+ * Main's live sampling (every 5 s instead of every 30), held while the health
+ * popover is open; each acquire also asks main for the timeline so far. An
+ * answer that lands after the popover closed is dropped.
+ */
+export const healthLive = createWatch<'popover'>({
+  key: (k) => k,
+  start: () => {
+    let open = true;
+    ipc().systemHealthSetLive(true);
+    void ipc()
+      .systemHealthHistory()
+      .then(
+        (history) => {
+          if (open) useSystemHealthStore.getState().setHistory(history);
+        },
+        (error: unknown) => console.warn('[systemHealth] history failed', error),
+      );
+    return () => {
+      open = false;
+      ipc().systemHealthSetLive(false);
+    };
+  },
+});
 
 /** The tasks "Sleep N idle tasks" would put to sleep right now. */
 export function idleTasksNow(): string[] {

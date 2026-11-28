@@ -1,6 +1,7 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
+import { release, watchFor } from '@main/utils/senderWatches';
 import { DatabaseService } from '@main/db';
 import {
   readTaskScratchpad,
@@ -25,14 +26,19 @@ export function registerAgentIpc(): void {
     data: await readTaskScratchpad(knownTask('agent:scratchpad', taskId)),
   }));
 
-  handle('agent:watchScratchpad', [taskArgsSchema], (_event, { taskId }) => {
-    watchTaskScratchpad(knownTask('agent:watchScratchpad', taskId));
+  // Held per page (`senderWatches`): a reload or a closed window lets go.
+  handle('agent:watchScratchpad', [taskArgsSchema], (event, { taskId }) => {
+    const known = knownTask('agent:watchScratchpad', taskId);
+    watchFor(event.sender, `scratchpad:${known}`, () => {
+      watchTaskScratchpad(known);
+      return () => unwatchTaskScratchpad(known);
+    });
     return { success: true, data: null };
   });
 
   // Not checked against the DB: a deleted task's watch must still close.
-  handle('agent:unwatchScratchpad', [taskArgsSchema], (_event, { taskId }) => {
-    unwatchTaskScratchpad(taskId);
+  handle('agent:unwatchScratchpad', [taskArgsSchema], (event, { taskId }) => {
+    release(event.sender, `scratchpad:${taskId}`);
     return { success: true, data: null };
   });
 }

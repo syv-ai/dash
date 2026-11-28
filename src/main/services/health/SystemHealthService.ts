@@ -7,6 +7,8 @@ import { sendTo } from '@main/utils/broadcast';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
+  HEALTH_HISTORY_POINTS,
+  HealthHistory,
   healthLevel,
   type HealthPoint,
   type MachineMemory,
@@ -31,7 +33,6 @@ import {
   type ProcRow,
   type TreeRoot,
 } from './processTree';
-import { HealthHistory } from './healthHistory';
 import {
   DARWIN_SYSCTL_NAMES,
   darwinMachineMemory,
@@ -197,10 +198,7 @@ class SystemHealthServiceImpl {
   private last: Sample | null = null;
   /** The popover's timeline: every sample, two hours back, at most one per
    *  LIVE_SAMPLE_MS's worth (1,440 points, ~60 KB). */
-  private readonly history = new HealthHistory(
-    HEALTH_HISTORY_MS / LIVE_SAMPLE_MS,
-    HEALTH_HISTORY_MS,
-  );
+  private readonly history = new HealthHistory(HEALTH_HISTORY_POINTS, HEALTH_HISTORY_MS);
   private loggedSource = false;
   private watchingFocus = false;
 

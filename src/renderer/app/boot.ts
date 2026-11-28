@@ -15,7 +15,11 @@ import { worktreeMigrationModule } from '@renderer/features/projects';
 import { systemHealthModule } from '@renderer/features/systemHealth';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { wizardToastsModule } from '@renderer/features/notifications';
+import { agentModule } from '@renderer/features/agent';
+import { claudeUpdateModule } from '@renderer/features/claudeUpdate';
+import { controlModule } from '@renderer/features/control';
 import { filesModule } from '@renderer/features/files';
+import { memoryModule } from '@renderer/features/memory';
 import { portsModule } from '@renderer/features/ports';
 import { WizardScreen } from '@renderer/features/ports/views';
 import { keymapModule } from './keymap';
@@ -44,6 +48,10 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   systemHealthModule,
   portsModule,
   filesModule,
+  memoryModule,
+  agentModule,
+  claudeUpdateModule,
+  controlModule,
   worktreeMigrationModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),

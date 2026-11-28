@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InvokeChannel, SendChannel } from '@shared/ipc';
 
@@ -96,7 +97,7 @@ import { registerWorktreeIpc } from '../worktreeIpc';
 import { registerWizardIpc } from '../wizardIpc';
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
-const sender = { id: 7 };
+const sender = Object.assign(new EventEmitter(), { id: 7 });
 
 for (const register of [
   registerAgentIpc,
@@ -468,6 +469,18 @@ describe('delegation', () => {
     m.db.getTask.mockReturnValue(undefined);
     expect(await invoke('agent:scratchpad', { taskId: 'nope' })).toMatchObject(validation);
     expect(await invoke('agent:watchScratchpad', { taskId: 'nope' })).toMatchObject(validation);
+  });
+
+  it('scratchpad watch is held once per page and released when the page reloads', async () => {
+    m.db.getTask.mockReturnValue({ id: 't9' });
+    const page = Object.assign(new EventEmitter(), { id: 8 });
+    const from = (channel: InvokeChannel) =>
+      handlers.get(channel)!({ sender: page }, { taskId: 't9' });
+    await from('agent:watchScratchpad');
+    await from('agent:watchScratchpad');
+    expect(m.claude.watchTaskScratchpad.mock.calls).toEqual([['t9']]);
+    page.emit('did-navigate');
+    expect(m.claude.unwatchTaskScratchpad.mock.calls).toEqual([['t9']]);
   });
 
   it('slashCommands:list and agents:list answer only for a Dash project', async () => {

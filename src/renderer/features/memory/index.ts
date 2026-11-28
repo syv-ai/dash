@@ -9,4 +9,4 @@ export {
   newMemoriesLabel,
 } from './memoryView';
 export { showProjectMemory, showTaskMemory } from './showMemory';
-export { useProjectMemory } from './useProjectMemory';
+export { memoryModule, useProjectMemory } from './store';

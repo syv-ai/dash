@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HealthHistory } from '../healthHistory';
+import { HealthHistory } from '../systemHealth';
 
 const pt = (at: number) => ({ at, totalBytes: at * 10 });
 
@@ -22,6 +22,12 @@ describe('HealthHistory', () => {
     expect(h.points().map((p) => p.at)).toEqual([120, 200]);
     expect(h.points(260).map((p) => p.at)).toEqual([200]);
     expect(h.points(1_000)).toEqual([]);
+  });
+
+  it('ignores a point no newer than the newest', () => {
+    const h = new HealthHistory(5, 1_000);
+    [1, 5, 5, 3].forEach((at) => h.push(pt(at)));
+    expect(h.points().map((p) => p.at)).toEqual([1, 5]);
   });
 
   it('is empty before the first point', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { HeartPulse } from 'lucide-react';
 import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
 import type { Task } from '@shared/types';
@@ -16,7 +16,8 @@ import {
 import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { memoryColor } from '@renderer/features/usage';
 import { useProjects } from '@renderer/state/projects';
-import { loadHealthHistory, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
+import { healthLive, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
+import { useWatch } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
 import {
   Button,
@@ -64,12 +65,7 @@ export function SystemHealthButton({
   const snapshot = useSystemHealthStore((s) => s.snapshot);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    window.electronAPI.systemHealthSetLive(true);
-    void loadHealthHistory();
-    return () => window.electronAPI.systemHealthSetLive(false);
-  }, [open]);
+  useWatch(healthLive, open ? 'popover' : null);
 
   if (!on) return null;
   const level = snapshot?.level ?? 'ok';

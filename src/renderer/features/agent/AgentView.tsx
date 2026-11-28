@@ -30,6 +30,7 @@ import {
 } from '@renderer/features/memory';
 import { age } from '@shared/time';
 import { instructionFiles, memoryGroups, scratchpadScope, type AgentPane } from './agentTab';
+import { useTaskScratchpad } from './store';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -239,36 +240,6 @@ function revealMemoryFolder(projectPath: string): Promise<void> {
     window.electronAPI.memoryOpenDir({ projectPath }),
     'Could not reveal the memory folder',
   );
-}
-
-/**
- * The task's scratchpad, read again whenever main says it changed (its files,
- * or a new session's folder). Undefined while the first read is on its way;
- * null when the task has had no session.
- */
-function useTaskScratchpad(taskId: string): TaskScratchpad | null | undefined {
-  const [scratchpad, setScratchpad] = useState<TaskScratchpad | null | undefined>(undefined);
-  const [reads, setReads] = useState(0);
-  useEffect(() => {
-    void window.electronAPI.agentWatchScratchpad({ taskId });
-    const off = window.electronAPI.onAgentScratchpadChanged((e) => {
-      if (e.taskId === taskId) setReads((n) => n + 1);
-    });
-    return () => {
-      off();
-      void window.electronAPI.agentUnwatchScratchpad({ taskId });
-    };
-  }, [taskId]);
-  useEffect(() => {
-    let cancelled = false;
-    void window.electronAPI.agentScratchpad({ taskId }).then((res) => {
-      if (!cancelled) setScratchpad(res.success ? (res.data ?? null) : null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [taskId, reads]);
-  return scratchpad;
 }
 
 function ScratchpadPane({

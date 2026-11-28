@@ -37,6 +37,10 @@ const BOOT = [
   'systemHealth',
   'ports',
   'files',
+  'memory',
+  'agent',
+  'claudeUpdate',
+  'control',
   'worktreeMigration',
   'notifications',
   'wizardToasts',
@@ -46,11 +50,15 @@ const BOOT = [
 const GALLERY_BOOT = ['platform', 'settings'];
 /** Every bus channel that has handlers while the app idles, with how many. Exactly these. */
 const CHANNELS = {
+  'agent:scratchpadChanged': 1,
   'app:focusTask': 1,
   'app:openPr': 1,
+  'app:orchestratorAccessRequest': 1,
+  'app:orchestratorAccessRequestEnded': 1,
   'app:showFile': 1,
   'app:toast': 1,
   'editor:treeChanged': 1,
+  'memory:changed': 1,
   'ports:configChanged': 1,
   'ports:liveness': 1,
   'ports:restart-task': 1,

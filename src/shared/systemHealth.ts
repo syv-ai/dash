@@ -93,6 +93,54 @@ export interface HealthPoint {
 /** How far back main keeps the timeline (and the popover draws it). */
 export const HEALTH_HISTORY_MS = 2 * 60 * 60_000;
 
+/** The timeline's points at most: one per live sample (5 s) over the window. */
+export const HEALTH_HISTORY_POINTS = HEALTH_HISTORY_MS / 5_000;
+
+/**
+ * The health popover's timeline: a fixed-size ring of the newest points,
+ * read back oldest first and only those within `maxAgeMs` of the newest.
+ * Main keeps one, so a reloaded renderer still draws the last two hours; the
+ * renderer keeps its copy in another (`systemHealthStore`). Its memory is
+ * capped by `capacity`, whatever the cadence.
+ */
+export class HealthHistory {
+  private readonly ring: (HealthPoint | undefined)[];
+  /** Where the next point goes. */
+  private head = 0;
+  private size = 0;
+
+  constructor(
+    private readonly capacity: number,
+    private readonly maxAgeMs: number,
+  ) {
+    if (!Number.isInteger(capacity) || capacity < 1) throw new Error('capacity must be ≥ 1');
+    this.ring = new Array<HealthPoint | undefined>(capacity);
+  }
+
+  /** Add `point` at the newest end; one no newer than the newest is ignored. */
+  push(point: HealthPoint): void {
+    const newest = this.ring[(this.head - 1 + this.capacity) % this.capacity];
+    if (this.size > 0 && newest && point.at <= newest.at) return;
+    this.ring[this.head] = point;
+    this.head = (this.head + 1) % this.capacity;
+    this.size = Math.min(this.size + 1, this.capacity);
+  }
+
+  /** Oldest first, none older than `maxAgeMs` before `now` (the newest
+   *  point's time by default). */
+  points(now?: number): HealthPoint[] {
+    const out: HealthPoint[] = [];
+    const start = (this.head - this.size + this.capacity) % this.capacity;
+    for (let i = 0; i < this.size; i++) {
+      const p = this.ring[(start + i) % this.capacity];
+      if (p) out.push(p);
+    }
+    const newest = now ?? out[out.length - 1]?.at ?? 0;
+    const from = out.findIndex((p) => newest - p.at <= this.maxAgeMs);
+    return from === -1 ? [] : out.slice(from);
+  }
+}
+
 /** One sample for the health icon and its popover, sent on every sample while
  *  the icon is on (`systemHealth:snapshot`). */
 export interface SystemHealthSnapshot extends HealthReading {
