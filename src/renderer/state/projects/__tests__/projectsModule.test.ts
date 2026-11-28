@@ -100,6 +100,27 @@ describe('projectsModule', () => {
     await vi.waitFor(() => expect(api.getTasks.mock.calls).toEqual([['p3']]));
   });
 
+  it('a project whose first task load failed loads again when the list next changes', async () => {
+    api.getTasks.mockImplementation((id: string) =>
+      Promise.resolve(id === 'p2' ? { success: false } : { success: true, data: tasks[id] }),
+    );
+    vi.resetModules();
+    const platform = await import('@renderer/platform');
+    const { projectsModule, useProjects } = await import('@renderer/state/projects');
+    stop = platform.runInit(projectsModule.init);
+    await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p1).toBeDefined());
+    expect(useProjects.getState().tasksByProject.p2).toBeUndefined();
+    api.getTasks.mockImplementation((id: string) =>
+      Promise.resolve({ success: true, data: tasks[id] ?? [] }),
+    );
+    api.getTasks.mockClear();
+    projects = [...projects, proj('p3')];
+    tasks.p3 = [];
+    platform.bus.emit('projects:changed');
+    await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p2).toEqual(tasks.p2));
+    expect(api.getTasks.mock.calls.map(([id]) => id).sort()).toEqual(['p2', 'p3']);
+  });
+
   it('renaming a project reloads no tasks', async () => {
     const { bus, useProjects } = await boot();
     projects = [proj('p1', { name: 'renamed' }), projects[1]!];

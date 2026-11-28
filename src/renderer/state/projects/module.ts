@@ -3,14 +3,19 @@ import { useSettings } from '@renderer/state/settings';
 import { selectActiveProject, selectTaskById, storedActive, useProjects } from './projectsStore';
 import { prunedRotationOrder, shouldDeselectActiveTask, withoutUnseen } from './taskRules';
 
-/** Each listed project's tasks, loaded once when it joins the list; a rename or reorder loads none. */
+/**
+ * Each listed project's tasks, loaded when it joins the list, and again on a
+ * later list change while it has none (its first load failed); a rename or
+ * reorder loads none.
+ */
 function loadTasksOfNewProjects(): () => void {
   return onSelect(
     useProjects,
     (s) => s.projects.map((p) => p.id),
     (ids, prev) => {
       const known = new Set(prev ?? []);
-      for (const id of ids) if (!known.has(id)) void useProjects.getState().loadTasks(id);
+      const { tasksByProject, loadTasks } = useProjects.getState();
+      for (const id of ids) if (!known.has(id) || !tasksByProject[id]) void loadTasks(id);
     },
     { immediate: true, equals: shallowEqual },
   );
