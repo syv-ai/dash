@@ -28,7 +28,8 @@ function tests() {
     console.error(`ratchet: tests ${passed} < ${floor} (baseline). A test was lost.`);
     return 1;
   }
-  if (passed > floor) console.log(`ratchet: tests ${passed} > ${floor}: raise the baseline to ${passed}.`);
+  if (passed > floor)
+    console.log(`ratchet: tests ${passed} > ${floor}: raise the baseline to ${passed}.`);
   else console.log(`ratchet: tests ${passed} (baseline).`);
   return 0;
 }
