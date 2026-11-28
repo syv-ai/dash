@@ -180,6 +180,7 @@ describe('boot', () => {
       'git',
       'review',
       'editor',
+      'tasks',
       'notifications',
       'wizardToasts',
     ]);

@@ -10,6 +10,7 @@
  */
 import { editorModule } from '@renderer/features/editor';
 import { gitModule } from '@renderer/features/git';
+import { tasksModule } from '@renderer/features/tasks';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { wizardToastsModule } from '@renderer/features/notifications';
 import { WizardScreen } from '@renderer/features/ports/views';
@@ -34,6 +35,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   gitModule,
   reviewModule,
   editorModule,
+  tasksModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),
 ];

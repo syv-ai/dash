@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { flushSync } from 'react-dom';
-import { TUI_FEATURE_IDS } from '@shared/tuiProtocol';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -281,36 +280,6 @@ export function App() {
   // useShallow; a raw subscription feeds useSyncExternalStore an ever-changing snapshot and
   // loops infinitely. (selectActiveProject/Task return existing objects, so they're stable.)
   const activeProjectTasks = useProjects(useShallow(selectActiveProjectTasks));
-
-  // Side-car TUI features (ports onboarding today). On active-task change,
-  // ask main to spawn each feature's flow + Clack TUI inside a drawer tab —
-  // unless the project dismissed the feature, or a TUI is already active or
-  // suppressed for this task. Main owns the state machine; the renderer just
-  // kicks it off.
-  useEffect(() => {
-    if (!activeTask || !activeTask.projectId) return;
-    const project = projects.find((p) => p.id === activeTask.projectId);
-    if (!project) return;
-    const taskId = activeTask.id;
-    const projectId = activeTask.projectId;
-    const taskName = activeTask.name;
-    const projectName = project.name;
-    const cwd = activeTask.path;
-
-    for (const featureId of TUI_FEATURE_IDS) {
-      void window.electronAPI.wizardActive({ featureId, taskId }).then((resp) => {
-        if (resp.success && resp.data) return;
-        void window.electronAPI.requestWizard({
-          featureId,
-          taskId,
-          projectId,
-          taskName,
-          projectName,
-          cwd,
-        });
-      });
-    }
-  }, [activeTask, projects]);
 
   // Rotation: all tasks with a live session, minus exclusions. A sleeping
   // (`stopped`) session has no orb and isn't active, so it stays out.
