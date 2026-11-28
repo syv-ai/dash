@@ -2,6 +2,7 @@ import { shellQuote } from '../../shared/shellQuote';
 import { callerString, type Caller } from '@main/utils/callers';
 import { commandName } from './cli';
 import { initializedPaths, tokenFor } from './tokens';
+import type { SessionAccess } from './capabilities/appDeps';
 
 /*
  * What a task with Dash access needs in its session to call Dash with
@@ -30,26 +31,8 @@ export function setReadOnlyCapabilities(names: string[]): void {
   readOnlyCapabilities = [...names];
 }
 
-export interface CommandHook {
-  type: 'command';
-  command: string;
-}
-
-export interface DashSessionAccess {
-  env: Record<string, string>;
-  /** `permissions.allow` rules. */
-  allow: string[];
-  /** SessionStart hooks, for every source (startup, resume, clear, compact). */
-  sessionStart: CommandHook[];
-  /** dashctl's own path, for a session whose PATH lacks it. */
-  dashctl: string;
-}
-
 /** The task's access, or null without Dash access or before the control API runs. */
-export function dashSessionAccess(task: {
-  id: string;
-  dashAccess: boolean;
-}): DashSessionAccess | null {
+export function dashSessionAccess(task: { id: string; dashAccess: boolean }): SessionAccess | null {
   const paths = initializedPaths();
   if (!task.dashAccess || !paths) return null;
   const caller: Caller = { kind: 'task', taskId: task.id };

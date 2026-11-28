@@ -27,6 +27,7 @@ import type { TaskEffort } from '@shared/effort';
 import { isWorkspaceTrusted } from '../utils/claudePaths';
 import { DatabaseService } from './DatabaseService';
 import { writeTaskSettings } from './taskSettings';
+import { syncTaskSkills } from './taskSkills';
 import { writeHookSettings, setCommitAttributionValue, taskContextHook } from './ptyHookSettings';
 import { TASK_ID_ENV } from './hookSessionGuard';
 import { dropTaskInbox } from './taskInbox';
@@ -40,11 +41,11 @@ export type PtyKind = 'agent' | 'shell' | 'tui' | 'service';
 
 // ── Session access port ──────────────────────────────────────
 // A task with Dash access gets dashctl's env, allow rules and PATH hook in its
-// settings file, and the dash skills in its checkout. The control API owns
-// both (control/taskAccess, control/taskSkills); main.ts hands them in here,
-// so services never import control/.
+// settings file. The control API owns that (control/taskAccess); main.ts hands
+// it in here, so services never import control/. Until it does (or when the
+// control API failed to load), sessions start with no Dash access.
 
-/** What a task with Dash access needs in its session (control/taskAccess's DashSessionAccess). */
+/** What a task with Dash access needs in its session (control/taskAccess builds it). */
 export interface SessionAccess {
   env: Record<string, string>;
   /** `permissions.allow` rules. */
@@ -58,20 +59,9 @@ export interface SessionAccess {
 export interface SessionAccessPort {
   /** The task's access, or null without Dash access or before the control API runs. */
   sessionAccess(task: { id: string; dashAccess: boolean }): SessionAccess | null;
-  /** Writes (or removes) the skills Dash keeps in the task's checkout. */
-  syncSkills(
-    cwd: string,
-    opts: { dashAccess: boolean; dashctl: string | null; dashVersion: string },
-  ): Promise<void>;
 }
 
-/** Until the control API is wired in (or when it failed to load): no Dash access, no skills written. */
-const NO_DASH_ACCESS: SessionAccessPort = {
-  sessionAccess: () => null,
-  syncSkills: async () => {},
-};
-
-let sessionAccessPort: SessionAccessPort = NO_DASH_ACCESS;
+let sessionAccessPort: SessionAccessPort | null = null;
 
 /** Called once from main.ts, before any task session starts. */
 export function setSessionAccess(port: SessionAccessPort): void {
@@ -381,9 +371,9 @@ async function ensureTaskSession(opts: {
 }): Promise<string> {
   // Before any respawn or dispatch: the job reads it on each. Without it the
   // session still runs, just without its env, allow rules and dashctl.
-  const port = sessionAccessPort;
   let settingsPath: string | undefined;
-  const dash = port.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess });
+  const dash =
+    sessionAccessPort?.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess }) ?? null;
   try {
     settingsPath = writeTaskSettings(
       opts.id,
@@ -404,12 +394,12 @@ async function ensureTaskSession(opts: {
   } catch (err) {
     console.error(`[ptyManager] settings file for task ${opts.id} failed:`, err);
   }
-  // The skills Dash writes into the checkout: dashctl's while access is on,
-  // and how to send the Dash team feedback.
+  // The skills Dash writes into the checkout: dashctl's while access is on
+  // (never without the control API), and how to send the Dash team feedback.
   await Promise.resolve()
     .then(() =>
-      port.syncSkills(opts.cwd, {
-        dashAccess: opts.dashAccess,
+      syncTaskSkills(opts.cwd, {
+        dashAccess: opts.dashAccess && sessionAccessPort !== null,
         dashctl: dash?.dashctl ?? null,
         dashVersion: app.getVersion(),
       }),

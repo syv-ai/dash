@@ -9,7 +9,6 @@ import { createAccessGate } from './accessGate';
 import { askInWindow } from './accessPrompt';
 import { initTokens, setOrchestratorFile } from './tokens';
 import { dashSessionAccess, setReadOnlyCapabilities } from './taskAccess';
-import { syncTaskSkills } from './taskSkills';
 import { registerProjectCapabilities } from './capabilities/projects';
 import { registerTaskCapabilities } from './capabilities/tasks';
 import { registerServiceCapabilities } from './capabilities/services';
@@ -24,6 +23,7 @@ import {
   taskDeps,
 } from './capabilities/appDeps';
 import type { ControlInfo } from '../../shared/types';
+import type { SessionAccessPort } from './capabilities/appDeps';
 
 /**
  * The control API's entry point: the only module outside `control/` imports.
@@ -48,13 +48,12 @@ export const registry: Registry = createRegistry(
 );
 
 /**
- * What a task session needs from the control API: its dashctl access and the
- * skills in its checkout. main.ts hands it to ptyManager (setSessionAccess).
+ * What a task session needs from the control API: its dashctl access.
+ * main.ts hands it to ptyManager (setSessionAccess).
  */
 export const sessionAccessPort = {
   sessionAccess: dashSessionAccess,
-  syncSkills: syncTaskSkills,
-};
+} satisfies SessionAccessPort;
 
 let server: ControlServer | null = null;
 let tokensReady = false;

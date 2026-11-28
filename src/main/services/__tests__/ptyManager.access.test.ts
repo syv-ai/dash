@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 
-// ptyManager reaches the control API's per-task access and skills through a
-// port main.ts sets (setSessionAccess), never by importing control/.
+// ptyManager reaches the control API's per-task access through a port main.ts
+// sets (setSessionAccess), never by importing control/; it syncs the skills itself.
 
 const sup = vi.hoisted(() => ({
   find: vi.fn(async (_jobId: string): Promise<unknown> => null),
@@ -57,6 +57,8 @@ vi.mock('../../utils/claudePaths', async (importOriginal) => ({
   isWorkspaceTrusted: async () => true,
 }));
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
+const syncTaskSkills = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}));
+vi.mock('../taskSkills', () => ({ syncTaskSkills }));
 vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-test', isPackaged: false } }));
 
 const access = {
@@ -100,7 +102,7 @@ describe('ptyManager session access port', () => {
   it("startTaskSession asks the port for the session's access", async () => {
     const pty = await load();
     const sessionAccess = vi.fn(() => access);
-    pty.setSessionAccess({ sessionAccess, syncSkills: async () => {} });
+    pty.setSessionAccess({ sessionAccess });
     await pty.startTaskSession('t1');
     expect(sessionAccess).toHaveBeenCalledWith({ id: 't1', dashAccess: true });
     expect(settingsWrites[0]).toMatchObject({
@@ -109,12 +111,11 @@ describe('ptyManager session access port', () => {
     });
   });
 
-  it("startTaskSession syncs the task's skills through the port", async () => {
+  it("startTaskSession syncs the task's skills with its Dash access", async () => {
     const pty = await load();
-    const syncSkills = vi.fn(async () => {});
-    pty.setSessionAccess({ sessionAccess: () => access, syncSkills });
+    pty.setSessionAccess({ sessionAccess: () => access });
     await pty.startTaskSession('t1');
-    expect(syncSkills).toHaveBeenCalledWith('/wt/fix-login', {
+    expect(syncTaskSkills).toHaveBeenCalledWith('/wt/fix-login', {
       dashAccess: true,
       dashctl: '/u/control/bin/dashctl',
       dashVersion: '0.0.0-test',
@@ -126,5 +127,16 @@ describe('ptyManager session access port', () => {
     expect(await pty.startTaskSession('t1')).toEqual({ jobId: 'job-new' });
     expect(settingsWrites[0]).not.toHaveProperty('permissions');
     expect(settingsWrites[0]).not.toMatchObject({ env: { DASH_TOKEN: expect.anything() } });
+  });
+
+  it('startTaskSession without a port still syncs the skills, with Dash access off', async () => {
+    // The feedback skill is always written, and a stale dash skill removed.
+    const pty = await load();
+    await pty.startTaskSession('t1');
+    expect(syncTaskSkills).toHaveBeenCalledWith('/wt/fix-login', {
+      dashAccess: false,
+      dashctl: null,
+      dashVersion: '0.0.0-test',
+    });
   });
 });

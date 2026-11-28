@@ -122,7 +122,6 @@ setSessionAccess({
           dashctl: '/u/control/bin/dashctl',
         }
       : null,
-  syncSkills: async () => {},
 });
 import { activityMonitor } from '../ActivityMonitor';
 

@@ -24,6 +24,8 @@ import {
   restartAndStartTaskSession,
   startTaskSession,
 } from '../../services/ptyManager';
+// The session access port's types: control/taskAccess and control/index.ts implement it.
+export type { SessionAccess, SessionAccessPort } from '../../services/ptyManager';
 import { readLiveSessions, sessionTranscriptPath } from '../../services/claudeSessionRegistry';
 import { listAgents } from '../../services/SlashCommandService';
 import { writeHookSettings } from '../../services/ptyHookSettings';

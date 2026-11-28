@@ -127,7 +127,7 @@ import {
 import { activityMonitor } from '../ActivityMonitor';
 
 __setPtyModuleForTest({ spawn: ptySpawn });
-setSessionAccess({ sessionAccess: () => null, syncSkills: async () => {} });
+setSessionAccess({ sessionAccess: () => null });
 
 function procs(): FakeProc[] {
   return spawned as FakeProc[];

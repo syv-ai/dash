@@ -3161,6 +3161,23 @@
   },
   {
     "type": "dependency",
+    "from": "src/main/services/taskSkills.ts",
+    "to": "src/main/utils/gitPresence.ts",
+    "unresolvedTo": "@main/utils/gitPresence",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-service:session"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "src/main/services/__tests__/TaskService.test.ts",
     "to": "src/main/services/FolderOccupiedError.ts",
     "unresolvedTo": "../FolderOccupiedError",
@@ -16409,20 +16426,6 @@
     "from": "src/main/control/registry.ts",
     "to": "src/main/services/FolderOccupiedError.ts",
     "unresolvedTo": "../services/FolderOccupiedError",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/taskSkills.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../utils/gitPresence",
     "dependencyTypes": [
       "local",
       "import"

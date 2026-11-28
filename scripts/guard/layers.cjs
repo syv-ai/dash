@@ -150,6 +150,7 @@ const SERVICE_WAS = {
     'SupervisorService',
     'supervisorSession',
     'taskSettings',
+    'taskSkills',
     'taskSessions',
     'taskInbox',
     'transcriptReply',
