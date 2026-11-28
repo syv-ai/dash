@@ -5,6 +5,8 @@ import './index.css';
 import { installErrorReporting, reportError } from './lib/telemetry';
 import { installPrOutcomeTelemetry } from './lib/prOutcomeTelemetry';
 import { installShowRequests } from './components/diffEditor/showFile';
+import { openFileLink } from './lib/openFileLink';
+import { setFileLinkOpener } from './terminal/fileLinkOpener';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { resolveTerminalFontValue, DEFAULT_FONT_MONO_STACK } from './terminal/terminalFonts';
 
@@ -20,6 +22,7 @@ if (resolvedFont !== DEFAULT_FONT_MONO_STACK) {
 installErrorReporting();
 installPrOutcomeTelemetry();
 installShowRequests();
+setFileLinkOpener(openFileLink);
 
 // React 19 hands render errors here instead of logging them itself, so log
 // as it would, then report. A boundary's catch (ui/ErrorBoundary: the root

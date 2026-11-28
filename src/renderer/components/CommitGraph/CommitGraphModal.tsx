@@ -3,11 +3,7 @@ import { CommitGraphView } from './CommitGraphView';
 import { DialogHeader } from '../ui/Dialog';
 import { Modal } from '../ui/Modal';
 
-export interface TaskBranchInfo {
-  id: string;
-  name: string;
-  useWorktree: boolean;
-}
+import type { TaskBranchInfo } from './types';
 
 interface CommitGraphModalProps {
   projectPath: string;

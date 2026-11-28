@@ -7,7 +7,7 @@ import { CommitDetailPanel } from './CommitDetail';
 import { ROW_HEIGHT } from './graphLayout';
 import { githubSlug as parseGithubSlug } from '../../../shared/urls';
 
-import type { TaskBranchInfo } from './CommitGraphModal';
+import type { TaskBranchInfo } from './types';
 
 interface CommitGraphViewProps {
   projectPath: string;

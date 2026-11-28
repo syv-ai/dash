@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 import { CheckboxField } from '../ui/CheckboxField';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../ui/Dialog';
 import { useModalClose } from '../ui/Modal';
+import type { DeleteProjectOptions } from '../../../shared/taskOptions';
 
 const PROTECTED_BRANCHES = new Set([
   'main',
@@ -19,12 +20,6 @@ const PROTECTED_BRANCHES = new Set([
 
 function isProtectedBranch(branch: string): boolean {
   return PROTECTED_BRANCHES.has(branch.toLowerCase());
-}
-
-export interface DeleteProjectOptions {
-  deleteWorktreeDirs: boolean;
-  deleteLocalBranches: boolean;
-  deleteRemoteBranches: boolean;
 }
 
 interface DeleteProjectModalProps {

@@ -54,10 +54,6 @@ export interface TaskFromPr {
   review: boolean;
 }
 
-// Lives in shared/types (main's TaskService takes it too); re-exported so
-// imports don't churn.
-export type { CreateTaskOptions };
-
 /** Project-level prefill for the New Task fields, loaded from .dash/config.json.
  *  Prefill only — sets each field's default value; the user can still change it. */
 export interface TaskModalDefaults {

@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { shallow } from 'zustand/vanilla/shallow';
 import { makeElectronApiMock, installWindow, resetWindow } from './helpers/electronApiMock';
 import type { Project, Task } from '../../../shared/types';
-import type { DeleteProjectOptions } from '../../components/project/DeleteProjectModal';
-import type { CreateTaskOptions } from '../../components/task/TaskModal';
+import type { DeleteProjectOptions } from '../../../shared/taskOptions';
+import type { CreateTaskOptions } from '../../../shared/types';
 
 vi.mock('../../terminal/SessionRegistry', () => ({
   sessionRegistry: {

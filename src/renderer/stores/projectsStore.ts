@@ -10,9 +10,9 @@ import type {
   DeleteTaskOptions,
   TaskLaunchOptions,
   RendererSleepReason,
+  CreateTaskOptions,
 } from '../../shared/types';
-import type { DeleteProjectOptions } from '../components/project/DeleteProjectModal';
-import type { CreateTaskOptions } from '../components/task/TaskModal';
+import type { DeleteProjectOptions } from '../../shared/taskOptions';
 import { playPeonSound } from '../sounds';
 import { useSettings } from './settingsStore';
 import { useEditors } from './editorsStore';
