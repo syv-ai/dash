@@ -455,6 +455,39 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls.at(-1)).toBe('finishAttach');
   });
 
+  it('restart during mount whose start is cancelled: one startPty, Detached card kept, finish once', async () => {
+    const startPty = vi.fn(async () => ({ ok: false, isDirectSpawn: false, cancelled: true }));
+    const r = rig({ ...agent, startPty });
+    r.hold('mount');
+    const attach = r.attach(pane);
+    await settle();
+    const restart = r.restart();
+    r.release('mount');
+    await Promise.all([attach, restart]);
+    expect(startPty).toHaveBeenCalledTimes(1);
+    expect(r.life.ptyStarted).toBe(false);
+    const cardAt = r.calls.findIndex((c) => c.startsWith('setDetached:'));
+    expect(cardAt).toBeGreaterThan(-1);
+    expect(r.calls.slice(cardAt)).not.toContain('setDetached(null)');
+    expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+  });
+
+  it('restart during mount that outlasts the wait: the attach finishes the pane and starts nothing', async () => {
+    const startPty = vi.fn(async () => ({ ok: true, isDirectSpawn: true }));
+    const r = rig({ ...agent, startPty });
+    r.hold('mount');
+    r.hold('restart');
+    const attach = r.attach(pane);
+    await settle();
+    void r.restart();
+    r.release('mount');
+    await vi.advanceTimersByTimeAsync(RESTART_WAIT_MS);
+    await attach;
+    expect(startPty).not.toHaveBeenCalled();
+    expect(r.calls).not.toContain('bufferStartup');
+    expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+  });
+
   it('a start main cancelled while the pane shows: not started, and the pane offers Re-attach', async () => {
     const r = rig({
       ...agent,

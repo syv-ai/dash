@@ -118,6 +118,13 @@ export async function runAttach(
     await life.settled('restart', RESTART_WAIT_MS);
     if (!token.current) return;
   }
+  // A restart began since this attach did (during the mount or the wait): its
+  // outcome stands, started, cancelled or still running. Starting here would
+  // only bring up a second client whose result is dropped.
+  if (!token.ptyCurrent) {
+    finish({ isDirectSpawn: false, showShellPlaceholder: false });
+    return;
+  }
 
   /**
    * After a PTY await: whether the attach stops here. Superseded or disposed,
