@@ -319,6 +319,15 @@ export interface Conversation {
   updatedAt: string;
 }
 
+/** A renderer error for PostHog error tracking; main scrubs and throttles it. */
+export interface RendererErrorReport {
+  /** `window` (error event), `unhandledrejection`, `react-uncaught`, `react-caught`. */
+  source: 'window' | 'unhandledrejection' | 'react-uncaught' | 'react-caught';
+  name: string;
+  message: string;
+  stack?: string;
+}
+
 /** A task's token totals after a recompute. */
 export interface TokenStatsUpdate {
   taskId: string;
