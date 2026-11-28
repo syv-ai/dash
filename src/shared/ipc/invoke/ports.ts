@@ -10,7 +10,8 @@ export interface PortsInvoke {
     [taskId: string],
     IpcResponse<Record<number, PortLiveness>>
   >;
+  /** Probe the task's ports while the page holds it (and arm its config watch). */
+  'ports:watch': Direct<'portsWatch', [taskId: string], IpcResponse<void>>;
   'ports:unwatch': Direct<'portsUnwatch', [taskId: string], IpcResponse<void>>;
   'ports:openUrl': Direct<'portsOpenUrl', [port: number], IpcResponse<void>>;
-  'ports:watchConfig': Direct<'portsWatchConfig', [taskId: string], IpcResponse<void>>;
 }

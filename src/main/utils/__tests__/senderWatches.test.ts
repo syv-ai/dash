@@ -136,6 +136,15 @@ describe('senderWatches', () => {
     error.mockRestore();
   });
 
+  it('isWatched says whether any sender holds the key', () => {
+    const page = sender();
+    expect(watches.isWatched('k')).toBe(false);
+    watches.watchFor(page, 'k', counted().start);
+    expect(watches.isWatched('k')).toBe(true);
+    watches.release(page, 'k');
+    expect(watches.isWatched('k')).toBe(false);
+  });
+
   it('watchedKeys lists each live key with its holders', () => {
     const one = sender();
     const two = sender();

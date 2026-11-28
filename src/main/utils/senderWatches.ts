@@ -82,6 +82,11 @@ export function release(sender: Pick<WebContents, 'id'>, key: string): void {
   log('stop', key);
 }
 
+/** Whether any sender holds `key`. */
+export function isWatched(key: string): boolean {
+  return held.has(key);
+}
+
 /** The live keys and how many senders hold each: for tests and the smoke check. */
 export function watchedKeys(): Array<{ key: string; senders: number }> {
   return [...held].map(([key, watch]) => ({ key, senders: watch.senders.size }));

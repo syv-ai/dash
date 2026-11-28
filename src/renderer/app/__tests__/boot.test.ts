@@ -183,6 +183,7 @@ describe('boot', () => {
       'editor',
       'tasks',
       'systemHealth',
+      'ports',
       'worktreeMigration',
       'notifications',
       'wizardToasts',

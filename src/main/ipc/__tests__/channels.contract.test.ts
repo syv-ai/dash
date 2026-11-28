@@ -344,7 +344,7 @@ describe('IPC channel set', () => {
           "ports:service:stop",
           "ports:service:stopAll",
           "ports:unwatch",
-          "ports:watchConfig",
+          "ports:watch",
           "pr:details",
           "pr:forCheckout",
           "pr:listOpen",

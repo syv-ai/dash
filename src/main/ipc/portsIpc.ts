@@ -9,16 +9,24 @@ import {
 } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
 
+import { isWatched, release, watchFor } from '@main/utils/senderWatches';
+
+const watchKey = (taskId: string) => `ports:${taskId}`;
+
+/** Probe the task's ports, if a page watches it; a list alone starts no probing. */
+function rearm(taskId: string, ports: { hostPort: number }[]): void {
+  if (!isWatched(watchKey(taskId))) return;
+  portLivenessService.watchTask(
+    taskId,
+    ports.map((p) => p.hostPort),
+  );
+}
+
 export function registerPortsIpc(): void {
   handle('ports:list', [z.string()], (_event, taskId) => {
     const data = WorkspacePortsRuntime.getPortsForTask(taskId);
-    // Kick the liveness watcher every time the renderer asks for the list —
-    // simpler than a separate "watch" handshake and keeps the watch set in
-    // sync with whichever task the user is currently focused on.
-    portLivenessService.watchTask(
-      taskId,
-      data.map((p) => p.hostPort),
-    );
+    // The port set may have changed since the watch began (a config edit).
+    rearm(taskId, data);
     return { success: true, data };
   });
 
@@ -29,10 +37,7 @@ export function registerPortsIpc(): void {
       taskId,
       worktreePath: task.path,
     });
-    portLivenessService.watchTask(
-      taskId,
-      data.map((p) => p.hostPort),
-    );
+    rearm(taskId, data);
     // .dash/ may have just appeared (post-onboarding agent write); idempotent.
     ensurePortsConfigWatch(taskId, task.path);
     return { success: true, data };
@@ -44,19 +49,26 @@ export function registerPortsIpc(): void {
     return { success: true, data: portLivenessService.getStates(taskId) };
   });
 
-  handle('ports:unwatch', [z.string()], (_event, taskId) => {
-    portLivenessService.unwatchTask(taskId);
-    return { success: true };
-  });
-
-  // Config watcher — ensured when the drawer mounts for a task. Watches
-  // .dash/ports.json so external edits (manual tweaks, deletion, agent writes
-  // outside the setup flow) are reflected in the drawer without a manual
-  // refresh. Lives for the task's lifetime; no unwatch.
-  handle('ports:watchConfig', [z.string()], (_event, taskId) => {
+  // The drawer shows the task: probe its ports' liveness until the page lets
+  // go (unwatch), reloads or closes (`senderWatches`). Also arms the task's
+  // config watch on .dash/ports.json, which lives for the task, so external
+  // edits reach the drawer; armed on every watch, as .dash/ may appear late.
+  handle('ports:watch', [z.string()], (event, taskId) => {
     const task = DatabaseService.getTask(taskId);
     if (!task) return ipcError(`Task ${taskId} not found`, 'NOT_FOUND');
     ensurePortsConfigWatch(taskId, task.path);
+    watchFor(event.sender, watchKey(taskId), () => {
+      portLivenessService.watchTask(
+        taskId,
+        WorkspacePortsRuntime.getPortsForTask(taskId).map((p) => p.hostPort),
+      );
+      return () => portLivenessService.unwatchTask(taskId);
+    });
+    return { success: true };
+  });
+
+  handle('ports:unwatch', [z.string()], (event, taskId) => {
+    release(event.sender, watchKey(taskId));
     return { success: true };
   });
 

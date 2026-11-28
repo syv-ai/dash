@@ -1,0 +1,267 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PortLiveness, TaskPort } from '@shared/types';
+
+/*
+ * The ports drawer's data: the list, the liveness and the service states as
+ * resources keyed by task, and the main-side watch as a ref-counted watch.
+ * Events invalidate (or, for liveness, write through); latest wins.
+ */
+
+type Store = typeof import('../store');
+type Platform = typeof import('@renderer/platform');
+let store: Store;
+let platform: Platform;
+
+const port = (label: string, hostPort: number, runCommand?: string) =>
+  ({ label, hostPort, runCommand }) as unknown as TaskPort;
+
+function later<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+const ok = <T>(data: T) => Promise.resolve({ success: true as const, data });
+
+function makeApi() {
+  return {
+    portsServiceStatus: vi.fn((_t: string) =>
+      ok({} as Record<string, { ownedTabId: string | null }>),
+    ),
+    portsList: vi.fn((_t: string) => ok([] as TaskPort[])),
+    portsLivenessGet: vi.fn((_t: string) => ok({} as Record<number, PortLiveness>)),
+    portsWatch: vi.fn((_t: string) => ok(undefined)),
+    portsUnwatch: vi.fn((_t: string) => ok(undefined)),
+    portsRefresh: vi.fn((_t: string) => ok([] as TaskPort[])),
+    on: vi.fn(() => () => {}),
+  };
+}
+
+let api: ReturnType<typeof makeApi>;
+const stops: Array<() => void> = [];
+
+beforeEach(async () => {
+  vi.resetModules();
+  api = makeApi();
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  platform = await import('@renderer/platform');
+  store = await import('../store');
+  stops.push(platform.runInit(store.portsModule.init));
+});
+afterEach(() => {
+  stops.splice(0).forEach((stop) => stop());
+  delete (globalThis as unknown as { window?: unknown }).window;
+});
+
+/** A macrotask: the watch's deferred stop, and any IPC answers, have run. */
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+/** Hold a resource's key as `useResource` would. */
+function hold<T>(resource: { subscribe(key: string, l: () => void): () => void }, key: string) {
+  const off = resource.subscribe(key, () => {});
+  stops.push(off);
+  return off;
+}
+
+const listOf = (taskId: string) => store.portsList.get(taskId).data?.map((p) => p.label);
+
+describe('ports store: the watch', () => {
+  it('watch and unwatch pair per task', async () => {
+    const release = store.portsWatch.acquire('t1');
+    await settle();
+    expect(api.portsWatch.mock.calls).toEqual([['t1']]);
+    expect(api.portsUnwatch).not.toHaveBeenCalled();
+    release();
+    await settle();
+    expect(api.portsUnwatch.mock.calls).toEqual([['t1']]);
+  });
+
+  it('switching task releases the old watch', async () => {
+    const one = store.portsWatch.acquire('t1');
+    store.portsWatch.acquire('t2');
+    one();
+    await settle();
+    expect(api.portsWatch.mock.calls).toEqual([['t1'], ['t2']]);
+    expect(api.portsUnwatch.mock.calls).toEqual([['t1']]);
+  });
+
+  it('two holders of one task watch it once', async () => {
+    const a = store.portsWatch.acquire('t1');
+    const b = store.portsWatch.acquire('t1');
+    a();
+    await settle();
+    expect(api.portsWatch).toHaveBeenCalledTimes(1);
+    expect(api.portsUnwatch).not.toHaveBeenCalled();
+    b();
+    await settle();
+    expect(api.portsUnwatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed watch or unwatch is not thrown at the page', async () => {
+    api.portsWatch.mockResolvedValue({ success: false, error: 'gone' } as never);
+    api.portsUnwatch.mockRejectedValue(new Error('gone'));
+    const release = store.portsWatch.acquire('t1');
+    await settle();
+    release();
+    await settle();
+  });
+});
+
+describe('ports store: list and watch ordering', () => {
+  it('the first list arrives even if the watch starts later', async () => {
+    const watch = later<{ success: true; data: undefined }>();
+    api.portsWatch.mockReturnValue(watch.promise);
+    api.portsList.mockReturnValue(ok([port('web', 3000)]));
+    store.portsWatch.acquire('t1');
+    hold(store.portsList, 't1');
+    await settle();
+    expect(listOf('t1')).toEqual(['web']);
+    watch.resolve({ success: true, data: undefined });
+    await settle();
+  });
+
+  it('an event between list and watch start is not lost', async () => {
+    const watch = later<{ success: true; data: undefined }>();
+    api.portsWatch.mockReturnValue(watch.promise);
+    api.portsList.mockReturnValue(ok([port('web', 3000)]));
+    hold(store.portsList, 't1');
+    hold(store.portsLiveness, 't1');
+    store.portsWatch.acquire('t1');
+    await settle();
+    expect(listOf('t1')).toEqual(['web']);
+
+    // The config changed before main was watching: no event reached the page.
+    api.portsList.mockReturnValue(ok([port('web', 3000), port('api', 4000)]));
+    api.portsLivenessGet.mockReturnValue(ok({ 4000: 'up' as PortLiveness }));
+    watch.resolve({ success: true, data: undefined });
+    await settle();
+    expect(listOf('t1')).toEqual(['web', 'api']);
+    expect(store.portsLiveness.get('t1').data).toEqual({ 4000: 'up' });
+  });
+});
+
+describe('ports store: events', () => {
+  it('config, service and liveness events refetch through invalidate, latest wins', async () => {
+    hold(store.portsList, 't1');
+    hold(store.portsServices, 't1');
+    hold(store.portsLiveness, 't1');
+    await settle();
+    api.portsList.mockClear();
+    api.portsServiceStatus.mockClear();
+
+    // Another task's events touch nothing of t1's.
+    platform.bus.emit('ports:configChanged', { taskId: 't2' });
+    platform.bus.emit('ports:service:changed', { taskId: 't2' });
+    platform.bus.emit('ports:liveness', { taskId: 't2', results: { 1: 'up' } });
+    await settle();
+    expect(api.portsList).not.toHaveBeenCalled();
+    expect(api.portsServiceStatus).not.toHaveBeenCalled();
+    expect(store.portsLiveness.get('t1').data).toEqual({});
+
+    // Two config changes: the first answer lands last and is dropped.
+    const stale = later<{ success: true; data: TaskPort[] }>();
+    api.portsList.mockReturnValueOnce(stale.promise).mockReturnValueOnce(ok([port('new', 2)]));
+    api.portsServiceStatus.mockReturnValue(ok({ new: { ownedTabId: 'tab' } }));
+    platform.bus.emit('ports:configChanged', { taskId: 't1' });
+    platform.bus.emit('ports:configChanged', { taskId: 't1' });
+    platform.bus.emit('ports:service:changed', { taskId: 't1' });
+    platform.bus.emit('ports:liveness', { taskId: 't1', results: { 2: 'up' } });
+    await settle();
+    stale.resolve({ success: true, data: [port('old', 1)] });
+    await settle();
+    expect(listOf('t1')).toEqual(['new']);
+    expect(store.portsServices.get('t1').data).toEqual({ new: { ownedTabId: 'tab' } });
+    expect(store.portsLiveness.get('t1').data).toEqual({ 2: 'up' });
+  });
+
+  it('a list never shows another task’s ports', async () => {
+    const first = later<{ success: true; data: TaskPort[] }>();
+    api.portsList.mockReturnValueOnce(first.promise).mockReturnValueOnce(ok([port('t2s', 2)]));
+    hold(store.portsList, 't1');
+    hold(store.portsList, 't2');
+    first.resolve({ success: true, data: [port('t1s', 1)] });
+    await settle();
+    expect(listOf('t1')).toEqual(['t1s']);
+    expect(listOf('t2')).toEqual(['t2s']);
+  });
+
+  it('teardown drops every subscription', () => {
+    stops.splice(0).forEach((stop) => stop());
+    expect(platform.bus.counts()).toEqual({});
+  });
+});
+
+describe('ports store: refresh', () => {
+  it('re-scans through main, flags refreshing meanwhile, and takes the result', async () => {
+    hold(store.portsList, 't1');
+    await settle();
+    const answer = later<{ success: true; data: TaskPort[] }>();
+    api.portsRefresh.mockReturnValue(answer.promise);
+    const run = store.refreshPorts('t1');
+    expect(store.isRefreshing('t1')).toBe(true);
+    answer.resolve({ success: true, data: [port('web', 3000)] });
+    await run;
+    expect(store.isRefreshing('t1')).toBe(false);
+    expect(listOf('t1')).toEqual(['web']);
+  });
+
+  it('a second refresh while one runs does nothing', async () => {
+    const answer = later<{ success: true; data: TaskPort[] }>();
+    api.portsRefresh.mockReturnValue(answer.promise);
+    void store.refreshPorts('t1');
+    void store.refreshPorts('t1');
+    expect(api.portsRefresh).toHaveBeenCalledTimes(1);
+    answer.resolve({ success: true, data: [] });
+    await settle();
+  });
+
+  it('a failed scan clears refreshing and keeps the list', async () => {
+    api.portsList.mockReturnValue(ok([port('web', 3000)]));
+    hold(store.portsList, 't1');
+    await settle();
+    api.portsRefresh.mockRejectedValue(new Error('x'));
+    await store.refreshPorts('t1');
+    expect(store.isRefreshing('t1')).toBe(false);
+    expect(listOf('t1')).toEqual(['web']);
+  });
+});
+
+describe('portsSummary: what counts as up', () => {
+  const summary = (
+    ports: TaskPort[],
+    liveness: Record<number, PortLiveness>,
+    owned: Record<string, { ownedTabId: string | null }>,
+  ) => store.portsSummary(ports, liveness, owned);
+
+  it('a port is up when Dash owns its PTY or the probe sees it listening', () => {
+    const s = summary(
+      [port('a', 1, 'run'), port('b', 2, 'run'), port('c', 3)],
+      { 2: 'up', 3: 'down' },
+      { a: { ownedTabId: 'tab' } },
+    );
+    expect(s.livenessSummary).toEqual({ up: 2, total: 3 });
+    expect(s.anyRunning).toBe(true);
+    expect(s.anyRunnable).toBe(true);
+    expect(s.allRunnableUp).toBe(true);
+  });
+
+  it('Run-all stays on while a runnable port is down; nothing runnable means no Run-all', () => {
+    const some = summary([port('a', 1, 'run'), port('b', 2, 'run')], { 1: 'up' }, {});
+    expect(some.allRunnableUp).toBe(false);
+    const none = summary([port('c', 3)], { 3: 'up' }, {});
+    expect(none.anyRunnable).toBe(false);
+    expect(none.allRunnableUp).toBe(false);
+    expect(none.anyRunning).toBe(true);
+  });
+
+  it('an owned tab id of null is not ownership', () => {
+    expect(summary([port('a', 1, 'run')], {}, { a: { ownedTabId: null } }).anyRunning).toBe(false);
+  });
+
+  it('no ports is no content', () => {
+    expect(summary([], {}, {})).toMatchObject({
+      livenessSummary: { up: 0, total: 0 },
+      anyRunning: false,
+    });
+  });
+});

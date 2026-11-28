@@ -15,6 +15,7 @@ import { worktreeMigrationModule } from '@renderer/features/projects';
 import { systemHealthModule } from '@renderer/features/systemHealth';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { wizardToastsModule } from '@renderer/features/notifications';
+import { portsModule } from '@renderer/features/ports';
 import { WizardScreen } from '@renderer/features/ports/views';
 import { keymapModule } from './keymap';
 // TODO(P8): by file, because review's index loads its stores, which still
@@ -40,6 +41,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   editorModule,
   tasksModule,
   systemHealthModule,
+  portsModule,
   worktreeMigrationModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),
