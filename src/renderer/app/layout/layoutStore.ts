@@ -14,14 +14,14 @@ import {
   planExpand,
   saveInspectorWidth,
   SIDEBAR_GUTTER_PX,
+  type SidebarMotion,
   viewRowMinPx,
   widthOnExpandedToggle,
   widthOnShow,
 } from '@renderer/features/inspector';
-import type { SidebarMotion } from '@renderer/features/inspector/views';
 import { leftSidebarMinPx, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
 import { mayCloseEditor, useEditors } from '@renderer/features/editor';
-import { anyOf, onSelect, type StoreModule } from '@renderer/platform';
+import { anyOf, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { whenFramesSettle } from '@renderer/lib';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
@@ -246,6 +246,7 @@ export function createLayout() {
       movesLeft: restoreLeft,
       // The library clamps the width (its bounds, the centre's least).
       move: () => {
+        if (inspector !== panel) return;
         if (restoreLeft) sidebarPanel.current?.expand();
         panel.resize(`${pct}%`);
         return Math.round((groupPx * panel.getSize().asPercentage) / 100);
@@ -290,11 +291,21 @@ export function createLayout() {
   // held layout lands in the same render as the change (the editor never
   // shows for a frame before it clears), and going narrow measures the
   // split's list while it is still there.
-  const planExpanded = (expanded: boolean) => {
+  //
+  // A task switch (`switched`) that lands narrow holds nothing: the content
+  // swaps wholesale, and the list it would measure is the outgoing task's
+  // (another mode's clamp, say). The panel eases straight to the narrow
+  // width.
+  const planExpanded = (expanded: boolean, switched = false) => {
     cancelExpandPlan();
     cancelExpandPlan = () => {};
     const panel = inspector;
     const left = sidebarPanel.current;
+    // No task: its sidebar unmounts with this render; nothing to plan on it.
+    if (!useProjects.getState().activeTaskId) {
+      motion.stop();
+      return;
+    }
     if (!panel || !left) return;
     const collapsed = panel.isCollapsed();
     const groupPx = inspectorGroupPx();
@@ -331,7 +342,7 @@ export function createLayout() {
       });
       width = plan.panelPct;
       listPct = plan.listPct;
-    } else if (width !== null) {
+    } else if (width !== null && !switched) {
       // The list panel, which the narrow column keeps.
       const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
       const listPx = list?.getBoundingClientRect().width;
@@ -352,6 +363,18 @@ export function createLayout() {
       return;
     }
     const targetWidth = width;
+    if (switched && !expanded) {
+      cancelExpandPlan = runMotion({
+        movesLeft: restoreLeft,
+        move: () => {
+          if (inspector !== panel) return;
+          panel.resize(`${targetWidth}%`);
+          if (restoreLeft) left.expand();
+        },
+        done: settleClose,
+      });
+      return;
+    }
     // The expanded width: where expanding goes, where narrowing comes from.
     const heldPx = Math.round(Math.max(panel.getSize().inPixels, (groupPx * targetWidth) / 100));
     cancelExpandPlan = runMotion({
@@ -375,8 +398,9 @@ export function createLayout() {
           : undefined,
       movesLeft: collapseLeft || restoreLeft,
       // Room is freed before it is taken, so the centre's minimum never
-      // clamps a panel mid-plan.
+      // clamps a panel mid-plan. A panel unmounted meanwhile is left be.
       move: () => {
+        if (inspector !== panel) return;
         if (collapseLeft) {
           left.collapse();
           leftFreedByExpand = freedPct;
@@ -388,13 +412,24 @@ export function createLayout() {
     });
   };
 
+  /** The active task and whether its editor shows expanded. */
+  const selectShown = () => ({
+    expanded: selectExpanded(useProjects.getState(), useEditors.getState()),
+    taskId: useProjects.getState().activeTaskId,
+  });
+
   /** A new `expanded`, as the active task or its editor changes. */
-  const expandedChanged = (expanded: boolean) => {
+  const shownChanged = (
+    next: ReturnType<typeof selectShown>,
+    prev: ReturnType<typeof selectShown> | undefined,
+  ) => {
+    if (next.expanded === prev?.expanded) return;
+    const { expanded, taskId } = next;
     set({ expanded });
     // No task sidebar yet: one mounts with this render if a task is active,
-    // and plans then (`inspectorPanelRef`).
-    planOnMount = !inspector && !!useProjects.getState().activeTaskId;
-    planExpanded(expanded);
+    // and plans then (`inspectorPanel`).
+    planOnMount = !inspector && !!taskId;
+    planExpanded(expanded, !!prev?.taskId && !!taskId && prev.taskId !== taskId);
   };
 
   const actions = {
@@ -462,7 +497,7 @@ export function createLayout() {
       const hadFocus = inspectorBody.current?.contains(document.activeElement) ?? false;
       runMotion({
         hold: { width: Math.round(panel.getSize().inPixels), to: 'hidden' },
-        move: () => panel.collapse(),
+        move: () => void (inspector === panel && panel.collapse()),
       });
       if (hadFocus) focusActiveTask();
     },
@@ -615,14 +650,26 @@ export function createLayout() {
     shellDrawerPanel,
     sidebarBody,
     inspectorBody,
-    /** The task sidebar's handle: a ref callback, so a change of `expanded`
-     *  that came before the panel mounted is planned once it has, before
-     *  the paint. */
+    /**
+     * The task sidebar's handle: a ref callback. Unmounted, any plan on it
+     * stops. A change of `expanded` that came before the panel mounted is
+     * planned once it has, before the paint: a microtask later, as the
+     * library hands the ref a stub (no size, never collapsed) whose methods
+     * go live in a later layout effect of the same commit.
+     */
     inspectorPanel(handle: PanelImperativeHandle | null) {
       inspector = handle;
-      if (!handle || !planOnMount) return;
+      if (!handle) {
+        cancelExpandPlan();
+        cancelExpandPlan = () => {};
+        motion.stop();
+        return;
+      }
+      if (!planOnMount) return;
       planOnMount = false;
-      planExpanded(get().expanded);
+      queueMicrotask(() => {
+        if (inspector === handle) planExpanded(get().expanded);
+      });
     },
   };
 
@@ -633,11 +680,9 @@ export function createLayout() {
     init({ add }) {
       deps = next;
       add(
-        onSelect(
-          anyOf(useProjects, useEditors),
-          () => selectExpanded(useProjects.getState(), useEditors.getState()),
-          expandedChanged,
-        ),
+        onSelect(anyOf(useProjects, useEditors), selectShown, shownChanged, {
+          equals: shallowEqual,
+        }),
       );
       set({ expanded: selectExpanded(useProjects.getState(), useEditors.getState()) });
       add(() => {
@@ -652,6 +697,7 @@ export function createLayout() {
 }
 
 export type Layout = ReturnType<typeof createLayout>;
+export type LayoutActions = Layout['actions'];
 
 /** The app's layout. */
 export const layout = createLayout();

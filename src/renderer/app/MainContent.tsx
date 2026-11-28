@@ -9,7 +9,7 @@ import { claudeCli } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { cn } from '@renderer/lib';
 import type { Project, Task } from '@shared/types';
-import type { TaskFromPr } from '@renderer/features/tasks/views';
+import type { TaskFromPr } from '@renderer/state/ui';
 
 interface MainContentProps {
   activeTask: Task | null;

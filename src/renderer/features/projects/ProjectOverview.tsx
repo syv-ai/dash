@@ -12,7 +12,7 @@ import {
   ArchiveRestore,
 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
-import type { TaskFromPr } from '@renderer/features/tasks/views';
+import type { TaskFromPr } from '@renderer/state/ui';
 import { useBranchPrs, useProjectPrList, useReviewModes } from '@renderer/features/review';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';

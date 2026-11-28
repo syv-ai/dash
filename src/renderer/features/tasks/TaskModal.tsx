@@ -30,6 +30,7 @@ import type {
   TaskModel,
 } from '@shared/types';
 import { forgeCapabilitiesFor } from '@shared/forgeCapabilities';
+import type { TaskModalDefaults } from '@renderer/state/ui';
 import { branchSlug } from '@shared/slug';
 import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
 import { PermissionModePicker } from './PermissionModePicker';
@@ -54,28 +55,6 @@ import { useResource } from '@renderer/platform';
 import { branchList, failureText, nextOpening, openingPr } from './resources';
 import { defaultBranch, withPrBranches } from './branchChoice';
 import type { TaskEffort } from '@shared/effort';
-
-/** A task started from a PR (the project page's Pull requests): the modal
- *  opens with the PR's head picked, and `review` enters review mode on the
- *  PR once the task is made. */
-export interface TaskFromPr {
-  pr: PullRequest;
-  review: boolean;
-}
-
-/** Project-level prefill for the New Task fields, loaded from .dash/config.json.
- *  Prefill only — sets each field's default value; the user can still change it. */
-export interface TaskModalDefaults {
-  baseRef?: string;
-  permissionMode?: PermissionMode;
-  useWorktree?: boolean;
-  contextPrompt?: string;
-  dashAccess?: boolean;
-  /** From `.dash/config.local.json` only. */
-  extraArgs?: string;
-  /** From `.dash/config.local.json` only. */
-  addDirs?: string[];
-}
 
 interface TaskModalProps {
   projectPath: string;

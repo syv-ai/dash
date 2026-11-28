@@ -5,7 +5,7 @@ import {
   type Held,
   type PanelExtent,
 } from '@renderer/ui';
-import type { SidebarMotion } from '@renderer/features/inspector/views';
+import type { SidebarMotion } from '@renderer/features/inspector';
 import { whenFramesSettle } from '@renderer/lib';
 
 /** The most a planned motion's ease waits for its held layout's long frames. */

@@ -32,7 +32,7 @@ import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';
 import { settingsSyncModule } from '@renderer/features/settings/browser';
 import { sessionRegistry, terminalModule } from '@renderer/features/terminal/browser';
-import { layoutModule } from './layout/layoutStore';
+import { layout, layoutModule } from './layout/layoutStore';
 
 /** The app's boot order. A module's `after` must all sit above it. */
 export const BOOT_ORDER: readonly StoreModule[] = [
@@ -58,7 +58,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   worktreeMigrationModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),
-  keymapModule,
+  keymapModule(layout.actions),
 ];
 
 /** The primitives gallery's order (`?gallery`, no main process): only what a primitive can depend on. */

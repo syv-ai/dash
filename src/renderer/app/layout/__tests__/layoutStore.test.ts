@@ -25,30 +25,40 @@ import {
 
 vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
-// `ui`'s index loads its toaster, which injects its CSS on import.
-vi.mock('sonner', () => ({ Toaster: () => null, toast: {} }));
 
 const GROUP_PX = 1278;
 const px = (pct: number) => (pct / 100) * GROUP_PX;
 const pctOf = (width: number) => (width / GROUP_PX) * 100;
 
-/** A panel as the layout drives it. */
+/**
+ * A panel as the layout drives it, and as react-resizable-panels (4.24)
+ * hands it over: its ref fires with a stub (`stub`: no size, never
+ * collapsed, moves ignored) whose methods go live in a later layout effect
+ * of the same commit; unmounted (`dead`), every call throws.
+ */
 class FakePanel {
   collapsed: boolean;
   pct: number;
   resizes: string[] = [];
+  phase: 'stub' | 'live' | 'dead' = 'live';
   constructor(pct: number, collapsed = false) {
     this.pct = pct;
     this.collapsed = collapsed;
   }
+  private check() {
+    if (this.phase === 'dead') throw new Error('Panel constraints not found');
+    return this.phase === 'live';
+  }
   getSize() {
+    if (!this.check()) return { asPercentage: 0, inPixels: 0 };
     const asPercentage = this.collapsed ? pctOf(RAIL_PX) : this.pct;
     return { asPercentage, inPixels: px(asPercentage) };
   }
-  isCollapsed = () => this.collapsed;
-  collapse = () => void (this.collapsed = true);
-  expand = () => void (this.collapsed = false);
+  isCollapsed = () => this.check() && this.collapsed;
+  collapse = () => void (this.check() && (this.collapsed = true));
+  expand = () => void (this.check() && (this.collapsed = false));
   resize = (size: string) => {
+    if (!this.check()) return;
     this.resizes.push(size);
     this.pct = parseFloat(size);
     this.collapsed = false;
@@ -247,14 +257,91 @@ describe('narrow ⇄ expanded', () => {
     expect(px(inspector.pct)).toBeCloseTo(px(40 + pctOf(240) - pctOf(RAIL_PX)), -0.5);
   });
 
-  it('a change of the active task before the task sidebar mounts is planned once it mounts', () => {
+  it('a task picked before the task sidebar mounts is planned once its handle is live, not on the stub', async () => {
     useProjects.setState({ activeTaskId: null });
     mount({ inspectorMounted: false });
     useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
     useProjects.setState({ activeTaskId: 't1' });
     expect(state().expanded).toBe(true);
     expect(state().motion).toBeNull();
+    // The ref fires with the library's stub; its methods go live later in
+    // the same commit.
+    inspector.phase = 'stub';
     layout.refs.inspectorPanel(inspector.handle);
+    inspector.phase = 'live';
+    expect(state().motion).toBeNull();
+    await Promise.resolve();
+    const held = state().motion!;
+    expect(held).toMatchObject({ to: 'expanded', phase: 'held' });
+    // The list keeps the narrow column's px, not the stub's nothing.
+    expect(held.listPct! / 100).toBeCloseTo(px(26) / (held.width - 8), 2);
+  });
+
+  it('a panel unmounted before its deferred plan runs is not planned', async () => {
+    useProjects.setState({ activeTaskId: null });
+    mount({ inspectorMounted: false });
+    useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+    useProjects.setState({ activeTaskId: 't1' });
+    layout.refs.inspectorPanel(inspector.handle);
+    layout.refs.inspectorPanel(null);
+    inspector.phase = 'dead';
+    await Promise.resolve();
+    expect(state().motion).toBeNull();
+  });
+});
+
+describe('leaving the task', () => {
+  it('to the project page from expanded: no plan runs on the unmounted panel', () => {
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    useProjects.setState({ activeTaskId: null });
+    // React unmounts the task sidebar with that render.
+    layout.refs.inspectorPanel(null);
+    inspector.phase = 'dead';
+    expect(() => settle()).not.toThrow();
+    expect(state()).toMatchObject({ motion: null, motionPhase: null, expanded: false });
+  });
+
+  it('a plan already running when the panel unmounts stops, and its move touches no dead handle', () => {
+    mount();
+    openFile();
+    // Held, waiting for the editor; the task is closed meanwhile.
+    useProjects.setState({ tasksByProject: { p1: [] }, activeTaskId: null });
+    layout.refs.inspectorPanel(null);
+    inspector.phase = 'dead';
+    expect(() => settle()).not.toThrow();
+    expect(state()).toMatchObject({ motion: null, changesAnimating: false });
+  });
+});
+
+describe('a task switch', () => {
+  const other = { id: 't2', projectId: 'p1', name: 't2', path: '/w/t2' } as Task;
+
+  it('from an expanded task to a narrow one resizes to the narrow width, holding nothing', () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    mount();
+    layout.actions.editorMounted(true);
+    openFile();
+    settle();
+    // The outgoing task's list, as wide as review mode's clamp would make it.
+    listPx = 500;
+    useProjects.setState({ activeTaskId: 't2' });
+    expect(state().expanded).toBe(false);
+    expect(state().motion).toBeNull();
+    settle();
+    expect(inspector.pct).toBe(26);
+    // The left sidebar expanding lent comes back.
+    expect(left.collapsed).toBe(false);
+  });
+
+  it('to an expanded task still plans the expand', () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] }, activeTaskId: 't2' });
+    mount();
+    layout.actions.editorMounted(true);
+    useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
+    useProjects.setState({ activeTaskId: 't1' });
     expect(state().motion).toMatchObject({ to: 'expanded', phase: 'held' });
   });
 });

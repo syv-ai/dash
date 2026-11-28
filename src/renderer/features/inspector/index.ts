@@ -9,3 +9,4 @@ export {
   widthOnShow,
 } from './inspectorWidths';
 export { viewRowMinPx } from './viewRowFit';
+export type { SidebarMotion } from './sidebarMotion';

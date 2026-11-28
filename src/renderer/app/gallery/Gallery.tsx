@@ -74,9 +74,9 @@ import {
   SwitchField,
   PillTab,
   Textarea,
-  Toaster,
   Tooltip,
 } from '@renderer/ui';
+import { Toaster } from '@renderer/ui/browser';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { MainRepoBadge } from '@renderer/features/tasks/views';

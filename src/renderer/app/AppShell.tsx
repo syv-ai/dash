@@ -7,10 +7,10 @@ import {
   EXPAND_EASE_MS,
   RAIL_PX,
   HeldFrame,
-  Toaster,
   ConfirmHost,
   ErrorBoundary,
 } from '@renderer/ui';
+import { Toaster } from '@renderer/ui/browser';
 import { RemoteControlModal } from '@renderer/features/terminal/views';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { LeftSidebar, TaskFinder } from '@renderer/features/sidebar/views';
@@ -62,7 +62,7 @@ import {
   sidebarMinSize,
   useLayout,
 } from './layout/layoutStore';
-import { openNewTask, useNewTask } from './newTask';
+import { openNewTask } from './newTask';
 
 /** The shell group's panels; the task sidebar mounts only with an active task. */
 const SHELL_PANELS = ['sidebar', 'main'];
@@ -244,8 +244,8 @@ export function App() {
   }
 
   // The new-task dialog's PR and project defaults, read as it opens (`openNewTask`).
-  const taskModalFromPr = useNewTask((s) => s.fromPr);
-  const taskModalDefaults = useNewTask((s) => s.defaults);
+  const taskModalFromPr = useUi((s) => s.taskModalFromPr);
+  const taskModalDefaults = useUi((s) => s.taskModalDefaults);
 
   async function handleCreateTask(options: CreateTaskOptions): Promise<boolean> {
     // Modal-selected project (App-owned) takes precedence over the active one.

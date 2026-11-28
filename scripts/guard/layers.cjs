@@ -402,8 +402,8 @@ const TYPE_DEPS = ['type-only', 'pre-compilation-only', 'type-import'];
 // its one barrel is .tsx throughout, and loads under Node.
 const FEATURE_VIEW = '^src/renderer/(?:features|app)/.+\\.tsx$';
 const INDEX_TS = '^src/renderer/.+/index\\.ts$';
-const NODE_SAFE_INDEX = '^src/renderer/(features|state)/[^/]+/index\\.ts$';
-const BROWSER_ONLY_NPM = 'node_modules/.*(monaco-editor|@xterm/)';
+const NODE_SAFE_INDEX = '^src/renderer/((features|state)/[^/]+|ui)/index\\.ts$';
+const BROWSER_ONLY_NPM = 'node_modules/.*(monaco-editor|@xterm/|sonner)';
 
 function toDepcruiseRules() {
   const rules = [
@@ -462,7 +462,7 @@ function toDepcruiseRules() {
       name: 'index-is-node-safe',
       severity: 'error',
       comment:
-        "A feature's or a store's index.ts reaches no Monaco or xterm module: export what holds one from the module's browser.ts.",
+        "A feature's, a store's or ui's index.ts reaches no Monaco, xterm or sonner module: export what holds one from the module's browser.ts.",
       from: { path: NODE_SAFE_INDEX },
       to: { path: BROWSER_ONLY_NPM, pathNot: '\\.d\\.ts$', reachable: true },
     },

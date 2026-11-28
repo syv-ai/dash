@@ -7,13 +7,13 @@ import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
 import { newTaskProjectId } from '@renderer/features/sidebar';
 import { cycledTaskId, rotationTasksOf } from './appTaskRules';
-import { layout } from './layout/layoutStore';
+import type { LayoutActions } from './layout/layoutStore';
 import { openNewTask } from './newTask';
 
 /*
  * The app's global keyboard handling: one keydown listener (`keymapModule`)
  * whose context reads the stores at the key and runs their actions, the
- * shell's panels included (`layout`, which holds their handles). The
+ * shell's panels included (the layout's, which hold their handles). The
  * decisions are `handleGlobalKey`'s, pinned in Node.
  */
 
@@ -292,7 +292,11 @@ export function bindCycleCommit(
  * stores when the handler asks, so a key reads only what its
  * binding needs, as it is at the key.
  */
-export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
+export function keyContext(
+  isMac: boolean,
+  cycle: TaskCycle,
+  layout: LayoutActions,
+): GlobalKeyContext {
   const projects = () => useProjects.getState();
   const ui = () => useUi.getState();
   const repo = () => useGit.getState();
@@ -321,8 +325,8 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       setActiveProject(next.projectId);
       setActiveTask(next.id);
     },
-    toggleSidebar: () => layout.actions.toggleSidebar(),
-    toggleInspector: () => layout.actions.toggleInspector(),
+    toggleSidebar: () => layout.toggleSidebar(),
+    toggleInspector: () => layout.toggleInspector(),
     toggleTaskFinder: () => ui().setTaskFinderOpen((v) => !v),
     newTask: () => {
       const { activeProjectId, projects: list, tasksByProject } = projects();
@@ -354,10 +358,10 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       return !!ui().deleteProjectTarget;
     },
     closeDeleteProject: () => ui().setDeleteProjectTarget(null),
-    editorShown: () => layout.actions.editorShown(),
+    editorShown: () => layout.editorShown(),
     closeEditor: () => {
       const task = selectActiveTask(projects());
-      if (task) layout.actions.closeEditor(task.path);
+      if (task) layout.closeEditor(task.path);
     },
     get commitGraphOpen() {
       return repo().showCommitGraph;
@@ -393,7 +397,7 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
       document
         .querySelector<HTMLTextAreaElement>('.terminal-container .xterm-helper-textarea')
         ?.focus(),
-    toggleShellDrawer: () => layout.actions.toggleShellDrawer(),
+    toggleShellDrawer: () => layout.toggleShellDrawer(),
   };
 }
 
@@ -403,7 +407,7 @@ export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
  * release or blur. Bindings are read at the key, so a rebinding needs no
  * reload.
  */
-export const keymapModule: StoreModule = {
+export const keymapModule = (layout: LayoutActions): StoreModule => ({
   name: 'keymap',
   after: ['settings', 'runtime', 'projects', 'git'],
   init({ add }) {
@@ -419,10 +423,10 @@ export const keymapModule: StoreModule = {
         { immediate: true },
       ),
     );
-    const ctx = keyContext(isMac, cycle);
+    const ctx = keyContext(isMac, cycle, layout);
     const onKeyDown = (e: KeyboardEvent) => handleGlobalKey(e, ctx);
     window.addEventListener('keydown', onKeyDown);
     add(() => window.removeEventListener('keydown', onKeyDown));
     add(bindCycleCommit(window, () => cycle.commit()));
   },
-};
+});

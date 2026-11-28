@@ -176,7 +176,7 @@ describe('toDepcruiseRules', () => {
     }
   });
 
-  it('holds a feature’s or a store’s index.ts off Monaco and xterm, but for their declarations', () => {
+  it('holds a feature’s, a store’s and ui’s index.ts off Monaco, xterm and sonner, but for their declarations', () => {
     const { from, to } = (
       layers.toDepcruiseRules() as {
         name: string;
@@ -189,12 +189,14 @@ describe('toDepcruiseRules', () => {
     expect(fromRe.test('src/renderer/features/editor/index.ts')).toBe(true);
     expect(fromRe.test('src/renderer/state/ui/index.ts')).toBe(true);
     expect(fromRe.test('src/renderer/features/editor/browser.ts')).toBe(false);
-    expect(fromRe.test('src/renderer/ui/index.ts')).toBe(false);
+    expect(fromRe.test('src/renderer/ui/index.ts')).toBe(true);
+    expect(fromRe.test('src/renderer/ui/browser.ts')).toBe(false);
     const hit = (file: string) =>
       new RegExp(to.path).test(file) && !new RegExp(to.pathNot).test(file);
     expect(hit('node_modules/monaco-editor/esm/vs/editor/editor.api.js')).toBe(true);
     expect(hit('node_modules/@xterm/xterm/lib/xterm.js')).toBe(true);
     expect(hit('node_modules/@xterm/addon-fit/lib/addon-fit.js')).toBe(true);
+    expect(hit('node_modules/sonner/dist/index.mjs')).toBe(true);
     expect(hit('node_modules/monaco-editor/esm/vs/editor/editor.api.d.ts')).toBe(false);
     expect(hit('node_modules/react/index.js')).toBe(false);
   });

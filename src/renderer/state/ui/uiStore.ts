@@ -3,6 +3,7 @@ import type { PrRef, Project, Task } from '@shared/types';
 import { parseAdoRemote } from '@shared/urls';
 import { useProjects } from '@renderer/state/projects';
 import { track } from '@renderer/platform';
+import type { TaskFromPr, TaskModalDefaults } from './taskModal';
 
 export interface AdoSetup {
   projectId: string;
@@ -19,6 +20,10 @@ export interface UiState {
   // Modal open-flags + targets
   showTaskModal: boolean;
   taskModalProjectId: string | null;
+  /** The PR the new task starts from, and the project's task defaults:
+   *  set as the dialog opens, by `openNewTask` alone (app/newTask.ts). */
+  taskModalFromPr: TaskFromPr | null;
+  taskModalDefaults: TaskModalDefaults | null;
   showAddProjectModal: boolean;
   deleteTaskTarget: Task | null;
   deleteProjectTarget: Project | null;
@@ -90,6 +95,8 @@ export type UiStore = UiState & UiActions;
 const initialState: UiState = {
   showTaskModal: false,
   taskModalProjectId: null,
+  taskModalFromPr: null,
+  taskModalDefaults: null,
   showAddProjectModal: false,
   deleteTaskTarget: null,
   deleteProjectTarget: null,

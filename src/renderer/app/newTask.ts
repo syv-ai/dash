@@ -1,37 +1,40 @@
-import { create } from 'zustand';
-import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
 import { ipc } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
-import { useUi } from '@renderer/state/ui';
+import { useUi, type TaskFromPr, type TaskModalDefaults } from '@renderer/state/ui';
 
 /*
- * The new-task dialog's opening: the project it is for (`useUi`'s
- * `taskModalProjectId`), the PR it starts from and the project's task
- * defaults, read before it shows so its fields render with them applied.
+ * The new-task dialog's opening, the one writer of its state in `useUi`
+ * (`taskModalProjectId`, `taskModalFromPr`, `taskModalDefaults`,
+ * `showTaskModal`): what the dialog needs is ready before it shows, so its
+ * fields render with it applied.
  */
 
-interface NewTaskState {
-  /** The PR the task is being started from (the project page's Pull
-   *  requests), set each time the dialog opens. */
-  fromPr: TaskFromPr | null;
-  /** The project's `taskDefaults` (prefill only). */
+/** What the dialog opens with, read before it shows. */
+interface TaskModalPrefill {
   defaults: TaskModalDefaults | null;
 }
 
-export const useNewTask = create<NewTaskState>(() => ({ fromPr: null, defaults: null }));
+/**
+ * Ready the dialog for `projectId` (from `fromPr` if given). The seam for
+ * any work the dialog waits on: the project's task defaults today; a PR's
+ * branch prepared for the task joins them here.
+ */
+async function prefillFor(projectId: string, _fromPr?: TaskFromPr): Promise<TaskModalPrefill> {
+  // Read from the store (not a closure) so a freshly-created project resolves.
+  const project = useProjects.getState().projects.find((p) => p.id === projectId);
+  if (!project) return { defaults: null };
+  const resp = await ipc().readWorkspaceConfig(project.path);
+  return { defaults: resp.success ? (resp.data?.taskDefaults ?? null) : null };
+}
 
 /** Open the new-task dialog for `projectId`, from `fromPr` if given. */
 export async function openNewTask(projectId: string, fromPr?: TaskFromPr): Promise<void> {
   useProjects.getState().setActiveProject(projectId);
-  useNewTask.setState({ fromPr: fromPr ?? null });
-  useUi.getState().setTaskModalProjectId(projectId);
-  // Read from the store (not a closure) so a freshly-created project resolves.
-  const project = useProjects.getState().projects.find((p) => p.id === projectId);
-  let defaults: TaskModalDefaults | null = null;
-  if (project) {
-    const resp = await ipc().readWorkspaceConfig(project.path);
-    defaults = resp.success ? (resp.data?.taskDefaults ?? null) : null;
-  }
-  useNewTask.setState({ defaults });
-  useUi.getState().setShowTaskModal(true);
+  const { defaults } = await prefillFor(projectId, fromPr);
+  useUi.setState({
+    taskModalProjectId: projectId,
+    taskModalFromPr: fromPr ?? null,
+    taskModalDefaults: defaults,
+    showTaskModal: true,
+  });
 }

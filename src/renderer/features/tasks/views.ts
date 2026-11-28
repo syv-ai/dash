@@ -12,6 +12,5 @@ export { SleepTaskButton, TaskActions } from './TaskActions';
 export { TaskContextMenu } from './TaskContextMenu';
 export type { MenuParts } from './TaskMenuItems';
 export { TaskModal } from './TaskModal';
-export type { TaskFromPr, TaskModalDefaults } from './TaskModal';
 export { TaskSettingsModal } from './TaskSettingsModal';
 // Browser-only: it restarts sessions through xterm's registry.

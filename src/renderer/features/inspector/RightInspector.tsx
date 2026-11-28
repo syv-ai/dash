@@ -46,6 +46,7 @@ import {
 import type { RailShow } from './rail';
 import { ViewRow } from './ViewRow';
 import { viewRowMinPx } from './viewRowFit';
+import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
 import type { AgentPane } from '@renderer/features/agent';
@@ -89,22 +90,6 @@ import type { LimitPaces } from '@renderer/state/runtime';
  *  with them) and the commits, or in review mode the PR's overview, files, comments and commits
  *  (the view switch, always in words), or the task's details. */
 type Segment = SidebarView;
-
-/** The sidebar mid-motion (the shell's planned motion): its content is held at
- *  `width` (px), first still (`held`: the layout paints), then while the
- *  panel's edge eases (`easing`), so the content clips rather than reflows.
- *  Between narrow and expanded it holds the expanded layout at the expanded
- *  width (the editor mounting clear, then fading in or out with the ease),
- *  the list split at `listPct` of it, as wide as the narrow column was (where
- *  it was, going narrow), so only the panel's edge and the editor move
- *  (D258). Shown or hidden, it holds the layout it has, at its open width,
- *  the editor as it is (D264). */
-export interface SidebarMotion {
-  width: number;
-  to: 'expanded' | 'narrow' | 'shown' | 'hidden';
-  phase: 'held' | 'easing';
-  listPct?: number;
-}
 
 /** The motion goes between narrow and expanded: it holds the split. */
 function holdsSplit(motion: SidebarMotion | null): boolean {

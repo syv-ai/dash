@@ -125,7 +125,6 @@ export { useSlideIn } from './tabMotion';
 export { Textarea } from './Textarea';
 export { TextLink } from './TextLink';
 export { TimelineChart, type TimelinePoint } from './TimelineChart';
-export { Toaster } from './Toaster';
 export { type RichTooltip, Tooltip } from './Tooltip';
 export {
   BranchChevron,

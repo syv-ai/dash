@@ -6,7 +6,7 @@ import { useUi } from '@renderer/state/ui';
 import { useProjects } from '@renderer/state/projects';
 import type { Project, Task } from '@shared/types';
 import { keyContext, keymapModule, TaskCycle } from '../keymap';
-import { layout } from '../layout/layoutStore';
+import { createLayout } from '../layout/layoutStore';
 
 /*
  * The keymap module: the one keydown listener, reading the stores and running
@@ -15,11 +15,10 @@ import { layout } from '../layout/layoutStore';
 
 vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
-// The layout reads `ui`'s index, whose toaster injects its CSS on import.
-vi.mock('sonner', () => ({ Toaster: () => null, toast: {} }));
 
 let listeners: Map<string, Set<(e: unknown) => void>>;
 let stop: () => void;
+let layout: ReturnType<typeof createLayout>;
 
 function press(init: Partial<KeyboardEvent>) {
   const e = {
@@ -59,7 +58,8 @@ beforeEach(() => {
     activeProjectId: 'p1',
     activeTaskId: 'a',
   });
-  stop = runInit(keymapModule.init);
+  layout = createLayout();
+  stop = runInit(keymapModule(layout.actions).init);
 });
 afterEach(() => {
   stop();
@@ -120,7 +120,7 @@ describe('keymapModule', () => {
   });
 
   it('the key context reads the stores when asked, not when it is built', () => {
-    const ctx = keyContext(true, new TaskCycle());
+    const ctx = keyContext(true, new TaskCycle(), layout.actions);
     useUi.setState({ showSettings: true });
     useProjects.setState({ activeTaskId: 'b' });
     expect(ctx.settingsOpen).toBe(true);
