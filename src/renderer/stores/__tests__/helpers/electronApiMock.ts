@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { createMemoryStorage, type StorageLike } from '../../../platform/storage';
+import type { ElectronAPI } from '../../../platform';
 
 /** A vi.fn-backed stand-in for window.electronAPI; add/override methods per test. */
 export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
@@ -15,7 +16,6 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     restoreProject: vi.fn(() => ok(undefined)),
     showOpenDialog: vi.fn(() => ok([])),
     detectGit: vi.fn(() => ok({ isGitRepo: false, remote: null, branch: null })),
-    gitClone: vi.fn(() => ok({ path: '', name: '' })),
     saveTask: vi.fn(),
     deleteTask: vi.fn(() => ok(undefined)),
     archiveTask: vi.fn(() => ok(undefined)),
@@ -42,7 +42,6 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     prReviewSetViewed: vi.fn(() => ok(undefined)),
     prReviewGetSummary: vi.fn(() => ok(null)),
     prReviewSetSummary: vi.fn(() => ok(undefined)),
-    gitCheckoutBranch: vi.fn(() => ok(undefined)),
     gitGetStatus: vi.fn(() => ok(null)),
     gitStageFiles: vi.fn(() => ok(undefined)),
     gitUnstageFiles: vi.fn(() => ok(undefined)),
@@ -105,16 +104,13 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     sessionStop: vi.fn(() => ok(undefined)),
     sessionRemove: vi.fn(() => ok(undefined)),
     sessionAdopt: vi.fn(() => ok(null)),
-    ptyWriteTaskContext: vi.fn(() => ok(undefined)),
-    getOrCreateDefaultConversation: vi.fn(() => ok({ id: 'conv1' })),
-    githubPostBranchComment: vi.fn(() => ok(undefined)),
-    adoPostBranchComment: vi.fn(() => ok(undefined)),
     diffCommentsList: vi.fn(() => ok([])),
     diffCommentsUpsert: vi.fn((c: unknown) => ok(c)),
     diffCommentsDelete: vi.fn(() => ok(undefined)),
     diffCommentsPruneForTask: vi.fn(() => ok({ deleted: 0 })),
     ...overrides,
-  };
+    // Bridge methods only: a key the bridge no longer has fails type-check.
+  } satisfies Partial<Record<keyof ElectronAPI, unknown>>;
 }
 
 /** Install a minimal window with electronAPI + memory localStorage onto globalThis.
