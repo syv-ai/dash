@@ -187,18 +187,29 @@ describe('sessionOps removal tombstone', () => {
 });
 
 describe('start intents', () => {
-  it('a kill after a start read its intent makes the start unwanted', () => {
+  it('a kill during a start makes it unwanted', () => {
     const intents = createStartIntents();
-    const intent = intents.current('t');
+    const intent = intents.begin('t');
     intents.supersede('t');
-    expect(() => intents.assertWanted('t', intent)).toThrow(SupersededStartError);
+    expect(() => intents.assertWanted(intent)).toThrow(SupersededStartError);
   });
 
-  it('a start read after the kill is wanted', () => {
+  it('a start begun after the kill is wanted', () => {
     const intents = createStartIntents();
     intents.supersede('t');
-    const intent = intents.current('t');
-    expect(() => intents.assertWanted('t', intent)).not.toThrow();
+    const intent = intents.begin('t');
+    expect(() => intents.assertWanted(intent)).not.toThrow();
+  });
+
+  it('keeps nothing once its starts have ended, killed or not', () => {
+    const intents = createStartIntents();
+    const killed = intents.begin('a');
+    const kept = intents.begin('b');
+    intents.supersede('a');
+    intents.supersede('c');
+    intents.end(killed);
+    intents.end(kept);
+    expect(intents.inFlight()).toBe(0);
   });
 
   it('a superseded start answers as a cancelled request, not a failure', () => {

@@ -114,23 +114,42 @@ export class SupersededStartError extends IpcError {
   }
 }
 
+/** One PTY start in flight, from `begin` to `end`. */
+export interface StartIntent {
+  readonly id: string;
+  superseded: boolean;
+}
+
 /**
- * Per PTY id, which start is still wanted. A start reads `current(id)` before
- * its first await and calls `assertWanted` after its last; a kill in between
- * (`supersede`) makes it throw instead of spawning a client nobody owns
- * (race M1). The kill bumps the id whether or not a PTY exists yet, which is
- * the point: the start has not made one.
+ * Per PTY id, the starts in flight and whether each is still wanted. A start
+ * calls `begin(id)` before its first await, `assertWanted` after its last and
+ * `end` when it is done; a kill in between (`supersede`) makes it throw
+ * instead of spawning a client nobody owns (race M1). A kill marks the id's
+ * starts whether or not a PTY exists yet, which is the point: the start has
+ * not made one. Only starts in flight are kept.
  */
 export function createStartIntents() {
-  let seq = 0;
-  const latest = new Map<string, number>();
+  const pending = new Map<string, Set<StartIntent>>();
   return {
-    current: (id: string): number => latest.get(id) ?? 0,
+    begin(id: string): StartIntent {
+      const intent: StartIntent = { id, superseded: false };
+      const set = pending.get(id) ?? new Set();
+      set.add(intent);
+      pending.set(id, set);
+      return intent;
+    },
+    end(intent: StartIntent): void {
+      const set = pending.get(intent.id);
+      set?.delete(intent);
+      if (set?.size === 0) pending.delete(intent.id);
+    },
     supersede(id: string): void {
-      latest.set(id, ++seq);
+      for (const intent of pending.get(id) ?? []) intent.superseded = true;
     },
-    assertWanted(id: string, intent: number): void {
-      if ((latest.get(id) ?? 0) !== intent) throw new SupersededStartError(id);
+    assertWanted(intent: StartIntent): void {
+      if (intent.superseded) throw new SupersededStartError(intent.id);
     },
+    /** How many PTY ids have a start in flight. */
+    inFlight: (): number => pending.size,
   };
 }

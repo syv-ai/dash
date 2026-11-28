@@ -669,7 +669,7 @@ function unwantedError(taskId: string, signal: AbortSignal): Error {
     : new SupersededStartError(taskId);
 }
 
-/** Per PTY id, the start still wanted: a kill (killPty) supersedes one in flight. */
+/** Per PTY id, the starts in flight: a kill (killPty) supersedes them. */
 const startIntents = createStartIntents();
 
 /**
@@ -804,33 +804,37 @@ export async function startDirectPty(options: {
   jobId: string;
 }> {
   const page = pageOf(options.sender);
-  const intent = startIntents.current(options.id);
-  const existing = ptys.get(options.id);
-  if (existing) {
-    // A shell PTY at the task id (stray) or a previous attach client: either
-    // way the new attach replaces it.
-    await killPtyInternal(options.id);
+  const intent = startIntents.begin(options.id);
+  try {
+    const existing = ptys.get(options.id);
+    if (existing) {
+      // A shell PTY at the task id (stray) or a previous attach client: either
+      // way the new attach replaces it.
+      await killPtyInternal(options.id);
+    }
+
+    const { jobId, cwd, env, claudePath } = await ensureTaskSessionFor(options.id, {
+      isDark: options.isDark,
+    });
+    assertSamePage(options.sender, page);
+    startIntents.assertWanted(intent);
+
+    spawnAttach({
+      id: options.id,
+      jobId,
+      cwd,
+      cols: options.cols,
+      rows: options.rows,
+      env,
+      claudePath,
+      taskId: options.id,
+      sender: options.sender,
+    });
+
+    return { reattached: false, isDirectSpawn: true, jobId };
+  } finally {
+    startIntents.end(intent);
   }
-
-  const { jobId, cwd, env, claudePath } = await ensureTaskSessionFor(options.id, {
-    isDark: options.isDark,
-  });
-  assertSamePage(options.sender, page);
-  startIntents.assertWanted(options.id, intent);
-
-  spawnAttach({
-    id: options.id,
-    jobId,
-    cwd,
-    cols: options.cols,
-    rows: options.rows,
-    env,
-    claudePath,
-    taskId: options.id,
-    sender: options.sender,
-  });
-
-  return { reattached: false, isDirectSpawn: true, jobId };
 }
 
 const TRUST_POLL_MS = 500;
@@ -853,18 +857,30 @@ export async function runTrustPrompt(options: {
   const root = untrustedRoots.get(options.id);
   if (!root) return false;
   const page = pageOf(options.sender);
-  const intent = startIntents.current(options.id);
-  if (await isWorkspaceTrusted(root)) {
-    untrustedRoots.delete(options.id);
-    return true;
+  const intent = startIntents.begin(options.id);
+  try {
+    if (await isWorkspaceTrusted(root)) {
+      untrustedRoots.delete(options.id);
+      return true;
+    }
+    const claudePath = await findClaudePath();
+    if (!claudePath) return false;
+    await killPtyInternal(options.id);
+    assertSamePage(options.sender, page);
+    // Killed while it awaited: the user left the task, which is a decline.
+    if (intent.superseded) return false;
+    return showTrustPrompt(options, root, claudePath);
+  } finally {
+    startIntents.end(intent);
   }
-  const claudePath = await findClaudePath();
-  if (!claudePath) return false;
-  await killPtyInternal(options.id);
-  assertSamePage(options.sender, page);
-  // Killed while it awaited: the user left the task, which is a decline.
-  if (startIntents.current(options.id) !== intent) return false;
+}
 
+/** runTrustPrompt's prompt process, once it is still wanted. */
+function showTrustPrompt(
+  options: { id: string; cols: number; rows: number; isDark?: boolean; sender?: WebContents },
+  root: string,
+  claudePath: string,
+): Promise<boolean> {
   const proc = getPty().spawn(claudePath, [], {
     name: 'xterm-256color',
     cols: options.cols,
@@ -927,26 +943,32 @@ export async function startSessionAttach(options: {
 }): Promise<{ id: string }> {
   const id = `${FOREIGN_SESSION_PTY_PREFIX}${options.jobId}`;
   const page = pageOf(options.sender);
-  const intent = startIntents.current(id);
-  if (ptys.has(id)) await killPtyInternal(id);
-  const claudePath = await findClaudePath();
-  if (!claudePath) {
-    throw new Error('Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code');
+  const intent = startIntents.begin(id);
+  try {
+    if (ptys.has(id)) await killPtyInternal(id);
+    const claudePath = await findClaudePath();
+    if (!claudePath) {
+      throw new Error(
+        'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code',
+      );
+    }
+    assertSamePage(options.sender, page);
+    startIntents.assertWanted(intent);
+    spawnAttach({
+      id,
+      jobId: options.jobId,
+      cwd: options.cwd,
+      cols: options.cols,
+      rows: options.rows,
+      env: buildClaudeEnv(options.isDark ?? true),
+      claudePath,
+      taskId: null,
+      sender: options.sender,
+    });
+    return { id };
+  } finally {
+    startIntents.end(intent);
   }
-  assertSamePage(options.sender, page);
-  startIntents.assertWanted(id, intent);
-  spawnAttach({
-    id,
-    jobId: options.jobId,
-    cwd: options.cwd,
-    cols: options.cols,
-    rows: options.rows,
-    env: buildClaudeEnv(options.isDark ?? true),
-    claudePath,
-    taskId: null,
-    sender: options.sender,
-  });
-  return { id };
 }
 
 /** Why a session was put to sleep (`session_slept.reason`, docs/telemetry.md). */
