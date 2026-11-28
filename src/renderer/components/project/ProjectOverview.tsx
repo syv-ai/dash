@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { openInIde } from '../../lib/openInIde';
 import { useRuntime } from '../../stores/runtimeStore';
 import { useGit } from '../../stores/gitStore';
 import {
@@ -17,19 +16,24 @@ import type { TaskFromPr } from '../task/TaskModal';
 import { useProjectPrList } from '../../hooks/useProjectPrs';
 import { usePrReviews } from '../../stores/prReviewStore';
 import { selectProjectHasGit, useProjects } from '../../stores/projectsStore';
-import { ViewPanel, ViewTabs } from '../ui/ViewTabs';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';
-import { IconButton } from '../ui/IconButton';
-import { TextLink } from '../ui/TextLink';
-import { Tooltip } from '../ui/Tooltip';
 import { LinkedItemLinks } from '../taskHeader/LinkedItemLinks';
 import { TaskActions } from '../task/TaskActions';
+import { ago } from '@shared/time';
+import {
+  ViewPanel,
+  ViewTabs,
+  IconButton,
+  TextLink,
+  Tooltip,
+  Button,
+  DisclosureButton,
+} from '@renderer/ui';
 import { TokenBadge } from '../ui/TokenBadge';
 import { PrBadge } from '../ui/PrBadge';
 import { MainRepoBadge } from '../ui/MainRepoBadge';
-import { Button, DisclosureButton } from '@renderer/ui';
-import { ago } from '@shared/time';
+import { openInIde } from '../../lib/openInIde';
 
 interface ProjectOverviewProps {
   project: Project;

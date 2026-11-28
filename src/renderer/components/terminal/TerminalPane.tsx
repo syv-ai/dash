@@ -7,8 +7,7 @@ import type { DetachedInfo } from '../../terminal/TerminalSessionManager';
 import type { PermissionMode } from '../../../shared/types';
 import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
-import { Button } from '../ui/Button';
-import { Overlay } from '@renderer/ui';
+import { Button, Overlay } from '@renderer/ui';
 
 const OVERLAY_MIN_MS = 2000;
 

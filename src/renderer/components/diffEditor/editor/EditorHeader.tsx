@@ -11,16 +11,16 @@ import {
   WrapText,
 } from 'lucide-react';
 import type { EditorView } from '../types';
-import { Tooltip } from '../../ui/Tooltip';
-import { IconButton } from '../../ui/IconButton';
-import { useFlash } from '@renderer/ui';
 import {
+  Tooltip,
+  IconButton,
+  useFlash,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from '../../ui/DropdownMenu';
+} from '@renderer/ui';
 
 interface Props {
   /** The file is in a task's worktree; otherwise blame has no repository to ask. */

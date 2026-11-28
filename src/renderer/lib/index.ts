@@ -3,3 +3,6 @@
 // move to it.
 
 export { cn } from './cn';
+export { EASE, MOTION_MS } from './motion';
+export { useSectionOpen } from './useSectionOpen';
+export { tildePath } from './displayPath';

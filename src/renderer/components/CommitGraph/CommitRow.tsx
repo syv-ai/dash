@@ -1,12 +1,12 @@
 import React from 'react';
 import { GitBranch, SquareTerminal, FolderGit2, Tag } from 'lucide-react';
-import { Tooltip } from '../ui/Tooltip';
 import { CommitAuthor, CommitHash } from '../commits/CommitHoverCard';
 import type { GraphCommit, CommitRef } from '../../../shared/types';
 import type { TaskBranchInfo } from './types';
 import { getLaneColor } from './graphColors';
 import { ROW_HEIGHT } from './graphLayout';
 import { ago } from '@shared/time';
+import { Tooltip } from '@renderer/ui';
 import { cn } from '@renderer/lib';
 
 interface CommitRowProps {

@@ -49,10 +49,9 @@ import { ReviewRail } from './editor/ReviewRail';
 import { EditorContextMenu, type Compose } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
 import { previewKind } from './editor/previewDocument';
-import { TextLink } from '../ui/TextLink';
-import { cn } from '@renderer/lib';
-import { Badge, Banner, Button, IconButton } from '@renderer/ui';
 import '../../monaco-workers';
+import { TextLink, Badge, Banner, Button, IconButton } from '@renderer/ui';
+import { cn } from '@renderer/lib';
 
 const WORDWRAP_KEY = 'diffEditor.wordWrap';
 const BLAME_KEY = 'diffEditor.blame';

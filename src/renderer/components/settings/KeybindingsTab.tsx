@@ -8,12 +8,7 @@ import {
   groupByCategory,
 } from '../../keybindings';
 import { useSettings } from '../../stores/settingsStore';
-import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
-import { FormSection, SettingRow } from '../ui/Field';
-import { IconButton } from '../ui/IconButton';
-import { useDomEvent } from '@renderer/ui';
-import { Kbd } from '../ui/Kbd';
+import { Badge, Button, FormSection, SettingRow, IconButton, useDomEvent, Kbd } from '@renderer/ui';
 
 function isModified(binding: KeyBinding): boolean {
   const def = DEFAULT_KEYBINDINGS[binding.id];

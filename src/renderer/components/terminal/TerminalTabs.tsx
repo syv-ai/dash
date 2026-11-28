@@ -1,13 +1,23 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Terminal, ChevronDown, ChevronsRight, Plus, Check } from 'lucide-react';
 import { sessionRegistry } from '../../terminal/SessionRegistry';
-import { Tooltip } from '../ui/Tooltip';
-import { IconButton } from '../ui/IconButton';
-import { Button, DrawerBar, useOnResize } from '@renderer/ui';
-import { PillTab, PillTabIndicator } from '../ui/PillTab';
-import { useSlideIn } from '../ui/tabMotion';
-import { stepTab, useWheelTabSwitch } from '../ui/useWheelTabSwitch';
+import { nextShellLabel } from '../../utils/shellTabLabel';
+import { selectTaskById, useProjects } from '../../stores/projectsStore';
+import { WIZARDS } from '../../../shared/wizards';
+import { type TuiFeatureId } from '../../../shared/tuiProtocol';
+import type { Tab } from '../../../shared/drawerTabs';
+import { TerminalResizeVeil } from './TerminalResizeVeil';
 import {
+  Tooltip,
+  IconButton,
+  Button,
+  DrawerBar,
+  useOnResize,
+  PillTab,
+  PillTabIndicator,
+  useSlideIn,
+  stepTab,
+  useWheelTabSwitch,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -15,13 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-} from '../ui/DropdownMenu';
-import { nextShellLabel } from '../../utils/shellTabLabel';
-import { selectTaskById, useProjects } from '../../stores/projectsStore';
-import { WIZARDS } from '../../../shared/wizards';
-import { type TuiFeatureId } from '../../../shared/tuiProtocol';
-import type { Tab } from '../../../shared/drawerTabs';
-import { TerminalResizeVeil } from './TerminalResizeVeil';
+} from '@renderer/ui';
 
 /** Minimum drawer height (px) for a side-car TUI's CTA start screen. */
 const MIN_TUI_DRAWER_PX = 300;

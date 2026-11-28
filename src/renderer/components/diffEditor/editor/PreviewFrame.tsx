@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { useMeasure } from '@renderer/ui';
-import { cn } from '../../../lib/cn';
 import { roleColor } from '../monacoTheme';
 import { previewDocument, type PreviewKind, type PreviewPalette } from './previewDocument';
 import { usePreviewImages } from './usePreviewImages';
+import { useMeasure } from '@renderer/ui';
+import { cn } from '@renderer/lib';
 
 interface PreviewFrameProps {
   kind: PreviewKind;

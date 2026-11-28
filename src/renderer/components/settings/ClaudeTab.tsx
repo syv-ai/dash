@@ -4,21 +4,25 @@ import type { ClaudeCliInfo } from '../../../shared/types';
 import { shellQuote } from '../../../shared/shellQuote';
 import { useControlInfo } from '../../hooks/useControlInfo';
 import { useSettings } from '../../stores/settingsStore';
-import { Code } from '../ui/Code';
-import { FormSection, SettingRow } from '../ui/Field';
-import { EnvVarList } from '../ui/EnvVarList';
-import { IconButton } from '../ui/IconButton';
-import { useFlash } from '@renderer/ui';
-import { Notice } from '../ui/Notice';
-import { Segmented } from '../ui/Segmented';
-import { Select, type SelectOption } from '../ui/Select';
-import { Textarea } from '../ui/Textarea';
-import { SwitchField } from '../ui/SwitchField';
-import { TextLink } from '../ui/TextLink';
 import { DEFAULT_EFFORTS, EFFORT_LABELS, type DefaultEffort } from '../../../shared/effort';
 import { EffortOption, effortDescription } from '../task/EffortPicker';
 import { ModelPicker } from '../task/ModelPicker';
 import { PermissionModePicker } from '../task/PermissionModePicker';
+import {
+  Code,
+  FormSection,
+  SettingRow,
+  EnvVarList,
+  IconButton,
+  useFlash,
+  Notice,
+  Segmented,
+  Select,
+  type SelectOption,
+  Textarea,
+  SwitchField,
+  TextLink,
+} from '@renderer/ui';
 
 const DASH_DEFAULT_ATTRIBUTION =
   '\n\nCo-Authored-By: Claude <noreply@anthropic.com> via Dash <dash@syv.ai>';

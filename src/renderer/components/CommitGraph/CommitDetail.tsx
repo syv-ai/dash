@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { X, GitCommit, User, Clock, FileText } from 'lucide-react';
 import type { CommitDetail as CommitDetailType } from '../../../shared/types';
-import { LineStats } from '../ui/LineStats';
-import { IconButton } from '@renderer/ui';
 import { CommitAuthor, CommitHash } from '../commits/CommitHoverCard';
 import { useCommitLinks } from '../commits/useCommitLinks';
-import { EASE, MOTION_MS } from '../../lib/motion';
 import { fullDate } from '@shared/time';
+import { LineStats, IconButton } from '@renderer/ui';
+import { EASE, MOTION_MS } from '@renderer/lib';
 
 interface CommitDetailProps {
   detail: CommitDetailType | null;

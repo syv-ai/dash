@@ -16,27 +16,24 @@ import {
   Sun,
   Trash2,
 } from 'lucide-react';
-import { Badge } from '../components/ui/Badge';
-import { Button } from '../components/ui/Button';
+import type { PullRequestInfo } from '../../shared/types';
 import {
+  Badge,
+  Button,
   Command,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-} from '../components/ui/Command';
-import { ConfirmModal } from '../components/ui/ConfirmModal';
-import {
+  ConfirmModal,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
-} from '../components/ui/ContextMenu';
-import { CountBadge } from '../components/ui/CountBadge';
-import { Banner } from '../components/ui/Banner';
-import { Overlay } from '@renderer/ui';
-import {
+  CountBadge,
+  Banner,
+  Overlay,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -44,38 +41,47 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from '../components/ui/DropdownMenu';
-import { EmptyState } from '../components/ui/EmptyState';
-import { DetailItem, DetailList, DetailSection } from '../components/ui/DetailList';
-import { LineStats } from '../components/ui/LineStats';
-import { IconButton } from '../components/ui/IconButton';
-import { Input } from '../components/ui/Input';
-import { Kbd } from '../components/ui/Kbd';
-import { ListRow } from '../components/ui/ListRow';
-import { MainRepoBadge } from '../components/ui/MainRepoBadge';
-import { Meter } from '../components/ui/Meter';
-import { ProgressRing } from '../components/ui/ProgressRing';
-import { Skeleton } from '../components/ui/Skeleton';
-import { ScrollRail, type RailSpanTone, type RailTick } from '../components/ui/ScrollRail';
-import { usageColor } from '../lib/usageColor';
-import { PanelHeader } from '../components/ui/PanelHeader';
-import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/Popover';
-import { PrBadge } from '../components/ui/PrBadge';
-import { Segmented } from '../components/ui/Segmented';
-import { Select } from '../components/ui/Select';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../components/ui/Dialog';
-import { Field } from '../components/ui/Field';
-import { Slider } from '../components/ui/Slider';
-import { StatusDot, type AgentState } from '../components/ui/StatusDot';
-import { Switch } from '../components/ui/Switch';
-import { SwitchField } from '../components/ui/SwitchField';
-import { PillTab } from '../components/ui/PillTab';
-import { Textarea } from '../components/ui/Textarea';
-import { toast } from '../components/ui/toast';
-import { Toaster } from '../components/ui/Toaster';
+  EmptyState,
+  DetailItem,
+  DetailList,
+  DetailSection,
+  LineStats,
+  IconButton,
+  Input,
+  Kbd,
+  ListRow,
+  Meter,
+  ProgressRing,
+  Skeleton,
+  ScrollRail,
+  type RailSpanTone,
+  type RailTick,
+  PanelHeader,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Segmented,
+  Select,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  Field,
+  Slider,
+  StatusDot,
+  type AgentState,
+  Switch,
+  SwitchField,
+  PillTab,
+  Textarea,
+  toast,
+  Toaster,
+  Tooltip,
+} from '@renderer/ui';
 import { TokenBadge } from '../components/ui/TokenBadge';
-import { Tooltip } from '../components/ui/Tooltip';
-import type { PullRequestInfo } from '../../shared/types';
+import { PrBadge } from '../components/ui/PrBadge';
+import { MainRepoBadge } from '../components/ui/MainRepoBadge';
+import { usageColor } from '../lib/usageColor';
 
 type Theme = 'dark' | 'light';
 

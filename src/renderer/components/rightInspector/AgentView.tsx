@@ -10,7 +10,6 @@ import {
   MoreHorizontal,
   Trash2,
 } from 'lucide-react';
-import { toast } from '../ui/toast';
 import { MEMORY_INDEX_FILE } from '../../../shared/types';
 import type { MemoryEntry, Task } from '../../../shared/types';
 import type { TaskScratchpad } from '../../../shared/agent';
@@ -31,33 +30,33 @@ import {
   memoryMention,
   memoryNotices,
 } from '../memory/memoryView';
-import { confirm } from '../ui/ConfirmHost';
+import { age } from '../../../shared/time';
+import { instructionFiles, memoryGroups, scratchpadScope, type AgentPane } from './agentTab';
 import {
+  toast,
+  confirm,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
-} from '../ui/ContextMenu';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../ui/DropdownMenu';
-import { DetailSection } from '../ui/DetailList';
-import { useTruncated } from '@renderer/ui';
-import { EmptyState } from '../ui/EmptyState';
-import { IconButton } from '../ui/IconButton';
-import { Input } from '../ui/Input';
-import { Badge } from '../ui/Badge';
-import { ListRow } from '../ui/ListRow';
-import { Notice } from '../ui/Notice';
-import { Tooltip } from '../ui/Tooltip';
-import { ViewPanel, ViewTabs, type ViewTabsOption } from '../ui/ViewTabs';
-import { age } from '../../../shared/time';
-import { useSectionOpen } from '../../lib/useSectionOpen';
-import { tildePath } from '../../lib/displayPath';
-import { instructionFiles, memoryGroups, scratchpadScope, type AgentPane } from './agentTab';
+  DetailSection,
+  useTruncated,
+  EmptyState,
+  IconButton,
+  Input,
+  Badge,
+  ListRow,
+  Notice,
+  Tooltip,
+  ViewPanel,
+  ViewTabs,
+  type ViewTabsOption,
+} from '@renderer/ui';
+import { useSectionOpen, tildePath } from '@renderer/lib';
 
 /**
  * The task sidebar's Agent tab (A1): what Claude Code keeps beside the code,
