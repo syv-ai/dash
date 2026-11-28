@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   commitLinks: vi.fn(),
   startWatching: vi.fn(),
   stopWatching: vi.fn(),
+  isWatching: vi.fn(() => true),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
@@ -30,6 +32,7 @@ vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitL
 vi.mock('@main/services/git/FileWatcherService', () => ({
   startWatching: mocks.startWatching,
   stopWatching: mocks.stopWatching,
+  isWatching: mocks.isWatching,
 }));
 
 import { ipcMain } from 'electron';
@@ -37,14 +40,22 @@ import { registerGitIpc } from '../gitIpc';
 
 type GitMethod = keyof typeof mocks.git;
 
-const sender = { isDestroyed: vi.fn(() => false), send: vi.fn() };
-const event = { sender } as unknown as Electron.IpcMainInvokeEvent;
+let nextPage = 1;
+/** A page's web contents: what `sendTo` and the per-page watches use. */
+const page = () =>
+  Object.assign(new EventEmitter(), {
+    id: nextPage++,
+    isDestroyed: vi.fn(() => false),
+    send: vi.fn(),
+  });
+const sender = page();
 
-const invoke = (channel: string, raw: unknown): Promise<unknown> => {
+const invokeFrom = (from: EventEmitter, channel: string, raw: unknown): Promise<unknown> => {
   const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
   if (!call) throw new Error(`${channel} not registered`);
-  return Promise.resolve(call[1](event, raw));
+  return Promise.resolve(call[1]({ sender: from } as unknown as Electron.IpcMainInvokeEvent, raw));
 };
+const invoke = (channel: string, raw: unknown) => invokeFrom(sender, channel, raw);
 
 const validation = { success: false, code: 'VALIDATION', error: expect.any(String) };
 
@@ -55,6 +66,7 @@ beforeEach(() => {
   mocks.commitLinks.mockReset();
   mocks.startWatching.mockReset();
   mocks.stopWatching.mockReset();
+  mocks.isWatching.mockReset().mockReturnValue(true);
   sender.send.mockReset();
 });
 
@@ -355,12 +367,51 @@ describe('delegation', () => {
   });
 
   it('git:watch delegates to FileWatcherService.startWatching', async () => {
-    expect(await invoke('git:watch', { id: 't1', cwd: '/r' })).toEqual({ success: true });
-    expect(mocks.startWatching).toHaveBeenCalledWith('t1', '/r');
+    const p = page();
+    expect(await invokeFrom(p, 'git:watch', { id: 'w1', cwd: '/r' })).toEqual({ success: true });
+    expect(mocks.startWatching).toHaveBeenCalledWith('w1', '/r');
   });
 
   it('git:unwatch delegates to FileWatcherService.stopWatching', async () => {
-    expect(await invoke('git:unwatch', 't1')).toEqual({ success: true });
-    expect(mocks.stopWatching).toHaveBeenCalledWith('t1');
+    const p = page();
+    await invokeFrom(p, 'git:watch', { id: 'w2', cwd: '/r' });
+    expect(await invokeFrom(p, 'git:unwatch', 'w2')).toEqual({ success: true });
+    expect(mocks.stopWatching).toHaveBeenCalledWith('w2');
+  });
+});
+
+describe('git:watch is held per page', () => {
+  it('a second watch from the same page starts nothing', async () => {
+    const p = page();
+    await invokeFrom(p, 'git:watch', { id: 'w3', cwd: '/r' });
+    await invokeFrom(p, 'git:watch', { id: 'w3', cwd: '/r' });
+    expect(mocks.startWatching).toHaveBeenCalledTimes(1);
+  });
+
+  it("a reload stops the old page's watch", async () => {
+    const p = page();
+    await invokeFrom(p, 'git:watch', { id: 'w4', cwd: '/r' });
+    p.emit('did-navigate');
+    expect(mocks.stopWatching).toHaveBeenCalledWith('w4');
+  });
+
+  it('two pages watching one checkout stop it only when both left', async () => {
+    const a = page();
+    const b = page();
+    await invokeFrom(a, 'git:watch', { id: 'w5', cwd: '/r' });
+    await invokeFrom(b, 'git:watch', { id: 'w5', cwd: '/r' });
+    await invokeFrom(a, 'git:unwatch', 'w5');
+    expect(mocks.stopWatching).not.toHaveBeenCalled();
+    b.emit('destroyed');
+    expect(mocks.stopWatching).toHaveBeenCalledWith('w5');
+  });
+
+  it('a folder without git holds nothing, so a later watch tries again', async () => {
+    const p = page();
+    mocks.isWatching.mockReturnValue(false);
+    await invokeFrom(p, 'git:watch', { id: 'w6', cwd: '/plain' });
+    mocks.isWatching.mockReturnValue(true);
+    await invokeFrom(p, 'git:watch', { id: 'w6', cwd: '/plain' });
+    expect(mocks.startWatching).toHaveBeenCalledTimes(2);
   });
 });

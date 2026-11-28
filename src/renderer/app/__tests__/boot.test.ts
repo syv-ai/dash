@@ -184,6 +184,7 @@ describe('boot', () => {
       'tasks',
       'systemHealth',
       'ports',
+      'files',
       'worktreeMigration',
       'notifications',
       'wizardToasts',

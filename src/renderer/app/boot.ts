@@ -15,6 +15,7 @@ import { worktreeMigrationModule } from '@renderer/features/projects';
 import { systemHealthModule } from '@renderer/features/systemHealth';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { wizardToastsModule } from '@renderer/features/notifications';
+import { filesModule } from '@renderer/features/files';
 import { portsModule } from '@renderer/features/ports';
 import { WizardScreen } from '@renderer/features/ports/views';
 import { keymapModule } from './keymap';
@@ -42,6 +43,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   tasksModule,
   systemHealthModule,
   portsModule,
+  filesModule,
   worktreeMigrationModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),

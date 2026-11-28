@@ -95,6 +95,11 @@ export function resolveGitDirs(cwd: string): { gitDir: string; commonDir: string
   return { gitDir, commonDir };
 }
 
+/** Whether `id`'s git internals are watched (a plain folder's never are). */
+export function isWatching(id: string): boolean {
+  return entries.has(id);
+}
+
 /**
  * Stop watching a directory.
  */

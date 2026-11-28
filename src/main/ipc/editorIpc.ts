@@ -5,6 +5,7 @@ import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
 import { IpcError } from './validate';
+import { release, watchFor } from '@main/utils/senderWatches';
 import {
   parseBlameIncremental,
   unwatchWorkingTree,
@@ -705,12 +706,17 @@ export function registerEditorIpc(): void {
   // ── editor:watchTree / editor:unwatchTree ─────────────────────
   // The all-files tree is showing `cwd`: 'editor:treeChanged' tells it when a
   // file or folder under it comes, goes or is renamed, so its listings reload.
-  handle('editor:watchTree', [z.looseObject({ cwd: z.string() })], (_event, args) => {
-    watchWorkingTree(args.cwd);
+  // Held per page (`senderWatches`): the page ref-counts its own trees, and a
+  // reload or a closed window lets go of its folders.
+  handle('editor:watchTree', [z.looseObject({ cwd: z.string() })], (event, args) => {
+    watchFor(event.sender, `tree:${args.cwd}`, () => {
+      watchWorkingTree(args.cwd);
+      return () => unwatchWorkingTree(args.cwd);
+    });
     return { success: true };
   });
-  handle('editor:unwatchTree', [z.looseObject({ cwd: z.string() })], (_event, args) => {
-    unwatchWorkingTree(args.cwd);
+  handle('editor:unwatchTree', [z.looseObject({ cwd: z.string() })], (event, args) => {
+    release(event.sender, `tree:${args.cwd}`);
     return { success: true };
   });
 

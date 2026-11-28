@@ -60,7 +60,10 @@ vi.mock('../data/viewPersistence', () => ({
   writeStoredView: vi.fn(),
 }));
 vi.mock('../models', () => ({ isDirty: () => false, workingUri: (p: string) => p }));
-vi.mock('@renderer/platform', () => ({ toast: { error: h.toastError } }));
+vi.mock('@renderer/platform', async (actual) => ({
+  ...(await actual<typeof import('@renderer/platform')>()),
+  toast: { error: h.toastError },
+}));
 
 const { useEditorWorkspace } = await import('../useEditorWorkspace');
 

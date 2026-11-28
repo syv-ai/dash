@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LIST_ROW_PX, Tree, TreeHeading, type TreeHandle } from '@renderer/ui';
 import type { OpenOptions } from './openOptions';
 import {
@@ -12,12 +12,12 @@ import {
   treeNode,
   type FileBadges,
   type ItemRow,
-  type Listing,
   type TreeRow,
   type TreeSection,
   type TreeSelection,
 } from './model';
 import { FILE_ROW, TreeItem, TreeNote } from './TreeItem';
+import { createDirListings } from './dirListings';
 
 export type FileRow = Extract<TreeRow, { kind: 'file' }>;
 
@@ -82,7 +82,12 @@ export function FileTree({
   expand = null,
 }: FileTreeProps) {
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  const [listings, setListings] = useState<ReadonlyMap<string, Listing>>(() => new Map());
+  // Lazy folders read when they open, once per `cwd` and `listingVersion`
+  // (a change reads the open ones again, showing what they held until then;
+  // closed ones read when they next open). Keyed by cwd: a read for a folder
+  // the tree has left lands nowhere.
+  const [dirs] = useState(() => createDirListings());
+  const listings = useSyncExternalStore(dirs.subscribe, () => dirs.get(cwd));
 
   const rows = useMemo(
     () => flattenTree(sections, { open, listings, selected }),
@@ -94,31 +99,12 @@ export function FileTree({
     setOpen((m) => new Map(m).set(openKey(row.section, row.folder.path), !row.open));
   }, []);
 
-  // Lazy folders read when they open, once per folder (per `cwd` and
-  // `listingVersion`).
-  const requested = useRef(new Set<string>());
   useEffect(() => {
-    requested.current = new Set();
-    setListings(new Map());
-  }, [cwd]);
-  // The disk changed: open lazy folders read again (showing what they held
-  // until then), closed ones when they next open.
-  useEffect(() => {
-    requested.current = new Set();
-  }, [listingVersion]);
-  useEffect(() => {
-    for (const row of rows) {
-      if (row.kind !== 'folder' || !row.open || !row.folder.lazy) continue;
-      const dirPath = row.folder.path;
-      if (requested.current.has(dirPath)) continue;
-      requested.current.add(dirPath);
-      void window.electronAPI.editorListDir({ cwd, dirPath }).then((resp) => {
-        const listing: Listing =
-          resp.success && resp.data ? resp.data : { error: resp.error ?? 'Could not list folder' };
-        setListings((m) => new Map(m).set(dirPath, listing));
-      });
-    }
-  }, [rows, cwd, listingVersion]);
+    const open = rows.flatMap((row) =>
+      row.kind === 'folder' && row.open && row.folder.lazy ? [row.folder.path] : [],
+    );
+    dirs.request(cwd, listingVersion, open);
+  }, [dirs, rows, cwd, listingVersion]);
 
   const treeRef = useRef<TreeHandle>(null);
 

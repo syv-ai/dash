@@ -6,7 +6,7 @@ import type { OpenOptions } from './openOptions';
 import type { FileChange, RepoListing } from '@shared/types';
 import { FilesTopRow } from './FilesTopRow';
 import { FileTree } from './FileTree';
-import { useTreeVersion } from './useTreeVersion';
+import { useTreeVersion } from './store';
 import {
   buildTree,
   withViewed,
