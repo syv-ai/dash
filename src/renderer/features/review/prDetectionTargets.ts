@@ -36,19 +36,3 @@ export interface BranchPrs {
   current: PullRequestInfo[];
   all: PullRequestInfo[];
 }
-
-/** The target's PRs, or null when the lookup failed. */
-export async function fetchPrsFor(t: PrDetectionTarget): Promise<BranchPrs | null> {
-  try {
-    const resp = await window.electronAPI.prForCheckout({
-      projectId: t.projectId,
-      cwd: t.cwd,
-      defaultBranch: t.defaultBranch,
-    });
-    if (!resp.success) return null;
-    const all = resp.data ?? [];
-    return { current: all.filter((p) => p.current), all };
-  } catch {
-    return null;
-  }
-}

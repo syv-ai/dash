@@ -19,8 +19,8 @@
   {
     "type": "dependency",
     "from": "src/renderer/features/git/gitStore.ts",
-    "to": "src/renderer/features/review/prDetectionTargets.ts",
-    "unresolvedTo": "@renderer/features/review/prDetectionTargets",
+    "to": "src/renderer/features/review/prStore.ts",
+    "unresolvedTo": "@renderer/features/review/prStore",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

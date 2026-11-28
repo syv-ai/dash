@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { PrDetails, RelevantPr } from '@shared/types';
+import { isAbortError, singleFlight } from '@renderer/platform';
+import { notePrUpdatedAt, prDetails, projectPrList } from './prStore';
 
 /** The store key of a project's PR. */
 export const projectPrKey = (projectId: string, number: number): string => `${projectId}:${number}`;
@@ -49,69 +51,50 @@ export const prDetailsOf =
   (s: Pick<ProjectPrsState, 'details'>): PrDetails | null =>
     s.details[projectPrKey(projectId, number)]?.details ?? null;
 
-export const useProjectPrs = create<ProjectPrsState>((set, get) => {
-  // Fetches under way, per project PR and `updatedAt`.
-  const loading = new Map<string, Promise<PrDetailsResult>>();
-  // The `updatedAt` last asked for, per project PR: an older answer landing
-  // after a newer ask doesn't overwrite what that one fetches.
-  const asked = new Map<string, string | null>();
-  // Listings under way, per project.
-  const listing = new Map<string, Promise<void>>();
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
-  const putList = (projectId: string, list: ProjectPrListing) =>
-    set({ lists: { ...get().lists, [projectId]: list } });
+export const useProjectPrs = create<ProjectPrsState>(() => ({
+  lists: {},
+  details: {},
 
-  return {
-    lists: {},
-    details: {},
+  // Through the PR cache: a listing under way is shared, one that landed lists again.
+  loadList: (projectId) => listings.run(projectId),
 
-    loadList: (projectId) => {
-      const pending = listing.get(projectId);
-      if (pending) return pending;
-      const failed = (error: string) =>
-        putList(projectId, { prs: get().lists[projectId]?.prs ?? [], error });
-      const run: Promise<void> = (async () => {
-        try {
-          const resp = await window.electronAPI.prListProject({ projectId });
-          if (resp.success) putList(projectId, { prs: resp.data ?? null, error: null });
-          else failed(resp.error ?? 'unknown error');
-        } catch (err) {
-          failed(String(err));
-        }
-      })().finally(() => {
-        if (listing.get(projectId) === run) listing.delete(projectId);
-      });
-      listing.set(projectId, run);
-      return run;
-    },
+  loadDetails: (projectId, number, updatedAt) => {
+    const key = { projectId, number };
+    // The cache refetches details whose listing's `updatedAt` moved (or is unknown).
+    notePrUpdatedAt(projectId, { number, updatedAt });
+    const settled = async (): Promise<PrDetailsResult> => {
+      try {
+        return { ok: true, details: await prDetails.ensure(key) };
+      } catch (error) {
+        // Superseded by a newer ask: answer with what that one fetches.
+        return isAbortError(error) ? settled() : { ok: false, error: errorText(error) };
+      }
+    };
+    return settled();
+  },
+}));
 
-    loadDetails: (projectId, number, updatedAt) => {
-      const key = projectPrKey(projectId, number);
-      const cached = get().details[key];
-      if (cached && updatedAt !== null && cached.updatedAt === updatedAt)
-        return Promise.resolve({ ok: true, details: cached.details });
-      const flight = `${key}\0${updatedAt ?? ''}`;
-      asked.set(key, updatedAt);
-      const pending = loading.get(flight);
-      if (pending) return pending;
-      const fetchOnce = async (): Promise<PrDetailsResult> => {
-        try {
-          const resp = await window.electronAPI.prDetails({ projectId, number });
-          if (!resp.success || !resp.data)
-            return { ok: false, error: resp.error ?? 'unknown error' };
-          const details = resp.data;
-          if (asked.get(key) === updatedAt)
-            set({ details: { ...get().details, [key]: { updatedAt, details } } });
-          return { ok: true, details };
-        } catch (err) {
-          return { ok: false, error: String(err) };
-        }
-      };
-      const run: Promise<PrDetailsResult> = fetchOnce().finally(() => {
-        if (loading.get(flight) === run) loading.delete(flight);
-      });
-      loading.set(flight, run);
-      return run;
-    },
-  };
+const listings = singleFlight((projectId: string) =>
+  projectPrList.refresh(projectId).then(
+    () => undefined,
+    () => undefined,
+  ),
+);
+
+// The PR cache is the source: what it holds shows here.
+projectPrList.watch((projectId, state) => {
+  if (state.status === 'loading' || state.status === 'idle') return;
+  const error = state.status === 'error' ? errorText(state.error) : null;
+  const prs = state.data === undefined ? [] : state.data;
+  useProjectPrs.setState((s) => ({ lists: { ...s.lists, [projectId]: { prs, error } } }));
+});
+prDetails.watch(({ projectId, number }, state, before) => {
+  const details = state.data;
+  if (!details || details === before.data) return;
+  useProjectPrs.setState((s) => ({
+    details: { ...s.details, [projectPrKey(projectId, number)]: { updatedAt: null, details } },
+  }));
 });

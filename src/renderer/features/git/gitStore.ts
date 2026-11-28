@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import type { GitStatus, PullRequestInfo, Project, Task } from '@shared/types';
 import {
-  fetchPrsFor,
+  branchPrs,
+  clearBranchPrs,
   prDetectionTargets,
   prTargetFor,
+  refreshBranchPrs,
   type BranchPrs,
-} from '@renderer/features/review/prDetectionTargets';
+} from '@renderer/features/review/prStore';
 import { useProjects, selectActiveTask, selectProjectHasGit } from '@renderer/state/projects';
 import { clock } from '@renderer/platform';
 import { replaceEqualDeep } from '@renderer/lib';
@@ -128,6 +130,8 @@ let watchTeardown: (() => void) | null = null;
 let prTeardown: (() => void) | null = null;
 /** The active PR detection's debounced refetch; null while none runs. */
 let prRedetect: (() => void) | null = null;
+/** The task the PR detection runs for: its answer is dropped once another is detected. */
+let prDetected: string | null = null;
 /** What the PR detection last ran for: a re-run because the task's branch
  *  changed waits out the debounce; a task switch (or anything else) fetches
  *  at once. */
@@ -281,27 +285,29 @@ export const useGit = create<GitStore>((set, get) => ({
   detectPr: (project, task, branch) => {
     prTeardown?.();
     prTeardown = null;
+    // A lookup still under way for the task detected before is dropped.
+    if (prDetected && prDetected !== task?.id) branchPrs.invalidate(prDetected);
+    prDetected = task?.id ?? null;
     set({ prs: [] });
     const branchMoved = !!task && prLast?.taskId === task.id && prLast.branch !== branch;
     prLast = task && { taskId: task.id, branch };
 
     const defaultBranch = project?.baseRef || project?.gitBranch || 'main';
     if (!branch || !project?.isGitRepo || branch === defaultBranch) {
-      if (task) {
-        setTaskPrs({ [task.id]: { current: [], all: [] } });
-      }
+      if (task) clearBranchPrs(task.id);
       return;
     }
 
     let cancelled = false;
     let redetectTimer: ReturnType<typeof setTimeout> | undefined;
-    const target = prTargetFor(project, task?.path || project.path);
+    const target = prTargetFor(project, task?.path || project.path, task?.id);
 
+    // Through the PR cache, which keeps the latest answer per task; a failed
+    // or superseded lookup keeps what the task showed.
     const fetchPrs = async () => {
-      const found = await fetchPrsFor(target);
+      const found = await refreshBranchPrs(target).catch(() => null);
       if (cancelled || found === null) return;
       set((s) => ({ prs: replaceEqualDeep(s.prs, found.current) }));
-      if (task) setTaskPrs({ [task.id]: found });
     };
 
     const redetectSoon = () => {
@@ -327,14 +333,12 @@ export const useGit = create<GitStore>((set, get) => ({
 
   detectProjectPrs: async (project, tasks) => {
     const targets = prDetectionTargets(project, tasks);
-    const [results, branches] = await Promise.all([
-      Promise.all(targets.map(async (t) => [t.taskId, await fetchPrsFor(t)] as const)),
+    // A failed lookup keeps what the task showed (the PR cache's rule).
+    const [, branches] = await Promise.all([
+      Promise.all(targets.map((t) => refreshBranchPrs(t).catch(() => null))),
       Promise.all(targets.map(async (t) => [t.taskId, await currentBranch(t.cwd)] as const)),
     ]);
-    // A failed fetch (undefined / null) keeps what the task showed.
-    const fetched = results.filter((r): r is readonly [string, BranchPrs] => r[1] !== null);
     const read = branches.filter((r): r is readonly [string, string | null] => r[1] !== undefined);
-    setTaskPrs(Object.fromEntries(fetched));
     set((s) => ({
       branchByTask: replaceEqualDeep(s.branchByTask, {
         ...s.branchByTask,
@@ -357,6 +361,11 @@ function setTaskPrs(found: Record<string, BranchPrs>): void {
     }),
   }));
 }
+
+// The PR cache is the source: what it holds per task shows here.
+branchPrs.watch((taskId, state) => {
+  if (state.data) setTaskPrs({ [taskId]: state.data });
+});
 
 /** The branch `task` is on now, falling back to the one it was created on
  *  until it is read; none for a task of a plain folder. */

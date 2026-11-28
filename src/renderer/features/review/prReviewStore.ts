@@ -15,9 +15,11 @@ import type {
 import { toggleReaction } from '@shared/prReactions';
 import { generalReplyBody } from '@shared/prGeneralReply';
 import { toast } from '@renderer/platform';
+import { prKey, prReviews, reloadPrReview, taskRelevant, type PrLoadResult } from './prStore';
+import { useReviewModes } from './reviewMode';
 
-/** The store key of a PR's review. */
-export const prKey = (provider: PrProvider, number: number): string => `${provider}:${number}`;
+export { prKey };
+export type { PrLoadResult };
 
 /** A general reply still posting (`replyGeneral`), shown before the PR has it. */
 export const isPendingComment = (c: Pick<PrReviewComment, 'id'>): boolean =>
@@ -45,7 +47,6 @@ export interface ReplyPoster {
   review: Pick<PrReview, 'provider' | 'number'>;
 }
 
-export type PrLoadResult = { ok: true; review: PrReview } | { ok: false; error: string };
 /** `posted`: drafts that reached the PR before the error (ADO posts one at a time). */
 /** `heldBack`: line comments a submit kept as drafts, written on an older head of the
  *  PR; `posted`: the drafts that reached it. */
@@ -217,22 +218,8 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
     set({ posting });
   };
 
-  // Bumped by each `setMode`: a load that started before it carries a mode
-  // the person has since changed, so only its listing is taken.
-  let modeEpoch = 0;
-  const putPrs = (taskId: string, next: TaskPrs) => {
-    const last = get().prs[taskId];
-    set({
-      prs: {
-        ...get().prs,
-        [taskId]: { ...next, relevant: next.relevant ?? last?.relevant ?? null },
-      },
-    });
-  };
   const putSummary = (key: string, summary: PrReviewSummary | null) =>
     set({ summaries: { ...get().summaries, [key]: summary } });
-  // Fetches under way, per project, checkout and PR number.
-  const loading = new Map<string, Promise<PrLoadResult>>();
   // Saves waiting for the person to stop typing, per review key.
   const pendingSaves = new Map<string, ReturnType<typeof setTimeout>>();
   /** Per review, the stored summary's version ('' for none) the person's typing
@@ -386,23 +373,15 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       );
     },
 
+    // Through the PR cache: latest-wins per task; a failed or superseded
+    // listing keeps the last one.
     loadPrs: async (taskId) => {
-      const epoch = modeEpoch;
-      try {
-        const resp = await window.electronAPI.prReviewRelevant({ taskId });
-        if (!resp.success || !resp.data) return;
-        const mode = epoch === modeEpoch ? resp.data.mode : (get().prs[taskId]?.mode ?? null);
-        putPrs(taskId, { relevant: resp.data.relevant, mode });
-      } catch {
-        /* stays as it was */
-      }
+      await taskRelevant.refresh(taskId).catch(() => undefined);
+      // A listing that changed nothing still says main has answered.
+      if (taskRelevant.get(taskId).data !== undefined) mirrorTaskPrs(taskId);
     },
 
-    setMode: (taskId, pr) => {
-      modeEpoch++;
-      putPrs(taskId, { relevant: null, mode: pr });
-      void window.electronAPI.prReviewSetMode({ taskId, pr }).catch(() => undefined);
-    },
+    setMode: (taskId, pr) => useReviewModes.getState().setMode(taskId, pr),
 
     loadViewed: async (taskId, provider, number) => {
       try {
@@ -425,32 +404,7 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
         .catch(() => undefined);
     },
 
-    load: (projectId, cwd, number, opts) => {
-      const key = `${projectId}\0${cwd}\0${number}`;
-      const pending = loading.get(key);
-      if (pending && !opts?.force) return pending;
-      const fetchOnce = async (): Promise<PrLoadResult> => {
-        try {
-          const resp = await window.electronAPI.prReviewLoad({ projectId, cwd, number });
-          if (!resp.success || !resp.data)
-            return { ok: false, error: resp.error ?? 'unknown error' };
-          const review = resp.data;
-          set({ byPr: { ...get().byPr, [prKey(review.provider, review.number)]: review } });
-          return { ok: true, review };
-        } catch (err) {
-          return { ok: false, error: String(err) };
-        }
-      };
-      // A forced fetch starts once the pending one is done, so the older
-      // answer can't land after it; later loads share the forced one.
-      const run: Promise<PrLoadResult> = (pending ? pending.then(fetchOnce) : fetchOnce()).finally(
-        () => {
-          if (loading.get(key) === run) loading.delete(key);
-        },
-      );
-      loading.set(key, run);
-      return run;
-    },
+    load: (projectId, cwd, number, opts) => reloadPrReview({ projectId, cwd, number }, opts),
 
     setResolved: async (projectId, cwd, review, threadId, resolved) => {
       const key = prKey(review.provider, review.number);
@@ -598,6 +552,30 @@ export const usePrReviews = create<PrReviewState>((set, get) => {
       }
     },
   };
+});
+
+// The PR cache and the review modes are the source: what they hold shows here.
+function mirrorTaskPrs(taskId: string): void {
+  const last = usePrReviews.getState().prs[taskId];
+  const relevant = taskRelevant.get(taskId).data ?? last?.relevant ?? null;
+  const mode = useReviewModes.getState().modes[taskId] ?? null;
+  if (last && last.relevant === relevant && last.mode === mode) return;
+  usePrReviews.setState((s) => ({ prs: { ...s.prs, [taskId]: { relevant, mode } } }));
+}
+prReviews.watch((_target, state, before) => {
+  const review = state.data;
+  if (!review || review === before.data) return;
+  usePrReviews.setState((s) => ({
+    byPr: { ...s.byPr, [prKey(review.provider, review.number)]: review },
+  }));
+});
+taskRelevant.watch((taskId, state) => {
+  if (state.data !== undefined) mirrorTaskPrs(taskId);
+});
+useReviewModes.subscribe((state, prev) => {
+  for (const taskId of Object.keys(state.modes)) {
+    if (state.modes[taskId] !== prev.modes[taskId]) mirrorTaskPrs(taskId);
+  }
 });
 
 // An agent's summary arrives behind the editor's back; main says the task's

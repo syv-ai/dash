@@ -4,7 +4,8 @@
  * projectPrsStore (a project's open PRs and their details) and prReviewStore
  * (a PR's review and a task's relevant PRs and review mode). Each test pins
  * today's behaviour through the stores' public actions; the `it.fails` ones
- * are the races G2, R2 and R4 (docs/plans/2026-11-28-races.md) that 9.2 closes.
+ * races G2, R2 and R4 (docs/plans/2026-11-28-races.md) were `it.fails` until
+ * 9.2 put the three behind `prStore`; R2 reads through its project-keyed reader.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -238,7 +239,7 @@ describe("gitStore's PR half", () => {
   });
 
   // G2: two pollers write one PR slot unordered.
-  it.fails('an older PR listing for a task does not overwrite a newer one', async () => {
+  it('an older PR listing for a task does not overwrite a newer one', async () => {
     const sweep = deferred<unknown>();
     api.prForCheckout = vi
       .fn()
@@ -433,18 +434,21 @@ describe('prReviewStore', () => {
   });
 
   // R2: a PR's review is keyed without its project.
-  it.fails("two projects' PRs with the same number do not share a review", async () => {
+  it("two projects' PRs with the same number do not share a review", async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review(12, { title: 'X#12' }))));
-    const { usePrReviews, modeReviewOf } = await freshStores();
+    const { usePrReviews } = await freshStores();
+    const { prReviews } = await import('../prStore');
     usePrReviews.getState().setMode('tX', { provider: 'github', number: 12 });
     await usePrReviews.getState().load('pX', '/wt/tX', 12);
-    // Project Y's task is in review mode for its own #12, not loaded yet.
+    expect(prReviews.get({ projectId: 'pX', cwd: '/wt/tX', number: 12 }).data?.title).toBe('X#12');
+    // Project Y's task is in review mode for its own #12, not loaded yet:
+    // the reader takes the project, so X's review is not there.
     usePrReviews.getState().setMode('tY', { provider: 'github', number: 12 });
-    expect(modeReviewOf('tY')(usePrReviews.getState())).toBeNull();
+    expect(prReviews.get({ projectId: 'pY', cwd: '/wt/tY', number: 12 }).data).toBeUndefined();
   });
 
   // R4: loadPrs has no latest-wins.
-  it.fails('an older relevant listing does not overwrite a newer one', async () => {
+  it('an older relevant listing does not overwrite a newer one', async () => {
     const older = deferred<unknown>();
     api.prReviewRelevant = vi
       .fn()

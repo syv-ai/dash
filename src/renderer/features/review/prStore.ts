@@ -1,0 +1,220 @@
+/**
+ * The one PR cache: everything Dash has fetched about pull requests, each as
+ * a resource (latest-wins per key, a failed fetch keeps what it had). Nothing
+ * here polls or subscribes: `prSync` (the review boot module) decides when
+ * each is fetched again, and components read through `prHooks`.
+ *
+ * Every key names its project, by itself or through its task: a PR number
+ * alone is never a key, since two projects of one forge both have a #12.
+ *
+ * | resource         | key                        | from main                |
+ * | `branchPrs`      | task                       | `pr:forCheckout`         |
+ * | `taskRelevant`   | task                       | `prReview:relevant`      |
+ * | `projectPrList`  | project                    | `pr:listProject`         |
+ * | `prDetails`      | project, number            | `pr:details` (forge only)|
+ * | `prReviews`      | project, checkout, number  | `prReview:load` (fetches the PR's commits into the checkout) |
+ */
+import type { PrDetails, PrRef, PrReview, RelevantPr, RelevantPrs } from '@shared/types';
+import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
+import type { Resource } from '@renderer/platform';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
+import { prTargetFor, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
+import { useReviewModes } from './reviewMode';
+
+// Until gitStore's PR half is gone (9.4), it reaches PR detection through this one file.
+export { prDetectionTargets, prTargetFor } from './prDetectionTargets';
+export type { BranchPrs, PrDetectionTarget } from './prDetectionTargets';
+
+/** A PR as its forge names it. Not a store key: those carry the project. */
+export const prKey = (provider: PrRef['provider'], number: number): string =>
+  `${provider}:${number}`;
+
+/** A project's PR. */
+export interface ProjectPr {
+  projectId: string;
+  number: number;
+}
+
+/** A project's PR as fetched into one checkout: the review reads its commits there. */
+export interface PrTarget extends ProjectPr {
+  cwd: string;
+}
+
+const NO_PRS: BranchPrs = { current: [], all: [] };
+
+async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
+  const all =
+    unwrap(
+      await ipc().prForCheckout({
+        projectId: target.projectId,
+        cwd: target.cwd,
+        defaultBranch: target.defaultBranch,
+      }),
+    ) ?? [];
+  return { current: all.filter((p) => p.current), all };
+}
+
+/**
+ * Where to look up a task's PRs, read from the projects store as the fetch
+ * starts (never from when something subscribed); null for a task that is
+ * gone or sits in a plain folder, which has no PRs.
+ */
+function targetOf(taskId: string): PrDetectionTarget | null {
+  const state = useProjects.getState();
+  const task = selectTaskById(state, taskId);
+  const project = task && state.projects.find((p) => p.id === task.projectId);
+  if (!task || !project?.isGitRepo) return null;
+  return prTargetFor(project, task.path || project.path, task.id);
+}
+
+/**
+ * Per task: the PRs from its checked-out branch, the ones standing for it now
+ * and all of them, newest first. Main reads the checkout's live branch, so a
+ * session that switched branches is covered and the default branch has none.
+ */
+export const branchPrs: Resource<string, BranchPrs> = createResource({
+  name: 'branchPrs',
+  key: (taskId) => taskId,
+  // Every task Dash has looked at stays: the notices compare across polls.
+  keep: 512,
+  fetch: (taskId) => {
+    const target = targetOf(taskId);
+    return target ? branchPrsAt(target) : Promise.resolve(NO_PRS);
+  },
+});
+
+/** Look up a task's PRs at a target given, not read from the projects store. */
+export const refreshBranchPrs = (target: PrDetectionTarget): Promise<BranchPrs> =>
+  branchPrs.refresh(target.taskId, () => branchPrsAt(target));
+
+/** Write that a task has no PRs, asking nothing. */
+export const clearBranchPrs = (taskId: string): void => branchPrs.set(taskId, NO_PRS);
+
+const detailsId = ({ projectId, number }: ProjectPr): string => `${projectId}\0${number}`;
+
+/** Per project PR: its details (forge only, no git), as the PR cards show. */
+export const prDetails: Resource<ProjectPr, PrDetails> = createResource({
+  name: 'prDetails',
+  key: detailsId,
+  fetch: async ({ projectId, number }) => {
+    const details = unwrap(await ipc().prDetails({ projectId, number }));
+    if (!details) throw new Error('unknown error');
+    return details;
+  },
+});
+
+/** Per project PR, the `updatedAt` a listing last gave for it. */
+const listedAt = new Map<string, string | null>();
+
+/**
+ * A listing names each PR's `updatedAt`: details fetched before it moved are
+ * out of date (shown ones are fetched again, the rest when next shown). A
+ * forge that gives none (null) can't tell, so every listing counts as a move.
+ */
+function noteListed(projectId: string, prs: readonly RelevantPr[]): void {
+  for (const pr of prs) {
+    const key = { projectId, number: pr.number };
+    const id = detailsId(key);
+    const known = listedAt.has(id);
+    const before = listedAt.get(id);
+    listedAt.set(id, pr.updatedAt);
+    if (!known) continue;
+    // Unknown: stale, but a first fetch under way is as new as any.
+    if (pr.updatedAt === null) {
+      if (prDetails.get(key).status !== 'loading') prDetails.invalidate(key);
+    }
+    // Moved: also supersedes a fetch under way, which began before the move.
+    else if (before !== pr.updatedAt) prDetails.invalidate(key);
+  }
+}
+
+/**
+ * Tell the cache the `updatedAt` a caller holds for a PR (a row about to show
+ * its details): the same rule as a listing.
+ */
+export const notePrUpdatedAt = (projectId: string, pr: Pick<RelevantPr, 'number' | 'updatedAt'>) =>
+  noteListed(projectId, [pr as RelevantPr]);
+
+/** Per project: its open PRs, newest first; null on a forge Dash has no provider for. */
+export const projectPrList: Resource<string, RelevantPr[] | null> = createResource({
+  name: 'projectPrList',
+  key: (projectId) => projectId,
+  fetch: async (projectId, signal) => {
+    const prs = unwrap(await ipc().prListProject({ projectId })) ?? null;
+    if (prs && !signal.aborted) noteListed(projectId, prs);
+    return prs;
+  },
+});
+
+/**
+ * Per task: the open PRs from and into its branch (null: none listed). The
+ * same reply carries the review mode main settled for the task (a mode whose
+ * PR merged, closed or left the branch ends there): `reviewMode` takes it,
+ * unless the person changed the mode after this was asked.
+ */
+export const taskRelevant: Resource<string, RelevantPrs | null> = createResource({
+  name: 'taskRelevant',
+  key: (taskId) => taskId,
+  fetch: async (taskId, signal) => {
+    const asked = useReviewModes.getState().ask(taskId);
+    const reply = unwrap(await ipc().prReviewRelevant({ taskId }));
+    if (!reply) throw new Error('unknown error');
+    if (signal.aborted) return reply.relevant;
+    useReviewModes.getState().settle(taskId, reply.mode, asked);
+    const projectId = selectTaskById(useProjects.getState(), taskId)?.projectId;
+    if (projectId && reply.relevant) {
+      noteListed(projectId, [...reply.relevant.from, ...reply.relevant.into]);
+    }
+    return reply.relevant;
+  },
+});
+
+/** Per project PR and checkout: its review (threads, files, checks, base and head). */
+export const prReviews: Resource<PrTarget, PrReview> = createResource({
+  name: 'prReviews',
+  key: ({ projectId, cwd, number }) => `${projectId}\0${cwd}\0${number}`,
+  fetch: async ({ projectId, cwd, number }) => {
+    const review = unwrap(await ipc().prReviewLoad({ projectId, cwd, number }));
+    if (!review) throw new Error('unknown error');
+    return review;
+  },
+});
+
+export type PrLoadResult = { ok: true; review: PrReview } | { ok: false; error: string };
+
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/** A fetch's outcome as a value. A superseded one answers with what superseded it. */
+async function outcome(target: PrTarget, flight: Promise<PrReview>): Promise<PrLoadResult> {
+  try {
+    return { ok: true, review: await flight };
+  } catch (error) {
+    if (isAbortError(error)) return outcome(target, prReviews.ensure(target));
+    return { ok: false, error: errorText(error) };
+  }
+}
+
+const reloads = singleFlight(
+  (target: PrTarget) => outcome(target, prReviews.refresh(target)),
+  (target) => prReviews.id(target),
+);
+
+/**
+ * Fetch a PR's review again. A reload already under way is shared; with
+ * `force` (the PR is known to have moved since that one began) a fresh fetch
+ * supersedes it, and the callers waiting on the older one get the fresh answer.
+ */
+export function reloadPrReview(target: PrTarget, opts: { force?: boolean } = {}) {
+  return opts.force ? outcome(target, prReviews.refresh(target)) : reloads.run(target);
+}
+
+/** A PR's review, fetched only if Dash has none yet (or the last fetch failed). */
+export const ensurePrReview = (target: PrTarget): Promise<PrLoadResult> =>
+  outcome(target, prReviews.ensure(target));
+
+/** Change a loaded review in place (a write shown before the PR confirms it). Nothing loaded: nothing happens. */
+export function editPrReview(target: PrTarget, edit: (review: PrReview) => PrReview): void {
+  const review = prReviews.get(target).data;
+  if (review) prReviews.set(target, edit(review));
+}

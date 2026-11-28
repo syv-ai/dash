@@ -431,4 +431,28 @@ describe('createResource', () => {
     await settled();
     expect(resource.get('watched').data).toBe('c');
   });
+
+  it('watch hears every key change with the state before it, and holds no key', async () => {
+    const { resource, calls } = held();
+    const heard: Array<[string, unknown, unknown]> = [];
+    const stop = resource.watch((key, state, before) => heard.push([key, state.data, before.data]));
+    // Watching fetches nothing.
+    expect(calls).toHaveLength(0);
+    resource.set('a', '1');
+    void resource.refresh('b');
+    calls[0]!.resolve('2');
+    await settled();
+    resource.set('a', '3');
+    // A refetch that finds the same says nothing.
+    resource.set('a', '3');
+    expect(heard).toEqual([
+      ['a', '1', undefined],
+      ['b', undefined, undefined],
+      ['b', '2', undefined],
+      ['a', '3', '1'],
+    ]);
+    stop();
+    resource.set('a', '4');
+    expect(heard).toHaveLength(4);
+  });
 });

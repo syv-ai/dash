@@ -57,7 +57,8 @@ describe('projectPrsStore.loadDetails', () => {
     const old = load('p1', 4, 'T1');
     await load('p1', 4, 'T2');
     answerOld({ success: true, data: details('old') });
-    expect(await old).toEqual({ ok: true, details: details('old') });
+    // The older ask is superseded (9.2): it answers with the newer details too.
+    expect(await old).toEqual({ ok: true, details: details('new') });
     expect(prDetailsOf('p1', 4)(useProjectPrs.getState())?.title).toBe('new');
   });
 

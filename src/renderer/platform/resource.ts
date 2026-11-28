@@ -72,6 +72,13 @@ export interface Resource<K, T extends Loaded> {
   id(key: K): string;
   /** Forget the data (and supersede any fetch); keys that have subscribers load again from nothing. */
   clear(match?: Match<K>): void;
+  /**
+   * Hear every key's state change, with the state before it. Unlike
+   * `subscribe` it holds no key: it fetches nothing and keeps nothing from
+   * eviction. For a store's own rules across keys (a poll, a notice), not
+   * for components. A `clear` is silent; the reload after it is heard.
+   */
+  watch(listener: (key: K, state: ResourceState<T>, before: ResourceState<T>) => void): Unsubscribe;
 }
 
 export interface ResourceOptions<K, T extends Loaded> {
@@ -133,6 +140,7 @@ export function createResource<K, T extends Loaded>(
   const { name, staleMs = Infinity, keep = 32 } = options;
   /** In use order: the least recently used first. */
   const entries = new Map<string, Entry<K, T>>();
+  const watchers = new Set<(key: K, state: ResourceState<T>, before: ResourceState<T>) => void>();
 
   function entryOf(key: K): Entry<K, T> {
     const id = options.key(key);
@@ -180,8 +188,10 @@ export function createResource<K, T extends Loaded>(
     const state = { ...entry.state, ...next };
     const keys = Object.keys(state) as Array<keyof ResourceState<T>>;
     if (keys.every((k) => Object.is(state[k], entry.state[k]))) return;
+    const before = entry.state;
     entry.state = state;
     for (const listener of [...entry.listeners]) listener();
+    for (const watcher of [...watchers]) watcher(entry.key, state, before);
   }
 
   function land(entry: Entry<K, T>, incoming: T): T {
@@ -279,6 +289,13 @@ export function createResource<K, T extends Loaded>(
     // drop cached rows before they could subscribe.
     subscriberFor: (key) => entryOf(key).subscribe,
     id: options.key,
+
+    watch(listener) {
+      // Each call is its own subscription, even with a listener seen before.
+      const mine: typeof listener = (...args) => listener(...args);
+      watchers.add(mine);
+      return () => void watchers.delete(mine);
+    },
 
     clear(match) {
       for (const entry of matching(match)) {

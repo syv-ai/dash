@@ -81,7 +81,7 @@ describe('prReviewStore.load', () => {
     expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
   });
 
-  it('a forced fetch follows one under way instead of sharing its stale answer', async () => {
+  it('a forced fetch supersedes one under way instead of sharing its stale answer', async () => {
     let answerOld!: () => void;
     const pushed = { ...review(4), head: 'h2' };
     api.prReviewLoad = vi
@@ -97,9 +97,11 @@ describe('prReviewStore.load', () => {
     const older = usePrReviews.getState().load('p1', '/wt/t1', 4);
     const forced = usePrReviews.getState().load('p1', '/wt/t1', 4, { force: true });
     const shared = usePrReviews.getState().load('p1', '/wt/t1', 4);
-    expect(api.prReviewLoad).toHaveBeenCalledTimes(1);
+    // The forced fetch supersedes the one under way at once (9.2: latest-wins
+    // in the PR cache), and whoever waited on the older one gets its answer.
+    expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
     answerOld();
-    expect(await older).toEqual({ ok: true, review: review(4) });
+    expect(await older).toEqual({ ok: true, review: pushed });
     expect(await forced).toEqual({ ok: true, review: pushed });
     expect(await shared).toEqual({ ok: true, review: pushed });
     expect(api.prReviewLoad).toHaveBeenCalledTimes(2);
