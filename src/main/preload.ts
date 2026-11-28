@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { RendererErrorReport } from '../types/electron-api/telemetry';
-import type { HeldTaskNotice } from '../shared/types';
+import type { HeldTaskNotice, RendererErrorReport } from '../shared/types';
 
 /**
  * A main→renderer event subscription: `listen<T>(channel)(callback)` calls

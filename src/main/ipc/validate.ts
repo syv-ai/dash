@@ -7,7 +7,7 @@ export { IpcError, errorResponse, ipcError } from '@main/utils/errors';
 /**
  * Runtime validation for IPC handler arguments.
  *
- * The renderer/main IPC boundary is typed (electron-api.d.ts) but the types are
+ * The renderer/main IPC boundary is typed (`@shared/ipc`) but the types are
  * erased at runtime — a malformed or unexpected payload would otherwise flow
  * straight into services. These helpers validate the raw arguments against a
  * zod schema at the boundary so handlers operate on known-good, typed values.

@@ -11323,21 +11323,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/preload.ts",
-    "to": "src/types/electron-api/telemetry.ts",
-    "unresolvedTo": "../types/electron-api/telemetry",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:preload"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/rightInspector/agentTab.ts",
     "to": "src/renderer/components/fileTree/treeOrder.ts",
     "unresolvedTo": "../fileTree/treeOrder",

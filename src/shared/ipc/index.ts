@@ -3,3 +3,4 @@ export type { CommitStreamEvent, EventArgs, MainEvent, MainEvents, Unsubscribe }
 export type { Direct, InvokeEntry } from './contract';
 export type { InvokeChannel, InvokeMap, PassThrough } from './invoke';
 export type { SendChannel, SendMap } from './send';
+export type { InvokeBridge, IpcBridge, ListenerBridge, SendBridge } from './bridge';
