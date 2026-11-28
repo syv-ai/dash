@@ -387,6 +387,24 @@ const LAYERS = [
     ],
     hint: 'IPC handlers parse, call a service index and respond; data goes through services, not db or control.',
   },
+  // The channel-set test loads the preload and registers every handler, so it
+  // composes both ends of IPC like main.ts does. Nothing else belongs here.
+  {
+    name: 'main-ipc-contract',
+    path: ['src/main/ipc/__tests__/channels.contract'],
+    was: [],
+    mayImport: [
+      'main-ipc',
+      'main-db',
+      'preload',
+      ...serviceLayers,
+      'main-wizard',
+      'main-utils',
+      'shared',
+      'shared-ipc',
+    ],
+    hint: 'Only the IPC channel-set test composes the preload and main; a handler test mocks its services with vi.mock.',
+  },
   {
     name: 'main-root',
     path: ['src/main/*'],
