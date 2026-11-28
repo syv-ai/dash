@@ -1,13 +1,13 @@
 import * as fs from 'fs';
-import { sessionTranscriptPath } from './claudeSessionRegistry';
+import { sessionTranscriptPath } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { TelemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
-import { hookServer } from './HookServer';
-import { contextUsageService } from './ContextUsageService';
+import { hookServer } from '@main/services/claude';
+import { contextUsageService } from '@main/services/claude';
 import { stripHostTerminalEnv } from './hostTerminalEnv';
-import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
+import { WorkspacePortsRuntime } from '@main/services/ports';
 import { TerminalMirror } from './TerminalMirror';
 import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';
 import { terminalSnapshotService } from './TerminalSnapshotService';
@@ -17,25 +17,29 @@ import {
   findLatestSessionId,
   isClaudeVersionAtLeast,
   requireSupportedClaude,
-} from './claudeCli';
-import { buildClaudeEnv, buildSessionEnv, getDefaultEffort } from './claudeEnv';
+} from '@main/services/claude';
+import { buildClaudeEnv, buildSessionEnv, getDefaultEffort } from '@main/services/claude';
 import { supervisorService, DispatchError } from './SupervisorService';
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '../claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
 import type { TaskEffort } from '@shared/effort';
-import { isWorkspaceTrusted } from '../utils/claudePaths';
+import { isWorkspaceTrusted } from '@main/services/claude';
 import { DatabaseService } from './DatabaseService';
 import { writeTaskSettings } from './taskSettings';
 import { syncTaskSkills } from './taskSkills';
-import { writeHookSettings, setCommitAttributionValue, taskContextHook } from './ptyHookSettings';
-import { TASK_ID_ENV } from './hookSessionGuard';
+import {
+  writeHookSettings,
+  setCommitAttributionValue,
+  taskContextHook,
+} from '@main/services/claude';
+import { TASK_ID_ENV } from '@main/services/claude';
 import { dropTaskInbox } from './taskInbox';
 import type { PermissionMode, RendererSleepReason, TaskModel } from '@shared/types';
 
 // Launch configuration setters live in claudeEnv (shared with the supervisor
 // dispatch); re-exported so the IPC layer keeps one import site.
-export { setClaudeEnvVars, setSyncShellEnv, setDefaultEffort } from './claudeEnv';
+export { setClaudeEnvVars, setSyncShellEnv, setDefaultEffort } from '@main/services/claude';
 
 export type PtyKind = 'agent' | 'shell' | 'tui' | 'service';
 

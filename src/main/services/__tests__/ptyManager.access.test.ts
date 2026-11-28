@@ -26,18 +26,18 @@ vi.mock('../DatabaseService', () => ({
     getTasksWithSessions: () => [],
   },
 }));
-vi.mock('../ptyHookSettings', () => ({
+vi.mock('@main/services/claude/hookSettings', () => ({
   taskContextHook: () => ({ type: 'command', command: 'true' }),
   writeHookSettings: () => ({ ok: true }),
   setCommitAttributionValue: () => {},
 }));
-vi.mock('../claudeCli', () => ({
+vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
   findLatestSessionId: () => null,
   isClaudeVersionAtLeast: () => true,
   requireSupportedClaude: async () => {},
 }));
-vi.mock('../claudeEnv', () => ({
+vi.mock('@main/services/claude/claudeEnv', () => ({
   buildClaudeEnv: () => ({}),
   buildSessionEnv: () => ({}),
   getDefaultEffort: () => null,
@@ -52,7 +52,7 @@ vi.mock('../taskSettings', () => ({
     return '/u/task-settings/t1.json';
   },
 }));
-vi.mock('../../utils/claudePaths', async (importOriginal) => ({
+vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isWorkspaceTrusted: async () => true,
 }));

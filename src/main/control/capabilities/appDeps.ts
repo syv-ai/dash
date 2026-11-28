@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import { DatabaseService } from '../../services/DatabaseService';
 import { TaskService } from '../../services/TaskService';
 import { activityMonitor, activityEvents } from '../../services/ActivityMonitor';
-import { contextUsageService } from '../../services/ContextUsageService';
+import { contextUsageService } from '@main/services/claude';
 import { supervisorService } from '../../services/SupervisorService';
 import { worktreeService } from '@main/services/worktree';
 import {
@@ -26,13 +26,13 @@ import {
 } from '../../services/ptyManager';
 // The session access port's types: control/taskAccess and control/index.ts implement it.
 export type { SessionAccess, SessionAccessPort } from '../../services/ptyManager';
-import { readLiveSessions, sessionTranscriptPath } from '../../services/claudeSessionRegistry';
-import { listAgents } from '../../services/SlashCommandService';
-import { writeHookSettings } from '../../services/ptyHookSettings';
+import { readLiveSessions, sessionTranscriptPath } from '@main/services/claude';
+import { listAgents } from '@main/services/claude';
+import { writeHookSettings } from '@main/services/claude';
 import { dropTaskInbox, getTaskInbox, postToInbox } from '../../services/taskInbox';
 import { GitService } from '@main/services/git';
-import { WorkspacePortsRuntime } from '../../services/WorkspacePortsRuntime';
-import { portLivenessService } from '../../services/PortLivenessService';
+import { WorkspacePortsRuntime } from '@main/services/ports';
+import { portLivenessService } from '@main/services/ports';
 import { getServiceRunner } from '../../ipc/servicesIpc';
 import { ControlError } from '../registry';
 import { mainCheckout } from '@main/services/git';

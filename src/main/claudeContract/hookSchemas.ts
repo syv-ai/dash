@@ -118,7 +118,7 @@ const toolFields = {
 
 const compactTrigger = z.enum(['manual', 'auto']);
 
-/** One schema per event Dash registers (ptyHookSettings). */
+/** One schema per event Dash registers (hookSettings). */
 export const HOOK_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   SessionStart: event({
     source: z.enum(['startup', 'resume', 'clear', 'compact', 'fork']),
@@ -178,7 +178,7 @@ export const HOOK_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   }),
 };
 
-/** The event each HookServer endpoint is registered for (ptyHookSettings). */
+/** The event each HookServer endpoint is registered for (hookSettings). */
 export const ENDPOINT_EVENTS: Readonly<Record<string, string>> = {
   '/hook/stop': 'Stop',
   '/hook/busy': 'UserPromptSubmit',

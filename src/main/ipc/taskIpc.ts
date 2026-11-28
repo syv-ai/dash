@@ -5,8 +5,8 @@ import { createTaskInputSchema, deleteTaskOptionsSchema, taskEffortSchema } from
 import { TaskService } from '../services/TaskService';
 import { DatabaseService } from '../services/DatabaseService';
 import { taskEvents } from '../services/taskEvents';
-import { messageAddresses, sessionLastActiveMs } from '../services/claudeSessionRegistry';
-import { readBypassAvailability } from '../services/claudeBypassPolicy';
+import { messageAddresses, sessionLastActiveMs } from '@main/services/claude';
+import { readBypassAvailability } from '@main/services/claude';
 import type {
   CreateTaskInput,
   DeleteTaskOptions,

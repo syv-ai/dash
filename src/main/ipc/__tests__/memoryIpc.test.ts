@@ -16,7 +16,7 @@ vi.mock('../../services/DatabaseService', () => ({
 
 import { ipcMain, shell } from 'electron';
 import { memoryProjectArgsSchema, registerMemoryIpc } from '../memoryIpc';
-import { resolveMemoryDir } from '../../services/MemoryService';
+import { resolveMemoryDir } from '@main/services/memory';
 
 describe('memoryProjectArgsSchema', () => {
   it('accepts an absolute project path', () => {

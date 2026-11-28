@@ -12,9 +12,9 @@ import { z } from 'zod';
 import { parseArgs, parseArgsSafe, errorResponse, ipcError } from './validate';
 import { taskEffortSchema } from './schemas';
 import type { TaskEffort } from '@shared/effort';
-import { claudeUserSettingsFile } from '../utils/claudePaths';
+import { claudeUserSettingsFile } from '@main/services/claude';
 import { GitService } from '@main/services/git';
-import { detectClaudeCli, redetectClaudeCli } from '../services/cliDetection';
+import { detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { existsSync, readFileSync } from 'fs';
@@ -479,7 +479,7 @@ export function registerAppIpc(): void {
       // "not installed" placeholder; `refresh` re-runs it after an install/update.
       const cache = await (args?.refresh ? redetectClaudeCli() : detectClaudeCli());
       const { describeUnsupportedClaude, MIN_CLAUDE_VERSION } =
-        await import('../services/claudeCli');
+        await import('@main/services/claude/claudeCli');
       const unsupportedReason = describeUnsupportedClaude(cache);
       const data: ClaudeCliInfo = {
         ...cache,

@@ -48,7 +48,7 @@ vi.mock('../DatabaseService', () => ({
 }));
 /** Whether another task works in t1's folder. */
 const folder = vi.hoisted(() => ({ shared: false }));
-vi.mock('../ptyHookSettings', () => ({
+vi.mock('@main/services/claude/hookSettings', () => ({
   writeHookSettings: () => ({ ok: true }),
   setCommitAttributionValue: () => {},
 }));
@@ -57,18 +57,18 @@ vi.mock('../taskSettings', () => ({
 }));
 /** Where the mocked registry says a session's transcript is; a missing file by default. */
 const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }));
-vi.mock('../claudeSessionRegistry', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../claudeSessionRegistry')>()),
+vi.mock('@main/services/claude/claudeSessionRegistry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/services/claude/claudeSessionRegistry')>()),
   sessionTranscriptPath: () => transcript.path,
 }));
 const latestSession = vi.hoisted(() => ({ value: null as string | null }));
-vi.mock('../claudeCli', () => ({
+vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
   findLatestSessionId: () => latestSession.value,
   requireSupportedClaude: async () => {},
 }));
 const defaultEffort = vi.hoisted(() => ({ value: null as string | null }));
-vi.mock('../claudeEnv', () => ({
+vi.mock('@main/services/claude/claudeEnv', () => ({
   buildClaudeEnv: () => ({ DASH_TEST: '1' }),
   buildSessionEnv: () => ({}),
   getDefaultEffort: () => defaultEffort.value,

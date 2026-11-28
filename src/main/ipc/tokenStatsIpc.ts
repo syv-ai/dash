@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { tokenStatsService } from '../services/TokenStatsService';
+import { tokenStatsService } from '@main/services/claude';
 
 export function registerTokenStatsIpc(): void {
   ipcMain.handle('tokenStats:getProject', (_event, projectId: string) => {

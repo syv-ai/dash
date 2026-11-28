@@ -70,7 +70,9 @@ vi.mock('fs', async (importOriginal) => ({
   existsSync: m.existsSync,
   readFileSync: m.readFileSync,
 }));
-vi.mock('../../utils/claudePaths', () => ({ claudeUserSettingsFile: m.claudeUserSettingsFile }));
+vi.mock('@main/services/claude/claudePaths', () => ({
+  claudeUserSettingsFile: m.claudeUserSettingsFile,
+}));
 vi.mock('@main/services/git/GitService', () => ({ GitService: { detectRepo: m.detectRepo } }));
 vi.mock('../../services/ptyManager', () => ({
   setDesktopNotification: m.setDesktopNotification,
@@ -85,8 +87,8 @@ vi.mock('../../control', () => ({
   setOrchestratorAccess: m.setOrchestratorAccess,
   controlInfo: m.controlInfo,
 }));
-vi.mock('../../services/cliDetection', () => m.cli);
-vi.mock('../../services/claudeCli', () => ({
+vi.mock('@main/services/claude/cliDetection', () => m.cli);
+vi.mock('@main/services/claude/claudeCli', () => ({
   describeUnsupportedClaude: m.describeUnsupportedClaude,
   MIN_CLAUDE_VERSION: '2.1.0',
 }));

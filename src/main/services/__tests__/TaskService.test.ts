@@ -99,8 +99,13 @@ vi.mock('@main/services/projects/WorkspaceConfigService', () => ({
   loadWorkspaceConfig: () => workspaceConfig,
 }));
 
-vi.mock('../WorkspacePortsRuntime', () => ({ WorkspacePortsRuntime: { setupTask: vi.fn() } }));
-vi.mock('../PortsConfigWatcher', () => ({ ensureWatching: vi.fn(), stop: vi.fn() }));
+vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
+  WorkspacePortsRuntime: { setupTask: vi.fn() },
+}));
+vi.mock('@main/services/ports/PortsConfigWatcher', () => ({
+  ensureWatching: vi.fn(),
+  stop: vi.fn(),
+}));
 const captured: Array<[string, unknown]> = [];
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
   TelemetryService: {
@@ -113,7 +118,7 @@ const git = vi.hoisted(() => ({
 }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: git }));
 const liveness = vi.hoisted(() => ({ forgetTask: vi.fn() }));
-vi.mock('../PortLivenessService', () => ({ portLivenessService: liveness }));
+vi.mock('@main/services/ports/PortLivenessService', () => ({ portLivenessService: liveness }));
 const githubComments: Array<[number, string, boolean]> = [];
 vi.mock('@main/services/forge/GithubService', () => ({
   GithubService: {

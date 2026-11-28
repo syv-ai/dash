@@ -3,12 +3,12 @@ import * as path from 'path';
 import { ipcMain, shell } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse, ipcError } from './validate';
-import { WorkspacePortsRuntime } from '../services/WorkspacePortsRuntime';
-import { portLivenessService } from '../services/PortLivenessService';
+import { WorkspacePortsRuntime } from '@main/services/ports';
+import { portLivenessService } from '@main/services/ports';
 import { DatabaseService } from '../services/DatabaseService';
-import { detectPortsNeed } from '../services/PortsHeuristic';
-import { loadWorkspacePorts } from '../services/WorkspacePortsService';
-import { ensureWatching as ensurePortsConfigWatch } from '../services/PortsConfigWatcher';
+import { detectPortsNeed } from '@main/services/ports';
+import { loadWorkspacePorts } from '@main/services/ports';
+import { ensureWatching as ensurePortsConfigWatch } from '@main/services/ports';
 
 export function registerPortsIpc(): void {
   ipcMain.handle('ports:list', (_event, taskId: string) => {

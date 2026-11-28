@@ -14,14 +14,14 @@ vi.mock('../../services/DatabaseService', () => ({
       p === world.worktree ? [{ id: 't1', projectId: 'p1', path: world.worktree }] : [],
   },
 }));
-vi.mock('../../services/ScratchpadService', () => ({
+vi.mock('@main/services/claude/ScratchpadService', () => ({
   taskScratchpadDir: (id: string) => (id === 't1' ? world.scratch : null),
 }));
 
 import { ipcMain } from 'electron';
 import { registerEditorIpc } from '../editorIpc';
 import { resolveEditorPath } from '@main/services/editor';
-import { resolveMemoryDir } from '../../services/MemoryService';
+import { resolveMemoryDir } from '@main/services/memory';
 
 // The editor's outside folders (A10) are a write boundary: the renderer names
 // an absolute path, and only the task's scratchpad and its project's memory

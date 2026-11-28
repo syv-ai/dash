@@ -16,7 +16,7 @@ import { GithubService } from '@main/services/forge';
 import { AzureDevOpsService } from '@main/services/forge';
 import { ConnectionConfigService } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
-import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
+import { WorkspacePortsRuntime } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
@@ -24,7 +24,7 @@ import { launchOptionsProblem } from '@shared/launchOptions';
 import {
   ensureWatching as ensurePortsConfigWatch,
   stop as stopPortsConfigWatch,
-} from './PortsConfigWatcher';
+} from '@main/services/ports';
 import {
   setInitialPrompt,
   discardInitialPrompt,
@@ -34,7 +34,7 @@ import {
   listForTask,
   killPtyAwait,
 } from './ptyManager';
-import { portLivenessService } from './PortLivenessService';
+import { portLivenessService } from '@main/services/ports';
 import { removeShellHistory } from './ptyShellConfig';
 import { getTuiHost } from '@main/wizard/hostInstance';
 import { taskEvents } from './taskEvents';

@@ -46,8 +46,9 @@ vi.mock('../DatabaseService', () => ({
 }));
 
 const hookWrites: Array<[string, string]> = [];
-vi.mock('../ptyHookSettings', async (importOriginal) => ({
-  taskContextHook: (await importOriginal<typeof import('../ptyHookSettings')>()).taskContextHook,
+vi.mock('@main/services/claude/hookSettings', async (importOriginal) => ({
+  taskContextHook: (await importOriginal<typeof import('@main/services/claude/hookSettings')>())
+    .taskContextHook,
   writeHookSettings: (cwd: string, id: string) => {
     hookWrites.push([cwd, id]);
     return { ok: true };
@@ -56,7 +57,7 @@ vi.mock('../ptyHookSettings', async (importOriginal) => ({
 }));
 
 const supported = vi.hoisted(() => ({ reject: null as Error | null, denyVersion: true }));
-vi.mock('../claudeCli', () => ({
+vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
   findLatestSessionId: () => null,
   isClaudeVersionAtLeast: () => supported.denyVersion,
@@ -67,7 +68,7 @@ vi.mock('../claudeCli', () => ({
 
 const envCalls: Array<[boolean, string | undefined]> = [];
 const defaultEffort = vi.hoisted(() => ({ value: null as string | null }));
-vi.mock('../claudeEnv', () => ({
+vi.mock('@main/services/claude/claudeEnv', () => ({
   buildClaudeEnv: (isDark: boolean, cwd?: string) => {
     envCalls.push([isDark, cwd]);
     return { DASH_TEST: '1' };
@@ -94,8 +95,8 @@ vi.mock('../taskSettings', () => ({
 const hook = { type: 'command' as const, command: 'export PATH' };
 
 const trust = vi.hoisted(() => ({ trusted: false }));
-vi.mock('../../utils/claudePaths', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../utils/claudePaths')>()),
+vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/services/claude/claudePaths')>()),
   isWorkspaceTrusted: async () => trust.trusted,
 }));
 

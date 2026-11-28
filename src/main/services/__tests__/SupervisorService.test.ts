@@ -26,7 +26,9 @@ vi.mock('child_process', async () => {
   return { execFile };
 });
 vi.mock('electron', () => ({ app: { on: vi.fn(), removeListener: vi.fn() }, powerMonitor: {} }));
-vi.mock('../claudeCli', () => ({ findClaudePath: async () => '/usr/local/bin/claude' }));
+vi.mock('@main/services/claude/claudeCli', () => ({
+  findClaudePath: async () => '/usr/local/bin/claude',
+}));
 vi.mock('../DatabaseService', () => ({
   DatabaseService: { getTasksWithSessions: () => [], setTaskSession: vi.fn() },
 }));

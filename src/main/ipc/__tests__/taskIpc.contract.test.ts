@@ -40,11 +40,11 @@ vi.mock('../../services/DatabaseService', () => ({
 vi.mock('../../services/taskEvents', () => ({
   taskEvents: { emitChanged: mocks.emitChanged },
 }));
-vi.mock('../../services/claudeSessionRegistry', () => ({
+vi.mock('@main/services/claude/claudeSessionRegistry', () => ({
   messageAddresses: mocks.messageAddresses,
   sessionLastActiveMs: mocks.sessionLastActiveMs,
 }));
-vi.mock('../../services/claudeBypassPolicy', () => ({
+vi.mock('@main/services/claude/claudeBypassPolicy', () => ({
   readBypassAvailability: mocks.readBypassAvailability,
 }));
 

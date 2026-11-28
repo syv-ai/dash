@@ -66,7 +66,7 @@ function parseAddDirs(value: string | null): string[] {
     return [];
   }
 }
-import { syncMemoryWatches } from './MemoryWatcher';
+import { syncMemoryWatches } from '@main/services/memory/MemoryWatcher';
 import { syncGitPresenceWatches } from '@main/services/git/gitPresenceWatch';
 
 function normalizePermissionMode(value: string | null | undefined): PermissionMode {

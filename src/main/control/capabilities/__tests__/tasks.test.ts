@@ -3,7 +3,7 @@ import type { ActivityInfo, CreateTaskInput, Task } from '../../../../shared/typ
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
 import { registerProjectCapabilities } from '../projects';
-import type { LiveSession } from '../../../services/claudeSessionRegistry';
+import type { LiveSession } from '@main/services/claude/claudeSessionRegistry';
 import {
   registerTaskCapabilities,
   toTaskView,

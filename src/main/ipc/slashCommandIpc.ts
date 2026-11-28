@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { IpcError, errorResponse, parseArgs } from './validate';
 import { DatabaseService } from '../services/DatabaseService';
-import { listAgents, listSlashCommands } from '../services/SlashCommandService';
+import { listAgents, listSlashCommands } from '@main/services/claude';
 import { pluginDirsOf } from '@shared/pluginDirs';
 
 const argsSchema = z.object({ projectPath: z.string().min(1) });

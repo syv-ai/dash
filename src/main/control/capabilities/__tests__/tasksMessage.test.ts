@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import type { ActivityInfo, Task } from '../../../../shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
-import type { LiveSession } from '../../../services/claudeSessionRegistry';
+import type { LiveSession } from '@main/services/claude/claudeSessionRegistry';
 import {
   InboxWriteError,
   dropTaskInbox,

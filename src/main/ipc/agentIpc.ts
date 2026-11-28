@@ -6,7 +6,7 @@ import {
   readTaskScratchpad,
   unwatchTaskScratchpad,
   watchTaskScratchpad,
-} from '../services/ScratchpadService';
+} from '@main/services/claude';
 
 const taskArgsSchema = z.object({ taskId: z.string().min(1) });
 

@@ -62,7 +62,7 @@ vi.mock('../../services/ActivityMonitor', () => ({
 vi.mock('@main/services/usage/UsageLimitService', () => ({
   usageLimitService: { get: svc.usageLimitGet },
 }));
-vi.mock('../../services/ContextUsageService', () => ({
+vi.mock('@main/services/claude/ContextUsageService', () => ({
   contextUsageService: { getAllStatusLine: svc.getAllStatusLine },
 }));
 vi.mock('../../services/remoteControlService', () => ({

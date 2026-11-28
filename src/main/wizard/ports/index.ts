@@ -7,13 +7,13 @@ import { getTuiHost } from '../hostInstance';
 import { PortsOnboardingWizard } from './PortsOnboardingWizard';
 import { PortsSetupWizard } from './PortsSetupWizard';
 import { portsOnboardingRelevant } from './relevance';
-import { detectPortsNeed } from '../../services/PortsHeuristic';
-import { buildPortsSetupPrompt } from '../../services/PortsSetupPrompt';
-import { WorkspacePortsRuntime } from '../../services/WorkspacePortsRuntime';
+import { detectPortsNeed } from '@main/services/ports';
+import { buildPortsSetupPrompt } from '@main/services/ports';
+import { WorkspacePortsRuntime } from '@main/services/ports';
 import {
   events as portsConfigEvents,
   ensureWatching as ensurePortsConfigWatch,
-} from '../../services/PortsConfigWatcher';
+} from '@main/services/ports';
 import { DatabaseService } from '../../services/DatabaseService';
 import { worktreeService } from '@main/services/worktree';
 import { setInitialPrompt } from '../../services/ptyManager';

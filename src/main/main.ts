@@ -2,7 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
 import { installGlobalErrorHandlers } from '@main/services/telemetry';
-import { detectClaudeCli } from './services/cliDetection';
+import { detectClaudeCli } from '@main/services/claude';
 
 // ── Stderr EPIPE Guard ───────────────────────────────────────
 process.stderr.on('error', (err) => {
@@ -111,7 +111,7 @@ void app.whenReady().then(async () => {
   // Start hook server (must be ready before any PTY spawns). Hooks are keyed
   // by task id and fire for a task's session whether or not an attach client
   // is open, so a task with a recorded supervisor job is always accepted.
-  const { hookServer } = await import('./services/HookServer');
+  const { hookServer } = await import('@main/services/claude/HookServer');
   const { hasPty, setSessionAccess } = await import('./services/ptyManager');
   const { activityMonitor: activity } = await import('./services/ActivityMonitor');
   hookServer.setPtyValidator((id) => {
@@ -139,7 +139,7 @@ void app.whenReady().then(async () => {
   registerAllIpc();
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.
-  const { startMemoryBadges } = await import('./services/memoryBadge');
+  const { startMemoryBadges } = await import('@main/services/memory/memoryBadge');
   void startMemoryBadges();
   // Follow each project's folder gaining or losing git while Dash runs.
   const { startProjectGitWatches } = await import('@main/services/git/projectGit');
@@ -154,7 +154,7 @@ void app.whenReady().then(async () => {
   mainWindow = createWindow();
 
   // Token stats: bind sender and kick off backfill asynchronously.
-  const { tokenStatsService } = await import('./services/TokenStatsService');
+  const { tokenStatsService } = await import('@main/services/claude/TokenStatsService');
   tokenStatsService.setSender(mainWindow.webContents);
   void tokenStatsService.backfillPending();
 
@@ -180,7 +180,7 @@ void app.whenReady().then(async () => {
   // Turns, waits and failed turns as analytics, and the sessions working at
   // once for the daily usage snapshot (docs/telemetry.md).
   const { trackActivity, sessionCounts } = await import('./services/activityTelemetry');
-  const { hookEvents } = await import('./services/HookServer');
+  const { hookEvents } = await import('@main/services/claude/HookServer');
   const { taskEvents } = await import('./services/taskEvents');
   trackActivity(
     { activity: activityEvents, hooks: hookEvents, tasks: taskEvents },
@@ -206,7 +206,7 @@ void app.whenReady().then(async () => {
   supervisorService.startPolling();
 
   // Live sessions on an older Claude Code than the installed one.
-  const { claudeUpdateService } = await import('./services/ClaudeUpdateService');
+  const { claudeUpdateService } = await import('@main/services/claude/update/ClaudeUpdateService');
   claudeUpdateService.start(mainWindow.webContents);
 
   // Remote control service needs a sender for state change events
@@ -214,7 +214,7 @@ void app.whenReady().then(async () => {
   remoteControlService.setSender(mainWindow.webContents);
 
   // Start context usage service — broadcasts status line data to renderer
-  const { contextUsageService } = await import('./services/ContextUsageService');
+  const { contextUsageService } = await import('@main/services/claude/ContextUsageService');
   contextUsageService.setSender(mainWindow.webContents);
 
   // Initialize auto-updater (production only, disabled on Windows custom builds)
@@ -295,9 +295,9 @@ app.on('activate', () => {
       supervisorService.setSender(mainWindow.webContents);
       const { remoteControlService } = await import('./services/remoteControlService');
       remoteControlService.setSender(mainWindow.webContents);
-      const { contextUsageService } = await import('./services/ContextUsageService');
+      const { contextUsageService } = await import('@main/services/claude/ContextUsageService');
       contextUsageService.setSender(mainWindow.webContents);
-      const { tokenStatsService } = await import('./services/TokenStatsService');
+      const { tokenStatsService } = await import('@main/services/claude/TokenStatsService');
       tokenStatsService.setSender(mainWindow.webContents);
 
       // Update auto-updater window reference
@@ -338,7 +338,7 @@ app.on('before-quit', (event) => {
 
     // Clean up hook settings from all settings.local.json files before stopping server
     try {
-      const { cleanupHookSettings } = await import('./services/ptyHookSettings');
+      const { cleanupHookSettings } = await import('@main/services/claude/hookSettings');
       cleanupHookSettings();
     } catch {
       // Best effort
@@ -346,7 +346,7 @@ app.on('before-quit', (event) => {
 
     // Stop hook server
     try {
-      const { hookServer } = await import('./services/HookServer');
+      const { hookServer } = await import('@main/services/claude/HookServer');
       hookServer.stop();
     } catch {
       // Best effort
@@ -389,7 +389,7 @@ app.on('before-quit', (event) => {
 
     // Stop context usage service (clears debounce timer)
     try {
-      const { contextUsageService } = await import('./services/ContextUsageService');
+      const { contextUsageService } = await import('@main/services/claude/ContextUsageService');
       contextUsageService.stop();
     } catch {
       // Best effort
@@ -405,7 +405,8 @@ app.on('before-quit', (event) => {
 
     // Stop all ports.json watchers
     try {
-      const { stopAll: stopPortsConfigWatchers } = await import('./services/PortsConfigWatcher');
+      const { stopAll: stopPortsConfigWatchers } =
+        await import('@main/services/ports/PortsConfigWatcher');
       stopPortsConfigWatchers();
     } catch {
       // Best effort
@@ -421,7 +422,7 @@ app.on('before-quit', (event) => {
 
     // Stop the memory-badge watchers
     try {
-      const { stopAllMemoryWatches } = await import('./services/MemoryWatcher');
+      const { stopAllMemoryWatches } = await import('@main/services/memory/MemoryWatcher');
       stopAllMemoryWatches();
     } catch {
       // Best effort
@@ -429,7 +430,7 @@ app.on('before-quit', (event) => {
 
     // Stop the Agent tab's scratchpad watchers
     try {
-      const { stopScratchpadWatches } = await import('./services/ScratchpadService');
+      const { stopScratchpadWatches } = await import('@main/services/claude/ScratchpadService');
       stopScratchpadWatches();
     } catch {
       // Best effort

@@ -25,7 +25,7 @@ import { envProblems, parseEnvAssignments } from '../../../shared/taskEnv';
 import type { AgentDefinition } from '../../../shared/slashCommands';
 import { githubSlug } from '../../../shared/urls';
 import type { WorkspaceTaskDefaults } from '../../../shared/workspaceConfig';
-import { messageAddress, type LiveSession } from '../../services/claudeSessionRegistry';
+import { messageAddress, type LiveSession } from '@main/services/claude/claudeSessionRegistry';
 import { TerminalMirror } from '../../services/TerminalMirror';
 import {
   agentNameSchema,

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { claudeUpdateService } from '../services/ClaudeUpdateService';
+import { claudeUpdateService } from '@main/services/claude/update';
 
 /** A newer Claude Code than live task sessions run: read it, restart onto it. */
 export function registerClaudeUpdateIpc(): void {

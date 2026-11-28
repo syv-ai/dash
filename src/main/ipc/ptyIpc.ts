@@ -24,7 +24,7 @@ import { DatabaseService } from '../services/DatabaseService';
 import { terminalSnapshotService } from '../services/TerminalSnapshotService';
 import { activityMonitor } from '../services/ActivityMonitor';
 import { usageLimitService } from '@main/services/usage';
-import { contextUsageService } from '../services/ContextUsageService';
+import { contextUsageService } from '@main/services/claude';
 import { remoteControlService } from '../services/remoteControlService';
 import { TelemetryService } from '@main/services/telemetry';
 import { ipcError } from '@main/utils/errors';

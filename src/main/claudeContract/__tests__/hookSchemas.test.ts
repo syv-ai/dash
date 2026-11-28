@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkHookPayload, HOOK_SCHEMAS, NOTIFICATION_TYPES } from '../hookSchemas';
-import { WAIT_NOTIFICATIONS } from '../../services/hookPayload';
+import { WAIT_NOTIFICATIONS } from '@main/services/claude/hookPayload';
 import fixtures from './fixtures/hooks-2.1.332.json';
 
 /** `obj` without `key`. */

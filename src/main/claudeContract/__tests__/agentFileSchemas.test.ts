@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkMemoryFrontmatter, checkScratchpadDir } from '../agentFileSchemas';
-import { readFrontmatter } from '../../services/memoryFiles';
+import { readFrontmatter } from '@main/services/memory/memoryFiles';
 
 const fm = (lines: string[]) =>
   readFrontmatter(['---', ...lines, '---', 'body'].join('\n')).frontmatter;
