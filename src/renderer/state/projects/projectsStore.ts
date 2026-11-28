@@ -348,11 +348,12 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   // through main's `tasks:changed` push (App.tsx), not here.
   // A protected task is archived by a person only after a confirm that says so.
   archiveTask: async (id) => {
-    const task = selectTaskById(get(), id);
-    if (task?.protected && !(await confirm(protectedArchiveConfirm(task.name)))) return;
+    // In flight from the confirm on, so a second archive meanwhile asks nothing.
     if (get().archivingTaskIds[id]) return;
     set((s) => ({ archivingTaskIds: { ...s.archivingTaskIds, [id]: true } }));
     try {
+      const task = selectTaskById(get(), id);
+      if (task?.protected && !(await confirm(protectedArchiveConfirm(task.name)))) return;
       await window.electronAPI.archiveTask(id);
     } finally {
       set((s) => {

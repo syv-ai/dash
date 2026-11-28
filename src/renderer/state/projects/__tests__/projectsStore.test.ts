@@ -419,6 +419,22 @@ describe('projectsStore archive/restore/close/update', () => {
     expect(useProjects.getState().archivingTaskIds).toEqual({});
   });
 
+  it("a protected task's second archive while its confirm is open asks nothing more, and a declined one archives nothing", async () => {
+    const useProjects = await freshStore();
+    const { confirmQueue } = await import('@renderer/platform');
+    useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { protected: true })] } });
+    const first = useProjects.getState().archiveTask('t1');
+    await Promise.resolve();
+    const asked = confirmQueue.pending();
+    expect(asked).not.toBeNull();
+    await useProjects.getState().archiveTask('t1');
+    expect(confirmQueue.pending()).toBe(asked);
+    asked!.settle(false);
+    await first;
+    expect(api.archiveTask).not.toHaveBeenCalled();
+    expect(useProjects.getState().archivingTaskIds).toEqual({});
+  });
+
   it('restoreTask calls IPC and leaves the reload to the push', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { archivedAt: '5' })] } });
