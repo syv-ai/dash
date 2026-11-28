@@ -95,6 +95,29 @@ describe('move.mjs', () => {
     expect(existsSync(join(tree, 'src/renderer/lib/c.test.ts'))).toBe(false);
   });
 
+  it('refuses a file whose path a string names, and says why', () => {
+    put('src/main/window.ts', 'export const w = 1;\n');
+    git('add', '-A');
+    git('commit', '-qm', 'window');
+    expect(() => move({ moves: { 'src/main/window.ts': 'src/main/app/window.ts' } })).toThrow(
+      /src\/main\/window\.ts must not move: it loads preload\.js/,
+    );
+  });
+
+  it('refuses a file that reads its own location', () => {
+    put('src/main/paths.ts', "export const here = require('path').join(__dirname, 'x');\n");
+    put('package.json', JSON.stringify({ main: 'dist/main/main/start.js' }));
+    put('src/main/start.ts', 'export {};\n');
+    git('add', '-A');
+    git('commit', '-qm', 'paths');
+    expect(() => move({ moves: { 'src/main/paths.ts': 'src/main/utils/paths.ts' } })).toThrow(
+      /computes paths from its own location/,
+    );
+    expect(() => move({ moves: { 'src/main/start.ts': 'src/main/app/start.ts' } })).toThrow(
+      /package\.json "main" names dist\/main\/main\/start\.js/,
+    );
+  });
+
   it('changes nothing with --dry', () => {
     const out = move(
       { moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] },

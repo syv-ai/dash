@@ -39,6 +39,31 @@ const fail = (message) => {
 };
 
 /** The moves, plus each moved file's tests. */
+// Files whose path is named in a string that no import rewrite reaches (plan
+// review focus 5). Moving one breaks the app at run time, not at type-check.
+const PINNED = {
+  'src/main/entry.ts': 'package.json "main" names dist/main/main/entry.js',
+  'src/main/window.ts': 'it loads preload.js and ../../renderer/index.html from __dirname',
+  'src/main/preload.ts': 'window.ts loads it as path.join(__dirname, "preload.js")',
+  'src/main/lsp/serverRegistry.ts': 'it finds bundled language servers from __dirname',
+  'src/renderer/index.html': 'window.ts loads it by path, and Vite uses it as the entry',
+  'src/renderer/main.tsx': 'index.html loads it as <script src="./main.tsx">',
+};
+
+/** Why a file may not move, or null. Also catches a file the list misses that reads its own location. */
+function pinnedBecause(rel) {
+  if (PINNED[rel]) return PINNED[rel];
+  const pkgMain = existsSync('package.json')
+    ? (JSON.parse(readFileSync('package.json', 'utf8')).main ?? '')
+    : '';
+  const fromMain = pkgMain.replace(/^dist\/main\//, 'src/').replace(/\.js$/, '.ts');
+  if (pkgMain && rel === fromMain) return `package.json "main" names ${pkgMain}`;
+  if (CODE.test(rel) && /__dirname|import\.meta\.(url|dirname)/.test(readFileSync(rel, 'utf8'))) {
+    return 'it computes paths from its own location (__dirname or import.meta); add it to PINNED or move it by hand';
+  }
+  return null;
+}
+
 function planMoves(map) {
   const moves = new Map(
     Object.entries(map.moves ?? {}).map(([a, b]) => [posix.normalize(a), posix.normalize(b)]),
@@ -46,6 +71,8 @@ function planMoves(map) {
   for (const [from, to] of moves) {
     if (!isFile(from)) fail(`${from} does not exist`);
     if (existsSync(to)) fail(`${to} already exists`);
+    const why = pinnedBecause(from);
+    if (why) fail(`${from} must not move: ${why}`);
   }
   const tracked = git('ls-files').split('\n').filter(Boolean);
   for (const [from, to] of [...moves]) {
