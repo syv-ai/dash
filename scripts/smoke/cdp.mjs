@@ -76,8 +76,16 @@ const CHANNELS = {
   'wizard:dismiss': 1,
   'wizard:show': 1,
 };
-/** What a shown task's terminal drawer adds: its one tab feed (drawerTabsFeed), however often it was switched to. */
+/** What a shown task's terminal drawer adds on top: its one tab feed (drawerTabsFeed), however often it was switched to. */
 const DRAWER = { 'drawerTabs:changed': 1, 'ports:service:changed': 1, 'ports:service:focusTab': 1 };
+/** `expected` plus the drawer's handlers, channel by channel. */
+const withDrawer = (expected) =>
+  Object.fromEntries(
+    [...new Set([...Object.keys(expected), ...Object.keys(DRAWER)])].map((channel) => [
+      channel,
+      (expected[channel] ?? 0) + (DRAWER[channel] ?? 0),
+    ]),
+  );
 /** Per-id channel families, whose handlers come and go with what is open. */
 const PER_ID = [/^pty:(data|exit):/];
 
@@ -185,7 +193,7 @@ function channelProblems(counts, expected) {
 /** `expected`, plus the drawer's channels while a task's terminal drawer is mounted. */
 async function checkBus(when, expected = CHANNELS) {
   const drawer = expected === CHANNELS && (await inPage(() => !!document.querySelector('.terminal-drawer')));
-  const problems = channelProblems(await busCounts(), drawer ? { ...expected, ...DRAWER } : expected);
+  const problems = channelProblems(await busCounts(), drawer ? withDrawer(expected) : expected);
   check(problems.length === 0, `bus handlers ${when}${problems.length ? ` (${problems.join('; ')})` : ''}`);
 }
 
