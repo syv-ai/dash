@@ -23,23 +23,17 @@ const notOk = (r: ReturnType<typeof allowed>) => {
 };
 
 describe('classify', () => {
-  it('places a file by where it is today', () => {
-    expect(classify('src/renderer/components/ui/Button.tsx')).toBe('r-ui');
-    expect(classify('src/main/services/git/GitService.ts')).toBe('main-service:git');
-    expect(classify('src/renderer/stores/settingsStore.ts')).toBe('r-state:settings');
+  it('places a file by its folder', () => {
+    expect(classify('src/renderer/ui/Button.tsx')).toBe('r-ui');
+    expect(classify('src/main/services/git/index.ts')).toBe('main-service:git');
+    expect(classify('src/renderer/state/settings/settingsStore.ts')).toBe('r-state:settings');
+    expect(classify('src/renderer/features/editor/store.ts')).toBe('r-feature:editor');
+    expect(classify('src/shared/ipc/events.ts')).toBe('shared-ipc');
     expect(classify('src/main/main.ts')).toBe('main-root');
     expect(classify('src/main/preload.ts')).toBe('preload');
   });
 
-  it('places a file by where it ends up', () => {
-    expect(classify('src/main/services/git/index.ts')).toBe('main-service:git');
-    expect(classify('src/renderer/features/editor/store.ts')).toBe('r-feature:editor');
-    expect(classify('src/shared/ipc/events.ts')).toBe('shared-ipc');
-  });
-
   it('lets the more specific spec win', () => {
-    expect(classify('src/renderer/components/ui/PrBadge.tsx')).toBe('r-feature:review');
-    expect(classify('src/renderer/components/diffEditor/comments/x.ts')).toBe('r-feature:comments');
     expect(classify('src/main/control/capabilities/appDeps.ts')).toBe('main-control:appDeps');
     expect(classify('src/main/services/claude/update/ClaudeUpdateService.ts')).toBe(
       'main-service:claude/update',
@@ -65,7 +59,7 @@ describe('classify', () => {
 describe('allowed', () => {
   it('keeps ui off the stores, pointing at the injected notifier', () => {
     const r = notOk(
-      allowed('src/renderer/components/ui/toast.ts', 'src/renderer/stores/settingsStore.ts'),
+      allowed('src/renderer/ui/Toaster.tsx', 'src/renderer/state/settings/settingsStore.ts'),
     );
     expect(r.rule).toBe('layer:r-ui');
     expect(r.hint).toMatch(/injected notifier/);
@@ -147,7 +141,7 @@ describe('allowed', () => {
       'not-to-test',
     );
     expect(
-      allowed('src/main/__tests__/preload.test.ts', 'src/renderer/stores/__tests__/helpers/x.ts')
+      allowed('src/main/__tests__/preload.test.ts', 'src/renderer/platform/__tests__/helpers/x.ts')
         .ok,
     ).toBe(true);
   });

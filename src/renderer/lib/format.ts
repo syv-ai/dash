@@ -1,6 +1,6 @@
 /**
  * Renderer display formatters. These are presentation-only and used solely by
- * the UI, so they live under renderer/utils — not src/shared, which is reserved
+ * the UI, so they live under renderer/lib — not src/shared, which is reserved
  * for helpers genuinely shared across the main and renderer processes.
  */
 

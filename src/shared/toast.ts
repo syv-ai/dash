@@ -1,6 +1,6 @@
 /** The one main → renderer toast contract. Main raises toasts through
  *  `toastRenderer` (main/utils/toast.ts); the renderer shows them with
- *  `toast.fromMain` (renderer/components/ui/toast.ts). */
+ *  `toast.fromMain` (renderer/platform/toast.ts). */
 export const TOAST_CHANNEL = 'app:toast';
 
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';

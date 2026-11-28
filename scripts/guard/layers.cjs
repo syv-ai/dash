@@ -6,11 +6,9 @@
 //   'src/x/'      a folder and everything under it
 //   'src/x/*'     the files directly in a folder (and its __tests__/)
 //   'src/x/name'  one module, with its tests (name.test.ts, __tests__/name.*.test.ts)
-// `path` is where a layer ends up; `was` is where its files are today, before
-// the P3/P6 moves, so one table holds throughout; a test whose name does not
-// match its subject is listed by name. A file belongs to the layer
-// with the most specific spec that matches it: a file spec beats a folder, a
-// deeper folder beats a shallower one.
+// A test whose name does not match its subject is listed by name. A file
+// belongs to the layer with the most specific spec that matches it: a file
+// spec beats a folder, a deeper folder beats a shallower one.
 //
 // `mayImport` lists the layers a layer may import besides itself; `idx(x)`
 // allows only x's index.ts, `typeOnly(x)` only type imports. Anything not
@@ -61,106 +59,9 @@ const FEATURE_TIERS = [
 ];
 
 const R = 'src/renderer/';
-const C = `${R}components/`;
-const RI = `${C}rightInspector/`;
-const FEATURE_WAS = {
-  terminal: [
-    `${C}terminal/`,
-    `${R}terminal/`,
-    `${C}RemoteControlModal`,
-    ...files(`${R}utils/`, ['shellTabLabel', 'typeIntoTask']),
-  ],
-  files: [`${C}fileTree/`],
-  memory: [`${C}memory/`],
-  usage: [
-    ...files(RI, ['UsageSection', 'usageDensity']),
-    `${C}settings/UsageTab`,
-    ...files(`${R}lib/`, ['pace', 'usageColor']),
-    `${C}ui/TokenBadge`,
-  ],
-  systemHealth: [
-    `${C}systemHealth/`,
-    `${R}stores/systemHealthStore`,
-    `${R}hooks/useSystemHealth`,
-    ...files(`${R}lib/`, ['healthHistory', 'memoryWarning']),
-  ],
-  claudeUpdate: [`${C}claudeUpdate/`, `${R}utils/updateStatus`],
-  control: [
-    `${C}settings/OrchestratorAccessPrompt`,
-    `${R}hooks/useControlInfo`,
-    `${R}utils/copyMessageAddress`,
-  ],
-  ports: [
-    `${C}ports/`,
-    ...files(RI, ['PortsDrawer', 'PortsDrawerWrapper', 'PortsPanel', 'usePortsState']),
-  ],
-  agent: files(RI, ['AgentView', 'agentTab']),
-  editor: [
-    `${C}diffEditor/`,
-    `${R}lsp/`,
-    ...files(`${R}stores/`, ['editorTabsStore', 'editorsStore', 'lspStatusStore']),
-    `${R}monaco-workers`,
-    `${R}lib/openFileLink`,
-  ],
-  comments: [`${C}diffEditor/comments/`, `${R}stores/commentsStore`],
-  git: [
-    `${C}changes/`,
-    `${C}commits/`,
-    `${C}CommitGraph/`,
-    `${RI}useUnpushedCommits`,
-    `${R}stores/gitStore`,
-  ],
-  review: [
-    `${C}review/`,
-    `${C}diffEditor/prReview/`,
-    ...files(`${R}stores/`, ['prReviewStore', 'projectPrsStore', 'prDetectionTargets']),
-    `${R}hooks/useProjectPrs`,
-    ...files(`${R}utils/`, ['fixCi', 'prOutcomes']),
-    `${R}lib/prOutcomeTelemetry`,
-    ...files(`${C}ui/`, ['PrBadge', 'prStatusColors', 'CheckStateIcon', 'ReactionChip']),
-  ],
-  tasks: [
-    `${C}task/`,
-    `${C}taskHeader/`,
-    `${C}session/`,
-    ...files(`${R}lib/`, ['protectedTask', 'idleTasks', 'modelName', 'autoSleep']),
-    `${R}utils/agentPrompt`,
-    `${R}hooks/useAutoSleep`,
-    `${C}ui/MainRepoBadge`,
-  ],
-  projects: [
-    `${C}project/`,
-    `${C}newProject/`,
-    `${C}vcs/`,
-    `${R}hooks/usePreferredIde`,
-    `${R}lib/openInIde`,
-    `${C}ui/IdeIcon`,
-  ],
-  inspector: [`${RI}`],
-  sidebar: [`${C}leftSidebar/`],
-  notifications: [
-    `${C}notifications/`,
-    `${R}stores/taskToasts`,
-    ...files(`${R}utils/`, ['billionToast', 'mergedPrNotices', 'prReviewNotices', 'releaseNotes']),
-    `${R}hooks/useThresholdAlerts`,
-  ],
-  settings: [`${C}settings/`, `${R}hooks/useIsDark`, `${R}lib/theme`],
-};
 
 // ── Renderer cross-feature stores, lowest first.
 const STATE_ORDER = ['settings', 'ui', 'runtime', 'projects'];
-const STATE_WAS = {
-  settings: files(`${R}stores/`, [
-    'settingsStore',
-    'settingsCodecs',
-    'settingsKeys',
-    'settingsMigrations',
-  ]),
-  ui: [`${R}stores/uiStore`],
-  runtime: files(`${R}stores/`, ['runtimeStore', 'activityTransitions']),
-  projects: [`${R}stores/projectsStore`],
-};
-
 const below = (tiers, name) => {
   const tier = tiers.findIndex((t) => t.includes(name));
   return tiers.slice(0, tier).flat();
@@ -169,47 +70,41 @@ const serviceLayers = SERVICE_TIERS.flat().map((p) => `main-service:${p}`);
 const stateLayers = STATE_ORDER.map((s) => `r-state:${s}`);
 const featureLayers = FEATURE_TIERS.flat().map((f) => `r-feature:${f}`);
 
-/** @type {{ name: string, path: string[], was: string[], mayImport: (string|{layer:string,index?:boolean,typeOnly?:boolean})[], hint: string }[]} */
+/** @type {{ name: string, path: string[], mayImport: (string|{layer:string,index?:boolean,typeOnly?:boolean})[], hint: string }[]} */
 const LAYERS = [
   {
     name: 'shared',
     path: ['src/shared/'],
-    was: [],
     mayImport: [],
     hint: 'shared is the bottom layer: pure types and logic, npm only.',
   },
   {
     name: 'shared-ipc',
     path: ['src/shared/ipc/'],
-    was: [],
     mayImport: ['shared'],
     hint: 'The IPC contract is types over shared only.',
   },
   {
     name: 'main-utils',
     path: ['src/main/utils/'],
-    was: ['src/main/ipc/ipcErrors'],
     mayImport: ['shared', 'shared-ipc'],
     hint: 'main/utils imports shared only; Claude- or git-specific helpers belong in their service package.',
   },
   {
     name: 'main-contract',
     path: ['src/main/claudeContract/'],
-    was: [],
     mayImport: ['main-utils', 'shared'],
     hint: 'claudeContract is a leaf: move the pure parser it needs into the contract (D6), never import a service.',
   },
   {
     name: 'main-db',
     path: ['src/main/db/'],
-    was: [],
     mayImport: ['main-utils', 'shared'],
     hint: 'The DB module imports utils and shared only.',
   },
   ...SERVICE_TIERS.flat().map((pkg) => ({
     name: `main-service:${pkg}`,
     path: [`${S}${pkg}/`],
-    was: [],
     mayImport: [
       ...below(SERVICE_TIERS, pkg).map((p) => idx(`main-service:${p}`)),
       idx('main-db'),
@@ -223,28 +118,24 @@ const LAYERS = [
   {
     name: 'main-lsp',
     path: ['src/main/lsp/'],
-    was: [],
     mayImport: [idx('main-service:telemetry'), 'main-utils', 'shared'],
     hint: 'lsp imports the telemetry index, utils and shared; IpcError lives in main/utils.',
   },
   {
     name: 'main-wizard',
     path: ['src/main/wizard/'],
-    was: ['src/main/tui/'],
     mayImport: [...serviceLayers.map(idx), idx('main-db'), 'main-utils', 'shared'],
     hint: 'The wizard imports service indexes, the db index, utils and shared.',
   },
   {
     name: 'main-control',
     path: ['src/main/control/'],
-    was: [],
     mayImport: ['main-control:appDeps', ...serviceLayers.map(typeOnlyIdx), 'main-utils', 'shared'],
     hint: 'The control API takes service types from their indexes (`import type`); every runtime value reaches it through control/capabilities/appDeps.ts.',
   },
   {
     name: 'main-control:appDeps',
     path: ['src/main/control/capabilities/appDeps'],
-    was: [],
     mayImport: ['main-control', ...serviceLayers.map(idx), idx('main-db'), 'main-utils', 'shared'],
     hint: 'appDeps is the control API’s one port to the services and the db: import their indexes.',
   },
@@ -253,14 +144,12 @@ const LAYERS = [
   {
     name: 'main-control-integration',
     path: files('src/main/control/capabilities/__tests__/', ['review', 'show']),
-    was: [],
     mayImport: ['main-control', ...serviceLayers, idx('main-db'), 'main-utils', 'shared'],
     hint: 'Only the review and show capability tests run on real services; any other control test fakes its deps.',
   },
   {
     name: 'main-ipc',
     path: ['src/main/ipc/'],
-    was: [],
     mayImport: [
       ...serviceLayers.map(idx),
       idx('main-db'),
@@ -277,7 +166,6 @@ const LAYERS = [
   {
     name: 'main-ipc-contract',
     path: ['src/main/ipc/__tests__/channels.contract'],
-    was: [],
     mayImport: [
       'main-ipc',
       'main-db',
@@ -294,7 +182,6 @@ const LAYERS = [
   {
     name: 'main-root',
     path: ['src/main/*'],
-    was: [],
     mayImport: [
       'main-utils',
       ...[
@@ -314,55 +201,42 @@ const LAYERS = [
   {
     name: 'preload',
     path: ['src/main/preload'],
-    was: [],
     mayImport: [typeOnly('shared-ipc'), typeOnly('shared')],
     hint: 'The preload is sandboxed: electron, plus `import type` from shared and shared/ipc.',
   },
   {
     name: 'types',
     path: ['src/types/'],
-    was: [],
     mayImport: [typeOnly('shared'), typeOnly('shared-ipc')],
     hint: 'src/types declares types over shared only.',
   },
   {
     name: 'r-lib',
     path: [`${R}lib/`],
-    was: [`${R}utils/format`],
     mayImport: ['shared'],
     hint: 'lib is pure: no React, no store, no IPC. Code that calls a store, a toast or electronAPI is an action of its feature.',
   },
   {
     name: 'r-platform',
     path: [`${R}platform/`],
-    was: [
-      ...files(`${R}lib/`, ['focusedInterval', 'telemetry', 'useSettledTrack']),
-      `${R}hooks/useMinuteClock`,
-      `${R}sounds`,
-      `${R}stores/fanOutStorage`,
-      `${R}stores/__tests__/helpers/`,
-    ],
     mayImport: ['r-lib', 'shared', 'shared-ipc'],
     hint: 'platform sits under ui, state and features: lib and shared only.',
   },
   {
     name: 'r-ui',
     path: [`${R}ui/`],
-    was: [`${C}ui/`, `${R}hooks/useDragReorder`],
     mayImport: ['r-lib', idx('r-platform'), 'shared'],
     hint: 'ui primitives take what they show through props, and reach app state through an injected notifier set at boot, never a store or a feature.',
   },
   ...STATE_ORDER.map((s, i) => ({
     name: `r-state:${s}`,
     path: [`${R}state/${s}/`],
-    was: STATE_WAS[s],
     mayImport: [...stateLayers.slice(0, i).map(idx), idx('r-platform'), 'r-lib', 'shared'],
     hint: 'A cross-feature store imports lower stores (settings → ui → runtime → projects), platform, lib and shared; it reaches ui (toasts) through an injected notifier.',
   })),
   ...FEATURE_TIERS.flat().map((f) => ({
     name: `r-feature:${f}`,
     path: [`${R}features/${f}/`],
-    was: FEATURE_WAS[f],
     mayImport: [
       ...below(FEATURE_TIERS, f).map((g) => idx(`r-feature:${g}`)),
       ...stateLayers.map(idx),
@@ -375,14 +249,7 @@ const LAYERS = [
   })),
   {
     name: 'r-app',
-    path: [`${R}app/`, `${R}main`],
-    was: [
-      `${R}*`,
-      `${C}MainContent`,
-      ...files(`${R}hooks/`, ['useAppBootstrap', 'useStartupWindow']),
-      `${R}gallery/`,
-      ...files(`${R}lib/`, ['usePlannedMotion', 'railCrossing', 'inspectorWidths']),
-    ],
+    path: [`${R}app/`, `${R}*`],
     mayImport: [
       ...['r-lib', 'r-platform', 'r-ui', ...stateLayers, ...featureLayers].map(idx),
       'shared',
@@ -422,7 +289,7 @@ function inside(a, b) {
   return false;
 }
 
-const specsOf = (layer) => [...layer.path, ...layer.was];
+const specsOf = (layer) => layer.path;
 
 /** One regex per layer: its specs, minus the more specific specs of other layers inside them. */
 function layerRegex(layer) {

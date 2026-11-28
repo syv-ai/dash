@@ -107,7 +107,7 @@ function initialTheme(): Theme {
 
 /**
  * Dev-only page (`?gallery`, optional `&theme=light`) showing every primitive
- * in `components/ui/` and its states, for review in both themes. Menus,
+ * in `ui/` and its states, for review in both themes. Menus,
  * popovers, the tooltip and the dialogs are pinned open; flip "Pin open" off
  * to use them normally.
  */
