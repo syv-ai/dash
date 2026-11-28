@@ -31,7 +31,10 @@ function installWindow(
         return (...args: unknown[]) => {
           calls.push(name);
           if (name === 'on' || /^on[A-Z]/.test(name)) {
-            const subscription = { name: name === 'on' ? `on ${String(args[0])}` : name, undone: 0 };
+            const subscription = {
+              name: name === 'on' ? `on ${String(args[0])}` : name,
+              undone: 0,
+            };
             subscriptions.push(subscription);
             return () => void subscription.undone++;
           }
@@ -75,9 +78,9 @@ function recorded(log: string[], name: string, after?: string[]): StoreModule {
   return {
     name,
     after,
-    init: () => {
+    init: ({ add }) => {
       log.push(`init ${name}`);
-      return () => log.push(`stop ${name}`);
+      add(() => log.push(`stop ${name}`));
     },
   };
 }
@@ -187,11 +190,31 @@ describe('boot', () => {
     expect(startedModules()).toEqual(['a', 'c']);
     expect(telemetryException).toHaveBeenCalledTimes(1);
     expect(telemetryException).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'TypeError', message: 'boot: broken: no bridge' }),
+      expect.objectContaining({ source: 'boot', name: 'TypeError', message: 'broken: no bridge' }),
     );
     // Only what started is stopped.
     stop();
     expect(log.slice(2)).toEqual(['stop c', 'stop a']);
+  });
+
+  it('an init that throws half way leaves nothing behind', async () => {
+    installWindow();
+    const { boot, startedModules } = await freshBoot();
+    const log: string[] = [];
+    const half: StoreModule = {
+      name: 'half',
+      init: ({ add }) => {
+        add(() => log.push('undo first'));
+        add(() => log.push('undo second'));
+        throw new Error('third subscription failed');
+      },
+    };
+    const stop = boot([half, recorded(log, 'next', ['half'])]);
+    // What it had started is undone at once, last first; the next module still starts.
+    expect(log).toEqual(['undo second', 'undo first', 'init next']);
+    expect(startedModules()).toEqual(['next']);
+    stop();
+    expect(log.slice(3)).toEqual(['stop next']);
   });
 
   it('a teardown that throws does not keep the others from running', async () => {
@@ -200,9 +223,10 @@ describe('boot', () => {
     const log: string[] = [];
     const sticky: StoreModule = {
       name: 'sticky',
-      init: () => () => {
-        throw new Error('stuck');
-      },
+      init: ({ add }) =>
+        add(() => {
+          throw new Error('stuck');
+        }),
     };
     boot([recorded(log, 'a'), sticky])();
     expect(log).toEqual(['init a', 'stop a']);

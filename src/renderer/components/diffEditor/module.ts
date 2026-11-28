@@ -6,8 +6,8 @@ import { installShowRequests } from './showFile';
 export const editorModule: StoreModule = {
   name: 'editor',
   after: ['projects'],
-  init() {
+  init({ add }) {
     restoreTreeCollapsed();
-    return installShowRequests();
+    add(installShowRequests());
   },
 };

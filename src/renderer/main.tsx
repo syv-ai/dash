@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import { boot, GALLERY_ORDER, startedModules } from './app/boot';
-import { bus, installElectronApiStub, reportError } from './platform';
+import { bus, installElectronApiStub, reportError, storage } from './platform';
 import { openFileLink } from './lib/openFileLink';
 import { setFileLinkOpener } from './terminal/fileLinkOpener';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -25,14 +25,15 @@ if (import.meta.env.DEV) {
 // first, and its own short order.
 if (gallery) installElectronApiStub();
 const stop = boot(gallery ? GALLERY_ORDER : undefined);
-// A boot module is never hot-swapped (a change to one reloads the page,
-// vite.config.ts); this only guards against a second boot if that ever changes.
+// A boot module is never hot-swapped (this file accepts no hot update, so a
+// change to one reloads the page); this only guards against a second boot if
+// that ever changes.
 import.meta.hot?.dispose(stop);
 
 // Apply the persisted terminal font before React renders so xterm reads the
 // correct --terminal-font at construction. Without this, choosing a non-default
 // font would flash the default stack on every launch.
-const savedFontId = localStorage.getItem('terminalFontFamily') ?? 'system';
+const savedFontId = storage.zustand.getItem('terminalFontFamily') ?? 'system';
 const resolvedFont = resolveTerminalFontValue(savedFontId);
 if (resolvedFont !== DEFAULT_FONT_MONO_STACK) {
   document.documentElement.style.setProperty('--terminal-font', resolvedFont);

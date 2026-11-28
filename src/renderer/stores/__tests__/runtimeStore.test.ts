@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeElectronApiMock, installWindow, resetWindow } from './helpers/electronApiMock';
+import { runInit } from '../../platform';
 import type { Project, Task } from '../../../shared/types';
 
 vi.mock('../../terminal/SessionRegistry', () => ({
@@ -109,7 +110,7 @@ describe('runtimeStore.init — activity', () => {
 
   it('stores the latest activity snapshot', async () => {
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
     activityCb!({ a: { state: 'busy' } });
     expect(useRuntime.getState().taskActivity).toEqual({ a: { state: 'busy' } });
     cleanup();
@@ -120,7 +121,7 @@ describe('runtimeStore.init — activity', () => {
     useProjects.setState({ activeTaskId: 'active' });
     const setUnseenTaskIds = vi.fn();
     useSettings.setState({ notificationSound: 'default', setUnseenTaskIds } as never);
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
 
     activityCb!({ x: { state: 'idle' } }); // establish hasBeenIdle
     activityCb!({ x: { state: 'busy' } }); // busy starts
@@ -137,7 +138,7 @@ describe('runtimeStore.init — activity', () => {
     useProjects.setState({ activeTaskId: 'active' });
     const setUnseenTaskIds = vi.fn();
     useSettings.setState({ notificationSound: 'default', setUnseenTaskIds } as never);
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
 
     activityCb!({ x: { state: 'stopped' } }); // parked by the supervisor: counts as rested
     activityCb!({ x: { state: 'busy' } });
@@ -175,7 +176,7 @@ describe('runtimeStore.init — structural sharing', () => {
 
   it("keeps an unchanged task's activity entry, and the map when nothing changed", async () => {
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
     activityCb!({ a: { state: 'busy', tool: { name: 'Read' } }, b: { state: 'idle' } });
     const first = useRuntime.getState().taskActivity;
     activityCb!({ a: { state: 'busy', tool: { name: 'Edit' } }, b: { state: 'idle' } });
@@ -189,7 +190,7 @@ describe('runtimeStore.init — structural sharing', () => {
 
   it("derives each task's context and keeps it while only the cost moves", async () => {
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
     const line = (cost: number) => ({
       contextUsage: { used: 10, total: 100, percentage: 10 },
       cost: { totalCostUsd: cost },
@@ -226,7 +227,7 @@ describe('runtimeStore.init — supervisor sessions', () => {
     const row = { id: 'abcd1234', cwd: '/p/a', kind: 'background', startedAt: 1 };
     api.sessionList = vi.fn(() => Promise.resolve({ success: true, data: [row] }));
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
     await Promise.resolve();
     expect(useRuntime.getState().supervisorSessions).toEqual([row]);
     listCb!([]);
@@ -266,7 +267,7 @@ describe('runtimeStore.init — remote control', () => {
 
   it('adds and removes remote-control states by ptyId', async () => {
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
 
     rcCb!({ ptyId: 'p', state: { foo: 1 } });
     expect(useRuntime.getState().remoteControlStates.p).toEqual({ foo: 1 });
@@ -301,7 +302,7 @@ describe('runtimeStore.init — token stats writeback', () => {
   it('patches the matching task in projectsStore', async () => {
     const { useRuntime, useProjects } = await freshStores();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
 
     tokenCb!({ taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
 
@@ -329,7 +330,7 @@ describe('runtimeStore.init — cleanup', () => {
     api.onTokenStatsUpdated = vi.fn(() => tokenUnsub);
 
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
 
     cleanup();
     expect(activityUnsub).toHaveBeenCalled();
@@ -363,7 +364,7 @@ describe('runtimeStore.init — auto-update', () => {
     api.autoUpdateGetStatus = vi.fn(() => Promise.resolve({ success: true, data: ready }));
 
     const { useRuntime } = await freshStores();
-    useRuntime.getState().init();
+    runInit(useRuntime.getState().init);
     await Promise.resolve();
     await Promise.resolve();
 
@@ -379,7 +380,7 @@ describe('runtimeStore.init — auto-update', () => {
     });
 
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
     await Promise.resolve();
 
     push!(status({ state: 'downloading', percent: 40, availableVersion: '0.16.1' }));
@@ -445,7 +446,7 @@ describe('runtimeStore new-memory badges', () => {
       return () => {};
     });
     const { useRuntime } = await freshStores();
-    const cleanup = useRuntime.getState().init();
+    const cleanup = runInit(useRuntime.getState().init);
     await vi.waitFor(() => expect(useRuntime.getState().newMemoryCounts).toEqual({ p1: 2, p2: 0 }));
     push({ projectId: 'p2', count: 1 });
     expect(useRuntime.getState().newMemoryCounts).toEqual({ p1: 2, p2: 1 });

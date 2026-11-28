@@ -3,13 +3,14 @@
  * React renders (`main.tsx`). The contract each `init` keeps is in
  * `platform/module.ts`.
  *
- * A module here is not hot-swapped: editing one, or anything it imports,
- * reloads the page (`vite.config.ts`), and a reload is always safe because
- * main keys what it holds for the page by sender and releases it on navigation.
+ * A module here is not hot-swapped: `main.tsx` imports this file and accepts
+ * no hot update, so Vite reloads the page when a module here, or a `.ts` file
+ * one imports, changes. A reload is always safe: main keys what it holds for
+ * the page by sender and releases it on navigation.
  */
 import { editorModule } from '../components/diffEditor/module';
 import { reviewModule } from '../components/review/module';
-import { platformModule, reportError, type StoreModule, type Teardown } from '../platform';
+import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
 import { projectsModule } from '../stores/projectsStore';
 import { runtimeModule } from '../stores/runtimeStore';
 import { settingsModule } from '../stores/settingsStore';
@@ -45,11 +46,10 @@ export function orderProblems(modules: readonly StoreModule[]): string[] {
 function reportInitFailure(module: string, error: unknown): void {
   console.error(`[boot] ${module} failed to start`, error);
   const cause = error instanceof Error ? error : new Error(String(error));
-  const failure = new Error(`boot: ${module}: ${cause.message}`);
+  const failure = new Error(`${module}: ${cause.message}`);
   failure.name = cause.name;
   failure.stack = cause.stack;
-  // Telemetry's sources have no `boot` yet: it goes as the uncaught error it would have been.
-  reportError('window', failure);
+  reportError('boot', failure);
 }
 
 let booted = false;
@@ -62,7 +62,7 @@ export const startedModules = (): readonly string[] => started;
  * Run each module's `init` in order; the returned teardown runs theirs in
  * reverse. Throws if the app is already booted, or the order is wrong (a
  * mistake in the list, caught at the first run). An `init` that throws is
- * reported and skipped: the rest still start.
+ * reported, what it had started is torn down, and the rest still start.
  */
 export function boot(modules: readonly StoreModule[] = BOOT_ORDER): Teardown {
   if (booted) throw new Error('boot: already booted; run the teardown first');
@@ -74,7 +74,7 @@ export function boot(modules: readonly StoreModule[] = BOOT_ORDER): Teardown {
   const teardowns: Array<{ name: string; stop: Teardown }> = [];
   for (const module of modules) {
     try {
-      teardowns.push({ name: module.name, stop: module.init() });
+      teardowns.push({ name: module.name, stop: runInit(module.init) });
       started.push(module.name);
     } catch (error) {
       reportInitFailure(module.name, error);

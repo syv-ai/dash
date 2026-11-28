@@ -3,7 +3,9 @@ import { renderHook, unmountAll } from '../../stores/__tests__/helpers/hookHarne
 
 /*
  * The app root's store wiring (P7.2 moves it to the runtime and git
- * modules): what each store is told, and when it is told again.
+ * modules): what each store is told, and when it is told again. The runtime
+ * store's own subscriptions are not wired here any more: boot runs them
+ * (`runtimeModule`, pinned in app/__tests__/boot.test.ts).
  */
 
 vi.mock(
@@ -84,9 +86,9 @@ beforeEach(() => {
 afterEach(() => unmountAll());
 
 describe('useAppBootstrap', () => {
-  it('at mount: runtime init, token rollups, the git watch and PR detection, in that order', () => {
+  it('at mount: token rollups, the git watch and PR detection, in that order; no runtime init', () => {
     renderHook(() => useAppBootstrap());
-    expect(s.log).toEqual(['runtime.init', 'rollups', 'watch:t1', 'detect:p1:t1:main']);
+    expect(s.log).toEqual(['rollups', 'watch:t1', 'detect:p1:t1:main']);
   });
 
   it('switching task re-wires the watch and the detection, stopping the old ones first', () => {
@@ -108,7 +110,7 @@ describe('useAppBootstrap', () => {
     s.log.length = 0;
     s.useProjects.setState({ projects: [{ id: 'p1', isGitRepo: true }, { id: 'p2' }] });
     expect(s.log).toContain('rollups');
-    expect(s.runtime.init).toHaveBeenCalledTimes(1);
+    expect(s.runtime.init).not.toHaveBeenCalled();
   });
 
   it("a plain folder's task gets no git watch", () => {
@@ -135,6 +137,6 @@ describe('useAppBootstrap', () => {
     const h = renderHook(() => useAppBootstrap());
     s.log.length = 0;
     h.unmount();
-    expect(s.log.sort()).toEqual(['runtime.off', 'stopPrDetect', 'stopWatch']);
+    expect(s.log.sort()).toEqual(['stopPrDetect', 'stopWatch']);
   });
 });

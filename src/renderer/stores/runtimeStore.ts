@@ -18,7 +18,7 @@ import { playNotificationSound, playPeonSound } from '../sounds';
 import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from '../lib/pace';
 import { mergeRateLimits, withLimitHit } from '../../shared/rateLimits';
 import { replaceEqualDeep } from '../lib/replaceEqualDeep';
-import type { StoreModule } from '../platform';
+import type { InitScope, StoreModule } from '../platform';
 import { emptyTracker, observeActivity } from './activityTransitions';
 import { useProjects } from './projectsStore';
 import { useSettings } from './settingsStore';
@@ -94,8 +94,8 @@ export interface RuntimeActions {
   restartClaudeSessions: (mode: ClaudeUpdateMode) => Promise<void>;
   /** Drop a pending "restart when done". */
   cancelClaudeRestart: () => Promise<void>;
-  /** Wire every live IPC subscription; returns a combined cleanup. */
-  init: () => () => void;
+  /** Wire every live IPC subscription, registering each one's teardown as it is made. */
+  init: (scope: InitScope) => void;
 }
 
 export type RuntimeStore = RuntimeState & RuntimeActions;
@@ -211,9 +211,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     if (!resp.success) console.warn('[memoryMarkSeen] failed:', resp.error);
   },
 
-  init: () => {
-    const cleanups: Array<() => void> = [];
-
+  init: ({ add }) => {
     // ── Activity (PTY busy/idle) ───────────────────────────
     {
       let tracker = emptyTracker();
@@ -238,7 +236,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
         }
         set((s) => ({ taskActivity: replaceEqualDeep(s.taskActivity, newActivity) }));
       });
-      cleanups.push(unsub);
+      add(unsub);
 
       void window.electronAPI.ptyGetAllActivity().then((resp) => {
         if (resp.success && resp.data) {
@@ -272,7 +270,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
           return { statusLine, contextUsage, rateLimits, shownLimits, limitHistories, paces };
         });
       };
-      cleanups.push(window.electronAPI.onPtyStatusLine(receive));
+      add(window.electronAPI.onPtyStatusLine(receive));
       window.electronAPI
         .ptyGetAllStatusLine()
         .then((resp) => {
@@ -291,7 +289,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
             withLimitHit(s.rateLimits, usageLimit, Date.now()),
           ),
         }));
-      cleanups.push(window.electronAPI.onUsageLimit(receive));
+      add(window.electronAPI.onUsageLimit(receive));
       window.electronAPI
         .ptyGetUsageLimit()
         .then((resp) => {
@@ -304,7 +302,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     {
       const receive = (rows: SupervisorSession[]) =>
         set((s) => ({ supervisorSessions: replaceEqualDeep(s.supervisorSessions, rows) }));
-      cleanups.push(window.electronAPI.onSessionList(receive));
+      add(window.electronAPI.onSessionList(receive));
       void window.electronAPI.sessionList().then((resp) => {
         if (resp.success && resp.data) receive(resp.data);
       });
@@ -322,7 +320,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
           return { remoteControlStates: { ...s.remoteControlStates, [ptyId]: state } };
         });
       });
-      cleanups.push(unsub);
+      add(unsub);
 
       void window.electronAPI.ptyRemoteControlGetAllStates().then((resp) => {
         if (resp.success && resp.data) set({ remoteControlStates: resp.data });
@@ -359,7 +357,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
         });
         void get().refreshTokenRollups();
       });
-      cleanups.push(unsub);
+      add(unsub);
     }
 
     // ── New-memory badges (main watches every project's memory folder) ─
@@ -367,7 +365,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
       const unsub = window.electronAPI.onMemoryNewCount(({ projectId, count }) =>
         set((s) => ({ newMemoryCounts: { ...s.newMemoryCounts, [projectId]: count } })),
       );
-      cleanups.push(unsub);
+      add(unsub);
       void get()
         .refreshNewMemoryCounts()
         .catch((err) => console.warn('[memoryNewCounts] failed:', err));
@@ -376,7 +374,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     // ── Auto-update ────────────────────────────────────────
     {
       const unsub = window.electronAPI.onAutoUpdateStatus((next) => set({ updateStatus: next }));
-      cleanups.push(unsub);
+      add(unsub);
       void window.electronAPI.autoUpdateGetStatus().then((resp) => {
         if (resp.success && resp.data) set({ updateStatus: resp.data });
       });
@@ -385,7 +383,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     // ── Claude Code update (live sessions on an older CLI) ─
     {
       const unsub = window.electronAPI.onClaudeUpdateState((next) => set({ claudeUpdate: next }));
-      cleanups.push(unsub);
+      add(unsub);
       void window.electronAPI.claudeUpdateGetState().then((resp) => {
         if (resp.success && resp.data) set({ claudeUpdate: resp.data });
       });
@@ -395,8 +393,6 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     void get()
       .refreshClaudeCli()
       .catch((err) => console.warn('[detectClaude] failed:', err));
-
-    return () => cleanups.forEach((fn) => fn());
   },
 }));
 
@@ -404,5 +400,5 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 export const runtimeModule: StoreModule = {
   name: 'runtime',
   after: ['settings'],
-  init: () => useRuntime.getState().init(),
+  init: (scope) => useRuntime.getState().init(scope),
 };

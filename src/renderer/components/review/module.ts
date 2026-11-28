@@ -5,5 +5,5 @@ import type { StoreModule } from '../../platform';
 export const reviewModule: StoreModule = {
   name: 'review',
   after: ['projects'],
-  init: installPrOutcomeTelemetry,
+  init: ({ add }) => add(installPrOutcomeTelemetry()),
 };

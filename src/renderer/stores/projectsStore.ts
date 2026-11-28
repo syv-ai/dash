@@ -516,6 +516,5 @@ export const projectsModule: StoreModule = {
       activeProjectId: storedActive('activeProjectId'),
       activeTaskId: storedActive('activeTaskId'),
     });
-    return () => {};
   },
 };

@@ -71,6 +71,5 @@ export const settingsModule: StoreModule = {
     runSettingsMigrations(storage.zustand);
     // Synchronous: the storage is, so the first render sees the stored settings.
     void useSettings.persist.rehydrate();
-    return () => {};
   },
 };

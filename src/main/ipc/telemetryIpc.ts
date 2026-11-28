@@ -4,7 +4,7 @@ import { parseArgs } from './validate';
 import { TelemetryService } from '@main/services/telemetry';
 
 const rendererErrorSchema = z.object({
-  source: z.enum(['window', 'unhandledrejection', 'react-uncaught', 'react-caught']),
+  source: z.enum(['window', 'unhandledrejection', 'react-uncaught', 'react-caught', 'boot']),
   name: z.string().max(200),
   message: z.string().max(2_000),
   stack: z.string().max(16_000).optional(),

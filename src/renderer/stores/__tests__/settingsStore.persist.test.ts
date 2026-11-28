@@ -3,6 +3,7 @@ import type { StorageValue } from 'zustand/middleware';
 import {
   createMemoryStorage,
   fanOutStorage as fanOut,
+  runInit,
   type StorageLike,
 } from '../../platform';
 import { SETTINGS_REGISTRY, type SettingsState } from '../settingsKeys';
@@ -106,7 +107,7 @@ describe('settingsModule', () => {
     expect(getItem).not.toHaveBeenCalled();
     expect(useSettings.getState().theme).toBe('system');
 
-    const stop = settingsModule.init();
+    const stop = runInit(settingsModule.init);
     expect(useSettings.getState().theme).toBe('light');
     // The migrations ran first, so the hydration saw what they wrote.
     expect(useSettings.getState().newTaskPermissionMode).toBe('bypassPermissions');
@@ -119,7 +120,7 @@ describe('settingsModule', () => {
     (globalThis as unknown as { window: unknown }).window = { localStorage };
     vi.resetModules();
     const { useSettings, settingsModule } = await import('../settingsStore');
-    settingsModule.init();
+    runInit(settingsModule.init);
     useSettings.getState().setTheme('dark');
     expect(localStorage.getItem('theme')).toBe('dark');
   });
