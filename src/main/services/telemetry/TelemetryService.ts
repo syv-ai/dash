@@ -5,13 +5,13 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import * as os from 'os';
 import { ErrorThrottle } from './errorThrottle';
-import { writeFileAtomic } from '../utils/atomicWrite';
+import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { scrubText } from './telemetryScrub';
-import type { DriftReport } from '../claudeContract/types';
-import { claudeVersionFor } from '../claudeContract/claudeVersions';
+import type { DriftReport } from '@main/claudeContract/types';
+import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { countBucket, minutesBucket } from './telemetryBuckets';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
-import { installedUpdate } from './autoUpdateTelemetry';
+import { installedUpdate } from '../appUpdate/autoUpdateTelemetry';
 
 // ── Config ────────────────────────────────────────────────────
 const POSTHOG_KEY = 'phc_zEKzF3cpq9lpt1x3ONeDemYkilhWjC1XgZSGN6AyX01';

@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { worktreeMigrationService } from '../services/WorktreeMigrationService';
-import { TelemetryService } from '../services/TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 
 export function registerWorktreeIpc(): void {
   // Pre-0.16 worktrees lived at `<parent>/worktrees/`; the launch dialog offers

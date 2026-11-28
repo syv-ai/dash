@@ -18,7 +18,9 @@ vi.mock('child_process', () => ({
     else cb(null, { stdout: answer, stderr: '' });
   },
 }));
-vi.mock('../TelemetryService', () => ({ TelemetryService: { capture: fake.capture } }));
+vi.mock('@main/services/telemetry/TelemetryService', () => ({
+  TelemetryService: { capture: fake.capture },
+}));
 vi.mock('../../claudeContract/driftReporter', () => ({ reportFindings: fake.reportFindings }));
 
 const { capture, reportFindings } = fake;

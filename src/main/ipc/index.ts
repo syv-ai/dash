@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron';
-import { TelemetryService } from '../services/TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { registerAppIpc } from './appIpc';
 import { registerDbIpc } from './dbIpc';

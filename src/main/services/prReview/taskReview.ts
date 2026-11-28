@@ -7,7 +7,7 @@ import type {
   SubmitResult,
 } from '@shared/types';
 import { prScope } from '@shared/prScope';
-import { TelemetryService } from '../TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { isMoved, isPrDraft } from '@shared/diffComments';
 import { diffCommentsRepo, type AgentDraft, type DiffCommentsRepo } from '../diffCommentsRepo';
 import { prReviewSummariesRepo, type PrReviewSummariesRepo } from '../prReviewSummariesRepo';

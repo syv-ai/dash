@@ -1,0 +1,1 @@
+export { AutoUpdateService } from './AutoUpdateService';

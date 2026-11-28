@@ -15,9 +15,9 @@ import {
 import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '../../services/gitExclude';
 import { taskEvents } from '../../services/taskEvents';
 import { broadcastProjectsChanged } from '../../services/projectEvents';
-import { TelemetryService } from '../../services/TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { focusTaskInWindow, openPrInWindow, showInWindow } from '../../services/focusTask';
-import { outsideRoots } from '../../services/editorRoots';
+import { outsideRoots } from '@main/services/editor';
 import {
   getUntrustedRoot,
   recheckWorkspaceTrust,

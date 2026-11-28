@@ -17,7 +17,7 @@ import { detectClaudeCli, redetectClaudeCli } from './cliDetection';
 import { DatabaseService } from './DatabaseService';
 import { restartAndStartTaskSession } from './ptyManager';
 import { supervisorService } from './SupervisorService';
-import { TelemetryService } from './TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { claudeConfigDir } from '../utils/claudePaths';
 import { claudeVersionFor, noteTaskClaudeVersion } from '../claudeContract/claudeVersions';
 import { reportFindings } from '../claudeContract/driftReporter';

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs } from './validate';
-import { AutoUpdateService } from '../services/AutoUpdateService';
+import { AutoUpdateService } from '@main/services/appUpdate';
 
 export function registerAutoUpdateIpc(): void {
   ipcMain.handle('autoUpdate:check', () => AutoUpdateService.checkForUpdates({ source: 'user' }));

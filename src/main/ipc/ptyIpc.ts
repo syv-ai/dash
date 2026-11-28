@@ -23,10 +23,10 @@ import {
 import { DatabaseService } from '../services/DatabaseService';
 import { terminalSnapshotService } from '../services/TerminalSnapshotService';
 import { activityMonitor } from '../services/ActivityMonitor';
-import { usageLimitService } from '../services/UsageLimitService';
+import { usageLimitService } from '@main/services/usage';
 import { contextUsageService } from '../services/ContextUsageService';
 import { remoteControlService } from '../services/remoteControlService';
-import { TelemetryService } from '../services/TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { ipcError } from '@main/utils/errors';
 import type { PermissionMode, RendererSleepReason } from '@shared/types';
 

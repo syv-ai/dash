@@ -15,7 +15,7 @@ import { GitService } from './GitService';
 import { GithubService } from './GithubService';
 import { AzureDevOpsService } from './AzureDevOpsService';
 import { ConnectionConfigService } from './ConnectionConfigService';
-import { TelemetryService } from './TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
 import { loadWorkspaceConfig } from './WorkspaceConfigService';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';

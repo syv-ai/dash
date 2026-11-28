@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import { sessionTranscriptPath } from './claudeSessionRegistry';
 import { loadWorkspaceConfig } from './WorkspaceConfigService';
 import { app, type WebContents } from 'electron';
-import { TelemetryService } from './TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { hookServer } from './HookServer';
 import { contextUsageService } from './ContextUsageService';

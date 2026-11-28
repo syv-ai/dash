@@ -102,7 +102,7 @@ vi.mock('../WorkspaceConfigService', () => ({
 vi.mock('../WorkspacePortsRuntime', () => ({ WorkspacePortsRuntime: { setupTask: vi.fn() } }));
 vi.mock('../PortsConfigWatcher', () => ({ ensureWatching: vi.fn(), stop: vi.fn() }));
 const captured: Array<[string, unknown]> = [];
-vi.mock('../TelemetryService', () => ({
+vi.mock('@main/services/telemetry/TelemetryService', () => ({
   TelemetryService: {
     capture: (event: string, props?: unknown) => captured.push([event, props]),
   },

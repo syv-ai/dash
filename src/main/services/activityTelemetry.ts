@@ -1,7 +1,7 @@
 import type { EventEmitter } from 'events';
 import type { ActivityInfo } from '@shared/types';
 import type { WaitKind } from './hookPayload';
-import { countBucket, durationBucket } from './telemetryBuckets';
+import { countBucket, durationBucket } from '@main/services/telemetry';
 
 /** One analytics event, shape only (docs/telemetry.md). */
 export interface TelemetryEvent {

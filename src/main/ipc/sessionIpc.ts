@@ -10,7 +10,7 @@ import {
   killPtyAwait,
   FOREIGN_SESSION_PTY_PREFIX,
 } from '../services/ptyManager';
-import { TelemetryService } from '../services/TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
 import { withinGitRepo } from '../utils/gitPresence';
 

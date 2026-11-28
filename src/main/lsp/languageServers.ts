@@ -1,7 +1,7 @@
 import { webContents } from 'electron';
 import { broadcast } from '../utils/broadcast';
 import { LanguageServerManager } from './LanguageServerManager';
-import { TelemetryService } from '../services/TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 
 /**
  * The app's one LanguageServerManager: diagnostics go to the renderer that

@@ -16,10 +16,10 @@ import {
   type SystemHealthSnapshot,
   type TaskMemory,
 } from '@shared/systemHealth';
-import { DatabaseService } from './DatabaseService';
-import { supervisorService } from './SupervisorService';
-import { TelemetryService } from './TelemetryService';
-import { countBucket, memoryBucket } from './telemetryBuckets';
+import { DatabaseService } from '@main/services/DatabaseService';
+import { supervisorService } from '@main/services/SupervisorService';
+import { TelemetryService } from '@main/services/telemetry';
+import { countBucket, memoryBucket } from '@main/services/telemetry';
 import {
   FOOTPRINT_PERL,
   footprintOrRss,

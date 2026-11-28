@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs } from './validate';
-import { TelemetryService } from '../services/TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 
 const rendererErrorSchema = z.object({
   source: z.enum(['window', 'unhandledrejection', 'react-uncaught', 'react-caught']),

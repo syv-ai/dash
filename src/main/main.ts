@@ -1,7 +1,7 @@
 import { app, BrowserWindow } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
-import { installGlobalErrorHandlers } from './services/globalErrorHandler';
+import { installGlobalErrorHandlers } from '@main/services/telemetry';
 import { detectClaudeCli } from './services/cliDetection';
 
 // ── Stderr EPIPE Guard ───────────────────────────────────────
@@ -93,7 +93,7 @@ let mainWindow: BrowserWindow | null = null;
 
 void app.whenReady().then(async () => {
   // Initialize telemetry (before anything else, never throws)
-  const { TelemetryService } = await import('./services/TelemetryService');
+  const { TelemetryService } = await import('@main/services/telemetry/TelemetryService');
   TelemetryService.initialize();
 
   // Claude Code contract drift (claudeContract/): the local log, ready before
@@ -219,7 +219,7 @@ void app.whenReady().then(async () => {
 
   // Initialize auto-updater (production only, disabled on Windows custom builds)
   if (!process.argv.includes('--dev') && process.platform !== 'win32') {
-    const { AutoUpdateService } = await import('./services/AutoUpdateService');
+    const { AutoUpdateService } = await import('@main/services/appUpdate/AutoUpdateService');
     AutoUpdateService.initialize(mainWindow);
   }
 
@@ -245,7 +245,7 @@ void app.whenReady().then(async () => {
 
   // Remove what RTK left; rewrite live sessions' hooks so its hook goes too.
   try {
-    const { removeLegacyRtk } = await import('./services/legacyRtkCleanup');
+    const { removeLegacyRtk } = await import('@main/services/legacy/legacyRtkCleanup');
     if (removeLegacyRtk()) {
       const { refreshActivePtyHooks } = await import('./services/ptyManager');
       refreshActivePtyHooks();
@@ -258,7 +258,7 @@ void app.whenReady().then(async () => {
   setTimeout(() => {
     void (async () => {
       try {
-        const { removeLegacyReserves } = await import('./services/legacyReserveCleanup');
+        const { removeLegacyReserves } = await import('@main/services/legacy/legacyReserveCleanup');
         await removeLegacyReserves(DatabaseService.getProjects().map((p) => p.path));
       } catch {
         // Best effort
@@ -302,7 +302,7 @@ app.on('activate', () => {
 
       // Update auto-updater window reference
       if (!process.argv.includes('--dev')) {
-        const { AutoUpdateService } = await import('./services/AutoUpdateService');
+        const { AutoUpdateService } = await import('@main/services/appUpdate/AutoUpdateService');
         AutoUpdateService.setWindow(mainWindow);
       }
     }
@@ -330,7 +330,7 @@ app.on('before-quit', (event) => {
 
     // Stop auto-updater
     try {
-      const { AutoUpdateService } = await import('./services/AutoUpdateService');
+      const { AutoUpdateService } = await import('@main/services/appUpdate/AutoUpdateService');
       AutoUpdateService.cleanup();
     } catch {
       // Best effort
@@ -364,7 +364,7 @@ app.on('before-quit', (event) => {
     try {
       const { supervisorService } = await import('./services/SupervisorService');
       supervisorService.stopPolling();
-      const { systemHealthService } = await import('./services/SystemHealthService');
+      const { systemHealthService } = await import('@main/services/health/SystemHealthService');
       systemHealthService.stop();
     } catch {
       // Best effort
@@ -453,7 +453,7 @@ app.on('before-quit', (event) => {
 
     // Flush telemetry
     try {
-      const { TelemetryService } = await import('./services/TelemetryService');
+      const { TelemetryService } = await import('@main/services/telemetry/TelemetryService');
       await TelemetryService.shutdown();
     } catch {
       // Best effort

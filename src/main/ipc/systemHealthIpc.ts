@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgsSafe } from './validate';
-import { systemHealthService } from '../services/SystemHealthService';
+import { systemHealthService } from '@main/services/health';
 import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHealth';
 
 /** Settings → System health, pushed on every change; the health popover

@@ -59,7 +59,7 @@ vi.mock('../../services/TerminalSnapshotService', () => ({
 vi.mock('../../services/ActivityMonitor', () => ({
   activityMonitor: { getAll: svc.activityGetAll },
 }));
-vi.mock('../../services/UsageLimitService', () => ({
+vi.mock('@main/services/usage/UsageLimitService', () => ({
   usageLimitService: { get: svc.usageLimitGet },
 }));
 vi.mock('../../services/ContextUsageService', () => ({
@@ -68,7 +68,7 @@ vi.mock('../../services/ContextUsageService', () => ({
 vi.mock('../../services/remoteControlService', () => ({
   remoteControlService: { getAllStates: svc.remoteGetAllStates },
 }));
-vi.mock('../../services/TelemetryService', () => ({
+vi.mock('@main/services/telemetry/TelemetryService', () => ({
   TelemetryService: { capture: svc.capture },
 }));
 

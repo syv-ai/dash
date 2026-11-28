@@ -6,14 +6,14 @@ import path from 'path';
 import { promisify } from 'util';
 import { parseArgs, errorResponse, IpcError } from './validate';
 import { parseBlameIncremental } from '../services/blameParser';
-import { outsideRoots } from '../services/editorRoots';
-import { readPreviewImages } from '../services/previewImages';
+import { outsideRoots } from '@main/services/editor';
+import { readPreviewImages } from '@main/services/editor';
 import {
   resolveEditorPath,
   resolveInsideCwd,
   resolveReadableInsideCwd,
   safeRealpath,
-} from '../services/editorPaths';
+} from '@main/services/editor';
 import { unwatchWorkingTree, watchWorkingTree } from '../services/WorkingTreeWatcher';
 import { listPlainFolder } from '../services/plainFolder';
 import { withinGitRepo } from '../utils/gitPresence';

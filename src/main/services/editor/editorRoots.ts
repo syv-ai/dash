@@ -1,7 +1,7 @@
 import * as path from 'path';
-import { DatabaseService } from './DatabaseService';
-import { resolveMemoryDir } from './MemoryService';
-import { taskScratchpadDir } from './ScratchpadService';
+import { DatabaseService } from '@main/services/DatabaseService';
+import { resolveMemoryDir } from '@main/services/MemoryService';
+import { taskScratchpadDir } from '@main/services/ScratchpadService';
 
 /**
  * The folders a task's editor may open besides its worktree (A10): Claude

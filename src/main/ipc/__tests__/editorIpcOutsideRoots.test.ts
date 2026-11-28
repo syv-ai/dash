@@ -20,7 +20,7 @@ vi.mock('../../services/ScratchpadService', () => ({
 
 import { ipcMain } from 'electron';
 import { registerEditorIpc } from '../editorIpc';
-import { resolveEditorPath } from '../../services/editorPaths';
+import { resolveEditorPath } from '@main/services/editor';
 import { resolveMemoryDir } from '../../services/MemoryService';
 
 // The editor's outside folders (A10) are a write boundary: the renderer names

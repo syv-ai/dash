@@ -3,7 +3,7 @@ import { promisify } from 'util';
 import { checkVersionOutput } from '../claudeContract/cliSchemas';
 import { claudeVersionFor, setInstalledClaudeVersion } from '../claudeContract/claudeVersions';
 import { reportFindings } from '../claudeContract/driftReporter';
-import { TelemetryService } from './TelemetryService';
+import { TelemetryService } from '@main/services/telemetry';
 
 const execFileAsync = promisify(execFile);
 

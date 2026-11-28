@@ -72,20 +72,6 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/editorRoots.ts",
-    "unresolvedTo": "../../services/editorRoots",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
     "to": "src/main/services/focusTask.ts",
     "unresolvedTo": "../../services/focusTask",
     "dependencyTypes": [
@@ -324,20 +310,6 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../../services/TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
     "to": "src/main/services/WorkspaceConfigService.ts",
     "unresolvedTo": "../../services/WorkspaceConfigService",
     "dependencyTypes": [
@@ -394,36 +366,8 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/__tests__/editorIpcOutsideRoots.test.ts",
-    "to": "src/main/services/editorPaths.ts",
-    "unresolvedTo": "../../services/editorPaths",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/__tests__/editorIpcOutsideRoots.test.ts",
     "to": "src/main/services/MemoryService.ts",
     "unresolvedTo": "../../services/MemoryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/__tests__/editorIpcPathValidation.test.ts",
-    "to": "src/main/services/editorPaths.ts",
-    "unresolvedTo": "../../services/editorPaths",
     "dependencyTypes": [
       "local",
       "import"
@@ -533,20 +477,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/ipc/autoUpdateIpc.ts",
-    "to": "src/main/services/AutoUpdateService.ts",
-    "unresolvedTo": "../services/AutoUpdateService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/azureDevOpsIpc.ts",
     "to": "src/main/services/AzureDevOpsService.ts",
     "unresolvedTo": "../services/AzureDevOpsService",
@@ -617,20 +547,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/ipc/dbIpc.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/diffCommentsIpc.ts",
     "to": "src/main/services/diffCommentsRepo.ts",
     "unresolvedTo": "../services/diffCommentsRepo",
@@ -674,50 +590,8 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/editorIpc.ts",
-    "to": "src/main/services/editorPaths.ts",
-    "unresolvedTo": "../services/editorPaths",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/editorIpc.ts",
-    "to": "src/main/services/editorRoots.ts",
-    "unresolvedTo": "../services/editorRoots",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/editorIpc.ts",
     "to": "src/main/services/plainFolder.ts",
     "unresolvedTo": "../services/plainFolder",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/editorIpc.ts",
-    "to": "src/main/services/previewImages.ts",
-    "unresolvedTo": "../services/previewImages",
     "dependencyTypes": [
       "local",
       "import"
@@ -828,37 +702,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/ipc/index.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/lspIpc.ts",
     "to": "src/main/lsp/languageServers.ts",
     "unresolvedTo": "../lsp/languageServers",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/lspIpc.ts",
-    "to": "src/main/services/editorPaths.ts",
-    "unresolvedTo": "../services/editorPaths",
     "dependencyTypes": [
       "local",
       "import"
@@ -1207,36 +1053,8 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/ptyIpc.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/ptyIpc.ts",
     "to": "src/main/services/TerminalSnapshotService.ts",
     "unresolvedTo": "../services/TerminalSnapshotService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/ptyIpc.ts",
-    "to": "src/main/services/UsageLimitService.ts",
-    "unresolvedTo": "../services/UsageLimitService",
     "dependencyTypes": [
       "local",
       "import"
@@ -1361,20 +1179,6 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/sessionIpc.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/sessionIpc.ts",
     "to": "src/main/utils/gitPresence.ts",
     "unresolvedTo": "../utils/gitPresence",
     "dependencyTypes": [
@@ -1391,20 +1195,6 @@
     "from": "src/main/ipc/slashCommandIpc.ts",
     "to": "src/main/services/SlashCommandService.ts",
     "unresolvedTo": "../services/SlashCommandService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/systemHealthIpc.ts",
-    "to": "src/main/services/SystemHealthService.ts",
-    "unresolvedTo": "../services/SystemHealthService",
     "dependencyTypes": [
       "local",
       "import"
@@ -1461,20 +1251,6 @@
     "from": "src/main/ipc/taskIpc.ts",
     "to": "src/main/services/TaskService.ts",
     "unresolvedTo": "../services/TaskService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/telemetryIpc.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
     "dependencyTypes": [
       "local",
       "import"
@@ -1588,20 +1364,6 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/worktreeIpc.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/worktreeIpc.ts",
     "to": "src/main/services/WorktreeMigrationService.ts",
     "unresolvedTo": "../services/WorktreeMigrationService",
     "dependencyTypes": [
@@ -1611,20 +1373,6 @@
     "rule": {
       "severity": "error",
       "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/lsp/languageServers.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-lsp"
     }
   },
   {
@@ -1714,9 +1462,12 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/AutoUpdateService.ts",
-    "unresolvedTo": "./services/AutoUpdateService",
+    "to": "src/main/services/appUpdate/AutoUpdateService.ts",
+    "unresolvedTo": "@main/services/appUpdate/AutoUpdateService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -1812,11 +1563,14 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/globalErrorHandler.ts",
-    "unresolvedTo": "./services/globalErrorHandler",
+    "to": "src/main/services/health/SystemHealthService.ts",
+    "unresolvedTo": "@main/services/health/SystemHealthService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
-      "import"
+      "dynamic-import"
     ],
     "rule": {
       "severity": "error",
@@ -1840,9 +1594,12 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/legacyReserveCleanup.ts",
-    "unresolvedTo": "./services/legacyReserveCleanup",
+    "to": "src/main/services/legacy/legacyReserveCleanup.ts",
+    "unresolvedTo": "@main/services/legacy/legacyReserveCleanup",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -1854,9 +1611,12 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/legacyRtkCleanup.ts",
-    "unresolvedTo": "./services/legacyRtkCleanup",
+    "to": "src/main/services/legacy/legacyRtkCleanup.ts",
+    "unresolvedTo": "@main/services/legacy/legacyRtkCleanup",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -1994,20 +1754,6 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/SystemHealthService.ts",
-    "unresolvedTo": "./services/SystemHealthService",
-    "dependencyTypes": [
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-root"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/main.ts",
     "to": "src/main/services/taskEvents.ts",
     "unresolvedTo": "./services/taskEvents",
     "dependencyTypes": [
@@ -2022,9 +1768,12 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "./services/TelemetryService",
+    "to": "src/main/services/telemetry/TelemetryService.ts",
+    "unresolvedTo": "@main/services/telemetry/TelemetryService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -2094,34 +1843,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/AutoUpdateService.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "./TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:appUpdate"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/cliDetection.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "./TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/HookServer.ts",
     "to": "src/main/db/client.ts",
     "unresolvedTo": "../db/client",
@@ -2139,48 +1860,6 @@
     "from": "src/main/services/HookServer.ts",
     "to": "src/main/db/schema.ts",
     "unresolvedTo": "../db/schema",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/HookServer.ts",
-    "to": "src/main/services/limitEventLog.ts",
-    "unresolvedTo": "./limitEventLog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/HookServer.ts",
-    "to": "src/main/services/UsageLimitService.ts",
-    "unresolvedTo": "./UsageLimitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/HookServer.ts",
-    "to": "src/main/services/usageLimitState.ts",
-    "unresolvedTo": "./usageLimitState",
     "dependencyTypes": [
       "local",
       "import"
@@ -2248,20 +1927,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/ClaudeUpdateService.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "./TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude/update"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/__tests__/diffCommentsRepo.test.ts",
     "to": "src/main/db/migrate.ts",
     "unresolvedTo": "../../db/migrate",
@@ -2290,10 +1955,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/editorRoots.ts",
+    "from": "src/main/services/editor/editorRoots.ts",
     "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "./DatabaseService",
+    "unresolvedTo": "@main/services/DatabaseService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -2318,38 +1986,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/SystemHealthService.ts",
+    "from": "src/main/services/health/SystemHealthService.ts",
     "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "./DatabaseService",
+    "unresolvedTo": "@main/services/DatabaseService",
     "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:health"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/SystemHealthService.ts",
-    "to": "src/main/services/telemetryBuckets.ts",
-    "unresolvedTo": "./telemetryBuckets",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:health"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/SystemHealthService.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "./TelemetryService",
-    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -2670,20 +2313,6 @@
   {
     "type": "dependency",
     "from": "src/main/services/prReview/appDeps.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../TelemetryService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/appDeps.ts",
     "to": "src/main/utils/gitPresence.ts",
     "unresolvedTo": "../../utils/gitPresence",
     "dependencyTypes": [
@@ -2770,20 +2399,6 @@
     "from": "src/main/services/prReview/github.ts",
     "to": "src/main/services/prRelevance.ts",
     "unresolvedTo": "../prRelevance",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/taskReview.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../TelemetryService",
     "dependencyTypes": [
       "local",
       "import"
@@ -2909,20 +2524,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/activityTelemetry.ts",
-    "to": "src/main/services/telemetryBuckets.ts",
-    "unresolvedTo": "./telemetryBuckets",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/ptyManager.ts",
     "to": "src/main/services/claudeCli.ts",
     "unresolvedTo": "./claudeCli",
@@ -3024,20 +2625,6 @@
     "from": "src/main/services/ptyManager.ts",
     "to": "src/main/services/ptyHookSettings.ts",
     "unresolvedTo": "./ptyHookSettings",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/ptyManager.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "./TelemetryService",
     "dependencyTypes": [
       "local",
       "import"
@@ -3349,20 +2936,6 @@
     "from": "src/main/services/TaskService.ts",
     "to": "src/main/services/taskSettings.ts",
     "unresolvedTo": "./taskSettings",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "./TelemetryService",
     "dependencyTypes": [
       "local",
       "import"
@@ -15094,9 +14667,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/show.ts",
-    "to": "src/main/services/editorPaths.ts",
-    "unresolvedTo": "../../services/editorPaths",
+    "to": "src/main/services/editor/index.ts",
+    "unresolvedTo": "@main/services/editor",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15206,9 +14782,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/index.ts",
-    "to": "src/main/services/TelemetryService.ts",
-    "unresolvedTo": "../services/TelemetryService",
+    "to": "src/main/services/telemetry/index.ts",
+    "unresolvedTo": "@main/services/telemetry",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15527,10 +15106,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/AutoUpdateService.ts",
+    "from": "src/main/services/appUpdate/AutoUpdateService.ts",
     "to": "src/main/services/activityTelemetry.ts",
-    "unresolvedTo": "./activityTelemetry",
+    "unresolvedTo": "@main/services/activityTelemetry",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "type-only",
       "import"
@@ -15542,10 +15124,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/autoUpdateTelemetry.ts",
+    "from": "src/main/services/appUpdate/autoUpdateTelemetry.ts",
     "to": "src/main/services/activityTelemetry.ts",
-    "unresolvedTo": "./activityTelemetry",
+    "unresolvedTo": "@main/services/activityTelemetry",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "type-only",
       "import"
@@ -15767,10 +15352,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/editorRoots.ts",
+    "from": "src/main/services/editor/editorRoots.ts",
     "to": "src/main/services/MemoryService.ts",
-    "unresolvedTo": "./MemoryService",
+    "unresolvedTo": "@main/services/MemoryService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15781,10 +15369,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/editorRoots.ts",
+    "from": "src/main/services/editor/editorRoots.ts",
     "to": "src/main/services/ScratchpadService.ts",
-    "unresolvedTo": "./ScratchpadService",
+    "unresolvedTo": "@main/services/ScratchpadService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15837,10 +15428,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/SystemHealthService.ts",
+    "from": "src/main/services/health/SystemHealthService.ts",
     "to": "src/main/services/SupervisorService.ts",
-    "unresolvedTo": "./SupervisorService",
+    "unresolvedTo": "@main/services/SupervisorService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15851,10 +15445,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/legacyReserveCleanup.ts",
+    "from": "src/main/services/legacy/legacyReserveCleanup.ts",
     "to": "src/main/services/WorktreeService.ts",
-    "unresolvedTo": "./WorktreeService",
+    "unresolvedTo": "@main/services/WorktreeService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15865,10 +15462,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/legacyReserveCleanup.ts",
+    "from": "src/main/services/legacy/legacyReserveCleanup.ts",
     "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../utils/gitPresence",
+    "unresolvedTo": "@main/utils/gitPresence",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15952,9 +15552,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/TelemetryService.ts",
-    "to": "src/main/services/autoUpdateTelemetry.ts",
-    "unresolvedTo": "./autoUpdateTelemetry",
+    "from": "src/main/services/telemetry/TelemetryService.ts",
+    "to": "src/main/services/appUpdate/autoUpdateTelemetry.ts",
+    "unresolvedTo": "../appUpdate/autoUpdateTelemetry",
     "dependencyTypes": [
       "local",
       "import"
@@ -15966,10 +15566,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/UsageLimitService.ts",
+    "from": "src/main/services/usage/UsageLimitService.ts",
     "to": "src/main/services/ActivityMonitor.ts",
-    "unresolvedTo": "./ActivityMonitor",
+    "unresolvedTo": "@main/services/ActivityMonitor",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15980,10 +15583,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/UsageLimitService.ts",
+    "from": "src/main/services/usage/UsageLimitService.ts",
     "to": "src/main/services/ContextUsageService.ts",
-    "unresolvedTo": "./ContextUsageService",
+    "unresolvedTo": "@main/services/ContextUsageService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -17713,5 +17319,117 @@
       "severity": "error",
       "name": "layer:r-ui"
     }
+  },
+  {
+    "type": "cycle",
+    "from": "src/main/services/activityTelemetry.ts",
+    "to": "src/main/services/telemetry/index.ts",
+    "unresolvedTo": "@main/services/telemetry",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-type-cycle"
+    },
+    "cycle": [
+      {
+        "name": "src/main/services/telemetry/index.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-tsconfig",
+          "aliased-tsconfig-paths",
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/main/services/telemetry/globalErrorHandler.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "src/main/services/telemetry/TelemetryService.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/main/services/appUpdate/autoUpdateTelemetry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/main/services/activityTelemetry.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-tsconfig",
+          "aliased-tsconfig-paths",
+          "local",
+          "type-only",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "src/main/services/telemetry/index.ts",
+    "to": "src/main/services/telemetry/TelemetryService.ts",
+    "unresolvedTo": "./TelemetryService",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-type-cycle"
+    },
+    "cycle": [
+      {
+        "name": "src/main/services/telemetry/TelemetryService.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "src/main/services/appUpdate/autoUpdateTelemetry.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "src/main/services/activityTelemetry.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-tsconfig",
+          "aliased-tsconfig-paths",
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "src/main/services/telemetry/index.ts",
+        "dependencyTypes": [
+          "aliased",
+          "aliased-tsconfig",
+          "aliased-tsconfig-paths",
+          "local",
+          "import"
+        ]
+      }
+    ]
   }
 ]
