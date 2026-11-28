@@ -1,0 +1,181 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  makeElectronApiMock,
+  installWindow,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
+import type { Project, Task } from '@shared/types';
+
+vi.mock('@renderer/platform/toast', () => ({
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+}));
+vi.mock('@renderer/platform/sounds', () => ({
+  playPeonSound: vi.fn(),
+  playNotificationSound: vi.fn(),
+}));
+
+const proj = (id: string, over: Partial<Project> = {}): Project =>
+  ({ id, name: id, path: `/p/${id}`, isGitRepo: true, gitRemote: null, ...over }) as Project;
+const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
+  ({
+    id,
+    projectId,
+    name: id,
+    branch: 'b',
+    path: `/p/${projectId}/${id}`,
+    useWorktree: true,
+    archivedAt: null,
+    ...over,
+  }) as Task;
+
+// Loosely typed: each test answers the bridge its own way.
+type Fn = ReturnType<typeof vi.fn<(...args: any[]) => any>>;
+let api: Record<
+  'getProjects' | 'getTasks' | 'adoCheckConfigured' | 'gitListBranches' | 'githubCheckAvailable',
+  Fn
+>;
+let stop: (() => void) | null = null;
+
+/** Main's state, as getProjects and getTasks answer it. */
+let projects: Project[];
+let tasks: Record<string, Task[]>;
+
+async function boot() {
+  vi.resetModules();
+  const platform = await import('@renderer/platform');
+  const { projectsModule, useProjects } = await import('@renderer/state/projects');
+  const { useSettings } = await import('@renderer/state/settings');
+  stop = platform.runInit(projectsModule.init);
+  const settled = () =>
+    vi.waitFor(() => expect(useProjects.getState().projects).toHaveLength(projects.length));
+  await settled();
+  await vi.waitFor(() =>
+    expect(Object.keys(useProjects.getState().tasksByProject)).toHaveLength(projects.length),
+  );
+  return { bus: platform.bus, useProjects, useSettings };
+}
+
+beforeEach(() => {
+  projects = [proj('p1'), proj('p2')];
+  tasks = { p1: [task('t1', 'p1'), task('t2', 'p1')], p2: [task('t3', 'p2')] };
+  api = makeElectronApiMock() as unknown as typeof api;
+  api.getProjects = vi.fn(() => Promise.resolve({ success: true, data: projects }));
+  api.getTasks = vi.fn((id: string) => Promise.resolve({ success: true, data: tasks[id] ?? [] }));
+  api.adoCheckConfigured = vi.fn(() => Promise.resolve({ success: true, data: false }));
+  api.gitListBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
+  api.githubCheckAvailable = vi.fn(() => Promise.resolve({ success: true, data: true }));
+  installWindow(api as unknown as ReturnType<typeof makeElectronApiMock>);
+});
+afterEach(() => {
+  stop?.();
+  stop = null;
+  resetWindow();
+});
+
+describe('projectsModule', () => {
+  it('loads the projects, then each one’s tasks once', async () => {
+    const { useProjects } = await boot();
+    expect(api.getTasks.mock.calls.map(([id]) => id).sort()).toEqual(['p1', 'p2']);
+    expect(useProjects.getState().ghAvailable).toBe(true);
+  });
+
+  it('tasks:changed reloads that project only, and only if it is listed', async () => {
+    const { bus } = await boot();
+    api.getTasks.mockClear();
+    bus.emit('tasks:changed', { projectId: 'p2' });
+    bus.emit('tasks:changed', { projectId: 'archived' });
+    expect(api.getTasks.mock.calls).toEqual([['p2']]);
+  });
+
+  it('projects:changed reloads the list and keeps the active project', async () => {
+    const { bus, useProjects } = await boot();
+    useProjects.getState().setActiveProject('p2');
+    projects = [...projects, proj('p3')];
+    tasks.p3 = [];
+    api.getTasks.mockClear();
+    bus.emit('projects:changed');
+    await vi.waitFor(() => expect(useProjects.getState().projects).toHaveLength(3));
+    expect(useProjects.getState().activeProjectId).toBe('p2');
+    // Only the new project's tasks load.
+    await vi.waitFor(() => expect(api.getTasks.mock.calls).toEqual([['p3']]));
+  });
+
+  it('renaming a project reloads no tasks', async () => {
+    const { bus, useProjects } = await boot();
+    projects = [proj('p1', { name: 'renamed' }), projects[1]!];
+    api.getTasks.mockClear();
+    bus.emit('projects:changed');
+    await vi.waitFor(() => expect(useProjects.getState().projects[0]!.name).toBe('renamed'));
+    expect(api.getTasks).not.toHaveBeenCalled();
+  });
+
+  it('app:focusTask selects the task and its project', async () => {
+    const { bus, useProjects } = await boot();
+    bus.emit('app:focusTask', { taskId: 't3', projectId: 'p2' });
+    expect(useProjects.getState().activeProjectId).toBe('p2');
+    expect(useProjects.getState().activeTaskId).toBe('t3');
+  });
+
+  it("ports:tui:migrated loads the project's tasks, then selects the new task", async () => {
+    const { bus, useProjects } = await boot();
+    tasks.p2 = [...tasks.p2!, task('moved', 'p2')];
+    bus.emit('ports:tui:migrated', { fromTaskId: 't3', toTaskId: 'moved', projectId: 'p2' });
+    await vi.waitFor(() => expect(useProjects.getState().activeTaskId).toBe('moved'));
+    expect(useProjects.getState().activeProjectId).toBe('p2');
+    expect(useProjects.getState().tasksByProject.p2!.map((t) => t.id)).toContain('moved');
+  });
+
+  it('selecting a task clears its unseen mark', async () => {
+    const { useProjects, useSettings } = await boot();
+    useSettings.getState().setUnseenTaskIds(new Set(['t1', 't2']));
+    useProjects.getState().setActiveTask('t1');
+    expect([...useSettings.getState().unseenTaskIds]).toEqual(['t2']);
+  });
+
+  it('the rotation order forgets a task that is gone', async () => {
+    const { bus, useProjects, useSettings } = await boot();
+    useSettings.getState().setRotationOrder(['t2', 't1']);
+    tasks.p1 = [task('t1', 'p1')];
+    bus.emit('tasks:changed', { projectId: 'p1' });
+    await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p1).toHaveLength(1));
+    expect(useSettings.getState().rotationOrder).toEqual(['t1']);
+  });
+
+  it('a task that vanished or was archived is deselected only after every project has loaded', async () => {
+    // The stored selection is a task that no longer exists.
+    window.localStorage.setItem('activeTaskId', 'gone');
+    let releaseP2!: () => void;
+    api.getTasks = vi.fn((id: string) =>
+      id === 'p2'
+        ? new Promise((resolve) => (releaseP2 = () => resolve({ success: true, data: tasks.p2 })))
+        : Promise.resolve({ success: true, data: tasks[id] }),
+    );
+    vi.resetModules();
+    const platform = await import('@renderer/platform');
+    const { projectsModule, useProjects } = await import('@renderer/state/projects');
+    stop = platform.runInit(projectsModule.init);
+    await vi.waitFor(() => expect(useProjects.getState().tasksByProject.p1).toBeDefined());
+    expect(useProjects.getState().activeTaskId).toBe('gone');
+    releaseP2();
+    await vi.waitFor(() => expect(useProjects.getState().activeTaskId).toBeNull());
+
+    useProjects.getState().setActiveTask('t1');
+    tasks.p1 = [task('t1', 'p1', { archivedAt: '1' }), task('t2', 'p1')];
+    await useProjects.getState().loadTasks('p1');
+    expect(useProjects.getState().activeTaskId).toBeNull();
+  });
+
+  it('prefetches the active project’s ADO config and branches', async () => {
+    const { useProjects } = await boot();
+    useProjects.getState().setActiveProject('p2');
+    expect(api.adoCheckConfigured).toHaveBeenLastCalledWith('p2');
+    expect(api.gitListBranches).toHaveBeenLastCalledWith('/p/p2');
+  });
+
+  it('teardown stops listening', async () => {
+    const { bus } = await boot();
+    stop!();
+    stop = null;
+    expect(bus.counts()).toEqual({});
+  });
+});

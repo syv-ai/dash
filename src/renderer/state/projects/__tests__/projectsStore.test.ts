@@ -319,6 +319,46 @@ describe('projectsStore reordering', () => {
     expect(api.getTasks).toHaveBeenCalledWith('p1');
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1']);
   });
+
+  // Race #26.
+  it('a reorder recovery does not overwrite a newer task list', async () => {
+    const useProjects = await freshStore();
+    api.reorderTasks.mockResolvedValue({ success: false, error: 'boom' });
+    let releaseRefetch!: () => void;
+    api.getTasks.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseRefetch = () => resolve({ success: true, data: [task('t1', 'p1')] });
+        }),
+    );
+    const recovering = useProjects.getState().commitTaskReorder('p1', [task('t1', 'p1')]);
+    await vi.waitFor(() => expect(api.getTasks).toHaveBeenCalledTimes(1));
+    api.getTasks.mockResolvedValueOnce({
+      success: true,
+      data: [task('t1', 'p1'), task('new', 'p1')],
+    });
+    await useProjects.getState().loadTasks('p1');
+    releaseRefetch();
+    await recovering;
+    expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1', 'new']);
+  });
+
+  it('two overlapping loadProjects: the later list wins', async () => {
+    const useProjects = await freshStore();
+    let releaseFirst!: () => void;
+    api.getProjects.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseFirst = () => resolve({ success: true, data: [proj('old')] });
+        }),
+    );
+    const first = useProjects.getState().loadProjects();
+    api.getProjects.mockResolvedValueOnce({ success: true, data: [proj('old'), proj('added')] });
+    await useProjects.getState().loadProjects();
+    releaseFirst();
+    await first;
+    expect(useProjects.getState().projects.map((p) => p.id)).toEqual(['old', 'added']);
+  });
 });
 
 describe('projectsStore archive/restore/close/update', () => {

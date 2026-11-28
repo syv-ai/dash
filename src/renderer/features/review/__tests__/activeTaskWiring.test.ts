@@ -1,17 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
+import { runInit } from '@renderer/platform';
 
 /*
- * The app root's store wiring (P7.2 moves it to the runtime and git
- * modules): what each store is told, and when it is told again. The runtime
- * store's own subscriptions are not wired here any more: boot runs them
- * (`runtimeModule`, pinned in app/__tests__/boot.test.ts).
+ * The active task's git wiring, from boot: the git module's watch and the
+ * review module's PR detection, what each store is told and when it is told
+ * again. (The token rollups moved to the runtime module, pinned there.)
  */
-
-vi.mock(
-  'react',
-  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
-);
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
@@ -67,8 +61,22 @@ vi.mock('@renderer/state/projects/projectsStore', () => {
 });
 vi.mock('@renderer/features/git/gitStore', () => ({ useGit: s.useGit }));
 vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
+vi.mock('../prOutcomeTelemetry', () => ({ installPrOutcomeTelemetry: () => () => {} }));
 
-const { useAppBootstrap } = await import('../useAppBootstrap');
+const { gitModule } = await import('@renderer/features/git');
+const { reviewModule } = await import('../module');
+
+let stops: Array<() => void> = [];
+function boot() {
+  stops = [runInit(gitModule.init), runInit(reviewModule.init)];
+  return {
+    unmount: () =>
+      stops
+        .splice(0)
+        .reverse()
+        .forEach((stop) => stop()),
+  };
+}
 
 const task = (id: string, projectId = 'p1') => ({ id, projectId, path: `/w/${id}` });
 
@@ -83,58 +91,51 @@ beforeEach(() => {
   });
   s.useGit.setState({ gitStatus: { branch: 'main' } });
 });
-afterEach(() => unmountAll());
+afterEach(() => stops.splice(0).forEach((stop) => stop()));
+vi.stubGlobal('window', { electronAPI: { on: () => () => {} } });
 
-describe('useAppBootstrap', () => {
-  it('at mount: token rollups, the git watch and PR detection, in that order; no runtime init', () => {
-    renderHook(() => useAppBootstrap());
-    expect(s.log).toEqual(['rollups', 'watch:t1', 'detect:p1:t1:main']);
+describe('the active task’s git wiring', () => {
+  it('at boot: the git watch, then PR detection', () => {
+    boot();
+    expect(s.log).toEqual(['watch:t1', 'detect:p1:t1:main']);
   });
 
-  it('switching task re-wires the watch and the detection, stopping the old ones first', () => {
-    renderHook(() => useAppBootstrap());
+  it('switching task re-wires the watch and the detection, each stopping its old one first', () => {
+    boot();
     s.log.length = 0;
     s.useProjects.setState({ activeTaskId: 't2' });
-    expect(s.log).toEqual(['stopWatch', 'stopPrDetect', 'watch:t2', 'detect:p1:t2:main']);
+    expect(s.log).toEqual(['stopWatch', 'watch:t2', 'stopPrDetect', 'detect:p1:t2:main']);
   });
 
   it('a branch change re-runs only PR detection', () => {
-    renderHook(() => useAppBootstrap());
+    boot();
     s.log.length = 0;
     s.useGit.setState({ gitStatus: { branch: 'feat' } });
     expect(s.log).toEqual(['stopPrDetect', 'detect:p1:t1:feat']);
   });
 
-  it('a project list change refreshes the token rollups', () => {
-    renderHook(() => useAppBootstrap());
-    s.log.length = 0;
-    s.useProjects.setState({ projects: [{ id: 'p1', isGitRepo: true }, { id: 'p2' }] });
-    expect(s.log).toContain('rollups');
-    expect(s.runtime.init).not.toHaveBeenCalled();
-  });
-
   it("a plain folder's task gets no git watch", () => {
     s.useProjects.setState({ projects: [{ id: 'p1', isGitRepo: false }] });
-    renderHook(() => useAppBootstrap());
+    boot();
     expect(s.git.watchActiveTask).toHaveBeenCalledWith(null);
   });
 
   it('with no active task, the watch is cleared and detection runs with nothing', () => {
     s.useProjects.setState({ activeTaskId: null });
-    renderHook(() => useAppBootstrap());
+    boot();
     expect(s.log).toContain('watch:null');
     expect(s.log).toContain('detect:p1:null:main');
   });
 
   it('a store change that touches none of its inputs re-wires nothing', () => {
-    renderHook(() => useAppBootstrap());
+    boot();
     s.log.length = 0;
     s.useProjects.setState({ tasksByProject: { p1: [task('t1'), task('t2'), task('t3')] } });
     expect(s.log).toEqual([]);
   });
 
   it('unmount tears every wiring down', () => {
-    const h = renderHook(() => useAppBootstrap());
+    const h = boot();
     s.log.length = 0;
     h.unmount();
     expect(s.log.sort()).toEqual(['stopPrDetect', 'stopWatch']);

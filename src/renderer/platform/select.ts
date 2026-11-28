@@ -36,6 +36,20 @@ export function onSelect<S, T>(
   return off;
 }
 
+/**
+ * Several stores as one for `onSelect`, whose `select` then reads them
+ * itself: it is asked again whenever any of them changes.
+ */
+export function anyOf(...stores: ReadonlyArray<Subscribable<unknown>>): Subscribable<void> {
+  return {
+    getState: () => undefined,
+    subscribe: (listener) => {
+      const offs = stores.map((store) => store.subscribe(() => listener(undefined, undefined)));
+      return () => offs.forEach((off) => off());
+    },
+  };
+}
+
 /** Equal when both are arrays (or plain objects) with the same items by `Object.is`. */
 export function shallowEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;

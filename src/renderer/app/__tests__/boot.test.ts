@@ -175,6 +175,7 @@ describe('boot', () => {
       'projects',
       'settingsSync',
       'terminal',
+      'git',
       'review',
       'editor',
     ]);

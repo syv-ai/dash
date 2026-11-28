@@ -30,7 +30,7 @@ import {
   widthOnExpandedToggle,
   widthOnShow,
 } from '@renderer/features/inspector';
-import { headerModelName, useAutoSleep } from '@renderer/features/tasks';
+import { confirmDeleteTask, headerModelName, useAutoSleep } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
 import { usePlannedMotion } from './usePlannedMotion';
 import type { PanelExtent } from '@renderer/ui';
@@ -47,6 +47,7 @@ import {
   AdoSetupModal,
 } from '@renderer/features/projects/views';
 import { newTaskProjectId } from '@renderer/features/sidebar';
+import { confirmDeleteProject, finishProjectCreation } from '@renderer/features/projects';
 import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
 import { ToastSources } from '@renderer/features/notifications/views';
@@ -60,17 +61,13 @@ import type {
 } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
 import {
-  allTasksLoaded,
   billionMilestones,
   cycledTaskId,
   legacyShellTabEntries,
-  prunedRotationOrder,
   rotationTasksOf,
   sharedFolderOffenders,
   sharedFolderSummary,
-  shouldDeselectActiveTask,
   taskNamesOf,
-  withoutUnseen,
 } from './appTaskRules';
 import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
 import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
@@ -81,9 +78,9 @@ import { useGit } from '@renderer/features/git';
 import { useEditors, mayCloseEditor } from '@renderer/features/editor';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
-import { useAppBootstrap } from './useAppBootstrap';
 import { useShallow } from 'zustand/react/shallow';
 import {
+  allTasksLoaded,
   useProjects,
   selectActiveProject,
   selectActiveTask,
@@ -148,7 +145,6 @@ export function App() {
   const setTaskModalProjectId = useUi((s) => s.setTaskModalProjectId);
   const showAddProjectModal = useUi((s) => s.showAddProjectModal);
   const setShowAddProjectModal = useUi((s) => s.setShowAddProjectModal);
-  const finishProjectCreation = useUi((s) => s.finishProjectCreation);
   const deleteTaskTarget = useUi((s) => s.deleteTaskTarget);
   const setDeleteTaskTarget = useUi((s) => s.setDeleteTaskTarget);
   const deleteProjectTarget = useUi((s) => s.deleteProjectTarget);
@@ -172,7 +168,6 @@ export function App() {
 
   // Store-level live subscriptions + reactive bootstrap (runtime init, token rollups,
   // git watcher/poll, PR detection). React schedules WHEN; the stores own HOW.
-  useAppBootstrap();
   useKeptTerminals();
 
   // One-shot localStorage → SQLite migration for drawer tabs. After upgrading
@@ -217,13 +212,6 @@ export function App() {
   const usageThresholds = useSettings((s) => s.usageThresholds);
 
   const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
-  const setUnseenTaskIds = useSettings((s) => s.setUnseenTaskIds);
-
-  // Clear unseen when a task becomes active
-  useEffect(() => {
-    if (!activeTaskId) return;
-    setUnseenTaskIds((prev) => withoutUnseen(prev, activeTaskId));
-  }, [activeTaskId]);
 
   // Token-stats rollups (runtimeStore; live-updated via its init() tokenStats subscription).
   const globalTokenStats = useRuntime((s) => s.globalTokenStats);
@@ -249,13 +237,6 @@ export function App() {
   const rotationExclusions = useSettings((s) => s.rotationExclusions);
 
   const rotationOrder = useSettings((s) => s.rotationOrder);
-  const setRotationOrder = useSettings((s) => s.setRotationOrder);
-
-  // Clean up rotationOrder: prune IDs for tasks that no longer exist
-  useEffect(() => {
-    const pruned = prunedRotationOrder(tasksByProject, rotationOrder);
-    if (pruned) setRotationOrder(pruned);
-  }, [tasksByProject]);
 
   // ── Git state (gitStore) ─────────────────────────────────
   const editors = useEditors((s) => s.byCwd);
@@ -365,44 +346,6 @@ export function App() {
     }
   }, [activeTask, projects]);
 
-  // Orchestrator broadcasts ports:restart-task when the user picks 'restart'
-  // on the DONE screen. SessionRegistry restarts both agent + shell PTYs so
-  // they pick up the freshly allocated env vars (Dash injects them from
-  // SQLite at spawn time).
-  useEffect(() => {
-    const off = window.electronAPI.onPortsRestartTask((tid) => {
-      void sessionRegistry.restartAllForTask(tid);
-    });
-    return off;
-  }, []);
-
-  // Ports TUI migrate flow: main created a `port-setup` worktree task and
-  // already spawned the new orchestrator + side-car in its drawer. We need
-  // to (a) refresh the source project's task list so the new task shows up
-  // in the sidebar and (b) switch active to it so the user lands on the new
-  // TUI. The payload's projectId (not activeProjectId) targets the right
-  // project even if the user switched projects during the migrate window.
-  useEffect(() => {
-    const off = window.electronAPI.onPortsTuiMigrated(({ toTaskId, projectId }) => {
-      void (async () => {
-        await loadTasksForProject(projectId);
-        setActiveProjectId(projectId);
-        setActiveTaskId(toTaskId);
-      })();
-    });
-    return off;
-  }, []);
-
-  // Main changed a project's tasks (created, archived, restored or deleted,
-  // possibly by the control API): reload that project's list so tasks nobody
-  // opened still show up. Archived projects keep no task list, so skip them.
-  useEffect(() => {
-    return window.electronAPI.onTasksChanged(({ projectId }) => {
-      const { projects, loadTasks } = useProjects.getState();
-      if (projects.some((p) => p.id === projectId)) void loadTasks(projectId);
-    });
-  }, []);
-
   // A task's notice (`dashctl tasks notify`) that no watch of whoever messaged
   // it took: Dash holds it for their next watch, and shows it here so it isn't
   // missed. One toast per task, updated in place with the latest and a count,
@@ -431,71 +374,12 @@ export function App() {
     });
   }, []);
 
-  // Main changed the project list (the control API added a project): reload
-  // it. The active project stays as it is.
-  useEffect(() => {
-    return window.electronAPI.onProjectsChanged(() => {
-      void useProjects.getState().loadProjects();
-    });
-  }, []);
-
   // Rotation: all tasks with a live session, minus exclusions. A sleeping
   // (`stopped`) session has no orb and isn't active, so it stays out.
   const rotationTasks = React.useMemo(
     () => rotationTasksOf(tasksByProject, liveTaskIds, rotationExclusions, rotationOrder),
     [tasksByProject, liveTaskIds, rotationExclusions, rotationOrder],
   );
-
-  // Load projects on mount
-  useEffect(() => {
-    void loadProjects();
-  }, []);
-
-  // `gh auth status` spawns a subprocess (100-500ms); warm it once so the
-  // TaskModal can read the result synchronously instead of mid-mount.
-  useEffect(() => {
-    void window.electronAPI.githubCheckAvailable().then((r) => {
-      if (r.success) useProjects.getState().setGhAvailable(!!r.data);
-    });
-  }, []);
-
-  // Pre-fetch ADO config + branches for the active project so the TaskModal
-  // opens with its final layout. Narrow deps so unrelated re-renders don't refetch.
-  const activeProjectIdForFetch = activeProject?.id;
-  const activeProjectPathForFetch = activeProject?.path;
-  const activeProjectIsGit = activeProject?.isGitRepo ?? false;
-  useEffect(() => {
-    if (!activeProjectIdForFetch) return;
-    const id = activeProjectIdForFetch;
-    void window.electronAPI.adoCheckConfigured(id).then((r) => {
-      if (r.success) useProjects.getState().setAdoConfigured(id, !!r.data);
-    });
-    if (activeProjectIsGit && activeProjectPathForFetch) {
-      void window.electronAPI.gitListBranches(activeProjectPathForFetch).then((r) => {
-        if (r.success && r.data) {
-          useProjects.getState().setBranchesForProject(id, r.data);
-        }
-      });
-    }
-  }, [activeProjectIdForFetch, activeProjectPathForFetch, activeProjectIsGit]);
-
-  // Focus a task from main (a notification click, or the control API's
-  // tasks.open). Select its project too: the task may live in another one.
-  useEffect(() => {
-    return window.electronAPI.onFocusTask(({ taskId, projectId }) => {
-      if (projectId) setActiveProjectId(projectId);
-      setActiveTaskId(taskId);
-    });
-  }, []);
-
-  // Show a task in review mode for a PR (the control API's review.open): its
-  // sidebar enters the mode once it shows.
-  useEffect(() => {
-    return window.electronAPI.onOpenPr(({ taskId, projectId, pr }) => {
-      useProjects.getState().selectTask(projectId, taskId);
-      useUi.getState().setPrRequest({ taskId, pr });
-    });
-  }, []);
 
   // Task name lookup (used for threshold alerts and settings)
   const taskNames = useMemo(() => taskNamesOf(tasksByProject), [tasksByProject]);
@@ -509,23 +393,6 @@ export function App() {
 
   // (Selection persistence to localStorage is handled by projectsStore's
   // setActiveProject/setActiveTask actions.)
-
-  // Clear stale activeTaskId if it no longer exists in loaded tasks.
-  // Wait until all projects have had their tasks loaded to avoid clearing
-  // prematurely when tasks load out of order across projects.
-  useEffect(() => {
-    const find = (id: string) => selectTaskById({ tasksByProject }, id);
-    if (shouldDeselectActiveTask(activeTaskId, projects.length, tasksByProject, find)) {
-      setActiveTaskId(null);
-    }
-  }, [tasksByProject, activeTaskId, projects.length]);
-
-  // Load tasks for all projects when projects change
-  useEffect(() => {
-    for (const project of projects) {
-      void loadTasksForProject(project.id);
-    }
-  }, [projects]);
 
   // One-time offer to move pre-0.16 worktrees (`<parent>/worktrees/`) under
   // each project's `.claude/worktrees/`. Asked once per launch, after every
@@ -766,16 +633,6 @@ export function App() {
       },
     });
   }, [runMotion]);
-
-  // A task's editor stays its own while another task is active: switching
-  // back finds it as it was (narrow or expanded, tabs, unsaved edits),
-  // restoring its tabs rather than opening again the file it opened on.
-  const editorTaskPathRef = useRef(activeTask?.path);
-  useEffect(() => {
-    const prev = editorTaskPathRef.current;
-    editorTaskPathRef.current = activeTask?.path;
-    if (prev && prev !== activeTask?.path) useEditors.getState().park(prev);
-  }, [activeTask?.path]);
 
   // Collapsing (to its rail) hides the task sidebar without closing the
   // editor: it stays mounted out of sight (tabs, panes, unsaved edits) and
@@ -1098,9 +955,6 @@ export function App() {
   const handleArchiveTask = useProjects((s) => s.archiveTask);
   const handleRestoreTask = useProjects((s) => s.restoreTask);
   const handleCloseTask = useProjects((s) => s.closeTask);
-  // Data-mutating UI flows live in uiStore (own their modal state).
-  const handleDeleteProjectConfirm = useUi((s) => s.confirmDeleteProject);
-  const handleDeleteTaskConfirm = useUi((s) => s.confirmDeleteTask);
 
   // Git actions live in gitStore (they resolve the active task themselves).
   // Stable, so the commit run's success effect fires once.
@@ -1551,7 +1405,7 @@ export function App() {
         <DeleteTaskModal
           task={deleteTaskTarget}
           onClose={() => setDeleteTaskTarget(null)}
-          onConfirm={handleDeleteTaskConfirm}
+          onConfirm={confirmDeleteTask}
         />
       )}
 
@@ -1568,7 +1422,7 @@ export function App() {
           project={deleteProjectTarget}
           tasks={tasksByProject[deleteProjectTarget.id] ?? archivedDeleteTasks}
           onClose={() => setDeleteProjectTarget(null)}
-          onConfirm={handleDeleteProjectConfirm}
+          onConfirm={confirmDeleteProject}
         />
       )}
 

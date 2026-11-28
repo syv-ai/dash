@@ -9,6 +9,7 @@
  * the page by sender and releases it on navigation.
  */
 import { editorModule } from '@renderer/features/editor';
+import { gitModule } from '@renderer/features/git';
 // TODO(P8): by file, because review's index loads its stores, which still
 // subscribe at import; once their init does that, take it from the index.
 import { reviewModule } from '@renderer/features/review/module';
@@ -27,6 +28,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   projectsModule,
   settingsSyncModule,
   terminalModule,
+  gitModule,
   reviewModule,
   editorModule,
 ];

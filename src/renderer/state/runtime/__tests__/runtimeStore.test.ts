@@ -89,6 +89,19 @@ describe('runtimeStore.refreshTokenRollups', () => {
     expect(useRuntime.getState().projectTokenStats.p1!.totalTokens).toBe(60);
     expect(useRuntime.getState().projectTokenStats.p2!.totalTokens).toBe(40);
   });
+
+  it('init fetches the rollups, and again on each project list change only', async () => {
+    const { useRuntime, useProjects } = await freshStores();
+    const stop = runInit(useRuntime.getState().init);
+    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(1);
+    useProjects.setState({ projects: [proj('p1')] });
+    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(2);
+    useProjects.setState({ activeTaskId: 't1' });
+    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(2);
+    stop();
+    useProjects.setState({ projects: [] });
+    expect(api.getGlobalTokenStats).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('runtimeStore.init — activity', () => {

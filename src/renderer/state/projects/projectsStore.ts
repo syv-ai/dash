@@ -8,12 +8,12 @@ import type {
   TaskLaunchOptions,
   RendererSleepReason,
   CreateTaskOptions,
+  TokenStatsUpdate,
 } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { playPeonSound, track, toast, confirm } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { notifyContextInjected } from './taskToasts';
-import type { StoreModule } from '@renderer/platform';
 
 export interface ProjectsState {
   /** Projects in the project list. Archived ones live in `archivedProjects`
@@ -42,7 +42,7 @@ function persistKey(key: string, value: string | null) {
   else store.removeItem(key);
 }
 
-function storedActive(key: string): string | null {
+export function storedActive(key: string): string | null {
   return ls()?.getItem(key) ?? null;
 }
 
@@ -60,8 +60,14 @@ export interface ProjectsActions {
   setAdoConfigured: (projectId: string, v: boolean) => void;
   setBranchesForProject: (projectId: string, branches: BranchInfo[]) => void;
   setAvailableIDEs: (list: Array<{ id: string; label: string }>) => void;
+  /** Latest wins: a list that an overlapping load overtook is dropped. */
   loadProjects: () => Promise<void>;
+  /** Latest wins per project. */
   loadTasks: (projectId: string) => Promise<void>;
+  /** A project the wizard just created: list it, select it and flag it for the sidebar's scroll. */
+  openCreatedProject: (projectId: string) => Promise<void>;
+  /** A task's token totals changed (main's push): patch that task, only on a change. */
+  applyTokenStats: (update: TokenStatsUpdate) => void;
   reorderProjects: (reordered: Project[]) => void;
   reorderTasks: (projectId: string, reordered: Task[]) => void;
   commitTaskReorder: (projectId: string, reordered: Task[]) => Promise<void>;
@@ -121,6 +127,8 @@ export function onTaskFolderReleased(listener: (path: string) => void): () => vo
 
 /** Per project, the latest loadTasks call; an older response that lands later is stale. */
 const taskLoadSeq = new Map<string, number>();
+/** The latest loadProjects call, likewise. */
+let projectsLoadSeq = 0;
 
 /**
  * UI cleanup for a task main deleted (from the dialog or the control API):
@@ -222,7 +230,9 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   setAvailableIDEs: (list) => set({ availableIDEs: list }),
 
   loadProjects: async () => {
+    const seq = ++projectsLoadSeq;
     const resp = await window.electronAPI.getProjects();
+    if (seq !== projectsLoadSeq) return;
     if (!resp.success || !resp.data) return;
     // On Windows, older projects may have been saved with the full path as the
     // name; derive the folder name so the sidebar shows short names.
@@ -288,14 +298,37 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     if (resp.success) return;
     console.error('Failed to persist task reorder:', resp.error);
     toast.error('Failed to save task order');
-    const refetch = await window.electronAPI.getTasks(projectId);
-    if (refetch.success && refetch.data) {
-      set((s) => ({ tasksByProject: { ...s.tasksByProject, [projectId]: refetch.data! } }));
-    } else {
-      toast.error('Could not recover task list — reloading');
-      await useProjects.getState().loadTasks(projectId);
-    }
+    // Through loadTasks, so a newer load's list is not overwritten (race #26).
+    await get().loadTasks(projectId);
   },
+  openCreatedProject: async (projectId) => {
+    await get().loadProjects();
+    get().setActiveTask(null);
+    get().setActiveProject(projectId);
+    get().setJustCreatedProject(projectId);
+  },
+  applyTokenStats: (update) =>
+    set((s) => {
+      for (const [projectId, list] of Object.entries(s.tasksByProject)) {
+        const task = list.find((t) => t.id === update.taskId);
+        if (!task) continue;
+        if (task.totalTokens === update.totalTokens && task.totalCostUsd === update.totalCostUsd) {
+          return {};
+        }
+        const nextTask = {
+          ...task,
+          totalTokens: update.totalTokens,
+          totalCostUsd: update.totalCostUsd,
+        };
+        return {
+          tasksByProject: {
+            ...s.tasksByProject,
+            [projectId]: list.map((t) => (t === task ? nextTask : t)),
+          },
+        };
+      }
+      return {};
+    }),
   // Archive, restore, delete and the Dash-access flag reload the task list
   // through main's `tasks:changed` push (App.tsx), not here.
   // A protected task is archived by a person only after a confirm that says so.
@@ -524,15 +557,3 @@ export const selectActiveTask = (s: ProjectsState): Task | null =>
 
 export const selectActiveProjectTasks = (s: ProjectsState): Task[] =>
   s.activeProjectId ? (s.tasksByProject[s.activeProjectId] ?? []).filter((t) => !t.archivedAt) : [];
-
-/** Brings back the project and task that were open; the lists load from `App` until 7.2 moves them here. */
-export const projectsModule: StoreModule = {
-  name: 'projects',
-  after: ['runtime'],
-  init() {
-    useProjects.setState({
-      activeProjectId: storedActive('activeProjectId'),
-      activeTaskId: storedActive('activeTaskId'),
-    });
-  },
-};

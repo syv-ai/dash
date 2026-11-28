@@ -13,7 +13,7 @@ import type {
   Task,
   UsageLimitHit,
 } from '@shared/types';
-import { playNotificationSound, playPeonSound, toast } from '@renderer/platform';
+import { onSelect, playNotificationSound, playPeonSound, toast } from '@renderer/platform';
 import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from './pace';
 import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
 import { replaceEqualDeep } from '@renderer/lib';
@@ -326,34 +326,22 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
       });
     }
 
+    // ── Token rollups: now, and again whenever the project list changes ─
+    add(
+      onSelect(
+        useProjects,
+        (s) => s.projects,
+        () => void get().refreshTokenRollups(),
+        {
+          immediate: true,
+        },
+      ),
+    );
+
     // ── Token stats: write per-task rollups back into projectsStore ─
     {
       const unsub = window.electronAPI.onTokenStatsUpdated((update) => {
-        // Only the task's own project gets a new array, and only on a change.
-        useProjects.setState((s) => {
-          for (const [projectId, list] of Object.entries(s.tasksByProject)) {
-            const task = list.find((t) => t.id === update.taskId);
-            if (!task) continue;
-            if (
-              task.totalTokens === update.totalTokens &&
-              task.totalCostUsd === update.totalCostUsd
-            ) {
-              return {};
-            }
-            const nextTask = {
-              ...task,
-              totalTokens: update.totalTokens,
-              totalCostUsd: update.totalCostUsd,
-            };
-            return {
-              tasksByProject: {
-                ...s.tasksByProject,
-                [projectId]: list.map((t) => (t === task ? nextTask : t)),
-              },
-            };
-          }
-          return {};
-        });
+        useProjects.getState().applyTokenStats(update);
         void get().refreshTokenRollups();
       });
       add(unsub);

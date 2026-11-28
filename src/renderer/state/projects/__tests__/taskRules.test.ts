@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import type { Task } from '@shared/types';
+import {
+  allTasksLoaded,
+  prunedRotationOrder,
+  shouldDeselectActiveTask,
+  withoutUnseen,
+} from '../taskRules';
+
+const task = (id: string, projectId = 'p1', over: Partial<Task> = {}): Task =>
+  ({
+    id,
+    projectId,
+    name: `name-${id}`,
+    branch: 'b',
+    path: `/p/${projectId}/${id}`,
+    useWorktree: true,
+    archivedAt: null,
+    ...over,
+  }) as Task;
+
+describe('withoutUnseen (selecting a task clears its unseen mark)', () => {
+  it('drops the opened task and leaves the others', () => {
+    const next = withoutUnseen(new Set(['a', 'b']), 'a');
+    expect([...next]).toEqual(['b']);
+  });
+
+  it('returns the same set when the task was not unseen, so the store does not change', () => {
+    const prev = new Set(['b']);
+    expect(withoutUnseen(prev, 'a')).toBe(prev);
+  });
+
+  it('never mutates the set it was given', () => {
+    const prev = new Set(['a']);
+    withoutUnseen(prev, 'a');
+    expect(prev.has('a')).toBe(true);
+  });
+});
+
+describe('prunedRotationOrder', () => {
+  it('drops ids of tasks that no longer exist', () => {
+    expect(prunedRotationOrder({ p1: [task('a'), task('c')] }, ['a', 'b', 'c'])).toEqual([
+      'a',
+      'c',
+    ]);
+  });
+
+  it('asks for no change when every id still exists', () => {
+    expect(prunedRotationOrder({ p1: [task('a')] }, ['a'])).toBeNull();
+  });
+
+  it('keeps an archived task (it still exists)', () => {
+    expect(prunedRotationOrder({ p1: [task('a', 'p1', { archivedAt: '1' })] }, ['a'])).toBeNull();
+  });
+
+  it('prunes nothing before any task has loaded, so a cold start keeps the order', () => {
+    expect(prunedRotationOrder({}, ['a', 'b'])).toBeNull();
+    expect(prunedRotationOrder({ p1: [] }, ['a', 'b'])).toBeNull();
+  });
+});
+
+describe('allTasksLoaded / shouldDeselectActiveTask', () => {
+  const find = (byProject: Record<string, Task[]>) => (id: string) =>
+    Object.values(byProject)
+      .flat()
+      .find((t) => t.id === id);
+
+  it('counts loaded projects, it does not match them', () => {
+    expect(allTasksLoaded(2, { p1: [] })).toBe(false);
+    expect(allTasksLoaded(2, { p1: [], p2: [] })).toBe(true);
+    // Today: a stale entry for a project no longer listed counts as loaded.
+    expect(allTasksLoaded(2, { p1: [], gone: [] })).toBe(true);
+  });
+
+  it('keeps a task that vanished until every project has loaded', () => {
+    const byProject = { p1: [task('x')] };
+    expect(shouldDeselectActiveTask('a', 2, byProject, find(byProject))).toBe(false);
+  });
+
+  it('deselects a task that vanished once every project has loaded', () => {
+    const byProject = { p1: [task('x')], p2: [] };
+    expect(shouldDeselectActiveTask('a', 2, byProject, find(byProject))).toBe(true);
+  });
+
+  it('deselects an archived task', () => {
+    const byProject = { p1: [task('a', 'p1', { archivedAt: '1' })] };
+    expect(shouldDeselectActiveTask('a', 1, byProject, find(byProject))).toBe(true);
+  });
+
+  it('keeps a live task, and does nothing with no selection or no projects', () => {
+    const byProject = { p1: [task('a')] };
+    expect(shouldDeselectActiveTask('a', 1, byProject, find(byProject))).toBe(false);
+    expect(shouldDeselectActiveTask(null, 1, byProject, find(byProject))).toBe(false);
+    expect(shouldDeselectActiveTask('a', 0, {}, find({}))).toBe(false);
+  });
+});

@@ -9,14 +9,6 @@ import { canShareFolder } from '@shared/folderSharing';
 
 type TasksByProject = Record<string, Task[]>;
 
-/** The unseen set once `taskId` is opened: the same set when it wasn't unseen. */
-export function withoutUnseen(prev: Set<string>, taskId: string): Set<string> {
-  if (!prev.has(taskId)) return prev;
-  const next = new Set(prev);
-  next.delete(taskId);
-  return next;
-}
-
 /** A single step of the global token total at or above this is a load or a
  *  backfill, not live use, and celebrates nothing. */
 export const BILLION_JUMP_LIMIT = 50_000_000;
@@ -35,24 +27,6 @@ export function billionMilestones(prev: number | null, next: number): number[] {
   const crossed: number[] = [];
   for (let b = prevB + 1; b <= newB; b++) crossed.push(b);
   return crossed;
-}
-
-/** The rotation order without tasks that no longer exist, or null when it
- *  needs no change (or nothing has loaded yet). */
-export function prunedRotationOrder(
-  tasksByProject: TasksByProject,
-  rotationOrder: readonly string[],
-): string[] | null {
-  const allTaskIds = new Set(
-    Object.values(tasksByProject)
-      .flat()
-      .map((t) => t.id),
-  );
-  if (allTaskIds.size > 0 && rotationOrder.length > 0) {
-    const pruned = rotationOrder.filter((id) => allTaskIds.has(id));
-    if (pruned.length !== rotationOrder.length) return pruned;
-  }
-  return null;
 }
 
 /** The tasks Ctrl+Tab walks: live, not archived, not excluded, in the
@@ -77,28 +51,6 @@ export function rotationTasksOf(
     tasks.sort((a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity));
   }
   return tasks;
-}
-
-/** Every listed project has had its tasks loaded (counted, not matched). */
-export function allTasksLoaded(projectCount: number, tasksByProject: TasksByProject): boolean {
-  return Object.keys(tasksByProject).length >= projectCount;
-}
-
-/**
- * The active task is gone (deleted or archived) and should be deselected:
- * asked only once every project's tasks have loaded, so tasks loading out of
- * order across projects don't clear it early.
- */
-export function shouldDeselectActiveTask(
-  activeTaskId: string | null,
-  projectCount: number,
-  tasksByProject: TasksByProject,
-  find: (id: string) => Task | undefined,
-): boolean {
-  if (!activeTaskId || projectCount === 0) return false;
-  if (!allTasksLoaded(projectCount, tasksByProject)) return false;
-  const current = find(activeTaskId);
-  return !(current && !current.archivedAt);
 }
 
 export interface SharedFolderOffender {

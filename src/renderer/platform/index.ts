@@ -39,5 +39,5 @@ export { useMinuteClock } from './useMinuteClock';
 export { useSettledTrack } from './useSettledTrack';
 export { copyText, revealLabel } from './fileActions';
 export { useStartupWindow } from './useStartupWindow';
-export { onSelect, shallowEqual } from './select';
+export { anyOf, onSelect, shallowEqual } from './select';
 export type { SelectOptions, Subscribable } from './select';

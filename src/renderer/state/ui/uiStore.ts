@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import type { PrRef, Project, Task } from '@shared/types';
-import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { parseAdoRemote } from '@shared/urls';
 import { useProjects } from '@renderer/state/projects';
 import { track } from '@renderer/platform';
@@ -9,12 +8,6 @@ export interface AdoSetup {
   projectId: string;
   organizationUrl: string;
   project: string;
-}
-
-export interface DeleteTaskOptions {
-  deleteWorktreeDir: boolean;
-  deleteLocalBranch: boolean;
-  deleteRemoteBranch: boolean;
 }
 
 type Updater<T> = T | ((prev: T) => T);
@@ -92,10 +85,8 @@ export interface UiActions {
   setReviewThreadsPane: (v: ReviewThreadsPane) => void;
   setReviewAllFiles: (v: boolean) => void;
   setSectionOpen: (id: string, open: boolean) => void;
-  // Data-mutating UI flows (own their modal state; delegate domain ops to projectsStore)
-  finishProjectCreation: (projectId: string) => Promise<void>;
-  confirmDeleteProject: (options: DeleteProjectOptions) => Promise<void>;
-  confirmDeleteTask: (options?: DeleteTaskOptions) => Promise<void>;
+  /** Offer to connect Azure DevOps when the project's remote is on it. */
+  offerAdoSetup: (projectId: string) => void;
 }
 
 export type UiStore = UiState & UiActions;
@@ -125,7 +116,7 @@ const initialState: UiState = {
   sectionsOpen: {},
 };
 
-export const useUi = create<UiStore>((set, get) => ({
+export const useUi = create<UiStore>((set) => ({
   ...initialState,
 
   setShowTaskModal: (v) => set({ showTaskModal: v }),
@@ -157,45 +148,10 @@ export const useUi = create<UiStore>((set, get) => ({
   setReviewThreadsPane: (v) => set({ reviewThreadsPane: v }),
   setReviewAllFiles: (v) => set({ reviewAllFiles: v }),
   setSectionOpen: (id, open) => set((s) => ({ sectionsOpen: { ...s.sectionsOpen, [id]: open } })),
-
-  finishProjectCreation: async (projectId) => {
-    set({ showAddProjectModal: false });
-    await useProjects.getState().loadProjects();
-    useProjects.getState().setActiveTask(null);
-    useProjects.getState().setActiveProject(projectId);
-    useProjects.getState().setJustCreatedProject(projectId);
-    const project = useProjects.getState().projects.find((p) => p.id === projectId);
-    promptAdoSetupIfNeeded(set, projectId, project?.gitRemote ?? null);
-  },
-
-  confirmDeleteProject: async (options) => {
-    const target = get().deleteProjectTarget;
-    if (!target) return;
-    await useProjects.getState().deleteProject(target, options);
-    set({ deleteProjectTarget: null });
-  },
-
-  confirmDeleteTask: async (options) => {
-    const target = get().deleteTaskTarget;
-    if (!target) return;
-    try {
-      await useProjects.getState().deleteTask(target, options);
-    } finally {
-      set({ deleteTaskTarget: null });
-    }
+  offerAdoSetup: (projectId) => {
+    const remote = useProjects.getState().projects.find((p) => p.id === projectId)?.gitRemote;
+    const ado = remote ? parseAdoRemote(remote) : null;
+    if (ado)
+      set({ adoSetup: { projectId, organizationUrl: ado.organizationUrl, project: ado.project } });
   },
 }));
-
-function promptAdoSetupIfNeeded(
-  set: (partial: Partial<UiState>) => void,
-  projectId: string,
-  remote: string | null,
-) {
-  if (!remote) return;
-  const adoInfo = parseAdoRemote(remote);
-  if (adoInfo) {
-    set({
-      adoSetup: { projectId, organizationUrl: adoInfo.organizationUrl, project: adoInfo.project },
-    });
-  }
-}
