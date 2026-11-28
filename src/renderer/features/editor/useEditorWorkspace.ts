@@ -1,18 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DiffComment, FileChange, PrRef } from '@shared/types';
+import type { DiffComment, FileChange, GitStatus, PrRef, PrReview } from '@shared/types';
 import { needsAttention } from '@shared/diffComments';
 import { parsePrScope } from '@shared/prScope';
-import { useGit } from '@renderer/features/git/gitStore';
 import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
-import { useCommentsStore } from '@renderer/features/comments/commentsStore';
-import { prKey, usePrReviews } from '@renderer/features/review/prReviewStore';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
-import { unresolvedThreads } from '@renderer/features/review/threads';
 import type { EditorView } from './types';
 import { useEditorViewData, type EditorViewData } from './data/useEditorViewData';
 import { pickFirstChangedFile } from './data/viewData';
 import { readStoredView, writeStoredView } from './data/viewPersistence';
-import { commentScope, commentCountsByScope } from '@renderer/features/comments/commentScope';
 import { activePath, openPaths, type EditorLayout, type GroupIndex } from './tabs/editorLayout';
 import type { OpenOptions } from '@renderer/features/files';
 import { isDirty, workingUri } from './models';
@@ -25,6 +20,38 @@ import {
 import { toast } from '@renderer/platform';
 
 const NO_COMMENTS: Record<string, DiffComment[]> = {};
+
+/**
+ * The open task's comments, as the workspace reads them. The editor sits under
+ * the features that own them, so its host hands them in.
+ */
+export interface WorkspaceComments {
+  /** The comment store's comments by file, whichever task it holds. */
+  byFile: Record<string, DiffComment[]>;
+  /** The scope a view's comments are anchored to ('live', 'commit:<sha>', a PR's). */
+  scopeOf(view: EditorView): string;
+  /** How many comments need attention, per scope. */
+  countsByScope(byFile: Record<string, DiffComment[]>): Map<string, number>;
+  /** Read a task's comments into the store. */
+  load(taskId: string): void;
+  /** Delete the comments on paths that are not among `present`. */
+  prune(present: Set<string>): void;
+}
+
+/** The PRs' reviews, as the workspace reads them. */
+export interface WorkspaceReviews {
+  /** A PR's review as last fetched, or null. The object holding this is a
+   *  new one whenever any review changes. */
+  of(pr: PrRef): PrReview | null;
+  /** A review's threads still open: each badges its file. */
+  unresolved(review: PrReview): readonly { path: string }[];
+  /** Fetch a PR's review. */
+  load(
+    projectId: string,
+    cwd: string,
+    number: number,
+  ): Promise<{ ok: true; review: PrReview } | { ok: false; error: string }>;
+}
 
 /** What the editor opens with: a file to show (or '' to restore the tabs) and
  *  the view to show it in (absent: keep the current view). */
@@ -52,6 +79,10 @@ interface Args {
   /** A PR's view shows the live working file on its right (review mode, the
    *  checkout at the PR's head; see `reviewCheckout`). */
   prLive?: boolean;
+  /** The open task's git status, or null until it is read. */
+  gitStatus: Pick<GitStatus, 'files' | 'headSha'> | null;
+  comments: WorkspaceComments;
+  reviews: WorkspaceReviews;
 }
 
 export interface EditorWorkspace {
@@ -97,7 +128,9 @@ function findReadme(paths: string[]): string | null {
  * The editor's state and data, apart from its layout: the view (working tree,
  * a commit, or a PR in review mode), the tabs and groups (editorTabsStore),
  * the view's files and commits, comment badges and the task's PR. The task
- * sidebar lays its parts out in two columns.
+ * sidebar lays its parts out in two columns, and hands in what the features
+ * above the editor hold: the task's git status, its comments and the PRs'
+ * reviews.
  */
 export function useEditorWorkspace({
   tabsKey,
@@ -109,6 +142,9 @@ export function useEditorWorkspace({
   historyShown,
   target,
   prLive = false,
+  gitStatus,
+  comments,
+  reviews,
 }: Args): EditorWorkspace {
   // Git belongs to a task's worktree, and the task's comments to the active
   // task's. A tab outside the worktree (A10) is plain: see EditorGroups; so is
@@ -119,7 +155,9 @@ export function useEditorWorkspace({
     return !!task && selectProjectHasGit(s, task.projectId);
   });
   const activeTaskId = worktreeTaskId === openTaskId ? openTaskId : null;
-  const gitStatus = useGit((s) => s.gitStatus);
+  // What the effects and the jumps call, as of the last render.
+  const sources = useRef({ comments, reviews });
+  sources.current = { comments, reviews };
 
   // ── Tabs ──
   useEffect(() => {
@@ -256,25 +294,22 @@ export function useEditorWorkspace({
   // ── Comments ──
   // Task-scoped, persisted to SQLite. With no task of its own the editor
   // leaves the store alone (it is the active task's) and shows none of it.
-  const storedByFile = useCommentsStore((s) => s.byFile);
-  const commentsByFile = activeTaskId ? storedByFile : NO_COMMENTS;
+  const commentsByFile = activeTaskId ? comments.byFile : NO_COMMENTS;
   useEffect(() => {
-    if (activeTaskId) void useCommentsStore.getState().loadForTask(activeTaskId);
+    if (activeTaskId) sources.current.comments.load(activeTaskId);
   }, [activeTaskId]);
 
   const [revealCommentId, setRevealCommentId] = useState<string | null>(null);
   const clearRevealComment = useCallback(() => setRevealCommentId(null), []);
 
   // ── The PR's review threads, in a PR's view ──
-  const viewReview = usePrReviews((s) =>
-    view.kind === 'pr' ? (s.byPr[prKey(view.provider, view.number)] ?? null) : null,
-  );
+  const viewReview = useMemo(() => (view.kind === 'pr' ? reviews.of(view) : null), [reviews, view]);
   const showPr = useCallback(
     async ({ provider, number }: PrRef): Promise<boolean> => {
       if (!projectId) return false;
-      let review = usePrReviews.getState().byPr[prKey(provider, number)];
+      let review = sources.current.reviews.of({ provider, number });
       if (!review) {
-        const loaded = await usePrReviews.getState().load(projectId, cwd, number);
+        const loaded = await sources.current.reviews.load(projectId, cwd, number);
         if (!loaded.ok) {
           toast.error(`Could not load PR #${number}: ${loaded.error}`);
           return false;
@@ -318,7 +353,9 @@ export function useEditorWorkspace({
 
   // Your notes and comments in this view, and in a PR view its unresolved
   // threads too. Already-sent comments don't need attention.
-  const currentScope = commentScope(view);
+  const { scopeOf } = comments;
+  const currentScope = useMemo(() => scopeOf(view), [scopeOf, view]);
+  const { unresolved } = reviews;
   const badgeCounts = useMemo(() => {
     const map = new Map<string, FileBadges>();
     const at = (path: string) => {
@@ -333,18 +370,22 @@ export function useEditorWorkspace({
       if (badge) Object.assign(at(path), badge);
     }
     if (view.kind === 'pr' && viewReview) {
-      for (const t of unresolvedThreads(viewReview)) at(t.path).threads++;
+      for (const t of unresolved(viewReview)) at(t.path).threads++;
     }
     return map;
-  }, [commentsByFile, currentScope, view.kind, viewReview]);
+  }, [commentsByFile, currentScope, view.kind, viewReview, unresolved]);
 
-  const commentCountByScope = useMemo(() => commentCountsByScope(commentsByFile), [commentsByFile]);
+  const { countsByScope } = comments;
+  const commentCountByScope = useMemo(
+    () => countsByScope(commentsByFile),
+    [countsByScope, commentsByFile],
+  );
 
   // Once the working tree's files are known, hard-delete persisted comments
   // whose path no longer exists.
   useEffect(() => {
     if (!activeTaskId || repoPathsLoading || repoPaths.length === 0) return;
-    void useCommentsStore.getState().prune(new Set(repoPaths));
+    sources.current.comments.prune(new Set(repoPaths));
   }, [activeTaskId, repoPaths, repoPathsLoading]);
 
   return {

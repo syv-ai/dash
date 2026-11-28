@@ -6,7 +6,8 @@ import type { DiffComment, FileChange, PrReview, PrReviewThread } from '@shared/
  * What the editor's workspace makes of the task's git status, its comments
  * and the PR's review: the working files it lists, the tree's badges, the
  * counts per scope, the comment store's upkeep, and the jumps to a PR's view
- * or a comment. Pinned before those three reach it as arguments (6.8).
+ * or a comment. Those three reach it as arguments (6.8): the sidebar's, here
+ * the test's.
  */
 
 vi.mock(
@@ -22,8 +23,8 @@ const h = vi.hoisted(() => {
     gitStatus: null as { files: unknown[]; headSha: string | null } | null,
     byFile: {} as Record<string, unknown[]>,
     byPr: {} as Record<string, unknown>,
-    loadForTask: vi.fn(async () => {}),
-    prune: vi.fn(async () => {}),
+    loadForTask: vi.fn(),
+    prune: vi.fn(),
     loadReview: vi.fn(),
     data: {
       changedFiles: [],
@@ -47,24 +48,6 @@ vi.mock('@renderer/state/projects', () => ({
   selectTaskByPath: () => h.task,
   selectProjectHasGit: () => true,
 }));
-vi.mock('@renderer/features/git/gitStore', () => ({
-  useGit: <T>(sel: (s: { gitStatus: typeof h.gitStatus }) => T) => sel({ gitStatus: h.gitStatus }),
-}));
-vi.mock('@renderer/features/comments/commentsStore', () => ({
-  useCommentsStore: Object.assign(
-    <T>(sel: (s: { byFile: typeof h.byFile }) => T) => sel({ byFile: h.byFile }),
-    { getState: () => ({ loadForTask: h.loadForTask, prune: h.prune }) },
-  ),
-}));
-vi.mock('@renderer/features/review/prReviewStore', () => ({
-  prKey: (provider: string, number: number) => `${provider}:${number}`,
-  usePrReviews: Object.assign(
-    <T>(sel: (s: { byPr: typeof h.byPr }) => T) => sel({ byPr: h.byPr }),
-    {
-      getState: () => ({ byPr: h.byPr, load: h.loadReview }),
-    },
-  ),
-}));
 vi.mock('../editorTabsStore', () => ({
   selectLayout: () => (s: typeof h.tabs) => s.layout,
   useEditorTabs: Object.assign(<T>(sel: (s: typeof h.tabs) => T) => sel(h.tabs), {
@@ -83,8 +66,46 @@ const { useEditorWorkspace } = await import('../useEditorWorkspace');
 
 type Args = Parameters<typeof useEditorWorkspace>[0];
 
-/** What the workspace is given of git, comments and reviews. */
-const sources = (): Partial<Args> => ({});
+/** What the workspace is given of git, comments and reviews: as the sidebar
+ *  hands them over, new objects when what they hold changes. */
+let held: { byFile: unknown; byPr: unknown; sources: Partial<Args> } | null = null;
+function sources(): Partial<Args> {
+  if (held?.byFile === h.byFile && held.byPr === h.byPr) {
+    return { ...held.sources, gitStatus: h.gitStatus as Args['gitStatus'] };
+  }
+  const byPr = h.byPr as Record<string, PrReview>;
+  held = {
+    byFile: h.byFile,
+    byPr: h.byPr,
+    sources: {
+      comments: {
+        byFile: h.byFile as Record<string, DiffComment[]>,
+        scopeOf: (view) =>
+          view.kind === 'pr'
+            ? `pr:${view.provider}:${view.number}`
+            : view.kind === 'commit'
+              ? `commit:${view.hash}`
+              : 'live',
+        // Stand-ins for the comments' and the review's own rules.
+        countsByScope: (byFile) => {
+          const counts = new Map<string, number>();
+          for (const c of Object.values(byFile).flat()) {
+            if (!c.sent) counts.set(c.viewScope, (counts.get(c.viewScope) ?? 0) + 1);
+          }
+          return counts;
+        },
+        load: h.loadForTask,
+        prune: h.prune,
+      },
+      reviews: {
+        of: ({ provider, number }) => byPr[`${provider}:${number}`] ?? null,
+        unresolved: (r) => r.threads.filter((t) => !t.resolved),
+        load: h.loadReview,
+      },
+    },
+  };
+  return { ...held.sources, gitStatus: h.gitStatus as Args['gitStatus'] };
+}
 
 const render = (over: Partial<Args> = {}) =>
   renderHook(() =>
