@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fakeReact, renderHook } from './helpers/hookHarness';
+import { fakeReact, renderHook } from './hookHarness';
 
 const { useState, useEffect, useRef, useMemo } = fakeReact;
 
