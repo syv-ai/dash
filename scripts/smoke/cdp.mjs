@@ -76,6 +76,8 @@ const CHANNELS = {
   'wizard:dismiss': 1,
   'wizard:show': 1,
 };
+/** What a shown task's terminal drawer adds: its one tab feed (drawerTabsFeed), however often it was switched to. */
+const DRAWER = { 'drawerTabs:changed': 1, 'ports:service:changed': 1 };
 /** Per-id channel families, whose handlers come and go with what is open. */
 const PER_ID = [/^pty:(data|exit):/];
 
@@ -180,8 +182,10 @@ function channelProblems(counts, expected) {
     .map((channel) => `${channel}: ${counts[channel] ?? 0}, expected ${expected[channel] ?? 0}`);
 }
 
+/** `expected`, plus the drawer's channels while a task's terminal drawer is mounted. */
 async function checkBus(when, expected = CHANNELS) {
-  const problems = channelProblems(await busCounts(), expected);
+  const drawer = expected === CHANNELS && (await inPage(() => !!document.querySelector('.terminal-drawer')));
+  const problems = channelProblems(await busCounts(), drawer ? { ...expected, ...DRAWER } : expected);
   check(problems.length === 0, `bus handlers ${when}${problems.length ? ` (${problems.join('; ')})` : ''}`);
 }
 
