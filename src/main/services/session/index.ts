@@ -41,6 +41,7 @@ export {
 } from './ptyManager';
 export type { PtyKind, SessionAccess, SessionAccessPort } from './ptyManager';
 export { removeShellHistory } from './ptyShellConfig';
+export { getServiceRunner, initDrawerTabsService } from './serviceRunner';
 export { remoteControlService } from './remoteControlService';
 export { supervisorService } from './SupervisorService';
 export {

@@ -5,7 +5,7 @@ import { getTuiHost } from '@main/wizard/hostInstance';
 import { getWizard, type RequestStartPayload } from '../wizard/wizardRegistry';
 import { decideWizardStart } from '../wizard/decideWizardStart';
 import { DatabaseService } from '@main/db';
-import { initDrawerTabsService } from './drawerTabsIpc';
+import { initDrawerTabsService } from '@main/services/session';
 
 export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | null }): void {
   ipcMain.handle(

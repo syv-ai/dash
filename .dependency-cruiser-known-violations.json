@@ -11633,20 +11633,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/ipc/servicesIpc.ts",
-    "unresolvedTo": "../../ipc/servicesIpc",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/db/__tests__/DatabaseService.tasks.test.ts",
     "to": "src/main/services/worktree/FolderOccupiedError.ts",
     "unresolvedTo": "@main/services/worktree/FolderOccupiedError",

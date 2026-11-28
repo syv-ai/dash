@@ -1,8 +1,7 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { parseArgs } from './validate';
-import { DrawerTabsService } from '@main/services/session';
-import { getRawDb } from '@main/db';
+import { initDrawerTabsService } from '@main/services/session';
 import type { AddTabOpts, BulkUpsertEntry } from '../../shared/drawerTabs';
 
 const tabKindSchema = z.enum(['shell', 'tui', 'service']);
@@ -26,17 +25,6 @@ const bulkUpsertEntrySchema = z.looseObject({
   ),
   activeTabId: z.string().nullable(),
 });
-
-let service: DrawerTabsService | null = null;
-
-export function initDrawerTabsService(): DrawerTabsService {
-  if (!service) {
-    const db = getRawDb();
-    if (!db) throw new Error('Database not initialized');
-    service = new DrawerTabsService(db);
-  }
-  return service;
-}
 
 export function registerDrawerTabsIpc(): void {
   const svc = initDrawerTabsService();

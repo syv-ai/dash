@@ -31,6 +31,7 @@ import { listAgents } from '@main/services/claude';
 import { writeHookSettings } from '@main/services/claude';
 import {
   TerminalMirror,
+  getServiceRunner,
   dropTaskInbox,
   getTaskInbox,
   postToInbox,
@@ -40,7 +41,6 @@ import { FolderOccupiedError } from '@main/services/worktree';
 import { GitService } from '@main/services/git';
 import { WorkspacePortsRuntime } from '@main/services/ports';
 import { portLivenessService } from '@main/services/ports';
-import { getServiceRunner } from '../../ipc/servicesIpc';
 import { ControlError } from '../registry';
 import { mainCheckout } from '@main/services/git';
 import type { CliDeps } from '../cli';

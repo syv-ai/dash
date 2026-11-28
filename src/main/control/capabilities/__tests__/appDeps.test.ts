@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { messageAddress } from '@main/services/claude';
 import { resolveEditorPath } from '@main/services/editor';
 import { SummaryConflictError } from '@main/services/review';
-import { taskMessageLog } from '@main/services/session';
+import { getServiceRunner, taskMessageLog } from '@main/services/session';
 import { taskNoticeBoard } from '@main/services/tasks';
 import { FolderOccupiedError } from '@main/services/worktree';
-import { registryDeps, reviewDeps, showDeps, taskDeps } from '../appDeps';
+import { registryDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from '../appDeps';
 
 // The capabilities' tests run on fakes; these pin what appDeps hands them for real.
 describe('appDeps', () => {
@@ -57,6 +57,11 @@ describe('appDeps', () => {
     const { isSummaryConflict } = reviewDeps();
     expect(isSummaryConflict(new SummaryConflictError(null))).toBe(true);
     expect(isSummaryConflict(new Error('x'))).toBe(false);
+  });
+
+  it('a dashctl capability that needs a service runner gets the one the drawer uses', () => {
+    expect(serviceDeps().runner).toBe(getServiceRunner());
+    expect(getServiceRunner()).toBe(getServiceRunner());
   });
 
   it("gives show the editor's own path rule", () => {
