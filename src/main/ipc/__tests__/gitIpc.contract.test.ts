@@ -169,11 +169,11 @@ describe('malformed arguments', () => {
     expect(mocks.git.fetchAndListBranches).not.toHaveBeenCalled();
   });
 
-  // Today: no try/catch, so the IpcError escapes and the invoke rejects instead of resolving.
   it('git:commitCancel rejects a malformed argument', async () => {
-    await expect(invoke('git:commitCancel', { requestId: 1 })).rejects.toMatchObject({
-      name: 'IpcError',
+    expect(await invoke('git:commitCancel', { requestId: 1 })).toMatchObject({
+      success: false,
       code: 'VALIDATION',
+      error: expect.stringContaining('git:commitCancel'),
     });
   });
 });

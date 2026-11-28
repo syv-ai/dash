@@ -266,12 +266,20 @@ export function registerGitIpc(): void {
   });
 
   // Cancel an in-flight streamed commit (sends SIGTERM to the git child).
-  handle('git:commitCancel', async (_event, args: { requestId: string }) => {
-    parseArgs('git:commitCancel', z.looseObject({ requestId: z.string() }), args);
-    const commit = activeCommits.get(args.requestId);
-    if (!commit) return ipcError('No active commit with that id', 'NOT_FOUND');
-    commit.cancel();
-    return { success: true };
+  handle('git:commitCancel', async (_event, args) => {
+    try {
+      const { requestId } = parseArgs(
+        'git:commitCancel',
+        z.looseObject({ requestId: z.string() }),
+        args,
+      );
+      const commit = activeCommits.get(requestId);
+      if (!commit) return ipcError('No active commit with that id', 'NOT_FOUND');
+      commit.cancel();
+      return { success: true };
+    } catch (error) {
+      return errorResponse(error);
+    }
   });
 
   // Push to remote
