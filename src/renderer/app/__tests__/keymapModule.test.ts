@@ -5,7 +5,7 @@ import { DEFAULT_KEYBINDINGS, useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useProjects } from '@renderer/state/projects';
 import type { Project, Task } from '@shared/types';
-import { keymapModule, VIEW_COMMANDS } from '../keymap';
+import { keyContext, keymapModule, TaskCycle, VIEW_COMMANDS } from '../keymap';
 
 /*
  * The keymap module: the one keydown listener, reading the stores and the
@@ -116,6 +116,16 @@ describe('keymapModule', () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(useUi.getState().showSettings).toBe(true);
     off();
+  });
+
+  it('the key context reads the stores when asked, not when it is built', () => {
+    const ctx = keyContext(true, new TaskCycle());
+    useUi.setState({ showSettings: true });
+    useProjects.setState({ activeTaskId: 'b' });
+    expect(ctx.settingsOpen).toBe(true);
+    expect(ctx.taskCount).toBe(3);
+    ctx.cycleTask(1);
+    expect(useProjects.getState().activeTaskId).toBe('c');
   });
 
   it('typing in an input does not trigger unmodified bindings', () => {

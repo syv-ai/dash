@@ -10,7 +10,7 @@ import { cycledTaskId, rotationTasksOf } from './appTaskRules';
 
 /*
  * The app's global keyboard handling: one keydown listener (`keymapModule`)
- * that builds the handler's context from the stores at the key, and runs
+ * whose context reads the stores at the key, and runs
  * what only a view can do (a panel's handle, a dialog's local state) as a
  * command the view registers (`useCommand`, ids in `VIEW_COMMANDS`). The
  * decisions are `handleGlobalKey`'s, pinned in Node.
@@ -297,78 +297,105 @@ export const VIEW_COMMANDS = {
   newTask: 'shell.newTask',
 } as const;
 
-/** The context `handleGlobalKey` reads, from the stores and commands as they are at the key. */
+/**
+ * The context `handleGlobalKey` reads. Built once; every field reads the
+ * stores and commands when the handler asks, so a key reads only what its
+ * binding needs, as it is at the key.
+ */
 export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
-  const projects = useProjects.getState();
-  const ui = useUi.getState();
-  const repo = useGit.getState();
-  const settings = useSettings.getState();
-  const activeTasks = selectActiveProjectTasks(projects);
+  const projects = () => useProjects.getState();
+  const ui = () => useUi.getState();
+  const repo = () => useGit.getState();
+  const activeTasks = () => selectActiveProjectTasks(projects());
   return {
     isMac,
-    keybindings: settings.keybindings,
+    get keybindings() {
+      return useSettings.getState().keybindings;
+    },
     cycleRotation: (direction) => {
+      const { tasksByProject, activeTaskId, setActiveProject, setActiveTask } = projects();
+      const settings = useSettings.getState();
       const rotation = rotationTasksOf(
-        projects.tasksByProject,
+        tasksByProject,
         liveSessionIds(useRuntime.getState().taskActivity),
         settings.rotationExclusions,
         settings.rotationOrder,
       );
       const landing = cycle.step(
         rotation.map((t) => t.id),
-        projects.activeTaskId,
+        activeTaskId,
         direction,
       );
       const next = rotation.find((t) => t.id === landing);
       if (!next) return;
-      projects.setActiveProject(next.projectId);
-      projects.setActiveTask(next.id);
+      setActiveProject(next.projectId);
+      setActiveTask(next.id);
     },
     toggleSidebar: () => runCommand(VIEW_COMMANDS.toggleSidebar),
     toggleInspector: () => runCommand(VIEW_COMMANDS.toggleInspector),
-    toggleTaskFinder: () => ui.setTaskFinderOpen((v) => !v),
+    toggleTaskFinder: () => ui().setTaskFinderOpen((v) => !v),
     newTask: () => {
+      const { activeProjectId, projects: list, tasksByProject } = projects();
       const projectId = newTaskProjectId(
-        projects.activeProjectId,
-        projects.projects,
-        Object.values(projects.tasksByProject).flat(),
+        activeProjectId,
+        list,
+        Object.values(tasksByProject).flat(),
       );
       if (projectId) runCommand(VIEW_COMMANDS.newTask, projectId);
     },
     cycleTask: (direction) => {
-      const next = cycledTaskId(activeTasks, projects.activeTaskId, direction);
-      if (next) projects.setActiveTask(next);
+      const next = cycledTaskId(activeTasks(), projects().activeTaskId, direction);
+      if (next) projects().setActiveTask(next);
     },
-    stageAll: () => void repo.stageAll(),
-    unstageAll: () => void repo.unstageAll(),
-    toggleCommitGraph: () => repo.setShowCommitGraph((v) => !v),
-    toggleSettings: () => ui.setShowSettings((v) => !v),
-    openFolder: () => ui.setShowAddProjectModal(true),
-    remoteControlOpen: !!ui.remoteControlModalPtyId,
-    closeRemoteControl: () => ui.setRemoteControlModalPtyId(null),
-    deleteTaskOpen: !!ui.deleteTaskTarget,
-    closeDeleteTask: () => ui.setDeleteTaskTarget(null),
-    deleteProjectOpen: !!ui.deleteProjectTarget,
-    closeDeleteProject: () => ui.setDeleteProjectTarget(null),
+    stageAll: () => void repo().stageAll(),
+    unstageAll: () => void repo().unstageAll(),
+    toggleCommitGraph: () => repo().setShowCommitGraph((v) => !v),
+    toggleSettings: () => ui().setShowSettings((v) => !v),
+    openFolder: () => ui().setShowAddProjectModal(true),
+    get remoteControlOpen() {
+      return !!ui().remoteControlModalPtyId;
+    },
+    closeRemoteControl: () => ui().setRemoteControlModalPtyId(null),
+    get deleteTaskOpen() {
+      return !!ui().deleteTaskTarget;
+    },
+    closeDeleteTask: () => ui().setDeleteTaskTarget(null),
+    get deleteProjectOpen() {
+      return !!ui().deleteProjectTarget;
+    },
+    closeDeleteProject: () => ui().setDeleteProjectTarget(null),
     editorShown: () => commandEnabled(VIEW_COMMANDS.closeEditor),
     closeEditor: () => runCommand(VIEW_COMMANDS.closeEditor),
-    commitGraphOpen: repo.showCommitGraph,
-    closeCommitGraph: () => repo.setShowCommitGraph(false),
-    settingsOpen: ui.showSettings,
-    closeSettings: () => ui.setShowSettings(false),
-    taskModalClosable: ui.showTaskModal && !projects.isCreatingTask,
-    closeTaskModal: () => ui.setShowTaskModal(false),
-    addProjectOpen: ui.showAddProjectModal,
-    closeAddProject: () => ui.setShowAddProjectModal(false),
-    projectCount: projects.projects.length,
-    jumpToProject: (index) => {
-      const projectId = projects.projects[index]!.id;
-      projects.setActiveProject(projectId);
-      const tasks = (projects.tasksByProject[projectId] || []).filter((t) => !t.archivedAt);
-      if (tasks.length > 0) projects.setActiveTask(tasks[0]!.id);
+    get commitGraphOpen() {
+      return repo().showCommitGraph;
     },
-    taskCount: activeTasks.length,
-    jumpToTask: (index) => projects.setActiveTask(activeTasks[index]!.id),
+    closeCommitGraph: () => repo().setShowCommitGraph(false),
+    get settingsOpen() {
+      return ui().showSettings;
+    },
+    closeSettings: () => ui().setShowSettings(false),
+    get taskModalClosable() {
+      return ui().showTaskModal && !projects().isCreatingTask;
+    },
+    closeTaskModal: () => ui().setShowTaskModal(false),
+    get addProjectOpen() {
+      return ui().showAddProjectModal;
+    },
+    closeAddProject: () => ui().setShowAddProjectModal(false),
+    get projectCount() {
+      return projects().projects.length;
+    },
+    jumpToProject: (index) => {
+      const { projects: list, tasksByProject, setActiveProject, setActiveTask } = projects();
+      const projectId = list[index]!.id;
+      setActiveProject(projectId);
+      const tasks = (tasksByProject[projectId] || []).filter((t) => !t.archivedAt);
+      if (tasks.length > 0) setActiveTask(tasks[0]!.id);
+    },
+    get taskCount() {
+      return activeTasks().length;
+    },
+    jumpToTask: (index) => projects().setActiveTask(activeTasks()[index]!.id),
     focusTerminal: () =>
       document
         .querySelector<HTMLTextAreaElement>('.terminal-container .xterm-helper-textarea')
@@ -399,7 +426,8 @@ export const keymapModule: StoreModule = {
         { immediate: true },
       ),
     );
-    const onKeyDown = (e: KeyboardEvent) => handleGlobalKey(e, keyContext(isMac, cycle));
+    const ctx = keyContext(isMac, cycle);
+    const onKeyDown = (e: KeyboardEvent) => handleGlobalKey(e, ctx);
     window.addEventListener('keydown', onKeyDown);
     add(() => window.removeEventListener('keydown', onKeyDown));
     add(bindCycleCommit(window, () => cycle.commit()));
