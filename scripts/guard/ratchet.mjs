@@ -1,6 +1,6 @@
 // Count ratchets against scripts/guard/baseline.json.
 //
-//   node scripts/guard/ratchet.mjs tests           passed tests (from .cache/vitest.json) may not drop
+//   node scripts/guard/ratchet.mjs tests           tests that did not fail (from .cache/vitest.json) may not drop
 //   node scripts/guard/ratchet.mjs lint [--update] [--sites]  the counted renderer rules (selectors.mjs) may not rise
 //
 // A lint count that rises fails; one that falls asks you to lower the baseline,
@@ -20,9 +20,12 @@ const writeBaseline = (baseline) =>
 
 function tests() {
   const report = resolve(ROOT, '.cache/vitest.json');
+  // Not failed, rather than passed: a test skipped on one platform (the
+  // hook's shell tests on Windows) still counts, so the floor holds on all three.
   let passed;
   try {
-    passed = readJson(report).numPassedTests;
+    const r = readJson(report);
+    passed = r.numTotalTests - r.numFailedTests;
   } catch {
     console.error(`ratchet: no test report at ${report}; run \`pnpm verify\`.`);
     return 1;

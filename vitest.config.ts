@@ -9,7 +9,7 @@ export default defineConfig({
     // Only run TS sources, never the compiled copies in dist/ that `build:main`
     // emits (Vitest 4 would otherwise pick up dist/**/*.test.js as duplicates).
     include: ['src/**/*.{test,spec}.{ts,tsx}', 'scripts/**/*.test.ts'],
-    // `pnpm test:coverage`. Floors come from scripts/guard/baseline.json and
+    // `pnpm verify` and `pnpm test:coverage`. Floors come from scripts/guard/baseline.json and
     // are raised by hand at phase ends, never auto-updated.
     coverage: {
       provider: 'v8',

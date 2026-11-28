@@ -1,8 +1,8 @@
 {
   "tests": 3464,
   "coverage": {
-    "lines": 44,
-    "functions": 38,
+    "lines": 48,
+    "functions": 43,
     "branches": 43
   },
   "lint": {
