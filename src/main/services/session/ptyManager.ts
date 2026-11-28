@@ -19,6 +19,7 @@ import {
 } from '@main/services/claude';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import { TelemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { WorkspacePortsRuntime } from '@main/services/ports';
@@ -106,7 +107,7 @@ function outputFor(
 ): OutputBatcher {
   return createOutputBatcher((data) => {
     if (opts.onlyWhileCurrent && ptys.get(id) !== record) return;
-    if (record.owner && !record.owner.isDestroyed()) record.owner.send(`pty:data:${id}`, data);
+    if (record.owner) sendTo(record.owner, `pty:data:${id}`, data);
   });
 }
 
@@ -587,9 +588,7 @@ function spawnAttach(options: {
     // the client-side registrations go.
     remoteControlService.unregister(options.id);
     output.flush();
-    if (record.owner && !record.owner.isDestroyed()) {
-      record.owner.send(`pty:exit:${options.id}`, { exitCode, signal });
-    }
+    if (record.owner) sendTo(record.owner, `pty:exit:${options.id}`, { exitCode, signal });
     ptys.delete(options.id);
   });
 
@@ -1120,9 +1119,7 @@ export async function startPty(options: {
     if (ptys.get(options.id) !== record) return;
     activityMonitor.unregister(options.id);
     output.flush();
-    if (record.owner && !record.owner.isDestroyed()) {
-      record.owner.send(`pty:exit:${options.id}`, { exitCode, signal });
-    }
+    if (record.owner) sendTo(record.owner, `pty:exit:${options.id}`, { exitCode, signal });
     persistAndDisposeMirror(options.id, record);
     ptys.delete(options.id);
   });
@@ -1304,8 +1301,9 @@ function killPtyInternal(
 ): Promise<void> {
   const record = ptys.get(id);
   if (!record) return Promise.resolve();
-  if (opts.notifyOwner && record.owner && !record.owner.isDestroyed()) {
-    record.owner.send(
+  if (opts.notifyOwner && record.owner) {
+    sendTo(
+      record.owner,
       `pty:exit:${id}`,
       opts.reattach ? { exitCode: 0, reattach: true } : { exitCode: 0 },
     );
@@ -1519,9 +1517,7 @@ export async function startCommandPty(options: {
   proc.onExit(({ exitCode, signal }: { exitCode: number; signal?: number }) => {
     if (ptys.get(options.id) !== record) return;
     output.flush();
-    if (record.owner && !record.owner.isDestroyed()) {
-      record.owner.send(`pty:exit:${options.id}`, { exitCode, signal });
-    }
+    if (record.owner) sendTo(record.owner, `pty:exit:${options.id}`, { exitCode, signal });
     persistAndDisposeMirror(options.id, record);
     ptys.delete(options.id);
     options.onExit?.({ exitCode, signal });

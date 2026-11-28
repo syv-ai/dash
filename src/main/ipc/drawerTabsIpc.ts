@@ -1,4 +1,5 @@
 import { ipcMain, BrowserWindow } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { parseArgs } from './validate';
 import { initDrawerTabsService } from '@main/services/session';
@@ -75,7 +76,7 @@ export function registerDrawerTabsIpc(): void {
     if (subscriptions.has(key)) return { success: true as const };
     const win = BrowserWindow.fromWebContents(e.sender);
     const unsub = svc.onChange(taskId, (tid) => {
-      if (win && !win.isDestroyed()) e.sender.send('drawerTabs:changed', tid);
+      if (win && !win.isDestroyed()) sendTo(e.sender, 'drawerTabs:changed', tid);
     });
     subscriptions.set(key, unsub);
     return { success: true as const };

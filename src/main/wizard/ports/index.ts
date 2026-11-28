@@ -1,4 +1,5 @@
 import { app, type BrowserWindow } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import path from 'path';
 import * as fs from 'fs';
 import { registerWizard, type RequestStartPayload } from '../wizardRegistry';
@@ -86,7 +87,7 @@ function setupSpawn(args: {
         getPortCount: async (tid: string) => WorkspacePortsRuntime.getPortsForTask(tid).length,
         restartAllForTask: async (tid: string) => {
           const win = args.getMainWindow();
-          win?.webContents.send('ports:restart-task', tid);
+          if (win) sendTo(win, 'ports:restart-task', tid);
         },
       }),
   };
@@ -174,11 +175,13 @@ async function handleMigrate(args: {
   );
 
   const win = args.getMainWindow();
-  win?.webContents.send('ports:tui:migrated', {
-    fromTaskId: args.currentTaskId,
-    toTaskId: task.id,
-    projectId: args.currentProjectId,
-  });
+  if (win) {
+    sendTo(win, 'ports:tui:migrated', {
+      fromTaskId: args.currentTaskId,
+      toTaskId: task.id,
+      projectId: args.currentProjectId,
+    });
+  }
 
   try {
     await spawnPromise;

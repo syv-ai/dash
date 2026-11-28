@@ -1,4 +1,5 @@
 import type { WebContents } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import type { RemoteControlState } from '@shared/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -96,9 +97,7 @@ class RemoteControlServiceImpl {
   }
 
   private emit(ptyId: string, state: RemoteControlState | null): void {
-    if (this.sender && !this.sender.isDestroyed()) {
-      this.sender.send('rc:stateChanged', { ptyId, state });
-    }
+    if (this.sender) sendTo(this.sender, 'rc:stateChanged', { ptyId, state });
   }
 }
 

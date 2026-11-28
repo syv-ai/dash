@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { parseArgs, errorResponse, ipcError } from './validate';
 import { execFile } from 'child_process';
@@ -235,18 +236,14 @@ export function registerGitIpc(): void {
           args.message,
           { allowEmpty: args.allowEmpty },
           (parserEvent: ParserEvent) => {
-            if (!wc.isDestroyed()) {
-              wc.send('git:commitEvent', { requestId, event: parserEvent });
-            }
+            sendTo(wc, 'git:commitEvent', { requestId, event: parserEvent });
           },
           (closeResult) => {
             activeCommits.delete(requestId);
-            if (!wc.isDestroyed()) {
-              wc.send('git:commitEvent', {
-                requestId,
-                event: { type: 'close', ...closeResult },
-              });
-            }
+            sendTo(wc, 'git:commitEvent', {
+              requestId,
+              event: { type: 'close', ...closeResult },
+            });
           },
         );
         activeCommits.set(requestId, handle);

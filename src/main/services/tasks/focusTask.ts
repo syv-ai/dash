@@ -1,4 +1,6 @@
 import { app, BrowserWindow } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
+import type { EventArgs, MainEvent } from '@shared/ipc';
 import type { ShowFileRequest } from '@shared/showFile';
 import type { PrRef } from '@shared/types';
 
@@ -7,15 +9,14 @@ import type { PrRef } from '@shared/types';
  * another app's agent, so on macOS Dash takes focus from it. Returns false when
  * Dash has no window open.
  */
-function sendToFront(channel: string, payload: unknown): boolean {
+function sendToFront<K extends MainEvent>(channel: K, ...args: EventArgs<K>): boolean {
   const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
   if (!win) return false;
   if (win.isMinimized()) win.restore();
   win.show();
   if (process.platform === 'darwin') app.focus({ steal: true });
   win.focus();
-  win.webContents.send(channel, payload);
-  return true;
+  return sendTo(win, channel, ...args);
 }
 
 /**
@@ -45,6 +46,5 @@ export function openPrInWindow(target: { taskId: string; projectId: string; pr: 
 export function showInWindow(request: ShowFileRequest): boolean {
   const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
   if (!win) return false;
-  win.webContents.send('app:showFile', request);
-  return true;
+  return sendTo(win, 'app:showFile', request);
 }

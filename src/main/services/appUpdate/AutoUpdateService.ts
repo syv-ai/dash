@@ -1,5 +1,6 @@
 import { autoUpdater, type UpdateInfo, type ProgressInfo } from 'electron-updater';
 import { app, powerMonitor } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import {
   appendFileSync,
   existsSync,
@@ -87,13 +88,7 @@ function send(event: TelemetryEvent | null | undefined): void {
 }
 
 function publish(): void {
-  try {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('autoUpdate:status', status);
-    }
-  } catch {
-    // Best effort
-  }
+  if (mainWindow) sendTo(mainWindow, 'autoUpdate:status', status);
 }
 
 function clearTimers(): void {

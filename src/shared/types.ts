@@ -319,6 +319,13 @@ export interface Conversation {
   updatedAt: string;
 }
 
+/** A task's token totals after a recompute. */
+export interface TokenStatsUpdate {
+  taskId: string;
+  totalTokens: number;
+  totalCostUsd: number;
+}
+
 export interface TokenStatsRollup {
   totalTokens: number;
   totalCostUsd: number;

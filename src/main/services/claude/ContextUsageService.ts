@@ -1,4 +1,5 @@
 import type { WebContents } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import type { ContextUsage, StatusLineData, SessionCost, RateLimits } from '@shared/types';
 
 const EMIT_DEBOUNCE_MS = 500;
@@ -150,9 +151,7 @@ class ContextUsageServiceImpl {
     if (this.emitTimer) return;
     this.emitTimer = setTimeout(() => {
       this.emitTimer = null;
-      if (this.sender && !this.sender.isDestroyed()) {
-        this.sender.send('pty:statusLine', this.getAllStatusLine());
-      }
+      if (this.sender) sendTo(this.sender, 'pty:statusLine', this.getAllStatusLine());
     }, EMIT_DEBOUNCE_MS);
   }
 }

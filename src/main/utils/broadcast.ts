@@ -1,18 +1,35 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, type WebContents } from 'electron';
+import type { EventArgs, MainEvent } from '@shared/ipc';
 
 /**
- * Send an IPC event to every open renderer window. Skips destroyed windows and
- * never throws: a send that fails (a window torn down mid-loop) is logged and
- * the rest still get it. For a send to one specific window, use its
- * `webContents.send` directly.
+ * Main's only two ways to send the renderer an event, typed by `MainEvents`
+ * (`@shared/ipc`): a channel that is not in the map, or a payload that does
+ * not fit it, fails to compile. ESLint bans a literal-channel `.send(` anywhere
+ * else in main.
  */
-export function broadcast(channel: string, ...args: unknown[]): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win.isDestroyed()) continue;
-    try {
-      win.webContents.send(channel, ...args);
-    } catch (err) {
-      console.warn(`[broadcast] ${channel} send failed`, err);
-    }
+
+/**
+ * Send an event to one window (or its web contents). Skips a destroyed target
+ * and never throws: a send that fails (a window torn down mid-call) is logged.
+ * Returns whether the event was sent.
+ */
+export function sendTo<K extends MainEvent>(
+  target: BrowserWindow | WebContents,
+  channel: K,
+  ...args: EventArgs<K>
+): boolean {
+  if (target.isDestroyed()) return false;
+  const contents = 'webContents' in target ? target.webContents : target;
+  try {
+    contents.send(channel, ...args);
+    return true;
+  } catch (err) {
+    console.warn(`[broadcast] ${channel} send failed`, err);
+    return false;
   }
+}
+
+/** Send an event to every open window; the rest still get it when one send fails. */
+export function broadcast<K extends MainEvent>(channel: K, ...args: EventArgs<K>): void {
+  for (const win of BrowserWindow.getAllWindows()) sendTo(win, channel, ...args);
 }

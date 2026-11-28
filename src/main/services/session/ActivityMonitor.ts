@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
 import type { WebContents } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import type {
   ActivityState,
   ActivityInfo,
@@ -690,9 +691,7 @@ class ActivityMonitorImpl {
 
   private emitAll(): void {
     const all = this.getAll();
-    if (this.sender && !this.sender.isDestroyed()) {
-      this.sender.send('pty:activity', all);
-    }
+    if (this.sender) sendTo(this.sender, 'pty:activity', all);
     activityEvents.emit('change', all);
   }
 }

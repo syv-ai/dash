@@ -1,5 +1,5 @@
 import { webContents } from 'electron';
-import { broadcast } from '../utils/broadcast';
+import { broadcast, sendTo } from '../utils/broadcast';
 import { LanguageServerManager } from './LanguageServerManager';
 import { TelemetryService } from '@main/services/telemetry';
 
@@ -11,7 +11,7 @@ import { TelemetryService } from '@main/services/telemetry';
 export const languageServers = new LanguageServerManager({
   onDiagnostics: (owner, event) => {
     const target = webContents.fromId(owner);
-    if (target && !target.isDestroyed()) target.send('lsp:diagnostics', event);
+    if (target) sendTo(target, 'lsp:diagnostics', event);
   },
   onStatus: (worktree, servers) => broadcast('lsp:status', { worktree, servers }),
   onFailed: (serverId) => TelemetryService.capture('lsp_failed', { language_id: serverId }),

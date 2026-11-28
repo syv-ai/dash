@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import { randomUUID } from 'crypto';
 
 /** The renderer's answer (preload `answerOrchestratorAccess`; the preload can't import it). */
@@ -32,10 +33,10 @@ export function askInWindow(): Promise<boolean> {
       if (a?.id === id) finish(a.allowed === true);
     };
     const timer = setTimeout(() => {
-      if (!win.isDestroyed()) win.webContents.send('app:orchestratorAccessRequestEnded', { id });
+      sendTo(win, 'app:orchestratorAccessRequestEnded', { id });
       finish(false);
     }, ANSWER_TIMEOUT_MS);
     ipcMain.on(ACCESS_ANSWER_CHANNEL, onAnswer);
-    win.webContents.send('app:orchestratorAccessRequest', { id });
+    sendTo(win, 'app:orchestratorAccessRequest', { id });
   });
 }

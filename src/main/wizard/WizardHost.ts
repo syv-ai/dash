@@ -1,6 +1,8 @@
 import type { BrowserWindow } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import { IpcWizardChannel } from './WizardChannel';
 import { TUI_PROTOCOL_VERSION } from '../../shared/tuiProtocol';
+import type { PortsMainToTui } from '@shared/portsTuiProtocol';
 
 export interface WizardHandle {
   start(): Promise<void>;
@@ -87,11 +89,13 @@ export class WizardHost {
 
     const channel = new IpcWizardChannel((msg) => {
       const win = opts.getMainWindow();
-      if (win && !win.isDestroyed()) {
-        win.webContents.send('wizard:show', {
+      if (win) {
+        // The host is feature-generic and its channel untyped; the ports wizard
+        // is the only one, and `wizard:show` carries its protocol.
+        sendTo(win, 'wizard:show', {
           featureId: opts.featureId,
           taskId: opts.taskId,
-          msg,
+          msg: msg as PortsMainToTui,
         });
       }
     });
@@ -101,11 +105,8 @@ export class WizardHost {
         socket: channel,
         onTeardown: (reason) => {
           const win = opts.getMainWindow();
-          if (win && !win.isDestroyed()) {
-            win.webContents.send('wizard:dismiss', {
-              featureId: opts.featureId,
-              taskId: opts.taskId,
-            });
+          if (win) {
+            sendTo(win, 'wizard:dismiss', { featureId: opts.featureId, taskId: opts.taskId });
           }
           if (!registered) return;
           // A clean exit suppresses respawn for the session; an 'error' frees

@@ -69,6 +69,25 @@ export default tseslint.config(
       'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
     },
   },
+  // Main sends the renderer events only through broadcast/sendTo, which are
+  // typed by MainEvents (@shared/ipc). The selector goes by the literal
+  // channel, so it holds whatever the receiver is called (win.webContents,
+  // event.sender, a stored sender).
+  {
+    files: ['src/main/**/*.ts'],
+    ignores: ['src/main/utils/broadcast.ts', 'src/main/preload.ts', 'src/main/**/__tests__/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='send'][arguments.0.type=/^(Literal|TemplateLiteral)$/]",
+          message:
+            'Send renderer events with broadcast() or sendTo() from @main/utils/broadcast: they are typed by MainEvents.',
+        },
+      ],
+    },
+  },
   // File-naming convention (see CLAUDE.md > Code Style > File naming): PascalCase
   // for files whose primary export is a React component or class, camelCase for
   // function/value modules. Enforced where it maps cleanly to a directory;

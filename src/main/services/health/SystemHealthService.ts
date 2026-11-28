@@ -3,6 +3,7 @@ import { readFile } from 'fs/promises';
 import os from 'os';
 import { promisify } from 'util';
 import { app, BrowserWindow, Notification } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
@@ -330,7 +331,7 @@ class SystemHealthServiceImpl {
       machine: sample.machine,
       sampledAt: sample.at,
     };
-    win.webContents.send('systemHealth:snapshot', snapshot);
+    sendTo(win, 'systemHealth:snapshot', snapshot);
   }
 
   private async sample(): Promise<Sample> {
@@ -414,7 +415,7 @@ class SystemHealthServiceImpl {
       `[SystemHealth] alert (${alert.reason}): ${(alert.totalBytes / BYTES_PER_GB).toFixed(2)} GB, ` +
         `pressure ${alert.pressure ?? 'n/a'}, ${background ? 'background: notification' : 'focused: toast'}`,
     );
-    win.webContents.send('systemHealth:alert', alert);
+    sendTo(win, 'systemHealth:alert', alert);
     if (background) this.notify(win, alert);
     TelemetryService.capture('memory_warning_shown', {
       reason: alert.reason,

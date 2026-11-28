@@ -3,6 +3,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { app, type WebContents } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import type { ClaudeUpdateMode, ClaudeUpdateState, SupervisorSession } from '@shared/types';
 import {
   activityEvents,
@@ -62,7 +63,7 @@ class ClaudeUpdateServiceImpl {
       await restartAndStartTaskSession(taskId);
     },
     publish: (state) => {
-      if (this.sender && !this.sender.isDestroyed()) this.sender.send('claudeUpdate:state', state);
+      if (this.sender) sendTo(this.sender, 'claudeUpdate:state', state);
       // Once per installed version per run: an update live sessions don't run yet.
       if (state.installedVersion && state.outdated.length > 0) {
         if (state.installedVersion !== this.reportedUpdate) {

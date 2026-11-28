@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { EventEmitter } from 'events';
 import { app, BrowserWindow, Notification } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import { eq } from 'drizzle-orm';
 import { contextUsageService } from './ContextUsageService';
 import { tokenStatsService } from './TokenStatsService';
@@ -196,7 +197,7 @@ class HookServerImpl {
         if (win) {
           if (win.isMinimized()) win.restore();
           win.focus();
-          win.webContents.send('app:focusTask', {
+          sendTo(win, 'app:focusTask', {
             taskId: ptyId,
             projectId: this.getTaskProjectId(ptyId),
           });

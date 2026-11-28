@@ -1,14 +1,8 @@
 import type { WebContents } from 'electron';
-import { broadcast } from '@main/utils/broadcast';
+import { broadcast, sendTo } from '@main/utils/broadcast';
 import { DatabaseService } from '@main/db';
 import { aggregateTokenStatsForTaskPath } from './taskTokenAggregator';
-import type { TokenStatsRollup } from '@shared/types';
-
-export interface TokenStatsUpdate {
-  taskId: string;
-  totalTokens: number;
-  totalCostUsd: number;
-}
+import type { TokenStatsRollup, TokenStatsUpdate } from '@shared/types';
 
 class TokenStatsServiceImpl {
   private sender: WebContents | null = null;
@@ -62,14 +56,7 @@ class TokenStatsServiceImpl {
   }
 
   private broadcast(update: TokenStatsUpdate): void {
-    if (this.sender && !this.sender.isDestroyed()) {
-      try {
-        this.sender.send('tokenStats:updated', update);
-        return;
-      } catch (err) {
-        console.warn('[TokenStatsService] sender.send failed, falling back', err);
-      }
-    }
+    if (this.sender && sendTo(this.sender, 'tokenStats:updated', update)) return;
     broadcast('tokenStats:updated', update);
   }
 }

@@ -14,13 +14,10 @@ import type {
   Task,
   Conversation,
   TokenStatsRollup,
+  TokenStatsUpdate,
 } from '../../shared/types';
 
-export interface TokenStatsUpdate {
-  taskId: string;
-  totalTokens: number;
-  totalCostUsd: number;
-}
+export type { TokenStatsUpdate };
 
 /** SQLite-backed records (projects → tasks → conversations) and token-stat rollups. */
 export interface DatabaseApi {

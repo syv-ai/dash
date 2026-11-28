@@ -3,6 +3,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { EventEmitter } from 'events';
 import { app, BrowserWindow, powerMonitor, type WebContents } from 'electron';
+import { sendTo } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/types';
 import { findClaudePath, claudeConfigDir, JobsWatcher } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
@@ -237,7 +238,7 @@ class SupervisorServiceImpl extends EventEmitter {
 
   setSender(sender: WebContents | null): void {
     this.sender = sender;
-    if (sender && !sender.isDestroyed()) sender.send('session:list', this.lastRows);
+    if (sender) sendTo(sender, 'session:list', this.lastRows);
   }
 
   getSessions(): SupervisorSession[] {
@@ -344,7 +345,7 @@ class SupervisorServiceImpl extends EventEmitter {
         this.reconcile(rows);
         if (changed) {
           this.emit('sessions', rows);
-          if (this.sender && !this.sender.isDestroyed()) this.sender.send('session:list', rows);
+          if (this.sender) sendTo(this.sender, 'session:list', rows);
         }
         return rows;
       } catch (err) {
