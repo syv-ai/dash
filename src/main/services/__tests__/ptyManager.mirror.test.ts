@@ -7,8 +7,14 @@ function fakeSender() {
   return { send: vi.fn(), isDestroyed: () => false };
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
+/** Waits until the shell has printed `text` into the PTY's mirror (a real shell's start-up time varies with load). */
+async function printed(id: string, text: string): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      expect(await readPtyText(id, 24)).toContain(text);
+    },
+    { timeout: 5_000, interval: 25 },
+  );
 }
 
 const IDS: string[] = [];
@@ -39,7 +45,7 @@ describe('PTY mirror', () => {
   it('output before first attach is in the reattach serializedState', async () => {
     await spawnService('service:t1:web', 'echo BANNER_MARKER; sleep 5');
     // Let the shell start and print while nobody is attached.
-    await sleep(500);
+    await printed('service:t1:web', 'BANNER_MARKER');
 
     const sender = fakeSender();
     const r = await startPty({
@@ -55,7 +61,7 @@ describe('PTY mirror', () => {
 
   it('a second reattach still carries the content (mirror persists)', async () => {
     await spawnService('service:t1:web2', 'echo EARLY_MARKER; sleep 5');
-    await sleep(500);
+    await printed('service:t1:web2', 'EARLY_MARKER');
 
     await startPty({
       id: 'service:t1:web2',
@@ -76,7 +82,7 @@ describe('PTY mirror', () => {
 
   it('readPtyText returns the mirror as plain text, null for an unknown PTY', async () => {
     await spawnService('service:t1:text', 'printf "\\033[32mgreen\\033[0m\\nplain\\n"; sleep 5');
-    await sleep(500);
+    await printed('service:t1:text', 'plain');
     expect(await readPtyText('service:t1:text', 2)).toBe('green\nplain');
     expect(await readPtyText('service:t1:none', 2)).toBeNull();
   }, 10_000);
