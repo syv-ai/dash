@@ -240,6 +240,44 @@ describe('review modes', () => {
     logged.mockRestore();
   });
 
+  it("an effect that throws keeps none of the event's others from running", async () => {
+    const { useReviewModes } = await fresh();
+    const { setMode, attach } = useReviewModes.getState();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const surface = fakeSurface();
+    attach('t1', {
+      ...surface,
+      showSegment: () => {
+        throw new Error('sidebar gone');
+      },
+    });
+    surface.calls.length = 0;
+    setMode('t1', gh(4));
+    expect(api.prReviewSetMode).toHaveBeenCalledWith({ taskId: 't1', pr: gh(4) });
+    expect(surface.calls).toEqual([['showPr', 4, null]]);
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
+  });
+
+  it("main moving the mode closes a failed save's toast, and its Retry does nothing", async () => {
+    api.prReviewSetMode = vi.fn(() => Promise.resolve({ success: false, error: 'db locked' }));
+    const { useReviewModes, modeOf } = await fresh();
+    const { attachToastHost } = await import('@renderer/platform');
+    const toasts: { type: string; toast?: { action?: { onClick: () => void } } }[] = [];
+    attachToastHost((command) => toasts.push(command as never));
+    const { ask, settle, setMode } = useReviewModes.getState();
+    settle('t1', gh(4), ask('t1'));
+    setMode('t1', null);
+    await vi.waitFor(() => expect(toasts).toHaveLength(1));
+    expect(modeOf('t1')).toEqual(gh(4));
+    // The PR merged: main ends the mode.
+    settle('t1', null, ask('t1'));
+    expect(toasts.map((t) => t.type)).toEqual(['show', 'dismiss']);
+    toasts[0]!.toast!.action!.onClick();
+    expect(modeOf('t1')).toBeNull();
+    expect(api.prReviewSetMode).toHaveBeenCalledTimes(1);
+  });
+
   it('a failed exit says the task is still in review mode', async () => {
     const { useReviewModes, modeOf } = await fresh();
     const { attachToastHost } = await import('@renderer/platform');
@@ -324,7 +362,7 @@ function fakeSurface() {
   return {
     calls,
     signals,
-    showPr: (pr: { number: number }, at: unknown, signal: AbortSignal) => {
+    showPr: (pr: { number: number }, { at, signal }: { at: unknown; signal: AbortSignal }) => {
       calls.push(['showPr', pr.number, at]);
       signals.push(signal);
     },
@@ -459,7 +497,7 @@ describe("review mode's surface", () => {
     const { useReviewModes } = await fresh();
     const { setMode, showPr, attach } = useReviewModes.getState();
     const asked: boolean[] = [];
-    attach('t1', { ...fakeSurface(), showPr: (_pr, _at, _signal, over) => void asked.push(over) });
+    attach('t1', { ...fakeSurface(), showPr: (_pr, o) => void asked.push(o.overCommit) });
     showPr('t1');
     setMode('t1', gh(4));
     showPr('t1');

@@ -23,6 +23,9 @@ import type { Generation, Unsubscribe } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import type { ReviewLanding } from './landing';
 
+/** A PR's review range. */
+type PrRange = { base: string; head: string };
+
 /** A task's review mode: null in normal mode, undefined until main has said (or the person picked). */
 type Mode = PrRef | null | undefined;
 
@@ -33,8 +36,9 @@ interface ReviewModeState {
   saved: Mode;
   /** How many times the person changed the mode: stamps what was asked or saved before a change. */
   changes: number;
-  /** A toast says a save failed, offering it again. */
-  failed: boolean;
+  /** The save that failed at change `change`, for `wanted`: its toast shows,
+   *  offering it again, until the mode changes. */
+  failed: { change: number; wanted: PrRef | null } | null;
 }
 
 type ReviewModeEvent =
@@ -48,8 +52,8 @@ type ReviewModeEvent =
   | { type: 'saved'; pr: PrRef | null }
   /** Main could not save the mode the person's change number `change` set. */
   | { type: 'saveFailed'; change: number; error: string }
-  /** The person retried the save that failed at change `change`, for `wanted`. */
-  | { type: 'retry'; change: number; wanted: PrRef | null }
+  /** The person retried the save that failed. */
+  | { type: 'retry' }
   /** The person asked for the mode's PR's view (a PR's file, a jump to its
    *  note): over a commit picked in History too. */
   | { type: 'show' }
@@ -63,20 +67,20 @@ type ReviewModeEffect =
   /** Save the mode in main. */
   | { type: 'persist'; pr: PrRef | null; change: number }
   /** The editor follows the mode's PR: its view, at `at` when that is known to
-   *  be its range; over any view when the person `asked` for it. */
-  | { type: 'showPr'; pr: PrRef; at: { base: string; head: string } | null; asked: boolean }
+   *  be its range; over a commit picked in History too when `overCommit`. */
+  | { type: 'showPr'; pr: PrRef; at: PrRange | null; overCommit: boolean }
   /** The editor leaves the PR: `ended` when the mode ended just now. */
   | { type: 'showWorking'; ended: boolean }
   /** The sidebar's view as the mode starts (on `landOn`, if any) or ends. */
   | { type: 'showSegment'; on: 'enter' | 'exit'; landOn: ReviewLanding | null }
-  /** Tell the person change `change` to `wanted` could not be saved, and that the mode is `held` still. */
-  | { type: 'saveFailed'; error: string; wanted: PrRef | null; held: Mode; change: number }
-  /** The person changed the mode since: the failed save's toast goes. */
+  /** Tell the person a change could not be saved, and that the mode is `held` still. */
+  | { type: 'saveFailed'; error: string; held: Mode }
+  /** The mode changed since: the failed save's toast goes. */
   | { type: 'dismissFailure' }
   /** Ask main which mode it holds. */
   | { type: 'ask' };
 
-const UNKNOWN: ReviewModeState = { mode: undefined, saved: undefined, changes: 0, failed: false };
+const UNKNOWN: ReviewModeState = { mode: undefined, saved: undefined, changes: 0, failed: null };
 
 type Step = { state: ReviewModeState; effects: ReviewModeEffect[] };
 
@@ -96,7 +100,7 @@ function shown(from: Mode, to: PrRef | null, landOn: ReviewLanding | null): Revi
       { type: 'showSegment', on: 'exit', landOn: null },
     ];
   }
-  const show: ReviewModeEffect = { type: 'showPr', pr: to, at: null, asked: false };
+  const show: ReviewModeEffect = { type: 'showPr', pr: to, at: null, overCommit: false };
   // From another PR the sidebar stays where it is, unless a landing was asked for.
   if (from && !landOn) return [show];
   return [{ type: 'showSegment', on: 'enter', landOn }, show];
@@ -106,17 +110,22 @@ function shown(from: Mode, to: PrRef | null, landOn: ReviewLanding | null): Revi
 const saved = (state: ReviewModeState, pr: PrRef | null): ReviewModeState =>
   sameRef(state.saved, pr) ? state : { ...state, saved: pr };
 
-/** The person changes the mode to `to`: shown at once, saved behind, a failed save's toast gone. */
-function change(state: ReviewModeState, to: PrRef | null, landOn: ReviewLanding | null): Step {
-  const changes = state.changes + 1;
+/** The mode moves to `to` (null or a PR): the surface follows, a failed save's toast goes. */
+function moved(state: ReviewModeState, to: PrRef | null, landOn: ReviewLanding | null): Step {
   return {
-    state: { ...state, mode: to, changes, failed: false },
+    state: { ...state, mode: to, failed: null },
     effects: [
-      { type: 'persist', pr: to, change: changes },
       ...(state.failed ? [{ type: 'dismissFailure' } as const] : []),
       ...shown(state.mode, to, landOn),
     ],
   };
+}
+
+/** The person changes the mode to `to`: shown at once, saved behind. */
+function change(state: ReviewModeState, to: PrRef | null, landOn: ReviewLanding | null): Step {
+  const changes = state.changes + 1;
+  const { state: next, effects } = moved({ ...state, changes }, to, landOn);
+  return { state: next, effects: [{ type: 'persist', pr: to, change: changes }, ...effects] };
 }
 
 const NOTHING = (state: ReviewModeState): Step => ({ state, effects: [] });
@@ -132,14 +141,23 @@ function reduceReviewMode(state: ReviewModeState, event: ReviewModeEvent): Step 
     case 'exit':
       return state.mode === null ? NOTHING(state) : change(state, null, null);
     case 'retry':
-      // Changed since the save failed: that change stands.
-      return event.change === state.changes ? change(state, event.wanted, null) : NOTHING(state);
+      // The mode moved since the save failed (the toast is gone): that move stands.
+      return state.failed?.change === state.changes
+        ? change(state, state.failed.wanted, null)
+        : NOTHING(state);
     case 'loaded': {
       // Asked before the person's last change: main read it before that change reached it.
       if (event.asked !== state.changes) return NOTHING(state);
-      const effects = shown(state.mode, event.mode, null);
-      if (sameRef(state.mode, event.mode)) return { state: saved(state, event.mode), effects };
-      return { state: { ...state, mode: event.mode, saved: event.mode }, effects };
+      if (sameRef(state.mode, event.mode)) return NOTHING(saved(state, event.mode));
+      const known = { ...state, saved: event.mode };
+      // First word from main (also after a failed save left it unknown): a failed save's offer stands.
+      if (state.mode === undefined) {
+        return {
+          state: { ...known, mode: event.mode },
+          effects: shown(undefined, event.mode, null),
+        };
+      }
+      return moved(known, event.mode, null);
     }
     case 'saved':
       return NOTHING(saved(state, event.pr));
@@ -149,15 +167,13 @@ function reduceReviewMode(state: ReviewModeState, event: ReviewModeEvent): Step 
       // Main has not said what it holds: unknown, until it answers.
       const held = state.saved;
       return {
-        state: { ...state, mode: held, failed: true },
+        state: {
+          ...state,
+          mode: held,
+          failed: { change: state.changes, wanted: state.mode ?? null },
+        },
         effects: [
-          {
-            type: 'saveFailed',
-            error: event.error,
-            wanted: state.mode ?? null,
-            held,
-            change: state.changes,
-          },
+          { type: 'saveFailed', error: event.error, held },
           ...(held === undefined ? [{ type: 'ask' } as const] : []),
           ...shown(state.mode, held ?? null, null),
         ],
@@ -167,20 +183,20 @@ function reduceReviewMode(state: ReviewModeState, event: ReviewModeEvent): Step 
       const at = { base: event.base, head: event.head };
       return {
         state,
-        effects: state.mode ? [{ type: 'showPr', pr: state.mode, at, asked: false }] : [],
+        effects: state.mode ? [{ type: 'showPr', pr: state.mode, at, overCommit: false }] : [],
       };
     }
     case 'show':
       return {
         state,
-        effects: state.mode ? [{ type: 'showPr', pr: state.mode, at: null, asked: true }] : [],
+        effects: state.mode ? [{ type: 'showPr', pr: state.mode, at: null, overCommit: true }] : [],
       };
     case 'reconcile':
       return {
         state,
         effects: [
           state.mode
-            ? { type: 'showPr', pr: state.mode, at: null, asked: false }
+            ? { type: 'showPr', pr: state.mode, at: null, overCommit: false }
             : { type: 'showWorking', ended: false },
         ],
       };
@@ -194,15 +210,11 @@ function reduceReviewMode(state: ReviewModeState, event: ReviewModeEvent): Step 
  * alone).
  */
 export interface ReviewSurface {
-  /** Follow the mode's PR, over any view when the person `asked` for it.
-   *  `signal` aborts once the mode moves on or the surface detaches: a load
-   *  still under way then shows and says nothing. */
-  showPr(
-    pr: PrRef,
-    at: { base: string; head: string } | null,
-    signal: AbortSignal,
-    asked: boolean,
-  ): void;
+  /** Follow the mode's PR, at `at` when that is known to be its range, and
+   *  over a commit picked in History too when `overCommit`. `signal` aborts
+   *  once the mode moves on or the surface detaches: a load still under way
+   *  then shows and says nothing. */
+  showPr(pr: PrRef, o: { at: PrRange | null; signal: AbortSignal; overCommit: boolean }): void;
   /** Out of review mode: never a PR's view, and back to the working tree when it `ended` just now. */
   showWorking(ended: boolean): void;
   /** The mode started (land on `landOn`, else where the sidebar's rules say) or ended. */
@@ -225,7 +237,7 @@ interface ReviewModes {
    */
   settle: (taskId: string, mode: PrRef | null, asked: number) => void;
   /** The mode's PR's review loaded or moved: the editor follows it there. */
-  headMoved: (taskId: string, range: { base: string; head: string }) => void;
+  headMoved: (taskId: string, range: PrRange) => void;
   /** The task's sidebar and editor show: brought in line with its mode now, and moved with it until the returned detach. */
   attach: (taskId: string, surface: ReviewSurface) => Unsubscribe;
   /** The editor dropped a view it could not show: bring it in line with the mode again. */
@@ -274,12 +286,15 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
       try {
         take(next.taskId, next.event);
       } catch (error) {
-        console.error('[reviewMode] an event failed', next.event, error);
-        reportError('window', error);
+        failed(next.event, error);
       } finally {
         queue.shift();
       }
     }
+  };
+  const failed = (what: unknown, error: unknown): void => {
+    console.error('[reviewMode]', what, error);
+    reportError('window', error);
   };
   const take = (taskId: string, event: ReviewModeEvent): void => {
     const before = states.get(taskId) ?? UNKNOWN;
@@ -291,7 +306,14 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
       else modes[taskId] = state.mode;
       set({ modes });
     }
-    for (const effect of effects) run(taskId, effect);
+    // One effect throwing must not keep the event's others from running.
+    for (const effect of effects) {
+      try {
+        run(taskId, effect);
+      } catch (error) {
+        failed(effect, error);
+      }
+    }
   };
 
   const persist = async (taskId: string, pr: PrRef | null, change: number): Promise<void> => {
@@ -309,27 +331,25 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
       case 'persist':
         void persist(taskId, effect.pr, effect.change);
         return;
-      case 'saveFailed': {
-        const { change, wanted } = effect;
+      case 'saveFailed':
         toast.error('Could not save review mode', {
           key: failureToast(taskId),
           description: failureText(effect.error, effect.held, taskId),
-          action: {
-            label: 'Retry',
-            onClick: () => dispatch(taskId, { type: 'retry', change, wanted }),
-          },
+          action: { label: 'Retry', onClick: () => dispatch(taskId, { type: 'retry' }) },
         });
         return;
-      }
       case 'dismissFailure':
         toast.dismiss(failureToast(taskId));
         return;
       case 'ask':
-        askMain?.(taskId);
+        // Unwired (no prSync), the mode stays unknown until the task's listing
+        // is fetched again, as activating the task does (prSync's `follow`).
+        if (askMain) askMain(taskId);
+        else if (import.meta.env.DEV) console.warn('[reviewMode] no askWith: mode left unknown');
         return;
       case 'showPr': {
         const { signal } = showsOf(taskId).begin();
-        surface?.showPr(effect.pr, effect.at, signal, effect.asked);
+        surface?.showPr(effect.pr, { at: effect.at, signal, overCommit: effect.overCommit });
         return;
       }
       case 'showWorking':

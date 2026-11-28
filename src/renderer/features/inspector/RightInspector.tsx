@@ -51,7 +51,7 @@ import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
 import type { AgentPane } from '@renderer/features/agent';
-import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
+import { cn, matchesBinding, stateCell, type KeyBinding } from '@renderer/lib';
 import { track, useSettledTrack } from '@renderer/platform';
 import { commentScope, useCommentsStore } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
@@ -226,14 +226,11 @@ export function RightInspector({
     railed ? 'rail' : expandedProp ? 'expanded' : 'narrow',
   );
   // A task in review mode opens on Overview.
+  // Review mode reads the view as of now (`currentSegment`), between renders.
   const [segment, setSegmentShown] = useState<Segment>(() => initialSegment(task.id));
-  // The view as of now, ahead of the render that shows it: review mode reads it between renders.
-  const segmentNow = useRef(segment);
-  const setSegment = useCallback((next: Segment) => {
-    segmentNow.current = next;
-    setSegmentShown(next);
-  }, []);
-  const currentSegment = useCallback(() => segmentNow.current, []);
+  const [{ set: setSegment, current: currentSegment }] = useState(() =>
+    stateCell(segment, setSegmentShown),
+  );
   // Expanded, Details takes the whole body over the terminals, as narrow;
   // the editor stays mounted out of sight, so leaving Details finds it as it
   // was.

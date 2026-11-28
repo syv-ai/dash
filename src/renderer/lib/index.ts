@@ -7,6 +7,7 @@ export { EASE, MOTION_MS, reducedMotion } from './motion';
 export { IS_MAC, pressKind } from './mousePress';
 export { whenFramesSettle } from './framesSettled';
 export { replaceEqualDeep } from './replaceEqualDeep';
+export { stateCell } from './stateCell';
 export { tildePath } from './displayPath';
 export {
   TTR_MEANING,

@@ -451,4 +451,16 @@ describe('what refetches on a change', () => {
     expect(lookups()).toEqual([]);
     expect(listings()).toEqual([]);
   });
+
+  it("a save failing before main said a task's mode lists the task again, which brings main's", async () => {
+    const { useReviewModes } = await start();
+    api.prReviewSetMode = vi.fn(() =>
+      Promise.resolve({ success: false, error: 'db locked' }),
+    ) as unknown as typeof api.prReviewSetMode;
+    // t2 was never listed: its mode is unknown.
+    useReviewModes.getState().setMode('t2', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listings()).toEqual(['t2']);
+    expect(useReviewModes.getState().modes.t2).toBeNull();
+  });
 });

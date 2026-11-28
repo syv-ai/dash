@@ -116,8 +116,8 @@ export function useReviewMode(
   useEffect(
     () =>
       useReviewModes.getState().attach(task.id, {
-        showPr: (pr, at, signal, asked) => {
-          if (asked || viewForMode({ mode: pr, view: currentView(), review: at }) === 'pr') {
+        showPr: (pr, { at, signal, overCommit }) => {
+          if (overCommit || viewForMode({ mode: pr, view: currentView(), review: at }) === 'pr') {
             void showPr(pr, signal);
           }
         },

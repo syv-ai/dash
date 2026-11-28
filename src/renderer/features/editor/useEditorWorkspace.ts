@@ -17,6 +17,7 @@ import {
   type FileBadges,
 } from '@renderer/features/files';
 import { toast } from '@renderer/platform';
+import { stateCell } from '@renderer/lib';
 
 const NO_COMMENTS: Record<string, DiffComment[]> = {};
 
@@ -208,7 +209,7 @@ export function useEditorWorkspace({
   const [picked, setPicked] = useState<EditorView>(
     () => target?.initialView ?? readStoredView(cwd) ?? { kind: 'working', ref: 'HEAD' },
   );
-  const pickedNow = useRef(picked);
+  const [{ set: pick, current: currentView }] = useState(() => stateCell(picked, setPicked));
   // A comment to reveal once a view of its scope shows; a view of another scope ends it.
   const [revealCommentId, setRevealCommentId] = useState<string | null>(null);
   const clearRevealComment = useCallback(() => setRevealCommentId(null), []);
@@ -216,26 +217,24 @@ export function useEditorWorkspace({
   const showHeldReveal = useCallback(() => {
     const held = heldReveal.current;
     heldReveal.current = null;
-    if (!held || sources.current.comments.scopeOf(pickedNow.current) !== held.scope) return;
+    if (!held || sources.current.comments.scopeOf(currentView()) !== held.scope) return;
     openFile(held.path);
     setRevealCommentId(held.commentId);
-  }, [openFile]);
+  }, [openFile, currentView]);
   const setView = useCallback(
     (next: EditorView) => {
-      pickedNow.current = next;
-      setPicked(next);
+      pick(next);
       showHeldReveal();
     },
-    [showHeldReveal],
+    [pick, showHeldReveal],
   );
   const revealComment = useCallback(
     (path: string, commentId: string, scope: string) => {
       heldReveal.current = { path, commentId, scope };
-      if (sources.current.comments.scopeOf(pickedNow.current) === scope) showHeldReveal();
+      if (sources.current.comments.scopeOf(currentView()) === scope) showHeldReveal();
     },
-    [showHeldReveal],
+    [showHeldReveal, currentView],
   );
-  const currentView = useCallback(() => pickedNow.current, []);
   const view = useMemo<EditorView>(
     () => (picked.kind === 'pr' && !!picked.live !== prLive ? { ...picked, live: prLive } : picked),
     [picked, prLive],
@@ -360,7 +359,7 @@ export function useEditorWorkspace({
         review = loaded.review;
       }
       const { base, head } = review;
-      const v = pickedNow.current;
+      const v = currentView();
       const same =
         v.kind === 'pr' &&
         v.provider === provider &&
@@ -370,7 +369,7 @@ export function useEditorWorkspace({
       if (!same) selectView({ kind: 'pr', provider, number, base, head });
       return true;
     },
-    [projectId, cwd, selectView],
+    [projectId, cwd, selectView, currentView],
   );
 
   // Your notes and comments in this view, and in a PR view its unresolved
