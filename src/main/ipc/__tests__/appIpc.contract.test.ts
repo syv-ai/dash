@@ -147,15 +147,25 @@ describe('app IPC handle channels', () => {
   });
 
   it('app:openExternal rejects a malformed argument', async () => {
-    // Today: parseArgs sits outside any try/catch, so the invoke rejects with the IpcError
-    // instead of resolving to a { success: false, code: 'VALIDATION' } response.
-    await expect(invoke('app:openExternal', 42)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await invoke('app:openExternal', 42)).toMatchObject({
+      success: false,
+      code: 'VALIDATION',
+    });
     expect(m.openExternal).not.toHaveBeenCalled();
+  });
+
+  it('app:openExternal answers a failed open instead of throwing', async () => {
+    m.openExternal.mockRejectedValue(new Error('no handler for the scheme'));
+    expect(await invoke('app:openExternal', 'weird://x')).toEqual({
+      success: false,
+      error: 'no handler for the scheme',
+      code: 'UNKNOWN',
+    });
   });
 
   it('app:openExternal delegates to shell.openExternal', async () => {
     m.openExternal.mockResolvedValue(undefined);
-    expect(await invoke('app:openExternal', 'https://example.com')).toBeUndefined();
+    expect(await invoke('app:openExternal', 'https://example.com')).toEqual({ success: true });
     expect(m.openExternal).toHaveBeenCalledWith('https://example.com');
   });
 

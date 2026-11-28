@@ -211,9 +211,13 @@ export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
     return app.getVersion();
   });
 
-  handle('app:openExternal', async (_event, url: string) => {
-    parseArgs('app:openExternal', z.string(), url);
-    await shell.openExternal(url);
+  handle('app:openExternal', async (_event, url) => {
+    try {
+      await shell.openExternal(parseArgs('app:openExternal', z.string(), url));
+      return { success: true };
+    } catch (error) {
+      return errorResponse(error);
+    }
   });
 
   // Electron's clipboard module bypasses the web clipboard API, which is

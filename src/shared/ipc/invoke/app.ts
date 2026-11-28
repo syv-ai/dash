@@ -5,7 +5,7 @@ import type { Direct } from '../contract';
 export interface AppInvoke {
   'app:getVersion': Direct<'getAppVersion', [], string>;
   'app:showOpenDialog': Direct<'showOpenDialog', [], IpcResponse<string[]>>;
-  'app:openExternal': Direct<'openExternal', [url: string], void>;
+  'app:openExternal': Direct<'openExternal', [url: string], IpcResponse<void>>;
   'app:clipboardReadText': Direct<'clipboardReadText', [], string>;
   'app:clipboardHasImage': Direct<'clipboardHasImage', [], boolean>;
   'app:openInEditor': Direct<
