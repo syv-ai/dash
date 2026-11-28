@@ -273,6 +273,6 @@ export function bindCycleCommit(
   target.addEventListener('blur', commit);
   return () => {
     target.removeEventListener('keyup', onKeyUp);
-    target.removeEventListener('blur-sm', commit);
+    target.removeEventListener('blur', commit);
   };
 }

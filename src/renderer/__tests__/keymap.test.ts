@@ -422,12 +422,11 @@ describe('bindCycleCommit', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it("Today: cleanup removes 'blur-sm', not 'blur', so the blur listener leaks", () => {
+  it('cleanup removes the blur listener', () => {
     const w = fakeWindow();
     const commit = vi.fn();
     bindCycleCommit(w as unknown as Window, commit)();
-    expect(w.removeEventListener).toHaveBeenCalledWith('blur-sm', commit);
     w.fire('blur');
-    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit).not.toHaveBeenCalled();
   });
 });
