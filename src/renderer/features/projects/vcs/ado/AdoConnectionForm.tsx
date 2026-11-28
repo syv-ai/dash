@@ -1,27 +1,48 @@
 import React, { useState } from 'react';
-import { useAdoConnection, useAdoConnectionLoader } from './useAdoConnection';
+import { useResource } from '@renderer/platform';
+import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
+import { adoConfig, adoDraft, removeAdoConfig, type AdoDraft } from './adoConfig';
 import { Button, SwitchField } from '@renderer/ui';
 
 interface AdoConnectionFormProps {
   projectId?: string;
 }
 
-export function AdoConnectionForm({ projectId }: AdoConnectionFormProps) {
-  const [enabled, setEnabled] = useState(false);
+/**
+ * The project's connection, its draft seeded once from that project's config
+ * (`keepPrevious` off: another project's PAT must never be saved here). Keyed
+ * by project and by whether the config has loaded, so the draft starts again
+ * for another project and once more when the config lands.
+ */
+export function AdoConnectionForm({ projectId = '' }: AdoConnectionFormProps) {
+  const config = useResource(adoConfig, projectId);
+  const settled = config.status === 'ready' || config.status === 'error';
+  return (
+    <AdoConnectionFields
+      key={`${projectId}\0${settled}`}
+      projectId={projectId}
+      initial={adoDraft(config.data)}
+    />
+  );
+}
+
+function AdoConnectionFields({ projectId, initial }: { projectId: string; initial: AdoDraft }) {
+  const [enabled, setEnabled] = useState(initial.configured);
   const [expanded, setExpanded] = useState(false);
-  const [configured, setConfigured] = useState(false);
+  const [configured, setConfigured] = useState(initial.configured);
 
   const conn = useAdoConnection({
     projectId,
+    initialOrgUrl: initial.orgUrl,
+    initialProject: initial.project,
+    initialPat: initial.pat,
     onSaved: () => setConfigured(true),
   });
 
-  useAdoConnectionLoader(conn, projectId, setEnabled, setConfigured);
-
   async function handleToggle() {
     if (enabled) {
-      await window.electronAPI.adoRemoveConfig(projectId);
+      await removeAdoConfig(projectId);
       conn.setOrgUrl('');
       conn.setProject('');
       conn.setPat('');

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { bus, ipc } from '@renderer/platform';
 
 interface ScaffoldTerminalProps {
   sessionId: string;
@@ -10,6 +11,56 @@ interface ScaffoldTerminalProps {
   onExit: (exitCode: number, resultPath: string | null) => void;
 }
 
+/**
+ * Run a template's scaffold in an xterm on `host`: main's output in, the
+ * keys typed out, sized to the host. Returns what kills the session and
+ * frees the terminal.
+ */
+function runScaffold(host: HTMLElement, s: ScaffoldTerminalProps): () => void {
+  const { sessionId } = s;
+  const term = new Terminal({
+    fontSize: 12,
+    fontFamily: 'monospace',
+    convertEol: true,
+    cursorBlink: true,
+  });
+  const fit = new FitAddon();
+  term.loadAddon(fit);
+  term.open(host);
+  fit.fit();
+
+  const offData = bus.on('scaffold:data', (p) => {
+    if (p.sessionId === sessionId) term.write(p.data);
+  });
+  const offExit = bus.on('scaffold:exit', (p) => {
+    if (p.sessionId === sessionId) s.onExit(p.exitCode, p.resultPath);
+  });
+  const input = term.onData((data) => ipc().scaffoldInput({ sessionId, data }));
+  const onResize = () => {
+    fit.fit();
+    ipc().scaffoldResize({ sessionId, cols: term.cols, rows: term.rows });
+  };
+  window.addEventListener('resize', onResize);
+
+  ipc().scaffoldStart({
+    sessionId,
+    methodId: s.methodId,
+    url: s.url,
+    parentDir: s.parentDir,
+    cols: term.cols,
+    rows: term.rows,
+  });
+
+  return () => {
+    window.removeEventListener('resize', onResize);
+    input.dispose();
+    offData();
+    offExit();
+    ipc().scaffoldKill({ sessionId });
+    term.dispose();
+  };
+}
+
 export function ScaffoldTerminal({
   sessionId,
   methodId,
@@ -17,56 +68,26 @@ export function ScaffoldTerminal({
   parentDir,
   onExit,
 }: ScaffoldTerminalProps) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const onExitRef = useRef(onExit);
-  onExitRef.current = onExit;
+  // The latest props, read when the session starts and when it exits.
+  const latest = useRef({ methodId, url, parentDir, onExit });
+  latest.current = { methodId, url, parentDir, onExit };
 
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const term = new Terminal({
-      fontSize: 12,
-      fontFamily: 'monospace',
-      convertEol: true,
-      cursorBlink: true,
-    });
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.open(host);
-    fit.fit();
+  // Started once per session, when the host mounts; the ref callback's
+  // cleanup (React 19) stops it.
+  const host = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el) return;
+      const { methodId: m, url: u, parentDir: d } = latest.current;
+      return runScaffold(el, {
+        sessionId,
+        methodId: m,
+        url: u,
+        parentDir: d,
+        onExit: (code, path) => latest.current.onExit(code, path),
+      });
+    },
+    [sessionId],
+  );
 
-    const cols = term.cols;
-    const rows = term.rows;
-
-    const offData = window.electronAPI.onScaffoldData((p) => {
-      if (p.sessionId === sessionId) term.write(p.data);
-    });
-    const offExit = window.electronAPI.onScaffoldExit((p) => {
-      if (p.sessionId === sessionId) onExitRef.current(p.exitCode, p.resultPath);
-    });
-    const inputDisposable = term.onData((data) =>
-      window.electronAPI.scaffoldInput({ sessionId, data }),
-    );
-
-    const onResize = () => {
-      fit.fit();
-      window.electronAPI.scaffoldResize({ sessionId, cols: term.cols, rows: term.rows });
-    };
-    window.addEventListener('resize', onResize);
-
-    window.electronAPI.scaffoldStart({ sessionId, methodId, url, parentDir, cols, rows });
-
-    return () => {
-      window.removeEventListener('resize', onResize);
-      inputDisposable.dispose();
-      offData();
-      offExit();
-      window.electronAPI.scaffoldKill({ sessionId });
-      term.dispose();
-    };
-    // Start exactly once per session; inputs come from refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId]);
-
-  return <div ref={hostRef} className="h-55 w-full rounded-lg overflow-hidden bg-black/40" />;
+  return <div ref={host} className="h-55 w-full rounded-lg overflow-hidden bg-black/40" />;
 }

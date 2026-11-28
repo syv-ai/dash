@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
+import { clock, useResource, type Unsubscribe } from '@renderer/platform';
 import {
   Button,
   Dialog,
@@ -24,6 +25,7 @@ import {
   type Source,
 } from './classifySource';
 import { ScaffoldTerminal } from './ScaffoldTerminal';
+import { pathFacts } from '../resources';
 
 interface NewProjectDialogProps {
   onClose: () => void;
@@ -50,24 +52,25 @@ export function NewProjectDialog({ onClose, onCreated }: NewProjectDialogProps) 
 /** How long typing must pause before main looks at a path. */
 const INSPECT_DEBOUNCE_MS = 150;
 
-/** Main's facts about the path typed, once typing pauses. */
-function usePathFacts(input: string): PathFacts | null {
-  const [facts, setFacts] = useState<PathFacts | null>(null);
-  useEffect(() => {
-    const s = input.trim();
-    if (!isPathInput(s)) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      void window.electronAPI.projectInspectPath(s).then((resp) => {
-        if (live && resp.success && resp.data) setFacts(resp.data);
-      });
-    }, INSPECT_DEBOUNCE_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [input]);
-  return facts;
+/**
+ * The input, and main's facts about the path typed once typing pauses: the
+ * pause moves the key `pathFacts` is read under. `keepPrevious`: while a new
+ * path is looked at, the last answer stays (as a placeholder for another
+ * path, which `classifySource` tells apart by `facts.input`).
+ */
+function usePathInput(): [string, (value: string) => void, PathFacts | null] {
+  const [input, setInput] = useState('');
+  const [probed, setProbed] = useState('');
+  const pending = useRef<Unsubscribe | null>(null);
+  const facts = useResource(pathFacts, isPathInput(probed) ? probed : null, {
+    keepPrevious: true,
+  }).data;
+  const type = (value: string) => {
+    setInput(value);
+    pending.current?.();
+    pending.current = clock.after(INSPECT_DEBOUNCE_MS, () => setProbed(value.trim()));
+  };
+  return [input, type, facts ?? null];
 }
 
 /** A value the user may edit, falling back to `fallback` whenever `key` changes. */
@@ -133,8 +136,7 @@ function dirname(p: string): string {
 function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
   const close = useModalClose();
   const projectPaths = useProjects(useShallow((s) => s.projects.map((p) => p.path)));
-  const [input, setInput] = useState('');
-  const facts = usePathFacts(input);
+  const [input, setInput, facts] = usePathInput();
   const source = classifySource(input, facts);
   // While a new path is being looked at, keep the last answer's options in
   // place (the action waits) rather than flashing them away.

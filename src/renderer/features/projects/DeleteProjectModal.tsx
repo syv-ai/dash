@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useResource } from '@renderer/platform';
+import { remoteBranchTasks } from './resources';
 import { Trash2, Loader2 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import {
@@ -67,36 +69,20 @@ function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps
     [branchTasks],
   );
 
-  const [remoteBranchTaskIds, setRemoteBranchTaskIds] = useState<Set<string>>(new Set());
+  // Keyed by the project and its candidates, never another project's
+  // (`keepPrevious` off): the checkbox deletes branches on the remote.
+  const remoteBranchTaskIds = useResource(
+    remoteBranchTasks,
+    candidateRemoteTasks.length > 0 ? { projectId: project.id, tasks: candidateRemoteTasks } : null,
+  ).data;
 
-  useEffect(() => {
-    if (candidateRemoteTasks.length === 0) return;
-    let cancelled = false;
-    void Promise.all(
-      candidateRemoteTasks.map(
-        (t) =>
-          window.electronAPI
-            .gitRemoteBranchExists?.({ cwd: t.path, branch: t.branch })
-            ?.then((res) => (res.success && res.data ? t.id : null))
-            .catch(() => null) ?? Promise.resolve(null),
-      ),
-    ).then((ids) => {
-      if (!cancelled) {
-        setRemoteBranchTaskIds(new Set(ids.filter((id): id is string => id !== null)));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [candidateRemoteTasks]);
-
-  const remoteBranchTasks = useMemo(
-    () => candidateRemoteTasks.filter((t) => remoteBranchTaskIds.has(t.id)),
+  const remoteTasks = useMemo(
+    () => candidateRemoteTasks.filter((t) => remoteBranchTaskIds?.includes(t.id)),
     [candidateRemoteTasks, remoteBranchTaskIds],
   );
 
   const hasCleanupOptions =
-    worktreeTasks.length > 0 || branchTasks.length > 0 || remoteBranchTasks.length > 0;
+    worktreeTasks.length > 0 || branchTasks.length > 0 || remoteTasks.length > 0;
 
   async function handleConfirm() {
     setIsDeleting(true);
@@ -143,7 +129,7 @@ function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps
                 }
               />
             )}
-            {remoteBranchTasks.length > 0 && (
+            {remoteTasks.length > 0 && (
               <CheckboxField
                 checked={deleteRemoteBranches}
                 onChange={setDeleteRemoteBranches}
@@ -151,7 +137,7 @@ function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps
                   <>
                     Delete remote branches{' '}
                     <span className="text-ink-3">
-                      ({count(remoteBranchTasks.length, 'branch', 'branches')})
+                      ({count(remoteTasks.length, 'branch', 'branches')})
                     </span>
                   </>
                 }

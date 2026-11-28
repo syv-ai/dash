@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { ipc } from '@renderer/platform';
+import { saveAdoConfig } from './adoConfig';
 
 function normalizeUrl(url: string): string {
   return url.replace(/\/+$/, '');
@@ -28,6 +30,7 @@ interface UseAdoConnectionOptions {
   projectId?: string;
   initialOrgUrl?: string;
   initialProject?: string;
+  initialPat?: string;
   onSaved?: () => void;
 }
 
@@ -35,11 +38,12 @@ export function useAdoConnection({
   projectId,
   initialOrgUrl = '',
   initialProject = '',
+  initialPat = '',
   onSaved,
 }: UseAdoConnectionOptions): AdoConnectionState {
   const [orgUrl, setOrgUrl] = useState(initialOrgUrl);
   const [project, setProject] = useState(initialProject);
-  const [pat, setPat] = useState('');
+  const [pat, setPat] = useState(initialPat);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<AdoTestOutcome | null>(null);
   const [saving, setSaving] = useState(false);
@@ -51,7 +55,7 @@ export function useAdoConnection({
     setTesting(true);
     setTestResult(null);
     try {
-      const resp = await window.electronAPI.adoTestConnection({
+      const resp = await ipc().adoTestConnection({
         organizationUrl: normalizeUrl(orgUrl),
         project,
         pat,
@@ -72,12 +76,11 @@ export function useAdoConnection({
     setSaving(true);
     try {
       const normalized = normalizeUrl(orgUrl);
-      await window.electronAPI.adoSaveConfig(
-        { organizationUrl: normalized, project, pat },
-        projectId,
-      );
+      await saveAdoConfig(projectId ?? '', { organizationUrl: normalized, project, pat });
       setOrgUrl(normalized);
       onSaved?.();
+    } catch (err) {
+      setTestResult({ error: err instanceof Error ? err.message : String(err) });
     } finally {
       setSaving(false);
     }
@@ -99,24 +102,4 @@ export function useAdoConnection({
     handleTest,
     handleSave,
   };
-}
-
-/** Load existing ADO config into the hook state */
-export function useAdoConnectionLoader(
-  state: AdoConnectionState,
-  projectId?: string,
-  setEnabled?: (v: boolean) => void,
-  setConfigured?: (v: boolean) => void,
-) {
-  useEffect(() => {
-    void window.electronAPI.adoGetConfig(projectId).then((resp) => {
-      if (resp.success && resp.data) {
-        state.setOrgUrl(resp.data.organizationUrl);
-        state.setProject(resp.data.project);
-        state.setPat(resp.data.pat);
-        setConfigured?.(true);
-        setEnabled?.(true);
-      }
-    });
-  }, [projectId]);
 }

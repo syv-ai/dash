@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AdoConnectionForm } from './vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
@@ -22,7 +22,8 @@ import {
   type LocalValues,
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
-import { toast } from '@renderer/platform';
+import { ipc, toast, useResource } from '@renderer/platform';
+import { nextOpening, projectSettings, type ProjectSettingsLoad } from './resources';
 
 interface ProjectSettingsModalProps {
   project: Project;
@@ -38,34 +39,46 @@ export function ProjectSettingsModal({ project, onClose, onRename }: ProjectSett
   );
 }
 
-function ProjectSettingsBody({ project, onRename }: Omit<ProjectSettingsModalProps, 'onClose'>) {
-  const close = useModalClose();
-  const [value, setValue] = useState<ConfigureValues | null>(null);
-  const [local, setLocal] = useState<LocalValues | null>(null);
-  const [ignored, setIgnored] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
+type BodyProps = Omit<ProjectSettingsModalProps, 'onClose'>;
 
-  // Load the committed config once on open. Shared only: saving writes config.json,
-  // so config.local.json overrides must not be read in. The personal,
-  // local-only defaults come from config.local.json on their own.
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all([
-      window.electronAPI.readWorkspaceConfig(project.path, { shared: true }),
-      window.electronAPI.readLocalTaskDefaults(project.path),
-    ]).then(([shared, own]) => {
-      if (cancelled) return;
-      const config = shared.success ? (shared.data ?? null) : null;
-      setValue(
-        configToValues(config, { name: project.name, baseRef: project.baseRef ?? 'origin/main' }),
-      );
-      setIgnored(config?.ignoredLocalOnlyKeys ?? []);
-      setLocal(localToValues(own.success ? own.data : undefined));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [project.path, project.name, project.baseRef]);
+/**
+ * Each opening reads the project's files afresh (`projectSettings`, keyed by
+ * the opening) and seeds its drafts from that read once: never from another
+ * project's or an earlier opening's (`keepPrevious` off).
+ */
+function ProjectSettingsBody({ project, onRename }: BodyProps) {
+  const [opening] = useState(nextOpening);
+  const loaded = useResource(projectSettings, { path: project.path, opening }).data;
+  return (
+    <ProjectSettingsForm
+      key={loaded ? 'loaded' : 'loading'}
+      project={project}
+      onRename={onRename}
+      loaded={loaded}
+    />
+  );
+}
+
+function ProjectSettingsForm({
+  project,
+  onRename,
+  loaded,
+}: BodyProps & { loaded: ProjectSettingsLoad | undefined }) {
+  const close = useModalClose();
+  // Until the files are read there is nothing to edit.
+  const [value, setValue] = useState<ConfigureValues | null>(() =>
+    loaded
+      ? configToValues(loaded.shared, {
+          name: project.name,
+          baseRef: project.baseRef ?? 'origin/main',
+        })
+      : null,
+  );
+  const [local, setLocal] = useState<LocalValues | null>(() =>
+    loaded ? localToValues(loaded.local) : null,
+  );
+  const ignored = loaded?.shared?.ignoredLocalOnlyKeys ?? [];
+  const [saving, setSaving] = useState(false);
 
   async function save(next: ConfigureValues, own: LocalValues) {
     setSaving(true);
@@ -73,7 +86,7 @@ function ProjectSettingsBody({ project, onRename }: Omit<ProjectSettingsModalPro
       if (next.name.trim() && next.name.trim() !== project.name) {
         onRename(project.id, next.name.trim());
       }
-      const resp = await window.electronAPI.writeWorkspaceConfig({
+      const resp = await ipc().writeWorkspaceConfig({
         projectPath: project.path,
         config: valuesToConfig(next),
       });
@@ -81,7 +94,7 @@ function ProjectSettingsBody({ project, onRename }: Omit<ProjectSettingsModalPro
         toast.error(resp.error || 'Failed to save project config');
         return;
       }
-      const localResp = await window.electronAPI.writeLocalTaskDefaults({
+      const localResp = await ipc().writeLocalTaskDefaults({
         projectPath: project.path,
         defaults: valuesToLocal(own),
       });
