@@ -1,8 +1,7 @@
-import { useEffect } from 'react';
 import { MemoryStick } from 'lucide-react';
 import type { MemoryAlert } from '@shared/systemHealth';
 import { memoryWarningCopy } from './memoryWarning';
-import { track, toast } from '@renderer/platform';
+import { bus, onSelect, track, toast, type StoreModule } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { idleTasksNow, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
 
@@ -50,23 +49,31 @@ function showWarning(alert: MemoryAlert): void {
 }
 
 /**
- * Settings → System health: turns its alerts into a toast that offers to put the idle tasks to sleep
- * (while Dash is in the background main raises a desktop notification
- * instead, and the toast waits for focus), and keeps its snapshots for the
- * sidebar's health icon (`useSystemHealthStore`).
+ * Settings → System health: turns its alerts into a toast that offers to put
+ * the idle tasks to sleep (while Dash is in the background main raises a
+ * desktop notification instead, and the toast waits for focus), and keeps
+ * its snapshots for the sidebar's health icon (`useSystemHealthStore`).
+ * Main gets the settings from settingsSync.
  */
-export function useSystemHealth(): void {
-  const indicator = useSettings((s) => s.systemHealthIcon);
-
-  // Main gets the settings from settingsSync. An icon turned off forgets its
-  // reading; turned back on, it waits for a fresh one.
-  useEffect(() => {
-    if (!indicator) useSystemHealthStore.getState().setSnapshot(null);
-  }, [indicator]);
-
-  useEffect(() => window.electronAPI.onMemoryAlert(onAlert), []);
-  useEffect(
-    () => window.electronAPI.onSystemHealthSnapshot(useSystemHealthStore.getState().setSnapshot),
-    [],
-  );
-}
+export const systemHealthModule: StoreModule = {
+  name: 'systemHealth',
+  after: ['settings'],
+  init({ add }) {
+    // An icon turned off forgets its reading; turned back on, it waits for a fresh one.
+    add(
+      onSelect(
+        useSettings,
+        (st) => st.systemHealthIcon,
+        (indicator) => {
+          if (!indicator) useSystemHealthStore.getState().setSnapshot(null);
+        },
+      ),
+    );
+    add(bus.on('systemHealth:alert', onAlert));
+    add(
+      bus.on('systemHealth:snapshot', (snapshot) =>
+        useSystemHealthStore.getState().setSnapshot(snapshot),
+      ),
+    );
+  },
+};

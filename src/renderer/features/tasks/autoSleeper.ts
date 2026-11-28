@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import {
   autoSleepAfterMs,
   checkEveryMs,
@@ -9,6 +8,7 @@ import {
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
+import { clock, onSelect, type Unsubscribe } from '@renderer/platform';
 
 /** Dev-only: a shorter duration, in ms, to test auto-sleep quickly. */
 const devOverride = import.meta.env.DEV
@@ -37,34 +37,56 @@ function restingNow(): string[] {
  * The rest clocks follow every store change, so a turn between two checks
  * still restarts one; the check itself is coarse (checkEveryMs). It lives in
  * the renderer because "seen" (unseenTaskIds) and the task on screen are the
- * renderer's, as are the terminals a sleep disposes. Mount once, at the root.
+ * renderer's, as are the terminals a sleep disposes. A change of the setting
+ * starts the clocks over with the new limit.
  */
-export function useAutoSleep(): void {
-  const after = useSettings((s) => s.autoSleepAfter);
+export function autoSleep(): Unsubscribe {
+  let stopSleeper: Unsubscribe | null = null;
+  const off = onSelect(
+    useSettings,
+    (s) => s.autoSleepAfter,
+    (after) => {
+      stopSleeper?.();
+      stopSleeper = startSleeper(after);
+    },
+    { immediate: true },
+  );
+  return () => {
+    off();
+    stopSleeper?.();
+  };
+}
 
-  useEffect(() => {
-    const afterMs = autoSleepAfterMs(after, devOverride);
-    if (afterMs === null) return;
-    let restSince = new Map<string, number>();
-    const observe = () => {
-      restSince = trackRest(restSince, restingNow(), Date.now());
-    };
-    const unsubscribe = [
-      useRuntime.subscribe(observe),
-      useProjects.subscribe(observe),
-      useSettings.subscribe(observe),
-    ];
-    observe();
-    const timer = setInterval(() => {
+type AutoSleepAfter = ReturnType<typeof useSettings.getState>['autoSleepAfter'];
+
+/** The rest clocks and the coarse check for one limit; null when it is off. */
+function startSleeper(after: AutoSleepAfter): Unsubscribe | null {
+  const afterMs = autoSleepAfterMs(after, devOverride);
+  if (afterMs === null) return null;
+  let restSince = new Map<string, number>();
+  const observe = () => {
+    restSince = trackRest(restSince, restingNow(), Date.now());
+  };
+  const unsubscribe = [
+    useRuntime.subscribe(observe),
+    useProjects.subscribe(observe),
+    useSettings.subscribe(observe),
+  ];
+  observe();
+  const stopTicks = clock.every(
+    checkEveryMs(afterMs),
+    () => {
       observe();
       for (const id of dueForSleep(restSince, Date.now(), afterMs)) {
         restSince.delete(id);
         void useProjects.getState().closeTask(id, 'auto_sleep');
       }
-    }, checkEveryMs(afterMs));
-    return () => {
-      clearInterval(timer);
-      for (const off of unsubscribe) off();
-    };
-  }, [after]);
+    },
+    // A background window still sleeps its idle tasks.
+    { pauseWhen: 'never' },
+  );
+  return () => {
+    stopTicks();
+    for (const off of unsubscribe) off();
+  };
 }

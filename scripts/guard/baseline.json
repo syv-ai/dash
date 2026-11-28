@@ -1,13 +1,13 @@
 {
-  "tests": 4165,
+  "tests": 4214,
   "coverage": {
     "lines": 52,
     "functions": 46,
     "branches": 47
   },
   "lint": {
-    "effect": 179,
-    "ipc": 278,
+    "effect": 171,
+    "ipc": 274,
     "raw": 0,
     "bus-emit": 0
   }

@@ -16,25 +16,7 @@ import {
   CheckboxField,
 } from '@renderer/ui';
 import { cn } from '@renderer/lib';
-
-/** localStorage flag for "Don't ask again"; the plan is re-offered every launch otherwise. */
-export const WORKTREE_MIGRATION_DISMISSED_KEY = 'dash.worktreeMigration.dismissed';
-
-export function isWorktreeMigrationDismissed(): boolean {
-  try {
-    return window.localStorage.getItem(WORKTREE_MIGRATION_DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function setWorktreeMigrationDismissed(): void {
-  try {
-    window.localStorage.setItem(WORKTREE_MIGRATION_DISMISSED_KEY, '1');
-  } catch {
-    // localStorage unavailable — the dialog simply shows again next launch.
-  }
-}
+import { setWorktreeMigrationDismissed } from './worktreeMigration';
 
 interface WorktreeMigrationModalProps {
   plan: WorktreeMigrationProject[];

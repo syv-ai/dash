@@ -1,11 +1,13 @@
 import type { StoreModule } from '@renderer/platform';
+import { autoSleep } from './autoSleeper';
 import { kickWizards } from './wizardKick';
 
-/** What follows the active task and its sessions: the side-car wizards. */
+/** What follows the active task and its sessions: the side-car wizards and auto-sleep. */
 export const tasksModule: StoreModule = {
   name: 'tasks',
   after: ['projects', 'runtime'],
   init({ add }) {
     add(kickWizards());
+    add(autoSleep());
   },
 };

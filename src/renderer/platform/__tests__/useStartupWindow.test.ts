@@ -3,7 +3,7 @@ import { renderHook, unmountAll } from './helpers/hookHarness';
 
 vi.mock('react', async () => (await import('./helpers/hookHarness')).fakeReact);
 
-const { useStartupWindow } = await import('../useStartupWindow');
+const { useStartupWindow } = await import('../react');
 
 let now = 0;
 beforeEach(() => {

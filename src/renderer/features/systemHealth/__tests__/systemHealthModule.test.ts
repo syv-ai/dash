@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
+import { runInit } from '@renderer/platform';
 import type { MemoryAlert } from '@shared/systemHealth';
 
 /*
- * System health in the renderer (P7.6 moves it to systemHealth/module):
- * settings pushed to main, memory alerts as a toast (held for focus), and
- * the snapshot feed.
+ * System health's boot module: the icon setting, memory alerts as a toast
+ * (held for focus), and the snapshot feed. (The settings reach main through
+ * settingsSync.)
  */
-
-vi.mock(
-  'react',
-  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
-);
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
@@ -39,12 +34,19 @@ vi.mock('../systemHealthStore', () => ({
 vi.mock('@renderer/platform/toast', () => ({ toast: s.toast }));
 vi.mock('@renderer/platform/telemetry', () => ({ track: s.track }));
 
-const { useSystemHealth } = await import('../useSystemHealth');
+const { systemHealthModule } = await import('../module');
+
+const stops: Array<() => void> = [];
+const unmountAll = () => stops.splice(0).forEach((stop) => stop());
+function boot() {
+  const stop = runInit(systemHealthModule.init);
+  stops.push(stop);
+  return { unmount: stop };
+}
 
 let api: {
   systemHealthConfigure: ReturnType<typeof vi.fn>;
-  onMemoryAlert: ReturnType<typeof vi.fn>;
-  onSystemHealthSnapshot: ReturnType<typeof vi.fn>;
+  on: ReturnType<typeof vi.fn>;
   alert(a: MemoryAlert): void;
   snapshot(x: unknown): void;
 };
@@ -65,13 +67,14 @@ beforeEach(() => {
   let onSnap: (x: unknown) => void = () => {};
   api = {
     systemHealthConfigure: vi.fn(),
-    onMemoryAlert: vi.fn((cb) => {
-      onAlert = cb;
-      return () => (onAlert = () => {});
-    }),
-    onSystemHealthSnapshot: vi.fn((cb) => {
-      onSnap = cb;
-      return () => (onSnap = () => {});
+    // The bus's one bridge subscription per channel.
+    on: vi.fn((channel: string, cb: (x: any) => void) => {
+      if (channel === 'systemHealth:alert') onAlert = cb;
+      if (channel === 'systemHealth:snapshot') onSnap = cb;
+      return () => {
+        if (channel === 'systemHealth:alert') onAlert = () => {};
+        if (channel === 'systemHealth:snapshot') onSnap = () => {};
+      };
     }),
     alert: (a) => onAlert(a),
     snapshot: (x) => onSnap(x),
@@ -92,19 +95,19 @@ afterEach(() => {
   delete (globalThis as unknown as { window?: unknown }).window;
 });
 
-describe('useSystemHealth: the icon setting', () => {
+describe('systemHealthModule: the icon setting', () => {
   it('turning the icon off forgets its reading', () => {
-    renderHook(() => useSystemHealth());
+    boot();
     expect(s.setSnapshot).not.toHaveBeenCalled();
     s.useSettings.setState({ systemHealthIcon: false });
     expect(s.setSnapshot).toHaveBeenCalledWith(null);
   });
 });
 
-describe('useSystemHealth: memory alerts', () => {
+describe('systemHealthModule: memory alerts', () => {
   it('with idle tasks, the toast offers to sleep them, and acting sleeps them and tracks it', () => {
     s.idle = ['a', 'b'];
-    renderHook(() => useSystemHealth());
+    boot();
     api.alert(alert());
     expect(s.toast.offer).toHaveBeenCalledTimes(1);
     const [title, opts] = s.toast.offer.mock.calls[0]! as [
@@ -120,7 +123,7 @@ describe('useSystemHealth: memory alerts', () => {
   });
 
   it('with nothing idle, a lasting warning with no action', () => {
-    renderHook(() => useSystemHealth());
+    boot();
     api.alert(alert({ reason: 'pressure' }));
     expect(s.toast.offer).not.toHaveBeenCalled();
     expect(s.toast.warning).toHaveBeenCalledWith(
@@ -131,7 +134,7 @@ describe('useSystemHealth: memory alerts', () => {
 
   it('in the background the toast waits for focus, showing the newest alert once', () => {
     focused = false;
-    renderHook(() => useSystemHealth());
+    boot();
     api.alert(alert({ totalBytes: 9 * 1024 ** 3 }));
     api.alert(alert({ totalBytes: 10 * 1024 ** 3 }));
     expect(s.toast.warning).not.toHaveBeenCalled();
@@ -143,7 +146,7 @@ describe('useSystemHealth: memory alerts', () => {
 
   it('the idle count is read when the toast shows, not when the alert came', () => {
     focused = false;
-    renderHook(() => useSystemHealth());
+    boot();
     api.alert(alert());
     s.idle = ['a'];
     win.dispatchEvent(new Event('focus'));
@@ -152,8 +155,8 @@ describe('useSystemHealth: memory alerts', () => {
     });
   });
 
-  it('unmount drops the alert and snapshot subscriptions', () => {
-    const h = renderHook(() => useSystemHealth());
+  it('teardown drops the alert and snapshot subscriptions', () => {
+    const h = boot();
     h.unmount();
     api.alert(alert());
     api.snapshot({ x: 1 });
@@ -162,9 +165,9 @@ describe('useSystemHealth: memory alerts', () => {
   });
 });
 
-describe('useSystemHealth: snapshots', () => {
+describe('systemHealthModule: snapshots', () => {
   it('a health snapshot event updates the store', () => {
-    renderHook(() => useSystemHealth());
+    boot();
     api.snapshot({ totalBytes: 1 });
     expect(s.setSnapshot).toHaveBeenCalledWith({ totalBytes: 1 });
   });

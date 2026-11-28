@@ -23,11 +23,41 @@
 // A step that adds a boot module or a bus channel adds it to the lists below.
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
-const BOOT = ['platform', 'settings', 'runtime', 'projects', 'terminal', 'review', 'editor'];
+const BOOT = [
+  'platform',
+  'settings',
+  'runtime',
+  'projects',
+  'settingsSync',
+  'terminal',
+  'git',
+  'review',
+  'editor',
+  'tasks',
+  'systemHealth',
+  'worktreeMigration',
+  'notifications',
+  'wizardToasts',
+  'keymap',
+];
 /** The gallery's (GALLERY_ORDER). */
 const GALLERY_BOOT = ['platform', 'settings'];
 /** Every bus channel that has handlers while the app idles, with how many. Exactly these. */
-const CHANNELS = { 'app:showFile': 1 };
+const CHANNELS = {
+  'app:focusTask': 1,
+  'app:openPr': 1,
+  'app:showFile': 1,
+  'app:toast': 1,
+  'ports:restart-task': 1,
+  'ports:tui:migrated': 1,
+  'projects:changed': 1,
+  'systemHealth:alert': 1,
+  'systemHealth:snapshot': 1,
+  'tasks:changed': 1,
+  'tasks:noticeHeld': 1,
+  'wizard:dismiss': 1,
+  'wizard:show': 1,
+};
 /** Per-id channel families, whose handlers come and go with what is open. */
 const PER_ID = [/^pty:(data|exit):/];
 

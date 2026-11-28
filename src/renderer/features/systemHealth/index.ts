@@ -1,1 +1,1 @@
-export { useSystemHealth } from './useSystemHealth';
+export { systemHealthModule } from './module';

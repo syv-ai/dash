@@ -9,6 +9,7 @@ import type { Task } from '@shared/types';
 
 vi.mock('../engine/SessionRegistry', () => {
   const sessionRegistry = {
+    setKeptReady: vi.fn(),
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),
     // As the registry does it, so the tests see which ids go.

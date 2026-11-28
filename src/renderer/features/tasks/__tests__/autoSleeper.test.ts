@@ -1,16 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 
 /*
- * Auto-sleep as the app root mounts it (P7.6 moves it into a boot module):
+ * Auto-sleep as the tasks module starts it:
  * the clock, the rest rules and the stores it follows. The three stores are
  * vanilla Zustand stores read through the hook harness.
  */
-
-vi.mock(
-  'react',
-  async () => (await import('@renderer/platform/__tests__/helpers/hookHarness')).fakeReact,
-);
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
@@ -44,7 +38,15 @@ vi.mock('@renderer/state/projects/projectsStore', () => ({ useProjects: s.usePro
 vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 vi.mock('@renderer/state/settings/settingsStore', () => ({ useSettings: s.useSettings }));
 
-const { useAutoSleep } = await import('../useAutoSleep');
+const { autoSleep } = await import('../autoSleeper');
+
+const stops: Array<() => void> = [];
+const unmountAll = () => stops.splice(0).forEach((stop) => stop());
+function renderHook(_: unknown) {
+  const stop = autoSleep();
+  stops.push(stop);
+  return { unmount: stop, rerender: () => {} };
+}
 const { useProjects, useRuntime, useSettings } = s;
 
 const HOUR = 60 * 60_000;
@@ -65,11 +67,11 @@ afterEach(() => {
 
 const slept = () => s.closeTask.mock.calls.map((c) => c as unknown as [string, string]);
 
-describe('useAutoSleep', () => {
+describe('autoSleep', () => {
   it('auto-sleep checks on the clock and sleeps idle tasks past the limit', async () => {
     useSettings.setState({ autoSleepAfter: '1h' });
     useRuntime.setState({ taskActivity: { a: idle, b: busy } });
-    renderHook(() => useAutoSleep());
+    renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(HOUR - 60_000);
     expect(slept()).toEqual([]);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -79,7 +81,7 @@ describe('useAutoSleep', () => {
   it('sleeps a task once, not on every check after', async () => {
     useSettings.setState({ autoSleepAfter: '1h' });
     useRuntime.setState({ taskActivity: { a: idle } });
-    renderHook(() => useAutoSleep());
+    renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(HOUR);
     // closeTask is mocked, so 'a' still reads idle: its clock starts again.
     await vi.advanceTimersByTimeAsync(5 * 60_000);
@@ -90,7 +92,7 @@ describe('useAutoSleep', () => {
     useSettings.setState({ autoSleepAfter: '1h' });
     useRuntime.setState({ taskActivity: { a: idle, b: idle } });
     useProjects.setState({ tasksByProject: { p: [{ id: 'a', protected: true }, { id: 'b' }] } });
-    renderHook(() => useAutoSleep());
+    renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(HOUR);
     expect(slept()).toEqual([['b', 'auto_sleep']]);
   });
@@ -102,7 +104,7 @@ describe('useAutoSleep', () => {
       remoteControlStates: { rc: { on: true } },
     });
     useProjects.setState({ activeTaskId: 'shown' });
-    renderHook(() => useAutoSleep());
+    renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(HOUR);
     expect(slept()).toEqual([['free', 'auto_sleep']]);
   });
@@ -110,7 +112,7 @@ describe('useAutoSleep', () => {
   it('a turn between two checks restarts the rest clock', async () => {
     useSettings.setState({ autoSleepAfter: '1h' });
     useRuntime.setState({ taskActivity: { a: idle } });
-    renderHook(() => useAutoSleep());
+    renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(30 * 60_000);
     // A turn and back to idle, both between checks (every 15 min for 1h).
     useRuntime.setState({ taskActivity: { a: busy } });
@@ -123,7 +125,7 @@ describe('useAutoSleep', () => {
 
   it('off sleeps nothing', async () => {
     useRuntime.setState({ taskActivity: { a: idle } });
-    renderHook(() => useAutoSleep());
+    renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(10 * HOUR);
     expect(slept()).toEqual([]);
   });
@@ -131,11 +133,11 @@ describe('useAutoSleep', () => {
   it('changing the setting starts over with the new limit; turning it off stops', async () => {
     useSettings.setState({ autoSleepAfter: '2h' });
     useRuntime.setState({ taskActivity: { a: idle } });
-    const h = renderHook(() => useAutoSleep());
+    const h = renderHook(autoSleep);
     await vi.advanceTimersByTimeAsync(HOUR);
     useSettings.setState({ autoSleepAfter: '1h' });
     h.rerender();
-    // The clocks restart with the effect: an hour from the change, not from the start.
+    // The clocks restart with the setting: an hour from the change, not from the start.
     await vi.advanceTimersByTimeAsync(HOUR - 60_000);
     expect(slept()).toEqual([]);
     await vi.advanceTimersByTimeAsync(60_000);
@@ -147,10 +149,10 @@ describe('useAutoSleep', () => {
     expect(slept()).toEqual([]);
   });
 
-  it('unmount stops the clock and the store subscriptions', async () => {
+  it('teardown stops the clock and the store subscriptions', async () => {
     useSettings.setState({ autoSleepAfter: '1h' });
     useRuntime.setState({ taskActivity: { a: idle } });
-    const h = renderHook(() => useAutoSleep());
+    const h = renderHook(autoSleep);
     h.unmount();
     await vi.advanceTimersByTimeAsync(10 * HOUR);
     expect(slept()).toEqual([]);

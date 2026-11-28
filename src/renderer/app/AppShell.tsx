@@ -14,7 +14,7 @@ import {
   ErrorBoundary,
 } from '@renderer/ui';
 import { expandShellDrawer, RemoteControlModal } from '@renderer/features/terminal/views';
-import { sessionRegistry, useKeptTerminals } from '@renderer/features/terminal/browser';
+import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { LeftSidebar, LEFT_SIDEBAR_MIN_PX, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
 import { openInIde } from '@renderer/features/ide';
@@ -29,7 +29,7 @@ import {
   widthOnExpandedToggle,
   widthOnShow,
 } from '@renderer/features/inspector';
-import { confirmDeleteTask, headerModelName, useAutoSleep } from '@renderer/features/tasks';
+import { confirmDeleteTask, headerModelName } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
 import { usePlannedMotion } from './usePlannedMotion';
 import type { PanelExtent } from '@renderer/ui';
@@ -41,22 +41,18 @@ import {
   NewProjectDialog,
   DeleteProjectModal,
   WorktreeMigrationModal,
-  isWorktreeMigrationDismissed,
   ProjectSettingsModal,
   AdoSetupModal,
 } from '@renderer/features/projects/views';
-import { confirmDeleteProject, finishProjectCreation } from '@renderer/features/projects';
+import {
+  confirmDeleteProject,
+  finishProjectCreation,
+  useWorktreeMigration,
+} from '@renderer/features/projects';
 import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
-import { useSystemHealth } from '@renderer/features/systemHealth';
-import type {
-  Task,
-  WorktreeMigrationProject,
-  WorktreeMigrationResult,
-  CreateTaskOptions,
-} from '@shared/types';
+import type { Task, WorktreeMigrationResult, CreateTaskOptions } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
-import { legacyShellTabEntries } from './appTaskRules';
 import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
 import { VIEW_COMMANDS } from './keymap';
 import { useCommand } from '@renderer/platform';
@@ -155,25 +151,6 @@ export function App() {
 
   // Store-level live subscriptions + reactive bootstrap (runtime init, token rollups,
   // git watcher/poll, PR detection). React schedules WHEN; the stores own HOW.
-  useKeptTerminals();
-
-  // One-shot localStorage → SQLite migration for drawer tabs. After upgrading
-  // past commit 3, per-task tab state lives in the drawer_tabs table owned by
-  // main. We scrape the old `shellTabs:*` / `shellActiveTab:*` keys and hand
-  // them to drawerTabsBulkUpsert; once the IPC succeeds, the keys are deleted
-  // so subsequent mounts no-op.
-  useEffect(() => {
-    const entries = legacyShellTabEntries(localStorage);
-
-    if (entries.length === 0) return;
-    void window.electronAPI.drawerTabsBulkUpsert(entries).then((resp) => {
-      if (!resp.success) return;
-      for (const e of entries) {
-        localStorage.removeItem(`shellTabs:${e.taskId}`);
-        localStorage.removeItem(`shellActiveTab:${e.taskId}`);
-      }
-    });
-  }, []);
 
   // Activity, status line and remote-control state (runtimeStore; fed by its
   // init() subscriptions). App reads only the slices it renders: the whole
@@ -274,28 +251,7 @@ export function App() {
   // loops infinitely. (selectActiveProject/Task return existing objects, so they're stable.)
   const activeProjectTasks = useProjects(useShallow(selectActiveProjectTasks));
 
-  useSystemHealth();
-  useAutoSleep();
-
-  // One-time offer to move pre-0.16 worktrees (`<parent>/worktrees/`) under
-  // each project's `.claude/worktrees/`. Asked once per launch, after every
-  // project's tasks are loaded, unless the user ticked "Don't ask again".
-  const [worktreeMigrationPlan, setWorktreeMigrationPlan] = useState<
-    WorktreeMigrationProject[] | null
-  >(null);
-  const migrationCheckedRef = useRef(false);
-  useEffect(() => {
-    if (migrationCheckedRef.current) return;
-    if (projects.length === 0) return;
-    if (!allTasksLoaded(projects.length, tasksByProject)) return;
-    migrationCheckedRef.current = true;
-    if (isWorktreeMigrationDismissed()) return;
-    void window.electronAPI.worktreeMigrationPlan().then((resp) => {
-      if (resp.success && resp.data && resp.data.length > 0) {
-        setWorktreeMigrationPlan(resp.data);
-      }
-    });
-  }, [projects, tasksByProject]);
+  const worktreeMigrationPlan = useWorktreeMigration((s) => s.plan);
 
   const handleWorktreesMigrated = useCallback(async (results: WorktreeMigrationResult[]) => {
     // Main killed the moved tasks' PTYs before `git worktree move`; drop the
@@ -1171,7 +1127,7 @@ export function App() {
       {worktreeMigrationPlan && (
         <WorktreeMigrationModal
           plan={worktreeMigrationPlan}
-          onClose={() => setWorktreeMigrationPlan(null)}
+          onClose={useWorktreeMigration.getState().close}
           onMigrated={handleWorktreesMigrated}
         />
       )}

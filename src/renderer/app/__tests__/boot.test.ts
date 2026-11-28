@@ -10,6 +10,7 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
     restartAllForTask: vi.fn(),
     setAllTerminalThemes: vi.fn(),
     setAllTerminalFonts: vi.fn(),
+    setKeptReady: vi.fn(),
   },
 }));
 vi.mock('@renderer/platform/toast', () => ({
@@ -181,6 +182,8 @@ describe('boot', () => {
       'review',
       'editor',
       'tasks',
+      'systemHealth',
+      'worktreeMigration',
       'notifications',
       'wizardToasts',
       'keymap',
