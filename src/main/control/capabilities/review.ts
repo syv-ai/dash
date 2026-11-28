@@ -12,7 +12,7 @@ import type {
 import { parsePrScope, prScope } from '../../../shared/prScope';
 import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '../../../shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { CallerKind } from '@main/utils/callers';
+import { ON_TASK, taskIdField } from './fields';
 import type { SummaryConflictError, TaskReviews } from '@main/services/review';
 
 export interface ReviewCapabilityDeps {
@@ -35,10 +35,7 @@ export interface ReviewCapabilityDeps {
   openPr(task: Task, pr: PrRef): void;
 }
 
-const TASK_ID_FIELD = z
-  .string()
-  .optional()
-  .describe('The task whose drafts these are; an agent inside a task may leave it out for its own');
+const TASK_ID_FIELD = taskIdField('The task whose drafts these are');
 const NUMBER = z
   .number()
   .int()
@@ -53,12 +50,6 @@ const PROVIDER = z
   .describe("Where the PR lives; defaults to the project's remote");
 /** What names a PR: the task, and the PR's number and provider, both defaulted. */
 const PR_FIELDS = { taskId: TASK_ID_FIELD, number: NUMBER, provider: PROVIDER };
-/** Called on a task: an agent inside one may leave the task out for its own. */
-const ON_TASK = {
-  callers: ['orchestrator', 'task'] as CallerKind[],
-  target: { taskId: 'taskId' as const },
-  defaultTargetToSelf: true,
-};
 const BODY = z.string().trim().min(1).max(65_536).describe('The comment, in Markdown');
 const LINE = z.number().int().min(1);
 const PATH = z.string().min(1).describe("Repo-relative path in the PR's version of the file");

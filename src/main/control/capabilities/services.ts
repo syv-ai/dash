@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { PortLiveness, Task, TaskPort } from '../../../shared/types';
 import type { OpResult } from '@main/services/ports';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { CallerKind } from '@main/utils/callers';
+import { ON_TASK, taskIdField } from './fields';
 import { assertNotArchived } from './tasks';
 
 export interface ServiceCapabilityDeps {
@@ -25,22 +25,12 @@ export interface ServiceCapabilityDeps {
 /** Long enough for a first liveness probe (200 ms connect timeout) to land. */
 const FIRST_PROBE_WAIT_MS = 300;
 
-const TASK_ID_FIELD = z
-  .string()
-  .optional()
-  .describe('The task; an agent inside a task may leave it out for its own');
+const TASK_ID_FIELD = taskIdField('The task');
 
 /** What names one of a task's services. */
 const SERVICE_FIELDS = {
   taskId: TASK_ID_FIELD,
   label: z.string().describe('From `dashctl services list`'),
-};
-
-/** Called on a task: an agent inside one may leave the task out for its own. */
-const ON_TASK = {
-  callers: ['orchestrator', 'task'] as CallerKind[],
-  target: { taskId: 'taskId' as const },
-  defaultTargetToSelf: true,
 };
 
 export function registerServiceCapabilities(registry: Registry, deps: ServiceCapabilityDeps): void {

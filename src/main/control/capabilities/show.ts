@@ -5,6 +5,7 @@ import type { Task } from '../../../shared/types';
 import { parseLines, type LineRange, type ShowFileRequest } from '../../../shared/showFile';
 import type { resolveEditorPath } from '@main/services/editor';
 import { ControlError, defineCapability, type Registry } from '../registry';
+import { ON_TASK, taskIdField } from './fields';
 import { assertNotArchived } from './tasks';
 
 export interface ShowCapabilityDeps {
@@ -84,18 +85,11 @@ export function registerShowCapabilities(registry: Registry, deps: ShowCapabilit
           .boolean()
           .optional()
           .describe('A Markdown or HTML file in its source, not rendered'),
-        taskId: z
-          .string()
-          .optional()
-          .describe(
-            'The task whose editor shows it; an agent inside a task may leave it out for its own',
-          ),
+        taskId: taskIdField('The task whose editor shows it'),
       }),
-      callers: ['orchestrator', 'task'],
+      ...ON_TASK,
       cli: { args: ['path'], paths: ['path'] },
       readOnly: true,
-      target: { taskId: 'taskId' },
-      defaultTargetToSelf: true,
       handler: async (_ctx, input) => {
         const task = deps.getTask(input.taskId!)!;
         assertNotArchived(task);

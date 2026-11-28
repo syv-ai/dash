@@ -43,7 +43,7 @@ export interface Capability<I extends z.ZodType> {
   /** No side effects: an in-task agent may call it without a permission prompt (taskAccess.ts). */
   readOnly: boolean;
   input: I;
-  callers: CallerKind[];
+  callers: readonly CallerKind[];
   /**
    * Which input field names a task or project; the registry checks scope on it
    * before the handler. With both, the task is optional: absent, the project
