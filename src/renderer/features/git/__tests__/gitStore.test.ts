@@ -75,7 +75,8 @@ describe('gitStore.refreshGitStatus', () => {
   it('loads status from gitGetStatus and toggles gitLoading', async () => {
     const st = status({ branch: 'feature', ahead: 2 });
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: st }));
-    const { useGit } = await freshStores();
+    const { useGit, useProjects } = await freshStores();
+    seedActiveTask(useProjects, task('t1', 'p1'));
 
     await useGit.getState().refreshGitStatus('/wt/t1');
 
@@ -95,7 +96,8 @@ describe('gitStore.refreshGitStatus', () => {
     api.gitGetStatus = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ files: [{ ...file }] }) }),
     );
-    const { useGit } = await freshStores();
+    const { useGit, useProjects } = await freshStores();
+    seedActiveTask(useProjects, task('t1', 'p1'));
 
     await useGit.getState().refreshGitStatus('/wt/t1');
     const first = useGit.getState().gitStatus;
@@ -112,7 +114,8 @@ describe('gitStore.refreshGitStatus', () => {
 
   it('only shows loading for the first status, not for later polls', async () => {
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
-    const { useGit } = await freshStores();
+    const { useGit, useProjects } = await freshStores();
+    seedActiveTask(useProjects, task('t1', 'p1'));
     await useGit.getState().refreshGitStatus('/wt/t1');
 
     const seen: boolean[] = [];
@@ -124,10 +127,28 @@ describe('gitStore.refreshGitStatus', () => {
 
   it('leaves prior status intact and resets loading when the call throws', async () => {
     api.gitGetStatus = vi.fn(() => Promise.reject(new Error('boom')));
-    const { useGit } = await freshStores();
+    const { useGit, useProjects } = await freshStores();
+    seedActiveTask(useProjects, task('t1', 'p1'));
     await useGit.getState().refreshGitStatus('/wt/t1');
     expect(useGit.getState().gitStatus).toBeNull();
     expect(useGit.getState().gitLoading).toBe(false);
+  });
+
+  it("drops a reply that lands after its checkout stopped being the active task's", async () => {
+    let reply!: (r: { success: true; data: GitStatus }) => void;
+    api.gitGetStatus = vi.fn(() => new Promise((r) => (reply = r)));
+    const { useGit, useProjects } = await freshStores();
+    seedActiveTask(useProjects, task('t1', 'p1'));
+    const late = useGit.getState().refreshGitStatus('/wt/t1');
+    seedActiveTask(useProjects, task('t2', 'p1'));
+    useGit.setState({ gitStatus: status({ headSha: 'b1' }), gitStatusCwd: '/wt/t2' });
+    reply({ success: true, data: status() });
+    await late;
+    expect(useGit.getState()).toMatchObject({
+      gitStatusCwd: '/wt/t2',
+      gitStatus: { headSha: 'b1' },
+    });
+    expect(useGit.getState().branchByTask).toEqual({});
   });
 });
 

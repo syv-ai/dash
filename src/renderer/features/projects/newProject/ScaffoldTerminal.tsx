@@ -77,12 +77,10 @@ export function ScaffoldTerminal({
   const host = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return;
-      const { methodId: m, url: u, parentDir: d } = latest.current;
       return runScaffold(el, {
+        ...latest.current,
         sessionId,
-        methodId: m,
-        url: u,
-        parentDir: d,
+        // The exit reads the props of its own time, not the start's.
         onExit: (code, path) => latest.current.onExit(code, path),
       });
     },

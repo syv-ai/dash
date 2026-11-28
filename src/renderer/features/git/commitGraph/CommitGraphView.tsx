@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { useResource } from '@renderer/platform';
 import { Button } from '@renderer/ui';
 import { GraphSvg } from './GraphSvg';
@@ -63,16 +63,19 @@ export function CommitGraphView({
   );
 
   // The list mounts once the graph has loaded: the focused commit scrolls to
-  // the middle then (a ref callback, run again only if the focus moves).
+  // the middle then, once per focused commit and only while the user has
+  // picked none. A refetch that shifts its row leaves the user's scroll be.
+  const scrolledTo = useRef<string | null>(null);
   const scrollToFocus = useCallback(
     (el: HTMLDivElement | null) => {
-      if (!el || focusRow < 0) return;
+      if (!el || !focused || picked !== undefined || scrolledTo.current === focused) return;
+      scrolledTo.current = focused;
       el.scrollTo({
         top: Math.max(0, focusRow * ROW_HEIGHT - el.clientHeight / 2),
         behavior: 'smooth',
       });
     },
-    [focusRow],
+    [focused, focusRow, picked],
   );
 
   async function handleLoadMore() {

@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
-import { clock, useResource, type Unsubscribe } from '@renderer/platform';
+import { clock, useResource } from '@renderer/platform';
 import {
   Button,
   Dialog,
@@ -61,16 +61,12 @@ const INSPECT_DEBOUNCE_MS = 150;
 function usePathInput(): [string, (value: string) => void, PathFacts | null] {
   const [input, setInput] = useState('');
   const [probed, setProbed] = useState('');
-  const pending = useRef<Unsubscribe | null>(null);
   const facts = useResource(pathFacts, isPathInput(probed) ? probed : null, {
     keepPrevious: true,
   }).data;
-  const type = (value: string) => {
-    setInput(value);
-    pending.current?.();
-    pending.current = clock.after(INSPECT_DEBOUNCE_MS, () => setProbed(value.trim()));
-  };
-  return [input, type, facts ?? null];
+  // The pause, synced to the input: a keystroke or closing the dialog cancels the last.
+  useEffect(() => clock.after(INSPECT_DEBOUNCE_MS, () => setProbed(input.trim())), [input]);
+  return [input, setInput, facts ?? null];
 }
 
 /** A value the user may edit, falling back to `fallback` whenever `key` changes. */

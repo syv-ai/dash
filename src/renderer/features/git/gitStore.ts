@@ -44,6 +44,7 @@ export interface GitActions {
   /** Open the commit-graph modal scrolled to a specific commit. */
   openCommitGraphAtCommit: (hash: string) => void;
   setCommitGraphFocusHash: (hash: string | null) => void;
+  /** Read `cwd`'s status; a reply that lands once `cwd` is no longer the active task's is dropped. */
   refreshGitStatus: (cwd: string) => Promise<void>;
   // Mutating ops — resolve the active task themselves, then refresh its status.
   stageFiles: (filePaths: string[]) => Promise<void>;
@@ -126,8 +127,11 @@ export const useGit = create<GitStore>((set, get) => ({
     if (firstLoad) set({ gitLoading: true });
     try {
       const resp = await ipc().gitGetStatus(cwd);
+      // A late reply for the previous task's checkout would stand between its
+      // own statuses and hide a HEAD move from what reads them in order.
+      const t = activeTask();
+      if (t?.path !== cwd) return;
       if (resp.success && resp.data) {
-        const t = activeTask();
         const branch = resp.data.branch || null;
         const prev = get().gitStatusCwd === cwd ? get().gitStatus : null;
         set({
@@ -135,7 +139,7 @@ export const useGit = create<GitStore>((set, get) => ({
           // worktree doesn't re-render every file row.
           gitStatus: prev && sameGitStatus(prev, resp.data) ? prev : resp.data,
           gitStatusCwd: cwd,
-          ...(t?.path === cwd && get().branchByTask[t.id] !== branch
+          ...(get().branchByTask[t.id] !== branch
             ? { branchByTask: { ...get().branchByTask, [t.id]: branch } }
             : {}),
         });

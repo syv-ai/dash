@@ -16,6 +16,7 @@ import {
   useCommitRun,
   viewOfSection,
   useUnpushedCommits,
+  upstreamCommits,
   useGit,
   defaultFilesScope,
   loadFilesScope,
@@ -461,18 +462,21 @@ export function RightInspector({
   // are marked there), and the commit graph on the upstream's tip.
   const unpushed = useUnpushedCommits(task.path);
   const syncLinks: SyncLinks = {
+    // A fresh read (`staleMs` 0): the counts may have moved since the last.
     onShowUnpushed: () => {
-      void window.electronAPI.gitGetUpstreamCommits(task.path).then((r) => {
-        const newest = r.success ? r.data?.unpushed[0] : undefined;
-        if (newest) openCommit(newest);
-      });
+      void upstreamCommits.ensure(task.path).then(
+        ({ unpushed: [newest] }) => newest && openCommit(newest),
+        () => {},
+      );
     },
     onShowUpstream: () => {
-      void window.electronAPI.gitGetUpstreamCommits(task.path).then((r) => {
-        const tip = r.success ? r.data?.upstreamHead : null;
-        if (tip) useGit.getState().openCommitGraphAtCommit(tip);
-        else useGit.getState().setShowCommitGraph(true);
-      });
+      void upstreamCommits.ensure(task.path).then(
+        ({ upstreamHead }) =>
+          upstreamHead
+            ? useGit.getState().openCommitGraphAtCommit(upstreamHead)
+            : useGit.getState().setShowCommitGraph(true),
+        () => {},
+      );
     },
   };
 

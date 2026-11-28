@@ -16,9 +16,8 @@ vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
 }));
 
-type Run = typeof import('../commitRun');
 type Platform = typeof import('@renderer/platform');
-let run: Run;
+let run: import('../commitRun').CommitRuns;
 let platform: Platform;
 let api: ReturnType<typeof makeElectronApiMock> & Record<string, ReturnType<typeof vi.fn>>;
 const stops: Array<() => void> = [];
@@ -33,8 +32,9 @@ beforeEach(async () => {
   }) as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
   platform = await import('@renderer/platform');
-  run = await import('../commitRun');
-  stops.push(run.listenToCommitEvents());
+  const commitRun = await import('../commitRun');
+  run = commitRun.useCommitRuns.getState();
+  stops.push(commitRun.listenToCommitEvents());
 });
 afterEach(() => {
   stops.splice(0).forEach((stop) => stop());
@@ -46,32 +46,32 @@ const emit = (payload: { requestId: string; event: CommitRunEvent }) =>
 
 describe('commit run', () => {
   it('commit events update the run', async () => {
-    await run.startCommit('/wt/a', 'msg', false, ['a.ts']);
+    await run.start('/wt/a', 'msg', false, ['a.ts']);
     emit({ requestId: 'r1', event: { type: 'hookResult', name: 'lint', status: 'Passed' } });
-    const state = run.commitRunState('/wt/a');
+    const state = run.stateOf('/wt/a');
     expect(state.status).toBe('running');
     expect(state.status === 'running' && state.hooks.map((h) => h.name)).toEqual(['lint']);
   });
 
   it("another checkout's events leave the run alone", async () => {
-    await run.startCommit('/wt/a', 'msg', false, []);
-    await run.startCommit('/wt/b', 'msg', false, []);
+    await run.start('/wt/a', 'msg', false, []);
+    await run.start('/wt/b', 'msg', false, []);
     emit({ requestId: 'r2', event: { type: 'close', exitCode: 1, signal: null } });
-    expect(run.commitRunState('/wt/a').status).toBe('running');
-    expect(run.commitRunState('/wt/b').status).toBe('failed');
+    expect(run.stateOf('/wt/a').status).toBe('running');
+    expect(run.stateOf('/wt/b').status).toBe('failed');
   });
 
   it('a successful run lingers, then returns to the file list', async () => {
     vi.useFakeTimers();
-    await run.startCommit('/wt/a', 'msg', false, []);
+    await run.start('/wt/a', 'msg', false, []);
     emit({ requestId: 'r1', event: { type: 'close', exitCode: 0, signal: null } });
-    expect(run.commitRunState('/wt/a').status).toBe('success');
+    expect(run.stateOf('/wt/a').status).toBe('success');
     vi.advanceTimersByTime(600);
-    expect(run.commitRunState('/wt/a').status).toBe('idle');
+    expect(run.stateOf('/wt/a').status).toBe('idle');
   });
 
   it('stage fixes and retry commits again with the same message', async () => {
-    await run.startCommit('/wt/a', 'fix: x', true, ['a.ts']);
+    await run.start('/wt/a', 'fix: x', true, ['a.ts']);
     emit({ requestId: 'r1', event: { type: 'close', exitCode: 1, signal: null } });
     expect(run.autoFixPaths('/wt/a', new Set(['a.ts', 'b.ts']))).toEqual(['a.ts']);
     await run.stageFixesAndRetry('/wt/a', ['a.ts']);
@@ -80,12 +80,12 @@ describe('commit run', () => {
       message: 'fix: x',
       allowEmpty: true,
     });
-    expect(run.commitRunState('/wt/a')).toMatchObject({ status: 'running', requestId: 'r2' });
+    expect(run.stateOf('/wt/a')).toMatchObject({ status: 'running', requestId: 'r2' });
   });
 
   it('cancel stops the running request', async () => {
-    await run.startCommit('/wt/a', 'msg', false, []);
-    run.cancelCommit('/wt/a');
+    await run.start('/wt/a', 'msg', false, []);
+    run.cancel('/wt/a');
     expect(api.gitCommitCancel).toHaveBeenCalledWith('r1');
   });
 });

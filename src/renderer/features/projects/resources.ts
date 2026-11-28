@@ -61,7 +61,9 @@ export const remoteBranchTasks = createResource<
   string[]
 >({
   name: 'remoteBranchTasks',
-  key: ({ projectId, tasks }) => [projectId, ...tasks.map((t) => t.id)].join('\0'),
+  // Each task by everything its lookup reads: a renamed branch or moved worktree is another question.
+  key: ({ projectId, tasks }) =>
+    JSON.stringify([projectId, tasks.map((t) => [t.id, t.path, t.branch])]),
   fetch: async ({ tasks }) => {
     const found = await Promise.all(
       tasks.map((t) =>
