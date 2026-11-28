@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { protectedArchiveConfirm } from '@renderer/features/tasks/protectedTask';
+import { protectedArchiveConfirm } from './protectedTask';
 import type {
   Project,
   Task,
@@ -13,7 +13,7 @@ import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { playPeonSound, track, toast, confirm } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { useEditors } from '@renderer/features/editor/editorsStore';
-import { notifyContextInjected } from '@renderer/features/notifications/taskToasts';
+import { notifyContextInjected } from './taskToasts';
 import type { StoreModule } from '@renderer/platform';
 
 export interface ProjectsState {

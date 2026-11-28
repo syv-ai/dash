@@ -1,6 +1,6 @@
 import React from 'react';
 import type { RateLimitInfo, RateLimits } from '@shared/types';
-import type { LimitKey } from './pace';
+import type { LimitKey } from '@renderer/state/runtime';
 import { resetClock } from '@shared/rateLimits';
 import { usageColor } from './usageColor';
 import { useRuntime } from '@renderer/state/runtime';

@@ -49,7 +49,7 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 async function freshStores() {
   vi.resetModules();
   const { useUi } = await import('../uiStore');
-  const { useProjects } = await import('@renderer/state/projects/projectsStore');
+  const { useProjects } = await import('@renderer/state/projects');
   return { useUi, useProjects };
 }
 

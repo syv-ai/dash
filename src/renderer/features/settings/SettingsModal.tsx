@@ -31,15 +31,18 @@ import {
   resolveTheme,
   TERMINAL_FONTS,
   resolveTerminalFontValue,
-  KEPT_READY_MAX,
-  KEPT_READY_MIN,
 } from '@renderer/features/terminal';
 import { ago } from '@shared/time';
 import { updateHeadline } from '@renderer/features/claudeUpdate';
-import { AUTO_SLEEP_CHOICES, AUTO_SLEEP_LABELS } from '@renderer/features/tasks';
+import {
+  AUTO_SLEEP_CHOICES,
+  AUTO_SLEEP_LABELS,
+  KEPT_READY_MAX,
+  KEPT_READY_MIN,
+  useSettings,
+} from '@renderer/state/settings';
 import { useIsDark } from './useIsDark';
 import { useRuntime } from '@renderer/state/runtime';
-import { useSettings } from '@renderer/state/settings';
 import {
   MEMORY_WARNING_MAX_GB,
   MEMORY_WARNING_MIN_GB,

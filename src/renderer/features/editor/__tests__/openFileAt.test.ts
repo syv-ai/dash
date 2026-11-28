@@ -23,7 +23,7 @@ const range = { startLineNumber: 4, startColumn: 2, endLineNumber: 4, endColumn:
 
 async function load() {
   vi.resetModules();
-  const { useProjects } = await import('@renderer/state/projects/projectsStore');
+  const { useProjects } = await import('@renderer/state/projects');
   const { useEditors } = await import('../editorsStore');
   const { useEditorTabs } = await import('../editorTabsStore');
   const { openFileAt } = await import('../openFileAt');

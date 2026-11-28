@@ -49,8 +49,8 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 async function freshStores() {
   vi.resetModules();
   const rt = await import('../runtimeStore');
-  const projects = await import('@renderer/state/projects/projectsStore');
-  const settings = await import('@renderer/state/settings/settingsStore');
+  const projects = await import('@renderer/state/projects');
+  const settings = await import('@renderer/state/settings');
   return {
     useRuntime: rt.useRuntime,
     useProjects: projects.useProjects,
@@ -412,7 +412,7 @@ describe('runtimeStore.init — auto-update', () => {
   });
 
   it('surfaces a failed check instead of swallowing it', async () => {
-    const { toast } = await import('@renderer/platform/toast');
+    const { toast } = await import('@renderer/platform');
     api.autoUpdateCheck = vi.fn(() => Promise.resolve({ success: false, error: 'offline' }));
 
     const { useRuntime } = await freshStores();
@@ -422,7 +422,7 @@ describe('runtimeStore.init — auto-update', () => {
   });
 
   it('surfaces a failed install instead of swallowing it', async () => {
-    const { toast } = await import('@renderer/platform/toast');
+    const { toast } = await import('@renderer/platform');
     api.autoUpdateQuitAndInstall = vi.fn(() =>
       Promise.resolve({ success: false, error: 'not ready' }),
     );

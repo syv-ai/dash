@@ -58,7 +58,7 @@ const status = (over: Partial<GitStatus> = {}): GitStatus => ({
 async function freshStores() {
   vi.resetModules();
   const git = await import('../gitStore');
-  const projects = await import('@renderer/state/projects/projectsStore');
+  const projects = await import('@renderer/state/projects');
   return { useGit: git.useGit, useProjects: projects.useProjects };
 }
 

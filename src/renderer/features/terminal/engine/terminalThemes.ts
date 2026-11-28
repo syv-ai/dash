@@ -1,7 +1,8 @@
 import type { ITheme } from '@xterm/xterm';
+import type { TerminalThemeId } from '@renderer/state/settings';
 
 export interface TerminalThemeDef {
-  id: string;
+  id: TerminalThemeId;
   name: string;
   isDark: boolean;
   theme: ITheme;
@@ -432,8 +433,6 @@ export const TERMINAL_THEMES: TerminalThemeDef[] = [
     },
   },
 ];
-
-export const TERMINAL_THEME_IDS: readonly string[] = TERMINAL_THEMES.map((t) => t.id);
 
 /** Resolve the ITheme for a given theme ID and app dark/light mode. */
 export function resolveTheme(themeId: string, isDark: boolean): ITheme {

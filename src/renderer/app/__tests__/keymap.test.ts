@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_KEYBINDINGS } from '../keybindings';
+import { DEFAULT_KEYBINDINGS } from '@renderer/state/settings';
 import {
   bindCycleCommit,
   handleGlobalKey,

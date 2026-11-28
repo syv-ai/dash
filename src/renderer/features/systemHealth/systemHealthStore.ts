@@ -1,9 +1,8 @@
 import { create } from 'zustand';
 import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
 import { appendPoint } from './healthHistory';
-import { idleTaskIds } from '@renderer/features/tasks/idleTasks';
+import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
-import { useRuntime } from '@renderer/state/runtime';
 
 interface SystemHealthState {
   /** Main's last sample while the health icon is on (`systemHealth:snapshot`),

@@ -10,16 +10,6 @@
  * range tops out at 14, leaving room for the session attach modal.
  */
 
-export const KEPT_READY_MIN = 2;
-export const KEPT_READY_MAX = 14;
-export const KEPT_READY_DEFAULT = 5;
-
-/** Rounds and clamps a kept-ready count into KEPT_READY_MIN..MAX. */
-export function clampKeptReady(n: number): number {
-  if (!Number.isFinite(n)) return KEPT_READY_DEFAULT;
-  return Math.min(KEPT_READY_MAX, Math.max(KEPT_READY_MIN, Math.round(n)));
-}
-
 /** `id` viewed now: the recency order, most recent first. */
 export function markViewed(order: readonly string[], id: string): string[] {
   return [id, ...order.filter((x) => x !== id)];

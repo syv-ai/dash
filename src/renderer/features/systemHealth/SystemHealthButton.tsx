@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HeartPulse } from 'lucide-react';
 import type { HealthPoint, SystemHealthSnapshot } from '@shared/systemHealth';
 import type { Task } from '@shared/types';
-import { AUTO_SLEEP_LABELS } from '@renderer/features/tasks/autoSleep';
+import { AUTO_SLEEP_LABELS, useSettings } from '@renderer/state/settings';
 import { cn } from '@renderer/lib';
 import { ago, duration } from '@shared/time';
 import {
@@ -13,11 +13,9 @@ import {
   PRESSURE_LABEL,
   sleepIdleLabel,
 } from './memoryWarning';
-import { idleTaskIds } from '@renderer/features/tasks/idleTasks';
+import { idleTaskIds, useRuntime } from '@renderer/state/runtime';
 import { memoryColor } from '@renderer/features/usage';
 import { useProjects } from '@renderer/state/projects';
-import { useRuntime } from '@renderer/state/runtime';
-import { useSettings } from '@renderer/state/settings';
 import { loadHealthHistory, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
 import { useUi } from '@renderer/state/ui';
 import {

@@ -5,18 +5,8 @@
  * the task is opened.
  */
 import type { ActivityInfo } from '@shared/types';
-import { idleTaskIds } from './idleTasks';
-
-export const AUTO_SLEEP_CHOICES = ['off', '1h', '2h', '4h', '8h'] as const;
-export type AutoSleepAfter = (typeof AUTO_SLEEP_CHOICES)[number];
-
-export const AUTO_SLEEP_LABELS: Record<AutoSleepAfter, string> = {
-  off: 'Never',
-  '1h': 'After 1 hour',
-  '2h': 'After 2 hours',
-  '4h': 'After 4 hours',
-  '8h': 'After 8 hours',
-};
+import type { AutoSleepAfter } from '@renderer/state/settings';
+import { idleTaskIds } from '@renderer/state/runtime';
 
 const HOUR_MS = 60 * 60_000;
 

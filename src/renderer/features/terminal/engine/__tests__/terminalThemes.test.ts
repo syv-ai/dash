@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { darkTheme, lightTheme } from '../terminalThemes';
+import { TERMINAL_THEME_IDS } from '@renderer/state/settings';
+import { TERMINAL_THEMES, darkTheme, lightTheme } from '../terminalThemes';
 import { hslChannelsToHex } from '@renderer/features/editor/monacoTheme';
 
 const css = readFileSync(join(__dirname, '../../../../index.css'), 'utf8');
@@ -28,5 +29,11 @@ describe('the default terminal palette', () => {
 
   it('writes in the ink role', () => {
     expect(darkTheme.foreground).toBe(opaque(token('.dark', 'ink')));
+  });
+});
+
+describe('the terminal palettes', () => {
+  it('has one for every theme id the setting accepts', () => {
+    expect(TERMINAL_THEMES.map((t) => t.id).sort()).toEqual([...TERMINAL_THEME_IDS].sort());
   });
 });

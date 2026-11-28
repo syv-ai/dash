@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEPT_READY_MIN } from '../keptTerminals';
+import { KEPT_READY_MIN } from '@renderer/state/settings';
 
 const { FakeSession } = vi.hoisted(() => {
   /** A recording stand-in for TerminalSessionManager: the registry reads only

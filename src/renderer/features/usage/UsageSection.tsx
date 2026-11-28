@@ -15,7 +15,7 @@ import {
   type PressingPace,
   type LimitPaces,
   type LimitKey,
-} from './pace';
+} from '@renderer/state/runtime';
 import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';

@@ -1,0 +1,15 @@
+{
+  "moves": {
+    "src/renderer/app/keybindings.ts": "src/renderer/state/settings/keybindings.ts",
+    "src/renderer/features/settings/theme.ts": "src/renderer/state/settings/theme.ts",
+    "src/renderer/features/tasks/protectedTask.ts": "src/renderer/state/projects/protectedTask.ts",
+    "src/renderer/features/notifications/taskToasts.ts": "src/renderer/state/projects/taskToasts.ts",
+    "src/renderer/features/usage/pace.ts": "src/renderer/state/runtime/pace.ts",
+    "src/renderer/features/tasks/idleTasks.ts": "src/renderer/state/runtime/idleTasks.ts"
+  },
+  "barrels": [
+    "src/renderer/state/settings",
+    "src/renderer/state/projects",
+    "src/renderer/state/runtime"
+  ]
+}

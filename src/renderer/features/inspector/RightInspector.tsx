@@ -93,7 +93,7 @@ import type { DiffFileTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import type { ContextUsage, RateLimits, Task } from '@shared/types';
-import type { LimitPaces } from '@renderer/features/usage';
+import type { LimitPaces } from '@renderer/state/runtime';
 
 const EditorGroups = lazy(() =>
   import('@renderer/features/editor/EditorGroups').then((m) => ({ default: m.EditorGroups })),

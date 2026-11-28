@@ -61,7 +61,7 @@ const FEATURE_TIERS = [
 const R = 'src/renderer/';
 
 // ── Renderer cross-feature stores, lowest first.
-const STATE_ORDER = ['settings', 'ui', 'runtime', 'projects'];
+const STATE_ORDER = ['settings', 'projects', 'ui', 'runtime'];
 const below = (tiers, name) => {
   const tier = tiers.findIndex((t) => t.includes(name));
   return tiers.slice(0, tier).flat();
@@ -232,7 +232,7 @@ const LAYERS = [
     name: `r-state:${s}`,
     path: [`${R}state/${s}/`],
     mayImport: [...stateLayers.slice(0, i).map(idx), idx('r-platform'), 'r-lib', 'shared'],
-    hint: 'A cross-feature store imports lower stores (settings → ui → runtime → projects), platform, lib and shared; it reaches ui (toasts) through an injected notifier.',
+    hint: 'A cross-feature store imports lower stores (settings → projects → ui → runtime), platform, lib and shared; it reaches ui (toasts) through an injected notifier.',
   })),
   ...FEATURE_TIERS.flat().map((f) => ({
     name: `r-feature:${f}`,
@@ -443,7 +443,7 @@ function toDepcruiseRules() {
     {
       name: 'no-tsx-in-index',
       severity: 'error',
-      comment: 'An index.ts re-exports no .tsx module: put components in the module\'s views.ts.',
+      comment: "An index.ts re-exports no .tsx module: put components in the module's views.ts.",
       from: { path: '^src/renderer/.+/index\\.ts$', pathNot: '^src/renderer/ui/' },
       to: { path: '\\.tsx$' },
     },

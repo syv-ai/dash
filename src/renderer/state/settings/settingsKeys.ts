@@ -9,8 +9,12 @@ import {
   stringSet,
   strOrUndefined,
 } from './settingsCodecs';
-import { clampKeptReady } from '@renderer/features/terminal/engine/keptTerminals';
-import { TERMINAL_THEME_IDS } from '@renderer/features/terminal/engine/terminalThemes';
+import {
+  AUTO_SLEEP_CHOICES,
+  TERMINAL_THEME_IDS,
+  clampKeptReady,
+  type AutoSleepAfter,
+} from './domains';
 import type { NotificationSound } from '@renderer/platform';
 import {
   PERMISSION_MODES,
@@ -21,9 +25,8 @@ import {
 } from '@shared/types';
 import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
 import { clampMemoryWarningGb } from '@shared/systemHealth';
-import { AUTO_SLEEP_CHOICES, type AutoSleepAfter } from '@renderer/features/tasks/autoSleep';
-import { parseKeybindings, type KeyBindingMap } from '@renderer/app/keybindings';
-import { THEME_CHOICES, type ThemeChoice } from '@renderer/features/settings/theme';
+import { parseKeybindings, type KeyBindingMap } from './keybindings';
+import { THEME_CHOICES, type ThemeChoice } from './theme';
 
 /** The slice of settings managed by settingsStore. Grows as fields migrate. */
 export interface SettingsState {
@@ -145,7 +148,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('orchestratorAccess', 'orchestratorAccess', boolDefaultFalse()),
   entry('notificationSound', 'notificationSound', str('off') as Codec<NotificationSound>),
   // A removed palette (e.g. the old 'legacy') falls back to the default.
-  entry('terminalTheme', 'terminalTheme', strEnum(TERMINAL_THEME_IDS, 'default')),
+  entry('terminalTheme', 'terminalTheme', strEnum<string>(TERMINAL_THEME_IDS, 'default')),
   entry('terminalFontFamily', 'terminalFontFamily', str('system')),
   // parseFloat gives NaN for absent, empty or garbage values; clampKeptReady
   // maps NaN to the default. Replaces webglHeldLimit (see settingsMigrations).

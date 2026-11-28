@@ -406,7 +406,7 @@ describe('prReviewStore summaries', () => {
       Promise.resolve({ success: false, code: 'CONFLICT', error: 'changed', data: theirs }),
     );
     const { usePrReviews, reviewKey } = await freshStore();
-    const { toast } = await import('@renderer/platform/toast');
+    const { toast } = await import('@renderer/platform');
     const key = reviewKey('t1', 'ado', 7);
     usePrReviews.getState().setSummary('t1', 'ado', 7, 'Mine');
     vi.advanceTimersByTime(500);

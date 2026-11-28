@@ -1,7 +1,8 @@
 import { TerminalSessionManager } from './TerminalSessionManager';
 import type { TerminalActivity } from './resizeVeil';
 import type { PermissionMode } from '@shared/types';
-import { clampKeptReady, KEPT_READY_DEFAULT, markViewed, pickEvictions } from './keptTerminals';
+import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
+import { markViewed, pickEvictions } from './keptTerminals';
 
 interface AttachOptions {
   id: string;

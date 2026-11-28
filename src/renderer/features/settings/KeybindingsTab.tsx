@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { DEFAULT_KEYBINDINGS, groupByCategory } from '@renderer/app/keybindings';
-import { useSettings } from '@renderer/state/settings';
+import { DEFAULT_KEYBINDINGS, groupByCategory, useSettings } from '@renderer/state/settings';
 import { Badge, Button, FormSection, SettingRow, IconButton, useDomEvent, Kbd } from '@renderer/ui';
 import { type KeyBinding, bindingFromEvent, getBindingKeys } from '@renderer/lib';
 
