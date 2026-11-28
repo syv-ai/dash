@@ -2,7 +2,7 @@ import type { MainEvent, MainEvents } from '@shared/ipc';
 import type { IpcErrorCode, IpcResponse } from '@shared/types';
 import { createBus, type EventBus } from './bus';
 
-/** The preload bridge's type (`src/types/electron-api.d.ts`). */
+/** The preload bridge's type, declared on `Window` in `src/types/electron-api.d.ts`. */
 export type ElectronAPI = Window['electronAPI'];
 
 declare global {

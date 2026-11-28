@@ -14,9 +14,10 @@ export interface LocalBridge {
 
 /**
  * The preload bridge (`window.electronAPI`). Its IPC methods are derived from
- * the contract in `shared/ipc`: add a channel there, not here.
+ * the contract in `shared/ipc`: add a channel there, not here. The renderer
+ * names the type through `platform` (`ElectronAPI`).
  */
-export type ElectronAPI = IpcBridge & LocalBridge;
+type ElectronAPI = IpcBridge & LocalBridge;
 
 declare global {
   interface Window {
