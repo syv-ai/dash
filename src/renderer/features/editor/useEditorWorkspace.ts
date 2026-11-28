@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { DiffComment, FileChange, PrRef, PrReview } from '@shared/types';
+import type { DiffComment, FileChange, PrRef } from '@shared/types';
 import { needsAttention } from '@shared/diffComments';
 import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
@@ -7,33 +7,12 @@ import type { EditorView } from './types';
 import { useEditorViewData, type EditorViewData } from './data/useEditorViewData';
 import type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 import { commentBadge, type FileBadges, type OpenOptions } from '@renderer/features/files';
-import { editorWorkspace, useWorkspaces } from './workspace';
+import { editorWorkspace, useWorkspace, useWorkspaceHost } from './workspace';
 
-const NO_COMMENTS: Record<string, DiffComment[]> = {};
+const NO_COMMENTS: Readonly<Record<string, DiffComment[]>> = {};
+const NO_COUNTS = new Map<string, number>();
 const NO_FILES: FileChange[] = [];
 const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
-
-/**
- * The open task's comments, as the workspace reads them. The editor sits under
- * the features that own them, so its host hands them in.
- */
-export interface WorkspaceComments {
-  /** The comment store's comments by file, whichever task it holds. */
-  byFile: Record<string, DiffComment[]>;
-  /** The scope a view's comments are anchored to ('live', 'commit:<sha>', a PR's). */
-  scopeOf(view: EditorView): string;
-  /** How many comments need attention, per scope. */
-  countsByScope(byFile: Record<string, DiffComment[]>): Map<string, number>;
-}
-
-/** The PRs' reviews, as the workspace reads them. */
-export interface WorkspaceReviews {
-  /** A project's PR's review as last fetched into the checkout at `cwd`, or
-   *  null. The object holding this is a new one whenever any review changes. */
-  of(projectId: string, cwd: string, pr: PrRef): PrReview | null;
-  /** A review's threads still open: each badges its file. */
-  unresolved(review: PrReview): readonly { path: string }[];
-}
 
 interface Args {
   /** The workspace: a task's id (its tabs' key too). */
@@ -50,8 +29,6 @@ interface Args {
   /** A PR's view shows the live working file on its right (review mode, the
    *  checkout at the PR's head; see `reviewCheckout`). */
   prLive?: boolean;
-  comments: WorkspaceComments;
-  reviews: WorkspaceReviews;
 }
 
 export interface EditorWorkspace {
@@ -118,7 +95,8 @@ function actionsOf(key: string) {
 /**
  * A task's editor workspace, as its sidebar reads it: the view and what
  * follows from it are the store's (`workspace.ts`); this adds the view's
- * files and commits, the tabs and the comment badges, for the parts the
+ * files and commits, the tabs and the comment badges (read through the
+ * workspace's port onto the features that hold them), for the parts the
  * sidebar lays out in two columns. Nothing here acts: it only reads.
  */
 export function useEditorWorkspace({
@@ -129,8 +107,6 @@ export function useEditorWorkspace({
   treeShown = false,
   historyShown,
   prLive = false,
-  comments,
-  reviews,
 }: Args): EditorWorkspace {
   // Git belongs to a task's worktree, and the task's comments to the active
   // task's. A tab outside the worktree (A10) is plain: see EditorGroups; so is
@@ -147,59 +123,62 @@ export function useEditorWorkspace({
 
   // ── View ── A PR's view is picked at its head and shown live or not as
   // `prLive` says.
-  const picked = useWorkspaces((s) => s.byKey[tabsKey]?.picked) ?? WORKING;
-  const revealCommentId = useWorkspaces((s) => s.byKey[tabsKey]?.revealCommentId ?? null);
+  const picked = useWorkspace((s) => (s.current?.key === tabsKey ? s.current.picked : WORKING));
+  const revealCommentId = useWorkspace((s) =>
+    s.current?.key === tabsKey ? s.current.revealCommentId : null,
+  );
   const view = useMemo<EditorView>(
     () => (picked.kind === 'pr' && !!picked.live !== prLive ? { ...picked, live: prLive } : picked),
     [picked, prLive],
   );
 
+  // What the features above the editor hold (git, comments, review), through
+  // the workspace's port: the task's own only, in its own folder only.
+  const host = useWorkspaceHost((h) => h);
+  const gitStatus = useWorkspaceHost((h) => (activeTaskId ? (h?.gitStatus(cwd) ?? null) : null));
+  const commentsByFile =
+    useWorkspaceHost((h) => (activeTaskId ? h?.commentsByFile(activeTaskId) : undefined)) ??
+    NO_COMMENTS;
+  // The PR's review threads, in a PR's view.
+  const viewReview = useWorkspaceHost((h) =>
+    view.kind === 'pr' && projectId ? (h?.reviewOf(projectId, cwd, view) ?? null) : null,
+  );
+
   // ── View-dependent git data ──
-  const gitStatus = useWorkspaces((s) => s.gitStatus);
-  const workingFiles = activeTaskId ? (gitStatus?.files ?? NO_FILES) : NO_FILES;
-  const headSha = activeTaskId ? (gitStatus?.headSha ?? null) : null;
-  const data = useEditorViewData(cwd, view, workingFiles, headSha, git, {
-    files: editorOpen || treeShown,
-    commits: historyShown || editorOpen,
-  });
-
-  // ── Comments ── Task-scoped. With no task of its own the editor shows none.
-  const commentsByFile = activeTaskId ? comments.byFile : NO_COMMENTS;
-
-  // ── The PR's review threads, in a PR's view ──
-  const viewReview = useMemo(
-    () => (view.kind === 'pr' && projectId ? reviews.of(projectId, cwd, view) : null),
-    [reviews, view, projectId, cwd],
+  const data = useEditorViewData(
+    cwd,
+    view,
+    gitStatus?.files ?? NO_FILES,
+    gitStatus?.headSha ?? null,
+    git,
+    {
+      files: editorOpen || treeShown,
+      commits: historyShown || editorOpen,
+    },
   );
 
   // Your notes and comments in this view, and in a PR view its unresolved
   // threads too. Already-sent comments don't need attention.
-  const { scopeOf } = comments;
-  const currentScope = useMemo(() => scopeOf(view), [scopeOf, view]);
-  const { unresolved } = reviews;
   const badgeCounts = useMemo(() => {
     const map = new Map<string, FileBadges>();
+    if (!host) return map;
     const at = (path: string) => {
       let b = map.get(path);
       if (!b) map.set(path, (b = { comments: 0, threads: 0 }));
       return b;
     };
+    const scope = host.scopeOf(view);
     for (const [path, list] of Object.entries(commentsByFile)) {
-      const badge = commentBadge(
-        list.filter((c) => c.viewScope === currentScope && needsAttention(c)),
-      );
+      const badge = commentBadge(list.filter((c) => c.viewScope === scope && needsAttention(c)));
       if (badge) Object.assign(at(path), badge);
     }
-    if (view.kind === 'pr' && viewReview) {
-      for (const t of unresolved(viewReview)) at(t.path).threads++;
-    }
+    if (viewReview) for (const t of host.unresolved(viewReview)) at(t.path).threads++;
     return map;
-  }, [commentsByFile, currentScope, view.kind, viewReview, unresolved]);
+  }, [host, commentsByFile, view, viewReview]);
 
-  const { countsByScope } = comments;
   const commentCountByScope = useMemo(
-    () => countsByScope(commentsByFile),
-    [countsByScope, commentsByFile],
+    () => host?.countsByScope(commentsByFile) ?? NO_COUNTS,
+    [host, commentsByFile],
   );
 
   return {

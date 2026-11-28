@@ -281,22 +281,22 @@ describe('the task readers', () => {
     expect(h.result).toMatchObject({ review: review(4, { head: 'h2' }), error: null });
   });
 
-  it('usePrReviewsOf reads any held review by project and checkout, anew whenever one changes, and fetches nothing', async () => {
+  it('a held review reads by project and checkout without a fetch, and its data changing is heard, its status not', async () => {
     api.prReviewLoad = vi.fn(() => Promise.resolve(ok(review(4))));
-    const { renderHook, usePrReviewsOf, reloadPrReview } = fresh();
-    const h = renderHook(() => usePrReviewsOf());
-    const before = h.result;
-    const ref = { provider: 'github' as const, number: 4 };
-    expect(before.of('p1', '/wt/t1', ref)).toBeNull();
+    const { heldPrReview, onPrReviewData, reloadPrReview } = fresh();
+    const target = { projectId: 'p1', cwd: '/wt/t1', number: 4 };
+    const heard = vi.fn();
+    const stop = onPrReviewData(heard);
+    expect(heldPrReview(target)).toBeNull();
     expect(api.prReviewLoad).not.toHaveBeenCalled();
-    await reloadPrReview({ projectId: 'p1', cwd: '/wt/t1', number: 4 });
-    expect(h.result).not.toBe(before);
-    expect(h.result.of('p1', '/wt/t1', ref)).toEqual(review(4));
-    expect(h.result.of('p2', '/wt/t1', ref)).toBeNull();
+    await reloadPrReview(target);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(heldPrReview(target)).toEqual(review(4));
+    expect(heldPrReview({ ...target, projectId: 'p2' })).toBeNull();
     // A reload that changes only the status (it failed; the review stays) is no change.
-    const loaded = h.result;
     api.prReviewLoad = vi.fn(() => Promise.resolve({ success: false, error: 'offline' }));
-    await reloadPrReview({ projectId: 'p1', cwd: '/wt/t1', number: 4 });
-    expect(h.result).toBe(loaded);
+    await reloadPrReview(target);
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop();
   });
 });

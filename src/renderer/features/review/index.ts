@@ -2,16 +2,16 @@
 // review starts, its boot module starts (`reviewModule`).
 export { plural } from './labels';
 export { prsTabShown, taskPrList } from './prList';
-export {
-  useBranchPrs,
-  usePrDetails,
-  usePrReview,
-  usePrReviewsOf,
-  useProjectPrList,
-  useTaskPrs,
-} from './prHooks';
+export { useBranchPrs, usePrDetails, usePrReview, useProjectPrList, useTaskPrs } from './prHooks';
 export type { ProjectPrListing } from './prHooks';
-export { ensurePrReview, heldPrReview, onBranchPrs, prKey, reloadPrReview } from './prStore';
+export {
+  ensurePrReview,
+  heldPrReview,
+  onBranchPrs,
+  onPrReviewData,
+  prKey,
+  reloadPrReview,
+} from './prStore';
 export type { BranchPrs } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
 export { reviewModule } from './module';

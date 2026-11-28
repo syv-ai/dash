@@ -225,6 +225,12 @@ export function reloadPrReview(target: PrTarget, opts: { force?: boolean } = {})
 export const heldPrReview = (target: PrTarget): PrReview | null =>
   prReviews.get(target).data ?? null;
 
+/** Hear of any review's data changing, not its status (a reload under way, or one that failed). */
+export const onPrReviewData = (listener: () => void): (() => void) =>
+  prReviews.watch((_target, state, before) => {
+    if (state.data !== before.data) listener();
+  });
+
 /** A PR's review, fetched only if Dash has none yet (or the last fetch failed). */
 export const ensurePrReview = (target: PrTarget): Promise<PrLoadResult> =>
   outcome(target, prReviews.ensure(target));

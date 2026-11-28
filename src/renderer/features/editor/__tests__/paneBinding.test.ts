@@ -76,6 +76,8 @@ const { fake } = vi.hoisted(() => {
 });
 
 vi.mock('../monaco-workers', () => ({ monaco: fake.monaco }));
+const installLsp = vi.hoisted(() => vi.fn());
+vi.mock('../lsp', () => ({ installLsp }));
 const { createPaneBinding } = await import('../binding/paneBinding');
 
 const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
@@ -200,6 +202,12 @@ afterEach(async () => {
 });
 
 describe('a pane’s models', () => {
+  it('code intelligence starts with the first widget bound', () => {
+    installLsp.mockClear();
+    mountPane({ filePath: 'a.ts', view: WORKING, state: loaded('a.ts') });
+    expect(installLsp).toHaveBeenCalled();
+  });
+
   it('shows a load’s base beside the working file, which it reports as editable', () => {
     const pane = mountPane({ filePath: 'a.ts', view: WORKING, state: loaded('a.ts') });
     const shown = pane.widget.getModel();
@@ -410,7 +418,7 @@ describe('blame', () => {
 });
 
 describe('a layer’s extension', () => {
-  it('is bound with the pane’s own, hears the pane’s surface, and goes before the models do', () => {
+  it('is bound with the pane’s own, hears the pane’s surface, and is let go while the models it drew on still live', () => {
     const log: string[] = [];
     const layer: LayerExtension = {
       attach(editor, surface) {

@@ -13,7 +13,6 @@ import {
   branchPrs,
   prDetails,
   projectPrList,
-  heldPrReview,
   prReviews,
   taskRelevant,
   type BranchPrs,
@@ -33,35 +32,6 @@ export function useBranchPrs(taskId: string | null): BranchPrs | undefined {
 /** A PR's review in a checkout, as last fetched; null until it has been. */
 export function usePrReview(target: PrTarget | null): PrReview | null {
   return useResource(prReviews, target).data ?? null;
-}
-
-let reviewsVersion = 0;
-/** Hears a review's data change, not its status (a reload under way, or one that failed). */
-const subscribeToReviews = (listener: () => void) =>
-  prReviews.watch((_target, state, before) => {
-    if (state.data === before.data) return;
-    reviewsVersion += 1;
-    listener();
-  });
-
-/**
- * Every review Dash holds, for a reader that picks its PR later (the editor's
- * workspace): `of` reads one, and the returned object is a new one whenever
- * any review changes. It holds no PR, so it fetches nothing.
- */
-export function usePrReviewsOf(): {
-  of: (projectId: string, cwd: string, pr: PrRef) => PrReview | null;
-} {
-  const version = useSyncExternalStore(subscribeToReviews, () => reviewsVersion);
-  return useMemo(
-    () => ({
-      of: (projectId: string, cwd: string, pr: PrRef) =>
-        heldPrReview({ projectId, cwd, number: pr.number }),
-    }),
-    // A new object per change is the point: the reader recomputes on it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [version],
-  );
 }
 
 export interface TaskPrsView {

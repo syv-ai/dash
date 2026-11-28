@@ -12,7 +12,6 @@ vi.mock('@renderer/features/editor/models', () => ({
   subscribeDirty: () => () => {},
   workingUri: (path: string) => path,
 }));
-vi.mock('@renderer/features/editor/lsp', () => ({ installLsp: vi.fn() }));
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),

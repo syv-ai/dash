@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, unmountAll } from '@renderer/platform/__tests__/helpers/hookHarness';
 import type { DiffComment, FileChange, PrReview, PrReviewThread } from '@shared/types';
+import type { WorkspaceGitStatus, WorkspaceHost } from '../workspace';
 
 /*
  * What the sidebar reads of a task's editor workspace: the working files it
- * lists from the store's git status, the tree's badges and the counts per
- * scope. The comments and the reviews reach it as arguments (6.8): the
- * sidebar's, here the test's. What the workspace does is the store's
- * (`workspace.test.ts`).
+ * lists from git's status, the tree's badges and the counts per scope. Git,
+ * the comments and the reviews reach it through the workspace's port: here
+ * the test's. What the workspace does is the store's (`workspace.test.ts`).
  */
 
 vi.mock(
@@ -41,42 +41,43 @@ vi.mock('../editorTabsStore', () => ({
 vi.mock('../data/useEditorViewData', () => ({ useEditorViewData: h.useEditorViewData }));
 vi.mock('../workspace', () => ({
   editorWorkspace: {},
-  useWorkspaces: <T>(sel: (s: object) => T) =>
-    sel({ byKey: { t1: { picked: h.picked, revealCommentId: null } }, gitStatus: h.gitStatus }),
+  useWorkspace: <T>(sel: (s: object) => T) =>
+    sel({ current: { key: 't1', picked: h.picked, revealCommentId: null } }),
+  useWorkspaceHost: <T>(read: (host: unknown) => T) => read(host()),
 }));
 
 const { useEditorWorkspace } = await import('../useEditorWorkspace');
 
-type Args = Parameters<typeof useEditorWorkspace>[0];
-
-/** What the workspace is given of comments and reviews: as the sidebar hands
- *  them over, new objects when what they hold changes. */
-function sources(): Pick<Args, 'comments' | 'reviews'> {
+/** The port, over what the test holds: the open task is t1, in /w. */
+function host(): WorkspaceHost {
   const byPr = h.byPr as Record<string, PrReview>;
   return {
-    comments: {
-      byFile: h.byFile as Record<string, DiffComment[]>,
-      scopeOf: (view) =>
-        view.kind === 'pr'
-          ? `pr:${view.provider}:${view.number}`
-          : view.kind === 'commit'
-            ? `commit:${view.hash}`
-            : 'live',
-      // Stand-ins for the comments' and the review's own rules.
-      countsByScope: (byFile) => {
-        const counts = new Map<string, number>();
-        for (const c of Object.values(byFile).flat()) {
-          if (!c.sent) counts.set(c.viewScope, (counts.get(c.viewScope) ?? 0) + 1);
-        }
-        return counts;
-      },
+    gitStatus: (cwd) => (cwd === '/w' ? (h.gitStatus as WorkspaceGitStatus | null) : null),
+    commentsByFile: (taskId) =>
+      taskId === 't1' ? (h.byFile as Record<string, DiffComment[]>) : NONE,
+    scopeOf: (view) =>
+      view.kind === 'pr'
+        ? `pr:${view.provider}:${view.number}`
+        : view.kind === 'commit'
+          ? `commit:${view.hash}`
+          : 'live',
+    // Stand-ins for the comments' and the review's own rules.
+    countsByScope: (byFile) => {
+      const counts = new Map<string, number>();
+      for (const c of Object.values(byFile).flat()) {
+        if (!c.sent) counts.set(c.viewScope, (counts.get(c.viewScope) ?? 0) + 1);
+      }
+      return counts;
     },
-    reviews: {
-      of: (_projectId, _cwd, { provider, number }) => byPr[`${provider}:${number}`] ?? null,
-      unresolved: (r) => r.threads.filter((t) => !t.resolved),
-    },
+    reviewOf: (_projectId, _cwd, { provider, number }) => byPr[`${provider}:${number}`] ?? null,
+    unresolved: (r) => r.threads.filter((t) => !t.resolved),
+    pruneComments: () => {},
+    loadReview: () => Promise.reject(new Error('not in this test')),
+    viewDropped: () => {},
+    subscribe: () => () => {},
   };
 }
+const NONE = {};
 
 const render = () =>
   renderHook(() =>
@@ -86,7 +87,6 @@ const render = () =>
       projectId: 'p1',
       editorOpen: true,
       historyShown: false,
-      ...sources(),
     }),
   );
 
@@ -172,7 +172,6 @@ describe('useEditorWorkspace', () => {
         editorOpen: true,
         historyShown: false,
         prLive: true,
-        ...sources(),
       }),
     );
     expect(hook.result.view).toEqual({ ...PR_VIEW, live: true });

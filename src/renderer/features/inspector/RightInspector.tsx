@@ -56,7 +56,6 @@ import { track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
-import { useWorkspaceSources } from './useWorkspaceSources';
 import { activePath, useEditorTabs, useShowOnScreen } from '@renderer/features/editor';
 import { type OpenOptions } from '@renderer/features/files';
 import {
@@ -257,9 +256,7 @@ export function RightInspector({
   // The diff's right side in review mode: the live file when the checkout is
   // at the PR's head and clean, else the head read-only, with a notice why.
   const checkout = useReviewCheckout(task);
-  const sources = useWorkspaceSources();
   const ws = useEditorWorkspace({
-    ...sources,
     tabsKey: task.id,
     cwd: task.path,
     projectId: task.projectId,

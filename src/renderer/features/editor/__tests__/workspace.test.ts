@@ -34,7 +34,6 @@ vi.mock('../models', () => ({
     return () => h.dirtyListeners.delete(l);
   },
 }));
-vi.mock('../lsp', () => ({ installLsp: vi.fn() }));
 vi.mock('@renderer/platform', async (actual) => ({
   ...(await actual<typeof import('@renderer/platform')>()),
   toast: { error: h.toastError },
@@ -47,7 +46,7 @@ const { useEditors } = await import('../editorsStore');
 const { useEditorTabs, selectLayout } = await import('../editorTabsStore');
 const { mayCloseEditor } = await import('../closeGuard');
 const { commitFiles, repoListing } = await import('../data/viewResources');
-const { connectWorkspaceHost, editorWorkspace, editorWorkspaceModule, useWorkspaces } =
+const { connectWorkspaceHost, editorWorkspace, editorWorkspaceModule, useWorkspace } =
   await import('../workspace');
 
 const WORKING = { kind: 'working', ref: 'HEAD' } as const;
@@ -76,13 +75,31 @@ const host = {
         : 'live',
   pruneComments: vi.fn(),
   viewDropped: vi.fn(),
+  /** The git status held, and the folder it was read from. */
+  status: null as { cwd: string; files: FileChange[] } | null,
+  gitStatus: (at: string) =>
+    host.status?.cwd === at ? { files: host.status.files, headSha: null } : null,
+  commentsByFile: () => ({}),
+  countsByScope: () => new Map<string, number>(),
+  unresolved: () => [],
+  listeners: new Set<() => void>(),
+  subscribe: (listener: () => void) => {
+    host.listeners.add(listener);
+    return () => void host.listeners.delete(listener);
+  },
+  /** Git read the status of the folder at `at`. */
+  gitRead(at: string, files: FileChange[] = []) {
+    host.status = { cwd: at, files };
+    for (const listener of [...host.listeners]) listener();
+  },
 };
 
 const task = (id: string, path: string): Task =>
   ({ id, projectId: 'p1', name: id, branch: 'b', path, archivedAt: null }) as Task;
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const picked = () => useWorkspaces.getState().byKey[key]?.picked;
+const current = () => useWorkspace.getState().current;
+const picked = () => current()?.picked;
 const tabs = () => selectLayout(key)(useEditorTabs.getState()).groups[0]!;
 const openEditor = (over: object = {}) =>
   useEditors.getState().open({ cwd, filePath: '', ...over });
@@ -111,6 +128,7 @@ beforeEach(() => {
   changes = { abc: [file('c.ts'), file('a.ts')], h1: [file('a.ts')] };
   h.dirty.clear();
   host.reviewOf.mockReturnValue(null);
+  host.status = { cwd, files: [] };
   host.loadReview.mockResolvedValue({ ok: false, error: 'offline' });
   installWindow(
     makeElectronApiMock({
@@ -139,13 +157,13 @@ describe('a task’s workspace', () => {
     expect(picked()).toBeUndefined();
     useProjects.setState({ activeTaskId: key });
     expect(picked()).toEqual(WORKING);
-    expect(useWorkspaces.getState().byKey[key]).toMatchObject({ cwd, projectId: 'p1' });
+    expect(current()).toMatchObject({ key, cwd, projectId: 'p1' });
   });
 
   it('goes when another task becomes the open one', () => {
     boot();
     useProjects.setState({ activeTaskId: 'other' });
-    expect(Object.keys(useWorkspaces.getState().byKey)).toEqual(['other']);
+    expect(current()).toMatchObject({ key: 'other', cwd: '/elsewhere' });
   });
 });
 
@@ -197,6 +215,50 @@ describe('picking a view', () => {
     editorWorkspace.selectView(key, WORKING);
     await showFiles();
     expect(tabs().tabs).toEqual([]);
+  });
+});
+
+describe('the files a view waits on', () => {
+  it('are read by the workspace itself once the editor is open, whoever shows them or not', async () => {
+    boot();
+    openEditor();
+    editorWorkspace.selectView(key, COMMIT);
+    await settle();
+    expect(tabs().active).toBe('c.ts');
+  });
+
+  it('on the working tree are the status of this folder: the last task’s is waited out (R313)', async () => {
+    host.status = { cwd: '/elsewhere', files: [file('b.ts')] };
+    boot();
+    openEditor();
+    useEditorTabs.getState().open(key, 'a.ts', { preview: true });
+    editorWorkspace.selectView(key, WORKING);
+    await showFiles();
+    expect(tabs().tabs).toEqual(['a.ts']);
+    host.gitRead(cwd, [file('b.ts')]);
+    expect(tabs().tabs).toEqual([]);
+  });
+});
+
+describe('a workspace that is not the open one', () => {
+  it('takes no view and waits on nothing', () => {
+    boot();
+    editorWorkspace.selectView('nobody', COMMIT);
+    expect(picked()).toEqual(WORKING);
+    openEditor();
+    expect(picked()).toEqual(WORKING);
+  });
+
+  it('a PR whose review lands after its task was left is not shown, even with the task open again', async () => {
+    let land!: (result: unknown) => void;
+    host.loadReview.mockReturnValue(new Promise((resolve) => (land = resolve)));
+    boot();
+    const shown = editorWorkspace.showPr(key, { provider: 'github', number: 7 });
+    useProjects.setState({ activeTaskId: 'other' });
+    useProjects.setState({ activeTaskId: key });
+    land({ ok: true, review: review() });
+    await expect(shown).resolves.toBe(false);
+    expect(picked()).toEqual(WORKING);
   });
 });
 
@@ -336,9 +398,7 @@ describe('showPr', () => {
 
   it('does nothing without a project', async () => {
     boot();
-    useWorkspaces.setState((s) => ({
-      byKey: { ...s.byKey, [key]: { ...s.byKey[key]!, projectId: null } },
-    }));
+    useWorkspace.setState({ current: { ...current()!, projectId: null } });
     await expect(editorWorkspace.showPr(key, PR)).resolves.toBe(false);
     expect(host.loadReview).not.toHaveBeenCalled();
   });
@@ -357,7 +417,7 @@ describe('the view picked', () => {
 });
 
 describe('revealComment', () => {
-  const revealing = () => useWorkspaces.getState().byKey[key]?.revealCommentId;
+  const revealing = () => current()?.revealCommentId;
 
   it('in its own view opens the file and reveals, leaving the view as it is', () => {
     boot();
