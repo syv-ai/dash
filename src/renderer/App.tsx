@@ -57,10 +57,24 @@ import { useSystemHealth } from './hooks/useSystemHealth';
 import { useAutoSleep } from './hooks/useAutoSleep';
 import type { Task, WorktreeMigrationProject, WorktreeMigrationResult } from '../shared/types';
 import { defaultEffortFrom } from '../shared/effort';
-import { canShareFolder, folderSharers } from '../shared/folderSharing';
+import { folderSharers } from '../shared/folderSharing';
+import {
+  allTasksLoaded,
+  billionMilestones,
+  cycledTaskId,
+  legacyShellTabEntries,
+  preferredIdeAfterDetect,
+  prunedRotationOrder,
+  rotationTasksOf,
+  sharedFolderOffenders,
+  sharedFolderSummary,
+  shouldDeselectActiveTask,
+  taskNamesOf,
+  withoutUnseen,
+} from './appTaskRules';
 import type { TaskFromPr, TaskModalDefaults } from './components/task/TaskModal';
 import type { CreateTaskOptions } from '../shared/types';
-import { matchesBinding } from './keybindings';
+import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
 import { sessionRegistry } from './terminal/SessionRegistry';
 import { useKeptTerminals } from './terminal/useKeptTerminals';
 import { resolveTheme } from './terminal/terminalThemes';
@@ -180,33 +194,7 @@ export function App() {
   // them to drawerTabsBulkUpsert; once the IPC succeeds, the keys are deleted
   // so subsequent mounts no-op.
   useEffect(() => {
-    const entries: Array<{
-      taskId: string;
-      tabs: Array<{ id: string; kind: 'shell' | 'tui'; label: string; position: number }>;
-      activeTabId: string | null;
-    }> = [];
-
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith('shellTabs:')) continue;
-      const taskId = key.slice('shellTabs:'.length);
-      try {
-        const raw = JSON.parse(localStorage.getItem(key) ?? '[]');
-        if (!Array.isArray(raw)) continue;
-        entries.push({
-          taskId,
-          tabs: raw.map((t: { id: string; label?: string }, idx: number) => ({
-            id: t.id,
-            kind: 'shell' as const,
-            label: t.label ?? String(idx + 1),
-            position: idx,
-          })),
-          activeTabId: localStorage.getItem(`shellActiveTab:${taskId}`),
-        });
-      } catch {
-        /* skip corrupted */
-      }
-    }
+    const entries = legacyShellTabEntries(localStorage);
 
     if (entries.length === 0) return;
     void window.electronAPI.drawerTabsBulkUpsert(entries).then((resp) => {
@@ -229,11 +217,7 @@ export function App() {
       useProjects.getState().setAvailableIDEs(res.data);
       // Self-heal: if the stored IDE was uninstalled, fall back to auto so
       // Settings doesn't show a phantom selection and clicks don't 404.
-      setPreferredIDE((current) => {
-        if (current === 'auto' || current === 'custom') return current;
-        if (res.data!.some((d) => d.id === current)) return current;
-        return 'auto';
-      });
+      setPreferredIDE((current) => preferredIdeAfterDetect(current, res.data!));
     });
     return () => {
       cancelled = true;
@@ -341,12 +325,7 @@ export function App() {
   // Clear unseen when a task becomes active
   useEffect(() => {
     if (!activeTaskId) return;
-    setUnseenTaskIds((prev) => {
-      if (!prev.has(activeTaskId)) return prev;
-      const next = new Set(prev);
-      next.delete(activeTaskId);
-      return next;
-    });
+    setUnseenTaskIds((prev) => withoutUnseen(prev, activeTaskId));
   }, [activeTaskId]);
 
   // Token-stats rollups (runtimeStore; live-updated via its init() tokenStats subscription).
@@ -363,14 +342,7 @@ export function App() {
     const prev = prevGlobalTotalRef.current;
     prevGlobalTotalRef.current = newTotal;
 
-    if (prev === null) return;
-    const delta = newTotal - prev;
-    if (delta <= 0 || delta >= 50_000_000) return;
-
-    const prevB = Math.floor(prev / 1_000_000_000);
-    const newB = Math.floor(newTotal / 1_000_000_000);
-    if (newB <= prevB) return;
-    for (let b = prevB + 1; b <= newB; b++) {
+    for (const b of billionMilestones(prev, newTotal)) {
       const { title, description } = getBillionToastContent(b, newTotal);
       toast.success(title, { description });
     }
@@ -384,17 +356,8 @@ export function App() {
 
   // Clean up rotationOrder: prune IDs for tasks that no longer exist
   useEffect(() => {
-    const allTaskIds = new Set(
-      Object.values(tasksByProject)
-        .flat()
-        .map((t) => t.id),
-    );
-    if (allTaskIds.size > 0 && rotationOrder.length > 0) {
-      const pruned = rotationOrder.filter((id) => allTaskIds.has(id));
-      if (pruned.length !== rotationOrder.length) {
-        setRotationOrder(pruned);
-      }
-    }
+    const pruned = prunedRotationOrder(tasksByProject, rotationOrder);
+    if (pruned) setRotationOrder(pruned);
   }, [tasksByProject]);
 
   // ── Git state (gitStore) ─────────────────────────────────
@@ -581,23 +544,10 @@ export function App() {
 
   // Rotation: all tasks with a live session, minus exclusions. A sleeping
   // (`stopped`) session has no orb and isn't active, so it stays out.
-  const rotationTasks = React.useMemo(() => {
-    const live = new Set(liveTaskIds);
-    const tasks: Task[] = [];
-    for (const projectTasks of Object.values(tasksByProject)) {
-      for (const task of projectTasks) {
-        if (!task.archivedAt && live.has(task.id) && !rotationExclusions.has(task.id)) {
-          tasks.push(task);
-        }
-      }
-    }
-    // Sort by persisted rotation order; unknown tasks go to the end
-    if (rotationOrder.length > 0) {
-      const orderMap = new Map(rotationOrder.map((id, i) => [id, i]));
-      tasks.sort((a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity));
-    }
-    return tasks;
-  }, [tasksByProject, liveTaskIds, rotationExclusions, rotationOrder]);
+  const rotationTasks = React.useMemo(
+    () => rotationTasksOf(tasksByProject, liveTaskIds, rotationExclusions, rotationOrder),
+    [tasksByProject, liveTaskIds, rotationExclusions, rotationOrder],
+  );
 
   // Load projects on mount
   useEffect(() => {
@@ -651,13 +601,7 @@ export function App() {
   }, []);
 
   // Task name lookup (used for threshold alerts and settings)
-  const taskNames = useMemo(() => {
-    const names: Record<string, string> = {};
-    for (const tasks of Object.values(tasksByProject)) {
-      for (const t of tasks) names[t.id] = t.name;
-    }
-    return names;
-  }, [tasksByProject]);
+  const taskNames = useMemo(() => taskNamesOf(tasksByProject), [tasksByProject]);
 
   // Threshold alerts — fires toast notifications when usage exceeds thresholds
   useThresholdAlerts(usageThresholds, taskNames);
@@ -673,11 +617,10 @@ export function App() {
   // Wait until all projects have had their tasks loaded to avoid clearing
   // prematurely when tasks load out of order across projects.
   useEffect(() => {
-    if (!activeTaskId || projects.length === 0) return;
-    if (Object.keys(tasksByProject).length < projects.length) return;
-    const current = selectTaskById({ tasksByProject }, activeTaskId);
-    if (current && !current.archivedAt) return;
-    setActiveTaskId(null);
+    const find = (id: string) => selectTaskById({ tasksByProject }, id);
+    if (shouldDeselectActiveTask(activeTaskId, projects.length, tasksByProject, find)) {
+      setActiveTaskId(null);
+    }
   }, [tasksByProject, activeTaskId, projects.length]);
 
   // Load tasks for all projects when projects change
@@ -697,7 +640,7 @@ export function App() {
   useEffect(() => {
     if (migrationCheckedRef.current) return;
     if (projects.length === 0) return;
-    if (Object.keys(tasksByProject).length < projects.length) return;
+    if (!allTasksLoaded(projects.length, tasksByProject)) return;
     migrationCheckedRef.current = true;
     if (isWorktreeMigrationDismissed()) return;
     void window.electronAPI.worktreeMigrationPlan().then((resp) => {
@@ -727,37 +670,15 @@ export function App() {
   const duplicateWarningFiredRef = useRef(false);
   useEffect(() => {
     if (duplicateWarningFiredRef.current) return;
-    if (Object.keys(tasksByProject).length < projects.length) return;
+    if (!allTasksLoaded(projects.length, tasksByProject)) return;
 
-    const offenders: { projectName: string; path: string; tasks: string[] }[] = [];
-    for (const [projectId, tasks] of Object.entries(tasksByProject)) {
-      const groups = new Map<string, Task[]>();
-      for (const t of tasks) {
-        if (t.useWorktree || t.archivedAt) continue;
-        const list = groups.get(t.path) ?? [];
-        list.push(t);
-        groups.set(t.path, list);
-      }
-      for (const [path, group] of groups) {
-        // Tasks with no branch share a folder by design (folderSharing; the
-        // sidebar marks them); only a task on a branch needs it to itself.
-        if (group.some((t, i) => group.some((u, j) => i < j && !canShareFolder(t, u)))) {
-          const project = projects.find((p) => p.id === projectId);
-          offenders.push({
-            projectName: project?.name ?? projectId,
-            path,
-            tasks: group.map((t) => t.name),
-          });
-        }
-      }
-    }
-
+    // Tasks with no branch share a folder by design (folderSharing; the
+    // sidebar marks them); only a task on a branch needs it to itself.
+    const offenders = sharedFolderOffenders(tasksByProject, projects);
     if (offenders.length === 0) return;
     duplicateWarningFiredRef.current = true;
 
-    const summary = offenders
-      .map((o) => `"${o.projectName}": ${o.tasks.map((n) => `"${n}"`).join(', ')}`)
-      .join('; ');
+    const summary = sharedFolderSummary(offenders);
     toast.error('Multiple tasks share a directory', {
       description: `A task on a branch needs its folder to itself, or the tasks switch branches under each other. Archive the extras: ${summary}`,
       key: 'duplicate-task-dirs',
@@ -780,52 +701,28 @@ export function App() {
 
   const cycleTask = useCallback(
     (direction: 1 | -1) => {
-      if (activeProjectTasks.length === 0) return;
-      const currentIdx = activeProjectTasks.findIndex((t) => t.id === activeTaskId);
-      const nextIdx =
-        (currentIdx + direction + activeProjectTasks.length) % activeProjectTasks.length;
-      setActiveTaskId(activeProjectTasks[nextIdx]!.id);
+      const next = cycledTaskId(activeProjectTasks, activeTaskId, direction);
+      if (next) setActiveTaskId(next);
     },
     [activeProjectTasks, activeTaskId],
   );
 
-  // MRU (most-recently-used) cycling for Ctrl+Tab. mruRef holds rotation task
-  // IDs most-recent-first; cyclingRef is the in-flight hold-Tab session. A quick
-  // single Ctrl+Tab jumps to the last-viewed task; holding Ctrl and tapping Tab
-  // walks further down a frozen snapshot, and releasing Ctrl commits the landing
-  // task to the front of the MRU (see commitCycle). This makes single taps
-  // toggle the two most-recent while a held walk can reach deeper tasks.
-  const mruRef = useRef<string[]>([]);
-  const cyclingRef = useRef<{ snapshot: string[]; pointer: number } | null>(null);
-
-  // Keep the MRU fresh on every ordinary task switch (click, Cmd+digit, …), but
-  // NOT while a walk is previewing tasks — those reorder only on commit, so the
-  // snapshot the walk steps through stays stable under repeated Tab.
+  // MRU cycling for Ctrl+Tab (TaskCycle, keymap.ts). Kept fresh on every
+  // ordinary task switch (click, Cmd+digit, …), but not while a walk is
+  // previewing tasks: those reorder only on commit.
+  const [taskCycle] = useState(() => new TaskCycle());
   useEffect(() => {
-    if (activeTaskId && !cyclingRef.current) {
-      mruRef.current = [activeTaskId, ...mruRef.current.filter((id) => id !== activeTaskId)];
-    }
+    if (activeTaskId) taskCycle.viewed(activeTaskId);
   }, [activeTaskId]);
 
   const cycleRotation = useCallback(
     (direction: 1 | -1) => {
-      if (!cyclingRef.current) {
-        // Start a session: order the eligible (rotation) tasks by recency. The
-        // active task is MRU[0], so the snapshot begins where we already are.
-        const eligible = rotationTasks.map((t) => t.id);
-        if (eligible.length < 2) return;
-        const pos = new Map(mruRef.current.map((id, i) => [id, i]));
-        const snapshot = [...eligible].sort(
-          (a, b) => (pos.get(a) ?? Infinity) - (pos.get(b) ?? Infinity),
-        );
-        // Begin at the active task (MRU[0]); if it isn't eligible, start at -1
-        // so the first forward step still lands on snapshot[0].
-        cyclingRef.current = { snapshot, pointer: snapshot.indexOf(activeTaskId ?? '') };
-      }
-      const session = cyclingRef.current;
-      const n = session.snapshot.length;
-      session.pointer = (session.pointer + direction + n) % n;
-      const nextTask = rotationTasks.find((t) => t.id === session.snapshot[session.pointer]);
+      const landing = taskCycle.step(
+        rotationTasks.map((t) => t.id),
+        activeTaskId,
+        direction,
+      );
+      const nextTask = rotationTasks.find((t) => t.id === landing);
       if (nextTask) {
         setActiveProjectId(nextTask.projectId);
         setActiveTaskId(nextTask.id);
@@ -834,174 +731,67 @@ export function App() {
     [rotationTasks, activeTaskId],
   );
 
-  // Commit the in-flight walk: bump the landed task to the front of the MRU so
-  // single taps keep toggling the two most-recent. Fires when Ctrl is released
-  // (or the window loses focus mid-walk, so a stranded session can't linger).
-  const commitCycle = useCallback(() => {
-    const session = cyclingRef.current;
-    if (!session) return;
-    const landed = session.snapshot[session.pointer]!;
-    mruRef.current = [landed, ...mruRef.current.filter((id) => id !== landed)];
-    cyclingRef.current = null;
-  }, []);
-
-  useEffect(() => {
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Control') commitCycle();
-    };
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', commitCycle);
-    return () => {
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur-sm', commitCycle);
-    };
-  }, [commitCycle]);
+  useEffect(() => bindCycleCommit(window, () => taskCycle.commit()), []);
 
   // Keyboard shortcuts
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      // Ctrl+Tab / Ctrl+Shift+Tab — MRU walk (works even when terminal is
-      // focused). Ignore auto-repeat so holding Tab doesn't spin: one step per
-      // physical press, like OS alt-tab. Release of Ctrl commits (see keyup).
-      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
-        e.preventDefault();
-        if (!e.repeat) cycleRotation(e.shiftKey ? -1 : 1);
-        return;
-      }
-
-      // A component already handled this key (a menu's closing Escape, a
-      // Monaco widget): don't also run a global shortcut for it. xterm marks
-      // most keys handled, so the terminal is exempt and keeps its ⌘ chords.
-      const target = e.target as HTMLElement | null;
-      if (e.defaultPrevented && !target?.closest?.('.xterm')) return;
-
-      // Skip global shortcuts when typing in text inputs — except the shell's
-      // own ⌘ chords on macOS: ⌘ never types text or reaches the PTY, so
-      // they work from the terminal (whose input is a textarea) too.
-      const tag = (e.target as HTMLElement)?.tagName;
-      const inTextField = tag === 'INPUT' || tag === 'TEXTAREA';
-      const shellChord = !inTextField || (isMac && e.metaKey);
-      if (shellChord && keybindings.toggleSidebar && matchesBinding(e, keybindings.toggleSidebar)) {
-        e.preventDefault();
-        toggleSidebar();
-        return;
-      }
-      if (
-        shellChord &&
-        keybindings.toggleInspector &&
-        matchesBinding(e, keybindings.toggleInspector)
-      ) {
-        e.preventDefault();
-        toggleInspector();
-        return;
-      }
-      if (shellChord && keybindings.findTask && matchesBinding(e, keybindings.findTask)) {
-        e.preventDefault();
-        setTaskFinderOpen((v) => !v);
-        return;
-      }
-      if (inTextField) return;
-
-      // Tasks
-      if (keybindings.newTask && matchesBinding(e, keybindings.newTask)) {
-        e.preventDefault();
-        const projectId = newTaskProjectId(
-          activeProjectId,
-          projects,
-          Object.values(tasksByProject).flat(),
-        );
-        if (projectId) void handleNewTask(projectId);
-      }
-      if (keybindings.nextTask && matchesBinding(e, keybindings.nextTask)) {
-        e.preventDefault();
-        cycleTask(1);
-      }
-      if (keybindings.prevTask && matchesBinding(e, keybindings.prevTask)) {
-        e.preventDefault();
-        cycleTask(-1);
-      }
-      // Git
-      if (keybindings.stageAll && matchesBinding(e, keybindings.stageAll)) {
-        e.preventDefault();
-        void handleStageAll();
-      }
-      if (keybindings.unstageAll && matchesBinding(e, keybindings.unstageAll)) {
-        e.preventDefault();
-        void handleUnstageAll();
-      }
-      if (keybindings.commitGraph && matchesBinding(e, keybindings.commitGraph)) {
-        e.preventDefault();
-        setShowCommitGraph((v) => !v);
-      }
-      // Navigation
-      if (keybindings.openSettings && matchesBinding(e, keybindings.openSettings)) {
-        e.preventDefault();
-        setShowSettings((v) => !v);
-      }
-      if (keybindings.openFolder && matchesBinding(e, keybindings.openFolder)) {
-        e.preventDefault();
-        setShowAddProjectModal(true);
-      }
-      if (keybindings.closeDiff && matchesBinding(e, keybindings.closeDiff)) {
-        if (remoteControlModalPtyId) {
-          e.preventDefault();
-          setRemoteControlModalPtyId(null);
-        } else if (deleteTaskTarget) {
-          e.preventDefault();
-          setDeleteTaskTarget(null);
-        } else if (deleteProjectTarget) {
-          e.preventDefault();
-          setDeleteProjectTarget(null);
-        } else if (inlineEditor && expanded && !changesPanelRef.current?.isCollapsed()) {
-          // Narrow or collapsed, the sidebar keeps the editor out of sight;
-          // Escape doesn't close what can't be seen.
-          e.preventDefault();
-          closeEditorOf(inlineEditor.target.cwd);
-        } else if (showCommitGraph) {
-          e.preventDefault();
-          setShowCommitGraph(false);
-        } else if (showSettings) {
-          e.preventDefault();
-          setShowSettings(false);
-        } else if (showTaskModal && !isCreatingTask) {
-          e.preventDefault();
-          setShowTaskModal(false);
-        } else if (showAddProjectModal) {
-          e.preventDefault();
-          setShowAddProjectModal(false);
-        }
-      }
-      // Cmd+Shift+1..9 to jump to project by index
-      if (e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey) {
-        const digit = e.code >= 'Digit1' && e.code <= 'Digit9' ? parseInt(e.code[5]!, 10) : 0;
-        if (digit > 0 && digit <= projects.length) {
-          e.preventDefault();
-          const projectId = projects[digit - 1]!.id;
+    const handler = (e: KeyboardEvent) =>
+      handleGlobalKey(e, {
+        isMac,
+        keybindings,
+        cycleRotation,
+        toggleSidebar,
+        toggleInspector,
+        toggleTaskFinder: () => setTaskFinderOpen((v) => !v),
+        newTask: () => {
+          const projectId = newTaskProjectId(
+            activeProjectId,
+            projects,
+            Object.values(tasksByProject).flat(),
+          );
+          if (projectId) void handleNewTask(projectId);
+        },
+        cycleTask,
+        stageAll: () => void handleStageAll(),
+        unstageAll: () => void handleUnstageAll(),
+        toggleCommitGraph: () => setShowCommitGraph((v) => !v),
+        toggleSettings: () => setShowSettings((v) => !v),
+        openFolder: () => setShowAddProjectModal(true),
+        remoteControlOpen: !!remoteControlModalPtyId,
+        closeRemoteControl: () => setRemoteControlModalPtyId(null),
+        deleteTaskOpen: !!deleteTaskTarget,
+        closeDeleteTask: () => setDeleteTaskTarget(null),
+        deleteProjectOpen: !!deleteProjectTarget,
+        closeDeleteProject: () => setDeleteProjectTarget(null),
+        editorShown: () => !!inlineEditor && expanded && !changesPanelRef.current?.isCollapsed(),
+        closeEditor: () => {
+          if (inlineEditor) closeEditorOf(inlineEditor.target.cwd);
+        },
+        commitGraphOpen: showCommitGraph,
+        closeCommitGraph: () => setShowCommitGraph(false),
+        settingsOpen: showSettings,
+        closeSettings: () => setShowSettings(false),
+        taskModalClosable: showTaskModal && !isCreatingTask,
+        closeTaskModal: () => setShowTaskModal(false),
+        addProjectOpen: showAddProjectModal,
+        closeAddProject: () => setShowAddProjectModal(false),
+        projectCount: projects.length,
+        jumpToProject: (index) => {
+          const projectId = projects[index]!.id;
           setActiveProjectId(projectId);
           const tasks = (tasksByProject[projectId] || []).filter((t) => !t.archivedAt);
           if (tasks.length > 0) setActiveTaskId(tasks[0]!.id);
-        }
-      }
-      // Cmd+1..9 to jump to task by index
-      if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-        const digit = e.key >= '1' && e.key <= '9' ? parseInt(e.key, 10) : 0;
-        if (digit > 0 && digit <= activeProjectTasks.length) {
-          e.preventDefault();
-          setActiveTaskId(activeProjectTasks[digit - 1]!.id);
-        }
-      }
-      if (keybindings.focusTerminal && matchesBinding(e, keybindings.focusTerminal)) {
-        e.preventDefault();
-        const term = document.querySelector(
-          '.terminal-container .xterm-helper-textarea',
-        ) as HTMLTextAreaElement | null;
-        term?.focus();
-      }
-      if (keybindings.toggleShellDrawer && matchesBinding(e, keybindings.toggleShellDrawer)) {
-        e.preventDefault();
-        toggleShellDrawer();
-      }
-    };
+        },
+        taskCount: activeProjectTasks.length,
+        jumpToTask: (index) => setActiveTaskId(activeProjectTasks[index]!.id),
+        focusTerminal: () => {
+          const term = document.querySelector(
+            '.terminal-container .xterm-helper-textarea',
+          ) as HTMLTextAreaElement | null;
+          term?.focus();
+        },
+        toggleShellDrawer,
+      });
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [
