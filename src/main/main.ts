@@ -108,12 +108,12 @@ void app.whenReady().then(async () => {
   // change misses them; each does nothing until its own start below.
   const { DatabaseService, setProjectWatchPort } = await import('@main/db');
   const { syncMemoryWatches } = await import('@main/services/memory');
-  const { syncGitPresenceWatches } = await import('@main/services/git');
+  const { hasGit, syncGitPresenceWatches } = await import('@main/services/git');
   setProjectWatchPort({
     syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
     syncGitPresenceWatches,
   });
-  DatabaseService.initialize();
+  DatabaseService.initialize({ hasGit });
 
   // Start hook server (must be ready before any PTY spawns). Hooks are keyed
   // by task id and fire for a task's session whether or not an attach client

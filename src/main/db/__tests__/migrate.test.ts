@@ -140,3 +140,28 @@ describe('runMigrations: worktree script columns', () => {
     expect(() => runMigrations()).not.toThrow();
   });
 });
+
+describe('runMigrations: is_git_repo follows the disk at each start', () => {
+  const isGit = (id: string) =>
+    (db.prepare(`SELECT is_git_repo AS g FROM projects WHERE id = ?`).get(id) as { g: number }).g;
+
+  beforeEach(() => {
+    runMigrations();
+    db.prepare(
+      `INSERT INTO projects (id, name, path, is_git_repo) VALUES ('a', 'a', '/a', 0)`,
+    ).run();
+    db.prepare(
+      `INSERT INTO projects (id, name, path, is_git_repo) VALUES ('b', 'b', '/b', 1)`,
+    ).run();
+  });
+
+  it('sets each project from hasGit', () => {
+    runMigrations({ hasGit: (dir) => dir === '/a' });
+    expect([isGit('a'), isGit('b')]).toEqual([1, 0]);
+  });
+
+  it('keeps the stored value without hasGit', () => {
+    runMigrations();
+    expect([isGit('a'), isGit('b')]).toEqual([0, 1]);
+  });
+});

@@ -1,7 +1,7 @@
 import { eq, desc, and, isNull, ne, asc, sql, isNotNull } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { initDb, getDb } from './client';
-import { runMigrations } from './migrate';
+import { runMigrations, type MigrationPorts } from './migrate';
 import {
   projects,
   tasks,
@@ -84,11 +84,11 @@ function normalizeTaskStatus(value: string | null | undefined): TaskStatus {
 export class DatabaseService {
   private static initialized = false;
 
-  static initialize(): void {
+  static initialize(ports: MigrationPorts = {}): void {
     if (this.initialized) return;
 
     initDb();
-    runMigrations();
+    runMigrations(ports);
     this.initialized = true;
   }
 
