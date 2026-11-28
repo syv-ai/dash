@@ -35,7 +35,7 @@ import { LSP_REQUEST_METHODS, type LspStatusEvent } from '@shared/lsp';
 import { parseArgs, parseArgsSafe, errorResponse, IpcError } from './validate';
 import { resolveInsideCwd } from '@main/services/editor';
 import { DatabaseService } from '@main/db';
-import { languageServers } from '../lsp/languageServers';
+import { languageServers } from '@main/lsp';
 
 function isFileUri(value: string): boolean {
   try {

@@ -138,11 +138,9 @@ const removeTaskSettings = vi.fn((_id: string) => {});
 vi.mock('@main/services/session/taskSettings', () => ({
   removeTaskSettings: (id: string) => removeTaskSettings(id),
 }));
-vi.mock('@main/wizard/hostInstance', () => ({
-  getTuiHost: () => ({ cancelForTask: async () => {} }),
-}));
 
 import { TaskService, UNATTENDED_INSTRUCTION } from '../TaskService';
+import { setTaskLifecyclePort } from '../taskLifecyclePort';
 import { taskEvents } from '../taskEvents';
 import { FolderOccupiedError } from '@main/services/worktree';
 
@@ -557,5 +555,39 @@ describe('TaskService.archive / restore', () => {
     await TaskService.archive('a');
     expect(ptysForTask.killed).toEqual(['shell:a', 'shell:a:2', 'service:a:web']);
     expect(stopTaskSession).toHaveBeenCalledWith('a', 'task_archived');
+  });
+});
+
+describe('TaskService and the modules above it', () => {
+  const lifecycle = {
+    disposeLanguageServers: vi.fn(async (_worktreePath: string) => {}),
+    cancelWizards: vi.fn(async (_taskId: string) => {}),
+  };
+  beforeEach(() => {
+    lifecycle.disposeLanguageServers.mockClear();
+    lifecycle.cancelWizards.mockClear();
+    setTaskLifecyclePort(lifecycle);
+  });
+
+  it("archiving a task stops its worktree's language servers", async () => {
+    db.tasks.push({ id: 'a', projectId: 'p1', path: '/wt/a', archivedAt: null } as Task);
+    await TaskService.archive('a');
+    expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/a');
+    expect(lifecycle.cancelWizards).not.toHaveBeenCalled();
+  });
+
+  it('deleting a task stops its language servers and cancels its wizard runs', async () => {
+    db.tasks.push({
+      id: 'del',
+      projectId: 'p1',
+      name: 'x',
+      branch: 'x-abc',
+      path: '/wt/x',
+      useWorktree: true,
+      archivedAt: null,
+    } as Task);
+    await TaskService.delete('del', {});
+    expect(lifecycle.disposeLanguageServers).toHaveBeenCalledWith('/wt/x');
+    expect(lifecycle.cancelWizards).toHaveBeenCalledWith('del');
   });
 });

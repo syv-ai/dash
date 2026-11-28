@@ -144,6 +144,16 @@ void app.whenReady().then(async () => {
   });
   await hookServer.start();
 
+  // Archiving and deleting a task reach lsp and the wizard host through
+  // TaskService's port; wired before its callers (control, IPC) start.
+  const { setTaskLifecyclePort } = await import('@main/services/tasks');
+  const { languageServers } = await import('./lsp');
+  const { getTuiHost } = await import('./wizard');
+  setTaskLifecyclePort({
+    disposeLanguageServers: (worktreePath) => languageServers.disposeWorktree(worktreePath),
+    cancelWizards: (taskId) => getTuiHost().cancelForTask(taskId),
+  });
+
   // Control API for agents (dashctl). Never blocks boot: without it, task
   // sessions start with no Dash access (ptyManager's default port). Wired
   // before any task session starts (IPC and the control API both start them).
@@ -248,7 +258,7 @@ void app.whenReady().then(async () => {
   // ports:restart-task); register here (not in registerAllIpc) since that
   // path doesn't have a window yet.
   const { registerWizardIpc, cleanupWizardsAtBoot } = await import('./ipc/wizardIpc');
-  const { registerPortsWizard, migrateLegacyPortsDismissals } = await import('./wizard/ports');
+  const { registerPortsWizard, migrateLegacyPortsDismissals } = await import('./wizard');
   registerPortsWizard();
   migrateLegacyPortsDismissals();
   cleanupWizardsAtBoot();
@@ -402,7 +412,7 @@ app.on('before-quit', (event) => {
 
     // Language servers: shutdown handshake, SIGKILL after their budget.
     try {
-      const { languageServers } = await import('./lsp/languageServers');
+      const { languageServers } = await import('./lsp');
       await languageServers.shutdownAll();
     } catch {
       // Best effort

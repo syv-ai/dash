@@ -1,65 +1,6 @@
 [
   {
     "type": "dependency",
-    "from": "src/main/ipc/lspIpc.ts",
-    "to": "src/main/lsp/languageServers.ts",
-    "unresolvedTo": "../lsp/languageServers",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/wizardIpc.ts",
-    "to": "src/main/wizard/decideWizardStart.ts",
-    "unresolvedTo": "../wizard/decideWizardStart",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/wizardIpc.ts",
-    "to": "src/main/wizard/hostInstance.ts",
-    "unresolvedTo": "@main/wizard/hostInstance",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/wizardIpc.ts",
-    "to": "src/main/wizard/wizardRegistry.ts",
-    "unresolvedTo": "../wizard/wizardRegistry",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/main.ts",
     "to": "src/main/claudeContract/driftReporter.ts",
     "unresolvedTo": "./claudeContract/driftReporter",
@@ -103,20 +44,6 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/lsp/languageServers.ts",
-    "unresolvedTo": "./lsp/languageServers",
-    "dependencyTypes": [
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-root"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/main.ts",
     "to": "src/main/services/session/ptyManager.ts",
     "unresolvedTo": "@main/services/session/ptyManager",
     "dependencyTypes": [
@@ -125,37 +52,6 @@
       "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-root"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/main.ts",
-    "to": "src/main/wizard/ports/index.ts",
-    "unresolvedTo": "./wizard/ports",
-    "dependencyTypes": [
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-root"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/window.ts",
-    "to": "src/main/wizard/hostInstance.ts",
-    "unresolvedTo": "@main/wizard/hostInstance",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
     ],
     "rule": {
       "severity": "error",
@@ -11646,40 +11542,6 @@
     "rule": {
       "severity": "error",
       "name": "layer:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/tasks/TaskService.ts",
-    "to": "src/main/lsp/languageServers.ts",
-    "unresolvedTo": "@main/lsp/languageServers",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/tasks/TaskService.ts",
-    "to": "src/main/wizard/hostInstance.ts",
-    "unresolvedTo": "@main/wizard/hostInstance",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-service:tasks"
     }
   },
   {

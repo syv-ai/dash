@@ -1,6 +1,6 @@
 import { BrowserWindow, shell } from 'electron';
 import * as path from 'path';
-import { getTuiHost } from '@main/wizard/hostInstance';
+import { getTuiHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import { isExternalWebUrl, mayNavigate } from './navigation';
 

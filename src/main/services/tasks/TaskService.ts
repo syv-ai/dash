@@ -36,12 +36,11 @@ import {
 } from '@main/services/session';
 import { portLivenessService } from '@main/services/ports';
 import { removeShellHistory } from '@main/services/session';
-import { getTuiHost } from '@main/wizard/hostInstance';
 import { taskEvents } from './taskEvents';
 import { FolderOccupiedError } from '@main/services/worktree';
 import { removeTaskSettings } from '@main/services/session';
 import { forgetTask as forgetTaskInbox } from '@main/services/session';
-import { languageServers } from '@main/lsp/languageServers';
+import { taskLifecycle } from './taskLifecyclePort';
 import { forgetTaskNotices } from './taskNotices';
 
 /** The line an API-created task's first message starts with. */
@@ -57,7 +56,7 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
         console.warn(`[TaskService] ${why}: could not kill ${ptyId}:`, err),
       ),
     ),
-    task ? languageServers.disposeWorktree(task.path) : undefined,
+    task ? taskLifecycle().disposeLanguageServers(task.path) : undefined,
   ]);
 }
 
@@ -327,7 +326,7 @@ export class TaskService {
     forgetTaskNotices(id);
     discardInitialPrompt(id);
     removeShellHistory(id);
-    void getTuiHost().cancelForTask(id);
+    void taskLifecycle().cancelWizards(id);
     TelemetryService.capture('task_deleted');
     try {
       removeTaskSettings(id);
