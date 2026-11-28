@@ -174,8 +174,31 @@ describe('malformed arguments', () => {
 
   it('git:listBranches rejects a malformed argument', async () => {
     const res = await invoke('git:listBranches', 1);
-    expect(res).toEqual({ success: false, error: expect.stringContaining('git:listBranches') });
+    expect(res).toEqual({
+      success: false,
+      error: expect.stringContaining('git:listBranches'),
+      code: 'VALIDATION',
+    });
     expect(mocks.git.fetchAndListBranches).not.toHaveBeenCalled();
+  });
+
+  it("git:listBranches answers a failed fetch with git's first line and a code", async () => {
+    mocks.git.fetchAndListBranches.mockRejectedValue(
+      Object.assign(new Error('Command failed: git fetch'), {
+        stderr: 'fatal: not a git repository\nmore\n',
+      }),
+    );
+    expect(await invoke('git:listBranches', '/r')).toEqual({
+      success: false,
+      error: 'fatal: not a git repository',
+      code: 'UNKNOWN',
+    });
+    mocks.git.fetchAndListBranches.mockRejectedValue(new Error('offline'));
+    expect(await invoke('git:listBranches', '/r')).toEqual({
+      success: false,
+      error: 'offline',
+      code: 'UNKNOWN',
+    });
   });
 
   it('git:commitCancel rejects a malformed argument', async () => {

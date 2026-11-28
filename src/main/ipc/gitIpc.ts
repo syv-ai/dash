@@ -347,12 +347,10 @@ export function registerGitIpc(): void {
       const branches = await GitService.fetchAndListBranches(cwd);
       return { success: true, data: branches };
     } catch (error) {
-      const err = error as { stderr?: string };
-      const stderr = err.stderr?.split('\n')[0]?.trim();
-      return {
-        success: false,
-        error: stderr || (error instanceof Error ? error.message : String(error)),
-      };
+      // git's own first line says more than the wrapped exec error.
+      const stderr = (error as { stderr?: string }).stderr?.split('\n')[0]?.trim();
+      const failure = errorResponse(error);
+      return stderr ? { ...failure, error: stderr } : failure;
     }
   });
 
