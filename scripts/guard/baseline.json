@@ -8,7 +8,7 @@
   "lint": {
     "effect": 224,
     "ipc": 317,
-    "raw": 8,
+    "raw": 0,
     "bus-emit": 0
   }
 }

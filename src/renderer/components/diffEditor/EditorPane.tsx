@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 import { readOnlyView, type EditorView } from './types';
@@ -49,10 +49,9 @@ import { ReviewRail } from './editor/ReviewRail';
 import { EditorContextMenu, type Compose } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
 import { previewKind } from './editor/previewDocument';
-import { LoadingPill } from './editor/LoadingPill';
-import { StaleBanner } from './editor/StaleBanner';
-import { SaveErrorBanner } from './editor/SaveErrorBanner';
 import { TextLink } from '../ui/TextLink';
+import { cn } from '@renderer/lib';
+import { Badge, Banner, Button, IconButton } from '@renderer/ui';
 import '../../monaco-workers';
 
 const WORDWRAP_KEY = 'diffEditor.wordWrap';
@@ -522,19 +521,31 @@ export function EditorPane({
       />
 
       {stale && (
-        <StaleBanner
-          onOverwrite={() => void overwrite()}
-          onReload={() => void reloadFromDisk()}
-          onCancel={() => setStale(null)}
-        />
+        <Banner
+          tone="warn"
+          className="mx-2 mt-2 shrink-0"
+          actions={[
+            { label: 'Overwrite', onAction: () => void overwrite(), variant: 'destructive' },
+            { label: 'Reload from disk', onAction: () => void reloadFromDisk() },
+          ]}
+          dismissLabel="Cancel"
+          onDismiss={() => setStale(null)}
+        >
+          This file changed on disk since you opened it.
+        </Banner>
       )}
 
       {saveError && (
-        <SaveErrorBanner
-          message={saveError}
-          onRetry={() => void save()}
+        <Banner
+          tone="fail"
+          className="mx-2 mt-2 shrink-0"
+          title={saveError}
+          actions={[{ label: 'Retry', onAction: () => void save() }]}
+          dismissLabel="Dismiss"
           onDismiss={() => setSaveError(null)}
-        />
+        >
+          Couldn’t save: {saveError}
+        </Banner>
       )}
 
       <EditorContextMenu cwd={cwd} filePath={filePath} editor={editor} compose={compose}>
@@ -554,15 +565,21 @@ export function EditorPane({
             fileFadeNonce={fileFadeNonce}
           >
             {editable && (dirty || saving || savedPill) && (
-              <button
+              <Button
+                variant="pill"
                 onClick={() => void save()}
                 disabled={!dirty || saving}
-                className={`absolute bottom-16 right-4 z-10 px-3 py-1.5 rounded-md text-xs font-medium bg-primary/70 text-primary-foreground hover:bg-primary/85 disabled:cursor-default shadow-lg shadow-shade/30 transition-opacity ${savedPill ? 'animate-save-flash' : ''}`}
+                className={cn('absolute right-4 bottom-16 z-10', savedPill && 'animate-save-flash')}
               >
                 {saving ? 'Saving…' : 'Save'}
-              </button>
+              </Button>
             )}
-            {state.kind === 'loading' && displayed.kind === 'loaded' && <LoadingPill />}
+            {state.kind === 'loading' && displayed.kind === 'loaded' && (
+              <Badge className="absolute top-2 right-2 z-10 rounded-full shadow-xs">
+                <Loader2 size={10} className="animate-spin text-icon" />
+                Loading
+              </Badge>
+            )}
             {rulerMark &&
               (() => {
                 const lineRange =
@@ -589,14 +606,14 @@ export function EditorPane({
                       onMouseEnter={holdLabel}
                       onMouseLeave={releaseLabel}
                     >
-                      <button
-                        type="button"
-                        className="blame-label-close"
+                      <IconButton
+                        size="sm"
                         title="Hide git blame"
+                        className="blame-label-close"
                         onClick={() => setBlameEnabled(false)}
                       >
                         <X size={11} strokeWidth={2} />
-                      </button>
+                      </IconButton>
                       <span className="blame-label-author">{rulerMark.label.author}</span>
                       <span className="blame-label-meta">
                         {!rulerMark.label.uncommitted && (

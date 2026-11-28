@@ -13,3 +13,5 @@ export { IconButton } from '../components/ui/IconButton';
 export { Input } from '../components/ui/Input';
 export { ListRow } from '../components/ui/ListRow';
 export { DisclosureButton } from '../components/ui/DisclosureButton';
+export { Badge } from '../components/ui/Badge';
+export { Banner } from '../components/ui/Banner';

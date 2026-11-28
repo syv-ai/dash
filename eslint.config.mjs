@@ -4,7 +4,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import checkFile from 'eslint-plugin-check-file';
 import globals from 'globals';
 import { plugin as shadcn } from '@shadcn/lint';
-import { RAW_ELEMENT_RULE } from './scripts/guard/selectors.mjs';
+import { builtinRules } from 'eslint/use-at-your-own-risk';
+import { COUNTED } from './scripts/guard/selectors.mjs';
 
 // Motion is calm (U6): every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -109,8 +110,16 @@ export default tseslint.config(
       'shadcn/no-unknown-classes': 'warn',
       'shadcn/no-restyle': ['warn', { allow: ['layout'] }],
       'shadcn/require-static-classes': 'warn',
-      'no-restricted-syntax': ['warn', RAW_ELEMENT_RULE, ...adHocMotion],
+      'no-restricted-syntax': ['warn', ...adHocMotion],
     },
+  },
+  // A raw form element outside ui/ is an error: the raw ratchet reached 0
+  // (P2). Its own rule name, so it keeps its scope beside the motion rule.
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    ignores: COUNTED.raw.ignores,
+    plugins: { guard: { rules: { 'raw-element': builtinRules.get('no-restricted-syntax') } } },
+    rules: { 'guard/raw-element': ['error', COUNTED.raw.rule] },
   },
   {
     files: ['src/renderer/components/ui/**'],
