@@ -13,13 +13,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const CONFIG = '.dependency-cruiser.cjs';
 const CODE = /\.[cm]?[jt]sx?$/;
 
 /** The nearest ancestor of `file` holding the boundary config, or null. */
-export function findRoot(file) {
+function findRoot(file) {
   for (let dir = dirname(file); ; dir = dirname(dir)) {
     if (existsSync(join(dir, CONFIG))) return dir;
     if (dirname(dir) === dir) return null;
@@ -35,7 +35,7 @@ function cruiserBin(root) {
 }
 
 /** Checks one edited file's imports against the boundary rules and the baseline. */
-export function checkFile(file) {
+function checkFile(file) {
   const root = findRoot(file);
   if (!root || !CODE.test(file)) return { ok: true };
   const rel = relative(root, file).split(sep).join('/');
@@ -85,12 +85,10 @@ async function main() {
   return 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main().then(
-    (code) => process.exit(code),
-    (err) => {
-      process.stderr.write(`Boundary hook failed: ${err?.stack ?? err}\n`);
-      process.exit(2);
-    },
-  );
-}
+main().then(
+  (code) => process.exit(code),
+  (err) => {
+    process.stderr.write(`Boundary hook failed: ${err?.stack ?? err}\n`);
+    process.exit(2);
+  },
+);

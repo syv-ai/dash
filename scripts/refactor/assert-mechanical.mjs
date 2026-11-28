@@ -14,7 +14,6 @@
 // Dev-time only; deleted with scripts/refactor/ in P11.
 
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { findSpecifiers, isLocal, parse, resolveSpecifier } from './specifiers.mjs';
 
@@ -52,7 +51,7 @@ const lineOf = (text, pos) => text.slice(0, pos).split('\n').length;
 const lineText = (text, line) => text.split('\n')[line - 1]?.trim() ?? '';
 
 /** The first token difference between two versions, or null. */
-export function firstDifference(oldFile, oldText, newFile, newText) {
+function firstDifference(oldFile, oldText, newFile, newText) {
   const a = tokens(oldFile, oldText);
   const b = tokens(newFile, newText);
   const n = Math.min(a.length, b.length);
@@ -139,4 +138,4 @@ function main() {
   );
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
+main();

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -81,6 +81,16 @@ describe('assert-mechanical.mjs', () => {
     const r = node(ASSERT, 'base..HEAD');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('src/renderer/lib/b.ts:2: not an import change');
+  });
+
+  it('still fails when started through a symlinked path', () => {
+    put('src/renderer/lib/d.ts', 'export const d = 4;\n');
+    commit('add');
+    const link = join(tree, 'linked-assert.mjs');
+    symlinkSync(ASSERT, link);
+    const r = node(link, 'base');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/renderer/lib/d.ts: added');
   });
 
   it('fails a vi.mock that names no file', () => {

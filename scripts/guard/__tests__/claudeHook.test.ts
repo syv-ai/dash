@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -70,6 +70,21 @@ describe.skipIf(process.platform === 'win32')('claude-hook', { timeout: 30_000 }
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('no-renderer-to-main');
     expect(r.stderr).toContain('src/renderer/a.ts → src/main/main.ts');
+  });
+
+  it('still reports when started through a symlinked path', () => {
+    const file = put(
+      'src/renderer/d.ts',
+      "import { main } from '../main/main';\nexport const d = main;\n",
+    );
+    const link = join(tree, 'linked-hook.mjs');
+    symlinkSync(join(ROOT, 'scripts/guard/claude-hook.mjs'), link);
+    const r = spawnSync(process.execPath, [link], {
+      input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: file } }),
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('no-renderer-to-main');
   });
 
   it('passes an edit with no crossing import', () => {
