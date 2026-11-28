@@ -88,10 +88,69 @@ describe('review modes', () => {
         toast: expect.objectContaining({
           kind: 'error',
           title: 'Could not save review mode',
-          description: 'db locked',
+          description: 'Still out of review mode: db locked',
+          action: expect.objectContaining({ label: 'Retry' }),
         }),
       },
     ]);
+  });
+
+  it("the failed save's Retry asks for the same mode again", async () => {
+    api.prReviewSetMode = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'db locked' })
+      .mockResolvedValue({ success: true });
+    const { useReviewModes, modeOf } = await fresh();
+    const { attachToastHost } = await import('@renderer/platform');
+    const toasts: { toast?: { action?: { onClick: () => void } } }[] = [];
+    attachToastHost((command) => toasts.push(command as never));
+    useReviewModes.getState().setMode('t1', gh(4));
+    await vi.waitFor(() => expect(modeOf('t1')).toBeNull());
+    toasts[0]!.toast!.action!.onClick();
+    expect(modeOf('t1')).toEqual(gh(4));
+    expect(api.prReviewSetMode).toHaveBeenLastCalledWith({ taskId: 't1', pr: gh(4) });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(modeOf('t1')).toEqual(gh(4));
+    expect(toasts).toHaveLength(1);
+  });
+
+  it('a failed exit says the task is still in review mode', async () => {
+    const { useReviewModes, modeOf } = await fresh();
+    const { attachToastHost } = await import('@renderer/platform');
+    const toasts: unknown[] = [];
+    attachToastHost((command) => toasts.push(command));
+    const { ask, settle, setMode } = useReviewModes.getState();
+    settle('t1', gh(4), ask('t1'));
+    api.prReviewSetMode = vi.fn(() => Promise.reject(new Error('db locked')));
+    setMode('t1', null);
+    await vi.waitFor(() => expect(modeOf('t1')).toEqual(gh(4)));
+    expect(toasts).toEqual([
+      {
+        type: 'show',
+        toast: expect.objectContaining({ description: 'Still in review mode: db locked' }),
+      },
+    ]);
+  });
+
+  it('a save that throws inside the call ends the same way: what entering showed first, then the way back', async () => {
+    api.prReviewSetMode = vi.fn(() => {
+      throw new Error('bridge gone');
+    });
+    const { useReviewModes, modeOf } = await fresh();
+    const { ask, settle, setMode, attach } = useReviewModes.getState();
+    settle('t1', null, ask('t1'));
+    const surface = fakeSurface();
+    attach('t1', surface);
+    surface.calls.length = 0;
+    setMode('t1', gh(4));
+    expect(modeOf('t1')).toBeNull();
+    expect(surface.calls).toEqual([
+      ['showSegment', 'enter', null],
+      ['showPr', 4, null],
+      ['showWorking', true],
+      ['showSegment', 'exit', null],
+    ]);
+    expect(surface.signals[0]!.aborted).toBe(true);
   });
 
   it('a failed exit puts the task back in the PR main still holds (R6)', async () => {
@@ -268,6 +327,19 @@ describe("review mode's surface", () => {
     expect(surface.signals.map((s) => s.aborted)).toEqual([true, true, false]);
     detach();
     expect(surface.signals[2]!.aborted).toBe(true);
+  });
+
+  it('reconciling shows what the mode wants again: the PR in review mode, never a PR out of it', async () => {
+    const { useReviewModes } = await fresh();
+    const { setMode, reconcile, attach } = useReviewModes.getState();
+    const surface = fakeSurface();
+    attach('t1', surface);
+    surface.calls.length = 0;
+    reconcile('t1');
+    setMode('t1', gh(4));
+    surface.calls.length = 0;
+    reconcile('t1');
+    expect(surface.calls).toEqual([['showPr', 4, null]]);
   });
 
   it('a detached surface is asked nothing more', async () => {

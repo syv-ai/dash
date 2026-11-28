@@ -10,7 +10,11 @@
  *   and its failed load is never reported (`ReviewSurface.showPr`'s signal);
  * - entering a PR with a landing view lands there, also from another PR;
  * - a save main refused puts the mode back to what main holds, at once, with
- *   a toast: it does not end by itself at the next listing.
+ *   a toast that offers the change again: it does not end by itself at the
+ *   next listing.
+ *
+ * Events are taken one at a time: one raised while another's effects run
+ * (a save that fails inside the call) waits for those to finish.
  */
 import { create } from 'zustand';
 import type { PrRef } from '@shared/types';
@@ -43,8 +47,9 @@ type ReviewModeEvent =
   | { type: 'saveFailed'; change: number; error: string }
   /** The mode's PR's review loaded, or moved (a push): its range now. */
   | { type: 'headMoved'; base: string; head: string }
-  /** The task's sidebar and editor started showing. */
-  | { type: 'attached' };
+  /** The task's sidebar and editor started showing, or the editor dropped a
+   *  view it could not show (a commit that is gone): what the mode wants shown, again. */
+  | { type: 'reconcile' };
 
 type ReviewModeEffect =
   /** Save the mode in main. */
@@ -55,8 +60,8 @@ type ReviewModeEffect =
   | { type: 'showWorking'; ended: boolean }
   /** The sidebar's view as the mode starts (on `landOn`, if any) or ends. */
   | { type: 'showSegment'; on: 'enter' | 'exit'; landOn: ReviewLanding | null }
-  /** Tell the person the mode could not be saved. */
-  | { type: 'saveFailed'; error: string };
+  /** Tell the person the change to `wanted` could not be saved, and that the mode is `held` still. */
+  | { type: 'saveFailed'; error: string; wanted: PrRef | null; held: PrRef | null };
 
 const UNKNOWN: ReviewModeState = { mode: undefined, saved: undefined, changes: 0 };
 
@@ -125,7 +130,10 @@ function reduceReviewMode(state: ReviewModeState, event: ReviewModeEvent): Step 
       const held = state.saved ?? null;
       return {
         state: { ...state, mode: held },
-        effects: [{ type: 'saveFailed', error: event.error }, ...shown(state.mode, held, null)],
+        effects: [
+          { type: 'saveFailed', error: event.error, wanted: state.mode ?? null, held },
+          ...shown(state.mode, held, null),
+        ],
       };
     }
     case 'headMoved':
@@ -135,7 +143,7 @@ function reduceReviewMode(state: ReviewModeState, event: ReviewModeEvent): Step 
           ? [{ type: 'showPr', pr: state.mode, at: { base: event.base, head: event.head } }]
           : [],
       };
-    case 'attached':
+    case 'reconcile':
       return {
         state,
         effects: [
@@ -182,6 +190,8 @@ interface ReviewModes {
   headMoved: (taskId: string, range: { base: string; head: string }) => void;
   /** The task's sidebar and editor show: brought in line with its mode now, and moved with it until the returned detach. */
   attach: (taskId: string, surface: ReviewSurface) => Unsubscribe;
+  /** The editor dropped a view it could not show: bring it in line with the mode again. */
+  reconcile: (taskId: string) => void;
 }
 
 const errorText = (error: unknown): string =>
@@ -198,7 +208,14 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
     return shown;
   };
 
+  /** Events not yet taken; one being taken is at the front until its effects have run. */
+  const queue: { taskId: string; event: ReviewModeEvent }[] = [];
   const dispatch = (taskId: string, event: ReviewModeEvent): void => {
+    queue.push({ taskId, event });
+    if (queue.length > 1) return;
+    for (let next = queue[0]; next; queue.shift(), next = queue[0]) take(next.taskId, next.event);
+  };
+  const take = (taskId: string, event: ReviewModeEvent): void => {
     const before = states.get(taskId) ?? UNKNOWN;
     const { state, effects } = reduceReviewMode(before, event);
     states.set(taskId, state);
@@ -224,7 +241,10 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
         void persist(taskId, effect.pr, effect.change);
         return;
       case 'saveFailed':
-        toast.error('Could not save review mode', { description: effect.error });
+        toast.error('Could not save review mode', {
+          description: `Still ${effect.held ? 'in' : 'out of'} review mode: ${effect.error}`,
+          action: { label: 'Retry', onClick: () => get().setMode(taskId, effect.wanted) },
+        });
         return;
       case 'showPr': {
         const { signal } = showsOf(taskId).begin();
@@ -250,13 +270,14 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
     headMoved: (taskId, range) => dispatch(taskId, { type: 'headMoved', ...range }),
     attach: (taskId, surface) => {
       surfaces.set(taskId, surface);
-      dispatch(taskId, { type: 'attached' });
+      dispatch(taskId, { type: 'reconcile' });
       return () => {
         if (surfaces.get(taskId) !== surface) return;
         surfaces.delete(taskId);
         showsOf(taskId).end();
       };
     },
+    reconcile: (taskId) => dispatch(taskId, { type: 'reconcile' }),
   };
 });
 
