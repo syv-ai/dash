@@ -1,35 +1,21 @@
 import * as fs from 'fs';
-import { DatabaseService } from '@main/db';
-import { TaskService } from '@main/services/tasks';
-import { activityMonitor, activityEvents } from '@main/services/session';
-import { contextUsageService, messageAddress } from '@main/services/claude';
-import { supervisorService } from '@main/services/session';
-import { worktreeService } from '@main/services/worktree';
+import { DatabaseService, FolderOccupiedError } from '@main/db';
 import {
-  loadLocalTaskDefaults,
-  loadSharedWorkspaceConfig,
-  loadWorkspaceConfig,
-  writeLocalTaskDefaults,
-  writeWorkspaceConfig,
-} from '@main/services/projects';
-import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
-import { taskEvents, taskNoticeBoard } from '@main/services/tasks';
-import { broadcastProjectsChanged } from '@main/services/projects';
-import { TelemetryService } from '@main/services/telemetry';
-import { focusTaskInWindow, openPrInWindow, showInWindow } from '@main/services/tasks';
-import { outsideRoots, resolveEditorPath } from '@main/services/editor';
+  TaskService,
+  taskEvents,
+  taskNoticeBoard,
+  focusTaskInWindow,
+  openPrInWindow,
+  showInWindow,
+} from '@main/services/tasks';
 import {
+  activityMonitor,
+  activityEvents,
+  supervisorService,
   getUntrustedRoot,
   recheckWorkspaceTrust,
   restartAndStartTaskSession,
   startTaskSession,
-} from '@main/services/session';
-// The session access port's types: control/taskAccess and control/index.ts implement it.
-export type { SessionAccess, SessionAccessPort } from '@main/services/session';
-import { readLiveSessions, sessionTranscriptPath } from '@main/services/claude';
-import { listAgents } from '@main/services/claude';
-import { writeHookSettings } from '@main/services/claude';
-import {
   TerminalMirror,
   getServiceRunner,
   dropTaskInbox,
@@ -37,12 +23,30 @@ import {
   postToInbox,
   taskMessageLog,
 } from '@main/services/session';
-import { FolderOccupiedError } from '@main/db';
-import { GitService } from '@main/services/git';
-import { WorkspacePortsRuntime } from '@main/services/ports';
-import { portLivenessService } from '@main/services/ports';
+import {
+  contextUsageService,
+  messageAddress,
+  readLiveSessions,
+  sessionTranscriptPath,
+  listAgents,
+  writeHookSettings,
+} from '@main/services/claude';
+import { worktreeService } from '@main/services/worktree';
+import {
+  loadLocalTaskDefaults,
+  loadSharedWorkspaceConfig,
+  loadWorkspaceConfig,
+  writeLocalTaskDefaults,
+  writeWorkspaceConfig,
+  broadcastProjectsChanged,
+} from '@main/services/projects';
+import { LOCAL_CONFIG_EXCLUDE_ENTRY, GitService, mainCheckout } from '@main/services/git';
+import { TelemetryService } from '@main/services/telemetry';
+import { outsideRoots, resolveEditorPath } from '@main/services/editor';
+// The session access port's types: control/taskAccess and control/index.ts implement it.
+export type { SessionAccess, SessionAccessPort } from '@main/services/session';
+import { WorkspacePortsRuntime, portLivenessService } from '@main/services/ports';
 import { ControlError } from '../registry';
-import { mainCheckout } from '@main/services/git';
 import type { CliDeps } from '../cli';
 import type { RegistryHooks } from '../registry';
 import type { ScopeLookups } from '../scope';
@@ -51,13 +55,16 @@ import type { ServiceCapabilityDeps } from './services';
 import type { TaskCapabilityDeps } from './tasks';
 import type { ReviewCapabilityDeps } from './review';
 import type { ShowCapabilityDeps } from './show';
-import { SummaryConflictError, taskReviews } from '@main/services/review';
-import { prContextFor, prProviderFor } from '@main/services/review';
-import { appPrContextDeps, appDefaultReviewPr } from '@main/services/review';
-import { loadPrReview } from '@main/services/review';
-import { GithubService } from '@main/services/forge';
-import { AzureDevOpsService } from '@main/services/forge';
-import { ConnectionConfigService } from '@main/services/forge';
+import {
+  SummaryConflictError,
+  taskReviews,
+  prContextFor,
+  prProviderFor,
+  appPrContextDeps,
+  appDefaultReviewPr,
+  loadPrReview,
+} from '@main/services/review';
+import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '../../../shared/taskContext';
 import { broadcast } from '../../utils/broadcast';
 import type { HeldTaskNotice } from '../../../shared/types';

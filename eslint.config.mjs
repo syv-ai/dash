@@ -62,6 +62,13 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
+  // One import per module in main (a type-only one may stand beside it).
+  {
+    files: ['src/main/**/*.ts'],
+    rules: {
+      'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
+    },
+  },
   // File-naming convention (see CLAUDE.md > Code Style > File naming): PascalCase
   // for files whose primary export is a React component or class, camelCase for
   // function/value modules. Enforced where it maps cleanly to a directory;

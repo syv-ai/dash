@@ -4,11 +4,9 @@ import { promisify } from 'util';
 import { EventEmitter } from 'events';
 import { app, BrowserWindow, powerMonitor, type WebContents } from 'electron';
 import type { SupervisorSession } from '@shared/types';
-import { findClaudePath } from '@main/services/claude';
-import { claudeConfigDir } from '@main/services/claude';
+import { findClaudePath, claudeConfigDir, JobsWatcher } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
 import { DatabaseService } from '@main/db';
-import { JobsWatcher } from '@main/services/claude';
 import {
   activityFromSupervisor,
   buildDispatchArgs,

@@ -7,10 +7,10 @@ import { getTuiHost } from '../hostInstance';
 import { PortsOnboardingWizard } from './PortsOnboardingWizard';
 import { PortsSetupWizard } from './PortsSetupWizard';
 import { portsOnboardingRelevant } from './relevance';
-import { detectPortsNeed } from '@main/services/ports';
-import { buildPortsSetupPrompt } from '@main/services/ports';
-import { WorkspacePortsRuntime } from '@main/services/ports';
 import {
+  detectPortsNeed,
+  buildPortsSetupPrompt,
+  WorkspacePortsRuntime,
   events as portsConfigEvents,
   ensureWatching as ensurePortsConfigWatch,
 } from '@main/services/ports';

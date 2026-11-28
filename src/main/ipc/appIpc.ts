@@ -1,4 +1,4 @@
-import type { ControlInfo } from '@shared/types';
+import type { ControlInfo, ClaudeCliInfo } from '@shared/types';
 import {
   ipcMain,
   dialog,
@@ -13,15 +13,13 @@ import { z } from 'zod';
 import { parseArgs, parseArgsSafe, errorResponse, ipcError } from './validate';
 import { taskEffortSchema } from '@shared/schemas/task';
 import type { TaskEffort } from '@shared/effort';
-import { claudeUserSettingsFile } from '@main/services/claude';
+import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { GitService } from '@main/services/git';
-import { detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { existsSync, readFileSync } from 'fs';
 import { homedir } from 'os';
 import { isAbsolute, join, resolve } from 'path';
-import type { ClaudeCliInfo } from '@shared/types';
 
 const execFileAsync = promisify(execFile);
 

@@ -3,11 +3,13 @@ import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
 import { taskEffortSchema } from '@shared/schemas/task';
-import { TaskService } from '@main/services/tasks';
+import { TaskService, taskEvents } from '@main/services/tasks';
 import { DatabaseService } from '@main/db';
-import { taskEvents } from '@main/services/tasks';
-import { messageAddresses, sessionLastActiveMs } from '@main/services/claude';
-import { readBypassAvailability } from '@main/services/claude';
+import {
+  messageAddresses,
+  sessionLastActiveMs,
+  readBypassAvailability,
+} from '@main/services/claude';
 import type {
   CreateTaskInput,
   DeleteTaskOptions,

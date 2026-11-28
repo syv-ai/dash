@@ -22,17 +22,17 @@ import {
   AzureDevOpsService,
   adoProjectSegment,
   adoRequest,
-} from '@main/services/forge';
-import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
-import { adoPrListQuery, mapAdoPrList, mapAdoRelevantPrs } from '@main/services/forge';
-import type { FailedCheck } from '@main/services/forge';
-import {
+  adoPrListQuery,
+  mapAdoPrList,
+  mapAdoRelevantPrs,
   adoBuildIdOf,
   adoLogExcerpt,
   adoLogStartLine,
   adoTimelineFailure,
+  ciOf,
 } from '@main/services/forge';
-import { ciOf } from '@main/services/forge';
+import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
+import type { FailedCheck } from '@main/services/forge';
 import {
   ensureCommits,
   fetchOriginBranch,

@@ -9,9 +9,13 @@ import type {
 import { prScope } from '@shared/prScope';
 import { TelemetryService } from '@main/services/telemetry';
 import { isMoved, isPrDraft } from '@shared/diffComments';
-import { diffCommentsRepo, type AgentDraft, type DiffCommentsRepo } from '@main/services/comments';
+import {
+  diffCommentsRepo,
+  type AgentDraft,
+  type DiffCommentsRepo,
+  emitDiffCommentsChanged,
+} from '@main/services/comments';
 import { prReviewSummariesRepo, type PrReviewSummariesRepo } from './prReviewSummariesRepo';
-import { emitDiffCommentsChanged } from '@main/services/comments';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Where a write goes: the PR's adapter and the context to call it with. */

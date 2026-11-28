@@ -9,22 +9,21 @@ import type {
   Task,
 } from '@shared/types';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
-import { DatabaseService } from '@main/db';
+import { DatabaseService, FolderOccupiedError } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
 import { GitService } from '@main/services/git';
-import { GithubService } from '@main/services/forge';
-import { AzureDevOpsService } from '@main/services/forge';
-import { ConnectionConfigService } from '@main/services/forge';
+import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
-import { WorkspacePortsRuntime } from '@main/services/ports';
+import {
+  WorkspacePortsRuntime,
+  ensureWatching as ensurePortsConfigWatch,
+  stop as stopPortsConfigWatch,
+  portLivenessService,
+} from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
-import {
-  ensureWatching as ensurePortsConfigWatch,
-  stop as stopPortsConfigWatch,
-} from '@main/services/ports';
 import {
   setInitialPrompt,
   discardInitialPrompt,
@@ -33,13 +32,11 @@ import {
   removeTaskSession,
   listForTask,
   killPtyAwait,
+  removeShellHistory,
+  removeTaskSettings,
+  forgetTask as forgetTaskInbox,
 } from '@main/services/session';
-import { portLivenessService } from '@main/services/ports';
-import { removeShellHistory } from '@main/services/session';
 import { taskEvents } from './taskEvents';
-import { FolderOccupiedError } from '@main/db';
-import { removeTaskSettings } from '@main/services/session';
-import { forgetTask as forgetTaskInbox } from '@main/services/session';
 import { taskLifecycle } from './taskLifecyclePort';
 import { forgetTaskNotices } from './taskNotices';
 

@@ -10,8 +10,9 @@ import { buildSourceCommand } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
 import { broadcast } from '../utils/broadcast';
 import { DatabaseService } from '@main/db';
-import { expandUserPath, inspectPath } from '@main/services/projects';
 import {
+  expandUserPath,
+  inspectPath,
   startScaffold,
   writeScaffold,
   resizeScaffold,

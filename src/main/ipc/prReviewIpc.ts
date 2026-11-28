@@ -1,16 +1,22 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { prContextFor, prContextForProject, UnsupportedForgeError } from '@main/services/review';
-import { appPrContextDeps as appDeps, appSetReviewMode, appTaskPrs } from '@main/services/review';
-import { loadPrDetails, loadPrReview } from '@main/services/review';
-import { checkoutVsHead } from '@main/services/git';
-import { taskReviews } from '@main/services/review';
-import { SummaryConflictError } from '@main/services/review';
-import { prsForCheckout } from '@main/services/review';
-import { writeCiReport } from '@main/services/review';
-import { GitService } from '@main/services/git';
-import { prViewedFilesRepo } from '@main/services/review';
+import {
+  prContextFor,
+  prContextForProject,
+  UnsupportedForgeError,
+  appPrContextDeps as appDeps,
+  appSetReviewMode,
+  appTaskPrs,
+  loadPrDetails,
+  loadPrReview,
+  taskReviews,
+  SummaryConflictError,
+  prsForCheckout,
+  writeCiReport,
+  prViewedFilesRepo,
+} from '@main/services/review';
+import { checkoutVsHead, GitService } from '@main/services/git';
 import { PR_REACTIONS } from '@shared/prReactions';
 import type { GeneralReplyTarget } from '@shared/prGeneralReply';
 import type { PrProvider, PrReactionContent, PrRef, PrVerdict } from '@shared/types';

@@ -5,18 +5,21 @@ import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
 import { parseArgs, errorResponse, IpcError } from './validate';
-import { parseBlameIncremental } from '@main/services/git';
-import { outsideRoots } from '@main/services/editor';
-import { readPreviewImages } from '@main/services/editor';
 import {
+  parseBlameIncremental,
+  unwatchWorkingTree,
+  watchWorkingTree,
+  listPlainFolder,
+  withinGitRepo,
+} from '@main/services/git';
+import {
+  outsideRoots,
+  readPreviewImages,
   resolveEditorPath,
   resolveInsideCwd,
   resolveReadableInsideCwd,
   safeRealpath,
 } from '@main/services/editor';
-import { unwatchWorkingTree, watchWorkingTree } from '@main/services/git';
-import { listPlainFolder } from '@main/services/git';
-import { withinGitRepo } from '@main/services/git';
 import type {
   DirEntry,
   EditorBlameResult,

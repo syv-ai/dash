@@ -4,7 +4,12 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { app, type WebContents } from 'electron';
 import type { ClaudeUpdateMode, ClaudeUpdateState, SupervisorSession } from '@shared/types';
-import { activityEvents, activityMonitor } from '@main/services/session';
+import {
+  activityEvents,
+  activityMonitor,
+  restartAndStartTaskSession,
+  supervisorService,
+} from '@main/services/session';
 import { ClaudeUpdateController } from './claudeUpdateController';
 import {
   parseLsofExecutable,
@@ -12,13 +17,14 @@ import {
   versionFromExecutablePath,
   type LiveSessionVersion,
 } from './claudeUpdatePlan';
-import { findClaudePath } from '@main/services/claude';
-import { detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
+import {
+  findClaudePath,
+  detectClaudeCli,
+  redetectClaudeCli,
+  claudeConfigDir,
+} from '@main/services/claude';
 import { DatabaseService } from '@main/db';
-import { restartAndStartTaskSession } from '@main/services/session';
-import { supervisorService } from '@main/services/session';
 import { TelemetryService } from '@main/services/telemetry';
-import { claudeConfigDir } from '@main/services/claude';
 import { claudeVersionFor, noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkJobState } from '@main/claudeContract/internalSchemas';

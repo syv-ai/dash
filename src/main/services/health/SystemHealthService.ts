@@ -18,8 +18,7 @@ import {
 } from '@shared/systemHealth';
 import { DatabaseService } from '@main/db';
 import { supervisorService } from '@main/services/session';
-import { TelemetryService } from '@main/services/telemetry';
-import { countBucket, memoryBucket } from '@main/services/telemetry';
+import { TelemetryService, countBucket, memoryBucket } from '@main/services/telemetry';
 import {
   FOOTPRINT_PERL,
   footprintOrRss,
