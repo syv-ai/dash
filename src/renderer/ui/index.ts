@@ -7,3 +7,4 @@ export { useFlash } from '../components/ui/hooks/useFlash';
 export { useLatest } from '../components/ui/hooks/useLatest';
 export { useMeasure, useOnResize, type Size } from '../components/ui/hooks/useMeasure';
 export { observeSize } from '../components/ui/hooks/observeSize';
+export { Overlay } from '../components/ui/Overlay';

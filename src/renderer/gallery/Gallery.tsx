@@ -35,6 +35,7 @@ import {
 } from '../components/ui/ContextMenu';
 import { CountBadge } from '../components/ui/CountBadge';
 import { Banner } from '../components/ui/Banner';
+import { Overlay } from '@renderer/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -145,6 +146,7 @@ export function Gallery() {
           <Menus pinned={pinned} />
           <TypeRoles />
           <Toasts />
+          <Banners />
         </div>
 
         {pinned && <Dialogs />}
@@ -179,6 +181,45 @@ function TypeRoles() {
   );
 }
 
+/** Banner's tones and actions; Overlay's two tones over a stand-in pane. */
+function Banners() {
+  return (
+    <Section title="Banner · Overlay">
+      <Banner
+        tone="warn"
+        actions={[
+          { label: 'Overwrite', onAction: () => {}, variant: 'destructive' },
+          { label: 'Reload from disk', onAction: () => {} },
+        ]}
+        dismissLabel="Cancel"
+        onDismiss={() => {}}
+      >
+        This file changed on disk since you opened it.
+      </Banner>
+      <Banner
+        tone="fail"
+        actions={[{ label: 'Retry', onAction: () => {} }]}
+        dismissLabel="Dismiss"
+        onDismiss={() => {}}
+      >
+        Couldn’t save: EACCES: permission denied
+      </Banner>
+      <Banner actions={[{ label: 'Open', onAction: () => {} }]}>A neutral banner</Banner>
+      <Line>
+        <div className="relative h-24 flex-1 overflow-hidden rounded-lg bg-raised">
+          <Overlay>
+            <span className="type-caption">Solid</span>
+          </Overlay>
+        </div>
+        <div className="relative flex h-24 flex-1 items-center justify-center overflow-hidden rounded-lg bg-raised">
+          <span className="type-caption">Content</span>
+          <Overlay tone="veil" />
+        </div>
+      </Line>
+    </Section>
+  );
+}
+
 function Line({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2">{children}</div>;
 }
@@ -191,6 +232,12 @@ function Buttons({ pinned }: { pinned: boolean }) {
         <Button variant="secondary">Secondary</Button>
         <Button variant="ghost">Ghost</Button>
         <Button variant="destructive">Delete</Button>
+      </Line>
+      <Line>
+        <Button variant="pill">Save</Button>
+        <Button variant="pill" disabled>
+          Saving…
+        </Button>
       </Line>
       <Line>
         <Button size="sm">Commit</Button>

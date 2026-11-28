@@ -7,7 +7,8 @@ import { Tooltip } from './Tooltip';
 
 /**
  * The button. Variants: primary (the one neutral CTA), secondary (a quiet tint),
- * ghost (bare until hovered), destructive (a fail tint). Icon-only actions use
+ * ghost (bare until hovered), destructive (a fail tint), pill (one action
+ * floating over content, a fixed size: the editor's Save). Icon-only actions use
  * `IconButton`, which adds the required tooltip on top of `size="icon"`.
  * shadcn Button API, including `asChild`.
  */
@@ -23,6 +24,7 @@ export const buttonVariants = cva(
         secondary: 'bg-hover text-ink hover:bg-select',
         ghost: 'text-ink-2 hover:bg-hover hover:text-ink',
         destructive: 'bg-state-fail/12 text-state-fail hover:bg-state-fail/20',
+        pill: 'bg-btn/70 text-btn-ink shadow-lg shadow-shade/30 hover:bg-btn/85',
       },
       size: {
         // A count with its icon inside a dense row (a file tree's notes).
@@ -33,6 +35,11 @@ export const buttonVariants = cva(
         'icon-sm': 'size-6',
       },
     },
+    // A pill keeps its own size whatever `size` says, and doesn't dim while
+    // disabled: it is disabled while it shows "Saving…" and its saved flash.
+    compoundVariants: [
+      { variant: 'pill', class: 'h-7 px-3 text-xs disabled:cursor-default disabled:opacity-100' },
+    ],
     defaultVariants: { variant: 'primary', size: 'md' },
   },
 );
