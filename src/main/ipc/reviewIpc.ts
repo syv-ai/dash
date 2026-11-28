@@ -52,8 +52,8 @@ export function registerReviewIpc(): void {
     [z.looseObject({ ...where, defaultBranch: z.string() })],
     async (_e, args) => {
       try {
-        const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
-        return { success: true, data: await prsForCheckout(adapter, ctx, args.defaultBranch) };
+        const forge = () => prContextFor(args.projectId, args.cwd, appDeps);
+        return { success: true, data: await prsForCheckout(args.cwd, args.defaultBranch, forge) };
       } catch (err) {
         // A forge Dash has no provider for has no PRs to show, rather than a failed lookup.
         if (err instanceof UnsupportedForgeError) return { success: true, data: [] };
