@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { BypassAvailability, Task } from '../../../shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { sessionRegistry } from '../../terminal/SessionRegistry';
+import { sessionRegistry } from '@renderer/features/terminal';
 import { planSessionSettingChange, type SessionSettingChange } from './sessionSettingChange';
 import { confirm, toast } from '@renderer/platform';
 

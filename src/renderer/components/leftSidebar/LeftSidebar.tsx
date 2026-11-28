@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Plus, Search, Settings } from 'lucide-react';
 import type { Project, Task } from '../../../shared/types';
-import { ClaudeUpdateButton } from '../claudeUpdate/ClaudeUpdateButton';
-import { SystemHealthButton } from '../systemHealth/SystemHealthButton';
+import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
+import { SystemHealthButton } from '@renderer/features/systemHealth/views';
 import { IconButton } from '@renderer/ui';
 import { ViewPanel, ViewTabs } from '@renderer/ui';
 import { ProjectsSection } from './ProjectsSection';

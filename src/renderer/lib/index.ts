@@ -16,3 +16,5 @@ export {
 } from './format';
 export { bindingFromEvent, formatBinding, getBindingKeys, matchesBinding } from './keys';
 export type { KeyBinding } from './keys';
+export { tabStopKey, treeKey } from './treeNav';
+export type { TreeKeyAction, TreeNode } from './treeNav';

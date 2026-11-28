@@ -14,11 +14,11 @@ import {
 import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui';
 import { IdeIcon } from '../ui/IdeIcon';
 import { usePreferredIde } from '../../hooks/usePreferredIde';
-import { copyTaskMessageAddress } from '../../utils/copyMessageAddress';
+import { copyTaskMessageAddress } from '@renderer/features/control';
 import { useProjects, selectProjectHasGit, selectTaskById } from '@renderer/state/projects';
-import { sessionRegistry } from '../../terminal/SessionRegistry';
+import { sessionRegistry } from '@renderer/features/terminal';
 import { copyText, revealLabel } from '../diffEditor/fileActions';
-import { showTaskMemory } from '../memory/showMemory';
+import { showTaskMemory } from '@renderer/features/memory';
 import { changeSessionSetting, useBypassAvailability } from './changeSessionSetting';
 
 /** What the favourite toggle says. */

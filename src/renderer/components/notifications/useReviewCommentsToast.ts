@@ -5,7 +5,7 @@ import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { usePrReviews } from '../../stores/prReviewStore';
 import { buildReviewPrompt } from '../../utils/agentPrompt';
 import { newReviewComments, type SeenReview } from '../../utils/prReviewNotices';
-import { typeIntoTask } from '../../utils/typeIntoTask';
+import { typeIntoTask } from '@renderer/features/terminal';
 import { toast } from '@renderer/platform';
 
 const SEEN_KEY = 'prReviewCommentsSeen';

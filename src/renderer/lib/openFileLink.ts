@@ -1,6 +1,6 @@
 import { openFileAt } from '../components/diffEditor/openFileAt';
 import { useSettings } from '@renderer/state/settings';
-import { linkRange, resolveLinkPath } from '../terminal/fileLinkTarget';
+import { linkRange, resolveLinkPath } from '@renderer/features/terminal';
 
 /**
  * Open a file path clicked in a terminal: in the task's own editor, at its

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { frozenCommit, type EditorView, type CommitSummary } from '../types';
 import type { FileChange, RepoListing } from '../../../../shared/types';
-import { useTreeVersion } from '../../fileTree/useTreeVersion';
+import { useTreeVersion } from '@renderer/features/files';
 import { useAsyncResource } from './useAsyncResource';
 
 const NO_FILES: FileChange[] = [];

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { FolderOpen, PanelLeft } from 'lucide-react';
-import { TerminalPane } from './terminal/TerminalPane';
-import { ClaudeCliGate } from './terminal/ClaudeCliGate';
+import { TerminalPane } from '@renderer/features/terminal/views';
+import { ClaudeCliGate } from '@renderer/features/terminal/views';
 import { ProjectOverview } from './project/ProjectOverview';
 import { TaskHeader } from './taskHeader/TaskHeader';
 import { IconButton } from '@renderer/ui';

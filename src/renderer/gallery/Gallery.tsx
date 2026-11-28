@@ -77,10 +77,10 @@ import {
   Toaster,
   Tooltip,
 } from '@renderer/ui';
-import { TokenBadge } from '../components/ui/TokenBadge';
+import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '../components/ui/PrBadge';
 import { MainRepoBadge } from '../components/ui/MainRepoBadge';
-import { usageColor } from '../lib/usageColor';
+import { usageColor } from '@renderer/features/usage';
 import { toast } from '@renderer/platform';
 
 type Theme = 'dark' | 'light';

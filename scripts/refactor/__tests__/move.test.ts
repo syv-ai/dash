@@ -46,7 +46,7 @@ beforeEach(() => {
   put('src/renderer/lib/c.ts', 'export const c = 3;\n');
   put('src/renderer/lib/c.test.ts', "import { c } from './c';\nvoid c;\n");
   put(
-    'src/renderer/components/memory/View.tsx',
+    'src/renderer/components/diffEditor/View.tsx',
     "import { a, type A } from '../../lib/a';\nexport const v: A = a;\n",
   );
   git('add', '-A');
@@ -58,8 +58,9 @@ afterEach(() => rmSync(tree, { recursive: true, force: true }));
 describe('move.mjs', () => {
   it('rewrites a relative importer across modules to the barrel alias', () => {
     move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] });
-    expect(read('src/renderer/lib/b.ts')).toContain("from '@renderer/features/files'");
-    expect(read('src/renderer/components/memory/View.tsx')).toContain(
+    // lib may not import a feature: the import keeps naming the file.
+    expect(read('src/renderer/lib/b.ts')).toContain("from '@renderer/features/files/a'");
+    expect(read('src/renderer/components/diffEditor/View.tsx')).toContain(
       "import { a, type A } from '@renderer/features/files';",
     );
     expect(read(`${FILES}/index.ts`)).toBe(
@@ -70,7 +71,7 @@ describe('move.mjs', () => {
   it('sends a feature’s views through views.ts, the rest through index.ts', () => {
     put('src/renderer/lib/Panel.tsx', 'export const Panel = () => null;\n');
     put(
-      'src/renderer/components/memory/Shell.tsx',
+      'src/renderer/components/diffEditor/Shell.tsx',
       "import { Panel } from '../../lib/Panel';\nimport { a } from '../../lib/a';\nexport const s = [Panel, a];\n",
     );
     git('add', '-A');
@@ -82,14 +83,27 @@ describe('move.mjs', () => {
       },
       barrels: [FILES],
     });
-    expect(read('src/renderer/components/memory/Shell.tsx')).toContain(
+    expect(read('src/renderer/components/diffEditor/Shell.tsx')).toContain(
       "import { Panel } from '@renderer/features/files/views';",
     );
-    expect(read('src/renderer/components/memory/Shell.tsx')).toContain(
+    expect(read('src/renderer/components/diffEditor/Shell.tsx')).toContain(
       "import { a } from '@renderer/features/files';",
     );
     expect(read(`${FILES}/views.ts`)).toBe("export { Panel } from './Panel';\n");
     expect(read(`${FILES}/index.ts`)).not.toContain('Panel');
+  });
+
+  it('leaves an import the layer table forbids naming its file', () => {
+    put(
+      'src/renderer/state/ui/uiStore.ts',
+      "import { a } from '../../lib/a';\nexport const u = a;\n",
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'store');
+    move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] });
+    expect(read('src/renderer/state/ui/uiStore.ts')).toContain(
+      "import { a } from '@renderer/features/files/a';",
+    );
   });
 
   it('rewrites a vi.mock string to the moved file, not the barrel', () => {

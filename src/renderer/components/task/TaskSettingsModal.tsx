@@ -11,7 +11,7 @@ import { ExtraArgsField } from './ExtraArgsField';
 import { AddDirsField } from './AddDirsField';
 import { EnvVarsField } from './EnvVarsField';
 import { EffortPicker } from './EffortPicker';
-import { useControlInfo } from '../../hooks/useControlInfo';
+import { useControlInfo } from '@renderer/features/control';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { PROTECTED_HINT } from '../../lib/protectedTask';

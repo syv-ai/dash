@@ -8,7 +8,7 @@ import type {
 } from '../../../../shared/types';
 import { usePrReviews, type ReplyPoster } from '../../../stores/prReviewStore';
 import { buildReviewPrompt } from '../../../utils/agentPrompt';
-import { typeIntoTask } from '../../../utils/typeIntoTask';
+import { typeIntoTask } from '@renderer/features/terminal';
 import { mentionCandidates } from '../comments/mentions';
 import { toast } from '@renderer/platform';
 

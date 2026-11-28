@@ -9,8 +9,8 @@ import {
   stringSet,
   strOrUndefined,
 } from './settingsCodecs';
-import { clampKeptReady } from '@renderer/terminal/keptTerminals';
-import { TERMINAL_THEME_IDS } from '@renderer/terminal/terminalThemes';
+import { clampKeptReady } from '@renderer/features/terminal/engine/keptTerminals';
+import { TERMINAL_THEME_IDS } from '@renderer/features/terminal/engine/terminalThemes';
 import type { NotificationSound } from '@renderer/sounds';
 import {
   PERMISSION_MODES,

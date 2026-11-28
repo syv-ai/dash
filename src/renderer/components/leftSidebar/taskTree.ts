@@ -3,8 +3,8 @@
  * the top (no heading: their always-shown star says it, T13), the live
  * tasks, then "Sleeping tasks", a branch holding the sleeping ones.
  */
-import type { TreeNode } from '@renderer/ui';
 import type { TaskGroups, TaskStateRow } from './taskStates';
+import { type TreeNode } from '@renderer/lib';
 
 export type TaskTreeRow = TreeNode &
   (

@@ -8,10 +8,10 @@ import type {
   PrReviewThread,
 } from '../../../shared/types';
 import type { TextRange } from '../../stores/editorTabsStore';
-import type { FileBadges } from '../fileTree/model';
+import type { FileBadges } from '@renderer/features/files';
 import { threadLocation } from '../../utils/prReviewNotices';
 import { isInlineThread } from '../diffEditor/prReview/prViewPolicy';
-import { treeOrder } from '../fileTree/treeOrder';
+import { treeOrder } from '@renderer/features/files';
 
 /*
  * The Review view's outline, as data: which PR it is about, the files with

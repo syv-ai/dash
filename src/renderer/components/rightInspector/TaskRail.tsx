@@ -7,7 +7,7 @@ import { plural } from '../review/labels';
 import { CountBadge } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { Rail, RailItem } from '@renderer/ui';
-import { LevelReading, levelCells } from './UsageSection';
+import { LevelReading, levelCells } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
 import { getBindingKeys } from '@renderer/lib';
 

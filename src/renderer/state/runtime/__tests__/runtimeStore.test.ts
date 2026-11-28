@@ -7,7 +7,7 @@ import {
 import { runInit } from '@renderer/platform';
 import type { Project, Task } from '@shared/types';
 
-vi.mock('@renderer/terminal/SessionRegistry', () => ({
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),

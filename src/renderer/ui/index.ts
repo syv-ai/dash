@@ -135,5 +135,4 @@ export {
   TreeRow,
   type TreeRowContext,
 } from './Tree';
-export { treeKey, type TreeKeyAction, type TreeNode } from './treeNav';
 export { ViewPanel, ViewPanelBody, ViewTabs, type ViewTabsOption } from './ViewTabs';

@@ -9,7 +9,7 @@ import type { Project, Task } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import type { CreateTaskOptions } from '@shared/types';
 
-vi.mock('@renderer/terminal/SessionRegistry', () => ({
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),
@@ -203,7 +203,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks disposes the sessions of a task that disappeared and deselects it', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
     useProjects.getState().setActiveTask('t1');
     // Deleted elsewhere (the control API): main only says the list changed.
@@ -220,7 +220,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks disposes the sessions of a newly archived task, keeping its snapshot', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
     useProjects.setState({
       tasksByProject: {
         p1: [task('t1', 'p1'), task('t2', 'p1'), task('old', 'p1', { archivedAt: '1' })],
@@ -278,7 +278,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
 
   it('loadTasks drops a response a newer load overtook, so a new task is not read as deleted', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
     let releaseStale!: () => void;
     api.getTasks
       .mockImplementationOnce(
@@ -718,7 +718,7 @@ describe('projectsStore → terminals (P6.8 characterisation)', () => {
   afterEach(() => resetWindow());
 
   async function registry() {
-    const { sessionRegistry } = await import('@renderer/terminal/SessionRegistry');
+    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
     vi.mocked(sessionRegistry.dispose).mockClear();
     vi.mocked(sessionRegistry.disposeByPrefix).mockClear();
     return () => ({

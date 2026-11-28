@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { cn } from '@renderer/lib/cn';
 import { ListRow, type ListRowProps } from './ListRow';
 import { VirtualList, type VirtualListHandle } from './VirtualList';
-import { tabStopKey, treeKey, type TreeNode } from './treeNav';
+import { tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
 
 const VARIANTS = {
   panel: { className: '', gap: 0 },
@@ -64,7 +64,7 @@ export interface TreeProps<R> {
  * for the keys) and are windowed, so a repo-sized tree stays light. Rows
  * move calmly as they change (`VirtualList`'s `animate`, T14): a branch's
  * rows uncover as it opens, rows slide to a new place, removed rows cover. The tree
- * owns focus (one tab stop, moved by the arrow keys; `ui/treeNav`) and the
+ * owns focus (one tab stop, moved by the arrow keys; `lib/treeNav`) and the
  * selection's tint; the caller owns the rows, which branches are open, and
  * every row's look, through `TreeRow` and its slots.
  */

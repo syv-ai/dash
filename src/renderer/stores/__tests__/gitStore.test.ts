@@ -4,7 +4,7 @@ import type { Project, Task, GitStatus } from '../../../shared/types';
 
 // gitStore imports projectsStore (for the active task) → renderer-only modules that don't load
 // under the node env. Stub them exactly like the other store tests.
-vi.mock('../../terminal/SessionRegistry', () => ({
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),

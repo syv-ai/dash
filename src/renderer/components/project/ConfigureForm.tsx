@@ -6,7 +6,7 @@ import { Field, FormSection, SettingRow } from '@renderer/ui';
 import { Input } from '@renderer/ui';
 import { SwitchField } from '@renderer/ui';
 import { Textarea } from '@renderer/ui';
-import { useControlInfo } from '../../hooks/useControlInfo';
+import { useControlInfo } from '@renderer/features/control';
 
 const APPEND_HINT =
   "Added to the end of Claude Code's system prompt in every task's session (claude --append-system-prompt), unlike the context prompt, which opens a new task's first message. A session takes it when it starts or restarts, not when a sleeping one wakes. A resumed conversation keeps the prompt it was first sent with, so a change reaches a running task only after its next compaction (/compact).";

@@ -8,7 +8,7 @@ import type { Project, Task } from '@shared/types';
 
 // uiStore imports projectsStore, which statically imports these renderer-only modules
 // that won't load under the node test env — stub them just like projectsStore.test.ts.
-vi.mock('@renderer/terminal/SessionRegistry', () => ({
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
     disposeByPrefix: vi.fn(),

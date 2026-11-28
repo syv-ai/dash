@@ -14,7 +14,12 @@ import type {
   UsageLimitHit,
 } from '@shared/types';
 import { playNotificationSound, playPeonSound } from '@renderer/sounds';
-import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from '@renderer/lib/pace';
+import {
+  limitPaces,
+  recordLimits,
+  type LimitHistories,
+  type LimitPaces,
+} from '@renderer/features/usage/pace';
 import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
 import { replaceEqualDeep } from '@renderer/lib/replaceEqualDeep';
 import type { InitScope, StoreModule } from '@renderer/platform';

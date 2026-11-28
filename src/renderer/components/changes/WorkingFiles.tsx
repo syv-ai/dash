@@ -3,11 +3,16 @@ import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import { EmptyState } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from '@renderer/ui';
-import { AllFilesSwitch } from '../fileTree/AllFilesSwitch';
-import { FilesTopRow } from '../fileTree/FilesTopRow';
-import { FileTree } from '../fileTree/FileTree';
-import { RepoTree, TreeHeader, TreeTally } from '../fileTree/RepoTree';
-import { buildTree, type FileBadges, type FolderTally, type ItemRow } from '../fileTree/model';
+import { AllFilesSwitch } from '@renderer/features/files/views';
+import { FilesTopRow } from '@renderer/features/files/views';
+import { FileTree } from '@renderer/features/files/views';
+import { RepoTree, TreeHeader, TreeTally } from '@renderer/features/files/views';
+import {
+  buildTree,
+  type FileBadges,
+  type FolderTally,
+  type ItemRow,
+} from '@renderer/features/files';
 import type { OpenOptions } from '../diffEditor/tabs/editorLayout';
 import type { EditorView } from '../diffEditor/types';
 import type { FilesScope } from '../rightInspector/filesScope';

@@ -13,7 +13,7 @@ import {
   type TreeFolder,
   type TreeSection,
   type TreeSelection,
-} from '../fileTree/model';
+} from '@renderer/features/files';
 import type { EditorView } from '../diffEditor/types';
 
 export type ChangeSectionId = 'staged' | 'unstaged';

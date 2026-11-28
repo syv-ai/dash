@@ -11,7 +11,7 @@ import {
   viewOfSection,
   withStaged,
 } from '../changeSections';
-import { buildTree, flattenTree, type ItemRow } from '../../fileTree/model';
+import { buildTree, flattenTree, type ItemRow } from '@renderer/features/files';
 import type { FileChange, FileChangeStatus } from '../../../../shared/types';
 
 const f = (path: string, status: FileChangeStatus = 'modified', staged = false): FileChange => ({

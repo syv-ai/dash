@@ -3,7 +3,7 @@ import type { StoreModule } from '../../platform';
 import { createMemoryStorage } from '../../platform';
 
 // What the stores behind the boot order import that Node cannot load (xterm, sonner, audio).
-vi.mock('../../terminal/SessionRegistry', () => ({
+vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
 }));
 vi.mock('@renderer/platform/toast', () => ({

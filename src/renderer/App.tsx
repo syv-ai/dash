@@ -9,7 +9,7 @@ import {
   EXPAND_EASE_MS,
   type PanelImperativeHandle,
 } from '@renderer/ui';
-import { expandShellDrawer } from './components/terminal/ShellDrawerWrapper';
+import { expandShellDrawer } from '@renderer/features/terminal/views';
 import { LeftSidebar, LEFT_SIDEBAR_MIN_PX } from './components/leftSidebar/LeftSidebar';
 import { MainContent } from './components/MainContent';
 import { openInIde } from './lib/openInIde';
@@ -42,17 +42,17 @@ import {
   WorktreeMigrationModal,
   isWorktreeMigrationDismissed,
 } from './components/project/WorktreeMigrationModal';
-import { RemoteControlModal } from './components/RemoteControlModal';
+import { RemoteControlModal } from '@renderer/features/terminal/views';
 import { SettingsModal } from './components/settings/SettingsModal';
 import { ProjectSettingsModal } from './components/project/ProjectSettingsModal';
 import { TaskSettingsModal } from './components/task/TaskSettingsModal';
-import { OrchestratorAccessPrompt } from './components/settings/OrchestratorAccessPrompt';
+import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
 import { AdoSetupModal } from './components/vcs/ado/AdoSetupModal';
 import { Toaster } from '@renderer/ui';
 import { ToastSources } from './components/notifications/ToastSources';
 import { getBillionToastContent } from './utils/billionToast';
 import { useThresholdAlerts } from './hooks/useThresholdAlerts';
-import { useSystemHealth } from './hooks/useSystemHealth';
+import { useSystemHealth } from '@renderer/features/systemHealth';
 import { useAutoSleep } from './hooks/useAutoSleep';
 import type { Task, WorktreeMigrationProject, WorktreeMigrationResult } from '../shared/types';
 import { defaultEffortFrom } from '../shared/effort';
@@ -74,10 +74,10 @@ import {
 import type { TaskFromPr, TaskModalDefaults } from './components/task/TaskModal';
 import type { CreateTaskOptions } from '../shared/types';
 import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
-import { sessionRegistry } from './terminal/SessionRegistry';
-import { useKeptTerminals } from './terminal/useKeptTerminals';
-import { resolveTheme } from './terminal/terminalThemes';
-import { resolveTerminalFontValue } from './terminal/terminalFonts';
+import { sessionRegistry } from '@renderer/features/terminal';
+import { useKeptTerminals } from '@renderer/features/terminal';
+import { resolveTheme } from '@renderer/features/terminal';
+import { resolveTerminalFontValue } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from './stores/gitStore';
@@ -85,7 +85,7 @@ import { useEditors } from './stores/editorsStore';
 import { mayCloseEditor } from './components/diffEditor/closeGuard';
 import { ConfirmHost } from '@renderer/ui';
 import { changeSessionSetting } from './components/task/changeSessionSetting';
-import { ClaudeUpdateHost } from './components/claudeUpdate/ClaudeUpdateHost';
+import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useAppBootstrap } from './hooks/useAppBootstrap';
 import { ErrorBoundary } from '@renderer/ui';

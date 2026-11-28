@@ -31,7 +31,7 @@ import { Expandable } from '@renderer/ui';
 import { isDirectCheckout } from './directCheckout';
 import { Segmented } from '@renderer/ui';
 import { SwitchField } from '@renderer/ui';
-import { useControlInfo } from '../../hooks/useControlInfo';
+import { useControlInfo } from '@renderer/features/control';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';
 import { useProjects } from '@renderer/state/projects';

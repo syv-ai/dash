@@ -1,0 +1,1 @@
+export { updateHeadline } from './updateStatus';

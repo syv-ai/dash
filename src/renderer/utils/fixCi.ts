@@ -1,5 +1,5 @@
 import { selectTaskById, useProjects } from '@renderer/state/projects';
-import { typeIntoTask } from './typeIntoTask';
+import { typeIntoTask } from '@renderer/features/terminal';
 import type { PullRequestInfo } from '../../shared/types';
 import { toast } from '@renderer/platform';
 

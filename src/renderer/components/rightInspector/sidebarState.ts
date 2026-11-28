@@ -18,7 +18,7 @@
  * PR's view, except a commit picked in History.
  */
 
-import { treeOrder } from '../fileTree/treeOrder';
+import { treeOrder } from '@renderer/features/files';
 
 /** The view switch's views: normal mode's Files, History, Agent and PRs;
  *  review mode's Overview, Files, Threads and History. */

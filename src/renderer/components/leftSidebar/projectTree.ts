@@ -4,7 +4,7 @@
  * archived projects last.
  */
 import type { Project, Task } from '../../../shared/types';
-import type { TreeNode } from '@renderer/ui';
+import { type TreeNode } from '@renderer/lib';
 
 export type ProjectTreeRow = TreeNode &
   (

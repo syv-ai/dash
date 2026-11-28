@@ -18,7 +18,9 @@
 //   file, so what a test mocks and when a module loads do not change.
 //   A feature's barrel is two surfaces (D15): its views (.tsx) go through
 //   views.ts (`@renderer/features/files/views`), everything else through the
-//   Node-safe index.ts.
+//   Node-safe index.ts. An import the layer table forbids (a store reaching
+//   up into a feature) keeps naming the file: it stays a visible violation
+//   instead of loading the whole feature.
 //
 // Only specifier text changes, which assert-mechanical.mjs then proves.
 // Dev-time only; deleted with scripts/refactor/ in P11.
@@ -31,7 +33,7 @@ import ts from 'typescript';
 import { ALIASES, findSpecifiers, isLocal, resolveSpecifier } from './specifiers.mjs';
 
 const require = createRequire(import.meta.url);
-const { classify } = require('../guard/layers.cjs');
+const { allowed, classify } = require('../guard/layers.cjs');
 
 const CODE = /\.[cm]?[jt]sx?$/;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -174,7 +176,10 @@ function main() {
                 inside(nextTarget, b) &&
                 !isSurface(nextTarget, b) &&
                 !inside(next, b) &&
-                classify(next) !== classify(nextTarget),
+                classify(next) !== classify(nextTarget) &&
+                // An import the table forbids keeps naming its file: through
+                // the barrel it would load the whole module, closing cycles.
+                allowed(next, surfaceOf(b, nextTarget), { typeOnly: true }).ok,
             )
           : undefined;
       const names = barrel ? namedImports(s.decl) : null;

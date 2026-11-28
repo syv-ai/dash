@@ -41,7 +41,7 @@ import type { Shown, TextRange } from '../../stores/editorTabsStore';
 import { useEditorSave } from './editor/useEditorSave';
 import { useShownLines } from './editor/useShownLines';
 import { absolutePath, isOutsideWorktree } from './editor/fileRef';
-import { useTreeVersion } from '../fileTree/useTreeVersion';
+import { useTreeVersion } from '@renderer/features/files';
 import { useMonacoEditor } from './editor/useMonacoEditor';
 import { EditorHeader } from './editor/EditorHeader';
 import { EditorViewport } from './editor/EditorViewport';

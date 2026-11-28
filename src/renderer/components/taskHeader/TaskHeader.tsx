@@ -10,7 +10,7 @@ import { Badge } from '@renderer/ui';
 import { IconButton } from '@renderer/ui';
 import { IdeIcon } from '../ui/IdeIcon';
 import { PrBadge } from '../ui/PrBadge';
-import { TokenBadge } from '../ui/TokenBadge';
+import { TokenBadge } from '@renderer/features/usage/views';
 import { TextLink } from '@renderer/ui';
 import { Tooltip } from '@renderer/ui';
 import {

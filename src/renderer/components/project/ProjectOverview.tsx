@@ -30,7 +30,7 @@ import {
   Button,
   DisclosureButton,
 } from '@renderer/ui';
-import { TokenBadge } from '../ui/TokenBadge';
+import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '../ui/PrBadge';
 import { MainRepoBadge } from '../ui/MainRepoBadge';
 import { openInIde } from '../../lib/openInIde';
