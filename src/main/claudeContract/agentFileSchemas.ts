@@ -11,7 +11,7 @@ import type { DriftFinding, Frontmatter } from './types';
 
 /**
  * The scratchpad layout Dash derives a dir from when no payload has named one
- * yet (`services/scratchpad.ts`): `…/<session-id>/scratchpad`
+ * yet (`services/claude/ScratchpadService.ts`): `…/<session-id>/scratchpad`
  * (code.claude.com/docs/en/claude-directory, "Session scratchpad directory").
  * A payload's dir that isn't shaped so reports, under the payload's own
  * session id; the temp root and `<project>` aren't checked, since a user's

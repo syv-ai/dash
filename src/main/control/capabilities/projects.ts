@@ -30,7 +30,7 @@ export interface ProjectCapabilityDeps {
   configure(projectPath: string, patch: ProjectConfigPatch): Promise<void>;
   /** A folder's git, as the New Project wizard detects it. */
   detectGit(folderPath: string): Promise<GitDetection>;
-  /** The main checkout of the repository `dir` is in, or null (utils/gitPresence.ts). */
+  /** The main checkout of the repository `dir` is in, or null (services/git/gitPresence.ts). */
   mainCheckout(dir: string): string | null;
   /** Save a new project row and tell Dash's windows. */
   addProject(

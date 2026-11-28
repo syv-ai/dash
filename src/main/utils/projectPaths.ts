@@ -6,9 +6,9 @@ import type { Project } from '@shared/types';
 /*
  * Paths and the projects they belong to, for `--project` (control/cli.ts),
  * `projects add` (control/capabilities/projects.ts) and the New Project
- * dialog (services/projectSourcePaths.ts). Node built-ins only: which git
+ * dialog (services/projects/projectSourcePaths.ts). Node built-ins only: which git
  * checkout a worktree belongs to is the caller's `checkoutOf`
- * (utils/gitPresence `mainCheckout`, which spawns git).
+ * (services/git/gitPresence `mainCheckout`, which spawns git).
  */
 
 /** `p` with symlinks resolved, when it exists. */
