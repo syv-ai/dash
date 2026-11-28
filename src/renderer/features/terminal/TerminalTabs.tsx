@@ -1,7 +1,17 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Terminal, ChevronDown, ChevronsRight, Plus, Check } from 'lucide-react';
-import { sessionRegistry, taskShellId } from './engine/SessionRegistry';
-import { nextShellLabel } from './shellTabLabel';
+import { sessionRegistry } from './engine/SessionRegistry';
+import { useDrawerTabHost, useFocusOnExpand } from './engine/useXtermHost';
+import {
+  addShellTab,
+  closeDrawerTab,
+  drawerTabs,
+  drawerTabsFeed,
+  newShellTabId,
+  NO_DRAWER_TABS,
+  selectDrawerTab,
+} from './drawerTabs';
+import { useResource, useWatch } from '@renderer/platform';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { WIZARDS } from '@shared/wizards';
 import { type TuiFeatureId } from '@shared/tuiProtocol';
@@ -114,10 +124,8 @@ export function TerminalTabs({
   const containerRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
-  const shellId = taskShellId(taskId);
-  const [tabs, setTabs] = useState<Tab[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [livePtyIds, setLivePtyIds] = useState<Set<string>>(new Set());
+  useWatch(drawerTabsFeed, taskId);
+  const { tabs, activeTabId, liveIds } = useResource(drawerTabs, taskId).data ?? NO_DRAWER_TABS;
   // TUI tabs pulse as a "hot" notification until first activated.
   const [seenTuiIds, setSeenTuiIds] = useState<Set<string>>(new Set());
   const pendingFocusRef = useRef<string | null>(null);
@@ -128,74 +136,6 @@ export function TerminalTabs({
   const tabWidthsRef = useRef<Map<string, number>>(new Map());
   const [trackWidth, setTrackWidth] = useState(0);
   const [, setWidthsVersion] = useState(0);
-
-  // Subscribe to main's drawer-tabs feed. On first mount of a task that has no
-  // rows yet, seed the default shell tab so we don't render an empty header.
-  useEffect(() => {
-    let cancelled = false;
-
-    const refresh = async () => {
-      const [listResp, activeResp, liveResp] = await Promise.all([
-        window.electronAPI.drawerTabsList(taskId),
-        window.electronAPI.drawerTabsGetActive(taskId),
-        window.electronAPI.ptyListForTask(taskId, { kinds: ['tui', 'service'] }),
-      ]);
-      if (cancelled) return;
-      if (listResp.success && listResp.data) setTabs(listResp.data);
-      if (activeResp.success) setActiveTabId(activeResp.data ?? null);
-      if (liveResp.success && liveResp.data) setLivePtyIds(new Set(liveResp.data));
-    };
-
-    void refresh();
-    void window.electronAPI.drawerTabsSubscribe(taskId);
-    const off = window.electronAPI.onDrawerTabsChanged((changedTaskId) => {
-      if (changedTaskId === taskId) void refresh();
-    });
-    const offService = window.electronAPI.onPortsServiceChanged(({ taskId: tid }) => {
-      if (tid === taskId) void refresh();
-    });
-
-    // Seed the first shell tab if the task has no shell tabs yet. Checked by
-    // kind, not list length — a TUI tab racing in first (fresh task spawning
-    // its onboarding CTA) must not starve the task of its shell. Idempotent —
-    // once the row lands in SQLite, this branch never fires again.
-    void (async () => {
-      const r = await window.electronAPI.drawerTabsList(taskId);
-      if (cancelled) return;
-      if (r.success && r.data && !r.data.some((t) => t.kind === 'shell')) {
-        await window.electronAPI.drawerTabsAdd(taskId, {
-          kind: 'shell',
-          label: '1',
-          id: shellId,
-        });
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      off();
-      offService();
-      void window.electronAPI.drawerTabsUnsubscribe(taskId);
-    };
-  }, [taskId, shellId]);
-
-  // A main-spawned PTY (service/tui) dying on its own pushes no service-changed
-  // event — drop its dot the moment its exit reaches the renderer.
-  useEffect(() => {
-    const offs = tabs
-      .filter((t) => t.kind === 'service' || t.kind === 'tui')
-      .map((t) =>
-        window.electronAPI.onPtyExit(t.id, () => {
-          setLivePtyIds((prev) => {
-            if (!prev.has(t.id)) return prev;
-            const next = new Set(prev);
-            next.delete(t.id);
-            return next;
-          });
-        }),
-      );
-    return () => offs.forEach((off) => off());
-  }, [tabs]);
 
   // Activating a TUI tab marks it seen (stops the hot pulse) and grows the
   // drawer so the CTA screen fits.
@@ -244,35 +184,18 @@ export function TerminalTabs({
     return () => onTuiActiveChange?.(false);
   }, [onTuiActiveChange]);
 
-  // Attach the active tab's session to the container.
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || !activeTabId) return;
-
-    while (container.firstChild) {
-      container.removeChild(container.firstChild);
-    }
-
-    const activeTab = tabs.find((t) => t.id === activeTabId);
-    // 'service' tabs are TUI-like for attach purposes: the PTY was spawned by
-    // main (never self-spawn a shell) and output won't redraw on reattach, so
-    // the snapshot replays.
-    const isTui = activeTab?.kind === 'tui' || activeTab?.kind === 'service';
-
-    const session = sessionRegistry.getOrCreate({
-      id: activeTabId,
-      cwd,
-      shellOnly: true,
-      isTui,
-    });
-    const autoFocus = pendingFocusRef.current === activeTabId;
-    if (autoFocus) pendingFocusRef.current = null;
-    void session.attach(container, { autoFocus });
-
-    return () => {
-      void sessionRegistry.detach(activeTabId);
-    };
-  }, [activeTabId, cwd, tabs]);
+  // Attach the active tab's session to the container. 'service' tabs are
+  // TUI-like for attach purposes: the PTY was spawned by main (never
+  // self-spawn a shell) and output won't redraw on reattach, so the snapshot
+  // replays.
+  const activeTab = tabs.find((t) => t.id === activeTabId);
+  useDrawerTabHost(
+    containerRef,
+    activeTab
+      ? { id: activeTab.id, cwd, isTui: activeTab.kind === 'tui' || activeTab.kind === 'service' }
+      : null,
+    pendingFocusRef,
+  );
 
   // Logs button with a Dash-owned tab: main asks us to surface that tab.
   useEffect(() => {
@@ -287,24 +210,13 @@ export function TerminalTabs({
         const session = sessionRegistry.get(tabId);
         if (session) void session.resetForRespawn();
       }
-      void window.electronAPI.drawerTabsSetActive(taskId, tabId);
+      selectDrawerTab(taskId, tabId);
     });
     return off;
   }, [taskId, onExpand]);
 
   // Focus terminal when the user explicitly expands the drawer
-  const prevCollapsedRef = useRef(collapsed);
-  useEffect(() => {
-    const wasCollapsed = prevCollapsedRef.current;
-    prevCollapsedRef.current = collapsed;
-
-    if (wasCollapsed && !collapsed && activeTabId) {
-      const session = sessionRegistry.get(activeTabId);
-      if (session) {
-        requestAnimationFrame(() => session.focus());
-      }
-    }
-  }, [collapsed, activeTabId]);
+  useFocusOnExpand(collapsed, activeTabId);
 
   // Which wizards have already produced their artifact (e.g. ports setup wrote
   // .dash/ports.json) — drives the green checkmark. Refreshed when the dropdown
@@ -322,14 +234,13 @@ export function TerminalTabs({
   }
 
   async function handleAddTab() {
-    const id = taskShellId(taskId, `t${Date.now()}`);
+    const id = newShellTabId(taskId);
     pendingFocusRef.current = id;
-    await window.electronAPI.drawerTabsAdd(taskId, {
-      kind: 'shell',
-      label: nextShellLabel(tabs.map((t) => t.label)),
+    await addShellTab(
+      taskId,
       id,
-    });
-    void window.electronAPI.drawerTabsSetActive(taskId, id);
+      tabs.map((t) => t.label),
+    );
   }
 
   async function handleLaunchWizard(featureId: TuiFeatureId) {
@@ -356,17 +267,11 @@ export function TerminalTabs({
     if (tabs.length <= 1) return;
     const tab = tabs.find((t) => t.id === tabId);
     void sessionRegistry.dispose(tabId);
-    void window.electronAPI.drawerTabsClose(tabId);
-    // Closing a service run tab kills its PTY (dispose → ptyKill); that bypasses
-    // ServiceRunner, so tell it to release ownership and refresh the ports panel
-    // — otherwise the row keeps offering a dead "Stop".
-    if (tab?.kind === 'service') {
-      void window.electronAPI.portsServiceReleaseTab(taskId, tabId);
-    }
+    if (tab) closeDrawerTab(taskId, tab);
   }
 
   function handleSelectTab(tabId: string) {
-    void window.electronAPI.drawerTabsSetActive(taskId, tabId);
+    selectDrawerTab(taskId, tabId);
   }
 
   // Track the available width of the tab strip (the track only exists in the
@@ -401,7 +306,7 @@ export function TerminalTabs({
     const isHotTui = tab.kind === 'tui' && !seenTuiIds.has(tab.id);
     const isActive = tab.id === activeTabId;
     const closeable = tabs.length > 1;
-    const showDot = isHotTui || (tab.kind !== 'tui' && livePtyIds.has(tab.id));
+    const showDot = isHotTui || (tab.kind !== 'tui' && liveIds.includes(tab.id));
     // Hot wizard = red; live shell/service = green. A running service is a
     // steady state (solid); shells and hot wizards breathe a few times, then
     // hold (D59).
@@ -433,7 +338,7 @@ export function TerminalTabs({
   }
 
   const hasUnseenTui = tabs.some((t) => t.kind === 'tui' && !seenTuiIds.has(t.id));
-  const hasLiveService = tabs.some((t) => t.kind === 'service' && livePtyIds.has(t.id));
+  const hasLiveService = tabs.some((t) => t.kind === 'service' && liveIds.includes(t.id));
   const activeTabIsTui = activeKind === 'tui';
 
   // Shell/service tabs live in the scrolling track; TUI tabs are right-aligned.
@@ -513,7 +418,7 @@ export function TerminalTabs({
                   {overflowTabs.map((t) => (
                     <DropdownMenuItem key={t.id} onSelect={() => handleSelectTab(t.id)}>
                       <span className="flex-1 text-base">{t.label}</span>
-                      {livePtyIds.has(t.id) && (
+                      {liveIds.includes(t.id) && (
                         <span className="w-1.5 h-1.5 rounded-full bg-state-done" />
                       )}
                     </DropdownMenuItem>

@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Tab } from '@shared/drawerTabs';
+
+/*
+ * A task's drawer tabs as the store holds them: what loads, what refetches,
+ * main's change feed held per task, and the shell tab's seed.
+ */
+
+const tab = (id: string, kind: Tab['kind'], label = '1'): Tab => ({
+  id,
+  taskId: 't1',
+  kind,
+  featureId: null,
+  label,
+  position: 0,
+  createdAt: 0,
+});
+
+/** main's drawer-tab rows for one task, as the bridge answers them. */
+function makeApi(rows: Tab[] = []) {
+  const state = { rows, active: null as string | null, live: [] as string[] };
+  return {
+    state,
+    drawerTabsList: vi.fn(async () => ({ success: true, data: [...state.rows] })),
+    drawerTabsGetActive: vi.fn(async () => ({ success: true, data: state.active })),
+    ptyListForTask: vi.fn(async () => ({ success: true, data: [...state.live] })),
+    drawerTabsAdd: vi.fn(async (_taskId: string, opts: { id: string; kind: Tab['kind'] }) => {
+      state.rows.push(tab(opts.id, opts.kind));
+      return { success: true };
+    }),
+    drawerTabsSetActive: vi.fn(async () => ({ success: true })),
+    drawerTabsClose: vi.fn(async () => ({ success: true })),
+    drawerTabsSubscribe: vi.fn(async () => ({ success: true })),
+    drawerTabsUnsubscribe: vi.fn(async () => ({ success: true })),
+    portsServiceReleaseTab: vi.fn(async () => ({ success: true })),
+    on: vi.fn(() => () => {}),
+  };
+}
+
+let api: ReturnType<typeof makeApi>;
+let store: typeof import('../drawerTabs');
+let bus: typeof import('@renderer/platform').bus;
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  api = makeApi();
+  (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
+  vi.resetModules();
+  store = await import('../drawerTabs');
+  ({ bus } = await import('@renderer/platform'));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  delete (globalThis as unknown as { window?: unknown }).window;
+});
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+/** Hold the resource the way `useResource` does. */
+const read = (taskId = 't1') => store.drawerTabs.subscribe(taskId, () => {});
+
+describe('drawerTabs: what loads', () => {
+  it("a task's tabs load its rows, active tab and live main-spawned PTYs", async () => {
+    api.state.rows = [tab('shell:t1', 'shell'), tab('service:t1:web', 'service', 'web')];
+    api.state.active = 'shell:t1';
+    api.state.live = ['service:t1:web'];
+    read();
+    await settle();
+    expect(store.drawerTabs.get('t1').data).toEqual({
+      tabs: api.state.rows,
+      activeTabId: 'shell:t1',
+      liveIds: ['service:t1:web'],
+    });
+    expect(api.ptyListForTask).toHaveBeenCalledWith('t1', { kinds: ['tui', 'service'] });
+  });
+
+  it('a part main fails to answer keeps what the task had', async () => {
+    api.state.rows = [tab('shell:t1', 'shell')];
+    api.state.active = 'shell:t1';
+    read();
+    await settle();
+    api.drawerTabsList.mockResolvedValueOnce({ success: false } as never);
+    api.state.active = null;
+    store.drawerTabs.invalidate('t1');
+    await settle();
+    expect(store.drawerTabs.get('t1').data).toMatchObject({
+      tabs: [tab('shell:t1', 'shell')],
+      activeTabId: null,
+    });
+  });
+});
+
+describe('drawerTabs: the feed', () => {
+  it('subscribes main once per task however many drawers hold it, and unsubscribes after the last', async () => {
+    const a = store.drawerTabsFeed.acquire('t1');
+    const b = store.drawerTabsFeed.acquire('t1');
+    expect(api.drawerTabsSubscribe).toHaveBeenCalledTimes(1);
+    a();
+    await settle();
+    expect(api.drawerTabsUnsubscribe).not.toHaveBeenCalled();
+    b();
+    await settle();
+    expect(api.drawerTabsUnsubscribe).toHaveBeenCalledWith('t1');
+  });
+
+  it("main's change for the task refetches it; another task's does not", async () => {
+    read();
+    const release = store.drawerTabsFeed.acquire('t1');
+    await settle();
+    api.drawerTabsGetActive.mockClear();
+    bus.emit('drawerTabs:changed', 't2');
+    await settle();
+    expect(api.drawerTabsGetActive).not.toHaveBeenCalled();
+    bus.emit('drawerTabs:changed', 't1');
+    await settle();
+    expect(api.drawerTabsGetActive).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it("a service change refetches the task's tabs", async () => {
+    read();
+    const release = store.drawerTabsFeed.acquire('t1');
+    await settle();
+    api.drawerTabsGetActive.mockClear();
+    bus.emit('ports:service:changed', { taskId: 't1' });
+    await settle();
+    expect(api.drawerTabsGetActive).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  it("a service tab's PTY exiting refetches, so its live dot drops; a shell's does not", async () => {
+    api.state.rows = [tab('shell:t1', 'shell'), tab('service:t1:web', 'service', 'web')];
+    api.state.live = ['service:t1:web'];
+    read();
+    const release = store.drawerTabsFeed.acquire('t1');
+    await settle();
+    api.state.live = [];
+    bus.emit('pty:exit:shell:t1', { exitCode: 0 });
+    await settle();
+    expect(store.drawerTabs.get('t1').data?.liveIds).toEqual(['service:t1:web']);
+    bus.emit('pty:exit:service:t1:web', { exitCode: 0 });
+    await settle();
+    expect(store.drawerTabs.get('t1').data?.liveIds).toEqual([]);
+    release();
+  });
+
+  it('after the release, main’s changes refetch nothing', async () => {
+    read();
+    store.drawerTabsFeed.acquire('t1')();
+    await settle();
+    api.drawerTabsGetActive.mockClear();
+    bus.emit('drawerTabs:changed', 't1');
+    await settle();
+    expect(api.drawerTabsGetActive).not.toHaveBeenCalled();
+  });
+});
+
+describe('drawerTabs: the shell seed', () => {
+  it('a task with no shell gets shell:<task>, labelled 1', async () => {
+    const release = store.drawerTabsFeed.acquire('t1');
+    await settle();
+    expect(api.drawerTabsAdd).toHaveBeenCalledWith('t1', {
+      kind: 'shell',
+      label: '1',
+      id: 'shell:t1',
+    });
+    release();
+  });
+
+  it('a TUI tab that came first does not count as the shell', async () => {
+    api.state.rows = [tab('tui:ports:t1', 'tui')];
+    await store.seedShellTab('t1');
+    expect(api.drawerTabsAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('a task that has a shell is left alone', async () => {
+    api.state.rows = [tab('shell:t1', 'shell')];
+    await store.seedShellTab('t1');
+    expect(api.drawerTabsAdd).not.toHaveBeenCalled();
+  });
+
+  it('Today: two seeds racing both see no shell and both add it (#117)', async () => {
+    await Promise.all([store.seedShellTab('t1'), store.seedShellTab('t1')]);
+    expect(api.drawerTabsAdd).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('drawerTabs: actions', () => {
+  it('a new shell tab is labelled one past the highest and made active', async () => {
+    await store.addShellTab('t1', 'shell:t1:tX', ['1', '3', 'web']);
+    expect(api.drawerTabsAdd).toHaveBeenCalledWith('t1', {
+      kind: 'shell',
+      label: '4',
+      id: 'shell:t1:tX',
+    });
+    expect(api.drawerTabsSetActive).toHaveBeenCalledWith('t1', 'shell:t1:tX');
+  });
+
+  it('closing a service tab also releases it from the service runner; a shell does not', () => {
+    store.closeDrawerTab('t1', { id: 'shell:t1', kind: 'shell' });
+    expect(api.portsServiceReleaseTab).not.toHaveBeenCalled();
+    store.closeDrawerTab('t1', { id: 'service:t1:web', kind: 'service' });
+    expect(api.drawerTabsClose.mock.calls).toEqual([['shell:t1'], ['service:t1:web']]);
+    expect(api.portsServiceReleaseTab).toHaveBeenCalledWith('t1', 'service:t1:web');
+  });
+});

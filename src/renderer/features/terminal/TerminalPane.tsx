@@ -1,15 +1,12 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react';
-import type { SearchAddon } from '@xterm/addon-search';
+import React, { useRef, useState, useCallback } from 'react';
 import { Loader2, PlugZap } from 'lucide-react';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { droppedPathsText } from './engine/dropPaths';
-import type { DetachedInfo } from './engine/TerminalSessionManager';
+import { useAgentPaneHost } from './engine/useXtermHost';
 import type { PermissionMode } from '@shared/types';
 import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
 import { Button, Overlay } from '@renderer/ui';
-
-const OVERLAY_MIN_MS = 2000;
 
 interface TerminalPaneProps {
   id: string;
@@ -21,51 +18,10 @@ interface TerminalPaneProps {
 export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPaneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [restarting, setRestarting] = useState(false);
-  const [searchAddon, setSearchAddon] = useState<SearchAddon | null>(null);
-  const [showSearch, setShowSearch] = useState(false);
-  // Agent panes: set when the `claude attach` client exited. The session keeps
-  // running under Claude Code's supervisor; Re-attach opens a new client.
-  // `reconnecting`: Dash cycled the session and the pane re-attaches itself.
-  const [detached, setDetached] = useState<DetachedInfo | null>(null);
-
-  const overlayStartRef = useRef(0);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    // Get or create session first so we can register callbacks
-    // before the async attach() work detects a restart
-    const session = sessionRegistry.getOrCreate({ id, cwd, permissionMode });
-
-    session.onRestarting(() => {
-      overlayStartRef.current = Date.now();
-      setRestarting(true);
-    });
-
-    session.onReady(() => {
-      const elapsed = Date.now() - overlayStartRef.current;
-      const remaining = Math.max(0, OVERLAY_MIN_MS - elapsed);
-      setTimeout(() => setRestarting(false), remaining);
-    });
-
-    session.onDetached((info) => setDetached(info));
-
-    // Wire find shortcut: xterm consumes keystrokes while focused, so the
-    // intercept lives at the session layer (see TerminalSessionManager).
-    session.setOnFindKey(() => setShowSearch(true));
-    setSearchAddon(session.getSearchAddon());
-
-    // Now attach — the async work will call onRestarting/onReady as needed
-    void session.attach(container);
-
-    return () => {
-      session.setOnFindKey(null);
-      session.onDetached(null);
-      sessionRegistry.detach(id);
-    };
-  }, [id, cwd, permissionMode]);
+  const { restarting, detached, searchAddon, showSearch, setShowSearch } = useAgentPaneHost(
+    containerRef,
+    { id, cwd, permissionMode },
+  );
 
   const reattach = useCallback(() => {
     void sessionRegistry.get(id)?.reattach();

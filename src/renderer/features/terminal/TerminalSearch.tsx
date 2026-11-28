@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { SearchAddon, ISearchOptions } from '@xterm/addon-search';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button, IconButton, Input, Tooltip } from '@renderer/ui';
+import { useSearchResults } from './engine/useXtermHost';
 
 interface TerminalSearchProps {
   searchAddon: SearchAddon;
@@ -11,10 +12,7 @@ interface TerminalSearchProps {
 export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
   const [query, setQuery] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const [results, setResults] = useState<{ resultIndex: number; resultCount: number }>({
-    resultIndex: -1,
-    resultCount: 0,
-  });
+  const results = useSearchResults(searchAddon);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Auto-focus + select-all on mount so re-opening with a prior query lets
@@ -23,11 +21,6 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
     inputRef.current?.focus();
     inputRef.current?.select();
   }, []);
-
-  useEffect(() => {
-    const disp = searchAddon.onDidChangeResults((r) => setResults(r));
-    return () => disp.dispose();
-  }, [searchAddon]);
 
   const searchOptions: ISearchOptions = useMemo(
     () => ({

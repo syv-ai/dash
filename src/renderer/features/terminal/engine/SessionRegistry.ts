@@ -3,6 +3,7 @@ import type { TerminalActivity } from './resizeVeil';
 import type { PermissionMode } from '@shared/types';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
+import { taskShellId } from './shellIds';
 
 interface AttachOptions {
   id: string;
@@ -14,10 +15,7 @@ interface AttachOptions {
   themeId?: string;
 }
 
-/** A task's shell drawer terminals are `shell:<taskId>`, and the tabs added
- *  beside it `shell:<taskId>:<tab>`. Only this module builds the names. */
-export const taskShellId = (taskId: string, tab?: string): string =>
-  tab === undefined ? `shell:${taskId}` : `shell:${taskId}:${tab}`;
+export { taskShellId };
 
 class SessionRegistryImpl {
   private sessions = new Map<string, TerminalSessionManager>();

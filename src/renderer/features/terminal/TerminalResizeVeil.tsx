@@ -1,25 +1,6 @@
 import { cn } from '@renderer/lib';
 import { sheetSurface } from '@renderer/ui';
-import { useEffect, useState } from 'react';
-import { sessionRegistry } from './engine/SessionRegistry';
-import { ResizeVeil } from './engine/resizeVeil';
-
-/** Whether terminal `id`'s veil shows: from its grid starting to change size
- *  until the fit and the program's redraw have settled (`ResizeVeil`). */
-export function useResizeVeil(id: string | null): boolean {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (!id) return;
-    const veil = new ResizeVeil(setShown);
-    const off = sessionRegistry.onActivity(id, (activity) => veil.report(activity));
-    return () => {
-      off();
-      veil.dispose();
-      setShown(false);
-    };
-  }, [id]);
-  return shown;
-}
+import { useResizeVeil } from './engine/useXtermHost';
 
 /**
  * Covers a terminal pane while its size changes (a sidebar easing, a drag),
