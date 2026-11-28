@@ -9,10 +9,8 @@ import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
 import { Button } from '../ui/Button';
 import { Overlay } from '@renderer/ui';
-import { MOTION_MS } from '../../lib/motion';
 
 const OVERLAY_MIN_MS = 2000;
-const OVERLAY_FADE_MS = MOTION_MS.calm;
 
 interface TerminalPaneProps {
   id: string;
@@ -24,21 +22,13 @@ interface TerminalPaneProps {
 export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPaneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [showOverlay, setShowOverlay] = useState(false);
-  const [overlayVisible, setOverlayVisible] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const [searchAddon, setSearchAddon] = useState<SearchAddon | null>(null);
   const [showSearch, setShowSearch] = useState(false);
   // Agent panes: set when the `claude attach` client exited. The session keeps
   // running under Claude Code's supervisor; Re-attach opens a new client.
   // `reconnecting`: Dash cycled the session and the pane re-attaches itself.
   const [detached, setDetached] = useState<DetachedInfo | null>(null);
-
-  const hideOverlay = useCallback(() => {
-    // Start fade-out
-    setOverlayVisible(false);
-    // Remove from DOM after transition
-    setTimeout(() => setShowOverlay(false), OVERLAY_FADE_MS);
-  }, []);
 
   const overlayStartRef = useRef(0);
 
@@ -52,14 +42,13 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
 
     session.onRestarting(() => {
       overlayStartRef.current = Date.now();
-      setShowOverlay(true);
-      setOverlayVisible(true);
+      setRestarting(true);
     });
 
     session.onReady(() => {
       const elapsed = Date.now() - overlayStartRef.current;
       const remaining = Math.max(0, OVERLAY_MIN_MS - elapsed);
-      setTimeout(hideOverlay, remaining);
+      setTimeout(() => setRestarting(false), remaining);
     });
 
     session.onDetached((info) => setDetached(info));
@@ -77,7 +66,7 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
       session.onDetached(null);
       sessionRegistry.detach(id);
     };
-  }, [id, cwd, permissionMode, hideOverlay]);
+  }, [id, cwd, permissionMode]);
 
   const reattach = useCallback(() => {
     void sessionRegistry.get(id)?.reattach();
@@ -108,77 +97,63 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
       {showSearch && searchAddon && (
         <TerminalSearch searchAddon={searchAddon} onClose={() => setShowSearch(false)} />
       )}
-      {showOverlay && (
-        <Overlay
-          background={terminalBg}
-          visible={overlayVisible}
-          enter="cut"
-          passThrough
-          className="flex-col gap-4"
+      <Overlay open={restarting} background={terminalBg} passThrough className="flex-col gap-4">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 512 512"
+          className="w-16 h-16 opacity-60 animate-pulse"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 512 512"
-            className="w-16 h-16 opacity-60 animate-pulse"
-          >
-            <defs>
-              <linearGradient id="restart-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#0a0a0a" />
-                <stop offset="100%" stopColor="#1a1a2e" />
-              </linearGradient>
-              <linearGradient id="restart-dash" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#00ff88" />
-                <stop offset="100%" stopColor="#00cc6a" />
-              </linearGradient>
-            </defs>
-            <rect width="512" height="512" rx="108" fill="url(#restart-bg)" />
-            <rect x="136" y="240" width="240" height="36" rx="18" fill="url(#restart-dash)" />
-            <rect x="396" y="232" width="4" height="52" rx="2" fill="#00ff88" opacity="0.7" />
-          </svg>
-          <span className="text-base dark:text-neutral-400 text-neutral-500 font-medium">
-            Resuming your session...
-          </span>
-        </Overlay>
-      )}
-      {detached?.reconnecting && (
-        <Overlay background={terminalBg} className="gap-2">
-          <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
-          <span className="text-sm text-muted-foreground">Reconnecting…</span>
-        </Overlay>
-      )}
-      {detached && !detached.reconnecting && (
-        <Overlay background={terminalBg}>
-          <div
-            className="flex flex-col items-center gap-3 px-8 py-6 rounded-2xl border border-border/40 text-center max-w-[360px]"
-            style={{ background: 'hsl(var(--surface-2))' }}
-          >
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-accent/80 text-icon">
-              <PlugZap size={16} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="text-base font-medium text-foreground">Detached from session</p>
-              <p className="text-sm text-muted-foreground leading-relaxed mt-1">
-                The session keeps running under Claude Code. Re-attach to pick up where it is, with
-                a recap of what happened meanwhile.
-              </p>
-            </div>
-            <Button size="sm" onClick={reattach}>
-              Re-attach
-            </Button>
-            <p className="text-xs text-muted-fade-60 leading-relaxed">
-              Inside the pane: <kbd>←</kbd> on an empty prompt opens agent view, <kbd>Esc</kbd>{' '}
-              leaves it, <kbd>Ctrl+Z</kbd> detaches.
+          <defs>
+            <linearGradient id="restart-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0a0a0a" />
+              <stop offset="100%" stopColor="#1a1a2e" />
+            </linearGradient>
+            <linearGradient id="restart-dash" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#00ff88" />
+              <stop offset="100%" stopColor="#00cc6a" />
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="108" fill="url(#restart-bg)" />
+          <rect x="136" y="240" width="240" height="36" rx="18" fill="url(#restart-dash)" />
+          <rect x="396" y="232" width="4" height="52" rx="2" fill="#00ff88" opacity="0.7" />
+        </svg>
+        <span className="text-base dark:text-neutral-400 text-neutral-500 font-medium">
+          Resuming your session...
+        </span>
+      </Overlay>
+      <Overlay open={!!detached?.reconnecting} background={terminalBg} className="gap-2">
+        <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
+        <span className="text-sm text-muted-foreground">Reconnecting…</span>
+      </Overlay>
+      <Overlay open={!!detached && !detached.reconnecting} background={terminalBg}>
+        <div
+          className="flex flex-col items-center gap-3 px-8 py-6 rounded-2xl border border-border/40 text-center max-w-[360px]"
+          style={{ background: 'hsl(var(--surface-2))' }}
+        >
+          <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-accent/80 text-icon">
+            <PlugZap size={16} strokeWidth={1.8} />
+          </div>
+          <div>
+            <p className="text-base font-medium text-foreground">Detached from session</p>
+            <p className="text-sm text-muted-foreground leading-relaxed mt-1">
+              The session keeps running under Claude Code. Re-attach to pick up where it is, with a
+              recap of what happened meanwhile.
             </p>
           </div>
-        </Overlay>
-      )}
-      {isDragOver && (
-        <Overlay tone="veil">
-          <div className="px-4 py-2 rounded-lg bg-primary/15 text-primary text-sm font-medium">
-            Drop files to paste paths
-          </div>
-        </Overlay>
-      )}
+          <Button size="sm" onClick={reattach}>
+            Re-attach
+          </Button>
+          <p className="text-xs text-muted-fade-60 leading-relaxed">
+            Inside the pane: <kbd>←</kbd> on an empty prompt opens agent view, <kbd>Esc</kbd> leaves
+            it, <kbd>Ctrl+Z</kbd> detaches.
+          </p>
+        </div>
+      </Overlay>
+      <Overlay open={isDragOver} tone="veil">
+        <div className="px-4 py-2 rounded-lg bg-primary/15 text-primary text-sm font-medium">
+          Drop files to paste paths
+        </div>
+      </Overlay>
     </div>
   );
 }

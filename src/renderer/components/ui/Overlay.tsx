@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { cn } from '../../lib/cn';
+import { MOTION_MS } from '../../lib/motion';
+import { usePresence } from './hooks/usePresence';
 
 /**
  * A layer that fills its positioned parent (`absolute inset-0`, above its
@@ -7,22 +9,19 @@ import { cn } from '../../lib/cn';
  * ground, or `background`, a runtime colour such as a terminal theme's);
  * `veil` lets it show through a faint tint and never takes the pointer.
  *
- * It fades in as it mounts (`enter="cut"` appears at once, to hide what is
- * under it straight away) and fades with `visible` (`duration-calm`); the
- * caller unmounts it once it has faded out.
+ * It mounts and fades in as it opens, and fades out (`duration-calm`) as it
+ * closes, then unmounts itself; closed, it no longer takes the pointer.
  */
 export function Overlay({
+  open,
   tone = 'solid',
-  visible = true,
-  enter = 'fade',
   background,
   passThrough = false,
   className,
   children,
 }: {
+  open: boolean;
   tone?: 'solid' | 'veil';
-  visible?: boolean;
-  enter?: 'fade' | 'cut';
   /** A solid overlay's colour where it isn't a token (a terminal theme's). */
   background?: string;
   /** Pointer events go through to what is under it (always, for a veil). */
@@ -30,14 +29,15 @@ export function Overlay({
   className?: string;
   children?: React.ReactNode;
 }) {
+  const mounted = usePresence(open, MOTION_MS.calm);
+  if (!mounted) return null;
   return (
     <div
       className={cn(
-        'absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-calm ease-settle',
+        'absolute inset-0 z-10 flex animate-fade-in items-center justify-center transition-opacity duration-calm ease-settle',
         tone === 'veil' ? 'bg-btn/5' : !background && 'bg-ground',
-        (passThrough || tone === 'veil') && 'pointer-events-none',
-        enter === 'fade' && 'animate-fade-in',
-        !visible && 'opacity-0',
+        (passThrough || tone === 'veil' || !open) && 'pointer-events-none',
+        !open && 'opacity-0',
         className,
       )}
       style={background && tone === 'solid' ? { background } : undefined}

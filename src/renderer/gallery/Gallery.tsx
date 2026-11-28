@@ -207,13 +207,13 @@ function Banners() {
       <Banner actions={[{ label: 'Open', onAction: () => {} }]}>A neutral banner</Banner>
       <Line>
         <div className="relative h-24 flex-1 overflow-hidden rounded-lg bg-raised">
-          <Overlay>
+          <Overlay open>
             <span className="type-caption">Solid</span>
           </Overlay>
         </div>
         <div className="relative flex h-24 flex-1 items-center justify-center overflow-hidden rounded-lg bg-raised">
           <span className="type-caption">Content</span>
-          <Overlay tone="veil" />
+          <Overlay open tone="veil" />
         </div>
       </Line>
     </Section>

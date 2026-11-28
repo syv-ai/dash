@@ -84,7 +84,7 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
   return (
     <div className="absolute top-1 right-1 z-20 flex items-center gap-1 pl-2 pr-1 py-1 rounded-md bg-[hsl(var(--surface-1)/0.95)] border border-input/40 shadow-md">
       <Input
-        bare
+        embedded
         ref={inputRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
