@@ -10475,20 +10475,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/renderer/components/review/labels.ts",
-    "to": "src/renderer/utils/format.ts",
-    "unresolvedTo": "../../utils/format",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/renderer/components/review/ListedPr.tsx",
     "to": "src/renderer/components/ui/Badge.tsx",
     "unresolvedTo": "../ui/Badge",
@@ -10706,20 +10692,6 @@
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:r-feature:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/review/prList.ts",
-    "to": "src/renderer/utils/format.ts",
-    "unresolvedTo": "../../utils/format",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useLatest } from './hooks/useLatest';
 
 /*
  * A sideways scroll over a tabbed surface (its tab strip, or the view under
@@ -234,12 +235,8 @@ export function useWheelTabSwitch(
   onStep: (step: -1 | 1) => void,
   probe?: ScrollProbe,
 ): void {
-  const onStepRef = React.useRef(onStep);
-  const probeRef = React.useRef(probe);
-  React.useLayoutEffect(() => {
-    onStepRef.current = onStep;
-    probeRef.current = probe;
-  });
+  const onStepRef = useLatest(onStep);
+  const probeRef = useLatest(probe);
   // The strip can unmount and remount under the same ref (the drawer's tabs
   // render only while it's open), so re-check the element after every render
   // and move the listener when it changed, rather than binding once on mount.
@@ -261,8 +258,8 @@ export function useWheelTabSwitch(
 
 function listen(
   el: HTMLElement,
-  onStepRef: React.RefObject<(step: -1 | 1) => void>,
-  probeRef: React.RefObject<ScrollProbe | undefined>,
+  onStepRef: { readonly current: (step: -1 | 1) => void },
+  probeRef: { readonly current: ScrollProbe | undefined },
 ): () => void {
   let state = WHEEL_IDLE;
   const onWheel = (e: WheelEvent) => {

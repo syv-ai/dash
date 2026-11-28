@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as ContextMenuPrimitive from '@radix-ui/react-context-menu';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/cn';
+import { useDomEvent } from './hooks/useDomEvent';
 import { Kbd } from './Kbd';
 import {
   menuItem,
@@ -62,11 +63,7 @@ export const ContextMenuTrigger = React.forwardRef<
     },
     [forwardedRef],
   );
-  React.useEffect(() => {
-    if (!node) return;
-    node.addEventListener('keydown', openFromKeyboard);
-    return () => node.removeEventListener('keydown', openFromKeyboard);
-  }, [node]);
+  useDomEvent(node, 'keydown', openFromKeyboard);
   return <ContextMenuPrimitive.Trigger ref={ref} {...props} />;
 });
 

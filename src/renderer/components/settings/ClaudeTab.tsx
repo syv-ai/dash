@@ -8,6 +8,7 @@ import { Code } from '../ui/Code';
 import { FormSection, SettingRow } from '../ui/Field';
 import { EnvVarList } from '../ui/EnvVarList';
 import { IconButton } from '../ui/IconButton';
+import { useFlash } from '@renderer/ui';
 import { Notice } from '../ui/Notice';
 import { Segmented } from '../ui/Segmented';
 import { Select, type SelectOption } from '../ui/Select';
@@ -219,13 +220,7 @@ function OrchestratorAccessSection() {
   const enabled = useSettings((s) => s.orchestratorAccess);
   const setEnabled = useSettings((s) => s.setOrchestratorAccess);
   const info = useControlInfo();
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const [copied, flashCopied] = useFlash();
 
   if (!info?.supported) return null;
   const command = shellQuote(info.dashctlPath);
@@ -253,7 +248,7 @@ function OrchestratorAccessSection() {
               title={copied ? 'Copied' : 'Copy path'}
               onClick={() => {
                 window.electronAPI.clipboardWriteText(command);
-                setCopied(true);
+                flashCopied();
               }}
             >
               {copied ? (

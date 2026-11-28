@@ -1,0 +1,7 @@
+// ui's public surface (D15): named re-exports only. A module outside ui
+// imports a primitive from here (`@renderer/ui`), never from its file.
+// Filled as callers move to it; P6 moves components/ui/ into this folder.
+
+export { useDomEvent } from '../components/ui/hooks/useDomEvent';
+export { useFlash } from '../components/ui/hooks/useFlash';
+export { useLatest } from '../components/ui/hooks/useLatest';

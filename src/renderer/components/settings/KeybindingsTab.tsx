@@ -12,6 +12,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { FormSection, SettingRow } from '../ui/Field';
 import { IconButton } from '../ui/IconButton';
+import { useDomEvent } from '@renderer/ui';
 import { Kbd } from '../ui/Kbd';
 
 function isModified(binding: KeyBinding): boolean {
@@ -126,9 +127,10 @@ function KeyRecorder({
   const [recording, setRecording] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!recording) return;
-    const handler = (e: KeyboardEvent) => {
+  useDomEvent(
+    recording ? window : null,
+    'keydown',
+    (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
@@ -139,10 +141,9 @@ function KeyRecorder({
       if (!result) return;
       onChange({ ...binding, ...result });
       setRecording(false);
-    };
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [recording, binding, onChange]);
+    },
+    { capture: true },
+  );
 
   useEffect(() => {
     if (!recording) ref.current?.blur();

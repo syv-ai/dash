@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Check, Copy } from 'lucide-react';
+import { useFlash } from './hooks/useFlash';
 import { DisclosureChevron } from './DisclosureChevron';
 import { IconButton } from './IconButton';
 import { cn } from '../../lib/cn';
@@ -162,12 +163,7 @@ export function DetailItem({
 
 /** Copies `text`; shows a check for a moment. Visible on the row's hover. */
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = React.useState(false);
-  React.useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const [copied, flashCopied] = useFlash();
   return (
     <span
       className={cn(
@@ -180,7 +176,7 @@ function CopyButton({ text }: { text: string }) {
         title={copied ? 'Copied' : 'Copy'}
         onClick={() => {
           window.electronAPI.clipboardWriteText(text);
-          setCopied(true);
+          flashCopied();
         }}
       >
         {copied ? <Check size={14} strokeWidth={1.8} /> : <Copy size={14} strokeWidth={1.8} />}

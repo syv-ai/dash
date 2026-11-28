@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   Check,
   Columns2,
@@ -13,6 +13,7 @@ import {
 import type { EditorView } from '../types';
 import { Tooltip } from '../../ui/Tooltip';
 import { IconButton } from '../../ui/IconButton';
+import { useFlash } from '@renderer/ui';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,18 +77,12 @@ export function EditorHeader({
     view.kind === 'commit'
       ? { label: `Showing commit ${view.hash.slice(0, 7)}`, hash: view.hash, Icon: GitCommit }
       : null;
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useFlash();
   const folder = dirname(filePath);
-
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
 
   function copyPath() {
     void window.electronAPI.clipboardWriteText(filePath);
-    setCopied(true);
+    flashCopied();
   }
 
   // The view toggles: icon buttons, folded into a "More" menu when the pane
