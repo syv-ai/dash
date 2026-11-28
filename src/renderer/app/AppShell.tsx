@@ -45,7 +45,6 @@ import {
   ProjectSettingsModal,
   AdoSetupModal,
 } from '@renderer/features/projects/views';
-import { newTaskProjectId } from '@renderer/features/sidebar';
 import { confirmDeleteProject, finishProjectCreation } from '@renderer/features/projects';
 import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
@@ -57,16 +56,17 @@ import type {
   CreateTaskOptions,
 } from '@shared/types';
 import { folderSharers } from '@shared/folderSharing';
-import { cycledTaskId, legacyShellTabEntries, rotationTasksOf } from './appTaskRules';
+import { legacyShellTabEntries } from './appTaskRules';
 import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
-import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
+import { VIEW_COMMANDS } from './keymap';
+import { useCommand } from '@renderer/platform';
 import { resolveTheme } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
 import { useEditors, mayCloseEditor } from '@renderer/features/editor';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
-import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
+import { useRuntime } from '@renderer/state/runtime';
 import { useShallow } from 'zustand/react/shallow';
 import {
   allTasksLoaded,
@@ -103,7 +103,6 @@ const LIST_MAX_PCT = 50;
 /** The shell group's panels; the task sidebar mounts only with an active task. */
 const SHELL_PANELS = ['sidebar', 'main'];
 const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
-const isMac = window.electronAPI.getPlatform() === 'darwin';
 /** How long expanding waits for an editor opening for the first time to
  *  mount before it eases anyway (it then fades in when it arrives). */
 const EDITOR_MOUNT_WAIT_MS = 300;
@@ -179,7 +178,6 @@ export function App() {
   // Activity, status line and remote-control state (runtimeStore; fed by its
   // init() subscriptions). App reads only the slices it renders: the whole
   // activity or status-line map would re-render the app on every hook.
-  const liveTaskIds = useRuntime(useShallow((s) => liveSessionIds(s.taskActivity)));
   const remoteControlStates = useRuntime((s) => s.remoteControlStates);
   const remoteControlModalPtyId = useUi((s) => s.remoteControlModalPtyId);
   const setRemoteControlModalPtyId = useUi((s) => s.setRemoteControlModalPtyId);
@@ -197,11 +195,6 @@ export function App() {
   );
 
   const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
-
-  // Rotation — the live-session tasks Ctrl+Tab walks, minus exclusions.
-  const rotationExclusions = useSettings((s) => s.rotationExclusions);
-
-  const rotationOrder = useSettings((s) => s.rotationOrder);
 
   // ── Git state (gitStore) ─────────────────────────────────
   const editors = useEditors((s) => s.byCwd);
@@ -281,13 +274,6 @@ export function App() {
   // loops infinitely. (selectActiveProject/Task return existing objects, so they're stable.)
   const activeProjectTasks = useProjects(useShallow(selectActiveProjectTasks));
 
-  // Rotation: all tasks with a live session, minus exclusions. A sleeping
-  // (`stopped`) session has no orb and isn't active, so it stays out.
-  const rotationTasks = React.useMemo(
-    () => rotationTasksOf(tasksByProject, liveTaskIds, rotationExclusions, rotationOrder),
-    [tasksByProject, liveTaskIds, rotationExclusions, rotationOrder],
-  );
-
   useSystemHealth();
   useAutoSleep();
 
@@ -323,122 +309,6 @@ export function App() {
       await useProjects.getState().loadTasks(r.projectId);
     }
   }, []);
-
-  const cycleTask = useCallback(
-    (direction: 1 | -1) => {
-      const next = cycledTaskId(activeProjectTasks, activeTaskId, direction);
-      if (next) setActiveTaskId(next);
-    },
-    [activeProjectTasks, activeTaskId],
-  );
-
-  // MRU cycling for Ctrl+Tab (TaskCycle, keymap.ts). Kept fresh on every
-  // ordinary task switch (click, Cmd+digit, …), but not while a walk is
-  // previewing tasks: those reorder only on commit.
-  const [taskCycle] = useState(() => new TaskCycle());
-  useEffect(() => {
-    if (activeTaskId) taskCycle.viewed(activeTaskId);
-  }, [activeTaskId]);
-
-  const cycleRotation = useCallback(
-    (direction: 1 | -1) => {
-      const landing = taskCycle.step(
-        rotationTasks.map((t) => t.id),
-        activeTaskId,
-        direction,
-      );
-      const nextTask = rotationTasks.find((t) => t.id === landing);
-      if (nextTask) {
-        setActiveProjectId(nextTask.projectId);
-        setActiveTaskId(nextTask.id);
-      }
-    },
-    [rotationTasks, activeTaskId],
-  );
-
-  useEffect(() => bindCycleCommit(window, () => taskCycle.commit()), []);
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) =>
-      handleGlobalKey(e, {
-        isMac,
-        keybindings,
-        cycleRotation,
-        toggleSidebar,
-        toggleInspector,
-        toggleTaskFinder: () => setTaskFinderOpen((v) => !v),
-        newTask: () => {
-          const projectId = newTaskProjectId(
-            activeProjectId,
-            projects,
-            Object.values(tasksByProject).flat(),
-          );
-          if (projectId) void handleNewTask(projectId);
-        },
-        cycleTask,
-        stageAll: () => void handleStageAll(),
-        unstageAll: () => void handleUnstageAll(),
-        toggleCommitGraph: () => setShowCommitGraph((v) => !v),
-        toggleSettings: () => setShowSettings((v) => !v),
-        openFolder: () => setShowAddProjectModal(true),
-        remoteControlOpen: !!remoteControlModalPtyId,
-        closeRemoteControl: () => setRemoteControlModalPtyId(null),
-        deleteTaskOpen: !!deleteTaskTarget,
-        closeDeleteTask: () => setDeleteTaskTarget(null),
-        deleteProjectOpen: !!deleteProjectTarget,
-        closeDeleteProject: () => setDeleteProjectTarget(null),
-        editorShown: () => !!inlineEditor && expanded && !changesPanelRef.current?.isCollapsed(),
-        closeEditor: () => {
-          if (inlineEditor) closeEditorOf(inlineEditor.target.cwd);
-        },
-        commitGraphOpen: showCommitGraph,
-        closeCommitGraph: () => setShowCommitGraph(false),
-        settingsOpen: showSettings,
-        closeSettings: () => setShowSettings(false),
-        taskModalClosable: showTaskModal && !isCreatingTask,
-        closeTaskModal: () => setShowTaskModal(false),
-        addProjectOpen: showAddProjectModal,
-        closeAddProject: () => setShowAddProjectModal(false),
-        projectCount: projects.length,
-        jumpToProject: (index) => {
-          const projectId = projects[index]!.id;
-          setActiveProjectId(projectId);
-          const tasks = (tasksByProject[projectId] || []).filter((t) => !t.archivedAt);
-          if (tasks.length > 0) setActiveTaskId(tasks[0]!.id);
-        },
-        taskCount: activeProjectTasks.length,
-        jumpToTask: (index) => setActiveTaskId(activeProjectTasks[index]!.id),
-        focusTerminal: () => {
-          const term = document.querySelector(
-            '.terminal-container .xterm-helper-textarea',
-          ) as HTMLTextAreaElement | null;
-          term?.focus();
-        },
-        toggleShellDrawer,
-      });
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [
-    activeProjectTasks,
-    activeTaskId,
-    activeProjectId,
-    projects,
-    tasksByProject,
-    remoteControlModalPtyId,
-    deleteTaskTarget,
-    deleteProjectTarget,
-    inlineEditor,
-    expanded,
-    closeEditorOf,
-    showCommitGraph,
-    showSettings,
-    showTaskModal,
-    showAddProjectModal,
-    keybindings,
-    cycleTask,
-    cycleRotation,
-  ]);
 
   // Reads the panels, not the settings, so the keyboard handler's closure
   // can't go stale. With the task sidebar expanded, the room
@@ -785,6 +655,24 @@ export function App() {
     else panel.collapse();
   }, [setShellDrawerAnimating]);
 
+  // What only the shell can do, for the keymap's bindings (app/keymap.ts).
+  useCommand(VIEW_COMMANDS.toggleSidebar, { run: toggleSidebar });
+  useCommand(VIEW_COMMANDS.toggleInspector, { run: toggleInspector });
+  useCommand(VIEW_COMMANDS.toggleShellDrawer, { run: toggleShellDrawer });
+  // Narrow or collapsed, the sidebar keeps the editor out of sight; Escape
+  // doesn't close what can't be seen.
+  useCommand(VIEW_COMMANDS.closeEditor, {
+    enabled: () => !!inlineEditor && expanded && !changesPanelRef.current?.isCollapsed(),
+    run: () => {
+      if (inlineEditor) closeEditorOf(inlineEditor.target.cwd);
+    },
+  });
+  useCommand(VIEW_COMMANDS.newTask, {
+    run: (projectId) => {
+      if (projectId) void handleNewTask(projectId);
+    },
+  });
+
   // While a side-car TUI is the active drawer tab, smoothly size the right
   // panel (the drawer lives inside it) to hug the TUI's pinned canvas — clack
   // can't reflow, so the panel fits the canvas, not the reverse. Restore the
@@ -836,9 +724,6 @@ export function App() {
     const task = selectActiveTask(useProjects.getState());
     if (task) void useGit.getState().refreshGitStatus(task.path);
   }, []);
-  // Kept as App aliases because the stage-all / unstage-all keybindings call them.
-  const handleStageAll = useGit((s) => s.stageAll);
-  const handleUnstageAll = useGit((s) => s.unstageAll);
 
   // ── Handlers ─────────────────────────────────────────────
 

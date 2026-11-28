@@ -1,11 +1,19 @@
-import type { KeyBindingMap } from '@renderer/state/settings';
+import { useSettings, type KeyBindingMap } from '@renderer/state/settings';
 import { matchesBinding } from '@renderer/lib';
+import { commandEnabled, ipc, onSelect, runCommand, type StoreModule } from '@renderer/platform';
+import { selectActiveProjectTasks, useProjects } from '@renderer/state/projects';
+import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
+import { useUi } from '@renderer/state/ui';
+import { useGit } from '@renderer/features/git';
+import { newTaskProjectId } from '@renderer/features/sidebar';
+import { cycledTaskId, rotationTasksOf } from './appTaskRules';
 
 /*
- * App's global keyboard handling, lifted out of its effects unchanged so it
- * can be pinned in Node (refactor plan D11, step 7.5) before the keymap
- * module takes it over. App builds the context from its state and actions
- * on each render; the decisions here are the handler's own.
+ * The app's global keyboard handling: one keydown listener (`keymapModule`)
+ * that builds the handler's context from the stores at the key, and runs
+ * what only a view can do (a panel's handle, a dialog's local state) as a
+ * command the view registers (`useCommand`, ids in `VIEW_COMMANDS`). The
+ * decisions are `handleGlobalKey`'s, pinned in Node.
  */
 
 /** What the global handler reads of a key event. */
@@ -277,3 +285,123 @@ export function bindCycleCommit(
     target.removeEventListener('blur', commit);
   };
 }
+
+/** What the shell's view registers for the keymap to run (`useCommand`). */
+export const VIEW_COMMANDS = {
+  toggleSidebar: 'shell.toggleSidebar',
+  toggleInspector: 'shell.toggleInspector',
+  toggleShellDrawer: 'shell.toggleShellDrawer',
+  /** Enabled while the active task's editor shows expanded. */
+  closeEditor: 'shell.closeEditor',
+  /** Its argument is the project to start the task in. */
+  newTask: 'shell.newTask',
+} as const;
+
+/** The context `handleGlobalKey` reads, from the stores and commands as they are at the key. */
+export function keyContext(isMac: boolean, cycle: TaskCycle): GlobalKeyContext {
+  const projects = useProjects.getState();
+  const ui = useUi.getState();
+  const repo = useGit.getState();
+  const settings = useSettings.getState();
+  const activeTasks = selectActiveProjectTasks(projects);
+  return {
+    isMac,
+    keybindings: settings.keybindings,
+    cycleRotation: (direction) => {
+      const rotation = rotationTasksOf(
+        projects.tasksByProject,
+        liveSessionIds(useRuntime.getState().taskActivity),
+        settings.rotationExclusions,
+        settings.rotationOrder,
+      );
+      const landing = cycle.step(
+        rotation.map((t) => t.id),
+        projects.activeTaskId,
+        direction,
+      );
+      const next = rotation.find((t) => t.id === landing);
+      if (!next) return;
+      projects.setActiveProject(next.projectId);
+      projects.setActiveTask(next.id);
+    },
+    toggleSidebar: () => runCommand(VIEW_COMMANDS.toggleSidebar),
+    toggleInspector: () => runCommand(VIEW_COMMANDS.toggleInspector),
+    toggleTaskFinder: () => ui.setTaskFinderOpen((v) => !v),
+    newTask: () => {
+      const projectId = newTaskProjectId(
+        projects.activeProjectId,
+        projects.projects,
+        Object.values(projects.tasksByProject).flat(),
+      );
+      if (projectId) runCommand(VIEW_COMMANDS.newTask, projectId);
+    },
+    cycleTask: (direction) => {
+      const next = cycledTaskId(activeTasks, projects.activeTaskId, direction);
+      if (next) projects.setActiveTask(next);
+    },
+    stageAll: () => void repo.stageAll(),
+    unstageAll: () => void repo.unstageAll(),
+    toggleCommitGraph: () => repo.setShowCommitGraph((v) => !v),
+    toggleSettings: () => ui.setShowSettings((v) => !v),
+    openFolder: () => ui.setShowAddProjectModal(true),
+    remoteControlOpen: !!ui.remoteControlModalPtyId,
+    closeRemoteControl: () => ui.setRemoteControlModalPtyId(null),
+    deleteTaskOpen: !!ui.deleteTaskTarget,
+    closeDeleteTask: () => ui.setDeleteTaskTarget(null),
+    deleteProjectOpen: !!ui.deleteProjectTarget,
+    closeDeleteProject: () => ui.setDeleteProjectTarget(null),
+    editorShown: () => commandEnabled(VIEW_COMMANDS.closeEditor),
+    closeEditor: () => runCommand(VIEW_COMMANDS.closeEditor),
+    commitGraphOpen: repo.showCommitGraph,
+    closeCommitGraph: () => repo.setShowCommitGraph(false),
+    settingsOpen: ui.showSettings,
+    closeSettings: () => ui.setShowSettings(false),
+    taskModalClosable: ui.showTaskModal && !projects.isCreatingTask,
+    closeTaskModal: () => ui.setShowTaskModal(false),
+    addProjectOpen: ui.showAddProjectModal,
+    closeAddProject: () => ui.setShowAddProjectModal(false),
+    projectCount: projects.projects.length,
+    jumpToProject: (index) => {
+      const projectId = projects.projects[index]!.id;
+      projects.setActiveProject(projectId);
+      const tasks = (projects.tasksByProject[projectId] || []).filter((t) => !t.archivedAt);
+      if (tasks.length > 0) projects.setActiveTask(tasks[0]!.id);
+    },
+    taskCount: activeTasks.length,
+    jumpToTask: (index) => projects.setActiveTask(activeTasks[index]!.id),
+    focusTerminal: () =>
+      document
+        .querySelector<HTMLTextAreaElement>('.terminal-container .xterm-helper-textarea')
+        ?.focus(),
+    toggleShellDrawer: () => runCommand(VIEW_COMMANDS.toggleShellDrawer),
+  };
+}
+
+/**
+ * The one global keydown listener, Ctrl+Tab's MRU (kept fresh on every
+ * ordinary task switch, not while a walk previews) and its commit on Ctrl's
+ * release or blur. Bindings are read at the key, so a rebinding needs no
+ * reload.
+ */
+export const keymapModule: StoreModule = {
+  name: 'keymap',
+  after: ['settings', 'runtime', 'projects', 'git'],
+  init({ add }) {
+    const isMac = ipc().getPlatform() === 'darwin';
+    const cycle = new TaskCycle();
+    add(
+      onSelect(
+        useProjects,
+        (s) => s.activeTaskId,
+        (id) => {
+          if (id) cycle.viewed(id);
+        },
+        { immediate: true },
+      ),
+    );
+    const onKeyDown = (e: KeyboardEvent) => handleGlobalKey(e, keyContext(isMac, cycle));
+    window.addEventListener('keydown', onKeyDown);
+    add(() => window.removeEventListener('keydown', onKeyDown));
+    add(bindCycleCommit(window, () => cycle.commit()));
+  },
+};

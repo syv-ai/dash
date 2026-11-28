@@ -14,6 +14,7 @@ import { tasksModule } from '@renderer/features/tasks';
 import { notificationsModule } from '@renderer/features/notifications/browser';
 import { wizardToastsModule } from '@renderer/features/notifications';
 import { WizardScreen } from '@renderer/features/ports/views';
+import { keymapModule } from './keymap';
 // TODO(P8): by file, because review's index loads its stores, which still
 // subscribe at import; once their init does that, take it from the index.
 import { reviewModule } from '@renderer/features/review/module';
@@ -38,6 +39,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   tasksModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),
+  keymapModule,
 ];
 
 /** The primitives gallery's order (`?gallery`, no main process): only what a primitive can depend on. */

@@ -183,6 +183,7 @@ describe('boot', () => {
       'tasks',
       'notifications',
       'wizardToasts',
+      'keymap',
     ]);
   });
 
@@ -271,8 +272,8 @@ describe('boot', () => {
     const first = outside.live().sort();
     expect(first.length).toBeGreaterThan(0);
     expect(new Set(first).size).toBe(first.length); // one handler per channel
-    // error, unhandledrejection, the OS appearance
-    expect(outside.windowListeners()).toBe(3);
+    // error, unhandledrejection, the OS appearance, the keymap's keydown, keyup and blur
+    expect(outside.windowListeners()).toBe(6);
 
     stop();
     expect(outside.live()).toEqual([]);
@@ -282,6 +283,6 @@ describe('boot', () => {
     // A second boot after teardown ends in the same state (rule 6).
     boot();
     expect(outside.live().sort()).toEqual(first);
-    expect(outside.windowListeners()).toBe(3);
+    expect(outside.windowListeners()).toBe(6);
   });
 });
