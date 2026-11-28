@@ -117,6 +117,13 @@ describe('installElectronApiStub', () => {
     expect(ipc().on('tasks:changed', () => {})()).toBeUndefined();
   });
 
+  it('is not a thenable, so it can be awaited or resolved as itself', async () => {
+    (globalThis as unknown as { window: unknown }).window = {};
+    installElectronApiStub();
+    expect((ipc() as unknown as { then?: unknown }).then).toBeUndefined();
+    expect(await Promise.resolve(ipc())).toBe(ipc());
+  });
+
   it("leaves the preload's bridge alone", () => {
     const { api } = installBridge();
     installElectronApiStub();
