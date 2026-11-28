@@ -7,13 +7,17 @@ import {
   type RefObject,
 } from 'react';
 import type { SlashCommand } from '@shared/slashCommands';
+import { useResource } from '@renderer/platform';
 import { nextSuggestion } from '@renderer/ui';
+import { slashCommands } from './resources';
 import {
   filterSlashCommands,
   insertSlashCommand,
   slashCommandAt,
   type SlashQuery,
 } from './slashCommandQuery';
+
+const NO_COMMANDS: SlashCommand[] = [];
 
 /**
  * `/` completion for the context prompt: the project's slash commands and
@@ -32,16 +36,7 @@ export function useSlashCommands({
   text: string;
   setText: (text: string) => void;
 }) {
-  const [commands, setCommands] = useState<SlashCommand[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    void window.electronAPI.slashCommandsList({ projectPath }).then((resp) => {
-      if (!cancelled && resp.success && resp.data) setCommands(resp.data);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [projectPath]);
+  const commands = useResource(slashCommands, projectPath).data ?? NO_COMMANDS;
 
   const [caret, setCaret] = useState(0);
   // The highlighted row, for the command whose `/` is at `start`: a new one

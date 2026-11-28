@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   GitBranch,
   GitPullRequestArrow,
@@ -27,8 +27,12 @@ import {
 } from '@renderer/ui';
 import { cn } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';
+import { type ShownState, useResource } from '@renderer/platform';
+import { failureText, openPrs, preparePrBranch, type PreparedPr } from './resources';
 
 type PickerTab = 'branch' | 'pr';
+
+const NO_PRS: PullRequest[] = [];
 
 interface BranchPrPickerProps {
   branches: BranchInfo[];
@@ -52,9 +56,10 @@ interface BranchPrPickerProps {
   /** Fired after the PR head has been fetched into `branch`. `checkedOut` is
    *  true when that branch is already checked out elsewhere. */
   onSelectPr: (branch: string, prTitle: string, checkedOut: boolean) => void;
-  /** A PR to pick as the picker mounts (a task started from the project
-   *  page's Pull requests): prepared as a pick from the list would be. */
-  initialPr?: PullRequest | null;
+  /** The PR the dialog opened on (a task started from the project page's
+   *  Pull requests) and its preparation: the list is open on it meanwhile,
+   *  its row shows the fetch under way, and a failure stays in sight. */
+  initialPick?: { pr: PullRequest; state: ShownState<PreparedPr> };
 }
 
 /**
@@ -77,13 +82,11 @@ export function BranchPrPicker({
   projectPath,
   projectId,
   onSelectPr,
-  initialPr,
+  initialPick,
 }: BranchPrPickerProps) {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<PickerTab>('branch');
-  const [prs, setPrs] = useState<PullRequest[] | null>(null);
-  const [prLoading, setPrLoading] = useState(false);
-  const [prError, setPrError] = useState<string | null>(null);
+  const [open, setOpen] = useState(!!initialPick);
+  const [tab, setTab] = useState<PickerTab>(initialPick ? 'pr' : 'branch');
+  const [prepareError, setPrepareError] = useState<string | null>(null);
   const [preparingId, setPreparingId] = useState<number | null>(null);
   // Tracks which PR (if any) the current selection came from, so the trigger
   // can show a status-colored "PR #n" badge. Cleared whenever a plain branch
@@ -94,29 +97,30 @@ export function BranchPrPicker({
     state: PullRequestState;
   } | null>(null);
 
-  const fetchPrs = useCallback(async () => {
-    setPrLoading(true);
-    setPrError(null);
-    try {
-      if (!projectId) {
-        setPrs([]);
-        return;
-      }
-      const resp = await window.electronAPI.prListOpen({ projectId, cwd: projectPath });
-      if (resp.success && resp.data) setPrs(resp.data);
-      else setPrError(resp.error || 'Failed to load pull requests');
-    } catch (err) {
-      setPrError(String(err));
-    } finally {
-      setPrLoading(false);
-    }
-  }, [projectPath, projectId]);
+  // PRs load the first time the popover opens (not gated on the PR tab), so
+  // the tab count is there up front and switching to it is instant.
+  const [prsWanted, setPrsWanted] = useState(false);
+  if (open && showPrs && !prsWanted) setPrsWanted(true);
+  const prsKey = prsWanted && projectId ? { projectId, cwd: projectPath } : null;
+  const prList = useResource(openPrs, prsKey);
+  const prs = projectId ? (prList.data ?? null) : prsWanted ? NO_PRS : null;
+  const prLoading = prList.status === 'loading';
 
-  // Fetch PRs the first time the popover opens (not gated on the PR tab) so the
-  // tab count is populated up front and switching to the PR tab is instant.
-  useEffect(() => {
-    if (open && showPrs && prs === null && !prLoading) void fetchPrs();
-  }, [open, showPrs, prs, prLoading, fetchPrs]);
+  // The initial pick, once it settles: a landing closes the list as a pick does.
+  const [initialSettled, setInitialSettled] = useState(false);
+  if (initialPick && !initialSettled) {
+    const { pr, state } = initialPick;
+    if (state.data) {
+      setInitialSettled(true);
+      setPickedPr({ number: pr.number, head: state.data.branch, state: pr.state });
+      setOpen(false);
+    } else if (state.status === 'error') {
+      setInitialSettled(true);
+      setPrepareError(failureText(state.error));
+    }
+  }
+  const preparing = preparingId ?? (initialPick && !initialSettled ? initialPick.pr.number : null);
+  const prError = prepareError ?? (prList.status === 'error' ? failureText(prList.error) : null);
 
   function chooseBranch(b: BranchInfo) {
     setPickedPr(null);
@@ -125,43 +129,20 @@ export function BranchPrPicker({
   }
 
   async function choosePr(pr: PullRequest) {
+    if (!projectId) return;
     setPreparingId(pr.number);
-    setPrError(null);
+    setPrepareError(null);
     try {
-      if (!projectId) return;
-      const resp = await window.electronAPI.prPrepareBranch({
-        projectId,
-        cwd: projectPath,
-        number: pr.number,
-        headRefName: pr.headRefName,
-      });
-      if (resp.success && resp.data) {
-        setPickedPr({ number: pr.number, head: resp.data.branch, state: pr.state });
-        onSelectPr(resp.data.branch, pr.title, resp.data.checkedOut);
-        setOpen(false);
-      } else {
-        setPrError(resp.error || 'Failed to prepare PR branch');
-      }
+      const prepared = await preparePrBranch({ projectId, cwd: projectPath, pr });
+      setPickedPr({ number: pr.number, head: prepared.branch, state: pr.state });
+      onSelectPr(prepared.branch, pr.title, prepared.checkedOut);
+      setOpen(false);
     } catch (err) {
-      setPrError(String(err));
+      setPrepareError(failureText(err));
     } finally {
       setPreparingId(null);
     }
   }
-
-  // The PR the task is started from, picked once, with the PR list open on
-  // it meanwhile: its row shows the fetch under way, and a failure stays in
-  // sight with its retry (a pick that lands closes the list).
-  const pickedInitial = useRef(false);
-  useEffect(() => {
-    if (!initialPr || pickedInitial.current) return;
-    pickedInitial.current = true;
-    setTab('pr');
-    setOpen(true);
-    void choosePr(initialPr);
-    // Once, as the picker mounts: a later `initialPr` is the same task's.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialPr]);
 
   // Branch fetch failure replaces the control with a retry affordance, matching
   // the prior behavior — a worktree can't be created without a branch.
@@ -272,8 +253,8 @@ export function BranchPrPicker({
                     <span className="min-w-0 flex-1 text-state-fail">{prError}</span>
                     <TextLink
                       onClick={() => {
-                        setPrs(null);
-                        void fetchPrs();
+                        setPrepareError(null);
+                        if (prsKey) void openPrs.refresh(prsKey);
                       }}
                     >
                       Retry
@@ -287,7 +268,7 @@ export function BranchPrPicker({
                       <CommandItem
                         key={pr.number}
                         value={`${pr.number} ${pr.title} ${pr.headRefName}`}
-                        disabled={preparingId !== null}
+                        disabled={preparing !== null}
                         onSelect={() => void choosePr(pr)}
                       >
                         <GitPullRequestArrow
@@ -309,7 +290,7 @@ export function BranchPrPicker({
                             </>
                           )}
                         </span>
-                        {preparingId === pr.number ? (
+                        {preparing === pr.number ? (
                           <Loader2
                             size={14}
                             strokeWidth={1.8}

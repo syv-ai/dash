@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
 import {
   SearchableMultiSelect,
@@ -50,6 +50,8 @@ import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
+import { useResource } from '@renderer/platform';
+import { branchList, failureText, nextOpening, openingPr } from './resources';
 import type { TaskEffort } from '@shared/effort';
 
 /** A task started from a PR (the project page's Pull requests): the modal
@@ -171,6 +173,13 @@ function AdoWorkItemRow({ item }: { item: AzureDevOpsWorkItem }) {
 }
 
 const NO_TASKS: readonly { id: string; name: string }[] = [];
+const NO_BRANCHES: BranchInfo[] = [];
+
+/** The branch New task starts on: the project's default base when listed, else the first. */
+function defaultBranch(branches: BranchInfo[], baseRef: string | undefined): BranchInfo | null {
+  const base = baseRef ? branches.find((b) => b.ref === baseRef || b.name === baseRef) : undefined;
+  return base ?? branches[0] ?? null;
+}
 
 function TaskModalBody({
   projectPath,
@@ -227,24 +236,33 @@ function TaskModalBody({
   // remote before creating the task. Reset whenever the selected branch changes.
   const [updateFromRemote, setUpdateFromRemote] = useState(false);
 
-  // Seeded from App-level cache when available so the status banner renders
-  // at its final height on first paint.
-  const [branches, setBranches] = useState<BranchInfo[]>(initialBranches ?? []);
-  const [branchLoading, setBranchLoading] = useState(false);
-  // True once a branch fetch has resolved (or branches were preloaded), so an
-  // empty branch list can be trusted to mean "repo has no commits yet".
-  const [branchFetchDone, setBranchFetchDone] = useState((initialBranches?.length ?? 0) > 0);
-  const [branchError, setBranchError] = useState<string | null>(null);
-  const [selectedBranch, setSelectedBranch] = useState<BranchInfo | null>(() => {
-    const list = initialBranches ?? [];
-    if (taskDefaults?.baseRef) {
-      const match = list.find(
-        (b) => b.ref === taskDefaults.baseRef || b.name === taskDefaults.baseRef,
-      );
-      if (match) return match;
-    }
-    return list[0] ?? null;
-  });
+  // The project's cached branches when it has some, so the status banner
+  // renders at its final height on first paint; read here when it has none
+  // (the modal opened before the cache filled, or git was just initialized here).
+  const fetchedBranches = useResource(
+    branchList,
+    gitReady && !initialBranches?.length ? projectPath : null,
+  );
+  const listedBranches = fetchedBranches.data ?? initialBranches ?? NO_BRANCHES;
+  // PR heads fetched from the picker, listed first.
+  const [prBranches, setPrBranches] = useState<BranchInfo[]>([]);
+  const branches = useMemo(
+    () => [
+      ...prBranches.filter((p) => !listedBranches.some((b) => b.name === p.name)),
+      ...listedBranches,
+    ],
+    [prBranches, listedBranches],
+  );
+  const branchLoading = fetchedBranches.status === 'loading';
+  const branchError =
+    fetchedBranches.status === 'error' ? failureText(fetchedBranches.error) : null;
+  // An empty list can be trusted to mean "repo has no commits yet" once read.
+  const branchFetchDone =
+    (initialBranches?.length ?? 0) > 0 ||
+    fetchedBranches.status === 'ready' ||
+    fetchedBranches.status === 'error';
+  const [chosenBranch, setSelectedBranch] = useState<BranchInfo | null>(null);
+  const selectedBranch = chosenBranch ?? defaultBranch(listedBranches, taskDefaults?.baseRef);
   // Issue/work item selection: only what the remote's forge links tasks to.
   const linkedItems = forgeCapabilitiesFor(gitRemote)?.linkedItems;
   const [selectedIssues, setSelectedIssues] = useState<GithubIssue[]>([]);
@@ -252,12 +270,6 @@ function TaskModalBody({
 
   const showGithub = linkedItems === 'issues' && ghAvailable;
   const showAdo = linkedItems === 'workItems' && adoConfigured;
-
-  // Fall back to fetching here when App couldn't pre-fetch — either the modal
-  // opened before App's effect settled, or git was just initialized in this modal.
-  useEffect(() => {
-    if (gitReady && branches.length === 0) void fetchBranches();
-  }, [gitReady, projectPath]);
 
   // Search callbacks for SearchableMultiSelect
   const searchGithubIssues = useCallback(
@@ -269,27 +281,6 @@ function TaskModalBody({
     (query: string) => window.electronAPI.adoSearchWorkItems(query, projectId),
     [projectId],
   );
-
-  async function fetchBranches() {
-    setBranchLoading(true);
-    setBranchError(null);
-    try {
-      const resp = await window.electronAPI.gitListBranches(projectPath);
-      if (resp.success && resp.data) {
-        setBranches(resp.data);
-        if (!selectedBranch && resp.data.length > 0) {
-          setSelectedBranch(resp.data[0]!);
-        }
-      } else {
-        setBranchError(resp.error || 'Failed to load branches');
-      }
-    } catch (err) {
-      setBranchError(String(err));
-    } finally {
-      setBranchLoading(false);
-      setBranchFetchDone(true);
-    }
-  }
 
   async function handleGitInit() {
     setGitInitLoading(true);
@@ -349,10 +340,23 @@ function TaskModalBody({
       relativeDate: '',
       checkedOut,
     };
-    setBranches((prev) => (prev.some((b) => b.name === branch) ? prev : [prBranch, ...prev]));
+    setPrBranches((prev) => (prev.some((b) => b.name === branch) ? prev : [prBranch, ...prev]));
     setSelectedBranch(prBranch);
     setUpdateFromRemote(false);
     if (!name.trim()) setName(prTitle.slice(0, 60));
+  }
+
+  // The PR the dialog opened on: its head is fetched once per opening, and
+  // used as a pick from the list would be once it lands.
+  const [opening] = useState(nextOpening);
+  const fromPrPick = useResource(
+    openingPr,
+    fromPr && projectId ? { projectId, cwd: projectPath, pr: fromPr, opening } : null,
+  );
+  const [fromPrUsed, setFromPrUsed] = useState(false);
+  if (fromPr && fromPrPick.data && !fromPrUsed) {
+    setFromPrUsed(true);
+    handlePrPrepared(fromPrPick.data.branch, fromPr.title, fromPrPick.data.checkedOut);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -550,7 +554,7 @@ function TaskModalBody({
                     setUpdateFromRemote(false);
                   }}
                   onRetry={() => {
-                    void fetchBranches();
+                    void branchList.refresh(projectPath);
                   }}
                   showPrs={offersPrs}
                   markInUse={!createNewBranch}
@@ -558,7 +562,7 @@ function TaskModalBody({
                   projectPath={projectPath}
                   projectId={projectId}
                   onSelectPr={handlePrPrepared}
-                  initialPr={fromPr}
+                  initialPick={fromPr && projectId ? { pr: fromPr, state: fromPrPick } : undefined}
                 />
 
                 {/* Selected branch is checked out elsewhere, so a worktree on it

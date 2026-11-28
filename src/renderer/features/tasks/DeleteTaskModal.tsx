@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Trash2, Loader2, Shield } from 'lucide-react';
 import type { Task } from '@shared/types';
 import {
@@ -11,6 +11,8 @@ import {
   DialogHeader,
   useModalClose,
 } from '@renderer/ui';
+import { useResource } from '@renderer/platform';
+import { remoteBranch } from './resources';
 
 interface RemoveWorktreeOptions {
   deleteWorktreeDir: boolean;
@@ -27,7 +29,8 @@ interface DeleteTaskModalProps {
 export function DeleteTaskModal(props: DeleteTaskModalProps) {
   return (
     <Dialog size="sm" onClose={props.onClose}>
-      <DeleteTaskBody task={props.task} onConfirm={props.onConfirm} />
+      {/* Keyed by task: the choices are this task's (race #220). */}
+      <DeleteTaskBody key={props.task.id} task={props.task} onConfirm={props.onConfirm} />
     </Dialog>
   );
 }
@@ -43,20 +46,11 @@ function DeleteTaskBody({ task, onConfirm }: DeleteTaskBodyProps) {
   const [deleteLocalBranch, setDeleteLocalBranch] = useState(true);
   const [deleteRemoteBranch, setDeleteRemoteBranch] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [hasRemoteBranch, setHasRemoteBranch] = useState(false);
-
-  useEffect(() => {
-    if (task.useWorktree && task.branchCreatedByDash && task.branch) {
-      window.electronAPI
-        .gitRemoteBranchExists?.({ cwd: task.path, branch: task.branch })
-        ?.then((res) => {
-          if (res.success && res.data) {
-            setHasRemoteBranch(true);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [task]);
+  // Only a branch Dash made is offered for deletion on the remote.
+  const offersRemote = task.useWorktree && task.branchCreatedByDash && !!task.branch;
+  const hasRemoteBranch =
+    useResource(remoteBranch, offersRemote ? { cwd: task.path, branch: task.branch } : null)
+      .data === true;
 
   async function handleConfirm() {
     setIsDeleting(true);

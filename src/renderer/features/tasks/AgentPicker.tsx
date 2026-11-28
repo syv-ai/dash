@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Bot } from 'lucide-react';
 import type { AgentDefinition } from '@shared/slashCommands';
+import { useResource } from '@renderer/platform';
 import { SettingRow, Select, type SelectOption } from '@renderer/ui';
+import { customAgents } from './resources';
 
 const NONE = '';
+const NO_AGENTS: AgentDefinition[] = [];
 
 const HINT =
   "Run the session as one of your custom agents (claude --agent): its prompt replaces Claude Code's default one, and its tools and model apply. From .claude/agents in the project or your home, an enabled plugin, or a plugin the project's extra arguments load with --plugin-dir. Fixed once the task is made.";
@@ -11,17 +14,7 @@ const HINT =
 /** The custom agents a session in `projectPath` can run as, the plugins of
  *  `extraArgs`' `--plugin-dir` folders included; [] until read or on error. */
 export function useAgents(projectPath: string, extraArgs?: string): AgentDefinition[] {
-  const [agents, setAgents] = useState<AgentDefinition[]>([]);
-  useEffect(() => {
-    let live = true;
-    void window.electronAPI.agentsList({ projectPath, extraArgs }).then((resp) => {
-      if (live) setAgents(resp.success && resp.data ? resp.data : []);
-    });
-    return () => {
-      live = false;
-    };
-  }, [projectPath, extraArgs]);
-  return agents;
+  return useResource(customAgents, { projectPath, extraArgs }).data ?? NO_AGENTS;
 }
 
 /**
