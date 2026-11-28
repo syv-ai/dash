@@ -65,20 +65,17 @@ export interface SessionAccessPort {
   ): Promise<void>;
 }
 
-let sessionAccessPort: SessionAccessPort | null = null;
+/** Until the control API is wired in (or when it failed to load): no Dash access, no skills written. */
+const NO_DASH_ACCESS: SessionAccessPort = {
+  sessionAccess: () => null,
+  syncSkills: async () => {},
+};
+
+let sessionAccessPort: SessionAccessPort = NO_DASH_ACCESS;
 
 /** Called once from main.ts, before any task session starts. */
 export function setSessionAccess(port: SessionAccessPort): void {
   sessionAccessPort = port;
-}
-
-function accessPort(): SessionAccessPort {
-  if (!sessionAccessPort) {
-    throw new Error(
-      '[ptyManager] no session access port: main.ts must call setSessionAccess before a task session starts',
-    );
-  }
-  return sessionAccessPort;
 }
 
 interface PtyRecord {
@@ -384,7 +381,7 @@ async function ensureTaskSession(opts: {
 }): Promise<string> {
   // Before any respawn or dispatch: the job reads it on each. Without it the
   // session still runs, just without its env, allow rules and dashctl.
-  const port = accessPort();
+  const port = sessionAccessPort;
   let settingsPath: string | undefined;
   const dash = port.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess });
   try {

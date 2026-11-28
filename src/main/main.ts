@@ -123,13 +123,12 @@ void app.whenReady().then(async () => {
   });
   await hookServer.start();
 
-  // Before any task session starts (IPC and the control API both start them):
-  // sessions get their dashctl access and skills from the control API.
-  const control = await import('./control');
-  setSessionAccess(control.sessionAccessPort);
-
-  // Control API for agents (dashctl). Never blocks boot.
+  // Control API for agents (dashctl). Never blocks boot: without it, task
+  // sessions start with no Dash access (ptyManager's default port). Wired
+  // before any task session starts (IPC and the control API both start them).
   try {
+    const control = await import('./control');
+    setSessionAccess(control.sessionAccessPort);
     await control.startControl();
   } catch (err) {
     console.error('[main] Control API failed to start:', err);

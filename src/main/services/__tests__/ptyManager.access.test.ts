@@ -121,9 +121,10 @@ describe('ptyManager session access port', () => {
     });
   });
 
-  it('startTaskSession without a port throws', async () => {
+  it('startTaskSession without a port starts with no Dash access', async () => {
     const pty = await load();
-    await expect(pty.startTaskSession('t1')).rejects.toThrow(/setSessionAccess/);
-    expect(sup.dispatch).not.toHaveBeenCalled();
+    expect(await pty.startTaskSession('t1')).toEqual({ jobId: 'job-new' });
+    expect(settingsWrites[0]).not.toHaveProperty('permissions');
+    expect(settingsWrites[0]).not.toMatchObject({ env: { DASH_TOKEN: expect.anything() } });
   });
 });
