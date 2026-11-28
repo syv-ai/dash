@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/types';
-import { useRuntime } from '@renderer/state/runtime';
+import { recheckClaudeCli } from '@renderer/state/runtime';
 import { Button } from '@renderer/ui';
 
 /**
@@ -17,7 +17,7 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
   async function recheck() {
     setChecking(true);
     try {
-      await useRuntime.getState().refreshClaudeCli({ refresh: true });
+      await recheckClaudeCli();
     } finally {
       setChecking(false);
     }

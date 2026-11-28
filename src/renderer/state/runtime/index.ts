@@ -1,5 +1,6 @@
 export { liveSessionIds, runtimeModule, useRuntime } from './runtimeStore';
 export type { RuntimeState } from './runtimeStore';
+export { claudeCli, readClaudeCli, recheckClaudeCli } from './claudeCli';
 export { idleTaskIds } from './idleTasks';
 export {
   CLOSE_AT_PCT,

@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import type {
   ActivityInfo,
   AutoUpdateStatus,
-  ClaudeCliInfo,
   ClaudeUpdateMode,
   ClaudeUpdateState,
   ContextUsage,
@@ -19,6 +18,7 @@ import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
 import { replaceEqualDeep } from '@renderer/lib';
 import type { InitScope, StoreModule } from '@renderer/platform';
 import { emptyTracker, observeActivity } from './activityTransitions';
+import { readClaudeCli } from './claudeCli';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 
@@ -57,9 +57,6 @@ export interface RuntimeState {
   /** Memories written since each project's memory last showed (the Agent tab), by project id. */
   newMemoryCounts: Record<string, number>;
   globalTokenStats: TokenStatsRollup;
-  /** Startup `claude --version` probe; null until it answers. MainContent gates
-   *  the task terminal on `supported`. */
-  claudeCli: ClaudeCliInfo | null;
   /** Every session under Claude Code's supervisor (`claude agents --json --all`),
    *  refreshed by main's reconcile loop. Task-owned rows are matched by
    *  `Task.jobId`; the rest are "foreign" and listed per project. */
@@ -77,8 +74,6 @@ export interface RuntimeActions {
   refreshNewMemoryCounts: () => Promise<void>;
   /** The project's memory showed: clear its badge, here and in the DB. */
   markMemorySeen: (projectId: string) => Promise<void>;
-  /** Re-read the CLI probe; `refresh` re-runs `claude --version` in main. */
-  refreshClaudeCli: (opts?: { refresh?: boolean }) => Promise<void>;
   /** Ask main for a fresh supervisor listing. */
   refreshSessions: () => Promise<void>;
   stopSession: (jobId: string) => Promise<void>;
@@ -118,16 +113,9 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
   projectTokenStats: {},
   newMemoryCounts: {},
   globalTokenStats: { totalTokens: 0, totalCostUsd: 0, taskCount: 0 },
-  claudeCli: null,
   supervisorSessions: [],
   updateStatus: null,
   claudeUpdate: null,
-
-  refreshClaudeCli: async (opts) => {
-    const resp = await window.electronAPI.detectClaude(opts);
-    if (resp.success && resp.data) set({ claudeCli: resp.data });
-    else console.warn('[detectClaude] failed:', resp.error);
-  },
 
   refreshSessions: async () => {
     const resp = await window.electronAPI.sessionList({ refresh: true });
@@ -377,9 +365,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     }
 
     // ── Claude CLI floor ───────────────────────────────────
-    void get()
-      .refreshClaudeCli()
-      .catch((err) => console.warn('[detectClaude] failed:', err));
+    void readClaudeCli();
   },
 }));
 

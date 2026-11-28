@@ -43,7 +43,7 @@ import {
   useSettings,
 } from '@renderer/state/settings';
 import { useIsDark } from './useIsDark';
-import { useRuntime } from '@renderer/state/runtime';
+import { claudeCli, useRuntime } from '@renderer/state/runtime';
 import {
   MEMORY_WARNING_MAX_GB,
   MEMORY_WARNING_MIN_GB,
@@ -73,7 +73,7 @@ import {
   Textarea,
 } from '@renderer/ui';
 import { ClaudeTab } from './ClaudeTab';
-import { claudeCli, dashVersion, setTelemetryEnabled, telemetryStatus } from './resources';
+import { dashVersion, setTelemetryEnabled, telemetryStatus } from './resources';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';
 import { UsageTab } from '@renderer/features/usage/views';
 

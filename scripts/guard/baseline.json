@@ -1,5 +1,5 @@
 {
-  "tests": 4230,
+  "tests": 4241,
   "coverage": {
     "lines": 52,
     "functions": 46,
@@ -7,7 +7,7 @@
   },
   "lint": {
     "effect": 161,
-    "ipc": 262,
+    "ipc": 261,
     "raw": 0,
     "bus-emit": 0
   }

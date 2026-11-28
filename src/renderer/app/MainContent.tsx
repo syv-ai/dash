@@ -4,7 +4,8 @@ import { TerminalPane, ClaudeCliGate } from '@renderer/features/terminal/views';
 import { ProjectOverview } from '@renderer/features/projects/views';
 import { TaskHeader } from '@renderer/features/tasks/views';
 import { IconButton, EmptyState } from '@renderer/ui';
-import { useRuntime } from '@renderer/state/runtime';
+import { useResource } from '@renderer/platform';
+import { claudeCli } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { cn } from '@renderer/lib';
 import type { Project, Task } from '@shared/types';
@@ -45,7 +46,7 @@ interface MainContentProps {
  */
 export function MainContent(props: MainContentProps) {
   const { activeTask, activeProject, terminalBg, sidebarCollapsed } = props;
-  const claudeCli = useRuntime((s) => s.claudeCli);
+  const claudeCliInfo = useResource(claudeCli, 'cli').data;
   const toggleSidebarBinding = useSettings((s) => s.keybindings.toggleSidebar);
 
   // Without a task header the strip still drags the window and, with the
@@ -119,11 +120,11 @@ export function MainContent(props: MainContentProps) {
           onDeleteTask={() => props.onDeleteTask(activeTask.id)}
         />
         <div className="relative min-h-0 flex-1">
-          {claudeCli && !claudeCli.supported ? (
+          {claudeCliInfo && !claudeCliInfo.supported ? (
             // Hard floor: never mount the terminal (and so never spawn) on a
-            // missing or too-old CLI. `claudeCli === null` means the probe hasn't
+            // missing or too-old CLI. No info yet means the probe hasn't
             // answered yet; the terminal mounts and pty:startDirect awaits it.
-            <ClaudeCliGate info={claudeCli} />
+            <ClaudeCliGate info={claudeCliInfo} />
           ) : (
             <TerminalPane
               key={activeTask.id}

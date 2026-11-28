@@ -52,6 +52,7 @@ import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
 import { useResource } from '@renderer/platform';
 import { branchList, failureText, nextOpening, openingPr } from './resources';
+import { defaultBranch, withPrBranches } from './branchChoice';
 import type { TaskEffort } from '@shared/effort';
 
 /** A task started from a PR (the project page's Pull requests): the modal
@@ -175,12 +176,6 @@ function AdoWorkItemRow({ item }: { item: AzureDevOpsWorkItem }) {
 const NO_TASKS: readonly { id: string; name: string }[] = [];
 const NO_BRANCHES: BranchInfo[] = [];
 
-/** The branch New task starts on: the project's default base when listed, else the first. */
-function defaultBranch(branches: BranchInfo[], baseRef: string | undefined): BranchInfo | null {
-  const base = baseRef ? branches.find((b) => b.ref === baseRef || b.name === baseRef) : undefined;
-  return base ?? branches[0] ?? null;
-}
-
 function TaskModalBody({
   projectPath,
   fromPr,
@@ -247,10 +242,7 @@ function TaskModalBody({
   // PR heads fetched from the picker, listed first.
   const [prBranches, setPrBranches] = useState<BranchInfo[]>([]);
   const branches = useMemo(
-    () => [
-      ...prBranches.filter((p) => !listedBranches.some((b) => b.name === p.name)),
-      ...listedBranches,
-    ],
+    () => withPrBranches(prBranches, listedBranches),
     [prBranches, listedBranches],
   );
   const branchLoading = fetchedBranches.status === 'loading';
