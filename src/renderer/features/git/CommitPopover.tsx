@@ -14,7 +14,7 @@ import {
   LineStats,
 } from '@renderer/ui';
 import { useGit } from './gitStore';
-import type { CommitRun } from './useCommitRun';
+import type { CommitRun } from './commitRun';
 
 /**
  * The labelled Commit button and its message popover: commit the staged

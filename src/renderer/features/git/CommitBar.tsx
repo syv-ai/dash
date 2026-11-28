@@ -4,7 +4,7 @@ import { Button, Tooltip } from '@renderer/ui';
 import { useGit } from './gitStore';
 import { useSettings } from '@renderer/state/settings';
 import { CommitPopover } from './CommitPopover';
-import type { CommitRun } from './useCommitRun';
+import type { CommitRun } from './commitRun';
 import { getBindingKeys, type KeyBinding } from '@renderer/lib';
 
 /**

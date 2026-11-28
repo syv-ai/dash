@@ -49,7 +49,8 @@ async function freshStores() {
   vi.resetModules();
   const git = await import('../gitStore');
   const projects = await import('@renderer/state/projects');
-  return { useGit: git.useGit, useProjects: projects.useProjects };
+  const { bus } = await import('@renderer/platform');
+  return { useGit: git.useGit, useProjects: projects.useProjects, bus };
 }
 
 function seedActiveTask(
@@ -219,18 +220,12 @@ describe('gitStore git operations (resolve the active task, then refresh)', () =
 
 describe('gitStore.watchActiveTask', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
-  let onGitFileChangedCb: ((id: string) => void) | null;
   beforeEach(() => {
     vi.useFakeTimers();
-    onGitFileChangedCb = null;
     api = makeElectronApiMock();
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
     api.gitWatch = vi.fn(() => Promise.resolve({ success: true }));
     api.gitUnwatch = vi.fn(() => Promise.resolve({ success: true }));
-    api.onGitFileChanged = vi.fn((cb: (id: string) => void) => {
-      onGitFileChangedCb = cb;
-      return vi.fn();
-    });
     installWindow(api);
     // A focused, visible window, so the poll runs (see platform/clock).
     const events = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
@@ -255,29 +250,24 @@ describe('gitStore.watchActiveTask', () => {
   });
 
   it('refreshes when the watched task reports a file change', async () => {
-    const { useGit } = await freshStores();
+    const { useGit, bus } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
     api.gitGetStatus.mockClear();
 
-    onGitFileChangedCb?.('other'); // different task → ignored
+    bus.emit('git:fileChanged', 'other'); // different task → ignored
     expect(api.gitGetStatus).not.toHaveBeenCalled();
-    onGitFileChangedCb?.('t1'); // matching task → refresh
+    bus.emit('git:fileChanged', 't1'); // matching task → refresh
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes when the all-files tree sees a file come or go under the task', async () => {
-    let onTreeChanged: ((e: { cwd: string }) => void) | null = null;
-    api.onEditorTreeChanged = vi.fn((cb: (e: { cwd: string }) => void) => {
-      onTreeChanged = cb;
-      return vi.fn();
-    });
-    const { useGit } = await freshStores();
+    const { useGit, bus } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
     api.gitGetStatus.mockClear();
 
-    onTreeChanged!({ cwd: '/wt/other' }); // another folder → ignored
+    bus.emit('editor:treeChanged', { cwd: '/wt/other' }); // another folder → ignored
     expect(api.gitGetStatus).not.toHaveBeenCalled();
-    onTreeChanged!({ cwd: '/wt/t1' });
+    bus.emit('editor:treeChanged', { cwd: '/wt/t1' });
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1);
   });
 

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { GitStatus, Project, Task } from '@shared/types';
 import { useProjects, selectActiveTask, selectProjectHasGit } from '@renderer/state/projects';
-import { clock } from '@renderer/platform';
+import { bus, clock, ipc } from '@renderer/platform';
 
 const GIT_POLL_INTERVAL = 5000;
 
@@ -14,7 +14,7 @@ const activeTask = (): Task | null => selectActiveTask(useProjects.getState());
 /** The branch checked out at `cwd` (null: detached), or undefined when it can't be read. */
 async function currentBranch(cwd: string): Promise<string | null | undefined> {
   try {
-    const resp = await window.electronAPI.gitCurrentBranch(cwd);
+    const resp = await ipc().gitCurrentBranch(cwd);
     return resp.success ? (resp.data ?? null) : undefined;
   } catch {
     return undefined;
@@ -125,7 +125,7 @@ export const useGit = create<GitStore>((set, get) => ({
     const firstLoad = get().gitStatus === null;
     if (firstLoad) set({ gitLoading: true });
     try {
-      const resp = await window.electronAPI.gitGetStatus(cwd);
+      const resp = await ipc().gitGetStatus(cwd);
       if (resp.success && resp.data) {
         const t = activeTask();
         const branch = resp.data.branch || null;
@@ -150,42 +150,42 @@ export const useGit = create<GitStore>((set, get) => ({
   stageFiles: async (filePaths) => {
     const t = activeTask();
     if (!t || filePaths.length === 0) return;
-    await window.electronAPI.gitStageFiles({ cwd: t.path, filePaths });
+    await ipc().gitStageFiles({ cwd: t.path, filePaths });
     await get().refreshGitStatus(t.path);
   },
 
   unstageFiles: async (filePaths) => {
     const t = activeTask();
     if (!t || filePaths.length === 0) return;
-    await window.electronAPI.gitUnstageFiles({ cwd: t.path, filePaths });
+    await ipc().gitUnstageFiles({ cwd: t.path, filePaths });
     await get().refreshGitStatus(t.path);
   },
 
   stageAll: async () => {
     const t = activeTask();
     if (!t) return;
-    await window.electronAPI.gitStageAll(t.path);
+    await ipc().gitStageAll(t.path);
     await get().refreshGitStatus(t.path);
   },
 
   unstageAll: async () => {
     const t = activeTask();
     if (!t) return;
-    await window.electronAPI.gitUnstageAll(t.path);
+    await ipc().gitUnstageAll(t.path);
     await get().refreshGitStatus(t.path);
   },
 
   discardFiles: async (filePaths) => {
     const t = activeTask();
     if (!t || filePaths.length === 0) return;
-    await window.electronAPI.gitDiscardFiles({ cwd: t.path, filePaths });
+    await ipc().gitDiscardFiles({ cwd: t.path, filePaths });
     await get().refreshGitStatus(t.path);
   },
 
   addToGitignore: async (filePath) => {
     const t = activeTask();
     if (!t) return;
-    const res = await window.electronAPI.gitignoreAdd({ cwd: t.path, filePath });
+    const res = await ipc().gitignoreAdd({ cwd: t.path, filePath });
     if (!res.success) console.error('[gitignore] add failed', res.error);
     await get().refreshGitStatus(t.path);
   },
@@ -193,7 +193,7 @@ export const useGit = create<GitStore>((set, get) => ({
   commit: async (message, options = {}) => {
     const t = activeTask();
     if (!t) return;
-    const res = await window.electronAPI.gitCommit({
+    const res = await ipc().gitCommit({
       cwd: t.path,
       message,
       allowEmpty: options.allowEmpty,
@@ -205,7 +205,7 @@ export const useGit = create<GitStore>((set, get) => ({
   push: async () => {
     const t = activeTask();
     if (!t) return;
-    const res = await window.electronAPI.gitPush(t.path);
+    const res = await ipc().gitPush(t.path);
     if (!res.success) throw new Error(res.error || 'Push failed');
     await get().refreshGitStatus(t.path);
   },
@@ -219,13 +219,13 @@ export const useGit = create<GitStore>((set, get) => ({
     }
     const { id, path: cwd } = task;
     void get().refreshGitStatus(cwd);
-    void window.electronAPI.gitWatch({ id, cwd });
-    const offGit = window.electronAPI.onGitFileChanged((changedId) => {
+    void ipc().gitWatch({ id, cwd });
+    const offGit = bus.on('git:fileChanged', (changedId) => {
       if (changedId === id) void get().refreshGitStatus(cwd);
     });
     // While the all-files tree watches the task's files, a file made, deleted
     // or moved updates its status too, not only at the next poll.
-    const offTree = window.electronAPI.onEditorTreeChanged((e) => {
+    const offTree = bus.on('editor:treeChanged', (e) => {
       if (e.cwd === cwd) void get().refreshGitStatus(cwd);
     });
     // The poll catches what no watcher sees (an edit to a file already
@@ -238,7 +238,7 @@ export const useGit = create<GitStore>((set, get) => ({
     watchTeardown = () => {
       offGit();
       offTree();
-      void window.electronAPI.gitUnwatch(id);
+      void ipc().gitUnwatch(id);
       stopPoll();
     };
   },

@@ -1,21 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
+import { useResource } from '@renderer/platform';
+import { upstreamCommits } from './resources';
 
 const NONE: ReadonlySet<string> = new Set();
 
 /**
- * The checkout's commits its upstream doesn't have yet, re-read whenever
- * `key` changes (the ahead count, HEAD). Empty without an upstream.
+ * The checkout's commits its upstream doesn't have yet, read again when HEAD
+ * moves (`gitModule`). Empty without an upstream, and never another
+ * checkout's (`keepPrevious` off: one repo's worktrees share hashes).
  */
-export function useUnpushedCommits(cwd: string, key: unknown): ReadonlySet<string> {
-  const [unpushed, setUnpushed] = useState(NONE);
-  useEffect(() => {
-    let live = true;
-    void window.electronAPI.gitGetUpstreamCommits(cwd).then((r) => {
-      if (live) setUnpushed(r.success && r.data?.unpushed.length ? new Set(r.data.unpushed) : NONE);
-    });
-    return () => {
-      live = false;
-    };
-  }, [cwd, key]);
-  return unpushed;
+export function useUnpushedCommits(cwd: string): ReadonlySet<string> {
+  const unpushed = useResource(upstreamCommits, cwd).data?.unpushed;
+  return useMemo(() => (unpushed?.length ? new Set(unpushed) : NONE), [unpushed]);
 }

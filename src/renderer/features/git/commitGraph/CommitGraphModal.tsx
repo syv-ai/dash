@@ -53,6 +53,7 @@ function CommitGraphBody({
 
       {/* Content */}
       <CommitGraphView
+        key={projectPath}
         projectPath={projectPath}
         gitRemote={gitRemote}
         taskBranches={taskBranches}

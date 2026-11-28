@@ -62,6 +62,8 @@ const CHANNELS = {
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
   'editor:treeChanged': 1,
+  // The commit run's store.
+  'git:commitEvent': 1,
   'memory:changed': 1,
   'ports:configChanged': 1,
   'ports:liveness': 1,
@@ -78,12 +80,14 @@ const CHANNELS = {
 };
 /** What a shown task's terminal drawer adds on top: its one tab feed (drawerTabsFeed), however often it was switched to. */
 const DRAWER = { 'drawerTabs:changed': 1, 'ports:service:changed': 1, 'ports:service:focusTab': 1 };
-/** `expected` plus the drawer's handlers, channel by channel. */
-const withDrawer = (expected) =>
+/** What the active task's git status watch adds when its project has git: it hears git's changes and the tree's. */
+const GIT_WATCH = { 'editor:treeChanged': 1, 'git:fileChanged': 1 };
+/** `expected` plus each overlay's handlers, channel by channel. */
+const plus = (expected, ...overlays) =>
   Object.fromEntries(
-    [...new Set([...Object.keys(expected), ...Object.keys(DRAWER)])].map((channel) => [
+    [...new Set([expected, ...overlays].flatMap(Object.keys))].map((channel) => [
       channel,
-      (expected[channel] ?? 0) + (DRAWER[channel] ?? 0),
+      [expected, ...overlays].reduce((sum, counts) => sum + (counts[channel] ?? 0), 0),
     ]),
   );
 /** Per-id channel families, whose handlers come and go with what is open. */
@@ -190,10 +194,21 @@ function channelProblems(counts, expected) {
     .map((channel) => `${channel}: ${counts[channel] ?? 0}, expected ${expected[channel] ?? 0}`);
 }
 
-/** `expected`, plus the drawer's channels while a task's terminal drawer is mounted. */
+/**
+ * `expected`, plus what the page shows it should add: the drawer's channels
+ * while a task's terminal drawer is mounted, and the git watch's while the
+ * selected task's project has git (only then does the task sidebar offer History).
+ */
 async function checkBus(when, expected = CHANNELS) {
-  const drawer = expected === CHANNELS && (await inPage(() => !!document.querySelector('.terminal-drawer')));
-  const problems = channelProblems(await busCounts(), drawer ? withDrawer(expected) : expected);
+  const shown =
+    expected === CHANNELS
+      ? await inPage(() => ({
+          drawer: !!document.querySelector('.terminal-drawer'),
+          git: [...document.querySelectorAll('[role=tab]')].some((tab) => /^History/.test(tab.innerText.trim())),
+        }))
+      : { drawer: false, git: false };
+  const overlays = [shown.drawer && DRAWER, shown.git && GIT_WATCH].filter(Boolean);
+  const problems = channelProblems(await busCounts(), plus(expected, ...overlays));
   check(problems.length === 0, `bus handlers ${when}${problems.length ? ` (${problems.join('; ')})` : ''}`);
 }
 

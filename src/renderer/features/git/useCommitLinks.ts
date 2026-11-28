@@ -1,21 +1,12 @@
-import { useEffect, useState } from 'react';
 import type { CommitLinks } from '@shared/types';
+import { useResource } from '@renderer/platform';
+import { commitLinks } from './resources';
 
 const NONE: CommitLinks = { commitUrl: null, authorUrl: null };
 
 /** A commit's forge links (its page once pushed, its author's profile where
- *  the forge knows it), fetched once `enabled` (a card opened). */
+ *  the forge knows it), read once `enabled` (a card opened). Never another
+ *  commit's (`keepPrevious` off): a link is followed. */
 export function useCommitLinks(cwd: string, hash: string, enabled: boolean): CommitLinks {
-  const [links, setLinks] = useState<CommitLinks>(NONE);
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    void window.electronAPI.gitCommitLinks({ cwd, hash }).then((r) => {
-      if (live) setLinks(r.success && r.data ? r.data : NONE);
-    });
-    return () => {
-      live = false;
-    };
-  }, [cwd, hash, enabled]);
-  return links;
+  return useResource(commitLinks, enabled && hash ? { cwd, hash } : null).data ?? NONE;
 }

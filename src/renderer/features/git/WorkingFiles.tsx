@@ -38,7 +38,7 @@ import {
   withStaged,
   type StageAction,
 } from './changeSections';
-import type { CommitRun } from './useCommitRun';
+import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
 import type { FileChange, RepoListing } from '@shared/types';
 import { useGit } from './gitStore';

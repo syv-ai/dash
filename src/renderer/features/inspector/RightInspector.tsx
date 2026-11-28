@@ -142,7 +142,6 @@ interface RightInspectorProps {
   /** Go narrow, keeping the editor (tabs, unsaved edits) out of sight. */
   onNarrow: () => void;
   onCloseDiff: () => void;
-  onCommitFinished: () => void;
   shellDrawerRef: RefObject<PanelImperativeHandle | null>;
   onTuiActiveChange: (active: boolean, canvasPx?: number) => void;
   onTaskSettings: () => void;
@@ -189,7 +188,6 @@ export function RightInspector({
   onOpenEditor,
   onNarrow,
   onCloseDiff,
-  onCommitFinished,
   shellDrawerRef,
   onTuiActiveChange,
   onTaskSettings,
@@ -206,7 +204,7 @@ export function RightInspector({
   const setPortsDrawerCollapsed = useSettings((s) => s.setPortsDrawerCollapsed);
   const shellDrawerAnimating = useUi((s) => s.shellDrawerAnimating);
   const setShellDrawerAnimating = useUi((s) => s.setShellDrawerAnimating);
-  const run = useCommitRun(task.path, onCommitFinished);
+  const run = useCommitRun(task.path);
 
   // The task's notes and PR drafts: the editor's "n to send" and the PR
   // list's per-PR counts read them.
@@ -461,10 +459,7 @@ export function RightInspector({
   }, [editorMounted, pendingCommit, selectView]);
   // The ahead / behind counts: History on the newest unpushed commit (they
   // are marked there), and the commit graph on the upstream's tip.
-  const unpushed = useUnpushedCommits(
-    task.path,
-    `${gitStatus?.ahead}:${gitStatus?.behind}:${ws.data.commits[0]?.hash}`,
-  );
+  const unpushed = useUnpushedCommits(task.path);
   const syncLinks: SyncLinks = {
     onShowUnpushed: () => {
       void window.electronAPI.gitGetUpstreamCommits(task.path).then((r) => {

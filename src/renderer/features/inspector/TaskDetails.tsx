@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ContextUsage, EditorCommitListItem, GitStatus, Task } from '@shared/types';
 import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '@shared/urls';
 import { age } from '@shared/time';
-import { useGit, useCommitLinks } from '@renderer/features/git';
+import { useGit, useCommitLinks, useLastCommit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { selectProjectHasGit, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
@@ -36,30 +36,6 @@ interface TaskDetailsProps {
   onOpenCommit: (hash: string) => void;
   /** Where the Sync row's ahead / behind counts lead. */
   syncLinks: SyncLinks;
-}
-
-/** The branch's newest commit, refetched when HEAD's status changes; none
- *  without git. */
-function useLastCommit(
-  cwd: string,
-  statusKey: unknown,
-  hasGit: boolean,
-): EditorCommitListItem | null {
-  const [commit, setCommit] = useState<EditorCommitListItem | null>(null);
-  useEffect(() => {
-    if (!hasGit) {
-      setCommit(null);
-      return;
-    }
-    let live = true;
-    void window.electronAPI.editorListCommits({ cwd, limit: 1 }).then((r) => {
-      if (live) setCommit(r.success && r.data?.[0] ? r.data[0] : null);
-    });
-    return () => {
-      live = false;
-    };
-  }, [cwd, statusKey, hasGit]);
-  return commit;
 }
 
 /**
@@ -141,7 +117,7 @@ export function TaskDetails({
   const livePermissionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode ?? null);
   const gitStatus = useGit((s) => s.gitStatus);
   const prs = useBranchPrs(task.id)?.all;
-  const lastCommit = useLastCommit(task.path, gitStatus, hasGit);
+  const lastCommit = useLastCommit(task.path, hasGit);
   const { ms: lastActiveMs, now } = useLastActive(task.id, activity);
 
   const sections = useMemo(

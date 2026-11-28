@@ -1,11 +1,12 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import type { CommitGraphData, CommitDetail as CommitDetailType } from '@shared/types';
+import React, { useState, useCallback, useMemo } from 'react';
+import { useResource } from '@renderer/platform';
 import { Button } from '@renderer/ui';
 import { GraphSvg } from './GraphSvg';
 import { CommitRow } from './CommitRow';
 import { CommitDetailPanel } from './CommitDetail';
 import { ROW_HEIGHT } from './graphLayout';
 import { githubSlug as parseGithubSlug } from '@shared/urls';
+import { commitDetail, commitGraph, loadMoreCommits } from '../resources';
 
 import type { TaskBranchInfo } from './types';
 
@@ -19,8 +20,7 @@ interface CommitGraphViewProps {
   focusHash?: string | null;
 }
 
-const PAGE_SIZE = 150;
-
+/** Keyed by `projectPath` by its caller: a selection belongs to one project's graph. */
 export function CommitGraphView({
   projectPath,
   gitRemote,
@@ -28,55 +28,63 @@ export function CommitGraphView({
   onSelectTask,
   focusHash,
 }: CommitGraphViewProps) {
-  const [graphData, setGraphData] = useState<CommitGraphData | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Not `keepPrevious`: another project's rows are clickable, and their
+  // detail would be read from this project's checkout.
+  const graph = useResource(commitGraph, projectPath);
+  const graphData = graph.data ?? null;
+  const loading = graph.status === 'idle' || graph.status === 'loading';
   const [loadingMore, setLoadingMore] = useState(false);
-  const [selectedRow, setSelectedRow] = useState<number | null>(null);
-  const [detail, setDetail] = useState<CommitDetailType | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  // The commit the user picked (null: closed); undefined until they pick, so
+  // `focusHash` selects its commit once the graph has it, and no load after
+  // steals a selection the user made.
+  const [picked, setPicked] = useState<string | null>();
   const [detailClosing, setDetailClosing] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  // Guards the one-shot focus effect so it doesn't re-fire on subsequent loads
-  // (e.g. "load more") or steal a selection the user has since made.
-  const focusedHashRef = useRef<string | null>(null);
 
-  // taskBranches is already a Map, no need to transform
   const githubSlug = useMemo(() => parseGithubSlug(gitRemote), [gitRemote]);
 
-  const fetchGraph = useCallback(
-    async (skip = 0) => {
-      const res = await window.electronAPI.gitGetCommitGraph({
-        cwd: projectPath,
-        limit: PAGE_SIZE,
-        skip,
-      });
-      return res.success ? res.data! : null;
-    },
-    [projectPath],
+  const focusRow = useMemo(
+    () =>
+      focusHash && graphData
+        ? graphData.commits.findIndex((gc) => gc.commit.hash.startsWith(focusHash))
+        : -1,
+    [graphData, focusHash],
+  );
+  const focused = focusRow >= 0 ? graphData!.commits[focusRow]!.commit.hash : null;
+  const selectedHash = picked !== undefined ? picked : focused;
+  const selectedRow =
+    selectedHash && graphData
+      ? graphData.commits.findIndex((gc) => gc.commit.hash === selectedHash)
+      : -1;
+  // Keyed by the selection, never another commit's (`keepPrevious` off): a
+  // slower reply for the row clicked before lands under its own key.
+  const detail = useResource(
+    commitDetail,
+    selectedHash ? { cwd: projectPath, hash: selectedHash } : null,
   );
 
-  useEffect(() => {
-    setLoading(true);
-    setSelectedRow(null);
-    setDetail(null);
-    void fetchGraph(0).then((data) => {
-      setGraphData(data);
-      setLoading(false);
-    });
-  }, [fetchGraph]);
+  // The list mounts once the graph has loaded: the focused commit scrolls to
+  // the middle then (a ref callback, run again only if the focus moves).
+  const scrollToFocus = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el || focusRow < 0) return;
+      el.scrollTo({
+        top: Math.max(0, focusRow * ROW_HEIGHT - el.clientHeight / 2),
+        behavior: 'smooth',
+      });
+    },
+    [focusRow],
+  );
 
   async function handleLoadMore() {
     if (!graphData || loadingMore) return;
     setLoadingMore(true);
-    const moreData = await fetchGraph(graphData.commits.length);
-    if (moreData && moreData.commits.length > 0) {
-      setGraphData({
-        commits: [...graphData.commits, ...moreData.commits],
-        totalCount: moreData.totalCount,
-        maxLanes: Math.max(graphData.maxLanes, moreData.maxLanes),
-      });
+    try {
+      await loadMoreCommits(projectPath);
+    } catch {
+      // Superseded by a reload, or failed: the pages shown stay.
+    } finally {
+      setLoadingMore(false);
     }
-    setLoadingMore(false);
   }
 
   // Build a map from ref name → lane color index so badges match their graph lane
@@ -94,53 +102,22 @@ export function CommitGraphView({
     return map;
   }, [graphData]);
 
-  // One-shot: once the graph has loaded, select + scroll to the focused commit.
-  useEffect(() => {
-    if (!graphData || !focusHash || focusedHashRef.current === focusHash) return;
-    const row = graphData.commits.findIndex((gc) => gc.commit.hash.startsWith(focusHash));
-    if (row < 0) return; // not in the loaded page — leave the graph at the top
-    focusedHashRef.current = focusHash;
-    setDetailClosing(false);
-    setSelectedRow(row);
-    setDetailLoading(true);
-    const hash = graphData.commits[row]!.commit.hash;
-    void window.electronAPI.gitGetCommitDetail({ cwd: projectPath, hash }).then((res) => {
-      if (res.success && res.data) setDetail(res.data);
-      setDetailLoading(false);
-    });
-    const el = scrollRef.current;
-    if (el) {
-      el.scrollTo({ top: Math.max(0, row * ROW_HEIGHT - el.clientHeight / 2), behavior: 'smooth' });
-    }
-  }, [graphData, focusHash, projectPath]);
-
   function handleCloseDetail() {
     setDetailClosing(true);
   }
 
   function handleDetailClosed() {
-    setSelectedRow(null);
-    setDetail(null);
+    setPicked(null);
     setDetailClosing(false);
   }
 
-  async function handleSelectCommit(row: number) {
+  function handleSelectCommit(row: number) {
     if (selectedRow === row) {
       handleCloseDetail();
       return;
     }
     setDetailClosing(false);
-    setSelectedRow(row);
-    setDetailLoading(true);
-    const commit = graphData!.commits[row]!.commit;
-    const res = await window.electronAPI.gitGetCommitDetail({
-      cwd: projectPath,
-      hash: commit.hash,
-    });
-    if (res.success && res.data) {
-      setDetail(res.data);
-    }
-    setDetailLoading(false);
+    setPicked(graphData!.commits[row]!.commit.hash);
   }
 
   if (loading) {
@@ -167,14 +144,14 @@ export function CommitGraphView({
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
       {/* Graph + commit list */}
-      <div ref={scrollRef} className="scrollbar-thin-hover flex-1 overflow-y-auto min-w-0">
+      <div ref={scrollToFocus} className="scrollbar-thin-hover flex-1 overflow-y-auto min-w-0">
         <div className="flex">
           {/* SVG graph column */}
           <div className="shrink-0 sticky left-0 z-10 bg-card">
             <GraphSvg
               commits={graphData.commits}
               maxLanes={graphData.maxLanes}
-              selectedRow={selectedRow}
+              selectedRow={selectedRow >= 0 ? selectedRow : null}
             />
           </div>
 
@@ -190,9 +167,7 @@ export function CommitGraphView({
                 refColors={refColors}
                 rowIndex={row}
                 githubSlug={githubSlug}
-                onClick={() => {
-                  void handleSelectCommit(row);
-                }}
+                onClick={() => handleSelectCommit(row)}
               />
             ))}
 
@@ -218,10 +193,10 @@ export function CommitGraphView({
       </div>
 
       {/* Detail panel */}
-      {selectedRow !== null && (
+      {selectedRow >= 0 && (
         <CommitDetailPanel
-          detail={detail}
-          loading={detailLoading}
+          detail={detail.data ?? null}
+          loading={detail.status === 'loading'}
           open={!detailClosing}
           cwd={projectPath}
           onClose={handleCloseDetail}

@@ -1,9 +1,14 @@
 import { onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
-import { useGit } from './gitStore';
+import { listenToCommitEvents } from './commitRun';
+import { headMoved, useGit } from './gitStore';
+import { lastCommit, upstreamCommits } from './resources';
 
-/** The active task's git watch and poll, re-wired when the task changes or
- *  its folder gains or loses git; none for a plain folder's task. */
+/**
+ * The active task's git watch and poll, re-wired when the task changes or its
+ * folder gains or loses git (none for a plain folder's task); main's commit
+ * events; and what HEAD moving reads again.
+ */
 export const gitModule: StoreModule = {
   name: 'git',
   after: ['projects'],
@@ -24,5 +29,22 @@ export const gitModule: StoreModule = {
       ),
     );
     add(() => useGit.getState().stopWatch());
+    add(listenToCommitEvents());
+    // A commit made, amended, pulled or pushed: the newest commit and the
+    // unpushed ones are other ones now. A file edit leaves them be.
+    add(
+      onSelect(
+        useGit,
+        (s) => [s.gitStatusCwd, s.gitStatus] as const,
+        ([cwd, status], prev) => {
+          const [prevCwd, prevStatus] = prev ?? [];
+          if (!cwd || !status || !prevStatus || prevCwd !== cwd) return;
+          if (!headMoved(prevStatus, status)) return;
+          upstreamCommits.invalidate(cwd);
+          lastCommit.invalidate(cwd);
+        },
+        { equals: shallowEqual },
+      ),
+    );
   },
 };

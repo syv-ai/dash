@@ -211,13 +211,6 @@ export function App() {
   const handleRestoreTask = useProjects((s) => s.restoreTask);
   const handleCloseTask = useProjects((s) => s.closeTask);
 
-  // Git actions live in gitStore (they resolve the active task themselves).
-  // Stable, so the commit run's success effect fires once.
-  const refreshActiveGitStatus = useCallback(() => {
-    const task = selectActiveTask(useProjects.getState());
-    if (task) void useGit.getState().refreshGitStatus(task.path);
-  }, []);
-
   // ── Handlers ─────────────────────────────────────────────
 
   // An archived project's tasks aren't in tasksByProject; the delete dialog
@@ -484,7 +477,6 @@ export function App() {
                     }}
                     onNarrow={actions.narrowEditor}
                     onCloseDiff={() => actions.closeEditor(activeTask.path)}
-                    onCommitFinished={refreshActiveGitStatus}
                     shellDrawerRef={refs.shellDrawerPanel}
                     onTuiActiveChange={actions.tuiPanelActive}
                     onTaskSettings={() => handleTaskSettings(activeTask.id)}
