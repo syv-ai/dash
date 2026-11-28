@@ -102,7 +102,8 @@ async function runPreload() {
   const api = rec.exposed.electronAPI as Record<string, unknown>;
   const threw: string[] = [];
   for (const [name, fn] of Object.entries(api)) {
-    if (typeof fn !== 'function') continue;
+    // `on` takes a channel, not placeholders: it has its own tests below.
+    if (typeof fn !== 'function' || name === 'on') continue;
     try {
       const result = (fn as (...a: unknown[]) => unknown)('<id>', '<id>', '<id>');
       if (result instanceof Promise) await result;
@@ -162,6 +163,22 @@ describe('IPC channel set', () => {
 
   it('lists every handler nobody invokes', () => {
     expect(sorted(rec.handled).filter((c) => !rec.invoked.has(c))).toEqual(UNUSED);
+  });
+
+  it('subscribes through on to a channel main sends, and unsubscribes', () => {
+    const { on } = rec.exposed.electronAPI as {
+      on: (channel: string, handler: () => void) => () => void;
+    };
+    expect(typeof on('tasks:changed', () => {})).toBe('function');
+    expect(typeof on('pty:data:<id>', () => {})).toBe('function');
+  });
+
+  it('refuses through on a channel main never sends', () => {
+    const { on } = rec.exposed.electronAPI as {
+      on: (channel: string, handler: () => void) => () => void;
+    };
+    expect(() => on('db:getProjects', () => {})).toThrow('Not a channel main sends');
+    expect(() => on('pty:nope:t1', () => {})).toThrow('Not a channel main sends');
   });
 
   it('pins the invoke, send and event channel sets', () => {

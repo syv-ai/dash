@@ -75,7 +75,7 @@ export default tseslint.config(
   // event.sender, a stored sender).
   {
     files: ['src/main/**/*.ts'],
-    ignores: ['src/main/utils/broadcast.ts', 'src/main/preload.ts', 'src/main/**/__tests__/**'],
+    ignores: ['src/main/utils/broadcast.ts', 'src/main/**/__tests__/**'],
     rules: {
       'no-restricted-syntax': [
         'error',

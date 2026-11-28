@@ -1,554 +1,479 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { HeldTaskNotice, RendererErrorReport } from '../shared/types';
+import type {
+  EventArgs,
+  InvokeBridge,
+  InvokeChannel,
+  InvokeMap,
+  InvokeMethod,
+  ListenerBridge,
+  ListenerMethod,
+  MainEvent,
+  PassThrough,
+  SendBridge,
+  SendChannel,
+  SendMethod,
+  Unsubscribe,
+} from '../shared/ipc';
+
+// The bridge between the renderer and main, checked against the IPC contract
+// (shared/ipc). The preload is sandboxed, so it imports types only and names
+// each channel as a literal the types check: a method that is missing, extra
+// or wired to another channel fails to compile, and so does an event channel
+// missing from STATIC_EVENTS.
+
+/** The bridge method of a channel whose arguments cross IPC unchanged. */
+const call = <C extends PassThrough>(channel: C) =>
+  ((...args: unknown[]) => ipcRenderer.invoke(channel, ...args)) as InvokeMethod<C>;
+
+/** Invoke a channel with its wire arguments, for a method that reshapes what it is given. */
+const wire = <C extends InvokeChannel>(
+  channel: C,
+  ...args: InvokeMap[C]['wire']
+): Promise<InvokeMap[C]['result']> => ipcRenderer.invoke(channel, ...args);
+
+/** The bridge method of a fire-and-forget channel. */
+const post = <C extends SendChannel>(channel: C) =>
+  ((...args: unknown[]) => ipcRenderer.send(channel, ...args)) as SendMethod<C>;
+
+const invoke = {
+  // App
+  getAppVersion: call('app:getVersion'),
+
+  // Dialogs
+  showOpenDialog: call('app:showOpenDialog'),
+  openExternal: call('app:openExternal'),
+  clipboardReadText: call('app:clipboardReadText'),
+  clipboardHasImage: call('app:clipboardHasImage'),
+  openInEditor: call('app:openInEditor'),
+  openInIDE: call('app:openInIDE'),
+  detectAvailableIDEs: call('app:detectAvailableIDEs'),
+  pickExecutable: call('app:pickExecutable'),
+
+  // Database - Projects
+  getProjects: call('db:getProjects'),
+  saveProject: call('db:saveProject'),
+  deleteProject: call('db:deleteProject'),
+  archiveProject: call('db:archiveProject'),
+  restoreProject: call('db:restoreProject'),
+
+  // Database - Tasks
+  getTasks: call('db:getTasks'),
+  saveTask: call('db:saveTask'),
+
+  // Task lifecycle (TaskService in main)
+  createTask: call('task:create'),
+  deleteTask: call('task:delete'),
+  archiveTask: call('task:archive'),
+  restoreTask: call('task:restore'),
+  setTaskDashAccess: call('task:setDashAccess'),
+  setTaskFavorite: call('task:setFavorite'),
+  setTaskProtected: call('task:setProtected'),
+  setTaskLaunchOptions: call('task:setLaunchOptions'),
+  getBypassAvailability: call('claude:bypassAvailability'),
+  getTaskMessageAddresses: call('task:messageAddresses'),
+  getTaskLastActive: call('task:lastActive'),
+  reorderTasks: (projectId, orderedTaskIds) =>
+    wire('db:reorderTasks', { projectId, orderedTaskIds }),
+
+  // Database - Conversations
+  getConversations: call('db:getConversations'),
+  getOrCreateDefaultConversation: call('db:getOrCreateDefaultConversation'),
+
+  // Token stats
+  getProjectTokenStats: call('tokenStats:getProject'),
+  getGlobalTokenStats: call('tokenStats:getGlobal'),
+
+  // Claude auto-memory
+  memoryGet: call('memory:get'),
+  memoryOpenDir: call('memory:openDir'),
+  memoryDelete: call('memory:delete'),
+  memoryNewCounts: call('memory:newCounts'),
+  memoryMarkSeen: call('memory:markSeen'),
+
+  // The task sidebar's Agent tab
+  agentScratchpad: call('agent:scratchpad'),
+  agentWatchScratchpad: call('agent:watchScratchpad'),
+  agentUnwatchScratchpad: call('agent:unwatchScratchpad'),
+
+  // Worktree
+  worktreeMigrationPlan: call('worktree:migrationPlan'),
+  worktreeMigrate: call('worktree:migrate'),
+
+  // PTY
+  ptyStartDirect: call('pty:startDirect'),
+  ptyTrustWorkspace: call('pty:trustWorkspace'),
+  ptyStart: call('pty:start'),
+  ptyKillAwait: call('pty:kill-await'),
+  ptyStopSession: call('pty:stopSession'),
+  ptyRestartSession: call('pty:restartSession'),
+  ptyListForTask: call('pty:listForTask'),
+
+  // Drawer tabs (per-task tab state owned by main)
+  drawerTabsList: call('drawerTabs:list'),
+  drawerTabsGetActive: call('drawerTabs:getActive'),
+  drawerTabsAdd: call('drawerTabs:add'),
+  drawerTabsClose: call('drawerTabs:close'),
+  drawerTabsSetActive: call('drawerTabs:setActive'),
+  drawerTabsBulkUpsert: call('drawerTabs:bulkUpsert'),
+  drawerTabsSubscribe: call('drawerTabs:subscribe'),
+  drawerTabsUnsubscribe: call('drawerTabs:unsubscribe'),
+
+  // Ports TUI lifecycle
+  ptyStartCommand: call('pty:startCommand'),
+  requestWizard: call('wizard:requestStart'),
+  wizardActive: call('wizard:active'),
+  wizardCompleted: call('wizard:completed'),
+
+  // Activity monitor
+  ptyGetAllActivity: call('pty:activity:getAll'),
+
+  // Remote control
+  ptyRemoteControlEnable: call('pty:remoteControl:enable'),
+  ptyRemoteControlGetAllStates: call('pty:remoteControl:getAllStates'),
+
+  // Status line data (context + cost + rate limits)
+  ptyGetAllStatusLine: call('pty:statusLine:getAll'),
+  ptyGetUsageLimit: call('pty:usageLimit:get'),
+
+  // Snapshots
+  ptyGetSnapshot: call('pty:snapshot:get'),
+  ptyClearSnapshot: call('pty:snapshot:clear'),
+
+  // Task context for SessionStart hook
+  ptyWriteTaskContext: call('pty:writeTaskContext'),
+  ptySetInitialPrompt: call('pty:setInitialPrompt'),
+  getControlInfo: call('app:getControlInfo'),
+  getClaudeAttribution: call('app:getClaudeAttribution'),
+
+  // GitHub
+  githubCheckAvailable: call('github:check-available'),
+  githubSearchIssues: (cwd, query) => wire('github:search-issues', { cwd, query }),
+  githubGetIssue: (cwd, number) => wire('github:get-issue', { cwd, number }),
+  githubPostBranchComment: (cwd, issueNumber, branch) =>
+    wire('github:post-branch-comment', { cwd, issueNumber, branch }),
+
+  // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
+  prForCheckout: call('pr:forCheckout'),
+  prListOpen: call('pr:listOpen'),
+  prPrepareBranch: call('pr:prepareBranch'),
+  prWriteCiReport: call('pr:writeCiReport'),
+  prReviewRelevant: call('prReview:relevant'),
+  prReviewLoad: call('prReview:load'),
+  prListProject: call('pr:listProject'),
+  prDetails: call('pr:details'),
+  prReviewSetResolved: call('prReview:setResolved'),
+  prReviewReact: call('prReview:react'),
+  prReviewSubmit: call('prReview:submit'),
+  prReviewReply: call('prReview:reply'),
+  prReviewReplyGeneral: call('prReview:replyGeneral'),
+  prReviewCheckout: call('prReview:checkout'),
+  prReviewSetMode: call('prReview:setMode'),
+  prReviewViewed: call('prReview:viewed'),
+  prReviewSetViewed: call('prReview:setViewed'),
+  prReviewGetSummary: call('prReview:getSummary'),
+  prReviewSetSummary: call('prReview:setSummary'),
+
+  // Azure DevOps
+  adoCheckConfigured: (projectId) => wire('ado:check-configured', { projectId }),
+  adoTestConnection: call('ado:test-connection'),
+  adoSaveConfig: (config, projectId) => wire('ado:save-config', { config, projectId }),
+  adoGetConfig: (projectId) => wire('ado:get-config', { projectId }),
+  adoRemoveConfig: (projectId) => wire('ado:remove-config', { projectId }),
+  adoSearchWorkItems: (query, projectId) => wire('ado:search-work-items', { query, projectId }),
+  adoGetWorkItem: (id, projectId) => wire('ado:get-work-item', { id, projectId }),
+  adoPostBranchComment: (workItemId, branch, projectId) =>
+    wire('ado:post-branch-comment', { workItemId, branch, projectId }),
+
+  // Git detection
+  detectGit: call('app:detectGit'),
+  gitInit: call('git:init'),
+  detectClaude: call('app:detectClaude'),
+
+  // Workspace config (.dash/config.json)
+  readWorkspaceConfig: call('workspaceConfig:read'),
+  writeWorkspaceConfig: call('workspaceConfig:write'),
+  readLocalTaskDefaults: call('workspaceConfig:readLocal'),
+  writeLocalTaskDefaults: call('workspaceConfig:writeLocal'),
+  slashCommandsList: call('slashCommands:list'),
+  agentsList: call('agents:list'),
+
+  // Project sources (clone / empty / scaffold)
+  projectInspectPath: call('project:inspectPath'),
+  projectClone: call('project:clone'),
+  projectCreateEmpty: call('project:createEmpty'),
+  projectListDir: call('project:listDir'),
+
+  // Git operations
+  gitClone: call('git:clone'),
+  gitGetStatus: call('git:getStatus'),
+  gitGetUpstreamCommits: call('git:getUpstreamCommits'),
+  gitGetDiff: call('git:getDiff'),
+  gitGetDiffUntracked: call('git:getDiffUntracked'),
+  gitStageFiles: call('git:stageFiles'),
+  gitStageAll: call('git:stageAll'),
+  gitUnstageFiles: call('git:unstageFiles'),
+  gitUnstageAll: call('git:unstageAll'),
+  gitDiscardFiles: call('git:discardFiles'),
+  gitignoreAdd: call('git:gitignoreAdd'),
+  gitCommit: call('git:commit'),
+  gitCommitStart: call('git:commitStart'),
+  gitCommitCancel: (requestId) => wire('git:commitCancel', { requestId }),
+  gitPush: call('git:push'),
+  gitRemoteBranchExists: call('git:remoteBranchExists'),
+  gitCurrentBranch: call('git:currentBranch'),
+  gitCheckoutBranch: call('git:checkoutBranch'),
+  gitUpdateBranchToRemote: call('git:updateBranchToRemote'),
+
+  // Branch listing
+  gitListBranches: call('git:listBranches'),
+
+  // Commit graph
+  gitGetCommitGraph: call('git:getCommitGraph'),
+  gitGetCommitDetail: call('git:getCommitDetail'),
+  gitCommitLinks: call('git:commitLinks'),
+
+  // File watcher
+  gitWatch: call('git:watch'),
+  gitUnwatch: call('git:unwatch'),
+
+  // Diff editor
+  editorReadWorking: call('editor:readWorking'),
+  editorReadCommit: call('editor:readCommit'),
+  editorWriteWorking: call('editor:writeWorking'),
+  editorListCommits: call('editor:listCommits'),
+  editorListFilesInCommit: call('editor:listFilesInCommit'),
+  editorListRepoFiles: call('editor:listRepoFiles'),
+  editorListDir: call('editor:listDir'),
+  editorWatchTree: call('editor:watchTree'),
+  editorUnwatchTree: call('editor:unwatchTree'),
+  editorReadImages: call('editor:readImages'),
+  editorReadAgainstBase: call('editor:readAgainstBase'),
+  editorBlame: call('editor:blame'),
+
+  // Diff editor comments
+  diffCommentsList: call('diffComments:list'),
+  diffCommentsUpsert: call('diffComments:upsert'),
+  diffCommentsDelete: call('diffComments:delete'),
+  diffCommentsPruneForTask: call('diffComments:pruneForTask'),
+
+  // Sessions under Claude Code's supervisor
+  sessionList: call('session:list'),
+  sessionAttach: call('session:attach'),
+  sessionStop: call('session:stop'),
+  sessionRemove: call('session:remove'),
+  sessionAdopt: call('session:adopt'),
+
+  // Telemetry
+  telemetryCapture: (event, properties) => wire('telemetry:capture', { event, properties }),
+  telemetryException: call('telemetry:exception'),
+  telemetryGetStatus: call('telemetry:getStatus'),
+  telemetrySetEnabled: call('telemetry:setEnabled'),
+
+  // Auto-update
+  autoUpdateCheck: call('autoUpdate:check'),
+  autoUpdateDownload: call('autoUpdate:download'),
+  autoUpdateQuitAndInstall: call('autoUpdate:quitAndInstall'),
+  autoUpdateGetEnabled: call('autoUpdate:getEnabled'),
+  autoUpdateSetEnabled: call('autoUpdate:setEnabled'),
+  autoUpdateGetStatus: call('autoUpdate:getStatus'),
+
+  // Claude Code update: live sessions on an older CLI
+  claudeUpdateGetState: call('claudeUpdate:getState'),
+  claudeUpdateRestart: call('claudeUpdate:restart'),
+  claudeUpdateCancel: call('claudeUpdate:cancel'),
+  systemHealthHistory: call('systemHealth:history'),
+
+  // Workspace ports
+  portsList: call('ports:list'),
+  portsRefresh: call('ports:refresh'),
+  portsLivenessGet: call('ports:liveness:get'),
+  portsUnwatch: call('ports:unwatch'),
+  portsOpenUrl: call('ports:openUrl'),
+  portsDetect: call('ports:detect'),
+  portsWatchConfig: call('ports:watchConfig'),
+  portsServiceStart: call('ports:service:start'),
+  portsServiceStop: call('ports:service:stop'),
+  portsServiceLogs: call('ports:service:logs'),
+  portsServiceStartAll: call('ports:service:startAll'),
+  portsServiceStopAll: call('ports:service:stopAll'),
+  portsServiceStatus: call('ports:service:status'),
+  portsServiceReleaseTab: call('ports:service:releaseTab'),
+
+  // Language servers (contract: src/main/ipc/lspIpc.ts)
+  lspOpen: call('lsp:open'),
+  lspRequest: call('lsp:request'),
+  lspStatus: call('lsp:status'),
+} satisfies InvokeBridge;
+
+const send = {
+  clipboardWriteText: post('app:clipboardWriteText'),
+  showItemInFolder: post('app:showItemInFolder'),
+  ptyInput: post('pty:input'),
+  ptyResize: post('pty:resize'),
+  ptyKill: post('pty:kill'),
+  wizardMessage: post('wizard:message'),
+  ptySaveSnapshot: post('pty:snapshot:save'),
+  answerOrchestratorAccess: post('app:orchestratorAccessAnswer'),
+  setDesktopNotification: post('app:setDesktopNotification'),
+  setCommitAttribution: post('app:setCommitAttribution'),
+  setClaudeEnvVars: post('app:setClaudeEnvVars'),
+  setSyncShellEnv: post('app:setSyncShellEnv'),
+  setDefaultEffort: post('app:setDefaultEffort'),
+  setStopSessionsOnQuit: post('app:setStopSessionsOnQuit'),
+  setIsDark: post('app:setIsDark'),
+  setThemeSource: post('app:setThemeSource'),
+  setOrchestratorAccess: post('app:setOrchestratorAccess'),
+  scaffoldStart: post('scaffold:start'),
+  scaffoldInput: post('scaffold:input'),
+  scaffoldResize: post('scaffold:resize'),
+  scaffoldKill: post('scaffold:kill'),
+  systemHealthConfigure: post('systemHealth:configure'),
+  systemHealthSetLive: post('systemHealth:live'),
+  lspChange: post('lsp:change'),
+  lspClose: post('lsp:close'),
+  lspCancel: post('lsp:cancel'),
+} satisfies SendBridge;
+
+// ── Events (main → renderer) ────────────────────────────────────────────────
+
+/** Every static channel main sends; `on` refuses any other. */
+const STATIC_EVENTS = [
+  'agent:scratchpadChanged',
+  'app:beforeQuit',
+  'app:focusTask',
+  'app:openPr',
+  'app:orchestratorAccessRequest',
+  'app:orchestratorAccessRequestEnded',
+  'app:showFile',
+  'app:toast',
+  'autoUpdate:status',
+  'claudeUpdate:state',
+  'diffComments:changed',
+  'drawerTabs:changed',
+  'editor:treeChanged',
+  'git:commitEvent',
+  'git:fileChanged',
+  'lsp:diagnostics',
+  'lsp:status',
+  'memory:changed',
+  'memory:newCount',
+  'ports:configChanged',
+  'ports:liveness',
+  'ports:restart-task',
+  'ports:service:changed',
+  'ports:service:focusTab',
+  'ports:tui:migrated',
+  'projects:changed',
+  'pty:activity',
+  'pty:statusLine',
+  'pty:usageLimit',
+  'rc:stateChanged',
+  'scaffold:data',
+  'scaffold:exit',
+  'session:list',
+  'systemHealth:alert',
+  'systemHealth:snapshot',
+  'tasks:changed',
+  'tasks:noticeHeld',
+  'tokenStats:updated',
+  'wizard:dismiss',
+  'wizard:show',
+] as const satisfies readonly MainEvent[];
+/** The per-id channel families. */
+const EVENT_PREFIXES = ['pty:data:', 'pty:exit:'] as const;
+
+type Listed = (typeof STATIC_EVENTS)[number] | `${(typeof EVENT_PREFIXES)[number]}${string}`;
+/** Fails to compile when MainEvents has a channel the lists above leave out. */
+const _complete: [MainEvent] extends [Listed] ? true : never = true;
+void _complete;
+
+const staticEvents: ReadonlySet<string> = new Set(STATIC_EVENTS);
+const isEvent = (channel: string): boolean =>
+  staticEvents.has(channel) || EVENT_PREFIXES.some((prefix) => channel.startsWith(prefix));
 
 /**
- * A main→renderer event subscription: `listen<T>(channel)(callback)` calls
- * `callback(payload)` on each event and returns the unsubscribe.
+ * Subscribe to a channel main sends; returns the unsubscribe. The renderer
+ * hands the channel over at run time, so one that main never sends is refused.
  */
-function listen<T = void>(channel: string) {
-  return (callback: (data: T) => void): (() => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, data: T) => callback(data);
-    ipcRenderer.on(channel, handler);
-    return () => {
-      ipcRenderer.removeListener(channel, handler);
-    };
+function on<K extends MainEvent>(
+  channel: K,
+  handler: (...args: EventArgs<K>) => void,
+): Unsubscribe {
+  if (!isEvent(channel)) throw new Error(`Not a channel main sends: ${String(channel)}`);
+  const listener = (_event: Electron.IpcRendererEvent, ...args: unknown[]) =>
+    (handler as (...payload: unknown[]) => void)(...args);
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
   };
 }
 
-contextBridge.exposeInMainWorld('electronAPI', {
-  // App
-  getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
-  getPlatform: () => process.platform,
-  getHomeDir: () => process.env.HOME ?? process.env.USERPROFILE ?? '',
+/** A named listener: the one `on` path under an older name (deleted in plan 11.1). */
+const listener = <K extends (typeof STATIC_EVENTS)[number]>(channel: K) =>
+  ((callback: (...args: EventArgs<K>) => void) => on(channel, callback)) as ListenerMethod<K>;
 
-  // Dialogs
-  showOpenDialog: () => ipcRenderer.invoke('app:showOpenDialog'),
-  openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url),
-  clipboardWriteText: (text: string) => ipcRenderer.send('app:clipboardWriteText', text),
-  clipboardReadText: () => ipcRenderer.invoke('app:clipboardReadText'),
-  clipboardHasImage: () => ipcRenderer.invoke('app:clipboardHasImage'),
-  getPathForFile: (file: File) => webUtils.getPathForFile(file),
-  showItemInFolder: (path: string) => ipcRenderer.send('app:showItemInFolder', path),
-  openInEditor: (args: { cwd: string; filePath: string; line?: number; col?: number }) =>
-    ipcRenderer.invoke('app:openInEditor', args),
-  openInIDE: (args: {
-    folderPath: string;
-    ide?: string;
-    customCommand?: { path: string; args: string[] };
-  }) => ipcRenderer.invoke('app:openInIDE', args),
-  detectAvailableIDEs: () => ipcRenderer.invoke('app:detectAvailableIDEs'),
-  pickExecutable: () => ipcRenderer.invoke('app:pickExecutable'),
-
-  // Database - Projects
-  getProjects: () => ipcRenderer.invoke('db:getProjects'),
-  saveProject: (project: unknown) => ipcRenderer.invoke('db:saveProject', project),
-  deleteProject: (id: string, options: unknown) =>
-    ipcRenderer.invoke('db:deleteProject', id, options),
-  archiveProject: (id: string) => ipcRenderer.invoke('db:archiveProject', id),
-  restoreProject: (id: string) => ipcRenderer.invoke('db:restoreProject', id),
-
-  // Database - Tasks
-  getTasks: (projectId: string) => ipcRenderer.invoke('db:getTasks', projectId),
-  saveTask: (task: unknown) => ipcRenderer.invoke('db:saveTask', task),
-  // Task lifecycle (TaskService in main)
-  createTask: (input: unknown) => ipcRenderer.invoke('task:create', input),
-  deleteTask: (id: string, options?: unknown) => ipcRenderer.invoke('task:delete', id, options),
-  archiveTask: (id: string) => ipcRenderer.invoke('task:archive', id),
-  restoreTask: (id: string) => ipcRenderer.invoke('task:restore', id),
-  setTaskDashAccess: (input: unknown) => ipcRenderer.invoke('task:setDashAccess', input),
-  setTaskFavorite: (input: unknown) => ipcRenderer.invoke('task:setFavorite', input),
-  setTaskProtected: (input: unknown) => ipcRenderer.invoke('task:setProtected', input),
-  setTaskLaunchOptions: (input: unknown) => ipcRenderer.invoke('task:setLaunchOptions', input),
-  getBypassAvailability: (cwd: string) => ipcRenderer.invoke('claude:bypassAvailability', cwd),
-  getTaskMessageAddresses: (id: string) => ipcRenderer.invoke('task:messageAddresses', id),
-  getTaskLastActive: (id: string) => ipcRenderer.invoke('task:lastActive', id),
-  onTasksChanged: listen<{ projectId: string }>('tasks:changed'),
-  onTaskNoticeHeld: listen<HeldTaskNotice>('tasks:noticeHeld'),
-  onProjectsChanged: listen('projects:changed'),
-  reorderTasks: (projectId: string, orderedTaskIds: string[]) =>
-    ipcRenderer.invoke('db:reorderTasks', { projectId, orderedTaskIds }),
-
-  // Database - Conversations
-  getConversations: (taskId: string) => ipcRenderer.invoke('db:getConversations', taskId),
-  getOrCreateDefaultConversation: (taskId: string) =>
-    ipcRenderer.invoke('db:getOrCreateDefaultConversation', taskId),
-
-  // Token stats
-  getProjectTokenStats: (projectId: string) =>
-    ipcRenderer.invoke('tokenStats:getProject', projectId),
-  getGlobalTokenStats: () => ipcRenderer.invoke('tokenStats:getGlobal'),
-  onTokenStatsUpdated: listen<unknown>('tokenStats:updated'),
-
-  // Claude auto-memory
-  memoryGet: (args: { projectPath: string }) => ipcRenderer.invoke('memory:get', args),
-  memoryOpenDir: (args: { projectPath: string }) => ipcRenderer.invoke('memory:openDir', args),
-  memoryDelete: (args: { projectPath: string; file: string }) =>
-    ipcRenderer.invoke('memory:delete', args),
-  memoryNewCounts: () => ipcRenderer.invoke('memory:newCounts'),
-  memoryMarkSeen: (args: { projectId: string }) => ipcRenderer.invoke('memory:markSeen', args),
-  onMemoryNewCount: listen<{ projectId: string; count: number }>('memory:newCount'),
-  onMemoryChanged: listen<{ projectId: string; dir: string }>('memory:changed'),
-
-  // The task sidebar's Agent tab
-  agentScratchpad: (args: { taskId: string }) => ipcRenderer.invoke('agent:scratchpad', args),
-  agentWatchScratchpad: (args: { taskId: string }) =>
-    ipcRenderer.invoke('agent:watchScratchpad', args),
-  agentUnwatchScratchpad: (args: { taskId: string }) =>
-    ipcRenderer.invoke('agent:unwatchScratchpad', args),
-  onAgentScratchpadChanged: listen<{ taskId: string }>('agent:scratchpadChanged'),
-
-  // Worktree
-  worktreeMigrationPlan: () => ipcRenderer.invoke('worktree:migrationPlan'),
-  worktreeMigrate: (args: unknown) => ipcRenderer.invoke('worktree:migrate', args),
-
-  // PTY
-  ptyStartDirect: (args: unknown) => ipcRenderer.invoke('pty:startDirect', args),
-  ptyTrustWorkspace: (args: unknown) => ipcRenderer.invoke('pty:trustWorkspace', args),
-  ptyStart: (args: unknown) => ipcRenderer.invoke('pty:start', args),
-  ptyInput: (args: { id: string; data: string }) => ipcRenderer.send('pty:input', args),
-  ptyResize: (args: { id: string; cols: number; rows: number }) =>
-    ipcRenderer.send('pty:resize', args),
-  ptyKill: (id: string) => ipcRenderer.send('pty:kill', id),
-  ptyKillAwait: (id: string) => ipcRenderer.invoke('pty:kill-await', id),
-  ptyStopSession: (taskId: string, reason: import('@shared/types').RendererSleepReason) =>
-    ipcRenderer.invoke('pty:stopSession', taskId, reason),
-  ptyRestartSession: (taskId: string) => ipcRenderer.invoke('pty:restartSession', taskId),
-  ptyListForTask: (
-    taskId: string,
-    opts?: { kinds?: ('agent' | 'shell' | 'tui')[]; featureId?: string },
-  ) => ipcRenderer.invoke('pty:listForTask', taskId, opts),
-
-  // Drawer tabs (per-task tab state owned by main)
-  drawerTabsList: (taskId: string) => ipcRenderer.invoke('drawerTabs:list', taskId),
-  drawerTabsGetActive: (taskId: string) => ipcRenderer.invoke('drawerTabs:getActive', taskId),
-  drawerTabsAdd: (taskId: string, opts: unknown) =>
-    ipcRenderer.invoke('drawerTabs:add', taskId, opts),
-  drawerTabsClose: (tabId: string) => ipcRenderer.invoke('drawerTabs:close', tabId),
-  drawerTabsSetActive: (taskId: string, tabId: string) =>
-    ipcRenderer.invoke('drawerTabs:setActive', taskId, tabId),
-  drawerTabsBulkUpsert: (entries: unknown) => ipcRenderer.invoke('drawerTabs:bulkUpsert', entries),
-  drawerTabsSubscribe: (taskId: string) => ipcRenderer.invoke('drawerTabs:subscribe', taskId),
-  drawerTabsUnsubscribe: (taskId: string) => ipcRenderer.invoke('drawerTabs:unsubscribe', taskId),
-  onDrawerTabsChanged: listen<string>('drawerTabs:changed'),
-
-  // Ports TUI lifecycle
-  ptyStartCommand: (opts: unknown) => ipcRenderer.invoke('pty:startCommand', opts),
-  requestWizard: (payload: unknown) => ipcRenderer.invoke('wizard:requestStart', payload),
-  wizardActive: (q: { featureId: string; taskId: string }) =>
-    ipcRenderer.invoke('wizard:active', q),
-  wizardCompleted: (q: { featureId: string; cwd: string }) =>
-    ipcRenderer.invoke('wizard:completed', q),
-  onPortsRestartTask: listen<string>('ports:restart-task'),
-  onPortsTuiMigrated: listen<{ fromTaskId: string; toTaskId: string; projectId: string }>(
-    'ports:tui:migrated',
-  ),
-  wizardMessage: (p: { featureId: string; taskId: string; msg: unknown }) =>
-    ipcRenderer.send('wizard:message', p),
-  onWizardShow: listen<{ featureId: string; taskId: string; msg: unknown }>('wizard:show'),
-  onWizardDismiss: listen<{ featureId: string; taskId: string }>('wizard:dismiss'),
-  onPtyData: (id: string, callback: (data: string) => void) =>
-    listen<string>(`pty:data:${id}`)(callback),
-  onPtyExit: (
-    id: string,
-    callback: (info: { exitCode: number; signal?: number; reattach?: boolean }) => void,
-  ) =>
-    listen<{ exitCode: number; signal?: number; reattach?: boolean }>(`pty:exit:${id}`)(callback),
-
-  // Activity monitor
-  ptyGetAllActivity: () => ipcRenderer.invoke('pty:activity:getAll'),
-  onPtyActivity: listen<Record<string, import('@shared/types').ActivityInfo>>('pty:activity'),
-
-  // Remote control
-  ptyRemoteControlEnable: (ptyId: string) => ipcRenderer.invoke('pty:remoteControl:enable', ptyId),
-  ptyRemoteControlGetAllStates: () => ipcRenderer.invoke('pty:remoteControl:getAllStates'),
-  onRemoteControlStateChanged: listen<{
-    ptyId: string;
-    state: { url: string; active: boolean } | null;
-  }>('rc:stateChanged'),
-
-  // Status line data (context + cost + rate limits)
-  ptyGetAllStatusLine: () => ipcRenderer.invoke('pty:statusLine:getAll'),
-  onPtyStatusLine: listen<Record<string, import('@shared/types').StatusLineData>>('pty:statusLine'),
-  ptyGetUsageLimit: () => ipcRenderer.invoke('pty:usageLimit:get'),
-  onUsageLimit: listen<import('@shared/types').UsageLimitHit | null>('pty:usageLimit'),
-
-  // Snapshots
-  ptyGetSnapshot: (id: string) => ipcRenderer.invoke('pty:snapshot:get', id),
-  ptySaveSnapshot: (id: string, payload: unknown) =>
-    ipcRenderer.send('pty:snapshot:save', id, payload),
-  ptyClearSnapshot: (id: string) => ipcRenderer.invoke('pty:snapshot:clear', id),
-
-  // Task context for SessionStart hook
-  ptyWriteTaskContext: (args: { taskId: string; prompt: string }) =>
-    ipcRenderer.invoke('pty:writeTaskContext', args),
-  ptySetInitialPrompt: (args: { taskId: string; prompt: string }) =>
-    ipcRenderer.invoke('pty:setInitialPrompt', args),
-
-  // App lifecycle
-  onBeforeQuit: listen('app:beforeQuit'),
-  onFocusTask: listen<{ taskId: string; projectId?: string }>('app:focusTask'),
-  onShowFile: listen<import('@shared/showFile').ShowFileRequest>('app:showFile'),
-  onOpenPr: listen<{ taskId: string; projectId: string; pr: import('@shared/types').PrRef }>(
-    'app:openPr',
-  ),
-  onOrchestratorAccessRequest: (callback: (request: { id: string; open: boolean }) => void) => {
-    const opened = (_event: unknown, r: { id: string }) => callback({ id: r.id, open: true });
-    const ended = (_event: unknown, r: { id: string }) => callback({ id: r.id, open: false });
-    ipcRenderer.on('app:orchestratorAccessRequest', opened);
-    ipcRenderer.on('app:orchestratorAccessRequestEnded', ended);
+const listeners = {
+  onTasksChanged: listener('tasks:changed'),
+  onTaskNoticeHeld: listener('tasks:noticeHeld'),
+  onProjectsChanged: listener('projects:changed'),
+  onTokenStatsUpdated: listener('tokenStats:updated'),
+  onMemoryNewCount: listener('memory:newCount'),
+  onMemoryChanged: listener('memory:changed'),
+  onAgentScratchpadChanged: listener('agent:scratchpadChanged'),
+  onDrawerTabsChanged: listener('drawerTabs:changed'),
+  onPortsRestartTask: listener('ports:restart-task'),
+  onPortsTuiMigrated: listener('ports:tui:migrated'),
+  onWizardShow: listener('wizard:show'),
+  onWizardDismiss: listener('wizard:dismiss'),
+  onPtyActivity: listener('pty:activity'),
+  onRemoteControlStateChanged: listener('rc:stateChanged'),
+  onPtyStatusLine: listener('pty:statusLine'),
+  onUsageLimit: listener('pty:usageLimit'),
+  onBeforeQuit: listener('app:beforeQuit'),
+  onFocusTask: listener('app:focusTask'),
+  onShowFile: listener('app:showFile'),
+  onOpenPr: listener('app:openPr'),
+  onToast: listener('app:toast'),
+  onDiffCommentsChanged: listener('diffComments:changed'),
+  onScaffoldData: listener('scaffold:data'),
+  onScaffoldExit: listener('scaffold:exit'),
+  onCommitEvent: listener('git:commitEvent'),
+  onGitFileChanged: listener('git:fileChanged'),
+  onEditorTreeChanged: listener('editor:treeChanged'),
+  onSessionList: listener('session:list'),
+  onAutoUpdateStatus: listener('autoUpdate:status'),
+  onClaudeUpdateState: listener('claudeUpdate:state'),
+  onMemoryAlert: listener('systemHealth:alert'),
+  onSystemHealthSnapshot: listener('systemHealth:snapshot'),
+  onPortsServiceChanged: listener('ports:service:changed'),
+  onPortsServiceFocusTab: listener('ports:service:focusTab'),
+  onPortsConfigChanged: listener('ports:configChanged'),
+  onPortsLiveness: listener('ports:liveness'),
+  onLspDiagnostics: listener('lsp:diagnostics'),
+  onLspStatus: listener('lsp:status'),
+  onPtyData: (id, callback) => on(`pty:data:${id}`, callback),
+  onPtyExit: (id, callback) => on(`pty:exit:${id}`, callback),
+  // Two channels as one callback; they become two bus handlers in the control
+  // feature's store (plan 8.5g).
+  onOrchestratorAccessRequest: (callback) => {
+    const offOpened = on('app:orchestratorAccessRequest', (r) =>
+      callback({ id: r.id, open: true }),
+    );
+    const offEnded = on('app:orchestratorAccessRequestEnded', (r) =>
+      callback({ id: r.id, open: false }),
+    );
     return () => {
-      ipcRenderer.removeListener('app:orchestratorAccessRequest', opened);
-      ipcRenderer.removeListener('app:orchestratorAccessRequestEnded', ended);
+      offOpened();
+      offEnded();
     };
   },
-  answerOrchestratorAccess: (answer: { id: string; allowed: boolean }) =>
-    ipcRenderer.send('app:orchestratorAccessAnswer', answer),
-  // TOAST_CHANNEL (@shared/toast): the sandboxed preload can import types only.
-  onToast: listen<import('@shared/toast').ToastPayload>('app:toast'),
+} satisfies ListenerBridge;
 
-  // Settings
-  setDesktopNotification: (opts: { enabled: boolean }) =>
-    ipcRenderer.send('app:setDesktopNotification', opts),
-  setCommitAttribution: (value: string | undefined) =>
-    ipcRenderer.send('app:setCommitAttribution', value),
-  setClaudeEnvVars: (vars: Record<string, string>) =>
-    ipcRenderer.send('app:setClaudeEnvVars', vars),
-  setSyncShellEnv: (enabled: boolean) => ipcRenderer.send('app:setSyncShellEnv', enabled),
-  setDefaultEffort: (effort: unknown) => ipcRenderer.send('app:setDefaultEffort', effort),
-  setStopSessionsOnQuit: (enabled: boolean) =>
-    ipcRenderer.send('app:setStopSessionsOnQuit', enabled),
-  setIsDark: (isDark: boolean) => ipcRenderer.send('app:setIsDark', isDark),
-  setThemeSource: (source: 'system' | 'light' | 'dark') =>
-    ipcRenderer.send('app:setThemeSource', source),
-  setOrchestratorAccess: (enabled: boolean) =>
-    ipcRenderer.send('app:setOrchestratorAccess', enabled),
-  getControlInfo: () => ipcRenderer.invoke('app:getControlInfo'),
-  getClaudeAttribution: (projectPath?: string) =>
-    ipcRenderer.invoke('app:getClaudeAttribution', projectPath),
+/** Answered here, without asking main (`LocalBridge`, src/types/electron-api.d.ts). */
+const local = {
+  getPlatform: () => process.platform,
+  getHomeDir: () => process.env.HOME ?? process.env.USERPROFILE ?? '',
+  getPathForFile: (file: File) => webUtils.getPathForFile(file),
+};
 
-  // GitHub
-  githubCheckAvailable: () => ipcRenderer.invoke('github:check-available'),
-  githubSearchIssues: (cwd: string, query: string) =>
-    ipcRenderer.invoke('github:search-issues', { cwd, query }),
-  githubGetIssue: (cwd: string, number: number) =>
-    ipcRenderer.invoke('github:get-issue', { cwd, number }),
-  githubPostBranchComment: (cwd: string, issueNumber: number, branch: string) =>
-    ipcRenderer.invoke('github:post-branch-comment', { cwd, issueNumber, branch }),
-
-  // PRs and their review (GitHub or Azure DevOps, picked by main from the project's remote)
-  prForCheckout: (args: { projectId: string; cwd: string; defaultBranch: string }) =>
-    ipcRenderer.invoke('pr:forCheckout', args),
-  prListOpen: (args: { projectId: string; cwd: string }) => ipcRenderer.invoke('pr:listOpen', args),
-  prPrepareBranch: (args: {
-    projectId: string;
-    cwd: string;
-    number: number;
-    headRefName: string;
-  }) => ipcRenderer.invoke('pr:prepareBranch', args),
-  prWriteCiReport: (args: {
-    projectId: string;
-    cwd: string;
-    number: number;
-    url: string;
-    headSha?: string;
-  }) => ipcRenderer.invoke('pr:writeCiReport', args),
-  prReviewRelevant: (args: { taskId: string }) => ipcRenderer.invoke('prReview:relevant', args),
-  prReviewLoad: (args: { projectId: string; cwd: string; number: number }) =>
-    ipcRenderer.invoke('prReview:load', args),
-  prListProject: (args: { projectId: string }) => ipcRenderer.invoke('pr:listProject', args),
-  prDetails: (args: { projectId: string; number: number }) =>
-    ipcRenderer.invoke('pr:details', args),
-  prReviewSetResolved: (args: {
-    projectId: string;
-    cwd: string;
-    number: number;
-    threadId: string;
-    resolved: boolean;
-  }) => ipcRenderer.invoke('prReview:setResolved', args),
-  prReviewReact: (args: {
-    projectId: string;
-    cwd: string;
-    number: number;
-    commentId: string;
-    content: string;
-    on: boolean;
-  }) => ipcRenderer.invoke('prReview:react', args),
-  prReviewSubmit: (args: {
-    projectId: string;
-    cwd: string;
-    taskId: string;
-    number: number;
-    verdict: string;
-    body: string;
-  }) => ipcRenderer.invoke('prReview:submit', args),
-  prReviewReply: (args: {
-    projectId: string;
-    cwd: string;
-    taskId: string;
-    number: number;
-    threadId: string;
-    body: string;
-    draftId?: string;
-  }) => ipcRenderer.invoke('prReview:reply', args),
-  prReviewReplyGeneral: (args: {
-    projectId: string;
-    cwd: string;
-    number: number;
-    to: { id: string; author: string; body: string };
-    body: string;
-  }) => ipcRenderer.invoke('prReview:replyGeneral', args),
-  prReviewCheckout: (args: { cwd: string; head: string }) =>
-    ipcRenderer.invoke('prReview:checkout', args),
-  prReviewSetMode: (args: { taskId: string; pr: { provider: string; number: number } | null }) =>
-    ipcRenderer.invoke('prReview:setMode', args),
-  prReviewViewed: (args: { taskId: string; provider: string; number: number }) =>
-    ipcRenderer.invoke('prReview:viewed', args),
-  prReviewSetViewed: (args: {
-    taskId: string;
-    provider: string;
-    number: number;
-    path: string;
-    blob: string | null;
-  }) => ipcRenderer.invoke('prReview:setViewed', args),
-  prReviewGetSummary: (args: { taskId: string; provider: string; number: number }) =>
-    ipcRenderer.invoke('prReview:getSummary', args),
-  prReviewSetSummary: (args: {
-    taskId: string;
-    provider: string;
-    number: number;
-    body: string;
-    ifUnchangedSince?: string;
-  }) => ipcRenderer.invoke('prReview:setSummary', args),
-  onDiffCommentsChanged: listen<{ taskId: string }>('diffComments:changed'),
-
-  // Azure DevOps
-  adoCheckConfigured: (projectId?: string) =>
-    ipcRenderer.invoke('ado:check-configured', { projectId }),
-  adoTestConnection: (config: unknown) => ipcRenderer.invoke('ado:test-connection', config),
-  adoSaveConfig: (config: unknown, projectId?: string) =>
-    ipcRenderer.invoke('ado:save-config', { config, projectId }),
-  adoGetConfig: (projectId?: string) => ipcRenderer.invoke('ado:get-config', { projectId }),
-  adoRemoveConfig: (projectId?: string) => ipcRenderer.invoke('ado:remove-config', { projectId }),
-  adoSearchWorkItems: (query: string, projectId?: string) =>
-    ipcRenderer.invoke('ado:search-work-items', { query, projectId }),
-  adoGetWorkItem: (id: number, projectId?: string) =>
-    ipcRenderer.invoke('ado:get-work-item', { id, projectId }),
-  adoPostBranchComment: (workItemId: number, branch: string, projectId?: string) =>
-    ipcRenderer.invoke('ado:post-branch-comment', { workItemId, branch, projectId }),
-
-  // Git detection
-  detectGit: (folderPath: string) => ipcRenderer.invoke('app:detectGit', folderPath),
-  gitInit: (folderPath: string) => ipcRenderer.invoke('git:init', folderPath),
-  detectClaude: (args?: { refresh?: boolean }) => ipcRenderer.invoke('app:detectClaude', args),
-
-  // Workspace config (.dash/config.json)
-  readWorkspaceConfig: (projectPath: string, opts?: { shared?: boolean }) =>
-    ipcRenderer.invoke('workspaceConfig:read', projectPath, opts),
-  writeWorkspaceConfig: (args: { projectPath: string; config: unknown }) =>
-    ipcRenderer.invoke('workspaceConfig:write', args),
-  readLocalTaskDefaults: (projectPath: string) =>
-    ipcRenderer.invoke('workspaceConfig:readLocal', projectPath),
-  writeLocalTaskDefaults: (args: { projectPath: string; defaults: unknown }) =>
-    ipcRenderer.invoke('workspaceConfig:writeLocal', args),
-  slashCommandsList: (args: { projectPath: string }) =>
-    ipcRenderer.invoke('slashCommands:list', args),
-  agentsList: (args: { projectPath: string; extraArgs?: string }) =>
-    ipcRenderer.invoke('agents:list', args),
-
-  // Project sources (clone / empty / scaffold)
-  projectInspectPath: (input: string) => ipcRenderer.invoke('project:inspectPath', input),
-  projectClone: (args: { url: string; parentDir: string }) =>
-    ipcRenderer.invoke('project:clone', args),
-  projectCreateEmpty: (args: { parentDir: string; name: string; initGit: boolean }) =>
-    ipcRenderer.invoke('project:createEmpty', args),
-  projectListDir: (dir: string) => ipcRenderer.invoke('project:listDir', dir),
-  scaffoldStart: (args: {
-    sessionId: string;
-    methodId: string;
-    url: string;
-    parentDir: string;
-    cols: number;
-    rows: number;
-  }) => ipcRenderer.send('scaffold:start', args),
-  scaffoldInput: (args: { sessionId: string; data: string }) =>
-    ipcRenderer.send('scaffold:input', args),
-  scaffoldResize: (args: { sessionId: string; cols: number; rows: number }) =>
-    ipcRenderer.send('scaffold:resize', args),
-  scaffoldKill: (args: { sessionId: string }) => ipcRenderer.send('scaffold:kill', args),
-  onScaffoldData: listen<{ sessionId: string; data: string }>('scaffold:data'),
-  onScaffoldExit: listen<{ sessionId: string; exitCode: number; resultPath: string | null }>(
-    'scaffold:exit',
-  ),
-
-  // Git operations
-  gitClone: (args: { url: string }) => ipcRenderer.invoke('git:clone', args),
-  gitGetStatus: (cwd: string) => ipcRenderer.invoke('git:getStatus', cwd),
-  gitGetUpstreamCommits: (cwd: string) => ipcRenderer.invoke('git:getUpstreamCommits', cwd),
-  gitGetDiff: (args: { cwd: string; filePath?: string; staged?: boolean; contextLines?: number }) =>
-    ipcRenderer.invoke('git:getDiff', args),
-  gitGetDiffUntracked: (args: { cwd: string; filePath: string; contextLines?: number }) =>
-    ipcRenderer.invoke('git:getDiffUntracked', args),
-  gitStageFiles: (args: { cwd: string; filePaths: string[] }) =>
-    ipcRenderer.invoke('git:stageFiles', args),
-  gitStageAll: (cwd: string) => ipcRenderer.invoke('git:stageAll', cwd),
-  gitUnstageFiles: (args: { cwd: string; filePaths: string[] }) =>
-    ipcRenderer.invoke('git:unstageFiles', args),
-  gitUnstageAll: (cwd: string) => ipcRenderer.invoke('git:unstageAll', cwd),
-  gitDiscardFiles: (args: { cwd: string; filePaths: string[] }) =>
-    ipcRenderer.invoke('git:discardFiles', args),
-  gitignoreAdd: (args: { cwd: string; filePath: string }) =>
-    ipcRenderer.invoke('git:gitignoreAdd', args),
-  gitCommit: (args: { cwd: string; message: string; allowEmpty?: boolean }) =>
-    ipcRenderer.invoke('git:commit', args),
-  gitCommitStart: (args: { cwd: string; message: string; allowEmpty?: boolean }) =>
-    ipcRenderer.invoke('git:commitStart', args),
-  gitCommitCancel: (requestId: string) => ipcRenderer.invoke('git:commitCancel', { requestId }),
-  onCommitEvent: listen<{ requestId: string; event: unknown }>('git:commitEvent'),
-  gitPush: (cwd: string) => ipcRenderer.invoke('git:push', cwd),
-  gitRemoteBranchExists: (args: { cwd: string; branch: string }) =>
-    ipcRenderer.invoke('git:remoteBranchExists', args),
-  gitCurrentBranch: (cwd: string) => ipcRenderer.invoke('git:currentBranch', cwd),
-
-  gitCheckoutBranch: (args: { cwd: string; branch: string }) =>
-    ipcRenderer.invoke('git:checkoutBranch', args),
-
-  gitUpdateBranchToRemote: (args: { cwd: string; branch: string }) =>
-    ipcRenderer.invoke('git:updateBranchToRemote', args),
-
-  // Branch listing
-  gitListBranches: (cwd: string) => ipcRenderer.invoke('git:listBranches', cwd),
-
-  // Commit graph
-  gitGetCommitGraph: (args: { cwd: string; limit?: number; skip?: number }) =>
-    ipcRenderer.invoke('git:getCommitGraph', args),
-  gitGetCommitDetail: (args: { cwd: string; hash: string }) =>
-    ipcRenderer.invoke('git:getCommitDetail', args),
-  gitCommitLinks: (args: { cwd: string; hash: string }) =>
-    ipcRenderer.invoke('git:commitLinks', args),
-
-  // File watcher
-  gitWatch: (args: { id: string; cwd: string }) => ipcRenderer.invoke('git:watch', args),
-  gitUnwatch: (id: string) => ipcRenderer.invoke('git:unwatch', id),
-  onGitFileChanged: listen<string>('git:fileChanged'),
-
-  // Diff editor
-  editorReadWorking: (args: { cwd: string; filePath: string; ref: 'HEAD' | 'index' }) =>
-    ipcRenderer.invoke('editor:readWorking', args),
-  editorReadCommit: (args: { cwd: string; filePath: string; hash: string; base?: string }) =>
-    ipcRenderer.invoke('editor:readCommit', args),
-  editorWriteWorking: (args: {
-    cwd: string;
-    filePath: string;
-    content: string;
-    expectedMtimeMs: number;
-    expectedSizeBytes: number;
-  }) => ipcRenderer.invoke('editor:writeWorking', args),
-  editorListCommits: (args: {
-    cwd: string;
-    limit?: number;
-    range?: { base: string; head: string };
-  }) => ipcRenderer.invoke('editor:listCommits', args),
-  editorListFilesInCommit: (args: { cwd: string; hash: string; base?: string }) =>
-    ipcRenderer.invoke('editor:listFilesInCommit', args),
-  editorListRepoFiles: (args: {
-    cwd: string;
-    source: { kind: 'working' } | { kind: 'commit'; hash: string };
-  }) => ipcRenderer.invoke('editor:listRepoFiles', args),
-  editorListDir: (args: { cwd: string; dirPath: string }) =>
-    ipcRenderer.invoke('editor:listDir', args),
-  editorWatchTree: (args: { cwd: string }) => ipcRenderer.invoke('editor:watchTree', args),
-  editorUnwatchTree: (args: { cwd: string }) => ipcRenderer.invoke('editor:unwatchTree', args),
-  onEditorTreeChanged: listen<{ cwd: string }>('editor:treeChanged'),
-  editorReadImages: (args: { cwd: string; paths: string[] }) =>
-    ipcRenderer.invoke('editor:readImages', args),
-  editorReadAgainstBase: (args: { cwd: string; filePath: string; base: string }) =>
-    ipcRenderer.invoke('editor:readAgainstBase', args),
-  editorBlame: (args: { cwd: string; filePath: string; ref: string | null }) =>
-    ipcRenderer.invoke('editor:blame', args),
-
-  // Diff editor comments
-  diffCommentsList: (args: { taskId: string }) => ipcRenderer.invoke('diffComments:list', args),
-  diffCommentsUpsert: (c: import('@shared/types').DiffCommentInput) =>
-    ipcRenderer.invoke('diffComments:upsert', c),
-  diffCommentsDelete: (args: { id: string }) => ipcRenderer.invoke('diffComments:delete', args),
-  diffCommentsPruneForTask: (args: { taskId: string; existingFilePaths: string[] }) =>
-    ipcRenderer.invoke('diffComments:pruneForTask', args),
-
-  // Sessions under Claude Code's supervisor
-  sessionList: (args?: { refresh?: boolean }) => ipcRenderer.invoke('session:list', args),
-  onSessionList: listen<unknown>('session:list'),
-  sessionAttach: (args: unknown) => ipcRenderer.invoke('session:attach', args),
-  sessionStop: (jobId: string) => ipcRenderer.invoke('session:stop', jobId),
-  sessionRemove: (jobId: string) => ipcRenderer.invoke('session:remove', jobId),
-  sessionAdopt: (args: { projectId: string; jobId: string }) =>
-    ipcRenderer.invoke('session:adopt', args),
-
-  // Telemetry
-  telemetryCapture: (event: string, properties?: Record<string, unknown>) =>
-    ipcRenderer.invoke('telemetry:capture', { event, properties }),
-  telemetryException: (report: RendererErrorReport) =>
-    ipcRenderer.invoke('telemetry:exception', report),
-  telemetryGetStatus: () => ipcRenderer.invoke('telemetry:getStatus'),
-  telemetrySetEnabled: (enabled: boolean) => ipcRenderer.invoke('telemetry:setEnabled', enabled),
-
-  // Auto-update
-  autoUpdateCheck: () => ipcRenderer.invoke('autoUpdate:check'),
-  autoUpdateDownload: () => ipcRenderer.invoke('autoUpdate:download'),
-  autoUpdateQuitAndInstall: () => ipcRenderer.invoke('autoUpdate:quitAndInstall'),
-  autoUpdateGetEnabled: () => ipcRenderer.invoke('autoUpdate:getEnabled'),
-  autoUpdateSetEnabled: (enabled: boolean) => ipcRenderer.invoke('autoUpdate:setEnabled', enabled),
-  autoUpdateGetStatus: () => ipcRenderer.invoke('autoUpdate:getStatus'),
-  onAutoUpdateStatus: listen<import('@shared/types').AutoUpdateStatus>('autoUpdate:status'),
-
-  // Claude Code update: live sessions on an older CLI
-  claudeUpdateGetState: () => ipcRenderer.invoke('claudeUpdate:getState'),
-  claudeUpdateRestart: (mode: import('@shared/types').ClaudeUpdateMode) =>
-    ipcRenderer.invoke('claudeUpdate:restart', mode),
-  claudeUpdateCancel: () => ipcRenderer.invoke('claudeUpdate:cancel'),
-  onClaudeUpdateState: listen<import('@shared/types').ClaudeUpdateState>('claudeUpdate:state'),
-
-  // System health
-  systemHealthConfigure: (config: import('@shared/systemHealth').SystemHealthConfig) =>
-    ipcRenderer.send('systemHealth:configure', config),
-  onMemoryAlert: listen<import('@shared/systemHealth').MemoryAlert>('systemHealth:alert'),
-  systemHealthSetLive: (live: boolean) => ipcRenderer.send('systemHealth:live', live),
-  systemHealthHistory: () => ipcRenderer.invoke('systemHealth:history'),
-  onSystemHealthSnapshot:
-    listen<import('@shared/systemHealth').SystemHealthSnapshot>('systemHealth:snapshot'),
-
-  // Workspace ports
-  portsList: (taskId: string) => ipcRenderer.invoke('ports:list', taskId),
-  portsRefresh: (taskId: string) => ipcRenderer.invoke('ports:refresh', taskId),
-  portsLivenessGet: (taskId: string) => ipcRenderer.invoke('ports:liveness:get', taskId),
-  portsUnwatch: (taskId: string) => ipcRenderer.invoke('ports:unwatch', taskId),
-  portsOpenUrl: (port: number) => ipcRenderer.invoke('ports:openUrl', port),
-  portsDetect: (taskId: string) => ipcRenderer.invoke('ports:detect', taskId),
-  portsWatchConfig: (taskId: string) => ipcRenderer.invoke('ports:watchConfig', taskId),
-  portsServiceStart: (taskId: string, port: unknown) =>
-    ipcRenderer.invoke('ports:service:start', taskId, port),
-  portsServiceStop: (taskId: string, port: unknown) =>
-    ipcRenderer.invoke('ports:service:stop', taskId, port),
-  portsServiceLogs: (taskId: string, port: unknown) =>
-    ipcRenderer.invoke('ports:service:logs', taskId, port),
-  portsServiceStartAll: (taskId: string) => ipcRenderer.invoke('ports:service:startAll', taskId),
-  portsServiceStopAll: (taskId: string) => ipcRenderer.invoke('ports:service:stopAll', taskId),
-  portsServiceStatus: (taskId: string) => ipcRenderer.invoke('ports:service:status', taskId),
-  portsServiceReleaseTab: (taskId: string, tabId: string) =>
-    ipcRenderer.invoke('ports:service:releaseTab', taskId, tabId),
-  onPortsServiceChanged: listen<{ taskId: string }>('ports:service:changed'),
-  onPortsServiceFocusTab: listen<{ taskId: string; tabId: string; reset: boolean }>(
-    'ports:service:focusTab',
-  ),
-  onPortsConfigChanged: listen<{ taskId: string }>('ports:configChanged'),
-  onPortsLiveness: listen<import('@shared/types').PortLivenessUpdate>('ports:liveness'),
-
-  // Language servers (contract: src/main/ipc/lspIpc.ts)
-  lspOpen: (args: unknown) => ipcRenderer.invoke('lsp:open', args),
-  lspChange: (args: unknown) => ipcRenderer.send('lsp:change', args),
-  lspClose: (args: unknown) => ipcRenderer.send('lsp:close', args),
-  lspRequest: (args: unknown) => ipcRenderer.invoke('lsp:request', args),
-  lspCancel: (args: unknown) => ipcRenderer.send('lsp:cancel', args),
-  lspStatus: (args: unknown) => ipcRenderer.invoke('lsp:status', args),
-  onLspDiagnostics: listen<import('@shared/lsp').LspDiagnosticsEvent>('lsp:diagnostics'),
-  onLspStatus: listen<import('@shared/lsp').LspStatusEvent>('lsp:status'),
-});
+contextBridge.exposeInMainWorld('electronAPI', { ...invoke, ...send, ...listeners, ...local, on });

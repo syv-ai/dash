@@ -24,6 +24,8 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     createTask: vi.fn(),
     setTaskDashAccess: vi.fn(),
     setTaskFavorite: vi.fn(),
+    // The generic subscription platform/bus is built on.
+    on: vi.fn((_channel: string, _handler: (...args: unknown[]) => void) => () => {}),
     onTasksChanged: vi.fn((_cb: (d: { projectId: string }) => void) => () => {}),
     onTaskNoticeHeld: vi.fn(() => () => {}),
     onProjectsChanged: vi.fn((_cb: () => void) => () => {}),
