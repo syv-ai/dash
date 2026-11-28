@@ -24,7 +24,7 @@ import type {
   PortSource,
 } from '@shared/types';
 import { isPermissionMode } from '@shared/types';
-import { FolderOccupiedError } from './FolderOccupiedError';
+import { FolderOccupiedError } from '@main/services/worktree/FolderOccupiedError';
 import { canShareFolder } from '@shared/folderSharing';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { isTaskEffort } from '@shared/effort';
@@ -67,7 +67,7 @@ function parseAddDirs(value: string | null): string[] {
   }
 }
 import { syncMemoryWatches } from './MemoryWatcher';
-import { syncGitPresenceWatches } from './gitPresenceWatch';
+import { syncGitPresenceWatches } from '@main/services/git/gitPresenceWatch';
 
 function normalizePermissionMode(value: string | null | undefined): PermissionMode {
   return isPermissionMode(value) ? value : 'default';

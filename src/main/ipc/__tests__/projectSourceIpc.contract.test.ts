@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('child_process', () => ({ execFile: mocks.execFile }));
-vi.mock('../../services/cloneMethods', () => ({
+vi.mock('@main/services/git/cloneMethods', () => ({
   buildSourceCommand: mocks.buildSourceCommand,
 }));
 vi.mock('@shared/cloneMethods', () => ({
@@ -29,11 +29,11 @@ vi.mock('../../utils/broadcast', () => ({ broadcast: mocks.broadcast }));
 vi.mock('../../services/DatabaseService', () => ({
   DatabaseService: { getProjects: mocks.getProjects },
 }));
-vi.mock('../../services/projectSourcePaths', () => ({
+vi.mock('@main/services/projects/projectSourcePaths', () => ({
   expandUserPath: mocks.expandUserPath,
   inspectPath: mocks.inspectPath,
 }));
-vi.mock('../../services/ScaffoldService', () => ({
+vi.mock('@main/services/projects/ScaffoldService', () => ({
   startScaffold: mocks.startScaffold,
   writeScaffold: mocks.writeScaffold,
   resizeScaffold: mocks.resizeScaffold,

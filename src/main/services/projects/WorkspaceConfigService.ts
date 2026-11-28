@@ -1,14 +1,14 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { isPermissionMode } from '../../shared/types';
-import { normalizeAddDirs } from '../../shared/addDirs';
+import { isPermissionMode } from '@shared/types';
+import { normalizeAddDirs } from '@shared/addDirs';
 import {
   LOCAL_ONLY_TASK_DEFAULTS,
   type LocalTaskDefaults,
   type WorkspaceConfig,
   type WorkspaceSessionConfig,
   type WorkspaceTaskDefaults,
-} from '../../shared/workspaceConfig';
+} from '@shared/workspaceConfig';
 
 const DASH_DIR = '.dash';
 const CONFIG_FILE = 'config.json';

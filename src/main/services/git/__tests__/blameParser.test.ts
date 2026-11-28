@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseBlameIncremental, UNCOMMITTED_SHA } from './blameParser';
+import { parseBlameIncremental, UNCOMMITTED_SHA } from '../blameParser';
 
 const A = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const B = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';

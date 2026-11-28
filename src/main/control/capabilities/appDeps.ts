@@ -4,17 +4,17 @@ import { TaskService } from '../../services/TaskService';
 import { activityMonitor, activityEvents } from '../../services/ActivityMonitor';
 import { contextUsageService } from '../../services/ContextUsageService';
 import { supervisorService } from '../../services/SupervisorService';
-import { worktreeService } from '../../services/WorktreeService';
+import { worktreeService } from '@main/services/worktree';
 import {
   loadLocalTaskDefaults,
   loadSharedWorkspaceConfig,
   loadWorkspaceConfig,
   writeLocalTaskDefaults,
   writeWorkspaceConfig,
-} from '../../services/WorkspaceConfigService';
-import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '../../services/gitExclude';
+} from '@main/services/projects';
+import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
 import { taskEvents } from '../../services/taskEvents';
-import { broadcastProjectsChanged } from '../../services/projectEvents';
+import { broadcastProjectsChanged } from '@main/services/projects';
 import { TelemetryService } from '@main/services/telemetry';
 import { focusTaskInWindow, openPrInWindow, showInWindow } from '../../services/focusTask';
 import { outsideRoots } from '@main/services/editor';
@@ -30,12 +30,12 @@ import { readLiveSessions, sessionTranscriptPath } from '../../services/claudeSe
 import { listAgents } from '../../services/SlashCommandService';
 import { writeHookSettings } from '../../services/ptyHookSettings';
 import { dropTaskInbox, getTaskInbox, postToInbox } from '../../services/taskInbox';
-import { GitService } from '../../services/GitService';
+import { GitService } from '@main/services/git';
 import { WorkspacePortsRuntime } from '../../services/WorkspacePortsRuntime';
 import { portLivenessService } from '../../services/PortLivenessService';
 import { getServiceRunner } from '../../ipc/servicesIpc';
 import { ControlError } from '../registry';
-import { mainCheckout } from '../../utils/gitPresence';
+import { mainCheckout } from '@main/services/git';
 import type { CliDeps } from '../cli';
 import type { ProjectCapabilityDeps } from './projects';
 import type { ServiceCapabilityDeps } from './services';
@@ -46,9 +46,9 @@ import { taskReviews } from '../../services/prReview/taskReview';
 import { prContextFor, prProviderFor } from '../../services/prReview/resolve';
 import { appPrContextDeps, appDefaultReviewPr } from '../../services/prReview/appDeps';
 import { loadPrReview } from '../../services/prReview/loadReview';
-import { GithubService } from '../../services/GithubService';
-import { AzureDevOpsService } from '../../services/AzureDevOpsService';
-import { ConnectionConfigService } from '../../services/ConnectionConfigService';
+import { GithubService } from '@main/services/forge';
+import { AzureDevOpsService } from '@main/services/forge';
+import { ConnectionConfigService } from '@main/services/forge';
 import { linkedAdoWorkItem, linkedGithubIssue } from '../../../shared/taskContext';
 import { broadcast } from '../../utils/broadcast';
 import type { HeldTaskNotice } from '../../../shared/types';

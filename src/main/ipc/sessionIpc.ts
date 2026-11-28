@@ -12,7 +12,7 @@ import {
 } from '../services/ptyManager';
 import { TelemetryService } from '@main/services/telemetry';
 import { IpcError } from '@main/utils/errors';
-import { withinGitRepo } from '../utils/gitPresence';
+import { withinGitRepo } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 

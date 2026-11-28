@@ -15,7 +15,7 @@ export interface ProjectConfigPatch {
   extraArgs?: string;
   addDirs?: string[];
 }
-import type { GitDetection } from '../../services/GitService';
+import type { GitDetection } from '@main/services/git/GitService';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { projectAtPath, realPath } from '@main/utils/projectPaths';
 

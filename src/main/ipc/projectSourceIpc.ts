@@ -6,17 +6,17 @@ import { existsSync, mkdirSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
 import { parseArgs, parseArgsSafe, errorResponse } from './validate';
-import { buildSourceCommand } from '../services/cloneMethods';
+import { buildSourceCommand } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
 import { broadcast } from '../utils/broadcast';
 import { DatabaseService } from '../services/DatabaseService';
-import { expandUserPath, inspectPath } from '../services/projectSourcePaths';
+import { expandUserPath, inspectPath } from '@main/services/projects';
 import {
   startScaffold,
   writeScaffold,
   resizeScaffold,
   killScaffold,
-} from '../services/ScaffoldService';
+} from '@main/services/projects';
 
 const execFileAsync = promisify(execFile);
 

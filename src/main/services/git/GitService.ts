@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'child_process';
 import { createParser, type ParserEvent } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
-import { hasGit, NotAGitRepoError, withinGitRepo } from '../utils/gitPresence';
+import { hasGit, NotAGitRepoError, withinGitRepo } from './gitPresence';
 import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
 import { promisify } from 'util';

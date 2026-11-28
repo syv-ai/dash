@@ -1,7 +1,7 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
-import { GitService } from '../GitService';
-import { buildCiReport, ciReportPointer } from '../ciReport';
+import { GitService } from '@main/services/git';
+import { buildCiReport, ciReportPointer } from '@main/services/forge';
 import type { ForgeProvider, PrContext } from './types';
 
 /** Where "Fix CI" writes its report, relative to the task's checkout. */

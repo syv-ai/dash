@@ -1,8 +1,8 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { AzureDevOpsService } from '../services/AzureDevOpsService';
-import { ConnectionConfigService } from '../services/ConnectionConfigService';
+import { AzureDevOpsService } from '@main/services/forge';
+import { ConnectionConfigService } from '@main/services/forge';
 import type { AzureDevOpsConfig } from '@shared/types';
 
 const adoConfigSchema = z.looseObject({

@@ -142,7 +142,7 @@ void app.whenReady().then(async () => {
   const { startMemoryBadges } = await import('./services/memoryBadge');
   void startMemoryBadges();
   // Follow each project's folder gaining or losing git while Dash runs.
-  const { startProjectGitWatches } = await import('./services/projectGit');
+  const { startProjectGitWatches } = await import('@main/services/git/projectGit');
   startProjectGitWatches();
 
   // The app menu, with Dash's zoom items.
@@ -397,7 +397,7 @@ app.on('before-quit', (event) => {
 
     // Stop all file watchers
     try {
-      const { stopAll } = await import('./services/FileWatcherService');
+      const { stopAll } = await import('@main/services/git/FileWatcherService');
       stopAll();
     } catch {
       // Best effort
@@ -413,7 +413,7 @@ app.on('before-quit', (event) => {
 
     // Stop the git presence watchers
     try {
-      const { stopGitPresenceWatches } = await import('./services/gitPresenceWatch');
+      const { stopGitPresenceWatches } = await import('@main/services/git/gitPresenceWatch');
       stopGitPresenceWatches();
     } catch {
       // Best effort
@@ -437,7 +437,7 @@ app.on('before-quit', (event) => {
 
     // Stop the all-files tree's watchers
     try {
-      const { stopWorkingTreeWatches } = await import('./services/WorkingTreeWatcher');
+      const { stopWorkingTreeWatches } = await import('@main/services/git/WorkingTreeWatcher');
       stopWorkingTreeWatches();
     } catch {
       // Best effort

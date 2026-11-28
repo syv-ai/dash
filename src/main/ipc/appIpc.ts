@@ -13,7 +13,7 @@ import { parseArgs, parseArgsSafe, errorResponse, ipcError } from './validate';
 import { taskEffortSchema } from './schemas';
 import type { TaskEffort } from '@shared/effort';
 import { claudeUserSettingsFile } from '../utils/claudePaths';
-import { GitService } from '../services/GitService';
+import { GitService } from '@main/services/git';
 import { detectClaudeCli, redetectClaudeCli } from '../services/cliDetection';
 import { execFile } from 'child_process';
 import { promisify } from 'util';

@@ -71,7 +71,7 @@ vi.mock('fs', async (importOriginal) => ({
   readFileSync: m.readFileSync,
 }));
 vi.mock('../../utils/claudePaths', () => ({ claudeUserSettingsFile: m.claudeUserSettingsFile }));
-vi.mock('../../services/GitService', () => ({ GitService: { detectRepo: m.detectRepo } }));
+vi.mock('@main/services/git/GitService', () => ({ GitService: { detectRepo: m.detectRepo } }));
 vi.mock('../../services/ptyManager', () => ({
   setDesktopNotification: m.setDesktopNotification,
   setCommitAttribution: m.setCommitAttribution,

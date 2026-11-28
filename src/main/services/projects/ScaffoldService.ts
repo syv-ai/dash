@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { join } from 'path';
-import { broadcast } from '../utils/broadcast';
+import { broadcast } from '@main/utils/broadcast';
 import type { IPty } from 'node-pty';
 import type { DetectStrategy } from '@shared/cloneMethods';
 

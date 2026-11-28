@@ -1,9 +1,9 @@
 import type { PrRef, RelevantPrs, TaskPrs } from '@shared/types';
 import { DatabaseService } from '../DatabaseService';
 import { TelemetryService } from '@main/services/telemetry';
-import { ConnectionConfigService } from '../ConnectionConfigService';
-import { GitService } from '../GitService';
-import { hasGit } from '../../utils/gitPresence';
+import { ConnectionConfigService } from '@main/services/forge';
+import { GitService } from '@main/services/git';
+import { hasGit } from '@main/services/git';
 import { taskReviewModesRepo } from '../taskReviewModesRepo';
 import { prContextFor, type PrContextDeps } from './resolve';
 import { listRelevantPrs } from './relevantPrs';

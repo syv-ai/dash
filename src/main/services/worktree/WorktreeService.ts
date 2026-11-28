@@ -3,12 +3,12 @@ import { promisify } from 'util';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
-import { toastRenderer } from '../utils/toast';
+import { toastRenderer } from '@main/utils/toast';
 import type { WorktreeInfo, RemoveWorktreeOptions } from '@shared/types';
 import { branchSlug, slugify } from '@shared/slug';
-import { GithubService } from './GithubService';
-import { GitService } from './GitService';
-import { WORKTREES_EXCLUDE_ENTRY } from './gitExclude';
+import { GithubService } from '@main/services/forge';
+import { GitService } from '@main/services/git';
+import { WORKTREES_EXCLUDE_ENTRY } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 

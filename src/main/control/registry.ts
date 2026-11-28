@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Caller, CallerKind } from '@main/utils/callers';
 import { scopeFor, type ScopeLookups, type ScopeView } from './scope';
-import { FolderOccupiedError } from '../services/FolderOccupiedError';
+import { FolderOccupiedError } from '@main/services/worktree/FolderOccupiedError';
 import type { Project } from '../../shared/types';
 
 /** An error with the HTTP status the control server should answer with. */

@@ -12,7 +12,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
-import { withinGitRepo } from './gitPresence';
+import { withinGitRepo } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 

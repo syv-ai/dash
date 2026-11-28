@@ -1,4 +1,4 @@
-import { broadcast } from '../utils/broadcast';
+import { broadcast } from '@main/utils/broadcast';
 
 /**
  * "The project list changed" in main (a project the control API added), for

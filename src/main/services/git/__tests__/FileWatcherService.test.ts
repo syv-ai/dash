@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 const broadcast = vi.fn();
-vi.mock('../../utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
+vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
 
 import { resolveGitDirs, startWatching, stopAll } from '../FileWatcherService';
 

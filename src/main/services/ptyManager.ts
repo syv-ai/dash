@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { sessionTranscriptPath } from './claudeSessionRegistry';
-import { loadWorkspaceConfig } from './WorkspaceConfigService';
+import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { TelemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';

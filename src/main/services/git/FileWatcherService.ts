@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { broadcast } from '../utils/broadcast';
-import { watchDir } from '../utils/watchDir';
-import { hasGit } from '../utils/gitPresence';
+import { broadcast } from '@main/utils/broadcast';
+import { watchDir } from '@main/utils/watchDir';
+import { hasGit } from './gitPresence';
 
 const DEBOUNCE_MS = 500;
 

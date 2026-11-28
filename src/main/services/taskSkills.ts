@@ -2,7 +2,7 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
-import { withinGitRepo } from '@main/utils/gitPresence';
+import { withinGitRepo } from '@main/services/git';
 
 const exec = promisify(execFile);
 

@@ -13,7 +13,9 @@ vi.mock('../GitService', () => ({
     isOnRemote: vi.fn(async () => git.pushed),
   },
 }));
-vi.mock('../GithubService', () => ({ GithubService: { commitAuthorUrl: authorUrl } }));
+vi.mock('@main/services/forge/GithubService', () => ({
+  GithubService: { commitAuthorUrl: authorUrl },
+}));
 
 let n = 0;
 const sha = () => `sha${n++}`;

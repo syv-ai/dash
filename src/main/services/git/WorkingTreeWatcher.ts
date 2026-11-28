@@ -1,5 +1,5 @@
-import { broadcast } from '../utils/broadcast';
-import { watchFolder } from '../utils/watchFolder';
+import { broadcast } from '@main/utils/broadcast';
+import { watchFolder } from '@main/utils/watchFolder';
 
 /** Quiet time after the last file event before the tree is told: a checkout
  *  or an install is one refresh, not hundreds. */

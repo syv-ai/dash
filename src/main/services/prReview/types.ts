@@ -14,7 +14,7 @@ import type {
   SubmitResult,
 } from '@shared/types';
 import type { GeneralReplyTarget } from '@shared/prGeneralReply';
-import type { FailedCheck } from '../ciReport';
+import type { FailedCheck } from '@main/services/forge';
 
 /** Where a PR call runs: the checkout, its project, and (ADO) the credentials. */
 export interface PrContext {

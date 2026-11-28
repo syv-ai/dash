@@ -1,5 +1,5 @@
 import type { Project } from '@shared/types';
-import { watchDir } from '../utils/watchDir';
+import { watchDir } from '@main/utils/watchDir';
 
 /** Quiet time after `.git` comes or goes: `git init` writes it in one burst. */
 const DEBOUNCE_MS = 500;

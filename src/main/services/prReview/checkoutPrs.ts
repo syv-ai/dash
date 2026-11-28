@@ -1,7 +1,7 @@
 import type { PullRequestInfo } from '@shared/types';
 import { forkPrOfBranch } from '@shared/prBranch';
-import { GitService } from '../GitService';
-import { relevantPrs } from '../prRelevance';
+import { GitService } from '@main/services/git';
+import { relevantPrs } from '@main/services/forge';
 import type { ForgeProvider, PrContext } from './types';
 
 /** The git reads `prsForCheckout` makes; the app's by default. */

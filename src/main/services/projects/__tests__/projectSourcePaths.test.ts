@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Project } from '../../../shared/types';
+import type { Project } from '@shared/types';
 import { expandUserPath, inspectPath } from '../projectSourcePaths';
 
 function project(id: string, p: string, archived = false): Project {

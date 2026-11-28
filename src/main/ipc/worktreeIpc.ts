@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { worktreeMigrationService } from '../services/WorktreeMigrationService';
+import { worktreeMigrationService } from '@main/services/worktree';
 import { TelemetryService } from '@main/services/telemetry';
 
 export function registerWorktreeIpc(): void {

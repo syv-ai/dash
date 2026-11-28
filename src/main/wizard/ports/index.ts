@@ -15,7 +15,7 @@ import {
   ensureWatching as ensurePortsConfigWatch,
 } from '../../services/PortsConfigWatcher';
 import { DatabaseService } from '../../services/DatabaseService';
-import { worktreeService } from '../../services/WorktreeService';
+import { worktreeService } from '@main/services/worktree';
 import { setInitialPrompt } from '../../services/ptyManager';
 import { toastRenderer } from '../../utils/toast';
 

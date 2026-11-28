@@ -10,7 +10,7 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 // In-memory stand-in for the SQLite-backed DatabaseService: the service under
 // test only needs projects, tasks and relocateTask.
 const db: { projects: Project[]; tasks: Task[] } = { projects: [], tasks: [] };
-vi.mock('../DatabaseService', () => ({
+vi.mock('@main/services/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => db.projects,
     getTasks: (projectId: string) => db.tasks.filter((t) => t.projectId === projectId),
@@ -34,7 +34,7 @@ vi.mock('../DatabaseService', () => ({
 
 const killed: string[] = [];
 const sessionsRemoved: string[] = [];
-vi.mock('../ptyManager', () => ({
+vi.mock('@main/services/ptyManager', () => ({
   listForTask: (taskId: string) => [taskId, `shell:${taskId}`],
   killPtyAwait: async (id: string) => {
     killed.push(id);

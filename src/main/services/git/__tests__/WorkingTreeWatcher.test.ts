@@ -25,7 +25,7 @@ vi.mock('fs', async (importOriginal) => {
 });
 
 const broadcast = vi.fn();
-vi.mock('../../utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
+vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
 
 import {
   WORKING_TREE_DEBOUNCE_MS,

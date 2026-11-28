@@ -17,7 +17,7 @@ import { taskReviews } from '../services/prReview/taskReview';
 import { SummaryConflictError } from '../services/prReviewSummariesRepo';
 import { prsForCheckout } from '../services/prReview/checkoutPrs';
 import { writeCiReport } from '../services/prReview/ciReportFile';
-import { GitService } from '../services/GitService';
+import { GitService } from '@main/services/git';
 import { prViewedFilesRepo } from '../services/prViewedFilesRepo';
 import { PR_REACTIONS } from '@shared/prReactions';
 import type { GeneralReplyTarget } from '@shared/prGeneralReply';

@@ -5,7 +5,7 @@ import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
 import { parseArgs, errorResponse, IpcError } from './validate';
-import { parseBlameIncremental } from '../services/blameParser';
+import { parseBlameIncremental } from '@main/services/git';
 import { outsideRoots } from '@main/services/editor';
 import { readPreviewImages } from '@main/services/editor';
 import {
@@ -14,9 +14,9 @@ import {
   resolveReadableInsideCwd,
   safeRealpath,
 } from '@main/services/editor';
-import { unwatchWorkingTree, watchWorkingTree } from '../services/WorkingTreeWatcher';
-import { listPlainFolder } from '../services/plainFolder';
-import { withinGitRepo } from '../utils/gitPresence';
+import { unwatchWorkingTree, watchWorkingTree } from '@main/services/git';
+import { listPlainFolder } from '@main/services/worktree';
+import { withinGitRepo } from '@main/services/git';
 import type {
   DirEntry,
   EditorBlameResult,

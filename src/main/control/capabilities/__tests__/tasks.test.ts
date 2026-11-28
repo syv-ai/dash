@@ -10,7 +10,7 @@ import {
   type TaskCapabilityDeps,
   type TaskViewSources,
 } from '../tasks';
-import { FolderOccupiedError } from '../../../services/FolderOccupiedError';
+import { FolderOccupiedError } from '@main/services/worktree/FolderOccupiedError';
 import { DASH_ACCESS_OFF, ORCHESTRATOR_ACCESS_OFF } from '../../scope';
 
 const orch = { kind: 'orchestrator' } as const;

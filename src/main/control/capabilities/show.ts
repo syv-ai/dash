@@ -3,7 +3,7 @@ import * as path from 'path';
 import { z } from 'zod';
 import type { Task } from '../../../shared/types';
 import { parseLines, type LineRange, type ShowFileRequest } from '../../../shared/showFile';
-import { resolveEditorPath } from '@main/services/editor';
+import { resolveEditorPath } from '@main/services/editor/editorPaths';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { assertNotArchived } from './tasks';
 

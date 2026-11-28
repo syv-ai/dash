@@ -8,7 +8,7 @@ import {
   loadWorkspaceConfig,
   writeLocalTaskDefaults,
   writeWorkspaceConfig,
-} from './WorkspaceConfigService';
+} from '../WorkspaceConfigService';
 
 function tmpProject(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'dash-wsc-'));

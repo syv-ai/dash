@@ -1,4 +1,4 @@
-import { hasGit } from '../utils/gitPresence';
+import { hasGit } from '@main/services/git/gitPresence';
 import { getRawDb } from './client';
 
 /**

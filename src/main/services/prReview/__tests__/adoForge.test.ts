@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { PrCheck } from '../../../../shared/types';
-import timeline from '../../__tests__/fixtures/ado-build-timeline.json';
+import timeline from '@main/services/forge/__tests__/fixtures/ado-build-timeline.json';
 import { adoBranchPrFrom, adoRowFacts, makeAdoProvider, type AdoDeps } from '../ado';
 
 const repo = { organizationUrl: 'https://dev.azure.com/org', project: 'Proj', repository: 'repo' };

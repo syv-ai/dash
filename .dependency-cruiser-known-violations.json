@@ -16,36 +16,8 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/AzureDevOpsService.ts",
-    "unresolvedTo": "../../services/AzureDevOpsService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
     "to": "src/main/services/claudeSessionRegistry.ts",
     "unresolvedTo": "../../services/claudeSessionRegistry",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/ConnectionConfigService.ts",
-    "unresolvedTo": "../../services/ConnectionConfigService",
     "dependencyTypes": [
       "local",
       "import"
@@ -86,64 +58,8 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/gitExclude.ts",
-    "unresolvedTo": "../../services/gitExclude",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/GithubService.ts",
-    "unresolvedTo": "../../services/GithubService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../../services/GitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
     "to": "src/main/services/PortLivenessService.ts",
     "unresolvedTo": "../../services/PortLivenessService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/projectEvents.ts",
-    "unresolvedTo": "../../services/projectEvents",
     "dependencyTypes": [
       "local",
       "import"
@@ -310,50 +226,8 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "../../services/WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
     "to": "src/main/services/WorkspacePortsRuntime.ts",
     "unresolvedTo": "../../services/WorkspacePortsRuntime",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/services/WorktreeService.ts",
-    "unresolvedTo": "../../services/WorktreeService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-control:appDeps"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/appDeps.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../../utils/gitPresence",
     "dependencyTypes": [
       "local",
       "import"
@@ -436,20 +310,6 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/appIpc.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../services/GitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/appIpc.ts",
     "to": "src/main/services/ptyManager.ts",
     "unresolvedTo": "../services/ptyManager",
     "dependencyTypes": [
@@ -466,34 +326,6 @@
     "from": "src/main/ipc/appIpc.ts",
     "to": "src/main/utils/claudePaths.ts",
     "unresolvedTo": "../utils/claudePaths",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/azureDevOpsIpc.ts",
-    "to": "src/main/services/AzureDevOpsService.ts",
-    "unresolvedTo": "../services/AzureDevOpsService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/azureDevOpsIpc.ts",
-    "to": "src/main/services/ConnectionConfigService.ts",
-    "unresolvedTo": "../services/ConnectionConfigService",
     "dependencyTypes": [
       "local",
       "import"
@@ -566,133 +398,6 @@
     "unresolvedTo": "../services/DrawerTabsService",
     "dependencyTypes": [
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/editorIpc.ts",
-    "to": "src/main/services/blameParser.ts",
-    "unresolvedTo": "../services/blameParser",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/editorIpc.ts",
-    "to": "src/main/services/plainFolder.ts",
-    "unresolvedTo": "../services/plainFolder",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/editorIpc.ts",
-    "to": "src/main/services/WorkingTreeWatcher.ts",
-    "unresolvedTo": "../services/WorkingTreeWatcher",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/editorIpc.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../utils/gitPresence",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/githubIpc.ts",
-    "to": "src/main/services/GithubService.ts",
-    "unresolvedTo": "../services/GithubService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/gitIpc.ts",
-    "to": "src/main/services/commitLinks.ts",
-    "unresolvedTo": "../services/commitLinks",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/gitIpc.ts",
-    "to": "src/main/services/FileWatcherService.ts",
-    "unresolvedTo": "../services/FileWatcherService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/gitIpc.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../services/GitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/gitIpc.ts",
-    "to": "src/main/services/preCommitParser.ts",
-    "unresolvedTo": "../services/preCommitParser",
-    "dependencyTypes": [
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -803,62 +508,6 @@
     "from": "src/main/ipc/portsIpc.ts",
     "to": "src/main/services/WorkspacePortsService.ts",
     "unresolvedTo": "../services/WorkspacePortsService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/projectSourceIpc.ts",
-    "to": "src/main/services/cloneMethods.ts",
-    "unresolvedTo": "../services/cloneMethods",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/projectSourceIpc.ts",
-    "to": "src/main/services/projectSourcePaths.ts",
-    "unresolvedTo": "../services/projectSourcePaths",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/projectSourceIpc.ts",
-    "to": "src/main/services/ScaffoldService.ts",
-    "unresolvedTo": "../services/ScaffoldService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/prReviewIpc.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../services/GitService",
     "dependencyTypes": [
       "local",
       "import"
@@ -1178,20 +827,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/ipc/sessionIpc.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../utils/gitPresence",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/slashCommandIpc.ts",
     "to": "src/main/services/SlashCommandService.ts",
     "unresolvedTo": "../services/SlashCommandService",
@@ -1310,62 +945,6 @@
     "from": "src/main/ipc/wizardIpc.ts",
     "to": "src/main/wizard/wizardRegistry.ts",
     "unresolvedTo": "../wizard/wizardRegistry",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/workspaceConfigIpc.ts",
-    "to": "src/main/services/gitExclude.ts",
-    "unresolvedTo": "../services/gitExclude",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/workspaceConfigIpc.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../services/GitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/workspaceConfigIpc.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "../services/WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/worktreeIpc.ts",
-    "to": "src/main/services/WorktreeMigrationService.ts",
-    "unresolvedTo": "../services/WorktreeMigrationService",
     "dependencyTypes": [
       "local",
       "import"
@@ -1535,9 +1114,12 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/FileWatcherService.ts",
-    "unresolvedTo": "./services/FileWatcherService",
+    "to": "src/main/services/git/FileWatcherService.ts",
+    "unresolvedTo": "@main/services/git/FileWatcherService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -1549,9 +1131,46 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/gitPresenceWatch.ts",
-    "unresolvedTo": "./services/gitPresenceWatch",
+    "to": "src/main/services/git/gitPresenceWatch.ts",
+    "unresolvedTo": "@main/services/git/gitPresenceWatch",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-root"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/main.ts",
+    "to": "src/main/services/git/projectGit.ts",
+    "unresolvedTo": "@main/services/git/projectGit",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "dynamic-import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-root"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/main.ts",
+    "to": "src/main/services/git/WorkingTreeWatcher.ts",
+    "unresolvedTo": "@main/services/git/WorkingTreeWatcher",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "dynamic-import"
     ],
@@ -1658,20 +1277,6 @@
     "from": "src/main/main.ts",
     "to": "src/main/services/PortsConfigWatcher.ts",
     "unresolvedTo": "./services/PortsConfigWatcher",
-    "dependencyTypes": [
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-root"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/main.ts",
-    "to": "src/main/services/projectGit.ts",
-    "unresolvedTo": "./services/projectGit",
     "dependencyTypes": [
       "local",
       "dynamic-import"
@@ -1799,20 +1404,6 @@
   {
     "type": "dependency",
     "from": "src/main/main.ts",
-    "to": "src/main/services/WorkingTreeWatcher.ts",
-    "unresolvedTo": "./services/WorkingTreeWatcher",
-    "dependencyTypes": [
-      "local",
-      "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-root"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/main.ts",
     "to": "src/main/wizard/ports/index.ts",
     "unresolvedTo": "./wizard/ports",
     "dependencyTypes": [
@@ -1899,20 +1490,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/utils/claudePaths.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "./gitPresence",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:claude"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/ClaudeUpdateService.ts",
     "to": "src/main/services/DatabaseService.ts",
     "unresolvedTo": "./DatabaseService",
@@ -1972,10 +1549,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/projectGit.ts",
+    "from": "src/main/services/git/projectGit.ts",
     "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "./DatabaseService",
+    "unresolvedTo": "@main/services/DatabaseService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -2087,20 +1667,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/projectSourcePaths.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../utils/gitPresence",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:projects"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/__tests__/prReviewSummariesRepo.test.ts",
     "to": "src/main/db/migrate.ts",
     "unresolvedTo": "../../db/migrate",
@@ -2143,136 +1709,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/prReview/__tests__/ado.test.ts",
-    "to": "src/main/services/AzureDevOpsService.ts",
-    "unresolvedTo": "../../AzureDevOpsService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/__tests__/githubFork.test.ts",
-    "to": "src/main/services/GithubService.ts",
-    "unresolvedTo": "../../GithubService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/__tests__/githubFork.test.ts",
-    "to": "src/main/services/WorktreeService.ts",
-    "unresolvedTo": "../../WorktreeService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/prReview/__tests__/taskReview.test.ts",
     "to": "src/main/db/migrate.ts",
     "unresolvedTo": "../../../db/migrate",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/ado.ts",
-    "to": "src/main/services/adoCi.ts",
-    "unresolvedTo": "../adoCi",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/ado.ts",
-    "to": "src/main/services/adoPr.ts",
-    "unresolvedTo": "../adoPr",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/ado.ts",
-    "to": "src/main/services/AzureDevOpsService.ts",
-    "unresolvedTo": "../AzureDevOpsService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/ado.ts",
-    "to": "src/main/services/ciReport.ts",
-    "unresolvedTo": "../ciReport",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/ado.ts",
-    "to": "src/main/services/prRelevance.ts",
-    "unresolvedTo": "../prRelevance",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/appDeps.ts",
-    "to": "src/main/services/ConnectionConfigService.ts",
-    "unresolvedTo": "../ConnectionConfigService",
     "dependencyTypes": [
       "local",
       "import"
@@ -2289,133 +1728,6 @@
     "unresolvedTo": "../DatabaseService",
     "dependencyTypes": [
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/appDeps.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../GitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/appDeps.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../../utils/gitPresence",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/checkoutPrs.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../GitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/checkoutPrs.ts",
-    "to": "src/main/services/prRelevance.ts",
-    "unresolvedTo": "../prRelevance",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/ciReportFile.ts",
-    "to": "src/main/services/ciReport.ts",
-    "unresolvedTo": "../ciReport",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/ciReportFile.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../GitService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/github.ts",
-    "to": "src/main/services/GithubService.ts",
-    "unresolvedTo": "../GithubService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/github.ts",
-    "to": "src/main/services/prRelevance.ts",
-    "unresolvedTo": "../prRelevance",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/prReview/types.ts",
-    "to": "src/main/services/ciReport.ts",
-    "unresolvedTo": "../ciReport",
-    "dependencyTypes": [
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -2637,20 +1949,6 @@
   {
     "type": "dependency",
     "from": "src/main/services/ptyManager.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "./WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/ptyManager.ts",
     "to": "src/main/services/WorkspacePortsRuntime.ts",
     "unresolvedTo": "./WorkspacePortsRuntime",
     "dependencyTypes": [
@@ -2748,110 +2046,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/taskSkills.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "@main/utils/gitPresence",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/__tests__/TaskService.test.ts",
-    "to": "src/main/services/FolderOccupiedError.ts",
-    "unresolvedTo": "../FolderOccupiedError",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/AzureDevOpsService.ts",
-    "unresolvedTo": "./AzureDevOpsService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/ConnectionConfigService.ts",
-    "unresolvedTo": "./ConnectionConfigService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/TaskService.ts",
     "to": "src/main/services/DatabaseService.ts",
     "unresolvedTo": "./DatabaseService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/FolderOccupiedError.ts",
-    "unresolvedTo": "./FolderOccupiedError",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/GithubService.ts",
-    "unresolvedTo": "./GithubService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "./GitService",
     "dependencyTypes": [
       "local",
       "import"
@@ -2948,20 +2145,6 @@
   {
     "type": "dependency",
     "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "./WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
     "to": "src/main/services/WorkspacePortsRuntime.ts",
     "unresolvedTo": "./WorkspacePortsRuntime",
     "dependencyTypes": [
@@ -2975,66 +2158,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/TaskService.ts",
-    "to": "src/main/services/WorktreeService.ts",
-    "unresolvedTo": "./WorktreeService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/WorktreeMigrationService.ts",
+    "from": "src/main/services/worktree/WorktreeMigrationService.ts",
     "to": "src/main/services/DatabaseService.ts",
-    "unresolvedTo": "./DatabaseService",
+    "unresolvedTo": "@main/services/DatabaseService",
     "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:worktree"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/WorktreeService.ts",
-    "to": "src/main/services/gitExclude.ts",
-    "unresolvedTo": "./gitExclude",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:worktree"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/WorktreeService.ts",
-    "to": "src/main/services/GithubService.ts",
-    "unresolvedTo": "./GithubService",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:worktree"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/WorktreeService.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "./GitService",
-    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -3104,20 +2234,6 @@
     "from": "src/main/wizard/ports/index.ts",
     "to": "src/main/services/WorkspacePortsRuntime.ts",
     "unresolvedTo": "../../services/WorkspacePortsRuntime",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-wizard"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/wizard/ports/index.ts",
-    "to": "src/main/services/WorktreeService.ts",
-    "unresolvedTo": "../../services/WorktreeService",
     "dependencyTypes": [
       "local",
       "import"
@@ -14551,9 +13667,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/__tests__/tasks.test.ts",
-    "to": "src/main/services/FolderOccupiedError.ts",
-    "unresolvedTo": "../../../services/FolderOccupiedError",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -14608,9 +13727,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/projects.ts",
-    "to": "src/main/services/GitService.ts",
-    "unresolvedTo": "../../services/GitService",
+    "to": "src/main/services/git/GitService.ts",
+    "unresolvedTo": "@main/services/git/GitService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "type-only",
       "import"
@@ -14667,8 +13789,8 @@
   {
     "type": "dependency",
     "from": "src/main/control/capabilities/show.ts",
-    "to": "src/main/services/editor/index.ts",
-    "unresolvedTo": "@main/services/editor",
+    "to": "src/main/services/editor/editorPaths.ts",
+    "unresolvedTo": "@main/services/editor/editorPaths",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -14782,8 +13904,8 @@
   {
     "type": "dependency",
     "from": "src/main/control/index.ts",
-    "to": "src/main/services/telemetry/index.ts",
-    "unresolvedTo": "@main/services/telemetry",
+    "to": "src/main/services/telemetry/TelemetryService.ts",
+    "unresolvedTo": "@main/services/telemetry/TelemetryService",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -14799,9 +13921,12 @@
   {
     "type": "dependency",
     "from": "src/main/control/registry.ts",
-    "to": "src/main/services/FolderOccupiedError.ts",
-    "unresolvedTo": "../services/FolderOccupiedError",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -14841,9 +13966,12 @@
   {
     "type": "dependency",
     "from": "src/main/db/migrate.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../utils/gitPresence",
+    "to": "src/main/services/git/gitPresence.ts",
+    "unresolvedTo": "@main/services/git/gitPresence",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -14855,9 +13983,12 @@
   {
     "type": "dependency",
     "from": "src/main/services/__tests__/DatabaseService.tasks.test.ts",
-    "to": "src/main/services/FolderOccupiedError.ts",
-    "unresolvedTo": "../FolderOccupiedError",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -14869,23 +14000,12 @@
   {
     "type": "dependency",
     "from": "src/main/services/DatabaseService.ts",
-    "to": "src/main/services/FolderOccupiedError.ts",
-    "unresolvedTo": "./FolderOccupiedError",
+    "to": "src/main/services/git/gitPresenceWatch.ts",
+    "unresolvedTo": "@main/services/git/gitPresenceWatch",
     "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-db"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/DatabaseService.ts",
-    "to": "src/main/services/gitPresenceWatch.ts",
-    "unresolvedTo": "./gitPresenceWatch",
-    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -14900,6 +14020,23 @@
     "to": "src/main/services/MemoryWatcher.ts",
     "unresolvedTo": "./MemoryWatcher",
     "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "layer:main-db"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/services/DatabaseService.ts",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15255,9 +14392,12 @@
   {
     "type": "dependency",
     "from": "src/main/services/ScratchpadService.ts",
-    "to": "src/main/services/plainFolder.ts",
-    "unresolvedTo": "./plainFolder",
+    "to": "src/main/services/worktree/plainFolder.ts",
+    "unresolvedTo": "@main/services/worktree/plainFolder",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15386,10 +14526,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/GithubService.ts",
+    "from": "src/main/services/forge/GithubService.ts",
     "to": "src/main/services/prReview/localCommits.ts",
-    "unresolvedTo": "./prReview/localCommits",
+    "unresolvedTo": "@main/services/prReview/localCommits",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15400,10 +14543,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/commitLinks.ts",
+    "from": "src/main/services/git/commitLinks.ts",
     "to": "src/main/services/prReview/resolve.ts",
-    "unresolvedTo": "./prReview/resolve",
+    "unresolvedTo": "@main/services/prReview/resolve",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15414,10 +14560,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/projectGit.ts",
-    "to": "src/main/services/projectEvents.ts",
-    "unresolvedTo": "./projectEvents",
+    "from": "src/main/services/git/projectGit.ts",
+    "to": "src/main/services/projects/projectEvents.ts",
+    "unresolvedTo": "@main/services/projects/projectEvents",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15446,8 +14595,8 @@
   {
     "type": "dependency",
     "from": "src/main/services/legacy/legacyReserveCleanup.ts",
-    "to": "src/main/services/WorktreeService.ts",
-    "unresolvedTo": "@main/services/WorktreeService",
+    "to": "src/main/services/git/gitPresence.ts",
+    "unresolvedTo": "@main/services/git/gitPresence",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -15463,8 +14612,8 @@
   {
     "type": "dependency",
     "from": "src/main/services/legacy/legacyReserveCleanup.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "@main/utils/gitPresence",
+    "to": "src/main/services/worktree/WorktreeService.ts",
+    "unresolvedTo": "@main/services/worktree/WorktreeService",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -15600,10 +14749,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/WorktreeMigrationService.ts",
+    "from": "src/main/services/worktree/WorktreeMigrationService.ts",
     "to": "src/main/services/ptyManager.ts",
-    "unresolvedTo": "./ptyManager",
+    "unresolvedTo": "@main/services/ptyManager",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -15614,10 +14766,13 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/WorktreeMigrationService.ts",
+    "from": "src/main/services/worktree/WorktreeMigrationService.ts",
     "to": "src/main/services/SupervisorService.ts",
-    "unresolvedTo": "./SupervisorService",
+    "unresolvedTo": "@main/services/SupervisorService",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],

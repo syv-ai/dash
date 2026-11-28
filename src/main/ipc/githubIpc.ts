@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { GithubService } from '../services/GithubService';
+import { GithubService } from '@main/services/forge';
 
 export function registerGithubIpc(): void {
   ipcMain.handle('github:check-available', async () => {

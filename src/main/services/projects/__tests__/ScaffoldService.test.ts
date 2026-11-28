@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectCreatedFolder } from './ScaffoldService';
+import { detectCreatedFolder } from '../ScaffoldService';
 
 describe('detectCreatedFolder', () => {
   it('returns the single new entry', () => {

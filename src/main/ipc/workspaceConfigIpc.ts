@@ -8,10 +8,10 @@ import {
   loadWorkspaceConfig,
   writeLocalTaskDefaults,
   writeWorkspaceConfig,
-} from '../services/WorkspaceConfigService';
+} from '@main/services/projects';
 import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig';
-import { GitService } from '../services/GitService';
-import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '../services/gitExclude';
+import { GitService } from '@main/services/git';
+import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
 
 const taskDefaultsSchema = z
   .object({

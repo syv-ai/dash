@@ -69,7 +69,7 @@ const worktree = vi.hoisted(() => ({
   })),
   removeWorktree: vi.fn(async () => {}),
 }));
-vi.mock('../WorktreeService', () => ({ worktreeService: worktree }));
+vi.mock('@main/services/worktree/WorktreeService', () => ({ worktreeService: worktree }));
 
 const initialPrompts: Record<string, string> = {};
 const startTaskSession = vi.fn(
@@ -95,7 +95,7 @@ vi.mock('../ptyManager', () => ({
 }));
 
 let workspaceConfig: { taskDefaults?: { dashAccess?: boolean } } | null = null;
-vi.mock('../WorkspaceConfigService', () => ({
+vi.mock('@main/services/projects/WorkspaceConfigService', () => ({
   loadWorkspaceConfig: () => workspaceConfig,
 }));
 
@@ -111,21 +111,21 @@ const git = vi.hoisted(() => ({
   checkoutBranch: vi.fn(async () => {}),
   updateBranchToRemote: vi.fn(async () => {}),
 }));
-vi.mock('../GitService', () => ({ GitService: git }));
+vi.mock('@main/services/git/GitService', () => ({ GitService: git }));
 const liveness = vi.hoisted(() => ({ forgetTask: vi.fn() }));
 vi.mock('../PortLivenessService', () => ({ portLivenessService: liveness }));
 const githubComments: Array<[number, string, boolean]> = [];
-vi.mock('../GithubService', () => ({
+vi.mock('@main/services/forge/GithubService', () => ({
   GithubService: {
     postBranchComment: async (_cwd: string, num: number, branch: string, created: boolean) => {
       githubComments.push([num, branch, created]);
     },
   },
 }));
-vi.mock('../AzureDevOpsService', () => ({
+vi.mock('@main/services/forge/AzureDevOpsService', () => ({
   AzureDevOpsService: { postBranchComment: vi.fn(async () => {}) },
 }));
-vi.mock('../ConnectionConfigService', () => ({
+vi.mock('@main/services/forge/ConnectionConfigService', () => ({
   ConnectionConfigService: { getAdoConfig: () => null },
 }));
 vi.mock('../ptyShellConfig', () => ({ removeShellHistory: vi.fn() }));
@@ -139,7 +139,7 @@ vi.mock('@main/wizard/hostInstance', () => ({
 
 import { TaskService, UNATTENDED_INSTRUCTION } from '../TaskService';
 import { taskEvents } from '../taskEvents';
-import { FolderOccupiedError } from '../FolderOccupiedError';
+import { FolderOccupiedError } from '@main/services/worktree';
 
 const UI = { startSession: false, source: 'ui' } as const;
 

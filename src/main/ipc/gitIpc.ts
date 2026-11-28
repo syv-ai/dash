@@ -7,10 +7,10 @@ import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
 import { homedir } from 'os';
-import { GitService } from '../services/GitService';
-import { commitLinks } from '../services/commitLinks';
-import type { ParserEvent } from '../services/preCommitParser';
-import { startWatching, stopWatching } from '../services/FileWatcherService';
+import { GitService } from '@main/services/git';
+import { commitLinks } from '@main/services/git';
+import type { ParserEvent } from '@main/services/git';
+import { startWatching, stopWatching } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 

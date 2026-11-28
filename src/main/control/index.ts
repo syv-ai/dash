@@ -1,6 +1,6 @@
 import { app } from 'electron';
 import { DatabaseService } from '../services/DatabaseService';
-import { TelemetryService } from '@main/services/telemetry';
+import { TelemetryService } from '@main/services/telemetry/TelemetryService';
 import { createRegistry, type Registry } from './registry';
 import { writeDashctl } from './dashctl';
 import { controlPaths } from './paths';

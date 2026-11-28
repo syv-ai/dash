@@ -20,8 +20,8 @@ import { GITHUB_REACTIONS } from '@shared/prReactions';
 import { reviewVerdict, type ReviewVerdict } from '@shared/prVerdict';
 import { quoteReply, type GeneralReplyTarget } from '@shared/prGeneralReply';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
-import { githubChecks } from '../prRelevance';
-import { GithubService } from '../GithubService';
+import { githubChecks } from '@main/services/forge';
+import { GithubService } from '@main/services/forge';
 import { ensureCommits, runGit } from './localCommits';
 import type { ForgeReview, ForgeProvider, PrContext } from './types';
 
