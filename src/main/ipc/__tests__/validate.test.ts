@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { z } from 'zod';
 import { parseWire } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
-import { projectInputSchema, taskInputSchema } from '../schemas';
+import { portsTuiToMainSchema, projectInputSchema, taskInputSchema } from '../schemas';
+import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
 import { permissionModeSchema } from '@shared/schemas/task';
 
 describe('parseWire', () => {
@@ -80,5 +81,36 @@ describe('domain schemas', () => {
     for (const m of ['default', 'acceptEdits', 'bypassPermissions']) {
       expect(permissionModeSchema.safeParse(m).success).toBe(true);
     }
+  });
+});
+
+describe('portsTuiToMainSchema', () => {
+  /** One of each PortsTuiToMain variant, every choice value included. */
+  const every: PortsTuiToMain[] = [
+    { type: 'ready', version: 1 },
+    { type: 'choice', screen: 'onboarding', value: 'setup' },
+    { type: 'choice', screen: 'onboarding', value: 'not-now' },
+    { type: 'choice', screen: 'onboarding', value: 'not-relevant' },
+    { type: 'choice', screen: 'done', value: 'restart' },
+    { type: 'choice', screen: 'done', value: 'later' },
+    { type: 'exit', reason: 'user' },
+    { type: 'exit', reason: 'shutdown-ack' },
+    { type: 'exit', reason: 'error' },
+    { type: 'error', message: 'boom' },
+  ];
+
+  it('has a schema for every variant: a new one fails to compile until it gets one', () => {
+    expectTypeOf<PortsTuiToMain>().toExtend<z.output<typeof portsTuiToMainSchema>>();
+    expectTypeOf<z.output<typeof portsTuiToMainSchema>>().toExtend<PortsTuiToMain>();
+  });
+
+  it.each(every)('accepts %o', (msg) => {
+    expect(portsTuiToMainSchema.safeParse(msg).success).toBe(true);
+  });
+
+  it('refuses a choice its screen does not offer', () => {
+    expect(
+      portsTuiToMainSchema.safeParse({ type: 'choice', screen: 'done', value: 'setup' }).success,
+    ).toBe(false);
   });
 });

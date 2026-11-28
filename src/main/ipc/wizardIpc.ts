@@ -5,24 +5,7 @@ import { errorResponse } from './validate';
 import { decideWizardStart, getTuiHost, getWizard } from '@main/wizard';
 import { DatabaseService } from '@main/db';
 import { initDrawerTabsService } from '@main/services/session';
-import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
-
-/** `PortsTuiToMain`: what the ports wizard's toast sends back. */
-const portsTuiToMainSchema = z.union([
-  z.object({ type: z.literal('ready'), version: z.number() }),
-  z.object({
-    type: z.literal('choice'),
-    screen: z.literal('onboarding'),
-    value: z.enum(['setup', 'not-now', 'not-relevant']),
-  }),
-  z.object({
-    type: z.literal('choice'),
-    screen: z.literal('done'),
-    value: z.enum(['restart', 'later']),
-  }),
-  z.object({ type: z.literal('exit'), reason: z.enum(['user', 'shutdown-ack', 'error']) }),
-  z.object({ type: z.literal('error'), message: z.string() }),
-]) satisfies z.ZodType<PortsTuiToMain>;
+import { portsTuiToMainSchema } from './schemas';
 
 export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | null }): void {
   handle(
