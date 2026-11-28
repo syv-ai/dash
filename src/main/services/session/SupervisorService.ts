@@ -148,6 +148,8 @@ class SupervisorServiceImpl extends EventEmitter {
       output = `${String(e.stdout ?? '')}\n${String(e.stderr ?? '')}`;
       const jobId = parseDispatchOutput(output);
       if (!jobId) {
+        // Killed by the start's deadline: no drift, and no job id to read.
+        if (call.signal?.aborted) throw err;
         reportDispatchOutput(output);
         throw new DispatchError(
           `claude --bg failed: ${output.trim() || e.message || String(err)}`,
@@ -227,7 +229,9 @@ class SupervisorServiceImpl extends EventEmitter {
     try {
       ({ stdout } = await this.run(args, { timeout: LIST_TIMEOUT_MS, ...call }));
     } catch (err) {
-      reportFindings('agents-json', exitCodeDrift(err), claudeVersionFor());
+      if (!call.signal?.aborted) {
+        reportFindings('agents-json', exitCodeDrift(err), claudeVersionFor());
+      }
       throw err;
     }
     reportFindings('agents-json', checkAgentsJson(stdout), claudeVersionFor());

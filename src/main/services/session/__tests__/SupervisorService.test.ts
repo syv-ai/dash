@@ -248,6 +248,26 @@ describe("a session start's signal", () => {
     start.abort();
     expect(lookup.aborted).toBe(true);
   });
+
+  it('an aborted dispatch is no drift', async () => {
+    const abort = new AbortController();
+    abort.abort();
+    drift.reportFindings.mockClear();
+    responses = [{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }) }];
+    await expect(
+      supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} }, { signal: abort.signal }),
+    ).rejects.toThrow('aborted');
+    expect(drift.reportFindings.mock.calls.filter(([source]) => source === 'dispatch')).toEqual([]);
+  });
+
+  it('an aborted listing is no drift', async () => {
+    const abort = new AbortController();
+    abort.abort();
+    drift.reportFindings.mockClear();
+    responses = [{ error: Object.assign(new Error('aborted'), { name: 'AbortError' }) }];
+    await expect(supervisorService.find('abcd1234', { signal: abort.signal })).rejects.toThrow();
+    expect(drift.reportFindings).not.toHaveBeenCalled();
+  });
 });
 
 describe("a dispatch's session-id lookup", () => {
