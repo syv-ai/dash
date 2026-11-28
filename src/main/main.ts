@@ -119,8 +119,22 @@ void app.whenReady().then(async () => {
   // by task id and fire for a task's session whether or not an attach client
   // is open, so a task with a recorded supervisor job is always accepted.
   const { hookServer } = await import('@main/services/claude');
-  const { hasPty, setSessionAccess } = await import('@main/services/session');
+  const { hasPty, setSessionAccess, noteHookSession, setTaskInbox } =
+    await import('@main/services/session');
   const { activityMonitor: activity } = await import('@main/services/session');
+  const { limitNotice, logLimitEvent, usageLimitService } = await import('@main/services/usage');
+  // Before start: the first hook already reports to session and usage.
+  hookServer.connect({
+    activity,
+    setTaskInbox,
+    noteHookSession,
+    usage: {
+      noteLimitOver: () => usageLimitService.noteLimitOver(),
+      noteRateLimited: (ptyId, text) => usageLimitService.noteRateLimited(ptyId, text),
+      limitNotice,
+      logLimitEvent,
+    },
+  });
   hookServer.setPtyValidator((id) => {
     if (hasPty(id) || activity.has(id)) return true;
     const task = DatabaseService.getTask(id);

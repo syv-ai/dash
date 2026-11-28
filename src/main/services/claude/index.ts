@@ -33,6 +33,7 @@ export { detectClaudeCli, redetectClaudeCli } from './cliDetection';
 export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';
+export type { HookPorts } from './hookPorts';
 export { TASK_ID_ENV } from './hookSessionGuard';
 export {
   cleanupHookSettings,

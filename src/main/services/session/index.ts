@@ -50,8 +50,10 @@ export {
   forgetTask,
   getTaskInbox,
   postToInbox,
+  setTaskInbox,
   taskMessageLog,
 } from './taskInbox';
+export { noteHookSession } from './taskSessions';
 export type { TaskInbox, TaskMessageLog, TaskMessageRecord } from './taskInbox';
 export { TerminalMirror } from './TerminalMirror';
 export { removeTaskSettings } from './taskSettings';

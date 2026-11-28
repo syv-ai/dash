@@ -1,0 +1,79 @@
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
+// Real HTTP path through HookServer: what a hook reports to the packages above claude.
+vi.mock('electron', () => ({
+  app: { getPath: () => '/tmp/dash-hookserver-ports-test', getLocale: () => 'en-US' },
+  BrowserWindow: { getAllWindows: () => [] },
+  Notification: class {
+    static isSupported = () => false;
+  },
+}));
+vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
+
+import { hookServer } from '../HookServer';
+import { NO_HOOK_PORTS, type HookPorts } from '../hookPorts';
+
+let port = 0;
+const post = (endpoint: string, body: unknown) =>
+  fetch(`http://127.0.0.1:${port}/hook/${endpoint}?ptyId=t1`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+const settle = () => new Promise((r) => setImmediate(r));
+
+describe('HookServer ports', () => {
+  beforeAll(async () => {
+    hookServer.setPtyValidator(() => true);
+    port = await hookServer.start();
+  });
+  afterAll(() => {
+    hookServer.connect(NO_HOOK_PORTS);
+    return hookServer.stop();
+  });
+
+  it('answers a hook before main.ts connects the ports, reporting nowhere', async () => {
+    hookServer.connect(NO_HOOK_PORTS);
+    const res = await post('stop', { hook_event_name: 'Stop', session_id: 's' });
+    expect(res.status).toBe(200);
+  });
+
+  it('a rate-limit StopFailure sets the error, logs the evidence and tells usage of the hit', async () => {
+    const usage: HookPorts['usage'] = {
+      noteLimitOver: vi.fn(),
+      noteRateLimited: vi.fn(() => null),
+      limitNotice: vi.fn(() => ({ title: '', body: '' })),
+      logLimitEvent: vi.fn(),
+    };
+    const activity = { ...NO_HOOK_PORTS.activity, setError: vi.fn() };
+    hookServer.connect({ ...NO_HOOK_PORTS, activity, usage });
+    const res = await post('stop-failure', {
+      hook_event_name: 'StopFailure',
+      error: 'rate_limit',
+      session_id: 's',
+    });
+    await settle();
+    expect(res.status).toBe(200);
+    expect(activity.setError).toHaveBeenCalledWith('t1', { type: 'rate_limit' });
+    expect(usage.logLimitEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'StopFailure' }),
+    );
+    expect(vi.mocked(usage.noteRateLimited).mock.calls[0]?.[0]).toBe('t1');
+  });
+
+  it('a Stop ends the turn and notes the session', async () => {
+    const activity = {
+      ...NO_HOOK_PORTS.activity,
+      endTurn: vi.fn((_ptyId: string, _running?: readonly string[]) => false),
+    };
+    const noteHookSession = vi.fn();
+    hookServer.connect({ ...NO_HOOK_PORTS, activity, noteHookSession });
+    await post('stop', { hook_event_name: 'Stop', session_id: 's' });
+    await settle();
+    expect(activity.endTurn.mock.calls[0]?.[0]).toBe('t1');
+    expect(noteHookSession).toHaveBeenCalledWith(
+      't1',
+      expect.objectContaining({ session_id: 's' }),
+    );
+  });
+});

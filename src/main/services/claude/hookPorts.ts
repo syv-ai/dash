@@ -1,0 +1,93 @@
+import type {
+  ActivityError,
+  RateLimits,
+  SessionPermissionMode,
+  UsageLimitHit,
+} from '@shared/types';
+
+/** ActivityMonitor as the hooks move it: each hook sets its task's state. */
+export interface HookActivity {
+  notePermissionMode(ptyId: string, mode: SessionPermissionMode): void;
+  setBusy(ptyId: string, opts?: { selfStarted?: boolean }): void;
+  setIdle(ptyId: string): void;
+  setWaitingForPermission(
+    ptyId: string,
+    tool?: { toolName: string; toolInput?: Record<string, unknown> },
+  ): void;
+  resumeFromWait(ptyId: string): void;
+  /** True when the turn just ended (the desktop notification's cue). */
+  endTurn(ptyId: string, running?: readonly string[]): boolean;
+  setToolStart(ptyId: string, toolName: string, toolInput?: Record<string, unknown>): void;
+  setToolEnd(ptyId: string): void;
+  setError(ptyId: string, error: ActivityError): void;
+  subagentStart(ptyId: string, agentId: string): void;
+  subagentStop(ptyId: string, agentId: string, running?: readonly string[]): void;
+  noteSubagentHook(ptyId: string): void;
+  setCompacting(ptyId: string, compacting: boolean): void;
+}
+
+/** The account's usage limit as the hooks report it. */
+export interface HookUsage {
+  /** A limit is over (UsageLimitService.noteLimitOver). */
+  noteLimitOver(): void;
+  /** A StopFailure said rate_limit: the hit, once per hit; null when it's one already known. */
+  noteRateLimited(ptyId: string, text: string | undefined): UsageLimitHit | null;
+  /** The toast or notification for a hit (usageLimitState.limitNotice). */
+  limitNotice(
+    hit: UsageLimitHit,
+    nowMs: number,
+    clock?: { locale?: string; timeZone?: string },
+  ): { title: string; body: string };
+  /** Keep a StopFailure or quota Notification as evidence (limitEventLog). */
+  logLimitEvent(e: {
+    event: string;
+    payload: Record<string, unknown>;
+    claudeVersion: string;
+    rateLimits: RateLimits | undefined;
+  }): void;
+}
+
+/**
+ * What the hook server tells the packages above it (session, usage). main.ts
+ * connects the real ones before hookServer.start(), so no hook arrives
+ * without them; until then a hook changes nothing outside claude.
+ */
+export interface HookPorts {
+  activity: HookActivity;
+  /** A session's messaging inbox, from its hook headers (taskInbox.setTaskInbox). */
+  setTaskInbox(
+    taskId: string,
+    inbox: { socket: string; token: string; transcriptPath: string | null },
+  ): void;
+  /** The session id a hook names (taskSessions.noteHookSession). */
+  noteHookSession(taskId: string, payload: Record<string, unknown>): void;
+  usage: HookUsage;
+}
+
+const none = () => {};
+
+export const NO_HOOK_PORTS: HookPorts = {
+  activity: {
+    notePermissionMode: none,
+    setBusy: none,
+    setIdle: none,
+    setWaitingForPermission: none,
+    resumeFromWait: none,
+    endTurn: () => false,
+    setToolStart: none,
+    setToolEnd: none,
+    setError: none,
+    subagentStart: none,
+    subagentStop: none,
+    noteSubagentHook: none,
+    setCompacting: none,
+  },
+  setTaskInbox: none,
+  noteHookSession: none,
+  usage: {
+    noteLimitOver: none,
+    noteRateLimited: () => null,
+    limitNotice: () => ({ title: '', body: '' }),
+    logLimitEvent: none,
+  },
+};

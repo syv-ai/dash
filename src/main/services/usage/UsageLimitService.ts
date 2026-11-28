@@ -1,8 +1,8 @@
 import type { UsageLimitHit } from '@shared/types';
 import { mergeRateLimits } from '@shared/rateLimits';
 import { broadcast } from '@main/utils/broadcast';
-import { activityMonitor } from '@main/services/session/ActivityMonitor';
-import { contextUsageService } from '@main/services/claude/ContextUsageService';
+import { activityMonitor } from '@main/services/session';
+import { contextUsageService } from '@main/services/claude';
 import {
   clearLimit,
   hitLimit,

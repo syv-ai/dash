@@ -22,9 +22,8 @@ const typeOnlyIdx = (layer) => ({ layer, index: true, typeOnly: true });
 
 // ── Main services (map §1.3). Tiers lowest first; a package may import the
 // index of a package in a strictly lower tier. The order is the one the code
-// has after P3 (3.6), measured, not the map's guess: HookServer (claude) still
-// reaches session and usage, and TaskService reaches lsp and wizard; those
-// edges are in the baseline until they become ports.
+// has after P3 (3.6), measured, not the map's guess. HookServer (claude)
+// reaches session and usage through the HookPorts main.ts connects.
 const SERVICE_TIERS = [
   ['telemetry'],
   ['appUpdate', 'git'],

@@ -12,8 +12,7 @@ vi.mock('electron', () => ({
 vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
-import { activityMonitor } from '@main/services/session/ActivityMonitor';
-import { getTaskInbox, resetTaskInboxes } from '@main/services/session/taskInbox';
+import { NO_HOOK_PORTS, type HookPorts } from '../hookPorts';
 import { claudeConfigDir } from '../claudePaths';
 
 let port = 0;
@@ -29,17 +28,31 @@ const inboxHeaders = {
   'X-Dash-Messaging-Token': 'secret',
 };
 
+// What the hooks report to session: the inboxes by task and socket, and the activity calls.
+type Inbox = Parameters<HookPorts['setTaskInbox']>[1];
+const inboxes = new Map<string, Inbox>();
+const getTaskInbox = (taskId: string, socket: string) => inboxes.get(`${taskId}|${socket}`);
+const activity = { ...NO_HOOK_PORTS.activity };
+
 describe('HookServer inbox reports', () => {
   beforeAll(async () => {
     hookServer.setPtyValidator(() => true);
+    hookServer.connect({
+      ...NO_HOOK_PORTS,
+      activity,
+      setTaskInbox: (taskId, inbox) => void inboxes.set(`${taskId}|${inbox.socket}`, inbox),
+    });
     port = await hookServer.start();
   });
-  afterAll(() => hookServer.stop());
-  beforeEach(() => resetTaskInboxes());
+  afterAll(() => {
+    hookServer.connect(NO_HOOK_PORTS);
+    return hookServer.stop();
+  });
+  beforeEach(() => inboxes.clear());
 
   it('SessionStart (/hook/inbox) stores the inbox and leaves activity alone', async () => {
-    const idle = vi.spyOn(activityMonitor, 'setIdle');
-    const busy = vi.spyOn(activityMonitor, 'setBusy');
+    const idle = vi.spyOn(activity, 'setIdle');
+    const busy = vi.spyOn(activity, 'setBusy');
     const res = await post('inbox', inboxHeaders, { transcript_path: transcript });
     expect(res.status).toBe(200);
     expect(await res.text()).toBe('');
@@ -65,7 +78,7 @@ describe('HookServer inbox reports', () => {
   });
 
   it("SessionStart records the session's permission mode", async () => {
-    const note = vi.spyOn(activityMonitor, 'notePermissionMode');
+    const note = vi.spyOn(activity, 'notePermissionMode');
     await post('inbox', {}, { permission_mode: 'bypassPermissions' });
     expect(note).toHaveBeenCalledWith('t1', 'bypassPermissions');
   });

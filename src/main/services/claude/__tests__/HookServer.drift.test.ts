@@ -12,13 +12,14 @@ vi.mock('electron', () => ({
 vi.mock('@main/db/client', () => ({ getDb: () => ({}) }));
 
 import { hookServer } from '../HookServer';
-import { activityMonitor } from '@main/services/session/ActivityMonitor';
+import { NO_HOOK_PORTS } from '../hookPorts';
 import { installDriftReporter } from '@main/claudeContract/driftReporter';
 import { noteTaskClaudeVersion } from '@main/claudeContract/claudeVersions';
 import type { DriftReport } from '@main/claudeContract/types';
 
 let port = 0;
 const sent: DriftReport[] = [];
+const activity = { ...NO_HOOK_PORTS.activity };
 const post = (endpoint: string, body: unknown) =>
   fetch(`http://127.0.0.1:${port}/hook/${endpoint}?ptyId=t1`, {
     method: 'POST',
@@ -40,17 +41,21 @@ describe('HookServer contract drift', () => {
   beforeAll(async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     hookServer.setPtyValidator(() => true);
+    hookServer.connect({ ...NO_HOOK_PORTS, activity });
     port = await hookServer.start();
     noteTaskClaudeVersion('t1', '2.1.332');
   });
-  afterAll(() => hookServer.stop());
+  afterAll(() => {
+    hookServer.connect(NO_HOOK_PORTS);
+    return hookServer.stop();
+  });
   beforeEach(() => {
     sent.length = 0;
     installDriftReporter({ dir: null, send: (r) => (sent.push(r), true) });
   });
 
   it('reports a new field under the task’s Claude Code version, and still handles the hook', async () => {
-    const endTurn = vi.spyOn(activityMonitor, 'endTurn');
+    const endTurn = vi.spyOn(activity, 'endTurn');
     const res = await post('stop', { ...stop, brand_new: 'secret' });
     await settle();
     expect(res.status).toBe(200);
