@@ -84,9 +84,20 @@ export async function runAttach(
   if (life.disposed) return;
   host.show(container);
   await host.mount(container);
-  // After yielding, check if a newer attach() has started (React remount)
+  // A later op (a remount's attach, a restart), a detach or a dispose came
+  // during the await: this attach is over.
   if (!token.current) return;
   host.observe(container);
+  // A restart in flight owns the PTY: wait for it, then attach to what it started.
+  const restart = life.inFlight('restart');
+  if (restart) {
+    await restart;
+    if (!token.current) return;
+  }
+  /** Stale after a start resolved: a dispose came first, so nobody owns that PTY. */
+  const abandon = () => {
+    if (life.disposed) port.ptyKill(host.id);
+  };
 
   let reattached = false;
   let isDirectSpawn = false;
@@ -103,6 +114,7 @@ export async function runAttach(
         const targets = await port.ptyListForTask(tabTaskId(host.id), {
           kinds: ['tui', 'service'],
         });
+        if (!token.current) return;
         const exists = targets.success && targets.data && targets.data.includes(host.id);
         if (!exists) {
           host.write(
@@ -112,7 +124,7 @@ export async function runAttach(
               'Press Run in the Ports panel to start it again.',
             ),
           );
-          life.ptyStarted = true;
+          life.setStarted(token, true);
           return;
         }
       }
@@ -132,7 +144,7 @@ export async function runAttach(
 
       const size = host.spawnSize();
       let shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
-      if (!token.current) return;
+      if (!token.current) return abandon();
       reattached = shellResp.data?.reattached ?? false;
 
       // Self-heal: an old bug could have spawned Claude into this shell-mode
@@ -146,10 +158,10 @@ export async function runAttach(
         existingSnapshot = null;
         await new Promise((r) => setTimeout(r, 50));
         shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
-        if (!token.current) return;
+        if (!token.current) return abandon();
         reattached = shellResp.data?.reattached ?? false;
       }
-      life.ptyStarted = true;
+      life.setStarted(token, true);
 
       // Reattach: restore from main's mirror (it has the output emitted while
       // no renderer was attached). Fresh spawn: replay the persisted snapshot,
@@ -179,8 +191,8 @@ export async function runAttach(
       // Veil the pane until the new client paints (K4).
       host.activity('attach');
       const result = await host.startPty();
-      if (!token.current) return;
-      life.ptyStarted = true;
+      if (!token.current) return abandon();
+      life.setStarted(token, true);
       isDirectSpawn = result.isDirectSpawn;
       // A failed start wrote its message: lift the veil off it.
       if (!result.ok) host.activity('output');
@@ -195,35 +207,46 @@ export async function runAttach(
  * since it was spawned (env vars, settings). A shell is killed and respawned;
  * an agent pane is re-dispatched (a foreign session only gets a fresh attach
  * client). The old listeners go first, so the exit fallback doesn't run.
+ *
+ * Single-flight: a restart asked for while one runs joins it. Only a dispose
+ * stops it; a PTY its start brought up after the dispose is killed.
  */
-export async function runRestart(
+export function runRestart(
   life: SessionLifecycle,
   port: PtyPort,
   host: SessionHost,
 ): Promise<void> {
-  if (life.disposed) return;
-  life.begin('restart');
-  life.restarting = true;
+  if (life.disposed) return Promise.resolve();
+  return life.single('restart', () => restartOnce(life, port, host));
+}
+
+async function restartOnce(life: SessionLifecycle, port: PtyPort, host: SessionHost) {
+  const token = life.begin('restart');
+  life.awaitingReady = true;
   host.beginRestart();
 
   if (host.shellOnly) {
     // main drops the record at once, then waits for the child to exit, so
     // the respawn below spawns fresh.
     await port.ptyKillAwait(host.id);
-    life.ptyStarted = false;
+    if (!token.current) return;
+    life.setStarted(token, false);
     await port.ptyStart({ id: host.id, cwd: host.cwd, ...host.spawnSize() });
-    life.ptyStarted = true;
+    if (!token.current) return port.ptyKill(host.id);
+    life.setStarted(token, true);
   } else {
     if (!host.foreign) {
       await port.ptyRestartSession(host.id);
     } else {
       await port.ptyKillAwait(host.id);
     }
-    life.ptyStarted = false;
+    if (!token.current) return;
+    life.setStarted(token, false);
     host.resetTerminal();
     host.setDetached(null);
     await host.startPty();
-    life.ptyStarted = true;
+    if (!token.current) return port.ptyKill(host.id);
+    life.setStarted(token, true);
   }
   host.connectPtyListeners();
   // Buffered since the top, to absorb bytes in flight during the respawn; left
@@ -243,10 +266,10 @@ export async function runRespawn(
   attach: (container: HTMLElement, opts: { autoFocus: boolean }) => Promise<void>,
 ): Promise<void> {
   if (life.disposed) return;
-  life.begin('respawn');
+  const token = life.begin('respawn');
   host.dropPtyListeners();
   host.clearBuffer();
-  life.ptyStarted = false;
+  life.setStarted(token, false);
   host.resetTerminal();
   const container = host.container;
   if (container) await attach(container, { autoFocus: true });

@@ -267,26 +267,25 @@ describe('TerminalSessionManager: restart (shell)', () => {
     expect(api.listeners('shell:t1')).toEqual({ data: 1, exit: 1 });
   });
 
-  it('Today: two overlapping restarts start the PTY twice', async () => {
+  it('two overlapping restarts start the PTY once (T2)', async () => {
     const s = shell();
     const release = api.holdKill();
     const a = s.restart();
     const b = s.restart();
     release();
     await Promise.all([a, b]);
-    expect(api.ptyStart).toHaveBeenCalledTimes(2);
+    expect(api.ptyStart).toHaveBeenCalledTimes(1);
   });
 
-  it('Today: dispose during restart still starts the PTY once the kill resolves', async () => {
+  it('dispose during restart: no ptyStart after the kill resolves (T1)', async () => {
     const s = shell();
     const release = api.holdKill();
     const run = s.restart();
     s.dispose();
     release();
     await run;
-    expect(api.ptyStart).toHaveBeenCalledTimes(1);
-    // …and listens on the disposed session's PTY id.
-    expect(api.listeners('shell:t1')).toEqual({ data: 1, exit: 1 });
+    expect(api.ptyStart).not.toHaveBeenCalled();
+    expect(api.listeners('shell:t1')).toEqual({ data: 0, exit: 0 });
   });
 
   it('a restart after dispose does nothing', async () => {
@@ -560,22 +559,12 @@ describe('TerminalSessionManager: detach and dispose', () => {
     expect(ready).not.toHaveBeenCalled();
   });
 
-  it.fails('detach during restart keeps the session busy, so eviction holds it (T4)', async () => {
+  it('detach during restart keeps the session busy, so eviction holds it (T4)', async () => {
     const s = shell();
     const release = api.holdKill();
     const run = s.restart();
     s.detach();
     expect(s.isBusy).toBe(true);
-    release();
-    await run;
-  });
-
-  it('Today: detach ends a restart’s busy state', async () => {
-    const s = shell();
-    const release = api.holdKill();
-    const run = s.restart();
-    s.detach();
-    expect(s.isBusy).toBe(false);
     release();
     await run;
   });

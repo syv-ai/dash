@@ -225,7 +225,7 @@ describe('runAttach', () => {
 
   it('a started session only shows, mounts, observes and finishes', async () => {
     const r = rig();
-    r.life.ptyStarted = true;
+    r.life.setStarted(r.life.begin('restart'), true);
     await r.attach(pane);
     expect(r.calls).toEqual(['show', 'mount', 'observe', 'finishAttach']);
   });
@@ -284,7 +284,7 @@ describe('runRespawn and runReattach', () => {
     r.calls.length = 0;
     await r.reattach();
     expect(r.calls).toEqual([]);
-    r.life.ptyStarted = false;
+    r.life.stopped();
     await r.reattach();
     expect(r.calls[0]).toBe('clearBuffer');
     expect(r.calls).toContain('startPty');
@@ -298,7 +298,7 @@ const detach = (r: ReturnType<typeof rig>) => {
 };
 
 describe('races: start, attach, restart (T1–T5)', () => {
-  it.fails('dispose during restart: no ptyStart after the kill resolves (T1)', async () => {
+  it('dispose during restart: no ptyStart after the kill resolves (T1)', async () => {
     const r = rig();
     r.hold('kill');
     const run = r.restart();
@@ -311,21 +311,18 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls).not.toContain('armReady');
   });
 
-  it.fails(
-    'dispose during an agent restart: no attach client after the session restarts (T1)',
-    async () => {
-      const r = rig(agent);
-      r.hold('restart');
-      const run = r.restart();
-      await settle();
-      r.life.dispose();
-      r.release('restart');
-      await run;
-      expect(r.calls).not.toContain('startPty');
-    },
-  );
+  it('dispose during an agent restart: no attach client after the session restarts (T1)', async () => {
+    const r = rig(agent);
+    r.hold('restart');
+    const run = r.restart();
+    await settle();
+    r.life.dispose();
+    r.release('restart');
+    await run;
+    expect(r.calls).not.toContain('startPty');
+  });
 
-  it.fails('two overlapping restarts start the PTY once (T2)', async () => {
+  it('two overlapping restarts start the PTY once (T2)', async () => {
     const r = rig();
     r.hold('kill');
     const a = r.restart();
@@ -343,7 +340,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.port.ptyStart).toHaveBeenCalledTimes(2);
   });
 
-  it.fails('dispose during attach: the late start is killed, nothing is written (T3)', async () => {
+  it('dispose during attach: the late start is killed, nothing is written (T3)', async () => {
     const r = rig();
     r.hold('start');
     const run = r.attach(pane);
@@ -356,7 +353,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls.filter((c) => c.startsWith('write:') || c === 'finishAttach')).toEqual([]);
   });
 
-  it.fails('detach during attach creates no observer (T3)', async () => {
+  it('detach during attach creates no observer (T3)', async () => {
     const r = rig();
     r.hold('mount');
     const run = r.attach(pane);
@@ -367,7 +364,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls).not.toContain('observe');
   });
 
-  it.fails('detach during attach leaves the PTY for the next attach to adopt (T3)', async () => {
+  it('detach during attach leaves the PTY for the next attach to adopt (T3)', async () => {
     const r = rig();
     r.hold('start');
     const run = r.attach(pane);
@@ -380,7 +377,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     expect(r.calls).not.toContain('finishAttach');
   });
 
-  it.fails('detach during restart keeps the session held (T4)', async () => {
+  it('detach during restart keeps the session held (T4)', async () => {
     const r = rig();
     r.hold('kill');
     const run = r.restart();
@@ -391,7 +388,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     await run;
   });
 
-  it.fails("restart during attach: the attach's late response is ignored (T5)", async () => {
+  it("restart during attach: the attach's late response is ignored (T5)", async () => {
     const r = rig();
     r.hold('snapshot');
     const attach = r.attach(pane);
@@ -415,6 +412,19 @@ describe('races: start, attach, restart (T1–T5)', () => {
     await Promise.all([first, respawn]);
     expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
     expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+  });
+
+  it('an attach during a restart waits for it and starts nothing of its own', async () => {
+    const r = rig();
+    r.hold('kill');
+    const restart = r.restart();
+    const attach = r.attach(pane);
+    await settle();
+    r.release('kill');
+    await Promise.all([restart, attach]);
+    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.calls.at(-1)).toBe('finishAttach');
+    expect(r.calls).not.toContain('bufferStartup');
   });
 
   it('a session mid-attach is shown before its first await, so eviction holds it', async () => {

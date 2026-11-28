@@ -759,6 +759,7 @@ export class TerminalSessionManager {
     const container = this.currentContainer;
     // A hidden pane attaches when it is shown again.
     if (!container) return;
+    const token = this.lifecycle.begin('reconnect');
     this.lifecycle.reconnecting = true;
     this.setDetached({ exitCode, reconnecting: true });
     const ok = await reattachWithin(async () => {
@@ -770,13 +771,13 @@ export class TerminalSessionManager {
       return this.lastStartOk;
     }, REATTACH_TIMEOUT_MS);
     this.lifecycle.reconnecting = false;
-    if (this.lifecycle.disposed) return;
+    if (!token.current) return;
     if (ok) {
       this.setDetached(null);
       return;
     }
     // Let the card's Re-attach start a new client.
-    this.lifecycle.ptyStarted = false;
+    this.lifecycle.stopped();
     this.setDetached({ exitCode });
   }
 
@@ -1272,7 +1273,7 @@ export class TerminalSessionManager {
   private fireReady() {
     if (this.readyFired) return;
     this.readyFired = true;
-    this.lifecycle.restarting = false;
+    this.lifecycle.awaitingReady = false;
     if (this.readyFallbackTimer) {
       clearTimeout(this.readyFallbackTimer);
       this.readyFallbackTimer = null;
@@ -1304,7 +1305,7 @@ export class TerminalSessionManager {
 
       // On first data after a restart, fire ready after 800ms delay
       // to let Ink finish rendering the TUI
-      if (this.lifecycle.restarting && !firedDataReady) {
+      if (this.lifecycle.awaitingReady && !firedDataReady) {
         firedDataReady = true;
         setTimeout(() => this.fireReady(), 800);
       }
@@ -1337,7 +1338,7 @@ export class TerminalSessionManager {
 
       const fallback = ptyExitFallback(this.id, this.isTui, this.shellOnly, info.reattach);
       if (fallback.action === 'reattach') {
-        this.lifecycle.ptyStarted = false;
+        this.lifecycle.stopped();
         this.resetTerminal();
         void this.reconnect(info.exitCode);
         return;
@@ -1348,7 +1349,7 @@ export class TerminalSessionManager {
         // under the supervisor. Leave the alternate screen and mouse modes
         // the client enabled so the pane is a plain terminal again, then
         // hand the pane to the Detached card (TerminalPane).
-        this.lifecycle.ptyStarted = false;
+        this.lifecycle.stopped();
         this.resetTerminal();
         this.setDetached({ exitCode: info.exitCode });
         return;
