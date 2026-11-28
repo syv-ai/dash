@@ -28,7 +28,7 @@ import { createOutputBatcher, type OutputBatcher } from './ptyOutputBatcher';
 import { terminalSnapshotService } from './TerminalSnapshotService';
 import { ensureShellConfig, shellHistoryPath } from './ptyShellConfig';
 import { supervisorService, DispatchError, DISPATCH_TIMEOUT_MS } from './SupervisorService';
-import { createSessionOps } from './sessionOps';
+import { createSessionOps, createStartIntents } from './sessionOps';
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
@@ -629,6 +629,9 @@ function projectAppendSystemPrompt(projectId: string): string | undefined {
 /** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
 const sessionOps = createSessionOps<TaskSessionStart>({ waitCapMs: DISPATCH_TIMEOUT_MS });
 
+/** Per PTY id, the start still wanted: a kill (killPty) supersedes one in flight. */
+const startIntents = createStartIntents();
+
 /**
  * Make sure the task's session runs under the supervisor, reading everything
  * from the task row; no PTY. Shared by the pane (startDirectPty) and headless
@@ -720,7 +723,8 @@ export async function startTaskSession(
  * `claude attach`. A second call for the same id (renderer reload) replaces
  * the attach client — the fresh one repaints the screen, so there is no mirror
  * state to hand back. An untrusted folder throws UntrustedWorkspaceError, which
- * the pane answers with the trust prompt.
+ * the pane answers with the trust prompt; a kill of the id while it started
+ * throws SupersededStartError (the session runs on, with no client).
  */
 export async function startDirectPty(options: {
   id: string;
@@ -734,6 +738,7 @@ export async function startDirectPty(options: {
   jobId: string;
 }> {
   const page = pageOf(options.sender);
+  const intent = startIntents.current(options.id);
   const existing = ptys.get(options.id);
   if (existing) {
     // A shell PTY at the task id (stray) or a previous attach client: either
@@ -745,6 +750,7 @@ export async function startDirectPty(options: {
     isDark: options.isDark,
   });
   assertSamePage(options.sender, page);
+  startIntents.assertWanted(options.id, intent);
 
   spawnAttach({
     id: options.id,
@@ -781,6 +787,7 @@ export async function runTrustPrompt(options: {
   const root = untrustedRoots.get(options.id);
   if (!root) return false;
   const page = pageOf(options.sender);
+  const intent = startIntents.current(options.id);
   if (await isWorkspaceTrusted(root)) {
     untrustedRoots.delete(options.id);
     return true;
@@ -789,6 +796,8 @@ export async function runTrustPrompt(options: {
   if (!claudePath) return false;
   await killPtyInternal(options.id);
   assertSamePage(options.sender, page);
+  // Killed while it awaited: the user left the task, which is a decline.
+  if (startIntents.current(options.id) !== intent) return false;
 
   const proc = getPty().spawn(claudePath, [], {
     name: 'xterm-256color',
@@ -852,12 +861,14 @@ export async function startSessionAttach(options: {
 }): Promise<{ id: string }> {
   const id = `${FOREIGN_SESSION_PTY_PREFIX}${options.jobId}`;
   const page = pageOf(options.sender);
+  const intent = startIntents.current(id);
   if (ptys.has(id)) await killPtyInternal(id);
   const claudePath = await findClaudePath();
   if (!claudePath) {
     throw new Error('Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code');
   }
   assertSamePage(options.sender, page);
+  startIntents.assertWanted(id, intent);
   spawnAttach({
     id,
     jobId: options.jobId,
@@ -1286,9 +1297,11 @@ function killPtyInternal(
 /**
  * Kill a specific PTY (graceful: SIGTERM → grace → SIGKILL). Fire-and-forget;
  * callers that must serialize a respawn against the dying process use
- * killPtyAwait instead.
+ * killPtyAwait instead. A start in flight for the id spawns nothing
+ * (SupersededStartError), here and in killPtyAwait.
  */
 export function killPty(id: string): void {
+  startIntents.supersede(id);
   void killPtyInternal(id);
 }
 
@@ -1298,6 +1311,7 @@ export function killPty(id: string): void {
  * new process never races the dying one.
  */
 export function killPtyAwait(id: string): Promise<void> {
+  startIntents.supersede(id);
   return killPtyInternal(id);
 }
 

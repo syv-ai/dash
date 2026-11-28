@@ -114,11 +114,13 @@ const ptySpawn = vi.fn();
 
 import {
   startDirectPty,
+  startSessionAttach,
   sendRemoteControl,
   stopTaskSession,
   restartTaskSession,
   restartAndStartTaskSession,
   hasPty,
+  killPty,
   releasePageClients,
   outlivesPage,
   __testReset,
@@ -164,6 +166,19 @@ afterEach(() => {
   __testReset();
   vi.useRealTimers();
 });
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+/** Hold the next dispatch until the test resolves it with a job id. */
+function holdDispatch() {
+  const d = deferred<{ jobId: string; sessionId: string }>();
+  sup.dispatch.mockImplementationOnce(() => d.promise);
+  return (jobId: string) => d.resolve({ jobId, sessionId: `sess-${jobId}` });
+}
 
 /** Let the awaited session lookup and spawn run. */
 async function flush(): Promise<void> {
@@ -296,6 +311,33 @@ describe('stopping or restarting the session under an open pane', () => {
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: owner as never });
     expect(exitSends(owner)).toHaveLength(0);
+  });
+});
+
+describe('a session lifecycle op during a session start', () => {
+  beforeEach(() => {
+    // A first open: no job yet, so the start dispatches.
+    Object.assign(tasks.get('t1')!, { jobId: null });
+  });
+
+  it('a kill during the session start spawns no client', async () => {
+    const dispatched = holdDispatch();
+    const start = startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
+    await flush();
+    killPty('t1');
+    dispatched('job-a');
+    await refused;
+    expect(ptySpawn).not.toHaveBeenCalled();
+    expect(hasPty('t1')).toBe(false);
+  });
+
+  it("a kill while a foreign session's attach starts spawns no client", async () => {
+    const start = startSessionAttach({ jobId: 'j9', cwd: '/x', cols: 80, rows: 24 });
+    const refused = expect(start).rejects.toMatchObject({ code: 'CANCELLED' });
+    killPty('session:j9');
+    await refused;
+    expect(ptySpawn).not.toHaveBeenCalled();
   });
 });
 
