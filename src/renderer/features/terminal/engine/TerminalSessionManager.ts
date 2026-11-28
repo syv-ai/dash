@@ -35,6 +35,7 @@ import {
   runReattach,
   runRespawn,
   runRestart,
+  type DetachedInfo,
   type PtyPort,
   type SessionHost,
 } from './sessionRuns';
@@ -63,9 +64,7 @@ const SHELL_SCROLLBACK = 100_000;
 // fullscreen TUI uses the alternate screen, which has none. [provisional]
 const AGENT_SCROLLBACK = MIN_SCROLLBACK;
 
-/** An agent pane whose attach client exited. `reconnecting`: Dash cycled the
- *  session and the pane is re-attaching on its own (no Re-attach needed). */
-export type DetachedInfo = { exitCode: number; reconnecting?: boolean };
+export type { DetachedInfo };
 
 export class TerminalSessionManager {
   readonly id: string;
@@ -762,9 +761,16 @@ export class TerminalSessionManager {
     const token = this.lifecycle.begin('reconnect');
     this.lifecycle.reconnecting = true;
     this.setDetached({ exitCode, reconnecting: true });
+    // The pane generation this reconnect's attach began; a later pane op (a
+    // remount, the user's Re-attach) or a detach takes the pane over, and
+    // then decides what it shows.
+    let mark = -1;
     const ok = await reattachWithin(async () => {
       this.dataBuffer = null;
-      await this.attach(container, { autoFocus: false });
+      const attaching = this.attach(container, { autoFocus: false });
+      mark = this.lifecycle.paneMark;
+      await attaching;
+      if (this.lifecycle.paneMark !== mark) return false;
       if (this.lastStartOk && this.detachedInfo && !this.lifecycle.reconnecting) {
         this.setDetached(null); // succeeded after the card was shown
       }
@@ -772,6 +778,11 @@ export class TerminalSessionManager {
     }, REATTACH_TIMEOUT_MS);
     this.lifecycle.reconnecting = false;
     if (!token.current) return;
+    if (this.lifecycle.paneMark !== mark) {
+      // Superseded: only take down this reconnect's own "Reconnecting…" card.
+      if (this.detachedInfo?.reconnecting) this.setDetached(null);
+      return;
+    }
     if (ok) {
       this.setDetached(null);
       return;
@@ -1151,7 +1162,7 @@ export class TerminalSessionManager {
     }
   }
 
-  private async startPty(): Promise<{ ok: boolean; isDirectSpawn: boolean }> {
+  private async startPty(): Promise<{ ok: boolean; isDirectSpawn: boolean; cancelled: boolean }> {
     const { cols, rows } = this.spawnSize();
 
     // A foreign session (started outside Dash) is attached by job id; a task
@@ -1197,7 +1208,8 @@ export class TerminalSessionManager {
       const isNativeModuleError = resp.error?.includes('[native module]');
       if (resp.code === 'CANCELLED') {
         // A kill superseded the start (the pane closed, the task was archived,
-        // deleted or put to sleep): nothing failed, so say nothing.
+        // deleted or put to sleep): nothing failed, so write nothing. The run
+        // offers Re-attach if the pane still shows (sessionRuns).
       } else if (resp.code === 'UNSUPPORTED_CLI') {
         // Missing or too-old Claude Code. MainContent normally renders the
         // ClaudeCliGate panel instead of mounting this terminal at all; if we
@@ -1230,7 +1242,11 @@ export class TerminalSessionManager {
       }
     }
 
-    return { ok: resp.success, isDirectSpawn };
+    return {
+      ok: resp.success,
+      isDirectSpawn,
+      cancelled: !resp.success && resp.code === 'CANCELLED',
+    };
   }
 
   /**

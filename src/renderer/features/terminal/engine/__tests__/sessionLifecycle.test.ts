@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SessionLifecycle } from '../sessionLifecycle';
 
 describe('SessionLifecycle: tokens', () => {
@@ -11,16 +11,17 @@ describe('SessionLifecycle: tokens', () => {
     expect(second.current).toBe(true);
   });
 
-  it('a restart makes an attach token stale', () => {
+  it('a restart leaves an attach current but takes its PTY start over', () => {
     const life = new SessionLifecycle();
     const attach = life.begin('attach');
     life.begin('restart');
-    expect(attach.current).toBe(false);
+    expect(attach.current).toBe(true);
+    expect(attach.ptyCurrent).toBe(false);
   });
 
-  it('any later op, and a detach, make an earlier pane op stale', () => {
+  it('a later pane op, a reconnect and a detach make an earlier pane op stale', () => {
     const life = new SessionLifecycle();
-    for (const later of ['attach', 'restart', 'respawn', 'reattach', 'reconnect'] as const) {
+    for (const later of ['attach', 'respawn', 'reattach', 'reconnect'] as const) {
       const respawn = life.begin('respawn');
       life.begin(later);
       expect(respawn.current).toBe(false);
@@ -28,6 +29,31 @@ describe('SessionLifecycle: tokens', () => {
     const reattach = life.begin('reattach');
     life.detach();
     expect(reattach.current).toBe(false);
+  });
+
+  it('ptyStarted is set only through a token whose PTY start no restart overtook', () => {
+    const life = new SessionLifecycle();
+    const attach = life.begin('attach');
+    const restart = life.begin('restart');
+    life.setStarted(attach, true);
+    expect(life.ptyStarted).toBe(false);
+    life.setStarted(restart, true);
+    expect(life.ptyStarted).toBe(true);
+  });
+
+  it('settled waits for the op in flight, or the timeout, whichever comes first', async () => {
+    vi.useFakeTimers();
+    const life = new SessionLifecycle();
+    let finish!: () => void;
+    void life.single('restart', () => new Promise<void>((r) => (finish = r)));
+    let done = false;
+    void life.settled('restart', 1000).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toBe(true);
+    finish();
+    vi.useRealTimers();
   });
 
   it('a restart and a reconnect hold across later ops and a detach', () => {

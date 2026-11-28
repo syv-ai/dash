@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SessionLifecycle } from '../sessionLifecycle';
+import { RESTART_WAIT_MS, SessionLifecycle } from '../sessionLifecycle';
 import {
   runAttach,
   runReattach,
@@ -88,7 +88,8 @@ function rig(over: Partial<SessionHost> = {}) {
     bufferStartup: record('bufferStartup'),
     write: (data) => void calls.push(`write:${data}`),
     activity: (kind) => void calls.push(`activity:${kind}`),
-    setDetached: record('setDetached(null)'),
+    setDetached: (info) =>
+      void calls.push(info ? `setDetached:${JSON.stringify(info)}` : 'setDetached(null)'),
     startPty: async () => {
       calls.push('startPty');
       await pass('startPty');
@@ -153,11 +154,24 @@ describe('runRestart', () => {
       'restartSession:t1',
       'resetTerminal',
       'setDetached(null)',
-      'startPty',
       'connect',
+      'startPty',
       'flush',
       'armReady',
     ]);
+  });
+
+  it('an agent restart listens before its start, so a workspace-trust prompt it runs shows live', async () => {
+    let listening = false;
+    const r = rig({
+      ...agent,
+      startPty: async () => {
+        listening = r.calls.includes('connect');
+        return { ok: true, isDirectSpawn: true };
+      },
+    });
+    await r.restart();
+    expect(listening).toBe(true);
   });
 
   it('a foreign session is killed and attached again, not re-dispatched', async () => {
@@ -396,9 +410,69 @@ describe('races: start, attach, restart (T1–T5)', () => {
     await r.restart();
     r.release('snapshot');
     await attach;
-    // One start, the restart's: the attach neither starts nor finishes over it.
+    // One start, the restart's; the attach still finishes the pane, once.
     expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+    expect(r.calls.at(-1)).toBe('finishAttach');
+  });
+
+  it('a restart overtaking the attach’s own start: its result is dropped, the pane finished after the restart', async () => {
+    const r = rig();
+    r.hold('start');
+    const attach = r.attach(pane);
+    await settle();
+    const restart = r.restart();
+    r.release('start');
+    await Promise.all([attach, restart]);
+    expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+    expect(r.calls.indexOf('finishAttach')).toBeGreaterThan(r.calls.indexOf('armReady'));
+    expect(r.life.ptyStarted).toBe(true);
+  });
+
+  it('a restart landing during mount: the pane is observed and finished once, the PTY started once', async () => {
+    const r = rig();
+    r.hold('mount');
+    const attach = r.attach(pane);
+    await settle();
+    const restart = r.restart();
+    r.release('mount');
+    await Promise.all([attach, restart]);
+    expect(r.calls).toContain('observe');
+    expect(r.calls.filter((c) => c === 'finishAttach')).toHaveLength(1);
+    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
+    expect(r.calls).not.toContain('bufferStartup');
+  });
+
+  it('an attach waits for a restart in flight only up to main’s restart deadline', async () => {
+    const r = rig();
+    r.hold('kill');
+    void r.restart();
+    const attach = r.attach(pane);
+    await vi.advanceTimersByTimeAsync(RESTART_WAIT_MS - 1);
     expect(r.calls).not.toContain('finishAttach');
+    await vi.advanceTimersByTimeAsync(1);
+    await attach;
+    expect(r.calls.at(-1)).toBe('finishAttach');
+  });
+
+  it('a start main cancelled while the pane shows: not started, and the pane offers Re-attach', async () => {
+    const r = rig({
+      ...agent,
+      startPty: async () => ({ ok: false, isDirectSpawn: false, cancelled: true }),
+    });
+    await r.attach(pane);
+    expect(r.life.ptyStarted).toBe(false);
+    expect(r.calls).toContain('setDetached:{"exitCode":0}');
+  });
+
+  it('a start main cancelled after the pane went: not started, and nothing shown', async () => {
+    const r = rig({
+      ...agent,
+      startPty: async () => ({ ok: false, isDirectSpawn: false, cancelled: true }),
+    });
+    await r.restart();
+    expect(r.life.ptyStarted).toBe(false);
+    expect(r.calls.filter((c) => c.startsWith('setDetached:'))).toEqual([]);
   });
 
   // Passes today: a respawn re-attaches, and an attach supersedes an attach.

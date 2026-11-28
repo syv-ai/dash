@@ -63,6 +63,8 @@ const { FakeTerminal } = vi.hoisted(() => {
     }
     paste() {}
     focus() {}
+    open() {}
+    resize() {}
   }
   return { FakeTerminal };
 });
@@ -298,7 +300,7 @@ describe('TerminalSessionManager: restart (shell)', () => {
 });
 
 describe('TerminalSessionManager: restart (agent)', () => {
-  it('restart (agent) restarts the session, resets, then starts the PTY', async () => {
+  it('restart (agent) restarts the session, resets, listens, then starts the PTY', async () => {
     const s = agent();
     const detached = vi.fn();
     s.onDetached(detached);
@@ -306,9 +308,9 @@ describe('TerminalSessionManager: restart (agent)', () => {
     await s.restart();
     expect(api.order).toEqual([
       'ptyRestartSession:t1',
-      'ptyStartDirect:t1',
       'onPtyData:t1',
       'onPtyExit:t1',
+      'ptyStartDirect:t1',
     ]);
     expect(api.ptyStartDirect).toHaveBeenCalledWith({
       id: 't1',
@@ -329,9 +331,9 @@ describe('TerminalSessionManager: restart (agent)', () => {
     await s.restart();
     expect(api.order).toEqual([
       'ptyKillAwait:session:job9',
-      'sessionAttach:job9',
       'onPtyData:session:job9',
       'onPtyExit:session:job9',
+      'sessionAttach:job9',
     ]);
     expect(api.ptyRestartSession).not.toHaveBeenCalled();
   });
@@ -554,6 +556,46 @@ describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
     osc7('http://x/y');
     osc7('not a url');
     expect(cwd.mock.calls).toEqual([['/Users/me/my dir']]);
+  });
+});
+
+describe('TerminalSessionManager: reconnect', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+  });
+
+  it('a reconnect whose attach a newer pane op superseded leaves the pane to that op: no Detached card', async () => {
+    const s = agent();
+    const pane = {} as HTMLElement;
+    await s.attach(pane);
+    const detached = vi.fn();
+    s.onDetached(detached);
+    // Dash cycles the session: the reconnect's start fails late…
+    let failLate!: () => void;
+    api.ptyStartDirect.mockImplementationOnce(
+      () =>
+        new Promise(
+          (resolve) => (failLate = () => resolve({ success: false, error: 'gone' })),
+        ) as never,
+    );
+    api.emitExit('t1', { exitCode: 0, reattach: true });
+    await flush();
+    // …while the pane remounts and its own attach starts the session.
+    s.detach();
+    s.onDetached(detached);
+    await s.attach(pane);
+    detached.mockClear();
+    failLate();
+    await flush();
+    expect(detached).not.toHaveBeenCalledWith({ exitCode: 0 });
+    expect(s.isDetached).toBe(false);
   });
 });
 

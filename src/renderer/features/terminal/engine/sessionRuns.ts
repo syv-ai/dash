@@ -8,7 +8,11 @@ import type { ElectronAPI } from '@renderer/platform';
 import type { TerminalSnapshot } from '@shared/types';
 import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
-import type { OpToken, SessionLifecycle } from './sessionLifecycle';
+import { RESTART_WAIT_MS, type OpToken, type SessionLifecycle } from './sessionLifecycle';
+
+/** An agent pane whose attach client exited. `reconnecting`: Dash cycled the
+ *  session and the pane is re-attaching on its own (no Re-attach needed). */
+export type DetachedInfo = { exitCode: number; reconnecting?: boolean };
 
 /** The calls to main a session's runs make. */
 export type PtyPort = Pick<
@@ -41,9 +45,12 @@ export interface SessionHost {
   bufferStartup(): void;
   write(data: string): void;
   activity(kind: 'attach' | 'output'): void;
-  setDetached(info: null): void;
-  /** Starts (or attaches to) the agent session. `ok`: it got one (else it wrote why). */
-  startPty(): Promise<{ ok: boolean; isDirectSpawn: boolean }>;
+  setDetached(info: DetachedInfo | null): void;
+  /**
+   * Starts (or attaches to) the agent session. `ok`: it got one (else it
+   * wrote why). `cancelled`: a kill superseded it in main, and it wrote nothing.
+   */
+  startPty(): Promise<{ ok: boolean; isDirectSpawn: boolean; cancelled?: boolean }>;
   /** The size to spawn a PTY at. */
   spawnSize(): { cols: number; rows: number };
   /** The attach's synchronous end: cursor, buffered output, listeners, the first fit. */
@@ -73,6 +80,22 @@ function tabTaskId(id: string): string {
   return id.startsWith('tui:') ? (parts[2] ?? '') : (parts[1] ?? '');
 }
 
+/**
+ * A start main cancelled (a kill superseded it): not started, and a pane that
+ * still shows the session offers its Re-attach; a pane that is gone says nothing.
+ */
+function cancelledStart(life: SessionLifecycle, host: SessionHost): void {
+  life.stopped();
+  if (host.container && !life.disposed) host.setDetached({ exitCode: 0 });
+}
+
+/**
+ * Shows the session in `container` and connects it to its PTY, starting one
+ * when it has none. A later pane op, a detach or a dispose ends it at its
+ * next await. A restart that overtakes its PTY start takes the PTY over: the
+ * attach drops what its start returned and, once the restart has settled,
+ * still finishes the pane (fit, focus, listeners).
+ */
 export async function runAttach(
   life: SessionLifecycle,
   port: PtyPort,
@@ -84,19 +107,33 @@ export async function runAttach(
   if (life.disposed) return;
   host.show(container);
   await host.mount(container);
-  // A later op (a remount's attach, a restart), a detach or a dispose came
-  // during the await: this attach is over.
+  // A later pane op (a remount's attach), a detach or a dispose came during
+  // the await: this attach is over.
   if (!token.current) return;
   host.observe(container);
-  // A restart in flight owns the PTY: wait for it, then attach to what it started.
-  const restart = life.inFlight('restart');
-  if (restart) {
-    await restart;
+  const finish = (result: { isDirectSpawn: boolean; showShellPlaceholder: boolean }) =>
+    host.finishAttach({ ...result, autoFocus: opts?.autoFocus }, token);
+  // A restart in flight owns the PTY: wait for it (bounded), then attach to what it started.
+  if (life.inFlight('restart')) {
+    await life.settled('restart', RESTART_WAIT_MS);
     if (!token.current) return;
   }
-  /** Stale after a start resolved: a dispose came first, so nobody owns that PTY. */
-  const abandon = () => {
-    if (life.disposed) port.ptyKill(host.id);
+
+  /**
+   * After a PTY await: whether the attach stops here. Superseded or disposed,
+   * it stops; after a start (`started`), a dispose that came first leaves
+   * that PTY to nobody, so it is killed. Overtaken by a restart, it finishes
+   * the pane once the restart has settled.
+   */
+  const overtaken = async (started: boolean): Promise<boolean> => {
+    if (!token.current) {
+      if (started && life.disposed) port.ptyKill(host.id);
+      return true;
+    }
+    if (token.ptyCurrent) return false;
+    await life.settled('restart', RESTART_WAIT_MS);
+    if (token.current) finish({ isDirectSpawn: false, showShellPlaceholder: false });
+    return true;
   };
 
   let reattached = false;
@@ -114,7 +151,7 @@ export async function runAttach(
         const targets = await port.ptyListForTask(tabTaskId(host.id), {
           kinds: ['tui', 'service'],
         });
-        if (!token.current) return;
+        if (await overtaken(false)) return;
         const exists = targets.success && targets.data && targets.data.includes(host.id);
         if (!exists) {
           host.write(
@@ -140,11 +177,11 @@ export async function runAttach(
         // the catch means IPC itself misbehaved.
         console.warn('[terminal] ptyGetSnapshot failed:', err);
       }
-      if (!token.current) return;
+      if (await overtaken(false)) return;
 
       const size = host.spawnSize();
       let shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
-      if (!token.current) return abandon();
+      if (await overtaken(true)) return;
       reattached = shellResp.data?.reattached ?? false;
 
       // Self-heal: an old bug could have spawned Claude into this shell-mode
@@ -158,7 +195,7 @@ export async function runAttach(
         existingSnapshot = null;
         await new Promise((r) => setTimeout(r, 50));
         shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
-        if (!token.current) return abandon();
+        if (await overtaken(true)) return;
         reattached = shellResp.data?.reattached ?? false;
       }
       life.setStarted(token, true);
@@ -191,15 +228,16 @@ export async function runAttach(
       // Veil the pane until the new client paints (K4).
       host.activity('attach');
       const result = await host.startPty();
-      if (!token.current) return abandon();
-      life.setStarted(token, true);
+      if (await overtaken(true)) return;
+      if (result.cancelled) cancelledStart(life, host);
+      else life.setStarted(token, true);
       isDirectSpawn = result.isDirectSpawn;
       // A failed start wrote its message: lift the veil off it.
       if (!result.ok) host.activity('output');
     }
   }
 
-  host.finishAttach({ isDirectSpawn, showShellPlaceholder, autoFocus: opts?.autoFocus }, token);
+  finish({ isDirectSpawn, showShellPlaceholder });
 }
 
 /**
@@ -234,6 +272,7 @@ async function restartOnce(life: SessionLifecycle, port: PtyPort, host: SessionH
     await port.ptyStart({ id: host.id, cwd: host.cwd, ...host.spawnSize() });
     if (!token.current) return port.ptyKill(host.id);
     life.setStarted(token, true);
+    host.connectPtyListeners();
   } else {
     if (!host.foreign) {
       await port.ptyRestartSession(host.id);
@@ -244,11 +283,14 @@ async function restartOnce(life: SessionLifecycle, port: PtyPort, host: SessionH
     life.setStarted(token, false);
     host.resetTerminal();
     host.setDetached(null);
-    await host.startPty();
+    // Listen, buffered, before the start: a workspace-trust prompt it runs
+    // must show live, or nobody can answer it and the start never settles.
+    host.connectPtyListeners();
+    const result = await host.startPty();
     if (!token.current) return port.ptyKill(host.id);
-    life.setStarted(token, true);
+    if (result.cancelled) cancelledStart(life, host);
+    else life.setStarted(token, true);
   }
-  host.connectPtyListeners();
   // Buffered since the top, to absorb bytes in flight during the respawn; left
   // on, output would never reach xterm.
   host.flushBuffered();
