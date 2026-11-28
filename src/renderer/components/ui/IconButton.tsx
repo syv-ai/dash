@@ -72,7 +72,16 @@ export function IconButton({
       <button
         type="button"
         aria-label={title}
-        onClick={disabled ? undefined : onClick}
+        // Disabled, a click still stops here: it must not fall through to a
+        // clickable row or card the button sits in.
+        onClick={
+          disabled
+            ? (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            : onClick
+        }
         aria-disabled={disabled || undefined}
         aria-pressed={pressed}
         className={cn(

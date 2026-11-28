@@ -575,7 +575,7 @@ export function EditorPane({
               </Button>
             )}
             {state.kind === 'loading' && displayed.kind === 'loaded' && (
-              <Badge className="absolute top-2 right-2 z-10 rounded-full shadow-xs">
+              <Badge className="absolute top-2 right-2 z-10 shadow-xs">
                 <Loader2 size={10} className="animate-spin text-icon" />
                 Loading
               </Badge>

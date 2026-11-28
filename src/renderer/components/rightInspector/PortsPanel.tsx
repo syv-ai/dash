@@ -116,6 +116,8 @@ function PortRow({
           }
         }}
         onContextMenu={(e) => {
+          // The label copies the URL; an action button keeps its own menu.
+          if ((e.target as Element).closest('button')) return;
           e.preventDefault();
           void window.electronAPI.clipboardWriteText(e.shiftKey ? String(port.hostPort) : url);
         }}

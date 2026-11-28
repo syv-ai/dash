@@ -35,10 +35,15 @@ export const buttonVariants = cva(
         'icon-sm': 'size-6',
       },
     },
-    // A pill keeps its own size whatever `size` says, and doesn't dim while
-    // disabled: it is disabled while it shows "Saving…" and its saved flash.
+    // A pill keeps its own size whatever `size` says, and doesn't dim or let
+    // clicks through to the content under it while disabled: it is disabled
+    // while it shows "Saving…" and its saved flash.
     compoundVariants: [
-      { variant: 'pill', class: 'h-7 px-3 text-xs disabled:cursor-default disabled:opacity-100' },
+      {
+        variant: 'pill',
+        class:
+          'h-7 px-3 text-xs disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100',
+      },
     ],
     defaultVariants: { variant: 'primary', size: 'md' },
   },

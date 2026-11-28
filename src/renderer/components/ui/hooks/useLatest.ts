@@ -3,12 +3,12 @@ import * as React from 'react';
 /**
  * A ref that always holds the latest `value`: a listener or observer reads
  * it through `.current`, so it sees the newest closure without
- * re-subscribing. It is set after each commit, before any event or observer
- * that commit could trigger.
+ * re-subscribing. It is set in an insertion effect, which runs before the
+ * commit attaches refs, so a ref callback's first call already sees it.
  */
 export function useLatest<T>(value: T): { readonly current: T } {
   const ref = React.useRef(value);
-  React.useLayoutEffect(() => {
+  React.useInsertionEffect(() => {
     ref.current = value;
   });
   return ref;
