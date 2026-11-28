@@ -1,12 +1,18 @@
 import type { AgentInvoke } from './invoke/agent';
 import type { AppInvoke } from './invoke/app';
 import type { AutoUpdateInvoke } from './invoke/autoUpdate';
+import type { AzureDevOpsInvoke } from './invoke/azureDevOps';
 import type { ClaudeUpdateInvoke } from './invoke/claudeUpdate';
 import type { DbInvoke } from './invoke/db';
+import type { DiffCommentsInvoke } from './invoke/diffComments';
 import type { DrawerTabsInvoke } from './invoke/drawerTabs';
+import type { EditorInvoke } from './invoke/editor';
+import type { GitInvoke } from './invoke/git';
+import type { GithubInvoke } from './invoke/github';
 import type { LspInvoke } from './invoke/lsp';
 import type { MemoryInvoke } from './invoke/memory';
 import type { PortsInvoke } from './invoke/ports';
+import type { PrReviewInvoke } from './invoke/prReview';
 import type { ProjectSourceInvoke } from './invoke/projectSource';
 import type { PtyInvoke } from './invoke/pty';
 import type { ServicesInvoke } from './invoke/services';
@@ -31,12 +37,18 @@ export interface InvokeMap
     AgentInvoke,
     AppInvoke,
     AutoUpdateInvoke,
+    AzureDevOpsInvoke,
     ClaudeUpdateInvoke,
     DbInvoke,
+    DiffCommentsInvoke,
     DrawerTabsInvoke,
+    EditorInvoke,
+    GitInvoke,
+    GithubInvoke,
     LspInvoke,
     MemoryInvoke,
     PortsInvoke,
+    PrReviewInvoke,
     ProjectSourceInvoke,
     PtyInvoke,
     ServicesInvoke,

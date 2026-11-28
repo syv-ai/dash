@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
@@ -11,7 +11,7 @@ const adoConfigSchema = z.looseObject({
 });
 
 export function registerAzureDevOpsIpc(): void {
-  ipcMain.handle('ado:check-configured', async (_event, args?: { projectId?: string }) => {
+  handle('ado:check-configured', async (_event, args?: { projectId?: string }) => {
     try {
       parseArgs(
         'ado:check-configured',
@@ -24,7 +24,7 @@ export function registerAzureDevOpsIpc(): void {
     }
   });
 
-  ipcMain.handle('ado:test-connection', async (_event, args: AzureDevOpsConfig) => {
+  handle('ado:test-connection', async (_event, args: AzureDevOpsConfig) => {
     try {
       parseArgs('ado:test-connection', adoConfigSchema, args);
       // A failure rejects with a message naming what to fix (PAT, project, network).
@@ -35,7 +35,7 @@ export function registerAzureDevOpsIpc(): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'ado:save-config',
     async (_event, args: { config: AzureDevOpsConfig; projectId?: string }) => {
       try {
@@ -52,7 +52,7 @@ export function registerAzureDevOpsIpc(): void {
     },
   );
 
-  ipcMain.handle('ado:get-config', async (_event, args?: { projectId?: string }) => {
+  handle('ado:get-config', async (_event, args?: { projectId?: string }) => {
     try {
       parseArgs(
         'ado:get-config',
@@ -66,7 +66,7 @@ export function registerAzureDevOpsIpc(): void {
     }
   });
 
-  ipcMain.handle('ado:remove-config', async (_event, args?: { projectId?: string }) => {
+  handle('ado:remove-config', async (_event, args?: { projectId?: string }) => {
     try {
       parseArgs(
         'ado:remove-config',
@@ -80,26 +80,23 @@ export function registerAzureDevOpsIpc(): void {
     }
   });
 
-  ipcMain.handle(
-    'ado:search-work-items',
-    async (_event, args: { query: string; projectId?: string }) => {
-      try {
-        parseArgs(
-          'ado:search-work-items',
-          z.looseObject({ query: z.string(), projectId: z.string().optional() }),
-          args,
-        );
-        const config = ConnectionConfigService.getAdoConfig(args.projectId);
-        if (!config) return { success: false, error: 'Azure DevOps not configured' };
-        const items = await AzureDevOpsService.searchWorkItems(config, args.query);
-        return { success: true, data: items };
-      } catch (err) {
-        return errorResponse(err);
-      }
-    },
-  );
+  handle('ado:search-work-items', async (_event, args: { query: string; projectId?: string }) => {
+    try {
+      parseArgs(
+        'ado:search-work-items',
+        z.looseObject({ query: z.string(), projectId: z.string().optional() }),
+        args,
+      );
+      const config = ConnectionConfigService.getAdoConfig(args.projectId);
+      if (!config) return { success: false, error: 'Azure DevOps not configured' };
+      const items = await AzureDevOpsService.searchWorkItems(config, args.query);
+      return { success: true, data: items };
+    } catch (err) {
+      return errorResponse(err);
+    }
+  });
 
-  ipcMain.handle('ado:get-work-item', async (_event, args: { id: number; projectId?: string }) => {
+  handle('ado:get-work-item', async (_event, args: { id: number; projectId?: string }) => {
     try {
       parseArgs(
         'ado:get-work-item',
@@ -115,7 +112,7 @@ export function registerAzureDevOpsIpc(): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'ado:post-branch-comment',
     async (_event, args: { workItemId: number; branch: string; projectId?: string }) => {
       try {

@@ -1,10 +1,10 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { GithubService } from '@main/services/forge';
 
 export function registerGithubIpc(): void {
-  ipcMain.handle('github:check-available', async () => {
+  handle('github:check-available', async () => {
     try {
       const available = await GithubService.isAvailable();
       return { success: true, data: available };
@@ -13,7 +13,7 @@ export function registerGithubIpc(): void {
     }
   });
 
-  ipcMain.handle('github:search-issues', async (_event, args: { cwd: string; query: string }) => {
+  handle('github:search-issues', async (_event, args: { cwd: string; query: string }) => {
     try {
       parseArgs(
         'github:search-issues',
@@ -27,7 +27,7 @@ export function registerGithubIpc(): void {
     }
   });
 
-  ipcMain.handle('github:get-issue', async (_event, args: { cwd: string; number: number }) => {
+  handle('github:get-issue', async (_event, args: { cwd: string; number: number }) => {
     try {
       parseArgs('github:get-issue', z.looseObject({ cwd: z.string(), number: z.number() }), args);
       const issue = await GithubService.getIssue(args.cwd, args.number);
@@ -37,7 +37,7 @@ export function registerGithubIpc(): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'github:post-branch-comment',
     async (_event, args: { cwd: string; issueNumber: number; branch: string }) => {
       try {

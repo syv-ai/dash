@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { promises as fs } from 'fs';
 import { execFile } from 'child_process';
@@ -346,7 +346,7 @@ export function toGitPath(relPath: string): string {
 
 export function registerEditorIpc(): void {
   // ── editor:readWorking ────────────────────────────────────────
-  ipcMain.handle(
+  handle(
     'editor:readWorking',
     async (
       _event,
@@ -434,7 +434,7 @@ export function registerEditorIpc(): void {
   );
 
   // ── editor:readCommit ─────────────────────────────────────────
-  ipcMain.handle(
+  handle(
     'editor:readCommit',
     async (
       _event,
@@ -488,7 +488,7 @@ export function registerEditorIpc(): void {
   );
 
   // ── editor:blame ──────────────────────────────────────────────
-  ipcMain.handle(
+  handle(
     'editor:blame',
     async (
       _event,
@@ -540,7 +540,7 @@ export function registerEditorIpc(): void {
   );
 
   // ── editor:writeWorking ───────────────────────────────────────
-  ipcMain.handle(
+  handle(
     'editor:writeWorking',
     async (
       _event,
@@ -623,7 +623,7 @@ export function registerEditorIpc(): void {
   );
 
   // ── editor:listCommits ────────────────────────────────────────
-  ipcMain.handle(
+  handle(
     'editor:listCommits',
     async (
       _event,
@@ -656,7 +656,7 @@ export function registerEditorIpc(): void {
   );
 
   // ── editor:listFilesInCommit ──────────────────────────────────
-  ipcMain.handle(
+  handle(
     'editor:listFilesInCommit',
     async (
       _event,
@@ -739,7 +739,7 @@ export function registerEditorIpc(): void {
   // tree with diff indicators overlaid). Working: tracked + untracked, with
   // the gitignored ones beside them (read together, so the tree shows them
   // at once). Commit: every file at that revision.
-  ipcMain.handle(
+  handle(
     'editor:listRepoFiles',
     async (
       _event,
@@ -764,7 +764,7 @@ export function registerEditorIpc(): void {
 
   // ── editor:readImages ─────────────────────────────────────────
   // A rendered preview's local images, for it to inline (`previewImages.ts`).
-  ipcMain.handle(
+  handle(
     'editor:readImages',
     async (
       _event,
@@ -789,7 +789,7 @@ export function registerEditorIpc(): void {
   // ── editor:watchTree / editor:unwatchTree ─────────────────────
   // The all-files tree is showing `cwd`: 'editor:treeChanged' tells it when a
   // file or folder under it comes, goes or is renamed, so its listings reload.
-  ipcMain.handle('editor:watchTree', (_event, args: { cwd: string }): IpcResponse<void> => {
+  handle('editor:watchTree', (_event, args: { cwd: string }): IpcResponse<void> => {
     try {
       parseArgs('editor:watchTree', z.looseObject({ cwd: z.string() }), args);
       watchWorkingTree(args.cwd);
@@ -798,7 +798,7 @@ export function registerEditorIpc(): void {
       return errorResponse(err);
     }
   });
-  ipcMain.handle('editor:unwatchTree', (_event, args: { cwd: string }): IpcResponse<void> => {
+  handle('editor:unwatchTree', (_event, args: { cwd: string }): IpcResponse<void> => {
     try {
       parseArgs('editor:unwatchTree', z.looseObject({ cwd: z.string() }), args);
       unwatchWorkingTree(args.cwd);
@@ -811,7 +811,7 @@ export function registerEditorIpc(): void {
   // ── editor:listDir ────────────────────────────────────────────
   // One directory's entries, when the tree expands a folder git lists as one
   // entry (ignored, or a symlink).
-  ipcMain.handle(
+  handle(
     'editor:listDir',
     async (_event, args: { cwd: string; dirPath: string }): Promise<IpcResponse<DirEntry[]>> => {
       try {
@@ -826,7 +826,7 @@ export function registerEditorIpc(): void {
   // ── editor:readAgainstBase ────────────────────────────────────
   // Left = git show <base>:<path>; right = working tree on disk. Edits to
   // the right side go through editor:writeWorking unchanged.
-  ipcMain.handle(
+  handle(
     'editor:readAgainstBase',
     async (
       _event,

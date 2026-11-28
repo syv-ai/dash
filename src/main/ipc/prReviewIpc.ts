@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import {
@@ -42,7 +42,7 @@ const verdict = z.enum([
 export function registerPrReviewIpc(): void {
   /** The open PRs from and into the task's branch, and the PR it is in review
    *  mode for, ended when it no longer holds (see `settleReviewMode`). */
-  ipcMain.handle('prReview:relevant', async (_e, args: { taskId: string }) => {
+  handle('prReview:relevant', async (_e, args: { taskId: string }) => {
     try {
       parseArgs('prReview:relevant', z.looseObject({ taskId: z.string() }), args);
       return { success: true, data: await appTaskPrs(args.taskId) };
@@ -52,7 +52,7 @@ export function registerPrReviewIpc(): void {
   });
 
   /** The PRs from the branch checked out at `cwd` (see `prsForCheckout`). */
-  ipcMain.handle(
+  handle(
     'pr:forCheckout',
     async (_e, args: { projectId: string; cwd: string; defaultBranch: string }) => {
       try {
@@ -68,7 +68,7 @@ export function registerPrReviewIpc(): void {
   );
 
   /** The repo's open PRs, to start a task on. */
-  ipcMain.handle('pr:listOpen', async (_e, args: { projectId: string; cwd: string }) => {
+  handle('pr:listOpen', async (_e, args: { projectId: string; cwd: string }) => {
     try {
       parseArgs('pr:listOpen', z.looseObject(where), args);
       const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
@@ -79,7 +79,7 @@ export function registerPrReviewIpc(): void {
   });
 
   /** Fetch a PR's head into a local branch for a new task's worktree. */
-  ipcMain.handle(
+  handle(
     'pr:prepareBranch',
     async (_e, args: { projectId: string; cwd: string; number: number; headRefName: string }) => {
       try {
@@ -101,7 +101,7 @@ export function registerPrReviewIpc(): void {
   );
 
   /** "Fix CI": write the PR's failed checks to a file in the checkout (see `writeCiReport`). */
-  ipcMain.handle(
+  handle(
     'pr:writeCiReport',
     async (
       _e,
@@ -130,7 +130,7 @@ export function registerPrReviewIpc(): void {
   /** All the project's open PRs, newest first, with where you stand on each
    *  (see `groupProjectPrs`); null on a forge Dash has no provider for. Not
    *  `pr:listOpen`, which lists less of each PR, for the new-task PR list. */
-  ipcMain.handle('pr:listProject', async (_e, args: { projectId: string }) => {
+  handle('pr:listProject', async (_e, args: { projectId: string }) => {
     try {
       parseArgs('pr:listProject', z.looseObject({ projectId: z.string() }), args);
       const { adapter, ctx } = prContextForProject(args.projectId, appDeps);
@@ -143,7 +143,7 @@ export function registerPrReviewIpc(): void {
 
   /** PR `number` of the project as its forge tells it, with no git call
    *  (see `PrDetails`): the project's PR list expands a row into it. */
-  ipcMain.handle('pr:details', async (_e, args: { projectId: string; number: number }) => {
+  handle('pr:details', async (_e, args: { projectId: string; number: number }) => {
     try {
       parseArgs('pr:details', z.looseObject({ projectId: z.string(), number: z.number() }), args);
       const { adapter, ctx } = prContextForProject(args.projectId, appDeps);
@@ -153,20 +153,17 @@ export function registerPrReviewIpc(): void {
     }
   });
 
-  ipcMain.handle(
-    'prReview:load',
-    async (_e, args: { projectId: string; cwd: string; number: number }) => {
-      try {
-        parseArgs('prReview:load', z.looseObject({ ...where, number: z.number() }), args);
-        const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
-        return { success: true, data: await loadPrReview(adapter, ctx, args.number) };
-      } catch (err) {
-        return errorResponse(err);
-      }
-    },
-  );
+  handle('prReview:load', async (_e, args: { projectId: string; cwd: string; number: number }) => {
+    try {
+      parseArgs('prReview:load', z.looseObject({ ...where, number: z.number() }), args);
+      const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      return { success: true, data: await loadPrReview(adapter, ctx, args.number) };
+    } catch (err) {
+      return errorResponse(err);
+    }
+  });
 
-  ipcMain.handle(
+  handle(
     'prReview:setResolved',
     async (
       _e,
@@ -194,7 +191,7 @@ export function registerPrReviewIpc(): void {
 
   /** Give or take back the viewer's reaction on a comment, at once (posts on
    *  the click, D194). */
-  ipcMain.handle(
+  handle(
     'prReview:react',
     async (
       _e,
@@ -230,7 +227,7 @@ export function registerPrReviewIpc(): void {
 
   /** Where the checkout at `cwd` stands against PR head `head`; null when
    *  `head` isn't in the checkout (see `checkoutVsHead`). */
-  ipcMain.handle('prReview:checkout', async (_e, args: { cwd: string; head: string }) => {
+  handle('prReview:checkout', async (_e, args: { cwd: string; head: string }) => {
     try {
       parseArgs('prReview:checkout', z.looseObject({ cwd: z.string(), head: z.string() }), args);
       return { success: true, data: await checkoutVsHead(args.cwd, args.head) };
@@ -240,7 +237,7 @@ export function registerPrReviewIpc(): void {
   });
 
   /** Enter review mode for a PR (null exits it). */
-  ipcMain.handle('prReview:setMode', (_e, args: { taskId: string; pr: PrRef | null }) => {
+  handle('prReview:setMode', (_e, args: { taskId: string; pr: PrRef | null }) => {
     try {
       parseArgs(
         'prReview:setMode',
@@ -258,7 +255,7 @@ export function registerPrReviewIpc(): void {
   });
 
   /** The PR's files the task marked viewed: path → the blob they were viewed at. */
-  ipcMain.handle(
+  handle(
     'prReview:viewed',
     (_e, args: { taskId: string; provider: PrProvider; number: number }) => {
       try {
@@ -271,7 +268,7 @@ export function registerPrReviewIpc(): void {
   );
 
   /** Mark a PR file viewed at its head blob; a null blob unmarks it. */
-  ipcMain.handle(
+  handle(
     'prReview:setViewed',
     (
       _e,
@@ -297,7 +294,7 @@ export function registerPrReviewIpc(): void {
     },
   );
 
-  ipcMain.handle(
+  handle(
     'prReview:getSummary',
     (_e, args: { taskId: string; provider: PrProvider; number: number }) => {
       try {
@@ -311,7 +308,7 @@ export function registerPrReviewIpc(): void {
 
   /** The person's edit of the draft summary; an empty one clears it. Given the
    *  version they started from, a summary the agent wrote since isn't overwritten. */
-  ipcMain.handle(
+  handle(
     'prReview:setSummary',
     (
       _e,
@@ -349,7 +346,7 @@ export function registerPrReviewIpc(): void {
   /** Submit the task's drafts for the PR with a verdict (see `TaskReviews.submit`). A
    *  write the provider refused still answers `success`, carrying the error, so
    *  the renderer can show its fix. */
-  ipcMain.handle(
+  handle(
     'prReview:submit',
     async (
       _e,
@@ -391,7 +388,7 @@ export function registerPrReviewIpc(): void {
 
   /** Post a reply to a thread at once (outside any review) and delete the draft
    *  it came from; answers the posted comment. */
-  ipcMain.handle(
+  handle(
     'prReview:reply',
     async (
       _e,
@@ -434,7 +431,7 @@ export function registerPrReviewIpc(): void {
 
   /** Reply to a general comment (the PR's conversation) at once, on the
    *  person's Post reply; no draft is kept. Answers the posted comment. */
-  ipcMain.handle(
+  handle(
     'prReview:replyGeneral',
     async (
       _e,

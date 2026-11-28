@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { parseArgs, errorResponse, ipcError } from './validate';
@@ -18,7 +18,7 @@ const activeCommits = new Map<string, { cancel: () => void }>();
 
 export function registerGitIpc(): void {
   // Clone a git repository
-  ipcMain.handle('git:clone', async (_event, args: { url: string }) => {
+  handle('git:clone', async (_event, args: { url: string }) => {
     try {
       parseArgs('git:clone', z.looseObject({ url: z.string() }), args);
       const { url } = args;
@@ -52,7 +52,7 @@ export function registerGitIpc(): void {
   });
 
   // Get full git status for a directory
-  ipcMain.handle('git:getStatus', async (_event, cwd: string) => {
+  handle('git:getStatus', async (_event, cwd: string) => {
     try {
       parseArgs('git:getStatus', z.string(), cwd);
       const status = await GitService.getStatus(cwd);
@@ -63,7 +63,7 @@ export function registerGitIpc(): void {
   });
 
   // The unpushed commits and the upstream's tip
-  ipcMain.handle('git:getUpstreamCommits', async (_event, cwd: string) => {
+  handle('git:getUpstreamCommits', async (_event, cwd: string) => {
     try {
       parseArgs('git:getUpstreamCommits', z.string(), cwd);
       return { success: true, data: await GitService.getUpstreamCommits(cwd) };
@@ -73,7 +73,7 @@ export function registerGitIpc(): void {
   });
 
   // Get diff for a specific file
-  ipcMain.handle(
+  handle(
     'git:getDiff',
     async (
       _event,
@@ -104,7 +104,7 @@ export function registerGitIpc(): void {
   );
 
   // Get diff for an untracked file
-  ipcMain.handle(
+  handle(
     'git:getDiffUntracked',
     async (_event, args: { cwd: string; filePath: string; contextLines?: number }) => {
       try {
@@ -126,7 +126,7 @@ export function registerGitIpc(): void {
   );
 
   // Stage one or more files in a single git invocation
-  ipcMain.handle('git:stageFiles', async (_event, args: { cwd: string; filePaths: string[] }) => {
+  handle('git:stageFiles', async (_event, args: { cwd: string; filePaths: string[] }) => {
     try {
       parseArgs(
         'git:stageFiles',
@@ -141,7 +141,7 @@ export function registerGitIpc(): void {
   });
 
   // Stage all files
-  ipcMain.handle('git:stageAll', async (_event, cwd: string) => {
+  handle('git:stageAll', async (_event, cwd: string) => {
     try {
       parseArgs('git:stageAll', z.string(), cwd);
       await GitService.stageAll(cwd);
@@ -152,7 +152,7 @@ export function registerGitIpc(): void {
   });
 
   // Unstage one or more files in a single git invocation
-  ipcMain.handle('git:unstageFiles', async (_event, args: { cwd: string; filePaths: string[] }) => {
+  handle('git:unstageFiles', async (_event, args: { cwd: string; filePaths: string[] }) => {
     try {
       parseArgs(
         'git:unstageFiles',
@@ -167,7 +167,7 @@ export function registerGitIpc(): void {
   });
 
   // Unstage all files
-  ipcMain.handle('git:unstageAll', async (_event, cwd: string) => {
+  handle('git:unstageAll', async (_event, cwd: string) => {
     try {
       parseArgs('git:unstageAll', z.string(), cwd);
       await GitService.unstageAll(cwd);
@@ -178,7 +178,7 @@ export function registerGitIpc(): void {
   });
 
   // Discard changes (tracked checkout + untracked unlinks) for one or more files
-  ipcMain.handle('git:discardFiles', async (_event, args: { cwd: string; filePaths: string[] }) => {
+  handle('git:discardFiles', async (_event, args: { cwd: string; filePaths: string[] }) => {
     try {
       parseArgs(
         'git:discardFiles',
@@ -193,7 +193,7 @@ export function registerGitIpc(): void {
   });
 
   // Commit staged changes
-  ipcMain.handle(
+  handle(
     'git:commit',
     async (_event, args: { cwd: string; message: string; allowEmpty?: boolean }) => {
       try {
@@ -216,7 +216,7 @@ export function registerGitIpc(): void {
 
   // Start a streamed commit run. Parsed pre-commit/prek events arrive on
   // `git:commitEvent` keyed by requestId; the final event has `type: 'close'`.
-  ipcMain.handle(
+  handle(
     'git:commitStart',
     async (event, args: { cwd: string; message: string; allowEmpty?: boolean }) => {
       try {
@@ -231,7 +231,7 @@ export function registerGitIpc(): void {
         );
         const requestId = randomBytes(8).toString('hex');
         const wc = event.sender;
-        const handle = GitService.commitStreamed(
+        const commit = GitService.commitStreamed(
           args.cwd,
           args.message,
           { allowEmpty: args.allowEmpty },
@@ -246,7 +246,7 @@ export function registerGitIpc(): void {
             });
           },
         );
-        activeCommits.set(requestId, handle);
+        activeCommits.set(requestId, commit);
         return { success: true, data: { requestId } };
       } catch (error) {
         return errorResponse(error);
@@ -255,7 +255,7 @@ export function registerGitIpc(): void {
   );
 
   // Append a path to the repo's .gitignore (creates the file if missing).
-  ipcMain.handle('git:gitignoreAdd', async (_event, args: { cwd: string; filePath: string }) => {
+  handle('git:gitignoreAdd', async (_event, args: { cwd: string; filePath: string }) => {
     try {
       parseArgs('git:gitignoreAdd', z.looseObject({ cwd: z.string(), filePath: z.string() }), args);
       await GitService.addToGitignore(args.cwd, args.filePath);
@@ -266,16 +266,16 @@ export function registerGitIpc(): void {
   });
 
   // Cancel an in-flight streamed commit (sends SIGTERM to the git child).
-  ipcMain.handle('git:commitCancel', async (_event, args: { requestId: string }) => {
+  handle('git:commitCancel', async (_event, args: { requestId: string }) => {
     parseArgs('git:commitCancel', z.looseObject({ requestId: z.string() }), args);
-    const handle = activeCommits.get(args.requestId);
-    if (!handle) return ipcError('No active commit with that id', 'NOT_FOUND');
-    handle.cancel();
+    const commit = activeCommits.get(args.requestId);
+    if (!commit) return ipcError('No active commit with that id', 'NOT_FOUND');
+    commit.cancel();
     return { success: true };
   });
 
   // Push to remote
-  ipcMain.handle('git:push', async (_event, cwd: string) => {
+  handle('git:push', async (_event, cwd: string) => {
     try {
       parseArgs('git:push', z.string(), cwd);
       await GitService.push(cwd);
@@ -286,24 +286,21 @@ export function registerGitIpc(): void {
   });
 
   // Check if a remote branch exists
-  ipcMain.handle(
-    'git:remoteBranchExists',
-    async (_event, args: { cwd: string; branch: string }) => {
-      try {
-        parseArgs(
-          'git:remoteBranchExists',
-          z.looseObject({ cwd: z.string(), branch: z.string() }),
-          args,
-        );
-        const exists = await GitService.remoteBranchExists(args.cwd, args.branch);
-        return { success: true, data: exists };
-      } catch (error) {
-        return errorResponse(error);
-      }
-    },
-  );
+  handle('git:remoteBranchExists', async (_event, args: { cwd: string; branch: string }) => {
+    try {
+      parseArgs(
+        'git:remoteBranchExists',
+        z.looseObject({ cwd: z.string(), branch: z.string() }),
+        args,
+      );
+      const exists = await GitService.remoteBranchExists(args.cwd, args.branch);
+      return { success: true, data: exists };
+    } catch (error) {
+      return errorResponse(error);
+    }
+  });
 
-  ipcMain.handle('git:currentBranch', async (_event, cwd: string) => {
+  handle('git:currentBranch', async (_event, cwd: string) => {
     try {
       parseArgs('git:currentBranch', z.string(), cwd);
       return { success: true, data: await GitService.getBranch(cwd) };
@@ -312,7 +309,7 @@ export function registerGitIpc(): void {
     }
   });
 
-  ipcMain.handle('git:checkoutBranch', async (_event, args: { cwd: string; branch: string }) => {
+  handle('git:checkoutBranch', async (_event, args: { cwd: string; branch: string }) => {
     try {
       parseArgs('git:checkoutBranch', z.looseObject({ cwd: z.string(), branch: z.string() }), args);
       await GitService.checkoutBranch(args.cwd, args.branch);
@@ -325,27 +322,24 @@ export function registerGitIpc(): void {
     }
   });
 
-  ipcMain.handle(
-    'git:updateBranchToRemote',
-    async (_event, args: { cwd: string; branch: string }) => {
-      try {
-        parseArgs(
-          'git:updateBranchToRemote',
-          z.looseObject({ cwd: z.string(), branch: z.string() }),
-          args,
-        );
-        await GitService.updateBranchToRemote(args.cwd, args.branch);
-        return { success: true };
-      } catch (error) {
-        return {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        };
-      }
-    },
-  );
+  handle('git:updateBranchToRemote', async (_event, args: { cwd: string; branch: string }) => {
+    try {
+      parseArgs(
+        'git:updateBranchToRemote',
+        z.looseObject({ cwd: z.string(), branch: z.string() }),
+        args,
+      );
+      await GitService.updateBranchToRemote(args.cwd, args.branch);
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  });
 
-  ipcMain.handle('git:listBranches', async (_event, cwd: string) => {
+  handle('git:listBranches', async (_event, cwd: string) => {
     try {
       parseArgs('git:listBranches', z.string(), cwd);
       const branches = await GitService.fetchAndListBranches(cwd);
@@ -361,7 +355,7 @@ export function registerGitIpc(): void {
   });
 
   // Get commit graph for all branches
-  ipcMain.handle(
+  handle(
     'git:getCommitGraph',
     async (_event, args: { cwd: string; limit?: number; skip?: number }) => {
       try {
@@ -383,7 +377,7 @@ export function registerGitIpc(): void {
   );
 
   // Get detailed info for a single commit
-  ipcMain.handle('git:getCommitDetail', async (_event, args: { cwd: string; hash: string }) => {
+  handle('git:getCommitDetail', async (_event, args: { cwd: string; hash: string }) => {
     try {
       parseArgs('git:getCommitDetail', z.looseObject({ cwd: z.string(), hash: z.string() }), args);
       const data = await GitService.getCommitDetail(args.cwd, args.hash);
@@ -394,7 +388,7 @@ export function registerGitIpc(): void {
   });
 
   // A commit's forge pages (commit, author): cached once pushed.
-  ipcMain.handle('git:commitLinks', async (_event, args: { cwd: string; hash: string }) => {
+  handle('git:commitLinks', async (_event, args: { cwd: string; hash: string }) => {
     try {
       parseArgs('git:commitLinks', z.looseObject({ cwd: z.string(), hash: z.string() }), args);
       return { success: true, data: await commitLinks(args.cwd, args.hash) };
@@ -404,7 +398,7 @@ export function registerGitIpc(): void {
   });
 
   // Start watching a directory for file changes
-  ipcMain.handle('git:watch', async (_event, args: { id: string; cwd: string }) => {
+  handle('git:watch', async (_event, args: { id: string; cwd: string }) => {
     try {
       parseArgs('git:watch', z.looseObject({ id: z.string(), cwd: z.string() }), args);
       startWatching(args.id, args.cwd);
@@ -415,7 +409,7 @@ export function registerGitIpc(): void {
   });
 
   // Stop watching a directory
-  ipcMain.handle('git:unwatch', async (_event, id: string) => {
+  handle('git:unwatch', async (_event, id: string) => {
     try {
       parseArgs('git:unwatch', z.string(), id);
       stopWatching(id);

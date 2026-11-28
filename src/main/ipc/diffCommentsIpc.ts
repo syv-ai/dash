@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { handle } from './handle';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
 import { diffCommentInputSchema } from './schemas';
@@ -6,19 +6,16 @@ import { DraftConflictError, diffCommentsRepo } from '@main/services/comments';
 import type { DiffComment, DiffCommentInput, IpcResponse } from '@shared/types';
 
 export function registerDiffCommentsIpc(): void {
-  ipcMain.handle(
-    'diffComments:list',
-    (_e, args: { taskId: string }): IpcResponse<DiffComment[]> => {
-      try {
-        parseArgs('diffComments:list', z.looseObject({ taskId: z.string() }), args);
-        return { success: true, data: diffCommentsRepo().listByTask(args.taskId) };
-      } catch (err) {
-        return errorResponse(err);
-      }
-    },
-  );
+  handle('diffComments:list', (_e, args: { taskId: string }): IpcResponse<DiffComment[]> => {
+    try {
+      parseArgs('diffComments:list', z.looseObject({ taskId: z.string() }), args);
+      return { success: true, data: diffCommentsRepo().listByTask(args.taskId) };
+    } catch (err) {
+      return errorResponse(err);
+    }
+  });
 
-  ipcMain.handle('diffComments:upsert', (_e, c: DiffCommentInput): IpcResponse<DiffComment> => {
+  handle('diffComments:upsert', (_e, c: DiffCommentInput): IpcResponse<DiffComment> => {
     try {
       parseArgs('diffComments:upsert', diffCommentInputSchema, c);
       return { success: true, data: diffCommentsRepo().upsertFromUser(c) };
@@ -32,7 +29,7 @@ export function registerDiffCommentsIpc(): void {
     }
   });
 
-  ipcMain.handle('diffComments:delete', (_e, args: { id: string }): IpcResponse<void> => {
+  handle('diffComments:delete', (_e, args: { id: string }): IpcResponse<void> => {
     try {
       parseArgs('diffComments:delete', z.looseObject({ id: z.string() }), args);
       diffCommentsRepo().delete(args.id);
@@ -42,7 +39,7 @@ export function registerDiffCommentsIpc(): void {
     }
   });
 
-  ipcMain.handle(
+  handle(
     'diffComments:pruneForTask',
     (
       _e,
