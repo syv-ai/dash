@@ -8,13 +8,21 @@ import { ControlServer } from './server';
 import { createAccessGate } from './accessGate';
 import { askInWindow } from './accessPrompt';
 import { initTokens, setOrchestratorFile } from './tokens';
-import { setReadOnlyCapabilities } from './taskAccess';
+import { dashSessionAccess, setReadOnlyCapabilities } from './taskAccess';
+import { syncTaskSkills } from './taskSkills';
 import { registerProjectCapabilities } from './capabilities/projects';
 import { registerTaskCapabilities } from './capabilities/tasks';
 import { registerServiceCapabilities } from './capabilities/services';
 import { registerReviewCapabilities } from './capabilities/review';
 import { registerShowCapabilities } from './capabilities/show';
-import { projectDeps, reviewDeps, serviceDeps, showDeps, taskDeps } from './capabilities/appDeps';
+import {
+  cliDeps,
+  projectDeps,
+  reviewDeps,
+  serviceDeps,
+  showDeps,
+  taskDeps,
+} from './capabilities/appDeps';
 import type { ControlInfo } from '../../shared/types';
 
 /**
@@ -38,6 +46,15 @@ export const registry: Registry = createRegistry(
       }),
   },
 );
+
+/**
+ * What a task session needs from the control API: its dashctl access and the
+ * skills in its checkout. main.ts hands it to ptyManager (setSessionAccess).
+ */
+export const sessionAccessPort = {
+  sessionAccess: dashSessionAccess,
+  syncSkills: syncTaskSkills,
+};
 
 let server: ControlServer | null = null;
 let tokensReady = false;
@@ -88,6 +105,7 @@ export async function startControl(): Promise<void> {
     registry,
     isOrchestratorAllowed: () => orchestratorAccess,
     requestOrchestratorAccess,
+    cli: cliDeps(),
     // An unpackaged run (`pnpm dev`) says so: it may be answering in place of an installed Dash.
     build: { version: app.getVersion(), packaged: app.isPackaged },
   });

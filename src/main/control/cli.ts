@@ -1,7 +1,7 @@
 import type { Project } from '../../shared/types';
 import type { Caller } from './callers';
 import { ControlError, type CapabilityListing, type Registry, type StreamSink } from './registry';
-import { mainCheckout, projectAtPath, resolveFrom } from './projectPaths';
+import { projectAtPath, resolveFrom } from '@main/utils/projectPaths';
 
 /*
  * `dashctl`, the control API's command line. The `dashctl` script only carries
@@ -120,6 +120,12 @@ export function helpText(c: CapabilityListing): string {
 
 class UsageError extends Error {}
 
+/** What `dashctl` needs from the app (capabilities/appDeps.ts `cliDeps`). */
+export interface CliDeps {
+  /** The main checkout of the repository `dir` is in, or null: a worktree's project. */
+  mainCheckout(dir: string): string | null;
+}
+
 /**
  * A project by id, name (any case) or path: `~` is the home folder, and a
  * relative path is the caller's `cwd`. A path is the project's folder or one inside it (the deepest
@@ -130,7 +136,7 @@ export function findProject(
   projects: Project[],
   ref: string,
   cwd: string,
-  checkoutOf: (dir: string) => string | null = mainCheckout,
+  checkoutOf: (dir: string) => string | null,
 ): Project | undefined {
   const byId = projects.find((p) => p.id === ref);
   if (byId) return byId;
@@ -180,6 +186,7 @@ export function resolveArgv(
   stdin: string | null,
   projects: Project[],
   cwd: string,
+  checkoutOf: (dir: string) => string | null,
 ): Parsed {
   // Bare is a usage error (like git); asking for help is an answer.
   if (argv.length === 0) return { kind: 'usage', text: usageText(commands) };
@@ -286,7 +293,7 @@ export function resolveArgv(
       }
     }
     if (typeof input.projectId === 'string') {
-      const project = findProject(projects, input.projectId, cwd);
+      const project = findProject(projects, input.projectId, cwd, checkoutOf);
       if (!project) {
         const hint = commands.some((x) => x.name === 'projects.list')
           ? 'dashctl projects list names them'
@@ -351,12 +358,20 @@ export async function runCli(
   registry: Pick<Registry, 'listFor' | 'call' | 'projectsFor'>,
   caller: Caller,
   { argv, stdin, cwd, build, stream }: CliRequest,
+  deps: CliDeps,
 ): Promise<CliAnswer> {
   if (argv.length === 1 && (argv[0] === 'version' || argv[0] === '--version')) {
     return { status: 200, text: JSON.stringify(build) };
   }
   const commands = registry.listFor(caller);
-  const parsed = resolveArgv(argv, commands, stdin, registry.projectsFor(caller), cwd);
+  const parsed = resolveArgv(
+    argv,
+    commands,
+    stdin,
+    registry.projectsFor(caller),
+    cwd,
+    deps.mainCheckout,
+  );
   switch (parsed.kind) {
     case 'usage':
       return { status: 400, text: parsed.text };

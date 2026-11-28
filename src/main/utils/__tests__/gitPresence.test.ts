@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { hasGit, withinGitRepo } from '../gitPresence';
+import { spawnSync } from 'child_process';
+import { hasGit, mainCheckout, withinGitRepo } from '../gitPresence';
 
 let root: string;
 beforeEach(() => {
@@ -54,5 +55,25 @@ describe('withinGitRepo', () => {
   it('is false for a folder with no repository at or above it', () => {
     // The temp dir itself sits in no repository on CI or a dev machine.
     expect(withinGitRepo(dir('plain', 'deep'))).toBe(false);
+  });
+});
+
+describe('mainCheckout', () => {
+  it("finds a git worktree's main checkout", () => {
+    const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-worktree-')));
+    try {
+      const repo = path.join(tmp, 'repo');
+      const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, stdio: 'ignore' });
+      fs.mkdirSync(repo);
+      git('init', '-q');
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
+      git('worktree', 'add', '-q', path.join(tmp, 'tree'));
+      fs.mkdirSync(path.join(repo, 'sub'));
+      expect(mainCheckout(path.join(tmp, 'tree'))).toBe(repo);
+      expect(mainCheckout(path.join(repo, 'sub'))).toBe(repo);
+      expect(mainCheckout(tmp)).toBeNull();
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

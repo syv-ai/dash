@@ -11,8 +11,7 @@ import { registerTaskCapabilities } from '../capabilities/tasks';
 import { registerServiceCapabilities } from '../capabilities/services';
 import { registerReviewCapabilities } from '../capabilities/review';
 import { registerShowCapabilities } from '../capabilities/show';
-import { commandLine, findProject, resolveArgv, resultText, usageText } from '../cli';
-import { mainCheckout } from '../projectPaths';
+import { commandLine, findProject, resolveArgv, resultText, runCli, usageText } from '../cli';
 import { ControlServer } from '../server';
 import { initTokens, setOrchestratorFile } from '../tokens';
 import { controlPaths } from '../paths';
@@ -24,6 +23,8 @@ const projects = [
   makeProject({ id: 'pB', name: 'holi', path: '/repos/holi' }),
 ];
 const orch = { kind: 'orchestrator' } as const;
+/** No folder here is a git worktree (the paths don't exist). */
+const noGit = () => null;
 
 /** The app's real catalog, as an orchestrator lists it. */
 function catalog() {
@@ -40,7 +41,7 @@ function catalog() {
 describe('dashctl argv', () => {
   const commands = catalog();
   const resolve = (argv: string[], stdin: string | null = null) =>
-    resolveArgv(argv, commands, stdin, projects, '/');
+    resolveArgv(argv, commands, stdin, projects, '/', noGit);
 
   it('prints every command on help, and as a usage error when run bare', () => {
     const r = resolve(['help']);
@@ -77,7 +78,7 @@ describe('dashctl argv', () => {
 
   it('takes a list flag once per value, paths made absolute, and a flag-like value', () => {
     const configure = (argv: string[]) =>
-      resolveArgv(argv, commands, null, projects, '/repos/dash');
+      resolveArgv(argv, commands, null, projects, '/repos/dash', noGit);
     expect(
       configure([
         'tasks',
@@ -105,7 +106,8 @@ describe('dashctl argv', () => {
   });
 
   it('takes a command with no namespace, its path made absolute', () => {
-    const show = (argv: string[]) => resolveArgv(argv, commands, null, projects, '/repos/dash');
+    const show = (argv: string[]) =>
+      resolveArgv(argv, commands, null, projects, '/repos/dash', noGit);
     expect(show(['show', 'src/app.ts', '--lines', '10-20'])).toEqual({
       kind: 'call',
       name: 'show',
@@ -127,7 +129,7 @@ describe('dashctl argv', () => {
         input: { projectId: 'pA' },
       });
     }
-    expect(findProject(projects, path.join(os.homedir(), 'x'), '/')).toBeUndefined();
+    expect(findProject(projects, path.join(os.homedir(), 'x'), '/', noGit)).toBeUndefined();
     expect(resolve(['tasks', 'list', '--project', 'nope'])).toMatchObject({ kind: 'usage' });
   });
 
@@ -135,7 +137,7 @@ describe('dashctl argv', () => {
     const home = makeProject({ id: 'pH', name: 'h', path: path.join(os.homedir(), 'code/h') });
     const all = [...projects, home];
     const list = (ref: string, cwd: string) =>
-      resolveArgv(['tasks', 'list', '--project', ref], commands, null, all, cwd);
+      resolveArgv(['tasks', 'list', '--project', ref], commands, null, all, cwd, noGit);
     expect(list('.', '/repos/holi')).toMatchObject({ input: { projectId: 'pB' } });
     expect(list('../dash', '/repos/holi')).toMatchObject({ input: { projectId: 'pA' } });
     expect(list('holi', '/repos')).toMatchObject({ input: { projectId: 'pB' } });
@@ -144,7 +146,6 @@ describe('dashctl argv', () => {
 
   it('finds a project from a folder inside it, or a worktree of it anywhere', () => {
     const nested = [...projects, makeProject({ id: 'pN', name: 'web', path: '/repos/dash/web' })];
-    const noGit = () => null;
     expect(findProject(nested, '/repos/dash/src/main', '/', noGit)?.id).toBe('pA');
     // The deepest project wins.
     expect(findProject(nested, '/repos/dash/web/app', '/', noGit)?.id).toBe('pN');
@@ -153,37 +154,59 @@ describe('dashctl argv', () => {
     expect(findProject(nested, '/elsewhere', '/', worktrees)).toBeUndefined();
   });
 
-  it("finds a git worktree's main checkout", () => {
-    const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-worktree-')));
-    try {
-      const repo = path.join(tmp, 'repo');
-      const git = (...args: string[]) => spawnSync('git', args, { cwd: repo, stdio: 'ignore' });
-      fs.mkdirSync(repo);
-      git('init', '-q');
-      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
-      git('worktree', 'add', '-q', path.join(tmp, 'tree'));
-      fs.mkdirSync(path.join(repo, 'sub'));
-      expect(mainCheckout(path.join(tmp, 'tree'))).toBe(repo);
-      expect(mainCheckout(path.join(repo, 'sub'))).toBe(repo);
-      expect(mainCheckout(tmp)).toBeNull();
-    } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
-    }
+  it('control resolves a project path through appDeps', async () => {
+    const calls: unknown[] = [];
+    const registry = {
+      listFor: () => commands,
+      projectsFor: () => projects,
+      call: async (_caller: unknown, name: string, input: unknown) => {
+        calls.push([name, input]);
+        return [];
+      },
+    };
+    const mainCheckout = (dir: string) => (dir === '/trees/fix-login' ? '/repos/holi' : null);
+    const answer = await runCli(
+      registry,
+      orch,
+      {
+        argv: ['tasks', 'list', '--project', '../trees/fix-login'],
+        stdin: null,
+        cwd: '/repos',
+        build: { version: '0', packaged: false },
+      },
+      { mainCheckout },
+    );
+    expect(answer.status).toBe(200);
+    expect(calls).toEqual([['tasks.list', { projectId: 'pB' }]]);
   });
 
   it("points a task, which can't list projects, at its own projectId", () => {
     const forTask = commands.filter((c) => c.name !== 'projects.list');
-    const r = resolveArgv(['tasks', 'list', '--project', 'nope'], forTask, null, projects, '/');
+    const r = resolveArgv(
+      ['tasks', 'list', '--project', 'nope'],
+      forTask,
+      null,
+      projects,
+      '/',
+      noGit,
+    );
     expect((r as { text: string }).text).toContain("dashctl tasks get gives your task's projectId");
   });
 
   it('refuses a name two projects share', () => {
     const twins = [...projects, makeProject({ id: 'pC', name: 'dash', path: '/other/dash' })];
-    const r = resolveArgv(['tasks', 'list', '--project', 'Dash'], commands, null, twins, '/');
+    const r = resolveArgv(
+      ['tasks', 'list', '--project', 'Dash'],
+      commands,
+      null,
+      twins,
+      '/',
+      noGit,
+    );
     expect(r.kind).toBe('usage');
     expect((r as { text: string }).text).toContain('2 projects are named "Dash"');
     expect(
-      resolveArgv(['tasks', 'list', '--project', '/other/dash'], commands, null, twins, '/'),
+      resolveArgv(['tasks', 'list', '--project', '/other/dash'], commands, null, twins, '/', noGit),
     ).toMatchObject({ input: { projectId: 'pC' } });
   });
 
@@ -371,6 +394,7 @@ describe('the dashctl script', () => {
         return allowOnAsk;
       },
       build: { version: '9.9.9', packaged: true },
+      cli: { mainCheckout: noGit },
     });
     await server.start();
     script = path.join(userData, 'dashctl');

@@ -75,6 +75,7 @@ beforeEach(async () => {
       return orchestratorAllowed;
     },
     build: { version: '0.0.0-test', packaged: true },
+    cli: { mainCheckout: () => null },
   });
   port = await server.start();
 });

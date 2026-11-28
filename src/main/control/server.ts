@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { parseCaller, type Caller } from './callers';
 import { controlPaths, type ControlPaths } from './paths';
 import { ControlError, type Registry, type StreamSink } from './registry';
-import { runCli, type BuildInfo } from './cli';
+import { runCli, type BuildInfo, type CliDeps } from './cli';
 import { verify } from './tokens';
 import { ORCHESTRATOR_ACCESS_OFF } from './scope';
 
@@ -25,6 +25,8 @@ export interface ControlServerOptions {
   requestOrchestratorAccess: () => Promise<boolean>;
   /** What `dashctl version` prints. */
   build: BuildInfo;
+  /** What `dashctl` needs from the app to resolve its arguments. */
+  cli: CliDeps;
 }
 
 /**
@@ -146,13 +148,18 @@ export class ControlServer {
       if (!cwd) return sendText(res, 400, 'dashctl: no cwd');
       const stream = acceptsNdjson(req) ? new NdjsonStream(res) : undefined;
       try {
-        const answer = await runCli(this.opts.registry, caller, {
-          argv: form.getAll('argv'),
-          stdin: form.has('stdin') ? form.get('stdin') : null,
-          cwd,
-          build: this.opts.build,
-          stream,
-        });
+        const answer = await runCli(
+          this.opts.registry,
+          caller,
+          {
+            argv: form.getAll('argv'),
+            stdin: form.has('stdin') ? form.get('stdin') : null,
+            cwd,
+            build: this.opts.build,
+            stream,
+          },
+          this.opts.cli,
+        );
         if (stream?.started) return stream.end(answer.status === 200 ? undefined : answer.text);
         return sendText(res, answer.status, answer.text);
       } catch (err) {

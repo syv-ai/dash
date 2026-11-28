@@ -112,7 +112,7 @@ void app.whenReady().then(async () => {
   // by task id and fire for a task's session whether or not an attach client
   // is open, so a task with a recorded supervisor job is always accepted.
   const { hookServer } = await import('./services/HookServer');
-  const { hasPty } = await import('./services/ptyManager');
+  const { hasPty, setSessionAccess } = await import('./services/ptyManager');
   const { activityMonitor: activity } = await import('./services/ActivityMonitor');
   hookServer.setPtyValidator((id) => {
     if (hasPty(id) || activity.has(id)) return true;
@@ -123,10 +123,14 @@ void app.whenReady().then(async () => {
   });
   await hookServer.start();
 
+  // Before any task session starts (IPC and the control API both start them):
+  // sessions get their dashctl access and skills from the control API.
+  const control = await import('./control');
+  setSessionAccess(control.sessionAccessPort);
+
   // Control API for agents (dashctl). Never blocks boot.
   try {
-    const { startControl } = await import('./control');
-    await startControl();
+    await control.startControl();
   } catch (err) {
     console.error('[main] Control API failed to start:', err);
   }

@@ -1,0 +1,129 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { Task } from '@shared/types';
+
+// ptyManager reaches the control API's per-task access and skills through a
+// port main.ts sets (setSessionAccess), never by importing control/.
+
+const sup = vi.hoisted(() => ({
+  find: vi.fn(async (_jobId: string): Promise<unknown> => null),
+  dispatch: vi.fn(async (_opts: Record<string, unknown>) => ({
+    jobId: 'job-new',
+    sessionId: 'sess-new',
+  })),
+}));
+vi.mock('../SupervisorService', () => ({
+  DispatchError: class extends Error {},
+  supervisorService: sup,
+}));
+
+const tasks = new Map<string, Task>();
+vi.mock('../DatabaseService', () => ({
+  DatabaseService: {
+    getProjects: () => [],
+    getTask: (id: string) => tasks.get(id),
+    setTaskSession: () => {},
+    sharesTranscriptDir: () => false,
+    getTasksWithSessions: () => [],
+  },
+}));
+vi.mock('../ptyHookSettings', () => ({
+  taskContextHook: () => ({ type: 'command', command: 'true' }),
+  writeHookSettings: () => ({ ok: true }),
+  setCommitAttributionValue: () => {},
+}));
+vi.mock('../claudeCli', () => ({
+  findClaudePath: async () => '/usr/local/bin/claude',
+  findLatestSessionId: () => null,
+  isClaudeVersionAtLeast: () => true,
+  requireSupportedClaude: async () => {},
+}));
+vi.mock('../claudeEnv', () => ({
+  buildClaudeEnv: () => ({}),
+  buildSessionEnv: () => ({}),
+  getDefaultEffort: () => null,
+  setClaudeEnvVars: () => {},
+  setSyncShellEnv: () => {},
+  setDefaultEffort: () => {},
+}));
+const settingsWrites = vi.hoisted(() => [] as unknown[]);
+vi.mock('../taskSettings', () => ({
+  writeTaskSettings: (_id: string, settings: unknown) => {
+    settingsWrites.push(settings);
+    return '/u/task-settings/t1.json';
+  },
+}));
+vi.mock('../../utils/claudePaths', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isWorkspaceTrusted: async () => true,
+}));
+vi.mock('node-pty', () => ({ spawn: vi.fn() }));
+vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-test', isPackaged: false } }));
+
+const access = {
+  env: { DASH_CALLER: 'task:t1', DASH_TOKEN: 'tok' },
+  allow: ['Bash(dashctl tasks get:*)'],
+  sessionStart: [{ type: 'command' as const, command: 'export PATH' }],
+  dashctl: '/u/control/bin/dashctl',
+};
+
+function seed(): void {
+  tasks.set('t1', {
+    id: 't1',
+    projectId: 'p1',
+    name: 'Fix login',
+    path: '/wt/fix-login',
+    permissionMode: 'acceptEdits',
+    jobId: null,
+    sessionId: null,
+    extraArgs: null,
+    addDirs: [],
+    effort: null,
+    env: {},
+    dashAccess: true,
+    denyInsteadOfPrompting: false,
+  } as unknown as Task);
+}
+
+async function load() {
+  vi.resetModules();
+  return import('../ptyManager');
+}
+
+beforeEach(() => {
+  tasks.clear();
+  settingsWrites.length = 0;
+  vi.clearAllMocks();
+  seed();
+});
+
+describe('ptyManager session access port', () => {
+  it("startTaskSession asks the port for the session's access", async () => {
+    const pty = await load();
+    const sessionAccess = vi.fn(() => access);
+    pty.setSessionAccess({ sessionAccess, syncSkills: async () => {} });
+    await pty.startTaskSession('t1');
+    expect(sessionAccess).toHaveBeenCalledWith({ id: 't1', dashAccess: true });
+    expect(settingsWrites[0]).toMatchObject({
+      env: expect.objectContaining({ DASH_CALLER: 'task:t1', DASH_TOKEN: 'tok' }),
+      permissions: { allow: access.allow },
+    });
+  });
+
+  it("startTaskSession syncs the task's skills through the port", async () => {
+    const pty = await load();
+    const syncSkills = vi.fn(async () => {});
+    pty.setSessionAccess({ sessionAccess: () => access, syncSkills });
+    await pty.startTaskSession('t1');
+    expect(syncSkills).toHaveBeenCalledWith('/wt/fix-login', {
+      dashAccess: true,
+      dashctl: '/u/control/bin/dashctl',
+      dashVersion: '0.0.0-test',
+    });
+  });
+
+  it('startTaskSession without a port throws', async () => {
+    const pty = await load();
+    await expect(pty.startTaskSession('t1')).rejects.toThrow(/setSessionAccess/);
+    expect(sup.dispatch).not.toHaveBeenCalled();
+  });
+});

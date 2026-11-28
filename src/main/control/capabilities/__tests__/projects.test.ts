@@ -156,14 +156,21 @@ describe('projects.add', () => {
   it("takes the path relative to dashctl's working directory", () => {
     const commands = registry.listFor(orch);
     expect(
-      resolveArgv(['projects', 'add', '../holi'], commands, null, projects, '/repos/dash'),
+      resolveArgv(
+        ['projects', 'add', '../holi'],
+        commands,
+        null,
+        projects,
+        '/repos/dash',
+        () => null,
+      ),
     ).toEqual({
       kind: 'call',
       name: 'projects.add',
       input: { path: '/repos/holi' },
     });
     expect(
-      resolveArgv(['projects', 'add', '~/code/x'], commands, null, projects, '/'),
+      resolveArgv(['projects', 'add', '~/code/x'], commands, null, projects, '/', () => null),
     ).toMatchObject({
       input: { path: path.join(os.homedir(), 'code/x') },
     });

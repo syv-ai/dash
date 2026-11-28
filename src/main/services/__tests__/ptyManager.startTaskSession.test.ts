@@ -92,17 +92,6 @@ vi.mock('../taskSettings', () => ({
 }));
 
 const hook = { type: 'command' as const, command: 'export PATH' };
-vi.mock('../../control/taskAccess', () => ({
-  dashSessionAccess: (task: { id: string; dashAccess: boolean }) =>
-    task.dashAccess
-      ? {
-          env: { DASH_CALLER: `task:${task.id}`, DASH_TOKEN: 'tok' },
-          allow: ['Bash(dashctl tasks get:*)'],
-          sessionStart: [hook],
-          dashctl: '/u/control/bin/dashctl',
-        }
-      : null,
-}));
 
 const trust = vi.hoisted(() => ({ trusted: false }));
 vi.mock('../../utils/claudePaths', async (importOriginal) => ({
@@ -119,8 +108,22 @@ import {
   setInitialPrompt,
   recheckWorkspaceTrust,
   setAppIsDark,
+  setSessionAccess,
   __testReset,
 } from '../ptyManager';
+
+setSessionAccess({
+  sessionAccess: (task) =>
+    task.dashAccess
+      ? {
+          env: { DASH_CALLER: `task:${task.id}`, DASH_TOKEN: 'tok' },
+          allow: ['Bash(dashctl tasks get:*)'],
+          sessionStart: [hook],
+          dashctl: '/u/control/bin/dashctl',
+        }
+      : null,
+  syncSkills: async () => {},
+});
 import { activityMonitor } from '../ActivityMonitor';
 
 function seed(over: Partial<Task> = {}): Task {

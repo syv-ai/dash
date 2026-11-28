@@ -1,13 +1,14 @@
-import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { Project } from '../../shared/types';
-import { withinGitRepo } from '../utils/gitPresence';
+import type { Project } from '@shared/types';
 
 /*
- * Paths and the projects they belong to, for `--project` (cli.ts) and
- * `projects add` (capabilities/projects.ts). Node built-ins only.
+ * Paths and the projects they belong to, for `--project` (control/cli.ts),
+ * `projects add` (control/capabilities/projects.ts) and the New Project
+ * dialog (services/projectSourcePaths.ts). Node built-ins only: which git
+ * checkout a worktree belongs to is the caller's `checkoutOf`
+ * (utils/gitPresence `mainCheckout`, which spawns git).
  */
 
 /** `p` with symlinks resolved, when it exists. */
@@ -26,22 +27,6 @@ export function resolveFrom(cwd: string, ref: string): string {
   return path.resolve(cwd, expanded);
 }
 
-/** The main checkout of the git repository `dir` is in (a worktree's too), or null. */
-export function mainCheckout(dir: string): string | null {
-  if (!withinGitRepo(dir)) return null;
-  try {
-    const common = execFileSync('git', ['-C', dir, 'rev-parse', '--git-common-dir'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 2000,
-    }).trim();
-    const abs = path.resolve(dir, common);
-    return path.basename(abs) === '.git' ? path.dirname(abs) : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The project an absolute path belongs to: the project's folder or one inside
  * it (the deepest project wins), or else a git worktree whose main checkout is
@@ -50,7 +35,7 @@ export function mainCheckout(dir: string): string | null {
 export function projectAtPath(
   projects: Project[],
   absPath: string,
-  checkoutOf: (dir: string) => string | null = mainCheckout,
+  checkoutOf: (dir: string) => string | null,
 ): Project | undefined {
   const target = realPath(absPath);
   const roots = projects.map((p) => ({ p, root: realPath(p.path) }));

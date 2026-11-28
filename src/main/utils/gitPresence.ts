@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import { existsSync } from 'fs';
 import * as path from 'path';
 
@@ -23,6 +24,22 @@ export function withinGitRepo(dir: string): boolean {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
     if (hasGit(d)) return true;
     if (path.dirname(d) === d) return false;
+  }
+}
+
+/** The main checkout of the git repository `dir` is in (a worktree's too), or null. */
+export function mainCheckout(dir: string): string | null {
+  if (!withinGitRepo(dir)) return null;
+  try {
+    const common = execFileSync('git', ['-C', dir, 'rev-parse', '--git-common-dir'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 2000,
+    }).trim();
+    const abs = path.resolve(dir, common);
+    return path.basename(abs) === '.git' ? path.dirname(abs) : null;
+  } catch {
+    return null;
   }
 }
 

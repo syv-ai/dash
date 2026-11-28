@@ -379,6 +379,20 @@
   },
   {
     "type": "dependency",
+    "from": "src/main/control/capabilities/appDeps.ts",
+    "to": "src/main/utils/gitPresence.ts",
+    "unresolvedTo": "../../utils/gitPresence",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control:appDeps"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "src/main/ipc/__tests__/editorIpcOutsideRoots.test.ts",
     "to": "src/main/services/editorPaths.ts",
     "unresolvedTo": "../../services/editorPaths",
@@ -16431,20 +16445,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/control/projectPaths.ts",
-    "to": "src/main/utils/gitPresence.ts",
-    "unresolvedTo": "../utils/gitPresence",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/control/registry.ts",
     "to": "src/main/services/FolderOccupiedError.ts",
     "unresolvedTo": "../services/FolderOccupiedError",
@@ -17119,20 +17119,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/services/projectSourcePaths.ts",
-    "to": "src/main/control/projectPaths.ts",
-    "unresolvedTo": "../control/projectPaths",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-service:projects"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/services/prReview/__tests__/taskReview.test.ts",
     "to": "src/main/services/diffCommentsRepo.ts",
     "unresolvedTo": "../../diffCommentsRepo",
@@ -17171,34 +17157,6 @@
     "rule": {
       "severity": "error",
       "name": "layer:main-service:review"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/ptyManager.ts",
-    "to": "src/main/control/taskAccess.ts",
-    "unresolvedTo": "../control/taskAccess",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-service:session"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/ptyManager.ts",
-    "to": "src/main/control/taskSkills.ts",
-    "unresolvedTo": "../control/taskSkills",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-service:session"
     }
   },
   {

@@ -33,7 +33,8 @@ import { WorkspacePortsRuntime } from '../../services/WorkspacePortsRuntime';
 import { portLivenessService } from '../../services/PortLivenessService';
 import { getServiceRunner } from '../../ipc/servicesIpc';
 import { ControlError } from '../registry';
-import { mainCheckout } from '../projectPaths';
+import { mainCheckout } from '../../utils/gitPresence';
+import type { CliDeps } from '../cli';
 import type { ProjectCapabilityDeps } from './projects';
 import type { ServiceCapabilityDeps } from './services';
 import type { TaskCapabilityDeps } from './tasks';
@@ -62,6 +63,11 @@ function taskDefaults(projectPath: string) {
     console.warn('[control] could not read the project task defaults:', err);
     return undefined;
   }
+}
+
+/** What `dashctl` needs to resolve `--project` to a worktree's project. */
+export function cliDeps(): CliDeps {
+  return { mainCheckout };
 }
 
 export function projectDeps(): ProjectCapabilityDeps {

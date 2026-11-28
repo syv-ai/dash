@@ -52,9 +52,6 @@ vi.mock('../ptyHookSettings', () => ({
   writeHookSettings: () => ({ ok: true }),
   setCommitAttributionValue: () => {},
 }));
-vi.mock('../../control/taskAccess', () => ({
-  dashSessionAccess: () => null,
-}));
 vi.mock('../taskSettings', () => ({
   writeTaskSettings: (id: string) => `/u/task-settings/${id}.json`,
 }));
@@ -125,10 +122,12 @@ import {
   outlivesPage,
   __testReset,
   __setPtyModuleForTest,
+  setSessionAccess,
 } from '../ptyManager';
 import { activityMonitor } from '../ActivityMonitor';
 
 __setPtyModuleForTest({ spawn: ptySpawn });
+setSessionAccess({ sessionAccess: () => null, syncSkills: async () => {} });
 
 function procs(): FakeProc[] {
   return spawned as FakeProc[];

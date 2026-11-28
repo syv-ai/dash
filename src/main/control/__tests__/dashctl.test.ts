@@ -139,6 +139,7 @@ describe('the dashctl script, against a running Dash', { timeout: 20_000 }, () =
       isOrchestratorAllowed: () => false,
       requestOrchestratorAccess: async () => false,
       build: { version: '0.0.0-test', packaged: true },
+      cli: { mainCheckout: () => null },
     });
     await server.start();
     writeDashctl(userData);
