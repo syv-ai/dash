@@ -253,6 +253,35 @@ describe('registry.call', () => {
       message: 'boom',
     });
   });
+
+  it("answers an app error with errorStatus's status, and 500 where it gives none", async () => {
+    class Conflict extends Error {}
+    const registry = createRegistry(fakeLookups([pA], tasks), {
+      errorStatus: (err) => (err instanceof Conflict ? 409 : undefined),
+    });
+    for (const [name, err] of [
+      ['a', new Conflict('taken')],
+      ['b', new Error('boom')],
+    ] as const) {
+      registry.register(
+        defineCapability({
+          name,
+          summary: name,
+          input: z.object({}),
+          callers: ['orchestrator'],
+          readOnly: false,
+          handler: async () => {
+            throw err;
+          },
+        }),
+      );
+    }
+    await expect(registry.call(orch, 'a', {})).rejects.toMatchObject({
+      status: 409,
+      message: 'taken',
+    });
+    await expect(registry.call(orch, 'b', {})).rejects.toMatchObject({ status: 500 });
+  });
 });
 
 describe('registry.listFor', () => {

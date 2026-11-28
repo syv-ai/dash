@@ -239,20 +239,24 @@ const LAYERS = [
     name: 'main-control',
     path: ['src/main/control/'],
     was: [],
-    mayImport: [
-      'main-control:appDeps',
-      ...serviceLayers.map(typeOnlyIdx),
-      'main-utils',
-      'shared',
-    ],
+    mayImport: ['main-control:appDeps', ...serviceLayers.map(typeOnlyIdx), 'main-utils', 'shared'],
     hint: 'The control API takes service types from their indexes (`import type`); every runtime value reaches it through control/capabilities/appDeps.ts.',
   },
   {
     name: 'main-control:appDeps',
     path: ['src/main/control/capabilities/appDeps'],
     was: [],
-    mayImport: ['main-control', ...serviceLayers.map(idx), 'main-utils', 'shared'],
-    hint: 'appDeps is the control API’s one port to the services: import their indexes.',
+    mayImport: ['main-control', ...serviceLayers.map(idx), idx('main-db'), 'main-utils', 'shared'],
+    hint: 'appDeps is the control API’s one port to the services and the db: import their indexes.',
+  },
+  // Capability tests that run on the real review repos and editor path rule:
+  // they build those deps themselves, as appDeps does. Nothing else belongs here.
+  {
+    name: 'main-control-integration',
+    path: files('src/main/control/capabilities/__tests__/', ['review', 'show']),
+    was: [],
+    mayImport: ['main-control', ...serviceLayers, idx('main-db'), 'main-utils', 'shared'],
+    hint: 'Only the review and show capability tests run on real services; any other control test fakes its deps.',
   },
   {
     name: 'main-ipc',

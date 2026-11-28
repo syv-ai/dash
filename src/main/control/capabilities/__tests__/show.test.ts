@@ -5,6 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
 import { registerShowCapabilities } from '../show';
+import { resolveEditorPath } from '@main/services/editor';
 
 // A worktree, the task's scratchpad beside it, and a folder that is neither.
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-show-')));
@@ -38,6 +39,7 @@ let registry: Registry;
 let deps: {
   getTask: (id: string) => ReturnType<typeof makeTask> | undefined;
   outsideRoots: ReturnType<typeof vi.fn>;
+  resolveEditorPath: typeof resolveEditorPath;
   show: ReturnType<typeof vi.fn>;
 };
 
@@ -45,6 +47,7 @@ beforeEach(() => {
   deps = {
     getTask: (id) => tasks.find((t) => t.id === id),
     outsideRoots: vi.fn(async () => [scratchpad]),
+    resolveEditorPath,
     show: vi.fn(() => true),
   };
   registry = createRegistry(fakeLookups([makeProject({ id: 'pA' })], tasks));

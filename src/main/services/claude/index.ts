@@ -22,6 +22,7 @@ export {
   isWorkspaceTrusted,
 } from './claudePaths';
 export {
+  messageAddress,
   messageAddresses,
   readLiveSessions,
   sessionLastActiveMs,

@@ -1,4 +1,7 @@
 import type { Project, Task } from '../../../shared/types';
+import type { LiveSession } from '@main/services/claude';
+import type { TaskMessageLog, TaskMessageRecord } from '@main/services/session';
+import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
 
 /** Minimal Task/Project rows for control tests; only the fields scope reads matter. */
 export function makeTask(over: Partial<Task> & { id: string; projectId: string }): Task {
@@ -58,5 +61,59 @@ export function fakeLookups(projects: Project[], tasks: Task[]) {
   return {
     getProjects: () => projects,
     getTask: (id: string) => tasks.find((t) => t.id === id),
+  };
+}
+
+// ── Stand-ins for the task capabilities' service ports (appDeps wires the
+// real ones; capabilities/__tests__/appDeps.test.ts pins that wiring).
+
+/** A live session's address, as claudeSessionRegistry.messageAddress gives it. */
+export function fakeMessageAddress(
+  jobId: string | null | undefined,
+  sessions: ReadonlyMap<string, LiveSession> = new Map(),
+): string | null {
+  const socket = jobId ? sessions.get(jobId)?.messagingSocketPath : null;
+  return socket ? `uds:${socket}` : null;
+}
+
+/** An in-memory message log (taskInbox's, without its per-task cap). */
+export function fakeMessageLog(): TaskMessageLog {
+  const byTask = new Map<string, TaskMessageRecord[]>();
+  return {
+    recordTaskMessage: (taskId, record) =>
+      byTask.set(taskId, [...(byTask.get(taskId) ?? []), record]),
+    findTaskMessage: (taskId, messageId) =>
+      byTask.get(taskId)?.find((m) => m.messageId === messageId),
+    taskMessages: (taskId) => byTask.get(taskId) ?? [],
+  };
+}
+
+/** An in-memory notice board with taskNotices' delivery rule, without its caps:
+ *  a notice goes to every listener of its sender that takes it, else it's held. */
+export function fakeNoticeBoard(): TaskNoticeBoard {
+  const addresses = new Map<string, string>();
+  const listeners = new Map<string, Set<(n: TaskNotice) => boolean>>();
+  let held: Array<{ sender: string; notice: TaskNotice }> = [];
+  return {
+    rememberReturnAddress: (taskId, messageId, sender) =>
+      void addresses.set(`${taskId}|${messageId}`, sender),
+    returnAddress: (taskId, messageId) => addresses.get(`${taskId}|${messageId}`),
+    listenForNotices: (sender, listener) => {
+      const set = listeners.get(sender) ?? new Set();
+      listeners.set(sender, set.add(listener));
+      return () => void set.delete(listener);
+    },
+    sendNotice: (sender, notice) => {
+      let taken = false;
+      for (const listener of [...(listeners.get(sender) ?? [])]) if (listener(notice)) taken = true;
+      if (taken) return 'delivered';
+      held.push({ sender, notice });
+      return 'held';
+    },
+    takeHeldNotices: (sender, accept) => {
+      const taken = held.filter((h) => h.sender === sender && accept(h.notice));
+      held = held.filter((h) => !taken.includes(h));
+      return taken.map((h) => h.notice);
+    },
   };
 }

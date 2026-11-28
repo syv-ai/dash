@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import { DatabaseService } from '@main/db';
 import { TaskService } from '@main/services/tasks';
 import { activityMonitor, activityEvents } from '@main/services/session';
-import { contextUsageService } from '@main/services/claude';
+import { contextUsageService, messageAddress } from '@main/services/claude';
 import { supervisorService } from '@main/services/session';
 import { worktreeService } from '@main/services/worktree';
 import {
@@ -13,11 +13,11 @@ import {
   writeWorkspaceConfig,
 } from '@main/services/projects';
 import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
-import { taskEvents } from '@main/services/tasks';
+import { taskEvents, taskNoticeBoard } from '@main/services/tasks';
 import { broadcastProjectsChanged } from '@main/services/projects';
 import { TelemetryService } from '@main/services/telemetry';
 import { focusTaskInWindow, openPrInWindow, showInWindow } from '@main/services/tasks';
-import { outsideRoots } from '@main/services/editor';
+import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 import {
   getUntrustedRoot,
   recheckWorkspaceTrust,
@@ -29,7 +29,14 @@ export type { SessionAccess, SessionAccessPort } from '@main/services/session';
 import { readLiveSessions, sessionTranscriptPath } from '@main/services/claude';
 import { listAgents } from '@main/services/claude';
 import { writeHookSettings } from '@main/services/claude';
-import { dropTaskInbox, getTaskInbox, postToInbox } from '@main/services/session';
+import {
+  TerminalMirror,
+  dropTaskInbox,
+  getTaskInbox,
+  postToInbox,
+  taskMessageLog,
+} from '@main/services/session';
+import { FolderOccupiedError } from '@main/services/worktree';
 import { GitService } from '@main/services/git';
 import { WorkspacePortsRuntime } from '@main/services/ports';
 import { portLivenessService } from '@main/services/ports';
@@ -37,12 +44,14 @@ import { getServiceRunner } from '../../ipc/servicesIpc';
 import { ControlError } from '../registry';
 import { mainCheckout } from '@main/services/git';
 import type { CliDeps } from '../cli';
+import type { RegistryHooks } from '../registry';
+import type { ScopeLookups } from '../scope';
 import type { ProjectCapabilityDeps } from './projects';
 import type { ServiceCapabilityDeps } from './services';
 import type { TaskCapabilityDeps } from './tasks';
 import type { ReviewCapabilityDeps } from './review';
 import type { ShowCapabilityDeps } from './show';
-import { taskReviews } from '@main/services/review';
+import { SummaryConflictError, taskReviews } from '@main/services/review';
 import { prContextFor, prProviderFor } from '@main/services/review';
 import { appPrContextDeps, appDefaultReviewPr } from '@main/services/review';
 import { loadPrReview } from '@main/services/review';
@@ -65,6 +74,29 @@ function taskDefaults(projectPath: string) {
     console.warn('[control] could not read the project task defaults:', err);
     return undefined;
   }
+}
+
+/** The registry's scope lookups (the real DB) and its hooks; control/index.ts adds the access switch. */
+export function registryDeps(): {
+  lookups: Omit<ScopeLookups, 'isOrchestratorAllowed'>;
+  hooks: RegistryHooks;
+} {
+  return {
+    lookups: {
+      getProjects: () => DatabaseService.getProjects(),
+      getTask: (id) => DatabaseService.getTask(id),
+    },
+    hooks: {
+      // Which commands get used, by whom: once per command and caller kind a day.
+      onCall: (name, callerKind) =>
+        TelemetryService.captureDaily(`dashctl:${name}:${callerKind}`, 'dashctl_called', {
+          command: name,
+          source: callerKind,
+        }),
+      // The folder rule's refusal is the caller's conflict, not Dash's failure.
+      errorStatus: (err) => (err instanceof FolderOccupiedError ? 409 : undefined),
+    },
+  };
 }
 
 /** What `dashctl` needs to resolve `--project` to a worktree's project. */
@@ -124,6 +156,10 @@ export function taskDeps(): TaskCapabilityDeps {
     getStatusLine: () => contextUsageService.getAllStatusLine(),
     getUntrustedRoot,
     getLiveSessions: () => readLiveSessions(),
+    messageAddress,
+    createMirror: (cols, rows) => new TerminalMirror(cols, rows),
+    messages: taskMessageLog,
+    notices: taskNoticeBoard,
     onActivityChange: (listener) => {
       activityEvents.on('change', listener);
       return () => activityEvents.off('change', listener);
@@ -240,6 +276,7 @@ export function reviewDeps(): ReviewCapabilityDeps {
     get reviews() {
       return taskReviews();
     },
+    isSummaryConflict: (err): err is SummaryConflictError => err instanceof SummaryConflictError,
     defaultPr: appDefaultReviewPr,
     async loadReview(task, pr) {
       const { provider, adapter, ctx } = prContextFor(task.projectId, task.path, appPrContextDeps);
@@ -255,6 +292,7 @@ export function showDeps(): ShowCapabilityDeps {
   return {
     getTask: (id) => DatabaseService.getTask(id),
     outsideRoots,
+    resolveEditorPath,
     show: showInWindow,
   };
 }

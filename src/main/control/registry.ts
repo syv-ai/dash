@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { Caller, CallerKind } from '@main/utils/callers';
 import { scopeFor, type ScopeLookups, type ScopeView } from './scope';
-import { FolderOccupiedError } from '@main/services/worktree/FolderOccupiedError';
 import type { Project } from '../../shared/types';
 
 /** An error with the HTTP status the control server should answer with. */
@@ -131,13 +130,15 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * The capability registry. Lookups are injected so tests can pass fakes; the
  * app's instance (index.ts) uses DatabaseService.
  */
-export function createRegistry(
-  deps: ScopeLookups,
-  hooks: {
-    /** Each call to a capability the caller may use (analytics: its name only). Never throws into the call. */
-    onCall?: (name: string, callerKind: CallerKind) => void;
-  } = {},
-): Registry {
+/** What the app adds to every call. */
+export interface RegistryHooks {
+  /** Each call to a capability the caller may use (analytics: its name only). Never throws into the call. */
+  onCall?: (name: string, callerKind: CallerKind) => void;
+  /** The status an app error answers with (a refused folder: 409); undefined for 500. */
+  errorStatus?: (err: unknown) => number | undefined;
+}
+
+export function createRegistry(deps: ScopeLookups, hooks: RegistryHooks = {}): Registry {
   const caps = new Map<string, AnyCapability>();
 
   return {
@@ -238,8 +239,8 @@ export function createRegistry(
         return await cap.handler({ caller, scope, rescope }, parsed.data, stream ?? NO_STREAM);
       } catch (err) {
         if (err instanceof ControlError) throw err;
-        if (err instanceof FolderOccupiedError) throw new ControlError(409, err.message);
-        throw new ControlError(500, err instanceof Error ? err.message : String(err));
+        const message = err instanceof Error ? err.message : String(err);
+        throw new ControlError(hooks.errorStatus?.(err) ?? 500, message);
       }
     },
   };

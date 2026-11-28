@@ -1,23 +1,35 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { ActivityInfo, Task } from '../../../../shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
-import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
-import type { LiveSession } from '@main/services/claude';
 import {
-  InboxWriteError,
-  dropTaskInbox,
-  getTaskInbox,
-  resetTaskInboxes,
-  setTaskInbox,
-  type TaskInbox,
-} from '@main/services/session/taskInbox';
-import { resetTaskNotices } from '@main/services/tasks/taskNotices';
+  fakeLookups,
+  fakeMessageAddress,
+  fakeMessageLog,
+  fakeNoticeBoard,
+  makeProject,
+  makeTask,
+} from '../../__tests__/fixtures';
+import type { LiveSession } from '@main/services/claude';
+import type { InboxWriteError, TaskInbox } from '@main/services/session';
 import { createReplyReader, registerTaskCapabilities, type TaskCapabilityDeps } from '../tasks';
 
 const orch = { kind: 'orchestrator' } as const;
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
 const SOCK = '/tmp/cc-socks/7.sock';
 const TRANSCRIPT = '/cfg/projects/x/sess-1.jsonl';
+
+// The inboxes sessions reported, by task and socket (taskInbox.ts keeps the real ones).
+let inboxes: Map<string, Map<string, TaskInbox>>;
+const setTaskInbox = (taskId: string, inbox: TaskInbox) => {
+  const byTask = inboxes.get(taskId) ?? new Map<string, TaskInbox>();
+  inboxes.set(taskId, byTask.set(inbox.socket, inbox));
+};
+const getTaskInbox = (taskId: string, socket: string) => inboxes.get(taskId)?.get(socket);
+const dropTaskInbox = (taskId: string, socket?: string) =>
+  void (socket === undefined ? inboxes.delete(taskId) : inboxes.get(taskId)?.delete(socket));
+/** A failed inbox write, as postToInbox rejects with. */
+const writeError = (message: string, delivered: InboxWriteError['delivered']) =>
+  Object.assign(new Error(message), { delivered });
 
 let tasks: Task[];
 let activity: Record<string, ActivityInfo>;
@@ -56,7 +68,7 @@ beforeEach(() => {
   untrusted = {};
   sessions = new Map();
   transcripts = {};
-  resetTaskInboxes();
+  inboxes = new Map();
   deps = {
     getProjects: vi.fn(() => projects),
     getTask: vi.fn((id: string) => tasks.find((t) => t.id === id)),
@@ -66,6 +78,9 @@ beforeEach(() => {
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
     getLiveSessions: vi.fn(() => sessions),
+    messageAddress: vi.fn(fakeMessageAddress),
+    messages: fakeMessageLog(),
+    notices: fakeNoticeBoard(),
     onActivityChange: vi.fn(() => () => {}),
     onTasksChange: vi.fn(() => () => {}),
     recheckTrust: vi.fn(async (id: string) => !untrusted[id]),
@@ -214,10 +229,7 @@ describe('tasks.message', () => {
   it('drops the inbox on a failed write and says whether it may have been delivered', async () => {
     running();
     deps.postToInbox.mockRejectedValueOnce(
-      new InboxWriteError(
-        'the session is no longer taking messages (its inbox socket is gone)',
-        'no',
-      ),
+      writeError('the session is no longer taking messages (its inbox socket is gone)', 'no'),
     );
     await expect(send()).rejects.toMatchObject({
       status: 502,
@@ -226,7 +238,7 @@ describe('tasks.message', () => {
     expect(getTaskInbox('child', SOCK)).toBeUndefined();
     running();
     deps.postToInbox.mockRejectedValueOnce(
-      new InboxWriteError("the session's inbox did not answer in time", 'unknown'),
+      writeError("the session's inbox did not answer in time", 'unknown'),
     );
     await expect(send()).rejects.toMatchObject({
       message: expect.stringContaining("don't send it again"),
@@ -414,7 +426,6 @@ describe('tasks.watch reply lines', () => {
 
 describe('tasks.notify', () => {
   beforeEach(() => {
-    resetTaskNotices();
     task('child').dashAccess = true;
   });
 
@@ -521,13 +532,6 @@ describe('tasks.notify', () => {
     expect(all.notices()).toEqual([expect.objectContaining({ inReplyTo: messageId })]);
     await other.stop();
     await all.stop();
-  });
-
-  it('keeps a return address after more messages than tasks reply remembers', async () => {
-    running();
-    const first = await send();
-    for (let i = 0; i < 25; i++) await send();
-    expect(await notify(first.messageId)).toEqual({ delivered: false });
   });
 
   it('refuses a message id the task was never sent, and callers other than tasks', async () => {

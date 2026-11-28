@@ -12,8 +12,7 @@ import type {
 import { parsePrScope, prScope } from '../../../shared/prScope';
 import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '../../../shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { TaskReviews } from '@main/services/review';
-import { SummaryConflictError } from '@main/services/review/prReviewSummariesRepo';
+import type { SummaryConflictError, TaskReviews } from '@main/services/review';
 
 export interface ReviewCapabilityDeps {
   /** Where the project's PRs live (from its remote). */
@@ -21,6 +20,8 @@ export interface ReviewCapabilityDeps {
   providerFor(projectId: string): PrProvider | null;
   getTask(id: string): Task | undefined;
   reviews: TaskReviews;
+  /** A conditional summary write found the summary changed (prReviewSummariesRepo). */
+  isSummaryConflict(err: unknown): err is SummaryConflictError;
   /** The PR the task is in review mode for, else its branch's own open PR, else null. */
   defaultPr(taskId: string): Promise<PrRef | null>;
   /** The PR's review as the editor loads it, from the task's checkout. Reads only. */
@@ -701,7 +702,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
             input.ifUnchangedSince,
           );
         } catch (err) {
-          if (!(err instanceof SummaryConflictError)) throw err;
+          if (!deps.isSummaryConflict(err)) throw err;
           throw new ControlError(
             409,
             `the summary changed since ${input.ifUnchangedSince || 'there was none'}; read it again with summary-get`,

@@ -43,6 +43,15 @@ export type { PtyKind, SessionAccess, SessionAccessPort } from './ptyManager';
 export { removeShellHistory } from './ptyShellConfig';
 export { remoteControlService } from './remoteControlService';
 export { supervisorService } from './SupervisorService';
-export { dropTaskInbox, forgetTask, getTaskInbox, postToInbox } from './taskInbox';
+export {
+  InboxWriteError,
+  dropTaskInbox,
+  forgetTask,
+  getTaskInbox,
+  postToInbox,
+  taskMessageLog,
+} from './taskInbox';
+export type { TaskInbox, TaskMessageLog, TaskMessageRecord } from './taskInbox';
+export { TerminalMirror } from './TerminalMirror';
 export { removeTaskSettings } from './taskSettings';
 export { terminalSnapshotService } from './TerminalSnapshotService';

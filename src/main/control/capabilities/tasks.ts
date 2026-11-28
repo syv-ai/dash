@@ -25,8 +25,14 @@ import { envProblems, parseEnvAssignments } from '../../../shared/taskEnv';
 import type { AgentDefinition } from '../../../shared/slashCommands';
 import { githubSlug } from '../../../shared/urls';
 import type { WorkspaceTaskDefaults } from '../../../shared/workspaceConfig';
-import { messageAddress, type LiveSession } from '@main/services/claude/claudeSessionRegistry';
-import { TerminalMirror } from '@main/services/session/TerminalMirror';
+import type { LiveSession, messageAddress } from '@main/services/claude';
+import type {
+  InboxWriteError,
+  TaskInbox,
+  TaskMessageLog,
+  TerminalMirror,
+} from '@main/services/session';
+import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
 import {
   agentNameSchema,
   permissionModeSchema,
@@ -36,22 +42,7 @@ import {
 import { ControlError, defineCapability, type Registry } from '../registry';
 import type { Caller } from '@main/utils/callers';
 import { defaultBaseRef } from './projects';
-import {
-  InboxWriteError,
-  findTaskMessage,
-  recordTaskMessage,
-  taskMessages,
-  type TaskInbox,
-} from '@main/services/session/taskInbox';
 import { messageHeader, replyAfterMessage } from './transcriptReply';
-import {
-  listenForNotices,
-  rememberReturnAddress,
-  returnAddress,
-  sendNotice,
-  takeHeldNotices,
-  type TaskNotice,
-} from '@main/services/tasks/taskNotices';
 import { callerString } from '@main/utils/callers';
 import { watchTasks, type TaskWatchSource } from './taskWatch';
 import type { TaskApiState, TaskView } from './taskState';
@@ -117,8 +108,19 @@ export interface TaskCapabilityDeps {
   getInbox(taskId: string, socket: string): TaskInbox | undefined;
   /** Drop the inbox on that socket. */
   dropInbox(taskId: string, socket: string): void;
-  /** Write one message into an inbox, once (taskInbox.postToInbox). */
+  /** Write one message into an inbox, once (taskInbox.postToInbox); rejects with an InboxWriteError. */
   postToInbox(inbox: TaskInbox, text: string): Promise<void>;
+  /** Where SendMessage reaches a job's live session (`uds:<socket>`); null when none runs (claudeSessionRegistry). */
+  messageAddress: typeof messageAddress;
+  /** A terminal that renders a session's raw repaint stream as text (TerminalMirror). */
+  createMirror(
+    cols: number,
+    rows: number,
+  ): Pick<TerminalMirror, 'write' | 'toPlainText' | 'dispose'>;
+  /** The messages tasks.message sent, per task, for tasks.reply (taskInbox.ts). */
+  messages: TaskMessageLog;
+  /** Return addresses and notice delivery for tasks.notify and tasks.watch (taskNotices.ts). */
+  notices: TaskNoticeBoard;
   /** Where the task's current session writes its transcript, when no hook named it; null if unknown. */
   transcriptPathFor(task: Task): string | null;
   /** A transcript's text; null when it can't be read. */
@@ -142,13 +144,19 @@ export interface TaskViewSources {
   statusLine: Record<string, StatusLineData>;
   untrustedRoot: (taskId: string) => string | undefined;
   sessions: ReadonlyMap<string, LiveSession>;
+  messageAddress: TaskCapabilityDeps['messageAddress'];
 }
 
 /** The sources as the deps give them now. */
 export function viewSources(
   deps: Pick<
     TaskCapabilityDeps,
-    'getActivity' | 'getActivityTiming' | 'getStatusLine' | 'getUntrustedRoot' | 'getLiveSessions'
+    | 'getActivity'
+    | 'getActivityTiming'
+    | 'getStatusLine'
+    | 'getUntrustedRoot'
+    | 'getLiveSessions'
+    | 'messageAddress'
   >,
 ): TaskViewSources {
   return {
@@ -157,6 +165,7 @@ export function viewSources(
     statusLine: deps.getStatusLine(),
     untrustedRoot: deps.getUntrustedRoot,
     sessions: deps.getLiveSessions(),
+    messageAddress: deps.messageAddress,
   };
 }
 
@@ -169,7 +178,7 @@ export function toTaskView(task: Task, sources: TaskViewSources): TaskView {
   const line = sources.statusLine[task.id];
   const trustRoot = sources.untrustedRoot(task.id);
   const sessions = sources.sessions;
-  const address = messageAddress(task.jobId, sessions);
+  const address = sources.messageAddress(task.jobId, sessions);
   let state: TaskApiState = info ? STATE_FROM_ACTIVITY[info.state] : 'stopped';
   // The registry sees a started session before the monitor's next poll does:
   // a reachable session is never reported stopped.
@@ -759,7 +768,9 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         // A `reply` line when a messaged task has stopped working; only replies
         // to messages sent after the watch started (this watch's own record).
         const reported = new Set(
-          [...read().keys()].flatMap((id) => taskMessages(id).map((m) => m.messageId)),
+          [...read().keys()].flatMap((id) =>
+            deps.messages.taskMessages(id).map((m) => m.messageId),
+          ),
         );
         const replySource: TaskWatchSource = (watch) => {
           // One read per task at a time (else a burst of checks reads the same
@@ -807,7 +818,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
             }
           };
           watch.onEnded(
-            listenForNotices(sender, (n) => {
+            deps.notices.listenForNotices(sender, (n) => {
               if (watch.ended() || !sees(n.taskId)) return false;
               emit(n);
               return true;
@@ -815,7 +826,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           );
           return (now) => {
             watched = now;
-            for (const n of takeHeldNotices(sender, (h) => now.has(h.taskId))) emit(n);
+            for (const n of deps.notices.takeHeldNotices(sender, (h) => now.has(h.taskId))) emit(n);
           };
         };
         await watchTasks(
@@ -849,7 +860,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         const task = taskOrThrow(input.taskId);
         if (!task.jobId) throw new ControlError(409, `${task.name} has no session yet`);
         const bytes = await deps.readLogs(task.jobId);
-        const mirror = new TerminalMirror(OUTPUT_COLS, OUTPUT_ROWS);
+        const mirror = deps.createMirror(OUTPUT_COLS, OUTPUT_ROWS);
         try {
           mirror.write(bytes);
           return { text: await mirror.toPlainText(input.lines) };
@@ -985,7 +996,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         } catch (err) {
           deps.dropInbox(task.id, inbox.socket);
           const reason = reasonOf(err);
-          if (err instanceof InboxWriteError && err.delivered === 'no') {
+          if ((err as Partial<InboxWriteError> | null)?.delivered === 'no') {
             throw new ControlError(502, `${reason}; nothing was sent`);
           }
           throw new ControlError(
@@ -993,14 +1004,14 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
             `${reason}. It may have been delivered: don't send it again, check \`dashctl tasks output ${task.id}\``,
           );
         }
-        recordTaskMessage(task.id, {
+        deps.messages.recordTaskMessage(task.id, {
           messageId,
           sentAt: Date.now(),
           queued,
           noReply,
           transcriptPath: inbox.transcriptPath,
         });
-        rememberReturnAddress(task.id, messageId, callerString(ctx.caller));
+        deps.notices.rememberReturnAddress(task.id, messageId, callerString(ctx.caller));
         return { messageId, queued, task: view(taskOrThrow(task.id)) };
       },
     }),
@@ -1023,7 +1034,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       target: { taskId: 'taskId' },
       handler: async (_ctx, input) => {
         const task = taskOrThrow(input.taskId);
-        const record = findTaskMessage(task.id, input.messageId);
+        const record = deps.messages.findTaskMessage(task.id, input.messageId);
         if (!record) {
           throw new ControlError(
             404,
@@ -1051,7 +1062,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
       handler: async (ctx, input) => {
         if (ctx.caller.kind !== 'task') throw new ControlError(403, 'only a task sends notices');
         const task = taskOrThrow(ctx.caller.taskId);
-        const sender = returnAddress(task.id, input.to);
+        const sender = deps.notices.returnAddress(task.id, input.to);
         if (!sender) {
           throw new ControlError(
             404,
@@ -1064,7 +1075,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           text: input.text,
           sentAt: Date.now(),
         };
-        const delivered = sendNotice(sender, notice) === 'delivered';
+        const delivered = deps.notices.sendNotice(sender, notice) === 'delivered';
         if (!delivered) deps.showHeldNotice(task, notice);
         return { delivered };
       },
@@ -1311,6 +1322,8 @@ type ReplyDeps = Pick<
   | 'getStatusLine'
   | 'getUntrustedRoot'
   | 'getLiveSessions'
+  | 'messageAddress'
+  | 'messages'
   | 'transcriptPathFor'
   | 'readTranscript'
 >;
@@ -1348,7 +1361,7 @@ export function createReplyReader(deps: ReplyDeps) {
     const task = deps.getTask(taskId);
     if (!task) return [];
     const out: Array<{ messageId: string; queued: boolean; text: string }> = [];
-    for (const record of taskMessages(taskId)) {
+    for (const record of deps.messages.taskMessages(taskId)) {
       if (record.noReply || reported.has(record.messageId)) continue;
       const reply = await replyTo(task, record);
       if (reply.status !== 'done') continue;

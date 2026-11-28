@@ -166,6 +166,10 @@ export function taskMessages(taskId: string): readonly TaskMessageRecord[] {
   return messages.get(taskId) ?? [];
 }
 
+/** The message record as one object: the port control's `tasks.message` and `tasks.reply` take. */
+export const taskMessageLog = { recordTaskMessage, findTaskMessage, taskMessages };
+export type TaskMessageLog = typeof taskMessageLog;
+
 /** Forget a task: its inbox and its messages (task archived or deleted). */
 export function forgetTask(taskId: string): void {
   inboxes.delete(taskId);

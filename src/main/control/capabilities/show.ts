@@ -3,7 +3,7 @@ import * as path from 'path';
 import { z } from 'zod';
 import type { Task } from '../../../shared/types';
 import { parseLines, type LineRange, type ShowFileRequest } from '../../../shared/showFile';
-import { resolveEditorPath } from '@main/services/editor/editorPaths';
+import type { resolveEditorPath } from '@main/services/editor';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { assertNotArchived } from './tasks';
 
@@ -11,6 +11,8 @@ export interface ShowCapabilityDeps {
   getTask(id: string): Task | undefined;
   /** The folders besides its worktree a task's editor may open (`editorRoots.ts`). */
   outsideRoots(cwd: string): Promise<string[]>;
+  /** The editor's path rule (editorPaths.ts); throws for a path outside the worktree and those folders. */
+  resolveEditorPath: typeof resolveEditorPath;
   /** Show the file in the task's editor; false when Dash has no window. */
   show(request: ShowFileRequest): boolean;
 }
@@ -28,15 +30,15 @@ const LARGE_FILE_BYTES = 5 * 1024 * 1024;
 async function editorPath(
   task: Task,
   filePath: string,
-  outsideRoots: (cwd: string) => Promise<string[]>,
+  deps: Pick<ShowCapabilityDeps, 'outsideRoots' | 'resolveEditorPath'>,
   lines: LineRange | null,
 ): Promise<string> {
   const named = path.resolve(task.path, filePath);
-  const outside = await outsideRoots(task.path);
+  const outside = await deps.outsideRoots(task.path);
   let abs: string;
   let plain: boolean;
   try {
-    ({ abs, plain } = resolveEditorPath(task.path, named, outside, 'read'));
+    ({ abs, plain } = deps.resolveEditorPath(task.path, named, outside, 'read'));
   } catch {
     throw new ControlError(
       403,
@@ -106,7 +108,7 @@ export function registerShowCapabilities(registry: Registry, deps: ShowCapabilit
         const task = deps.getTask(input.taskId!)!;
         assertNotArchived(task);
         const lines = input.lines ? parseLines(input.lines) : null;
-        const shown = await editorPath(task, input.path, deps.outsideRoots, lines);
+        const shown = await editorPath(task, input.path, deps, lines);
         const request = { taskId: task.id, path: shown, lines, source: input.source ?? false };
         if (!deps.show(request)) throw new ControlError(409, 'Dash has no window open');
         return { path: shown, ...(lines ? { lines } : {}) };

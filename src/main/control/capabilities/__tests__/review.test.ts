@@ -14,7 +14,10 @@ import {
   createDiffCommentsRepo,
   type DiffCommentsRepo,
 } from '@main/services/comments/diffCommentsRepo';
-import { createPrReviewSummariesRepo } from '@main/services/review/prReviewSummariesRepo';
+import {
+  SummaryConflictError,
+  createPrReviewSummariesRepo,
+} from '@main/services/review/prReviewSummariesRepo';
 import { createTaskReviews } from '@main/services/review/taskReview';
 
 const asTask = (taskId: string) => ({ kind: 'task', taskId }) as const;
@@ -195,6 +198,7 @@ beforeEach(() => {
       summaries: createPrReviewSummariesRepo(db),
       changed: (taskId) => void changed.push(taskId),
     }),
+    isSummaryConflict: (err): err is SummaryConflictError => err instanceof SummaryConflictError,
     defaultPr: async () => target,
     loadReview: async (_task, pr) => {
       loaded.push(pr);

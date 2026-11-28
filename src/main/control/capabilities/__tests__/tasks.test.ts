@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import type { ActivityInfo, CreateTaskInput, Task } from '../../../../shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
-import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
+import {
+  fakeLookups,
+  fakeMessageAddress,
+  fakeMessageLog,
+  fakeNoticeBoard,
+  makeProject,
+  makeTask,
+} from '../../__tests__/fixtures';
 import { registerProjectCapabilities } from '../projects';
 import type { LiveSession } from '@main/services/claude';
 import {
@@ -10,7 +17,6 @@ import {
   type TaskCapabilityDeps,
   type TaskViewSources,
 } from '../tasks';
-import { FolderOccupiedError } from '@main/services/worktree/FolderOccupiedError';
 import { DASH_ACCESS_OFF, ORCHESTRATOR_ACCESS_OFF } from '../../scope';
 
 const orch = { kind: 'orchestrator' } as const;
@@ -31,6 +37,7 @@ let taskListeners: Array<() => void>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let deps: Record<keyof TaskCapabilityDeps, Mock<(...args: any[]) => any>>;
 let registry: Registry;
+let mirror: { write: Mock; toPlainText: Mock; dispose: Mock };
 
 function emitActivity(next: Record<string, ActivityInfo>): void {
   activity = next;
@@ -38,6 +45,7 @@ function emitActivity(next: Record<string, ActivityInfo>): void {
 }
 
 beforeEach(() => {
+  mirror = { write: vi.fn(), toPlainText: vi.fn(async () => ''), dispose: vi.fn() };
   projects = [
     makeProject({
       id: 'pA',
@@ -70,6 +78,10 @@ beforeEach(() => {
     getStatusLine: vi.fn(() => ({})),
     getUntrustedRoot: vi.fn((id: string) => untrusted[id]),
     getLiveSessions: vi.fn(() => sessions),
+    messageAddress: vi.fn(fakeMessageAddress),
+    createMirror: vi.fn(() => mirror),
+    messages: fakeMessageLog(),
+    notices: fakeNoticeBoard(),
     onActivityChange: vi.fn((l: () => void) => {
       listeners.push(l);
       return () => {
@@ -181,6 +193,7 @@ const sources = (over: Partial<TaskViewSources> = {}): TaskViewSources => ({
   statusLine: {},
   untrustedRoot: () => undefined,
   sessions: new Map(),
+  messageAddress: fakeMessageAddress,
   ...over,
 });
 
@@ -586,8 +599,16 @@ describe('tasks.create', () => {
 });
 
 describe('an occupied in-place folder', () => {
+  // The app maps the db's FolderOccupiedError to 409 (appDeps.registryDeps).
+  class Occupied extends Error {}
   const occupied = () =>
-    Promise.reject(new FolderOccupiedError('active task "Busy" already uses this folder'));
+    Promise.reject(new Occupied('active task "Busy" already uses this folder'));
+  beforeEach(() => {
+    registry = createRegistry(fakeLookups(projects, tasks), {
+      errorStatus: (err) => (err instanceof Occupied ? 409 : undefined),
+    });
+    registerTaskCapabilities(registry, deps as never);
+  });
 
   it('refuses tasks.create with 409', async () => {
     deps.createTask.mockImplementation(occupied);
@@ -821,15 +842,24 @@ describe('lifecycle capabilities', () => {
 });
 
 describe('tasks.output', () => {
-  it('replays the session log into a terminal and returns the last lines as text', async () => {
+  it('replays the session log into a terminal and returns its last lines as text', async () => {
     tasks.find((t) => t.id === 'child')!.jobId = 'job-c';
-    deps.readLogs.mockResolvedValue(
-      '\x1b7\x1b8\x1b[2J\x1b[H\x1b[38;2;1;2;3mone\x1b[2;1Htwo\x1b[3;1H\x1b[1mthree',
-    );
+    deps.readLogs.mockResolvedValue('\x1b[2J\x1b[Hone');
+    mirror.toPlainText.mockResolvedValue('two\nthree');
     expect(await registry.call(orch, 'tasks.output', { taskId: 'child', lines: 2 })).toEqual({
       text: 'two\nthree',
     });
     expect(deps.readLogs).toHaveBeenCalledWith('job-c');
+    expect(mirror.write).toHaveBeenCalledWith('\x1b[2J\x1b[Hone');
+    expect(mirror.toPlainText).toHaveBeenCalledWith(2);
+    expect(mirror.dispose).toHaveBeenCalled();
+  });
+
+  it('disposes the terminal when rendering fails', async () => {
+    tasks.find((t) => t.id === 'child')!.jobId = 'job-c';
+    mirror.toPlainText.mockRejectedValue(new Error('boom'));
+    expect(await status(registry.call(orch, 'tasks.output', { taskId: 'child' }))).toBe(500);
+    expect(mirror.dispose).toHaveBeenCalled();
   });
 
   it('409s a task with no session', async () => {

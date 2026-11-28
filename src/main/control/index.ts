@@ -1,6 +1,4 @@
 import { app } from 'electron';
-import { DatabaseService } from '@main/db';
-import { TelemetryService } from '@main/services/telemetry/TelemetryService';
 import { createRegistry, type Registry } from './registry';
 import { writeDashctl } from './dashctl';
 import { controlPaths } from './paths';
@@ -17,6 +15,7 @@ import { registerShowCapabilities } from './capabilities/show';
 import {
   cliDeps,
   projectDeps,
+  registryDeps,
   reviewDeps,
   serviceDeps,
   showDeps,
@@ -31,20 +30,10 @@ import type { SessionAccessPort } from './capabilities/appDeps';
  */
 
 /** The app's capability registry, scoped against the real DB. */
+const { lookups, hooks } = registryDeps();
 export const registry: Registry = createRegistry(
-  {
-    getProjects: () => DatabaseService.getProjects(),
-    getTask: (id) => DatabaseService.getTask(id),
-    isOrchestratorAllowed: () => orchestratorAccess,
-  },
-  {
-    // Which commands get used, by whom: once per command and caller kind a day.
-    onCall: (name, callerKind) =>
-      TelemetryService.captureDaily(`dashctl:${name}:${callerKind}`, 'dashctl_called', {
-        command: name,
-        source: callerKind,
-      }),
-  },
+  { ...lookups, isOrchestratorAllowed: () => orchestratorAccess },
+  hooks,
 );
 
 /**

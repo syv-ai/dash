@@ -94,6 +94,16 @@ export function takeHeldNotices(
   return taken;
 }
 
+/** The notice board as one object: the port control's `tasks.notify` and `tasks.watch` take. */
+export const taskNoticeBoard = {
+  rememberReturnAddress,
+  returnAddress,
+  listenForNotices,
+  sendNotice,
+  takeHeldNotices,
+};
+export type TaskNoticeBoard = typeof taskNoticeBoard;
+
 /** Forget a deleted task: its return addresses, the notices it
  *  sent that are still held, and those held for it as a sender. */
 export function forgetTaskNotices(taskId: string): void {
