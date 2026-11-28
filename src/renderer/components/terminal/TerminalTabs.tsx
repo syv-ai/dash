@@ -1,8 +1,10 @@
-import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Terminal, ChevronDown, ChevronUp, ChevronsRight, Plus, Check } from 'lucide-react';
 import { sessionRegistry } from '../../terminal/SessionRegistry';
 import { Tooltip } from '../ui/Tooltip';
 import { IconButton } from '../ui/IconButton';
+import { cn } from '@renderer/lib';
+import { Button, useOnResize } from '@renderer/ui';
 import { PillTab, PillTabIndicator } from '../ui/PillTab';
 import { useSlideIn } from '../ui/tabMotion';
 import { stepTab, useWheelTabSwitch } from '../ui/useWheelTabSwitch';
@@ -120,8 +122,6 @@ export function TerminalTabs({
   // the split into a visible prefix and a `» N` dropdown. A hidden row lays out
   // every tab off-screen so even tabs currently in the dropdown have a real
   // measured width (an estimate would over- or under-fill the bar).
-  const trackRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
   const tabWidthsRef = useRef<Map<string, number>>(new Map());
   const [trackWidth, setTrackWidth] = useState(0);
   const [, setWidthsVersion] = useState(0);
@@ -366,36 +366,30 @@ export function TerminalTabs({
     void window.electronAPI.drawerTabsSetActive(taskId, tabId);
   }
 
-  // Track the available width of the tab strip; re-attach the observer when the
-  // drawer expands (the track only exists in the expanded branch).
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const ro = new ResizeObserver(() => setTrackWidth(track.clientWidth));
-    ro.observe(track);
-    setTrackWidth(track.clientWidth);
-    return () => ro.disconnect();
-  }, [collapsed]);
+  // Track the available width of the tab strip (the track only exists in the
+  // expanded branch, so its ref attaches as the drawer expands).
+  const trackRef = useOnResize<HTMLDivElement>((_, track) => setTrackWidth(track.clientWidth));
 
   // Measure every tab from the hidden row (before paint) and cache its width.
   // Bump the version only when a width actually changed, so this can't loop.
-  // Re-runs when the tab set or live-dot state changes — the inputs that affect
-  // a tab's rendered width.
-  useLayoutEffect(() => {
-    const row = measureRef.current;
-    if (!row) return;
-    let changed = false;
-    row.querySelectorAll<HTMLElement>('[data-tab-id]').forEach((el) => {
-      const id = el.dataset.tabId;
-      if (!id) return;
-      const w = el.offsetWidth;
-      if (w > 0 && tabWidthsRef.current.get(id) !== w) {
-        tabWidthsRef.current.set(id, w);
-        changed = true;
-      }
-    });
-    if (changed) setWidthsVersion((v) => v + 1);
-  }, [tabs, livePtyIds]);
+  // Re-measures when the tab set changes, and as the row resizes (a tab's
+  // label or live dot changing its width).
+  const measureRef = useOnResize<HTMLDivElement>(
+    (_, row) => {
+      let changed = false;
+      row.querySelectorAll<HTMLElement>('[data-tab-id]').forEach((el) => {
+        const id = el.dataset.tabId;
+        if (!id) return;
+        const w = el.offsetWidth;
+        if (w > 0 && tabWidthsRef.current.get(id) !== w) {
+          tabWidthsRef.current.set(id, w);
+          changed = true;
+        }
+      });
+      if (changed) setWidthsVersion((v) => v + 1);
+    },
+    { remeasureOn: tabs },
+  );
 
   function renderTab(tab: Tab) {
     // TUI tabs are Dash speaking: a primary tint, plus an inline red dot
@@ -467,13 +461,13 @@ export function TerminalTabs({
   return (
     <div className="h-full flex flex-col">
       {collapsed ? (
-        <button
+        <Button
+          variant="ghost"
           onClick={onExpand}
-          className={`h-full w-full flex items-center gap-2 px-3 text-sm transition-colors ${
-            hasUnseenTui
-              ? 'bg-warn/12 text-warn hover:bg-warn/20'
-              : 'text-ink-2 hover:text-ink hover:bg-hover'
-          }`}
+          className={cn(
+            'h-full w-full justify-start gap-2 rounded-none px-3 font-normal',
+            hasUnseenTui && 'bg-warn/12 text-warn hover:bg-warn/20 hover:text-warn',
+          )}
         >
           <Terminal size={14} strokeWidth={1.8} />
           <span className="font-medium">{label}</span>
@@ -486,7 +480,7 @@ export function TerminalTabs({
             )
           )}
           <ChevronUp size={14} strokeWidth={1.8} className="ml-auto text-icon" />
-        </button>
+        </Button>
       ) : (
         <div ref={stripRef} className="relative flex items-center gap-0.5 h-9 shrink-0 pl-1.5">
           {/* The active tab's tint, sliding from tab to tab. */}
@@ -515,13 +509,15 @@ export function TerminalTabs({
                   content={`${overflowTabs.length} more terminal${overflowTabs.length > 1 ? 's' : ''}`}
                 >
                   <DropdownMenuTrigger asChild>
-                    <button
-                      className="flex items-center gap-0.5 h-6 rounded-md px-2 text-sm font-medium text-ink-2 hover:text-ink hover:bg-hover transition-colors shrink-0"
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 gap-0.5 px-2"
                       aria-label={`${overflowTabs.length} more terminals`}
                     >
                       <ChevronsRight size={12} strokeWidth={2} />
                       <span className="tabular-nums">{overflowTabs.length}</span>
-                    </button>
+                    </Button>
                   </DropdownMenuTrigger>
                 </Tooltip>
                 <DropdownMenuContent align="end" sideOffset={6}>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { SearchAddon, ISearchOptions } from '@xterm/addon-search';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { IconButton, Input } from '@renderer/ui';
 
 interface TerminalSearchProps {
   searchAddon: SearchAddon;
@@ -82,54 +83,36 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
 
   return (
     <div className="absolute top-1 right-1 z-20 flex items-center gap-1 pl-2 pr-1 py-1 rounded-md bg-[hsl(var(--surface-1)/0.95)] border border-input/40 shadow-md">
-      <input
+      <Input
+        bare
         ref={inputRef}
-        type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder="Find"
-        className="w-44 px-1 py-0.5 text-sm bg-transparent text-foreground placeholder:text-muted-fade-40 outline-hidden"
+        className="h-6 w-44"
       />
       <span className="text-xs text-muted-fade-70 tabular-nums min-w-[56px] text-right select-none">
         {counter}
       </span>
-      <button
-        type="button"
-        onClick={() => setCaseSensitive((v) => !v)}
-        className={`px-1.5 py-0.5 text-xs rounded-md transition-colors ${
-          caseSensitive
-            ? 'bg-primary/20 text-foreground'
-            : 'text-muted-fade-70 hover:text-foreground'
-        }`}
+      <IconButton
+        size="sm"
         title="Match case"
+        pressed={caseSensitive}
+        onClick={() => setCaseSensitive((v) => !v)}
+        className="w-auto px-1.5 text-xs"
       >
         Aa
-      </button>
-      <button
-        type="button"
-        onClick={findPrev}
-        className="p-1 text-icon hover:text-foreground transition-colors"
-        title="Previous match (Shift+Enter)"
-      >
+      </IconButton>
+      <IconButton size="sm" title="Previous match (Shift+Enter)" onClick={findPrev}>
         <ChevronUp size={14} strokeWidth={1.8} />
-      </button>
-      <button
-        type="button"
-        onClick={findNext}
-        className="p-1 text-icon hover:text-foreground transition-colors"
-        title="Next match (Enter)"
-      >
+      </IconButton>
+      <IconButton size="sm" title="Next match (Enter)" onClick={findNext}>
         <ChevronDown size={14} strokeWidth={1.8} />
-      </button>
-      <button
-        type="button"
-        onClick={handleClose}
-        className="p-1 text-icon hover:text-foreground transition-colors"
-        title="Close (Esc)"
-      >
+      </IconButton>
+      <IconButton size="sm" title="Close (Esc)" onClick={handleClose}>
         <X size={14} strokeWidth={1.8} />
-      </button>
+      </IconButton>
     </div>
   );
 }

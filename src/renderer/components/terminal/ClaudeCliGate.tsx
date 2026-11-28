@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { ClaudeCliInfo } from '../../../shared/types';
 import { useRuntime } from '../../stores/runtimeStore';
+import { Button } from '@renderer/ui';
 
 /**
  * Replaces the task terminal when the Claude Code CLI is missing or older
@@ -49,14 +50,16 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
               {command}
             </pre>
             {info.path && <p className="text-xs text-fg-fade-40 truncate mt-2">{info.path}</p>}
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => void recheck()}
               disabled={checking}
-              className="mt-3 inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-sm font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors disabled:opacity-50"
+              className="mt-3"
             >
               <RefreshCw size={12} strokeWidth={1.8} className={checking ? 'animate-spin' : ''} />
               Check again
-            </button>
+            </Button>
           </div>
         </div>
       </div>
