@@ -21,11 +21,8 @@ export interface ShowCapabilityDeps {
 const LARGE_FILE_BYTES = 5 * 1024 * 1024;
 
 /**
- * Where a file to show is, as the task's editor names it: repo-relative in
- * its worktree, absolute in one of the outside folders its editor may open
- * (the session's scratchpad, the project's memory). The editor's own rule
- * (`resolveEditorPath`, A10), so `show` opens nothing the person couldn't.
- * Plan files under `~/.claude/plans` are every session's, so they are out.
+ * The editor's own rule (`resolveEditorPath`, A10), so `show` opens nothing the
+ * person couldn't. Plan files under `~/.claude/plans` are every session's, so they are out.
  */
 async function editorPath(
   task: Task,
@@ -65,12 +62,7 @@ async function editorPath(
   return plain ? named : path.relative(path.resolve(task.path), named).split(path.sep).join('/');
 }
 
-/**
- * Put a file in front of the person, in the task's editor: to explain code
- * (scrolled to and highlighting some lines), or to hand over a plan or a
- * report (Markdown and HTML rendered). It changes nothing on disk, so it never
- * asks permission (`readOnly`).
- */
+/** It changes nothing on disk, so it never asks permission (`readOnly`). */
 export function registerShowCapabilities(registry: Registry, deps: ShowCapabilityDeps): void {
   registry.register(
     defineCapability({
@@ -100,7 +92,6 @@ export function registerShowCapabilities(registry: Registry, deps: ShowCapabilit
       }),
       callers: ['orchestrator', 'task'],
       cli: { args: ['path'], paths: ['path'] },
-      // It shows, and changes nothing on disk: an agent never waits on a prompt for it.
       readOnly: true,
       target: { taskId: 'taskId' },
       defaultTargetToSelf: true,

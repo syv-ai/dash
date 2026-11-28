@@ -1,10 +1,7 @@
 /*
- * Coalesces a PTY's output into fewer `pty:data` IPC sends. A busy TUI writes
- * many small chunks a frame (Ink's spinner, a status region, streamed text);
- * one IPC message each costs main and the renderer far more than the bytes.
- * Chunks are joined in order and sent once OUTPUT_BATCH_MS after the first,
- * or at once when they pass OUTPUT_BATCH_MAX_CHARS. The same pattern as VS
- * Code's TerminalDataBufferer (5 ms there).
+ * Coalesces a PTY's output into fewer `pty:data` IPC sends: a busy TUI writes
+ * many small chunks a frame, and one message each costs far more than the
+ * bytes. VS Code's TerminalDataBufferer pattern (5 ms there).
  */
 
 /** How long the first chunk of a batch waits for others. A keystroke's echo

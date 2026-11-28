@@ -7,11 +7,9 @@ export type TaskWatchEvent =
   | { event: 'removed'; taskId: string };
 
 /**
- * Something else a watch reports about its tasks, beside their views (e.g. a
- * task's reply to a message): given the watch, it returns its check, which the
- * watch runs after each of its own (every change and every poll) with the
- * views of the tasks watched now. It emits its own lines, async if it likes:
- * `emit` drops them once the watch has ended, and `onEnded` runs its cleanup then.
+ * Something else a watch reports beside the views (a task's reply to a message):
+ * its check runs after each of the watch's own, with the views watched now.
+ * `emit` drops lines once the watch has ended, and `onEnded` runs its cleanup then.
  */
 export type TaskWatchSource = (watch: {
   emit(line: { event: string } & Record<string, unknown>): void;
@@ -20,11 +18,8 @@ export type TaskWatchSource = (watch: {
 }) => (watched: ReadonlyMap<string, TaskView>) => void;
 
 export interface TaskWatchOptions {
-  /**
-   * The tasks watched now, by id (in scope, not archived). Read again on every
-   * change; a throw ends the watch with that error (e.g. the caller's access
-   * was turned off).
-   */
+  /** In scope, not archived; read again on every change. A throw ends the watch
+   *  with that error (the caller's access was turned off). */
   read(): Map<string, TaskView>;
   /** Watching one task: the stream ends once it is removed. */
   single: boolean;
@@ -35,11 +30,8 @@ export interface TaskWatchOptions {
   sources?: TaskWatchSource[];
 }
 
-/**
- * Stream the watched tasks: each one's view first, then a `task` line whenever
- * a view changes (only then), and `removed` when a task is deleted or archived.
- * Runs until the stream's signal fires, or the single task watched is removed.
- */
+/** Each view first, then a `task` line only when a view changes, and `removed`
+ *  when a task is deleted or archived. */
 export function watchTasks(opts: TaskWatchOptions, stream: StreamSink): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     /** The last view sent, serialized, by task id. */

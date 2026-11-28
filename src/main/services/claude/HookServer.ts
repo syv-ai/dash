@@ -35,21 +35,14 @@ import { getDb, tasks } from '@main/db';
 import type { UsageLimitHit } from '@shared/types';
 
 /**
- * In-process event bus for hook events that other main-side services may need
- * to observe. Each fires before ActivityMonitor hears the same hook, so a
- * listener knows the cause before the state changes.
- *
- * Events:
- *  - 'permission-prompt'  { ptyId }  — Notification(permission_prompt) fired
- *  - 'wait-opened'        { ptyId, kind }  — a hook asked the user something
- *  - 'tool-called'        { ptyId }  — a PreToolUse, the main agent's or a subagent's
- *  - 'subagent-started'   { ptyId }  — a SubagentStart
- *
- * The last three feed analytics (activityTelemetry's `HookFacts`).
+ * Hook events for other main services, each fired before ActivityMonitor
+ * hears the same hook, so a listener knows the cause before the state changes:
+ * 'permission-prompt' { ptyId }, 'wait-opened' { ptyId, kind },
+ * 'tool-called' { ptyId } (any agent's PreToolUse), 'subagent-started' { ptyId }.
+ * The last three feed activityTelemetry's `HookFacts`.
  */
 export const hookEvents = new EventEmitter();
 
-/** Set by hookServer.connect at boot. */
 let ports: HookPorts = NO_HOOK_PORTS;
 
 const noteWait = (ptyId: string, kind: WaitKind) => hookEvents.emit('wait-opened', { ptyId, kind });
@@ -77,7 +70,6 @@ export function inboxFromHeaders(
   return { socket, token, transcriptPath };
 }
 
-/** Maximum JSON body size for hook payloads (64KB). */
 const MAX_HOOK_BODY_BYTES = 65_536;
 
 /** A PreToolUse or PermissionRequest payload's tool: its name and input object. */
@@ -95,11 +87,9 @@ function toolOf(payload: Record<string, unknown>): {
 }
 
 /**
- * File the hook commands read the HookServer port from. The port changes on
- * every Dash launch while task sessions live on under Claude Code's supervisor
- * (which also freezes the dispatch-time env into the job), so the port cannot
- * travel in the environment. Written by start(), removed by stop(); a session
- * running while Dash is closed finds no file and its hooks no-op.
+ * The file hook commands read the port from: it changes every launch while
+ * sessions live on under the supervisor, which freezes the dispatch-time env,
+ * so it can't travel in the environment. With Dash closed, hooks no-op.
  */
 export function getHookPortFilePath(): string {
   try {
@@ -149,7 +139,6 @@ class HookServerImpl {
   private server: http.Server | null = null;
   private _port: number = 0;
   private _desktopNotificationEnabled = false;
-  // Permissive default until setPtyValidator is called during boot
   private _hasPty: (id: string) => boolean = () => true;
 
   get port(): number {
@@ -172,7 +161,6 @@ class HookServerImpl {
   private showDesktopNotification(ptyId: string, body?: string): void {
     if (!this._desktopNotificationEnabled) return;
 
-    // Skip if the app window is focused — user is already looking at it
     const win = BrowserWindow.getAllWindows()[0];
     if (win && win.isFocused()) return;
 
@@ -356,9 +344,8 @@ class HookServerImpl {
 
           const pathname = url.pathname;
 
-          // Hooks are POST — drain the JSON body before responding.
-          // IMPORTANT: Response must have an empty body (not 'ok') to avoid
-          // injecting text into Claude's conversation context.
+          // A response must have an empty body (not 'ok'): text would be
+          // injected into Claude's conversation context.
 
           if (pathname === '/hook/stop') {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
@@ -465,7 +452,7 @@ class HookServerImpl {
             return;
           }
 
-          // StatusLine data (context usage) — uses type:"command" + curl, not type:"http"
+          // The statusLine (context usage): a command hook, as http isn't supported there.
           if (pathname === '/hook/context') {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (data) => {
               // The statusLine is one slot, and the root task's wins inside a
@@ -509,7 +496,6 @@ class HookServerImpl {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, (payload) => {
               const toolName = typeof payload.tool_name === 'string' ? payload.tool_name : '';
               if (toolName === 'AskUserQuestion') {
-                // User answered — back to busy (Claude will resume working).
                 ports.activity.setBusy(ptyId);
               } else if (isSubagentHook(payload)) {
                 ports.activity.noteSubagentHook(ptyId);
@@ -610,10 +596,8 @@ class HookServerImpl {
 
           if (pathname === '/hook/session-start') {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, () => {
-              // Settings only register this hook for the `clear` and `compact`
-              // matchers, so reaching here means the session was reset and any
-              // prior busy state is stale: the main turn ends. Background
-              // subagents survive both, so they still count.
+              // Only `clear` and `compact` register this: the session reset, so
+              // the main turn ends. Background subagents survive both.
               ports.activity.endTurn(ptyId);
               res.writeHead(200);
               res.end();

@@ -23,10 +23,8 @@ function windowInText(text: string | undefined): LimitKey | undefined {
 }
 
 /**
- * Which limit a StopFailure `rate_limit` hit: the window its text names,
- * else the window the statusLines last read closest to full (from
- * NEAR_LIMIT_PCT), else unknown. Its reset time is that window's, while it
- * is still ahead.
+ * Which limit a StopFailure `rate_limit` hit: the window its text names, else
+ * the one the statusLines last read closest to full, else unknown.
  */
 export function inferLimitHit(
   text: string | undefined,

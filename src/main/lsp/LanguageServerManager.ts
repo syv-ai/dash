@@ -16,21 +16,15 @@ import {
 
 /**
  * Every language server Dash runs, keyed by (realpath worktree, server id).
+ * Lazy (started on the first document), stopped after `idleMs` without open
+ * documents, at most `maxServers` (LRU, preferring servers with none open).
+ * Documents live here, not in the server, so a restarted or evicted server is
+ * replayed up to date. Each document's diagnostics go only to the renderer that
+ * opened it.
  *
- * - Lazy: a server starts on the first document opened for it.
- * - Documents live here, not in the server: a restarted, evicted or replaced
- *   server is brought up to date by replaying them, so eviction is invisible
- *   to the editor beyond a cold start.
- * - Idle: a server with no open documents stops after `idleMs`.
- * - LRU: at most `maxServers` run; starting one more stops the least recently
- *   used, preferring servers with no open documents.
- * - Owners: each document belongs to the renderer (webContents id) that opened
- *   it, and only that renderer gets its diagnostics.
- *
- * Renderer URIs are kept as given; servers see the realpath'd form (a worktree
- * under a symlink would otherwise be outside the server's own workspace), and
- * every URI under the realpath'd root in a result or diagnostic is mapped back
- * to the worktree's form, so the renderer only ever sees its own URIs.
+ * Servers see realpath'd URIs (a worktree under a symlink would otherwise be
+ * outside their workspace); every URI under that root is mapped back, so the
+ * renderer only sees its own.
  */
 
 export interface LanguageServerManagerOptions {
@@ -90,11 +84,8 @@ function realpath(p: string): string {
 
 const keyOf = (root: string, specId: string): string => `${root}\0${specId}`;
 
-/**
- * `value` with every string (and object key: a WorkspaceEdit's `changes` is
- * keyed by URI) that starts with `from` re-rooted at `to`. Both are directory
- * URIs ending in `/`. Hover markdown linking into the worktree is mapped too.
- */
+/** `value` with every string (and object key: a WorkspaceEdit's `changes` is
+ *  keyed by URI) under directory URI `from` re-rooted at `to`. */
 export function rerootUris<T>(value: T, from: string, to: string): T {
   if (from === to) return value;
   const map = (v: unknown): unknown => {
@@ -124,11 +115,8 @@ export class LanguageServerManager {
     this.specs = opts.specs ?? SERVER_SPECS;
   }
 
-  /**
-   * Track a document and start its server if needed. Returns the serving
-   * server's id, or null when no server handles the file (nothing tracked).
-   * Re-opening a tracked URI closes and reopens it (also the retry for a failed server).
-   */
+  /** Track a document and start its server if needed; the serving server's id, or
+   *  null when none handles the file. Re-opening a URI reopens it (the retry for a failed server). */
   open(owner: number, args: OpenDocumentArgs): { serverId: string | null } {
     const fsPath = URI.parse(args.uri).fsPath;
     const match = specForFile(fsPath, this.specs);
@@ -182,7 +170,6 @@ export class LanguageServerManager {
     }
   }
 
-  /** Send `method` to the server of the open document `uri`. */
   async request(
     owner: number,
     args: { uri: string; method: string; params: Record<string, unknown>; requestId: string },
@@ -220,7 +207,6 @@ export class LanguageServerManager {
     }
   }
 
-  /** `$/cancelRequest` for a request this owner started. */
   cancel(owner: number, requestId: string): void {
     this.pending.get(`${owner}:${requestId}`)?.cancel();
   }

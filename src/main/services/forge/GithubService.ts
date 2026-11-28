@@ -35,10 +35,7 @@ export class GithubService {
     }
   }
 
-  /**
-   * The GitHub profile of a commit's author, as GitHub matched it from the
-   * commit's email (`author.html_url`), or null when it matched none.
-   */
+  /** A commit author's GitHub profile as GitHub matched it from the email, or null. */
   static async commitAuthorUrl(cwd: string, sha: string): Promise<string | null> {
     const { stdout } = await execFileAsync(
       'gh',
@@ -97,11 +94,8 @@ export class GithubService {
     return githubBranchPrsFrom(JSON.parse(stdout));
   }
 
-  /**
-   * A PR's failed checks, each with what gh can tell about it: for GitHub
-   * Actions jobs the failed steps, annotations and the log up to the failure.
-   * A detail that can't be fetched becomes a notice rather than an error.
-   */
+  /** A PR's failed checks; for Actions jobs the failed steps, annotations and the
+   *  log up to the failure. A detail that can't be fetched becomes a notice. */
   static async getFailedChecks(cwd: string, prNumber: number): Promise<FailedCheck[]> {
     const opts = { cwd, timeout: TIMEOUT_MS, env: process.env as Record<string, string> };
     const { stdout } = await execFileAsync(
@@ -172,11 +166,8 @@ export class GithubService {
     return { headRefName: pr.headRefName, fromFork: pr.isCrossRepository === true };
   }
 
-  /**
-   * Put PR `pr`'s head on its task branch (see `prTaskBranch`) and answer its
-   * name: a same-repo PR's from origin's branch, tracking it; a fork's from
-   * origin's `refs/pull/<n>/head`, which GitHub keeps for every PR, with no upstream.
-   */
+  /** Put PR `pr`'s head on its task branch and answer its name: a same-repo PR's
+   *  from origin's branch, tracking it; a fork's from `refs/pull/<n>/head`, with no upstream. */
   static fetchPullRequestBranch(
     cwd: string,
     pr: { number: number; headRefName: string; fromFork: boolean },
@@ -213,14 +204,10 @@ export class GithubService {
     });
   }
 
-  /**
-   * Link a branch to an issue's "Development" section via GitHub GraphQL API.
-   * Uses createLinkedBranch which creates the branch on the remote and links it.
-   * Must be called before the branch is pushed to the remote.
-   * Returns the issue URL on success.
-   */
+  /** Link a branch to an issue's "Development" section (GraphQL
+   *  createLinkedBranch, which creates the branch on the remote, so it must run
+   *  before the branch is pushed). Answers the issue URL. */
   static async linkBranch(cwd: string, issueNumber: number, branch: string): Promise<string> {
-    // Resolve owner/repo from the local git remote
     const { stdout: nwo } = await execFileAsync(
       'gh',
       ['repo', 'view', '--json', 'owner,name', '-q', '.owner.login + "/" + .name'],
@@ -228,7 +215,6 @@ export class GithubService {
     );
     const [owner, repo] = nwo.trim().split('/');
 
-    // Get repo + issue node IDs
     const query = `
       query($owner: String!, $repo: String!, $number: Int!) {
         repository(owner: $owner, name: $repo) {
@@ -261,13 +247,11 @@ export class GithubService {
       throw new Error('Could not resolve repository or issue ID');
     }
 
-    // Resolve the branch OID from the local repo
     const { stdout: oid } = await execFileAsync('git', ['rev-parse', branch], {
       cwd,
       timeout: TIMEOUT_MS,
     });
 
-    // createLinkedBranch creates the branch on the remote and links it to the issue
     const mutation = `
       mutation($repoId: ID!, $issueId: ID!, $oid: GitObjectID!, $branch: String!) {
         createLinkedBranch(input: {

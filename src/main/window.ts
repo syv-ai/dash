@@ -25,7 +25,6 @@ export function createWindow(): BrowserWindow {
     show: false,
   });
 
-  // Remove the native menu bar entirely on Windows
   if (process.platform === 'win32') {
     mainWindow.setMenu(null);
   }

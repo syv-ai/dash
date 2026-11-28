@@ -54,7 +54,6 @@ const execFileAsync = promisify(execFile);
  *  the pressure and the available memory together; on Linux a read of
  *  `/proc/meminfo`. */
 export const SAMPLE_MS = 45_000;
-/** While the health popover is open, so its numbers move. */
 /** While no Dash window is on screen: the icon can't be seen, so only the
  *  warning (a desktop notification then) needs a reading. Focusing a window
  *  samples at once when the last reading is stale. */
@@ -67,12 +66,8 @@ const TOP_TASKS = 3;
 /** The key of Dash's main process in the tree walk (task keys are task ids). */
 const DASH_ROOT = Symbol('dash');
 
-/**
- * What a byte count means, sent with the warning's telemetry so dashboards
- * split across the switch from RSS: `footprint` (macOS physical footprint,
- * Activity Monitor's Memory), `rss` (Linux, or macOS when the footprint read
- * fails), `working_set` (Windows, Electron's own processes only).
- */
+/** What a byte count means, sent with the warning's telemetry so dashboards
+ *  split across the switch from RSS. */
 type MemoryMetric = 'footprint' | 'rss' | 'working_set';
 
 interface Sample {
@@ -132,13 +127,10 @@ interface SystemMemory {
   machine: MachineMemory | null;
 }
 
-/**
- * The OS's memory pressure and the machine's available memory (machineMemory.ts).
- * The pressure is macOS only: `kern.memorystatus_vm_pressure_level` is the
- * kernel's own level (the one Activity Monitor's graph shows); `memory_pressure
- * -Q` prints only a free percentage. One ~2 ms `sysctl` reads both. Linux and
- * Windows have no pressure this cheap, so there the threshold alone warns.
- */
+/** The OS's memory pressure (macOS only: `kern.memorystatus_vm_pressure_level`,
+ *  the level Activity Monitor graphs; `memory_pressure -Q` prints only a free
+ *  percentage) and the available memory, in one ~2 ms `sysctl`. Elsewhere the
+ *  threshold alone warns. */
 async function readSystemMemory(): Promise<SystemMemory> {
   if (process.platform === 'darwin') {
     let stdout = '';
@@ -168,22 +160,15 @@ async function readSystemMemory(): Promise<SystemMemory> {
 }
 
 /**
- * Watches how much memory Dash holds: its Electron processes, every other
- * process under main (terminals, services), and each task session's process
- * tree under Claude Code's supervisor (the session, its subagents, MCP servers
- * and shells). One `ps` gives the tree. The memory is the physical footprint
- * on macOS (FOOTPRINT_PERL), RSS on Linux, and Electron's working set on
- * Windows, which has no `ps`. On macOS it also reads the OS's memory pressure.
+ * Watches how much memory Dash holds: its Electron processes, everything under
+ * main (terminals, services) and each task session's tree under the supervisor,
+ * from one `ps`. Physical footprint on macOS, RSS on Linux, Electron's working
+ * set on Windows (no `ps`).
  *
- * Two consumers, each a renderer setting (`configure`), and it samples only
- * while one is on:
- * - the warning: crossing the threshold, or the OS reporting pressure, sends
- *   one `systemHealth:alert` (memoryAlertState decides when), and a desktop
- *   notification while Dash is in the background;
- * - the sidebar's health icon: a `systemHealth:snapshot` after every sample,
- *   every SAMPLE_MS, or LIVE_SAMPLE_MS while its popover is open (`setLive`),
- *   or HIDDEN_SAMPLE_MS while no window is on screen.
- * Both read the same `healthLevel`.
+ * It samples only while one of its two renderer settings is on: the warning
+ * (one `systemHealth:alert`, memoryAlertState decides when, plus a desktop
+ * notification in the background) and the sidebar's health icon (a snapshot
+ * per sample). Both read the same `healthLevel`.
  */
 class SystemHealthServiceImpl {
   private config: SystemHealthConfig = {
@@ -381,9 +366,7 @@ class SystemHealthServiceImpl {
     return { at: Date.now(), metric, totalBytes, pressure, machine, tasks };
   }
 
-  /** Each process's memory: the footprint of Dash's trees on macOS, RSS from
-   *  the same `ps` elsewhere (or when the footprint read fails), Electron's
-   *  working set where there is no `ps`. */
+  /** Each process's memory (see the class doc), RSS when the footprint read fails. */
   private async readMemory(
     rows: readonly ProcRow[],
     roots: readonly TreeRoot<unknown>[],

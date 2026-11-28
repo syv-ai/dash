@@ -2,15 +2,13 @@ import type { Project, Task } from '../../shared/types';
 import type { Caller } from '@main/utils/callers';
 
 /**
- * Who may see or act on what. The only place scoping rules live; reached
- * through `registry.call` (target checks, and the view it hands untargeted
- * handlers). Pure: DB lookups come in as parameters.
+ * The only place scoping rules live, reached through `registry.call`. Pure: DB
+ * lookups come in as parameters.
  *
- * - The orchestrator needs the Settings switch on. It sees every non-archived project and its tasks, and
- *   creates anywhere it sees.
- * - A task caller needs `dashAccess` (else everything is refused). It sees
- *   itself and the tasks it created (`parentTaskId`), and creates only in its
- *   own project.
+ * - The orchestrator needs the Settings switch on. It sees every non-archived
+ *   project and its tasks, and creates anywhere it sees.
+ * - A task caller needs `dashAccess`. It sees itself and the tasks it created
+ *   (`parentTaskId`), and creates only in its own project.
  */
 
 export interface ScopeLookups {

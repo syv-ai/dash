@@ -5,7 +5,7 @@
 //   ▄▌            Status message...
 
 const RESET = '\x1b[0m';
-// Claude orange/terracotta — matches the shield logo color
+// Claude's terracotta, the shield's colour
 const SEVEN_COLOR = '\x1b[38;2;217;119;87m';
 
 // Gap pattern: match any non-newline, non-block chars between shield characters.
@@ -28,13 +28,9 @@ const LINE3_RE = new RegExp(`\\u2598${B}\\u2598${B}\\u259D${B}\\u259D`);
 const BUFFER_MAX_BYTES = 16384;
 
 /**
- * Creates a filter that replaces the Claude shield with a block-art "7" in early PTY output.
- * The "7" is rendered in Claude's orange/terracotta color to match the original shield.
- *
- * Buffers early PTY data and checks for all 3 shield line patterns. If all are found,
- * replacements are applied and the modified buffer is flushed. If the buffer exceeds 16KB
- * without matching all 3 patterns, the original data is flushed unchanged — gracefully
- * falling back if the banner format changes in a new Claude Code version.
+ * A filter that swaps the Claude shield in early PTY output for a block-art "7".
+ * Past 16KB without all three shield lines it flushes unchanged, so a changed
+ * banner in a new Claude Code version falls back gracefully.
  */
 export function createBannerFilter(forward: (data: string) => void): (data: string) => void {
   let buffer = '';
@@ -68,11 +64,9 @@ export function createBannerFilter(forward: (data: string) => void): (data: stri
       }, 2000);
     }
 
-    // Check if all 3 shield patterns are present
     const hasAll = LINE1_RE.test(buffer) && LINE2_RE.test(buffer) && LINE3_RE.test(buffer);
 
     if (hasAll) {
-      // All shield lines detected — apply replacements and flush
       let result = buffer;
       result = result.replace(
         LINE1_RE,
@@ -87,7 +81,6 @@ export function createBannerFilter(forward: (data: string) => void): (data: stri
       return;
     }
 
-    // Buffer limit exceeded without full match — flush original unchanged
     if (buffer.length > BUFFER_MAX_BYTES) {
       flush(buffer);
     }

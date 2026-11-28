@@ -2,11 +2,9 @@ import type { z } from 'zod';
 import { driftValue, type DriftFinding } from './types';
 
 /**
- * The drift in `value` against a contract schema. Schemas are strict objects
- * (`z.strictObject`), so a field Claude Code added reports as
- * `unexpected-field`; the parsed result is never used, so a mismatch changes
- * nothing downstream. Pure and cheap: one zod pass, no allocation when the
- * payload matches.
+ * The drift in `value` against a contract schema: a strict object reports a
+ * field Claude Code added as `unexpected-field`. The parsed result is never
+ * used, so a mismatch changes nothing downstream.
  */
 export function checkShape(schema: z.ZodType, value: unknown): DriftFinding[] {
   const result = schema.safeParse(value, { reportInput: true });

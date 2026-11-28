@@ -10,11 +10,9 @@ const watches = new Map<string, { path: string; close: () => void }>();
 let onChange: ((projectId: string) => void) | null = null;
 
 /**
- * Follow whether each project's folder holds `.git` while Dash runs (a plain
- * folder `git init`ed, a repository's `.git` removed): one non-recursive
- * `fs.watch` on the project's folder per project, telling `handler` when its
- * `.git` entry comes or goes. Archived projects aren't followed. Called once
- * at app start; `migrate` re-reads every project's `.git` at each start.
+ * Follow whether each unarchived project's folder holds `.git` while Dash runs:
+ * one non-recursive `fs.watch` per project, telling `handler` when `.git` comes
+ * or goes. Called once at app start.
  */
 export function startGitPresenceWatches(
   projects: WatchedProject[],

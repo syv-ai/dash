@@ -26,15 +26,10 @@ interface Request {
 }
 
 /**
- * The "restart sessions on the new Claude Code" flow, free of Electron: it is
- * fed the installed version, the live sessions' versions and activity
- * changes, and restarts sessions through `deps.restartTask`.
- *
- * A request restarts sessions one at a time. "now" restarts every outdated
- * session whatever it is doing. "whenDone" fires only when no task in the app
- * is working or asking (nextDeferredStep); during its batch each session is
- * checked again just before its restart, and one that has become active is
- * skipped and waited for, so a prompt sent mid-restart is never cut off.
+ * The "restart sessions on the new Claude Code" flow, free of Electron, one
+ * session at a time. "now" restarts every outdated session; "whenDone" fires
+ * only when no task is working or asking, and re-checks each session just
+ * before its restart, so a prompt sent mid-batch is never cut off.
  */
 export class ClaudeUpdateController {
   private installed: string | null = null;
@@ -94,7 +89,6 @@ export class ClaudeUpdateController {
       const outdated = findOutdated(this.installed, this.sessions).map((s) => s.taskId);
       const step = nextDeferredStep({
         outdated,
-        // "now" doesn't wait for anyone.
         active: this.request.mode === 'now' ? [] : activeTaskIds(this.deps.getActivity()),
         restarted: this.request.restarted,
       });

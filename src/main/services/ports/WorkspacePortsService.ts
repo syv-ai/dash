@@ -5,15 +5,6 @@ const DASH_DIR = '.dash';
 const PORTS_FILE = 'ports.json';
 const PORTS_LOCAL_FILE = 'ports.local.json';
 
-/**
- * A single service declared in `.dash/ports.json`. Either:
- *
- *   - Tier 2 (allocated): `label` + `envVar` + `defaultPort`. Dash assigns a
- *     unique host port per worktree (defaultPort + hash offset) and injects
- *     the env var into every PTY it spawns for the task.
- *   - Tier 1 (fixed): `label` + `port`. Dash just shows liveness — no
- *     allocation, no env injection. Useful for services on hard-coded ports.
- */
 /** Optional repo-specific service commands, recorded by the onboarding agent. */
 export interface ServiceCommands {
   /** Foreground command that starts the service (the tab doubles as logs). */
@@ -26,6 +17,9 @@ export interface ServiceCommands {
   cwd?: string;
 }
 
+/** A service in `.dash/ports.json`: Tier 2 (`envVar` + `defaultPort`) gets a
+ *  per-worktree host port injected into every PTY of the task; Tier 1 (`port`)
+ *  only shows liveness, for a service on a hard-coded port. */
 export type PortDeclaration =
   | ({ label: string; envVar: string; defaultPort: number } & ServiceCommands)
   | ({ label: string; port: number } & ServiceCommands);
@@ -36,38 +30,24 @@ export interface WorkspacePorts {
   /** Spacing between adjacent slots. Default 100. */
   stride?: number;
   ports: PortDeclaration[];
-  /**
-   * Composed env vars derived from the allocated ports — templates that
-   * interpolate `${PORT_VAR}` references, e.g.
-   * `{ "VITE_API_URL": "http://localhost:${BACKEND_PORT}" }`. Dash evaluates
-   * these against the worktree's allocated ports and emits them into both the
-   * PTY env and the generated export file, so a value built from a port (an
-   * API URL, a CORS origin list) is computed once and identical everywhere.
-   * Every `${VAR}` must reference a declared Tier-2 port envVar.
-   */
+  /** Env vars composed from the allocated ports, e.g.
+   *  `{ "VITE_API_URL": "http://localhost:${BACKEND_PORT}" }`, evaluated once into
+   *  both the PTY env and the export file. Every `${VAR}` names a Tier-2 envVar. */
   derived?: Record<string, string>;
-  /**
-   * Path, relative to the worktree root, for the sourceable export file Dash
-   * writes with every allocation (`export VAR='…'` lines for all Tier-2 ports
-   * + derived vars). Lets tools outside a Dash PTY — pytest, alembic, compose,
-   * CI — read the worktree's ports. Defaults to `.env.worktree`.
-   */
+  /** Worktree-relative path of the export file Dash writes with every allocation,
+   *  for tools outside a Dash PTY (pytest, compose, CI). Defaults to `.env.worktree`. */
   exportFile?: string;
 }
 
 const ENV_VAR_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
-// Accept the full TCP range. A 1024 floor would block legitimate use cases
-// like proxies bound to port 80 (Tier 1 observe-only) and services whose
-// allocator hash adds enough offset to escape the privileged range. If a
-// user picks an unworkable port, the failure surfaces at bind time with a
-// clearer error than ours could be.
+// The full TCP range: a 1024 floor would block a proxy on port 80 (Tier 1) and
+// an allocator offset out of the privileged range; a bad port fails at bind
+// time with a clearer error than ours.
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
 
-// Validation errors funnel through `report` so loadWorkspacePorts can hand
-// the messages back to its caller in addition to logging. Module-scoped
-// because the parser is a tree of small functions and threading a reporter
-// through each signature is more churn than this is worth. Reset in finally.
+// Module-scoped so loadWorkspacePorts can hand validation errors back without
+// threading a reporter through every small parser. Reset in finally.
 let captureErrors: string[] | null = null;
 function report(msg: string): void {
   if (captureErrors) captureErrors.push(msg);
@@ -99,16 +79,10 @@ function isSafeRelativePath(p: string): boolean {
   return !path.isAbsolute(p) && !path.normalize(p).split(path.sep).includes('..');
 }
 
-// Matches `${VAR}` interpolations in a derived template. The inner text is
-// captured so we can check it resolves to a declared port env var.
+// `${VAR}` in a derived template; the name is captured to check it is a port env var.
 const TEMPLATE_REF_PATTERN = /\$\{([^}]*)\}/g;
 
-/**
- * Validate the optional `derived` map: composed env vars whose templates
- * interpolate declared Tier-2 port env vars. Returns null on any error (after
- * reporting it); undefined-but-valid (absent) is signalled by the caller not
- * calling this.
- */
+/** Validate the optional `derived` map; null on any error (after reporting it). */
 function parseDerived(
   raw: unknown,
   portEnvVars: Set<string>,
@@ -230,12 +204,9 @@ function parsePortEntry(raw: unknown, index: number, source: string): PortDeclar
 }
 
 function parseConfig(parsed: unknown, source: string): WorkspacePorts | null {
-  // Accept either the canonical `{ ports: [...], slots?, stride? }` shape or
-  // a bare top-level array. The bare-array shape is a natural reading of
-  // "the schema has two entry shapes" — agents writing this file for the
-  // first time sometimes infer the collection IS the array. We prefer to
-  // be liberal in what we accept here; slots/stride aren't expressible in
-  // the bare form but their defaults are fine for almost every project.
+  // Accept `{ ports: [...], slots?, stride? }` or a bare array: agents writing
+  // the file for the first time sometimes infer the collection is the array.
+  // The bare form keeps the default slots and stride.
   let portsArr: unknown;
   let obj: Record<string, unknown> | null = null;
   if (Array.isArray(parsed)) {
@@ -326,14 +297,8 @@ export function loadWorkspacePorts(worktreePath: string, errors?: string[]): Wor
   }
 }
 
-/**
- * Load per-developer port pins from `.dash/ports.local.json`. Format:
- *
- *   { "overrides": { "FRONTEND_PORT": 5173, ... } }
- *
- * Entries with invalid env-var names or out-of-range ports are silently
- * dropped — the local file is gitignored noise, not a contract.
- */
+/** Per-developer port pins from `.dash/ports.local.json` (`{ "overrides": { "FRONTEND_PORT": 5173 } }`).
+ *  Invalid entries are dropped silently: the file is gitignored, not a contract. */
 export function loadPortOverrides(worktreePath: string): Record<string, number> {
   const filePath = path.join(worktreePath, DASH_DIR, PORTS_LOCAL_FILE);
   const parsed = readJson(filePath);

@@ -8,19 +8,12 @@ import { slugify as slug } from '@shared/slug';
 export interface RunnerDeps {
   getTaskPath(taskId: string): string | undefined;
   getPorts(taskId: string): TaskPort[];
-  /**
-   * Allocated `ENV_VAR=port` pairs for the task. Injected by the single
-   * spawnServicePty() path so no call site can spawn a service without it —
-   * startCommandPty does NOT inject ports env for service spawns (its
-   * agent/shell injection keys off the worktree root, which would miss
-   * services running in a `cwd` subdir).
-   */
+  /** The task's allocated `ENV_VAR=port` pairs, injected only by spawnServicePty:
+   *  startCommandPty keys its injection off the worktree root and would miss a
+   *  service in a `cwd` subdir. */
   portEnv(taskId: string): Record<string, string>;
-  /**
-   * Drop the persisted terminal snapshot for a tab id. Service tabs reuse
-   * deterministic ids, and closing a tab saves its output as the snapshot —
-   * without clearing it, a fresh run replays the previous run's output.
-   */
+  /** Drop a tab's terminal snapshot: service tabs reuse their ids, so a fresh
+   *  run would otherwise replay the previous run's output. */
   clearSnapshot(tabId: string): void;
   drawerTabsAdd(
     taskId: string,
@@ -52,13 +45,9 @@ export interface RunnerDeps {
   liveness(taskId: string, hostPort: number): PortLiveness;
   notifyChanged(taskId: string): void;
   toast(payload: ToastPayload): void;
-  /**
-   * Surface a service tab. `reset` tells the renderer the backing PTY was just
-   * respawned under the same id (Run-again): it must re-link its cached session
-   * to the new process instead of clinging to the dead one — otherwise the tab
-   * shows a live service with no output. Plain focus (e.g. Logs on a running
-   * service) omits it.
-   */
+  /** Surface a service tab. `reset`: the PTY was just respawned under the same
+   *  id (Run again), so the renderer re-links its cached session instead of
+   *  showing the dead one. */
   focusTab(taskId: string, tabId: string, opts?: { reset?: boolean }): void;
   shell: string;
   sleep(ms: number): Promise<void>;
@@ -73,20 +62,13 @@ export interface OpResult {
 
 const STAGGER_MS = 300;
 
-/**
- * Executes the agent-recorded service commands from .dash/ports.json.
- * Mechanism-agnostic by design: the commands ARE the abstraction (see the
- * 2026-06-11 service-runner spec) — Dash never knows whether a service is
- * compose, a package script, or a bespoke runner. Ownership = "Dash spawned
- * this service's run tab and its PTY is still alive"; everything else is
- * external.
- */
+/** Runs the agent-recorded service commands from .dash/ports.json; the commands
+ *  are the abstraction, so Dash never knows whether a service is compose, a
+ *  script or a bespoke runner. Owned = Dash spawned its run tab and the PTY lives. */
 export class ServiceRunner {
-  /** `${taskId}:${slug(label)}` → run-tab id. Logs tabs are never recorded here.
-   *  Keyed by the SLUG, not the raw label, so the ownership key matches the
-   *  slug-derived tabId: two labels that slug-collide (`"My App"` / `"my-app"`)
-   *  share one tab/PTY and must therefore share one ownership entry, or
-   *  start/stop/status/logs cross-wire. */
+  /** `${taskId}:${slug(label)}` → run-tab id; logs tabs are never recorded. Keyed
+   *  by slug like the tabId: two labels that slug-collide share one tab and PTY,
+   *  so they must share one entry or start/stop/status/logs cross-wire. */
   private owned = new Map<string, string>();
 
   constructor(private readonly deps: RunnerDeps) {}
@@ -107,11 +89,7 @@ export class ServiceRunner {
     return this.deps.getPorts(taskId).find((p) => p.label === label);
   }
 
-  /**
-   * The last `lines` lines of the service's run tab, as plain text. Null when
-   * Dash doesn't own a live run PTY for it (never started here, or started
-   * outside Dash): there is no output to read.
-   */
+  /** The run tab's last `lines` lines as plain text; null unless Dash owns a live run PTY. */
   async output(taskId: string, label: string, lines: number): Promise<string | null> {
     const tabId = this.ownedTabId(taskId, label);
     if (!tabId) return null;
@@ -126,11 +104,7 @@ export class ServiceRunner {
     return out;
   }
 
-  /**
-   * The ONE service-PTY spawn path. Injects the task's allocated port env and
-   * the fixed service-tab fields (shell, kind, owner) in a single place, so a
-   * service can never be spawned without its ports — see RunnerDeps.portEnv.
-   */
+  /** The one service-PTY spawn path, so a service never spawns without its ports. */
   private spawnServicePty(
     taskId: string,
     opts: { id: string; cwd: string; shellCommand: string; onExit?: () => void },
@@ -157,7 +131,6 @@ export class ServiceRunner {
     if (!taskPath) return { ok: false, message: `task ${taskId} not found` };
 
     const tabId = `service:${taskId}:${slug(port.label)}`;
-    // Respawn into the same tab: kill the previous PTY if one is still around.
     if (this.owned.get(this.key(taskId, port.label))) {
       try {
         this.deps.killPty(tabId);
@@ -170,16 +143,13 @@ export class ServiceRunner {
       // id would hit the PK) — close it first; close() is a no-op when absent.
       this.deps.drawerTabsCloseIfExists(tabId);
       this.deps.clearSnapshot(tabId);
-      // Spawn the PTY BEFORE adding the tab: adding the tab makes the renderer
-      // attach, and attaching to a not-yet-spawned PTY shows the "backing
-      // process not running" fallback. With the PTY up first, the tab attaches
-      // to a live process.
+      // Spawn the PTY before adding the tab: the tab makes the renderer attach,
+      // and attaching to a not-yet-spawned PTY shows the "not running" fallback.
       await this.spawnServicePty(taskId, {
         id: tabId,
         cwd: port.cwd ? path.join(taskPath, port.cwd) : taskPath,
         shellCommand: port.runCommand,
-        // A service dying on its own is a status change the panel must hear
-        // about — start/stop notify explicitly, this covers self-death.
+        // start/stop notify explicitly; this covers a service dying on its own.
         onExit: () => this.handleSelfExit(taskId, port.label, tabId),
       });
       this.deps.drawerTabsAdd(taskId, {
@@ -190,8 +160,6 @@ export class ServiceRunner {
       });
       this.owned.set(this.key(taskId, port.label), tabId);
       this.deps.notifyChanged(taskId);
-      // reset: the PTY was just (re)spawned under this id — the renderer must
-      // re-link a stale cached session rather than reattach to the dead one.
       this.deps.focusTab(taskId, tabId, { reset: true });
       return { ok: true };
     } catch (err) {
@@ -208,14 +176,9 @@ export class ServiceRunner {
     this.deps.notifyChanged(taskId);
   }
 
-  /**
-   * A service run tab was closed in the UI. Closing it kills the PTY (the tab
-   * teardown calls ptyKill), but that explicit kill bypasses the self-exit hook
-   * — so without this the `owned` entry lingers and the panel keeps showing a
-   * dead "Stop". Drop ownership and notify so the row flips back to "Run". Logs
-   * tabs aren't tracked here, so a non-matching tabId just triggers a harmless
-   * refresh.
-   */
+  /** A service run tab was closed in the UI. Its kill bypasses the self-exit hook,
+   *  so drop ownership here and notify, or the panel keeps a dead "Stop". A logs
+   *  tab's id matches nothing and just refreshes. */
   releaseTab(taskId: string, tabId: string): void {
     for (const [key, owned] of this.owned) {
       if (owned === tabId) this.owned.delete(key);

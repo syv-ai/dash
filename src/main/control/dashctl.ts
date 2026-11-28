@@ -3,10 +3,7 @@ import { shellQuote } from '../../shared/shellQuote';
 import { writeFileAtomic } from '../utils/atomicWrite';
 import { controlPaths } from './paths';
 
-/**
- * Write `<userData>/control/bin/dashctl` (0755, via tmp + rename) and return
- * its path. Run on every boot.
- */
+/** Write `<userData>/control/bin/dashctl` (0755, tmp + rename) on every boot; its path. */
 export function writeDashctl(userDataDir: string): string {
   const paths = controlPaths(userDataDir);
   fs.mkdirSync(paths.cliBinDir, { recursive: true });
@@ -15,21 +12,13 @@ export function writeDashctl(userDataDir: string): string {
 }
 
 /**
- * `dashctl`: POSIX sh and curl, so it starts at once and needs no Node. It
- * only carries words to `/v1/cli` (cli.ts), which owns the commands, so an
- * older copy still runs the newest Dash's. Rewritten on every boot.
+ * POSIX sh and curl, so it starts at once and needs no Node; it only carries words
+ * (cli.ts owns the commands). A stream command's JSON lines never end, so the
+ * script reads the headers itself and prints a stream as it comes.
  *
- * A stream command (`tasks watch`) answers with JSON lines that never end, so
- * the script reads the headers itself and prints a stream as it comes. A copy
- * from before streams buffers every answer; it sends no `Accept:
- * application/x-ndjson`, so Dash refuses it a stream command (cli.ts) instead
- * of leaving it waiting, and runs every other command as before.
- *
- * Exit status: 0 for a whole answer, or a stream Dash ended cleanly; 1 for a
- * refusal, no Dash, an answer cut off, or a stream that ended on an
- * `{"error":…}` line or because Dash stopped; 2 for usage; 128 + the signal
- * when killed (a background watch being stopped is not a failure, but this
- * says it was stopped).
+ * Exit status: 0 for a whole answer or a stream Dash ended cleanly; 1 for a
+ * refusal, no Dash, a cut-off answer, or a stream that ended on an `{"error":…}`
+ * line or because Dash stopped; 2 for usage; 128 + the signal when killed.
  */
 export function dashctlScript(controlDir: string): string {
   return `#!/bin/sh

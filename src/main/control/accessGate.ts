@@ -1,11 +1,7 @@
 /**
- * Asking the person to let an agent outside Dash in, when `dashctl` finds
- * orchestrator access off. Pure (the prompt and the clock come in), so tests
- * drive it without Electron.
- *
- * - One prompt at a time: calls that arrive while one is open wait on it.
- * - After a Deny (or no answer), calls are refused without asking for
- *   `denyCooldownMs`, so an agent that retries can't keep raising the prompt.
+ * Pure (the prompt and the clock come in). One prompt at a time: calls arriving
+ * while one is open wait on it. After a Deny (or no answer), calls are refused
+ * without asking for `denyCooldownMs`, so a retrying agent can't keep raising it.
  */
 
 /** How long a refusal stands before a new call may ask again. */

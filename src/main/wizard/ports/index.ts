@@ -26,9 +26,8 @@ export function registerPortsWizard(): void {
   registerWizard({
     id: FEATURE_ID,
     buildSpawn: (payload, getMainWindow) => onboardingSpawn(payload, getMainWindow),
-    // Relevant only when the worktree has no ports config yet AND the heuristic
-    // actually detects port-using services — otherwise we'd spawn a side-car
-    // just to have the onboarding flow find nothing and tear down.
+    // Only with no ports config yet and services the heuristic detects, or the
+    // onboarding flow would start only to find nothing.
     isRelevant: (payload) =>
       portsOnboardingRelevant(payload.cwd) && detectPortsNeed(payload.cwd).needsPorts,
     isComplete: (cwd) => !portsOnboardingRelevant(cwd),
@@ -93,17 +92,9 @@ function setupSpawn(args: {
   };
 }
 
-/**
- * Migrate path: the user picked "Set it up" on the ONBOARDING screen. We:
- *   1. Create a `port-setup` worktree task on a new branch from the project's
- *      default base (push to remote is skipped — this branch is local-only
- *      throwaway in the common case).
- *   2. Persist the task in SQLite.
- *   3. Ask the renderer to switch its active task to the new one (the
- *      renderer's requestStart effect won't race in: the host's pending set
- *      is populated synchronously by the spawn call below).
- *   4. Spawn a PortsSetupWizard TUI for the new task.
- */
+/** The user picked "Set it up": create a local `port-setup` worktree task, switch
+ *  the renderer to it and spawn its setup wizard. The host records the spawn as
+ *  pending synchronously, so the renderer's requestStart effect can't race in. */
 async function handleMigrate(args: {
   currentTaskId: string;
   currentProjectId: string;
@@ -129,11 +120,8 @@ async function handleMigrate(args: {
     branchCreatedByDash: true,
   });
 
-  // Arm the file watcher so the setup flow hears about it when the agent
-  // writes .dash/ports.json and the sentinel. We mkdir `.dash/` defensively
-  // so `fs.watch` attaches immediately — ensureWatching would also retry on
-  // a later call, but doing it eagerly avoids a race where the agent races
-  // us to write ports.json before anything re-ensures the watcher.
+  // `.dash/` made eagerly so `fs.watch` attaches now; ensureWatching would retry
+  // later, but the agent may write ports.json before anything re-ensures it.
   try {
     const dashDir = path.join(task.path, '.dash');
     if (!fs.existsSync(dashDir)) fs.mkdirSync(dashDir, { recursive: true });
@@ -143,11 +131,8 @@ async function handleMigrate(args: {
     console.error('[ports] migrate bootstrap failed', err);
   }
 
-  // Stash the FULL setup prompt as the agent's initial positional arg.
-  // CC auto-submits this once the user accepts the trust gate, so the user
-  // goes "click new task → dismiss trust modal → setup runs" with zero
-  // interaction in the Ports tab — and no slash-command .md file in the new
-  // worktree (no per-worktree footprint, no .gitignore mutation).
+  // The full setup prompt as the agent's initial argument: Claude Code submits it
+  // once the trust gate is accepted, and the worktree gets no slash-command file.
   try {
     const setupPrompt = buildPortsSetupPrompt({
       signals: args.signals,
@@ -155,16 +140,13 @@ async function handleMigrate(args: {
     });
     setInitialPrompt(task.id, setupPrompt);
   } catch (err) {
-    // Best effort — if the builder somehow fails, the setup flow still
-    // surfaces the 30-min ports.json timeout, and the user can re-run
-    // setup from the Dash UI.
+    // The setup flow still times out on ports.json, and setup can be re-run.
     console.error('[ports] migrate initial-prompt build failed', err);
   }
 
-  // Kick off the spawn synchronously so the host's pending set contains the
-  // new task before we notify the renderer — its requestStart effect checks
-  // wizard:active (pending ∪ active ∪ suppressed) and bails. We still await
-  // afterwards so failures surface to the onboarding flow's migrate() caller.
+  // Started synchronously so the host's pending set holds the new task before
+  // the renderer hears of it (its requestStart effect checks wizard:active);
+  // awaited after, so failures reach migrate()'s caller.
   const spawnPromise = getTuiHost().spawn(
     setupSpawn({
       taskId: task.id,
@@ -186,9 +168,8 @@ async function handleMigrate(args: {
   try {
     await spawnPromise;
   } catch (err) {
-    // The renderer has already switched to the new task, so the old TUI's
-    // error screen (rendered by our caller's exit('error')) is off-screen.
-    // Surface the failure where the user is actually looking.
+    // The renderer is on the new task already, so the old wizard's error screen
+    // is off-screen: toast where the user looks.
     toastRenderer({
       kind: 'error',
       title: 'Port-setup TUI failed to start',

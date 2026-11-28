@@ -94,11 +94,8 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
   );
 }
 
-/**
- * Clean up wizard state left behind by the previous run: drawer_tabs rows with
- * kind='service' whose owning runner is gone (the row would otherwise collide
- * with the next add INSERT).
- */
+/** drawer_tabs rows of kind 'service' whose runner is gone would collide with the
+ *  next add's INSERT. */
 export function cleanupWizardsAtBoot(): void {
   try {
     initDrawerTabsService().sweepEphemeralTabs();

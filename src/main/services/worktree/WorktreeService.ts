@@ -25,11 +25,9 @@ const PROTECTED_BRANCHES = ['main', 'master', 'develop', 'dev'];
 
 /**
  * The origin branch that is `branch`'s own pushed work, with its tip as last
- * seen: only when `branch` tracks origin's branch of the same name (what
- * `push -u origin <branch>` sets) and isn't a shared one. Null otherwise: no
- * upstream (a fork PR's task, or a branch fetched from a PR ref under origin's
- * same name, which is someone else's branch), another branch's (one cut from
- * `origin/main` tracks main), or no tracking ref.
+ * seen: only when `branch` tracks origin's same-named branch (`push -u`) and
+ * isn't a shared one. Null for no upstream (a fork PR's task, a PR ref fetched
+ * under origin's name: someone else's branch) or another branch's.
  */
 export async function ownPushedBranch(
   cwd: string,
@@ -66,9 +64,7 @@ export async function deleteOwnPushedBranch(
 }
 
 export class WorktreeService {
-  /**
-   * Create a git worktree for a task.
-   */
+  /** Create a git worktree for a task. */
   async createWorktree(
     projectPath: string,
     taskName: string,
@@ -89,22 +85,18 @@ export class WorktreeService {
 
     const worktreePath = path.join(worktreesDir, `${slug}-${hash}`);
 
-    // Create worktree
     await execFileAsync('git', ['worktree', 'add', '-b', branchName, worktreePath, baseRef], {
       cwd: projectPath,
     });
 
-    // Copy preserved files
     await this.preserveFiles(projectPath, worktreePath);
 
-    // Push to remote if requested (default: true for backwards compat)
     const pushRemote = options.pushRemote ?? true;
     if (pushRemote) {
       // Link branch to issues before pushing (createLinkedBranch needs the branch to not exist)
       if (options.linkedIssueNumbers && options.linkedIssueNumbers.length > 0) {
         void this.linkAndPushAsync(worktreePath, branchName, options.linkedIssueNumbers);
       } else {
-        // Push branch with upstream tracking (async, non-blocking)
         this.pushBranchAsync(worktreePath, branchName);
       }
     }
@@ -121,9 +113,7 @@ export class WorktreeService {
     };
   }
 
-  /**
-   * Remove a worktree and clean up branches.
-   */
+  /** Remove a worktree and clean up branches. */
   async removeWorktree(
     projectPath: string,
     worktreePath: string,
@@ -142,7 +132,6 @@ export class WorktreeService {
     }
 
     if (deleteWorktreeDir) {
-      // Verify this is actually a worktree
       try {
         const { stdout } = await execFileAsync('git', ['worktree', 'list', '--porcelain'], {
           cwd: projectPath,
@@ -158,7 +147,6 @@ export class WorktreeService {
         // If list fails, continue with removal anyway
       }
 
-      // Remove worktree
       try {
         await execFileAsync('git', ['worktree', 'remove', '--force', worktreePath], {
           cwd: projectPath,
@@ -170,7 +158,6 @@ export class WorktreeService {
         }
       }
 
-      // Prune
       try {
         await execFileAsync('git', ['worktree', 'prune'], { cwd: projectPath });
       } catch {
@@ -182,7 +169,6 @@ export class WorktreeService {
     // upstream config) goes.
     const remoteBranch = deleteRemoteBranch ? await ownPushedBranch(projectPath, branch) : null;
 
-    // Delete local branch
     if (deleteLocalBranch) {
       try {
         await execFileAsync('git', ['branch', '-D', branch], { cwd: projectPath });
@@ -196,13 +182,10 @@ export class WorktreeService {
     if (remoteBranch) deleteOwnPushedBranch(projectPath, remoteBranch).catch(() => {});
   }
 
-  /**
-   * Resolve the base ref for worktree creation.
-   */
+  /** Resolve the base ref for worktree creation. */
   async resolveBaseRef(projectPath: string, override?: string): Promise<string> {
     if (override) return override;
 
-    // Try to get remote HEAD
     try {
       const { stdout } = await execFileAsync('git', ['remote', 'show', 'origin'], {
         cwd: projectPath,
@@ -214,7 +197,6 @@ export class WorktreeService {
       // Ignore
     }
 
-    // Try current branch
     try {
       const { stdout } = await execFileAsync('git', ['branch', '--show-current'], {
         cwd: projectPath,
@@ -228,9 +210,7 @@ export class WorktreeService {
     return 'main';
   }
 
-  /**
-   * Copy preserved files (.env, etc) from source to target.
-   */
+  /** Copy preserved files (.env, etc) from source to target. */
   async preserveFiles(from: string, to: string): Promise<void> {
     for (const pattern of PRESERVE_PATTERNS) {
       // Simple glob: if no wildcard, just check exact file
@@ -275,10 +255,8 @@ export class WorktreeService {
     issueNumbers: number[],
   ): Promise<void> {
     try {
-      // linkIssuesAsync ultimately calls GitHub's createLinkedBranch, which
-      // creates the branch on the remote AND links it to the issue. Must run
-      // before any explicit push, otherwise the branch already exists remotely
-      // and the create-link call fails.
+      // createLinkedBranch creates the remote branch and links it, so it runs
+      // before any push: it fails for a branch already on the remote.
       await this.linkIssuesAsync(cwd, branch, issueNumbers);
       // The branch now exists on origin (via createLinkedBranch); set tracking.
       await execFileAsync('git', ['branch', '--set-upstream-to', `origin/${branch}`, branch], {
@@ -324,9 +302,7 @@ export class WorktreeService {
     });
   }
 
-  /**
-   * Create a git worktree for an existing branch (no new branch created).
-   */
+  /** Create a git worktree for an existing branch. */
   async createWorktreeFromExistingBranch(
     projectPath: string,
     taskName: string,
@@ -353,10 +329,8 @@ export class WorktreeService {
 
     const worktreePath = path.join(worktreesDir, `${dirSlug}-${hash}`);
 
-    // Resolve whether the branch exists locally or only on origin. `git worktree
-    // add <path> <branch>` only works for local branches; remote-only branches
-    // need `-b <branch> --track origin/<branch>` to create the local tracking
-    // ref alongside the worktree.
+    // `git worktree add <path> <branch>` needs a local branch; a remote-only one
+    // takes `-b <branch> --track origin/<branch>`.
     const localExists = await this.refExists(projectPath, branch);
     const worktreeArgs = localExists
       ? ['worktree', 'add', worktreePath, branch]
@@ -432,11 +406,9 @@ export class WorktreeService {
   }
 
   /**
-   * Where a project's task worktrees live: `<repo>/.claude/worktrees/`, the
-   * layout Claude Code uses for its own worktrees. Keeping ours there means
-   * `claude agents --cwd <repo>` lists task sessions, `@<repo>` targeting sees
-   * the worktrees, and a background session inside one is recognised as an
-   * already-isolated linked worktree instead of being re-isolated.
+   * Where a project's task worktrees live: `<repo>/.claude/worktrees/`, Claude
+   * Code's own layout, so `claude agents --cwd <repo>` lists task sessions and a
+   * background session there is not re-isolated.
    */
   getWorktreesDir(projectPath: string): string {
     return path.join(path.resolve(projectPath), '.claude', 'worktrees');
@@ -456,10 +428,8 @@ export class WorktreeService {
   }
 
   /**
-   * Append `.claude/worktrees/` to the repository's private exclude file so
-   * task worktrees never show up as untracked in the main checkout. Idempotent
-   * and best-effort: a failure only means noisier `git status`, never a
-   * broken task.
+   * Append `.claude/worktrees/` to the repository's private exclude file, so
+   * task worktrees never show as untracked. Idempotent and best effort.
    */
   async ensureWorktreesExcluded(projectPath: string): Promise<void> {
     try {
@@ -471,8 +441,7 @@ export class WorktreeService {
     }
   }
 
-  /** Thin wrapper over the shared {@link slugify} so existing
-   *  `worktreeService.slugify(...)` callers keep working. */
+  /** The shared {@link slugify}. */
   slugify(name: string): string {
     return slugify(name);
   }

@@ -57,12 +57,8 @@ async function stopTaskProcesses(taskId: string, why: string): Promise<void> {
   ]);
 }
 
-/**
- * Task lifecycle: create, archive, restore, delete. The task dialog (through
- * `task:*` IPC) and the control API both come here, so the side effects
- * (worktree, ports, first prompt, branch comments, telemetry,
- * the `tasks-changed` event) happen the same way whoever asked.
- */
+/** Task lifecycle: create, archive, restore, delete. The task dialog and the
+ *  control API both come here, so the side effects happen the same way whoever asked. */
 export class TaskService {
   static async create(
     input: CreateTaskInput,
@@ -109,9 +105,7 @@ export class TaskService {
         break;
       }
       case 'worktree-existing': {
-        // Fast-forward the local branch to remote first, when requested, so the
-        // worktree is cut from the up-to-date tip. Done before creation so a
-        // diverged branch aborts without leaving a half-built worktree.
+        // Before creation, so a diverged branch aborts without a half-built worktree.
         if (input.updateFromRemote) {
           await GitService.updateBranchToRemote(project.path, input.branch);
         }
@@ -170,17 +164,13 @@ export class TaskService {
       parentTaskId: input.parentTaskId ?? null,
     });
 
-    // Allocate per-task ports the first time the row is saved. setupTask
-    // persists to SQLite (the only source of truth for what ports are taken);
-    // the later agent spawn reads the env from there. Skipped for in-place
-    // tasks: they share the project dir.
+    // SQLite is the only record of which ports are taken; the agent's spawn reads
+    // its env from there. In-place tasks share the project dir and get none.
     if (task.useWorktree) {
       try {
         WorkspacePortsRuntime.setupTask({ taskId: task.id, worktreePath: task.path });
-        // Arm the watcher even if .dash/ doesn't exist yet — ensureWatching
-        // keeps the entry and retries the fs.watch on every subsequent call,
-        // so it auto-attaches as soon as the agent creates .dash/. The watcher
-        // lives until the task is deleted.
+        // Armed before .dash/ exists: ensureWatching retries, so it attaches once
+        // the agent creates it. It lives until the task is deleted.
         ensurePortsConfigWatch(task.id, task.path);
       } catch (err) {
         console.error('[TaskService] setupTask ports allocation failed:', err);
@@ -190,8 +180,6 @@ export class TaskService {
     TelemetryService.capture('task_created', { kind: input.kind, source: opts.source });
     taskEvents.emitCreated(task.id);
 
-    // Combine the context prompt (project default or per-task) with any
-    // linked-issue context into one prompt.
     const context = buildTaskContext(contextPrompt, linkedItems);
     const prompt = [context, input.initialPrompt?.trim()].filter(Boolean).join('\n\n');
     // An API-created task may have no person watching it.
@@ -228,13 +216,9 @@ export class TaskService {
     return { task: DatabaseService.getTask(task.id) ?? task, session };
   }
 
-  /**
-   * Link issues / work items to an existing task, as the task dialog does at
-   * creation: stored (an item already linked is skipped), their content added
-   * to the persisted context (re-injected on /clear and /compact, never sent
-   * into the running session), and the task's branch commented on each new
-   * item (commented, not linked: see below).
-   */
+  /** Link issues / work items to a task as the dialog does at creation: stored,
+   *  added to the persisted context (re-injected on /clear and /compact, never
+   *  sent to the running session), and the branch commented on each new item. */
   static linkItems(id: string, items: LinkedItem[]): Task {
     const task = DatabaseService.getTask(id);
     if (!task) throw new Error(`Task not found: ${id}`);
@@ -282,11 +266,8 @@ export class TaskService {
     if (task) taskEvents.emitChanged(task.projectId);
   }
 
-  /**
-   * Delete the task: its worktree (as `options` asks), its supervisor session
-   * and its row. Branches are only ever deleted when Dash created them, and a
-   * missing flag means "keep".
-   */
+  /** Delete the task's worktree (as `options` asks), supervisor session and row.
+   *  Branches go only when Dash created them; a missing flag means "keep". */
   static async delete(id: string, options: DeleteTaskOptions): Promise<void> {
     const task = DatabaseService.getTask(id);
     if (!task) return;
@@ -317,8 +298,6 @@ export class TaskService {
     }
 
     DatabaseService.deleteTask(id);
-    // Close the ports and liveness watchers, drop any never-consumed initial
-    // prompt, and dismiss a lingering ports-setup toast for this task.
     stopPortsConfigWatch(id);
     portLivenessService.forgetTask(id);
     forgetTaskInbox(id);
@@ -335,11 +314,7 @@ export class TaskService {
     taskEvents.emitChanged(task.projectId);
   }
 
-  /**
-   * Delete a project: each task (archived ones too) goes through `delete`,
-   * so its session, terminals, worktree and files go as for a single task;
-   * then the project row.
-   */
+  /** Delete a project: each task, archived ones too, through `delete`; then the row. */
   static async deleteProject(projectId: string, options: DeleteTaskOptions): Promise<void> {
     for (const task of DatabaseService.getTasks(projectId)) {
       await TaskService.delete(task.id, options);
@@ -349,7 +324,6 @@ export class TaskService {
   }
 }
 
-/** Explicit flag → the project's `taskDefaults.dashAccess` → off. */
 /** The project's new-task defaults (config.json with config.local.json over it). */
 function readTaskDefaults(projectPath: string): WorkspaceTaskDefaults | undefined {
   try {
@@ -360,10 +334,7 @@ function readTaskDefaults(projectPath: string): WorkspaceTaskDefaults | undefine
   }
 }
 
-/**
- * Fire-and-forget: comment the task's branch on each linked GitHub issue / ADO
- * item, worded by whether Dash created the branch or the task reuses one.
- */
+/** Fire-and-forget: comment the branch on each linked GitHub issue / ADO item. */
 function postBranchComments(
   projectId: string,
   projectPath: string,

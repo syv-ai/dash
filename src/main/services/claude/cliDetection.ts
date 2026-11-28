@@ -42,11 +42,7 @@ export function claudeCli(): ClaudeCliProbe {
   return cache;
 }
 
-/**
- * Probe `claude --version` once and cache the result. Memoised so the task
- * spawn gate (pty:startDirect) and the settings UI can `await` the same probe
- * instead of racing the fire-and-forget call at the end of startup.
- */
+/** `claude --version`, probed once: the spawn gate and the settings UI await the same probe. */
 export function detectClaudeCli(): Promise<ClaudeCliProbe> {
   if (!detection) detection = probe();
   return detection;
@@ -66,7 +62,6 @@ async function probe(): Promise<ClaudeCliProbe> {
       const { stdout } = await execFileAsync(findCmd, ['claude'], {
         timeout: CLI_PROBE_TIMEOUT_MS,
       });
-      // where.exe may return multiple lines; take the first
       claudePath = stdout.trim().split(/\r?\n/)[0]!.trim();
     }
     // .cmd files on Windows must be invoked through cmd.exe

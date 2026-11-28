@@ -56,7 +56,6 @@ export interface TaskCapabilityDeps {
   getUntrustedRoot(taskId: string): string | undefined;
   /** Claude Code's running sessions by job id (claudeSessionRegistry). */
   getLiveSessions(): ReadonlyMap<string, LiveSession>;
-  /** Subscribe to activity changes; returns the unsubscribe. */
   onActivityChange(listener: () => void): () => void;
   /** Subscribe to task list changes (created, archived, restored, deleted); returns the unsubscribe. */
   onTasksChange(listener: () => void): () => void;
@@ -81,8 +80,7 @@ export interface TaskCapabilityDeps {
   /** The custom agents a session in the project can run as (`--agent`),
    *  with the plugins of its `--plugin-dir` folders. */
   listAgents(projectPath: string, pluginDirs: string[]): Promise<AgentDefinition[]>;
-  /** Re-dispatch the session and start it again, as one session start
-   *  (ptyManager.restartAndStartTaskSession), so an open pane re-attaches.
+  /** One session start (restartAndStartTaskSession), so an open pane re-attaches.
    *  `fresh`: a new conversation; `prompt`: the new job's first message. */
   restartSession(
     id: string,
@@ -91,7 +89,6 @@ export interface TaskCapabilityDeps {
   startSession(id: string): Promise<{ jobId: string } | { needsTrust: string }>;
   /** `claude logs <jobId>`: the raw repaint stream. */
   readLogs(jobId: string): Promise<string>;
-  /** Show and focus Dash's window on the task. */
   openTask(task: Task): void;
   /** `gh issue view` in the project folder; throws with gh's reason. */
   getGithubIssue(projectPath: string, issueNumber: number): Promise<LinkedGithubIssue>;
@@ -101,7 +98,6 @@ export interface TaskCapabilityDeps {
   linkItems(taskId: string, items: LinkedItem[]): Promise<Task>;
   /** The inbox a session in the task's folder reported on that socket (taskInbox.ts); undefined when none did. */
   getInbox(taskId: string, socket: string): TaskInbox | undefined;
-  /** Drop the inbox on that socket. */
   dropInbox(taskId: string, socket: string): void;
   /** Write one message into an inbox, once (taskInbox.postToInbox); rejects with an InboxWriteError. */
   postToInbox(inbox: TaskInbox, text: string): Promise<void>;
@@ -144,7 +140,6 @@ export interface TaskViewSources {
   messageAddress: TaskCapabilityDeps['messageAddress'];
 }
 
-/** The sources as the deps give them now. */
 export function viewSources(
   deps: Pick<
     TaskCapabilityDeps,
@@ -271,13 +266,8 @@ function envOf(words: string[] | undefined): Record<string, string> | undefined 
   return parsed.env;
 }
 
-/**
- * 400 with the reason when the launch options can't be saved. From a task
- * caller, 403 for a risky flag or a code-running env var too: like
- * bypassPermissions (withoutBypass), one agent must not loosen another's
- * checks; a person can, in Task settings. (A task only reaches its own
- * children here: the scope hides other tasks, and these refuse self.)
- */
+/** From a task caller, a risky flag or a code-running env var is a 403: one
+ *  agent must not loosen another's checks; a person can, in Task settings. */
 function assertLaunchOptions(
   caller: Caller,
   opts: { extraArgs?: string | null; addDirs?: string[]; env?: Record<string, string> },
@@ -330,11 +320,8 @@ export function assertNotArchived(task: Task): void {
   if (task.archivedAt) throw new ControlError(409, `${task.name} is archived; restore it first`);
 }
 
-/**
- * A branch name, never an option, path or revision expression: it reaches
- * `git checkout` / `git worktree add` in the project folder. Git's own check
- * (deps.branchExists) runs after; this keeps the obvious cases out of git.
- */
+/** Never an option, path or revision expression: it reaches `git checkout` /
+ *  `git worktree add`. Git's own check (deps.branchExists) runs after. */
 const branchName = z
   .string()
   .trim()
@@ -584,9 +571,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           // must not start another with every permission prompt off).
           permissionMode: withoutBypass(input.permissionMode ?? defaults?.permissionMode),
           model: input.model ?? 'default',
-          // The prompt is a one-shot instruction; the project's context prompt
-          // (which the task dialog prefills) stays context, re-injected on
-          // /clear and /compact.
+          // A one-shot instruction; the project's context prompt stays context,
+          // re-injected on /clear and /compact.
           initialPrompt: input.prompt,
           contextPrompt: defaults?.contextPrompt,
           dashAccess: input.dashAccess,
@@ -897,7 +883,6 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         assertNotArchived(task);
         const current = await freshView(task);
         if (current.state === 'needs-trust') throw new ControlError(409, current.detail!);
-        // Already running: a start would be a no-op.
         if (current.messageAddress) return { task: current, timedOut: false };
 
         // No message: the caller's own message is the task's next turn.
@@ -1230,7 +1215,6 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           }
           if (now && !seenTurn && !now.archivedAt) return;
           cancel();
-          // Gone or archived meanwhile: nothing to restart.
           if (!now || now.archivedAt) return;
           deps
             .restartSession(task.id, opts)
@@ -1330,13 +1314,8 @@ export interface MessageReply {
   text: string | null;
 }
 
-/**
- * Replies to messages sent with tasks.message, read from the task's
- * transcript. `pendingReplies` is for a watch: call it when a task stops
- * working, with that watch's own set of message ids already reported; it
- * returns each reply that is done and not in the set (messages sent with
- * noReply are left out), and adds it to the set.
- */
+/** `pendingReplies` is for a watch: with that watch's set of reported message
+ *  ids, it returns each finished reply not in the set and adds it. */
 export function createReplyReader(deps: ReplyDeps) {
   const replyTo = async (
     task: Task,

@@ -22,26 +22,19 @@ export class StartDeadlineError extends Error {
 }
 
 /**
- * One serial queue of session lifecycle operations per task, so no two of
- * them interleave across their awaits (races M1–M3).
+ * One serial queue of session lifecycle operations per task, so no two
+ * interleave across their awaits (races M1–M3).
  *
- * - `start` joins a start in flight (a pane and the control API at once
- *   dispatch one job), but waits behind a stop, remove or restart.
- * - `queueStart` waits behind everything, then is a start a later `start`
- *   joins (a restart-and-start, whose pane re-attaches into it). It may take
- *   a longer deadline of its own, for work that does more than a start.
- * - `run` (stop, remove, restart) waits for whatever is in flight, so it reads
- *   the job id a start in flight is about to record.
- * - A start has one deadline, `startDeadlineMs` from when its work begins: its
- *   `signal` aborts then (the CLI calls it passes it to are killed) and it
- *   rejects with StartDeadlineError. So a start always settles, and nothing
- *   queued behind it ever needs to stop waiting: no two starts of a task run
- *   at once, and a stop always sees the job a start recorded. Work that lands
- *   anyway after its signal aborted must undo itself, not record anything.
- * - `isRemoving` is a tombstone: true from a remove's call until it settles,
- *   so a hook from the dying session can't bring the task back (race M4).
- *
- * `S` is what every start of a task resolves to.
+ * - `start` joins a start in flight, but waits behind a stop, remove or restart.
+ * - `queueStart` waits behind everything, then is a start a later `start` joins
+ *   (a restart-and-start); it may take a longer deadline.
+ * - `run` (stop, remove, restart) waits for what is in flight, so it reads the
+ *   job id a start is about to record.
+ * - A start's `signal` aborts at `startDeadlineMs` and it rejects with
+ *   StartDeadlineError, so a start always settles. Work that lands after the
+ *   abort must undo itself, not record anything.
+ * - `isRemoving` is a tombstone until a remove settles, so a hook from the
+ *   dying session can't bring the task back (race M4).
  */
 export function createSessionOps<S>(opts: { startDeadlineMs: number }) {
   const tails = new Map<string, Op<S>>();
@@ -126,12 +119,10 @@ export interface StartIntent {
 }
 
 /**
- * Per PTY id, the starts in flight and whether each is still wanted. A start
- * calls `begin(id)` before its first await, `assertWanted` after its last and
- * `end` when it is done; a kill in between (`supersede`) makes it throw
- * instead of spawning a client nobody owns (race M1). A kill marks the id's
- * starts whether or not a PTY exists yet, which is the point: the start has
- * not made one. Only starts in flight are kept.
+ * Per PTY id, the starts in flight and whether each is still wanted: `begin`
+ * before the first await, `assertWanted` after the last, `end` when done. A
+ * kill in between (`supersede`, PTY or not) makes it throw instead of spawning
+ * a client nobody owns (race M1).
  */
 export function createStartIntents() {
   const pending = new Map<string, Set<StartIntent>>();

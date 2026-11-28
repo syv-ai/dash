@@ -16,7 +16,6 @@ const execFileAsync = promisify(execFile);
 
 const FIND_CMD = process.platform === 'win32' ? 'where.exe' : 'which';
 
-// ── IDE registry ──────────────────────────────────────────────
 // Ordered by auto-detect preference. Launching via the CLI bundled inside the
 // .app avoids relying on the user having run VS Code's "Install 'code' command
 // in PATH" (or equivalents), which is the #1 reason "Open in IDE" silently fails.
@@ -80,9 +79,8 @@ interface DetectedIde {
 }
 
 async function detectIdes(): Promise<DetectedIde[]> {
-  // No caching: detection is cheap (parallelized existsSync on macOS, parallel
-  // `which`/`where.exe` on Linux/Windows) and skipping the cache means
-  // install/uninstall changes take effect immediately without an app restart.
+  // No caching: detection is cheap (parallel existsSync / `which`), and an
+  // install or uninstall takes effect without a restart.
   const appSearchRoots =
     process.platform === 'darwin' ? ['/Applications', join(homedir(), 'Applications')] : [];
 
@@ -128,7 +126,6 @@ let cachedEditor: string | null = null;
 async function detectEditor(): Promise<string> {
   if (cachedEditor) return cachedEditor;
 
-  // Check environment variables first
   for (const envVar of ['VISUAL', 'EDITOR']) {
     const val = process.env[envVar];
     if (val) {
@@ -137,7 +134,6 @@ async function detectEditor(): Promise<string> {
     }
   }
 
-  // Probe for known editors
   for (const editor of ['cursor', 'code', 'zed']) {
     try {
       await execFileAsync(FIND_CMD, [editor]);
@@ -213,7 +209,6 @@ export function registerAppIpc(control: AppControlPort): void {
   // unreliable on Linux (Wayland permission prompts, silent failures when
   // the page loses focus between keydown and the async write).
   on('app:clipboardWriteText', [z.string()], (_event, text) => clipboard.writeText(text));
-  // Reveal a file or folder in the OS file manager (Finder on macOS).
   on('app:showItemInFolder', [z.string().refine((p) => isAbsolute(p))], (_event, path) =>
     shell.showItemInFolder(path),
   );
@@ -315,7 +310,6 @@ export function registerAppIpc(control: AppControlPort): void {
           }
         }
 
-        // Fall back to global settings
         const globalSettings = claudeUserSettingsFile();
         if (existsSync(globalSettings)) {
           const parsed = JSON.parse(readFileSync(globalSettings, 'utf-8'));
@@ -565,7 +559,6 @@ export function registerAppIpc(control: AppControlPort): void {
         // Windows fallback — empty title arg keeps `start` from treating the path as a window title
         await execFileAsync('cmd.exe', ['/c', 'start', '', resolved]);
       } else {
-        // Generic editor (vim, nano, etc.) — just open the file
         await execFileAsync(editor, [resolved]);
       }
 

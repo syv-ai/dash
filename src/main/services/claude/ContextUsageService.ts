@@ -25,11 +25,7 @@ export interface RawStatusLinePayload {
   model?: string | { display_name?: string; id?: string };
 }
 
-/**
- * Tracks context window usage and session stats for each PTY.
- * Receives structured JSON data from Claude Code's statusLine feature
- * via the HookServer's /hook/context endpoint.
- */
+/** Each task's context-window usage and session stats, from its statusLine (/hook/context). */
 
 class ContextUsageServiceImpl {
   private statusLineData = new Map<string, StatusLineData>();
@@ -40,10 +36,6 @@ class ContextUsageServiceImpl {
     this.sender = sender;
   }
 
-  /**
-   * Update context usage from Claude Code's statusLine JSON data.
-   * Called by HookServer when the status line script POSTs data.
-   */
   updateFromStatusLine(ptyId: string, data: RawStatusLinePayload): void {
     // Drift in the payload (no context_window, a size that isn't a number) is
     // the contract's to report (statusLineSchema, checked in HookServer).
@@ -52,7 +44,6 @@ class ContextUsageServiceImpl {
 
     const total = typeof cw.context_window_size === 'number' ? cw.context_window_size : 0;
 
-    // current_usage is an object: { input_tokens, output_tokens, cache_creation_input_tokens, ... }
     let used: number;
     if (typeof cw.current_usage === 'number') {
       used = cw.current_usage;
@@ -72,14 +63,12 @@ class ContextUsageServiceImpl {
       used = 0;
     }
 
-    // Compute percentage from used/total to keep fields consistent
     const percentage = Math.max(0, Math.min(100, total > 0 ? (used / total) * 100 : 0));
 
     const now = Date.now();
 
     const usage: ContextUsage = { used, total, percentage };
 
-    // Parse cost
     let cost: SessionCost | undefined;
     if (data.cost && typeof data.cost === 'object') {
       const c = data.cost;
@@ -93,7 +82,6 @@ class ContextUsageServiceImpl {
       };
     }
 
-    // Parse rate limits
     let rateLimits: RateLimits | undefined;
     if (data.rate_limits && typeof data.rate_limits === 'object') {
       rateLimits = {};

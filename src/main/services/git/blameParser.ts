@@ -13,15 +13,9 @@ interface CommitMeta {
 const HEADER_RE = /^([0-9a-f]{40}) \d+ (\d+) (\d+)$/;
 
 /**
- * Parse `git blame --incremental <ref?> -- <path>` output into one BlameLine per
- * final line, in ascending line order.
- *
- * Incremental format: each group starts with a header line
- * `<sha> <origLine> <finalLine> <numLines>`, followed by commit metadata
- * key/value lines, and terminates on a `filename` line. Metadata is emitted only
- * the first time a commit is seen, so we cache it per-sha and reuse it for later
- * groups of the same commit. Groups can arrive out of final-line order, so we
- * place each into a line-indexed slot and compact at the end.
+ * Parse `git blame --incremental` output into one BlameLine per final line, in
+ * order. A commit's metadata comes only with its first group, so it is cached
+ * per sha; groups arrive out of order, so each goes into a line-indexed slot.
  */
 export function parseBlameIncremental(stdout: string): BlameLine[] {
   const commits = new Map<string, CommitMeta>();

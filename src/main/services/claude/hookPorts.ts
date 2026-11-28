@@ -48,11 +48,7 @@ export interface HookUsage {
   }): void;
 }
 
-/**
- * What the hook server tells the packages above it (session, usage). main.ts
- * connects the real ones before hookServer.start(), so no hook arrives
- * without them; until then a hook changes nothing outside claude.
- */
+/** What the hook server tells the packages above it; main.ts connects them before hookServer.start(). */
 export interface HookPorts {
   activity: HookActivity;
   /** A session's messaging inbox, from its hook headers (taskInbox.setTaskInbox). */

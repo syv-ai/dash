@@ -1,21 +1,15 @@
 /**
- * A task session's inbox: the Unix socket Claude Code binds for every session
- * that is not `--bare`, and the per-session token that goes with it. Claude
- * Code exports both to the session's hooks as `CLAUDE_CODE_MESSAGING_SOCKET`
- * and `CLAUDE_CODE_MESSAGING_TOKEN`; Dash's SessionStart and UserPromptSubmit
- * hooks send them to the HookServer, which keeps them here.
+ * A task session's inbox: the Unix socket and per-session token Claude Code
+ * exports to its hooks (`CLAUDE_CODE_MESSAGING_SOCKET`/`_TOKEN`), which Dash's
+ * SessionStart and UserPromptSubmit hooks report to the HookServer.
  *
- * In memory only: the token is a secret, never persisted or logged. An inbox
- * is dropped when its session ends, when its task goes, and when a write to it
- * fails.
+ * In memory only: the token is a secret, never persisted or logged.
  *
- * One connection per message: the auth line, the one user line, then close.
- * The token makes the message count as the session's own child, so a session
- * in bypassPermissions takes it without a Deliver click; Claude Code tells the
- * model it came from another session, so it approves nothing. An idle session
- * starts a turn with it; a working one reads it after the tool call in flight.
- * The socket answers nothing, so all this can say is whether the bytes were
- * taken. It never retries: a message sent twice is a turn taken twice.
+ * One connection per message (auth line, user line, close). The token makes it
+ * count as the session's own child, so bypassPermissions takes it without a
+ * Deliver click; the model is told it came from another session, so it
+ * approves nothing. The socket answers nothing, so all this knows is whether
+ * the bytes were taken; it never retries (sent twice is a turn taken twice).
  *
  * No `electron` import, so this loads under vitest.
  */
@@ -30,12 +24,9 @@ export interface TaskInbox {
 }
 
 /**
- * Every inbox reported for a task, by socket. A hook post only proves it came
- * from a Claude Code session in the task's folder, not from the task's own
- * session (the agent may run `claude -p` there), so a report is a candidate:
- * the one in use is the one whose socket is the task's live session's
- * (claudeSessionRegistry), looked up when a message goes out. The newest few
- * are kept; the real session reports again on every prompt.
+ * Every inbox reported for a task, by socket. A hook post only proves a
+ * session in the task's folder (the agent may run `claude -p` there), so each
+ * is a candidate; a send uses the live session's socket (claudeSessionRegistry).
  */
 const inboxes = new Map<string, Map<string, TaskInbox>>();
 const CANDIDATES_PER_TASK = 16;

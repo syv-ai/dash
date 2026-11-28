@@ -105,11 +105,9 @@ function danglingLinks(index: string, names: string[]): string[] {
 }
 
 /**
- * How many memories in `dir` were written or changed after the last look,
- * `seenAt()`. It is asked once the folder has been read, so a look taken while
- * the count runs isn't overwritten by a count from before it. A missing folder
- * has none; an unreadable one is logged and counts none, since this only feeds
- * a badge.
+ * Memories in `dir` changed since `seenAt()`, asked only once the folder is
+ * read, so a look taken meanwhile wins. An unreadable folder counts none (it
+ * only feeds a badge).
  */
 export async function newMemoryCount(dir: string, seenAt: () => number | null): Promise<number> {
   let names: string[];
@@ -134,7 +132,6 @@ export async function newMemoryCount(dir: string, seenAt: () => number | null): 
   );
 }
 
-/** MEMORY.md's text, or null when the folder has none. */
 async function readIndexFile(dir: string): Promise<string | null> {
   try {
     return await fs.promises.readFile(path.join(dir, MEMORY_INDEX_FILE), 'utf8');

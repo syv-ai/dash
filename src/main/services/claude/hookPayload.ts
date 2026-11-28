@@ -7,11 +7,8 @@ import {
 import type { NotificationType } from '@main/claudeContract/hookSchemas';
 
 /**
- * Why a StopFailure ended the turn. Claude Code names the type in `error`
- * (one of STOP_FAILURE_ERRORS; a value newer than Dash counts as `unknown`).
- * The type's label says enough, so the rendered error text
- * (`last_assistant_message`, else `error_details`) rides along only for an
- * unknown one.
+ * Why a StopFailure ended the turn: `error` (a value newer than Dash is
+ * `unknown`), with the error text only for an unknown one.
  */
 export function stopFailureError(payload: Record<string, unknown>): ActivityError {
   const type = STOP_FAILURE_ERRORS.find((e) => e === payload.error) ?? 'unknown';
@@ -68,7 +65,6 @@ export const LIMIT_OVER_NOTIFICATIONS: ReadonlySet<NotificationType> = new Set([
 /** What a wait on the user waits for, for analytics (`wait_ended.kind`). */
 export type WaitKind = 'permission' | 'question' | 'elicitation' | 'quota';
 
-/** The wait kind of each `needs` notification in WAIT_NOTIFICATIONS. */
 export const NOTIFICATION_WAIT_KINDS: Readonly<Partial<Record<NotificationType, WaitKind>>> = {
   permission_prompt: 'permission',
   elicitation_dialog: 'elicitation',
@@ -138,14 +134,10 @@ export function isSelfStartedPrompt(payload: Record<string, unknown>): boolean {
 }
 
 /**
- * The task a statusLine report belongs to. A session loads the statusLine of
- * every `settings.local.json` above it and runs only one: inside a worktree
- * under a project that is itself a task, that is the root task's. Its URL
- * names the session's own task once the session has TASK_ID_ENV, else the
- * task that wrote the file. The payload names the session's own folder
- * (`workspace.project_dir`, else `cwd`): its only task owns the report;
- * with none there, or several (tasks with no branch share a folder), the
- * URL's id does.
+ * The task a statusLine report belongs to. A session runs only one statusLine
+ * of the settings files above it, so in a worktree under a task's project it
+ * is the root task's: the only task at the payload's folder
+ * (`workspace.project_dir`, else `cwd`) owns it, else the URL's id does.
  */
 export function statusLineTaskId(
   urlPtyId: string,

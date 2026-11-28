@@ -100,11 +100,8 @@ function applyLocalOverlay(
   return result;
 }
 
-/**
- * Read `.dash/config.json` alone, without the `config.local.json` overlay. For
- * editors that write config.json back, so a personal override never leaks into
- * the shared file.
- */
+/** `.dash/config.json` without the local overlay, for editors that write it back
+ *  so a personal override never leaks into the shared file. */
 export function loadSharedWorkspaceConfig(worktreePath: string): WorkspaceConfig | null {
   const configPath = path.join(worktreePath, DASH_DIR, CONFIG_FILE);
   const parsed = readJson(configPath);
@@ -112,11 +109,8 @@ export function loadSharedWorkspaceConfig(worktreePath: string): WorkspaceConfig
   return parseBaseConfig(parsed, configPath);
 }
 
-/**
- * The effective config: config.json with config.local.json overlaid. A missing
- * config.json overlays onto an empty config (a personal-only local file still
- * applies); a broken one gives null. Null too when neither file exists.
- */
+/** config.json with config.local.json over it; a missing config.json is an empty
+ *  base (a local-only file still applies), a broken one or neither file gives null. */
 export function loadWorkspaceConfig(worktreePath: string): WorkspaceConfig | null {
   const hasShared = fs.existsSync(path.join(worktreePath, DASH_DIR, CONFIG_FILE));
   const base = hasShared ? loadSharedWorkspaceConfig(worktreePath) : {};
@@ -146,12 +140,8 @@ export function loadLocalTaskDefaults(projectPath: string): LocalTaskDefaults {
   return result;
 }
 
-/**
- * Set the local-only task defaults in `.dash/config.local.json`, keeping every
- * other key there (a personal dashAccess override, custom keys). An empty or
- * undefined value removes its key. The caller keeps the file out of git
- * (`.git/info/exclude`): it is the person's own.
- */
+/** Set the local-only task defaults in `.dash/config.local.json`, keeping its
+ *  other keys; an empty value removes its key. The caller keeps the file out of git. */
 export function writeLocalTaskDefaults(projectPath: string, patch: LocalTaskDefaults): void {
   const dashDir = path.join(projectPath, DASH_DIR);
   const localPath = path.join(dashDir, LOCAL_CONFIG_FILE);
@@ -178,11 +168,8 @@ export function writeLocalTaskDefaults(projectPath: string, patch: LocalTaskDefa
   fs.writeFileSync(localPath, JSON.stringify(base, null, 2) + '\n', 'utf-8');
 }
 
-/**
- * Persist a WorkspaceConfig to `<projectPath>/.dash/config.json`, preserving any
- * keys we don't model (e.g. custom keys). Only taskDefaults and session are
- * overwritten from `config`; passing `undefined` for one removes it.
- */
+/** Write `.dash/config.json`, keeping keys Dash doesn't model; only taskDefaults
+ *  and session come from `config`, and `undefined` removes one. */
 export function writeWorkspaceConfig(projectPath: string, config: WorkspaceConfig): void {
   const dashDir = path.join(projectPath, DASH_DIR);
   const configPath = path.join(dashDir, CONFIG_FILE);

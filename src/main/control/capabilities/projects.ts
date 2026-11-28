@@ -32,17 +32,13 @@ export interface ProjectCapabilityDeps {
   detectGit(folderPath: string): Promise<GitDetection>;
   /** The main checkout of the repository `dir` is in, or null (services/git/gitPresence.ts). */
   mainCheckout(dir: string): string | null;
-  /** Save a new project row and tell Dash's windows. */
   addProject(
     input: Omit<Project, 'id' | 'baseRef' | 'archivedAt' | 'createdAt' | 'updatedAt'>,
   ): Project;
 }
 
-/**
- * The base ref a new-branch task starts from when the caller names none: the
- * project's `taskDefaults.baseRef` (what the task dialog preselects), then the
- * project's base ref. Null leaves it to git (the remote's HEAD branch).
- */
+/** The project's `taskDefaults.baseRef` (what the task dialog preselects), then its
+ *  base ref; null leaves it to git (the remote's HEAD branch). */
 export function defaultBaseRef(
   project: Project,
   defaults: WorkspaceTaskDefaults | undefined,

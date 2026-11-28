@@ -92,10 +92,7 @@ function readLogs(dir: string): ReturnType<typeof parseDriftLog> {
 
 let reporter: DriftReporter | null = null;
 
-/**
- * Install the app's reporter (main.ts, at boot). Until then, and in unit
- * tests, reports are dropped.
- */
+/** The app's reporter (main.ts, at boot); until then, and in unit tests, reports are dropped. */
 export function installDriftReporter(deps: DriftReporterDeps): DriftReporter {
   reporter?.flush();
   reporter = new DriftReporter(deps);

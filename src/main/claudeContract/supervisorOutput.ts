@@ -1,11 +1,6 @@
 import type { SupervisorState, SupervisorStatus } from '@shared/types';
 
-/**
- * What `claude --bg` prints when it dispatches (the job id line and its
- * refusals) and the enums `claude agents --json` reports. Pure parsers of
- * Claude Code's output: the contract owns them, SupervisorService and
- * ptyManager call them.
- */
+/** Pure parsers of what `claude --bg` prints and the enums `claude agents --json` reports. */
 
 // ── Dispatch ────────────────────────────────────────────────
 
@@ -32,11 +27,8 @@ export function parseUntrustedRoot(output: string): string | null {
 }
 
 /**
- * The folder `claude --bg` refused because a `--add-dir` folder isn't
- * covered by workspace trust ("Added folder not trusted: <path>. Leave out
- * its --add-dir or, … start `claude` there once and accept the trust
- * prompt."; 2.1.332, live), or null. Accepting Claude Code's own trust
- * prompt in that folder is the supported fix.
+ * The `--add-dir` folder `claude --bg` refused as untrusted ("Added folder not
+ * trusted: <path>. …"; 2.1.332, live), or null.
  */
 export function parseUntrustedAddDir(output: string): string | null {
   const m = output.replace(ANSI_RE, '').match(/Added folder not trusted: (.+?)\. Leave out\b/);

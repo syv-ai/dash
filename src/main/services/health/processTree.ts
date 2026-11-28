@@ -1,8 +1,5 @@
-/**
- * Process-tree memory: parse one `ps -A -o pid=,ppid=,rss=` listing for the
- * tree, read each process's memory, then sum each root's subtree. Pure, so the
- * sampling in SystemHealthService stays a thin shell around it.
- */
+/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=` listing; pure, so
+ *  SystemHealthService's sampling stays a thin shell. */
 
 export interface ProcRow {
   pid: number;
@@ -25,18 +22,14 @@ export function parsePs(stdout: string): ProcRow[] {
 }
 
 /**
- * macOS physical footprint (`proc_pid_rusage` → `ri_phys_footprint`, what
- * Activity Monitor's Memory column and `footprint -p` show) for every pid
- * passed as an argument, one `<pid> <bytes>` line each. RSS misleads there: it
- * counts shared pages and drops compressed ones, so one process read 1.36 GB
- * RSS against a 74 MB footprint, and swung to 281 MB within 5 s.
+ * macOS physical footprint (`ri_phys_footprint`, Activity Monitor's Memory) for
+ * each pid argument, one `<pid> <bytes>` line each. RSS misleads there: it counts
+ * shared pages and drops compressed ones (1.36 GB RSS against a 74 MB footprint).
  *
- * Node has no binding and `top` costs ~0.6 s of CPU per listing, so this runs
- * the same call libproc makes, through the system Perl: the `proc_info`
- * syscall (336), PROC_INFO_CALL_PIDRUSAGE (9), RUSAGE_INFO_V0 (0), whose
- * `rusage_info_v0` holds `ri_phys_footprint` at byte 72 (16-byte uuid, then
- * seven uint64s). ~5 ms for a few dozen pids. A pid it can't read (exited, or
- * another user's) prints nothing.
+ * Node has no binding and `top` costs ~0.6 s of CPU, so this makes libproc's call
+ * through the system Perl: syscall `proc_info` (336), PROC_INFO_CALL_PIDRUSAGE (9),
+ * RUSAGE_INFO_V0 (0), `ri_phys_footprint` at byte 72 (a 16-byte uuid, then seven
+ * uint64s). ~5 ms for a few dozen pids; an unreadable pid prints nothing.
  */
 export const FOOTPRINT_PERL = [
   'for (@ARGV) {',
@@ -87,16 +80,10 @@ export interface TreeRoot<K> {
   pid: number;
 }
 
-/**
- * Bytes held by each root's process subtree, each process counted at
- * `bytesByPid` (0 when absent). Every process counts once: the roots are walked
- * in order and a process an earlier root already took (a nested root) adds
- * nothing to a later one. So list the narrow roots (task sessions) before the
- * wide one (Dash's main process).
- *
- * A root missing from the listing still counts itself (Windows has no `ps`, so
- * there Electron's own processes are bare roots); one that has exited gets 0.
- */
+/** Bytes held by each root's subtree at `bytesByPid`. Each process counts once,
+ *  for the first root that reaches it, so list narrow roots (task sessions)
+ *  before the wide one (main). A root missing from the listing counts itself
+ *  (Windows has no `ps`); an exited one gets 0. */
 export function subtreeBytes<K>(
   rows: readonly ProcRow[],
   roots: readonly TreeRoot<K>[],

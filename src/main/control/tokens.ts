@@ -5,12 +5,8 @@ import { writeFileAtomic } from '../utils/atomicWrite';
 import { callerString, type Caller } from '@main/utils/callers';
 import { controlPaths, type ControlPaths } from './paths';
 
-/**
- * Caller tokens are HMACs of one secret, so nothing per task is stored and a
- * session frozen by the supervisor keeps a valid token across Dash restarts.
- * Revocation is not here: a task token only works while the task's
- * `dash_access` is on (scope.ts).
- */
+/** HMACs of one secret: nothing per task is stored, and a session the supervisor
+ *  froze keeps a valid token across restarts. Revocation is `dash_access` (scope.ts). */
 
 let paths: ControlPaths | null = null;
 let secret: Buffer | null = null;
@@ -49,7 +45,6 @@ function requireInit(): { paths: ControlPaths; secret: Buffer } {
   return { paths, secret };
 }
 
-/** Hex HMAC-SHA256 of the caller string under the secret. */
 export function tokenFor(caller: Caller): string {
   return crypto
     .createHmac('sha256', requireInit().secret)

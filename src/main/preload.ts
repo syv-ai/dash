@@ -15,11 +15,9 @@ import type {
   Unsubscribe,
 } from '../shared/ipc';
 
-// The bridge between the renderer and main, checked against the IPC contract
-// (shared/ipc). The preload is sandboxed, so it imports types only and names
-// each channel as a literal the types check: a method that is missing, extra
-// or wired to another channel fails to compile, and so does an event channel
-// missing from STATIC_EVENTS.
+// The preload is sandboxed, so it imports types only and names each channel as
+// a literal the types check: a method missing, extra or wired to another channel
+// fails to compile, as does an event channel missing from STATIC_EVENTS.
 
 /** The bridge method of a channel whose arguments cross IPC unchanged. */
 const call = <C extends PassThrough>(channel: C) =>
@@ -36,7 +34,6 @@ const post = <C extends SendChannel>(channel: C) =>
   ((...args: unknown[]) => ipcRenderer.send(channel, ...args)) as SendMethod<C>;
 
 const invoke = {
-  // App
   getAppVersion: call('app:getVersion'),
 
   // Dialogs
@@ -49,14 +46,12 @@ const invoke = {
   detectAvailableIDEs: call('app:detectAvailableIDEs'),
   pickExecutable: call('app:pickExecutable'),
 
-  // Database - Projects
   getProjects: call('db:getProjects'),
   saveProject: call('db:saveProject'),
   deleteProject: call('db:deleteProject'),
   archiveProject: call('db:archiveProject'),
   restoreProject: call('db:restoreProject'),
 
-  // Database - Tasks
   getTasks: call('db:getTasks'),
   saveTask: call('db:saveTask'),
 
@@ -75,7 +70,6 @@ const invoke = {
   reorderTasks: (projectId, orderedTaskIds) =>
     wire('db:reorderTasks', { projectId, orderedTaskIds }),
 
-  // Token stats
   getProjectTokenStats: call('tokenStats:getProject'),
   getGlobalTokenStats: call('tokenStats:getGlobal'),
 
@@ -91,7 +85,6 @@ const invoke = {
   agentWatchScratchpad: call('agent:watchScratchpad'),
   agentUnwatchScratchpad: call('agent:unwatchScratchpad'),
 
-  // PTY
   ptyStartDirect: call('pty:startDirect'),
   ptyTrustWorkspace: call('pty:trustWorkspace'),
   ptyStart: call('pty:start'),
@@ -114,10 +107,8 @@ const invoke = {
   wizardActive: call('wizard:active'),
   wizardCompleted: call('wizard:completed'),
 
-  // Activity monitor
   ptyGetAllActivity: call('pty:activity:getAll'),
 
-  // Remote control
   ptyRemoteControlEnable: call('pty:remoteControl:enable'),
   ptyRemoteControlGetAllStates: call('pty:remoteControl:getAllStates'),
 
@@ -125,14 +116,12 @@ const invoke = {
   ptyGetAllStatusLine: call('pty:statusLine:getAll'),
   ptyGetUsageLimit: call('pty:usageLimit:get'),
 
-  // Snapshots
   ptyGetSnapshot: call('pty:snapshot:get'),
   ptyClearSnapshot: call('pty:snapshot:clear'),
 
   getControlInfo: call('app:getControlInfo'),
   getClaudeAttribution: call('app:getClaudeAttribution'),
 
-  // GitHub
   githubCheckAvailable: call('github:check-available'),
   githubSearchIssues: (cwd, query) => wire('github:search-issues', { cwd, query }),
 
@@ -157,7 +146,6 @@ const invoke = {
   prReviewGetSummary: call('prReview:getSummary'),
   prReviewSetSummary: call('prReview:setSummary'),
 
-  // Azure DevOps
   adoCheckConfigured: (projectId) => wire('ado:check-configured', { projectId }),
   adoTestConnection: call('ado:test-connection'),
   adoSaveConfig: (config, projectId) => wire('ado:save-config', { config, projectId }),
@@ -198,10 +186,8 @@ const invoke = {
   gitRemoteBranchExists: call('git:remoteBranchExists'),
   gitCurrentBranch: call('git:currentBranch'),
 
-  // Branch listing
   gitListBranches: call('git:listBranches'),
 
-  // Commit graph
   gitGetCommitGraph: call('git:getCommitGraph'),
   gitGetCommitDetail: call('git:getCommitDetail'),
   gitCommitLinks: call('git:commitLinks'),
@@ -237,13 +223,11 @@ const invoke = {
   sessionRemove: call('session:remove'),
   sessionAdopt: call('session:adopt'),
 
-  // Telemetry
   telemetryCapture: (event, properties) => wire('telemetry:capture', { event, properties }),
   telemetryException: call('telemetry:exception'),
   telemetryGetStatus: call('telemetry:getStatus'),
   telemetrySetEnabled: call('telemetry:setEnabled'),
 
-  // Auto-update
   autoUpdateCheck: call('autoUpdate:check'),
   autoUpdateQuitAndInstall: call('autoUpdate:quitAndInstall'),
   autoUpdateGetEnabled: call('autoUpdate:getEnabled'),
@@ -256,7 +240,6 @@ const invoke = {
   claudeUpdateCancel: call('claudeUpdate:cancel'),
   systemHealthHistory: call('systemHealth:history'),
 
-  // Workspace ports
   portsList: call('ports:list'),
   portsRefresh: call('ports:refresh'),
   portsLivenessGet: call('ports:liveness:get'),

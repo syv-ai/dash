@@ -80,9 +80,8 @@ function statusFromChar(c: string): FileChangeStatus {
   }
 }
 
-// Split the first `n` space-delimited header fields off a porcelain v2 record,
-// returning the remainder as the path. The path is the trailing remainder, so
-// it may itself contain spaces (and, under -z, any other byte but NUL).
+// Split the first `n` space-delimited header fields off a porcelain v2 record;
+// the rest is the path, which may hold spaces (and, under -z, any byte but NUL).
 function splitV2Header(rec: string, n: number): { fields: string[]; path: string } {
   const fields: string[] = [];
   let idx = 0;
@@ -112,9 +111,8 @@ export function parseUpstream(out: string): GitUpstream | null {
 
 /**
  * Parse `git worktree list --porcelain` into branch name → worktree path.
- * Detached worktrees hold no branch and are skipped. Prunable entries (the
- * directory is gone but nothing pruned yet) stay in: git still refuses a
- * second worktree on their branch until `git worktree prune` runs.
+ * Prunable entries stay in: git refuses a second worktree on their branch
+ * until `git worktree prune` runs.
  */
 export function parseWorktreeList(out: string): Map<string, string> {
   const map = new Map<string, string>();
@@ -131,17 +129,10 @@ export function parseWorktreeList(out: string): Map<string, string> {
 }
 
 /**
- * Parse `git status --porcelain=v2 -z` output into FileChange entries.
- *
- * Why `-z` and a dedicated parser: in the default (LF-terminated) porcelain v2,
- * git C-quotes any path with a quote/control/non-ASCII byte and inlines a
- * rename's origPath after a literal tab — both of which a naive `split(' ')` /
- * `split('\t')` mangles. Under `-z`, records are NUL-terminated, paths are
- * emitted verbatim (never quoted), and a rename's origPath is a SEPARATE
- * trailing NUL field. additions/deletions are left at 0 here and filled in
- * later by numstat enrichment.
- *
- * Exported for unit testing the field-slicing against tricky paths.
+ * Parse `git status --porcelain=v2 -z` output into FileChange entries (counts
+ * left at 0 for numstat). `-z` because without it git C-quotes unusual paths
+ * and inlines a rename's origPath after a tab; with it paths are verbatim and
+ * origPath is its own NUL field.
  */
 export function parsePorcelainV2Z(raw: string): FileChange[] {
   const files: FileChange[] = [];
@@ -187,7 +178,6 @@ export function parsePorcelainV2Z(raw: string): FileChange[] {
         });
       }
     } else if (type === '?') {
-      // `? <path>`
       files.push({
         path: rec.slice(2),
         status: 'untracked',
@@ -291,13 +281,8 @@ async function worktreeStamps(cwd: string, files: FileChange[]): Promise<string[
 
 export class GitService {
   /**
-   * Fetch from remote and list remote branches sorted by most recent commit.
-   */
-  /**
-   * Branches currently checked out in the primary repo or any linked worktree,
-   * mapped to the worktree path holding each. Git won't allow a branch into a
-   * second worktree, so the caller can flag these as unavailable for
-   * worktree-existing — and say who holds them.
+   * Branches checked out in the repo or any linked worktree → the worktree
+   * holding each: git allows a branch in one worktree only.
    */
   static async getCheckedOutBranches(cwd: string): Promise<Map<string, string>> {
     try {
@@ -308,9 +293,9 @@ export class GitService {
     }
   }
 
+  /** Fetch from remote and list remote branches, most recent commit first. */
   static async fetchAndListBranches(cwd: string): Promise<BranchInfo[]> {
     const checkedOut = await this.getCheckedOutBranches(cwd);
-    // Check if origin remote exists
     let hasOrigin = false;
     try {
       const { stdout } = await execFileAsync('git', ['remote'], { cwd, timeout: 5000 });
@@ -320,10 +305,8 @@ export class GitService {
     }
 
     if (hasOrigin) {
-      // Consolidate loose refs into packed-refs first. Prevents "cannot lock ref:
-      // is at X but expected Y" errors during fetch — those come from a loose ref
-      // disagreeing with packed-refs (common in repos with frequent force-pushes).
-      // Best-effort: a failure here isn't fatal, fetch may still succeed.
+      // Pack loose refs first: a loose ref disagreeing with packed-refs (frequent
+      // force-pushes) fails the fetch with "cannot lock ref". Best effort.
       try {
         await execFileAsync('git', ['pack-refs', '--all', '--prune'], {
           cwd,
@@ -333,10 +316,8 @@ export class GitService {
         // ignore — fetch will report its own error if there's a real problem
       }
 
-      // Fetch with prune to sync with remote (30s timeout). Fetch failure is
-      // non-fatal: we can still list remote-tracking refs from local state,
-      // which is more useful than blocking the dialog. Only surface the error
-      // if we end up with nothing to show.
+      // A failed fetch still lists the local remote-tracking refs; its error
+      // shows only when there is nothing to list.
       let fetchError: Error | null = null;
       try {
         await execFileAsync('git', ['fetch', '--prune', 'origin'], {
@@ -368,7 +349,6 @@ export class GitService {
         console.warn(`[GitService] fetch failed for ${cwd}: ${fetchError.message}`);
       }
 
-      // List remote branches sorted by committerdate descending
       const { stdout } = await execFileAsync(
         'git',
         [
@@ -397,11 +377,8 @@ export class GitService {
         });
       }
 
-      // If fetch failed AND there's nothing cached locally, the failure is
-      // genuinely actionable (auth, network, never-fetched remote) — surface it.
       if (fetchError && branches.length === 0) throw fetchError;
 
-      // Enrich top branches with ahead/behind counts (limit to avoid slowness)
       await this.enrichBranchesWithAheadBehind(cwd, branches, 20);
 
       return branches;
@@ -443,10 +420,9 @@ export class GitService {
   }
 
   /**
-   * Get full git status for a working directory, from one `git status`: its
-   * headers give the branch, HEAD and ahead/behind. The stat counts (two
-   * `git diff --numstat` runs and a read of each untracked file) are redone
-   * only when the status or a changed file on disk moved since the last call.
+   * Git status from one `git status` (its headers give branch, HEAD and
+   * ahead/behind). The stat counts are redone only when the status or a changed
+   * file on disk moved since the last call.
    */
   static async getStatus(cwd: string): Promise<GitStatus> {
     let raw: string;
@@ -551,9 +527,7 @@ export class GitService {
     }
   }
 
-  /**
-   * Get current branch name.
-   */
+  /** The current branch name. */
   static async getBranch(cwd: string): Promise<string | null> {
     try {
       const out = await git(cwd, ['branch', '--show-current']);
@@ -609,16 +583,12 @@ export class GitService {
   }
 
   /**
-   * The changed files in `git status` output `raw`, with their stat counts.
-   * The counts depend only on the status (its records carry the HEAD and index
-   * blob of each path) and on the content of the files changed in the
-   * worktree, so they are reused while both stand still.
+   * The changed files in `git status` output `raw`, with stat counts, reused
+   * while the status (it names each path's blobs) and the changed files stand still.
    */
   private static async getFileChanges(cwd: string, raw: string): Promise<FileChange[]> {
-    // Hide only the one Dash-managed file: .claude/settings.local.json holds the
-    // activity-monitor hooks Dash writes per task (ephemeral hook-server port), so
-    // it's machine state, not user content. Everything else under .claude/ — skills,
-    // commands, settings.json, agents — is real content and belongs in the changes list.
+    // Hide only .claude/settings.local.json: Dash's per-task hooks, machine state.
+    // The rest of .claude/ is the person's content.
     const files = parsePorcelainV2Z(raw).filter((f) => f.path !== '.claude/settings.local.json');
 
     // Stamped before counting: a file that changes meanwhile misses next time.
@@ -626,9 +596,8 @@ export class GitService {
     const memo = statusMemo.get(cwd);
     if (memo?.key === key) return memo.files.map((f) => ({ ...f }));
 
-    // Get numstat for addition/deletion counts
     await this.enrichWithNumstat(cwd, files);
-    // Count lines in untracked files (numstat doesn't cover them)
+    // numstat doesn't cover untracked files.
     await this.enrichUntrackedLineCounts(cwd, files);
 
     remember(statusMemo, cwd, { key, files: files.map((f) => ({ ...f })) });
@@ -636,10 +605,8 @@ export class GitService {
   }
 
   /**
-   * For untracked files, populate `additions` with the file's total line count
-   * (since `git diff --numstat` doesn't cover them). Skips files over 1 MB and
-   * silently caps if there are too many untracked entries to keep getStatus
-   * snappy on repos with huge unignored vendor dumps.
+   * An untracked file's line count as its `additions`. Skips files over 1 MB and
+   * caps the count of files, so a huge unignored vendor dump stays quick.
    */
   private static async enrichUntrackedLineCounts(cwd: string, files: FileChange[]): Promise<void> {
     const untracked = files.filter((f) => f.status === 'untracked');
@@ -665,9 +632,6 @@ export class GitService {
     );
   }
 
-  /**
-   * Enrich file changes with addition/deletion line counts.
-   */
   private static async enrichWithNumstat(cwd: string, files: FileChange[]): Promise<void> {
     // Staged and unstaged numstat; both only read, so they run side by side.
     const [stagedOut, unstagedOut] = await Promise.all([
@@ -693,47 +657,33 @@ export class GitService {
     }
   }
 
-  /**
-   * Stage one or more files in a single git invocation. Atomic — either all
-   * paths are added or none are, and we don't race on `.git/index.lock`.
-   */
+  /** Stage files in one git call: all or none, and no race on `.git/index.lock`. */
   static async stageFiles(cwd: string, filePaths: string[]): Promise<void> {
     if (filePaths.length === 0) return;
     await git(cwd, ['add', '--', ...filePaths]);
   }
 
-  /**
-   * Stage every changed file in the working tree.
-   */
+  /** Stage every changed file. */
   static async stageAll(cwd: string): Promise<void> {
     await git(cwd, ['add', '-A']);
   }
 
-  /**
-   * Unstage one or more files in a single git invocation.
-   */
+  /** Unstage files in one git call. */
   static async unstageFiles(cwd: string, filePaths: string[]): Promise<void> {
     if (filePaths.length === 0) return;
     await git(cwd, ['reset', 'HEAD', '--', ...filePaths]);
   }
 
-  /**
-   * Unstage everything currently in the index.
-   */
+  /** Unstage everything. */
   static async unstageAll(cwd: string): Promise<void> {
     await git(cwd, ['reset', 'HEAD']);
   }
 
-  /**
-   * Discard changes for one or more files. Splits the input into tracked vs.
-   * untracked via a single status call so the tracked side becomes one
-   * `git checkout` invocation and the untracked side becomes plain unlinks.
-   */
+  /** Discard changes to files: one `git checkout` for the tracked, unlinks for the untracked. */
   static async discardFiles(cwd: string, filePaths: string[]): Promise<void> {
     if (filePaths.length === 0) return;
-    // `-z` gives NUL-delimited, unquoted paths so filenames with spaces or
-    // non-ASCII bytes are reported verbatim (default `core.quotePath` would
-    // wrap them in escaped quotes and break the exact-match against filePaths).
+    // `-z`: verbatim paths (core.quotePath would quote unusual ones and break
+    // the match against filePaths).
     const statusOut = await git(cwd, ['status', '--porcelain', '-z', '--', ...filePaths]);
     const untracked = new Set<string>();
     for (const entry of statusOut.split('\0')) {
@@ -754,9 +704,7 @@ export class GitService {
     }
   }
 
-  /**
-   * Commit staged changes.
-   */
+  /** Commit staged changes. */
   static async commit(
     cwd: string,
     message: string,
@@ -768,10 +716,7 @@ export class GitService {
     await git(cwd, args);
   }
 
-  /**
-   * Append a path to the repo's root `.gitignore`. Creates the file if it
-   * doesn't exist. No-ops if the path already appears as a literal entry.
-   */
+  /** Append a path to the root `.gitignore` unless it is already listed. */
   static async addToGitignore(cwd: string, relPath: string): Promise<void> {
     const gitignorePath = join(cwd, '.gitignore');
     let existing = '';
@@ -789,9 +734,8 @@ export class GitService {
   }
 
   /**
-   * Spawn `git commit` and stream parsed pre-commit/prek events.
-   * Returns a cancel function that sends SIGTERM to the child.
-   * `onClose` is called exactly once after the child exits.
+   * Spawn `git commit` and stream parsed pre-commit/prek events. Returns a
+   * cancel (SIGTERM); `onClose` runs once after the child exits.
    */
   static commitStreamed(
     cwd: string,
@@ -844,17 +788,12 @@ export class GitService {
     };
   }
 
-  /**
-   * Push to remote.
-   */
+  /** Push to remote. */
   static async push(cwd: string): Promise<void> {
     await git(cwd, ['push']);
   }
 
-  /**
-   * Check ahead/behind counts for a specific branch relative to its upstream.
-   * First tries the configured upstream, then falls back to origin/<branch>.
-   */
+  /** A branch's ahead/behind its configured upstream, else origin/<branch>. */
   static async getBranchAheadBehind(
     cwd: string,
     branch: string,
@@ -887,12 +826,7 @@ export class GitService {
     return { hasUpstream: false, ahead: 0, behind: 0 };
   }
 
-  /**
-   * Local branch names (short form). Used to gate ahead/behind enrichment: a
-   * remote branch with no local counterpart has nothing to be ahead/behind of,
-   * and `<name>@{upstream}`/`origin/<name>...<name>` would just fail on the
-   * missing local ref.
-   */
+  /** Local branch names: a remote branch without one has no ahead/behind. */
   private static async getLocalBranchNames(cwd: string): Promise<Set<string>> {
     try {
       const out = await git(cwd, ['branch', '--format=%(refname:short)']);
@@ -907,11 +841,7 @@ export class GitService {
     }
   }
 
-  /**
-   * Enrich a list of branches with ahead/behind counts (best-effort, in-place).
-   * Only branches that exist locally are enriched — ahead/behind relative to an
-   * upstream is undefined for a remote branch that was never checked out.
-   */
+  /** Ahead/behind counts for the branches that exist locally, in place, best effort. */
   private static async enrichBranchesWithAheadBehind(
     cwd: string,
     branches: BranchInfo[],
@@ -935,11 +865,7 @@ export class GitService {
     }
   }
 
-  /**
-   * Checkout a branch in the working directory. Translates common git errors
-   * into user-facing messages while preserving the original via Error.cause
-   * and a console.error log for debugging.
-   */
+  /** Check out a branch; common git errors become user-facing messages (the original as `cause`). */
   static async checkoutBranch(cwd: string, branch: string): Promise<void> {
     // `<branch> --` keeps git from reading the name as a pathspec (`.` would
     // discard unstaged changes); a leading '-' would still parse as an option.
@@ -973,32 +899,20 @@ export class GitService {
   }
 
   /**
-   * Fast-forward a local branch to its origin counterpart. Backs the New Task
-   * modal's "Update from remote" choice, taken when the chosen branch is behind
-   * its upstream and the user wants the remote state rather than the stale local.
-   *
-   * Works whether or not the branch is currently checked out: when it isn't, the
-   * local ref is advanced directly via a self-fetch refspec; when it is, git
-   * refuses that refspec, so we fall back to a fast-forward-only merge in `cwd`.
-   * A diverged branch (local commits absent from origin) can't fast-forward —
-   * surface that as a clear error rather than silently leaving it stale.
+   * Fast-forward a local branch to origin's (New task's "Update from remote").
+   * Not checked out: a self-fetch refspec advances the ref; checked out, git
+   * refuses that, so a fast-forward-only merge in `cwd`. Diverged throws.
    */
   static async updateBranchToRemote(cwd: string, branch: string): Promise<void> {
-    // Refresh the remote-tracking ref first so the merge fallback below sees the
-    // latest origin/<branch>.
     await git(cwd, ['fetch', 'origin', branch]);
     try {
-      // Advance refs/heads/<branch> to the freshly fetched tip. Fetch refspecs
-      // are fast-forward only by default — a non-ff update is rejected, which we
-      // translate to a "diverged" error below.
+      // Fetch refspecs only fast-forward: a non-ff update means diverged.
       await git(cwd, ['fetch', 'origin', `${branch}:${branch}`]);
     } catch (error: unknown) {
       const stderr = gitStderr(error);
       if (/refusing to fetch into branch|checked out/i.test(stderr)) {
-        // The ref is checked out somewhere — either here or in another worktree.
-        // A merge would only be correct in the working tree that's actually on
-        // `branch`. If that's not `cwd`, the branch belongs to another task; do
-        // not move it under them — refuse instead of mutating the wrong branch.
+        // Checked out somewhere: merge only if that is `cwd`; elsewhere it is
+        // another task's branch, so refuse.
         const current = await GitService.getBranch(cwd);
         if (current !== branch) {
           throw wrapGitError(
@@ -1080,7 +994,6 @@ export class GitService {
 
     const graphCommits = this.assignLanes(commits);
 
-    // Get total count for pagination
     let totalCount = commits.length + skip;
     if (commits.length === limit) {
       try {
@@ -1113,7 +1026,6 @@ export class GitService {
     const out = await git(cwd, ['log', '-1', `--format=${COMMIT_FORMAT}`, hash]);
     const commit = this.parseCommit(out.trim());
 
-    // Get body
     let body = '';
     try {
       body = (await git(cwd, ['log', '-1', '--format=%b', hash])).trim();
@@ -1121,7 +1033,6 @@ export class GitService {
       // no body
     }
 
-    // Get stats
     let additions = 0;
     let deletions = 0;
     let filesChanged = 0;
@@ -1173,7 +1084,6 @@ export class GitService {
     let nextColumn = 0;
     let nextColor = 0;
 
-    // Build a map from hash → row index for connection endpoints
     const rowIndex = new Map<string, number>();
     for (let i = 0; i < commits.length; i++) {
       rowIndex.set(commits[i]!.hash, i);
@@ -1183,7 +1093,6 @@ export class GitService {
       const commit = commits[row]!;
       const connections: GraphConnection[] = [];
 
-      // Determine this commit's lane
       let lane: { column: number; color: number };
       if (activeLanes.has(commit.hash)) {
         lane = activeLanes.get(commit.hash)!;
@@ -1193,7 +1102,6 @@ export class GitService {
         lane = { column: col, color: nextColor++ % 8 };
       }
 
-      // Process parents
       for (let pi = 0; pi < commit.parents.length; pi++) {
         const parentHash = commit.parents[pi]!;
         const parentRow = rowIndex.get(parentHash);
@@ -1223,7 +1131,6 @@ export class GitService {
               type: 'straight',
             });
           } else {
-            // Additional parents get new lane
             const col = freeColumns.length > 0 ? freeColumns.shift()! : nextColumn++;
             const color = nextColor++ % 8;
             activeLanes.set(parentHash, { column: col, color });

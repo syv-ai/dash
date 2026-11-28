@@ -20,13 +20,10 @@ interface TurnShape {
 }
 
 /**
- * Turns and waits from ActivityMonitor's snapshots: a turn runs from the
- * first `busy` to the next `idle`/`stopped` (`turn_completed`) or `error`
- * (`turn_failed`, by error type); a `waiting` inside it ends in
- * `wait_ended`. The hook stream adds what the snapshots don't carry: what
- * opened a wait (`noteWait`), a turn's tool calls and subagents, and when a
- * task was created, for `first_turn_started`. Pure: the caller passes each
- * snapshot and the time.
+ * Turns and waits from ActivityMonitor's snapshots: a turn runs from the first
+ * `busy` to the next `idle`/`stopped` (`turn_completed`) or `error`
+ * (`turn_failed`); a `waiting` in it ends in `wait_ended`. The hook stream adds
+ * what snapshots lack (a wait's kind, tool calls, subagents). Pure.
  */
 export class ActivityTelemetry {
   private readonly tasks = new Map<string, TaskTrack>();

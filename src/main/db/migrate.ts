@@ -1,9 +1,5 @@
 import { getRawDb } from './client';
 
-/**
- * Run schema migrations using raw SQL.
- * Creates tables if they don't exist.
- */
 /** What the migrations ask the services; main.ts passes it through DatabaseService.initialize. */
 export interface MigrationPorts {
   /** Whether a folder holds `.git` (gitPresence.hasGit): is_git_repo follows the disk on every start. */
@@ -100,7 +96,6 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
   rawDb.exec(`CREATE INDEX IF NOT EXISTS idx_task_ports_task_id ON task_ports(task_id);`);
   rawDb.exec(`CREATE INDEX IF NOT EXISTS idx_task_ports_host_port ON task_ports(host_port);`);
 
-  // Migrations for existing databases
   try {
     rawDb.exec(`ALTER TABLE tasks ADD COLUMN auto_approve INTEGER DEFAULT 0`);
   } catch {
@@ -152,7 +147,6 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
     /* column already exists — skip ALTER and backfill */
   }
 
-  // Backfill sort_order if all values are still the default (0)
   const needsBackfill = rawDb
     .prepare(`SELECT COUNT(*) as cnt FROM tasks WHERE sort_order != 0`)
     .get() as { cnt: number };
@@ -186,9 +180,8 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
     }
   }
 
-  // Worktree setup and teardown scripts are gone: drop their columns (the
-  // project-wide one, deprecated since 0.13, and the per-task overrides). Each
-  // is checked first, so this runs once per column.
+  // Worktree setup and teardown scripts are gone: drop their columns, each
+  // checked first so this runs once per column.
   for (const [table, col] of [
     ['projects', 'worktree_setup_script'],
     ['tasks', 'setup_script'],
@@ -383,10 +376,8 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
     );
   `);
 
-  // Worktrees moved from `<parent>/worktrees/` to `<repo>/.claude/worktrees/`
-  // in 0.16. When the launch dialog moves a task, its old path is kept here so
-  // the Claude transcripts written under the old cwd (~/.claude/projects/<encoded
-  // old path>) still count for resume and token totals.
+  // A task moved out of the pre-0.16 `<parent>/worktrees/` keeps its old path, so
+  // transcripts under the old cwd still count for resume and token totals.
   try {
     rawDb.exec(`ALTER TABLE tasks ADD COLUMN previous_path TEXT`);
   } catch {
@@ -429,9 +420,8 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
     })();
   }
 
-  // Control API: dash_access lets a task's session reach Dash (now via dashctl);
-  // parent_task_id records the task that created it through the API (null for
-  // tasks a person created).
+  // dash_access lets a task's session reach Dash (dashctl); parent_task_id is
+  // the task that created it through the API (null for a person's).
   try {
     rawDb.exec(`ALTER TABLE tasks ADD COLUMN dash_access INTEGER NOT NULL DEFAULT 0`);
   } catch {

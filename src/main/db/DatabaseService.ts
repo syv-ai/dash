@@ -190,10 +190,7 @@ export class DatabaseService {
     return !!row?.archivedAt;
   }
 
-  /**
-   * True when the user dismissed the given TUI feature for this project
-   * ("Never for this project"). The wizard:requestStart IPC short-circuits on it.
-   */
+  /** The user picked "Never for this project"; wizard:requestStart short-circuits on it. */
   static isFeatureDismissed(projectId: string, featureId: string): boolean {
     const db = getDb();
     const row = db
@@ -228,11 +225,9 @@ export class DatabaseService {
   }
 
   /**
-   * The active in-place task `branch` can't share `path` with (folderSharing:
-   * a task on a branch needs its folder to itself; branchless tasks share
-   * one), or null when the folder is free for it. The load-bearing check of
-   * that rule: create, save and restore all come here; TaskModal's gating is
-   * best-effort.
+   * The active in-place task `branch` can't share `path` with (folderSharing), or
+   * null. The load-bearing check: create, save and restore come here; TaskModal's
+   * gating is best-effort.
    */
   static findFolderOccupant(
     projectId: string,
@@ -315,15 +310,10 @@ export class DatabaseService {
           createdAt: now,
           updatedAt: now,
         })
-        // The update set is INSERT-only for the deep config fields on purpose.
-        // `useWorktree` is immutable after creation (no setter; updateTask
-        // passes the existing value), and `contextPrompt` has a dedicated
-        // setter (setTaskContextPrompt) precisely so a partial save like a
-        // rename can't clobber it. Adding it here would null it out on every
-        // update call that doesn't resend it (e.g. updateTask → rename wipes
-        // the context prompt). Leave it out. Same for `dashAccess` (its setter is
-        // setTaskDashAccess), `favorite` (setTaskFavorite), the launch options
-        // (setTaskLaunchOptions) and `parentTaskId` (fixed at creation).
+        // INSERT-only for the deep config fields on purpose: `useWorktree` is
+        // immutable, and `contextPrompt`, `dashAccess`, `favorite`, the launch
+        // options and `parentTaskId` have their own setters (or are fixed at
+        // creation), so a partial save like a rename can't null them out.
         .onConflictDoUpdate({
           target: tasks.id,
           set: {
@@ -413,12 +403,8 @@ export class DatabaseService {
     db.update(tasks).set({ favorite }).where(eq(tasks.id, id)).run();
   }
 
-  /**
-   * Record the task's supervisor session after a dispatch, or clear the job
-   * after `claude rm` (pass `jobId: null`; keep `sessionId` so the next
-   * dispatch resumes the conversation). `sessionStoppedAt` is reset here and
-   * set by markTaskSessionStopped.
-   */
+  /** After a dispatch, or after `claude rm` with `jobId: null` (keep `sessionId` so
+   *  the next dispatch resumes). Resets `sessionStoppedAt` (markTaskSessionStopped sets it). */
   static setTaskSession(
     id: string,
     session: { jobId: string | null; sessionId: string | null } | null,
@@ -459,11 +445,8 @@ export class DatabaseService {
       .run();
   }
 
-  /**
-   * Every task (archived included) that has a supervisor job recorded.
-   * `shelved`: the task is archived or its project is — its session sleeps
-   * and Dash neither tracks nor rewrites hooks for it.
-   */
+  /** Every task (archived included) with a supervisor job. `shelved`: archived, or its
+   *  project is; its session sleeps and Dash neither tracks nor rewrites hooks for it. */
   static getTasksWithSessions(): Array<Task & { shelved: boolean }> {
     const db = getDb();
     return db
@@ -597,13 +580,11 @@ export class DatabaseService {
   static getOrCreateDefaultConversation(taskId: string): Conversation {
     const db = getDb();
 
-    // Check if main conversation exists
     const existing = db.select().from(conversations).where(eq(conversations.taskId, taskId)).all();
 
     const main = existing.find((c) => c.isMain);
     if (main) return this.mapConversation(main);
 
-    // Create default conversation
     const id = randomUUID();
     const now = new Date().toISOString();
     db.insert(conversations)
@@ -636,12 +617,8 @@ export class DatabaseService {
     return rows.map(DatabaseService.mapTaskPort);
   }
 
-  /**
-   * Replace the full set of ports for a task in one transaction. We always
-   * write the whole snapshot rather than diff-patching: the allocator's output
-   * is the single source of truth, and a stale row left over from a previous
-   * .dash/ports.json would break the env-var contract.
-   */
+  /** The whole snapshot, never a diff: the allocator's output is the truth, and a
+   *  stale row from an older .dash/ports.json would break the env-var contract. */
   static setTaskPorts(
     taskId: string,
     assignments: Array<{
@@ -689,12 +666,8 @@ export class DatabaseService {
     db.delete(taskPorts).where(eq(taskPorts.taskId, taskId)).run();
   }
 
-  /**
-   * Host ports already claimed by other tasks. Used by the allocator's
-   * collision-probe step so two worktrees never get the same host port.
-   * Excludes archived tasks — once a task is archived, its port assignments
-   * are no longer in service and should be freely re-issuable to others.
-   */
+  /** Host ports other tasks claim, for the allocator's collision probe. Archived
+   *  tasks' ports are free to re-issue. */
   static getTakenHostPorts(excludeTaskId?: string): Set<number> {
     const db = getDb();
     const conditions = [isNull(tasks.archivedAt)];
@@ -708,8 +681,7 @@ export class DatabaseService {
     return new Set(rows.map((r) => r.hostPort));
   }
 
-  /** Lookup the task by its worktree path. Used by ptyManager to merge port
-   *  env vars into spawned PTYs without forcing the renderer to pass taskId. */
+  /** For ptyManager to merge port env vars without the renderer passing taskId. */
   static getTaskByPath(path: string): Task | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.path, path)).get();

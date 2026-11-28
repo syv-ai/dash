@@ -7,11 +7,9 @@ import { withinGitRepo } from '@main/services/git';
 const exec = promisify(execFile);
 
 /*
- * The skills Dash writes into a task's checkout, where Claude Code finds
- * project skills: `dash` (how to use dashctl) while the task has Dash access,
- * and `dash-feedback` (how to tell the Dash team something) always. Each is
- * kept out of git through the checkout's local excludes, never the repo's
- * .gitignore, and rewritten at every session start.
+ * The skills Dash writes into a task's checkout: `dash` while the task has Dash
+ * access, `dash-feedback` always. Kept out of git by the local excludes, never
+ * the repo's .gitignore, and rewritten at every session start.
  */
 
 /** Where each skill goes in a task's checkout. */
@@ -253,11 +251,7 @@ async function syncSkill(cwd: string, dir: string, content: string | null): Prom
   }
 }
 
-/**
- * Bring a task's checkout's skills up to date at a session start: the dash
- * skill only with Dash access (removed when it's off), the feedback skill
- * always.
- */
+/** Bring a task's checkout's skills up to date at a session start. */
 export async function syncTaskSkills(
   cwd: string,
   opts: { dashAccess: boolean; dashctl: string | null; dashVersion: string },

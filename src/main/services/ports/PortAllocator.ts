@@ -3,12 +3,9 @@ import type { WorkspacePorts, PortDeclaration } from './WorkspacePortsService';
 const DEFAULT_SLOTS = 50;
 const DEFAULT_STRIDE = 100;
 
-/**
- * djb2 hash mod slots, multiplied by stride. Same worktree name → same
- * offset across machines and Dash restarts, which is the whole point of the
- * deterministic strategy: developers can share screenshots/logs without
- * "what port is the frontend on for you?" friction.
- */
+/** djb2 hash mod slots, times stride: the same worktree name gets the same offset
+ *  on every machine and restart, so developers can share logs without asking
+ *  "what port is the frontend on for you?". */
 export function hashOffset(name: string, slots: number, stride: number): number {
   let h = 5381;
   for (let i = 0; i < name.length; i++) {
@@ -50,10 +47,7 @@ export interface AllocatePortsArgs {
   ports: WorkspacePorts;
   worktreeName: string;
   overrides: Record<string, number>;
-  /**
-   * Host ports already in use by other live workspaces. The allocator skips
-   * past any of these by adding successive `stride`s to the candidate.
-   */
+  /** Host ports other live workspaces hold; a candidate steps past them by `stride`. */
   taken: Set<number>;
 }
 
@@ -69,10 +63,8 @@ export function allocatePorts(args: AllocatePortsArgs): PortAssignment[] {
 
   const assignments: PortAssignment[] = [];
 
-  // Ports claimed within THIS allocation run. Pre-seeded with every fixed
-  // port and override pin (regardless of declaration order) so a hash/probe
-  // candidate can't land on a sibling entry — `args.taken` only covers other
-  // tasks' DB rows.
+  // Seeded with every fixed port and pin, whatever their order, so a hash or
+  // probe candidate can't land on a sibling; `args.taken` covers other tasks only.
   const usedThisRun = new Set<number>();
   for (const entry of args.ports.ports) {
     if ('port' in entry) {
@@ -116,9 +108,8 @@ export function allocatePorts(args: AllocatePortsArgs): PortAssignment[] {
       let c = candidate + stride;
       while (c <= MAX_PORT && !isFree(c)) c += stride;
       if (c > MAX_PORT) {
-        // Ran off the end of the port range — linear scan from the default,
-        // wrapping to the dynamic floor. With <65k assignments per run this
-        // always terminates with a free port.
+        // Off the end of the range: a linear scan from the default, wrapping to
+        // the dynamic floor, which always ends on a free port.
         c = entry.defaultPort;
         while (c <= MAX_PORT && !isFree(c)) c++;
         if (c > MAX_PORT) {

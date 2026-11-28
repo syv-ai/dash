@@ -1,12 +1,7 @@
 import type { ActivityInfo } from '@shared/types';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 
-/**
- * Pure decisions behind ClaudeUpdateService: which live sessions run an older
- * Claude Code than the installed one, which tasks are active, and the next
- * step of a "restart when done" request. Free of I/O so the rules are pinned
- * by unit tests.
- */
+/** ClaudeUpdateService's decisions, pure: outdated sessions, active tasks, the next "restart when done" step. */
 
 export interface LiveSessionVersion {
   taskId: string;

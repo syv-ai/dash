@@ -23,12 +23,7 @@ export function ownSessionGuard(dirs: string[]): string {
  */
 export const TASK_ID_ENV = 'DASH_TASK_ID';
 
-/**
- * The task id a hook posts as `ptyId`, expanded by `sh` when the hook runs:
- * the session's own task (TASK_ID_ENV), else `fallback`, the task that wrote
- * the file (a session dispatched before the variable existed). Goes inside a
- * double-quoted URL.
- */
+/** The `ptyId` a hook posts, expanded by `sh`: TASK_ID_ENV, else the task that wrote the file. */
 export function taskIdExpansion(fallback: string): string {
   return `\${${TASK_ID_ENV}:-${fallback}}`;
 }

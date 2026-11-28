@@ -2,14 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { app } from 'electron';
 
-// ---------------------------------------------------------------------------
-// Custom zsh prompt via ZDOTDIR
-//
-// Dash spawns interactive shells with ZDOTDIR pointed at a generated config dir
-// so it can apply a badge-style prompt on top of the user's own zsh config. The
-// rc files below chain back to the user's $HOME dotfiles, then restore ZDOTDIR
-// and layer the Dash prompt last.
-// ---------------------------------------------------------------------------
+// Custom zsh prompt via ZDOTDIR: the generated rc files chain back to the
+// user's $HOME dotfiles, restore ZDOTDIR, and layer Dash's prompt last.
 
 const SHELL_ZSHENV = `\
 # Save our ZDOTDIR so .zshrc can find prompt.zsh
@@ -55,11 +49,7 @@ RPROMPT=""
 
 let shellConfigDir: string | null = null;
 
-/**
- * Materialize the Dash zsh config dir (under userData/shell) and return its
- * path, for use as ZDOTDIR when spawning an interactive shell. Files are only
- * rewritten when their content changed; the resolved dir is cached per process.
- */
+/** Write Dash's zsh config dir (userData/shell) when changed and return it, for ZDOTDIR. */
 export function ensureShellConfig(): string {
   if (shellConfigDir) return shellConfigDir;
 
@@ -94,11 +84,7 @@ function shellHistoryFile(taskId: string): string {
   return path.join(app.getPath('userData'), 'shell-history', safe);
 }
 
-/**
- * The history file for a task's drawer shells, so each task keeps its own
- * command history instead of sharing one across every task. Creates the
- * directory, which the shell will not.
- */
+/** The history file for a task's drawer shells; creates its directory, which the shell won't. */
 export function shellHistoryPath(taskId: string): string {
   const file = shellHistoryFile(taskId);
   fs.mkdirSync(path.dirname(file), { recursive: true });

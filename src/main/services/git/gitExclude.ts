@@ -1,8 +1,6 @@
 /**
- * Pure helpers for `.git/info/exclude`, the repository-private ignore file.
- * Dash keeps task worktrees inside the main checkout (`<repo>/.claude/worktrees/`,
- * the layout Claude Code assumes) and hides them from `git status` here rather
- * than by editing the project's tracked `.gitignore`.
+ * Pure helpers for `.git/info/exclude`, the repository-private ignore file,
+ * where Dash hides its entries instead of editing the tracked `.gitignore`.
  */
 
 /** Entry Dash adds so the main checkout never lists task worktrees as untracked. */

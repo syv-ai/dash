@@ -154,9 +154,8 @@ export function parseLsFilesStageZ(out: string): { path: string; symlink: boolea
   return Array.from(seen, ([p, symlink]) => ({ path: p, symlink }));
 }
 
-/** The working tree's files: tracked + untracked, not ignored. A symlinked
- *  directory (git lists it as a file) comes back in `dirs`. Only symlinks and
- *  untracked entries are stat'ed; tracked regular files are taken as files. */
+/** Tracked + untracked, not ignored. A symlinked directory (git lists it as a
+ *  file) comes back in `dirs`; tracked regular files aren't stat'ed. */
 export async function listWorkingRepoFiles(cwd: string): Promise<RepoListing> {
   const tracked = parseLsFilesStageZ(
     (
@@ -200,13 +199,8 @@ async function listWorkingTree(cwd: string): Promise<RepoListing> {
   return { ...listing, ignored };
 }
 
-/**
- * Gitignored paths in the working tree. `--directory` collapses a fully-ignored
- * directory (e.g. `node_modules/`, `dist/`) to one entry instead of listing every
- * file inside it, so the tree stays usable; those come back in `dirs`, for the
- * tree to list lazily. Best-effort: a repo with no ignores (or a git error)
- * yields an empty listing.
- */
+/** `--directory` collapses a fully-ignored directory (`node_modules/`) to one
+ *  entry in `dirs`, for the tree to list lazily. Best-effort: empty on a git error. */
 export async function listIgnoredRepoFiles(cwd: string): Promise<RepoListing> {
   let out: string;
   try {
@@ -232,15 +226,9 @@ export async function listIgnoredRepoFiles(cwd: string): Promise<RepoListing> {
   };
 }
 
-/**
- * Parse `git ls-files -z --others --ignored --exclude-standard --directory`.
- * A collapsed directory carries a trailing slash: it's stripped and the entry
- * flagged `dir`. Git lists a collapsed directory *and* its children when the
- * directory holds a nested repository (every Dash project does:
- * `.claude/worktrees/<task>/.git`), which would render `.claude` as both a
- * file row and a folder; entries under an already-listed directory are
- * dropped so each ignored subtree is one entry.
- */
+/** Git lists a collapsed directory *and* its children when it holds a nested
+ *  repository (every Dash project: `.claude/worktrees/<task>/.git`); entries under
+ *  an already-listed directory are dropped so each ignored subtree is one entry. */
 export function parseIgnoredListingZ(out: string): { path: string; dir: boolean }[] {
   const entries = out
     .split('\0')
@@ -336,12 +324,9 @@ export function parseCommitLog(stdout: string): EditorCommitListItem[] {
   return commits;
 }
 
-/** Git object specs (`<rev>:<path>`) and pathspecs require forward slashes.
- *  On Windows, path.relative() yields '\\' separators, which make
- *  `git show HEAD:sub\file` fail and return '' — rendering the whole file as
- *  added in the diff view. Gated to Windows on purpose: there '\\' is never a
- *  legal filename character so converting it is unambiguous, whereas on POSIX a
- *  backslash IS a valid character in a filename and must be left untouched. */
+/** Git specs need forward slashes: on Windows path.relative() yields '\\', and
+ *  `git show HEAD:sub\file` returns '' (the whole file shows as added). Windows
+ *  only: on POSIX a backslash is a legal filename character. */
 export function toGitPath(relPath: string): string {
   return process.platform === 'win32' ? relPath.replace(/\\/g, '/') : relPath;
 }
@@ -395,7 +380,6 @@ async function readWorkingFile(abs: string, filePath: string): Promise<WorkingFi
 }
 
 export function registerEditorIpc(): void {
-  // ── editor:readWorking ────────────────────────────────────────
   handle(
     'editor:readWorking',
     [
@@ -439,7 +423,6 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:readCommit ─────────────────────────────────────────
   handle(
     'editor:readCommit',
     [
@@ -477,7 +460,6 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:blame ──────────────────────────────────────────────
   handle(
     'editor:blame',
     [
@@ -513,7 +495,6 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:writeWorking ───────────────────────────────────────
   handle(
     'editor:writeWorking',
     [
@@ -581,7 +562,6 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:listCommits ────────────────────────────────────────
   handle(
     'editor:listCommits',
     [
@@ -604,7 +584,6 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:listFilesInCommit ──────────────────────────────────
   handle(
     'editor:listFilesInCommit',
     [z.looseObject({ cwd: z.string(), hash: z.string(), base: z.string().optional() })],
@@ -672,11 +651,8 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:listRepoFiles ──────────────────────────────────────
-  // Every file in the repo for the given source (used to render a full repo
-  // tree with diff indicators overlaid). Working: tracked + untracked, with
-  // the gitignored ones beside them (read together, so the tree shows them
-  // at once). Commit: every file at that revision.
+  // Working: tracked + untracked, with the gitignored ones beside them (read
+  // together, so the tree shows them at once). Commit: every file at that revision.
   handle(
     'editor:listRepoFiles',
     [z.looseObject({ cwd: z.string(), source: repoSourceSchema })],
@@ -689,7 +665,6 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:readImages ─────────────────────────────────────────
   // A rendered preview's local images, for it to inline (`previewImages.ts`).
   handle(
     'editor:readImages',
@@ -702,11 +677,8 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:watchTree / editor:unwatchTree ─────────────────────
-  // The all-files tree is showing `cwd`: 'editor:treeChanged' tells it when a
-  // file or folder under it comes, goes or is renamed, so its listings reload.
-  // Held per page (`senderWatches`): the page ref-counts its own trees, and a
-  // reload or a closed window lets go of its folders.
+  // 'editor:treeChanged' tells the all-files tree when an entry under `cwd` comes,
+  // goes or is renamed. Held per page (`senderWatches`), so a reload lets go.
   handle('editor:watchTree', [z.looseObject({ cwd: z.string() })], (event, args) => {
     watchFor(event.sender, `tree:${args.cwd}`, () => {
       watchWorkingTree(args.cwd);
@@ -719,7 +691,6 @@ export function registerEditorIpc(): void {
     return { success: true };
   });
 
-  // ── editor:listDir ────────────────────────────────────────────
   // One directory's entries, when the tree expands a folder git lists as one
   // entry (ignored, or a symlink).
   handle(
@@ -730,7 +701,6 @@ export function registerEditorIpc(): void {
     },
   );
 
-  // ── editor:readAgainstBase ────────────────────────────────────
   // Left = git show <base>:<path>; right = working tree on disk. Edits to
   // the right side go through editor:writeWorking unchanged.
   handle(

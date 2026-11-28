@@ -11,11 +11,9 @@ import type { TaskEffort } from '@shared/effort';
 import { SUPERVISOR_STATES, SUPERVISOR_STATUSES } from '@main/claudeContract/supervisorOutput';
 
 /**
- * Pure helpers behind SupervisorService: the `claude --bg` argument policy,
- * parsing of `claude agents --json`, and the mapping from a supervisor row to
- * Dash's activity state (the dispatch output's parsers are the contract's,
- * claudeContract/supervisorOutput). Kept free of I/O so the research-preview
- * CLI surface is pinned by unit tests.
+ * Pure helpers behind SupervisorService: the `claude --bg` argv, parsing
+ * `claude agents --json`, and a row's activity state. No I/O, so unit tests pin
+ * the research-preview CLI surface.
  */
 
 // ── Dispatch ────────────────────────────────────────────────
@@ -29,7 +27,7 @@ export interface DispatchArgsOptions {
   model?: TaskModel;
   /** `--effort`; undefined → none (Claude Code decides). */
   effort?: TaskEffort | null;
-  /** The custom agent the session runs as → `--agent`. */
+  /** → `--agent`. */
   agent?: string | null;
   /** The project's text for the end of the system prompt → `--append-system-prompt`. */
   appendSystemPrompt?: string;
@@ -63,10 +61,9 @@ export interface SessionSettings {
 }
 
 /**
- * The task's session settings. They go in a file, not inline: the session
- * runs in a process the supervisor pre-spawned, so the dispatch's own env
- * never reaches it; `--settings` → `env` does, and the job re-reads the file
- * on every respawn. A file also keeps user env values out of `ps`.
+ * The task's session settings, as a file: the pre-spawned session never sees
+ * the dispatch's env, but re-reads `--settings` on every respawn, and a file
+ * keeps env values out of `ps`.
  */
 export function buildSessionSettings(opts: {
   /** `permissions.allow` rules (the read-only dashctl commands). */
@@ -77,10 +74,8 @@ export function buildSessionSettings(opts: {
   /** Commands for a SessionStart that resets the history (clear, compact). */
   onReset?: { type: 'command'; command: string }[];
   /**
-   * `permissions.denyInsteadOfPrompting`: a call that would wait on a
-   * permission prompt is denied and the turn goes on (Claude Code 2.1.319+;
-   * honoured only from user settings or `--settings`, so this file is the
-   * place). Only `true` is written: absent is Claude Code's default.
+   * A call that would wait on a permission prompt is denied instead (2.1.319+;
+   * honoured only from user settings or `--settings`). Only `true` is written.
    */
   denyInsteadOfPrompting?: boolean;
 }): SessionSettings {
@@ -100,10 +95,8 @@ export function buildSessionSettings(opts: {
 }
 
 /**
- * The one place a dispatch's argv is assembled: Dash's flags, then the
- * person's extra arguments, then the prompt. Dash's flags always win: the
- * extras are checked here against the flags Dash owns, and one of those
- * throws ExtraArgsError instead of reaching the CLI.
+ * A dispatch's argv: Dash's flags, the person's extras, then the prompt. An
+ * extra naming a flag Dash owns throws ExtraArgsError.
  */
 export function buildDispatchArgs(opts: DispatchArgsOptions): string[] {
   // Rule: no variadic flag (`--allowedTools`, …) may come directly before the

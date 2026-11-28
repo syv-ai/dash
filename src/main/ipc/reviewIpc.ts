@@ -34,11 +34,8 @@ const verdict = z.enum([
   'reject',
 ]);
 
-/**
- * PR review for the diff editor, on GitHub or Azure DevOps. Every call names
- * the project and checkout; main picks the provider from the project's remote,
- * so the renderer never does.
- */
+/** Every call names the project and checkout; main picks the provider from the
+ *  project's remote, so the renderer never does. */
 export function registerReviewIpc(): void {
   /** The open PRs from and into the task's branch, and the PR it is in review
    *  mode for, ended when it no longer holds (see `settleReviewMode`). */
@@ -100,9 +97,8 @@ export function registerReviewIpc(): void {
     },
   );
 
-  /** All the project's open PRs, newest first, with where you stand on each
-   *  (see `groupProjectPrs`); null on a forge Dash has no provider for. Not
-   *  `pr:listOpen`, which lists less of each PR, for the new-task PR list. */
+  /** All the project's open PRs, newest first, with where you stand on each; null
+   *  on a forge Dash has no provider for. `pr:listOpen` lists less of each PR. */
   handle('pr:listProject', [z.looseObject({ projectId: z.string() })], async (_e, args) => {
     try {
       const { adapter, ctx } = prContextForProject(args.projectId, appDeps);

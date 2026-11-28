@@ -88,10 +88,9 @@ export const PR_REVIEW_QUERY = `query($owner: String!, $name: String!, $number: 
 
 type Node = Record<string, unknown>;
 
-/** The open PRs from (`$head`) or into (`$base`) a branch, or all of them,
- *  newest first, with what the PR button and the project's PR list show of
- *  each: where you stand on it and the issues it closes. One call per
- *  listing, like `gh pr list`, which can't count review threads. */
+/** The open PRs from (`$head`) or into (`$base`) a branch, or all, newest first,
+ *  with where you stand and the issues each closes: one call per listing
+ *  (`gh pr list` can't count review threads). */
 export const RELEVANT_PRS_QUERY = `query($owner: String!, $name: String!, $head: String, $base: String) {
   viewer { login }
   repository(owner: $owner, name: $name) {
@@ -245,11 +244,8 @@ const DECISIONS: Record<string, ReviewVerdict> = {
   REVIEW_REQUIRED: 'pending',
 };
 
-/**
- * A listed PR's verdict: GitHub's `reviewDecision` where branch protection
- * sets one; otherwise its latest reviews and open requests, read by the same
- * rule as a loaded review (`reviewVerdict`).
- */
+/** A listed PR's verdict: GitHub's `reviewDecision` where branch protection
+ *  sets one, else its latest reviews and open requests (`reviewVerdict`). */
 export function listedVerdict(p: Node): ReviewVerdict | null {
   const decision = DECISIONS[str(p.reviewDecision)];
   if (decision) return decision;
@@ -550,26 +546,18 @@ const THREAD_ROOT_QUERY = `query($thread: ID!) {
   node(id: $thread) { ... on PullRequestReviewThread { comments(first: 1) { nodes { databaseId } } } }
 }`;
 
-/**
- * A reply that posts at once, outside any review: REST "Create a reply for a
- * review comment" (https://docs.github.com/en/rest/pulls/comments#create-a-reply-for-a-review-comment),
- * which takes the thread's top-level comment. Not GraphQL's
- * addPullRequestReviewThreadReply: without a review id it isn't documented to
- * stay out of the viewer's pending review.
- */
+/** A reply that posts at once, outside any review: REST "Create a reply for a
+ *  review comment", on the thread's top-level comment. GraphQL's
+ *  addPullRequestReviewThreadReply isn't documented to stay out of the pending review. */
 export const githubReplyRequest = (number: number, rootCommentId: number, body: string) => ({
   method: 'POST' as const,
   path: `repos/{owner}/{repo}/pulls/${number}/comments/${rootCommentId}/replies`,
   fields: { body },
 });
 
-/**
- * A reply to a general comment, posted at once: GitHub's PR conversation
- * isn't threaded, so it is a new PR (issue) comment quoting the original and
- * mentioning its author (`quoteReply`), as GitHub's own "Quote reply" does.
- * REST "Create an issue comment"
- * (https://docs.github.com/en/rest/issues/comments#create-an-issue-comment).
- */
+/** A reply to a general comment: GitHub's conversation isn't threaded, so it is
+ *  a new issue comment quoting the original and mentioning its author, as
+ *  GitHub's own "Quote reply" does. */
 export const githubGeneralReplyRequest = (
   number: number,
   to: GeneralReplyTarget,
@@ -713,10 +701,8 @@ export function makeGithubProvider(
       }
     },
 
-    /**
-     * All or nothing: the comments and replies go into one pending review that
-     * is submitted with the verdict, and deleted again if any step fails.
-     */
+    /** All or nothing: one pending review, submitted with the verdict and
+     *  deleted again if any step fails. */
     async submit(ctx, number, s) {
       const event = EVENTS[s.verdict];
       if (!event)

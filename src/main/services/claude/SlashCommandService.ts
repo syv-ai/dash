@@ -18,17 +18,15 @@ import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
  * it from its own `/` menu.
  */
 
-/** The frontmatter fields the list reads, and the body after it. */
 export interface Frontmatter {
   fields: Record<string, string>;
   body: string;
 }
 
 /**
- * A markdown file's YAML frontmatter, read only as far as the list needs: top
- * level `key: value` scalars (quoted or not), plain scalars continued on
- * indented lines, and `|`/`>` block scalars. Lists and maps are skipped.
- * Frontmatter counts only when `---` is the file's first line.
+ * YAML frontmatter as far as the list needs: top-level scalars, continued
+ * lines and `|`/`>` blocks; lists and maps are skipped. Only when `---` is the
+ * first line.
  */
 export function parseFrontmatter(text: string): Frontmatter {
   const lines = text.split(/\r?\n/);
@@ -73,10 +71,9 @@ function unquote(value: string): string {
 }
 
 /**
- * One file's command, or null when it shouldn't be listed. `fallbackName` is
- * the folder (a skill) or the path (a command); a skill's `name` wins over it.
- * The description falls back to the body's first non-empty line, as Claude
- * Code's does.
+ * One file's command, or null when it isn't listed. A skill's `name` wins over
+ * `fallbackName`; the description falls back to the body's first line, as
+ * Claude Code's does.
  */
 export function commandFromFile(
   text: string,
@@ -180,8 +177,7 @@ interface PluginInstall {
 
 /**
  * The plugins enabled for `projectPath` (user, project then local settings,
- * the later winning) with an install that applies to it: a user-scoped one,
- * or one installed for this project. Each as `[plugin name, install path]`.
+ * the later winning) with a user-scoped install or one for this project.
  */
 export function enabledPluginRoots(
   installed: Record<string, PluginInstall[]>,
@@ -204,7 +200,6 @@ function pluginsDir(): string {
   return process.env.CLAUDE_CODE_PLUGIN_CACHE_DIR || path.join(claudeConfigDir(), 'plugins');
 }
 
-/** The plugins enabled for `projectPath`, as `[plugin name, install path]` (see enabledPluginRoots). */
 async function pluginRootsFor(projectPath: string): Promise<[string, string][]> {
   const raw = await readJson(path.join(pluginsDir(), 'installed_plugins.json'));
   if (raw === undefined) return [];
@@ -260,12 +255,10 @@ export async function listSlashCommands(projectPath: string): Promise<SlashComma
 // ── Agents ──────────────────────────────────────────────────
 
 /**
- * One agent file's definition, or null when Claude Code wouldn't load it. A
- * user or project file needs a frontmatter `name` (one without is
- * documentation kept beside the agents, and `:` is reserved for plugins); a
- * plugin's loads under its file name when it has none, and is scoped by the
- * plugin and its folders: `agents/review/security.md` in `my-plugin` is
- * `my-plugin:review:security` (sub-agents docs, fetched 2026-11-27).
+ * One agent file, or null when Claude Code wouldn't load it: a user or project
+ * file needs a `name` without `:`; a plugin's falls back to its file name and
+ * is scoped by plugin and folders (`my-plugin:review:security`; sub-agents
+ * docs, 2026-11-27).
  */
 export function agentFromFile(
   text: string,
@@ -305,10 +298,9 @@ async function agentsIn(
 }
 
 /**
- * One plugin's agents: its `agents/` folder, plus the files and folders its
- * manifest's `agents` names (`.claude-plugin/plugin.json`, a path or a list,
- * relative to the plugin root; plugins-reference: custom paths add to the
- * default folder). A manifest file is named `<plugin>:<name>`.
+ * One plugin's agents: its `agents/` folder plus what its manifest's `agents`
+ * names (a path or a list, relative to the root; custom paths add to the
+ * default folder, plugins-reference).
  */
 async function pluginAgents(plugin: string, root: string): Promise<AgentDefinition[]> {
   const manifest = await readJson(path.join(root, '.claude-plugin', 'plugin.json'));
@@ -340,11 +332,9 @@ async function pluginAgents(plugin: string, root: string): Promise<AgentDefiniti
 }
 
 /**
- * The plugins a session loads with `--plugin-dir`, as `[plugin name, root]`:
- * a relative folder is the project's (no `~`: extra arguments aren't
- * expanded, so validateExtraArgs refuses it bare). The name is
- * the manifest's (`.claude-plugin/plugin.json` `name`); a folder without one
- * is left out.
+ * The `--plugin-dir` plugins, named by their manifest (a folder without one is
+ * left out); a relative folder is the project's (`~` isn't expanded, so
+ * validateExtraArgs refuses it).
  */
 async function pluginDirRoots(
   projectPath: string,
@@ -362,11 +352,9 @@ async function pluginDirRoots(
 }
 
 /**
- * The custom agents a session in `projectPath` can run as (`--agent`), by
- * name. On a clash the project's wins over the user's, and both over a
- * plugin's (the docs' priority; managed and `--agents` ones aren't listed).
- * Built-in agents aren't listed either. `pluginDirs` are the session's
- * `--plugin-dir` folders (pluginDirsOf), listed as plugins too.
+ * The custom agents a session in `projectPath` can run as (`--agent`). On a
+ * clash the project's wins over the user's, both over a plugin's (the docs'
+ * priority); built-in, managed and `--agents` ones aren't listed.
  */
 export async function listAgents(
   projectPath: string,

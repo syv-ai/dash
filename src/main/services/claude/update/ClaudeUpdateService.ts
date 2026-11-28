@@ -41,15 +41,10 @@ const INSTALL_CHECK_MS = 60_000;
 const execFileAsync = promisify(execFile);
 
 /**
- * Notices a Claude Code update that live task sessions don't run yet, and
- * restarts them onto it. Claude Code's supervisor restarts itself when its
- * binary changes, but sessions already running keep their old process, and
- * restarting Dash doesn't touch them (they run in the background).
- *
- * The installed version is `claude --version` (main's probe). A session's
- * version is read from its process (the listing's pid): the executable's
- * `versions/<v>` path, falling back to the job's `state.json` `cliVersion`.
- * Neither `claude agents --json` nor any hook payload carries a version.
+ * Restarts live task sessions onto a Claude Code update: the supervisor
+ * restarts itself on a new binary, but running sessions keep their process.
+ * A session's version comes from its process (see readSessionVersion):
+ * neither `claude agents --json` nor any hook payload carries one.
  */
 class ClaudeUpdateServiceImpl {
   private sender: WebContents | null = null;
@@ -183,10 +178,7 @@ class ClaudeUpdateServiceImpl {
   }
 }
 
-/**
- * The executable's `versions/<v>` path when it names one (native installs),
- * else the job's `state.json` `cliVersion`.
- */
+/** The executable's `versions/<v>` (native installs), else the job's `state.json` `cliVersion`. */
 async function readSessionVersion(jobId: string, pid: number): Promise<string | null> {
   const executable = await processExecutable(pid);
   const fromPath = executable ? versionFromExecutablePath(executable) : null;

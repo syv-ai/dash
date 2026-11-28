@@ -1,10 +1,7 @@
 /**
- * Claude Code's user-config layout (`CLAUDE_CONFIG_DIR`, else `~/.claude`):
- * where Claude keeps per-project transcripts and memory (`projects/`),
- * background jobs (`jobs/`), global skills, plugins and settings. Every
- * user-config path resolves through `claudeConfigDir()`, never `~/.claude`
- * directly. A project's own `<repo>/.claude/` folder is a different thing and
- * lives with its consumers.
+ * Claude Code's user-config layout (`CLAUDE_CONFIG_DIR`, else `~/.claude`).
+ * Every user-config path resolves through `claudeConfigDir()`, never
+ * `~/.claude` directly; a repo's own `.claude/` lives with its consumers.
  */
 
 import { execFile } from 'child_process';
@@ -46,7 +43,6 @@ export function claudeConfigDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
-/** User settings: `<config dir>/settings.json`. */
 export function claudeUserSettingsFile(): string {
   return path.join(claudeConfigDir(), 'settings.json');
 }

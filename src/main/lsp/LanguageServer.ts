@@ -24,15 +24,9 @@ import type {
 import { URI } from 'vscode-uri';
 import { settingsSection, type ServerLaunch, type ServerSpec } from './serverRegistry';
 
-/**
- * One language server process and its JSON-RPC connection: initialize, keep
- * the open documents in sync (replayed after every (re)start), answer the
- * server's own requests, normalise push and pull diagnostics into one
- * callback, restart after a crash with backoff, and shut down cleanly.
- *
- * Documents are owned by the caller (`documents()`), so a restarted or
- * replacement server is brought up to date without the caller noticing.
- */
+/** One language server process and its JSON-RPC connection: documents (owned by
+ *  the caller, replayed after every restart), the server's own requests, push and
+ *  pull diagnostics as one callback, crash restarts with backoff, clean shutdown. */
 
 export type ServerState = 'starting' | 'running' | 'restarting' | 'failed' | 'stopped';
 
@@ -321,10 +315,8 @@ export class LanguageServer {
     connection.onError(([err]) => console.warn(`${tag} connection error:`, err.message));
   }
 
-  /**
-   * Servers with `diagnosticProvider` (TS 7) only answer pulls; others push.
-   * A newer version cancels the older pull, so results arrive in order.
-   */
+  /** Servers with `diagnosticProvider` (TS 7) only answer pulls; a newer version
+   *  cancels the older pull, so results arrive in order. */
   private pullDiagnostics(uri: string, version: number): void {
     const connection = this.connection;
     if (!connection || !this.capabilities.diagnosticProvider) return;

@@ -42,13 +42,10 @@ export function registerPtyIpc(): void {
     ],
     async (event, args) => {
       try {
-        // The agent PTY id is the bare task id; main reads the task's cwd,
-        // name, model, permission mode and recorded supervisor job from the DB
-        // (startTaskSession), so the renderer's cwd/permissionMode are not
-        // used. A missing or too-old CLI is refused there (UNSUPPORTED_CLI):
-        // the renderer normally never gets here (MainContent gates on
-        // detectClaude), so that is the defense in depth that keeps a stale
-        // renderer from falling back to a shell in the task pane.
+        // Main reads the task's cwd, model, mode and job from the DB
+        // (startTaskSession), not the renderer's. A missing or too-old CLI is
+        // refused there (UNSUPPORTED_CLI): defense in depth, so a stale renderer
+        // never falls back to a shell in the task pane.
         const result = await startDirectPty({
           id: args.id,
           cols: args.cols,
@@ -127,10 +124,8 @@ export function registerPtyIpc(): void {
     return { success: true };
   });
 
-  // Put the task to sleep: `claude stop` its supervisor job (the attach
-  // client goes with it). Killing the agent PTY alone only detaches the
-  // client — the session keeps running — so the renderer's "Put to sleep"
-  // path calls this instead of pty:kill.
+  // `claude stop` the supervisor job: killing the agent PTY alone only detaches
+  // the client, and the session keeps running.
   handle('pty:stopSession', [z.string(), sleepReasonSchema], async (_event, taskId, reason) => {
     await stopTaskSession(taskId, reason);
     return { success: true };
@@ -155,12 +150,10 @@ export function registerPtyIpc(): void {
     return { success: true };
   });
 
-  // Activity monitor
   handle('pty:activity:getAll', () => {
     return { success: true, data: activityMonitor.getAll() };
   });
 
-  // Remote control
   handle('pty:remoteControl:enable', [z.string()], (_event, ptyId) => {
     sendRemoteControl(ptyId);
     return { success: true };
@@ -170,12 +163,10 @@ export function registerPtyIpc(): void {
     return { success: true, data: remoteControlService.getAllStates() };
   });
 
-  // Status line data (context + cost + rate limits)
   handle('pty:statusLine:getAll', () => {
     return { success: true, data: contextUsageService.getAllStatusLine() };
   });
 
-  // The account's usage limit hit, or null (UsageLimitService)
   handle('pty:usageLimit:get', () => ({ success: true, data: usageLimitService.get() }));
 
   handle(

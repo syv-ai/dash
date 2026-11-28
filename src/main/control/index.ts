@@ -24,10 +24,7 @@ import {
 import type { ControlInfo } from '../../shared/types';
 import type { SessionAccessPort } from './capabilities/appDeps';
 
-/**
- * The control API's entry point: the only module outside `control/` imports.
- * Started after the HookServer at boot, stopped after it at quit.
- */
+/** Started after the HookServer at boot, stopped after it at quit. */
 
 /** The app's capability registry, scoped against the real DB. */
 const { lookups, hooks } = registryDeps();
@@ -36,10 +33,7 @@ export const registry: Registry = createRegistry(
   hooks,
 );
 
-/**
- * What a task session needs from the control API: its dashctl access.
- * main.ts hands it to ptyManager (setSessionAccess).
- */
+/** A task session's dashctl access; main.ts hands it to ptyManager (setSessionAccess). */
 export const sessionAccessPort = {
   sessionAccess: dashSessionAccess,
 } satisfies SessionAccessPort;
@@ -50,11 +44,8 @@ let capabilitiesRegistered = false;
 // Off until Settings turns it on (Task 12 restores the saved value at boot).
 let orchestratorAccess = false;
 
-/**
- * `dashctl` from outside Dash with access off: ask the person in Dash. Allow
- * turns the Settings switch on here at once (the renderer saves it too), so
- * the token file is there when `dashctl` looks again.
- */
+/** Allow turns the Settings switch on here at once (the renderer saves it too),
+ *  so the token file is there when `dashctl` looks again. */
 const requestOrchestratorAccess = createAccessGate({
   isAllowed: () => orchestratorAccess,
   ask: async () => {

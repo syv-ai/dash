@@ -20,7 +20,6 @@ import {
 
 const execFileAsync = promisify(execFile);
 
-/** Derive a folder name from a repo/template URL. */
 function deriveName(url: string): string {
   const urlPath = url.replace(/\.git$/, '').replace(/\/$/, '');
   return urlPath.split('/').pop() || 'project';
@@ -35,7 +34,6 @@ function gitFailure(e: Error & { stderr?: string }): string {
   return lines.length ? lines.join(' ') : e.message;
 }
 
-/** Pick a non-colliding folder name inside parentDir. */
 function uniqueName(parentDir: string, base: string): string {
   if (!existsSync(join(parentDir, base))) return base;
   return `${base}-${randomBytes(2).toString('hex')}`;
@@ -67,7 +65,6 @@ export function registerProjectSourceIpc(): void {
     },
   );
 
-  // Create an empty project directory, optionally `git init`.
   handle(
     'project:createEmpty',
     [z.looseObject({ parentDir: z.string(), name: z.string(), initGit: z.boolean() })],

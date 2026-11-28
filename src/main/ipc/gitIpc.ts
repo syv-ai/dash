@@ -11,13 +11,11 @@ import type { ParserEvent } from '@main/services/git';
 const activeCommits = new Map<string, { cancel: () => void }>();
 
 export function registerGitIpc(): void {
-  // Get full git status for a directory
   handle('git:getStatus', [z.string()], async (_event, cwd) => {
     const status = await GitService.getStatus(cwd);
     return { success: true, data: status };
   });
 
-  // The unpushed commits and the upstream's tip
   handle('git:getUpstreamCommits', [z.string()], async (_event, cwd) => {
     return { success: true, data: await GitService.getUpstreamCommits(cwd) };
   });
@@ -32,7 +30,6 @@ export function registerGitIpc(): void {
     },
   );
 
-  // Stage all files
   handle('git:stageAll', [z.string()], async (_event, cwd) => {
     await GitService.stageAll(cwd);
     return { success: true };
@@ -48,7 +45,6 @@ export function registerGitIpc(): void {
     },
   );
 
-  // Unstage all files
   handle('git:unstageAll', [z.string()], async (_event, cwd) => {
     await GitService.unstageAll(cwd);
     return { success: true };
@@ -64,7 +60,6 @@ export function registerGitIpc(): void {
     },
   );
 
-  // Commit staged changes
   handle(
     'git:commit',
     [
@@ -136,13 +131,11 @@ export function registerGitIpc(): void {
     },
   );
 
-  // Push to remote
   handle('git:push', [z.string()], async (_event, cwd) => {
     await GitService.push(cwd);
     return { success: true };
   });
 
-  // Check if a remote branch exists
   handle(
     'git:remoteBranchExists',
     [z.looseObject({ cwd: z.string(), branch: z.string() })],
@@ -168,7 +161,6 @@ export function registerGitIpc(): void {
     }
   });
 
-  // Get commit graph for all branches
   handle(
     'git:getCommitGraph',
     [
@@ -184,7 +176,6 @@ export function registerGitIpc(): void {
     },
   );
 
-  // Get detailed info for a single commit
   handle(
     'git:getCommitDetail',
     [z.looseObject({ cwd: z.string(), hash: z.string() })],

@@ -13,50 +13,31 @@ const GITIGNORE_FILE = '.gitignore';
 // even on worktrees onboarded before that file existed.
 const GITIGNORE_HEADER = '# Dash — port management (generated per-worktree; do not commit)';
 
-// Default path (relative to the worktree root) for the sourceable export file.
-// Matches the conventional name a hand-rolled dev.sh writes, so existing
-// `source .env.worktree` workflows keep working.
+// The name a hand-rolled dev.sh writes, so `source .env.worktree` keeps working.
 const DEFAULT_EXPORT_FILE = '.env.worktree';
 
 export interface SetupTaskArgs {
   taskId: string;
   worktreePath: string;
-  /**
-   * Identifier hashed by the allocator to derive per-worktree offsets. Defaults
-   * to the worktree directory basename so two developers cloning the same
-   * branch get the same ports — matches the property the foundation hash was
-   * designed for. Pass an explicit value when the basename isn't stable
-   * (e.g. some non-worktree task layouts).
-   */
+  /** What the allocator hashes into per-worktree offsets. Defaults to the
+   *  worktree's basename, so two developers on the same branch get the same
+   *  ports; pass one when the basename isn't stable. */
   hashKey?: string;
 }
 
-/**
- * Orchestrates the per-task port lifecycle:
- *   load schema + overrides → query DB for taken host ports → allocate →
- *   persist to task_ports → write the sourceable export file.
- *
- * Two surfaces consume the result and must stay identical: the PTY env Dash
- * injects at spawn, and the on-disk export file that tools outside a Dash PTY
- * (pytest, alembic, docker compose, CI) source. Both are built from
- * `buildEnv`, so the same ports + derived vars land in each.
- */
+/** The per-task port lifecycle: load schema and overrides, allocate against the
+ *  taken ports, persist, write the export file. The PTY env and the export file
+ *  (what pytest, compose or CI source outside Dash) both come from `buildEnv`,
+ *  so they can't disagree. */
 export class WorkspacePortsRuntime {
-  /**
-   * Resolve and persist port assignments for a task. No-op (returns empty
-   * array) when `.dash/ports.json` is missing or malformed — we keep going
-   * with no ports rather than blocking worktree setup on a bad config.
-   *
-   * Pass `errors` to capture validation failures: after the call, a non-empty
-   * array means the file existed but was invalid (vs. absent, which leaves it
-   * empty). The watcher uses this to surface a recoverable error in the setup
-   * wizard instead of silently advancing with zero ports.
-   */
+  /** Resolve and persist a task's ports. With `.dash/ports.json` missing or
+   *  malformed it returns none rather than block worktree setup; a non-empty
+   *  `errors` after the call means the file was there but invalid, which the
+   *  watcher surfaces in the setup wizard. */
   static setupTask(args: SetupTaskArgs, errors?: string[]): TaskPort[] {
     const ports = loadWorkspacePorts(args.worktreePath, errors);
     if (!ports) {
-      // Either no .dash/ports.json or invalid. Clear any stale rows from a
-      // previous good config, and remove the stale export file so nothing
+      // Clear a previous good config's rows and its export file, so nothing
       // outside Dash sources defunct ports.
       DatabaseService.setTaskPorts(args.taskId, []);
       WorkspacePortsRuntime.removeExportFile(args.worktreePath, DEFAULT_EXPORT_FILE);
@@ -93,11 +74,7 @@ export class WorkspacePortsRuntime {
     return DatabaseService.getTaskPorts(taskId);
   }
 
-  /**
-   * Full env for a task's worktree: Tier-2 port vars plus the resolved
-   * `derived` composites. Shape is `Record<string, string>` so ptyManager can
-   * spread it straight into the spawn env.
-   */
+  /** A task's full env: port vars plus the resolved `derived` composites. */
   static getEnvForTask(taskId: string): Record<string, string> {
     const task = DatabaseService.getTask(taskId);
     if (!task) return {};
@@ -111,20 +88,13 @@ export class WorkspacePortsRuntime {
     return WorkspacePortsRuntime.buildEnv(worktreePath, DatabaseService.getTaskPorts(task.id));
   }
 
-  /**
-   * Build the worktree's full env from its persisted ports + the `derived`
-   * templates in `.dash/ports.json`. The single source both the PTY env and the
-   * export file flow through, so they can't disagree. Reloads ports.json each
-   * call (cheap; the file is tiny) so a `derived` edit takes effect without
-   * re-running allocation.
-   */
+  /** The worktree's env from its ports and ports.json's `derived` templates.
+   *  Reloads the (tiny) file each call, so a `derived` edit applies without
+   *  re-running allocation. */
   private static buildEnv(worktreePath: string, ports: TaskPort[]): Record<string, string> {
     const portEntries = WorkspacePortsRuntime.portEntries(ports);
-    // No allocated ports → nothing to inject. Short-circuit before touching the
-    // filesystem: it's the common case (most tasks have no ports.json, so this
-    // runs on every PTY spawn) and it avoids resolving `derived` templates
-    // against missing ports, which would otherwise leak literal `${VAR}` text
-    // into the env.
+    // The common case (most tasks have no ports.json, and this runs on every
+    // spawn); it also keeps unresolved `${VAR}` text out of the env.
     if (portEntries.length === 0) return {};
     const config = loadWorkspacePorts(worktreePath);
     return Object.fromEntries(composeWorktreeEnv(portEntries, config?.derived));
@@ -139,12 +109,8 @@ export class WorkspacePortsRuntime {
     return entries;
   }
 
-  /**
-   * Write the sourceable export file: `export VAR='…'` lines for every Tier-2
-   * port plus the resolved derived vars, in declaration order. Removed instead
-   * of written when there's nothing to export. Best-effort — a write failure
-   * logs but never blocks setup.
-   */
+  /** Write the export file (`export VAR='…'` lines), or remove it when there's
+   *  nothing to export. Best effort: a failure logs, never blocks setup. */
   private static writeExportFile(
     worktreePath: string,
     exportFile: string,
@@ -175,16 +141,9 @@ export class WorkspacePortsRuntime {
     }
   }
 
-  /**
-   * Ensure the worktree's .gitignore ignores Dash's generated per-worktree
-   * files (per-dev overrides + the export file) so they never show up in
-   * `git status`. Idempotent per line — each required entry is added only if
-   * absent, so a worktree onboarded before the export file existed picks it up
-   * on the next allocation.
-   *
-   * Writes to the worktree's own .gitignore (not core.excludesFile) so the
-   * addition appears as a normal uncommitted edit the user can see and commit.
-   */
+  /** Make the worktree's own .gitignore (not core.excludesFile, so the edit is
+   *  visible) ignore Dash's generated files. Per line, so a worktree onboarded
+   *  before a file existed picks it up on the next allocation. */
   private static ensureGitignoreEntries(worktreePath: string, exportFile: string): void {
     const required = ['.dash/ports.local.json', exportFile];
     const gitignorePath = path.join(worktreePath, GITIGNORE_FILE);
@@ -203,8 +162,6 @@ export class WorkspacePortsRuntime {
     const missing = required.filter((entry) => !present.has(entry));
     if (missing.length === 0) return;
 
-    // Append: header (only if the section isn't already there) + the missing
-    // entries. One blank line of separation from prior content.
     const parts: string[] = [];
     let body = existing;
     if (body.length > 0 && !body.endsWith('\n')) body += '\n';

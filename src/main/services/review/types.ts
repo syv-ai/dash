@@ -36,9 +36,8 @@ export type ForgeReview = Omit<PrReview, LocalPrFields | 'capabilities'>;
  *  forge's capabilities, which `loadPrDetails` adds. */
 export type ForgeDetails = Omit<PrDetails, 'capabilities'>;
 
-/** A provider's load: its review, and the base branch's tip now (present in
- *  the checkout), which local git counts how far behind head is against; null
- *  when the forge doesn't say. */
+/** A provider's load: its review and the base branch's tip now (null when the
+ *  forge doesn't say), for local git's behind count. */
 export type ForgeLoad = ForgeReview & { baseTip: string | null };
 
 /** One forge's PR operations, behind the shared model: everything Dash asks

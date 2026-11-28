@@ -64,10 +64,8 @@ export class DrawerTabsService {
   }
 
   /**
-   * Gives the task its first shell tab unless it has one (by kind: a TUI tab
-   * that came first does not count). One synchronous call, so two drawers on
-   * one task (two windows, a double mount) cannot both add it. Returns the
-   * tab it added, or null.
+   * The task's first shell tab unless it has one (a TUI tab doesn't count). One
+   * synchronous call, so two drawers on a task can't both add it.
    */
   ensureShell(taskId: string, opts: { id: string; label: string }): Tab | null {
     if (this.list(taskId).some((t) => t.kind === 'shell')) return null;
@@ -104,13 +102,9 @@ export class DrawerTabsService {
   }
 
   /**
-   * Delete every drawer-tab row whose kind is 'tui' or 'service'. Both are
-   * tied to a live process Dash spawned; when Dash exits, those terminate and
-   * the row becomes stale. Called once at boot so the next wizard:requestStart
-   * (or service run) can re-add the tab without hitting a PK collision.
-   *
-   * Returns the task_ids that had rows cleared so callers can notify
-   * subscribers if they care.
+   * At boot, delete the 'tui' and 'service' rows: their processes died with
+   * Dash, and a stale row would collide with the re-added tab. Returns the
+   * task ids that had rows cleared.
    */
   sweepEphemeralTabs(): string[] {
     const rows = this.db

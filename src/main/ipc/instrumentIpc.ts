@@ -23,11 +23,8 @@ export function reportIpcException(error: unknown, channel: string): void {
 }
 
 /**
- * Decorate `ipc.handle` so every handler registered after this call reports
- * its failures: an `IpcResponse` with `success: false` by channel and error
- * code (git, forge, PTY and session failures all come back this way), a throw
- * as an exception (and `reportIpcException`'s, for a throw `handle` answered).
- * The handler's result and errors pass through unchanged.
+ * Every handler registered after this reports an `IpcResponse` with `success: false`
+ * by channel and code, and a throw as an exception; results pass through unchanged.
  * Call once, before the handlers register (ipc/index.ts).
  */
 export function instrumentIpcHandlers(ipc: Pick<IpcMain, 'handle'>, sink: IpcFailureSink): void {

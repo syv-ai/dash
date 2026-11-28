@@ -14,11 +14,9 @@ import type { SupervisorActivity } from './supervisorSession';
 interface PtyActivity {
   pid: number;
   state: ActivityState;
-  /** Timestamp of last actual PTY output byte (from node-pty). Touched by
-   *  noteData() in ptyManager. Used by the safety valve. */
+  /** Last PTY output byte (noteData), for the safety valve. */
   lastPtyOutputTime: number;
-  /** Timestamp of the last hook-driven state mutation. Touched by every
-   *  state-setting method below. Used by the safety valve. */
+  /** Last hook-driven state change, for the safety valve. */
   lastHookTime: number;
   /** Timestamp of the last supervisor reconcile that confirmed the state. */
   lastSupervisorTime: number;
@@ -66,10 +64,8 @@ export const WAIT_LISTING_GRACE_MS = 3_000;
  *  SubagentStop) only once none has spoken for this long. */
 export const SUBAGENT_QUIET_MS = 5 * 60_000;
 
-/** Safety valve: if a busy/waiting PTY produces no hook events AND no PTY
- *  output for this long, force it to idle. Recovers from Claude crashes /
- *  silent hook failures. Long enough that legitimate long-running silent
- *  tools (test suites with no stdout, etc.) don't trip it. */
+/** Safety valve: busy/waiting with no hook and no output this long goes idle
+ *  (a crash, a silent hook failure); long enough for a quiet test suite. */
 const SAFETY_VALVE_MS = 5 * 60_000;
 const SAFETY_VALVE_TICK_MS = 30_000;
 
@@ -215,15 +211,9 @@ class ActivityMonitorImpl {
 
   /**
    * Fold a supervisor listing row into the task's activity (design doc §6.6).
-   * Hooks stay the instant signal: a busy/idle reading from the supervisor
-   * is ignored while a hook spoke within the last poll interval, since hooks
-   * carry the tool label and land seconds earlier. `waiting`, `error` and
-   * `stopped` come only from the supervisor (or the permission hook) and
-   * always apply, as does anything that lifts a `stopped`/`error` state.
-   * One more asymmetry: for a task whose hooks reach us, the supervisor may
-   * take it to idle (a lost Stop hook) but never from idle to busy — its
-   * `status` stays `busy` long after a turn has ended, and hooks land first
-   * anyway. From waiting it may: that is a prompt answered.
+   * Hooks win: a busy/idle reading is ignored while a hook spoke within the
+   * poll interval. `waiting`, `error` and `stopped` always apply, as does
+   * anything lifting `stopped`/`error`.
    */
   applySupervisor(ptyId: string, activity: SupervisorActivity, pollIntervalMs: number): void {
     let a = this.activities.get(ptyId);
@@ -257,14 +247,10 @@ class ActivityMonitorImpl {
     // once they've gone quiet (a SubagentStop we never got).
     if (next === 'idle' && a.subagents.size > 0 && now - a.lastSubagentTime < SUBAGENT_QUIET_MS)
       return;
-    // The listing's `status` goes stale after a turn ends — a session that had
-    // been sitting at the prompt for ten minutes still reported `busy`, and a
-    // `done` job did so for hours. So for a task whose hooks talk to us
-    // (registered, lastHookTime set — entries the listing created carry 0) the
-    // supervisor never *promotes* idle to busy: hooks own that transition. It
-    // still drives busy for listing-only tasks, which have no hooks to speak,
-    // and lifts a waiting task whose prompt was answered: approving a
-    // permission prompt fires no hook until the tool finishes (S4).
+    // The listing's `status` stays `busy` for hours after a turn ends, so for a
+    // task whose hooks speak (lastHookTime set) it never promotes idle to busy.
+    // It still drives listing-only tasks, and lifts an answered wait: approving
+    // a permission prompt fires no hook until the tool finishes (S4).
     if (next === 'busy' && (a.state === 'busy' || a.state === 'idle') && a.lastHookTime > 0) return;
 
     // A StopFailure's error says why; the listing's `failed` that follows it
@@ -403,16 +389,10 @@ class ActivityMonitorImpl {
   }
 
   /**
-   * The user pressed Escape or Ctrl+C in the agent pane. Claude Code treats
-   * either as an interrupt while a turn is running, and Escape also while a
-   * permission prompt is up (Ctrl+C leaves it), and — by design — does not fire the Stop hook for it, so nothing else
-   * brings the dot back from "running". The supervisor listing can't be
-   * relied on either: its `status` goes stale (a `done` job has reported
-   * `busy` for hours), and its idle lands a poll or two later. So the
-   * keystroke is the signal, and like a hook it keeps precedence over the
-   * listing for one poll interval. The idle it leaves is `interrupted`: the
-   * user's own act, so seen. Either key while already idle just closes menus
-   * or clears the prompt; nothing to do.
+   * Escape or Ctrl+C in the agent pane: Claude Code's interrupt (Escape also at
+   * a permission prompt), which fires no Stop hook, and the listing's idle
+   * lags a poll or two. So the keystroke is the signal, with a hook's
+   * precedence for one poll interval; the idle it leaves is `interrupted`.
    */
   setInterrupted(ptyId: string, key: 'escape' | 'ctrl-c' = 'escape'): void {
     const a = this.activities.get(ptyId);
@@ -444,11 +424,9 @@ class ActivityMonitorImpl {
   }
 
   /**
-   * The main agent finished responding (Stop). `running`: the background
-   * subagents Claude Code still lists (`background_tasks`), the truth when
-   * present. With any left the task stays busy; otherwise it goes idle after
-   * TURN_SETTLE_MS, unless a turn starts first. True when nothing runs on,
-   * i.e. the turn really is over.
+   * The main agent finished responding (Stop). `running`: the subagents Claude
+   * Code still lists, the truth when present; with any the task stays busy,
+   * else it settles idle. True when nothing runs on.
    */
   endTurn(ptyId: string, running?: readonly string[]): boolean {
     const a = this.activities.get(ptyId);
@@ -568,10 +546,8 @@ class ActivityMonitorImpl {
   }
 
   /**
-   * The permission mode a hook payload reported. Every hook carries it, so
-   * the session's own mode (cycled with Shift+Tab, or fallen back from a
-   * refused bypass) reaches Dash on its next hook. Not a state change, so
-   * the safety valve's clock is left alone.
+   * The permission mode a hook reported (every hook carries it, so Shift+Tab
+   * reaches Dash on the next one). Not a state change: the valve's clock stays.
    */
   notePermissionMode(ptyId: string, mode: SessionPermissionMode): void {
     const a = this.activities.get(ptyId);

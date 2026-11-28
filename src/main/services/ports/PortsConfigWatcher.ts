@@ -5,25 +5,17 @@ import { broadcast } from '@main/utils/broadcast';
 import { watchDir } from '@main/utils/watchDir';
 import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
 
-/**
- * In-process event bus for main-side consumers (e.g. PortsSetupWizard)
- * that need the same notifications the renderer gets via IPC. Emits:
- *   - 'ports:config'        with { taskId } when ports.json is valid
- *   - 'ports:configError'   with { taskId, errors } when ports.json is invalid
- */
+/** Main-side consumers' copy of the renderer's notifications: 'ports:config'
+ *  ({ taskId }) on a valid ports.json, 'ports:configError' ({ taskId, errors }) on an invalid one. */
 export const events = new EventEmitter();
 
-// 2s debounce — ports.json changes are infrequent (the agent writes once
-// during setup, the user edits rarely). Slow-rolling is fine; this also
-// absorbs editor save patterns that emit multiple events per save.
+// ports.json changes rarely; this also absorbs editors' several events per save.
 const DEBOUNCE_MS = 2000;
 const DASH_DIR = '.dash';
 const PORTS_FILE = 'ports.json';
 
 interface WatcherEntry {
-  // null when ensureWatching ran before .dash/ existed; every subsequent
-  // ensureWatching call retries the arm, so the watcher comes online as soon
-  // as the directory appears.
+  // null when armed before .dash/ existed; the next ensureWatching retries.
   close: (() => void) | null;
   worktreePath: string;
 }
@@ -31,23 +23,13 @@ interface WatcherEntry {
 const entries = new Map<string, WatcherEntry>();
 
 /**
- * Watch the task's `.dash/` directory for changes to `ports.json` and the
- * setup-complete sentinel. On any create / modify / delete of ports.json,
- * debounce 2s, then re-run setupTask (which clears DB rows when the file is
- * gone and re-allocates when it's there) and broadcast `ports:configChanged`
- * so the drawer re-fetches.
+ * Watch the task's `.dash/` for `ports.json` and the setup sentinel: on any
+ * change, debounced, re-run setupTask and broadcast `ports:configChanged`.
+ * Idempotent; a watcher lives for its task (`stop` on deletion, `stopAll` at
+ * quit), so agent edits keep SQLite fresh with no drawer open.
  *
- * Idempotent: safe to call from any code path that merely wants the watcher
- * up (task creation, drawer mount, refresh click, orchestrated setup). A
- * watcher lives for its task's lifetime — `stop` is called on task deletion,
- * `stopAll` at quit. There is no per-caller bookkeeping; agent edits keep
- * SQLite fresh with no drawer open by design.
- *
- * Watches the parent directory rather than the file itself because:
- *   1. fs.watch on a non-existent file errors immediately, so it's harder
- *      to arm before ports.json exists.
- *   2. Editors save atomically (write tmp → rename), which leaves the
- *      file-watch's inode pointing at the old, deleted file on macOS.
+ * The directory, not the file: fs.watch on a missing file errors, and an atomic
+ * save (tmp → rename) leaves a file watch on the deleted inode on macOS.
  */
 export function ensureWatching(taskId: string, worktreePath: string): void {
   let entry = entries.get(taskId);
@@ -86,7 +68,6 @@ function armWatcher(entry: WatcherEntry, taskId: string): void {
   }
 }
 
-/** Close the watcher and drop the entry. For task deletion. Idempotent. */
 export function stop(taskId: string): void {
   const entry = entries.get(taskId);
   if (!entry) return;
@@ -106,8 +87,7 @@ function closeEntry(entry: WatcherEntry): void {
 }
 
 function notifyConfigChanged(taskId: string, errors: string[]): void {
-  // The renderer panel refreshes either way — setupTask re-applied the DB
-  // rows (or cleared them on an invalid config), and the panel reads from DB.
+  // The panel reads the DB, which setupTask just re-applied or cleared.
   broadcast('ports:configChanged', { taskId });
   // In-process: a valid config advances the setup wizard; an invalid one keeps
   // it waiting and shows the errors, so a corrected rewrite re-advances it.

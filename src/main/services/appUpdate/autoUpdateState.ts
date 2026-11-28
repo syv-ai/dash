@@ -1,14 +1,9 @@
 import type { AutoUpdateState, AutoUpdateStatus } from '@shared/types';
 
 /**
- * Pure state machine behind AutoUpdateService: the updater-event → status
- * mapping and the policy deciding when a check is worth running. Free of
- * Electron and I/O so the transitions that used to misbehave are pinned by
- * unit tests rather than by running the app.
- *
- * The misbehaviour it exists to prevent (issue #173): once an update had been
- * found, every background check re-ran and electron-updater re-emitted
- * `update-available`, which stacked another never-dismissing toast.
+ * AutoUpdateService's pure state machine: updater event → status, and when a
+ * check is worth running. Once an update is found, a further check would make
+ * electron-updater re-emit `update-available` (#173).
  */
 
 /** Background checks no closer together than this. */

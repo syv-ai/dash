@@ -26,13 +26,9 @@ export interface WriteTarget<K extends keyof ForgeProvider> {
 export type SubmitTarget = WriteTarget<'submit' | 'head'>;
 export type ReplyTarget = WriteTarget<'reply'>;
 
-/**
- * A task's review of a PR: its notes and draft comments, its draft summary,
- * Submit, and a reply posted on its own. The IPC handlers and the
- * control API's review capabilities both go through here. A write made outside
- * the editor (an agent's, or a submit's) tells the editor; its own writes don't,
- * because its store already holds them.
- */
+/** A task's review of a PR, for the IPC handlers and the control API alike. A
+ *  write made outside the editor (an agent's, a submit's) tells the editor; its
+ *  own don't, as its store already holds them. */
 export interface TaskReviews {
   /** The task's notes and comments on the PR. */
   drafts(taskId: string, pr: PrRef): DiffComment[];
@@ -46,13 +42,9 @@ export interface TaskReviews {
   /** Replace the draft summary; an empty body clears it. With `ifUnchangedSince`,
    *  only if it's still that version (see ReviewSummariesRepo.setSummary). */
   setSummary(taskId: string, pr: PrRef, summary: PrReviewSummary, ifUnchangedSince?: string): void;
-  /**
-   * Post the task's comments on the PR (not its notes) with a verdict and
-   * summary. Drafts that reached the PR are deleted. A line comment written on
-   * an older head of the PR is held back, not posted on code it wasn't about.
-   * A submit with no error clears the summary. A write the provider refused
-   * comes back as the result's error.
-   */
+  /** Post the task's comments (not its notes) with a verdict and summary; posted
+   *  drafts are deleted. A line comment written on an older head is held back. A
+   *  clean submit clears the summary; a refused write is the result's error. */
   submit(
     taskId: string,
     pr: PrRef,
@@ -60,10 +52,8 @@ export interface TaskReviews {
     verdict: PrVerdict,
     body: string,
   ): Promise<SubmitResult>;
-  /**
-   * Post `body` as a reply to thread `threadId` at once, outside any review,
-   * and delete the draft it came from (if any). Throws when the PR refuses.
-   */
+  /** Post a reply to thread `threadId` at once, outside any review, and delete its
+   *  draft. Throws when the PR refuses. */
   reply(
     taskId: string,
     pr: PrRef,

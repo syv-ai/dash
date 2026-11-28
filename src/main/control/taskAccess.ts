@@ -5,22 +5,15 @@ import { initializedPaths, tokenFor } from './tokens';
 import type { SessionAccess } from './capabilities/appDeps';
 
 /*
- * What a task with Dash access needs in its session to call Dash with
- * `dashctl`. It all goes in the task's `--settings` file, the one channel
- * that reaches a session the supervisor pre-spawned, rewritten on every
- * session start:
+ * All of it goes in the task's `--settings` file, the one channel that reaches a
+ * session the supervisor pre-spawned:
  *
- * - `env`: who the caller is and its token. The token is derived, not stored,
- *   so it stays valid across Dash restarts.
+ * - `env`: the caller and its token, derived (not stored) so it survives restarts.
  * - a SessionStart hook that appends dashctl's folder to `PATH` through
- *   `CLAUDE_ENV_FILE`, which Claude Code runs before each Bash command. It
- *   runs again on every resume into the same file, so it adds its line only
- *   once. The
- *   settings `env` block can't: its values are literal, so it could only
- *   replace `PATH`.
- * - allow rules for the read-only commands, so reading never prompts: as
- *   `dashctl …`, and as `"<its path>" …`, the form the dash skill gives for a
- *   session whose PATH lacks it.
+ *   `CLAUDE_ENV_FILE` (once per file, as it runs again on resume). The settings
+ *   `env` block can't: its values are literal, so it could only replace `PATH`.
+ * - allow rules for the read-only commands, as `dashctl …` and as `"<its path>" …`
+ *   (the dash skill's form for a session whose PATH lacks it).
  */
 
 /** Set by control/index.ts once capabilities register (importing the registry here would cycle). */

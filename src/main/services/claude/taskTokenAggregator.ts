@@ -13,7 +13,6 @@ export interface TaskTokenStats {
   totalCostUsd: number;
 }
 
-/** One message as the totals count it. */
 interface Counted {
   requestId: string | undefined;
   tokens: number;
@@ -33,8 +32,7 @@ interface Tally {
   head: Buffer;
   edge: Buffer;
   /** Counted messages in line order, a requestId's at its last line: what
-   *  deduplicateByRequestId keeps of this file alone. Messages with neither
-   *  a requestId nor usage add nothing, so they are left out. */
+   *  deduplicateByRequestId keeps of this file alone. */
   counted: Map<string, Counted>;
   /** Unique keys for the messages without a requestId. */
   lines: number;
@@ -47,11 +45,9 @@ const PROBE_BYTES = 64;
 const FOLDER_CAP = 32;
 
 /**
- * Sums tokens and cost over every transcript Claude wrote for a task, keeping
- * a tally per file so a recompute reads only what was appended since the last
- * one. A file that shrank, was replaced or was rewritten is read again whole.
- * The totals equal a full read's to the last bit: the messages are summed in
- * the same order (see `sum`).
+ * Tokens and cost over every transcript of a task, with a tally per file so a
+ * recompute reads only what was appended; a shrunk, replaced or rewritten file
+ * is read again whole. The totals equal a full read's to the bit (see `sum`).
  */
 export class TokenStatsAggregator {
   /** Per transcript folder, its files' tallies. Least recently used first. */
@@ -62,12 +58,9 @@ export class TokenStatsAggregator {
   private queue: Promise<unknown> = Promise.resolve();
 
   /**
-   * Accepts the task's current path plus any earlier one (Task.previousPath
-   * after the 0.16 worktree move): Claude keys transcript dirs by the cwd a
-   * session started in, so a moved task's history is split across two encoded
-   * dirs. Messages are deduplicated by requestId across all of them.
-   * `sessions`, when given, limits the count to those sessions' transcripts
-   * (a folder several tasks share holds all of theirs).
+   * `taskPath` may add Task.previousPath: Claude keys transcript dirs by a
+   * session's starting cwd, so a moved task's history spans two. `sessions`
+   * limits the count to those sessions (a shared folder holds every task's).
    */
   aggregate(
     taskPath: string | Array<string | null | undefined>,
@@ -115,7 +108,6 @@ export class TokenStatsAggregator {
         seen.set(full, tally);
         tallies.push(tally);
       }
-      // Files gone from the folder drop out.
       this.folders.delete(projectDir);
       this.folders.set(projectDir, seen);
       if (this.folders.size > FOLDER_CAP) this.folders.delete(this.folders.keys().next().value!);
@@ -264,7 +256,7 @@ export function sum(tallies: Tally[]): TaskTokenStats {
 
 const aggregator = new TokenStatsAggregator();
 
-/** Sum tokens + cost over every transcript Claude wrote for a task (see TokenStatsAggregator). */
+/** See TokenStatsAggregator. */
 export function aggregateTokenStatsForTaskPath(
   taskPath: string | Array<string | null | undefined>,
   sessions?: ReadonlySet<string>,

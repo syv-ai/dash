@@ -13,7 +13,6 @@ import { countBucket, minutesBucket } from './telemetryBuckets';
 import { UsageLedger, type UsageLedgerState } from './usageLedger';
 import { installedUpdate } from './telemetryEvent';
 
-// ── Config ────────────────────────────────────────────────────
 const POSTHOG_KEY = 'phc_zEKzF3cpq9lpt1x3ONeDemYkilhWjC1XgZSGN6AyX01';
 const POSTHOG_HOST = 'https://eu.i.posthog.com';
 const CONFIG_FILE = 'telemetry.json';
@@ -30,7 +29,6 @@ const ACTIVE_TICK_MS = 60_000;
 /** The first usage snapshot waits for the supervisor's listing to fill in the sessions. */
 const SNAPSHOT_DELAY_MS = 5 * 60_000;
 
-// ── Allowed Events ────────────────────────────────────────────
 const ALLOWED_EVENTS = new Set([
   // App lifecycle
   'app_started',
@@ -110,7 +108,6 @@ const ALLOWED_EVENTS = new Set([
   'claude_contract_drift',
 ]);
 
-// ── Allowed Properties ────────────────────────────────────────
 const ALLOWED_PROPERTIES = new Set([
   'app_version',
   'platform',
@@ -162,7 +159,6 @@ const ALLOWED_PROPERTIES = new Set([
   'memory_bucket',
 ]);
 
-// ── Persisted State ───────────────────────────────────────────
 interface TelemetryConfig {
   instanceId: string;
   enabled: boolean;
@@ -183,7 +179,6 @@ export interface UsageSource {
   isForeground(): boolean;
 }
 
-// ── Service ───────────────────────────────────────────────────
 export class TelemetryService {
   private static client: PostHog | null = null;
   private static config: TelemetryConfig | null = null;
@@ -252,11 +247,8 @@ export class TelemetryService {
     }
   }
 
-  /**
-   * An error, as PostHog error tracking's `$exception` (posthog-node parses
-   * the stack). Throttled (`errors`); every string, stack frames included,
-   * is scrubbed of user data by the client's `before_send`.
-   */
+  /** An error as PostHog's `$exception`, throttled (`errors`); every string,
+   *  stack frames included, is scrubbed by the client's `before_send`. */
   static captureException(error: unknown, properties: Record<string, unknown> = {}): boolean {
     try {
       if (!this.client || !this.config || !this.isEnabled()) return false;
@@ -273,10 +265,7 @@ export class TelemetryService {
     }
   }
 
-  /**
-   * At most once a day per `key` (in memory: a restart may send it again),
-   * for events whose every occurrence would only be volume.
-   */
+  /** At most once a day per `key` (in memory: a restart may send it again). */
   static captureDaily(key: string, event: string, properties?: Record<string, unknown>): boolean {
     const dayKey = `${today()}:${key}`;
     if (this.dailySent.has(dayKey)) return false;
@@ -291,11 +280,8 @@ export class TelemetryService {
     return this.capture('ipc_failed', { channel, error_code: errorCode });
   }
 
-  /**
-   * One Claude Code contract drift, shape only: where (source, field path),
-   * how (kind), under which Claude Code version, and an unknown enum member
-   * when it is identifier-shaped. Sent once per key ever (driftReporter).
-   */
+  /** One Claude Code contract drift, shape only, under its Claude Code
+   *  version; sent once per key ever (driftReporter). */
   static captureDrift(report: DriftReport): boolean {
     return this.capture('claude_contract_drift', {
       claude_version: report.claudeVersion,
@@ -306,11 +292,8 @@ export class TelemetryService {
     });
   }
 
-  /**
-   * Main's view of the app for the daily usage reports (main.ts, once the
-   * database and window are up); the first snapshot follows a few minutes
-   * later, once the sessions are known.
-   */
+  /** Main's view of the app for the daily usage reports; the first snapshot
+   *  waits until the sessions are known. */
   static setUsageSource(source: UsageSource): void {
     this.usageSource = source;
     if (!this.client) return;
@@ -349,12 +332,9 @@ export class TelemetryService {
     }
   }
 
-  /**
-   * On when the user hasn't opted out, and only in the packaged app: a dev
-   * or test run sends nothing, whatever its telemetry.json says (a dev
-   * folder copied from the installed app carries `enabled: true`), unless
-   * `TELEMETRY_ENABLED=true` asks for it. `TELEMETRY_ENABLED=false` always wins.
-   */
+  /** On unless opted out, and only in the packaged app: a dev folder copied
+   *  from the installed one carries `enabled: true`, so a dev or test run sends
+   *  nothing unless `TELEMETRY_ENABLED=true`. `TELEMETRY_ENABLED=false` always wins. */
   static isEnabled(): boolean {
     if (process.env.TELEMETRY_ENABLED === 'false') return false;
     if (!app.isPackaged && process.env.TELEMETRY_ENABLED !== 'true') return false;
@@ -384,8 +364,6 @@ export class TelemetryService {
       envDisabled: process.env.TELEMETRY_ENABLED === 'false',
     };
   }
-
-  // ── Private ───────────────────────────────────────────────
 
   private static getConfigPath(): string {
     return path.join(app.getPath('userData'), CONFIG_FILE);
@@ -450,11 +428,8 @@ export class TelemetryService {
     return result;
   }
 
-  /**
-   * The first check of a day. `active_minutes_bucket` is the last closed
-   * day's (this day has barely started), read from the saved ledger, so a
-   * day that ended in a crash still counts.
-   */
+  /** The first check of a day. `active_minutes_bucket` is the last closed
+   *  day's, read from the saved ledger, so a day that ended in a crash counts. */
   private static checkDailyActiveUser(): void {
     if (!this.config) return;
     const date = today();
@@ -472,10 +447,7 @@ export class TelemetryService {
     });
   }
 
-  /**
-   * At most once a day: how much Dash holds now (projects, open tasks, live
-   * sessions) and the last closed day's peak of sessions working at once.
-   */
+  /** At most once a day: what Dash holds now and the last closed day's peak of busy sessions. */
   private static checkUsageSnapshot(): void {
     try {
       if (!this.config || !this.usageSource) return;

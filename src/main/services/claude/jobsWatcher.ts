@@ -2,12 +2,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 /**
- * The one file in a job's folder (`<claude config dir>/jobs/<id>/`) whose
- * change can mean its `claude agents` row changed. Claude Code rewrites it
- * atomically (`state.json.tmp.<hex>` renamed over it) on every state, detail
- * or wait change. Its siblings are not row data: `timeline.jsonl` is the
- * session's log, `recap.trigger` and `adopt.json` are markers, and `tmp/` is
- * the session's scratch space, which can take hundreds of writes a second.
+ * The one file in a job's folder whose change can mean its `claude agents` row
+ * changed: Claude Code renames `state.json.tmp.<hex>` over it on every state,
+ * detail or wait change. Its siblings aren't row data, and `tmp/` can take
+ * hundreds of writes a second.
  */
 export const JOB_STATE_FILE = 'state.json';
 
@@ -33,15 +31,12 @@ export function diffJobDirs(
 }
 
 /**
- * Tells its owner when a background session may have changed, from
- * `<claude config dir>/jobs`: a job folder appearing or going, or a job's
- * `state.json` being rewritten. Every watch is non-recursive, so the writes a
- * session makes deep in its `tmp/` never reach JS: macOS libuv drops FSEvents
- * from below a non-recursive watch's folder, and Linux reports only direct
- * children. Windows reports a direct child folder's own change too (the root
- * watch sees `<job>` on each state.json rewrite, a job watch sees `tmp` when
- * its entries change); the filters drop those. A recursive watch here would,
- * on Linux, also put an inotify watch on every folder of every job's `tmp/`.
+ * Tells its owner when a background session may have changed: a job folder
+ * appearing or going, or its `state.json` rewritten. Every watch is
+ * non-recursive, so writes deep in `tmp/` never reach JS (macOS libuv drops
+ * FSEvents below the folder, Linux reports direct children only; Windows also
+ * reports a child folder's own change, which the filters drop). A recursive
+ * watch would put an inotify watch on every folder of every job's `tmp/`.
  */
 export class JobsWatcher {
   private root: fs.FSWatcher | null = null;

@@ -15,9 +15,7 @@ import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/
 
 const execFileAsync = promisify(execFile);
 
-/** Exact-match-only project dir lookup (PR #117/#124: a prefix match used to
- *  pick up sibling projects' transcripts). See `encodeProjectPath` for the
- *  encoding rules. */
+/** Exact match only: a prefix match picks up sibling projects' transcripts (PR #117/#124). */
 function findClaudeProjectDir(cwd: string): string | null {
   try {
     const pathBased = claudeProjectDir(cwd);
@@ -29,12 +27,8 @@ function findClaudeProjectDir(cwd: string): string | null {
 }
 
 /**
- * Pure selection: given a project dir's entries, return the basename (sans
- * `.jsonl`) of the most-recently-modified session file, or null if none.
- *
- * Newest-mtime follows Claude's `/clear` and `/compact` forks (each writes a
- * fresh, newer file) instead of pinning a stale id the way the old
- * SessionStart-hook machinery did (see 32bcdb6).
+ * The newest `.jsonl` session's id: newest mtime follows `/clear` and
+ * `/compact`, which each write a fresh file.
  */
 export function pickLatestSessionId(
   files: Array<{ name: string; mtimeMs: number }>,
@@ -48,17 +42,10 @@ export function pickLatestSessionId(
 }
 
 /**
- * Resolve the most recent Claude session id for a cwd, or null if Claude has
- * no jsonl history there yet. Used once per task: the first supervisor
- * dispatch of a task created before Dash recorded session ids passes it as
- * `--bg --resume <id>` so the conversation carries over; from then on the
- * task row holds the id (Task.sessionId).
- *
- * `previousPath` is the task's pre-migration worktree location (Task.previousPath).
- * Claude keys transcripts by the cwd a session started in and keeps writing a
- * resumed session under that original dir, so after a `git worktree move` the
- * newest file can live under either encoding; both dirs are searched and the
- * newest mtime wins, exactly as within one dir.
+ * The latest Claude session id for a cwd, for the first dispatch of a task
+ * that has no Task.sessionId yet. Claude keys transcripts by the cwd a
+ * session started in, so after a worktree move (Task.previousPath) the newest
+ * file can be under either dir: both are searched.
  */
 export function findLatestSessionId(cwd: string, previousPath?: string | null): string | null {
   const files: Array<{ name: string; mtimeMs: number }> = [];
@@ -82,7 +69,6 @@ export function findLatestSessionId(cwd: string, previousPath?: string | null): 
   return pickLatestSessionId(files);
 }
 
-// Cached Claude CLI path
 let cachedClaudePath: string | null = null;
 
 /**
@@ -99,14 +85,12 @@ export async function findClaudePath(): Promise<string | null> {
     return cachedClaudePath;
   }
 
-  // 1. Check the startup-detected cache
   const detected = claudeCli().path;
   if (detected) {
     cachedClaudePath = detected;
     return cachedClaudePath;
   }
 
-  // 2. Try `which`/`where.exe` (works when PATH is correct)
   try {
     const findCmd = process.platform === 'win32' ? 'where.exe' : 'which';
     const { stdout } = await execFileAsync(findCmd, ['claude'], { timeout: CLI_PROBE_TIMEOUT_MS });
@@ -124,7 +108,6 @@ export async function findClaudePath(): Promise<string | null> {
     // Not in PATH
   }
 
-  // 3. Direct probe common install locations
   const home = os.homedir();
   const candidates: string[] =
     process.platform === 'win32'
@@ -136,7 +119,6 @@ export async function findClaudePath(): Promise<string | null> {
           ),
           path.join(home, 'AppData', 'Local', 'Programs', 'nodejs', 'claude.cmd'),
           path.join('C:\\Program Files\\nodejs', 'claude.cmd'),
-          // Version managers: check their env-var-based directories
           ...(process.env.NVM_SYMLINK ? [path.join(process.env.NVM_SYMLINK, 'claude.cmd')] : []),
           ...(process.env.VOLTA_HOME
             ? [path.join(process.env.VOLTA_HOME, 'bin', 'claude.cmd')]
@@ -159,12 +141,9 @@ export async function findClaudePath(): Promise<string | null> {
 }
 
 /**
- * Oldest Claude Code Dash runs task sessions on. Chosen for the session
- * supervisor (`claude --bg` / `claude attach` / `claude agents --json`) plus
- * the worktree-aware resume and reply features that landed by 2.1.257; see
- * docs/specs/2026-09-20-claude-code-supervisor-sessions.md §6.1. Every hook
- * event Dash writes (PostCompact, StopFailure, …) predates this floor, so the
- * per-event version gates that guarded older CLIs (GH #127) are gone.
+ * Oldest Claude Code Dash runs task sessions on: the supervisor (`--bg`,
+ * `attach`, `agents --json`) and worktree-aware resume and reply landed by
+ * 2.1.257 (docs/specs/2026-09-20-claude-code-supervisor-sessions.md §6.1).
  */
 export const MIN_CLAUDE_VERSION = '2.1.257';
 
@@ -182,11 +161,7 @@ export function versionMeetsMinimum(
   return compareClaudeVersions(parsed, min) >= 0;
 }
 
-/**
- * Human-readable reason a task session can't start on this install, or null
- * when the CLI is present and new enough. Shared by the IPC refusal and the
- * renderer's gate panel so the two never disagree on wording.
- */
+/** Why a task session can't start on this install, or null; one wording for the IPC refusal and the gate panel. */
 export function describeUnsupportedClaude(cache: {
   installed: boolean;
   version: string | null;
@@ -199,24 +174,16 @@ export function describeUnsupportedClaude(cache: {
   return `Claude Code ${MIN_CLAUDE_VERSION} or newer is required (found ${detected}). Run: claude update`;
 }
 
-/**
- * Await the startup `claude --version` probe and throw an `UNSUPPORTED_CLI`
- * IpcError when the CLI is missing or older than MIN_CLAUDE_VERSION. The hard
- * floor for starting a task session, whoever asks (pane or control API).
- */
+/** Throws `UNSUPPORTED_CLI` when the CLI is missing or too old: the floor for any task start. */
 export async function requireSupportedClaude(): Promise<void> {
   const reason = describeUnsupportedClaude(await detectClaudeCli());
   if (reason) throw new IpcError(reason, 'UNSUPPORTED_CLI');
 }
 
 /**
- * Claude Code rejects an entire settings.local.json if any top-level hook key
- * is unknown to the running CLI version, so a hook event newer than
- * MIN_CLAUDE_VERSION must still be gated here (GH #127).
- *
- * Returns false when the version is unknown, which keeps the new keys out of
- * the file — the safer default. cliDetection caches the version after the
- * async --version probe; by the time a PTY spawns, it's almost always set.
+ * The gate for a hook event newer than MIN_CLAUDE_VERSION: Claude Code drops
+ * a settings file with an unknown hook key (GH #127). An unknown version is
+ * false, keeping the key out.
  */
 export function isClaudeVersionAtLeast(major: number, minor: number, patch: number): boolean {
   const parsed = parseClaudeVersion(claudeCli().version);

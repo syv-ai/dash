@@ -8,17 +8,13 @@ import type { TaskEffort } from '@shared/effort';
 import { RESERVED_ENV_KEYS } from '@shared/taskEnv';
 
 /**
- * Environment and launch options shared by every `claude` process Dash starts
- * for a task: the supervisor dispatch (`claude --bg`, whose env the supervisor
- * freezes into the job and reuses on every respawn) and the attach client
- * (`claude attach`) in the task's PTY. Split out of ptyManager so both go
- * through one builder.
+ * The environment of every `claude` Dash starts for a task: the supervisor
+ * dispatch (`--bg`, whose env the supervisor freezes into the job and reuses
+ * on every respawn) and the attach client in the task's PTY.
  */
 
-// Custom environment variables passed to spawned Claude processes (set from renderer settings).
 let claudeEnvVars: Record<string, string> = {};
 
-// When true, inherit the full parent process.env as a base instead of the minimal set.
 let syncShellEnv = false;
 
 // Settings → Claude's Effort (Ultracode one of its levels): the `--effort` a task
@@ -67,11 +63,7 @@ export function buildSessionEnv(
   return env;
 }
 
-/**
- * Build the environment for a `claude` process in `cwd`.
- * When syncShellEnv is off (default), uses a minimal set for fast, predictable spawns.
- * When on, inherits the full parent process.env as a base.
- */
+/** A `claude` process's env: a minimal set, or with syncShellEnv the full process.env as its base. */
 export function buildClaudeEnv(isDark: boolean, cwd?: string): Record<string, string> {
   const isWin = process.platform === 'win32';
   const base: Record<string, string> = syncShellEnv
@@ -87,8 +79,7 @@ export function buildClaudeEnv(isDark: boolean, cwd?: string): Record<string, st
     TERM_PROGRAM: 'dash',
     HOME: os.homedir(),
     PATH: process.env.PATH || '',
-    // Tell CLI apps about terminal background (rxvt convention)
-    // Format: "fg;bg" where higher values = lighter colors
+    // The terminal background, rxvt's "fg;bg" (higher is lighter).
     COLORFGBG: isDark ? '15;0' : '0;15',
   };
   // Dash reads Claude Code's state (`claude agents`, the session registry,
@@ -127,7 +118,6 @@ export function buildClaudeEnv(isDark: boolean, cwd?: string): Record<string, st
   }
 
   if (!syncShellEnv) {
-    // Auth passthrough — only needed when not inheriting full env
     const authVars = [
       'ANTHROPIC_API_KEY',
       'GH_TOKEN',
@@ -149,7 +139,7 @@ export function buildClaudeEnv(isDark: boolean, cwd?: string): Record<string, st
 
   Object.assign(env, buildSessionEnv(cwd));
 
-  // Disable Claude Code's built-in viewport scrolling — Dash uses its own terminal viewport
+  // Dash's terminal has its own viewport.
   env.CLAUDE_CODE_NO_FLICKER = '1';
 
   return env;

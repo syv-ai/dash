@@ -12,20 +12,15 @@ export interface PortGuess {
 
 export interface HeuristicResult {
   needsPorts: boolean;
-  /** Human-readable list of what triggered the result, e.g. "vite (package.json)",
-   *  "docker-compose.yml: api, web". Surfaced on the TUI onboarding screen so
-   *  the user can sanity-check the detection before agreeing to set it up. */
+  /** What triggered the result, e.g. "vite (package.json)", shown on the
+   *  onboarding screen so the user can sanity-check it. */
   signals: string[];
   guesses: PortGuess[];
 }
 
-// Framework markers: presence of one of these in package.json /
-// pyproject.toml etc. is enough to trip the onboarding affordance, but we
-// don't auto-suggest port numbers off framework defaults. Vite's default is
-// 5173 but the project may override it (Dash itself does — :3000); FastAPI's
-// default is 8000 but uvicorn can bind anywhere. The agent reads the actual
-// project files during setup to find the real port, which is more reliable
-// than us guessing.
+// A framework marker is enough to offer onboarding, but its default port isn't
+// a guess worth making (Dash itself runs Vite on :3000): the agent reads the
+// real port during setup.
 const NODE_FRONTEND_FRAMEWORKS = [
   'vite',
   'next',
@@ -48,12 +43,8 @@ const PYTHON_BACKEND_FRAMEWORKS = [
   'aiohttp',
 ] as const;
 
-// Compose splits its config across multiple files by convention: the base
-// file (production topology) and an override (dev `ports:` mappings live
-// here). We scan both, then merge — override wins per service. Without
-// this, projects following the canonical pattern look "no published ports"
-// to the heuristic even though their dev ports are right there in the
-// override file.
+// Compose keeps dev `ports:` in an override file beside the base one; both are
+// scanned and merged (override wins), or the canonical layout shows no ports.
 const COMPOSE_FILES = [
   'docker-compose.yml',
   'docker-compose.yaml',
@@ -87,11 +78,8 @@ function safeRead(filePath: string): string | null {
 }
 
 function detectComposeServices(content: string): Array<{ service: string; port: number }> {
-  // Tiny indent-aware scanner — full YAML parsing is overkill for "list the
-  // service names and their first published port." We track which top-level
-  // key we're inside (`services:` only), pick up child keys whose indent is
-  // exactly one level deeper, then capture the first `NNNN:NNNN` or `NNNN`
-  // line inside the service's `ports:` block.
+  // An indent-aware scan, not a YAML parser: the services under `services:` and
+  // the first `NNNN:NNNN` or `NNNN` of each one's `ports:` block.
   const lines = content.split(/\r?\n/);
   const results: Array<{ service: string; port: number }> = [];
 
@@ -123,7 +111,6 @@ function detectComposeServices(content: string): Array<{ service: string; port: 
       continue;
     }
 
-    // New service key (direct child of services:)
     if (currentService === null || indent <= currentServiceIndent) {
       const match = trimmed.match(/^([A-Za-z0-9_.-]+)\s*:\s*$/);
       if (match) {
@@ -150,9 +137,8 @@ function detectComposeServices(content: string): Array<{ service: string; port: 
         const port = parseInt(portMatch[1]!, 10);
         if (port >= 1024 && port <= 65535) {
           results.push({ service: currentService, port });
-          // One port per service is enough for the guesses — additional ones
-          // are usually the same service on a second protocol and would just
-          // clutter the onboarding card.
+          // One port per service: a second is usually the same service on
+          // another protocol and would clutter the onboarding card.
           inPortsBlock = false;
         }
       }
@@ -228,19 +214,12 @@ function titleCase(service: string): string {
     .join(' ');
 }
 
-/**
- * Scan a project root (or worktree) for signals that per-worktree port
- * management would benefit it. Pure file system — no spawning. Returns
- * `needsPorts: false` and an empty guesses list when nothing trips, so the
- * caller can render the existing "no panel" state without special-casing.
- */
+/** Scan a project root (or worktree) for signs it needs per-worktree ports; pure file reads. */
 export function detectPortsNeed(projectPath: string): HeuristicResult {
   const signals: string[] = [];
   const guesses: PortGuess[] = [];
 
-  // Merge published ports across base + override files. A service's port
-  // is taken from the LAST file that publishes it (override wins, matching
-  // how `docker compose up` resolves config).
+  // Override wins per service, as `docker compose up` resolves it.
   const composeServices = new Map<string, number>();
   const composeFilesSeen: string[] = [];
   for (const file of COMPOSE_FILES) {
@@ -268,19 +247,13 @@ export function detectPortsNeed(projectPath: string): HeuristicResult {
     }
   }
 
-  // Detect existing bespoke per-worktree port allocators so the agent
-  // doesn't walk into the conflict blind. Common pattern: dev.sh hashing
-  // the worktree name (cksum / md5sum / sha + arithmetic) and exporting
-  // OFFSET-based env vars. Surface as a signal — the slash command body
-  // tells the agent how to handle it (isolate + remove the port-hashing
-  // block, preserve the rest).
+  // A bespoke per-worktree port allocator (a dev.sh hashing the worktree name
+  // into OFFSET env vars) becomes a signal; the slash command tells the agent
+  // to remove its port-hashing block and keep the rest.
   const BESPOKE_SCRIPT_FILES = ['dev.sh', 'start.sh', 'run.sh', 'scripts/dev.sh', 'bin/dev'];
-  // Check the two ingredients independently — the order they appear in the
-  // file varies (\`WORKTREE_NAME | cksum\` vs \`cksum <<< $worktree\`), so
-  // requiring "hash tool then worktree ref" in the same regex misses real
-  // allocators. Either ingredient alone is also too noisy: a script can
-  // mention \`basename\` for unrelated reasons; a script can call \`md5sum\`
-  // on assets. Both ingredients present together is the actual signal.
+  // Both ingredients, each matched on its own: their order varies
+  // (`WORKTREE_NAME | cksum` vs `cksum <<< $worktree`), and either alone is
+  // noise (`basename` or `md5sum` on assets).
   const HASH_TOOLS = /\b(cksum|md5sum|shasum|sha1sum|sha256sum)\b/;
   const WORKTREE_REFS = /\b(worktree|basename|\$PWD)\b/i;
   const OFFSET_PATTERN = /\b(PORT_OFFSET|HASH_OFFSET|WORKTREE_OFFSET)\b/;
@@ -299,9 +272,7 @@ export function detectPortsNeed(projectPath: string): HeuristicResult {
     const exposed = detectDockerfileExpose(dockerfile);
     if (exposed.length > 0) {
       signals.push(`Dockerfile EXPOSE ${exposed.join(', ')}`);
-      // EXPOSE alone isn't enough to label a service confidently — the agent
-      // will name it during setup. Skip auto-guesses here to avoid generic
-      // "Service" rows masking the real names from compose / framework files.
+      // EXPOSE alone can't name a service; the agent names it during setup.
     } else {
       signals.push('Dockerfile (no EXPOSE)');
     }

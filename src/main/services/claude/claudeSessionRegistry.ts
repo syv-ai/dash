@@ -15,7 +15,6 @@ import { claudeVersionFor, parseClaudeVersion } from '@main/claudeContract/claud
 import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkSessionEntry } from '@main/claudeContract/internalSchemas';
 
-/** A registry file's fields Dash uses. */
 export interface SessionEntry {
   pid: number;
   sessionId: string | null;
@@ -162,11 +161,8 @@ export function messageAddresses(
 }
 
 /**
- * The transcript of a task's conversation: its live session's (a /clear or
- * /compact forks a new id) or its recorded one. A session resumed after a
- * worktree move keeps writing under its old folder, so that is searched too;
- * when neither file exists yet, the current folder's path. Null without a
- * session id.
+ * A task's transcript: its live session's (/clear and /compact fork a new id)
+ * or its recorded one, under its folder or, after a worktree move, its old one.
  */
 export function sessionTranscriptPath(
   task: Pick<Task, 'jobId' | 'sessionId' | 'path' | 'previousPath'>,

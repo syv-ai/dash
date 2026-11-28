@@ -1,11 +1,8 @@
 /**
- * A task's reply to a message Dash wrote into its inbox (taskInbox.ts), read
- * from the session's transcript JSONL. Pure: the caller reads the file.
- *
- * Claude Code writes an inbox message as a `user` entry (`isMeta`, `origin:
- * { kind: 'peer' }`) whose text wraps the message, header line included, so
- * the message's id finds it. The reply is the last assistant text after it,
- * up to the next prompt (a person's, or another session's message).
+ * Pure: the caller reads the file. Claude Code writes an inbox message as a `user`
+ * entry (`isMeta`, `origin: { kind: 'peer' }`) whose text wraps the message, header
+ * line included, so the message's id finds it. The reply is the last assistant
+ * text after it, up to the next prompt (a person's, or another session's message).
  */
 
 /** The header the task sees above a message's body; `messageIdMarker` finds it again. */

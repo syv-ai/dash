@@ -8,12 +8,8 @@ export const ACCESS_ANSWER_CHANNEL = 'app:orchestratorAccessAnswer';
 /** How long the prompt waits for the person; `dashctl` waits a little longer. */
 const ANSWER_TIMEOUT_MS = 90_000;
 
-/**
- * Bring Dash's window to the front and ask, in the renderer, whether an agent
- * outside Dash may control it (`app:orchestratorAccessRequest`). Resolves true
- * on Allow; false on Deny, on no answer in time, and when Dash has no window
- * or the ask doesn't reach it.
- */
+/** Resolves true on Allow; false on Deny, on no answer in time, and when Dash has
+ *  no window or the ask doesn't reach it. */
 export function askInWindow(): Promise<boolean> {
   const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
   if (!win) return Promise.resolve(false);

@@ -27,10 +27,7 @@ interface WatcherEntry {
 
 const entries = new Map<string, WatcherEntry>();
 
-/**
- * Start watching a directory's .git internals for state changes.
- * Sends 'git:fileChanged' events to all renderer windows when changes detected.
- */
+/** Watch a directory's .git internals; sends 'git:fileChanged' to every window on a change. */
 export function startWatching(id: string, cwd: string): void {
   // A plain folder has no git to watch (the project's git presence watch
   // tells the renderer if it gains one).
@@ -39,11 +36,9 @@ export function startWatching(id: string, cwd: string): void {
   const { gitDir, commonDir } = resolveGitDirs(cwd);
   const onChange = () => notifyRenderers(id);
 
-  // Watch the git directory itself (non-recursively) instead of individual files.
-  // Git updates files atomically (write tmp → rename), which breaks per-file watchers
-  // on macOS since the watcher follows the old inode. Watching the directory works on
-  // both platforms and automatically picks up files created later (e.g. MERGE_HEAD).
-  // The git dir may vanish later (e.g. repo deleted); watchDir swallows that error.
+  // Watch the git dir, not its files: git writes atomically (tmp → rename), and a
+  // per-file watcher on macOS follows the old inode. It also sees files created
+  // later (MERGE_HEAD). watchDir swallows the dir vanishing.
   const watch = (dir: string, names: string[]) =>
     watchDir(dir, {
       filter: (filename) => names.includes(filename),
@@ -66,11 +61,9 @@ export function startWatching(id: string, cwd: string): void {
 }
 
 /**
- * The git dirs behind a checkout at `cwd`. In a main checkout `.git` is the
- * folder holding both. In a linked worktree `.git` is a file (`gitdir: <path>`)
- * pointing at the worktree's private dir (its index, HEAD, FETCH_HEAD), whose
- * `commondir` file points at the repository's shared one (refs, packed-refs).
- * Falls back to `<cwd>/.git` for both when the file can't be read.
+ * The git dirs behind a checkout at `cwd`. In a linked worktree `.git` is a
+ * file pointing at its private dir (index, HEAD, FETCH_HEAD), whose `commondir`
+ * names the shared one (refs, packed-refs); a main checkout's `.git` is both.
  */
 export function resolveGitDirs(cwd: string): { gitDir: string; commonDir: string } {
   const dotGit = path.join(cwd, '.git');
@@ -100,9 +93,7 @@ export function isWatching(id: string): boolean {
   return entries.has(id);
 }
 
-/**
- * Stop watching a directory.
- */
+/** Stop watching a directory. */
 export function stopWatching(id: string): void {
   const entry = entries.get(id);
   if (!entry) return;
@@ -110,18 +101,13 @@ export function stopWatching(id: string): void {
   entries.delete(id);
 }
 
-/**
- * Stop all watchers (on app quit).
- */
+/** Stop all watchers (on app quit). */
 export function stopAll(): void {
   for (const [id] of entries) {
     stopWatching(id);
   }
 }
 
-/**
- * Notify all renderer windows that files changed for a given watcher ID.
- */
 function notifyRenderers(id: string): void {
   broadcast('git:fileChanged', id);
 }

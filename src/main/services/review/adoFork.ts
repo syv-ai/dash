@@ -1,9 +1,6 @@
 import { ensureCommits, fetchHeadInto, gitStderr, runGit, type RunGit } from '@main/services/git';
 
-/**
- * Where a fork PR's head lives, from the PR (`GET …/pullRequests/{id}`): the
- * fork's clone URL, its source ref there, and the head commit ADO last merged.
- */
+/** Where a fork PR's head lives (`GET …/pullRequests/{id}`). */
 export interface AdoForkHead {
   /** The fork's clone URL, in origin's scheme (ssh or https) where ADO gives it; null when it gives neither. */
   url: string | null;
@@ -26,11 +23,8 @@ const SSH_REMOTE = /^(ssh:\/\/|[\w.-]+@[\w.-]+:)/;
 /** A clone URL git may be handed: https or ssh only, so no `ext::` transport or `-option` gets in. */
 const SAFE_URL = /^(https:\/\/|ssh:\/\/|[\w.-]+@[\w.-]+:)[^\s]+$/;
 
-/**
- * The fork a PR's head is in; null for a PR from a branch of the repo itself
- * (no `forkSource`). The URL follows origin's scheme, so git reaches the fork
- * with the credentials it already uses for origin (same host): no PAT is handed to git.
- */
+/** The fork a PR's head is in; null for a same-repo PR. The URL follows origin's
+ *  scheme, so git reaches the fork with origin's credentials: no PAT is handed to git. */
 export function adoForkHead(raw: unknown, originUrl: string | null): AdoForkHead | null {
   const pr = (raw ?? {}) as RawForkPr;
   if (!pr.forkSource) return null;
@@ -47,15 +41,11 @@ export function adoForkHead(raw: unknown, originUrl: string | null): AdoForkHead
 }
 
 /**
- * Put fork PR `number`'s head on local branch `branch` (`prTaskBranch`), with
- * no upstream: the fork's branch is the PR's, and pushing there may not be
- * allowed, so a push from the task fails rather than landing on origin.
- *
- * First from the fork itself, by its URL (no remote is added). When that
- * fails (no URL, no read access to the fork, another organization), from
- * origin: the head commit by its sha, else through the PR's merge ref, whose
- * second parent it is (Azure Repos keeps `refs/pull/<id>/merge` in the
- * target, not a head ref); then from the checkout itself onto the branch.
+ * Put fork PR `number`'s head on local branch `branch` with no upstream, so a
+ * push from the task fails rather than landing on origin. From the fork by URL
+ * first (no remote added); failing that (no URL or access), from origin by sha,
+ * else through `refs/pull/<id>/merge`, whose second parent it is (Azure Repos
+ * keeps no head ref there).
  */
 export async function fetchAdoForkHead(
   cwd: string,
@@ -99,11 +89,8 @@ const firstLine = (err: unknown) => {
   return line ? ` (${line})` : '';
 };
 
-/**
- * A fork PR's head branch on the fork's own web page (Azure Repos browses a
- * branch as `?version=GB<branch>`); null for a same-repo PR or a fork without
- * an https URL. Any user info in the clone URL is dropped.
- */
+/** A fork PR's head branch on the fork's page (`?version=GB<branch>`); null for a
+ *  same-repo PR or a fork without an https URL. User info in the URL is dropped. */
 export function adoForkBranchUrl(pr: RawForkPr): string | null {
   if (!pr.forkSource) return null;
   const remote = pr.forkSource.repository?.remoteUrl ?? '';

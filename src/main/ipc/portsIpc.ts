@@ -49,10 +49,8 @@ export function registerPortsIpc(): void {
     return { success: true, data: portLivenessService.getStates(taskId) };
   });
 
-  // The drawer shows the task: probe its ports' liveness until the page lets
-  // go (unwatch), reloads or closes (`senderWatches`). Also arms the task's
-  // config watch on .dash/ports.json, which lives for the task, so external
-  // edits reach the drawer; armed on every watch, as .dash/ may appear late.
+  // Probe its ports' liveness until the page lets go (`senderWatches`), and arm
+  // the task's .dash/ports.json watch on every watch, as .dash/ may appear late.
   handle('ports:watch', [z.string()], (event, taskId) => {
     const task = DatabaseService.getTask(taskId);
     if (!task) return ipcError(`Task ${taskId} not found`, 'NOT_FOUND');

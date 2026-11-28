@@ -2,23 +2,13 @@ import * as path from 'path';
 import { encodeProjectPath } from './claudePaths';
 
 /**
- * Where a Claude Code session keeps its working files. Two folders answer:
- *
- * - A background session's (every Dash task's) scratch folder,
- *   `<config dir>/jobs/<id>/tmp/` (code.claude.com/docs/en/agent-view, "Where
- *   state is stored"; removed with the session). Claude writes its scratch
- *   files there: asked to use its scratchpad, a 2.1.332 task session wrote to
- *   it (live, 2026-11-26).
- * - The session scratchpad (docs/en/claude-directory, "Session scratchpad
- *   directory", fetched 2026-11-26), which hooks and the statusLine name as
- *   `scratchpad_dir` (v2.1.257+), also for a background session, though it
- *   stays empty there. When no payload has named it yet (Dash just
- *   restarted), it is derived from the documented layout:
- *   `<temp>/claude-<uid>/<project>/<session-id>/scratchpad`, `<temp>` being
- *   `CLAUDE_CODE_TMPDIR`, else `/private/tmp` on macOS and `os.tmpdir()` on
- *   Linux.
- *
- * Pure: the caller passes the environment.
+ * Where a Claude Code session keeps its working files (pure):
+ * - a background session's (every task's) `<config dir>/jobs/<id>/tmp/`
+ *   (docs/en/agent-view), where a 2.1.332 task session wrote its scratch files
+ *   (live, 2026-11-26);
+ * - the session scratchpad (docs/en/claude-directory), named by payloads as
+ *   `scratchpad_dir` (2.1.257+), empty for a background session; before any
+ *   payload it is derived from `<temp>/claude-<uid>/<project>/<session-id>/scratchpad`.
  */
 
 /** A background session's scratch folder; null for an id that isn't one. */
@@ -38,7 +28,6 @@ export interface ScratchpadEnv {
   uid: number | undefined;
   /** `CLAUDE_CODE_TMPDIR`, when set in Dash's environment. */
   tmpOverride: string | undefined;
-  /** `os.tmpdir()`. */
   osTmp: string;
 }
 

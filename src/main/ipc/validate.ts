@@ -4,15 +4,6 @@ import { IpcError } from '@main/utils/errors';
 // Re-exported so handlers get validation + error-response helpers from one place.
 export { IpcError, errorResponse, ipcError } from '@main/utils/errors';
 
-/**
- * Runtime validation for IPC handler arguments.
- *
- * The renderer/main IPC boundary is typed (`@shared/ipc`) but the types are
- * erased at runtime — a malformed or unexpected payload would otherwise flow
- * straight into services. These helpers validate the raw arguments against a
- * zod schema at the boundary so handlers operate on known-good, typed values.
- */
-
 function formatIssues(error: z.ZodError): string {
   return error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
 }
@@ -31,12 +22,9 @@ export type Parsed<S extends readonly unknown[]> = {
 };
 
 /**
- * Validate an invoke channel's wire arguments, one schema each, and answer the
- * parsed values (zod's output: defaults applied, unknown keys of a strict
- * object dropped). On failure throws an `IpcError` (code `VALIDATION`) with a
- * compact, readable message, which `handle` answers through `errorResponse`
- * (and `on` logs).
- * An argument past the schemas is ignored, as a missing one is `undefined`.
+ * The parsed values (zod's output: defaults applied, a strict object's unknown keys
+ * dropped), or an `IpcError` (`VALIDATION`) with a compact message. An argument
+ * past the schemas is ignored, as a missing one is `undefined`.
  */
 export function parseWire(
   channel: string,

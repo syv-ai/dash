@@ -49,11 +49,7 @@ const memoryFrontmatterSchema = z.looseObject({
   modified: z.string().optional(),
 });
 
-/**
- * Drift in one memory file's frontmatter (`readFrontmatter`'s, null when the
- * file has none): a missing block, a missing or unknown type, or a field of
- * the wrong shape.
- */
+/** Drift in one memory file's frontmatter (null when it has none). */
 export function checkMemoryFrontmatter(frontmatter: Frontmatter | null): DriftFinding[] {
   if (!frontmatter) return [{ kind: 'missing-field', path: 'frontmatter' }];
   const findings = checkShape(memoryFrontmatterSchema, frontmatter);

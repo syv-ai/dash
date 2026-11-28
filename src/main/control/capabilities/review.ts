@@ -16,7 +16,6 @@ import type { CallerKind } from '@main/utils/callers';
 import type { SummaryConflictError, TaskReviews } from '@main/services/review';
 
 export interface ReviewCapabilityDeps {
-  /** Where the project's PRs live (from its remote). */
   /** Null when the project's remote isn't on a forge Dash has a provider for. */
   providerFor(projectId: string): PrProvider | null;
   getTask(id: string): Task | undefined;
@@ -163,12 +162,8 @@ function prView(r: PrReview, conversation: boolean) {
 const byLocation = (a: PrReviewThread, b: PrReviewThread) =>
   a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0);
 
-/**
- * Read the PR a task reviews and its threads, and write notes and draft PR
- * review comments in the task's diff editor, for the person to edit and post.
- * Nothing here writes to the PR itself: posting, resolving and voting stay
- * with the person, in the UI.
- */
+/** Nothing here writes to the PR itself: posting, resolving and voting stay
+ *  with the person, in the UI. */
 export function registerReviewCapabilities(registry: Registry, deps: ReviewCapabilityDeps): void {
   /** The PR a call is about: `number` on the task's project's provider, else
    *  the task's review-mode PR, else its own. Refuses a provider it isn't on, and no PR at all. */
@@ -187,10 +182,8 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
     return pr;
   };
 
-  /** The PR's review, loaded from the task's checkout. */
   const reviewOf = (taskId: string, pr: PrRef) => deps.loadReview(deps.getTask(taskId)!, pr);
 
-  /** A line draft's file and lines, as given. */
   const lines = (input: {
     path?: string;
     startLine?: number;
@@ -204,10 +197,8 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
     return { filePath: input.path.replace(/^\/+/, ''), startLine: input.startLine, endLine };
   };
 
-  /** A reply's file and lines: its thread's, which must be on the PR, and the
-   *  thread's id. `replyTo` may name the thread or one of its comments (on
-   *  GitHub its node or REST id), which the provider resolves; an unknown one
-   *  would fail the whole review at Submit. */
+  /** `replyTo` may name the thread or one of its comments (on GitHub its node or
+   *  REST id); an unknown one would fail the whole review at Submit. */
   const replyLines = async (
     taskId: string,
     pr: PrRef,

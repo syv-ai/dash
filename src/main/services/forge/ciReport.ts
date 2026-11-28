@@ -1,10 +1,7 @@
-/**
- * Pure pieces of the "Fix CI" action: parse what `gh` reports about a PR's
- * failed checks (`adoCi.ts` reads Azure Pipelines'), render it as a Markdown file for the task's session to read,
- * and the one-line pointer typed into the session. CI output can contain text
- * from anyone who can push to the PR, so the file says up front that it is
- * data, not instructions.
- */
+/** Pure pieces of "Fix CI": parse `gh`'s failed checks (`adoCi.ts` reads Azure
+ *  Pipelines'), render them as a Markdown file for the session, and the pointer
+ *  line typed into it. Anyone who can push can write CI output, so the file
+ *  says up front that it is data, not instructions. */
 
 export interface FailedCheck {
   name: string;
@@ -69,11 +66,8 @@ const LOG_PREFIX = /^[^\t\n]*\t[^\t\n]*\t\d{4}-\d\d-\d\dT[\d:.]+Z ?/;
 // eslint-disable-next-line no-control-regex
 const ANSI = /(?:\x1b|\^\[)\[[0-9;]*[A-Za-z]/g;
 
-/**
- * The failing step of a job log, up to its last `##[error]` line (or, without
- * one, up to the post-job cleanup), without gh's prefixes or colour codes,
- * capped to the last `maxLines` lines and `maxChars` characters.
- */
+/** A job log's failing step up to its last `##[error]` (or the post-job
+ *  cleanup), without gh's prefixes and colour codes, capped. */
 export function failedLogExcerpt(
   log: string,
   { maxLines = 120, maxChars = 8000 }: { maxLines?: number; maxChars?: number } = {},
@@ -124,11 +118,8 @@ function checkSection(c: FailedCheck): string {
   return parts.join('\n\n');
 }
 
-/**
- * The Markdown file for a PR's failed checks: an untrusted-data warning first,
- * then one section per check, as many as fit in `maxChars`; the rest are named
- * at the end.
- */
+/** The Markdown file for a PR's failed checks: the untrusted-data warning, then
+ *  a section per check while they fit in `maxChars`; the rest are named. */
 export function buildCiReport(
   pr: { number: number; url: string; headSha?: string },
   checks: FailedCheck[],

@@ -26,14 +26,9 @@ function authHeader(pat: string): string {
   return 'Basic ' + Buffer.from(':' + pat).toString('base64');
 }
 
-/**
- * URL-encode the project name for use as a path segment. ADO project names can
- * contain spaces and other characters that are invalid in a raw URL path; left
- * unencoded they produce a malformed URL → 404, which the pickers surface as a
- * misleading "No results found". Repository names are already encoded at their
- * call sites; this does the same for the project segment. Normalizing first keeps
- * a config saved in encoded form (`AI%20og%20DT`) from being encoded twice.
- */
+/** The project name URL-encoded as a path segment: a space left raw makes a 404
+ *  the pickers show as "No results found". Normalized first, so a config saved
+ *  encoded (`AI%20og%20DT`) isn't encoded twice. */
 export function adoProjectSegment(config: AzureDevOpsConfig): string {
   return encodeURIComponent(normalizeAdoProject(config.project));
 }
@@ -144,10 +139,8 @@ export class AzureDevOpsService {
   ): Promise<AzureDevOpsWorkItem[]> {
     const trimmed = query.trim();
 
-    // A purely numeric query (optionally "#123") is almost always a work-item ID
-    // — the most natural way ADO users reference an item. Title CONTAINS wouldn't
-    // match it. Try a direct ID lookup first and fall through to the title search
-    // only if that turns up nothing (so "123" can still match a titled item).
+    // A number (or "#123") is almost always a work-item id, which title CONTAINS
+    // won't match: try the id first, then the title search.
     const idMatch = trimmed.match(/^#?(\d+)$/);
     if (idMatch) {
       const id = parseInt(idMatch[1]!, 10);
@@ -160,7 +153,6 @@ export class AzureDevOpsService {
     }
 
     const sanitized = trimmed.replace(/[^a-zA-Z0-9\s\-_]/g, '');
-    // Endpoint is project-scoped, so no need to filter by TeamProject
     const wiql = sanitized
       ? `SELECT [System.Id] FROM WorkItems WHERE [System.Title] CONTAINS '${sanitized}' ORDER BY [System.ChangedDate] DESC`
       : `SELECT [System.Id] FROM WorkItems WHERE [System.State] <> 'Closed' AND [System.State] <> 'Removed' ORDER BY [System.ChangedDate] DESC`;
@@ -181,10 +173,7 @@ export class AzureDevOpsService {
     return items[0]!;
   }
 
-  /**
-   * A PR's checks (see adoChecks) from its policy evaluations, which need the
-   * project's id, and its statuses. Whatever can't be read is left out.
-   */
+  /** A PR's checks (see adoChecks) from its policy evaluations and statuses; what can't be read is left out. */
   static async getPullRequestChecks(
     config: AzureDevOpsConfig,
     repositoryName: string,
@@ -262,7 +251,6 @@ export class AzureDevOpsService {
 
     const items = result.value.map((item) => this.mapWorkItem(item, config));
 
-    // Resolve parent chains if relations were expanded
     if (options?.expand) {
       await this.resolveParents(config, result.value, items);
     }
@@ -278,7 +266,6 @@ export class AzureDevOpsService {
   ): Promise<void> {
     const PARENT_REL = 'System.LinkTypes.Hierarchy-Reverse';
 
-    // Collect all parent IDs needed
     const parentIdMap = new Map<number, number[]>(); // itemId → chain of parent IDs
     for (const raw of rawItems) {
       const parentRel = raw.relations?.find((r) => r.rel === PARENT_REL);
@@ -290,7 +277,6 @@ export class AzureDevOpsService {
 
     if (parentIdMap.size === 0) return;
 
-    // Fetch up to 3 levels of parents
     const allParentIds = new Set<number>();
     const fetched = new Map<number, AzureDevOpsWorkItemRef>();
 
@@ -300,7 +286,6 @@ export class AzureDevOpsService {
         const lastId = chain[chain.length - 1]!;
         if (!fetched.has(lastId)) idsToFetch.add(lastId);
       }
-      // Remove already-fetched
       for (const id of allParentIds) idsToFetch.delete(id);
       if (idsToFetch.size === 0) break;
 
@@ -322,7 +307,6 @@ export class AzureDevOpsService {
           });
           allParentIds.add(item.id);
 
-          // Extend chains with next-level parent
           const nextParent = raw.relations?.find((r) => r.rel === PARENT_REL);
           if (nextParent) {
             const nextId = this.extractIdFromUrl(nextParent.url);
@@ -340,7 +324,6 @@ export class AzureDevOpsService {
       }
     }
 
-    // Attach parent chains to mapped items
     for (const item of mapped) {
       const chain = parentIdMap.get(item.id);
       if (chain) {

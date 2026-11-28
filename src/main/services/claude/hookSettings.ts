@@ -16,11 +16,9 @@ import {
 import { WAIT_NOTIFICATIONS } from './hookPayload';
 
 /**
- * Generation of `.claude/settings.local.json` — the hooks, statusLine, commit
- * attribution, and MCP pre-grant that wire a spawned Claude Code process to
- * Dash's local HookServer. Split out of ptyManager: this is the file-writing
- * machinery; ptyManager owns the PTY lifecycle and drives the live refresh
- * (refreshActivePtyHooks) over its `ptys` Map.
+ * `.claude/settings.local.json`: the hooks, statusLine, commit attribution and
+ * MCP pre-grant that wire a Claude Code process to Dash's HookServer.
+ * ptyManager drives the live refresh (refreshActivePtyHooks) over its `ptys`.
  */
 
 /** Tracks all settings.local.json paths Dash has written hooks to, for cleanup on exit. */
@@ -47,11 +45,7 @@ const DASH_DEFAULT_ATTRIBUTION =
 // '' = "none" (suppress attribution), any other string = custom text.
 let commitAttributionSetting: string | undefined = undefined;
 
-/**
- * Set the commit-attribution value used by the next settings write. Does NOT
- * rewrite active PTYs — ptyManager.setCommitAttribution pairs this with
- * refreshActivePtyHooks so the live-rewrite stays where the `ptys` Map lives.
- */
+/** For the next settings write only; ptyManager.setCommitAttribution rewrites live sessions. */
 export function setCommitAttributionValue(value: string | undefined): void {
   commitAttributionSetting = value;
 }
@@ -64,11 +58,7 @@ function realPathOr(dir: string): string {
   }
 }
 
-/**
- * Mark a hook as Dash-authored. The brand lets the merge module recognize
- * it on the next rewrite without falling back to URL/command-shape pattern
- * matching.
- */
+/** The brand the merge module recognizes a Dash hook by on the next rewrite. */
 function tagDash<T extends CommandHook>(hook: T): T & { __dash: true } {
   return { ...hook, __dash: true };
 }
@@ -79,29 +69,17 @@ const HOOKS_TOAST_KEY = 'hooks:settings.local.json';
 export type HookWriteResult = { ok: true } | { ok: false; settingsPath: string; error: string };
 
 /**
- * Write .claude/settings.local.json with hooks for activity monitoring,
- * tool tracking, error detection, and context usage.
- *
- * Hooks use type: "http" — Claude Code POSTs the hook JSON body directly
- * to our local HookServer. The statusLine uses type: "command" with curl
- * (http type is not supported for statusLine).
- *
- * Merging preserves user-authored entries via the merge module's brand-or-
- * URL-shape detector, so users can have their own hooks under managed
- * events without losing them on every rewrite.
- *
- * Toasts and logs a failed write itself; the result is for callers that
- * need to know.
+ * Write the task's hooks and statusLine into .claude/settings.local.json,
+ * keeping the user's own entries under the same events. Toasts and logs a
+ * failed write itself; the result is for callers that need to know.
  */
 export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   const port = hookServer.port;
   const claudeDir = path.join(cwd, '.claude');
   const settingsPath = path.join(claudeDir, 'settings.local.json');
 
-  // The await order in main.ts (`await hookServer.start()` before IPC
-  // registration) makes this branch unreachable in normal startup; if we hit
-  // it, something has invoked writeHookSettings outside the IPC entry path.
-  // Surface it loudly rather than leaving stale on-disk hooks unchanged.
+  // Unreachable in normal startup (main.ts awaits hookServer.start() before
+  // IPC); surface a caller outside that path loudly.
   if (port === 0) {
     console.error(
       '[writeHookSettings] HookServer port not bound — settings.local.json not updated. ' +
@@ -130,14 +108,9 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   //      ECONNREFUSED error.
   //   3. The file lives under userData, so a second Dash with its own data
   //      directory never receives another instance's hooks.
-  // The hook payload arrives on the command's stdin; `-d @-` forwards it as the
-  // POST body, matching what the old http hook sent.
-  //
-  // POSIX-sh only, by design. Claude Code runs command hooks via `sh -c` on
-  // macOS/Linux (so this is safe even for fish/zsh users) and via Git Bash or
-  // PowerShell on Windows. Dash ships macOS arm64 + Linux x64 only, so this
-  // syntax targets `sh` and is NOT given a win32 branch — unlike the
-  // context-injection hook below, whose base64 decode genuinely differs by OS.
+  // The payload arrives on stdin; `-d @-` forwards it as the POST body.
+  // POSIX sh: Claude Code runs command hooks via `sh -c` on macOS/Linux, so
+  // fish/zsh users are fine too.
   const portFile = getHookPortFilePath().replace(/"/g, '\\"');
   // POSIX like the rest; on Windows the hooks stay unguarded.
   const guard = process.platform === 'win32' ? '' : ownSessionGuard([cwd, realPathOr(cwd)]);
@@ -168,9 +141,7 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   const inboxCmd = (endpoint: DashHookEndpoint, async?: boolean) =>
     tagDash(commandHook(endpoint, async, true));
 
-  // Typed against DashHookEvent so a typo'd event key (e.g. 'PreToolUze')
-  // fails the build, matching the drift-prevention DashHookEndpoint gives
-  // us for endpoints.
+  // Typed against DashHookEvent so a typo'd event key fails the build.
   const dashEntries: Partial<Record<DashHookEvent, HookEntry[]>> = {
     Stop: [{ matcher: '', hooks: [dashCmd('stop')] }],
     UserPromptSubmit: [{ matcher: '', hooks: [inboxCmd('busy')] }],
@@ -182,11 +153,8 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
     PreToolUse: [{ matcher: '*', hooks: [dashCmd('tool-start', true)] }],
     PostToolUse: [{ matcher: '*', hooks: [dashCmd('tool-end', true)] }],
     PreCompact: [{ matcher: '*', hooks: [dashCmd('compact-start', true)] }],
-    // PostCompact (2.1.76) and StopFailure (2.1.78) used to be gated on the
-    // CLI version because an unknown hook key makes Claude Code drop the whole
-    // settings file (GH #127). Both predate MIN_CLAUDE_VERSION, so they're
-    // unconditional now; gate any hook newer than the floor with
-    // isClaudeVersionAtLeast the same way.
+    // PostCompact (2.1.76) and StopFailure (2.1.78) predate MIN_CLAUDE_VERSION;
+    // gate a newer hook with isClaudeVersionAtLeast (GH #127).
     PostCompact: [{ matcher: '*', hooks: [dashCmd('compact-end', true)] }],
     StopFailure: [{ matcher: '*', hooks: [dashCmd('stop-failure')] }],
     SessionEnd: [{ matcher: '*', hooks: [dashCmd('session-end', true)] }],
@@ -209,17 +177,10 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
     ElicitationResult: [{ matcher: '', hooks: [dashCmd('elicitation-result', true)] }],
   };
 
-  // SessionStart(clear|compact) → defensive idle. /clear and auto-compact
-  // reset the session, so any prior busy state on the activity dot is stale.
-  // SessionStart(resume) is NOT wired — register() already initialises and a
-  // resumed session's busy state will be re-established by the next
-  // UserPromptSubmit / PreToolUse hook. SessionStart(startup) was previously
-  // wired to /hook/agent-startup for the ports onboarding TUI's auto-detect
-  // path; we dropped that — see PortsSetupWizard (the agent self-starts via the
-  // inlined initial prompt instead).
-  //
-  // The no-matcher entry fires for every source (startup and resume too) and
-  // only reports the session's inbox to /hook/inbox, which leaves activity alone.
+  // SessionStart(clear|compact) → defensive idle: /clear and auto-compact
+  // reset the session, so a prior busy state is stale. Resume isn't wired: the
+  // next UserPromptSubmit / PreToolUse re-establishes busy. The no-matcher
+  // entry fires for every source and only reports the inbox, not activity.
   const sessionStartEntries: HookEntry[] = [
     { matcher: 'clear', hooks: [dashCmd('session-start', true)] },
     { matcher: 'compact', hooks: [dashCmd('session-start', true)] },
@@ -231,10 +192,8 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   ];
 
   try {
-    // Only ever create `.claude/` inside an existing working directory. A
-    // recursive mkdir through a missing cwd used to leave a husk (just
-    // `.claude/`) where a pruned worktree had been, which then kept the
-    // worktree-migration dialog offering a move that could only fail.
+    // Only inside an existing working directory: a recursive mkdir through a
+    // missing cwd leaves a `.claude/` husk where a pruned worktree had been.
     if (!fs.existsSync(cwd)) {
       return { ok: false, settingsPath, error: `working directory does not exist: ${cwd}` };
     }
@@ -246,17 +205,14 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
     if (fs.existsSync(settingsPath)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(settingsPath, 'utf-8')) as unknown;
-        // JSON.parse succeeds on "null", "42", "[]", etc. Only plain objects
-        // can be spread and merged safely; anything else is treated as corrupt.
+        // JSON.parse accepts "null", "42", "[]": only a plain object merges.
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           existing = parsed as Record<string, unknown>;
         } else {
           throw new Error(`settings.local.json is not a JSON object (got ${typeof parsed})`);
         }
       } catch (err) {
-        // Back up the corrupt file before overwriting so the user can recover.
-        // If the backup rename fails, we MUST NOT proceed to overwrite — that
-        // would destroy the user's on-disk file with no copy left.
+        // Back up before overwriting; if the backup fails, never overwrite.
         const backupPath = `${settingsPath}.corrupt-${Date.now()}.bak`;
         try {
           fs.renameSync(settingsPath, backupPath);
@@ -316,14 +272,10 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
       commitAttributionSetting === undefined ? DASH_DEFAULT_ATTRIBUTION : commitAttributionSetting;
     merged.attribution = { commit: effectiveAttribution };
 
-    // Pre-grant every project-level MCP server (.mcp.json) so Dash's first
-    // spawn into a worktree doesn't trip "Allow this MCP server?" modals for
-    // each one. The user already opted in by checking .mcp.json into the
-    // project; making them re-approve per worktree is just friction. NOTE: a
-    // narrower `enabledMcpjsonServers: [...]` allowlist is safer per Anthropic's
-    // docs, but Dash can't know the server names without reading .mcp.json on
-    // every settings write. Don't overwrite if user/team explicitly set either
-    // key — let their decision win.
+    // Pre-grant the project's .mcp.json servers, so each new worktree doesn't
+    // ask "Allow this MCP server?" again: checking .mcp.json in was the opt-in.
+    // (A named `enabledMcpjsonServers` list would mean reading .mcp.json on
+    // every write.) Either key set by the user or team wins.
     if (
       typeof merged.enableAllProjectMcpServers !== 'boolean' &&
       !Array.isArray(merged.enabledMcpjsonServers)
@@ -350,12 +302,7 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   }
 }
 
-/**
- * Remove Dash-written hooks and attribution from all settings.local.json files
- * that were written during this session. Preserves user-authored entries
- * by filtering against the merge module's Dash-owned detector instead of
- * deleting the entire managed-event keys.
- */
+/** Remove Dash's hooks and attribution from every settings.local.json this run wrote, keeping the user's entries. */
 export function cleanupHookSettings(): void {
   for (const settingsPath of writtenSettingsPaths) {
     try {
@@ -394,14 +341,10 @@ export function cleanupHookSettings(): void {
 }
 
 /**
- * The SessionStart hook that re-injects a task's context (context prompt and
- * linked issue or work item) on compact and clear, which drop it from the
- * history; not on startup or resume. Startup is covered by the initial-prompt
- * auto-submit (setInitialPrompt / createTask): the first spawn submits the
- * same context as a real message the agent acts on, so a startup matcher
- * would inject it a second time as silent context. Resume already has it.
- * It goes in the task's own settings file (buildSessionSettings' `onReset`),
- * not `settings.local.json`, which the tasks sharing a folder share.
+ * The SessionStart hook that re-injects a task's context on compact and clear,
+ * which drop it. Not on startup (the initial prompt already submits it) or
+ * resume. It goes in the task's own settings file (`onReset`), not the
+ * settings.local.json that tasks sharing a folder share.
  */
 export function taskContextHook(contextPrompt: string): CommandHook {
   const hookPayload = JSON.stringify({

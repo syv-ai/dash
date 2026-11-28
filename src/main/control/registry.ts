@@ -19,11 +19,8 @@ export interface CapabilityContext {
   caller: Caller;
   /** The caller's scope when the call started. */
   scope: ScopeView;
-  /**
-   * The caller's scope now, for a handler that outlives the moment it was
-   * called (a stream): throws a 403 ControlError once the caller's access is
-   * gone (the Settings switch, the task's Dash access, the task itself).
-   */
+  /** The caller's scope now, for a handler that outlives its call (a stream):
+   *  a 403 ControlError once the caller's access is gone. */
   rescope(): ScopeView;
 }
 
@@ -102,9 +99,7 @@ export interface Registry {
   listFor(caller: Caller): CapabilityListing[];
   /** `stream` is required by a `stream` capability, and ignored by the others. */
   call(caller: Caller, name: string, rawInput: unknown, stream?: StreamSink): Promise<unknown>;
-  /** Names of the capabilities that declare `readOnly`. */
   readOnlyNames(): string[];
-  /** The projects the caller may see. */
   projectsFor(caller: Caller): Project[];
 }
 
@@ -126,10 +121,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/**
- * The capability registry. Lookups are injected so tests can pass fakes; the
- * app's instance (index.ts) uses DatabaseService.
- */
 /** What the app adds to every call. */
 export interface RegistryHooks {
   /** Each call to a capability the caller may use (analytics: its name only). Never throws into the call. */

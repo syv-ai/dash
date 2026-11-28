@@ -57,13 +57,10 @@ export const tasks = sqliteTable(
     linkedItems: text('linked_items'),
     contextPrompt: text('context_prompt'),
     branchCreatedByDash: integer('branch_created_by_dash', { mode: 'boolean' }).default(false),
-    // Deprecated since 0.9.9: was used to pin Claude session_id captured by a
-    // SessionStart hook before we switched to `claude --continue`. Column kept
-    // to avoid a destructive migration. Do not read or write.
+    // Deprecated since 0.9.9; kept to avoid a destructive migration. Do not read or write.
     lastSessionId: text('last_session_id'),
-    // Pre-migration worktree path (0.16 moved worktrees under `<repo>/.claude/`).
-    // Null for tasks created at the current location or never moved. Read by
-    // session resume + token aggregation, which look in both transcript dirs.
+    // The pre-0.16 worktree path of a moved task, or null. Resume and token totals
+    // look in both transcript dirs.
     previousPath: text('previous_path'),
     // Claude Code supervisor job for the task's session (0.16): the short job
     // id from `claude agents --json`, the session UUID for `--bg --resume`, and
@@ -162,10 +159,8 @@ export const diffEditorComments = sqliteTable(
   }),
 );
 
-// Drawer tabs per task. Replaces the per-task `shellTabs:<taskId>` localStorage
-// keys so main can mutate the tab list (e.g. add the ports TUI tab) without
-// round-tripping through renderer state. `id` matches the PTY id when the tab
-// owns one.
+// Drawer tabs per task, so main can change the tab list (add the ports TUI tab)
+// without the renderer. `id` matches the PTY id when the tab owns one.
 export const drawerTabs = sqliteTable(
   'drawer_tabs',
   {
@@ -184,11 +179,9 @@ export const drawerTabs = sqliteTable(
   }),
 );
 
-// One row per port assignment surfaced to the task. Tier 1 (fixed) entries
-// have null env_var / default_port; Tier 2 (allocated) entries carry both.
-// Re-allocated on every worktree setup, so rows are transient — the DB is the
-// source of truth for "which host ports are currently taken" during cross-task
-// collision avoidance.
+// One row per port assignment: Tier 1 (fixed) has null env_var / default_port,
+// Tier 2 (allocated) both. Re-allocated on every worktree setup; the DB is the
+// truth for which host ports are taken across tasks.
 export const taskPorts = sqliteTable(
   'task_ports',
   {
@@ -216,9 +209,8 @@ export const taskPorts = sqliteTable(
   }),
 );
 
-// Per-project dismissal of a Dash TUI feature ("Never for this project").
-// One row per (project, feature); absence = never dismissed. Replaces the
-// old projects.ports_setup_dismissed_at column.
+// Per-project dismissal of a TUI feature ("Never for this project"); absence =
+// never dismissed.
 export const featureDismissals = sqliteTable(
   'feature_dismissals',
   {

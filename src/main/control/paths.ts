@@ -1,11 +1,6 @@
 import * as path from 'path';
 
-/**
- * Every control-API file location under a userData dir. Pure (node built-ins
- * only, no electron), so tests build it for a temp dir.
- *
- * All of it lives under `<userData>/control/`.
- */
+/** Under `<userData>/control/`. Pure (no electron), so tests build it for a temp dir. */
 export interface ControlPaths {
   dir: string;
   /** HMAC secret every token derives from (0600). */
@@ -16,7 +11,6 @@ export interface ControlPaths {
   orchestratorToken: string;
   /** A folder holding only `dashctl`, for a PATH (a task's, a Holi vault's). */
   cliBinDir: string;
-  /** The `dashctl` command line. */
   dashctl: string;
 }
 

@@ -32,11 +32,7 @@ class UsageLimitServiceImpl {
     return this.state.hit;
   }
 
-  /**
-   * A task's turn ended on `rate_limit`; `text` is what Claude Code showed
-   * (`last_assistant_message`, else `error_details`). The hit to notify
-   * about, once per hit; null for a repeat.
-   */
+  /** A turn ended on `rate_limit`: the hit to notify about, once per hit; null for a repeat. */
   noteRateLimited(ptyId: string, text: string | undefined): UsageLimitHit | null {
     const now = Date.now();
     const limits = mergeRateLimits(contextUsageService.getAllStatusLine(), now);

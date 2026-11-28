@@ -8,13 +8,9 @@ import {
 import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
 
 /**
- * Reusable zod schemas for domain objects crossing the IPC boundary.
- *
- * Entity inputs that flow into the database use `z.looseObject` (passthrough):
- * required fields are enforced and known fields are type-checked, but unknown
- * keys pass through untouched so we never silently drop a field the persistence
- * layer expects. File-specific argument shapes are defined inline in each
- * handler module; this file holds only the heavily-reused domain types.
+ * Entity inputs that reach the database use `z.looseObject`: known fields are
+ * checked, unknown keys pass through so no field the persistence layer expects is
+ * silently dropped. One-off argument shapes live inline in each handler module.
  */
 
 /** A single linked issue / work item (`LinkedItem`). Passthrough: the
@@ -117,11 +113,8 @@ export const deleteTaskOptionsSchema = z.looseObject({
   deleteRemoteBranch: z.boolean().optional(),
 });
 
-/** A repo-relative path stored at a write boundary. Unlike the editor's file
- *  paths it is never opened (no `cwd` to resolve against — it's matched against
- *  diff entries and pruned), so `resolveInsideCwd` doesn't apply; the analog
- *  hardening is to reject the path shapes that have no legitimate meaning here:
- *  empty and null-byte-bearing. */
+/** Never opened (matched against diff entries and pruned), so `resolveInsideCwd`
+ *  doesn't apply: only the shapes with no meaning here (empty, a null byte) are refused. */
 const storedRelPathSchema = z
   .string()
   .min(1, 'must not be empty')

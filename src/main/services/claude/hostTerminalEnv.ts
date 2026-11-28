@@ -1,20 +1,8 @@
-// Dash is itself a terminal host, so it must not hand its children the
-// identity of the terminal that launched *it*.
-//
-// When Dash starts from Finder/Dock (packaged), `process.env` is clean. When it
-// starts from another terminal — `pnpm dev` in Warp, iTerm, Kitty — Electron
-// inherits that terminal's session-identity vars, and every PTY, shell and
-// `-lc` exec Dash spawns inherits them in turn. Each of those shells then boots
-// the host terminal's shell integration and reports itself as a session that
-// already belongs to a live tab.
-//
-// Warp is the sharp edge: `WARP_IS_LOCAL_SHELL_SESSION=1` plus a
-// `WARP_TERMINAL_SESSION_UUID` that names a real tab means every shell spawned
-// inside Dash impersonates that tab. An agent's first Bash tool call is enough
-// to start a stream of duplicate session traffic aimed at the running Warp app.
-//
-// Stripping them is correct regardless of the crash: a shell inside Dash is a
-// Dash session, not a Warp/iTerm/Kitty one, and should never claim otherwise.
+// Dash is a terminal host, so it must not hand its children the identity of
+// the terminal that launched it (`pnpm dev` in Warp, iTerm, Kitty): each shell
+// Dash spawns would boot that terminal's shell integration and claim a live
+// tab. With Warp, an agent's first Bash call starts a stream of duplicate
+// session traffic at the running Warp app.
 
 /** Whole-namespace prefixes: everything under them is host-terminal identity. */
 const HOST_TERMINAL_PREFIXES = [
@@ -45,11 +33,7 @@ export function isHostTerminalEnvKey(key: string): boolean {
   );
 }
 
-/**
- * Copy `env` without the launching terminal's identity vars. Callers that want
- * a specific `TERM_PROGRAM` set it themselves *after* this runs — the point is
- * that they choose it rather than inherit whatever launched Dash.
- */
+/** `env` without the launching terminal's identity vars; a caller sets its own `TERM_PROGRAM` after. */
 export function stripHostTerminalEnv<T extends Record<string, string | undefined>>(env: T): T {
   const out: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(env)) {

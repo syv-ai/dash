@@ -18,10 +18,8 @@ import type { TelemetryEvent } from '@main/services/telemetry';
 import { TelemetryService } from '@main/services/telemetry';
 
 /**
- * Wires electron-updater to Dash. Updates download on their own and install on
- * quit; the renderer gets the whole status on one channel and shows a
- * persistent banner, replacing the stack of never-dismissing toasts that made
- * the old flow unusable (#173).
+ * electron-updater for Dash: updates download on their own and install on
+ * quit; the renderer gets the whole status on one channel (#173).
  */
 
 let mainWindow: BrowserWindow | null = null;
@@ -170,9 +168,7 @@ export class AutoUpdateService {
     status = initialStatus(true);
     telemetry = new UpdateTelemetry(app.getVersion());
 
-    // Download without being asked, and apply on quit. Under 0.16.0 a restart
-    // costs nothing: task sessions live under Claude Code's supervisor and
-    // re-attach afterwards, so there is no work to lose.
+    // A restart loses no work: sessions live under Claude Code's supervisor.
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.logger = fileLogger;
@@ -267,8 +263,7 @@ export class AutoUpdateService {
       return { success: false, error: 'No update ready to install' };
     }
     try {
-      // No confirmation dialog: the user clicked "Restart to update", which is
-      // the confirmation. The old extra prompt was pure friction.
+      // No confirmation dialog: "Restart to update" is the confirmation.
       writeLog('info', `installing ${status.availableVersion ?? 'update'} and restarting`);
       autoUpdater.quitAndInstall();
       return { success: true };

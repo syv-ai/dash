@@ -7,11 +7,8 @@ export const WORKING_TREE_DEBOUNCE_MS = 300;
 
 /**
  * Paths whose churn says nothing the tree needs (cf. VS Code's
- * `files.watcherExclude`): git's own folder (status polls and fetches rewrite
- * it), and what's beneath any `node_modules` (installs) or a task's worktree
- * inside a main checkout (each its own tree; agents write there all the
- * time). Those folders themselves coming or going still count; a lazy folder
- * opened beneath one shows what it held when read.
+ * `files.watcherExclude`): `.git`, and what's beneath any `node_modules` or a
+ * task's worktree inside a main checkout. Those folders coming or going still count.
  */
 export function isUnwatchedPath(relPath: string): boolean {
   const parts = relPath.split(/[\\/]/);
@@ -26,11 +23,9 @@ export function isUnwatchedPath(relPath: string): boolean {
 const watches = new Map<string, () => void>();
 
 /**
- * The all-files tree shows `cwd`'s files: tell it (`editor:treeChanged`) when
- * any file or folder under it is created, deleted or renamed, until it
- * unwatches. Its listing comes from git and the disk, and git's own signals
- * (the index, HEAD) say nothing about untracked or ignored files. One watch
- * per folder: who holds it is counted per page (`senderWatches`).
+ * Tell the all-files tree (`editor:treeChanged`) when anything under `cwd` is
+ * created, deleted or renamed: git's own signals say nothing about untracked or
+ * ignored files. One watch per folder, held per page (`senderWatches`).
  */
 export function watchWorkingTree(cwd: string): void {
   if (watches.has(cwd)) return;

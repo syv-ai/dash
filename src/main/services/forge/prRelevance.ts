@@ -1,13 +1,9 @@
 import type { CiState, PrCheck, PullRequestInfo } from '@shared/types';
 
-/**
- * Every PR from a branch, newest first, with `current` set on the ones that
- * stand for it now: every open one; with none open, the newest merged or
- * closed PR, but only until the branch has a commit past its last one. Once
- * a developer commits after a merge, the old PR is history (still listed) and
- * the branch reads as ready for a new one. A PR without a known head commit,
- * or one `movedPast` can't place, stays current rather than guessed away.
- */
+/** Every PR from a branch, newest first, `current` on those that stand for it:
+ *  every open one, else the newest merged or closed until the branch has a commit
+ *  past it (then the branch reads as ready for a new PR). One whose head
+ *  `movedPast` can't place stays current rather than guessed away. */
 export async function relevantPrs(
   prs: PullRequestInfo[],
   movedPast: (sha: string) => Promise<boolean>,
@@ -95,12 +91,9 @@ interface AdoPolicyEvaluation {
   context?: { buildId?: number; isExpired?: boolean } | null;
 }
 
-/**
- * A build policy is `queued` whenever it waits for a build, which isn't always
- * one running: its last build may have expired (the target moved on; ADO counts
- * that as a failed required check until someone re-queues), or none was ever
- * queued (a manual build). Only a queued build that exists is pending.
- */
+/** A build policy is `queued` whenever it waits for a build, which isn't always
+ *  one running: an expired build (ADO counts it as a failed required check until
+ *  re-queued) or a manual one never queued. Only an existing queued build is pending. */
 function queuedBuild(e: AdoPolicyEvaluation): 'failing' | 'pending' | null {
   if (e.context?.isExpired) return 'failing';
   return e.context?.buildId ? 'pending' : null;
@@ -135,12 +128,9 @@ const STATUS_STATES: Record<string, PrCheck['state']> = {
   succeeded: 'passing',
 };
 
-/**
- * An Azure DevOps PR's checks, from its policy evaluations (build validation,
- * required statuses) and the statuses posted to it, latest per context. A
- * check that doesn't apply, or a manual build never queued, isn't listed.
- * `buildUrl` links a build policy to its last build.
- */
+/** An Azure DevOps PR's checks from its policy evaluations and posted statuses,
+ *  latest per context; a check that doesn't apply, or a manual build never
+ *  queued, isn't listed. */
 export function adoChecks(
   evaluations: unknown,
   statuses: unknown,

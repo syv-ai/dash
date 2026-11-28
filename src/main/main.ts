@@ -2,11 +2,9 @@ import { app, BrowserWindow } from 'electron';
 
 // The single-instance lock is taken in entry.ts, before this loads.
 
-// ── App Ready ─────────────────────────────────────────────────
 let mainWindow: BrowserWindow | null = null;
 
 void app.whenReady().then(async () => {
-  // Initialize telemetry (before anything else, never throws)
   const { TelemetryService } = await import('@main/services/telemetry');
   TelemetryService.initialize();
 
@@ -73,7 +71,6 @@ void app.whenReady().then(async () => {
     console.error('[main] Control API failed to start:', err);
   }
 
-  // Register IPC handlers
   const { registerAllIpc } = await import('./ipc');
   // Lazy, as the control API may have failed to load above.
   registerAllIpc({
@@ -95,7 +92,6 @@ void app.whenReady().then(async () => {
   const { installAppMenu } = await import('./zoom');
   installAppMenu();
 
-  // Create main window
   const { createWindow } = await import('./window');
   mainWindow = createWindow();
 
@@ -155,11 +151,9 @@ void app.whenReady().then(async () => {
   const { claudeUpdateService } = await import('@main/services/claude/update');
   claudeUpdateService.start(mainWindow.webContents);
 
-  // Remote control service needs a sender for state change events
   const { remoteControlService } = await import('@main/services/session');
   remoteControlService.setSender(mainWindow.webContents);
 
-  // Start context usage service — broadcasts status line data to renderer
   const { contextUsageService } = await import('@main/services/claude');
   contextUsageService.setSender(mainWindow.webContents);
 
@@ -169,9 +163,8 @@ void app.whenReady().then(async () => {
     AutoUpdateService.initialize(mainWindow);
   }
 
-  // TUI feature IPC needs the main window for feature broadcasts (e.g.
-  // ports:restart-task); register here (not in registerAllIpc) since that
-  // path doesn't have a window yet.
+  // Needs the main window for feature broadcasts (ports:restart-task), which
+  // registerAllIpc doesn't have yet.
   const { registerWizardIpc, cleanupWizardsAtBoot } = await import('./ipc');
   const { registerPortsWizard, migrateLegacyPortsDismissals } = await import('./wizard');
   registerPortsWizard();
@@ -189,11 +182,10 @@ void app.whenReady().then(async () => {
     });
   }, 60_000);
 
-  // Detect Claude CLI (cache for settings UI)
+  // Cached for the settings UI.
   void import('@main/services/claude').then(({ detectClaudeCli }) => detectClaudeCli());
 });
 
-// ── App Lifecycle ─────────────────────────────────────────────
 app.on('second-instance', () => {
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -223,7 +215,6 @@ app.on('activate', () => {
       const { tokenStatsService } = await import('@main/services/claude');
       tokenStatsService.setSender(mainWindow.webContents);
 
-      // Update auto-updater window reference
       if (!process.argv.includes('--dev')) {
         const { AutoUpdateService } = await import('@main/services/appUpdate');
         AutoUpdateService.setWindow(mainWindow);
@@ -247,11 +238,6 @@ app.on('before-quit', (event) => {
   const forceExit = setTimeout(() => app.exit(0), 8000);
 
   void (async () => {
-    // Terminal persistence happens main-side: killAll() below serializes every
-    // PTY's TerminalMirror to the snapshot files before killing — the renderer
-    // is no longer involved (no app:beforeQuit round-trip needed).
-
-    // Stop auto-updater
     try {
       const { AutoUpdateService } = await import('@main/services/appUpdate');
       AutoUpdateService.cleanup();
@@ -267,7 +253,6 @@ app.on('before-quit', (event) => {
       // Best effort
     }
 
-    // Stop hook server
     try {
       const { hookServer } = await import('@main/services/claude');
       hookServer.stop();
@@ -310,7 +295,6 @@ app.on('before-quit', (event) => {
       // Best effort
     }
 
-    // Stop context usage service (clears debounce timer)
     try {
       const { contextUsageService } = await import('@main/services/claude');
       contextUsageService.stop();
@@ -334,7 +318,6 @@ app.on('before-quit', (event) => {
       // Best effort
     }
 
-    // Stop the git presence watchers
     try {
       const { stopGitPresenceWatches } = await import('@main/services/git');
       stopGitPresenceWatches();
@@ -342,7 +325,6 @@ app.on('before-quit', (event) => {
       // Best effort
     }
 
-    // Stop the memory-badge watchers
     try {
       const { stopAllMemoryWatches } = await import('@main/services/memory');
       stopAllMemoryWatches();
@@ -358,7 +340,6 @@ app.on('before-quit', (event) => {
       // Best effort
     }
 
-    // Stop the all-files tree's watchers
     try {
       const { stopWorkingTreeWatches } = await import('@main/services/git');
       stopWorkingTreeWatches();
@@ -366,7 +347,6 @@ app.on('before-quit', (event) => {
       // Best effort
     }
 
-    // Write the drift log
     try {
       const { flushDriftLog } = await import('./claudeContract');
       flushDriftLog();
@@ -374,7 +354,6 @@ app.on('before-quit', (event) => {
       // Best effort
     }
 
-    // Flush telemetry
     try {
       const { TelemetryService } = await import('@main/services/telemetry');
       await TelemetryService.shutdown();

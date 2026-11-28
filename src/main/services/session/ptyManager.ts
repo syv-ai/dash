@@ -44,15 +44,12 @@ import type { PermissionMode, RendererSleepReason, TaskModel } from '@shared/typ
 export type PtyKind = 'agent' | 'shell' | 'tui' | 'service';
 
 // ── Session access port ──────────────────────────────────────
-// A task with Dash access gets dashctl's env, allow rules and PATH hook in its
-// settings file. The control API owns that (control/taskAccess); main.ts hands
-// it in here, so services never import control/. Until it does (or when the
-// control API failed to load), sessions start with no Dash access.
+// control/taskAccess builds a task's Dash access; main.ts hands it in so
+// services never import control/. Until then, sessions start without it.
 
 /** What a task with Dash access needs in its session (control/taskAccess builds it). */
 export interface SessionAccess {
   env: Record<string, string>;
-  /** `permissions.allow` rules. */
   allow: string[];
   /** SessionStart hooks, for every source (startup, resume, clear, compact). */
   sessionStart: { type: 'command'; command: string }[];
@@ -83,12 +80,9 @@ interface PtyRecord {
   /** Supervisor job the `claude attach` client is connected to (agent PTYs). */
   jobId: string | null;
   /**
-   * Headless xterm mirror fed every output chunk (the VS Code pty-host
-   * pattern). Serialized on reattach so a fresh renderer xterm shows the
-   * full terminal state — including output emitted while no renderer was
-   * attached. Persisted to the snapshot files on kill/exit/quit. Shell and
-   * service PTYs only: an agent PTY is a `claude attach` client that repaints
-   * its whole screen on every attach, so there is nothing to mirror.
+   * Headless xterm fed every chunk, serialized on reattach so a fresh pane sees
+   * output from while none was attached. Shell and service PTYs only: an agent
+   * PTY is a `claude attach` client that repaints its screen on every attach.
    */
   mirror: TerminalMirror | null;
   /** Coalesces output into `pty:data:<id>` sends (see ptyOutputBatcher). */
@@ -159,17 +153,9 @@ export function persistAllMirrors(): void {
 }
 
 /**
- * Per-task initial prompt to pass as the dispatch's positional argument when
- * the task's session is first started under the supervisor. Used by the ports
- * onboarding migrate path: the full inlined setup-prompt body (see
- * PortsSetupPrompt) is stashed here before the renderer triggers the spawn, so
- * CC auto-submits it as soon as the session starts — no post-spawn keystroke
- * injection needed (which previously raced first-run gates and flashed
- * visibly in the input box).
- *
- * Single-use: consumed (and removed) by the first dispatch for the task. A
- * re-attach to an existing session is a no-op — the prompt only applies to the
- * very first session for the task.
+ * Per-task first prompt, passed as the first dispatch's positional argument so
+ * Claude Code submits it at start, with no keystroke injection after the spawn
+ * (the ports migrate path). Single-use: the first dispatch consumes it.
  */
 const pendingInitialPrompts = new Map<string, string>();
 
@@ -178,11 +164,9 @@ export function setInitialPrompt(taskId: string, prompt: string): void {
 }
 
 /**
- * `claude --bg` refused a folder: Claude Code's workspace trust prompt was
- * never accepted for `root`. `kind` says which: the task's own folder
- * (`workspace`), or one it adds with `--add-dir` (`addDir`). A background
- * session cannot show that prompt, so the pane runs it via runTrustPrompt()
- * in `root` and then starts again.
+ * `claude --bg` refused `root`: its workspace trust prompt was never accepted
+ * (the task's folder, or an `--add-dir` one). A background session cannot show
+ * the prompt, so the pane runs it (runTrustPrompt) and starts again.
  */
 export class UntrustedWorkspaceError extends Error {
   constructor(
@@ -221,10 +205,8 @@ export function getUntrustedRoot(taskId: string): string | undefined {
 }
 
 /**
- * Whether the task is clear of the needs-trust mark: true when it has none, or
- * when its root has been trusted since (`claude` run in the folder outside
- * Dash), in which case the mark is dropped. False while the root still waits
- * on the trust prompt.
+ * Whether the task is clear of the needs-trust mark; a root trusted since
+ * (`claude` run there outside Dash) drops the mark.
  */
 export async function recheckWorkspaceTrust(taskId: string): Promise<boolean> {
   const root = untrustedRoots.get(taskId);
@@ -333,17 +315,12 @@ function samePath(a: string, b: string): boolean {
 }
 
 /**
- * Make sure the task has a live job under the supervisor and return its id.
- * Dispatches (`claude --bg`) when the task has none yet, when the supervisor
- * no longer lists the recorded job (`claude rm`, forgotten after a machine
- * reset) or when the job is bound to another directory (worktree moved while
- * a job existed). A dispatch resumes the task's recorded session, or — for a
- * task from before the supervisor — the newest transcript under its current
- * and pre-migration paths, so the conversation carries over.
- *
- * `wakeStopped`: a listed job whose process is gone (`claude stop`, reaped)
- * is woken in place with `claude respawn`, which keeps its dispatch options.
- * A pane start needs no wake (`claude attach` wakes it).
+ * Make sure the task has a live job under the supervisor and return its id:
+ * dispatch (`claude --bg`) when it has none, the supervisor no longer lists it,
+ * or it is bound to another directory. A dispatch resumes the recorded session,
+ * else the newest transcript under the task's current and previous paths.
+ * `wakeStopped`: wake a listed job whose process is gone with `claude respawn`,
+ * which keeps its dispatch options (a pane start needs none: attach wakes it).
  */
 async function ensureTaskSession(opts: {
   id: string;
@@ -651,13 +628,10 @@ function projectAppendSystemPrompt(projectId: string): string | undefined {
   }
 }
 
-/** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
 /**
- * How long a session start may take, its CLI calls together: each one's own
- * timeout along a healthy start's longest path, the first start's CLI probes
- * (`which claude`, `claude --version`), a moved job's find, stop and rm, then
- * a dispatch and its session-id lookup. A stop or delete waits at most this
- * long for one.
+ * How long a session start may take: each CLI timeout along a healthy start's
+ * longest path (the first start's probes, a moved job's find, stop and rm, a
+ * dispatch and its session-id lookup). A stop or delete waits at most this long.
  */
 export const START_DEADLINE_MS =
   2 * CLI_PROBE_TIMEOUT_MS + 3 * LIST_TIMEOUT_MS + DISPATCH_TIMEOUT_MS + RESOLVE_SESSION_BUDGET_MS;
@@ -665,6 +639,7 @@ export const START_DEADLINE_MS =
 /** A restart-and-start: the restart's find, stop and rm, then a whole start. */
 const RESTART_START_DEADLINE_MS = 3 * LIST_TIMEOUT_MS + START_DEADLINE_MS;
 
+/** Every task's session lifecycle, one op at a time (start, stop, remove, restart). */
 const sessionOps = createSessionOps<TaskSessionStart>({ startDeadlineMs: START_DEADLINE_MS });
 
 /**
@@ -781,14 +756,10 @@ async function startTaskSessionNow(
 }
 
 /**
- * After every start, new job or woken one: a task deleted or shelved while it
- * ran must not keep a running session. A delete or archive through Dash waits
- * for the start and stops the job itself (sessionOps); this catches the paths
- * that don't wait: a project archive stops only the tasks that have a job, so
- * a task whose first start is in flight is shelved under it. A quit is not
- * one of these: see `quitting`. A deleted task's job is forgotten; a shelved
- * one's is only stopped, so restoring the task resumes it. The start is
- * refused.
+ * After every start: a task deleted or shelved meanwhile must not keep a running
+ * session. Catches what doesn't wait on sessionOps (a project archive stops only
+ * tasks that already have a job). A deleted task's job is forgotten, a shelved
+ * one's only stopped, so a restore resumes it; the start is refused.
  */
 async function reapIfClosed(taskId: string, jobId: string): Promise<void> {
   const task = DatabaseService.getTask(taskId);
@@ -822,12 +793,10 @@ export async function startTaskSession(
 }
 
 /**
- * Open the task's session in a PTY: start it (startTaskSession's work), then
- * `claude attach`. A second call for the same id (renderer reload) replaces
- * the attach client — the fresh one repaints the screen, so there is no mirror
- * state to hand back. An untrusted folder throws UntrustedWorkspaceError, which
- * the pane answers with the trust prompt; a kill of the id while it started
- * throws SupersededStartError (the session runs on, with no client).
+ * Open the task's session in a PTY: start it, then `claude attach`. A second
+ * call for the id replaces the attach client, which repaints (no mirror). Throws
+ * UntrustedWorkspaceError (the pane runs the trust prompt), or
+ * SupersededStartError when the id is killed meanwhile (the session runs on).
  */
 export async function startDirectPty(options: {
   id: string;
@@ -877,12 +846,10 @@ export async function startDirectPty(options: {
 const TRUST_POLL_MS = 500;
 
 /**
- * Show Claude Code's own workspace trust prompt in the task pane: plain
- * `claude` in the trust root, at the task's PTY id. Resolves true once the
- * user accepts (Claude records it in its state file; Dash only reads it) —
- * the prompt process is then closed without an exit event, so the pane can
- * start the session in its place — and false when the prompt exits or is
- * killed first (declined, or the user left the task).
+ * Show Claude Code's workspace trust prompt in the task pane (plain `claude` in
+ * the trust root). True once accepted: the prompt is then closed without an exit
+ * event so the pane can start the session in its place. False when it exits or
+ * is killed first.
  */
 export async function runTrustPrompt(options: {
   id: string;
@@ -1062,13 +1029,9 @@ export function isRemovingSession(taskId: string): boolean {
 }
 
 /**
- * Re-dispatch the task's session so it picks up a changed environment
- * (ports, user env vars, ultracode): stop + rm the current job, then the
- * next startDirectPty resumes the same session id in a fresh job. The
- * renderer's restart path calls this before re-attaching. `fresh`: the next
- * start begins a new conversation instead (same task, worktree and flags).
- * A start in flight is waited for, then its job restarted: the session that
- * comes up after a restart is always dispatched after it.
+ * Re-dispatch the task's session for a changed environment: stop and rm the
+ * job, so the next start resumes the session id in a fresh one (`fresh`: a new
+ * conversation). A start in flight is waited for, then its job restarted.
  */
 export function restartTaskSession(taskId: string, opts: { fresh?: boolean } = {}): Promise<void> {
   return sessionOps.run(taskId, 'restart', () => restartTaskSessionNow(taskId, opts));
@@ -1170,9 +1133,7 @@ function trackPty(id: string, record: PtyRecord, onExit?: (info: PtyExit) => voi
   });
 }
 
-/**
- * Spawn interactive shell (fallback path).
- */
+/** Spawn an interactive shell (fallback path). */
 export async function startPty(options: {
   id: string;
   cwd: string;
@@ -1195,10 +1156,8 @@ export async function startPty(options: {
 
   const pty = getPty();
 
-  // Shell PTY IDs follow the shape `shell:<taskId>[:N]`; parse the taskId so
-  // task-scoped queries (listForTask, restartAllForTask) can find this PTY
-  // without resorting to string-prefix matching on the id, and so the shell
-  // gets the task's own history file.
+  // Shell ids are `shell:<taskId>[:N]`: the task id lets listForTask find this
+  // PTY without prefix matching, and gives the shell the task's history file.
   const shellPrefix = 'shell:';
   const shellRest = options.id.startsWith(shellPrefix)
     ? options.id.slice(shellPrefix.length)
@@ -1240,11 +1199,8 @@ export async function startPty(options: {
     if (shell.endsWith('/bash') || shell === 'bash') env.HISTFILE = historyFile;
   }
 
-  // Same port-env injection as direct PTYs — the terminal drawer shares the
-  // task's worktree, so `curl localhost:$FRONTEND_PORT` should resolve there
-  // too. RESERVED_ENV_KEYS guard is unnecessary here since we're working from
-  // a fresh `{ ...process.env }` and the allocator's env-var allowlist already
-  // excludes the reserved set.
+  // The task's port env, as for direct PTYs: the drawer shares its worktree.
+  // No RESERVED_ENV_KEYS guard: the allocator's allowlist already excludes them.
   for (const [key, value] of Object.entries(WorkspacePortsRuntime.getEnvForWorktree(options.cwd))) {
     env[key] = value;
   }
@@ -1276,7 +1232,6 @@ export async function startPty(options: {
   return { reattached: false, isDirectSpawn: false };
 }
 
-/** Delay between typing text into an agent and pressing Enter. */
 const SUBMIT_ENTER_DELAY_MS = 100;
 
 /**
@@ -1298,18 +1253,14 @@ function typeAndSubmit(record: PtyRecord, payload: string): Promise<void> {
   });
 }
 
-/**
- * Enable remote control for a PTY by sending `/rc` and watching for the URL.
- */
+/** Enable remote control for a PTY: send `/rc` and watch for the URL. */
 export function sendRemoteControl(id: string): void {
   remoteControlService.startWatching(id);
   const record = ptys.get(id);
   if (record) void typeAndSubmit(record, '/rc');
 }
 
-/**
- * Send data to a PTY.
- */
+/** Send data to a PTY. */
 export function writePty(id: string, data: string): void {
   const record = ptys.get(id);
   if (!record) return;
@@ -1324,9 +1275,7 @@ export function writePty(id: string, data: string): void {
   record.proc?.write(data);
 }
 
-/**
- * Resize a PTY.
- */
+/** Resize a PTY. */
 export function resizePty(id: string, cols: number, rows: number): void {
   const record = ptys.get(id);
   if (record) {
@@ -1342,14 +1291,6 @@ export function resizePty(id: string, cols: number, rows: number): void {
 // Grace window for a SIGTERM'd child to flush and exit before we force SIGKILL.
 const GRACEFUL_KILL_TIMEOUT_MS = 3000;
 
-/**
- * Gracefully terminate a pty's child process: send SIGTERM so it can flush and
- * exit cleanly, then escalate to SIGKILL only if it overstays the grace window.
- * Resolves once the process is gone (or was already dead). Shells get the
- * window to run their exit hooks; an agent PTY is only a `claude attach`
- * client, so the session keeps writing its transcript under the supervisor
- * regardless of how the client dies.
- */
 type KillableProc = {
   kill: (signal?: string) => void;
   onExit: (listener: (e: { exitCode: number; signal?: number }) => void) => {
@@ -1371,6 +1312,11 @@ export function ptySignal(
   return platform === 'win32' ? undefined : signal;
 }
 
+/**
+ * SIGTERM, then SIGKILL past the grace window; resolves once the process is
+ * gone. Shells get the window for their exit hooks; an agent PTY is only an
+ * attach client, so the session's transcript never depends on it.
+ */
 export function gracefulKillProc(
   proc: KillableProc,
   timeoutMs = GRACEFUL_KILL_TIMEOUT_MS,
@@ -1462,31 +1408,23 @@ function killPtyInternal(
 }
 
 /**
- * Kill a specific PTY (graceful: SIGTERM → grace → SIGKILL). Fire-and-forget;
- * callers that must serialize a respawn against the dying process use
- * killPtyAwait instead. A start in flight for the id spawns nothing
- * (SupersededStartError), here and in killPtyAwait.
+ * Kill a PTY gracefully, fire-and-forget (a respawn into the id uses
+ * killPtyAwait). A start in flight for the id spawns nothing, in both.
  */
 export function killPty(id: string): void {
   startIntents.supersede(id);
   void killPtyInternal(id);
 }
 
-/**
- * Kill a specific PTY and resolve once it has actually exited (or the grace
- * window elapsed). Callers that respawn into the same id await this so the
- * new process never races the dying one.
- */
+/** Kill a PTY and resolve once it exited, so a respawn into the id never races it. */
 export function killPtyAwait(id: string): Promise<void> {
   startIntents.supersede(id);
   return killPtyInternal(id);
 }
 
 /**
- * Kill all PTYs (on app quit). Awaits every child's graceful exit in parallel
- * so the bound is ~one grace window, not the sum. Task sessions keep running
- * under the supervisor unless `stopSessionsOnQuit` is on, in which case each
- * one gets a `claude stop` first (best effort, bounded by the quit safety net).
+ * Kill all PTYs on quit, in parallel (about one grace window). Task sessions run
+ * on unless `stopSessionsOnQuit`, which `claude stop`s each first (best effort).
  */
 export async function killAll(): Promise<void> {
   // A start still dispatching: with stopSessionsOnQuit, its job is undone if
@@ -1522,11 +1460,7 @@ export async function killAll(): Promise<void> {
   await Promise.all(pending);
 }
 
-/**
- * Kill all PTYs owned by a specific WebContents (on window close).
- * Fire-and-forget graceful kills — the app stays alive (macOS) so there's no
- * exit to race, but the child still gets its SIGTERM flush window.
- */
+/** Kill the PTYs a WebContents owns (window close), gracefully and fire-and-forget. */
 export function killByOwner(owner: WebContents): void {
   killOwned(owner, () => true);
 }
@@ -1583,12 +1517,7 @@ function killOwned(owner: WebContents, which: (record: PtyRecord) => boolean): v
   }
 }
 
-/**
- * Return all PTY ids attached to `taskId`, optionally filtered by kind /
- * featureId. Used by SessionRegistry.restartAllForTask to find the right set
- * without string-prefix matching on PTY ids — which would accidentally hit
- * future task-bound PTYs (e.g. the ports TUI).
- */
+/** The PTY ids attached to `taskId`, optionally by kind / featureId (never by id prefix). */
 export function listForTask(
   taskId: string,
   opts?: { kinds?: PtyKind[]; featureId?: string },
@@ -1603,12 +1532,7 @@ export function listForTask(
   return result;
 }
 
-/**
- * Spawn an arbitrary command in a PTY tagged as kind='tui'. Used by feature
- * orchestrators (e.g. ports onboarding) to host a side-car interactive
- * program inside the existing drawer tab UI without polluting agent/shell
- * code paths.
- */
+/** Spawn a command in a PTY (a side-car TUI by default, or a service) for a drawer tab. */
 export async function startCommandPty(options: {
   id: string;
   command: string;
@@ -1622,11 +1546,7 @@ export async function startCommandPty(options: {
   featureId: string;
   /** PTY registry kind. Side-car TUIs (default) vs user-facing service runs. */
   kind?: 'tui' | 'service';
-  /**
-   * Fires only when the process exits on its own — an explicit killPty()
-   * removes the record first, so the guarded handler below never reaches it.
-   * Callers that kill notify themselves; this hook covers self-death.
-   */
+  /** Only when the process exits on its own: killPty removes the record first. */
   onExit?: (info: PtyExit) => void;
 }): Promise<{ reattached: boolean }> {
   const existing = ptys.get(options.id);
@@ -1662,10 +1582,7 @@ export async function startCommandPty(options: {
   return { reattached: false };
 }
 
-// ---------------------------------------------------------------------------
-// Test-only hooks — not exported via any index. The Map is module-private,
-// so unit tests need these handles to seed/clear synthetic records.
-// ---------------------------------------------------------------------------
+// Test-only hooks, in no index: the Map is module-private.
 
 export function __testReset(): void {
   for (const record of ptys.values()) {

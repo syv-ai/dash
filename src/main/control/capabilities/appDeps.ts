@@ -70,10 +70,7 @@ import { linkedAdoWorkItem, linkedGithubIssue } from '../../../shared/taskContex
 import { broadcast } from '../../utils/broadcast';
 import type { HeldTaskNotice } from '../../../shared/types';
 
-/**
- * The capabilities' real dependencies: the app's services. Kept apart from the
- * capability modules so their tests run on fakes without electron.
- */
+/** Kept apart from the capability modules so their tests run on fakes without electron. */
 
 function taskDefaults(projectPath: string) {
   try {
@@ -224,10 +221,8 @@ export function taskDeps(): TaskCapabilityDeps {
     },
     linkItems: async (taskId, items) => {
       const task = TaskService.linkItems(taskId, items);
-      // The context is baked into the SessionStart hooks of the settings file
-      // a session start writes; rewrite it now, so the running session's next
-      // /clear or /compact re-injects it (Claude Code's file watcher picks up
-      // hook edits).
+      // The context is baked into the SessionStart hooks: rewrite them now, so the
+      // running session's next /clear or /compact re-injects it.
       writeHookSettings(task.path, task.id);
       return task;
     },

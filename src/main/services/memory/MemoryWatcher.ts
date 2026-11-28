@@ -42,7 +42,6 @@ export function watchedMemoryDir(projectId: string): string | undefined {
   return watches.get(projectId)?.memoryDir;
 }
 
-/** The memory dir itself, or its nearest existing ancestor. */
 function nearestExisting(dir: string): string | null {
   for (let d = dir; ; d = path.dirname(d)) {
     if (fs.existsSync(d)) return d;
@@ -149,10 +148,9 @@ export function startMemoryWatches(projects: WatchedProject[]): Promise<void> {
 }
 
 /**
- * Watch the memory folder of each of `projects` (one `fs.watch` apiece, on
- * the folder or, until it exists, its nearest existing ancestor), and stop
- * watching projects no longer listed. DatabaseService calls it on every
- * project save and delete. A no-op before startMemoryWatches.
+ * One `fs.watch` per project's memory folder (until it exists, its nearest
+ * ancestor); projects no longer listed stop. Run on every project save and
+ * delete; a no-op before startMemoryWatches.
  */
 export function syncMemoryWatches(projects: WatchedProject[]): Promise<void> {
   if (!started) return syncing;
@@ -162,7 +160,6 @@ export function syncMemoryWatches(projects: WatchedProject[]): Promise<void> {
   return syncing;
 }
 
-/** Close every watch. Idempotent; called at quit. */
 export function stopAllMemoryWatches(): void {
   started = false;
   for (const entry of watches.values()) close(entry);

@@ -4,24 +4,14 @@ import { ControlError, type CapabilityListing, type Registry, type StreamSink } 
 import { projectAtPath, resolveFrom } from '@main/utils/projectPaths';
 
 /*
- * `dashctl`, the control API's command line. The `dashctl` script only carries
- * words: it posts its argv (and stdin, when asked) to `/v1/cli`, and this
- * module turns them into a capability call and its answer into text. So the
- * commands are always the running Dash's, whatever version wrote the script.
+ * `dashctl`, the control API's command line. The script only carries words: it
+ * posts its argv (and stdin, when asked) to `/v1/cli`, and this module turns
+ * them into a capability call, so the commands are always the running Dash's,
+ * whatever version wrote the script.
  *
- *   dashctl <namespace> <verb> [args] [--flag value]
- *   dashctl <command> [args] [--flag value]   (a capability with no namespace)
- *
- * 'tasks.create' is `dashctl tasks create`, 'review.drafts_create' is
- * `dashctl review drafts-create`. Every input is a flag (`--task-id` or
- * `--taskId`); the capability's `cli.args` are positional too. Its `cli.stdin`
- * input is read from stdin when given as `-` (empty stdin is then a usage
- * error), or when it is required and not given; an optional one is never read implicitly, so a stdin the agent's
- * shell happens to hold is never swallowed. `--project` takes a project's id,
- * name or path (relative to the caller's working directory): the project's
- * folder, one inside it, or a worktree of it. A `cli.paths` input is a path
- * relative to the caller's working directory too. `dashctl version` is Dash's
- * version and whether it is a packaged build (false for `pnpm dev`).
+ * A `cli.stdin` input is read from stdin when given as `-` (empty is then a usage
+ * error) or when it is required and not given; an optional one never implicitly,
+ * so a stdin the agent's shell happens to hold is never swallowed.
  */
 
 /** What `/v1/cli` answers: the status decides where the script prints it. */
@@ -127,10 +117,9 @@ export interface CliDeps {
 }
 
 /**
- * A project by id, name (any case) or path: `~` is the home folder, and a
- * relative path is the caller's `cwd`. A path is the project's folder or one inside it (the deepest
- * project wins), or else a git worktree whose main checkout is the project,
- * wherever it is. Throws a usage error for a name two projects share.
+ * A project by id, name (any case) or path (`~`, or relative to `cwd`): its folder
+ * or one inside it (the deepest project wins), else a git worktree of it, wherever
+ * it is. A name two projects share is a usage error.
  */
 export function findProject(
   projects: Project[],
@@ -176,10 +165,7 @@ type Parsed =
   | { kind: 'stdin' }
   | { kind: 'call'; name: string; input: Record<string, unknown> };
 
-/**
- * Turn argv (and stdin, once sent) into a call, or say why not. `cwd` is the
- * caller's working directory, for a relative `--project` or `cli.paths` path.
- */
+/** Argv (and stdin, once sent) as a call, or why not. */
 export function resolveArgv(
   argv: string[],
   commands: CapabilityListing[],

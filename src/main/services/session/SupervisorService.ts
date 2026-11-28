@@ -27,11 +27,7 @@ import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
 export const POLL_FOCUSED_MS = 15_000;
 export const POLL_BLURRED_MS = 60_000;
-/**
- * With no window on screen. The jobs watcher still hears every background
- * session's change, so the poll is only a safety net; showing the window
- * focuses it, which lists at once.
- */
+/** With no window on screen: the jobs watcher hears every change, so this is a safety net. */
 export const POLL_HIDDEN_MS = 5 * 60_000;
 /** How long a jobs-folder change waits, so a burst of them costs one listing. */
 const WATCH_COALESCE_MS = 1_000;
@@ -71,14 +67,9 @@ function jobsDir(): string {
 }
 
 /**
- * Dash's boundary to Claude Code's session supervisor: dispatch (`claude
- * --bg`), read (`claude agents --json`), and the lifecycle verbs. Every call
- * shells out with execFile; the supervisor owns the processes and Dash never
- * signals them. `startPolling()` runs the reconcile loop that keeps ActivityMonitor
- * and the renderer's session list in step with the supervisor.
- *
- * Events: `sessions` (SupervisorSession[]) when a listing's rows differ from
- * the last one's (and after the first).
+ * Dash's boundary to Claude Code's session supervisor: dispatch, listing and
+ * the lifecycle verbs, all via execFile; the supervisor owns the processes and
+ * Dash never signals them. Emits `sessions` when a listing's rows change.
  */
 class SupervisorServiceImpl extends EventEmitter {
   private sender: WebContents | null = null;
@@ -156,7 +147,7 @@ class SupervisorServiceImpl extends EventEmitter {
           output,
         );
       }
-      // Non-zero exit but the job was created — treat as dispatched.
+      // Non-zero exit, but the job was created.
       this.changed(jobId);
       reportFindings('dispatch', exitCodeDrift(err), claudeVersionFor());
       return this.resolveSession(jobId, opts.cwd, call);
@@ -174,10 +165,8 @@ class SupervisorServiceImpl extends EventEmitter {
   }
 
   /**
-   * The row for a fresh job can trail the `backgrounded` line by a moment, so
-   * the lookup retries briefly, within RESOLVE_SESSION_BUDGET_MS: the job is
-   * made, and a still-missing session id is backfilled by the reconcile loop
-   * (see reconcile()), so it never costs the start its deadline.
+   * A fresh job's row can trail its `backgrounded` line, so retry briefly
+   * (RESOLVE_SESSION_BUDGET_MS); reconcile backfills a still-missing session id.
    */
   private async resolveSession(
     jobId: string,
@@ -278,7 +267,6 @@ class SupervisorServiceImpl extends EventEmitter {
     }
   }
 
-  /** Find a background session by job id in the full listing. */
   async find(jobId: string, call: CliCall = {}): Promise<SupervisorSession | undefined> {
     const rows = await this.list({ all: true }, call);
     return rows.find((r) => r.id === jobId);
@@ -342,10 +330,8 @@ class SupervisorServiceImpl extends EventEmitter {
 
   /** The jobs dir is a trigger only; its files are never read. */
   private armWatcher(): void {
-    // Only while polling: stopPolling() closes the watcher, and a refresh fired
-    // by a lifecycle verb afterwards (say, during quit) must not re-arm it. It
-    // also keeps unit tests, which never start polling, from putting a live
-    // fs.watch on the developer's real ~/.claude/jobs.
+    // Only while polling: a refresh after stopPolling() (say, during quit) must
+    // not re-arm it, nor a unit test watch the real ~/.claude/jobs.
     if (!this.running) return;
     this.watcher ??= new JobsWatcher(jobsDir(), this.onJobsChange);
     if (!this.watcher.watching) this.watcher.start(); // a missing dir is retried on every refresh
@@ -379,12 +365,10 @@ class SupervisorServiceImpl extends EventEmitter {
   }
 
   /**
-   * Re-read the full listing and reconcile. Concurrent callers share one
-   * in-flight listing; the timer is re-armed after every run. Listeners and
-   * the renderer hear of it only when the rows changed; ActivityMonitor hears
-   * every listing, since whether it trusts one depends on how fresh its hooks are.
-   * A job Dash changed while the listing ran is left to one more listing,
-   * which follows at once.
+   * Re-read the listing and reconcile; concurrent callers share one in flight.
+   * ActivityMonitor hears every listing (its trust depends on hook freshness),
+   * listeners only changed rows. A job Dash changed meanwhile waits for one
+   * more listing, which follows at once.
    */
   refresh(reason: string): Promise<SupervisorSession[]> {
     if (this.inflight) return this.inflight;

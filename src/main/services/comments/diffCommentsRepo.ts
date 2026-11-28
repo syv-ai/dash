@@ -231,7 +231,6 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
 
 let repo: DiffCommentsRepo | null = null;
 
-/** The app's repo over its database. */
 export function diffCommentsRepo(): DiffCommentsRepo {
   if (repo) return repo;
   const db = getRawDb();

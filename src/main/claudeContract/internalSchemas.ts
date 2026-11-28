@@ -12,11 +12,7 @@ import { driftValue, type DriftFinding } from './types';
 
 const opt = <T extends z.ZodType>(t: T) => t.optional();
 
-/**
- * A job's `state.json` `cliVersion` (U2's fallback). Absent before the
- * session's first turn, which is known and doesn't report; present but not a
- * version does.
- */
+/** A job's `state.json` `cliVersion` (U2's fallback): absent before the first turn, which doesn't report. */
 export function checkJobState(raw: unknown): DriftFinding[] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return [{ kind: 'wrong-type', path: '$' }];

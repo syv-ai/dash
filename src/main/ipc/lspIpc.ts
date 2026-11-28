@@ -1,29 +1,15 @@
 /**
  * Language servers over IPC (main owns the processes; see `src/main/lsp/`).
  *
- * Invoke (each resolves to an `IpcResponse`):
- *   lsp:open    {worktree, uri, version, text} → {serverId: string | null}
- *               `worktree` is a live task's path; `uri` a file:// URI inside it
- *               (Monaco's `Uri.file(abs).toString()`). The server is picked by
- *               file extension; null means no server handles the file and
- *               nothing is tracked. Re-opening a URI replaces its content.
- *   lsp:request {uri, method, params, requestId} → the LSP result, with URIs
- *               inside the worktree in the worktree's form (servers see its
- *               realpath; results are mapped back)
- *               `uri` must be open; `method` one of `LSP_REQUEST_METHODS`;
- *               `params` the LSP params (their `textDocument.uri` is `uri`);
- *               `requestId` a caller-chosen id for `lsp:cancel`. Fails with
- *               code CANCELLED when cancelled, UNAVAILABLE when the server is
- *               missing or failed, NOT_FOUND when `uri` isn't open.
- *   lsp:status  {worktree} → LspStatusEvent
- * Send (fire-and-forget, ordered after a preceding lsp:open):
- *   lsp:change  {uri, version, text}   full text, version strictly increasing
- *   lsp:close   {uri}
- *   lsp:cancel  {requestId}            → `$/cancelRequest`
- * Push:
- *   lsp:diagnostics LspDiagnosticsEvent — to the renderer that opened `uri`;
- *                   drop it when `version` is older than the model's.
- *   lsp:status      LspStatusEvent — to every window, on any state change.
+ * - lsp:open: `worktree` is a live task's path, `uri` a file:// URI inside it;
+ *   the server is picked by extension, null when none handles the file.
+ * - lsp:request: URIs in the result come back in the worktree's form (servers
+ *   see its realpath). Fails CANCELLED, UNAVAILABLE (server missing or failed)
+ *   or NOT_FOUND (`uri` not open).
+ * - lsp:change / lsp:close / lsp:cancel are ordered after a preceding lsp:open;
+ *   a change's version strictly increases.
+ * - lsp:diagnostics goes to the renderer that opened `uri`: drop it when its
+ *   `version` is older than the model's. lsp:status goes to every window.
  *
  * A renderer's documents close when it reloads or goes away.
  */

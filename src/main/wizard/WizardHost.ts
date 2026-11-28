@@ -26,18 +26,11 @@ export interface SpawnOpts {
   getMainWindow(): BrowserWindow | null;
 }
 
-/**
- * One wizard's lifecycle within the host. Three states, a session-scoped state
- * machine (NOT independent flags):
- *
- *   - `pending`    spawn in flight. Recorded synchronously at spawn() entry so
- *                  the migrate path can notify the renderer before the wizard is
- *                  fully wired without the task-switch effect racing in a second.
- *   - `active`     the wizard is running; its toast is live in the renderer.
- *   - `suppressed` finished this session (declined, completed, migrated). A Dash
- *                  restart asks again. A spawn FAILURE is removed entirely so the
- *                  user can retry by switching tasks.
- */
+/** One wizard's lifecycle within the host, one state per engagement:
+ *  `pending` (spawn in flight, recorded synchronously so the renderer's
+ *  task-switch effect can't race in a second), `active` (its toast is live),
+ *  `suppressed` (finished this session; a restart asks again). A failed spawn
+ *  is removed, so switching tasks retries. */
 type EngagementState = 'pending' | 'active' | 'suppressed';
 interface Engagement {
   state: EngagementState;
@@ -45,19 +38,13 @@ interface Engagement {
   channel?: PortsChannel;
 }
 
-/**
- * Hosts wizard flows whose UI is a persistent renderer toast. Replaces the old
- * side-car TUI host: no PTY, no socket, no drawer tab — the orchestrator's
- * messages are forwarded to the renderer over IPC (`ports:wizard:show`) and the
- * renderer's choices are routed back via `routeMessage`. Engagements are keyed
- * by `${featureId}:${taskId}`.
- */
+/** Hosts wizard flows whose UI is a persistent renderer toast: the orchestrator's
+ *  messages go out as `ports:wizard:show`, the choices come back via
+ *  `routeMessage`. Engagements are keyed `${featureId}:${taskId}`. */
 export class WizardHost {
   private engagements = new Map<string, Engagement>();
-  // Projects the user said "Not now" to this session, keyed `${featureId}:${projectId}`.
-  // Unlike "Never" (persisted in feature_dismissals), this is session-only — a
-  // Dash restart re-offers — but it spans every task in the project, so picking
-  // "Not now" on one task doesn't re-prompt on its siblings.
+  // "Not now", per `${featureId}:${projectId}`: session-only, unlike "Never"
+  // (feature_dismissals), but it spans the project's tasks so siblings don't re-prompt.
   private snoozedProjects = new Set<string>();
   private reloadWork: Promise<void> | null = null;
 
@@ -69,7 +56,6 @@ export class WizardHost {
     return `${featureId}:${projectId}`;
   }
 
-  /** True once we've engaged this feature+task this session (any state). */
   isActive(featureId: string, taskId: string): boolean {
     return this.engagements.has(this.key(featureId, taskId));
   }
@@ -108,9 +94,7 @@ export class WizardHost {
           // the key so the user can retry by switching back to the task.
           if (reason === 'error') this.engagements.delete(key);
           else this.engagements.set(key, { state: 'suppressed' });
-          // "Not now" snoozes the whole project for the session so the offer
-          // doesn't reappear on sibling tasks (the per-task suppress above only
-          // covers this one).
+          // "Not now" snoozes the whole project, not only this task.
           if (reason === 'not-now') {
             this.snoozedProjects.add(this.projectKey(opts.featureId, opts.projectId));
           }
@@ -121,8 +105,7 @@ export class WizardHost {
       this.engagements.set(key, { state: 'active', wizard, channel });
       registered = true;
 
-      // The renderer toast is always available — there's no side-car `ready`
-      // handshake to wait for, so synthesize one to drive the first screen.
+      // The toast needs no `ready` handshake; one is synthesized to drive the first screen.
       channel.receive({ type: 'ready', version: TUI_PROTOCOL_VERSION });
 
       return { taskId: opts.taskId };
@@ -132,16 +115,11 @@ export class WizardHost {
     }
   }
 
-  /** Route a renderer-originated message (choice/exit) to the active wizard. */
   routeMessage(featureId: string, taskId: string, msg: PortsTuiToMain): void {
     this.engagements.get(this.key(featureId, taskId))?.channel?.receive(msg);
   }
 
-  /**
-   * Tear down any live wizard for a task — called when the task is deleted so
-   * its toast doesn't linger pointing at a gone task. Teardown dismisses the
-   * toast via onTeardown.
-   */
+  /** Tear down a deleted task's wizard so its toast doesn't point at a gone task. */
   async cancelForTask(taskId: string): Promise<void> {
     await Promise.all(
       [...this.engagements.entries()]
@@ -156,10 +134,8 @@ export class WizardHost {
     );
   }
 
-  /**
-   * Renderer reload (Cmd+R): a fresh session. Tear down every live wizard and
-   * forget all engagements so anything still relevant is re-offered on remount.
-   */
+  /** Renderer reload (Cmd+R): tear down every wizard and forget all engagements,
+   *  so what is still relevant is re-offered on remount. */
   async handleRendererReload(): Promise<void> {
     const work = (async () => {
       const live = [...this.engagements.values()].filter((e) => e.state === 'active');

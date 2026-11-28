@@ -6,14 +6,10 @@ import { errorResponse, IpcError } from '@main/utils/errors';
 import { reportIpcException } from './instrumentIpc';
 import { parseWire, type Parsed, type WireSchemas } from './validate';
 
-/**
- * The typed registration for the renderer's IPC, checked against the contract
- * (`@shared/ipc`): a channel that is not in the map fails to compile, and so
- * does a handler that expects narrower arguments than cross the wire or
- * answers something else than the renderer is told.
- *
- * The types are erased at run time, so a channel that takes arguments names a
- * zod schema for each, and `handle` parses them before the handler runs.
+/*
+ * A channel not in the contract (`@shared/ipc`) fails to compile, as does a handler
+ * narrower than the wire or answering something else. The types are erased at
+ * run time, so each argument also names a zod schema `handle` parses first.
  */
 
 type Wire<C extends InvokeChannel> = InvokeMap[C]['wire'];
@@ -33,16 +29,10 @@ type Handler<C extends InvokeChannel> = (
 ) => Result<C> | Promise<Result<C>>;
 
 /**
- * Register the handler of an invoke channel. Goes through `ipcMain.handle`, so
- * `instrumentIpc` wraps it.
- *
- * - `handle(channel, fn)`: a channel with no arguments; `fn` answers as it likes.
- * - `handle(channel, schemas, fn)`: one schema per wire argument, each parsing to
- *   what the contract says crosses. `fn` gets the parsed values (zod's output).
- *   A bad argument answers `{ success: false, code: 'VALIDATION' }` without
- *   running `fn`, and a throw from `fn` answers through `errorResponse`: never
- *   a rejected invoke. A throw other than an `IpcError` also goes to the
- *   exception sink (`reportIpcException`), as a rejection would.
+ * Through `ipcMain.handle`, so `instrumentIpc` wraps it. A bad argument answers
+ * `{ success: false, code: 'VALIDATION' }` without running `fn`, and a throw from
+ * `fn` answers through `errorResponse`, never a rejected invoke; a non-`IpcError`
+ * throw also goes to the exception sink.
  */
 export function handle<C extends Bare>(channel: C, fn: Handler<C>): void;
 export function handle<C extends Answering, S extends WireSchemas<Wire<C>>>(

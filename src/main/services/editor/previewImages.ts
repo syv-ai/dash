@@ -63,12 +63,7 @@ export function sniffImageType(buf: Buffer): ImageType | null {
   return null;
 }
 
-/**
- * Each of `paths` (as the renderer resolved them from the document's folder:
- * repo-relative in `cwd`, or absolute in one of `outside`) as a `data:` URI,
- * or why not. In order; once the document's total is spent, the rest are
- * refused as too big.
- */
+/** Each of `paths` as a `data:` URI, or why not; once the document's budget is spent, the rest are too big. */
 export async function readPreviewImages(
   cwd: string,
   paths: readonly string[],

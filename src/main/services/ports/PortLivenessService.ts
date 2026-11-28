@@ -18,27 +18,18 @@ interface WatchEntry {
 }
 
 /**
- * Probes the ports declared for each watched task via a 200ms TCP connect to
- * 127.0.0.1. The connect succeeds the moment any process is `LISTEN`ing on
- * that port — exactly the "is the dev server up?" signal we want for the
- * panel's status dots. Anything else (RST, timeout, ECONNREFUSED) is `down`.
- *
- * One timer per watched task instead of one global tick so that adding/
- * removing a task doesn't reshuffle every other task's probe phase, and so
- * task removal cleans up cleanly without a sweep.
- *
- * A watch has owners, and probing stops only when the last one lets go: the
- * renderer's unwatch must not cancel a control-API lease, nor the lease's
- * expiry the renderer's watch.
+ * Probes each watched task's ports by a 200 ms TCP connect to 127.0.0.1: it
+ * succeeds once anything listens, the panel's "is it up?"; anything else is
+ * `down`. One timer per task, so adding or removing one doesn't shift the
+ * others' probe phase. Probing stops when the last owner lets go: the
+ * renderer's unwatch must not cancel an API lease, nor the lease's expiry the
+ * renderer's watch.
  */
 class PortLivenessService {
   private watches = new Map<string, WatchEntry>();
 
-  /**
-   * Start (or refresh) liveness polling for a task. Replacing the port set
-   * preserves the existing states for ports still present so the dot doesn't
-   * flicker through 'unknown' on every config edit.
-   */
+  /** Start (or refresh) a task's polling; ports still present keep their state,
+   *  so a config edit doesn't flicker the dot through 'unknown'. */
   watchTask(taskId: string, ports: number[], owner: WatchOwner = 'renderer'): void {
     const previous = this.watches.get(taskId);
     if (previous) clearInterval(previous.timer);
@@ -65,15 +56,11 @@ class PortLivenessService {
     owners.add(owner);
     this.watches.set(taskId, { ports, states, timer, owners, leaseTimer: previous?.leaseTimer });
 
-    // Kick a first probe immediately so the panel doesn't sit on 'unknown'
-    // for two seconds after opening a task.
+    // At once, or the panel sits on 'unknown' for two seconds.
     probe();
   }
 
-  /**
-   * Watch on behalf of the control API for `ms`: each call restarts the
-   * lease, and when it runs out the API's ownership goes (see unwatchTask).
-   */
+  /** Watch for the control API for `ms`; each call restarts the lease. */
   leaseTask(taskId: string, ports: number[], ms: number): void {
     this.watchTask(taskId, ports, 'api');
     const entry = this.watches.get(taskId);
@@ -110,7 +97,6 @@ class PortLivenessService {
     return Object.fromEntries(entry.states);
   }
 
-  /** Clear every watcher (called on app quit). */
   clearAll(): void {
     for (const entry of this.watches.values()) {
       clearInterval(entry.timer);

@@ -97,9 +97,7 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
   try {
     entry = JSON.parse(trimmed);
   } catch (err) {
-    // Lines that look JSON-shaped but fail to parse are likely a real bug
-    // (interrupted writes). Lines that are obviously not JSON are common
-    // (trailing newlines etc.) and not worth surfacing.
+    // Only a JSON-shaped line that fails is worth logging (an interrupted write).
     if (trimmed.startsWith('{')) {
       console.warn('[jsonlParser] failed to parse JSON-shaped line', { err });
     }

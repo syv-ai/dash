@@ -1,22 +1,14 @@
 import type { WebContents } from 'electron';
 
 /**
- * Main-side watches held on behalf of a page, keyed by its web contents.
+ * Main-side watches held for a page, keyed by its web contents. A renderer's own
+ * ref-count dies with a reload or a re-created window while main would keep
+ * watching, so a sender's watches end with its page: `did-navigate`,
+ * `render-process-gone` (the reload after keeps the id) and `destroyed`.
  *
- * A renderer's own ref-count is lost when its page reloads (a store edit, a
- * crash) or its window is re-created (macOS `activate`), while main would keep
- * watching for a page that is gone. So each watch here belongs to a sender,
- * and a sender's watches end with its page: on `did-navigate` (a reload or a
- * new document), `render-process-gone` (a crash: the reload after keeps the
- * same id) and `destroyed`.
- *
- * - Per sender, a key is held once: a second `watchFor` starts nothing, and
- *   one `release` ends it. The renderer ref-counts its own holders
- *   (`createWatch`).
- * - Across senders, a key's `start` runs for the first and its stop when the
- *   last one leaves.
- *
- * Keys are global, so a caller prefixes its own (`ports:<taskId>`).
+ * Per sender a key is held once (the renderer ref-counts its holders,
+ * `createWatch`); across senders `start` runs for the first and its stop when
+ * the last leaves. Keys are global, so callers prefix them (`ports:<taskId>`).
  */
 
 /** What the helper needs of a `WebContents`. */

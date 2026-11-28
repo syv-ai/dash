@@ -229,10 +229,9 @@ export async function prLocalStats(
 }
 
 /**
- * Where the checkout at `cwd` stands against PR head `head`: whether HEAD is
- * that commit, and how many commits HEAD has that the head lacks (`ahead`:
- * local commits not pushed to the PR) and the other way round (`behind`).
- * Null when `head` isn't in the checkout (never fetched) or git can't say.
+ * Where the checkout at `cwd` stands against PR head `head`: whether HEAD is it,
+ * and commits ahead (not pushed to the PR) and behind. Null when `head` isn't in
+ * the checkout or git can't say.
  */
 export async function checkoutVsHead(
   cwd: string,

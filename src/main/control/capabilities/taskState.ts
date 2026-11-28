@@ -1,12 +1,8 @@
 import type { ContextUsage, SessionPermissionMode } from '../../../shared/types';
 import type { TaskEffort } from '../../../shared/effort';
 
-/*
- * What the task capabilities report about a task: tasks.ts builds it,
- * taskWatch.ts streams it.
- */
+/* tasks.ts builds a task's view, taskWatch.ts streams it. */
 
-/** The task state the API reports. */
 export type TaskApiState = 'idle' | 'working' | 'waiting' | 'error' | 'stopped' | 'needs-trust';
 
 export interface TaskView {
@@ -31,7 +27,6 @@ export interface TaskView {
   addDirs: string[];
   extraArgs: string | null;
   agent: string | null;
-  /** The task's own env vars for its session. */
   env: Record<string, string>;
   denyInsteadOfPrompting: boolean;
   /** No agent can archive or delete it; a person can, in Dash. */

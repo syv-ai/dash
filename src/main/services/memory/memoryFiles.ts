@@ -25,7 +25,6 @@ export function toMemoryType(raw: string): MemoryType {
   return (MEMORY_TYPES as readonly string[]).includes(t) ? (t as MemoryType) : 'other';
 }
 
-/** A frontmatter value as text. */
 function readScalar(raw: string): string {
   const t = raw.trim();
   if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) {
@@ -68,11 +67,7 @@ function scalarAt(
   return { value, span: end - at };
 }
 
-/**
- * Split a memory file into its frontmatter (null when it has none) and its
- * body. The drift check (claudeContract `checkMemoryFrontmatter`) reads the
- * frontmatter whole; `parseMemoryFile` picks Dash's fields from it.
- */
+/** A memory file's frontmatter (null when none) and body; the drift check reads the frontmatter whole. */
 export function readFrontmatter(content: string): {
   frontmatter: Frontmatter | null;
   body: string;
@@ -113,10 +108,8 @@ function text(fm: Frontmatter, key: string): string {
 }
 
 /**
- * Read a memory file's frontmatter. Two shapes exist on disk: the documented
- * one puts `type:` at the top level; others nest it under `metadata:`. `name`
- * and `description` are only taken at the top level so a nested key can't
- * shadow them.
+ * `type:` sits at the top level (documented) or under `metadata:`; `name` and
+ * `description` are taken only at the top level, so a nested key can't shadow them.
  */
 export function parseMemoryFile(content: string): MemoryFields {
   const { frontmatter: fm, body } = readFrontmatter(content);
@@ -192,11 +185,7 @@ export function readIndex(index: string): (file: string) => MemoryIndexLine {
   };
 }
 
-/**
- * How many memories were written or changed after `seenAt` (epoch ms), given
- * the memory folder's files: the count on the project row's badge. MEMORY.md
- * and other non-memory files don't count.
- */
+/** Memories changed after `seenAt` (epoch ms): the project row's badge; MEMORY.md doesn't count. */
 export function countNewMemories(
   files: { name: string; mtimeMs: number }[],
   seenAt: number | null,

@@ -36,7 +36,6 @@ function fixPath(): void {
       '/usr/sbin',
       '/sbin',
     );
-    // Try to get login shell PATH
     try {
       const { execSync } = require('child_process');
       const shellPath = execSync('zsh -ilc "echo $PATH"', {

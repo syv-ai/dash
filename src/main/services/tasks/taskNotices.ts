@@ -1,22 +1,18 @@
 /**
- * Notices: what a task with Dash access sends, any time later, to whoever
- * messaged it with `tasks message`. The message's id is the return address.
+ * Notices: what a task with Dash access sends, later, to whoever messaged it
+ * with `tasks message`; the message id is the return address.
  *
- * Delivery: a notice goes at once to every running `tasks watch` of its sender
- * that sees the task. With none, it is held, and the first of the sender's
- * watches to see the task on a later check takes it. Senders are callers as
- * `callerString` writes them (`orchestrator`, `task:<id>`), so every outside
- * orchestrator is the one sender "orchestrator": each of their watches gets the
- * notice, and `inReplyTo` (the id `tasks message` returned) tells a sender its own.
+ * A notice goes at once to every running `tasks watch` of its sender that sees
+ * the task, else it is held for the first such watch. Senders are written by
+ * `callerString`, so every outside orchestrator is the one sender
+ * "orchestrator"; `inReplyTo` tells a sender its own.
  *
- * In memory only: a restart drops return addresses and held notices, and so
- * does deleting the task. No `electron` import, so this loads
- * under vitest.
+ * In memory only: a restart or the task's deletion drops it all. No `electron`
+ * import, so this loads under vitest.
  */
 import { callerString } from '@main/utils/callers';
 
 export interface TaskNotice {
-  /** The task that sent it. */
   taskId: string;
   /** The message whose sender it goes to. */
   inReplyTo: string;

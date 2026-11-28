@@ -78,6 +78,4 @@ export function registerDbIpc(): void {
       return { success: true };
     },
   );
-
-  // ── Conversations ────────────────────────────────────────
 }

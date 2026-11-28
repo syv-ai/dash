@@ -15,11 +15,7 @@ const MAX_CLI_BODY_BYTES = 262_144;
 export interface ControlServerOptions {
   userDataDir: string;
   registry: Registry;
-  /**
-   * Read per request: the Settings switch can flip while Dash runs. The
-   * registry's scope checks it too (and again during a stream); this one
-   * answers before anything else is read.
-   */
+  /** Read per request: the Settings switch can flip while Dash runs. */
   isOrchestratorAllowed: () => boolean;
   /** Asks the person in Dash to turn orchestrator access on; true once it is. */
   requestOrchestratorAccess: () => Promise<boolean>;
@@ -30,10 +26,8 @@ export interface ControlServerOptions {
 }
 
 /**
- * The control API over HTTP on 127.0.0.1. `dashctl` finds it through the
- * `control-port` file, the way hooks find `hook-port`.
- *
- * Trust boundary is the local user; the Host and Origin checks only block
+ * `dashctl` finds it through the `control-port` file, as hooks find `hook-port`.
+ * The trust boundary is the local user; the Host and Origin checks only block
  * browser-based attacks (DNS rebinding, CSRF).
  */
 export class ControlServer {
@@ -134,11 +128,8 @@ export class ControlServer {
       );
     }
 
-    // `dashctl`: argv and the caller's cwd (and stdin, once asked for) as a
-    // form; the answer is text, its status telling the script where to print
-    // it (cli.ts). A script that can print a stream says so in its Accept
-    // header; an older one is refused a stream command rather than left
-    // buffering one that never ends.
+    // A script that can print a stream says so in its Accept header; an older one
+    // is refused a stream command rather than left buffering one that never ends.
     if (pathname === '/v1/cli') {
       if (req.method !== 'POST') return sendJson(res, 405, { error: 'method not allowed' });
       const body = await readBody(req, MAX_CLI_BODY_BYTES);
@@ -222,12 +213,8 @@ export class ControlServer {
   }
 }
 
-/**
- * What a `stream` capability answers on: 200 application/x-ndjson, chunked, a
- * line written as soon as it is emitted. Nothing is sent before the first
- * line, so a refusal until then keeps its status. Its signal fires when the
- * connection closes: the client went away, or stop() closed every connection.
- */
+/** Nothing is sent before the first line, so a refusal until then keeps its
+ *  status. The signal fires when the connection closes. */
 class NdjsonStream implements StreamSink {
   private readonly controller = new AbortController();
   readonly signal = this.controller.signal;
@@ -284,7 +271,6 @@ type BodyResult =
 
 type TextResult = { ok: true; text: string } | { ok: false; status: number; error: string };
 
-/** Read a JSON object body, enforcing the size limit. */
 async function readJsonBody(req: http.IncomingMessage): Promise<BodyResult> {
   const body = await readBody(req, MAX_BODY_BYTES);
   if (!body.ok) return body;
@@ -300,7 +286,6 @@ async function readJsonBody(req: http.IncomingMessage): Promise<BodyResult> {
   return { ok: true, data: parsed as Record<string, unknown> };
 }
 
-/** Read a body as UTF-8 text, enforcing `maxBytes`. */
 function readBody(req: http.IncomingMessage, maxBytes: number): Promise<TextResult> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];

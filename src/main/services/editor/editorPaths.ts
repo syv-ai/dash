@@ -97,14 +97,11 @@ function namedInside(dir: string, p: string): boolean {
 }
 
 /**
- * Where an editor file lives, checked (A10): in `cwd`, the task's worktree,
- * where git applies; or, named by its absolute path, in one of `outside`, the
- * task's own Claude Code folders (`outsideRoots`), as a plain file. The path
- * as named and its real path must both stay in that one folder, or this
- * throws. A read in the worktree may follow a symlink out of it
- * (`resolveReadableInsideCwd`); an outside folder's never may. An `embed` (a
- * file a document pulls in by name, such as a preview's image, which nobody
- * picked) is a read held to the write's rule: no link out of either.
+ * Where an editor file lives, checked (A10): in `cwd`, the worktree, or, by
+ * absolute path, in one of `outside` (`outsideRoots`) as a plain file; the path
+ * and its real path must stay in that folder, or this throws. A worktree read
+ * may follow a symlink out; an `embed` (a file a document pulls in, nobody
+ * picked) is held to the write's rule.
  */
 export function resolveEditorPath(
   cwd: string,

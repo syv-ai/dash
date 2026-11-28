@@ -2,13 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createRequire } from 'module';
 
-/**
- * The language servers Dash knows, as data: which files each serves, how to
- * find its executable for a worktree, and what it is told when it asks for
- * settings. Adding a language is one entry in `SERVER_SPECS`.
- */
+/** The language servers Dash knows, as data; a language is one `SERVER_SPECS` entry. */
 
-/** How to start a server process. */
 export interface ServerLaunch {
   command: string;
   args: string[];
@@ -54,11 +49,8 @@ export function defaultResolveEnv(): ResolveEnv {
   };
 }
 
-/**
- * A packaged app's `node_modules` lives in `app.asar`, which only Electron's
- * patched fs can read; executables and scripts a child process loads must come
- * from `app.asar.unpacked` (see `asarUnpack` in package.json).
- */
+/** `app.asar` is readable only through Electron's fs, so what a child process
+ *  loads must come from `app.asar.unpacked` (`asarUnpack` in package.json). */
 export function unpackedPath(p: string): string {
   return p.replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked');
 }
@@ -80,11 +72,8 @@ function readVersion(packageJson: string): string | null {
   }
 }
 
-/**
- * TS 7's `tsc` is a native binary in a per-platform package next to
- * `typescript` (what its own `lib/getExePath.js` resolves). Spawning it
- * directly skips the Node launcher, so no `node` on PATH is needed.
- */
+/** TS 7's native `tsc` in its per-platform package (as `lib/getExePath.js` finds
+ *  it); spawned directly, so no `node` on PATH is needed. */
 function tsgoExecutable(typescriptDir: string, env: ResolveEnv): string | null {
   const platformPkg = `@typescript/typescript-${env.platform}-${env.arch}/package.json`;
   const pkgJson = resolveFrom(typescriptDir, platformPkg);
@@ -95,10 +84,7 @@ function tsgoExecutable(typescriptDir: string, env: ResolveEnv): string | null {
 
 const TSC_LSP_ARGS = ['--lsp', '--stdio'];
 
-/**
- * D26: the worktree's own TypeScript when it is 7 or newer (its version is
- * what the project compiles with), otherwise the bundled `typescript@7`.
- */
+/** D26: the worktree's own TypeScript when it is 7 or newer, else the bundled `typescript@7`. */
 export function resolveTypescript(root: string, env: ResolveEnv): LaunchResolution {
   const workspacePkg = path.join(root, 'node_modules', 'typescript', 'package.json');
   const major = Number.parseInt(readVersion(workspacePkg) ?? '', 10);

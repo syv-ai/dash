@@ -3,22 +3,18 @@ import { existsSync } from 'fs';
 import * as path from 'path';
 
 /**
- * Whether `dir` is a git checkout: a repository's root or a linked worktree
- * (`.git` a folder, or a file pointing at the repository). The one test of
- * whether a project is a git project (`projects.is_git_repo`); a folder
- * inside a repository but without its own `.git` is a plain folder to Dash.
- * A stat, no git spawned.
+ * Whether `dir` is a git checkout (`.git` a folder, or a worktree's file): the
+ * one test of a git project. A folder inside a repository without its own
+ * `.git` is a plain folder to Dash. A stat, no git spawned.
  */
 export function hasGit(dir: string): boolean {
   return existsSync(path.join(dir, '.git'));
 }
 
 /**
- * Whether git run in `dir` would find a repository: `dir` or a folder above
- * it holds `.git`. Callers check it before spawning git, so a plain folder
- * costs a few stats instead of a git process that fails. (Git's own
- * discovery also honours GIT_DIR and GIT_CEILING_DIRECTORIES, which Dash
- * doesn't set.)
+ * Whether git run in `dir` would find a repository (`.git` in it or above),
+ * checked before spawning git so a plain folder costs stats, not a failing git.
+ * Ignores GIT_DIR and GIT_CEILING_DIRECTORIES, which Dash doesn't set.
  */
 export function withinGitRepo(dir: string): boolean {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {

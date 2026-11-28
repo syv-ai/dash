@@ -13,15 +13,10 @@ import { claudeConfigDir } from './claudePaths';
 import { deriveScratchpadDir, jobScratchDir, scratchpadFromPayload } from './scratchpad';
 
 /**
- * Each task's Claude Code scratchpad, for the task sidebar's Agent tab: the
- * folder its session writes scratch files to (`scratchpad.ts`). A task's
- * session runs in the background, so that is its job's `tmp/` while the job
- * exists (a sleeping task keeps it; `claude rm` removes it). Otherwise the
- * session scratchpad its payloads last named (SessionStart's inbox hook
- * first, then every statusLine), or, before any payload this run, the one
- * derived from the task's recorded session. A resumed session keeps its id,
- * so its scratchpad too (checked live, 2.1.332). The renderer names a task,
- * never a path: main resolves the folder itself.
+ * Each task's scratchpad for the Agent tab (`scratchpad.ts`): its job's `tmp/`
+ * while the job exists (`claude rm` removes it), else the session scratchpad
+ * its payloads last named, else the one derived from its recorded session (a
+ * resumed session keeps its id, 2.1.332). The renderer names a task, never a path.
  */
 
 const DEBOUNCE_MS = 200;
@@ -61,7 +56,6 @@ function resolve(taskId: string): { dir: string; jobId: string | null } | null {
   return derived ? { dir: derived, jobId: null } : null;
 }
 
-/** The task's scratch folder (see above); null when it has had no session. */
 export function taskScratchpadDir(taskId: string): string | null {
   return resolve(taskId)?.dir ?? null;
 }
@@ -130,7 +124,6 @@ export function unwatchTaskScratchpad(taskId: string): void {
   watches.delete(taskId);
 }
 
-/** Close every watch (quit). */
 export function stopScratchpadWatches(): void {
   for (const watch of watches.values()) watch.close();
   watches.clear();

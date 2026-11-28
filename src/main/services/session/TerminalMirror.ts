@@ -4,12 +4,9 @@ import { SerializeAddon } from '@xterm/addon-serialize';
 const SCROLLBACK = 1000;
 
 /**
- * Headless xterm mirror of a PTY's output, owned by main (the VS Code
- * pty-host pattern). The mirror is the single source of truth for "what this
- * terminal looks like" — serialized on every renderer (re)attach and
- * persisted to the snapshot files on kill/quit. Replaces the renderer-side
- * beforeunload/debounce snapshot saves, which raced the reload they were
- * trying to survive.
+ * Headless xterm mirror of a PTY's output, owned by main (the VS Code pty-host
+ * pattern): what the terminal looks like, serialized on every (re)attach and
+ * persisted on kill/quit. Renderer-side saves raced the reload they survived.
  */
 export class TerminalMirror {
   private term: Terminal;
@@ -38,21 +35,14 @@ export class TerminalMirror {
     });
   }
 
-  /**
-   * Serialize without flushing the parse queue — synchronous, for quit-time
-   * persistence where an async flush would race app exit. May miss a chunk
-   * still in the parser; acceptable for best-effort persistence.
-   */
+  /** Serialize without flushing, for quit, where an async flush would race exit (may miss a chunk). */
   serializeNow(): string {
     return this.addon.serialize();
   }
 
   /**
-   * The last `lastLines` lines of the buffer (scrollback + screen) as plain
-   * text, after flushing the parse queue: no styling, soft-wrapped rows joined,
-   * trailing blank rows dropped. The one way to read text out of a PTY or a
-   * raw TUI byte stream (`claude logs` is a full-screen repaint with no
-   * newlines, so stripping ANSI from the bytes would not give lines).
+   * The buffer's last `lastLines` lines as plain text, wrapped rows joined. The
+   * way to read a raw TUI stream (`claude logs` repaints with no newlines).
    */
   toPlainText(lastLines: number): Promise<string> {
     return new Promise((resolve) => {

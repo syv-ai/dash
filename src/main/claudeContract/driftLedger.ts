@@ -26,10 +26,9 @@ const keyOf = (r: DriftReport) =>
   [r.claudeVersion, r.source, r.kind, r.path, r.value ?? ''].join('\0');
 
 /**
- * The drift seen so far, deduplicated on (version, source, kind, path,
- * value). Pure: the caller supplies the time and does the I/O. A drift is
- * sent once per key ever (`sent` survives runs through the log) and logged on
- * every sighting (count, last seen).
+ * The drift seen so far, one record per (version, source, kind, path, value);
+ * pure. Sent once per key ever (`sent` survives runs through the log), logged
+ * on every sighting.
  */
 export class DriftLedger {
   private readonly byKey = new Map<string, DriftRecord>();

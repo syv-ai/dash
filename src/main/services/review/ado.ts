@@ -246,12 +246,8 @@ const reviewersFrom = (pr: RawPr): PrReviewer[] =>
     ...(r.isContainer ? { group: true as const } : {}),
   }));
 
-/**
- * The viewer's vote, if they cast one, as their review: when is the newest
- * vote ADO wrote down for them (its VoteUpdate threads), and it is stale
- * once a push (an iteration) came after it. ADO may reset votes on a push,
- * leaving none.
- */
+/** The viewer's vote as their review: dated by its newest VoteUpdate thread,
+ *  stale once a push came after it (ADO may reset votes on a push). */
 export function adoViewerReview(
   pr: RawPr,
   iterations: unknown,
@@ -337,10 +333,8 @@ export function adoViewerOn(pr: unknown, me: string): PrViewerInvolvement | null
   };
 }
 
-/** A listed PR's row facts from its threads (`pullRequests/{id}/threads`):
- *  its people's threads, open and all, and its latest activity, the newest
- *  of its creation and every thread and comment (ADO's own push and vote
- *  threads included, so a push counts). */
+/** A listed PR's row facts from its threads; ADO's own push and vote threads
+ *  count toward its latest activity, so a push does. */
 export function adoRowFacts(
   pr: unknown,
   threads: unknown,
@@ -367,12 +361,9 @@ export interface ThreadOrigin {
   end: number;
 }
 
-/**
- * The origins of the threads left on the PR's (right) side of an earlier
- * iteration than `latest`: the iteration's head commit, and the thread's
- * place in it (ADO's `trackingCriteria` once it tracked the thread on, else
- * its context as left). A thread whose iteration isn't listed is left out.
- */
+/** Origins of the right-side threads left on an iteration before `latest`:
+ *  ADO's `trackingCriteria` once it tracked a thread on, else its context as
+ *  left. A thread whose iteration isn't listed is left out. */
 export function adoThreadOrigins(
   threads: unknown,
   iterations: unknown,
@@ -396,12 +387,9 @@ export function adoThreadOrigins(
   });
 }
 
-/**
- * Whether `git diff -U0 <from> <to>` changed any of lines `start`–`end` of
- * the `from` side: a hunk that removes or rewrites one of them, or adds lines
- * inside the range. Lines that only moved (an edit above them) aren't changed,
- * as GitHub reads an outdated comment.
- */
+/** Whether `git diff -U0 <from> <to>` changed any of `from`'s lines
+ *  `start`–`end`. Lines that only moved aren't changed, as GitHub reads an
+ *  outdated comment. */
 export function linesChanged(diff: string, start: number, end: number): boolean {
   for (const m of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/gm)) {
     const at = Number(m[1]);
@@ -457,13 +445,10 @@ export interface AdoGitFacts {
   changedSince?: ReadonlySet<string>;
 }
 
-/**
- * The details of an ADO pull request: its threads (fetched with
- * `$iteration=N&$baseIteration=0`, so their positions are tracked onto the
- * latest diff), with ADO's own bookkeeping threads left out. ADO has no
- * "outdated" flag and only local git can tell (see `adoReviewFrom`), so
- * each thread's is null and its line is where ADO tracked it.
- */
+/** The details of an ADO PR: threads fetched with `$iteration=N&$baseIteration=0`,
+ *  so positions track onto the latest diff, ADO's bookkeeping threads left out.
+ *  ADO has no "outdated" flag (only local git can tell, `adoReviewFrom`), so
+ *  each thread's is null here. */
 export function adoDetailsFrom(raw: AdoRawPr, ctx: AdoRepoContext): ForgeDetails {
   const pr = (raw.pr ?? {}) as RawPr;
   const number = pr.pullRequestId ?? 0;
@@ -537,12 +522,8 @@ export function adoDetailsFrom(raw: AdoRawPr, ctx: AdoRepoContext): ForgeDetails
   };
 }
 
-/**
- * The ForgeReview of an ADO pull request: its details (`adoDetailsFrom`),
- * diffed from the latest iteration's base, with each thread outdated, as on
- * GitHub, once its file is gone at head or its lines changed since it was
- * left (`changedSince`); an outdated thread has no line.
- */
+/** An ADO PR's ForgeReview: a thread is outdated, as on GitHub, once its file
+ *  is gone at head or its lines changed since it was left; then it has no line. */
 export function adoReviewFrom(raw: AdoRawPr & AdoGitFacts, ctx: AdoRepoContext): ForgeReview {
   const details = adoDetailsFrom(raw, ctx);
   const threads = details.threads.map(
@@ -612,10 +593,7 @@ export function adoCommentRef(commentId: string): { threadId: string; commentId:
   return { threadId: tid, commentId: cid };
 }
 
-/**
- * Like (`on`) or unlike a comment, by its id (see `adoCommentRef`): PUT /
- * DELETE on the comment's likes, under the PR at `prPath`.
- */
+/** Like (`on`) or unlike a comment (see `adoCommentRef`) under the PR at `prPath`. */
 export function adoLikeRequest(
   prPath: string,
   commentId: string,
@@ -671,7 +649,6 @@ export interface AdoDeps {
   getMyId: (config: NonNullable<PrContext['ado']>) => Promise<string>;
   ensureCommits: typeof ensureCommits;
   filesAtCommit: typeof filesAtCommit;
-  /** A file's text at a commit. */
   showFile: (cwd: string, sha: string, path: string) => Promise<string>;
   /** The PR's CI checks; `projectId` is the ADO project's id, which policy evaluations need. */
   checks: (
@@ -738,12 +715,8 @@ const repoPath = (ado: NonNullable<PrContext['ado']>) =>
 export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
   const prPath = (ctx: PrContext, n: number) => `${repoPath(adoOf(ctx))}/pullRequests/${n}`;
 
-  /**
-   * What a failed Azure Pipelines build tells of its failure: its definition
-   * and result, its failed tasks and their errors (the timeline), and the log
-   * of the task that stopped it, its last lines. A detail ADO won't give
-   * becomes a notice; the build's own failure never fails the report.
-   */
+  /** What a failed Azure Pipelines build tells of its failure. A detail ADO
+   *  won't give becomes a notice; the build's failure never fails the report. */
   const buildFailure = async (
     ado: NonNullable<PrContext['ado']>,
     buildId: number,
@@ -820,12 +793,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     );
   };
 
-  /**
-   * The threads whose lines changed between the commit each was left on and
-   * `head`: one diff per commit and path. A commit that can't be fetched (a
-   * force-push left it unreachable) or a diff that fails leaves its threads
-   * as they were.
-   */
+  /** The threads whose lines changed between their commit and `head`. A commit
+   *  that can't be fetched (force-pushed away) or a failed diff leaves its
+   *  threads as they were. */
   const changedThreads = async (
     cwd: string,
     origins: ThreadOrigin[],
@@ -903,13 +873,8 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
 
   const rowFactsCache = new Map<string, { at: number; facts: Promise<Partial<RelevantPr>> }>();
 
-  /**
-   * What ADO's PR list leaves out of a row, a few calls per PR: its threads
-   * and latest activity (`adoRowFacts`), its checks as one state, its linked
-   * work items, and its line counts from local git when its head and target
-   * are in the checkout. Whatever can't be read stays null. Reused for a
-   * minute per PR and head.
-   */
+  /** What ADO's PR list leaves out of a row, a few calls per PR; whatever
+   *  can't be read stays null. Reused for a minute per PR and head. */
   const rowFacts = (ctx: PrContext, pr: RawPr): Promise<Partial<RelevantPr>> => {
     const ado = adoOf(ctx);
     const id = pr.pullRequestId ?? 0;
@@ -942,7 +907,6 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     return facts;
   };
 
-  /** A reply under the thread's first comment, posted at once. */
   const reply: ForgeProvider['reply'] = async (ctx, number, threadId, body) => {
     const ado = adoOf(ctx);
     const at = `${prPath(ctx, number)}/threads/${threadId}`;
@@ -1035,9 +999,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     details: async (ctx, number) =>
       adoDetailsFrom(await fetchPr(ctx, number), repoContext(adoOf(ctx))),
 
-    /** The details, with the latest iteration's base and head and the
-     *  target's tip fetched into the checkout, and each thread's outdated
-     *  flag from them (see `adoReviewFrom`). */
+    /** The details, with each thread's outdated flag from local git (see `adoReviewFrom`). */
     async load(ctx, number) {
       const ado = adoOf(ctx);
       const raw = await fetchPr(ctx, number);
@@ -1091,11 +1053,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
       return found ? tid : null;
     },
 
-    /**
-     * ADO has no pending review: each comment posts on its own, then the
-     * replies, the vote and the summary. The first failure stops the run, and the drafts
-     * that did post are reported so they aren't posted twice.
-     */
+    /** ADO has no pending review: each comment posts on its own. The first
+     *  failure stops the run, and the drafts that posted are reported so they
+     *  aren't posted twice. */
     async submit(ctx, number, s) {
       if (
         s.comments.length === 0 &&
