@@ -58,14 +58,12 @@ import type {
   WorktreeMigrationResult,
   CreateTaskOptions,
 } from '@shared/types';
-import { defaultEffortFrom } from '@shared/effort';
 import { folderSharers } from '@shared/folderSharing';
 import {
   allTasksLoaded,
   billionMilestones,
   cycledTaskId,
   legacyShellTabEntries,
-  preferredIdeAfterDetect,
   prunedRotationOrder,
   rotationTasksOf,
   sharedFolderOffenders,
@@ -76,7 +74,7 @@ import {
 } from './appTaskRules';
 import type { TaskFromPr, TaskModalDefaults } from '@renderer/features/tasks/views';
 import { bindCycleCommit, handleGlobalKey, TaskCycle } from './keymap';
-import { resolveTheme, resolveTerminalFontValue } from '@renderer/features/terminal';
+import { resolveTheme } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 import { useGit } from '@renderer/features/git';
@@ -167,15 +165,9 @@ export function App() {
   const setShowSettings = useUi((s) => s.setShowSettings);
   const settingsInitialTab = useUi((s) => s.settingsInitialTab);
   const setSettingsInitialTab = useUi((s) => s.setSettingsInitialTab);
-  const theme = useSettings((s) => s.theme);
   const isDark = useIsDark();
   const keybindings = useSettings((s) => s.keybindings);
-  const desktopNotification = useSettings((s) => s.desktopNotification);
-  const autoUpdateEnabled = useSettings((s) => s.autoUpdateEnabled);
-  const setAutoUpdateEnabled = useSettings((s) => s.setAutoUpdateEnabled);
   const terminalTheme = useSettings((s) => s.terminalTheme);
-  const terminalFontFamily = useSettings((s) => s.terminalFontFamily);
-  const setPreferredIDE = useSettings((s) => s.setPreferredIDE);
   const availableIDEs = useProjects((s) => s.availableIDEs);
 
   // Store-level live subscriptions + reactive bootstrap (runtime init, token rollups,
@@ -200,96 +192,6 @@ export function App() {
       }
     });
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void window.electronAPI.detectAvailableIDEs().then((res) => {
-      if (cancelled) return;
-      if (!res.success || !res.data) {
-        console.warn('[openInIDE] Failed to detect available IDEs:', res.error);
-        return;
-      }
-      useProjects.getState().setAvailableIDEs(res.data);
-      // Self-heal: if the stored IDE was uninstalled, fall back to auto so
-      // Settings doesn't show a phantom selection and clicks don't 404.
-      setPreferredIDE((current) => preferredIdeAfterDetect(current, res.data!));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const commitAttribution = useSettings((s) => s.commitAttribution);
-  const effortLevel = useSettings((s) => s.effortLevel);
-  const syncShellEnv = useSettings((s) => s.syncShellEnv);
-  const stopSessionsOnQuit = useSettings((s) => s.stopSessionsOnQuit);
-  const orchestratorAccess = useSettings((s) => s.orchestratorAccess);
-  const customClaudeEnvVars = useSettings((s) => s.customClaudeEnvVars);
-
-  // Sync desktop notification settings to main process
-  useEffect(() => {
-    window.electronAPI.setDesktopNotification?.({
-      enabled: desktopNotification,
-    });
-  }, [desktopNotification]);
-
-  // Hydrate auto-update preference from main (file is source of truth) on mount.
-  // Gate the sync-to-main effect on this so the localStorage-derived initial
-  // value can't overwrite the file before we've read it.
-  const autoUpdateHydratedRef = useRef(false);
-  useEffect(() => {
-    let cancelled = false;
-    void window.electronAPI.autoUpdateGetEnabled?.().then((res) => {
-      if (cancelled) return;
-      if (res.success && typeof res.data === 'boolean') {
-        setAutoUpdateEnabled(res.data);
-      }
-      autoUpdateHydratedRef.current = true;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Sync auto-update enabled to main process (only after hydration)
-  useEffect(() => {
-    if (!autoUpdateHydratedRef.current) return;
-    void window.electronAPI.autoUpdateSetEnabled?.(autoUpdateEnabled);
-  }, [autoUpdateEnabled]);
-  // Sync commit attribution to main process
-  useEffect(() => {
-    window.electronAPI.setCommitAttribution?.(commitAttribution);
-  }, [commitAttribution]);
-  // Sync shell env inheritance to main process
-  useEffect(() => {
-    window.electronAPI.setSyncShellEnv?.(syncShellEnv);
-  }, [syncShellEnv]);
-  // Sync the default effort to main: a task with none of its own starts with
-  // it (`--effort`, so a task's own can override it).
-  useEffect(() => {
-    window.electronAPI.setDefaultEffort?.(defaultEffortFrom(effortLevel));
-  }, [effortLevel]);
-  // Sync stop-sessions-on-quit to main process (read in the before-quit handler)
-  useEffect(() => {
-    window.electronAPI.setStopSessionsOnQuit?.(stopSessionsOnQuit);
-  }, [stopSessionsOnQuit]);
-  // Sync the theme to main: a session started with no pane (the control API)
-  // takes its terminal colours from it.
-  useEffect(() => {
-    window.electronAPI.setIsDark?.(isDark);
-  }, [isDark]);
-  // Native chrome (menus, dialogs, scrollbars) follows the theme; under System,
-  // Chromium's prefers-color-scheme then follows the OS (useIsDark).
-  useEffect(() => {
-    window.electronAPI.setThemeSource?.(theme);
-  }, [theme]);
-  // Sync orchestrator access to main (gates the control API's orchestrator caller)
-  useEffect(() => {
-    window.electronAPI.setOrchestratorAccess?.(orchestratorAccess);
-  }, [orchestratorAccess]);
-  // Sync Claude Code env vars to main process
-  useEffect(() => {
-    window.electronAPI.setClaudeEnvVars?.({ ...customClaudeEnvVars });
-  }, [customClaudeEnvVars]);
 
   // Activity, status line and remote-control state (runtimeStore; fed by its
   // init() subscriptions). App reads only the slices it renders: the whole
@@ -680,19 +582,6 @@ export function App() {
       lasting: true,
     });
   }, [tasksByProject, projects]);
-
-  // Theme
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.classList.toggle('light', !isDark);
-    sessionRegistry.setAllTerminalThemes(terminalTheme, isDark);
-  }, [isDark, terminalTheme]);
-
-  useEffect(() => {
-    const resolved = resolveTerminalFontValue(terminalFontFamily);
-    document.documentElement.style.setProperty('--terminal-font', resolved);
-    sessionRegistry.setAllTerminalFonts(resolved);
-  }, [terminalFontFamily]);
 
   const cycleTask = useCallback(
     (direction: 1 | -1) => {

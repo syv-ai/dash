@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settingsKeys';
-import { fanOutStorage, storage, type StoreModule } from '@renderer/platform';
+import { fanOutStorage, setToastPolicy, storage, type StoreModule } from '@renderer/platform';
 import { runSettingsMigrations } from './settingsMigrations';
+import { toastPolicyFrom } from './toastPolicy';
 
 /** One plain value-setter per settings field: setTheme(v), setShowTaskTokens(v), … */
 type ValueSetters = {
@@ -63,13 +64,17 @@ export const useSettings = create<SettingsStore>()(
  * Brings the stored settings in: the one-off migrations, then the hydration.
  * Until it has run the store holds the defaults, so nothing may set a setting
  * before boot (the write would persist a default over the stored value).
+ * Then the toasts the person muted stay muted (`platform/toast` asks here);
+ * nothing before it in the boot order toasts.
  */
 export const settingsModule: StoreModule = {
   name: 'settings',
   after: ['platform'],
-  init() {
+  init({ add }) {
     runSettingsMigrations(storage.zustand);
     // Synchronous: the storage is, so the first render sees the stored settings.
     void useSettings.persist.rehydrate();
+    setToastPolicy(() => toastPolicyFrom(useSettings.getState()));
+    add(() => setToastPolicy(null));
   },
 };

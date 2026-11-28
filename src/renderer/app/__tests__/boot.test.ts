@@ -4,10 +4,17 @@ import { createMemoryStorage } from '../../platform';
 
 // What the stores behind the boot order import that Node cannot load (xterm, sonner, audio).
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
-  sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
+  sessionRegistry: {
+    dispose: vi.fn(),
+    disposeByPrefix: vi.fn(),
+    restartAllForTask: vi.fn(),
+    setAllTerminalThemes: vi.fn(),
+    setAllTerminalFonts: vi.fn(),
+  },
 }));
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  setToastPolicy: vi.fn(),
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
@@ -64,8 +71,20 @@ function installWindow(
     removeEventListener: vi.fn((type: string, listener: unknown) => {
       listeners.get(type)?.delete(listener);
     }),
+    // The OS appearance, which the theme follows: listened to like the window.
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: (type: string, listener: unknown) =>
+        window.addEventListener(`media:${type}`, listener),
+      removeEventListener: (type: string, listener: unknown) =>
+        window.removeEventListener(`media:${type}`, listener),
+    }),
   };
   vi.stubGlobal('window', window);
+  vi.stubGlobal('document', {
+    documentElement: { classList: { toggle: vi.fn() }, style: { setProperty: vi.fn() } },
+    hasFocus: () => true,
+  });
   const windowListeners = () => [...listeners.values()].reduce((n, set) => n + set.size, 0);
   const live = () => subscriptions.filter((s) => s.undone === 0).map((s) => s.name);
   return { calls, subscriptions, live, localStorage, window, windowListeners };
@@ -154,6 +173,7 @@ describe('boot', () => {
       'settings',
       'runtime',
       'projects',
+      'settingsSync',
       'terminal',
       'review',
       'editor',
@@ -241,10 +261,12 @@ describe('boot', () => {
     const { boot } = await freshBoot();
 
     const stop = boot();
+    expect(console.error).not.toHaveBeenCalled(); // every module started
     const first = outside.live().sort();
     expect(first.length).toBeGreaterThan(0);
     expect(new Set(first).size).toBe(first.length); // one handler per channel
-    expect(outside.windowListeners()).toBe(2); // error, unhandledrejection
+    // error, unhandledrejection, the OS appearance
+    expect(outside.windowListeners()).toBe(3);
 
     stop();
     expect(outside.live()).toEqual([]);
@@ -254,6 +276,6 @@ describe('boot', () => {
     // A second boot after teardown ends in the same state (rule 6).
     boot();
     expect(outside.live().sort()).toEqual(first);
-    expect(outside.windowListeners()).toBe(2);
+    expect(outside.windowListeners()).toBe(3);
   });
 });

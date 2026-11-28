@@ -6,8 +6,8 @@
     "branches": 47
   },
   "lint": {
-    "effect": 223,
-    "ipc": 311,
+    "effect": 209,
+    "ipc": 298,
     "raw": 0,
     "bus-emit": 0
   }

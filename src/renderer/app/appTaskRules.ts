@@ -165,17 +165,6 @@ export function cycledTaskId(
   return tasks[nextIdx]!.id;
 }
 
-/** The preferred IDE once the installed ones are known: one that was
- *  uninstalled falls back to auto; auto and custom stay. */
-export function preferredIdeAfterDetect(
-  current: string,
-  detected: ReadonlyArray<{ id: string }>,
-): string {
-  if (current === 'auto' || current === 'custom') return current;
-  if (detected.some((d) => d.id === current)) return current;
-  return 'auto';
-}
-
 export interface LegacyDrawerTabs {
   taskId: string;
   tabs: Array<{ id: string; kind: 'shell' | 'tui'; label: string; position: number }>;

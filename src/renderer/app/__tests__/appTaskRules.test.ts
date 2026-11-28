@@ -5,7 +5,6 @@ import {
   billionMilestones,
   cycledTaskId,
   legacyShellTabEntries,
-  preferredIdeAfterDetect,
   prunedRotationOrder,
   rotationTasksOf,
   sharedFolderOffenders,
@@ -226,23 +225,6 @@ describe('cycledTaskId (next / previous task)', () => {
 
   it('has nothing to cycle in an empty list', () => {
     expect(cycledTaskId([], 'a', 1)).toBeUndefined();
-  });
-});
-
-describe('preferredIdeAfterDetect (self-heal an uninstalled IDE)', () => {
-  const detected = [{ id: 'vscode' }, { id: 'cursor' }];
-
-  it('keeps an installed choice', () => {
-    expect(preferredIdeAfterDetect('cursor', detected)).toBe('cursor');
-  });
-
-  it('falls back to auto when the chosen IDE is gone', () => {
-    expect(preferredIdeAfterDetect('zed', detected)).toBe('auto');
-  });
-
-  it('never touches auto or custom', () => {
-    expect(preferredIdeAfterDetect('auto', [])).toBe('auto');
-    expect(preferredIdeAfterDetect('custom', [])).toBe('custom');
   });
 });
 

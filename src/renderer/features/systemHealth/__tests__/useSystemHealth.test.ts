@@ -92,30 +92,7 @@ afterEach(() => {
   delete (globalThis as unknown as { window?: unknown }).window;
 });
 
-describe('useSystemHealth: settings to main', () => {
-  it('pushes the settings at mount and on each change', () => {
-    const h = renderHook(() => useSystemHealth());
-    expect(api.systemHealthConfigure).toHaveBeenCalledWith({
-      alerts: true,
-      indicator: true,
-      thresholdGb: 8,
-    });
-    s.useSettings.setState({ memoryWarningGb: 12 });
-    h.rerender();
-    expect(api.systemHealthConfigure).toHaveBeenLastCalledWith({
-      alerts: true,
-      indicator: true,
-      thresholdGb: 12,
-    });
-    expect(api.systemHealthConfigure).toHaveBeenCalledTimes(2);
-  });
-
-  it('an unchanged render pushes nothing', () => {
-    const h = renderHook(() => useSystemHealth());
-    h.rerender();
-    expect(api.systemHealthConfigure).toHaveBeenCalledTimes(1);
-  });
-
+describe('useSystemHealth: the icon setting', () => {
   it('turning the icon off forgets its reading', () => {
     renderHook(() => useSystemHealth());
     expect(s.setSnapshot).not.toHaveBeenCalled();

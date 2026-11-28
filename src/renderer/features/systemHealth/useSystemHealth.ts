@@ -50,22 +50,19 @@ function showWarning(alert: MemoryAlert): void {
 }
 
 /**
- * Settings → System health: pushes the settings to main's SystemHealthService,
- * turns its alerts into a toast that offers to put the idle tasks to sleep
+ * Settings → System health: turns its alerts into a toast that offers to put the idle tasks to sleep
  * (while Dash is in the background main raises a desktop notification
  * instead, and the toast waits for focus), and keeps its snapshots for the
  * sidebar's health icon (`useSystemHealthStore`).
  */
 export function useSystemHealth(): void {
-  const alerts = useSettings((s) => s.memoryWarning);
   const indicator = useSettings((s) => s.systemHealthIcon);
-  const thresholdGb = useSettings((s) => s.memoryWarningGb);
 
+  // Main gets the settings from settingsSync. An icon turned off forgets its
+  // reading; turned back on, it waits for a fresh one.
   useEffect(() => {
-    window.electronAPI.systemHealthConfigure({ alerts, indicator, thresholdGb });
-    // An icon turned off forgets its reading; turned back on, it waits for a fresh one.
     if (!indicator) useSystemHealthStore.getState().setSnapshot(null);
-  }, [alerts, indicator, thresholdGb]);
+  }, [indicator]);
 
   useEffect(() => window.electronAPI.onMemoryAlert(onAlert), []);
   useEffect(

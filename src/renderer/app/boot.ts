@@ -16,6 +16,7 @@ import { platformModule, reportError, runInit, type StoreModule, type Teardown }
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';
+import { settingsSyncModule } from '@renderer/features/settings/browser';
 import { terminalModule } from '@renderer/features/terminal/browser';
 
 /** The app's boot order. A module's `after` must all sit above it. */
@@ -24,6 +25,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   settingsModule,
   runtimeModule,
   projectsModule,
+  settingsSyncModule,
   terminalModule,
   reviewModule,
   editorModule,

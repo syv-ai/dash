@@ -3,14 +3,9 @@ import ReactDOM from 'react-dom/client';
 import { App } from './app/AppShell';
 import './index.css';
 import { boot, GALLERY_ORDER, startedModules } from './app/boot';
-import { bus, installElectronApiStub, reportError, setToastPolicy, storage } from './platform';
-import { toastPolicyFrom, useSettings } from './state/settings';
+import { bus, installElectronApiStub, reportError } from './platform';
 import { openFileLink } from '@renderer/features/editor';
-import {
-  setFileLinkOpener,
-  resolveTerminalFontValue,
-  DEFAULT_FONT_MONO_STACK,
-} from '@renderer/features/terminal';
+import { setFileLinkOpener } from '@renderer/features/terminal';
 import { ErrorBoundary } from '@renderer/ui';
 
 // `?gallery` shows the primitives gallery instead of the app (dev only: the
@@ -28,22 +23,11 @@ if (import.meta.env.DEV) {
 // The gallery runs in a plain browser with no preload bridge: it gets the stub
 // first, and its own short order.
 if (gallery) installElectronApiStub();
-// Muted toasts never show, not even one raised during boot.
-setToastPolicy(() => toastPolicyFrom(useSettings.getState()));
 const stop = boot(gallery ? GALLERY_ORDER : undefined);
 // A boot module is never hot-swapped (this file accepts no hot update, so a
 // change to one reloads the page); this only guards against a second boot if
 // that ever changes.
 import.meta.hot?.dispose(stop);
-
-// Apply the persisted terminal font before React renders so xterm reads the
-// correct --terminal-font at construction. Without this, choosing a non-default
-// font would flash the default stack on every launch.
-const savedFontId = storage.zustand.getItem('terminalFontFamily') ?? 'system';
-const resolvedFont = resolveTerminalFontValue(savedFontId);
-if (resolvedFont !== DEFAULT_FONT_MONO_STACK) {
-  document.documentElement.style.setProperty('--terminal-font', resolvedFont);
-}
 
 setFileLinkOpener(openFileLink);
 
