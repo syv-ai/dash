@@ -1,6 +1,4 @@
 import * as path from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import { EventEmitter } from 'events';
 import { app, BrowserWindow, powerMonitor, type WebContents } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
@@ -23,8 +21,7 @@ import {
 import { isDispatchFailure, parseDispatchOutput } from '@main/claudeContract/supervisorOutput';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
-
-const execFileAsync = promisify(execFile);
+import { execCli } from './cliExec';
 
 /** Poll cadence for `claude agents --json --all` (design doc §6.6). */
 export const POLL_FOCUSED_MS = 15_000;
@@ -121,15 +118,12 @@ class SupervisorServiceImpl extends EventEmitter {
     const isWin = process.platform === 'win32';
     const file = isWin ? 'cmd.exe' : claudePath;
     const fullArgs = isWin ? ['/c', claudePath, ...args] : args;
-    const { stdout, stderr } = await execFileAsync(file, fullArgs, {
+    return execCli(file, fullArgs, {
       cwd: opts.cwd,
       env: opts.env ?? process.env,
       timeout: opts.timeout,
       signal: opts.signal,
-      maxBuffer: 8 * 1024 * 1024,
-      windowsHide: true,
     });
-    return { stdout: String(stdout), stderr: String(stderr) };
   }
 
   /**

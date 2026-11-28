@@ -1,17 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// execFile is promisified inside the service; mock it at the callback level so
-// `promisify` wraps our fake. Each test queues responses per invocation.
+// The service runs the CLI through execCli; each test queues responses per
+// invocation.
 type Call = { args: string[]; opts: Record<string, unknown> };
 const calls: Call[] = [];
 let responses: Array<{ stdout?: string; stderr?: string; error?: Error; hold?: Promise<void> }> =
   [];
 
-vi.mock('child_process', async () => {
-  const { promisify } = await import('util');
-  // Same promisified shape as the real execFile: resolves { stdout, stderr },
-  // rejects with the error carrying stdout/stderr.
-  const execFile = (_file: string, args: string[], opts: Record<string, unknown>) => {
+vi.mock('../cliExec', () => {
+  // Same shape as execCli: resolves { stdout, stderr }, rejects with the
+  // error carrying stdout/stderr.
+  const execCli = (_file: string, args: string[], opts: Record<string, unknown>) => {
     calls.push({ args, opts });
     // An unqueued listing reads as "no sessions", not as unparseable output.
     const r = responses.shift() ?? { stdout: args[0] === 'agents' ? '[]' : '' };
@@ -24,9 +23,10 @@ vi.mock('child_process', async () => {
     const answer = { stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
     return r.hold ? r.hold.then(() => answer) : Promise.resolve(answer);
   };
-  (execFile as unknown as Record<symbol, unknown>)[promisify.custom] = execFile;
-  return { execFile };
+  return { execCli };
 });
+const drift = vi.hoisted(() => ({ reportFindings: vi.fn() }));
+vi.mock('@main/claudeContract/driftReporter', () => drift);
 vi.mock('electron', () => ({ app: { on: vi.fn(), removeListener: vi.fn() }, powerMonitor: {} }));
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
