@@ -35,8 +35,10 @@ export function usePrReview(target: PrTarget | null): PrReview | null {
 }
 
 let reviewsVersion = 0;
+/** Hears a review's data change, not its status (a reload under way, or one that failed). */
 const subscribeToReviews = (listener: () => void) =>
-  prReviews.watch(() => {
+  prReviews.watch((_target, state, before) => {
+    if (state.data === before.data) return;
     reviewsVersion += 1;
     listener();
   });

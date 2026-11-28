@@ -18,7 +18,7 @@ import type { PrDetails, PrRef, PrReview, RelevantPr, RelevantPrs } from '@share
 import { useGit } from '@renderer/features/git';
 import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
 import type { Resource, Unsubscribe } from '@renderer/platform';
-import { selectTaskById, useProjects } from '@renderer/state/projects';
+import { selectActiveTask, selectTaskById, useProjects } from '@renderer/state/projects';
 import { prTargetOf, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
 import { useReviewModes } from './reviewMode';
 
@@ -84,7 +84,10 @@ export const branchPrs: Resource<string, BranchPrs> = createResource({
     if (!target) return Promise.resolve(NO_PRS);
     // The lookup is of the checkout's live branch: have git read which that
     // is too, so a task shown but not open names the branch its PRs are from.
-    void useGit.getState().readBranch(taskId, target.cwd);
+    // The active task's git status reads it already (`refreshGitStatus`).
+    if (selectActiveTask(useProjects.getState())?.id !== taskId) {
+      void useGit.getState().readBranch(taskId, target.cwd);
+    }
     return branchPrsAt(target);
   },
 });

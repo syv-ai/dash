@@ -407,6 +407,15 @@ describe('what the cache tells and keeps', () => {
     expect(useGit.getState().branchByTask.t1).toBe('switched');
   });
 
+  it("the active task's lookup leaves the branch to its git status, which reads it already", async () => {
+    const { branchPrs, useProjects } = await fresh([proj('p1')], [task('t1', 'p1')]);
+    useProjects.setState({ activeProjectId: 'p1', activeTaskId: 't1' });
+    await branchPrs.refresh('t1');
+    await Promise.resolve();
+    expect(api.prForCheckout).toHaveBeenCalledOnce();
+    expect(api.gitCurrentBranch).not.toHaveBeenCalled();
+  });
+
   it('a row shown again within the fresh window asks nothing; after it, it asks again', async () => {
     vi.useFakeTimers();
     try {

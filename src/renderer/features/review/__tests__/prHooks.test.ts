@@ -293,5 +293,10 @@ describe('the task readers', () => {
     expect(h.result).not.toBe(before);
     expect(h.result.of('p1', '/wt/t1', ref)).toEqual(review(4));
     expect(h.result.of('p2', '/wt/t1', ref)).toBeNull();
+    // A reload that changes only the status (it failed; the review stays) is no change.
+    const loaded = h.result;
+    api.prReviewLoad = vi.fn(() => Promise.resolve({ success: false, error: 'offline' }));
+    await reloadPrReview({ projectId: 'p1', cwd: '/wt/t1', number: 4 });
+    expect(h.result).toBe(loaded);
   });
 });
