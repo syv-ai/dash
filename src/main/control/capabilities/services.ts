@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { PortLiveness, Task, TaskPort } from '../../../shared/types';
-import type { OpResult } from '@main/services/ports/ServiceRunner';
+import type { OpResult } from '@main/services/ports';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { assertNotArchived } from './tasks';
 

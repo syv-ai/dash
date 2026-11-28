@@ -1,6 +1,261 @@
 [
   {
     "type": "dependency",
+    "from": "src/main/control/capabilities/__tests__/review.test.ts",
+    "to": "src/main/services/comments/diffCommentsRepo.ts",
+    "unresolvedTo": "@main/services/comments/diffCommentsRepo",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/__tests__/review.test.ts",
+    "to": "src/main/services/review/prReviewSummariesRepo.ts",
+    "unresolvedTo": "@main/services/review/prReviewSummariesRepo",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/__tests__/review.test.ts",
+    "to": "src/main/services/review/taskReview.ts",
+    "unresolvedTo": "@main/services/review/taskReview",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/__tests__/tasks.test.ts",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/__tests__/tasksMessage.test.ts",
+    "to": "src/main/services/session/taskInbox.ts",
+    "unresolvedTo": "@main/services/session/taskInbox",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/__tests__/tasksMessage.test.ts",
+    "to": "src/main/services/tasks/taskNotices.ts",
+    "unresolvedTo": "@main/services/tasks/taskNotices",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/review.ts",
+    "to": "src/main/services/review/prReviewSummariesRepo.ts",
+    "unresolvedTo": "@main/services/review/prReviewSummariesRepo",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/show.ts",
+    "to": "src/main/services/editor/editorPaths.ts",
+    "unresolvedTo": "@main/services/editor/editorPaths",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/tasks.ts",
+    "to": "src/main/services/claude/claudeSessionRegistry.ts",
+    "unresolvedTo": "@main/services/claude/claudeSessionRegistry",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/tasks.ts",
+    "to": "src/main/services/session/taskInbox.ts",
+    "unresolvedTo": "@main/services/session/taskInbox",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/tasks.ts",
+    "to": "src/main/services/session/TerminalMirror.ts",
+    "unresolvedTo": "@main/services/session/TerminalMirror",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/tasks.ts",
+    "to": "src/main/services/session/transcriptReply.ts",
+    "unresolvedTo": "@main/services/session/transcriptReply",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/capabilities/tasks.ts",
+    "to": "src/main/services/tasks/taskNotices.ts",
+    "unresolvedTo": "@main/services/tasks/taskNotices",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/index.ts",
+    "to": "src/main/services/telemetry/TelemetryService.ts",
+    "unresolvedTo": "@main/services/telemetry/TelemetryService",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "src/main/control/registry.ts",
+    "to": "src/main/services/worktree/FolderOccupiedError.ts",
+    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "deep:main-control"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "src/main/ipc/lspIpc.ts",
     "to": "src/main/lsp/languageServers.ts",
     "unresolvedTo": "../lsp/languageServers",
@@ -11636,232 +11891,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/review.test.ts",
-    "to": "src/main/services/comments/diffCommentsRepo.ts",
-    "unresolvedTo": "@main/services/comments/diffCommentsRepo",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/review.test.ts",
-    "to": "src/main/services/review/prReviewSummariesRepo.ts",
-    "unresolvedTo": "@main/services/review/prReviewSummariesRepo",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/review.test.ts",
-    "to": "src/main/services/review/taskReview.ts",
-    "unresolvedTo": "@main/services/review/taskReview",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/tasks.test.ts",
-    "to": "src/main/services/claude/claudeSessionRegistry.ts",
-    "unresolvedTo": "@main/services/claude/claudeSessionRegistry",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/tasks.test.ts",
-    "to": "src/main/services/worktree/FolderOccupiedError.ts",
-    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/tasksMessage.test.ts",
-    "to": "src/main/services/claude/claudeSessionRegistry.ts",
-    "unresolvedTo": "@main/services/claude/claudeSessionRegistry",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/tasksMessage.test.ts",
-    "to": "src/main/services/session/taskInbox.ts",
-    "unresolvedTo": "@main/services/session/taskInbox",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/__tests__/tasksMessage.test.ts",
-    "to": "src/main/services/tasks/taskNotices.ts",
-    "unresolvedTo": "@main/services/tasks/taskNotices",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/projects.ts",
-    "to": "src/main/services/git/GitService.ts",
-    "unresolvedTo": "@main/services/git/GitService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/review.ts",
-    "to": "src/main/services/review/prReviewSummariesRepo.ts",
-    "unresolvedTo": "@main/services/review/prReviewSummariesRepo",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/review.ts",
-    "to": "src/main/services/review/taskReview.ts",
-    "unresolvedTo": "@main/services/review/taskReview",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/services.ts",
-    "to": "src/main/services/ports/ServiceRunner.ts",
-    "unresolvedTo": "@main/services/ports/ServiceRunner",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/show.ts",
-    "to": "src/main/services/editor/editorPaths.ts",
-    "unresolvedTo": "@main/services/editor/editorPaths",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/control/capabilities/tasks.ts",
     "to": "src/main/ipc/schemas.ts",
     "unresolvedTo": "../../ipc/schemas",
@@ -11876,128 +11905,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/claude/claudeSessionRegistry.ts",
-    "unresolvedTo": "@main/services/claude/claudeSessionRegistry",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/session/taskInbox.ts",
-    "unresolvedTo": "@main/services/session/taskInbox",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/session/TerminalMirror.ts",
-    "unresolvedTo": "@main/services/session/TerminalMirror",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/session/transcriptReply.ts",
-    "unresolvedTo": "@main/services/session/transcriptReply",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/tasks/taskNotices.ts",
-    "unresolvedTo": "@main/services/tasks/taskNotices",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/control/index.ts",
     "to": "src/main/db/index.ts",
     "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/index.ts",
-    "to": "src/main/services/telemetry/TelemetryService.ts",
-    "unresolvedTo": "@main/services/telemetry/TelemetryService",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/registry.ts",
-    "to": "src/main/services/worktree/FolderOccupiedError.ts",
-    "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",
@@ -12128,233 +12038,12 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/ipc/agentIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/ipc/appIpc.ts",
     "to": "src/main/control/index.ts",
     "unresolvedTo": "../control",
     "dependencyTypes": [
       "local",
       "dynamic-import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/dbIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/drawerTabsIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/lspIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/memoryIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/portsIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/projectSourceIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/ptyIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/servicesIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/sessionIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/slashCommandIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/taskIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-ipc"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/ipc/wizardIpc.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
     ],
     "rule": {
       "severity": "error",
@@ -12563,23 +12252,6 @@
     "rule": {
       "severity": "error",
       "name": "layer:main-service:tasks"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/wizard/ports/index.ts",
-    "to": "src/main/db/index.ts",
-    "unresolvedTo": "@main/db",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-wizard"
     }
   },
   {

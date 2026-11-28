@@ -18,6 +18,7 @@
 
 const idx = (layer) => ({ layer, index: true });
 const typeOnly = (layer) => ({ layer, typeOnly: true });
+const typeOnlyIdx = (layer) => ({ layer, index: true, typeOnly: true });
 
 // ── Main services (map §1.3). Tiers lowest first; a package may import the
 // index of a package in a strictly lower tier. The order is the one the code
@@ -231,15 +232,20 @@ const LAYERS = [
     name: 'main-wizard',
     path: ['src/main/wizard/'],
     was: ['src/main/tui/'],
-    mayImport: [...serviceLayers.map(idx), 'main-utils', 'shared'],
-    hint: 'The wizard imports service indexes, utils and shared.',
+    mayImport: [...serviceLayers.map(idx), idx('main-db'), 'main-utils', 'shared'],
+    hint: 'The wizard imports service indexes, the db index, utils and shared.',
   },
   {
     name: 'main-control',
     path: ['src/main/control/'],
     was: [],
-    mayImport: ['main-control:appDeps', 'main-utils', 'shared'],
-    hint: 'The control API reaches services only through control/capabilities/appDeps.ts.',
+    mayImport: [
+      'main-control:appDeps',
+      ...serviceLayers.map(typeOnlyIdx),
+      'main-utils',
+      'shared',
+    ],
+    hint: 'The control API takes service types from their indexes (`import type`); every runtime value reaches it through control/capabilities/appDeps.ts.',
   },
   {
     name: 'main-control:appDeps',
@@ -254,13 +260,14 @@ const LAYERS = [
     was: [],
     mayImport: [
       ...serviceLayers.map(idx),
+      idx('main-db'),
       idx('main-lsp'),
       idx('main-wizard'),
       'main-utils',
       'shared',
       'shared-ipc',
     ],
-    hint: 'IPC handlers parse, call a service index and respond; data goes through services, not db or control.',
+    hint: 'IPC handlers parse, call a service or db index and respond; never control.',
   },
   // The channel-set test loads the preload and registers every handler, so it
   // composes both ends of IPC like main.ts does. Nothing else belongs here.
@@ -616,7 +623,11 @@ function toDepcruiseRules() {
         severity: 'error',
         comment: 'Only `import type` across this boundary.',
         from,
-        to: { path: typed.map((g) => REGEX.get(g.layer)), dependencyTypesNot: TYPE_DEPS },
+        // An index-only grant's deep imports are `deep:` already: judge its index alone.
+        to: {
+          path: typed.map((g) => (g.index ? indexRegex(g.layer) : REGEX.get(g.layer))),
+          dependencyTypesNot: TYPE_DEPS,
+        },
       });
     }
   }

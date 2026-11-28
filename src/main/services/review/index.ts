@@ -7,3 +7,4 @@ export { SummaryConflictError } from './prReviewSummariesRepo';
 export { prViewedFilesRepo } from './prViewedFilesRepo';
 export { UnsupportedForgeError, prContextFor, prContextForProject, prProviderFor } from './resolve';
 export { taskReviews } from './taskReview';
+export type { TaskReviews } from './taskReview';

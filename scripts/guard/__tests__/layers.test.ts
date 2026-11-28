@@ -94,6 +94,39 @@ describe('allowed', () => {
     expect(r.hint).toContain('@main/services/git');
   });
 
+  it('lets ipc and the wizard import the db index, not its files', () => {
+    expect(allowed('src/main/ipc/dbIpc.ts', 'src/main/db/index.ts').ok).toBe(true);
+    expect(allowed('src/main/wizard/ports/index.ts', 'src/main/db/index.ts').ok).toBe(true);
+    expect(notOk(allowed('src/main/ipc/dbIpc.ts', 'src/main/db/client.ts')).rule).toBe(
+      'deep:main-ipc',
+    );
+  });
+
+  it('lets control take service types from an index, and values only through appDeps', () => {
+    const idx = 'src/main/services/session/index.ts';
+    expect(allowed('src/main/control/capabilities/tasks.ts', idx, { typeOnly: true }).ok).toBe(
+      true,
+    );
+    expect(notOk(allowed('src/main/control/capabilities/tasks.ts', idx)).rule).toBe(
+      'type-only:main-control',
+    );
+    expect(
+      notOk(
+        allowed(
+          'src/main/control/capabilities/tasks.ts',
+          'src/main/services/session/taskInbox.ts',
+          {
+            typeOnly: true,
+          },
+        ),
+      ).rule,
+    ).toBe('deep:main-control');
+    expect(notOk(allowed('src/main/control/index.ts', 'src/main/db/index.ts')).rule).toBe(
+      'layer:main-control',
+    );
+    expect(allowed('src/main/control/capabilities/appDeps.ts', idx).ok).toBe(true);
+  });
+
   it('refuses the renderer a main import under its own rule', () => {
     expect(notOk(allowed('src/renderer/App.tsx', 'src/main/main.ts')).rule).toBe(
       'no-renderer-to-main',

@@ -5,6 +5,7 @@ export { LOCAL_CONFIG_EXCLUDE_ENTRY, WORKTREES_EXCLUDE_ENTRY } from './gitExclud
 export { hasGit, mainCheckout, withinGitRepo } from './gitPresence';
 export { startGitPresenceWatches, stopGitPresenceWatches } from './gitPresenceWatch';
 export { GitService } from './GitService';
+export type { GitDetection } from './GitService';
 export {
   checkoutVsHead,
   ensureCommits,

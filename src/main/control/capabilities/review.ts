@@ -12,7 +12,7 @@ import type {
 import { parsePrScope, prScope } from '../../../shared/prScope';
 import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '../../../shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
-import type { TaskReviews } from '@main/services/review/taskReview';
+import type { TaskReviews } from '@main/services/review';
 import { SummaryConflictError } from '@main/services/review/prReviewSummariesRepo';
 
 export interface ReviewCapabilityDeps {
