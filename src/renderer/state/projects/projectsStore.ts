@@ -11,11 +11,11 @@ import type {
   CreateTaskOptions,
 } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import { playPeonSound } from '@renderer/sounds';
+import { playPeonSound } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { useEditors } from '@renderer/features/editor/editorsStore';
-import { notifyContextInjected } from '@renderer/stores/taskToasts';
-import { track } from '@renderer/lib/telemetry';
+import { notifyContextInjected } from '@renderer/features/notifications/taskToasts';
+import { track } from '@renderer/platform';
 import type { StoreModule } from '@renderer/platform';
 import { toast, confirm } from '@renderer/platform';
 

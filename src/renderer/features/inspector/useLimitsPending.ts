@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { RateLimits } from '@shared/types';
-import { useStartupWindow } from '@renderer/hooks/useStartupWindow';
+import { useStartupWindow } from '@renderer/app/useStartupWindow';
 
 /**
  * How long the limits may take to arrive before the usage row stops waiting

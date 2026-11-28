@@ -13,7 +13,7 @@ import type {
   Task,
   UsageLimitHit,
 } from '@shared/types';
-import { playNotificationSound, playPeonSound } from '@renderer/sounds';
+import { playNotificationSound, playPeonSound } from '@renderer/platform';
 import {
   limitPaces,
   recordLimits,

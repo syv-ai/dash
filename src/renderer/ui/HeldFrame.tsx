@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { cn } from '@renderer/lib/cn';
-import type { Held } from '@renderer/lib/railCrossing';
+import type { Held } from '@renderer/app/railCrossing';
 import { useRailDrag } from './Resizable';
 
 /** The content's look as it crosses to or from the rail. */

@@ -105,6 +105,9 @@ export default tseslint.config(
           // …but a co-located hook stays camelCase even when it needs JSX and
           // must therefore be .tsx (useWizardToasts.tsx).
           'src/renderer/components/**/use*.tsx': 'CAMEL_CASE',
+          'src/renderer/app/**/!(use*).tsx': 'PASCAL_CASE',
+          'src/renderer/app/**/use*.tsx': 'CAMEL_CASE',
+          'src/renderer/app/**/*.ts': 'CAMEL_CASE',
           'src/renderer/features/**/!(use*).tsx': 'PASCAL_CASE',
           'src/renderer/features/**/use*.tsx': 'CAMEL_CASE',
           'src/renderer/ui/**/!(use*).tsx': 'PASCAL_CASE',

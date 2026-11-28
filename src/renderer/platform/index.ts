@@ -18,7 +18,7 @@ export type { Release, Watch, WatchOptions } from './watch';
 export { useNow, useResource, useWatch } from './react';
 export { platformModule, runInit } from './module';
 export type { InitScope, StoreModule, Teardown } from './module';
-export { reportError } from '../lib/telemetry';
+export { reportError } from './telemetry';
 export { confirm, confirmQueue } from './confirm';
 export type { ConfirmOptions, PendingConfirm } from './confirm';
 export { attachToastHost, setToastPolicy, toast } from './toast';
@@ -32,3 +32,8 @@ export type {
   ToastPolicy,
   ToastResult,
 } from './toast';
+export { NOTIFICATION_SOUNDS, SOUND_LABELS, playNotificationSound, playPeonSound } from './sounds';
+export type { NotificationSound } from './sounds';
+export { track } from './telemetry';
+export { useMinuteClock } from './useMinuteClock';
+export { useSettledTrack } from './useSettledTrack';

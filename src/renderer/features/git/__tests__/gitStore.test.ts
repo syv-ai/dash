@@ -18,7 +18,10 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
-vi.mock('@renderer/sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
+vi.mock('@renderer/platform/sounds', () => ({
+  playPeonSound: vi.fn(),
+  playNotificationSound: vi.fn(),
+}));
 
 const proj = (id: string, over: Partial<Project> = {}): Project =>
   ({

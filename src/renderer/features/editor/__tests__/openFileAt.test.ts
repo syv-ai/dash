@@ -13,7 +13,10 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
-vi.mock('@renderer/sounds', () => ({ playPeonSound: vi.fn(), playNotificationSound: vi.fn() }));
+vi.mock('@renderer/platform/sounds', () => ({
+  playPeonSound: vi.fn(),
+  playNotificationSound: vi.fn(),
+}));
 
 const task = { id: 't1', projectId: 'p1', path: '/wt/t1', archivedAt: null } as Task;
 const range = { startLineNumber: 4, startColumn: 2, endLineNumber: 4, endColumn: 8 };

@@ -1,7 +1,7 @@
 import { useGit } from '@renderer/features/git';
 import { useProjects } from '@renderer/state/projects';
 import { prOutcomes, type SeenBranchPrs } from '../utils/prOutcomes';
-import { track } from './telemetry';
+import { track } from '@renderer/platform';
 
 const SEEN_KEY = 'prOutcomesSeen';
 

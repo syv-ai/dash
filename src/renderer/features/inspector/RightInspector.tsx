@@ -28,8 +28,8 @@ import { AgentView } from '@renderer/features/agent/views';
 import type { AgentPane } from '@renderer/features/agent';
 import { IconButton } from '@renderer/ui';
 import { cn } from '@renderer/lib/cn';
-import { track } from '@renderer/lib/telemetry';
-import { useSettledTrack } from '@renderer/lib/useSettledTrack';
+import { track } from '@renderer/platform';
+import { useSettledTrack } from '@renderer/platform';
 import { ViewPanel, ViewTabs, type ViewTabsOption } from '@renderer/ui';
 import { MovableSlot, useMovable } from '@renderer/ui';
 import { HeldFrame } from '@renderer/ui';
@@ -66,7 +66,7 @@ import {
   loadListWidth,
   saveListWidth,
   type ListMode,
-} from '@renderer/lib/inspectorWidths';
+} from '@renderer/app/inspectorWidths';
 import { PrsView } from '@renderer/components/review/PrsView';
 import { prsTabShown, taskPrList } from '@renderer/components/review/prList';
 import { ReviewBanner } from '@renderer/components/review/ReviewBanner';

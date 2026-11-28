@@ -26,7 +26,7 @@ import {
   RAIL_DRAG_SLOP_PX,
   railDragEnd,
   type Held,
-} from '@renderer/lib/railCrossing';
+} from '@renderer/app/railCrossing';
 
 export type { PanelImperativeHandle, PanelSize };
 

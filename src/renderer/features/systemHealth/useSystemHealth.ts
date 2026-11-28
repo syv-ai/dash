@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { MemoryStick } from 'lucide-react';
 import type { MemoryAlert } from '@shared/systemHealth';
 import { memoryWarningCopy } from './memoryWarning';
-import { track } from '@renderer/lib/telemetry';
+import { track } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { idleTasksNow, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
 import { toast } from '@renderer/platform';

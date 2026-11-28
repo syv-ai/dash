@@ -7,7 +7,7 @@ import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/st
 import { useCommentsStore } from '@renderer/stores/commentsStore';
 import { prKey, usePrReviews } from '@renderer/stores/prReviewStore';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
-import { unresolvedThreads } from '@renderer/utils/prReviewNotices';
+import { unresolvedThreads } from '@renderer/features/notifications/prReviewNotices';
 import type { EditorView } from './types';
 import { useEditorViewData, type EditorViewData } from './data/useEditorViewData';
 import { pickFirstChangedFile } from './data/viewData';

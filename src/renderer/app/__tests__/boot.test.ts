@@ -9,7 +9,10 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
-vi.mock('../../sounds', () => ({ playNotificationSound: vi.fn(), playPeonSound: vi.fn() }));
+vi.mock('@renderer/platform/sounds', () => ({
+  playNotificationSound: vi.fn(),
+  playPeonSound: vi.fn(),
+}));
 
 /**
  * A window that records everything a module can do to the outside: each

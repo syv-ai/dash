@@ -19,7 +19,7 @@ vi.mock('@renderer/platform/toast', () => ({
 }));
 const playNotificationSound = vi.fn();
 const playPeonSound = vi.fn();
-vi.mock('@renderer/sounds', () => ({
+vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: (...a: unknown[]) => playNotificationSound(...a),
   playPeonSound: (...a: unknown[]) => playPeonSound(...a),
 }));

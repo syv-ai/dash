@@ -3,7 +3,7 @@ import type { PrRef, PrReview, RelevantPrs, Task } from '../../../shared/types';
 import { prScope } from '../../../shared/prScope';
 import { useGit } from '@renderer/features/git';
 import { prKey, usePrReviews } from '../../stores/prReviewStore';
-import { unresolvedThreads } from '../../utils/prReviewNotices';
+import { unresolvedThreads } from '@renderer/features/notifications/prReviewNotices';
 import type { PrEntry } from '@renderer/features/editor/views';
 import type { CommitSummary } from '@renderer/features/editor';
 import { usePrCommits } from '@renderer/features/editor';

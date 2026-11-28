@@ -1,6 +1,6 @@
 import { FileDiff, GitPullRequestArrow, Info, Terminal } from 'lucide-react';
 import type { ContextUsage, GitStatus, RateLimits } from '@shared/types';
-import { useMinuteClock } from '@renderer/hooks/useMinuteClock';
+import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { plural } from '@renderer/components/review/labels';

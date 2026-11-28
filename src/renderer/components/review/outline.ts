@@ -9,7 +9,7 @@ import type {
 } from '../../../shared/types';
 import type { TextRange } from '@renderer/features/editor';
 import type { FileBadges } from '@renderer/features/files';
-import { threadLocation } from '../../utils/prReviewNotices';
+import { threadLocation } from '@renderer/features/notifications/prReviewNotices';
 import { isInlineThread } from '../diffEditor/prReview/prViewPolicy';
 import { treeOrder } from '@renderer/features/files';
 

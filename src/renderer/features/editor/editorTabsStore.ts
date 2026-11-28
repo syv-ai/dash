@@ -15,7 +15,7 @@ import {
   type GroupIndex,
   type OpenOptions,
 } from './tabs/editorLayout';
-import { track } from '@renderer/lib/telemetry';
+import { track } from '@renderer/platform';
 import type { LineRange } from '@shared/showFile';
 
 /** A span of text, 1-based (Monaco's IRange shape, so LSP ranges convert to it). */

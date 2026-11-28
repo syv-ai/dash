@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { App } from './App';
+import { App } from './app/AppShell';
 import './index.css';
 import { boot, GALLERY_ORDER, startedModules } from './app/boot';
 import { bus, installElectronApiStub, reportError, setToastPolicy, storage } from './platform';
@@ -66,7 +66,7 @@ const root = ReactDOM.createRoot(document.getElementById('root')!, {
 });
 
 if (gallery) {
-  void import('./gallery/Gallery').then(({ Gallery }) =>
+  void import('./app/gallery/Gallery').then(({ Gallery }) =>
     root.render(
       <React.StrictMode>
         <Gallery />

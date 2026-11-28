@@ -1,7 +1,7 @@
 import { parsePrScope } from '@shared/prScope';
 import { isPrComment } from '@shared/diffComments';
 import type { DiffCommentKind, PrReview, PrReviewThread } from '@shared/types';
-import { threadLocation } from '@renderer/utils/prReviewNotices';
+import { threadLocation } from '@renderer/features/notifications/prReviewNotices';
 
 /**
  * Prompts typed into a task's session (with `typeIntoTask`) about code: a head

@@ -14,7 +14,7 @@
  * - A `start` that fails is reported (`reportError`) and leaves its holders
  *   unwatched; the next acquire of the key tries again.
  */
-import { reportError } from '../lib/telemetry';
+import { reportError } from './telemetry';
 
 export type Release = () => void;
 

@@ -11,7 +11,7 @@ import {
 } from './settingsCodecs';
 import { clampKeptReady } from '@renderer/features/terminal/engine/keptTerminals';
 import { TERMINAL_THEME_IDS } from '@renderer/features/terminal/engine/terminalThemes';
-import type { NotificationSound } from '@renderer/sounds';
+import type { NotificationSound } from '@renderer/platform';
 import {
   PERMISSION_MODES,
   TASK_MODELS,
@@ -22,8 +22,8 @@ import {
 import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
 import { clampMemoryWarningGb } from '@shared/systemHealth';
 import { AUTO_SLEEP_CHOICES, type AutoSleepAfter } from '@renderer/features/tasks/autoSleep';
-import { parseKeybindings, type KeyBindingMap } from '@renderer/keybindings';
-import { THEME_CHOICES, type ThemeChoice } from '@renderer/lib/theme';
+import { parseKeybindings, type KeyBindingMap } from '@renderer/app/keybindings';
+import { THEME_CHOICES, type ThemeChoice } from '@renderer/features/settings/theme';
 
 /** The slice of settings managed by settingsStore. Grows as fields migrate. */
 export interface SettingsState {

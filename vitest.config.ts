@@ -14,7 +14,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/__tests__/**', 'src/types/**', 'src/renderer/gallery/**'],
+      exclude: ['**/__tests__/**', 'src/types/**', 'src/renderer/app/gallery/**'],
       reporter: ['text-summary', 'json-summary', 'html'],
       thresholds: baseline.coverage,
     },

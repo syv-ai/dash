@@ -15,7 +15,7 @@
  *    here, so hydration has one place in the boot order.
  * 8. A throw does not stop the app: boot reports it and carries on.
  */
-import { installErrorReporting } from '../lib/telemetry';
+import { installErrorReporting } from './telemetry';
 
 export type Teardown = () => void;
 

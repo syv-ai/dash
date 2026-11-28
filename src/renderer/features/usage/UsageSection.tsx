@@ -17,7 +17,7 @@ import {
   type LimitKey,
 } from './pace';
 import { quietUsageColor, usageColor } from './usageColor';
-import { useMinuteClock } from '@renderer/hooks/useMinuteClock';
+import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { LEVEL_FIGURE, LevelText, type LevelSize } from '@renderer/ui';
 import { ProgressRing } from '@renderer/ui';
