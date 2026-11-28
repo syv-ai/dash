@@ -34,6 +34,8 @@ const BOOT = [
   'comments',
   'review',
   'editor',
+  'editorWorkspace',
+  'workspaceHost',
   'layout',
   'tasks',
   'systemHealth',
@@ -60,7 +62,8 @@ const CHANNELS = {
   'app:toast': 1,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
-  'editor:treeChanged': 1,
+  // The files' tree version and the editor workspace's listing.
+  'editor:treeChanged': 2,
   // The commit run's store.
   'git:commitEvent': 1,
   'memory:changed': 1,
