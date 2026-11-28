@@ -8,20 +8,6 @@ import {
 import type { Project, Task, CreateTaskOptions } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 
-vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => {
-  const sessionRegistry = {
-    dispose: vi.fn(),
-    disposeByPrefix: vi.fn(),
-    // As the registry does it, so the tests see which ids go.
-    disposeTaskShells: vi.fn((taskId: string) => {
-      void sessionRegistry.dispose(`shell:${taskId}`);
-      void sessionRegistry.disposeByPrefix(`shell:${taskId}:`);
-    }),
-    restartAllForTask: vi.fn(),
-    restartAgent: vi.fn(() => Promise.resolve()),
-  };
-  return { sessionRegistry };
-});
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
@@ -54,17 +40,19 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 
 // Import AFTER mocks/window so the module reads the stubbed window at first use.
 let store: typeof import('../projectsStore');
-let stopTerminals: (() => void) | null = null;
+/** What the store said it let go of since the last freshStore: a task's
+ *  terminals (the terminal module disposes them) and a gone task's folder
+ *  (the editor closes it). */
+let released: import('../projectsStore').TaskTerminalsReleased[] = [];
+let freedFolders: string[] = [];
 
-/** A fresh store, with the terminal module listening for the terminals a
- *  task lets go of, as boot wires it. */
 async function freshStore() {
-  stopTerminals?.();
   vi.resetModules();
   store = await import('../projectsStore');
-  const { runInit } = await import('@renderer/platform');
-  const { terminalModule } = await import('@renderer/features/terminal/module');
-  stopTerminals = runInit((scope) => terminalModule.init(scope));
+  released = [];
+  freedFolders = [];
+  store.onTaskTerminalsReleased((r) => released.push(r));
+  store.onTaskFolderReleased((path) => freedFolders.push(path));
   return store.useProjects;
 }
 
@@ -217,26 +205,20 @@ describe('projectsStore loadProjects / loadTasks', () => {
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1']);
   });
 
-  it('loadTasks disposes the sessions of a task that disappeared and deselects it', async () => {
+  it('loadTasks lets go of the terminals of a task that disappeared and deselects it', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
     useProjects.getState().setActiveTask('t1');
     // Deleted elsewhere (the control API): main only says the list changed.
     api.getTasks.mockResolvedValue({ success: true, data: [task('t2', 'p1')] });
     await useProjects.getState().loadTasks('p1');
-    expect(sessionRegistry.dispose).toHaveBeenCalledWith('t1');
-    expect(sessionRegistry.dispose).toHaveBeenCalledWith('shell:t1');
-    expect(sessionRegistry.disposeByPrefix).toHaveBeenCalledWith('shell:t1:');
-    expect(sessionRegistry.disposeByPrefix).toHaveBeenCalledWith('service:t1:');
-    expect(sessionRegistry.dispose).not.toHaveBeenCalledWith('t2');
+    expect(released).toEqual([{ taskId: 't1', services: true }]);
     expect(api.ptyClearSnapshot).toHaveBeenCalledWith('t1');
     expect(useProjects.getState().activeTaskId).toBeNull();
   });
 
-  it('loadTasks disposes the sessions of a newly archived task, keeping its snapshot', async () => {
+  it('loadTasks lets go of the terminals of a newly archived task, keeping its snapshot', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
     useProjects.setState({
       tasksByProject: {
         p1: [task('t1', 'p1'), task('t2', 'p1'), task('old', 'p1', { archivedAt: '1' })],
@@ -252,49 +234,39 @@ describe('projectsStore loadProjects / loadTasks', () => {
       ],
     });
     await useProjects.getState().loadTasks('p1');
-    expect(sessionRegistry.dispose).toHaveBeenCalledWith('t1');
-    expect(sessionRegistry.dispose).toHaveBeenCalledWith('shell:t1');
-    expect(sessionRegistry.disposeByPrefix).toHaveBeenCalledWith('service:t1:');
-    expect(sessionRegistry.dispose).not.toHaveBeenCalledWith('t2');
-    expect(sessionRegistry.dispose).not.toHaveBeenCalledWith('old');
+    expect(released).toEqual([{ taskId: 't1', services: true }]);
     expect(api.ptyClearSnapshot).not.toHaveBeenCalledWith('t1');
   });
 
-  it('loadTasks closes the editor of a task archived or deleted in the background', async () => {
+  it('loadTasks frees the folder of a task archived or deleted in the background', async () => {
     const useProjects = await freshStore();
-    const { useEditors } = await import('@renderer/features/editor/editorsStore');
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1'), task('t3', 'p1')] },
     });
-    for (const id of ['t1', 't2', 't3'])
-      useEditors.getState().open({ cwd: `/p/p1/${id}`, filePath: '' });
     api.getTasks.mockResolvedValue({
       success: true,
       data: [task('t1', 'p1', { archivedAt: '2' }), task('t3', 'p1')],
     });
     await useProjects.getState().loadTasks('p1');
-    expect(Object.keys(useEditors.getState().byCwd)).toEqual(['/p/p1/t3']);
+    expect(freedFolders.sort()).toEqual(['/p/p1/t1', '/p/p1/t2']);
   });
 
-  it('keeps an editor whose folder a live task still uses', async () => {
+  it('keeps a folder a live task still uses', async () => {
     const useProjects = await freshStore();
-    const { useEditors } = await import('@renderer/features/editor/editorsStore');
     const shared = { path: '/p/p1', useWorktree: false };
     useProjects.setState({
       tasksByProject: { p1: [task('t1', 'p1', shared), task('t2', 'p1', shared)] },
     });
-    useEditors.getState().open({ cwd: '/p/p1', filePath: '' });
     api.getTasks.mockResolvedValue({
       success: true,
       data: [task('t1', 'p1', { ...shared, archivedAt: '2' }), task('t2', 'p1', shared)],
     });
     await useProjects.getState().loadTasks('p1');
-    expect(useEditors.getState().byCwd['/p/p1']).toBeDefined();
+    expect(freedFolders).toEqual([]);
   });
 
   it('loadTasks drops a response a newer load overtook, so a new task is not read as deleted', async () => {
     const useProjects = await freshStore();
-    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
     let releaseStale!: () => void;
     api.getTasks
       .mockImplementationOnce(
@@ -309,7 +281,7 @@ describe('projectsStore loadProjects / loadTasks', () => {
     releaseStale();
     await stale;
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['new']);
-    expect(sessionRegistry.dispose).not.toHaveBeenCalledWith('new');
+    expect(released).toEqual([]);
   });
 });
 
@@ -724,8 +696,7 @@ describe('projectsStore setFavorite', () => {
 });
 
 // The store says which terminals a task let go of; the terminal module
-// (booted by freshStore) disposes them. Pinned before that inversion (P6.8)
-// and unchanged across it.
+// disposes them (features/terminal/__tests__/module.test.ts).
 describe('projectsStore → terminals', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
@@ -734,57 +705,37 @@ describe('projectsStore → terminals', () => {
   });
   afterEach(() => resetWindow());
 
-  async function registry() {
-    const { sessionRegistry } = await import('@renderer/features/terminal/engine/SessionRegistry');
-    vi.mocked(sessionRegistry.dispose).mockClear();
-    vi.mocked(sessionRegistry.disposeByPrefix).mockClear();
-    return () => ({
-      dispose: vi.mocked(sessionRegistry.dispose).mock.calls.map((c) => c[0]),
-      disposeByPrefix: vi.mocked(sessionRegistry.disposeByPrefix).mock.calls.map((c) => c[0]),
-    });
-  }
-
-  it('deleting a task disposes its terminals', async () => {
+  it('deleting a task lets go of its terminals, service tabs included', async () => {
     const useProjects = await freshStore();
-    const disposed = await registry();
     useProjects.setState({ projects: [proj('p1')], tasksByProject: { p1: [task('t1', 'p1')] } });
     await useProjects.getState().deleteTask(task('t1', 'p1'));
-    expect(disposed()).toEqual({
-      dispose: ['t1', 'shell:t1'],
-      disposeByPrefix: ['shell:t1:', 'service:t1:'],
-    });
+    expect(released).toEqual([{ taskId: 't1', services: true }]);
   });
 
-  it('a refused delete disposes nothing', async () => {
+  it('a refused delete lets go of nothing', async () => {
     const useProjects = await freshStore();
-    const disposed = await registry();
     api.deleteTask.mockResolvedValueOnce({ success: false, error: 'no' });
     await useProjects.getState().deleteTask(task('t1', 'p1'));
-    expect(disposed()).toEqual({ dispose: [], disposeByPrefix: [] });
+    expect(released).toEqual([]);
   });
 
-  it("archiving a task disposes its terminals once main's push reloads the list", async () => {
+  it("archiving a task lets go of its terminals once main's push reloads the list", async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1')] } });
-    const disposed = await registry();
     await useProjects.getState().archiveTask('t1');
     // The action alone leaves the terminals to the reload.
-    expect(disposed()).toEqual({ dispose: [], disposeByPrefix: [] });
+    expect(released).toEqual([]);
     api.getTasks.mockResolvedValue({
       success: true,
       data: [task('t1', 'p1', { archivedAt: '1' })],
     });
     await useProjects.getState().loadTasks('p1');
-    expect(disposed()).toEqual({
-      dispose: ['t1', 'shell:t1'],
-      disposeByPrefix: ['shell:t1:', 'service:t1:'],
-    });
+    expect(released).toEqual([{ taskId: 't1', services: true }]);
   });
 
-  it('putting a task to sleep disposes its agent and shell terminals, not its service tabs', async () => {
+  it('putting a task to sleep lets go of its agent and shell terminals, not its service tabs', async () => {
     const useProjects = await freshStore();
-    const disposed = await registry();
     await useProjects.getState().closeTask('t1');
-    expect(disposed()).toEqual({ dispose: ['t1', 'shell:t1'], disposeByPrefix: ['shell:t1:'] });
+    expect(released).toEqual([{ taskId: 't1', services: false }]);
   });
 });

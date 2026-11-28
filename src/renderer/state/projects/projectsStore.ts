@@ -12,7 +12,6 @@ import type {
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { playPeonSound, track, toast, confirm } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import { useEditors } from '@renderer/features/editor/editorsStore';
 import { notifyContextInjected } from './taskToasts';
 import type { StoreModule } from '@renderer/platform';
 
@@ -111,36 +110,46 @@ function releaseTaskTerminals(taskId: string, services: boolean) {
   for (const listener of releasedListeners) listener({ taskId, services });
 }
 
+const folderListeners = new Set<(path: string) => void>();
+
+/** The editor listens here and closes what it holds of a folder whose task is
+ *  gone (archived or deleted), no live task sharing it. */
+export function onTaskFolderReleased(listener: (path: string) => void): () => void {
+  folderListeners.add(listener);
+  return () => folderListeners.delete(listener);
+}
+
 /** Per project, the latest loadTasks call; an older response that lands later is stale. */
 const taskLoadSeq = new Map<string, number>();
 
 /**
  * UI cleanup for a task main deleted (from the dialog or the control API):
  * every terminal session, its service tabs (main killed their PTYs), the
- * snapshot so a new task in the same cwd starts fresh, and the selection.
+ * snapshot so a new task in the same cwd starts fresh, the selection, and
+ * its folder's editor.
  */
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
   releaseTaskTerminals(taskId, true);
   void window.electronAPI.ptyClearSnapshot(taskId);
   if (useProjects.getState().activeTaskId === taskId) useProjects.getState().setActiveTask(null);
-  closeTaskEditor(task);
+  releaseTaskFolder(task);
 }
 
 /** UI cleanup for a task main archived: its terminal sessions and service
  *  tabs, and its editor. */
 function forgetArchivedTask(task: Task) {
   releaseTaskTerminals(task.id, true);
-  closeTaskEditor(task);
+  releaseTaskFolder(task);
 }
 
-/** Close a gone task's editor, unsaved edits included (no prompt: its
- *  worktree is archived or deleted), unless a live task shares its folder. */
-function closeTaskEditor(task: Task) {
+/** A gone task's folder is free, unsaved edits and all (its worktree is
+ *  archived or deleted), unless a live task shares it. */
+function releaseTaskFolder(task: Task) {
   const shared = Object.values(useProjects.getState().tasksByProject).some((list) =>
     list.some((t) => t.id !== task.id && !t.archivedAt && t.path === task.path),
   );
-  if (!shared) useEditors.getState().close(task.path);
+  if (!shared) for (const listener of folderListeners) listener(task.path);
 }
 
 /** Sort projects by the saved projectOrder, pruning stale ids from storage. */
