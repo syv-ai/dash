@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
 import {
   countNewMemories,
   parseMemoryFile,
@@ -176,5 +177,37 @@ describe('withoutIndexLinks', () => {
   it('leaves a link in code alone', () => {
     const index = 'See `[A](a.md)` for the shape\n';
     expect(withoutIndexLinks(index, 'a.md')).toBe(index);
+  });
+});
+
+// The contract checks what this parser reads (claudeContract/agentFileSchemas).
+const fm = (lines: string[]) =>
+  readFrontmatter(['---', ...lines, '---', 'body'].join('\n')).frontmatter;
+
+describe('checkMemoryFrontmatter', () => {
+  it('accepts the documented shape, the nested type and extra keys', () => {
+    const doc = ['name: a', 'description: b', 'type: feedback', 'modified: 2026-11-26T10:00:00Z'];
+    expect(checkMemoryFrontmatter(fm(doc))).toEqual([]);
+    expect(
+      checkMemoryFrontmatter(fm(['name: a', 'description: b', 'metadata:', '  type: user'])),
+    ).toEqual([]);
+    expect(
+      checkMemoryFrontmatter(
+        fm(['name: a', 'description: b', 'type: project', 'originSessionId: x']),
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports no frontmatter, a missing type, an unknown one and a missing name', () => {
+    expect(checkMemoryFrontmatter(null)).toEqual([{ kind: 'missing-field', path: 'frontmatter' }]);
+    expect(checkMemoryFrontmatter(fm(['name: a', 'description: b']))).toEqual([
+      { kind: 'missing-field', path: 'type' },
+    ]);
+    expect(checkMemoryFrontmatter(fm(['name: a', 'description: b', 'type: lore']))).toEqual([
+      { kind: 'unknown-enum-value', path: 'type', value: 'lore' },
+    ]);
+    expect(checkMemoryFrontmatter(fm(['description: b', 'type: user']))).toEqual([
+      { kind: 'missing-field', path: 'name' },
+    ]);
   });
 });

@@ -47,8 +47,7 @@ vi.mock('@main/db/DatabaseService', () => ({
 
 const hookWrites: Array<[string, string]> = [];
 vi.mock('@main/services/claude/hookSettings', async (importOriginal) => ({
-  taskContextHook: (await importOriginal<typeof import('@main/services/claude/hookSettings')>())
-    .taskContextHook,
+  taskContextHook: (await importOriginal<typeof import('@main/services/claude')>()).taskContextHook,
   writeHookSettings: (cwd: string, id: string) => {
     hookWrites.push([cwd, id]);
     return { ok: true };
@@ -96,7 +95,7 @@ const hook = { type: 'command' as const, command: 'export PATH' };
 
 const trust = vi.hoisted(() => ({ trusted: false }));
 vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@main/services/claude/claudePaths')>()),
+  ...(await importOriginal<typeof import('@main/services/claude')>()),
   isWorkspaceTrusted: async () => trust.trusted,
 }));
 

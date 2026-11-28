@@ -83,10 +83,6 @@ vi.mock('@main/services/session/ptyManager', () => ({
   setAppIsDark: m.setAppIsDark,
   setDefaultEffort: m.setDefaultEffort,
 }));
-vi.mock('../../control', () => ({
-  setOrchestratorAccess: m.setOrchestratorAccess,
-  controlInfo: m.controlInfo,
-}));
 vi.mock('@main/services/claude/cliDetection', () => m.cli);
 vi.mock('@main/services/claude/claudeCli', () => ({
   describeUnsupportedClaude: m.describeUnsupportedClaude,
@@ -119,7 +115,11 @@ function send(channel: string, ...args: unknown[]): void {
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
 
 beforeAll(() => {
-  registerAppIpc();
+  // The control API's port, as main.ts passes it.
+  registerAppIpc({
+    setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled),
+    controlInfo: async () => m.controlInfo(),
+  });
   handleCalls = [...vi.mocked(ipcMain.handle).mock.calls];
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
 });

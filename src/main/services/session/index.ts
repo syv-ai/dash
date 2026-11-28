@@ -9,6 +9,7 @@ export {
   hasPty,
   killAll,
   killByOwner,
+  persistAllMirrors,
   killPty,
   killPtyAwait,
   listForTask,

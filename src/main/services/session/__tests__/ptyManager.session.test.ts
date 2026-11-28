@@ -58,7 +58,7 @@ vi.mock('../taskSettings', () => ({
 /** Where the mocked registry says a session's transcript is; a missing file by default. */
 const transcript = vi.hoisted(() => ({ path: '/nonexistent/transcript.jsonl' }));
 vi.mock('@main/services/claude/claudeSessionRegistry', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@main/services/claude/claudeSessionRegistry')>()),
+  ...(await importOriginal<typeof import('@main/services/claude')>()),
   sessionTranscriptPath: () => transcript.path,
 }));
 const latestSession = vi.hoisted(() => ({ value: null as string | null }));

@@ -7,7 +7,7 @@ import path from 'path';
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 
 import { GithubService } from '@main/services/forge';
-import { deleteOwnPushedBranch, ownPushedBranch } from '@main/services/worktree/WorktreeService';
+import { deleteOwnPushedBranch, ownPushedBranch } from '../WorktreeService';
 
 /**
  * The real git path, end to end: a bare repo stands in for origin, with

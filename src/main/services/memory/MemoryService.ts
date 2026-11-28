@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { MEMORY_INDEX_FILE, type MemoryEntry, type ProjectMemory } from '@shared/types';
-import { claudeProjectDir, mainRepoRoot } from '../claude/claudePaths';
+import { claudeProjectDir, mainRepoRoot } from '@main/services/claude';
 import { checkMemoryFrontmatter } from '@main/claudeContract/agentFileSchemas';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';

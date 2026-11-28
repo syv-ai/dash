@@ -20,6 +20,7 @@ export {
   claudeProjectDir,
   claudeUserSettingsFile,
   isWorkspaceTrusted,
+  mainRepoRoot,
 } from './claudePaths';
 export {
   messageAddress,

@@ -98,7 +98,7 @@ void app.whenReady().then(async () => {
 
   // Claude Code contract drift (claudeContract/): the local log, ready before
   // the first hook or listing arrives.
-  const { installDriftReporter } = await import('./claudeContract/driftReporter');
+  const { installDriftReporter } = await import('./claudeContract');
   installDriftReporter({
     dir: app.getPath('userData'),
     send: (report) => TelemetryService.captureDrift(report),
@@ -167,7 +167,14 @@ void app.whenReady().then(async () => {
 
   // Register IPC handlers
   const { registerAllIpc } = await import('./ipc');
-  registerAllIpc();
+  // Lazy, as the control API may have failed to load above.
+  registerAllIpc({
+    control: {
+      setOrchestratorAccess: async (enabled) =>
+        (await import('./control')).setOrchestratorAccess(enabled),
+      controlInfo: async () => (await import('./control')).controlInfo(),
+    },
+  });
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.
   const { startMemoryBadges } = await import('@main/services/memory');
@@ -191,7 +198,7 @@ void app.whenReady().then(async () => {
 
   // Kill PTYs owned by this window on close (CMD+W on macOS)
   mainWindow.on('close', () => {
-    void import('@main/services/session/ptyManager').then(({ killByOwner }) => {
+    void import('@main/services/session').then(({ killByOwner }) => {
       killByOwner(mainWindow!.webContents);
     });
   });
@@ -257,19 +264,19 @@ void app.whenReady().then(async () => {
   // TUI feature IPC needs the main window for feature broadcasts (e.g.
   // ports:restart-task); register here (not in registerAllIpc) since that
   // path doesn't have a window yet.
-  const { registerWizardIpc, cleanupWizardsAtBoot } = await import('./ipc/wizardIpc');
+  const { registerWizardIpc, cleanupWizardsAtBoot } = await import('./ipc');
   const { registerPortsWizard, migrateLegacyPortsDismissals } = await import('./wizard');
   registerPortsWizard();
   migrateLegacyPortsDismissals();
   cleanupWizardsAtBoot();
   registerWizardIpc({ getMainWindow: () => mainWindow });
-  const { registerServicesIpc } = await import('./ipc/servicesIpc');
+  const { registerServicesIpc } = await import('./ipc');
   registerServicesIpc();
 
   // Crash resilience: persist terminal mirrors every 60s (quit and kill
   // paths persist too — this only bounds what a hard crash can lose).
   setInterval(() => {
-    void import('@main/services/session/ptyManager').then(({ persistAllMirrors }) => {
+    void import('@main/services/session').then(({ persistAllMirrors }) => {
       persistAllMirrors();
     });
   }, 60_000);
@@ -476,7 +483,7 @@ app.on('before-quit', (event) => {
 
     // Write the drift log
     try {
-      const { flushDriftLog } = await import('./claudeContract/driftReporter');
+      const { flushDriftLog } = await import('./claudeContract');
       flushDriftLog();
     } catch {
       // Best effort

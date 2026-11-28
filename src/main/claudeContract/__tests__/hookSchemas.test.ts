@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkHookPayload, HOOK_SCHEMAS, NOTIFICATION_TYPES } from '../hookSchemas';
-import { WAIT_NOTIFICATIONS } from '@main/services/claude/hookPayload';
+import { checkHookPayload, HOOK_SCHEMAS } from '../hookSchemas';
 import fixtures from './fixtures/hooks-2.1.332.json';
 
 /** `obj` without `key`. */
@@ -103,12 +102,6 @@ describe('hook schemas against real 2.1.332 payloads', () => {
 describe('hook schemas against the documented shapes', () => {
   it.each(documented.map((p) => [p.hook_event_name, p] as const))('%s matches', (_n, p) => {
     expect(checkHookPayload(p).findings).toEqual([]);
-  });
-
-  it('knows every notification type Dash acts on', () => {
-    for (const type of Object.keys(WAIT_NOTIFICATIONS)) {
-      expect(NOTIFICATION_TYPES).toContain(type);
-    }
   });
 });
 

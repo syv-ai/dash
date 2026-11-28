@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { NotificationType } from '@main/claudeContract/hookSchemas';
+import { NOTIFICATION_TYPES, type NotificationType } from '@main/claudeContract/hookSchemas';
 import {
   isSelfStartedPrompt,
   isSubagentHook,
@@ -212,5 +212,13 @@ describe('sessionPermissionMode', () => {
   it('skips a missing or unknown mode', () => {
     expect(sessionPermissionMode({})).toBe(undefined);
     expect(sessionPermissionMode({ permission_mode: 'yolo' })).toBe(undefined);
+  });
+});
+
+describe('the hook contract', () => {
+  it('knows every notification type Dash acts on', () => {
+    for (const type of Object.keys(WAIT_NOTIFICATIONS)) {
+      expect(NOTIFICATION_TYPES).toContain(type);
+    }
   });
 });

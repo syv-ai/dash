@@ -1,3 +1,4 @@
+import type { ControlInfo } from '@shared/types';
 import {
   ipcMain,
   dialog,
@@ -200,7 +201,19 @@ async function getDevVersion(): Promise<string> {
   return cachedDevVersion;
 }
 
-export function registerAppIpc(): void {
+/** The control API's Settings surface (control/index.ts), which ipc may not import; main.ts passes it. */
+export interface AppControlPort {
+  setOrchestratorAccess(enabled: boolean): Promise<void>;
+  controlInfo(): Promise<ControlInfo>;
+}
+
+/** Without main.ts's port: the switch does nothing, and the info call fails. */
+const NO_CONTROL: AppControlPort = {
+  setOrchestratorAccess: async () => {},
+  controlInfo: () => Promise.reject(new Error('the control API is not wired')),
+};
+
+export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
   ipcMain.handle('app:getVersion', async () => {
     if (!app.isPackaged) {
       return getDevVersion();
@@ -442,8 +455,7 @@ export function registerAppIpc(): void {
     if (v === undefined) return;
     void (async () => {
       try {
-        const { setOrchestratorAccess } = await import('../control');
-        setOrchestratorAccess(v);
+        await control.setOrchestratorAccess(v);
       } catch (err) {
         console.error('[app:setOrchestratorAccess] Failed:', err);
       }
@@ -452,8 +464,7 @@ export function registerAppIpc(): void {
 
   ipcMain.handle('app:getControlInfo', async () => {
     try {
-      const { controlInfo } = await import('../control');
-      return { success: true, data: controlInfo() };
+      return { success: true, data: await control.controlInfo() };
     } catch (error) {
       return errorResponse(error);
     }
