@@ -8,7 +8,7 @@ import { runInit } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import type { Project } from '@shared/types';
 import {
-  WORKTREE_MIGRATION_DISMISSED_KEY,
+  WORKTREE_MIGRATION_DISMISSED,
   useWorktreeMigration,
   worktreeMigrationModule,
 } from '../worktreeMigration';
@@ -45,9 +45,21 @@ describe('worktreeMigrationModule', () => {
   });
 
   it('never asks once the person ticked "Don\'t ask again"', () => {
-    storage.setItem(WORKTREE_MIGRATION_DISMISSED_KEY, '1');
+    storage.setItem(WORKTREE_MIGRATION_DISMISSED.name, '1');
     stop = runInit(worktreeMigrationModule.init);
     useProjects.setState({ tasksByProject: { p1: [], p2: [] } });
     expect(api.worktreeMigrationPlan).not.toHaveBeenCalled();
+  });
+
+  it('a plan that lands after teardown shows nothing', async () => {
+    let answer!: (resp: unknown) => void;
+    api.worktreeMigrationPlan = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    stop = runInit(worktreeMigrationModule.init);
+    useProjects.setState({ tasksByProject: { p1: [], p2: [] } });
+    stop();
+    answer({ success: true, data: plan });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(useWorktreeMigration.getState().plan).toBeNull();
   });
 });
