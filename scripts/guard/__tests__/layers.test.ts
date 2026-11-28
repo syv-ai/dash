@@ -94,6 +94,15 @@ describe('allowed', () => {
     expect(r.hint).toContain('@main/services/git');
   });
 
+  it('takes a feature’s views.ts as its surface beside index.ts', () => {
+    const from = 'src/renderer/features/editor/EditorPane.tsx';
+    expect(allowed(from, 'src/renderer/features/terminal/index.ts').ok).toBe(true);
+    expect(allowed(from, 'src/renderer/features/terminal/views.ts').ok).toBe(true);
+    const r = notOk(allowed(from, 'src/renderer/features/terminal/TerminalPane.tsx'));
+    expect(r.rule).toBe('deep:r-feature:editor');
+    expect(r.hint).toContain('views.ts');
+  });
+
   it('lets ipc and the wizard import the db index, not its files', () => {
     expect(allowed('src/main/ipc/dbIpc.ts', 'src/main/db/index.ts').ok).toBe(true);
     expect(allowed('src/main/wizard/ports/index.ts', 'src/main/db/index.ts').ok).toBe(true);

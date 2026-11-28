@@ -16,6 +16,9 @@
 //   modules (other layers) import from the dir, and their named static imports go through it
 //   (`@renderer/features/files`). Mocks, import() and require() keep naming the
 //   file, so what a test mocks and when a module loads do not change.
+//   A feature's barrel is two surfaces (D15): its views (.tsx) go through
+//   views.ts (`@renderer/features/files/views`), everything else through the
+//   Node-safe index.ts.
 //
 // Only specifier text changes, which assert-mechanical.mjs then proves.
 // Dev-time only; deleted with scripts/refactor/ in P11.
@@ -118,6 +121,12 @@ function format(fromRel, toRel, original, barrel) {
 
 const inside = (rel, dir) => rel.startsWith(`${dir}/`);
 
+/** A feature's views go through views.ts, the rest through index.ts (D15). */
+const splits = (barrel) => barrel.startsWith('src/renderer/features/');
+const isSurface = (rel, barrel) => rel === `${barrel}/index.ts` || rel === `${barrel}/views.ts`;
+const surfaceOf = (barrel, target) =>
+  splits(barrel) && /\.tsx$/.test(target) ? `${barrel}/views.ts` : `${barrel}/index.ts`;
+
 /** Named imports a static declaration takes, or null when it can't go through a barrel. */
 function namedImports(decl) {
   if (ts.isExportDeclaration(decl)) {
@@ -149,7 +158,7 @@ function main() {
 
   // Pass 1: every specifier that changes, and what each barrel must export.
   const edits = new Map(); // new path → [{ start, end, value }]
-  const exportsOf = new Map(barrels.map((b) => [b, new Map()])); // barrel → Map(file → Map(name → type))
+  const exportsOf = new Map(); // surface file → Map(file → Map(name → type))
   for (const file of tracked.filter((f) => f.startsWith('src/') && CODE.test(f))) {
     const text = readFileSync(file, 'utf8');
     const next = moved(file);
@@ -163,15 +172,16 @@ function main() {
           ? barrels.find(
               (b) =>
                 inside(nextTarget, b) &&
-                nextTarget !== `${b}/index.ts` &&
+                !isSurface(nextTarget, b) &&
                 !inside(next, b) &&
                 classify(next) !== classify(nextTarget),
             )
           : undefined;
       const names = barrel ? namedImports(s.decl) : null;
-      const via = barrel && names ? barrel : null;
+      const via = barrel && names ? surfaceOf(barrel, nextTarget) : null;
       if (next === file && nextTarget === target && !via) continue;
       if (via) {
+        if (!exportsOf.has(via)) exportsOf.set(via, new Map());
         const byFile = exportsOf.get(via);
         const entry = byFile.get(nextTarget) ?? new Map();
         for (const { name, type } of names) entry.set(name, (entry.get(name) ?? true) && type);
@@ -185,10 +195,11 @@ function main() {
     }
   }
 
-  const barrelText = (barrel) => {
+  const surfaces = [...exportsOf.keys()].sort();
+  const barrelText = (surface) => {
     const lines = [];
-    for (const [file, names] of [...exportsOf.get(barrel)].sort(([a], [b]) => a.localeCompare(b))) {
-      const spec = format(`${barrel}/index.ts`, file, '', null);
+    for (const [file, names] of [...exportsOf.get(surface)].sort(([a], [b]) => a.localeCompare(b))) {
+      const spec = format(surface, file, '', null);
       const values = [...names]
         .filter(([, t]) => !t)
         .map(([n]) => n)
@@ -210,9 +221,9 @@ function main() {
     console.log(`  ${file}`);
     for (const e of list) console.log(`    '${e.from}' → '${e.value}'`);
   }
-  for (const barrel of barrels) {
-    console.log(`Barrel ${barrel}/index.ts:`);
-    for (const line of barrelText(barrel)) console.log(`  ${line}`);
+  for (const surface of surfaces) {
+    console.log(`Barrel ${surface}:`);
+    for (const line of barrelText(surface)) console.log(`  ${line}`);
   }
   if (dry) return;
 
@@ -231,9 +242,8 @@ function main() {
     }
     writeFileSync(next, text);
   }
-  for (const barrel of barrels) {
-    const index = `${barrel}/index.ts`;
-    const lines = barrelText(barrel);
+  for (const index of surfaces) {
+    const lines = barrelText(index);
     if (!lines.length) continue;
     const existing = existsSync(index) ? readFileSync(index, 'utf8') : '';
     const fresh = lines.filter((line) => !existing.includes(line));

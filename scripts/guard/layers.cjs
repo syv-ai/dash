@@ -443,9 +443,15 @@ function indexFileOf(name) {
   const folder = BY_NAME.get(name).path.find((p) => p.endsWith('/'));
   return folder ? `${folder}index.ts` : null;
 }
+/** Its surface files: index.ts, and views.ts beside it, where a feature keeps
+ *  its components so its index stays Node-safe (D15). */
+const surfaceOf = (name) => {
+  const index = indexFileOf(name);
+  return index ? [index, index.replace(/index\.ts$/, 'views.ts')] : [];
+};
 const indexRegex = (name) => {
   const file = indexFileOf(name);
-  return file ? `^${esc(file)}$` : '^$.';
+  return file ? `^${esc(file.replace(/index\.ts$/, ''))}(?:index|views)\\.ts$` : '^$.';
 };
 
 const toRel = (file) => file.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -499,12 +505,12 @@ function allowed(fromFile, toFile, opts = {}) {
       hint: `${fromLayer} may not import ${toLayer}. ${layer.hint}`,
     };
   }
-  if (grant.index && to !== indexFileOf(toLayer)) {
+  if (grant.index && !surfaceOf(toLayer).includes(to)) {
     const surface = indexFileOf(toLayer);
     return {
       ok: false,
       rule: `deep:${fromLayer}`,
-      hint: `${fromLayer} may import ${toLayer} only through ${surface ?? 'its index'}${surface ? ` (${aliasOf(surface)})` : ''}.`,
+      hint: `${fromLayer} may import ${toLayer} only through ${surface ?? 'its index'}${surface ? ` (${aliasOf(surface)}, or its views.ts for components)` : ''}.`,
     };
   }
   if (grant.typeOnly && !opts.typeOnly) {
@@ -564,6 +570,15 @@ function toDepcruiseRules() {
       comment: BY_NAME.get('r-lib').hint,
       from: { path: REGEX.get('r-lib'), pathNot: TESTS },
       to: { path: '(^|/)node_modules/(react|react-dom|zustand)/' },
+    },
+    // D15: an index.ts is Node-safe, so a store test or a boot module that
+    // imports it loads no view. ui's one barrel is the exception.
+    {
+      name: 'no-tsx-in-index',
+      severity: 'error',
+      comment: 'An index.ts re-exports no .tsx module: put components in the module\'s views.ts.',
+      from: { path: '^src/renderer/.+/index\\.ts$', pathNot: '^src/renderer/ui/' },
+      to: { path: '\\.tsx$' },
     },
     // A cycle whose every edge survives compilation breaks module load order.
     {

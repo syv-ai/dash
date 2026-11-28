@@ -8,7 +8,7 @@
 // that prettier re-wrapped, passes; any other change fails), every specifier
 // still names the module it named at <base> (at its new path, or through a
 // barrel that re-exports it; imports and the vi.mock family alike), every added file
-// is an index.ts of `export … from` lines, nothing was deleted outright, and
+// is an index.ts or views.ts (a feature's two surfaces, D15) of `export … from` lines, nothing was deleted outright, and
 // the only other files touched are move maps (scripts/refactor/maps/).
 // It also checks that every vi.mock-family specifier in a test at <head>
 // names a real file: a missed mock string fails no test, the real module just
@@ -21,6 +21,7 @@ import { findSpecifiers, isLocal, parse, resolveSpecifier } from './specifiers.m
 
 const CODE = /\.[cm]?[jt]sx?$/;
 const MAPS = /^scripts\/refactor\/maps\//;
+const SURFACE = /(^|\/)(index|views)\.ts$/;
 const TEST = /(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 const show = (rev, file) => git('show', `${rev}:${file}`);
@@ -129,8 +130,8 @@ function main() {
     }
     const newText = show(head, newFile);
     if (status === 'A') {
-      if (!/(^|\/)index\.ts$/.test(newFile) || !isBarrel(newFile, newText)) {
-        problems.push(`${newFile}: added, and not an index.ts of re-exports`);
+      if (!SURFACE.test(newFile) || !isBarrel(newFile, newText)) {
+        problems.push(`${newFile}: added, and not an index.ts or views.ts of re-exports`);
       }
       continue;
     }
@@ -142,7 +143,7 @@ function main() {
     }
     // Same tokens, so the specifiers pair up in order. Each must still name the
     // same module: the one it named at <base>, at its <head> path, or a barrel
-    // index.ts that re-exports it.
+    // (index.ts or views.ts) that re-exports it.
     const before = findSpecifiers(oldFile, oldText);
     const after = findSpecifiers(newFile, newText);
     after.forEach((s, k) => {
@@ -163,7 +164,7 @@ function main() {
       const ok =
         actual === expected ||
         (actual !== null &&
-          /(^|\/)index\.ts$/.test(actual) &&
+          SURFACE.test(actual) &&
           s.kind === 'static' &&
           reexported(actual, show(head, actual), inHead).includes(expected));
       if (!ok) {
