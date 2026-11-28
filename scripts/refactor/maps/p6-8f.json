@@ -1,0 +1,6 @@
+{
+  "moves": {
+    "src/renderer/features/comments/useFileFade.ts": "src/renderer/features/editor/editor/useFileFade.ts"
+  },
+  "barrels": []
+}

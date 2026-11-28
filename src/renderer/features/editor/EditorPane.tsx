@@ -30,7 +30,7 @@ import { useCommentShades } from '@renderer/features/comments/useCommentShades';
 import { useCommentBands } from '@renderer/features/comments/useCommentBands';
 import { useCommentDraft } from '@renderer/features/comments/useCommentDraft';
 import { useCommentPrompt } from '@renderer/features/comments/useCommentPrompt';
-import { useFileFade } from '@renderer/features/comments/useFileFade';
+import { useFileFade } from './editor/useFileFade';
 import { CommentOverlay } from '@renderer/features/comments/overlay/CommentOverlay';
 import { CommentsMenu } from '@renderer/features/review/CommentsMenu';
 import { useGitBlame } from './blame/useGitBlame';
