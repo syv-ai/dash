@@ -1,5 +1,6 @@
 import { Bot, MessageSquare } from 'lucide-react';
 import type { DiffCommentKind } from '../../../../shared/types';
+import { cn } from '@renderer/lib';
 import { Button } from '@renderer/ui';
 import type { Shade } from './types';
 
@@ -19,6 +20,14 @@ interface Props {
   title?: string;
 }
 
+/** The open icon's ink, held on hover: its shade's, or the button ink for a
+ *  stack (no shade). */
+const SHADE_INK: Record<Shade | 0, string> = {
+  0: 'text-btn hover:text-btn',
+  1: 'text-comment-shade-1 hover:text-comment-shade-1',
+  2: 'text-comment-shade-2 hover:text-comment-shade-2',
+};
+
 /** Gutter trigger button. Colored by state: muted when collapsed, shade
  *  color when expanded. Count badge shown when count >= 2. */
 export function CommentIcon({
@@ -32,8 +41,6 @@ export function CommentIcon({
   title,
 }: Props) {
   const expanded = state === 'expanded';
-  const colorVar = shade === 2 ? '--shade-2' : shade === 1 ? '--shade-1' : '--primary';
-  const color = expanded ? `hsl(var(${colorVar}))` : 'hsl(var(--muted-foreground) / 0.8)';
   const showCount = typeof count === 'number' && count >= 2;
   return (
     <Button
@@ -46,8 +53,10 @@ export function CommentIcon({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       title={title}
-      className="h-4 min-w-5 gap-0.5 px-0.75 hover:bg-btn/14"
-      style={{ color }}
+      className={cn(
+        'h-4 min-w-5 gap-0.5 px-0.75 hover:bg-btn/14',
+        expanded ? SHADE_INK[shade ?? 0] : 'text-icon hover:text-ink',
+      )}
     >
       {kind === 'note' ? (
         <Bot size={12} strokeWidth={2} />

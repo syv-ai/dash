@@ -391,9 +391,9 @@ export function ProjectOverview({
                   <DisclosureButton
                     open={showArchived}
                     onOpenChange={setShowArchived}
-                    className="mb-3 flex-none items-center text-sm text-muted-foreground hover:text-foreground"
+                    className="mb-3 flex-none items-center"
                   >
-                    <span>Archived ({archivedTasks.length})</span>
+                    <span className="type-label">Archived ({archivedTasks.length})</span>
                   </DisclosureButton>
 
                   {showArchived && (

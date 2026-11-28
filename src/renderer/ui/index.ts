@@ -16,3 +16,5 @@ export { ListRow } from '../components/ui/ListRow';
 export { DisclosureButton } from '../components/ui/DisclosureButton';
 export { Badge } from '../components/ui/Badge';
 export { Banner } from '../components/ui/Banner';
+export { DrawerBar } from '../components/ui/DrawerBar';
+export { Tooltip } from '../components/ui/Tooltip';

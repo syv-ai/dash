@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, RefreshCw, Play, Square, Loader2 } from 'lucide-react';
-import { Button, IconButton } from '@renderer/ui';
+import { ChevronDown, RefreshCw, Play, Square, Loader2 } from 'lucide-react';
+import { DrawerBar, IconButton } from '@renderer/ui';
 import { PortsPanel } from './PortsPanel';
 import type { PortsState } from './usePortsState';
 
@@ -34,19 +34,13 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
   return (
     <div className="flex flex-col h-full ports-drawer-enter">
       {collapsed ? (
-        <Button
-          variant="ghost"
-          onClick={onExpand}
-          className="h-full w-full justify-start gap-2 rounded-none border-t border-edge/8 px-4 font-normal text-fg-fade-80 hover:bg-edge/4 hover:text-foreground"
-        >
-          <span className="text-xs font-semibold uppercase tracking-[0.08em]">{LABEL}</span>
-          <span className="text-xs tabular-nums text-muted-fade-80">{status}</span>
-          {state.anyRunning && (
-            // A running service is a steady state — solid green, no pulse.
-            <span className="w-1.5 h-1.5 rounded-full bg-[hsl(var(--git-added))] shadow-[0_0_6px_hsl(var(--git-added)/0.55)]" />
-          )}
-          <ChevronUp size={12} strokeWidth={1.8} className="ml-auto text-icon" />
-        </Button>
+        <DrawerBar
+          label={LABEL}
+          status={status}
+          signal={state.anyRunning ? 'live' : null}
+          onExpand={onExpand}
+          className="border-t border-edge/8 px-4"
+        />
       ) : (
         <div className="ports-header flex items-center h-10 shrink-0 border-t border-edge/8">
           <span className="ports-label ml-3 text-xs font-semibold uppercase tracking-[0.08em] text-foreground">

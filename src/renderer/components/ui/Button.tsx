@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/cn';
-import { focusRing } from './styles';
+import { focusRing, pressedTint } from './styles';
 import { Tooltip } from './Tooltip';
 
 /**
@@ -56,6 +56,9 @@ export type ButtonProps = React.ComponentProps<'button'> &
     /** Disabled, and why, in a tooltip on a wrapper (a disabled `<button>`
      *  gets no mouse events, so it couldn't show one itself). */
     disabledReason?: string | null;
+    /** A toggle that is on: the select tint and ink, and aria-pressed (the
+     *  find bar's Match case). Leave undefined for a plain button. */
+    pressed?: boolean;
   };
 
 export function Button({
@@ -66,14 +69,16 @@ export function Button({
   type = 'button',
   disabledReason,
   disabled,
+  pressed,
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot : 'button';
   const button = (
     <Comp
       type={asChild ? undefined : type}
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(buttonVariants({ variant, size }), pressed && pressedTint, className)}
       disabled={disabled || !!disabledReason}
+      aria-pressed={pressed}
       {...props}
     />
   );

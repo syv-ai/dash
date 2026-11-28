@@ -1,10 +1,9 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Terminal, ChevronDown, ChevronUp, ChevronsRight, Plus, Check } from 'lucide-react';
+import { Terminal, ChevronDown, ChevronsRight, Plus, Check } from 'lucide-react';
 import { sessionRegistry } from '../../terminal/SessionRegistry';
 import { Tooltip } from '../ui/Tooltip';
 import { IconButton } from '../ui/IconButton';
-import { cn } from '@renderer/lib';
-import { Button, useOnResize } from '@renderer/ui';
+import { Button, DrawerBar, useOnResize } from '@renderer/ui';
 import { PillTab, PillTabIndicator } from '../ui/PillTab';
 import { useSlideIn } from '../ui/tabMotion';
 import { stepTab, useWheelTabSwitch } from '../ui/useWheelTabSwitch';
@@ -461,26 +460,12 @@ export function TerminalTabs({
   return (
     <div className="h-full flex flex-col">
       {collapsed ? (
-        <Button
-          variant="ghost"
-          onClick={onExpand}
-          className={cn(
-            'h-full w-full justify-start gap-2 rounded-none px-3 font-normal',
-            hasUnseenTui && 'bg-warn/12 text-warn hover:bg-warn/20 hover:text-warn',
-          )}
-        >
-          <Terminal size={14} strokeWidth={1.8} />
-          <span className="font-medium">{label}</span>
-          {hasUnseenTui ? (
-            <span className="w-1.5 h-1.5 rounded-full bg-state-fail motion-safe:animate-breathe-few" />
-          ) : (
-            hasLiveService && (
-              // A running service is a steady state — solid green, no pulse.
-              <span className="w-1.5 h-1.5 rounded-full bg-state-done" />
-            )
-          )}
-          <ChevronUp size={14} strokeWidth={1.8} className="ml-auto text-icon" />
-        </Button>
+        <DrawerBar
+          icon={<Terminal size={14} strokeWidth={1.8} />}
+          label={label}
+          signal={hasUnseenTui ? 'attention' : hasLiveService ? 'live' : null}
+          onExpand={onExpand}
+        />
       ) : (
         <div ref={stripRef} className="relative flex items-center gap-0.5 h-9 shrink-0 pl-1.5">
           {/* The active tab's tint, sliding from tab to tab. */}

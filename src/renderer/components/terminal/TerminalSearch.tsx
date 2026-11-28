@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { SearchAddon, ISearchOptions } from '@xterm/addon-search';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
-import { IconButton, Input } from '@renderer/ui';
+import { Button, IconButton, Input, Tooltip } from '@renderer/ui';
 
 interface TerminalSearchProps {
   searchAddon: SearchAddon;
@@ -95,15 +95,17 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
       <span className="text-xs text-muted-fade-70 tabular-nums min-w-[56px] text-right select-none">
         {counter}
       </span>
-      <IconButton
-        size="sm"
-        title="Match case"
-        pressed={caseSensitive}
-        onClick={() => setCaseSensitive((v) => !v)}
-        className="w-auto px-1.5 text-xs"
-      >
-        Aa
-      </IconButton>
+      <Tooltip content="Match case">
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label="Match case"
+          pressed={caseSensitive}
+          onClick={() => setCaseSensitive((v) => !v)}
+        >
+          Aa
+        </Button>
+      </Tooltip>
       <IconButton size="sm" title="Previous match (Shift+Enter)" onClick={findPrev}>
         <ChevronUp size={14} strokeWidth={1.8} />
       </IconButton>

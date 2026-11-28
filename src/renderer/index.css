@@ -106,6 +106,10 @@
   --color-edge: hsl(var(--edge));
   --color-shade: hsl(var(--shade));
 
+  /* A diff comment's open gutter icon, in its line's shade (`CommentIcon`). */
+  --color-comment-shade-1: hsl(var(--shade-1));
+  --color-comment-shade-2: hsl(var(--shade-2));
+
   /* ── Motion (U6): calm, longer than you'd expect, small distances, no
      bounce. Two curves and three durations (`--motion-*`, below in
      `:root`); `lib/motion.ts` mirrors them for script (`motion.test.ts`).
