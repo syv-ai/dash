@@ -21,6 +21,8 @@ vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('child_process', () => ({ execFile: mocks.execFile }));
 vi.mock('../../services/cloneMethods', () => ({
   buildSourceCommand: mocks.buildSourceCommand,
+}));
+vi.mock('@shared/cloneMethods', () => ({
   getCloneMethod: mocks.getCloneMethod,
 }));
 vi.mock('../../utils/broadcast', () => ({ broadcast: mocks.broadcast }));

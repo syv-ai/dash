@@ -17,7 +17,8 @@ import { AzureDevOpsService } from './AzureDevOpsService';
 import { ConnectionConfigService } from './ConnectionConfigService';
 import { TelemetryService } from './TelemetryService';
 import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
-import { loadWorkspaceConfig, type WorkspaceTaskDefaults } from './WorkspaceConfigService';
+import { loadWorkspaceConfig } from './WorkspaceConfigService';
+import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import {
@@ -35,7 +36,7 @@ import {
 } from './ptyManager';
 import { portLivenessService } from './PortLivenessService';
 import { removeShellHistory } from './ptyShellConfig';
-import { getTuiHost } from '../tui/hostInstance';
+import { getTuiHost } from '@main/wizard/hostInstance';
 import { taskEvents } from './taskEvents';
 import { FolderOccupiedError } from './FolderOccupiedError';
 import { removeTaskSettings } from './taskSettings';

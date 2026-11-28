@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import { join } from 'path';
 import { broadcast } from '../utils/broadcast';
 import type { IPty } from 'node-pty';
-import type { DetectStrategy } from './cloneMethods';
+import type { DetectStrategy } from '@shared/cloneMethods';
 
 /**
  * Given the directory listing before and after a generator ran, return the

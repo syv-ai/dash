@@ -1501,8 +1501,8 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/wizardIpc.ts",
-    "to": "src/main/tui/hostInstance.ts",
-    "unresolvedTo": "../tui/hostInstance",
+    "to": "src/main/wizard/decideWizardStart.ts",
+    "unresolvedTo": "../wizard/decideWizardStart",
     "dependencyTypes": [
       "local",
       "import"
@@ -1515,9 +1515,12 @@
   {
     "type": "dependency",
     "from": "src/main/ipc/wizardIpc.ts",
-    "to": "src/main/wizard/decideWizardStart.ts",
-    "unresolvedTo": "../wizard/decideWizardStart",
+    "to": "src/main/wizard/hostInstance.ts",
+    "unresolvedTo": "@main/wizard/hostInstance",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -2075,9 +2078,12 @@
   {
     "type": "dependency",
     "from": "src/main/window.ts",
-    "to": "src/main/tui/hostInstance.ts",
-    "unresolvedTo": "./tui/hostInstance",
+    "to": "src/main/wizard/hostInstance.ts",
+    "unresolvedTo": "@main/wizard/hostInstance",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -2443,21 +2449,6 @@
     "unresolvedTo": "../utils/gitPresence",
     "dependencyTypes": [
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "deep:main-service:projects"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/services/ScaffoldService.ts",
-    "to": "src/main/services/cloneMethods.ts",
-    "unresolvedTo": "./cloneMethods",
-    "dependencyTypes": [
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -16245,21 +16236,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/control/capabilities/projects.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "../../services/WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/control/capabilities/review.ts",
     "to": "src/main/services/prReview/taskReview.ts",
     "unresolvedTo": "../../services/prReview/taskReview",
@@ -16393,21 +16369,6 @@
     "unresolvedTo": "../../services/transcriptReply",
     "dependencyTypes": [
       "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "../../services/WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
       "import"
     ],
     "rule": {
@@ -17190,9 +17151,12 @@
   {
     "type": "dependency",
     "from": "src/main/services/TaskService.ts",
-    "to": "src/main/tui/hostInstance.ts",
-    "unresolvedTo": "../tui/hostInstance",
+    "to": "src/main/wizard/hostInstance.ts",
+    "unresolvedTo": "@main/wizard/hostInstance",
     "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
       "local",
       "import"
     ],
@@ -19052,36 +19016,6 @@
     "rule": {
       "severity": "error",
       "name": "layer:r-ui"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/renderer/components/project/configureValues.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "../../../main/services/WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-renderer-to-main"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/types/electron-api/projectSource.ts",
-    "to": "src/main/services/WorkspaceConfigService.ts",
-    "unresolvedTo": "../../main/services/WorkspaceConfigService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-renderer-to-main"
     }
   },
   {

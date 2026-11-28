@@ -3,7 +3,7 @@ import path from 'path';
 import * as fs from 'fs';
 import { registerWizard, type RequestStartPayload } from '../wizardRegistry';
 import type { SpawnOpts } from '../WizardHost';
-import { getTuiHost } from '../../tui/hostInstance';
+import { getTuiHost } from '../hostInstance';
 import { PortsOnboardingWizard } from './PortsOnboardingWizard';
 import { PortsSetupWizard } from './PortsSetupWizard';
 import { portsOnboardingRelevant } from './relevance';

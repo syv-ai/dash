@@ -8,9 +8,8 @@ import {
   loadWorkspaceConfig,
   writeLocalTaskDefaults,
   writeWorkspaceConfig,
-  type LocalTaskDefaults,
-  type WorkspaceConfig,
 } from '../services/WorkspaceConfigService';
+import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig';
 import { GitService } from '../services/GitService';
 import { LOCAL_CONFIG_EXCLUDE_ENTRY } from '../services/gitExclude';
 

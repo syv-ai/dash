@@ -1,50 +1,18 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { isPermissionMode, type PermissionMode } from '../../shared/types';
+import { isPermissionMode } from '../../shared/types';
 import { normalizeAddDirs } from '../../shared/addDirs';
+import {
+  LOCAL_ONLY_TASK_DEFAULTS,
+  type LocalTaskDefaults,
+  type WorkspaceConfig,
+  type WorkspaceSessionConfig,
+  type WorkspaceTaskDefaults,
+} from '../../shared/workspaceConfig';
 
 const DASH_DIR = '.dash';
 const CONFIG_FILE = 'config.json';
 const LOCAL_CONFIG_FILE = 'config.local.json';
-
-export interface WorkspaceTaskDefaults {
-  baseRef?: string;
-  permissionMode?: PermissionMode;
-  useWorktree?: boolean;
-  contextPrompt?: string;
-  /** Default for a new task's Dash access (dashctl, the control API). */
-  dashAccess?: boolean;
-  /** Default extra `claude` flags for a new task. Read from
-   *  `config.local.json` only, so a cloned repo can't plant flags. */
-  extraArgs?: string;
-  /** Default `--add-dir` folders for a new task (full paths, so this
-   *  machine's): `config.local.json` only, as for extraArgs. */
-  addDirs?: string[];
-}
-
-/** taskDefaults keys only `config.local.json` may set. */
-export const LOCAL_ONLY_TASK_DEFAULTS = ['extraArgs', 'addDirs'] as const;
-export type LocalTaskDefaults = Pick<
-  WorkspaceTaskDefaults,
-  (typeof LOCAL_ONLY_TASK_DEFAULTS)[number]
->;
-
-/** How every task's session in the project launches, read at each dispatch. */
-export interface WorkspaceSessionConfig {
-  /** Passed as `--append-system-prompt`. Claude Code records a conversation's
-   *  prompt on its first request, so a change reaches a resumed session only
-   *  after it compacts (cli-reference, "System prompt flags in resumed
-   *  conversations"). */
-  appendSystemPrompt?: string;
-}
-
-export interface WorkspaceConfig {
-  taskDefaults?: WorkspaceTaskDefaults;
-  session?: WorkspaceSessionConfig;
-  /** Read from config.json only: local-only keys it sets, which were ignored
-   *  (Project settings says so). Never written. */
-  ignoredLocalOnlyKeys?: string[];
-}
 
 function readJson(filePath: string): unknown {
   if (!fs.existsSync(filePath)) return undefined;

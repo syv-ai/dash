@@ -1,4 +1,4 @@
-import { WizardHost } from '../wizard/WizardHost';
+import { WizardHost } from './WizardHost';
 
 let host: WizardHost | null = null;
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { CLONE_METHODS, getCloneMethod, buildSourceCommand } from './cloneMethods';
+import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
+import { buildSourceCommand } from './cloneMethods';
 
 describe('clone methods registry', () => {
   it('has git as the first/default method, non-interactive', () => {

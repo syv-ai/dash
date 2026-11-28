@@ -1,7 +1,7 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { getTuiHost } from '../tui/hostInstance';
+import { getTuiHost } from '@main/wizard/hostInstance';
 import { getWizard, type RequestStartPayload } from '../wizard/wizardRegistry';
 import { decideWizardStart } from '../wizard/decideWizardStart';
 import { DatabaseService } from '../services/DatabaseService';

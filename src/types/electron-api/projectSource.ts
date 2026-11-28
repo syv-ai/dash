@@ -1,9 +1,6 @@
 import type { IpcResponse } from '../../shared/types';
 import type { PathFacts } from '../../shared/pathFacts';
-import type {
-  LocalTaskDefaults,
-  WorkspaceConfig,
-} from '../../main/services/WorkspaceConfigService';
+import type { LocalTaskDefaults, WorkspaceConfig } from '../../shared/workspaceConfig';
 
 /** Creating a project's source tree (clone / empty / agent-scaffold) and reading
  *  or writing its `.dash/config.json` workspace config. */

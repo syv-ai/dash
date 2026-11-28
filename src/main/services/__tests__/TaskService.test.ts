@@ -133,7 +133,7 @@ const removeTaskSettings = vi.fn((_id: string) => {});
 vi.mock('../taskSettings', () => ({
   removeTaskSettings: (id: string) => removeTaskSettings(id),
 }));
-vi.mock('../../tui/hostInstance', () => ({
+vi.mock('@main/wizard/hostInstance', () => ({
   getTuiHost: () => ({ cancelForTask: async () => {} }),
 }));
 

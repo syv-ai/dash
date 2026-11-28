@@ -1,14 +1,8 @@
 import { join } from 'path';
-import {
-  CLONE_METHODS,
-  getCloneMethod,
-  type CloneMethod,
-  type DetectStrategy,
-} from '@shared/cloneMethods';
+import type { DetectStrategy } from '@shared/cloneMethods';
 
-// Re-export the shared registry so existing main-process imports keep working.
-export { CLONE_METHODS, getCloneMethod };
-export type { CloneMethod, DetectStrategy };
+// The registry itself (CLONE_METHODS, getCloneMethod) is @shared/cloneMethods;
+// this is the main-only half: the command each method runs.
 
 export interface SourceCommandContext {
   url: string;

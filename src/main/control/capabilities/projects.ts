@@ -5,7 +5,7 @@ import type { Project } from '../../../shared/types';
 import type {
   WorkspaceSessionConfig,
   WorkspaceTaskDefaults,
-} from '../../services/WorkspaceConfigService';
+} from '../../../shared/workspaceConfig';
 import { launchOptionsProblem } from '../../../shared/launchOptions';
 import { normalizeAddDirs } from '../../../shared/addDirs';
 

@@ -1,8 +1,5 @@
 import type { PermissionMode } from '../../../shared/types';
-import type {
-  LocalTaskDefaults,
-  WorkspaceConfig,
-} from '../../../main/services/WorkspaceConfigService';
+import type { LocalTaskDefaults, WorkspaceConfig } from '../../../shared/workspaceConfig';
 import { validateExtraArgs } from '../../../shared/extraArgs';
 import { addDirProblem, normalizeAddDirs } from '../../../shared/addDirs';
 

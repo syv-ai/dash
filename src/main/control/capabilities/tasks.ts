@@ -26,7 +26,7 @@ import { pluginDirsOf } from '../../../shared/pluginDirs';
 import { envProblems, parseEnvAssignments } from '../../../shared/taskEnv';
 import type { AgentDefinition } from '../../../shared/slashCommands';
 import { githubSlug } from '../../../shared/urls';
-import type { WorkspaceTaskDefaults } from '../../services/WorkspaceConfigService';
+import type { WorkspaceTaskDefaults } from '../../../shared/workspaceConfig';
 import { messageAddress, type LiveSession } from '../../services/claudeSessionRegistry';
 import { TerminalMirror } from '../../services/TerminalMirror';
 import {
