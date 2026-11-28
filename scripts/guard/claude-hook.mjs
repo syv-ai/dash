@@ -55,7 +55,6 @@ function checkFile(file) {
       '--ignore-known',
       '--max-depth',
       '1',
-      '--no-cache',
       '--output-type',
       'err-long',
     ],

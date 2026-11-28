@@ -1,7 +1,6 @@
 // The layer table: which layer a file is in, and what each layer may import.
 // The one owner of the boundary rules (plan A10). .dependency-cruiser.cjs is
-// generated from it (toDepcruiseRules), the agent hook and the tests call
-// classify/allowed, and the CLAUDE.md table is printed by `--markdown`.
+// generated from it (toDepcruiseRules); the tests call classify and allowed.
 //
 // A layer's files are named by specs, relative to the repo root:
 //   'src/x/'      a folder and everything under it
@@ -582,7 +581,9 @@ const isTest = (file) => /(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/.test(file);
 
 /**
  * Whether `fromFile` may import `toFile` (repo-relative paths). `typeOnly`: the
- * import is erased at compile time (`import type`).
+ * import is erased at compile time (`import type`). The same table read
+ * directly rather than through dependency-cruiser: the tests use it as the
+ * oracle that the generated rules flag exactly the edges it refuses.
  */
 function allowed(fromFile, toFile, opts = {}) {
   const from = toRel(fromFile);
@@ -746,30 +747,4 @@ function toDepcruiseRules() {
   return rules;
 }
 
-// ── Markdown (the CLAUDE.md table) ──────────────────────────────────────────
-
-function grantText(entry) {
-  const g = normalise(entry);
-  return `\`${g.layer}\`${g.index ? ' index' : ''}${g.typeOnly ? ' (type-only)' : ''}`;
-}
-
-function toMarkdown() {
-  const rows = LAYERS.map((l) => {
-    const may = l.mayImport.length ? l.mayImport.map(grantText).join(', ') : '— (npm only)';
-    return `| \`${l.name}\` | ${l.path.map((p) => `\`${p}\``).join(', ')} | ${may} |`;
-  });
-  return [
-    '| layer | path | may import (besides itself) |',
-    '|---|---|---|',
-    ...rows,
-    '| any renderer or `types` | | never `src/main/**` |',
-    '',
-    'Also: `no-runtime-cycle`, `no-type-cycle`, `not-to-test`, `shared-is-pure`, `lib-is-pure`.',
-  ].join('\n');
-}
-
-module.exports = { LAYERS, classify, allowed, toDepcruiseRules, toMarkdown, TYPE_DEPS };
-
-if (require.main === module && process.argv.includes('--markdown')) {
-  console.log(toMarkdown());
-}
+module.exports = { LAYERS, classify, allowed, toDepcruiseRules, TYPE_DEPS };

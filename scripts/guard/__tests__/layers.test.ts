@@ -13,7 +13,6 @@ const layers = require('../layers.cjs') as {
     opts?: { typeOnly?: boolean },
   ): { ok: true } | { ok: false; rule: string; hint: string };
   toDepcruiseRules(): { name: string }[];
-  toMarkdown(): string;
   TYPE_DEPS: string[];
 };
 const { classify, allowed } = layers;
@@ -157,12 +156,4 @@ describe('toDepcruiseRules', () => {
     expect(edges).toBeGreaterThan(3000);
     expect(mismatches).toEqual([]);
   }, 60_000);
-});
-
-describe('--markdown', () => {
-  it('prints the rule table', () => {
-    const md = layers.toMarkdown();
-    expect(md).toContain('| `r-ui` | `src/renderer/ui/` |');
-    expect(md).toContain('never `src/main/**`');
-  });
 });

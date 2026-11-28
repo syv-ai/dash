@@ -21,6 +21,5 @@ module.exports = {
     },
     doNotFollow: { path: 'node_modules' },
     exclude: { path: '\\.(css|html|svg|png|md)$' },
-    cache: { folder: 'node_modules/.cache/dependency-cruiser', strategy: 'content' },
   },
 };
