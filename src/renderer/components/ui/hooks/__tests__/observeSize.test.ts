@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ObserveSize from '../observeSize';
+import type * as UseMeasure from '../useMeasure';
 
 /** A ResizeObserver whose callbacks the test fires by hand. */
 class FakeResizeObserver {
@@ -36,12 +37,15 @@ function fakeElement(width = 100, height = 20): Element {
 }
 
 let observeSize: typeof ObserveSize.observeSize;
+let attachResize: typeof UseMeasure.attachResize;
+let keepSame: typeof UseMeasure.keepSame;
 
 beforeEach(async () => {
   FakeResizeObserver.all = [];
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
   vi.resetModules();
   ({ observeSize } = await import('../observeSize'));
+  ({ attachResize, keepSame } = await import('../useMeasure'));
 });
 
 afterEach(() => {
@@ -119,5 +123,54 @@ describe('observeSize', () => {
       border as unknown as ResizeObserver,
     );
     expect(seen).toEqual([{ width: 90, height: 14 }]);
+  });
+});
+
+describe("useOnResize's ref (attachResize)", () => {
+  it('measures as it attaches, then as the size changes', () => {
+    const el = fakeElement(100, 20);
+    const seen: [ObserveSize.Size, Element][] = [];
+    attachResize(el, (size, at) => seen.push([size, at]));
+    ro().resize(el, 140, 20);
+    expect(seen).toEqual([
+      [{ width: 100, height: 20 }, el],
+      [{ width: 140, height: 20 }, el],
+    ]);
+  });
+
+  it('measures again on a re-attach (a new remeasureOn), the size unchanged', () => {
+    const el = fakeElement(100, 20);
+    const seen: number[] = [];
+    const onResize = (size: ObserveSize.Size) => seen.push(size.width);
+    // React's order when the callback changes: the old ref's cleanup, then the new ref.
+    const detach = attachResize(el, onResize);
+    detach?.();
+    expect(ro().observed.has(el)).toBe(false);
+    attachResize(el, onResize);
+    expect(seen).toEqual([100, 100]);
+    expect(ro().observed.has(el)).toBe(true);
+  });
+
+  it('the cleanup stops the calls', () => {
+    const el = fakeElement(100, 20);
+    const seen: number[] = [];
+    attachResize(el, (size) => seen.push(size.width))?.();
+    ro().resize(el, 140, 20);
+    expect(seen).toEqual([100]);
+  });
+
+  it('observes nothing for no element, or while disabled', () => {
+    const onResize = vi.fn();
+    expect(attachResize(null, onResize)).toBeUndefined();
+    expect(attachResize(fakeElement(), onResize, { disabled: true })).toBeUndefined();
+    expect(onResize).not.toHaveBeenCalled();
+    expect(FakeResizeObserver.all).toHaveLength(0);
+  });
+
+  it('useMeasure keeps the size it has when the next is the same (no re-render)', () => {
+    const was = { width: 100, height: 20 };
+    expect(keepSame(was, { width: 100, height: 20 })).toBe(was);
+    expect(keepSame(was, { width: 101, height: 20 })).toEqual({ width: 101, height: 20 });
+    expect(keepSame(null, was)).toBe(was);
   });
 });

@@ -14,6 +14,26 @@ interface MeasureOptions {
 }
 
 /**
+ * What `useOnResize`'s ref does with an element: observes it, calling
+ * `onResize` with its size now and as it changes, and returns the
+ * unsubscribe; nothing for no element or while `disabled`. React detaches
+ * and re-attaches the ref when its callback changes (a new `remeasureOn`),
+ * which measures again, the size moved or not.
+ */
+export function attachResize<E extends Element>(
+  el: E | null,
+  onResize: (size: Size, el: E) => void,
+  { box = 'content', disabled = false }: Pick<MeasureOptions, 'box' | 'disabled'> = {},
+): (() => void) | undefined {
+  if (!el || disabled) return undefined;
+  return observeSize(el, (size) => onResize(size, el), { box });
+}
+
+/** The next size, or the one kept when it is the same (no re-render). */
+export const keepSame = (was: Size | null, next: Size): Size =>
+  was && was.width === next.width && was.height === next.height ? was : next;
+
+/**
  * Calls `onResize` with the element's size as it changes (whole pixels), and
  * once as the element mounts; no re-render of its own. `onResize` is always
  * the latest closure. The ref is a React 19 ref callback with a cleanup, so
@@ -25,10 +45,7 @@ export function useOnResize<E extends Element = HTMLElement>(
 ): (el: E | null) => void | (() => void) {
   const latest = useLatest(onResize);
   return React.useCallback(
-    (el: E | null) => {
-      if (!el || disabled) return;
-      return observeSize(el, (size) => latest.current(size, el), { box });
-    },
+    (el: E | null) => attachResize(el, (size, at) => latest.current(size, at), { box, disabled }),
     // `remeasureOn` re-attaches the ref, which measures at once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [box, disabled, latest, remeasureOn],
@@ -43,12 +60,6 @@ export function useMeasure<E extends Element = HTMLElement>(
   opts?: MeasureOptions,
 ): [ref: (el: E | null) => void | (() => void), size: Size | null] {
   const [size, setSize] = React.useState<Size | null>(null);
-  const ref = useOnResize<E>(
-    (next) =>
-      setSize((was) =>
-        was && was.width === next.width && was.height === next.height ? was : next,
-      ),
-    opts,
-  );
+  const ref = useOnResize<E>((next) => setSize((was) => keepSame(was, next)), opts);
   return [ref, size];
 }

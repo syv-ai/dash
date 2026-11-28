@@ -8,6 +8,8 @@ import * as React from 'react';
  */
 export function useLatest<T>(value: T): { readonly current: T } {
   const ref = React.useRef(value);
+  // Not useEffectEvent: its function may only be called from an effect, and
+  // this ref is read in ref callbacks and DOM listeners as well.
   React.useInsertionEffect(() => {
     ref.current = value;
   });
