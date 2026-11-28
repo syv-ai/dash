@@ -1,1 +1,6 @@
+# A commit never installs: without these, pnpm's verify-deps-before-run runs
+# an install whenever node_modules is out of step with the lockfile.
+export npm_config_verify_deps_before_run=false
+export pnpm_config_verify_deps_before_run=false
+
 pnpm exec lint-staged
