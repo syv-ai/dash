@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { z } from 'zod';
 import { parseArgs, parseArgsSafe } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
-import { projectInputSchema, taskInputSchema, permissionModeSchema } from '../schemas';
+import { projectInputSchema, taskInputSchema } from '../schemas';
+import { permissionModeSchema } from '@shared/schemas/task';
 
 describe('parseArgs', () => {
   it('returns the typed value on a valid payload', () => {

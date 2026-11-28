@@ -1,6 +1,10 @@
 import { z } from 'zod';
-import { PERMISSION_MODES } from '@shared/types';
-import { TASK_EFFORTS } from '@shared/effort';
+import {
+  agentNameSchema,
+  permissionModeSchema,
+  taskEffortSchema,
+  taskModelSchema,
+} from '@shared/schemas/task';
 
 /**
  * Reusable zod schemas for domain objects crossing the IPC boundary.
@@ -11,20 +15,6 @@ import { TASK_EFFORTS } from '@shared/effort';
  * layer expects. File-specific argument shapes are defined inline in each
  * handler module; this file holds only the heavily-reused domain types.
  */
-
-export const permissionModeSchema = z.enum(PERMISSION_MODES);
-
-export const taskModelSchema = z.enum(['default', 'opus', 'sonnet', 'haiku', 'fable']);
-
-export const taskEffortSchema = z.enum(TASK_EFFORTS);
-
-/** An `--agent` name: one argv word, never a flag. */
-export const agentNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(300)
-  .refine((n) => !n.startsWith('-') && !/\s/.test(n), 'must be an agent name');
 
 /** A single linked issue / work item. Kept permissive (passthrough) — the
  *  provider-specific fields are renderer-built and reflected back as-is. */

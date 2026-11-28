@@ -38,7 +38,7 @@ import {
   permissionModeSchema,
   taskEffortSchema,
   taskModelSchema,
-} from '../../ipc/schemas';
+} from '../../../shared/schemas/task';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import type { Caller } from '@main/utils/callers';
 import { defaultBaseRef } from './projects';

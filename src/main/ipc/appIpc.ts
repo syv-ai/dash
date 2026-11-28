@@ -10,7 +10,7 @@ import {
 } from 'electron';
 import { z } from 'zod';
 import { parseArgs, parseArgsSafe, errorResponse, ipcError } from './validate';
-import { taskEffortSchema } from './schemas';
+import { taskEffortSchema } from '@shared/schemas/task';
 import type { TaskEffort } from '@shared/effort';
 import { claudeUserSettingsFile } from '@main/services/claude';
 import { GitService } from '@main/services/git';

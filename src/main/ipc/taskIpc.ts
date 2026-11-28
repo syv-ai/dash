@@ -1,7 +1,8 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, errorResponse } from './validate';
-import { createTaskInputSchema, deleteTaskOptionsSchema, taskEffortSchema } from './schemas';
+import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
+import { taskEffortSchema } from '@shared/schemas/task';
 import { TaskService } from '@main/services/tasks';
 import { DatabaseService } from '@main/db';
 import { taskEvents } from '@main/services/tasks';

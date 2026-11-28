@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import { z } from 'zod';
 import { parseArgs, parseArgsSafe, errorResponse } from './validate';
-import { permissionModeSchema } from './schemas';
+import { permissionModeSchema } from '@shared/schemas/task';
 import {
   startDirectPty,
   startPty,

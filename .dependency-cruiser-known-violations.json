@@ -11619,20 +11619,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/main/control/capabilities/tasks.ts",
-    "to": "src/main/ipc/schemas.ts",
-    "unresolvedTo": "../../ipc/schemas",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "layer:main-control"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/main/db/__tests__/DatabaseService.tasks.test.ts",
     "to": "src/main/services/worktree/FolderOccupiedError.ts",
     "unresolvedTo": "@main/services/worktree/FolderOccupiedError",
