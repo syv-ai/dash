@@ -128,6 +128,26 @@ describe('auto-update (main-backed)', () => {
     stop();
   });
 
+  it('a failed read still hydrates, so a change made meanwhile and later ones are pushed', async () => {
+    let rejectRead!: (error: Error) => void;
+    const write = vi.fn();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const stop = createMainBackedSetting<boolean>({
+      read: () => new Promise((_, reject) => (rejectRead = reject)),
+      write,
+      select: (s) => s.autoUpdateEnabled,
+      apply: vi.fn(),
+    });
+    useSettings.getState().setAutoUpdateEnabled(false);
+    rejectRead(new Error('main is gone'));
+    await vi.waitFor(() => expect(write).toHaveBeenCalledExactlyOnceWith(false));
+    useSettings.getState().setAutoUpdateEnabled(true);
+    expect(write).toHaveBeenLastCalledWith(true);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    stop();
+  });
+
   it('a read that lands after teardown changes nothing', async () => {
     const read = deferred<boolean | undefined>();
     const write = vi.fn();

@@ -90,9 +90,10 @@ export interface MainBackedSetting<T> {
 }
 
 /**
- * A setting main owns. Nothing is pushed until main's value is read; then
- * main's value is applied, unless the setting changed here meanwhile: that
- * change wins and is pushed once. After that, each change is pushed.
+ * A setting main owns. Nothing is pushed until main's value is read (or the
+ * read fails); then main's value is applied, unless the setting changed here
+ * meanwhile: that change wins and is pushed once. After that, each change is
+ * pushed.
  */
 export function createMainBackedSetting<T>({
   read,
@@ -109,7 +110,12 @@ export function createMainBackedSetting<T>({
     if (hydrated) write(value);
     else dirty = true;
   });
-  void read().then((stored) => {
+  const readOrNone = read().catch((error: unknown) => {
+    // Main could not say: carry on as if it has none, so changes here still reach it.
+    console.warn('[settings] could not read a main-backed setting', error);
+    return undefined;
+  });
+  void readOrNone.then((stored) => {
     if (stopped) return;
     hydrated = true;
     if (dirty) {
