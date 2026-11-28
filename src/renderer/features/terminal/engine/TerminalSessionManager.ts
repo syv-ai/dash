@@ -29,6 +29,7 @@ import { MouseModeTracker } from './mouseModeFilter';
 import { HiddenOutput } from './hiddenOutput';
 import { macShellKeySequence } from './shellKeys';
 import { TUI_COLS, TUI_ROWS } from '@shared/tuiProtocol';
+import { SessionLifecycle } from './sessionLifecycle';
 
 // Heap mark above which a terminal trims its own scrollback to relieve pressure.
 // `performance.memory.usedJSHeapSize` is the WHOLE renderer heap (React, Monaco,
@@ -63,23 +64,18 @@ export class TerminalSessionManager {
   private terminal: Terminal;
   private fitAddon: FitAddon;
   private searchAddon: SearchAddon;
+  private readonly lifecycle = new SessionLifecycle();
   private resizeObserver: ResizeObserver | null = null;
   private dataBuffer: string[] | null = null;
   private unsubData: (() => void) | null = null;
   private unsubExit: (() => void) | null = null;
-  private ptyStarted = false;
-  private disposed = false;
   private opened = false;
   private permissionMode: PermissionMode;
   private currentContainer: HTMLElement | null = null;
-  private attachGeneration = 0;
   private isDark = true;
-  private _isRestarting = false;
   private onRestartingCallback: (() => void) | null = null;
   private onDetachedCallback: ((info: DetachedInfo | null) => void) | null = null;
   private detachedInfo: DetachedInfo | null = null;
-  /** Re-attaching on its own after Dash cycled the session (see reconnect). */
-  private reconnecting = false;
   /** Whether the last startPty got a session (false: it wrote an error). */
   private lastStartOk = false;
   private onReadyCallback: (() => void) | null = null;
@@ -446,8 +442,8 @@ export class TerminalSessionManager {
   }
 
   async attach(container: HTMLElement, opts?: { autoFocus?: boolean }) {
-    const gen = ++this.attachGeneration;
-    if (this.disposed) return;
+    const token = this.lifecycle.begin('attach');
+    if (this.lifecycle.disposed) return;
     this.currentContainer = container;
     // In the same task as the switch to shown, so later output lands after it.
     this.writeHeldOutput();
@@ -476,7 +472,7 @@ export class TerminalSessionManager {
       // Load GPU addon after terminal is in DOM
       await this.gpu?.attach();
       // After yielding, check if a newer attach() has started (React remount)
-      if (gen !== this.attachGeneration) return;
+      if (!token.current) return;
     } else {
       // Re-attach: move the xterm element back into the visible container
       const xtermEl = this.terminal.element;
@@ -487,7 +483,7 @@ export class TerminalSessionManager {
       // released it or it was lost while detached. Swapping renderers
       // repaints every row, and the fit below re-reads the cell size.
       await this.gpu?.attach();
-      if (gen !== this.attachGeneration) return;
+      if (!token.current) return;
     }
 
     // Resize observer
@@ -510,7 +506,7 @@ export class TerminalSessionManager {
     let isDirectSpawn = false;
     // A fresh shell spawn with nothing to restore gets the dim `folder $` ghost.
     let showShellPlaceholder = false;
-    if (!this.ptyStarted) {
+    if (!this.lifecycle.ptyStarted) {
       // Buffer PTY data while we start the process and restore the snapshot.
       // connectPtyListeners() checks dataBuffer and pushes into it instead
       // of writing directly to the terminal. We flush after setup completes.
@@ -552,7 +548,7 @@ export class TerminalSessionManager {
                 'Press Run in the Ports panel to start it again.',
               ),
             );
-            this.ptyStarted = true;
+            this.lifecycle.ptyStarted = true;
             return;
           }
         }
@@ -570,11 +566,11 @@ export class TerminalSessionManager {
           // misbehaved — log so a permanently broken bridge is debuggable.
           console.warn('[terminal] ptyGetSnapshot failed:', err);
         }
-        if (gen !== this.attachGeneration) return;
+        if (!token.current) return;
 
         const size = this.spawnSize();
         let shellResp = await window.electronAPI.ptyStart({ id: this.id, cwd: this.cwd, ...size });
-        if (gen !== this.attachGeneration) return;
+        if (!token.current) return;
         reattached = shellResp.data?.reattached ?? false;
 
         // Self-heal: a buggy earlier `restart()` (pre-shellOnly branch)
@@ -591,10 +587,10 @@ export class TerminalSessionManager {
           existingSnapshot = null;
           await new Promise((r) => setTimeout(r, 50));
           shellResp = await window.electronAPI.ptyStart({ id: this.id, cwd: this.cwd, ...size });
-          if (gen !== this.attachGeneration) return;
+          if (!token.current) return;
           reattached = shellResp.data?.reattached ?? false;
         }
-        this.ptyStarted = true;
+        this.lifecycle.ptyStarted = true;
 
         // Reattach: restore from the main-process mirror — authoritative,
         // includes output emitted while no renderer was attached, and fixes
@@ -635,11 +631,11 @@ export class TerminalSessionManager {
         // this PTY. The client repaints the whole screen on attach, so there is
         // no snapshot or mirror state to restore — a renderer reload simply
         // attaches again.
-        if (!this.reconnecting) this.setDetached(null);
+        if (!this.lifecycle.reconnecting) this.setDetached(null);
         // Veil the pane until the new client paints (K4).
         this.onActivity?.('attach');
         const result = await this.startPty();
-        if (gen !== this.attachGeneration) return;
+        if (!token.current) return;
         isDirectSpawn = result.isDirectSpawn;
         // A failed start wrote its message: lift the veil off it.
         if (!this.lastStartOk) this.onActivity?.('output');
@@ -673,7 +669,7 @@ export class TerminalSessionManager {
       }
 
       requestAnimationFrame(() => {
-        if (gen !== this.attachGeneration) return;
+        if (!token.current) return;
         // Disable focus reporting before focusing — a restored snapshot or
         // previous Ink process may have left it enabled, and the focus event
         // would send \x1b[I as PTY input before the new Ink process is ready,
@@ -716,7 +712,7 @@ export class TerminalSessionManager {
    * live service renders a blank terminal.
    */
   async resetForRespawn(): Promise<void> {
-    if (this.disposed) return;
+    if (this.lifecycle.disposed) return;
     if (this.unsubData) {
       this.unsubData();
       this.unsubData = null;
@@ -726,7 +722,7 @@ export class TerminalSessionManager {
       this.unsubExit = null;
     }
     this.dataBuffer = null;
-    this.ptyStarted = false;
+    this.lifecycle.ptyStarted = false;
     this.resetTerminal();
     if (this.currentContainer) {
       await this.attach(this.currentContainer, { autoFocus: true });
@@ -750,7 +746,7 @@ export class TerminalSessionManager {
     this.onDetachedCallback = null;
     this.onReadyCallback = null;
     this.onCwdChangeCallback = null;
-    this._isRestarting = false;
+    this.lifecycle.restarting = false;
 
     // Stop resize observer
     if (this.resizeObserver) {
@@ -765,8 +761,8 @@ export class TerminalSessionManager {
   }
 
   dispose() {
-    if (this.disposed) return;
-    this.disposed = true;
+    if (this.lifecycle.disposed) return;
+    this.lifecycle.dispose();
 
     this.fitScheduler.cancel();
     if (this.resizeObserver) {
@@ -798,7 +794,7 @@ export class TerminalSessionManager {
 
   /** Connected to its PTY, so input reaches the process. */
   get isLive(): boolean {
-    return this.ptyStarted && !this.disposed;
+    return this.lifecycle.ptyStarted && !this.lifecycle.disposed;
   }
 
   /** A task's agent pane: not a drawer shell, side-car TUI, service tab or
@@ -814,7 +810,7 @@ export class TerminalSessionManager {
 
   /** A restart or reconnect is in flight. */
   get isBusy(): boolean {
-    return this._isRestarting || this.reconnecting;
+    return this.lifecycle.busy;
   }
 
   /** A drawer shell (not a side-car TUI or service tab, whose output only
@@ -844,30 +840,30 @@ export class TerminalSessionManager {
     const container = this.currentContainer;
     // A hidden pane attaches when it is shown again.
     if (!container) return;
-    this.reconnecting = true;
+    this.lifecycle.reconnecting = true;
     this.setDetached({ exitCode, reconnecting: true });
     const ok = await reattachWithin(async () => {
       this.dataBuffer = null;
       await this.attach(container, { autoFocus: false });
-      if (this.lastStartOk && this.detachedInfo && !this.reconnecting) {
+      if (this.lastStartOk && this.detachedInfo && !this.lifecycle.reconnecting) {
         this.setDetached(null); // succeeded after the card was shown
       }
       return this.lastStartOk;
     }, REATTACH_TIMEOUT_MS);
-    this.reconnecting = false;
-    if (this.disposed) return;
+    this.lifecycle.reconnecting = false;
+    if (this.lifecycle.disposed) return;
     if (ok) {
       this.setDetached(null);
       return;
     }
     // Let the card's Re-attach start a new client.
-    this.ptyStarted = false;
+    this.lifecycle.ptyStarted = false;
     this.setDetached({ exitCode });
   }
 
   /** Re-attach after a detach (Detached card → Re-attach). */
   async reattach(): Promise<void> {
-    if (this.disposed || !this.currentContainer || this.ptyStarted) return;
+    if (this.lifecycle.disposed || !this.currentContainer || this.lifecycle.ptyStarted) return;
     this.dataBuffer = null;
     await this.attach(this.currentContainer, { autoFocus: true });
   }
@@ -891,8 +887,8 @@ export class TerminalSessionManager {
    * "process died, give me a shell" recovery.
    */
   async restart(): Promise<void> {
-    if (this.disposed) return;
-    this._isRestarting = true;
+    if (this.lifecycle.disposed) return;
+    this.lifecycle.restarting = true;
     this.readyFired = false;
     this.onRestartingCallback?.();
     this.dataBuffer = [];
@@ -910,9 +906,9 @@ export class TerminalSessionManager {
       // Await the graceful kill: main drops the PTY record synchronously and
       // then waits for the child to exit, so the respawn below spawns fresh.
       await window.electronAPI.ptyKillAwait(this.id);
-      this.ptyStarted = false;
+      this.lifecycle.ptyStarted = false;
       await window.electronAPI.ptyStart({ id: this.id, cwd: this.cwd, ...this.spawnSize() });
-      this.ptyStarted = true;
+      this.lifecycle.ptyStarted = true;
     } else {
       // Agent pane: a restart is a re-dispatch. Main kills the attach client,
       // stops and forgets the supervisor job, and the attach below starts a
@@ -923,7 +919,7 @@ export class TerminalSessionManager {
       } else {
         await window.electronAPI.ptyKillAwait(this.id);
       }
-      this.ptyStarted = false;
+      this.lifecycle.ptyStarted = false;
       this.resetTerminal();
       this.setDetached(null);
       await this.startPty();
@@ -1138,7 +1134,7 @@ export class TerminalSessionManager {
     // rows+1 then rows forces the PTY process to handle SIGWINCH. Skipped
     // for pinned TUI sessions — clack uses ANSI-16 colors, which xterm
     // re-themes without a repaint.
-    if (this.ptyStarted && this.opened && !this.pinnedTui) {
+    if (this.lifecycle.ptyStarted && this.opened && !this.pinnedTui) {
       const dims = this.proposeDims();
       if (dims) {
         const cols = this.ptyCols(dims.cols);
@@ -1325,7 +1321,7 @@ export class TerminalSessionManager {
       }
     }
 
-    this.ptyStarted = true;
+    this.lifecycle.ptyStarted = true;
 
     return { reattached: false, isDirectSpawn };
   }
@@ -1373,7 +1369,7 @@ export class TerminalSessionManager {
   private fireReady() {
     if (this.readyFired) return;
     this.readyFired = true;
-    this._isRestarting = false;
+    this.lifecycle.restarting = false;
     if (this.readyFallbackTimer) {
       clearTimeout(this.readyFallbackTimer);
       this.readyFallbackTimer = null;
@@ -1395,7 +1391,7 @@ export class TerminalSessionManager {
 
     // Listen for PTY data
     this.unsubData = window.electronAPI.onPtyData(this.id, (data) => {
-      if (this.disposed) return;
+      if (this.lifecycle.disposed) return;
 
       // Buffer data during snapshot restore to prevent interleaving
       if (this.dataBuffer !== null) {
@@ -1405,7 +1401,7 @@ export class TerminalSessionManager {
 
       // On first data after a restart, fire ready after 800ms delay
       // to let Ink finish rendering the TUI
-      if (this._isRestarting && !firedDataReady) {
+      if (this.lifecycle.restarting && !firedDataReady) {
         firedDataReady = true;
         setTimeout(() => this.fireReady(), 800);
       }
@@ -1431,14 +1427,14 @@ export class TerminalSessionManager {
     // Listen for PTY exit → detached card (agent panes), shell fallback
     // (shell tabs) or a message (main-spawned tabs).
     this.unsubExit = window.electronAPI.onPtyExit(this.id, (info) => {
-      if (this.disposed) return;
+      if (this.lifecycle.disposed) return;
 
       // Ensure PTY is cleaned up in main process
       window.electronAPI.ptyKill(this.id);
 
       const fallback = ptyExitFallback(this.id, this.isTui, this.shellOnly, info.reattach);
       if (fallback.action === 'reattach') {
-        this.ptyStarted = false;
+        this.lifecycle.ptyStarted = false;
         this.resetTerminal();
         void this.reconnect(info.exitCode);
         return;
@@ -1449,7 +1445,7 @@ export class TerminalSessionManager {
         // under the supervisor. Leave the alternate screen and mouse modes
         // the client enabled so the pane is a plain terminal again, then
         // hand the pane to the Detached card (TerminalPane).
-        this.ptyStarted = false;
+        this.lifecycle.ptyStarted = false;
         this.resetTerminal();
         this.setDetached({ exitCode: info.exitCode });
         return;
