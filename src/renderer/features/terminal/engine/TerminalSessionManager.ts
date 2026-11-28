@@ -778,8 +778,15 @@ export class TerminalSessionManager {
     }, REATTACH_TIMEOUT_MS);
     this.lifecycle.reconnecting = false;
     if (!token.current) return;
-    if (this.lifecycle.paneMark !== mark) {
-      // Superseded: only take down this reconnect's own "Reconnecting…" card.
+    // A later pane op or detach took the pane over, or a restart took the PTY
+    // over (it began during the wait, or is still running): that op decides
+    // what the pane shows.
+    const superseded =
+      this.lifecycle.paneMark !== mark ||
+      !token.ptyCurrent ||
+      this.lifecycle.inFlight('restart') !== undefined;
+    if (superseded) {
+      // Only take down this reconnect's own "Reconnecting…" card.
       if (this.detachedInfo?.reconnecting) this.setDetached(null);
       return;
     }

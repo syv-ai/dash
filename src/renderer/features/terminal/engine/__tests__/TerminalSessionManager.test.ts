@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REATTACH_TIMEOUT_MS } from '../ptyExitFallback';
 
 /*
  * TerminalSessionManager's lifecycle outside attach (restart, PTY exit,
@@ -596,6 +597,37 @@ describe('TerminalSessionManager: reconnect', () => {
     await flush();
     expect(detached).not.toHaveBeenCalledWith({ exitCode: 0 });
     expect(s.isDetached).toBe(false);
+  });
+
+  it('a restart that overtakes a reconnect and outlasts its timeout keeps the session: no Detached card', async () => {
+    const s = agent();
+    const pane = {} as HTMLElement;
+    await s.attach(pane);
+    const detached = vi.fn();
+    s.onDetached(detached);
+    const held = () => {
+      let release!: () => void;
+      api.ptyStartDirect.mockImplementationOnce(
+        () => new Promise((resolve) => (release = () => resolve({ success: true }))) as never,
+      );
+      return () => release();
+    };
+    // Dash cycles the session: the reconnect's start is in flight…
+    const releaseReconnect = held();
+    api.emitExit('t1', { exitCode: 0, reattach: true });
+    await flush();
+    // …when a restart overtakes it, and its own start runs past the reconnect's timeout.
+    const releaseRestart = held();
+    const restart = s.restart();
+    await flush();
+    releaseReconnect();
+    await vi.advanceTimersByTimeAsync(REATTACH_TIMEOUT_MS);
+    releaseRestart();
+    await restart;
+    await flush();
+    expect(detached).not.toHaveBeenCalledWith({ exitCode: 0 });
+    expect(s.isDetached).toBe(false);
+    expect(s.isLive).toBe(true);
   });
 });
 
