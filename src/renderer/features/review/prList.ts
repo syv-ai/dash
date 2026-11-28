@@ -16,15 +16,6 @@ import { diffTotals } from './labels';
 export const shownPrState = (pr: { state: PrState; draft?: boolean }): PrState =>
   pr.draft ? 'draft' : pr.state;
 
-/** The state every PR in a list shows alike; null when they differ or the
- *  list is empty (a mixed or empty list stays neutral). */
-export function sharedPrState(prs: readonly { state: PrState; draft?: boolean }[]): PrState | null {
-  const first = prs[0];
-  if (!first) return null;
-  const state = shownPrState(first);
-  return prs.every((p) => shownPrState(p) === state) ? state : null;
-}
-
 /**
  * The PRs view's PRs, in order: the branch's own PRs first (opened from it),
  * then those into it, each newest first as the forge listed them. Empty
