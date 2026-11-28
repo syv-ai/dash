@@ -19,7 +19,7 @@ import {
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import { ciLabel } from './labels';
-import type { PrState, PullRequestInfo, PullRequestState } from '@shared/types';
+import type { PullRequestInfo, PullRequestState } from '@shared/types';
 
 interface PrBadgeProps {
   /** The PRs standing for the branch now, newest first (see relevantPrs). */
@@ -36,9 +36,7 @@ interface PrBadgeProps {
   taskId?: string;
 }
 
-// No fill: the state colour is carried by the icon (and text) alone; a
-// neutral tint on hover keeps it reading as clickable.
-const HOVER = 'transition-colors hover:bg-hover';
+/** A past PR, the branch having no current one: quiet. */
 const MUTED = 'text-ink-3';
 
 function stateText(pr: PullRequestInfo): string {
@@ -157,16 +155,15 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
   const pr = prs[0] ?? list[0];
   if (!pr) return null;
   const isCurrent = prs.length > 0;
-  const colorCls = `${isCurrent ? iconColor(pr) : MUTED} ${HOVER}`;
+  // No fill: the state colour is carried by the icon (and the number) alone,
+  // on the content, so a button's own hover never recolours it.
+  const tint = isCurrent ? iconColor(pr) : MUTED;
   const tooltip =
     (isCurrent ? describe(pr) : `Past PR #${pr.number}: ${pr.title} (${pr.state})`) +
     (list.length > 1 ? `; click for all ${list.length}` : '');
 
   if (variant === 'icon' || variant === 'button') {
-    // The button's ghost hover recolours its text, so its icon carries the
-    // state colour itself.
     const isButton = variant === 'button';
-    const tint = isCurrent ? iconColor(pr) : MUTED;
     return (
       <Popover>
         <Tooltip content={tooltip}>
@@ -188,9 +185,8 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
                 size="icon"
                 onClick={(e) => e.stopPropagation()}
                 aria-label={`PR #${pr.number}`}
-                className={colorCls}
               >
-                <span className="flex">
+                <span className={cn('flex', tint)}>
                   <StateIcon pr={pr} size={11} still={!isCurrent} />
                 </span>
               </BadgeButton>
@@ -209,14 +205,12 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
       <Popover>
         <Tooltip content={tooltip}>
           <PopoverTrigger asChild>
-            <BadgeButton
-              tone="bare"
-              size={size}
-              onClick={(e) => e.stopPropagation()}
-              className={colorCls}
-            >
-              <StateIcon pr={pr} size={iconSize} still={!isCurrent} />
-              PR #{pr.number}
+            <BadgeButton tone="bare" size={size} onClick={(e) => e.stopPropagation()}>
+              {/* `contents`: the badge still lays out the icon and the number. */}
+              <span className={cn('contents', tint)}>
+                <StateIcon pr={pr} size={iconSize} still={!isCurrent} />
+                PR #{pr.number}
+              </span>
             </BadgeButton>
           </PopoverTrigger>
         </Tooltip>
