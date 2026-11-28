@@ -119,9 +119,14 @@ async function registerMain() {
   // As main.ts does first: some registrations open their store (a real
   // SQLite file under the temp userData).
   const { DatabaseService } = await import('@main/db');
-  DatabaseService.initialize();
+  DatabaseService.initialize({
+    hasGit: () => false,
+    watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
+  });
   const { registerAllIpc } = await import('../index');
-  registerAllIpc();
+  registerAllIpc({
+    control: { setOrchestratorAccess: async () => {}, controlInfo: () => new Promise(() => {}) },
+  });
   const { registerWizardIpc } = await import('../wizardIpc');
   registerWizardIpc({ getMainWindow: () => null });
   const { registerServicesIpc } = await import('../servicesIpc');

@@ -4,6 +4,7 @@ import type {
   SessionPermissionMode,
   UsageLimitHit,
 } from '@shared/types';
+import { unwiredPort } from '@main/utils/unwiredPort';
 
 /** ActivityMonitor as the hooks move it: each hook sets its task's state. */
 export interface HookActivity {
@@ -66,7 +67,8 @@ export interface HookPorts {
 
 const none = () => {};
 
-export const NO_HOOK_PORTS: HookPorts = {
+/** Until hookServer.connect: each does nothing, and the first says the server is not wired. */
+export const NO_HOOK_PORTS: HookPorts = unwiredPort('hookServer', {
   activity: {
     notePermissionMode: none,
     setBusy: none,
@@ -90,4 +92,4 @@ export const NO_HOOK_PORTS: HookPorts = {
     limitNotice: () => ({ title: '', body: '' }),
     logLimitEvent: none,
   },
-};
+});

@@ -22,16 +22,18 @@ void app.whenReady().then(async () => {
     send: (report) => TelemetryService.captureDrift(report),
   });
 
-  // Initialize database. Its project watches are wired first, so no project
-  // change misses them; each does nothing until its own start below.
-  const { DatabaseService, setProjectWatchPort } = await import('@main/db');
+  // Initialize database, with the project watches, so no project change
+  // misses them; each does nothing until its own start below.
+  const { DatabaseService } = await import('@main/db');
   const { syncMemoryWatches } = await import('@main/services/memory');
   const { hasGit, syncGitPresenceWatches } = await import('@main/services/git');
-  setProjectWatchPort({
-    syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
-    syncGitPresenceWatches,
+  DatabaseService.initialize({
+    hasGit,
+    watches: {
+      syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
+      syncGitPresenceWatches,
+    },
   });
-  DatabaseService.initialize({ hasGit });
 
   // Start hook server (must be ready before any PTY spawns). Hooks are keyed
   // by task id and fire for a task's session whether or not an attach client

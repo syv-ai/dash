@@ -196,13 +196,7 @@ export interface AppControlPort {
   controlInfo(): Promise<ControlInfo>;
 }
 
-/** Without main.ts's port: the switch does nothing, and the info call fails. */
-const NO_CONTROL: AppControlPort = {
-  setOrchestratorAccess: async () => {},
-  controlInfo: () => Promise.reject(new Error('the control API is not wired')),
-};
-
-export function registerAppIpc(control: AppControlPort = NO_CONTROL): void {
+export function registerAppIpc(control: AppControlPort): void {
   handle('app:getVersion', async () => {
     if (!app.isPackaged) {
       return getDevVersion();

@@ -12,7 +12,7 @@ const pr = { provider: 'github', number: 4 } as const;
 describe('prViewedFilesRepo', () => {
   beforeEach(() => {
     db = new Database(':memory:');
-    runMigrations();
+    runMigrations({ hasGit: () => false });
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,

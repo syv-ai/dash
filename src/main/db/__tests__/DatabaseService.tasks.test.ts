@@ -14,7 +14,7 @@ import { FolderOccupiedError } from '../FolderOccupiedError';
 beforeEach(() => {
   raw = new Database(':memory:');
   db = drizzle(raw, { schema });
-  runMigrations();
+  runMigrations({ hasGit: () => false });
   raw.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
 });
 

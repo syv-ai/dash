@@ -27,7 +27,7 @@ import { registerLspIpc } from './lspIpc';
 import { registerSlashCommandIpc } from './slashCommandIpc';
 import { registerSystemHealthIpc } from './systemHealthIpc';
 
-export function registerAllIpc(ports: { control?: AppControlPort } = {}): void {
+export function registerAllIpc(ports: { control: AppControlPort }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
   instrumentIpcHandlers(ipcMain, {
     failure: (channel, code) => TelemetryService.captureIpcFailure(channel, code),

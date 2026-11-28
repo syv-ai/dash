@@ -39,7 +39,7 @@ describe('diffCommentsRepo', () => {
   let repo: DiffCommentsRepo;
   beforeEach(() => {
     db = new Database(':memory:');
-    runMigrations();
+    runMigrations({ hasGit: () => false });
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,
@@ -211,7 +211,7 @@ describe('diffCommentsRepo', () => {
 describe('migration to notes and comments', () => {
   it('makes the PR drafts written before it comments, and everything else notes', () => {
     db = new Database(':memory:');
-    runMigrations();
+    runMigrations({ hasGit: () => false });
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     db.prepare(
       `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,
@@ -224,7 +224,7 @@ describe('migration to notes and comments', () => {
     );
     insert.run('pr', 'pr:github:4');
     insert.run('live', 'live');
-    runMigrations();
+    runMigrations({ hasGit: () => false });
     const kinds = createDiffCommentsRepo(db)
       .listByTask('t1')
       .map((c) => [c.id, c.kind]);

@@ -22,16 +22,19 @@ const { calls, memory, presence } = vi.hoisted(() => {
 });
 import { runMigrations } from '../migrate';
 import { DatabaseService } from '../DatabaseService';
-import { setProjectWatchPort } from '../projectWatches';
 
 beforeEach(() => {
   raw = new Database(':memory:');
   db = drizzle(raw, { schema });
-  runMigrations();
+  // The first opens with the watches; later ones keep them (initialize runs once).
+  DatabaseService.initialize({
+    hasGit: () => false,
+    watches: { syncMemoryWatches: memory, syncGitPresenceWatches: presence },
+  });
+  runMigrations({ hasGit: () => false });
   calls.length = 0;
   memory.mockClear();
   presence.mockClear();
-  setProjectWatchPort({ syncMemoryWatches: memory, syncGitPresenceWatches: presence });
 });
 
 describe('DatabaseService keeps the project watches in step with the projects', () => {
@@ -84,13 +87,15 @@ describe('DatabaseService keeps the project watches in step with the projects', 
   });
 });
 
-describe('before main.ts wires the watches', () => {
-  it('the default port does nothing, as the real watches do before they start', async () => {
+describe('before initialize wires the watches', () => {
+  it('the default port does nothing, as the real watches do before they start, and says so once', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.resetModules();
-    const { projectWatches } = await import('../projectWatches');
-    expect(() => {
-      projectWatches().syncMemoryWatches([]);
-      projectWatches().syncGitPresenceWatches([]);
-    }).not.toThrow();
+    const { UNWIRED_PROJECT_WATCHES } = await import('../projectWatches');
+    UNWIRED_PROJECT_WATCHES.syncMemoryWatches([]);
+    UNWIRED_PROJECT_WATCHES.syncGitPresenceWatches([]);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('projectWatches is not wired'));
+    error.mockRestore();
   });
 });

@@ -10,7 +10,7 @@ import { createTaskReviewModesRepo } from '../taskReviewModesRepo';
 describe('taskReviewModesRepo', () => {
   beforeEach(() => {
     db = new Database(':memory:');
-    runMigrations();
+    runMigrations({ hasGit: () => false });
     db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
     for (const id of ['t1', 't2'])
       db.prepare(

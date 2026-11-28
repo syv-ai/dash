@@ -6,11 +6,11 @@ import { getRawDb } from './client';
  */
 /** What the migrations ask the services; main.ts passes it through DatabaseService.initialize. */
 export interface MigrationPorts {
-  /** Whether a folder holds `.git` (gitPresence.hasGit). Without it the stored is_git_repo stays. */
-  hasGit?: (dir: string) => boolean;
+  /** Whether a folder holds `.git` (gitPresence.hasGit): is_git_repo follows the disk on every start. */
+  hasGit: (dir: string) => boolean;
 }
 
-export function runMigrations({ hasGit }: MigrationPorts = {}): void {
+export function runMigrations({ hasGit }: MigrationPorts): void {
   const rawDb = getRawDb();
   if (!rawDb) throw new Error('Raw database not available');
 
@@ -213,20 +213,18 @@ export function runMigrations({ hasGit }: MigrationPorts = {}): void {
 
   // Sync is_git_repo with the disk on every start (a folder `git init`ed or
   // stripped of `.git` while Dash was closed); `gitPresenceWatch` follows it live.
-  if (hasGit) {
-    try {
-      const allProjects = rawDb.prepare(`SELECT id, path FROM projects`).all() as {
-        id: string;
-        path: string;
-      }[];
-      for (const proj of allProjects) {
-        rawDb
-          .prepare(`UPDATE projects SET is_git_repo = ? WHERE id = ?`)
-          .run(hasGit(proj.path) ? 1 : 0, proj.id);
-      }
-    } catch {
-      /* best effort */
+  try {
+    const allProjects = rawDb.prepare(`SELECT id, path FROM projects`).all() as {
+      id: string;
+      path: string;
+    }[];
+    for (const proj of allProjects) {
+      rawDb
+        .prepare(`UPDATE projects SET is_git_repo = ? WHERE id = ?`)
+        .run(hasGit(proj.path) ? 1 : 0, proj.id);
     }
+  } catch {
+    /* best effort */
   }
 
   // permission_mode replaces auto_approve. Backfill existing yolo'd tasks.

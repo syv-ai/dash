@@ -66,7 +66,7 @@ function parseAddDirs(value: string | null): string[] {
     return [];
   }
 }
-import { projectWatches } from './projectWatches';
+import { UNWIRED_PROJECT_WATCHES, type ProjectWatchPort } from './projectWatches';
 
 function normalizePermissionMode(value: string | null | undefined): PermissionMode {
   return isPermissionMode(value) ? value : 'default';
@@ -83,12 +83,17 @@ function normalizeTaskStatus(value: string | null | undefined): TaskStatus {
 
 export class DatabaseService {
   private static initialized = false;
+  private static watches: ProjectWatchPort = UNWIRED_PROJECT_WATCHES;
 
-  static initialize(ports: MigrationPorts = {}): void {
+  /** Open the database and migrate it; `watches` follow the project list from here on. */
+  static initialize({
+    watches,
+    ...migration
+  }: MigrationPorts & { watches: ProjectWatchPort }): void {
     if (this.initialized) return;
-
+    this.watches = watches;
     initDb();
-    runMigrations(ports);
+    runMigrations(migration);
     this.initialized = true;
   }
 
@@ -135,16 +140,16 @@ export class DatabaseService {
 
     const rows = db.select().from(projects).where(eq(projects.id, id)).all();
     // Every way a project is added or moved comes through here: keep its memory watched.
-    projectWatches().syncMemoryWatches(this.getProjects());
-    projectWatches().syncGitPresenceWatches(this.getProjects());
+    this.watches.syncMemoryWatches(this.getProjects());
+    this.watches.syncGitPresenceWatches(this.getProjects());
     return this.mapProject(rows[0]!);
   }
 
   static deleteProject(id: string): void {
     const db = getDb();
     db.delete(projects).where(eq(projects.id, id)).run();
-    projectWatches().syncMemoryWatches(this.getProjects());
-    projectWatches().syncGitPresenceWatches(this.getProjects());
+    this.watches.syncMemoryWatches(this.getProjects());
+    this.watches.syncGitPresenceWatches(this.getProjects());
   }
 
   static setProjectArchived(id: string, archived: boolean): void {
@@ -154,7 +159,7 @@ export class DatabaseService {
       .set({ archivedAt: archived ? now : null, updatedAt: now })
       .where(eq(projects.id, id))
       .run();
-    projectWatches().syncGitPresenceWatches(this.getProjects());
+    this.watches.syncGitPresenceWatches(this.getProjects());
   }
 
   /** When the project's memory was last seen (epoch ms); null for an unknown project. */

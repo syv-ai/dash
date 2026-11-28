@@ -168,7 +168,7 @@ function put(c: DiffComment) {
 
 beforeEach(() => {
   db = new Database(':memory:');
-  runMigrations();
+  runMigrations({ hasGit: () => false });
   db.prepare(`INSERT INTO projects (id, name, path) VALUES ('pA', 'p', '/repo')`).run();
   for (const t of tasks) {
     db.prepare(
