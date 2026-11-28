@@ -4,7 +4,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // `promisify` wraps our fake. Each test queues responses per invocation.
 type Call = { args: string[]; opts: Record<string, unknown> };
 const calls: Call[] = [];
-let responses: Array<{ stdout?: string; stderr?: string; error?: Error }> = [];
+let responses: Array<{ stdout?: string; stderr?: string; error?: Error; hold?: Promise<void> }> =
+  [];
 
 vi.mock('child_process', async () => {
   const { promisify } = await import('util');
@@ -20,7 +21,8 @@ vi.mock('child_process', async () => {
       e.stderr = r.stderr ?? '';
       return Promise.reject(e);
     }
-    return Promise.resolve({ stdout: r.stdout ?? '', stderr: r.stderr ?? '' });
+    const answer = { stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+    return r.hold ? r.hold.then(() => answer) : Promise.resolve(answer);
   };
   (execFile as unknown as Record<symbol, unknown>)[promisify.custom] = execFile;
   return { execFile };
@@ -29,12 +31,13 @@ vi.mock('electron', () => ({ app: { on: vi.fn(), removeListener: vi.fn() }, powe
 vi.mock('@main/services/claude/claudeCli', () => ({
   findClaudePath: async () => '/usr/local/bin/claude',
 }));
+/** The task rows the reconcile reads, as getTasksWithSessions returns them. */
+const taskRows = vi.hoisted(() => [] as Array<{ id: string; jobId: string; shelved: boolean }>);
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { getTasksWithSessions: () => [], setTaskSession: vi.fn() },
+  DatabaseService: { getTasksWithSessions: () => taskRows, setTaskSession: vi.fn() },
 }));
-vi.mock('../ActivityMonitor', () => ({
-  activityMonitor: { applySupervisor: vi.fn(), unregister: vi.fn() },
-}));
+const activity = vi.hoisted(() => ({ applySupervisor: vi.fn(), unregister: vi.fn() }));
+vi.mock('../ActivityMonitor', () => ({ activityMonitor: activity }));
 
 import { supervisorService, DispatchError } from '../SupervisorService';
 
@@ -43,6 +46,8 @@ const listing = (rows: unknown[]) => ({ stdout: JSON.stringify(rows) });
 beforeEach(() => {
   calls.length = 0;
   responses = [];
+  taskRows.length = 0;
+  activity.applySupervisor.mockClear();
 });
 
 // dispatch() and the lifecycle verbs fire a background refresh() and don't
@@ -170,5 +175,53 @@ describe('SupervisorService.refresh', () => {
     } finally {
       supervisorService.removeListener('sessions', onSessions);
     }
+  });
+});
+
+describe('a listing that began before a lifecycle verb', () => {
+  function held() {
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    return { hold, release };
+  }
+  const readingsOf = (taskId: string) =>
+    activity.applySupervisor.mock.calls
+      .filter(([id]) => id === taskId)
+      .map(([, reading]) => (reading as { state: string }).state);
+
+  it('a job dispatched after the listing began is not marked stopped', async () => {
+    const listingFromBefore = held();
+    responses = [{ ...listing([]), hold: listingFromBefore.hold }];
+    const stale = supervisorService.refresh('timer');
+    const row = { id: 'abcd1234', sessionId: 'abcd1234-s', cwd: '/wt', kind: 'background', pid: 1 };
+    responses.push({ stdout: 'backgrounded · abcd1234 · t\n' }, listing([row]), listing([row]));
+    await supervisorService.dispatch({ cwd: '/wt', name: 't', env: {} });
+    // ptyManager records the job on the task row once the dispatch returns.
+    taskRows.push({ id: 't1', jobId: 'abcd1234', shelved: false });
+    listingFromBefore.release();
+    await stale;
+    expect(readingsOf('t1')).not.toContain('stopped');
+    // A listing from after the dispatch speaks for the job.
+    await vi.waitFor(() => expect(readingsOf('t1')).toEqual(['idle']));
+  });
+
+  it('a job stopped after the listing began is not read as running', async () => {
+    taskRows.push({ id: 't1', jobId: 'abcd1234', shelved: false });
+    const running = {
+      id: 'abcd1234',
+      sessionId: 'abcd1234-s',
+      cwd: '/wt',
+      kind: 'background',
+      pid: 1,
+    };
+    const listingFromBefore = held();
+    responses = [{ ...listing([running]), hold: listingFromBefore.hold }];
+    const stale = supervisorService.refresh('timer');
+    responses.push({ stdout: '' }, listing([{ ...running, pid: undefined, state: 'stopped' }]));
+    await supervisorService.stop('abcd1234');
+    listingFromBefore.release();
+    await stale;
+    expect(readingsOf('t1')).not.toContain('idle');
+    await vi.waitFor(() => expect(readingsOf('t1')).toEqual(['stopped']));
   });
 });

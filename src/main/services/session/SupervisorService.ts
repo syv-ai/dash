@@ -87,6 +87,17 @@ class SupervisorServiceImpl extends EventEmitter {
   private running = false;
   private lastRows: SupervisorSession[] = [];
   private listed = false;
+  /**
+   * Per job, when Dash last changed it (dispatch, stop, respawn, rm), on a
+   * counter: a listing that began earlier can't speak for it (race M6).
+   */
+  private changedAt = new Map<string, number>();
+  private changes = 0;
+
+  /** Dash just changed `jobId`: a listing in flight is stale for it. */
+  private changed(jobId: string): void {
+    this.changedAt.set(jobId, ++this.changes);
+  }
 
   // ── CLI calls ─────────────────────────────────────────────
 
@@ -139,10 +150,12 @@ class SupervisorServiceImpl extends EventEmitter {
         );
       }
       // Non-zero exit but the job was created — treat as dispatched.
+      this.changed(jobId);
       reportFindings('dispatch', exitCodeDrift(err), claudeVersionFor());
       return this.resolveSession(jobId, opts.cwd);
     }
     const jobId = parseDispatchOutput(output);
+    if (jobId) this.changed(jobId);
     if (!jobId || isDispatchFailure(output)) {
       if (!jobId) reportDispatchOutput(output);
       throw new DispatchError(
@@ -194,11 +207,13 @@ class SupervisorServiceImpl extends EventEmitter {
 
   async stop(jobId: string): Promise<void> {
     await this.run(['stop', jobId], { timeout: LIST_TIMEOUT_MS });
+    this.changed(jobId);
     void this.refresh('stop');
   }
 
   async respawn(jobId: string): Promise<void> {
     await this.run(['respawn', jobId], { timeout: DISPATCH_TIMEOUT_MS });
+    this.changed(jobId);
     void this.refresh('respawn');
   }
 
@@ -210,6 +225,7 @@ class SupervisorServiceImpl extends EventEmitter {
       const text = String((err as { stderr?: unknown }).stderr ?? err);
       if (!/not found|no such|unknown/i.test(text)) throw err;
     }
+    this.changed(jobId);
     void this.refresh('remove');
   }
 
@@ -334,16 +350,20 @@ class SupervisorServiceImpl extends EventEmitter {
    * in-flight listing; the timer is re-armed after every run. Listeners and
    * the renderer hear of it only when the rows changed; ActivityMonitor hears
    * every listing, since whether it trusts one depends on how fresh its hooks are.
+   * A job Dash changed while the listing ran is left to one more listing,
+   * which follows at once.
    */
   refresh(reason: string): Promise<SupervisorSession[]> {
     if (this.inflight) return this.inflight;
+    const since = this.changes;
+    let stale = false;
     this.inflight = (async () => {
       try {
         const rows = await this.list({ all: true });
         const changed = !this.listed || !sameSessions(this.lastRows, rows);
         this.listed = true;
         this.lastRows = rows;
-        this.reconcile(rows);
+        stale = this.reconcile(rows, since);
         if (changed) {
           this.emit('sessions', rows);
           if (this.sender) sendTo(this.sender, 'session:list', rows);
@@ -354,22 +374,30 @@ class SupervisorServiceImpl extends EventEmitter {
         return this.lastRows;
       } finally {
         this.inflight = null;
+        // No listing from now on began before these.
+        for (const [jobId, at] of this.changedAt) if (at <= since) this.changedAt.delete(jobId);
         this.armWatcher();
         this.schedule();
+        if (stale) void this.refresh('stale-listing');
       }
     })();
     return this.inflight;
   }
 
-  /** Map every task's job onto ActivityMonitor (design doc §6.6). */
-  private reconcile(rows: SupervisorSession[]): void {
+  /**
+   * Map every task's job onto ActivityMonitor (design doc §6.6), from a
+   * listing begun at change `since`. Returns whether it skipped a job Dash
+   * changed after that.
+   */
+  private reconcile(rows: SupervisorSession[], since: number): boolean {
     let tasks;
     try {
       tasks = DatabaseService.getTasksWithSessions();
     } catch (err) {
       console.warn('[Supervisor] task lookup failed:', err);
-      return;
+      return false;
     }
+    let stale = false;
     const byId = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r] as const));
     // How long a hook outranks the listing: the on-screen cadences, even while hidden.
     const pollMs = this.focused ? POLL_FOCUSED_MS : POLL_BLURRED_MS;
@@ -378,12 +406,17 @@ class SupervisorServiceImpl extends EventEmitter {
         activityMonitor.unregister(task.id);
         continue;
       }
+      if ((this.changedAt.get(task.jobId!) ?? 0) > since) {
+        stale = true;
+        continue;
+      }
       const row = byId.get(task.jobId!);
       if (row?.sessionId && !task.sessionId) {
         DatabaseService.setTaskSession(task.id, { jobId: task.jobId, sessionId: row.sessionId });
       }
       activityMonitor.applySupervisor(task.id, activityFromSupervisor(row), pollMs);
     }
+    return stale;
   }
 }
 
