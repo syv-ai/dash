@@ -1,6 +1,7 @@
 // Module specifiers in a source file, and how they resolve. Shared by the move
 // codemod (move.mjs) and its checker (assert-mechanical.mjs), so both agree on
-// what an import is. Dev-time only; deleted with scripts/refactor/ in P11.
+// what an import is; and the ipc codemod (ipc.mjs) and its --ipc check, so
+// both agree on what binds `ipc`. Dev-time only; deleted with scripts/refactor/ in P11.
 
 import ts from 'typescript';
 import { posix } from 'node:path';
@@ -116,4 +117,46 @@ export function resolveSpecifier(fromRel, spec, exists) {
     for (const ext of CANDIDATES) if (exists(stem + ext)) return stem + ext;
   }
   return null;
+}
+
+/** The renderer's platform index, which exports `ipc` (8.8). */
+export const PLATFORM_INDEX = 'src/renderer/platform/index.ts';
+
+/** The file's value (not `import type`) import whose specifier names the platform index. */
+export function platformImport(file, source, exists) {
+  return source.statements.find(
+    (s) =>
+      ts.isImportDeclaration(s) &&
+      !s.importClause?.isTypeOnly &&
+      s.importClause?.namedBindings &&
+      ts.isNamedImports(s.importClause.namedBindings) &&
+      ts.isStringLiteral(s.moduleSpecifier) &&
+      resolveSpecifier(file, s.moduleSpecifier.text, exists) === PLATFORM_INDEX,
+  );
+}
+
+/** Whether an identifier `ipc` is declared in the file other than as the platform import. */
+export function bindsIpcElsewhere(source, platform) {
+  let found = false;
+  const visit = (node) => {
+    const name = node.name;
+    if (
+      name &&
+      ts.isIdentifier(name) &&
+      name.text === 'ipc' &&
+      (ts.isVariableDeclaration(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isClassDeclaration(node) ||
+        ts.isImportSpecifier(node) ||
+        ts.isImportClause(node) ||
+        ts.isNamespaceImport(node)) &&
+      !(ts.isImportSpecifier(node) && platform && node.parent.parent.parent === platform)
+    ) {
+      found = true;
+    }
+    if (!found) ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
 }

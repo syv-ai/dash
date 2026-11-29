@@ -23,9 +23,8 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { posix } from 'node:path';
 import prettier from 'prettier';
 import ts from 'typescript';
-import { parse, resolveSpecifier } from './specifiers.mjs';
+import { bindsIpcElsewhere, parse, platformImport } from './specifiers.mjs';
 
-const PLATFORM_INDEX = 'src/renderer/platform/index.ts';
 const CODE = /\.[jt]sx?$/;
 const SKIP = /(^|\/)__tests__\/|\.test\.[jt]sx?$|^src\/renderer\/platform\//;
 const isFile = (rel) => existsSync(rel) && statSync(rel).isFile();
@@ -36,45 +35,6 @@ const isBridge = (node) =>
   ts.isIdentifier(node.expression) &&
   node.expression.text === 'window' &&
   node.name.text === 'electronAPI';
-
-/** The file's value (not `import type`) import whose specifier names the platform index. */
-function platformImport(file, source, exists) {
-  return source.statements.find(
-    (s) =>
-      ts.isImportDeclaration(s) &&
-      !s.importClause?.isTypeOnly &&
-      s.importClause?.namedBindings &&
-      ts.isNamedImports(s.importClause.namedBindings) &&
-      ts.isStringLiteral(s.moduleSpecifier) &&
-      resolveSpecifier(file, s.moduleSpecifier.text, exists) === PLATFORM_INDEX,
-  );
-}
-
-/** Whether an identifier `ipc` is declared in the file other than as the platform import. */
-function bindsIpcElsewhere(source, platform) {
-  let found = false;
-  const visit = (node) => {
-    const name = node.name;
-    if (
-      name &&
-      ts.isIdentifier(name) &&
-      name.text === 'ipc' &&
-      (ts.isVariableDeclaration(node) ||
-        ts.isFunctionDeclaration(node) ||
-        ts.isParameter(node) ||
-        ts.isClassDeclaration(node) ||
-        ts.isImportSpecifier(node) ||
-        ts.isImportClause(node) ||
-        ts.isNamespaceImport(node)) &&
-      !(ts.isImportSpecifier(node) && platform && node.parent.parent.parent === platform)
-    ) {
-      found = true;
-    }
-    if (!found) ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return found;
-}
 
 /** The rewritten text, or null when the file names no `window.electronAPI`. */
 function rewrite(file, text, exists) {

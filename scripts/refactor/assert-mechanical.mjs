@@ -19,13 +19,22 @@
 // Proves an ipc sweep (ipc.mjs, 8.8) instead: every changed file is a code
 // file under src/ whose tokens outside its imports are the same once each
 // `window.electronAPI` at <base> reads `ipc()`, and whose imports are the same
-// but for `ipc` added to (or a new import of) the platform index. The lowered
+// but for `ipc` added to (or a new import of) the platform index, and which
+// declares no `ipc` of its own (that would shadow the import). The lowered
 // ratchet (scripts/guard/baseline.json) may ride along.
 // Dev-time only; deleted with scripts/refactor/ in P11.
 
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
-import { findSpecifiers, isLocal, parse, resolveSpecifier } from './specifiers.mjs';
+import {
+  PLATFORM_INDEX,
+  bindsIpcElsewhere,
+  findSpecifiers,
+  isLocal,
+  parse,
+  platformImport,
+  resolveSpecifier,
+} from './specifiers.mjs';
 
 const CODE = /\.[cm]?[jt]sx?$/;
 const MAPS = /^scripts\/refactor\/maps\//;
@@ -123,8 +132,6 @@ function report(base, head, problems, what) {
   console.log(`assert-mechanical: ${base}..${head} is mechanical (${what}).`);
 }
 
-const PLATFORM_INDEX = 'src/renderer/platform/index.ts';
-
 /** A file's import declarations, each as comparable text, plus the ranges they span. */
 function importsOf(file, text, exists) {
   const source = parse(file, text);
@@ -135,7 +142,8 @@ function importsOf(file, text, exists) {
     return {
       spec: d.moduleSpecifier.text,
       platform:
-        !clause?.isTypeOnly && resolveSpecifier(file, d.moduleSpecifier.text, exists) === PLATFORM_INDEX,
+        !clause?.isTypeOnly &&
+        resolveSpecifier(file, d.moduleSpecifier.text, exists) === PLATFORM_INDEX,
       head: `${clause?.isTypeOnly ? 'type ' : ''}${clause?.name?.text ?? ''}${named && ts.isNamespaceImport(named) ? `* as ${named.name.text}` : ''}`,
       named:
         named && ts.isNamedImports(named)
@@ -169,6 +177,12 @@ function assertIpc(base, head) {
     const after = importsOf(newFile, newText, (rel) => atHead.has(rel));
 
     const outside = (ranges) => (t) => !ranges.some(([a, b]) => t.start >= a && t.start < b);
+    const exists = (rel) => atHead.has(rel);
+    const source = parse(newFile, newText);
+    if (bindsIpcElsewhere(source, platformImport(newFile, source, exists))) {
+      problems.push(`${newFile}: declares its own \`ipc\`, which shadows the platform import`);
+      continue;
+    }
     const oldBody = tokens(oldFile, oldText).filter(outside(before.ranges));
     const newBody = tokens(newFile, newText).filter(outside(after.ranges));
     const expected = [];

@@ -96,4 +96,17 @@ describe('assert-mechanical.mjs --ipc', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(`${STORE}: imports changed`);
   });
+
+  it('fails a rewrite under a local ipc, which shadows the import', () => {
+    const body = (call: string) =>
+      `export function load() {\n  const ipc = 1;\n  return [ipc, ${call}.getProjects()];\n}\n`;
+    put(STORE, body('window.electronAPI'));
+    commit('own ipc');
+    git('tag', '-f', 'base');
+    put(STORE, `import { ipc } from '@renderer/platform';\n${body('ipc()')}`);
+    commit('sweep');
+    const r = node(ASSERT, '--ipc', 'base..HEAD');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain(`${STORE}: declares its own \`ipc\``);
+  });
 });
