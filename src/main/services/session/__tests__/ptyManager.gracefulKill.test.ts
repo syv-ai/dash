@@ -1,18 +1,40 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { WorkspacePortsRuntime } from '@main/services/ports';
 import {
   __testReset,
   startCommandPty,
+  startPty,
   killPty,
   killPtyAwait,
   killAll,
   hasPty,
+  readPtyText,
 } from '../ptyManager';
 
+// Electron's `app` (for the shell's rc folder and history file) is not there under vitest.
+vi.mock('../ptyShellConfig', () => ({
+  ensureShellConfig: () => os.tmpdir(),
+  shellHistoryPath: () => path.join(os.tmpdir(), 'dash-test-history'),
+}));
+
 // Real node-pty under Electron's Node ABI (same as production). Graceful kill
-// sends SIGTERM and waits for the child to exit before resolving, escalating to
-// SIGKILL only past the grace window.
+// signals the child by its kind and waits for it to exit before resolving,
+// escalating to SIGKILL only past the grace window.
 
 const IDS: string[] = [];
+
+/** Waits until the PTY has printed `text` (a real shell's start-up time varies with load). */
+async function printed(id: string, text: string): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      expect(await readPtyText(id, 24)).toContain(text);
+    },
+    { timeout: 5_000, interval: 25 },
+  );
+}
 
 async function spawnSleep(id: string, script = 'sleep 30') {
   IDS.push(id);
@@ -66,4 +88,45 @@ describe('killPtyAwait (graceful kill)', () => {
     expect(hasPty('service:t1:a')).toBe(false);
     expect(hasPty('service:t1:b')).toBe(false);
   });
+
+  it.runIf(process.platform !== 'win32')(
+    'ends an interactive shell tab well inside the grace window',
+    async () => {
+      // An interactive shell ignores SIGTERM, so a SIGTERM'd one sat out the window.
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-shell-'));
+      vi.stubEnv('SHELL', '/bin/bash');
+      vi.stubEnv('HOME', home); // no ~/.bashrc
+      vi.stubEnv('PS1', 'ready$ ');
+      vi.spyOn(WorkspacePortsRuntime, 'getEnvForWorktree').mockReturnValue({}); // no database
+      try {
+        IDS.push('shell:t1');
+        await startPty({ id: 'shell:t1', cwd: home, cols: 80, rows: 24 });
+        await printed('shell:t1', 'ready$');
+        const start = Date.now();
+        await killPtyAwait('shell:t1');
+        expect(Date.now() - start).toBeLessThan(1_000);
+      } finally {
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+        fs.rmSync(home, { recursive: true, force: true });
+      }
+    },
+    10_000,
+  );
+
+  it.runIf(process.platform !== 'win32')(
+    "runs a service's SIGTERM handler, as a dev server's shutdown needs",
+    async () => {
+      const ran = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-service-')), 'ran');
+      await spawnSleep(
+        'service:t1:trap',
+        `trap 'echo > ${ran}; exit 0' TERM; echo READY; while :; do sleep 0.05; done`,
+      );
+      await printed('service:t1:trap', 'READY');
+      await killPtyAwait('service:t1:trap');
+      expect(fs.existsSync(ran)).toBe(true);
+      fs.rmSync(path.dirname(ran), { recursive: true, force: true });
+    },
+    10_000,
+  );
 });

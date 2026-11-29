@@ -565,7 +565,7 @@ function spawnAttach(options: {
   const previous = ptys.get(options.id);
   if (previous) {
     teardownRecord(options.id, previous);
-    void gracefulKillProc(previous.proc);
+    void endPty(previous);
   }
   ptys.set(options.id, record);
   // A client being killed (hibernated, replaced) can still print while it
@@ -921,7 +921,7 @@ function showTrustPrompt(
       if (ptys.get(options.id) === record) ptys.delete(options.id);
       if (trusted) {
         untrustedRoots.delete(options.id);
-        void gracefulKillProc(proc);
+        void endPty(record);
       }
       resolve(trusted);
     };
@@ -1288,8 +1288,10 @@ export function resizePty(id: string, cols: number, rows: number): void {
   }
 }
 
-// Grace window for a hung-up child to flush and exit before we force SIGKILL.
+// Grace window for a signalled child to flush and exit before we force SIGKILL.
 const GRACEFUL_KILL_TIMEOUT_MS = 3000;
+
+type EndSignal = 'SIGHUP' | 'SIGTERM';
 
 type KillableProc = {
   kill: (signal?: string) => void;
@@ -1306,22 +1308,31 @@ type KillableProc = {
  * graceful step to escalate from.
  */
 export function ptySignal(
-  signal: 'SIGHUP' | 'SIGKILL',
+  signal: EndSignal | 'SIGKILL',
   platform: NodeJS.Platform = process.platform,
 ): string | undefined {
   return platform === 'win32' ? undefined : signal;
 }
 
 /**
- * SIGHUP, then SIGKILL past the grace window; resolves once the process is
- * gone. SIGHUP is the hangup a terminal sends when it closes (and node-pty's
- * default): an interactive shell ignores SIGTERM, so it would sit out the
- * whole window and die without its exit hooks. Shells get the window for
- * those hooks; an agent PTY is only an attach client, so the session's
- * transcript never depends on it.
+ * The signal that asks a PTY of `kind` to end. An interactive shell ignores
+ * SIGTERM, so it takes the hangup a terminal sends when it closes (its jobs
+ * get it too, as in Terminal.app). The rest keep SIGTERM: a service is
+ * `$SHELL -lc` running a dev server that hooks SIGTERM to shut down (Vite,
+ * `docker compose up`), and an agent's attach client detaches on it.
+ */
+function endSignal(kind: PtyKind): EndSignal {
+  return kind === 'shell' ? 'SIGHUP' : 'SIGTERM';
+}
+
+/**
+ * `signal`, then SIGKILL past the grace window; resolves once the process is
+ * gone. Shells and services get the window for their exit hooks; an agent PTY
+ * is only an attach client, so the session's transcript never depends on it.
  */
 export function gracefulKillProc(
   proc: KillableProc,
+  signal: EndSignal,
   timeoutMs = GRACEFUL_KILL_TIMEOUT_MS,
   platform: NodeJS.Platform = process.platform,
 ): Promise<void> {
@@ -1358,12 +1369,17 @@ export function gracefulKillProc(
       finish();
     }, timeoutMs);
     try {
-      proc.kill(ptySignal('SIGHUP', platform));
+      proc.kill(ptySignal(signal, platform));
     } catch {
       // already dead — nothing to wait for
       finish();
     }
   });
+}
+
+/** Ask `record`'s process to end, by its kind (gracefulKillProc). */
+function endPty(record: Pick<PtyRecord, 'proc' | 'kind'>): Promise<void> {
+  return gracefulKillProc(record.proc, endSignal(record.kind));
 }
 
 /** Detach a record from all registries and persist its mirror (shared by the
@@ -1407,7 +1423,7 @@ function killPtyInternal(
     );
   }
   teardownRecord(id, record);
-  return gracefulKillProc(record.proc);
+  return endPty(record);
 }
 
 /**
@@ -1436,7 +1452,7 @@ export async function killAll(): Promise<void> {
   const pending: Promise<void>[] = [];
   for (const [id, record] of ptys) {
     persistAndDisposeMirror(id, record);
-    pending.push(gracefulKillProc(record.proc));
+    pending.push(endPty(record));
   }
   ptys.clear();
   // Bulk cleanup — don't rely on onExit during shutdown
@@ -1515,7 +1531,7 @@ function killOwned(owner: WebContents, which: (record: PtyRecord) => boolean): v
   for (const [id, record] of ptys) {
     if (record.owner === owner && which(record)) {
       teardownRecord(id, record);
-      void gracefulKillProc(record.proc);
+      void endPty(record);
     }
   }
 }

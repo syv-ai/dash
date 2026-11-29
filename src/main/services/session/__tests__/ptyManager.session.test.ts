@@ -666,7 +666,7 @@ describe('a page reload or crash', () => {
     const page = fakeOwner();
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: page as never });
     releasePageClients(page as never);
-    expect(procs()[0]!.kill).toHaveBeenCalledWith('SIGHUP');
+    expect(procs()[0]!.kill).toHaveBeenCalledWith('SIGTERM');
     expect(hasPty('t1')).toBe(false);
     expect(page.send).not.toHaveBeenCalled();
     expect(sup.stop).not.toHaveBeenCalled();
