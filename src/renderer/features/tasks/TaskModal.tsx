@@ -53,7 +53,7 @@ import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
-import { useResource } from '@renderer/platform';
+import { toast, useResource } from '@renderer/platform';
 import { branchList, failureText } from './resources';
 import { defaultBranch, withPrBranches } from './branchChoice';
 import { usePrPick } from './prPick';
@@ -261,8 +261,9 @@ function TaskModalBody({
       setGitReady(true);
       setUseWorktree(true);
       onGitInit?.();
-    } catch {
+    } catch (err) {
       // The button stays; a second press tries again.
+      toast.error(err instanceof Error ? err.message : 'git init failed');
     } finally {
       setGitInitLoading(false);
     }

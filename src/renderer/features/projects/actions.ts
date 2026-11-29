@@ -3,7 +3,7 @@
  * main's error, which the dialog shows inline; the others reload the list.
  */
 import type { Project } from '@shared/types';
-import { ipc } from '@renderer/platform';
+import { ipc, toast } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 
 /** Save a folder on disk as a project, with git as detected; resolves with its id. */
@@ -39,17 +39,30 @@ export async function cloneRepo(options: { url: string; parentDir: string }): Pr
   return resp.data.path;
 }
 
-/** Read a project's git facts again (after `git init` in it) and save them. */
+/**
+ * Read a project's git facts again (after `git init` in it), save them and
+ * reload the list. A failure toasts and leaves the list; it never rejects,
+ * since the task dialog fires it and moves on.
+ */
 export async function refreshProjectGit(project: Project): Promise<void> {
-  const git = await ipc().detectGit(project.path);
-  const info = git.success ? git.data : null;
-  await ipc().saveProject({
-    ...project,
-    isGitRepo: info?.isGitRepo ?? true,
-    gitRemote: info?.remote ?? null,
-    gitBranch: info?.branch ?? null,
-  });
-  await useProjects.getState().loadProjects();
+  try {
+    const git = await ipc().detectGit(project.path);
+    const info = git.success ? git.data : null;
+    const saved = await ipc().saveProject({
+      ...project,
+      isGitRepo: info?.isGitRepo ?? true,
+      gitRemote: info?.remote ?? null,
+      gitBranch: info?.branch ?? null,
+    });
+    if (!saved.success) {
+      toast.error(saved.error || 'Couldn’t save the project');
+      return;
+    }
+    await useProjects.getState().loadProjects();
+  } catch (err) {
+    console.error('[projects] refreshing git failed', err);
+    toast.error('Couldn’t save the project');
+  }
 }
 
 export async function renameProject(project: Project, name: string): Promise<void> {
