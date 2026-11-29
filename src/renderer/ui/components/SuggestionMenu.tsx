@@ -28,7 +28,7 @@ export function SuggestionMenu({
   active,
   onPick,
   onActiveChange,
-  onDismiss,
+  onClose,
   children,
 }: {
   open: boolean;
@@ -39,7 +39,7 @@ export function SuggestionMenu({
   onPick: (value: string) => void;
   onActiveChange: (index: number) => void;
   /** A press outside the anchor and the list. */
-  onDismiss: () => void;
+  onClose: () => void;
   /** The field: it anchors the list. */
   children: React.ReactNode;
 }) {
@@ -55,7 +55,7 @@ export function SuggestionMenu({
         // The field keeps focus and the keys.
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
-        onPointerDownOutside={onDismiss}
+        onPointerDownOutside={onClose}
         // Esc is the field's (useSuggestionField): closing here first, from
         // Radix's document listener, would leave the field's own Esc to run.
         className="min-w-48 max-w-72 p-1.5"

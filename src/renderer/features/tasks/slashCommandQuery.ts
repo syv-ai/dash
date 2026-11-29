@@ -1,4 +1,5 @@
 import type { SlashCommand } from '@shared/slashCommands';
+import type { SuggestionQuery } from '@renderer/ui/hooks';
 
 /*
  * The `/` menu of the New task dialog's context prompt, as data. Claude Code
@@ -7,17 +8,11 @@ import type { SlashCommand } from '@shared/slashCommands';
  * task's first message, so the menu opens only for a `/` in that leading run.
  */
 
-/** The `/name` being typed at `caret`: where its `/` is and what follows it. */
-export interface SlashQuery {
-  start: number;
-  query: string;
-}
-
 /**
  * The slash command the caret is in, or null: a `/` that opens the text, or
  * follows only other `/commands` there, then name characters up to the caret.
  */
-export function slashCommandAt(text: string, caret: number): SlashQuery | null {
+export function slashCommandAt(text: string, caret: number): SuggestionQuery | null {
   const m = /^\s*(?:\/[\w.:-]+\s+)*\/([\w.:-]*)$/u.exec(text.slice(0, caret));
   if (!m) return null;
   return { start: caret - m[1]!.length - 1, query: m[1]! };
@@ -41,7 +36,7 @@ export function filterSlashCommands(
  *  `/name ` and the caret after it. */
 export function insertSlashCommand(
   text: string,
-  at: SlashQuery,
+  at: SuggestionQuery,
   caret: number,
   name: string,
 ): { text: string; caret: number } {

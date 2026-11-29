@@ -3,8 +3,9 @@ import { Bot, Loader2, MessageSquare, Send } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
 import { Button, Kbd, Avatar, Textarea } from '@renderer/ui/primitives';
 import { Segmented, SuggestionMenu } from '@renderer/ui/components';
+import { useSuggestionField } from '@renderer/ui/hooks';
 import { otherKind } from './commentKind';
-import { useMentions } from './useMentions';
+import { MENTION } from './mentions';
 
 /** A fresh draft's kind and the switch that picks it. */
 export interface ComposerKind {
@@ -61,7 +62,7 @@ export function CommentInputBar({
 }: Props) {
   const [text, setText] = useState(initialText);
   const field = useRef<HTMLTextAreaElement | null>(null);
-  const mention = useMentions({ field, text, setText, candidates: mentions });
+  const mention = useSuggestionField({ field, text, setText, trigger: MENTION, source: mentions });
   const trimmed = text.trim();
   const submit = () => {
     if (trimmed && !busy) onSubmit(trimmed);
@@ -115,7 +116,7 @@ export function CommentInputBar({
         active={mention.active}
         onActiveChange={mention.setActive}
         onPick={mention.pick}
-        onDismiss={mention.close}
+        onClose={mention.close}
       >
         <Textarea
           ref={field}

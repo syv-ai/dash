@@ -1,4 +1,5 @@
 import type { PrReview } from '@shared/types';
+import type { SuggestionQuery, SuggestionTrigger } from '@renderer/ui/hooks';
 
 /*
  * @mentions in the reply composer, as data: who can be tagged, which `@…`
@@ -25,18 +26,12 @@ export function mentionCandidates(
   return [...new Set(names.filter((n) => !NOBODY.has(n)))];
 }
 
-/** The `@…` being typed at `caret`: where its `@` is and what follows it. */
-export interface MentionQuery {
-  start: number;
-  query: string;
-}
-
 /**
  * The mention the caret is in, or null: an `@` at the text's start or after
  * a space or opening bracket (so `a@b.c` isn't one), then name characters
  * (letters, digits, `-`, `_`, `.`) up to the caret.
  */
-export function mentionAt(text: string, caret: number): MentionQuery | null {
+export function mentionAt(text: string, caret: number): SuggestionQuery | null {
   const before = text.slice(0, caret);
   const m = /(^|[\s([{])@([\w.-]*)$/u.exec(before);
   if (!m) return null;
@@ -58,7 +53,7 @@ export function filterMentions(candidates: readonly string[], query: string, lim
  *  `@name ` and the caret after it. */
 export function insertMention(
   text: string,
-  at: MentionQuery,
+  at: SuggestionQuery,
   caret: number,
   name: string,
 ): { text: string; caret: number } {
@@ -67,3 +62,11 @@ export function insertMention(
   const rest = text.slice(caret).replace(/^ /, '');
   return { text: text.slice(0, at.start) + inserted + rest, caret: at.start + inserted.length };
 }
+
+/** `@` completion over a PR's people, for `useSuggestionField`. */
+export const MENTION: SuggestionTrigger<string> = {
+  at: mentionAt,
+  filter: filterMentions,
+  value: (name) => name,
+  insert: insertMention,
+};

@@ -31,12 +31,86 @@ export interface SuggestionTrigger<T> {
   ) => { text: string; caret: number };
 }
 
-/** No row highlighted yet: the next query starts at the top. */
-const AT_TOP = { start: -1, index: 0 };
+/** The highlighted row, for the query whose trigger is at `start`. */
+interface SuggestionPointer {
+  start: number;
+  index: number;
+}
+
+/** What the field remembers between renders: the row the person moved to,
+ *  and the trigger they closed the list on (shut while the caret stays in
+ *  that query). */
+export interface SuggestionMemory {
+  pointer: SuggestionPointer;
+  closedAt: number | null;
+}
+
+/** Nothing remembered: the next query starts at the top, open. */
+export const FRESH_SUGGESTIONS: SuggestionMemory = {
+  pointer: { start: -1, index: 0 },
+  closedAt: null,
+};
+
+/**
+ * What the list shows for `query` (null when none is being typed) with `count`
+ * matches: whether it is open and which row is highlighted, kept within the
+ * list as it narrows. `memory` is what to remember next: once no query is
+ * typed it is fresh, so the next starts at the top and open, though its
+ * trigger may sit where the last one did; and a list closed on one trigger
+ * opens again once the caret is in another.
+ */
+export function suggestionState({
+  query,
+  count,
+  memory,
+}: {
+  query: SuggestionQuery | null;
+  count: number;
+  memory: SuggestionMemory;
+}): { open: boolean; active: number; memory: SuggestionMemory } {
+  if (!query) return { open: false, active: 0, memory: FRESH_SUGGESTIONS };
+  const kept =
+    memory.closedAt === null || memory.closedAt === query.start
+      ? memory
+      : { ...memory, closedAt: null };
+  const { pointer, closedAt } = kept;
+  const active =
+    pointer.start === query.start ? Math.min(pointer.index, Math.max(count - 1, 0)) : 0;
+  return { open: count > 0 && closedAt !== query.start, active, memory: kept };
+}
+
+/** `memory` with row `index` of `query`'s list highlighted. */
+export const pointTo = (
+  memory: SuggestionMemory,
+  query: SuggestionQuery,
+  index: number,
+): SuggestionMemory => ({ ...memory, pointer: { start: query.start, index } });
+
+/** `memory` with `query`'s list closed. */
+export const close = (memory: SuggestionMemory, query: SuggestionQuery): SuggestionMemory => ({
+  ...memory,
+  closedAt: query.start,
+});
 
 /** The row `step` (±1) from `active` among `count`, wrapping round. */
 export const nextSuggestion = (active: number, step: 1 | -1, count: number): number =>
   count === 0 ? 0 : (active + step + count) % count;
+
+/** What a key does to an open list: move the highlight, pick a row, or close
+ *  it (the text stays as typed). Null leaves the key to the field. */
+export type SuggestionKey = { move: number } | { pick: number } | 'close' | null;
+
+export function suggestionKey(
+  key: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean },
+  { open, active, count }: { open: boolean; active: number; count: number },
+): SuggestionKey {
+  if (!open || key.metaKey || key.ctrlKey || key.altKey) return null;
+  if (key.key === 'ArrowDown') return { move: nextSuggestion(active, 1, count) };
+  if (key.key === 'ArrowUp') return { move: nextSuggestion(active, -1, count) };
+  if (key.key === 'Enter' || key.key === 'Tab') return { pick: active };
+  if (key.key === 'Escape') return 'close';
+  return null;
+}
 
 /**
  * Completion for a controlled textarea (an @mention, a /command): what the
@@ -58,11 +132,7 @@ export function useSuggestionField<T>({
   source: readonly T[] | undefined;
 }) {
   const [caret, setCaret] = useState(0);
-  // The highlighted row, for the query whose trigger is at `start`: a new
-  // query starts at the top of the list.
-  const [pointer, setPointer] = useState(AT_TOP);
-  // The trigger the person closed the menu on: it stays shut until they type another.
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
+  const [memory, setMemory] = useState(FRESH_SUGGESTIONS);
 
   const query = useMemo(
     () => (source?.length ? trigger.at(text, caret) : null),
@@ -72,21 +142,17 @@ export function useSuggestionField<T>({
     () => (query && source ? trigger.filter(source, query.query) : []),
     [source, trigger, query],
   );
-  // Within the list as it narrows.
-  const active =
-    query && pointer.start === query.start
-      ? Math.min(pointer.index, Math.max(items.length - 1, 0))
-      : 0;
+  const shown = suggestionState({ query, count: items.length, memory });
+  // Set while rendering: the pattern React's docs give for state adjusted from an earlier render.
+  if (shown.memory !== memory) setMemory(shown.memory);
+  const { open, active } = shown;
+
   const setActive = useCallback(
-    (index: number) => setPointer({ start: query?.start ?? -1, index }),
+    (index: number) => {
+      if (query) setMemory((was) => pointTo(was, query, index));
+    },
     [query],
   );
-  // Once no query is being typed, the next starts afresh, though its trigger
-  // may sit where the last one did: at the top, and open even if that one was
-  // closed. Adjusted while rendering.
-  if (!query && dismissedAt !== null) setDismissedAt(null);
-  if (!query && pointer !== AT_TOP) setPointer(AT_TOP);
-  const open = !!query && items.length > 0 && dismissedAt !== query.start;
 
   /** Read the caret after an edit or a move. */
   const track = useCallback(() => {
@@ -119,33 +185,22 @@ export function useSuggestionField<T>({
     [trigger, query, text, caret, setText, field],
   );
 
-  const close = useCallback(() => {
-    if (query) setDismissedAt(query.start);
+  const closeList = useCallback(() => {
+    if (query) setMemory((was) => close(was, query));
   }, [query]);
 
   /** Run first in the field's keydown; true when the menu took the key. */
   const onKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-      if (!open || e.metaKey || e.ctrlKey || e.altKey) return false;
-      const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-      if (step) {
-        e.preventDefault();
-        setActive(nextSuggestion(active, step, items.length));
-        return true;
-      }
-      if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        pick(trigger.value(items[active]!));
-        return true;
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        close();
-        return true;
-      }
-      return false;
+      const does = suggestionKey(e, { open, active, count: items.length });
+      if (!does) return false;
+      e.preventDefault();
+      if (does === 'close') closeList();
+      else if ('move' in does) setActive(does.move);
+      else pick(trigger.value(items[does.pick]!));
+      return true;
     },
-    [open, items, active, setActive, pick, trigger, close],
+    [open, items, active, setActive, pick, trigger, closeList],
   );
 
   return {
@@ -154,7 +209,7 @@ export function useSuggestionField<T>({
     active,
     setActive,
     pick,
-    close,
+    close: closeList,
     onChange,
     /** The field's `onSelect`: a caret moved by keys or the pointer. */
     onSelect: track,

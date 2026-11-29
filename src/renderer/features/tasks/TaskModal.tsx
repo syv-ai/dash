@@ -617,7 +617,7 @@ function TaskModalBody({
                 active={slash.active}
                 onActiveChange={slash.setActive}
                 onPick={slash.pick}
-                onDismiss={slash.close}
+                onClose={slash.close}
               >
                 <Textarea
                   ref={contextField}
