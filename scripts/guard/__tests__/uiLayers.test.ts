@@ -53,7 +53,7 @@ const FILES: Record<string, string> = {
     'export const ButtonTest = marked;',
   ].join('\n'),
   // The shim: a file that wraps plumbing today, and a new one.
-  [`${R}/ui/Popover.tsx`]: "import { Popover } from 'radix-ui';\nexport { Popover };",
+  [`${R}/ui/Toaster.tsx`]: "import { Toaster } from 'sonner';\nexport { Toaster };",
   [`${R}/ui/NewMenu.tsx`]: "import { DropdownMenu } from 'radix-ui';\nexport { DropdownMenu };",
   [`${R}/ui/primitives/index.ts`]: "export { Button } from './button';",
   [`${R}/ui/hooks/useThing.ts`]: "export { Button as useThing } from '../primitives/button';",
@@ -238,7 +238,7 @@ describe('the UI layers', () => {
       'marked',
       [],
     ],
-    ['a shim file that wraps Radix today imports it', `${R}/ui/Popover.tsx`, 'radix-ui', []],
+    ['a shim file that wraps plumbing today imports it', `${R}/ui/Toaster.tsx`, 'sonner', []],
     [
       'a new shim file never imports Radix',
       `${R}/ui/NewMenu.tsx`,

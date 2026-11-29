@@ -460,19 +460,7 @@ const PRIMITIVES = '^src/renderer/ui/primitives/';
 // moves them into ui/primitives, and U3 deletes the shim with this exemption.
 // Not known violations: the baselines check lets that list only shrink
 // (baselines.mjs).
-const UI_SHIM_PLUMBING = `^src/renderer/ui/(${[
-  'Button',
-  'Command',
-  'ContextMenu',
-  'DropdownMenu',
-  'Popover',
-  'Resizable',
-  'Select',
-  'Slider',
-  'SuggestionMenu',
-  'Toaster',
-  'Tooltip',
-].join('|')})\\.tsx$`;
+const UI_SHIM_PLUMBING = `^src/renderer/ui/(${['Toaster'].join('|')})\\.tsx$`;
 
 function toDepcruiseRules() {
   const rules = [
