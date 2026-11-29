@@ -20,11 +20,11 @@ import { useLatest } from './hooks/useLatest';
 export const TAB_SLIDE_MS = MOTION_MS.calm;
 /** The incoming view's slide and fade: longer than the indicator's, so a
  *  view settles in rather than flashing in. */
-export const PANE_SLIDE_MS = MOTION_MS.slow;
+const PANE_SLIDE_MS = MOTION_MS.slow;
 /** How far (px) the incoming view travels: a nudge, no more. */
-export const PANE_SLIDE_PX = 8;
+const PANE_SLIDE_PX = 8;
 /** The opacity it fades in from: never clear, so the swap isn't a blink. */
-export const PANE_FADE_FROM = 0.3;
+const PANE_FADE_FROM = 0.3;
 
 /** Which way a switch travels in `order`: +1 to a tab further on, -1 back,
  *  0 when either isn't one of its tabs (a closed tab, another task's) or

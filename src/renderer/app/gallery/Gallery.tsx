@@ -71,6 +71,7 @@ import {
   Switch,
   SwitchField,
   PillTab,
+  PillTabIndicator,
   Textarea,
   Tooltip,
 } from '@renderer/ui';
@@ -232,6 +233,11 @@ function Banners() {
 
 function Line({ children }: { children: React.ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2">{children}</div>;
+}
+
+/** A tab strip: positioned, so its sliding indicator places against it. */
+function Strip({ children }: { children: React.ReactNode }) {
+  return <div className="relative flex items-center gap-2">{children}</div>;
 }
 
 function Buttons({ pinned }: { pinned: boolean }) {
@@ -724,7 +730,8 @@ function PillTabs() {
   const [active, setActive] = React.useState('App.tsx');
   return (
     <Section title="PillTab">
-      <Line>
+      <Strip>
+        <PillTabIndicator active={active} />
         {tabs.map((t) => (
           <PillTab
             key={t}
@@ -739,11 +746,9 @@ function PillTabs() {
             {t}
           </PillTab>
         ))}
-      </Line>
-      <Line>
-        <PillTab active muted onSelect={() => {}}>
-          unfocused group
-        </PillTab>
+      </Strip>
+      <Strip>
+        <PillTabIndicator active="dev" tone="service" />
         <PillTab tone="service" active onSelect={() => {}}>
           dev
         </PillTab>
@@ -753,7 +758,7 @@ function PillTabs() {
         <PillTab tone="primary" onSelect={() => {}}>
           Ports setup
         </PillTab>
-      </Line>
+      </Strip>
     </Section>
   );
 }

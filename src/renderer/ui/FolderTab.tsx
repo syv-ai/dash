@@ -41,8 +41,11 @@ const folderTabVariants = cva(
       // sheet by 1px). The rest sit behind on the chrome, and lift on hover;
       // their sides keep the outline's 1px, clear, so a folder is as wide
       // open as closed and opening one never moves the tabs beside it.
+      // The open folder's shape is the strip's sliding `TabIndicator`
+      // (`folderIndicator`); the tab keeps its box (the outline's 1px
+      // included, clear) so it measures the same.
       active: {
-        true: 'z-10 h-8 border border-b-0 text-ink',
+        true: 'z-10 h-8 border border-b-0 border-transparent text-ink',
         false: cn(
           closedBand,
           'border-x border-transparent text-ink-2 hover:-translate-y-px hover:bg-hover hover:text-ink',
@@ -50,17 +53,9 @@ const folderTabVariants = cva(
       },
       // The open folder of a stack that isn't focused: still open, quieter.
       muted: { true: '', false: '' },
-      // The open folder's shape is the strip's sliding `TabIndicator`
-      // (`folderIndicator`); the tab keeps its box (the outline's 1px
-      // included, clear) so it measures the same.
-      indicated: { true: '', false: '' },
     },
-    compoundVariants: [
-      { active: true, muted: true, className: 'text-ink-2' },
-      { active: true, indicated: false, className: cn('border-line', sheetSurface) },
-      { active: true, indicated: true, className: 'border-transparent' },
-    ],
-    defaultVariants: { active: false, muted: false, indicated: false },
+    compoundVariants: [{ active: true, muted: true, className: 'text-ink-2' }],
+    defaultVariants: { active: false, muted: false },
   },
 );
 
@@ -73,23 +68,24 @@ export type FolderTabProps = TabProps & VariantProps<typeof folderTabVariants>;
 /**
  * A tab in a stack of case files: the active one is one shape with the sheet
  * below it (same surface, one outline, no line between them); the others are
- * the folders behind. The strip lays them on the sheet's top edge, 1px over.
+ * the folders behind. The strip lays them on the sheet's top edge, 1px over,
+ * and draws the open folder's shape (`FolderTabIndicator`).
  */
 export const FolderTab = React.forwardRef<HTMLDivElement, FolderTabProps>(function FolderTab(
-  { active, muted, indicated, className, ...props },
+  { active, muted, className, ...props },
   ref,
 ) {
   return (
     <Tab
       ref={ref}
       active={active}
-      className={cn(folderTabVariants({ active, muted, indicated }), className)}
+      className={cn(folderTabVariants({ active, muted }), className)}
       {...props}
     />
   );
 });
 
-/** A strip of `indicated` folder tabs' open folder, sliding from tab to tab
+/** A strip of folder tabs' open folder, sliding from tab to tab
  *  (`TabIndicator`; the strip's first child). */
 export function FolderTabIndicator({ active }: { active: unknown }) {
   return <TabIndicator active={active} className={folderIndicator} />;

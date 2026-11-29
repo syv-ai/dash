@@ -238,7 +238,6 @@ export function TerminalTabs({
         className="drawer-tab-in"
         tone={toneOf(tab.kind)}
         active={isActive}
-        indicated
         onSelect={() => handleSelectTab(tab.id)}
         onClose={closeable ? () => handleCloseTab(tab.id) : undefined}
         closeLabel={`Close terminal ${tab.label}`}

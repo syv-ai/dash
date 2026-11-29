@@ -5,7 +5,6 @@ import { Badge } from './Badge';
 import { focusRing } from './styles';
 import { Tooltip, type TooltipContent } from './Tooltip';
 import { firstFitting, useFittedDensity } from './hooks/useFittedDensity';
-import { useReselect } from './hooks/useReselect';
 
 /**
  * A pill: one option of a row, the selected one on a select tint, no track or
@@ -71,7 +70,9 @@ export function segmentTip(
   return opt.title ? `${opt.title} (${opt.count})` : `${opt.label}: ${opt.count}`;
 }
 
-type Option<T> = {
+/** One option of a row of pills: a `Segmented` segment, or (its value,
+ *  label and count) a `ViewTabs` view. */
+export type SegmentOption<T> = {
   value: T;
   label: string;
   icon?: React.ReactNode;
@@ -84,7 +85,7 @@ type Option<T> = {
   title?: string;
 };
 
-function SegmentBody<T>({ opt, density }: { opt: Option<T>; density: SegmentDensity }) {
+function SegmentBody<T>({ opt, density }: { opt: SegmentOption<T>; density: SegmentDensity }) {
   return (
     <>
       {opt.icon && <span className="flex">{opt.icon}</span>}
@@ -96,6 +97,37 @@ function SegmentBody<T>({ opt, density }: { opt: Option<T>; density: SegmentDens
           <span className="sr-only">{opt.count}</span>
         ))}
     </>
+  );
+}
+
+/**
+ * A row's copy at each of `densities`, laid out out of sight for
+ * `useFittedDensity` to measure (its `sizerRef`): one `flex w-max` row per
+ * density, `className` adding the row's own room (an inset).
+ */
+export function MeasuringRows<D extends string>({
+  sizerRef,
+  densities,
+  className,
+  children,
+}: {
+  sizerRef: React.Ref<HTMLDivElement>;
+  densities: readonly D[];
+  className?: string;
+  children: (density: D) => React.ReactNode;
+}) {
+  return (
+    <div
+      ref={sizerRef}
+      aria-hidden
+      className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
+    >
+      {densities.map((d) => (
+        <div key={d} className={cn('flex w-max gap-0.5', className)}>
+          {children(d)}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -112,18 +144,13 @@ export function Segmented<T extends string | number | null>({
   value,
   options,
   onChange,
-  onReselect,
   fullWidth = true,
   size = 'md',
   'aria-label': ariaLabel,
 }: {
   value: T;
-  options: Array<Option<T>>;
+  options: Array<SegmentOption<T>>;
   onChange: (v: T) => void;
-  /** A double click on the option that was already selected when the
-   *  gesture began (a double click that first selects an option doesn't
-   *  count). */
-  onReselect?: (v: T) => void;
   fullWidth?: boolean;
   size?: 'sm' | 'md';
   'aria-label'?: string;
@@ -137,7 +164,6 @@ export function Segmented<T extends string | number | null>({
   // its width (capped by `max-w-full`), so the room it reads never depends on
   // the density it picked.
   const fullNeed = needs[0];
-  const reselect = useReselect(value, onReselect);
 
   const tight = density === 'tight' || density === 'truncated';
   return (
@@ -158,7 +184,6 @@ export function Segmented<T extends string | number | null>({
             aria-checked={opt.value === value}
             aria-disabled={opt.disabled || undefined}
             onClick={opt.disabled ? undefined : () => onChange(opt.value)}
-            {...reselect(opt.value, opt.disabled)}
             className={cn(
               pillVariants({ size, fullWidth, tight, selected: opt.value === value }),
               opt.disabled && 'opacity-40 hover:text-ink-2',
@@ -177,24 +202,15 @@ export function Segmented<T extends string | number | null>({
           segment
         );
       })}
-      <div
-        ref={sizerRef}
-        aria-hidden
-        className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
-      >
-        {measured.map((d) => (
-          <div key={d} className="flex w-max gap-0.5">
-            {options.map((opt) => (
-              <span
-                key={String(opt.value)}
-                className={pillVariants({ size, tight: d === 'tight' })}
-              >
-                <SegmentBody opt={opt} density={d} />
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
+      <MeasuringRows sizerRef={sizerRef} densities={measured}>
+        {(d) =>
+          options.map((opt) => (
+            <span key={String(opt.value)} className={pillVariants({ size, tight: d === 'tight' })}>
+              <SegmentBody opt={opt} density={d} />
+            </span>
+          ))
+        }
+      </MeasuringRows>
     </div>
   );
 }

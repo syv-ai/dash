@@ -2,13 +2,18 @@ import * as React from 'react';
 import { cn } from '@renderer/lib';
 import { Badge } from './Badge';
 import { FolderTab, folderIndicator } from './FolderTab';
-import { pillIndicator, pillVariants, segmentTip } from './Segmented';
+import {
+  MeasuringRows,
+  pillIndicator,
+  pillVariants,
+  segmentTip,
+  type SegmentOption,
+} from './Segmented';
 import { Tab, type TabProps } from './Tab';
 import { TabIndicator } from './TabIndicator';
 import { useSlideIn } from './tabMotion';
 import { Tooltip } from './Tooltip';
 import { firstFitting, useFittedDensity } from './hooks/useFittedDensity';
-import { useReselect } from './hooks/useReselect';
 import { stepTab, useWheelTabSwitch } from './hooks/useWheelTabSwitch';
 
 /** How the row gives way as it narrows: it drops the counts (they move into
@@ -28,16 +33,35 @@ export const fitViewTabs = (available: number, needs: readonly number[]): ViewTa
  */
 export type ViewTabsVariant = 'folder' | 'pill';
 
-/** The selected tab's surface, sliding from tab to tab (`TabIndicator`). */
-const indicator: Record<ViewTabsVariant, string> = {
-  folder: folderIndicator,
-  pill: pillIndicator,
+/**
+ * Each look's parts: `indicator`, the selected tab's surface, sliding from
+ * tab to tab (`TabIndicator`); `align`, where the tabs sit in the row;
+ * `inset`, the room before the first tab (the folder's corner); `count`, the
+ * count badge's look: a folder's on the badge's fill, a pill's bare and
+ * unpadded, as on the selected pill's tint a fill would sit on a fill.
+ */
+const LOOK: Record<
+  ViewTabsVariant,
+  {
+    indicator: string;
+    align: string;
+    inset: string;
+    count: { tone: 'neutral' | 'bare'; className?: string };
+  }
+> = {
+  folder: {
+    indicator: folderIndicator,
+    align: 'h-full items-end',
+    inset: 'pl-3',
+    count: { tone: 'neutral' },
+  },
+  pill: {
+    indicator: pillIndicator,
+    align: 'items-center',
+    inset: '',
+    count: { tone: 'bare', className: 'px-0' },
+  },
 };
-
-/** Where the tabs sit in the row. */
-const align: Record<ViewTabsVariant, string> = { folder: 'h-full items-end', pill: 'items-center' };
-/** The room before the first tab: the folder's corner inset. */
-const inset: Record<ViewTabsVariant, string> = { folder: 'pl-3', pill: '' };
 
 /** One tab in the variant's look. */
 const ViewTab = React.forwardRef<HTMLDivElement, TabProps & { variant: ViewTabsVariant }>(
@@ -46,7 +70,6 @@ const ViewTab = React.forwardRef<HTMLDivElement, TabProps & { variant: ViewTabsV
       <FolderTab
         ref={ref}
         active={active}
-        indicated
         className={cn('max-w-none pr-3', className)}
         {...props}
       />
@@ -66,15 +89,7 @@ const ViewTab = React.forwardRef<HTMLDivElement, TabProps & { variant: ViewTabsV
 );
 
 /** One view of a `ViewTabs`. */
-export type ViewTabsOption<T> = {
-  value: T;
-  label: string;
-  count?: number;
-  /** What `count` counts ("Changed files"): the tooltip names it. */
-  countLabel?: string;
-  /** Tooltip text. */
-  title?: string;
-};
+export type ViewTabsOption<T> = Pick<SegmentOption<T>, 'value' | 'label' | 'count' | 'countLabel'>;
 
 /** The label, with its count for screen readers while the badge is dropped. */
 function Label<T>({ opt, counted }: { opt: ViewTabsOption<T>; counted: boolean }) {
@@ -86,15 +101,11 @@ function Label<T>({ opt, counted }: { opt: ViewTabsOption<T>; counted: boolean }
   );
 }
 
-/** The count's look: a folder's on the badge's fill; a pill's bare, as on
- *  the selected pill's tint a fill would sit on a fill. */
-const countTone: Record<ViewTabsVariant, 'neutral' | 'bare'> = { folder: 'neutral', pill: 'bare' };
-
 /** The count badge, only where there is one to show: an empty indicator would
  *  still take `Tab`'s gap and push the label off centre. */
 function countBadge<T>(opt: ViewTabsOption<T>, counted: boolean, variant: ViewTabsVariant) {
   return counted && opt.count != null ? (
-    <Badge size="sm" tone={countTone[variant]} className={cn(variant === 'pill' && 'px-0')}>
+    <Badge size="sm" {...LOOK[variant].count}>
       {opt.count}
     </Badge>
   ) : undefined;
@@ -148,7 +159,9 @@ export function ViewTabs<T extends string>({
   );
   const [fullNeed, minNeed] = needs;
   const counted = density !== 'uncounted';
-  const reselect = useReselect(value, onReselect);
+  // Whether the tab pressed first in the current click sequence was the
+  // selected one: a double click reselects only then.
+  const selectedAtPress = React.useRef(false);
   useWheelTabSwitch(rootRef, (step) => {
     const next = stepTab(
       options.map((o) => o.value),
@@ -163,12 +176,12 @@ export function ViewTabs<T extends string>({
       ref={rootRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={cn('relative flex gap-0.5', align[variant], inset[variant], className)}
+      className={cn('relative flex gap-0.5', LOOK[variant].align, LOOK[variant].inset, className)}
       // Shrinks ahead of the row's other items (by far the largest factor),
       // from its full width down to its labels'.
       style={{ flexBasis: fullNeed, flexShrink: 1000, flexGrow: 0, minWidth: minNeed }}
     >
-      <TabIndicator active={value} className={indicator[variant]} />
+      <TabIndicator active={value} className={LOOK[variant].indicator} />
       {options.map((opt) => {
         const tip = segmentTip(opt, counted);
         return (
@@ -178,40 +191,41 @@ export function ViewTabs<T extends string>({
               active={opt.value === value}
               onSelect={() => onChange(opt.value)}
               indicator={countBadge(opt, counted, variant)}
-              {...reselect(opt.value)}
+              onPointerDown={(e) => {
+                if (e.detail <= 1) selectedAtPress.current = opt.value === value;
+              }}
+              onDoubleClick={
+                onReselect &&
+                (() => {
+                  if (selectedAtPress.current && opt.value === value) onReselect(opt.value);
+                })
+              }
             >
               <Label opt={opt} counted={counted} />
             </ViewTab>
           </Tooltip>
         );
       })}
-      {/* The row at each density, measured. */}
-      <div
-        ref={sizerRef}
-        aria-hidden
-        className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
-      >
-        {measured.map((d) => (
-          <div key={d} className={cn('flex w-max gap-0.5', inset[variant])}>
-            {options.map((opt) => (
-              <ViewTab
-                key={opt.value}
-                variant={variant}
-                // A tab measures the same selected or not (its bold label's
-                // width is held, a closed folder keeps the outline's sides),
-                // so none is: switching never re-fits the row.
-                active={false}
-                tabIndex={-1}
-                role="presentation"
-                onSelect={() => {}}
-                indicator={countBadge(opt, d !== 'uncounted', variant)}
-              >
-                <Label opt={opt} counted={d !== 'uncounted'} />
-              </ViewTab>
-            ))}
-          </div>
-        ))}
-      </div>
+      <MeasuringRows sizerRef={sizerRef} densities={measured} className={LOOK[variant].inset}>
+        {(d) =>
+          options.map((opt) => (
+            <ViewTab
+              key={opt.value}
+              variant={variant}
+              // A tab measures the same selected or not (its bold label's
+              // width is held, a closed folder keeps the outline's sides),
+              // so none is: switching never re-fits the row.
+              active={false}
+              tabIndex={-1}
+              role="presentation"
+              onSelect={() => {}}
+              indicator={countBadge(opt, d !== 'uncounted', variant)}
+            >
+              <Label opt={opt} counted={d !== 'uncounted'} />
+            </ViewTab>
+          ))
+        }
+      </MeasuringRows>
     </div>
   );
 }

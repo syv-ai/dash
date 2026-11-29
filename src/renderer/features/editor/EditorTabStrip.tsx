@@ -106,7 +106,6 @@ export function EditorTabStrip({
                   ref={isActive ? scrollIntoSight : undefined}
                   title={isPreview ? `${title} (preview)` : title}
                   active={isActive}
-                  indicated
                   muted={!focused}
                   onSelect={() => onSelect(path)}
                   onDoubleClick={() => onPin(path)}

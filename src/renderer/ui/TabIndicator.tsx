@@ -16,8 +16,8 @@ export interface Box {
 const same = (a: Box | null, b: Box | null) =>
   !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
-/** The layout fields `boxIn` reads: an `HTMLElement`'s, so a test can fake one. */
-export interface LaidOut {
+/** The layout fields `boxIn` reads: an `HTMLElement`'s. */
+interface LaidOut {
   offsetLeft: number;
   offsetTop: number;
   offsetWidth: number;

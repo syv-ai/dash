@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { boxIn, type LaidOut } from '../TabIndicator';
+import { boxIn } from '../TabIndicator';
+
+type LaidOut = Parameters<typeof boxIn>[0];
 
 const box = (o: Partial<LaidOut> = {}): LaidOut => ({
   offsetLeft: 0,

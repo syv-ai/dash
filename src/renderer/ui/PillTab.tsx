@@ -15,27 +15,20 @@ const pillTabVariants = cva(
       // Plain on the select tint when active; `primary` (Dash speaking, e.g. a
       // wizard) and `service` (a dev server) carry a wash of their own.
       tone: { plain: '', primary: '', service: '' },
-      active: { true: 'text-ink', false: 'text-ink-2 hover:text-ink' },
-      // The active tab of a group that isn't focused: marked, but quieter.
-      muted: { true: '', false: '' },
       // The active tint is the strip's sliding `TabIndicator`
-      // (`pillTabIndicator`), not the tab's own.
-      indicated: { true: '', false: '' },
+      // (`PillTabIndicator`), not the tab's own.
+      active: { true: 'text-ink', false: 'text-ink-2 hover:text-ink' },
     },
     compoundVariants: [
-      { tone: 'plain', active: true, indicated: false, className: 'bg-select' },
       { tone: 'plain', active: false, className: 'hover:bg-hover' },
-      { tone: 'primary', active: true, indicated: false, className: 'bg-primary/20' },
       { tone: 'primary', active: false, className: 'bg-primary/10 hover:bg-primary/15' },
-      { tone: 'service', active: true, indicated: false, className: 'bg-terminal-service/25' },
       {
         tone: 'service',
         active: false,
         className: 'bg-terminal-service/10 hover:bg-terminal-service/15',
       },
-      { tone: 'plain', active: true, muted: true, indicated: false, className: 'bg-hover' },
     ],
-    defaultVariants: { tone: 'plain', active: false, muted: false, indicated: false },
+    defaultVariants: { tone: 'plain', active: false },
   },
 );
 
@@ -44,38 +37,36 @@ const pillTabVariants = cva(
 const pillTabIndicator = cva('rounded-md transition-colors', {
   variants: {
     tone: { plain: 'bg-select', primary: 'bg-primary/20', service: 'bg-terminal-service/25' },
-    muted: { true: '', false: '' },
   },
-  compoundVariants: [{ tone: 'plain', muted: true, className: 'bg-hover' }],
-  defaultVariants: { tone: 'plain', muted: false },
+  defaultVariants: { tone: 'plain' },
 });
 
 export type PillTabProps = TabProps & VariantProps<typeof pillTabVariants>;
 
 /**
- * A tab in a strip of open things (terminals, files): a pill, the Segmented
- * look, with an optional indicator and a hover ×. The strip owns layout.
+ * A tab in a strip of open things (terminals): a pill, the Segmented look,
+ * with an optional indicator and a hover ×. The strip owns layout and draws
+ * the active tint (`PillTabIndicator`).
  */
 export const PillTab = React.forwardRef<HTMLDivElement, PillTabProps>(function PillTab(
-  { tone, active, muted, indicated, className, ...props },
+  { tone, active, className, ...props },
   ref,
 ) {
   return (
     <Tab
       ref={ref}
       active={active}
-      className={cn(pillTabVariants({ tone, active, muted, indicated }), className)}
+      className={cn(pillTabVariants({ tone, active }), className)}
       {...props}
     />
   );
 });
 
-/** A strip of `indicated` pill tabs' active tint, sliding from tab to tab
+/** A strip of pill tabs' active tint, sliding from tab to tab
  *  (`TabIndicator`; the strip's first child), in the active tab's tone. */
 export function PillTabIndicator({
   active,
   tone,
-  muted,
 }: { active: unknown } & VariantProps<typeof pillTabIndicator>) {
-  return <TabIndicator active={active} className={pillTabIndicator({ tone, muted })} />;
+  return <TabIndicator active={active} className={pillTabIndicator({ tone })} />;
 }
