@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react';
+import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { SlashCommand } from '@shared/slashCommands';
 import { useResource } from '@renderer/platform';
 import { nextSuggestion } from '@renderer/ui';
@@ -59,10 +52,9 @@ export function useSlashCommands({
     [query],
   );
   // Once no command is being typed, a closed menu may open again (a new `/`
-  // can sit where the dismissed one did, at the prompt's start).
-  useEffect(() => {
-    if (!query && dismissedAt !== null) setDismissedAt(null);
-  }, [query, dismissedAt]);
+  // can sit where the dismissed one did, at the prompt's start). Adjusted
+  // while rendering.
+  if (!query && dismissedAt !== null) setDismissedAt(null);
   const open = !!query && matches.length > 0 && dismissedAt !== query.start;
 
   /** Read the caret after an edit or a move. */

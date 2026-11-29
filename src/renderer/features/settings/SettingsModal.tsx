@@ -71,6 +71,7 @@ import {
   SwitchField,
   TextLink,
   Textarea,
+  useDraft,
 } from '@renderer/ui';
 import { ClaudeTab } from './ClaudeTab';
 import { dashVersion, setTelemetryEnabled, telemetryStatus } from './resources';
@@ -345,8 +346,7 @@ function PerformanceTab() {
   const keptReady = useSettings((s) => s.terminalsKeptReady);
   const setKeptReady = useSettings((s) => s.setTerminalsKeptReady);
   // A draft while typing, so "0.5" isn't clamped at its "0"; kept on blur or Enter.
-  const [draft, setDraft] = useState(String(gb));
-  useEffect(() => setDraft(String(gb)), [gb]);
+  const [draft, setDraft] = useDraft(gb, String);
   const commit = () => {
     const next = clampMemoryWarningGb(parseFloat(draft));
     setDraft(String(next));
@@ -354,8 +354,7 @@ function PerformanceTab() {
   };
   // The number follows the drag; the setting is saved (and applied) only on
   // release, so dragging 8→2→8 doesn't close six terminals on the way.
-  const [keptReadyDraft, setKeptReadyDraft] = useState(keptReady);
-  useEffect(() => setKeptReadyDraft(keptReady), [keptReady]);
+  const [keptReadyDraft, setKeptReadyDraft] = useDraft(keptReady);
   const id = useId();
 
   const thresholdOff = !icon && !warning;

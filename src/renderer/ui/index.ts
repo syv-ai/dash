@@ -72,6 +72,7 @@ export { HeldFrame } from './HeldFrame';
 export { observeSize } from './hooks/observeSize';
 export { useDomEvent } from './hooks/useDomEvent';
 export { type DragHandlers, useDragReorder } from './hooks/useDragReorder';
+export { useDraft } from './hooks/useDraft';
 export { firstFitting, useFittedDensity } from './hooks/useFittedDensity';
 export { useFlash } from './hooks/useFlash';
 export { useLatest } from './hooks/useLatest';

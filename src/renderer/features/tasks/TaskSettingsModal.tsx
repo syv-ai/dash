@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useState } from 'react';
 import type { Task } from '@shared/types';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   Input,
   SwitchField,
   Expandable,
+  useDraft,
 } from '@renderer/ui';
 import { PermissionModePicker } from './PermissionModePicker';
 import { ModelPicker } from './ModelPicker';
@@ -50,17 +51,13 @@ export function TaskSettingsModal({
   const controlSupported = useControlInfo()?.supported ?? false;
   const sessionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode);
   const bypass = useBypassAvailability(task.path);
-  const [extraArgs, setExtraArgs] = useState(task.extraArgs ?? '');
-  const [addDirs, setAddDirs] = useState<string[]>(task.addDirs);
-  const [env, setEnv] = useState<Record<string, string>>(task.env);
   // A saved change (or one made elsewhere) replaces the draft.
-  useEffect(() => setExtraArgs(task.extraArgs ?? ''), [task.extraArgs]);
-  useEffect(() => setAddDirs(task.addDirs), [task.addDirs]);
-  useEffect(() => setEnv(task.env), [task.env]);
+  const [extraArgs, setExtraArgs] = useDraft(task.extraArgs, (args) => args ?? '');
+  const [addDirs, setAddDirs] = useDraft(task.addDirs);
+  const [env, setEnv] = useDraft(task.env);
   // Saved on its own (no restart), so the switch follows the save, not the
   // task it was opened with.
-  const [isProtected, setIsProtected] = useState(task.protected);
-  useEffect(() => setIsProtected(task.protected), [task.protected]);
+  const [isProtected, setIsProtected] = useDraft(task.protected);
   async function handleProtected(to: boolean) {
     setIsProtected(to);
     const saved = await useProjects.getState().setProtected(task, to);
