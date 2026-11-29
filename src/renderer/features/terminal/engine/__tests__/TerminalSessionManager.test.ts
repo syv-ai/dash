@@ -560,6 +560,52 @@ describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
   });
 });
 
+describe('TerminalSessionManager: OSC 8 links', () => {
+  /** Click the link a line shows, `text` in cells 1…n, pointing at `uri`. */
+  const click = (text: string, uri: string) => {
+    Object.assign(term().buffer.active, {
+      getLine: () => ({
+        translateToString: (_t: boolean, a: number, b: number) => text.slice(a, b),
+      }),
+    });
+    const handler = term().options.linkHandler as {
+      activate: (e: unknown, uri: string, range: unknown) => void;
+    };
+    handler.activate({}, uri, { start: { x: 1, y: 1 }, end: { x: text.length, y: 1 } });
+  };
+
+  it('opens one whose text is its URL at once', async () => {
+    const { confirmQueue } = await import('@renderer/platform');
+    shell();
+    click('example.com/docs', 'https://example.com/docs');
+    await flush();
+    expect(confirmQueue.pending()).toBeNull();
+    expect(api.openExternal).toHaveBeenCalledWith('https://example.com/docs');
+  });
+
+  it('asks first for one whose text says something else, showing where it goes', async () => {
+    const { confirmQueue } = await import('@renderer/platform');
+    shell();
+    click('https://bank.com', 'https://evil.example/login');
+    await flush();
+    const ask = confirmQueue.pending()!;
+    expect(ask.message).toContain('https://evil.example/login');
+    expect(api.openExternal).not.toHaveBeenCalled();
+    ask.settle(false);
+    ask.close();
+    await flush();
+    expect(api.openExternal).not.toHaveBeenCalled();
+
+    click('the docs', 'https://example.com/docs');
+    await flush();
+    const again = confirmQueue.pending()!;
+    again.settle(true);
+    again.close();
+    await flush();
+    expect(api.openExternal).toHaveBeenCalledWith('https://example.com/docs');
+  });
+});
+
 describe('TerminalSessionManager: reconnect', () => {
   beforeEach(() => {
     vi.stubGlobal(

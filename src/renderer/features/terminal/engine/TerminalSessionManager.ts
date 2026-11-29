@@ -7,6 +7,7 @@ import type { WebglAddon } from '@xterm/addon-webgl';
 import { Utf8Base64 } from './Utf8Base64';
 import type { PermissionMode, TerminalSnapshot } from '@shared/types';
 import { openTerminalFileLink } from './fileLinkOpener';
+import { linkText, openOscLink } from './oscLink';
 import { FilePathLinkProvider } from './FilePathLinkProvider';
 import type { ITheme } from '@xterm/xterm';
 import { darkTheme, lightTheme, resolveTheme } from './terminalThemes';
@@ -176,9 +177,10 @@ export class TerminalSessionManager {
       allowTransparency: this.shellOnly,
       theme: this.effectiveTheme(resolveTheme(this.themeId, this.isDark)),
       cursorBlink: !this.pinnedTui,
+      // OSC 8 links: one whose text isn't its URL asks first (oscLink).
       linkHandler: {
-        activate: (_event, uri) => {
-          void ipc().openExternal(uri);
+        activate: (_event, uri, range) => {
+          void openOscLink(linkText(this.terminal.buffer.active, range), uri);
         },
       },
     });
