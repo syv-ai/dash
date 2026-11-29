@@ -147,9 +147,10 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   const { nodeId } = await send('DOM.requestNode', { objectId: handle.result.objectId }).then(
     (r) => r.result,
   );
+  // No colour transition, so the hover ink reads at once, not partway.
+  await inPage(() => document.activeElement.style.setProperty('transition', 'none'));
   await send('CSS.enable');
   await send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
-  await sleep(250); // past its colour transition
   const fixCi = await inPage(() => {
     const button = document.activeElement;
     const row = button.closest('[data-gallery-pr-rows] > *');
@@ -163,6 +164,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     };
   });
   await send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+  await inPage(() => document.activeElement.style.removeProperty('transition'));
   check(
     fixCi.failing && fixCi.ink !== fixCi.failing,
     `pr rows: Fix CI is a neutral button, not red on hover (${said(fixCi)})`,
