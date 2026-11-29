@@ -17,11 +17,10 @@ import {
   selectDrawerTab,
 } from './drawerTabs';
 import { useResource, useWatch } from '@renderer/platform';
-import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { WIZARDS } from '@shared/wizards';
-import { type TuiFeatureId } from '@shared/tuiProtocol';
 import type { Tab } from '@shared/drawerTabs';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
+import { launchWizard, readWizardsDone } from './actions';
 import {
   Tooltip,
   IconButton,
@@ -171,13 +170,7 @@ export function TerminalTabs({
   const [wizardDone, setWizardDone] = useState<Record<string, boolean>>({});
 
   async function refreshWizardDone() {
-    const entries = await Promise.all(
-      WIZARDS.map(async (w) => {
-        const r = await window.electronAPI.wizardCompleted({ featureId: w.id, cwd });
-        return [w.id, r.success ? Boolean(r.data) : false] as const;
-      }),
-    );
-    setWizardDone(Object.fromEntries(entries));
+    setWizardDone(await readWizardsDone(cwd));
   }
 
   async function handleAddTab() {
@@ -188,26 +181,6 @@ export function TerminalTabs({
       id,
       tabs.map((t) => t.label),
     );
-  }
-
-  async function handleLaunchWizard(featureId: TuiFeatureId) {
-    const state = useProjects.getState();
-    const { projects } = state;
-    const task = selectTaskById(state, taskId);
-    const project = task && projects.find((p) => p.id === task.projectId);
-    if (!task || !project) return;
-    // force: the user explicitly picked the wizard, so re-run it even when it's
-    // already dismissed or finished this session. The wizard surfaces as a
-    // persistent toast (no drawer tab).
-    void window.electronAPI.requestWizard({
-      featureId,
-      taskId,
-      projectId: task.projectId,
-      taskName: task.name,
-      projectName: project.name,
-      cwd,
-      force: true,
-    });
   }
 
   function handleCloseTab(tabId: string) {
@@ -396,7 +369,7 @@ export function TerminalTabs({
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Wizards</DropdownMenuLabel>
                 {WIZARDS.map((w) => (
-                  <DropdownMenuItem key={w.id} onSelect={() => void handleLaunchWizard(w.id)}>
+                  <DropdownMenuItem key={w.id} onSelect={() => launchWizard(taskId, w.id, cwd)}>
                     <span className="flex-1 text-base">{w.label}</span>
                     {wizardDone[w.id] && (
                       <Check size={13} strokeWidth={2} className="text-state-done" />
