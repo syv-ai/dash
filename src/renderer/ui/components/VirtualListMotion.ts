@@ -117,12 +117,9 @@ export function slideRoom(runs: readonly RunSlot[], viewBottom: number, fallback
   return first ? travel(first, viewBottom).height : fallback;
 }
 
-/** The rows that stay and moved: each slides from where it was to where it
- *  is. A move longer than `maxDistance` (the room in view) slides only that
- *  far, the part that shows: up, it comes in from `maxDistance` below its
- *  place; down, it goes `maxDistance` and then sits at its place, out of
- *  view. So a run taller than the view folds or opens in step with the rows
- *  below, none of them jumping over it. */
+/** The rows that stay and moved. A move longer than `maxDistance` (the room
+ *  in view) slides only the part that shows, so a run taller than the view
+ *  folds or opens in step with the rows below, none of them jumping over it. */
 export function slides({
   after,
   startBefore,

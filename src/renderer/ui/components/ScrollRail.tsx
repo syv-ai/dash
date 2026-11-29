@@ -98,13 +98,11 @@ function Bar({
 }
 
 /**
- * A slim, transparent rail of clickable bars in a scrolling surface's
- * scrollbar column (`RAIL_WIDTH_PX` wide; size the scrollbar to match): where
- * things are in the whole document, minimap style, without a background slab.
- * Two lanes: `spans` (a diff's changes) down the left, `marks` (threads,
- * comments, notes) down the right, so neither hides the other. Each bar spans
- * its stretch, never under `RAIL_BAR_MIN_PX` tall. Only the bars take the
- * pointer; the track under the rail keeps its clicks, and a slider stacked
+ * A slim rail of clickable bars in a scrolling surface's scrollbar column
+ * (size the scrollbar to `RAIL_WIDTH_PX`): where things are in the whole
+ * document, minimap style. Two lanes, `spans` (a diff's changes) and `marks`
+ * (threads, comments, notes), so neither hides the other. Only the bars take
+ * the pointer; the track under the rail keeps its clicks, and a slider stacked
  * above it (`z-11`) drags over the bars.
  */
 export function ScrollRail({

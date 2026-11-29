@@ -58,7 +58,6 @@ export type SegmentOption<T> = {
   countLabel?: string;
   /** Greyed out and inert; `title` says why (its tooltip still shows). */
   disabled?: boolean;
-  /** Tooltip text. */
   title?: string;
 };
 
@@ -119,12 +118,8 @@ export function MeasuringRows<D extends string>({
 }
 
 /**
- * Pill tabs: a row of mutually exclusive options, the selected one on a select
- * tint. No track, no border — tone carries it. Use it for view switches
- * (settings tabs, a list's filter) and small option sets. On `ToggleGroup`:
- * one Tab stop, the arrow keys between the options, Space picks; the selected
- * one stays selected when pressed again, and an option that is off keeps its
- * tooltip but can't be picked.
+ * Pill tabs, on `ToggleGroup`: a row of mutually exclusive options, for view
+ * switches (settings tabs, a list's filter) and small option sets.
  *
  * Fits its width (`SegmentDensity`): an invisible copy of the row at each
  * density is measured, and the row takes the widest that fits. A container

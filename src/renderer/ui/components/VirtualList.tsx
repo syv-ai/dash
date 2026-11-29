@@ -285,8 +285,7 @@ function useListMotion(
  * A scrolling list that mounts only the items in view (plus a margin), so a
  * list of tens of thousands stays light. Items are measured as they render;
  * `estimateSize` only places the ones not yet seen. The element it renders
- * is the scroller, padded as a sidebar list (6px across, 8px below; `gapAbove`
- * 8px above too): size it through `className` (`flex-1 min-h-0`).
+ * is the scroller: size it through `className` (`flex-1 min-h-0`).
  *
  * Rows move as the list changes (`useListMotion`, T14): a new `keys` array
  * that differs from the last is a change; pass the same array (or an equal
@@ -305,7 +304,6 @@ export function VirtualList({
   /** Every item's key, in order: the list. */
   keys: readonly React.Key[];
   estimateSize: (index: number) => number;
-  /** Renders item `index`. */
   children: (index: number) => React.ReactNode;
   className?: string;
   handleRef?: React.Ref<VirtualListHandle>;

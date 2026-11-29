@@ -9,26 +9,22 @@ interface IconButtonProps extends Omit<React.ComponentProps<'button'>, 'title'> 
   shortcut?: KeyBinding;
   /** A line under the title in the tooltip (a path, what it acts on). */
   description?: React.ReactNode;
-  /** default and muted: icon at rest, ink on hover; destructive: fail on hover;
-   *  ink: ink at rest too, for an action that shows only on its row's hover
-   *  and should read at once (the task card's sleep button); warn: warn
-   *  amber at rest and on hover, an indicator calling for caution (the
-   *  health icon past its threshold). */
+  /** `ink`: ink at rest too, for an action that shows only on its row's hover
+   *  and should read at once (the task card's sleep button); `warn`: an
+   *  indicator calling for caution (the health icon past its threshold). */
   variant?: 'default' | 'destructive' | 'muted' | 'ink' | 'warn';
-  /** md = a 30px square (`Button size="icon"`), sm = 24px for dense rows. */
   size?: 'sm' | 'md';
   /**
    * Greyed out and inert, its tooltip still shown (a disabled `<button>` gets
    * no mouse events, so its tooltip couldn't say why it is off).
    */
   disabled?: boolean;
-  /** A toggle that is on (or the current item in a rail): select tint, ink,
-   *  and aria-pressed. Leave undefined for a plain button. */
+  /** A toggle that is on (or the current item in a rail); undefined for a plain button. */
   pressed?: boolean;
   children: React.ReactNode;
 }
 
-// `muted` is kept for existing call sites; it now reads the same as `default`.
+// `muted` is `default`'s look under the name its call sites use.
 const variantStyles = {
   default: 'text-icon hover:bg-hover hover:text-ink',
   muted: 'text-icon hover:bg-hover hover:text-ink',
@@ -52,7 +48,6 @@ export const inertHandlers = {
   },
 };
 
-/** Rest state with the hover feedback removed, for `disabled`. */
 const DISABLED = 'opacity-40 hover:bg-transparent hover:text-icon';
 
 /**

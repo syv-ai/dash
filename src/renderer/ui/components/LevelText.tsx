@@ -17,11 +17,8 @@ const LEVEL_SIZES = {
 
 export type LevelSize = keyof typeof LEVEL_SIZES;
 
-/**
- * A level as its reading alone, in the level's colour: the ring-less sibling
- * of `ProgressRing`, for where a ring has no room: the ring's figure type,
- * same meter semantics.
- */
+/** A level as its reading alone: the ring-less sibling of `ProgressRing`, for
+ *  where a ring has no room. */
 export function LevelText({
   value,
   color,

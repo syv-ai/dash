@@ -23,11 +23,9 @@ export type TabProps = React.ComponentProps<'div'> & {
   /** A copy laid out only to be measured (out of sight): not a tab, never
    *  selected, so it measures as any tab does. */
   measuring?: boolean;
-  /** `pill`: `Segmented`'s pill look (`ViewTabs`' pill row). A prop, not a
-   *  shape of its own, because a component can't wrap another component
-   *  (the ui layers) and a block can't read the pill's variants to pass them
-   *  as classes. The other shapes (`PillTab`, `FolderTab`) are blocks that
-   *  give their look in `className`. */
+  /** `pill`: `Segmented`'s pill look. A prop, not a shape of its own: a
+   *  component can't wrap another component (the ui layers), and a block
+   *  can't read the pill's variants to pass them as classes. */
   look?: 'pill';
 };
 
@@ -50,12 +48,9 @@ function closeFromKeyboard(tab: HTMLElement, onClose: () => void) {
   onClose();
 }
 
-/**
- * What every tab shape shares: a `TabsTrigger` of its strip's `Tabs` (the
- * tab role, selection, the keys), the focus ring, middle-click to close, the
- * label with its indicator, and the hover ×. The shapes (`PillTab`,
- * `FolderTab`) give it a `group/tab` class and their look.
- */
+/** What every tab shape shares: a `TabsTrigger` of its strip's `Tabs`, the
+ *  label with its indicator, and the ways to close. The shapes (`PillTab`,
+ *  `FolderTab`) give it a `group/tab` class and their look. */
 export function Tab({
   value,
   measuring = false,

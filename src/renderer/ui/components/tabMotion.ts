@@ -5,15 +5,10 @@ import { useLatest } from '@renderer/ui/hooks';
 /*
  * How a tab switch moves: the selected tab's indicator glides from the old
  * tab to the new (`TabIndicator`), and the incoming view slides in a short
- * way from the side of travel while it fades in (`useSlideIn`): picking a
- * tab to the right brings the view in from the right, moving left. Both
- * calm (U6): the indicator `MOTION_MS.calm`, the view `MOTION_MS.slow`, so
- * it settles in after the indicator, on `EASE.settle`. The editor's code
- * never slides (U6): a page of code moving sideways is dizzying, so its
+ * way from the side of travel while it fades in (`useSlideIn`). Both calm
+ * (U6), the view longer, so it settles in after the indicator. The editor's
+ * code never slides (U6): a page of code moving sideways is dizzying, so its
  * file settles in place (`EditorViewport`) while only the indicator glides.
- * Both run on
- * the compositor (Web Animations on `translate`, `opacity`; the indicator's
- * `width`, on a small box) and skip under reduced motion.
  */
 
 /** The indicator's glide. */
@@ -36,13 +31,9 @@ export function slideDirection<T>(order: readonly T[], from: T, to: T): -1 | 0 |
   return b > a ? 1 : -1;
 }
 
-/**
- * Slides `ref`'s element in when `value` changes to another tab of `order`
- * (see `slideDirection`): from `PANE_SLIDE_PX` on the side of travel, and
- * from `PANE_FADE_FROM`, to where it lays out. It only moves the element;
- * whatever it holds stays mounted. Its first value, and a switch from or to
- * anything not in `order`, show at once.
- */
+/** Slides `ref`'s element in when `value` changes to another tab of `order`
+ *  (see `slideDirection`). It only moves the element; whatever it holds stays
+ *  mounted. */
 export function useSlideIn<T>(
   ref: React.RefObject<HTMLElement | null>,
   value: T,

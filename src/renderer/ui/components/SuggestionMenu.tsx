@@ -17,9 +17,8 @@ export interface Suggestion {
 
 /**
  * Suggestions under a text field while the person types (an @mention, a
- * completion): a menu-surface list anchored to `children`, which keeps focus.
- * The field owns the keys and the highlighted row (`active`, from
- * `useSuggestionField`); a click picks too. A `Popover`, never focused itself.
+ * completion), anchored to `children`, which keeps focus. The field owns the
+ * keys and the highlighted row (`active`, from `useSuggestionField`).
  */
 export function SuggestionMenu({
   open,

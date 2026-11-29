@@ -59,18 +59,12 @@ function midway(el: HTMLElement) {
 }
 
 /**
- * A strip's selected-tab surface, one box that slides from tab to tab: the
- * tabs draw no selected surface of their own (their shape's `indicated`), and
- * this, laid under them, takes the selected tab's box. Render it as the
- * strip's first child; the selected tab is found among its parent's
- * (`role="tab"`, `aria-selected`, outside `aria-hidden` measuring copies),
- * and placed against its containing block (the nearest positioned ancestor;
- * a strip that scrolls must be one, so the surface scrolls with its tabs).
- *
- * `active` names the selected tab: when it changes, the surface slides
- * (`TAB_SLIDE_MS`, `EASE.settle`); any other move (a resize, a tab's width) it
- * follows at once. `className` is the shape's look (`folderIndicator`,
- * `pillTabIndicator`).
+ * A strip's selected-tab surface, one box that slides from tab to tab under
+ * tabs that draw no selected surface of their own (their shape's `indicated`).
+ * Render it as the strip's first child. It is placed against its containing
+ * block: a strip that scrolls must be positioned, so the surface scrolls with
+ * its tabs. It slides when `active` changes; any other move (a resize, a
+ * tab's width) it follows at once.
  */
 export function TabIndicator({ active, className }: { active: unknown; className?: string }) {
   const ref = React.useRef<HTMLDivElement>(null);

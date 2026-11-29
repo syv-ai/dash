@@ -4,12 +4,9 @@ import { CollapsibleTrigger, DisclosureChevron } from '@renderer/ui/primitives';
 
 /**
  * The header row that folds a card open and shut (a thread card; a section
- * inside a view is a collapsible `DetailSection`): the trigger alone, inside
- * the caller's `Collapsible`, whose `CollapsibleContent` holds what folds.
- * The shared `DisclosureChevron` before any content, a hover tint. It grows
- * to fill its row; actions beside it sit outside it. Content is top-aligned,
- * the chevron centred on a 28px first line (`h-7`): give the content's first
- * line that height to line up with it.
+ * inside a view is a collapsible `DetailSection`), inside the caller's
+ * `Collapsible`. The chevron centres on a 28px first line (`h-7`): give the
+ * content's first line that height to line up with it.
  */
 export function DisclosureButton({
   className,

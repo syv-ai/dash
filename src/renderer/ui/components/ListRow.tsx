@@ -23,22 +23,16 @@ const listRowVariants = cva(
         true: 'text-ink-3 hover:text-ink data-[selected=true]:text-ink',
         false: '',
       },
-      // Quieter still: listed, but outside the work (a gitignored path).
       faint: {
         true: 'text-ink-4 hover:text-ink data-[selected=true]:text-ink',
         false: '',
       },
       // A changed file's name (G1); a dimmed row stays dimmed.
       changed: { true: '', false: '' },
-      // The row being dragged to a new place: faded where it will land.
       dragging: { true: 'opacity-40', false: '' },
-      // A physical press: the row shrinks a touch while held and springs
-      // back on release (`duration-quick`, a logged motion exception: direct
-      // manipulation answers at once; `scale` takes no layout, so nothing
-      // beside it moves). Not while a control inside it is the one pressed,
-      // and not at all under reduced motion. Tailwind's `transition` covers
-      // `scale` (which v4's scale-* sets) and the tints, and also fades the
-      // `dragging` row's opacity, which is fine.
+      // `duration-quick` is a logged motion exception: direct manipulation
+      // answers at once. `scale` takes no layout, so nothing beside it moves.
+      // Tailwind's `transition` covers `scale` (which v4's scale-* sets).
       pressable: {
         true: 'transition duration-quick motion-safe:active:not-has-[button:active]:scale-98',
         false: '',
@@ -70,13 +64,11 @@ export type ListRowProps = Omit<React.ComponentProps<'button'>, 'children'> &
     badges?: React.ReactNode;
     /** Quiet row (ink-3) that reads normally on hover or when selected. */
     dimmed?: boolean;
-    /** Quieter than `dimmed` (ink-4), as readable on hover or selected: a
-     *  row listed but outside the work (a gitignored path, the left
-     *  sidebar's "Archived projects", per-project "Archived" and "Sleeping tasks" folds). */
+    /** Quieter than `dimmed`: a row listed but outside the work (a gitignored
+     *  path, the left sidebar's "Archived" and "Sleeping tasks" folds). */
     faint?: boolean;
     /** A changed file or folder: its label in the `changed` gold (G1). */
     changed?: boolean;
-    /** Being dragged to reorder: faded. */
     dragging?: boolean;
     /** Shrinks a touch while pressed, a physical click (the task cards). */
     pressable?: boolean;
@@ -110,11 +102,8 @@ const STRONG = 'font-semibold';
 /** Horizontal step per tree level in an indented `ListRow`. */
 export const TREE_INDENT_PX = 12;
 
-/**
- * A sidebar or tree row: 26–36px (`LIST_ROW_PX`), rounded-lg, hover tint,
- * select tint when `selected`. Leading slot, truncating label (with badges
- * after it and an optional second line), trailing slot (ink-3).
- */
+/** A sidebar or tree row: a leading slot, a truncating label (badges after
+ *  it, an optional second line) and a trailing slot. */
 export function ListRow({
   selected = false,
   description,

@@ -50,12 +50,8 @@ interface TimelineChartProps {
   className?: string;
 }
 
-/**
- * A single series over time as a hand-rolled SVG line (dataviz marks: a 2px
- * round line, a 10% wash under it, a solid hairline baseline, an r4 end dot
- * with a 2px surface ring, a crosshair on hover), with an optional
- * threshold. No axis ticks: the caller says the span and the values in text.
- */
+/** A single series over time as a hand-rolled SVG line, with an optional
+ *  threshold. No axis ticks: the caller says the span and the values in text. */
 export function TimelineChart({
   points,
   from,

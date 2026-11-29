@@ -16,10 +16,8 @@ interface ExpandableProps {
 }
 
 /** A light disclosure for optional fields in a form (a context prompt,
- *  worktree scripts): a `Collapsible` whose trigger is the chevron and a field
- *  label (`type-label`, as `Field`'s), folding the fields away (still mounted,
- *  so they keep what was typed). Forms only; a section inside a view is a
- *  collapsible `DetailSection` (D273). */
+ *  worktree scripts); folded, they stay mounted and keep what was typed.
+ *  Forms only; a section inside a view is a collapsible `DetailSection` (D273). */
 export function Expandable({ label, defaultOpen = false, hint, children }: ExpandableProps) {
   return (
     <Collapsible defaultOpen={defaultOpen}>

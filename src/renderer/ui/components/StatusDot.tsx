@@ -36,13 +36,10 @@ function breathOf(state: AgentState): 'on' | 'few' | 'none' {
 }
 
 /**
- * A task's agent state as an 8px dot (6px `sm`) — the one place colour means something
- * (S1): working amber, waiting on you purple, finished but unseen blue, a
- * live session at rest green, failed red, sleeping no dot. Working and
- * waiting breathe; finished-unseen breathes a few times, then holds (D59;
- * none under reduced motion, where their colours still differ);
- * `asleep` holds the dot's place with nothing in it, so names line up. Give
- * it a `label` when nothing beside it says the state in words.
+ * A task's agent state as a dot, the one place colour means something (S1).
+ * Its breathing (D59) stops under reduced motion, where the colours still
+ * differ. `asleep` holds the dot's place with nothing in it, so names line
+ * up. Give it a `label` when nothing beside it says the state in words.
  */
 export function StatusDot({
   state,

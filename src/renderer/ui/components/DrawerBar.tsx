@@ -8,11 +8,7 @@ import { Button } from '@renderer/ui/primitives';
  *  red dot that breathes a few times). */
 export type DrawerSignal = 'live' | 'attention';
 
-/**
- * A drawer folded to a bar that fills its slot: an optional icon, the
- * drawer's label, its status (`type-caption`), a signal dot, and the chevron
- * that says a click opens it. The whole bar is the button.
- */
+/** A drawer folded to a bar that fills its slot; the whole bar is the button. */
 export function DrawerBar({
   icon,
   label,

@@ -3,13 +3,10 @@ import { cn, MOTION_MS } from '@renderer/lib';
 import { usePresence } from '@renderer/ui/hooks';
 
 /**
- * A layer that fills its positioned parent (`absolute inset-0`, above its
- * content), its children centred. `solid` covers what is under it (the
- * ground, or `background`, a runtime colour such as a terminal theme's);
- * `veil` lets it show through a faint tint and never takes the pointer.
- *
- * It mounts and fades in as it opens, and fades out (`duration-calm`) as it
- * closes, then unmounts itself; closed, it no longer takes the pointer.
+ * A layer that fills its positioned parent. `solid` covers what is under it;
+ * `veil` lets it show through a faint tint and never takes the pointer. It
+ * fades out as it closes, then unmounts itself; closed, it no longer takes
+ * the pointer.
  */
 export function Overlay({
   open,

@@ -20,7 +20,6 @@ interface ComboboxProps<T> {
   getKey: (item: T) => string | number;
   /** A picked item's badge ("#12"). */
   getLabel: (item: T) => string;
-  /** An item's row in the list. */
   renderItem: (item: T) => React.ReactNode;
   placeholder: string;
   /** The field's accessible name ("GitHub issues"). */
@@ -31,14 +30,11 @@ interface ComboboxProps<T> {
 const SEARCH_DELAY_MS = 400;
 
 /**
- * Several picks from a search (issues, work items): a field that searches as
- * it is typed in, its list floating under it, and the picks as badges above
- * it, each removed by its ×. Arrows move through the list; Enter or a click
- * ticks or unticks a row and the list stays open. Enter takes a row only once
- * the person has made one active (an arrow, or the answer to what they typed);
- * otherwise it is the form's, as in any field. The field keeps the focus
- * throughout; Esc closes the list and nothing above it. On cmdk's `Command`,
- * its filtering off: the search filters.
+ * Several picks from a search (issues, work items), the picks as badges above
+ * the field. Enter takes a row only once the person has made one active (an
+ * arrow, or the answer to what they typed); otherwise it is the form's, as in
+ * any field. The field keeps the focus throughout. On cmdk's `Command`, its
+ * filtering off: the search filters.
  */
 export function Combobox<T>({
   search,
@@ -106,7 +102,6 @@ export function Combobox<T>({
     }, delay);
   }
 
-  /** Opens the list, searching at once when it has nothing to show yet. */
   function openList() {
     setOpen(true);
     if (results.length === 0 && !loading) run(query, 0, false);

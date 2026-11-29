@@ -21,11 +21,7 @@ interface ProgressRingProps {
   className?: string;
 }
 
-/**
- * A level as a ring: a hover-tint track and a round-capped arc running
- * clockwise from 12 o'clock, with its reading centred inside. The circular
- * sibling of `Meter`.
- */
+/** A level as a ring, its reading centred inside: the circular sibling of `Meter`. */
 export function ProgressRing({
   value,
   size = 40,
