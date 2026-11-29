@@ -548,6 +548,26 @@ async function galleryFolds() {
     kept.mountedShut && kept.keptShut && kept.keptOpen,
     `children stay mounted while shut, and keep what was typed (${JSON.stringify(kept)})`,
   );
+  const hidden = await inPage(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const input = document.querySelector('[aria-label="Fold keeps this"]');
+    const t = window.__folds.find((f) => f.innerText.includes('Context prompt'));
+    input.focus();
+    const focusableShut = document.activeElement === input;
+    t.click();
+    await wait(16);
+    const shownOpening = getComputedStyle(input).visibility === 'visible';
+    t.click();
+    await wait(120);
+    const shownClosing = getComputedStyle(input).visibility === 'visible';
+    await wait(450);
+    const hiddenShut = getComputedStyle(input).visibility === 'hidden';
+    return { focusableShut, shownOpening, shownClosing, hiddenShut };
+  });
+  check(
+    !hidden.focusableShut && hidden.shownOpening && hidden.shownClosing && hidden.hiddenShut,
+    `a shut fold's content is out of the Tab order, and shows while it moves (${JSON.stringify(hidden)})`,
+  );
 }
 
 // ── Screenshots (--shots) ───────────────────────────────────────────────────

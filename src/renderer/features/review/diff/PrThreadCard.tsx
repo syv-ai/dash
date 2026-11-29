@@ -6,7 +6,14 @@ import { replyAnchor } from '@shared/diffComments';
 import { useCommentsStore } from '@renderer/features/comments';
 import { Composer } from '../DraftActions';
 import { threadHeadline, threadPlace, threadTally } from '../outline';
-import { Avatar, Button, Card, TextLink } from '@renderer/ui/primitives';
+import {
+  Avatar,
+  Button,
+  Card,
+  Collapsible,
+  CollapsibleContent,
+  TextLink,
+} from '@renderer/ui/primitives';
 import { DisclosureButton, IconButton } from '@renderer/ui/components';
 import { CommentInputBar } from '@renderer/features/comments/views';
 import { DraftComment, PostedComment } from './PrComment';
@@ -79,118 +86,127 @@ export function PrThreadCard({
   const place = showLocation ? threadPlace(thread).name : null;
   const tally = [threadTally(thread, drafts.length), place].filter(Boolean).join(' · ');
   return (
-    <Card elevated={elevated} padding="none" aria-label={`Thread by ${author}`}>
-      <header className="flex min-w-0 items-start gap-1.5 p-1.5">
-        <DisclosureButton open={open} onOpenChange={setOpen}>
-          {open ? (
-            <span className="flex h-7 items-center">
-              <ThreadStatus resolved={thread.resolved} />
-            </span>
-          ) : (
-            <span className="flex min-w-0 flex-1 items-start gap-2.5 pb-1">
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <Card elevated={elevated} padding="none" aria-label={`Thread by ${author}`}>
+        <header className="flex min-w-0 items-start gap-1.5 p-1.5">
+          <DisclosureButton>
+            {open ? (
               <span className="flex h-7 items-center">
-                <Avatar name={author} />
+                <ThreadStatus resolved={thread.resolved} />
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex h-7 min-w-0 items-center gap-2">
-                  <span className="type-heading min-w-0 truncate">{author}</span>
-                  {tally && <span className="type-caption truncate tabular-nums">{tally}</span>}
+            ) : (
+              <span className="flex min-w-0 flex-1 items-start gap-2.5 pb-1">
+                <span className="flex h-7 items-center">
+                  <Avatar name={author} />
                 </span>
-                <span className="type-body line-clamp-2 wrap-break-word">
-                  {threadHeadline(thread) || '(no text)'}
+                <span className="min-w-0 flex-1">
+                  <span className="flex h-7 min-w-0 items-center gap-2">
+                    <span className="type-heading min-w-0 truncate">{author}</span>
+                    {tally && <span className="type-caption truncate tabular-nums">{tally}</span>}
+                  </span>
+                  <span className="type-body line-clamp-2 wrap-break-word">
+                    {threadHeadline(thread) || '(no text)'}
+                  </span>
                 </span>
               </span>
+            )}
+          </DisclosureButton>
+          {open && place && (
+            <span
+              className="type-caption flex h-8 min-w-0 items-center truncate"
+              title={thread.path}
+            >
+              {onOpenLocation ? (
+                <TextLink title={`Open ${thread.path} there`} onClick={onOpenLocation}>
+                  {place}
+                </TextLink>
+              ) : (
+                place
+              )}
             </span>
           )}
-        </DisclosureButton>
-        {open && place && (
-          <span className="type-caption flex h-8 min-w-0 items-center truncate" title={thread.path}>
-            {onOpenLocation ? (
-              <TextLink title={`Open ${thread.path} there`} onClick={onOpenLocation}>
-                {place}
-              </TextLink>
-            ) : (
-              place
-            )}
-          </span>
-        )}
-        {!open && (
+          {!open && (
+            <IconButton
+              size="sm"
+              className="mt-1"
+              title="Reply"
+              description={replyBlocked ?? 'Open the thread and write a reply'}
+              disabled={!!replyBlocked}
+              onClick={startReply}
+            >
+              <Reply size={14} strokeWidth={1.8} />
+            </IconButton>
+          )}
           <IconButton
             size="sm"
             className="mt-1"
-            title="Reply"
-            description={replyBlocked ?? 'Open the thread and write a reply'}
-            disabled={!!replyBlocked}
-            onClick={startReply}
+            title="Ask agent"
+            description="Type this thread into the task's prompt"
+            onClick={() => context.ask(thread)}
           >
-            <Reply size={14} strokeWidth={1.8} />
+            <Bot size={14} strokeWidth={1.8} />
           </IconButton>
-        )}
-        <IconButton
-          size="sm"
-          className="mt-1"
-          title="Ask agent"
-          description="Type this thread into the task's prompt"
-          onClick={() => context.ask(thread)}
-        >
-          <Bot size={14} strokeWidth={1.8} />
-        </IconButton>
-      </header>
-      {open && (
-        <div className="grid gap-4 border-t border-line px-4 pt-3.5 pb-3">
-          {thread.comments.map((c) => (
-            <PostedComment key={c.id} comment={c} context={context} />
-          ))}
-          {drafts.map((d) => (
-            <div key={d.id} className="rounded-lg border border-line bg-well p-3">
-              <DraftComment draft={d} poster={replyPoster} mentions={mentions} />
-            </div>
-          ))}
-          {replying && (
-            <Composer>
-              <CommentInputBar
-                lineRange={null}
-                initialText=""
-                placeholder="Reply… (@ to mention)"
-                submitLabel="Save draft"
-                mentions={mentions}
-                onSubmit={addReply}
-                onCancel={() => setReplying(false)}
-              />
-            </Composer>
-          )}
-          <footer className="flex flex-wrap items-center gap-1.5">
-            {!replying && (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabledReason={replyBlocked}
-                onClick={() => setReplying(true)}
-              >
-                <Reply size={14} strokeWidth={1.8} />
-                Reply
-              </Button>
+        </header>
+        <CollapsibleContent>
+          <div className="grid gap-4 border-t border-line px-4 pt-3.5 pb-3">
+            {thread.comments.map((c) => (
+              <PostedComment key={c.id} comment={c} context={context} />
+            ))}
+            {drafts.map((d) => (
+              <div key={d.id} className="rounded-lg border border-line bg-well p-3">
+                <DraftComment draft={d} poster={replyPoster} mentions={mentions} />
+              </div>
+            ))}
+            {replying && (
+              <Composer>
+                <CommentInputBar
+                  lineRange={null}
+                  initialText=""
+                  placeholder="Reply… (@ to mention)"
+                  submitLabel="Save draft"
+                  mentions={mentions}
+                  onSubmit={addReply}
+                  onCancel={() => setReplying(false)}
+                />
+              </Composer>
             )}
-            <span className="flex-1" />
-            {thread.resolved ? (
-              <Button variant="ghost" size="sm" onClick={() => context.setResolved(thread, false)}>
-                <RotateCcw size={14} strokeWidth={1.8} />
-                Reactivate
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => context.setResolved(thread, true)}
-              >
-                <CircleCheck size={14} strokeWidth={1.8} />
-                Resolve
-              </Button>
-            )}
-          </footer>
-        </div>
-      )}
-    </Card>
+            <footer className="flex flex-wrap items-center gap-1.5">
+              {!replying && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabledReason={replyBlocked}
+                  onClick={() => setReplying(true)}
+                >
+                  <Reply size={14} strokeWidth={1.8} />
+                  Reply
+                </Button>
+              )}
+              <span className="flex-1" />
+              {thread.resolved ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => context.setResolved(thread, false)}
+                >
+                  <RotateCcw size={14} strokeWidth={1.8} />
+                  Reactivate
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => context.setResolved(thread, true)}
+                >
+                  <CircleCheck size={14} strokeWidth={1.8} />
+                  Resolve
+                </Button>
+              )}
+            </footer>
+          </div>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
   );
 }
 

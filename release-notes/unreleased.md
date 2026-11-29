@@ -52,3 +52,8 @@ Each change that users see adds its line here in the same change; at release the
 - **Labels:** double-clicking a setting's or field's name no longer selects its text (Radix Label).
 - **Labels:** double-clicking "All files" (Files) or "Viewed" (a PR file's toolbar) no longer selects its text. Nothing to do.
 - **App:** keyboard focus now shows the 2px focus outline on buttons, switches, checkboxes, tabs and the other controls that have one; before, it never showed. Nothing to do.
+- **PR review:** a thread card folds and unfolds with the same calm motion as the other folds, and a reply you were writing is still there when you unfold it. Nothing to do.
+- **Folds:** what a folded section, card or list holds is skipped by Tab and by screen readers until you unfold it (before, Tab could land on a field or button you couldn't see). Nothing to do.
+- **New task:** a folded "Context prompt" or "Advanced" no longer leaves a small gap under its label (Task settings and project settings too). Nothing to do.
+- **Projects:** a project's "Archived (n)" tasks fold open and shut with the calm motion instead of appearing at once. Nothing to do.
+- **Commit:** a pre-commit hook's output folds open and shut with the calm motion, under the standard chevron. Nothing to do.

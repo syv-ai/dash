@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { ChevronRight, Check, X, ArrowLeft, RotateCw, Minus } from 'lucide-react';
+import { Check, X, ArrowLeft, RotateCw, Minus } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { Button } from '@renderer/ui/primitives';
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  DisclosureChevron,
+} from '@renderer/ui/primitives';
 import { ListRow } from '@renderer/ui/components';
 import type { CommitRunState, HookRecord, HookStatus } from './commitRunReducer';
 
@@ -142,46 +148,47 @@ function titleForFailed(state: Extract<CommitRunState, { status: 'failed' }>): s
 function HookItem({ hook }: { hook: HookRecord }) {
   const [open, setOpen] = useState(false);
   const expandable = hook.diagnostic.length > 0 || hook.modifiedFiles === true;
+  const row = (
+    <ListRow
+      size="sm"
+      className={cn('gap-2.5 rounded-none', !expandable && 'cursor-default')}
+      leading={
+        <span className="w-3.5 h-3.5 flex items-center justify-center">
+          {STATUS_ICON[hook.status]}
+        </span>
+      }
+      trailing={
+        <>
+          {hook.duration != null && (
+            <span className="tabular-nums text-xs text-muted-foreground">
+              {hook.duration.toFixed(1)}s
+            </span>
+          )}
+          {expandable && <DisclosureChevron />}
+        </>
+      }
+    >
+      <span className={cn('text-sm', hook.status === 'Failed' && 'text-destructive')}>
+        {hook.name}
+      </span>
+    </ListRow>
+  );
   return (
     <div className={cn('rounded-md overflow-hidden', open && 'bg-[hsl(var(--surface-2)/0.4)]')}>
-      <ListRow
-        size="sm"
-        aria-expanded={expandable ? open : undefined}
-        onClick={() => expandable && setOpen((v) => !v)}
-        className={cn('gap-2.5 rounded-none', !expandable && 'cursor-default')}
-        leading={
-          <span className="w-3.5 h-3.5 flex items-center justify-center">
-            {STATUS_ICON[hook.status]}
-          </span>
-        }
-        trailing={
-          <>
-            {hook.duration != null && (
-              <span className="tabular-nums text-xs text-muted-foreground">
-                {hook.duration.toFixed(1)}s
-              </span>
-            )}
-            {expandable && (
-              <ChevronRight
-                size={12}
-                strokeWidth={2}
-                className={cn('text-icon transition-transform', open && 'rotate-90')}
-              />
-            )}
-          </>
-        }
-      >
-        <span className={cn('text-sm', hook.status === 'Failed' && 'text-destructive')}>
-          {hook.name}
-        </span>
-      </ListRow>
-      {open && expandable && (
-        <div className="bg-[hsl(var(--surface-0))] border-t border-border/40 px-3.5 py-2.5 max-h-60 scrollbar-thin-hover overflow-y-auto text-xs font-mono leading-relaxed whitespace-pre-wrap text-fg-fade-85">
-          {hook.modifiedFiles && (
-            <div className="text-[hsl(var(--warn))] mb-1">files were modified by this hook</div>
-          )}
-          {hook.diagnostic}
-        </div>
+      {expandable ? (
+        <Collapsible open={open} onOpenChange={setOpen}>
+          <CollapsibleTrigger asChild>{row}</CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="bg-[hsl(var(--surface-0))] border-t border-border/40 px-3.5 py-2.5 max-h-60 scrollbar-thin-hover overflow-y-auto text-xs font-mono leading-relaxed whitespace-pre-wrap text-fg-fade-85">
+              {hook.modifiedFiles && (
+                <div className="text-[hsl(var(--warn))] mb-1">files were modified by this hook</div>
+              )}
+              {hook.diagnostic}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      ) : (
+        row
       )}
     </div>
   );

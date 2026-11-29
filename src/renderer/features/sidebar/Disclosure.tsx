@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@renderer/ui/primitives';
 import { ListRow } from '@renderer/ui/components';
 import { BranchChevron } from '@renderer/ui/blocks';
 
@@ -15,25 +16,23 @@ export function Disclosure({
   children: ReactNode;
 }) {
   return (
-    <div>
-      <ListRow
-        size="sm"
-        dimmed
-        aria-expanded={open}
-        onClick={onToggle}
-        leading={
-          <span className="-ml-1.5 flex w-6 justify-center">
-            <BranchChevron open={open} />
-          </span>
-        }
-      >
-        {label}
-      </ListRow>
-      <div className="collapse-grid" data-open={open}>
-        <div>
-          <div className="flex flex-col gap-px pl-5">{children}</div>
-        </div>
-      </div>
-    </div>
+    <Collapsible open={open} onOpenChange={onToggle}>
+      <CollapsibleTrigger asChild>
+        <ListRow
+          size="sm"
+          dimmed
+          leading={
+            <span className="-ml-1.5 flex w-6 justify-center">
+              <BranchChevron open={open} />
+            </span>
+          }
+        >
+          {label}
+        </ListRow>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="flex flex-col gap-px pl-5">{children}</div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

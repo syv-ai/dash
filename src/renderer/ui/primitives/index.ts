@@ -7,7 +7,12 @@ export { Button, buttonVariants } from './button';
 export { Card } from './card';
 export { Checkbox, CheckboxMark } from './checkbox';
 export { Code } from './code';
-export { DisclosureChevron } from './collapsible';
+export {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  DisclosureChevron,
+} from './collapsible';
 export {
   Command,
   CommandEmpty,

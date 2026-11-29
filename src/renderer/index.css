@@ -706,9 +706,10 @@
 }
 
 /* Height-animated disclosure — expands from 0 to auto without measuring.
-   Use as `.collapse-grid[data-open] > <single child>`; the child is clipped
-   while collapsing. Every drawer folds with it (D273), its chevron in step
-   (`ui/DisclosureChevron`, `--motion-calm`, `ease-settle`). */
+   `ui/primitives/collapsible`'s `CollapsibleContent` renders it: the grid
+   around Radix's content, open while that content's `data-state` is; the
+   content is clipped while collapsing. Every drawer folds with it (D273), its
+   chevron in step (`DisclosureChevron`, `--motion-calm`, `ease-settle`). */
 .collapse-grid {
   display: grid;
   grid-template-rows: 0fr;
@@ -719,12 +720,24 @@
     transition: none;
   }
 }
-.collapse-grid[data-open='true'] {
+.collapse-grid:has(> [data-state='open']) {
   grid-template-rows: 1fr;
 }
 .collapse-grid > * {
   overflow: hidden;
   min-height: 0;
+}
+/* Shut, the content stays mounted but out of the Tab order and the
+   accessibility tree: hidden once the fold has closed, shown at once as it
+   opens. */
+.collapse-grid > [data-state='closed'] {
+  visibility: hidden;
+  transition: visibility 0s linear var(--motion-calm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .collapse-grid > [data-state='closed'] {
+    transition: none;
+  }
 }
 
 /* Save-button success flash: brief pulse toward git-added green, soft glow.

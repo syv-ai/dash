@@ -1,7 +1,13 @@
 import * as React from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useFlash } from '@renderer/ui/hooks';
-import { DisclosureChevron, focusRing } from '@renderer/ui/primitives';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  DisclosureChevron,
+  focusRing,
+} from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { cn } from '@renderer/lib';
 
@@ -11,8 +17,8 @@ import { cn } from '@renderer/lib';
  * then its rows. Sections stack with their own spacing.
  * `collapsible` makes it a band instead: the app's one drawer inside a view
  * (D273), the heading on a faint fill (`hover`, an overlay that reads on any
- * surface; no rules), a disclosure that folds the rows away (`.collapse-grid`,
- * `DisclosureChevron`). Keep its open state with `useSectionOpen`. Banded
+ * surface; no rules), a `Collapsible` that folds the rows away (they stay
+ * mounted). Keep its open state with `useSectionOpen`. Banded
  * sections stack 4px apart, so two folded bands never fuse.
  * A `summary` follows the title quietly ("Checks · 1 passing").
  * Rows sit in one `minmax(0, 1fr)` column (`grid-cols-1`), never an `auto`
@@ -45,10 +51,6 @@ export function DetailSection({
   onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
 }) {
-  const [ownOpen, setOwnOpen] = React.useState(defaultOpen);
-  const open = openProp ?? ownOpen;
-  const setOpen = onOpenChange ?? setOwnOpen;
-  const id = React.useId();
   if (!collapsible) {
     return (
       <section className="grid grid-cols-1 gap-1.5 px-3 pt-5 pb-2">
@@ -64,36 +66,36 @@ export function DetailSection({
     );
   }
   return (
-    <section className="not-first:mt-1">
-      <div className="flex min-h-9 flex-wrap items-center gap-x-2 bg-hover pr-3">
-        <h3 className="type-heading flex min-w-0 flex-1 self-stretch">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={id}
-            onClick={() => setOpen(!open)}
-            className={cn(
-              'flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left',
-              focusRing,
-            )}
-          >
-            <DisclosureChevron open={open} />
-            <span>
-              {title}
-              <Summary text={summary} />
-            </span>
-            {!open && closedHint}
-          </button>
-        </h3>
-        {action}
-      </div>
-      <div id={id} className="collapse-grid" data-open={open}>
-        {/* The padding sits inside the clipped child, which folds to nothing. */}
-        <div>
-          <div className="grid grid-cols-1 gap-1.5 px-3 py-2.5">{children}</div>
+    <Collapsible asChild open={openProp} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+      <section className="not-first:mt-1">
+        <div className="flex min-h-9 flex-wrap items-center gap-x-2 bg-hover pr-3">
+          <h3 className="type-heading flex min-w-0 flex-1 self-stretch">
+            <CollapsibleTrigger
+              className={cn(
+                'flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left',
+                focusRing,
+              )}
+            >
+              <DisclosureChevron />
+              <span>
+                {title}
+                <Summary text={summary} />
+              </span>
+              {closedHint && (
+                <span className="contents group-data-[state=open]/disclosure:hidden">
+                  {closedHint}
+                </span>
+              )}
+            </CollapsibleTrigger>
+          </h3>
+          {action}
         </div>
-      </div>
-    </section>
+        <CollapsibleContent>
+          {/* The padding sits inside the clipped content, which folds to nothing. */}
+          <div className="grid grid-cols-1 gap-1.5 px-3 py-2.5">{children}</div>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 

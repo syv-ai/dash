@@ -21,7 +21,13 @@ import { LinkedItemLinks, MainRepoBadge, TaskActions } from '@renderer/features/
 import { ago } from '@shared/time';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
 import { IconButton, DisclosureButton } from '@renderer/ui/components';
-import { TextLink, Tooltip, Button } from '@renderer/ui/primitives';
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  TextLink,
+  Tooltip,
+} from '@renderer/ui/primitives';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { openInIde } from '@renderer/features/ide';
@@ -88,7 +94,6 @@ export function ProjectOverview({
   const taskActivity = useRuntime((s) => s.taskActivity);
   const branchByTask = useGit((s) => s.branchByTask);
   const projectTokens = useRuntime((s) => s.projectTokenStats[project.id]);
-  const [showArchived, setShowArchived] = useState(false);
   // A plain folder has no PRs: its page is its tasks, with no switch
   // (as its tasks' sidebars have no git views, `normalViews`).
   const hasGit = useProjects((s) => selectProjectHasGit(s, project.id));
@@ -376,16 +381,12 @@ export function ProjectOverview({
 
               {/* Archived tasks */}
               {archivedTasks.length > 0 && (
-                <div className="mt-6">
-                  <DisclosureButton
-                    open={showArchived}
-                    onOpenChange={setShowArchived}
-                    className="mb-3 flex-none items-center"
-                  >
+                <Collapsible className="mt-6">
+                  <DisclosureButton className="mb-3 flex-none items-center">
                     <span className="type-label">Archived ({archivedTasks.length})</span>
                   </DisclosureButton>
 
-                  {showArchived && (
+                  <CollapsibleContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                       {archivedTasks.map((task) => (
                         <div
@@ -430,8 +431,8 @@ export function ProjectOverview({
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
+                  </CollapsibleContent>
+                </Collapsible>
               )}
             </div>
           )}

@@ -23,6 +23,8 @@ import {
   Badge,
   Button,
   Card,
+  Collapsible,
+  CollapsibleContent,
   Command,
   CommandEmpty,
   CommandGroup,
@@ -782,7 +784,6 @@ function Rows() {
 /** Every fold: a band in a view, a card's header, a form's optional fields.
  *  Type in a field, fold it and unfold it: the text is still there. */
 function Disclosures() {
-  const [cardOpen, setCardOpen] = React.useState(false);
   return (
     <Section title="DetailSection · DisclosureButton · Expandable">
       <div>
@@ -796,22 +797,24 @@ function Disclosures() {
           <Input aria-label="Fold keeps this" placeholder="Type, fold, unfold" />
         </DetailSection>
       </div>
-      <Card padding="none">
-        <header className="flex min-w-0 items-start gap-1.5 p-1.5">
-          <DisclosureButton open={cardOpen} onOpenChange={setCardOpen}>
-            <span className="flex h-7 min-w-0 items-center gap-2">
-              <Avatar name="Ann Reviewer" />
-              <span className="type-heading truncate">Ann Reviewer</span>
-              <span className="type-caption">2 replies</span>
-            </span>
-          </DisclosureButton>
-        </header>
-        {cardOpen && (
-          <div className="border-t border-line px-4 pt-3.5 pb-3 type-body">
-            Rename this; the old name reads as a verb.
-          </div>
-        )}
-      </Card>
+      <Collapsible asChild>
+        <Card padding="none">
+          <header className="flex min-w-0 items-start gap-1.5 p-1.5">
+            <DisclosureButton>
+              <span className="flex h-7 min-w-0 items-center gap-2">
+                <Avatar name="Ann Reviewer" />
+                <span className="type-heading truncate">Ann Reviewer</span>
+                <span className="type-caption">2 replies</span>
+              </span>
+            </DisclosureButton>
+          </header>
+          <CollapsibleContent>
+            <div className="border-t border-line px-4 pt-3.5 pb-3 type-body">
+              Rename this; the old name reads as a verb.
+            </div>
+          </CollapsibleContent>
+        </Card>
+      </Collapsible>
       <Expandable label="Advanced" hint="optional">
         <Textarea aria-label="Extra arguments" rows={2} placeholder="--verbose" />
       </Expandable>
