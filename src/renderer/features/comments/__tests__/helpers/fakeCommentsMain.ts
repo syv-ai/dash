@@ -1,5 +1,8 @@
 import type { DiffComment } from '@shared/types';
-import type { WriteResult } from '@renderer/features/editor/__tests__/helpers/workingFiles';
+import type {
+  DiskStamp,
+  WriteResult,
+} from '@renderer/features/editor/__tests__/helpers/workingFiles';
 
 /*
  * What stands between the renderer and main's own handlers in a test that
@@ -14,6 +17,12 @@ export interface DiskFile {
   text: string;
   mtimeMs: number;
 }
+
+/** A file's stamp as main's stat has it: its mtime, and its text's size. */
+export const stampOf = (file: DiskFile): DiskStamp => ({
+  mtimeMs: file.mtimeMs,
+  sizeBytes: Buffer.byteLength(file.text),
+});
 
 type Handler = (payload: unknown) => void;
 
@@ -74,19 +83,21 @@ export function createFakeMain({ invoke, violation, answering }: FakeMainDeps) {
         return resp;
       });
 
-  /** `editorWriteWorking`: refused when the disk moved on since `expectedMtimeMs`. */
+  /** `editorWriteWorking`: refused when the disk moved on since `expected`
+   *  (another mtime or size). */
   const writeFile = (
     path: string,
     content: string,
-    expectedMtimeMs: number,
+    expected: DiskStamp,
     fails: boolean,
   ): WriteResult => {
     if (fails) return 'failed';
     const file = disk.get(path)!;
-    if (file.mtimeMs !== expectedMtimeMs) return 'stale';
+    const now = stampOf(file);
+    if (now.mtimeMs !== expected.mtimeMs || now.sizeBytes !== expected.sizeBytes) return 'stale';
     file.text = content;
     file.mtimeMs += 1;
-    return { written: file.mtimeMs };
+    return { written: stampOf(file) };
   };
 
   const emit = (channel: string, payload: unknown) => {
@@ -109,10 +120,14 @@ export function createFakeMain({ invoke, violation, answering }: FakeMainDeps) {
     },
     /** The editor writes the file at `path`, in line with the other calls;
      *  one that `fails` hits a disk error. */
-    writeFile: (path: string, content: string, expectedMtimeMs: number, fails = false) =>
-      ask(() => writeFile(path, content, expectedMtimeMs, fails)),
-    /** The editor reads the file at `path`. */
-    readFile: (path: string) => ask(() => ({ ...disk.get(path)! })),
+    writeFile: (path: string, content: string, expected: DiskStamp, fails = false) =>
+      ask(() => writeFile(path, content, expected, fails)),
+    /** The editor reads the file at `path`: its text and stamp. */
+    readFile: (path: string) =>
+      ask(() => {
+        const file = disk.get(path)!;
+        return { text: file.text, stamp: stampOf(file) };
+      }),
     /** Calls asked and not answered yet. */
     pending: () => queue.length,
     /** Answer the oldest call. */

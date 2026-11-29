@@ -1,5 +1,5 @@
 import type { editor as monacoEditor } from 'monaco-editor';
-import { acquireWorking, release, retain, saveWorking } from '../../models';
+import { acquireWorking, release, retain, saveWorking, type DiskStamp } from '../../models';
 
 /*
  * What the editor does to working files, for a test outside the editor that
@@ -12,23 +12,26 @@ export { isDirty, onWorkingModel, workingPathIn, workingUri } from '../../models
 
 type Model = monacoEditor.ITextModel;
 
+export type { DiskStamp };
+
 /** What a write of the file answers: written (with its new stamp), refused
  *  because the disk moved on, or failed. */
-export type WriteResult = { written: number } | 'stale' | 'failed';
+export type WriteResult = { written: DiskStamp } | 'stale' | 'failed';
 
-const read = (holder: string, absPath: string, text: string, mtimeMs: number, force: boolean) =>
-  acquireWorking(holder, absPath, text, 'plaintext', { mtimeMs, sizeBytes: 0 }, force);
+const read = (holder: string, absPath: string, text: string, stamp: DiskStamp, force: boolean) =>
+  acquireWorking(holder, absPath, text, 'plaintext', stamp, force);
 
 export const workingFiles = {
-  /** A pane (`holder`) shows the file at `absPath`, read from disk as `text`. */
-  show: (holder: string, absPath: string, text: string, mtimeMs: number): Model =>
-    read(holder, absPath, text, mtimeMs, false),
+  /** A pane (`holder`) shows the file at `absPath`, read from disk as `text`
+   *  stamped `stamp`. */
+  show: (holder: string, absPath: string, text: string, stamp: DiskStamp): Model =>
+    read(holder, absPath, text, stamp, false),
   /** `holder` no longer shows `model`. */
   release,
   /** The file at `absPath` read from disk into its tab, which `retainTabs`
    *  keeps alive; with `force`, over its unsaved edits (a reload). */
-  load(absPath: string, text: string, mtimeMs: number, force = false): Model {
-    const model = read('\0loading', absPath, text, mtimeMs, force);
+  load(absPath: string, text: string, stamp: DiskStamp, force = false): Model {
+    const model = read('\0loading', absPath, text, stamp, force);
     release('\0loading', model);
     return model;
   },
@@ -41,18 +44,18 @@ export const workingFiles = {
    */
   async save(
     model: Model,
-    write: (content: string, expectedMtimeMs: number) => Promise<WriteResult>,
-    opts: { overwrite?: number; written?: (content: string) => void } = {},
+    write: (content: string, expected: DiskStamp) => Promise<WriteResult>,
+    opts: { overwrite?: DiskStamp; written?: (content: string) => void } = {},
   ): Promise<void> {
     await saveWorking(
       model,
       async (content, stamp) => {
-        const result = await write(content, stamp.mtimeMs);
+        const result = await write(content, stamp);
         if (typeof result !== 'object') return null;
         opts.written?.(content);
-        return { mtimeMs: result.written, sizeBytes: 0 };
+        return result.written;
       },
-      opts.overwrite === undefined ? undefined : { mtimeMs: opts.overwrite, sizeBytes: 0 },
+      opts.overwrite,
     );
   },
 };
