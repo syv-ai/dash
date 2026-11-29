@@ -104,12 +104,22 @@ export function headMoved(a: GitStatus, b: GitStatus): boolean {
 /**
  * The order of each checkout's branch reads (a status's, `readBranch`'s): a
  * read lands only while no later one has begun, so an older branch never
- * replaces a newer one, whichever reply comes last (N3).
+ * replaces a newer one, whichever reply comes last (N3). The checkouts read
+ * least lately go past `BRANCH_READS_KEPT`, their reads in flight dropped
+ * (the next read of one starts it afresh).
  */
+const BRANCH_READS_KEPT = 64;
 const branchReads = new Map<string, Generation>();
 function beginBranchRead(cwd: string): Token {
-  let reads = branchReads.get(cwd);
-  if (!reads) branchReads.set(cwd, (reads = createGeneration()));
+  const reads = branchReads.get(cwd) ?? createGeneration();
+  // In use order: the least lately read first.
+  branchReads.delete(cwd);
+  branchReads.set(cwd, reads);
+  for (const [old, oldReads] of branchReads) {
+    if (branchReads.size <= BRANCH_READS_KEPT) break;
+    oldReads.end();
+    branchReads.delete(old);
+  }
   return reads.begin();
 }
 
@@ -160,7 +170,8 @@ export const useGitStatus = (cwd: string | null): ShownState<GitStatus> =>
  * Read `cwd` again for what the watch heard (a file event, the poll). A read
  * in flight (the watch's first, an action's) is joined, and one more follows
  * it: what was heard may have come after it began, and a stream of events
- * superseding each read in turn would let none land.
+ * superseding each read in turn would let none land. With that one queued,
+ * a tick or an event meanwhile is skipped: the queued read will see it.
  */
 const readAfter = new Set<string>();
 function readAgain(cwd: string): void {

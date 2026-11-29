@@ -380,6 +380,18 @@ describe('gitStore.watchActiveTask', () => {
     expect(held).toHaveLength(1); // one read after it
   });
 
+  it('poll ticks during a slow read queue one read after it, and skip the rest', async () => {
+    const held = holdStatusReplies(api);
+    const { useGit } = await freshStores();
+    useGit.getState().watchActiveTask(task('t1', 'p1'));
+    await vi.advanceTimersByTimeAsync(5000 * 4);
+    expect(held).toHaveLength(1); // four ticks; the first read still out
+    held.shift()!.answer(status());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held).toHaveLength(1); // one read after it, not four
+    useGit.getState().stopWatch();
+  });
+
   it('null task stops watching the previous task', async () => {
     const { useGit } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
@@ -493,5 +505,24 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
     await older;
 
     expect(useGit.getState().branchByTask.t1).toBe('new');
+  });
+
+  it('keeps the order of the 64 checkouts read most lately, not of every one ever read', async () => {
+    const replies = new Map<string, (r: { success: true; data: string }) => void>();
+    api.gitCurrentBranch = vi.fn(
+      (cwd: string) => new Promise((r) => replies.set(cwd, r)),
+    ) as unknown as typeof api.gitCurrentBranch;
+    const { useGit } = await freshStores();
+
+    const first = useGit.getState().readBranch('t0', '/wt/0');
+    const others = Array.from({ length: 64 }, (_, i) =>
+      useGit.getState().readBranch(`t${i + 1}`, `/wt/${i + 1}`),
+    );
+    for (const [cwd, reply] of replies) reply({ success: true, data: `on ${cwd}` });
+    await Promise.all([first, ...others]);
+
+    // The least lately read checkout's order went: its read in flight with it.
+    expect(useGit.getState().branchByTask.t0).toBeUndefined();
+    expect(useGit.getState().branchByTask.t64).toBe('on /wt/64');
   });
 });
