@@ -101,6 +101,7 @@ import {
   type AgentState,
   useMovable,
 } from '@renderer/ui/components';
+import { useDomEvent } from '@renderer/ui/hooks';
 import { prStatusTint } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
 import { ToastHost } from '../hosts/ToastHost';
@@ -176,6 +177,22 @@ const DELETE_TASK: Task = {
 
 /** How long the gallery's delete runs: long enough to press keys while it does. */
 const DELETE_MS = 1500;
+
+declare global {
+  interface WindowEventMap {
+    /** The smoke run's: the delete fixture shows its other task. */
+    'gallery:switch-delete-task': Event;
+  }
+}
+
+/** Another worktree task, for the delete dialog to switch to. */
+const DELETE_OTHER_TASK: Task = {
+  ...DELETE_TASK,
+  id: 'gallery-delete-other',
+  name: 'Shell starts slowly',
+  branch: 'shell-start',
+  path: '/repos/dash/.claude/worktrees/shell-start',
+};
 
 /** The theme the URL asks for (`&theme=light`); dark otherwise. */
 export function galleryTheme(): Theme {
@@ -1300,21 +1317,7 @@ function Dialogs() {
       <p className="type-caption" data-gallery-log>
         {log.join(' · ') || 'Nothing yet'}
       </p>
-      {deleting && (
-        <DeleteTaskModal
-          task={DELETE_TASK}
-          onClose={() => {
-            note('delete closed');
-            setDeleting(false);
-          }}
-          // As the app's: the delete runs, then the dialog goes.
-          onConfirm={async (options) => {
-            await new Promise((resolve) => setTimeout(resolve, DELETE_MS));
-            note(`deleted ${JSON.stringify(options)}`);
-            setDeleting(false);
-          }}
-        />
-      )}
+      {deleting && <DeleteFixture note={note} onDone={() => setDeleting(false)} />}
       {open && (
         <DialogFixture
           note={note}
@@ -1325,6 +1328,33 @@ function Dialogs() {
         />
       )}
     </Section>
+  );
+}
+
+/**
+ * The delete-task dialog on a fake worktree task. A `gallery:switch-delete-task`
+ * event on window swaps the task it shows, as the app's target can change while
+ * the dialog is open (scripts/smoke/dialogs.mjs, race #220).
+ */
+function DeleteFixture({ note, onDone }: { note: (what: string) => void; onDone: () => void }) {
+  const [task, setTask] = React.useState(DELETE_TASK);
+  useDomEvent(window, 'gallery:switch-delete-task', () =>
+    setTask((t) => (t === DELETE_TASK ? DELETE_OTHER_TASK : DELETE_TASK)),
+  );
+  return (
+    <DeleteTaskModal
+      task={task}
+      onClose={() => {
+        note('delete closed');
+        onDone();
+      }}
+      // As the app's: the delete runs, then the dialog goes.
+      onConfirm={async (_task, options) => {
+        await new Promise((resolve) => setTimeout(resolve, DELETE_MS));
+        note(`deleted ${JSON.stringify(options)}`);
+        onDone();
+      }}
+    />
   );
 }
 

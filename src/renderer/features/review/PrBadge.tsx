@@ -73,21 +73,25 @@ function canFixCi(pr: PullRequestInfo, taskId?: string): taskId is string {
   return !!taskId && pr.state === 'open' && pr.ci === 'failing';
 }
 
+/** Fix CI's icon and words, the same on its menu item and its button. */
+const FIX_CI_ICON = <Wrench size={14} strokeWidth={1.8} />;
+const fixCiLabel = (pr: PullRequestInfo) => `Fix CI for #${pr.number}`;
+
 /** "Fix CI" for a PR with failing checks: types a prompt pointing at them into the task. */
 function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   if (!canFixCi(pr, taskId)) return null;
   return (
     <IconButton
-      title={`Fix CI: send PR #${pr.number}'s failed checks to this task`}
+      title={`${fixCiLabel(pr)}: type a prompt with its failed checks into this task`}
       size="sm"
       variant="destructive"
       onClick={(e) => {
-        e.preventDefault();
+        // Beside the pill, in rows that select on a click (a task's PR line).
         e.stopPropagation();
         void fixCi(taskId, pr);
       }}
     >
-      <Wrench size={14} strokeWidth={1.8} />
+      {FIX_CI_ICON}
     </IconButton>
   );
 }
@@ -121,8 +125,8 @@ function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
       </DropdownMenuItem>
       {canFixCi(pr, taskId) && (
         <DropdownMenuItem onSelect={() => void fixCi(taskId, pr)}>
-          <Wrench size={14} strokeWidth={1.8} />
-          Fix CI for #{pr.number}
+          {FIX_CI_ICON}
+          {fixCiLabel(pr)}
         </DropdownMenuItem>
       )}
     </>
@@ -155,6 +159,7 @@ export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) 
       size="sm"
       dimmed={!pr.current}
       labelButton={{ onClick: () => openExternal(pr.url) }}
+      leading={<PrMark pr={pr} />}
       trailing={
         <>
           <PrStateLabel pr={pr} />
@@ -162,11 +167,7 @@ export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) 
         </>
       }
     >
-      <span className="flex min-w-0 items-center gap-2">
-        <PrMark pr={pr} />
-        <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
-        <span className="truncate">{pr.title}</span>
-      </span>
+      <span className="tabular-nums text-ink-3">#{pr.number}</span> {pr.title}
     </ListRow>
   );
 }

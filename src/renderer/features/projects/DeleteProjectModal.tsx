@@ -24,7 +24,8 @@ interface DeleteProjectModalProps {
   project: Project;
   tasks: Task[];
   onClose: () => void;
-  onConfirm: (options: DeleteProjectOptions) => Promise<void>;
+  /** Deletes `project`, the one the dialog shows (`confirmDeleteProject`). */
+  onConfirm: (project: Project, options: DeleteProjectOptions) => Promise<void>;
 }
 
 const count = (n: number, one: string, many: string) => `(${n} ${n === 1 ? one : many})`;
@@ -92,7 +93,9 @@ export function DeleteProjectModal({
       subject={project.name}
       losses="The project and all its tasks are removed from Dash."
       options={options}
-      onConfirm={() => onConfirm({ deleteWorktreeDirs, deleteLocalBranches, deleteRemoteBranches })}
+      onConfirm={() =>
+        onConfirm(project, { deleteWorktreeDirs, deleteLocalBranches, deleteRemoteBranches })
+      }
       onClose={onClose}
     />
   );

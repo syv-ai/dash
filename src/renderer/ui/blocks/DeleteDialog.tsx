@@ -55,8 +55,10 @@ export function DeleteDialog({
 
 /**
  * Runs the delete with `busy` on until it settles. A rejection it did not
- * expect goes to the window's error report, as an uncaught error would, never
- * an unhandled rejection. Exported for its test.
+ * expect goes to the DOM's `window.reportError`, which fires the window's
+ * `error` event as an uncaught error would; platform's `installErrorReporting`
+ * forwards that to telemetry. Never an unhandled rejection. Exported for its
+ * test.
  */
 export async function runDelete(
   remove: () => Promise<void>,
@@ -66,7 +68,7 @@ export async function runDelete(
   try {
     await remove();
   } catch (error) {
-    reportError(error);
+    window.reportError(error);
   } finally {
     setBusy(false);
   }

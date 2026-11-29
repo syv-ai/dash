@@ -96,7 +96,7 @@ function PortRow({
     <li>
       <ListRow
         size="sm"
-        className="gap-1.5 pr-0.5 pl-1.5"
+        className="pr-0.5 pl-1.5"
         labelButton={{
           tooltip,
           onClick: openUrl,

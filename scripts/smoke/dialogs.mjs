@@ -521,6 +521,45 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     return (await gone(DELETE)) && Boolean(await hasFocus('Delete task'));
   });
 
+  await test('switching the task under the delete dialog resets its choices, A → B → A, and keeps the dialog', async () => {
+    if (!(await openDelete())) return false;
+    const scope = ['[role=dialog]', DELETE];
+    await clickOn('Delete the local branch theme-scrollbars', scope);
+    const state = () =>
+      inPage((t) => {
+        const d = dialogEl(t);
+        return {
+          same: d?.dataset.smokeMark === 'a',
+          subject: d?.querySelector('header p')?.innerText,
+          checked: [...(d?.querySelectorAll('[role=checkbox]') ?? [])].map((c) =>
+            c.getAttribute('aria-checked'),
+          ),
+        };
+      }, DELETE);
+    // Marked, so a remount (a new element) shows.
+    await inPage((t) => (dialogEl(t).dataset.smokeMark = 'a'), DELETE);
+    const edited = await state();
+    const swap = () => inPage(() => window.dispatchEvent(new Event('gallery:switch-delete-task')));
+    await swap();
+    await sleep(200);
+    const onB = await state();
+    await swap();
+    await sleep(200);
+    const backOnA = await state();
+    await key('Escape');
+    const defaults = JSON.stringify(['true', 'true']);
+    return (
+      (await gone(DELETE)) &&
+      JSON.stringify(edited.checked) === JSON.stringify(['true', 'false']) &&
+      onB.subject === 'Shell starts slowly' &&
+      JSON.stringify(onB.checked) === defaults &&
+      backOnA.subject === 'Theme the scrollbars' &&
+      JSON.stringify(backOnA.checked) === defaults &&
+      onB.same &&
+      backOnA.same
+    );
+  });
+
   await test('a delete in flight holds its dialog, then deletes with the options chosen', async () => {
     if (!(await openDelete())) return false;
     await clickOn('Delete the local branch theme-scrollbars', ['[role=dialog]', DELETE]);

@@ -1,3 +1,4 @@
+import type { Project } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
@@ -9,10 +10,15 @@ export async function finishProjectCreation(projectId: string): Promise<void> {
   useUi.getState().offerAdoSetup(projectId);
 }
 
-/** The delete-project dialog's confirm: delete the project it shows, then close it. */
-export async function confirmDeleteProject(options: DeleteProjectOptions): Promise<void> {
-  const target = useUi.getState().deleteProjectTarget;
-  if (!target) return;
-  await useProjects.getState().deleteProject(target, options);
-  useUi.getState().setDeleteProjectTarget(null);
+/**
+ * The delete-project dialog's confirm: delete the project it shows, then close
+ * it. A delete that fails (main's toast says why) leaves the dialog open.
+ */
+export async function confirmDeleteProject(
+  project: Project,
+  options: DeleteProjectOptions,
+): Promise<void> {
+  if (!(await useProjects.getState().deleteProject(project, options))) return;
+  if (useUi.getState().deleteProjectTarget?.id === project.id)
+    useUi.getState().setDeleteProjectTarget(null);
 }

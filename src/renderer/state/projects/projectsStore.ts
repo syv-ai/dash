@@ -100,8 +100,10 @@ export interface ProjectsActions {
   /** Put the task to sleep; `reason` is for telemetry ('manual' by default). */
   closeTask: (id: string, reason?: RendererSleepReason) => Promise<void>;
   updateTask: (taskItem: Task, patch: Partial<Task>) => Promise<Task | null>;
-  deleteTask: (taskItem: Task, options?: DeleteTaskOptions) => Promise<void>;
-  deleteProject: (project: Project, options: DeleteProjectOptions) => Promise<void>;
+  /** Whether it was deleted (a failure shows its toast). */
+  deleteTask: (taskItem: Task, options?: DeleteTaskOptions) => Promise<boolean>;
+  /** Whether it was deleted (a failure shows its toast). */
+  deleteProject: (project: Project, options: DeleteProjectOptions) => Promise<boolean>;
   archiveProject: (id: string) => Promise<void>;
   restoreProject: (id: string) => Promise<void>;
   createTask: (options: CreateTaskOptions, projectId?: string) => Promise<boolean>;
@@ -425,9 +427,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     const resp = await ipc().deleteTask(taskItem.id, options);
     if (!resp.success) {
       toast.error(resp.error || 'Failed to delete task');
-      return;
+      return false;
     }
     forgetDeletedTask(taskItem);
+    return true;
   },
   deleteProject: async (project, options) => {
     // Main deletes each task as a single delete would (session, terminals,
@@ -442,7 +445,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     });
     if (!resp.success) {
       toast.error(resp.error || 'Failed to delete project');
-      return;
+      return false;
     }
     for (const t of projectTasks) forgetDeletedTask(t);
     if (useProjects.getState().activeProjectId === project.id) {
@@ -455,6 +458,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return { tasksByProject: next };
     });
     await useProjects.getState().loadProjects();
+    return true;
   },
   archiveProject: async (id) => {
     const projectTasks = useProjects.getState().tasksByProject[id] ?? [];

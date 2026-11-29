@@ -92,7 +92,8 @@ export type ListRowProps = Omit<React.ComponentProps<'button'>, 'children'> &
     as?: 'button' | 'div';
     /** A one-line row's label as a button of its own, beside `trailing`'s (the row is
      *  then a `div`, whatever `as` says): its click, its context menu, and
-     *  its `tooltip`, which keyboard focus shows too (a port row). */
+     *  its `tooltip`, which keyboard focus shows too (a port row). `leading`
+     *  is part of it, so a press on the icon is a press on the label. */
     labelButton?: Omit<React.ComponentProps<'button'>, 'children' | 'type'> & {
       tooltip?: TooltipContent;
     };
@@ -136,6 +137,15 @@ export function ListRow({
   ...props
 }: ListRowProps) {
   const text = <span className={cn('min-w-0 truncate', strong && STRONG)}>{children}</span>;
+  // A faint row's leading icon (a fold's chevron) fades with its label: it
+  // takes the row's ink-4, and the row's hover and selected ink.
+  const lead = leading && (
+    <span className={cn('flex h-5 shrink-0 items-center', faint ? 'text-current' : 'text-icon')}>
+      {leading}
+    </span>
+  );
+  // A one-line row's label button holds its leading icon too.
+  const leadInLabel = !!labelButton && !description;
   const label = badges ? (
     <span className="flex min-w-0 items-center gap-1.5">
       {text}
@@ -165,15 +175,7 @@ export function ListRow({
       style={indent ? { ...style, paddingLeft: 10 + indent * indentStep } : style}
       {...(props as React.HTMLAttributes<HTMLElement>)}
     >
-      {/* A faint row's leading icon (a fold's chevron) fades with its label:
-          it takes the row's ink-4, and the row's hover and selected ink. */}
-      {leading && (
-        <span
-          className={cn('flex h-5 shrink-0 items-center', faint ? 'text-current' : 'text-icon')}
-        >
-          {leading}
-        </span>
-      )}
+      {!leadInLabel && lead}
       {/* Label and trailing keep the badges' gap (gap-1), not the row's: a
           truncated name runs as close to the end as its marks sit to each
           other (T26). */}
@@ -184,7 +186,10 @@ export function ListRow({
             <span className="truncate type-caption">{description}</span>
           </span>
         ) : labelButton ? (
-          <LabelButton {...labelButton}>{label}</LabelButton>
+          <LabelButton {...labelButton}>
+            {lead}
+            {label}
+          </LabelButton>
         ) : (
           <span className="flex min-w-0 flex-1">{label}</span>
         )}
@@ -227,7 +232,8 @@ function LabelButton({
     <Tooltip content={tooltip}>
       <Button
         variant="bare"
-        className={cn('flex min-w-0 flex-1 rounded-sm text-left', className)}
+        // The row's gap between the leading icon and the label.
+        className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left', className)}
         {...props}
       >
         {children}

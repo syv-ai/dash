@@ -15,8 +15,9 @@ vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
     restartAllForTask: vi.fn(),
   },
 }));
+const toastError = vi.hoisted(() => vi.fn());
 vi.mock('@renderer/platform/toast', () => ({
-  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() },
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: toastError },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),
@@ -103,57 +104,70 @@ describe('delete confirmations', () => {
   });
   afterEach(() => resetWindow());
 
-  it('confirmDeleteProject delegates to projectsStore and clears the target', async () => {
-    const { useUi, useProjects, confirmDeleteProject, confirmDeleteTask, finishProjectCreation } =
-      await freshStores();
-    const deleteProject = vi.fn(() => Promise.resolve());
+  it('confirmDeleteProject deletes the project it is given and clears the target', async () => {
+    const { useUi, useProjects, confirmDeleteProject } = await freshStores();
+    const deleteProject = vi.fn(() => Promise.resolve(true));
     useProjects.setState({ deleteProject });
     const p = proj('p1');
     useUi.getState().setDeleteProjectTarget(p);
 
-    const options = { deleteWorktrees: true } as never;
-    await confirmDeleteProject(options);
+    const options = { deleteWorktreeDirs: true } as never;
+    await confirmDeleteProject(p, options);
 
     expect(deleteProject).toHaveBeenCalledWith(p, options);
     expect(useUi.getState().deleteProjectTarget).toBeNull();
   });
 
-  it('confirmDeleteProject is a no-op with no target', async () => {
-    const { useUi, useProjects, confirmDeleteProject, confirmDeleteTask, finishProjectCreation } =
-      await freshStores();
-    const deleteProject = vi.fn(() => Promise.resolve());
-    useProjects.setState({ deleteProject });
-    await confirmDeleteProject({} as never);
-    expect(deleteProject).not.toHaveBeenCalled();
-  });
-
-  it('confirmDeleteTask delegates to projectsStore and clears the target', async () => {
-    const { useUi, useProjects, confirmDeleteProject, confirmDeleteTask, finishProjectCreation } =
-      await freshStores();
-    const deleteTask = vi.fn(() => Promise.resolve());
+  it('confirmDeleteTask deletes the task it is given and clears the target', async () => {
+    const { useUi, useProjects, confirmDeleteTask } = await freshStores();
+    const deleteTask = vi.fn(() => Promise.resolve(true));
     useProjects.setState({ deleteTask });
-    const t = task('t1', 'p1');
-    useUi.getState().setDeleteTaskTarget(t);
+    const shown = task('t1', 'p1');
+    useUi.getState().setDeleteTaskTarget(shown);
 
     const options = {
       deleteWorktreeDir: true,
       deleteLocalBranch: false,
       deleteRemoteBranch: false,
     };
-    await confirmDeleteTask(options);
+    await confirmDeleteTask(shown, options);
 
-    expect(deleteTask).toHaveBeenCalledWith(t, options);
+    expect(deleteTask).toHaveBeenCalledWith(shown, options);
     expect(useUi.getState().deleteTaskTarget).toBeNull();
   });
 
-  it('confirmDeleteTask clears the target even if the delete throws', async () => {
-    const { useUi, useProjects, confirmDeleteProject, confirmDeleteTask, finishProjectCreation } =
-      await freshStores();
-    const deleteTask = vi.fn(() => Promise.reject(new Error('boom')));
-    useProjects.setState({ deleteTask });
-    useUi.getState().setDeleteTaskTarget(task('t1', 'p1'));
+  it('a task delete main refuses leaves the dialog open, with its toast', async () => {
+    api.deleteTask = vi.fn(() => Promise.resolve({ success: false, error: 'worktree locked' }));
+    const { useUi, confirmDeleteTask } = await freshStores();
+    const shown = task('t1', 'p1');
+    useUi.getState().setDeleteTaskTarget(shown);
 
-    await expect(confirmDeleteTask()).rejects.toThrow('boom');
-    expect(useUi.getState().deleteTaskTarget).toBeNull();
+    await confirmDeleteTask(shown);
+
+    expect(toastError).toHaveBeenCalledWith('worktree locked');
+    expect(useUi.getState().deleteTaskTarget).toBe(shown);
+  });
+
+  it('a project delete main refuses leaves the dialog open, with its toast', async () => {
+    api.deleteProject = vi.fn(() => Promise.resolve({ success: false, error: 'in use' }));
+    const { useUi, confirmDeleteProject } = await freshStores();
+    const p = proj('p1');
+    useUi.getState().setDeleteProjectTarget(p);
+
+    await confirmDeleteProject(p, {} as never);
+
+    expect(toastError).toHaveBeenCalledWith('in use');
+    expect(useUi.getState().deleteProjectTarget).toBe(p);
+  });
+
+  it('a finished delete leaves a dialog since opened for another task alone', async () => {
+    const { useUi, useProjects, confirmDeleteTask } = await freshStores();
+    useProjects.setState({ deleteTask: vi.fn(() => Promise.resolve(true)) });
+    const next = task('t2', 'p1');
+    useUi.getState().setDeleteTaskTarget(next);
+
+    await confirmDeleteTask(task('t1', 'p1'));
+
+    expect(useUi.getState().deleteTaskTarget).toBe(next);
   });
 });

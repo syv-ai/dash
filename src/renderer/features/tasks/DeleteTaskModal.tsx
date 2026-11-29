@@ -1,41 +1,20 @@
-import { useState } from 'react';
 import { Shield } from 'lucide-react';
-import type { Task } from '@shared/types';
+import type { DeleteTaskOptions, Task } from '@shared/types';
 import { Notice } from '@renderer/ui/primitives';
 import { DeleteDialog, type DeleteOption } from '@renderer/ui/blocks';
 import { useResource } from '@renderer/platform';
 import { remoteBranch } from './resources';
-
-interface RemoveWorktreeOptions {
-  deleteWorktreeDir: boolean;
-  deleteLocalBranch: boolean;
-  deleteRemoteBranch: boolean;
-}
-
-const DEFAULT_CHOICES: RemoveWorktreeOptions = {
-  deleteWorktreeDir: true,
-  deleteLocalBranch: true,
-  deleteRemoteBranch: false,
-};
-
-/** The choices for `taskId`, back to their defaults when the task changes, so
- *  they are always this task's (race #220); the dialog stays mounted. */
-function useChoices(taskId: string) {
-  const [held, setHeld] = useState({ taskId, ...DEFAULT_CHOICES });
-  const choices = held.taskId === taskId ? held : { taskId, ...DEFAULT_CHOICES };
-  const set = (key: keyof RemoveWorktreeOptions) => (value: boolean) =>
-    setHeld({ ...choices, [key]: value });
-  return { choices, set };
-}
+import { useDeleteChoices } from './deleteChoices';
 
 interface DeleteTaskModalProps {
   task: Task;
   onClose: () => void;
-  onConfirm: (options?: RemoveWorktreeOptions) => Promise<void>;
+  /** Deletes `task`, the one the dialog shows (`confirmDeleteTask`). */
+  onConfirm: (task: Task, options?: DeleteTaskOptions) => Promise<void>;
 }
 
 export function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTaskModalProps) {
-  const { choices, set } = useChoices(task.id);
+  const { choices, set } = useDeleteChoices(task.id);
   // Only a branch Dash made is offered for deletion on the remote.
   const offersRemote = task.useWorktree && task.branchCreatedByDash && !!task.branch;
   const hasRemoteBranch =
@@ -84,17 +63,7 @@ export function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTaskModalPro
         )
       }
       options={options}
-      onConfirm={() =>
-        onConfirm(
-          task.useWorktree
-            ? {
-                deleteWorktreeDir: choices.deleteWorktreeDir,
-                deleteLocalBranch: choices.deleteLocalBranch,
-                deleteRemoteBranch: choices.deleteRemoteBranch,
-              }
-            : undefined,
-        )
-      }
+      onConfirm={() => onConfirm(task, task.useWorktree ? choices : undefined)}
       onClose={onClose}
     />
   );

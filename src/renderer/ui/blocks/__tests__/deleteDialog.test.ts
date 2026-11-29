@@ -75,7 +75,7 @@ describe('DeleteDialog', () => {
 
   it('reports a delete that throws, and is not busy after it', async () => {
     const report = vi.fn();
-    vi.stubGlobal('reportError', report);
+    vi.stubGlobal('window', { reportError: report });
     const seen: boolean[] = [];
     const failure = new Error('main went away');
     await expect(
