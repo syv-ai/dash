@@ -85,16 +85,19 @@ export async function railChecks({ inPage, check }) {
 
   const openFile = async () =>
     check(
+      // Through the store, so no row is left selected for the shots after.
       await run(`
-        const tab = [...document.querySelectorAll('[role=tab]')].find((t) => /^Files/.test(t.innerText.trim()));
-        if (tab?.getAttribute('aria-selected') === 'false') tab.click();
-        await until(() => document.querySelector('[role=treeitem][data-key*=":f:"]'));
-        document.querySelector('[role=treeitem][data-key*=":f:"]')?.click();
+        const { useEditors } = await import('/features/editor/index.ts');
+        const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
+        const cwd = selectActiveTask(useProjects.getState())?.path;
+        if (cwd) useEditors.getState().open({ cwd, filePath: 'README.md' });
         return await until(() => panel('list') && width('list') > RAIL_PX);
       `),
       'rails: opening a file splits the task sidebar into the list and the editor',
     );
 
+  // Narrow, the left sidebar shown: the walk may come with the editor open.
+  await run(closeEditor);
   for (const rail of RAILS) {
     // The list column is there while the editor shows beside it (expanded,
     // which folds the left sidebar): last, the other two checked narrow.
@@ -112,6 +115,8 @@ export async function railChecks({ inPage, check }) {
       const dragShut = width(id);
       await drag(id, ${rail.out} * 300);
       const dragOpen = width(id);
+      // Back to the width it had, so the shots after see the layout the walk had.
+      await drag(id, ${rail.out} * (open - dragOpen));
       return { panel: true, open, shutHolds, shut, openHolds, back, dragShut, dragOpen };
     `);
     const said = JSON.stringify(seen);
@@ -129,12 +134,18 @@ export async function railChecks({ inPage, check }) {
       `rails (${rail.name}): a drag shuts the panel, and a drag from the rail opens the panel (${said})`,
     );
   }
-  // Narrow again, as the walk found it: Esc from inside the editor.
-  await run(`
-    const ta = document.querySelector('.monaco-editor textarea');
-    ta?.focus();
-    ta?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape', code: 'Escape' }));
-    await until(() => !document.querySelector('.monaco-editor'));
-    await wait(1500);
-  `);
+  await run(closeEditor);
 }
+
+/** In the page: the editor closed as Esc closes it (the walk may leave it
+ *  expanded on a folder's tab, which has no Monaco to press Esc in), and
+ *  the left sidebar shown. */
+const closeEditor = `
+  const { layout } = await import('/app/layout/layoutStore.ts');
+  const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
+  const cwd = selectActiveTask(useProjects.getState())?.path;
+  if (cwd) layout.actions.closeEditor(cwd);
+  await wait(1500);
+  if (railed('sidebar')) layout.actions.toggleSidebar();
+  await wait(1500);
+`;
