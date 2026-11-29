@@ -91,19 +91,20 @@ export interface DiffCommentsRepo {
   /** A write from the diff editor. New rows are the user's; an existing row
    *  becomes the user's only when its text changes (the sent flag and the
    *  kind keep an agent's draft the agent's), and keeps its lines: only
-   *  `moveWithFile` and an agent move it. With `ifUnchangedSince`, throws a
+   *  `moveWithFile` moves it, and an agent its own PR drafts. With `ifUnchangedSince`, throws a
    *  DraftConflictError unless the row is still at that version. */
   upsertFromUser(input: DiffCommentInput): DiffComment;
   /**
-   * The comments a saved file's edits moved, in one transaction (D98): each
-   * goes to its new lines, or is deleted with the lines it was on. A move is
-   * not a change of the draft: `updatedAt`, its version, stays, so it never
-   * refuses an agent's next write. One that is no longer at `from` was moved
-   * from outside meanwhile (an agent) and is left there, and a PR's draft is
-   * never moved or deleted by an edit: its lines are the PR's. Returns the
-   * ones that still exist, as they are now.
+   * `taskId`'s comments that a saved file's edits moved, in one transaction
+   * (D98): each goes to its new lines, or is deleted with the lines it was
+   * on. A move is not a change of the draft: `updatedAt`, its version,
+   * stays, so it never refuses an agent's next write. Only the editor moves
+   * a working file's comments (D99); as an invariant, one that is not at
+   * `from` is left where it is, and a PR's draft is never moved or deleted
+   * by an edit: its lines are the PR's. Another task's row is not touched.
+   * Returns the task's ones that still exist, as they are now.
    */
-  moveWithFile(moves: readonly DiffCommentMove[]): DiffComment[];
+  moveWithFile(taskId: string, moves: readonly DiffCommentMove[]): DiffComment[];
   /** A draft written, edited or moved by an agent. Rewriting the person's text
    *  makes it the agent's; moving it or changing its kind doesn't. */
   upsertFromAgent(draft: AgentDraft): DiffComment;
@@ -189,10 +190,10 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
     for (const id of ids) s.delete!.run(id);
   });
 
-  const moveWithFile = db.transaction((moves: readonly DiffCommentMove[]) =>
+  const moveWithFile = db.transaction((taskId: string, moves: readonly DiffCommentMove[]) =>
     moves.flatMap(({ id, from, to }) => {
       const row = get(id);
-      if (!row) return [];
+      if (!row || row.taskId !== taskId) return [];
       if (!sameLines(row, from) || isPrScope(row.viewScope)) return [row];
       if (!to) {
         s.delete!.run(id);

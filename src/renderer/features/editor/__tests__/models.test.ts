@@ -363,18 +363,30 @@ describe('models: the working-model feed (language servers)', () => {
   });
 });
 
+describe('models: a working file as a path in a folder', () => {
+  it('names the file inside the folder with forward slashes, and nothing outside it', () => {
+    expect(m.workingPathIn('/w', m.workingUri('/w/src/a b.ts'))).toBe('src/a b.ts');
+    expect(m.workingPathIn('/w/', m.workingUri('/w/a.ts'))).toBe('a.ts');
+    expect(m.workingPathIn('/w', m.workingUri('/w2/a.ts'))).toBeNull();
+    expect(m.workingPathIn('/w/src', m.workingUri('/w/a.ts'))).toBeNull();
+  });
+});
+
 describe("models: the buffer feed (what rides on a file's unsaved edits)", () => {
   const A = 'file:///w/a.ts';
   const follow = () => {
-    const listener = { saved: vi.fn(), discarded: vi.fn() };
+    const listener = { saving: vi.fn(), saved: vi.fn(), discarded: vi.fn() };
     return { listener, off: buffers.onBuffer(listener) };
   };
 
-  it('a save says saved; a clean load of the file says nothing', () => {
+  it('a save says saving as it begins and saved once written; a clean load of the file says nothing', () => {
     const { listener } = follow();
     const model = working('p');
     model.edit('mine');
-    m.markSaved(model as never, stamp(2, 2));
+    const written = m.beginSave(model as never);
+    expect(listener.saving.mock.calls).toEqual([[A]]);
+    expect(listener.saved).not.toHaveBeenCalled();
+    m.markSaved(model as never, stamp(2, 2), written);
     expect(listener.saved.mock.calls).toEqual([[A]]);
     working('p2', '/w/a.ts', 'written by an agent');
     expect(listener.discarded).not.toHaveBeenCalled();

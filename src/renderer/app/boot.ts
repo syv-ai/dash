@@ -26,6 +26,7 @@ import { WizardScreen } from '@renderer/features/ports/views';
 import { expandShellDrawer } from '@renderer/features/terminal/views';
 import { keymapModule } from './keymap';
 import { commentsModule } from '@renderer/features/comments';
+import { commentRangesModule } from '@renderer/features/comments/browser';
 import { reviewModule } from '@renderer/features/review';
 import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
 import { projectsModule } from '@renderer/state/projects';
@@ -45,6 +46,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   terminalModule,
   gitModule,
   commentsModule,
+  commentRangesModule,
   reviewModule,
   editorModule,
   editorWorkspaceModule,

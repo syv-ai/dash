@@ -137,20 +137,28 @@ export const diffCommentInputSchema = z.object({
   ifUnchangedSince: z.string().optional(),
 });
 
-const diffCommentLinesSchema = z.object({
-  startLine: z.number().int().min(1),
-  endLine: z.number().int().min(1),
-});
+const diffCommentLinesSchema = z
+  .object({
+    startLine: z.number().int().min(1),
+    endLine: z.number().int().min(1),
+  })
+  .refine((lines) => lines.endLine >= lines.startLine, 'must not end before it starts');
 
-/** `diffComments:move` — `DiffCommentMove[]`. */
+/** One write's moves: more comments than any one file carries. */
+export const MAX_DIFF_COMMENT_MOVES = 2000;
+
+/** `diffComments:move` — one task's `DiffCommentMove[]`. */
 export const diffCommentMovesSchema = z.object({
-  moves: z.array(
-    z.object({
-      id: z.string(),
-      from: diffCommentLinesSchema,
-      to: diffCommentLinesSchema.nullable(),
-    }),
-  ),
+  taskId: z.string().min(1),
+  moves: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        from: diffCommentLinesSchema,
+        to: diffCommentLinesSchema.nullable(),
+      }),
+    )
+    .max(MAX_DIFF_COMMENT_MOVES),
 });
 
 /** `PortsTuiToMain`: what the ports wizard's toast sends back. */

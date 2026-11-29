@@ -52,6 +52,13 @@ export function snapshotUri(absPath: string, rev: string): string {
   return monaco.Uri.from({ scheme: 'git', path: absPath, query: rev }).toString();
 }
 
+/** The working file at `uri` as a path inside the folder `dir` (forward
+ *  slashes, as git names it); null for a file outside it. */
+export function workingPathIn(dir: string, uri: string): string | null {
+  const prefix = workingUri(dir.replace(/[\\/]+$/, '')) + '/';
+  return uri.startsWith(prefix) ? decodeURIComponent(uri.slice(prefix.length)) : null;
+}
+
 // ── Change feed (dirty flags) ────────────────────────────────
 
 let version = 0;
@@ -253,6 +260,13 @@ function scheduleDispose(uri: string): void {
 }
 
 // ── Save state ───────────────────────────────────────────────
+
+/** A save of `model` begins. Returns the version being written: what
+ *  `markSaved` takes once it is on disk. */
+export function beginSave(model: Model): number {
+  tellBuffer('saving', model.uri.toString());
+  return model.getAlternativeVersionId();
+}
 
 /** The model was written to disk: at `versionId`, the version written, when
  *  edits may have landed since. */

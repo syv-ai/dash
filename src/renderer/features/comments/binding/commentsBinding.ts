@@ -8,7 +8,7 @@ import {
   type Signal,
 } from '@renderer/features/editor';
 import { IS_MAC, pressKind } from '@renderer/lib';
-import { commentScope } from '../commentScope';
+import { commentScope, WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
 import { anchorGroups, createViewzones } from '../overlay/viewzones';
 import { commentIdsAtLine } from '../rowShades';
@@ -47,8 +47,8 @@ const storedOf = ({ decorationId: _decorationId, ...stored }: LiveComment): Diff
 
 /**
  * A pane's notes and comments on its Monaco widget, outside React: their
- * live lines (the file's model tracks them, `rangeTracker`, for every pane
- * that shows it), their row bands, the gutter drag that picks lines for a
+ * live lines (the file's model tracks them, `rangeTracker`; the pane only
+ * draws them), their row bands, the gutter drag that picks lines for a
  * new one, the composer's state, the hover that ties a row to its bubble,
  * the jump to one asked for from outside, and the view zones under the
  * bubbles (`viewzones`). The pane's render tells it the file and view
@@ -85,7 +85,7 @@ export function createCommentsBinding(page: Page) {
         return !s.disabled && s.taskId === pane.activeTaskId;
       };
 
-      /** The comments of the file on screen, tracked on its model. */
+      /** The comments of the file on screen, as its model tracks them. */
       let tracking: { model: object; key: string; tracker: RangeTracker; stop(): void } | null =
         null;
       /** Follow the model the widget shows now, for the pane's file and view;
@@ -137,6 +137,7 @@ export function createCommentsBinding(page: Page) {
           groups: anchorGroups(live.get()),
           pendingRange: c.dragging ? null : c.range,
           editingId: c.editing?.id ?? null,
+          anchored: commentScope(pane.view) !== WORKING_SCOPE,
         });
       };
 
@@ -244,6 +245,9 @@ export function createCommentsBinding(page: Page) {
             viewScope: commentScope(pane.view),
             kind: as.kind,
             commit: as.commit,
+            // On unsaved text its lines are the buffer's: they are the
+            // file's once it is saved, or the edits given up.
+            unsavedIn: tracking?.tracker.unsavedBuffer(),
           });
           return created?.id ?? null;
         },

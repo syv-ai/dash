@@ -69,7 +69,12 @@ describe('the comment view zones', () => {
     const z = mount();
     const draft = element();
     z.zones.innerRef('draft:4:4')(draft);
-    z.zones.show({ groups: [], pendingRange: { start: 4, end: 4 }, editingId: null });
+    z.zones.show({
+      groups: [],
+      pendingRange: { start: 4, end: 4 },
+      editingId: null,
+      anchored: false,
+    });
     // Above its line, at the height guessed for a draft plus the zone's pads.
     expect(z.heights()).toEqual([[3, 130 + 24]]);
     z.resize(draft, 200);
@@ -83,7 +88,12 @@ describe('the comment view zones', () => {
     const bubble = element();
     z.zones.innerRef('c1')(bubble);
     z.resize(bubble, 60);
-    z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
+    z.zones.show({
+      groups: anchorGroups([live('c1', 3)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
     expect(z.heights()).toEqual([[2, 0]]);
     runFrames(240);
     expect(z.heights()[0]![1]).toBe(42);
@@ -94,8 +104,18 @@ describe('the comment view zones', () => {
 
   it('a draft submitted hands its zone’s height to the comment on its line: no second entrance', () => {
     const z = mount();
-    z.zones.show({ groups: [], pendingRange: { start: 4, end: 4 }, editingId: null });
-    z.zones.show({ groups: anchorGroups([live('c1', 4)]), pendingRange: null, editingId: null });
+    z.zones.show({
+      groups: [],
+      pendingRange: { start: 4, end: 4 },
+      editingId: null,
+      anchored: false,
+    });
+    z.zones.show({
+      groups: anchorGroups([live('c1', 4)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
     // The persisted zone starts where the draft's stood, then snaps to its own.
     expect(z.editor.zones.size).toBe(1);
     expect(z.heights()).toEqual([[3, 96 + 24]]);
@@ -103,7 +123,12 @@ describe('the comment view zones', () => {
 
   it('a render that draws the same bubbles changes no zone', () => {
     const z = mount();
-    const wants = { groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null };
+    const wants = {
+      groups: anchorGroups([live('c1', 3)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    };
     z.zones.show(wants);
     runFrames(480);
     const changes = z.editor.zoneChanges;
@@ -114,32 +139,35 @@ describe('the comment view zones', () => {
 
   it('a comment typing moved keeps its zone, which follows it to its line: no second entrance', () => {
     const z = mount();
-    z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
+    z.zones.show({
+      groups: anchorGroups([live('c1', 3)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
     runFrames(480);
     z.zones.toggle('c1');
     runFrames(480);
-    z.zones.show({ groups: anchorGroups([live('c1', 5)]), pendingRange: null, editingId: null });
+    z.zones.show({
+      groups: anchorGroups([live('c1', 5)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
     // The same zone, still folded, under the new line; nothing tweens.
     expect(z.editor.zones.size).toBe(1);
     expect(z.heights()).toEqual([[4, 0]]);
     expect(frames).toEqual([]);
   });
 
-  it('an edit of the text puts each zone back under its line: Monaco moved it with the lines above', () => {
-    const z = mount();
-    z.zones.show({
-      groups: anchorGroups([live('c1', 3), live('c2', 9)]),
-      pendingRange: null,
-      editingId: null,
-    });
-    const before = z.editor.zoneLayouts;
-    z.editor.fire('changeModelContent');
-    expect(z.editor.zoneLayouts).toBe(before + 2);
-  });
-
   it('folds a group to nothing and opens it again', () => {
     const z = mount();
-    z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
+    z.zones.show({
+      groups: anchorGroups([live('c1', 3)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
     runFrames(480);
     expect(z.heights()).toEqual([[2, 120]]);
     z.zones.toggle('c1');
@@ -155,7 +183,12 @@ describe('the comment view zones', () => {
     const z = mount();
     const wrapper = element();
     z.zones.wrapperRef('c1')(wrapper);
-    z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
+    z.zones.show({
+      groups: anchorGroups([live('c1', 3)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
     const [zone] = [...z.editor.zones.values()];
     zone!.onDomNodeTop?.(54);
     zone!.onComputedHeight?.(120);
@@ -178,12 +211,36 @@ describe('the comment view zones', () => {
 
   it('detach leaves no zone, listener or frame', () => {
     const z = mount();
-    z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
+    z.zones.show({
+      groups: anchorGroups([live('c1', 3)]),
+      pendingRange: null,
+      editingId: null,
+      anchored: false,
+    });
     expect(frames).toHaveLength(1);
     z.zones.detach();
     expect(z.editor.zones.size).toBe(0);
     expect(z.ledger.live).toBe(0);
     runFrames(100);
     expect(frames).toEqual([]);
+  });
+
+  it('an edit of the text puts each zone back under its line (Monaco moved it with the lines above), only for comments anchored to line numbers', () => {
+    const z = mount();
+    const groups = anchorGroups([live('c1', 3), live('c2', 9)]);
+    // The working tree's comments move with the text: their zones with them.
+    z.zones.show({ groups, pendingRange: null, editingId: null, anchored: false });
+    const before = z.editor.zoneLayouts;
+    z.editor.fire('changeModelContent');
+    expect(z.editor.zoneLayouts).toBe(before);
+    // A PR's draft on the working file stays on its line number: so its zone.
+    z.zones.show({ groups, pendingRange: null, editingId: null, anchored: true });
+    z.editor.fire('changeModelContent');
+    expect(z.editor.zoneLayouts).toBe(before + 2);
+    // And none to lay out with no comment at all.
+    z.zones.show({ groups: [], pendingRange: null, editingId: null, anchored: true });
+    const empty = z.editor.zoneLayouts;
+    z.editor.fire('changeModelContent');
+    expect(z.editor.zoneLayouts).toBe(empty);
   });
 });

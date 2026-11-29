@@ -104,7 +104,11 @@ export class FakeLineModel implements FakeTextModel {
   tracked(): Array<[number, number]> {
     return [...this.ranges.values()].map((r) => [r.startLineNumber, r.endLineNumber]);
   }
+  /** As Monaco's: one more with every change of the text, an undo too. */
+  getVersionId = () => this.changes;
+  private changes = 1;
   private changed(e: { isFlush?: boolean; changes: unknown[] }): void {
+    this.changes++;
     for (const listener of [...this.contentListeners]) listener({ isFlush: false, ...e });
   }
   /** As Monaco's: a new id with every edit, the earlier one back on an undo. */

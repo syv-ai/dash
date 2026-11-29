@@ -268,10 +268,10 @@ const cases: Case[] = [
   },
   {
     channel: 'diffComments:move',
-    args: [{ moves: [{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }] }],
+    args: [{ taskId: 't1', moves: [{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }] }],
     service: m.comments.moveWithFile,
     returns: [],
-    calledWith: [[{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }]],
+    calledWith: ['t1', [{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }]],
     answers: ok([]),
   },
   {

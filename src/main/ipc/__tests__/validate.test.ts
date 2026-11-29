@@ -2,7 +2,13 @@ import { describe, it, expect, expectTypeOf } from 'vitest';
 import { z } from 'zod';
 import { parseWire } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
-import { portsTuiToMainSchema, projectInputSchema, taskInputSchema } from '../schemas';
+import {
+  MAX_DIFF_COMMENT_MOVES,
+  diffCommentMovesSchema,
+  portsTuiToMainSchema,
+  projectInputSchema,
+  taskInputSchema,
+} from '../schemas';
 import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
 import { permissionModeSchema } from '@shared/schemas/task';
 
@@ -81,6 +87,33 @@ describe('domain schemas', () => {
     for (const m of ['default', 'acceptEdits', 'bypassPermissions']) {
       expect(permissionModeSchema.safeParse(m).success).toBe(true);
     }
+  });
+});
+
+describe('diffCommentMovesSchema', () => {
+  const lines = (startLine: number, endLine = startLine) => ({ startLine, endLine });
+  const move = { id: 'c1', from: lines(3, 5), to: lines(6, 8) };
+  const ok = (moves: unknown[], taskId = 't1') =>
+    diffCommentMovesSchema.safeParse({ taskId, moves }).success;
+
+  it('takes one task’s moves: to new lines, or to none', () => {
+    expect(ok([move, { ...move, to: null }])).toBe(true);
+    expect(ok([])).toBe(true);
+  });
+
+  it('refuses a move with no task or no id, lines that end before they start, and lines before the first', () => {
+    expect(ok([move], '')).toBe(false);
+    expect(ok([{ ...move, id: '' }])).toBe(false);
+    expect(ok([{ ...move, to: lines(8, 6) }])).toBe(false);
+    expect(ok([{ ...move, from: lines(5, 3) }])).toBe(false);
+    expect(ok([{ ...move, to: lines(0) }])).toBe(false);
+    expect(ok([{ ...move, to: lines(1.5) }])).toBe(false);
+  });
+
+  it('refuses more moves than one write takes', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...move, id: `c${i}` }));
+    expect(ok(many(MAX_DIFF_COMMENT_MOVES))).toBe(true);
+    expect(ok(many(MAX_DIFF_COMMENT_MOVES + 1))).toBe(false);
   });
 });
 

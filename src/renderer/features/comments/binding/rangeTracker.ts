@@ -1,4 +1,4 @@
-import type { IDisposable, editor as monacoEditor } from 'monaco-editor';
+import type { editor as monacoEditor } from 'monaco-editor';
 import { isReplyDraft, linesOf, sameLines } from '@shared/diffComments';
 import type { DiffCommentLines } from '@shared/types';
 import { createSignal, type Signal } from '@renderer/features/editor';
@@ -27,40 +27,44 @@ export interface Tracked {
 
 /** A model's comments at their live lines, for one of the panes showing it. */
 export interface RangeTracker {
-  live: Signal<LiveComment[]>;
-  /** This pane no longer shows the model; the last one out ends the tracking. */
+  live: Pick<Signal<LiveComment[]>, 'get' | 'subscribe'>;
+  /** The buffer these comments move with, while it has unsaved edits: one
+   *  written now is on the buffer's lines, not yet the file's. */
+  unsavedBuffer(): string | undefined;
+  /** This pane no longer shows the model. */
   release(): void;
 }
 
 /**
  * The comments on one text model, each on a decoration of its lines. The one
  * place a stored comment becomes a live one (`live`), and one per model
- * however many panes show it (`trackRanges`): two panes on a file read the
- * same lines.
+ * however many panes show it: two panes on a file read the same lines.
  *
  * The store says what exists and where; the decorations are kept on its
  * lines (clamped to the file), so a move from outside (an agent's, a revert
- * of unsaved edits) is followed in every scope. What an edit of the model
- * does depends on the scope (D98):
- * - the working tree's comments move with the text. The store is told at
- *   once, and keeps the moves beside the buffer until it is saved. One whose
- *   lines an edit deleted is hidden, and back when an undo returns the
- *   buffer to the version before that edit;
+ * of unsaved edits) is followed in every scope. `of` names whose comments
+ * they are now (null: none). What an edit of the model does depends on the
+ * scope (D98):
+ * - the working tree's comments move with the text (`followsEdits`). The
+ *   store is told at once, with the buffer's version before and after: it
+ *   keeps the moves beside the buffer until it is saved, hides a comment
+ *   whose lines the edit deleted, and shows it again when an undo returns
+ *   the buffer to the version before that edit;
  * - a commit's and a PR's comments are anchored to content that does not
  *   change, also when the model shown is the working file (a PR's live
  *   view): an edit moves or deletes none of them.
  */
-function createRangeTracker(model: Model, { taskId, filePath, scope }: Tracked) {
+function createRangeTracker(model: Model, of: () => Tracked | null, followsEdits: boolean) {
   const live: Signal<LiveComment[]> = createSignal(NO_LIVE);
   const buffer = model.uri.toString();
-  const followsEdits = scope === WORKING_SCOPE;
   /** The store's comments were anchored on the model, and are kept equal since. */
   let hydrated = false;
-  /** The comments edits hid, by where they were and the buffer's version
-   *  before the edit: the version an undo of it returns to. */
-  const hidden = new Map<string, DiffCommentLines & { version: number }>();
-  /** The buffer's version as of the last edit seen. */
+  /** The buffer's versions as of the last edit seen: the one an undo returns
+   *  to, and the one that only grows. */
   let version = model.getAlternativeVersionId();
+  let seen = model.getVersionId();
+  /** What waits for the edit under way to be seen (`afterEdit`). */
+  let waiting: Array<() => void> = [];
 
   const publish = (next: LiveComment[]) => live.set(next.length > 0 ? next : NO_LIVE);
 
@@ -69,8 +73,11 @@ function createRangeTracker(model: Model, { taskId, filePath, scope }: Tracked) 
    *  card, not to lines. */
   const stored = (): DiffComment[] | null => {
     const s = useCommentsStore.getState();
-    if (s.disabled || s.taskId !== taskId || !s.isReady) return null;
-    return (s.byFile[filePath] ?? []).filter((c) => c.viewScope === scope && !isReplyDraft(c));
+    const whose = of();
+    if (!whose || s.disabled || s.taskId !== whose.taskId || !s.isReady) return null;
+    return (s.byFile[whose.filePath] ?? []).filter(
+      (c) => c.viewScope === whose.scope && !isReplyDraft(c),
+    );
   };
 
   const read: RangeReader = (decorationId) => {
@@ -121,8 +128,6 @@ function createRangeTracker(model: Model, { taskId, filePath, scope }: Tracked) 
    *  every change. */
   const reconcile = (from: readonly DiffComment[]) => {
     const fresh = new Map(from.map((c) => [c.id, c]));
-    // One the store shows again (its edits were given up) is no longer hidden.
-    for (const id of fresh.keys()) hidden.delete(id);
     const current = live.get();
     const gone = current.filter((c) => !fresh.has(c.id));
     untrack(gone);
@@ -166,7 +171,6 @@ function createRangeTracker(model: Model, { taskId, filePath, scope }: Tracked) 
       untrack(live.get());
       publish(NO_LIVE);
       hydrated = false;
-      hidden.clear();
     } else if (hydrated) reconcile(from);
     else hydrate(from);
   };
@@ -184,79 +188,162 @@ function createRangeTracker(model: Model, { taskId, filePath, scope }: Tracked) 
         text: ch.text,
       })),
     );
-    for (const id of deleted) {
-      hidden.set(id, { ...linesOf(was.find((c) => c.id === id)!), version: before });
-    }
-    // An undo back to the version before an edit hid them: where they were.
-    const restored = [...hidden].filter(
-      ([id, h]) => h.version === version && !deleted.includes(id),
-    );
-    for (const [id] of restored) hidden.delete(id);
-
     untrack(was.filter((c) => deleted.includes(c.id)));
     const kept = was.filter((c) => !deleted.includes(c.id));
     const after = projectRanges(kept, read);
     const moved = after.filter((c, i) => !sameLines(c, kept[i]!));
-    if (moved.length === 0 && deleted.length === 0 && restored.length === 0) return;
     if (moved.length > 0 || deleted.length > 0) publish(after);
-    // The restored come back through the store (`follow`), which has the rows.
-    useCommentsStore.getState().moveRanges(buffer, filePath, {
-      moved: [...moved, ...restored.map(([id, h]) => ({ id, ...linesOf(h) }))],
-      hidden: deleted,
-    });
+    // One an undo brings back comes through the store (`follow`), which has
+    // the row.
+    useCommentsStore
+      .getState()
+      .moveRanges(buffer, { moved, hidden: deleted, before, now: version });
   };
 
-  const listeners: IDisposable[] = [
-    model.onDidChangeContent((e) => {
-      const before = version;
-      version = model.getAlternativeVersionId();
-      const from = stored();
-      if (!from) return;
+  const listener = model.onDidChangeContent((e) => {
+    const before = version;
+    version = model.getAlternativeVersionId();
+    seen = model.getVersionId();
+    const from = stored();
+    if (from) {
       // A wholesale swap (a file's load) shoves every decoration onto the
       // last line, and ends the undo history: anchor again from the store.
-      if (isFullModelReplace(e, model.getValue())) {
-        hidden.clear();
-        hydrate(from);
-      } else if (followsEdits) moveWithEdit(e, before);
+      if (isFullModelReplace(e, model.getValue())) hydrate(from);
+      else if (followsEdits) moveWithEdit(e, before);
       // Anchored: the edit moved the decorations, the store's lines stand.
       else reconcile(from);
-    }),
-  ];
+    }
+    const ready = waiting;
+    waiting = [];
+    for (const run of ready) run();
+  });
   const unsubscribe = useCommentsStore.subscribe(follow);
   follow();
 
   return {
     live,
+    /** Each comment's lines on the model now. */
+    lines(): Map<string, DiffCommentLines> {
+      return new Map(projectRanges(live.get(), read).map((c) => [c.id, linesOf(c)]));
+    },
+    /** Run `fn` once the model's last edit has been seen here: at once,
+     *  unless the edit is still being told to its listeners. */
+    afterEdit(fn: () => void): void {
+      if (model.getVersionId() === seen) fn();
+      else waiting.push(fn);
+    },
     dispose(): void {
       unsubscribe();
-      for (const listener of listeners) listener.dispose();
+      listener.dispose();
       untrack(live.get());
       publish(NO_LIVE);
+      for (const run of waiting.splice(0)) run();
     },
   };
 }
 
-type Entry = { tracker: ReturnType<typeof createRangeTracker>; holders: number };
-/** The trackers under way, by model and by whose comments they track: a
- *  model shown in two view scopes carries each scope's comments. */
-const trackers = new WeakMap<Model, Map<string, Entry>>();
+type Tracker = ReturnType<typeof createRangeTracker>;
+
+// ── The working tree's comments: tracked for the model's life (D99) ──
+
+/** The working file models open now, by uri, each with its tracker. */
+const working = new Map<string, { model: Model; tracker: Tracker; isDirty(): boolean }>();
+
+/** What the editor's registry knows of a working file. */
+export interface WorkingFiles {
+  /** The file at `uri` as a path in `taskId`'s folder; null outside it. */
+  fileIn(taskId: string, uri: string): string | null;
+  /** The file at `uri` has unsaved edits. */
+  isDirty(uri: string): boolean;
+}
 
 /**
- * The tracker of `tracked`'s comments on `model`, shared by every pane that
- * shows them there: started for the first, ended when the last lets go.
+ * Track the working tree's comments on every working file's model, from its
+ * opening to its closing: whichever view the panes on it show (a PR's live
+ * view edits the same file) and whether or not one shows it (a rename across
+ * files edits a file in a background tab). They are the loaded task's, on
+ * the file the model is in that task's folder. Returns what the editor's
+ * working-model feed calls.
+ */
+export function workingRanges({ fileIn, isDirty }: WorkingFiles) {
+  return {
+    opened(model: Model): void {
+      const uri = model.uri.toString();
+      if (working.has(uri)) return;
+      const of = (): Tracked | null => {
+        const { taskId } = useCommentsStore.getState();
+        const filePath = taskId ? fileIn(taskId, uri) : null;
+        return taskId && filePath ? { taskId, filePath, scope: WORKING_SCOPE } : null;
+      };
+      const tracker = createRangeTracker(model, of, true);
+      working.set(uri, { model, tracker, isDirty: () => isDirty(uri) });
+    },
+    closed(model: Model): void {
+      const uri = model.uri.toString();
+      const entry = working.get(uri);
+      if (entry?.model !== model) return;
+      working.delete(uri);
+      entry.tracker.dispose();
+    },
+  };
+}
+
+/**
+ * `buffer`'s unsaved edits are gone. Tell `drop`, with where the buffer's
+ * model has each of its comments, once the tracker has seen the edit that
+ * ended them (an undo back to the saved text says so while it is still
+ * being told to the model's listeners); with nothing for a model that is
+ * closed.
+ */
+export function afterDiscard(
+  buffer: string,
+  drop: (placed?: ReadonlyMap<string, DiffCommentLines>) => void,
+): void {
+  const tracker = working.get(buffer)?.tracker;
+  if (!tracker) drop();
+  else tracker.afterEdit(() => drop(tracker.lines()));
+}
+
+// ── Anchored comments: tracked while a pane shows them ──
+
+type Entry = { tracker: Tracker; holders: number };
+/** The anchored trackers under way, by model and by whose comments they
+ *  track: a model shown in two view scopes carries each scope's comments. */
+const anchored = new WeakMap<Model, Map<string, Entry>>();
+
+/**
+ * `tracked`'s comments on `model`, for a pane that shows them there. The
+ * working tree's on a working file are the model's own (`workingRanges`):
+ * the pane reads them while the store holds its task. The rest (a commit's,
+ * a PR's, a working view of a file that is gone) are anchored: one tracker
+ * shared by the panes showing them, started for the first, ended when the
+ * last lets go.
  */
 export function trackRanges(model: Model, tracked: Tracked): RangeTracker {
+  const own = tracked.scope === WORKING_SCOPE ? working.get(model.uri.toString()) : undefined;
+  if (own?.model === model) {
+    const { live } = own.tracker;
+    const mine = () => useCommentsStore.getState().taskId === tracked.taskId;
+    return {
+      live: { get: () => (mine() ? live.get() : NO_LIVE), subscribe: live.subscribe },
+      unsavedBuffer: () => (own.isDirty() ? model.uri.toString() : undefined),
+      release() {},
+    };
+  }
   const key = `${tracked.taskId}\0${tracked.filePath}\0${tracked.scope}`;
-  let onModel = trackers.get(model);
-  if (!onModel) trackers.set(model, (onModel = new Map()));
+  let onModel = anchored.get(model);
+  if (!onModel) anchored.set(model, (onModel = new Map()));
   let entry = onModel.get(key);
-  if (!entry)
-    onModel.set(key, (entry = { tracker: createRangeTracker(model, tracked), holders: 0 }));
+  if (!entry) {
+    const tracker = createRangeTracker(model, () => tracked, false);
+    onModel.set(key, (entry = { tracker, holders: 0 }));
+  }
   entry.holders++;
   const mine = entry;
   let released = false;
   return {
     live: mine.tracker.live,
+    unsavedBuffer: () => undefined,
     release() {
       if (released) return;
       released = true;

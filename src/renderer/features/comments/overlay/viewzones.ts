@@ -66,6 +66,9 @@ export interface ZoneWants {
   pendingRange: LineRange | null;
   /** The comment the composer edits, or null for a fresh one. */
   editingId: string | null;
+  /** The comments are anchored to line numbers, not to the text (a commit's,
+   *  a PR's): typing above one leaves it on its line. */
+  anchored: boolean;
 }
 
 // ease-in-out cubic — symmetric, gentle at both ends. Pairs with the CSS
@@ -95,7 +98,7 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
 
   const zones = createTrackedZones(page);
   let listeners: IDisposable[] = [];
-  let wants: ZoneWants = { groups: [], pendingRange: null, editingId: null };
+  let wants: ZoneWants = { groups: [], pendingRange: null, editingId: null, anchored: false };
 
   /** requestAnimationFrame ids of the height tweens, by key. */
   const animations = new Map<string, number>();
@@ -247,8 +250,11 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
         next.onDidLayoutChange(bump),
         next.onDidContentSizeChange(bump),
         // An edit above an anchored comment (a PR's draft on the working
-        // file) leaves it on its line: so its zone.
-        next.onDidChangeModelContent(zones.settle),
+        // file) leaves it on its line: so its zone. A comment that moves
+        // with the text has its zone moved with it (`show`).
+        next.onDidChangeModelContent(() => {
+          if (wants.anchored && wants.groups.length > 0) zones.settle();
+        }),
       ];
     },
 

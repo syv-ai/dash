@@ -13,11 +13,11 @@ export interface DiffCommentsInvoke {
     [c: DiffCommentInput],
     IpcResponse<DiffComment>
   >;
-  /** The moves a saved file made, in one write; answers with the moved
-   *  comments that still exist, as main has them now. */
+  /** The moves a saved file made of one task's comments, in one write;
+   *  answers with the moved comments that still exist, as main has them now. */
   'diffComments:move': Direct<
     'diffCommentsMove',
-    [args: { moves: DiffCommentMove[] }],
+    [args: { taskId: string; moves: DiffCommentMove[] }],
     IpcResponse<DiffComment[]>
   >;
   'diffComments:delete': Direct<'diffCommentsDelete', [args: { id: string }], IpcResponse<void>>;

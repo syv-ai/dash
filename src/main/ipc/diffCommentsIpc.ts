@@ -23,8 +23,8 @@ export function registerDiffCommentsIpc(): void {
     }
   });
 
-  handle('diffComments:move', [diffCommentMovesSchema], (_e, { moves }) => {
-    return { success: true, data: diffCommentsRepo().moveWithFile(moves) };
+  handle('diffComments:move', [diffCommentMovesSchema], (_e, { taskId, moves }) => {
+    return { success: true, data: diffCommentsRepo().moveWithFile(taskId, moves) };
   });
 
   handle('diffComments:delete', [z.looseObject({ id: z.string() })], (_e, args) => {

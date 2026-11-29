@@ -21,6 +21,9 @@ interface AddInput {
   kind?: DiffCommentKind;
   /** A PR line draft: the PR head its lines are in. */
   commit?: string | null;
+  /** The buffer it is written on, when that has unsaved edits: its lines
+   *  are the buffer's, not yet the file's. */
+  unsavedIn?: string;
 }
 /** Where a comment is now, as typing in its file moved it. */
 export interface MovedRange extends DiffCommentLines {
@@ -29,18 +32,23 @@ export interface MovedRange extends DiffCommentLines {
 
 /** What one edit of a buffer did to the comments on its lines. */
 export interface BufferEdit {
-  /** The ones it moved, at their lines now. One that was hidden shows again
-   *  (an undo brought its lines back). */
+  /** The ones it moved, at their lines now. */
   moved: ReadonlyArray<MovedRange>;
   /** The ones whose lines it deleted. */
   hidden?: ReadonlyArray<string>;
+  /** The buffer's version (Monaco's alternative version id) before the edit
+   *  and after it. An undo back to the version before an edit hid a comment
+   *  shows it again. */
+  before: number;
+  now: number;
 }
 
 export interface CommentsState {
   taskId: string | null;
   /** The task's comments, each at its lines in its file's buffer: where main
    *  has it, or where the buffer's unsaved edits moved it (D98). One whose
-   *  lines they deleted is left out until they are saved or given up. */
+   *  lines they deleted is left out: until an undo brings the lines back or
+   *  the edits are given up, and for good once they are saved. */
   byFile: Record<string, DiffComment[]>;
   isReady: boolean;
   disabled: boolean;
@@ -66,16 +74,22 @@ export interface CommentsActions {
   clearSent: (scope?: string) => void;
   /** Make a note a PR comment, or back. */
   setKind: (id: string, kind: DiffCommentKind) => void;
-  /** What an edit of `buffer` (its model's uri) did to the comments of
-   *  `filePath`: shown at once, and kept beside the buffer until it is saved
-   *  (`saveMoves`) or its edits are given up (`dropMoves`). */
-  moveRanges: (buffer: string, filePath: string, edit: BufferEdit) => void;
-  /** `buffer` was written to disk: where its edits left its comments goes to
-   *  main with it, in one write, whichever task they are of. */
+  /** What an edit of `buffer` (its model's uri) did to the loaded task's
+   *  comments on it: shown at once, and kept beside the buffer until it is
+   *  saved (`stageMoves`, `saveMoves`) or its edits are given up
+   *  (`dropMoves`). */
+  moveRanges: (buffer: string, edit: BufferEdit) => void;
+  /** A save of `buffer` begins: where its comments are now is what the save
+   *  writes, whatever is typed while the file is written. */
+  stageMoves: (buffer: string) => void;
+  /** `buffer` was written to disk: where the save found its comments goes
+   *  to main, in one write, whichever task they are of. */
   saveMoves: (buffer: string) => Promise<void>;
-  /** `buffer`'s unsaved edits are gone: its comments are back where main
-   *  has them. */
-  dropMoves: (buffer: string) => void;
+  /** `buffer`'s unsaved edits are gone: its comments are back where the
+   *  file has them. One written on the unsaved buffer has no lines in the
+   *  file yet: it goes to `placed` (where the buffer's model tracked it to),
+   *  or stays on its lines. */
+  dropMoves: (buffer: string, placed?: ReadonlyMap<string, DiffCommentLines>) => Promise<void>;
   /** Delete `taskId`'s comments on paths not among `existingFilePaths`: the
    *  task named, whichever task's comments the store holds. */
   prune: (taskId: string, existingFilePaths: ReadonlySet<string>) => Promise<{ deleted: number }>;
@@ -83,67 +97,39 @@ export interface CommentsActions {
 
 export type CommentsStore = CommentsState & CommentsActions;
 
-// ── pure helpers (ported from the former commentsReducer) ──
-function groupByFile(comments: DiffComment[]): Record<string, DiffComment[]> {
-  const byFile: Record<string, DiffComment[]> = {};
+type ByFile = Record<string, DiffComment[]>;
+
+function groupByFile(comments: readonly DiffComment[]): ByFile {
+  const byFile: ByFile = {};
   for (const c of comments) (byFile[c.filePath] ??= []).push(c);
   for (const list of Object.values(byFile)) list.sort((a, b) => a.startLine - b.startLine);
   return byFile;
 }
-function stripById(
-  byFile: Record<string, DiffComment[]>,
-  id: string,
-): Record<string, DiffComment[]> {
-  const next: Record<string, DiffComment[]> = {};
-  for (const [path, list] of Object.entries(byFile)) {
-    const filtered = list.filter((c) => c.id !== id);
-    if (filtered.length > 0) next[path] = filtered;
+/** `next`, with each file's list that holds the same rows as before kept as
+ *  it was: what reads one file doesn't change when another's comments do. */
+function keepingSame(prev: ByFile, next: ByFile): ByFile {
+  for (const [path, list] of Object.entries(next)) {
+    const was = prev[path];
+    if (was && was.length === list.length && was.every((c, i) => c === list[i])) next[path] = was;
   }
   return next;
 }
-function stripByIds(
-  byFile: Record<string, DiffComment[]>,
-  ids: ReadonlySet<string>,
-): Record<string, DiffComment[]> {
-  const next: Record<string, DiffComment[]> = {};
-  for (const [path, list] of Object.entries(byFile)) {
-    const filtered = list.filter((c) => !ids.has(c.id));
-    if (filtered.length > 0) next[path] = filtered;
-  }
-  return next;
-}
-function upsertInto(
-  byFile: Record<string, DiffComment[]>,
-  comment: DiffComment,
-): Record<string, DiffComment[]> {
-  const next = stripById(byFile, comment.id);
-  const list = (next[comment.filePath] ??= []);
-  list.push(comment);
-  list.sort((a, b) => a.startLine - b.startLine);
-  return next;
-}
-function mapAll(
-  byFile: Record<string, DiffComment[]>,
-  fn: (c: DiffComment) => DiffComment,
-): Record<string, DiffComment[]> {
-  const next: Record<string, DiffComment[]> = {};
-  for (const [path, list] of Object.entries(byFile)) next[path] = list.map(fn);
-  return next;
-}
-const holdsAny = (byFile: Record<string, DiffComment[]>, ids: ReadonlySet<string>): boolean =>
-  Object.values(byFile).some((list) => list.some((c) => ids.has(c.id)));
-
-/** Each of `rows` at its lines: on the row held, or the row itself back in. */
-function atLines(
-  byFile: Record<string, DiffComment[]>,
-  rows: readonly DiffComment[],
-): Record<string, DiffComment[]> {
-  return rows.reduce(
-    (next, row) => upsertInto(next, { ...(findById(next, row.id) ?? row), ...linesOf(row) }),
+const without = (byFile: ByFile, ids: ReadonlySet<string>): ByFile =>
+  keepingSame(
     byFile,
+    groupByFile(
+      Object.values(byFile)
+        .flat()
+        .filter((c) => !ids.has(c.id)),
+    ),
   );
+function upsertInto(byFile: ByFile, comment: DiffComment): ByFile {
+  const rest = Object.values(byFile)
+    .flat()
+    .filter((c) => c.id !== comment.id);
+  return keepingSame(byFile, groupByFile([...rest, comment]));
 }
-function findById(byFile: Record<string, DiffComment[]>, id: string): DiffComment | undefined {
+function findById(byFile: ByFile, id: string): DiffComment | undefined {
   for (const list of Object.values(byFile)) {
     const hit = list.find((c) => c.id === id);
     if (hit) return hit;
@@ -224,17 +210,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       if (saved) {
         ownVersions.set(`${saved.id}@${since ?? row.updatedAt}`, saved.updatedAt);
         // What this write set, as main has it now (a reload may have come in between).
-        const now = findById(get().byFile, saved.id);
-        if (now) {
-          set((st) => ({
-            byFile: upsertInto(st.byFile, {
-              ...now,
-              ...patch,
-              updatedAt: saved.updatedAt,
-              author: saved.author,
-            }),
-          }));
-        }
+        const now = find(saved.id);
+        if (now) put({ ...now, ...patch, updatedAt: saved.updatedAt, author: saved.author });
       }
       if (guard === 'current' && resp && !resp.success && resp.code === 'CONFLICT') {
         await get()
@@ -276,6 +253,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
             if (current) {
               get().updateText(mine.id, mine.text);
             } else {
+              // A new row: nothing of the deleted one's is left to save.
+              unsaved.delete(mine.id);
               set((st) => ({ byFile: upsertInto(st.byFile, mine) }));
               void persist(mine, {}, 'none');
             }
@@ -286,72 +265,176 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   };
 
   /**
-   * What a buffer's unsaved edits did to a comment (D98): kept here, beside
-   * the buffer and whichever task the store holds, until the buffer is saved
-   * (one write of them all) or its edits are given up.
+   * What a buffer's unsaved edits did to a comment (D98, D99): kept here,
+   * beside the buffer and whichever task the store holds, until main has the
+   * comment where the file on disk does. Only the editor moves a working
+   * file's comments (agents and dashctl write PR drafts), so main's lines
+   * are the ones last written from here.
    */
   interface Unsaved {
     /** The buffer: its model's uri. */
     buffer: string;
-    /** The row at the lines main has it at: where it goes back to, what its
-     *  move is written from, and what tells a move from outside. */
+    /** The row at the lines main has it at: what its move is written from.
+     *  While it is not shown, the row itself: what a change of it acts on. */
     saved: DiffComment;
-    /** Its lines in the buffer; null once an edit deleted them. */
-    to: DiffCommentLines | null;
+    /** Its lines in the file on disk: null once a save deleted them,
+     *  undefined for one written on the unsaved buffer (no save has placed
+     *  it yet). Main is told whenever this is not where it has the row. */
+    disk: DiffCommentLines | null | undefined;
+    /** Its lines in the buffer: the last ones it had, once an edit deleted them. */
+    to: DiffCommentLines;
+    /** The buffer's version before the edit that deleted its lines (an undo
+     *  back to it shows the comment again); null while it has lines. */
+    hiddenAt: number | null;
+    /** What the save under way writes: `to`, or null for a hidden one, as
+     *  the save began. */
+    staged?: DiffCommentLines | null;
   }
   const unsaved = new Map<string, Unsaved>();
   const unsavedIn = (buffer: string) => [...unsaved].filter(([, u]) => u.buffer === buffer);
+  const shown = (u: Unsaved) => u.hiddenAt === null && u.disk !== null;
+  /** Main has it where the file does. */
+  const written = (u: Unsaved) =>
+    u.disk !== undefined && u.disk !== null && sameLines(u.saved, u.disk);
+  /** Nothing of it is unsaved: the row the store shows is main's. */
+  const settled = (u: Unsaved) =>
+    written(u) && u.hiddenAt === null && u.staged === undefined && sameLines(u.to, u.saved);
+  const forgetSettled = (buffer: string) => {
+    for (const [id, u] of unsavedIn(buffer)) if (settled(u)) unsaved.delete(id);
+  };
 
   /**
-   * `taskId`'s rows from main as the store shows them: each where its
-   * buffer's unsaved edits have it. The one place main's rows meet them, so
-   * every listing agrees. A row main no longer has where the move began was
-   * moved from outside (an agent): main's lines win, and its unsaved move is
-   * forgotten.
+   * Rows as the store shows them: each where its buffer's unsaved edits have
+   * it, and not at all while they have its lines deleted. The one place
+   * main's rows meet the unsaved moves, so every listing and every edit
+   * agree.
    */
-  const listed = (taskId: string, rows: DiffComment[]): Record<string, DiffComment[]> => {
-    const ids = new Set(rows.map((row) => row.id));
-    for (const [id, u] of unsaved)
-      if (u.saved.taskId === taskId && !ids.has(id)) unsaved.delete(id);
-    return groupByFile(
+  const project = (rows: readonly DiffComment[]): ByFile =>
+    groupByFile(
       rows.flatMap((row) => {
         const mine = unsaved.get(row.id);
         if (!mine) return [row];
-        const movedOutside =
-          !sameLines(row, mine.saved) ||
-          row.filePath !== mine.saved.filePath ||
-          row.viewScope !== mine.saved.viewScope;
-        if (movedOutside) {
-          unsaved.delete(row.id);
-          return [row];
-        }
-        mine.saved = row;
-        return mine.to ? [{ ...row, ...mine.to }] : [];
+        if (!shown(mine)) return [];
+        return [sameLines(row, mine.to) ? row : { ...row, ...mine.to }];
       }),
     );
+
+  /** The loaded task's rows, the ones not shown too. */
+  const held = (): DiffComment[] => {
+    const taskId = get().taskId;
+    const rows = Object.values(get().byFile).flat();
+    for (const u of unsaved.values())
+      if (!shown(u) && u.saved.taskId === taskId) rows.push(u.saved);
+    return rows;
+  };
+  /** Change the unsaved moves, and show the loaded task's rows as they
+   *  leave them. */
+  const reshow = (change: () => void) => {
+    const rows = held();
+    change();
+    set((s) => ({ byFile: keepingSame(s.byFile, project(rows)) }));
   };
 
-  /** Main's lines for rows it answered a move with, onto the loaded task's:
-   *  ones it had moved meanwhile are adopted where it has them. */
-  const adopt = (rows: readonly DiffComment[]) => {
-    const taskId = get().taskId;
-    const held = get().byFile;
-    const changed = rows.filter((row) => {
-      if (row.taskId !== taskId || unsaved.has(row.id)) return false;
-      const here = findById(held, row.id);
-      return !here || !sameLines(here, row);
+  /** `taskId`'s rows from main, as shown. Main's word on each row replaces
+   *  what was held of it, and one it no longer has has nothing left to save. */
+  const listed = (taskId: string, rows: DiffComment[]): ByFile => {
+    const ids = new Set(rows.map((row) => row.id));
+    for (const [id, u] of unsaved)
+      if (u.saved.taskId === taskId && !ids.has(id)) unsaved.delete(id);
+    for (const row of rows) {
+      const mine = unsaved.get(row.id);
+      if (mine) mine.saved = row;
+    }
+    return project(rows);
+  };
+
+  /** A comment of the loaded task, shown or not. */
+  const find = (id: string): DiffComment | undefined => {
+    const mine = unsaved.get(id);
+    if (mine && !shown(mine)) return mine.saved.taskId === get().taskId ? mine.saved : undefined;
+    return findById(get().byFile, id);
+  };
+  /** `row` in place of the one held with its id: one that is not shown stays so. */
+  const put = (row: DiffComment) => {
+    const mine = unsaved.get(row.id);
+    if (mine && !shown(mine)) mine.saved = { ...row, ...linesOf(mine.saved) };
+    else set((s) => ({ byFile: upsertInto(s.byFile, row) }));
+  };
+
+  // One buffer's moves go to main one write after another: each is written
+  // from the lines the one before it left.
+  const flushes = new Map<string, Promise<void>>();
+  /**
+   * Tell main where `buffer`'s file has its comments, for each that main has
+   * elsewhere: one write. A write that fails leaves them so, and the next
+   * flush (the buffer's next save, a reload) sends them again. Main refuses
+   * to move a row that is not where the move began; nothing else moves a
+   * working file's comments, so one refused is dropped and main's rows read
+   * again.
+   */
+  const flush = (buffer: string): Promise<void> => {
+    const write = async () => {
+      const byTask = new Map<string, DiffCommentMove[]>();
+      for (const [id, u] of unsavedIn(buffer)) {
+        if (u.disk === undefined || written(u)) continue;
+        const moves = byTask.get(u.saved.taskId) ?? [];
+        byTask.set(u.saved.taskId, moves);
+        moves.push({ id, from: linesOf(u.saved), to: u.disk });
+      }
+      // One task's, but for a folder two tasks share.
+      for (const [taskId, moves] of byTask) await send(taskId, moves);
+    };
+    const send = async (taskId: string, moves: DiffCommentMove[]) => {
+      let resp: Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsMove']>> | undefined;
+      try {
+        resp = await ipc().diffCommentsMove({ taskId, moves });
+      } catch {
+        resp = undefined;
+      }
+      if (!resp?.success || !resp.data) return;
+      const now = new Map(resp.data.map((row) => [row.id, row]));
+      const gone = new Set<string>();
+      let refused = false;
+      for (const { id, to } of moves) {
+        const row = now.get(id);
+        const mine = unsaved.get(id);
+        if (row && to && sameLines(row, to)) {
+          if (mine) mine.saved = { ...mine.saved, ...to };
+          continue;
+        }
+        // Deleted with its lines, or refused.
+        unsaved.delete(id);
+        if (row) refused = true;
+        else gone.add(id);
+      }
+      if (gone.size > 0) set((s) => ({ byFile: without(s.byFile, gone) }));
+      if (refused) {
+        await get()
+          .reload()
+          .catch(() => undefined);
+      }
+    };
+    const prev = flushes.get(buffer);
+    const queued = (prev ? prev.then(write) : write()).then(() => forgetSettled(buffer));
+    flushes.set(buffer, queued);
+    void queued.finally(() => {
+      if (flushes.get(buffer) === queued) flushes.delete(buffer);
     });
-    if (changed.length > 0) set((s) => ({ byFile: atLines(s.byFile, changed) }));
+    return queued;
+  };
+  /** Send again what an earlier write left unwritten. */
+  const flushAll = () => {
+    for (const buffer of new Set([...unsaved.values()].map((u) => u.buffer))) void flush(buffer);
   };
 
   const removeWhere = (pred: (c: DiffComment) => boolean) => {
     if (!get().taskId) return;
-    const ids: string[] = [];
-    for (const list of Object.values(get().byFile))
-      for (const c of list) if (pred(c)) ids.push(c.id);
+    const ids = Object.values(get().byFile)
+      .flat()
+      .filter(pred)
+      .map((c) => c.id);
     if (ids.length === 0) return;
-    const idSet = new Set(ids);
-    set((s) => ({ byFile: stripByIds(s.byFile, idSet) }));
+    set((s) => ({ byFile: without(s.byFile, new Set(ids)) }));
     for (const id of ids) {
       unsaved.delete(id);
       void ipc().diffCommentsDelete({ id });
@@ -384,7 +467,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       if (!taskId) return;
       const resp = await ipc().diffCommentsList({ taskId });
       if (get().taskId !== taskId || !resp.success || !resp.data) return;
-      set({ byFile: listed(taskId, resp.data) });
+      set((s) => ({ byFile: keepingSame(s.byFile, listed(taskId, resp.data!)) }));
+      flushAll();
     },
 
     addComment: (input) => {
@@ -408,6 +492,15 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         createdAt: now,
         updatedAt: now,
       };
+      if (input.unsavedIn) {
+        unsaved.set(comment.id, {
+          buffer: input.unsavedIn,
+          saved: comment,
+          disk: undefined,
+          to: linesOf(comment),
+          hiddenAt: null,
+        });
+      }
       set((s) => ({ byFile: upsertInto(s.byFile, comment) }));
       void persist(comment, {}, 'none');
       return comment;
@@ -415,14 +508,14 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
 
     updateText: (id, text, from) => {
       if (!get().taskId) return;
-      const existing = findById(get().byFile, id);
+      const existing = find(id);
       if (!existing) {
         // Deleted while the person edited it (the reload got here first).
         if (from) void onConflict({ ...from, text }, undefined);
         return;
       }
       const next: DiffComment = { ...existing, text };
-      set((s) => ({ byFile: upsertInto(s.byFile, next) }));
+      put(next);
       if (!from) {
         void persist(existing, { text });
         return;
@@ -436,121 +529,118 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
 
     setCommit: (id, commit) => {
       if (!get().taskId) return;
-      const existing = findById(get().byFile, id);
+      const existing = find(id);
       if (!existing || existing.commit === commit) return;
       const next: DiffComment = { ...existing, commit };
-      set((s) => ({ byFile: upsertInto(s.byFile, next) }));
+      put(next);
       void persist(next, { commit });
     },
 
     remove: (id) => {
       if (!get().taskId) return;
-      set((s) => ({ byFile: stripById(s.byFile, id) }));
+      set((s) => ({ byFile: without(s.byFile, new Set([id])) }));
       unsaved.delete(id);
       void ipc().diffCommentsDelete({ id });
     },
 
     markSent: (ids) => {
-      if (!get().taskId || ids.length === 0) return;
-      const idSet = new Set(ids);
-      set((s) => ({
-        byFile: mapAll(s.byFile, (c) => (idSet.has(c.id) ? { ...c, sent: true } : c)),
-      }));
+      if (!get().taskId) return;
       for (const id of ids) {
-        const existing = findById(get().byFile, id);
-        if (existing) void persist(existing, { sent: true });
+        const existing = find(id);
+        if (!existing) continue;
+        put({ ...existing, sent: true });
+        void persist(existing, { sent: true });
       }
     },
 
     markUnsent: (id) => {
       if (!get().taskId) return;
-      set((s) => ({ byFile: mapAll(s.byFile, (c) => (c.id === id ? { ...c, sent: false } : c)) }));
-      const existing = findById(get().byFile, id);
-      if (existing) void persist(existing, { sent: false });
+      const existing = find(id);
+      if (!existing) return;
+      put({ ...existing, sent: false });
+      void persist(existing, { sent: false });
     },
 
     clearSent: (scope) => removeWhere((c) => clearedBySent(c, scope)),
 
     setKind: (id, kind) => {
       if (!get().taskId) return;
-      const existing = findById(get().byFile, id);
+      const existing = find(id);
       if (!existing || existing.kind === kind) return;
       const next: DiffComment = { ...existing, kind };
-      set((s) => ({ byFile: upsertInto(s.byFile, next) }));
+      put(next);
       void persist(next, { kind });
     },
 
-    moveRanges: (buffer, filePath, { moved, hidden = [] }) => {
-      if (!get().taskId) return;
-      const rows = new Map((get().byFile[filePath] ?? []).map((c) => [c.id, c]));
-      const place = (id: string, to: DiffCommentLines | null) => {
-        const held = unsaved.get(id);
-        // A hidden one is held only here.
-        const row = rows.get(id) ?? (held && !held.to ? held.saved : undefined);
-        if (!row) return;
-        const saved = { ...row, ...linesOf(held?.saved ?? row) };
-        // Back where main has it: nothing of it is unsaved.
-        if (to && sameLines(to, saved)) unsaved.delete(id);
-        else unsaved.set(id, { buffer, saved, to });
-        if (to) rows.set(id, { ...row, ...to });
-        else rows.delete(id);
-      };
-      for (const to of moved) place(to.id, linesOf(to));
-      for (const id of hidden) place(id, null);
-      set((s) => {
-        const { [filePath]: _before, ...rest } = s.byFile;
-        return { byFile: { ...rest, ...groupByFile([...rows.values()]) } };
-      });
-    },
-
-    saveMoves: async (buffer) => {
-      // By value: what is written is the buffer as it was saved, whatever
-      // the store holds and wherever typing goes while the write is under way.
-      const sent = unsavedIn(buffer);
-      if (sent.length === 0) return;
-      const moves: DiffCommentMove[] = sent.map(([id, u]) => ({
-        id,
-        from: linesOf(u.saved),
-        to: u.to,
-      }));
-      let resp: Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsMove']>>;
-      try {
-        resp = await ipc().diffCommentsMove({ moves });
-      } catch {
-        return; // still unsaved: the buffer's next save takes them along
-      }
-      if (!resp.success || !resp.data) return;
-      const now = new Map(resp.data.map((row) => [row.id, row]));
-      // The moves stayed held until here, so a listing that crossed the
-      // write kept the buffer's lines. What is unsaved from now on:
-      // - nothing of a comment main has where it was sent, or deleted;
-      // - what typing did to it while the write was under way, from the
-      //   lines just written;
-      // - nothing of one main left where an agent had moved it meanwhile:
-      //   it is shown there (`adopt`).
-      const deleted = new Set<string>();
-      for (const [id, was] of sent) {
-        const row = now.get(id);
-        if (!row) deleted.add(id);
-        const held = unsaved.get(id);
-        if (!held) continue;
-        const written = !!row && !!was.to && sameLines(row, was.to);
-        if (held === was || !written) unsaved.delete(id);
-        else held.saved = { ...held.saved, ...linesOf(row) };
-      }
-      if (holdsAny(get().byFile, deleted)) {
-        set((s) => ({ byFile: stripByIds(s.byFile, deleted) }));
-      }
-      adopt(resp.data);
-    },
-
-    dropMoves: (buffer) => {
-      const dropped = unsavedIn(buffer);
-      if (dropped.length === 0) return;
-      for (const [id] of dropped) unsaved.delete(id);
+    moveRanges: (buffer, { moved, hidden = [], before, now }) => {
       const taskId = get().taskId;
-      const back = dropped.map(([, u]) => u.saved).filter((row) => row.taskId === taskId);
-      if (back.length > 0) set((s) => ({ byFile: atLines(s.byFile, back) }));
+      if (!taskId) return;
+      const mine = (u: Unsaved) => u.buffer === buffer && u.saved.taskId === taskId;
+      // An undo back to the version before an edit hid them.
+      const restored = [...unsaved.values()].filter(
+        (u) => mine(u) && u.hiddenAt === now && !hidden.includes(u.saved.id),
+      );
+      if (moved.length === 0 && hidden.length === 0 && restored.length === 0) return;
+      reshow(() => {
+        /** What is unsaved of the shown row `id`, from now on if nothing was. */
+        const entry = (id: string): Unsaved | undefined => {
+          const known = unsaved.get(id);
+          if (known) return mine(known) ? known : undefined;
+          const row = findById(get().byFile, id);
+          if (!row) return undefined;
+          const fresh: Unsaved = {
+            buffer,
+            saved: row,
+            disk: linesOf(row),
+            to: linesOf(row),
+            hiddenAt: null,
+          };
+          unsaved.set(id, fresh);
+          return fresh;
+        };
+        for (const u of restored) u.hiddenAt = null;
+        for (const to of moved) {
+          const u = entry(to.id);
+          if (u) u.to = linesOf(to);
+        }
+        for (const id of hidden) {
+          const u = entry(id);
+          const row = findById(get().byFile, id);
+          if (!u || !row) continue;
+          // From here on the row is held only beside the buffer.
+          u.saved = { ...row, ...linesOf(u.saved) };
+          u.hiddenAt = before;
+        }
+      });
+      // Back where main has them: nothing of those is unsaved.
+      forgetSettled(buffer);
+    },
+
+    stageMoves: (buffer) => {
+      for (const [, u] of unsavedIn(buffer)) u.staged = u.hiddenAt === null ? u.to : null;
+    },
+
+    saveMoves: (buffer) => {
+      reshow(() => {
+        for (const [, u] of unsavedIn(buffer)) {
+          if (u.staged === undefined) continue;
+          u.disk = u.staged;
+          u.staged = undefined;
+        }
+      });
+      return flush(buffer);
+    },
+
+    dropMoves: (buffer, placed) => {
+      reshow(() => {
+        for (const [id, u] of unsavedIn(buffer)) {
+          if (u.disk === undefined) u.disk = placed?.get(id) ?? u.to;
+          if (u.disk) u.to = u.disk;
+          u.hiddenAt = null;
+          u.staged = undefined;
+        }
+      });
+      return flush(buffer);
     },
 
     prune: async (taskId, existingFilePaths) => {

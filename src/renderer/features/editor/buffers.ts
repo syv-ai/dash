@@ -1,6 +1,8 @@
 /** What became of a working file's unsaved edits. */
 export interface BufferListener {
-  /** They were written to disk. */
+  /** A save begins: the buffer as it is now is what gets written. */
+  saving(uri: string): void;
+  /** They were written to disk, as they were when the save began. */
   saved(uri: string): void;
   /** They are gone: undone, given up for the disk's text, or closed with. */
   discarded(uri: string): void;
@@ -18,7 +20,7 @@ export function onBuffer(listener: BufferListener): () => void {
   return () => listeners.delete(listener);
 }
 
-/** For `models.ts`: the buffer at `uri` was saved, or its edits discarded. */
+/** For `models.ts`: what became of the buffer at `uri`. */
 export function tellBuffer(what: keyof BufferListener, uri: string): void {
   for (const listener of listeners) listener[what](uri);
 }

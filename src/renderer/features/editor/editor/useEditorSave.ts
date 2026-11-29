@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
-import { diskStamp, isDirty, markSaved, type DiskStamp } from '../models';
+import { beginSave, diskStamp, isDirty, markSaved, type DiskStamp } from '../models';
 import { confirm } from '@renderer/platform';
 
 export interface StaleInfo {
@@ -62,7 +62,7 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
       const stamp = expected ?? diskStamp(model);
       if (!stamp) return;
       // What is written is this version: edits typed during the write stay dirty.
-      const versionId = model.getAlternativeVersionId();
+      const versionId = beginSave(model);
       const content = model.getValue();
       setSaving(true);
       setSaveError(null);

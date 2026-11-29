@@ -214,7 +214,7 @@ describe('diffCommentsRepo', () => {
     it('moves each comment to its new lines without a new version, and deletes one whose lines went', () => {
       const a = live('a', 3, 5);
       live('b', 8);
-      const now = repo.moveWithFile([
+      const now = repo.moveWithFile('t1', [
         { id: 'a', from: lines(3, 5), to: lines(6, 8) },
         { id: 'b', from: lines(8), to: null },
       ]);
@@ -224,7 +224,7 @@ describe('diffCommentsRepo', () => {
       expect(repo.get('a')!.updatedAt).toBe(a.updatedAt);
     });
 
-    it('leaves a comment an agent moved meanwhile where the agent put it, and never deletes it', () => {
+    it('leaves a comment that is not where the move began where it is, and never deletes it', () => {
       live('a', 3);
       live('b', 8);
       const agent = { taskId: 't1', filePath: 'src/a.ts', text: 'x', replyTo: null, commit: null };
@@ -244,7 +244,7 @@ describe('diffCommentsRepo', () => {
         viewScope: 'live',
         kind: 'note',
       });
-      const now = repo.moveWithFile([
+      const now = repo.moveWithFile('t1', [
         { id: 'a', from: lines(3), to: lines(4) },
         { id: 'b', from: lines(8), to: null },
       ]);
@@ -261,7 +261,7 @@ describe('diffCommentsRepo', () => {
     it("never moves or deletes a PR's draft, and skips a comment that is gone", () => {
       repo.upsertFromUser(input({ id: 'pr', startLine: 3, endLine: 3 }));
       repo.upsertFromUser(input({ id: 'pr2', startLine: 5, endLine: 5 }));
-      const now = repo.moveWithFile([
+      const now = repo.moveWithFile('t1', [
         { id: 'pr', from: lines(3), to: lines(9) },
         { id: 'pr2', from: lines(5), to: null },
         { id: 'gone', from: lines(1), to: lines(2) },
@@ -271,6 +271,20 @@ describe('diffCommentsRepo', () => {
         ['pr2', 5],
       ]);
       expect(repo.listByTask('t1')).toHaveLength(2);
+    });
+
+    it("never moves or deletes another task's comment", () => {
+      live('a', 3);
+      live('b', 8);
+      const now = repo.moveWithFile('t2', [
+        { id: 'a', from: lines(3), to: lines(9) },
+        { id: 'b', from: lines(8), to: null },
+      ]);
+      expect(now).toEqual([]);
+      expect(repo.listByTask('t1').map((c) => [c.id, c.startLine])).toEqual([
+        ['a', 3],
+        ['b', 8],
+      ]);
     });
   });
 
