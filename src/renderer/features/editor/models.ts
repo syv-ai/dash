@@ -30,8 +30,10 @@ interface Entry {
   model: Model;
   holders: Set<string>;
   /** Working files only: the alternative version id at the last load or save
-   *  (undoing back to it is clean again), and the disk stamp then. */
-  saved?: { versionId: number; stamp: DiskStamp; dirty: boolean };
+   *  (undoing back to it is clean again), and the disk stamp then; and the
+   *  stamps the saves since the last read wrote over: a read that answers
+   *  one of them was of the file before a save of this model. */
+  saved?: { versionId: number; stamp: DiskStamp; dirty: boolean; writtenOver: DiskStamp[] };
   sub?: IDisposable;
 }
 
@@ -134,21 +136,15 @@ function setLanguage(model: Model, language: string): void {
   if (model.getLanguageId() !== lang) monaco.editor.setModelLanguage(model, lang);
 }
 
-/** Whether a read stamped `read` is of an older version of the file than
- *  the one stamped `held`: written before it, or at the same time with
- *  another size (a disk whose clock is too coarse to order them; the
- *  model's version wins, and a save of it still checks the size). */
-function olderThan(read: DiskStamp, held: DiskStamp): boolean {
-  return (
-    read.mtimeMs < held.mtimeMs ||
-    (read.mtimeMs === held.mtimeMs && read.sizeBytes !== held.sizeBytes)
-  );
-}
+const sameStamp = (a: DiskStamp, b: DiskStamp) =>
+  a.mtimeMs === b.mtimeMs && a.sizeBytes === b.sizeBytes;
 
 /** The working file at `absPath`, held by `holder`. Unsaved edits win over
  *  the freshly read `text`, unless `force` (reload from disk); so does the
- *  version the model has when `text` is older (a read answered after a save
- *  or a later read landed). */
+ *  model's version when `text` is the file as a save of it found it (a read
+ *  made before the save, answered after). Judged by the stamps the saves
+ *  wrote over, not by which is older: a file moved in keeps its older mtime
+ *  (`mv`, `cp -p`, an unzip), and a coarse clock gives two writes one. */
 export function acquireWorking(
   holder: string,
   absPath: string,
@@ -162,8 +158,11 @@ export function acquireWorking(
   if (existing?.saved) {
     existing.holders.add(holder);
     setLanguage(existing.model, language);
-    if (force || (!existing.saved.dirty && !olderThan(stamp, existing.saved.stamp))) {
-      const hadEdits = existing.saved.dirty;
+    const { saved } = existing;
+    const writtenOver = saved.writtenOver.some((over) => sameStamp(over, stamp));
+    if (force || (!saved.dirty && !writtenOver)) {
+      const hadEdits = saved.dirty;
+      saved.writtenOver = [];
       if (existing.model.getValue() !== text) existing.model.setValue(text);
       settle(existing, stamp, existing.model.getAlternativeVersionId());
       // The disk's text over unsaved edits (a reload from disk).
@@ -175,7 +174,7 @@ export function acquireWorking(
   const entry: Entry = {
     model,
     holders: new Set([holder]),
-    saved: { versionId: model.getAlternativeVersionId(), stamp, dirty: false },
+    saved: { versionId: model.getAlternativeVersionId(), stamp, dirty: false, writtenOver: [] },
   };
   entry.sub = model.onDidChangeContent(() => {
     const wasDirty = entry.saved!.dirty;
@@ -305,14 +304,15 @@ function beginSave(model: Model): number {
   return model.getAlternativeVersionId();
 }
 
-/** The model was written to disk: at `versionId`, the version written, when
- *  edits may have landed since. A model closed meanwhile has nothing left to
- *  settle. */
-function markSaved(model: Model, stamp: DiskStamp, versionId: number): void {
+/** The model was written to disk over the file stamped `over`: at
+ *  `versionId`, the version written, when edits may have landed since. A
+ *  model closed meanwhile has nothing left to settle. */
+function markSaved(model: Model, over: DiskStamp, stamp: DiskStamp, versionId: number): void {
   const uri = model.uri.toString();
   writing.delete(uri);
   const e = entries.get(uri);
   if (e?.saved && e.model === model) {
+    e.saved.writtenOver.push(over);
     settle(e, stamp, versionId);
   }
   // Said of a file closed since the save began, too: it was written all the
@@ -352,7 +352,7 @@ export async function saveWorking(
       const next = await write(content, stamp);
       if (!next) return;
       // Also for a model closed since: what rode on its edits was saved.
-      markSaved(model, next, versionId);
+      markSaved(model, stamp, next, versionId);
       written = content;
     } finally {
       if (written === null) failSave(model);

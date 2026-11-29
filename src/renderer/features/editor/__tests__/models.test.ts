@@ -289,13 +289,27 @@ describe('models: what an acquire does to an open model', () => {
     expect(model.getValue()).toBe('mine');
     expect(m.diskStamp(model as never)).toEqual(stamp(2, 2));
     expect(m.isDirty(model.uri.toString())).toBe(false);
-    // As old, as far as a coarse clock tells: the same time, another size.
-    m.acquireWorking('watch', '/w/a.ts', 'disk', 'typescript', stamp(2, 1));
-    expect(model.getValue()).toBe('mine');
 
     m.acquireWorking('watch', '/w/a.ts', 'written by an agent', 'typescript', stamp(3, 3));
     expect(model.getValue()).toBe('written by an agent');
     expect(m.diskStamp(model as never)).toEqual(stamp(3, 3));
+  });
+
+  it('a clean buffer takes a read with an older stamp that no save wrote over, and one in the same second with another size', async () => {
+    const model = working('p');
+    model.edit('mine');
+    await m.saveWorking(model as never, async () => stamp(5, 5));
+    // A file moved in keeps the mtime it had (`mv`, `cp -p`, an unzip).
+    m.acquireWorking('watch', '/w/a.ts', 'moved in', 'typescript', stamp(2, 8));
+    expect(model.getValue()).toBe('moved in');
+    expect(m.diskStamp(model as never)).toEqual(stamp(2, 8));
+    // A second write within a coarse clock's tick.
+    m.acquireWorking('watch', '/w/a.ts', 'written again', 'typescript', stamp(2, 13));
+    expect(model.getValue()).toBe('written again');
+    // A read taken ends the stamps written over: the file at the first
+    // save's stamp again is taken too.
+    m.acquireWorking('watch', '/w/a.ts', 'disk', 'typescript', stamp(1, 1));
+    expect(model.getValue()).toBe('disk');
   });
 
   it('sets the language when it changes, plaintext when none', () => {
