@@ -18,6 +18,8 @@ A value known only at run time (a measured place or size, a stagger delay, a the
 
 Colour means agent state only (S1): `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-done` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
 
+Two sanctioned uses of the state colours beyond agents, both a process's outcome read the way an agent's is: a port's liveness dot (`features/ports/PortsPanel`) says a running service as `state-done` green, a live process at rest; down and unknown stay neutral (D131). A commit hook's result (`features/git/CommitRunView`) says Passed in `state-done` and Failed in `state-fail`, with their counts; Skipped stays neutral (D132).
+
 Nine logged exceptions; everything else is neutral:
 
 1. PR state (D133); in a menu, a PR's state icon keeps it by colouring itself (a menu row's icons default to `icon` at zero specificity, `menuItem`).
