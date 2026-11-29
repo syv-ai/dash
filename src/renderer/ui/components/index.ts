@@ -28,7 +28,7 @@ export type { SegmentOption } from './Segmented';
 export { StatusDot } from './StatusDot';
 export type { AgentState } from './StatusDot';
 export { SuggestionMenu, nextSuggestion } from './SuggestionMenu';
-export { Tab } from './Tab';
+export { Tab, useTabActive } from './Tab';
 export type { TabProps } from './Tab';
 export { TabIndicator } from './TabIndicator';
 export { useSlideIn } from './tabMotion';

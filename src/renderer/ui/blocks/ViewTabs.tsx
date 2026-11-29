@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { Badge, Tooltip } from '@renderer/ui/primitives';
+import { Badge, Tabs, Tooltip } from '@renderer/ui/primitives';
 import { FolderTab, folderIndicator } from './FolderTab';
 import {
   MeasuringRows,
@@ -12,6 +12,7 @@ import {
   type TabProps,
   TabIndicator,
   useSlideIn,
+  useTabActive,
 } from '@renderer/ui/components';
 import { firstFitting, useFittedDensity, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
 
@@ -63,29 +64,21 @@ const LOOK: Record<
 };
 
 /** One tab in the variant's look. */
-const ViewTab = React.forwardRef<HTMLDivElement, TabProps & { variant: ViewTabsVariant }>(
-  function ViewTab({ variant, active, className, ...props }, ref) {
-    return variant === 'folder' ? (
-      <FolderTab
-        ref={ref}
-        active={active}
-        className={cn('max-w-none pr-3', className)}
-        {...props}
-      />
-    ) : (
-      <Tab
-        ref={ref}
-        active={active}
-        className={cn(
-          pillVariants({ size: 'sm', selected: !!active, indicated: true }),
-          'shrink-0 select-none',
-          className,
-        )}
-        {...props}
-      />
-    );
-  },
-);
+function ViewTab({ variant, className, ...props }: TabProps & { variant: ViewTabsVariant }) {
+  const active = useTabActive(props);
+  return variant === 'folder' ? (
+    <FolderTab className={cn('max-w-none pr-3', className)} {...props} />
+  ) : (
+    <Tab
+      className={cn(
+        pillVariants({ size: 'sm', selected: active, indicated: true }),
+        'shrink-0 select-none',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 /** One view of a `ViewTabs`. */
 export type ViewTabsOption<T> = Pick<SegmentOption<T>, 'value' | 'label' | 'count' | 'countLabel'>;
@@ -111,9 +104,11 @@ function countBadge<T>(opt: ViewTabsOption<T>, counted: boolean, variant: ViewTa
 }
 
 /**
- * A view switch: the sidebars' (Files | History | Agent; Tasks | Projects).
- * One behaviour in two looks (`variant`). None is selected while `value`
- * names no option; a double click on the selected one is `onReselect`.
+ * A view switch: the sidebars' (Files | History | Agent; Tasks | Projects),
+ * on `Tabs`: one Tab stop, the arrow keys move focus along the views and
+ * Enter or Space switches (a press switches at once). One behaviour in two
+ * looks (`variant`). None is selected while `value` names no option; a
+ * double click on the selected one is `onReselect`.
  *
  * The selected surface slides from tab to tab (`TabIndicator`), and the
  * view under it slides in from the side of travel when it's wrapped in a
@@ -159,7 +154,9 @@ export function ViewTabs<T extends string>({
   const [fullNeed, minNeed] = needs;
   const counted = density !== 'uncounted';
   // Whether the tab pressed first in the current click sequence was the
-  // selected one: a double click reselects only then.
+  // selected one: a double click reselects only then. Read on mousedown,
+  // whose `detail` counts the clicks (a pointer event's is 0), before Radix
+  // selects on the same press (the tab's own handler runs first).
   const selectedAtPress = React.useRef(false);
   useWheelTabSwitch(rootRef, (step) => {
     const next = stepTab(
@@ -171,9 +168,13 @@ export function ViewTabs<T extends string>({
   });
 
   return (
-    <div
+    <Tabs
       ref={rootRef}
-      role="tablist"
+      value={value}
+      onValueChange={(next) => {
+        const picked = options.find((o) => o.value === next);
+        if (picked) onChange(picked.value);
+      }}
       aria-label={ariaLabel}
       className={cn('relative flex gap-0.5', LOOK[variant].align, LOOK[variant].inset, className)}
       // Shrinks ahead of the row's other items (by far the largest factor),
@@ -187,10 +188,9 @@ export function ViewTabs<T extends string>({
           <Tooltip key={opt.value} content={tip}>
             <ViewTab
               variant={variant}
-              active={opt.value === value}
-              onSelect={() => onChange(opt.value)}
+              value={opt.value}
               indicator={countBadge(opt, counted, variant)}
-              onPointerDown={(e) => {
+              onMouseDown={(e) => {
                 if (e.detail <= 1) selectedAtPress.current = opt.value === value;
               }}
               onDoubleClick={
@@ -208,16 +208,14 @@ export function ViewTabs<T extends string>({
       <MeasuringRows sizerRef={sizerRef} densities={measured} className={LOOK[variant].inset}>
         {(d) =>
           options.map((opt) => (
+            // A tab measures the same selected or not (its bold label's
+            // width is held, a closed folder keeps the outline's sides), so
+            // a copy is never selected: switching never re-fits the row.
             <ViewTab
               key={opt.value}
               variant={variant}
-              // A tab measures the same selected or not (its bold label's
-              // width is held, a closed folder keeps the outline's sides),
-              // so none is: switching never re-fits the row.
-              active={false}
-              tabIndex={-1}
-              role="presentation"
-              onSelect={() => {}}
+              value={opt.value}
+              measuring
               indicator={countBadge(opt, d !== 'uncounted', variant)}
             >
               <Label opt={opt} counted={d !== 'uncounted'} />
@@ -225,7 +223,7 @@ export function ViewTabs<T extends string>({
           ))
         }
       </MeasuringRows>
-    </div>
+    </Tabs>
   );
 }
 

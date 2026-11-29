@@ -1,8 +1,7 @@
-import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 import { focusRing } from '@renderer/ui/primitives';
-import { Tab, type TabProps, TabIndicator } from '@renderer/ui/components';
+import { Tab, type TabProps, TabIndicator, useTabActive } from '@renderer/ui/components';
 
 /**
  * The sheet's surface: the terminal palette's background when the host sets
@@ -62,27 +61,18 @@ const folderTabVariants = cva(
  *  surface, outlined on three sides, its open bottom over the sheet's edge. */
 export const folderIndicator = cn('rounded-t-lg border border-b-0 border-line', sheetSurface);
 
-export type FolderTabProps = TabProps & VariantProps<typeof folderTabVariants>;
+export type FolderTabProps = TabProps & Omit<VariantProps<typeof folderTabVariants>, 'active'>;
 
 /**
  * A tab in a stack of case files: the active one is one shape with the sheet
  * below it (same surface, one outline, no line between them); the others are
- * the folders behind. The strip lays them on the sheet's top edge, 1px over,
- * and draws the open folder's shape (`FolderTabIndicator`).
+ * the folders behind. The strip (`Tabs`) lays them on the sheet's top edge,
+ * 1px over, and draws the open folder's shape (`FolderTabIndicator`).
  */
-export const FolderTab = React.forwardRef<HTMLDivElement, FolderTabProps>(function FolderTab(
-  { active, muted, className, ...props },
-  ref,
-) {
-  return (
-    <Tab
-      ref={ref}
-      active={active}
-      className={cn(folderTabVariants({ active, muted }), className)}
-      {...props}
-    />
-  );
-});
+export function FolderTab({ muted, className, ...props }: FolderTabProps) {
+  const active = useTabActive(props);
+  return <Tab className={cn(folderTabVariants({ active, muted }), className)} {...props} />;
+}
 
 /** A strip of folder tabs' open folder, sliding from tab to tab
  *  (`TabIndicator`; the strip's first child). */

@@ -1,8 +1,7 @@
-import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 import { focusRing } from '@renderer/ui/primitives';
-import { Tab, type TabProps, TabIndicator } from '@renderer/ui/components';
+import { Tab, type TabProps, TabIndicator, useTabActive } from '@renderer/ui/components';
 
 const pillTabVariants = cva(
   cn(
@@ -40,26 +39,17 @@ const pillTabIndicator = cva('rounded-md transition-colors', {
   defaultVariants: { tone: 'plain' },
 });
 
-export type PillTabProps = TabProps & VariantProps<typeof pillTabVariants>;
+export type PillTabProps = TabProps & Omit<VariantProps<typeof pillTabVariants>, 'active'>;
 
 /**
  * A tab in a strip of open things (terminals): a pill, the Segmented look,
- * with an optional indicator and a hover ×. The strip owns layout and draws
- * the active tint (`PillTabIndicator`).
+ * with an optional indicator and a hover ×. The strip (`Tabs`) owns layout
+ * and selection and draws the active tint (`PillTabIndicator`).
  */
-export const PillTab = React.forwardRef<HTMLDivElement, PillTabProps>(function PillTab(
-  { tone, active, className, ...props },
-  ref,
-) {
-  return (
-    <Tab
-      ref={ref}
-      active={active}
-      className={cn(pillTabVariants({ tone, active }), className)}
-      {...props}
-    />
-  );
-});
+export function PillTab({ tone, className, ...props }: PillTabProps) {
+  const active = useTabActive(props);
+  return <Tab className={cn(pillTabVariants({ tone, active }), className)} {...props} />;
+}
 
 /** A strip of pill tabs' active tint, sliding from tab to tab
  *  (`TabIndicator`; the strip's first child), in the active tab's tone. */

@@ -30,9 +30,10 @@ const PAGE_HELPERS = `
     nameOf(tabs(label).find((t) => t.getAttribute('aria-selected') === 'true'), names);
   const press = (el, { button = 0, detail = 1 } = {}) => {
     const o = { bubbles: true, cancelable: true, composed: true, button, detail, pointerType: 'mouse', isPrimary: true, view: window };
-    el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: button === 0 ? 1 : 4 }));
+    // A pointer event's detail is 0, as Chrome sends it; the mouse events count the clicks.
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...o, detail: 0, buttons: button === 0 ? 1 : 4 }));
     el.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: button === 0 ? 1 : 4 }));
-    el.dispatchEvent(new PointerEvent('pointerup', o));
+    el.dispatchEvent(new PointerEvent('pointerup', { ...o, detail: 0 }));
     el.dispatchEvent(new MouseEvent('mouseup', o));
     el.dispatchEvent(new MouseEvent(button === 0 ? 'click' : 'auxclick', o));
   };
@@ -360,6 +361,49 @@ export async function galleryTabChecks({ inPage, check, send }) {
   check(
     wheel.next === 'History' && wheel.back === 'Files' && wheel.folder === 'History',
     `tabs: a sideways swipe over the tabs steps to the next view and back (${JSON.stringify(wheel)})`,
+  );
+
+  // The keys: one Tab stop; the arrows move focus (wrapping) without
+  // switching; Enter or Space switches.
+  const focusedTab = () =>
+    run(`
+      const el = document.activeElement;
+      return { strip: el?.closest('[role=tablist]')?.getAttribute('aria-label') ?? null, name: nameOf(el, VIEWS), selected: selected('Folder views') };
+    `);
+  await run(
+    `press(tab('Folder views', 'Files')); await wait(400); tab('Folder views', 'Files').focus();`,
+  );
+  await key(send, 'Tab');
+  const tabbedOut = await focusedTab();
+  await key(send, 'Tab', { shift: true });
+  const tabbedIn = await focusedTab();
+  await key(send, 'ArrowRight');
+  const right = await focusedTab();
+  await key(send, 'ArrowRight');
+  await key(send, 'ArrowRight');
+  const wrapped = await focusedTab();
+  await key(send, 'ArrowLeft');
+  await key(send, 'Enter');
+  const entered = await focusedTab();
+  await key(send, 'ArrowLeft');
+  await key(send, ' ');
+  const spaced = await focusedTab();
+  await run(`press(tab('Folder views', 'Files')); await wait(400); document.activeElement.blur();`);
+  check(
+    tabbedOut.strip === 'Pill views' &&
+      tabbedIn.strip === 'Folder views' &&
+      tabbedIn.name === 'Files',
+    `tabs: Tab leaves the strip from a tab and Shift+Tab comes back to the selected one (${JSON.stringify({ tabbedOut, tabbedIn })})`,
+  );
+  check(
+    right.name === 'History' &&
+      right.selected === 'Files' &&
+      wrapped.name === 'Files' &&
+      entered.name === 'Agent' &&
+      entered.selected === 'Agent' &&
+      spaced.name === 'History' &&
+      spaced.selected === 'History',
+    `tabs: arrow keys move focus without selecting and wrap; Enter and Space select (${JSON.stringify({ right, wrapped, entered, spaced })})`,
   );
 
   const close = await run(`

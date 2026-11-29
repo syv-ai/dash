@@ -54,6 +54,7 @@ import {
   Select,
   Slider,
   Switch,
+  Tabs,
   Textarea,
   Tooltip,
 } from '@renderer/ui/primitives';
@@ -257,8 +258,27 @@ function Line({ children }: { children: React.ReactNode }) {
 }
 
 /** A tab strip: positioned, so its sliding indicator places against it. */
-function Strip({ children }: { children: React.ReactNode }) {
-  return <div className="relative flex items-center gap-2">{children}</div>;
+function Strip({
+  label,
+  value,
+  onValueChange = noop,
+  children,
+}: {
+  label: string;
+  value: string;
+  onValueChange?: (value: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tabs
+      aria-label={label}
+      value={value}
+      onValueChange={onValueChange}
+      className="relative flex items-center gap-2"
+    >
+      {children}
+    </Tabs>
+  );
 }
 
 function Buttons({ pinned }: { pinned: boolean }) {
@@ -847,13 +867,12 @@ function PillTabs() {
   const [active, setActive] = React.useState('App.tsx');
   return (
     <Section title="PillTab">
-      <Strip>
+      <Strip label="Open files" value={active} onValueChange={setActive}>
         <PillTabIndicator active={active} />
         {tabs.map((t) => (
           <PillTab
             key={t}
-            active={t === active}
-            onSelect={() => setActive(t)}
+            value={t}
             onClose={() => setTabs((all) => all.filter((x) => x !== t))}
             closeLabel={`Close ${t}`}
             indicator={
@@ -864,15 +883,15 @@ function PillTabs() {
           </PillTab>
         ))}
       </Strip>
-      <Strip>
+      <Strip label="Services" value="dev">
         <PillTabIndicator active="dev" tone="service" />
-        <PillTab tone="service" active onSelect={() => {}}>
+        <PillTab tone="service" value="dev">
           dev
         </PillTab>
-        <PillTab tone="service" onSelect={() => {}}>
+        <PillTab tone="service" value="api">
           api
         </PillTab>
-        <PillTab tone="primary" onSelect={() => {}}>
+        <PillTab tone="primary" value="ports">
           Ports setup
         </PillTab>
       </Strip>

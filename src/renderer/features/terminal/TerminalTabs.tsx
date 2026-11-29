@@ -31,6 +31,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  Tabs,
 } from '@renderer/ui/primitives';
 import { IconButton, DrawerBar, useSlideIn } from '@renderer/ui/components';
 import { useOnResize, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
@@ -196,11 +197,11 @@ export function TerminalTabs({
     { remeasureOn: tabs },
   );
 
-  function renderTab(tab: Tab) {
+  /** A strip tab, or (`measuring`) its copy in the measuring row. */
+  function renderTab(tab: Tab, measuring = false) {
     // TUI tabs are Dash speaking, so they take a tint; a service tab keeps the
     // port-terminal wash, so it reads apart from a plain shell.
     const isHotTui = tab.kind === 'tui' && !seenTuiIds.has(tab.id);
-    const isActive = tab.id === activeTabId;
     const closeable = tabs.length > 1;
     const showDot = isHotTui || (tab.kind !== 'tui' && liveIds.includes(tab.id));
     // Hot wizard = red; live shell/service = green. A running service is a
@@ -210,11 +211,11 @@ export function TerminalTabs({
     return (
       <PillTab
         key={tab.id}
+        value={tab.id}
+        measuring={measuring}
         data-tab-id={tab.id}
         className="drawer-tab-in"
         tone={toneOf(tab.kind)}
-        active={isActive}
-        onSelect={() => handleSelectTab(tab.id)}
         onClose={closeable ? () => handleCloseTab(tab.id) : undefined}
         closeLabel={`Close terminal ${tab.label}`}
         indicator={
@@ -271,14 +272,20 @@ export function TerminalTabs({
           onExpand={onExpand}
         />
       ) : (
-        <div ref={stripRef} className="relative flex items-center gap-0.5 h-9 shrink-0 pl-1.5">
+        <Tabs
+          ref={stripRef}
+          value={activeTabId}
+          onValueChange={handleSelectTab}
+          aria-label="Terminals"
+          className="relative flex items-center gap-0.5 h-9 shrink-0 pl-1.5"
+        >
           <PillTabIndicator active={activeTabId} tone={activeTone} />
           <div
             ref={measureRef}
             aria-hidden
             className="absolute left-0 top-0 flex items-center gap-0.5 h-full opacity-0 pointer-events-none"
           >
-            {stripTabs.map(renderTab)}
+            {stripTabs.map((t) => renderTab(t, true))}
           </div>
           {/* The overflow keeps the trailing +/collapse controls reachable
               when the panel is narrow. */}
@@ -286,7 +293,7 @@ export function TerminalTabs({
             ref={trackRef}
             className="flex items-center gap-0.5 h-full flex-1 min-w-0 overflow-hidden"
           >
-            {visibleTabs.map(renderTab)}
+            {visibleTabs.map((t) => renderTab(t))}
             {overflowTabs.length > 0 && (
               <DropdownMenu>
                 <Tooltip
@@ -317,7 +324,7 @@ export function TerminalTabs({
               </DropdownMenu>
             )}
           </div>
-          {tabs.filter((t) => t.kind === 'tui').map(renderTab)}
+          {tabs.filter((t) => t.kind === 'tui').map((t) => renderTab(t))}
           <DropdownMenu
             onOpenChange={(open) => {
               if (open) void refreshWizardDone();
@@ -350,7 +357,7 @@ export function TerminalTabs({
           <IconButton title="Collapse" size="sm" onClick={onCollapse} className="mr-1">
             <ChevronDown size={14} strokeWidth={1.8} />
           </IconButton>
-        </div>
+        </Tabs>
       )}
       {/* Always in the DOM, to avoid a re-attach on expand. A TUI's pinned
           80-col frame is centred, so it reads as a dialog. */}

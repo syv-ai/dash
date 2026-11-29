@@ -7,6 +7,7 @@ import {
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
+  Tabs,
 } from '@renderer/ui/primitives';
 import { cn, formatBinding } from '@renderer/lib';
 import { useSettings } from '@renderer/state/settings';
@@ -74,9 +75,10 @@ export function EditorTabStrip({
       {/* Margins, not padding, keep tabs off the sheet's 12px corners so a
           tab only ever meets its flat edge, scrolled or not: ml-3 (ml-1 after
           the leading toggle, which clears it already); mr-2 plus the pr-1. */}
-      <div
+      <Tabs
         ref={trackRef}
-        role="tablist"
+        value={active}
+        onValueChange={onSelect}
         aria-label="Open files"
         className={cn(
           // Positioned: the open folder's shape scrolls with the tabs.
@@ -96,10 +98,9 @@ export function EditorTabStrip({
               <ContextMenuTrigger asChild>
                 <FolderTab
                   ref={isActive ? scrollIntoSight : undefined}
+                  value={path}
                   title={isPreview ? `${title} (preview)` : title}
-                  active={isActive}
                   muted={!focused}
-                  onSelect={() => onSelect(path)}
                   onDoubleClick={() => onPin(path)}
                   onClose={() => onClose([path])}
                   closeLabel={`Close ${title}`}
@@ -149,7 +150,7 @@ export function EditorTabStrip({
             </ContextMenu>
           );
         })}
-      </div>
+      </Tabs>
       {trailing && <div className={folderStripSlot}>{trailing}</div>}
     </div>
   );

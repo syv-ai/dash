@@ -71,6 +71,8 @@ export {
   toastSurface,
 } from './styles';
 export { Switch } from './switch';
+export { Tabs, TabsTrigger, useTabSelected } from './tabs';
+export type { TabsProps } from './tabs';
 export { TextLink } from './text-link';
 export { Textarea } from './textarea';
 export { ToggleGroup, ToggleGroupItem } from './toggle-group';

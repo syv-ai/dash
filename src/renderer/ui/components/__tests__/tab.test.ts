@@ -1,41 +1,47 @@
-import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
+import { Tabs } from '@renderer/ui/primitives';
 import { Tab, type TabProps } from '../Tab';
+import { find, root, tags } from '@renderer/ui/__tests__/helpers/markup';
 
-// The element Tab renders, without a DOM: its handlers are called directly.
-type Handlers = Record<'onClick' | 'onKeyDown' | 'onAuxClick', (e: unknown) => void>;
-function render(props: TabProps): Handlers {
-  const forward = Tab as unknown as {
-    render: (p: TabProps, ref: null) => ReactElement<Handlers>;
-  };
-  return forward.render(props, null).props;
-}
+// Static markup: what a strip of tabs says. A press, the keys, a middle click
+// and the × are checked over CDP (scripts/smoke/tabs.mjs).
+const strip = (value: string | null, ...tabs: ReactNode[]) =>
+  createElement(Tabs, { value, onValueChange: () => {}, 'aria-label': 'Open files' }, ...tabs);
+const tab = (props: Partial<TabProps> & { value: string }) =>
+  createElement(Tab, { key: props.value, ...props }, props.value);
 
 describe('Tab', () => {
-  it('selects on click, also when a wrapping trigger passes its own onClick', () => {
-    const onSelect = vi.fn();
-    const triggerClick = vi.fn();
-    render({ onSelect, onClick: triggerClick }).onClick({});
-    expect(triggerClick).toHaveBeenCalledOnce();
-    expect(onSelect).toHaveBeenCalledOnce();
+  it("is a div tab in its strip's one tablist, selected by the strip's value", () => {
+    const el = strip('b', tab({ value: 'a' }), tab({ value: 'b' }));
+    expect(root(el)).toMatchObject({ name: 'div', attrs: { role: 'tablist' } });
+    expect(root(el).attrs['aria-label']).toBe('Open files');
+    const all = tags(el).filter((t) => t.attrs.role === 'tab');
+    expect(all.map((t) => [t.name, t.attrs['aria-selected']])).toEqual([
+      ['div', 'false'],
+      ['div', 'true'],
+    ]);
   });
 
-  it('selects on Enter beside a passed onKeyDown', () => {
-    const onSelect = vi.fn();
-    const onKeyDown = vi.fn();
-    render({ onSelect, onKeyDown }).onKeyDown({ key: 'Enter', preventDefault() {} });
-    expect(onKeyDown).toHaveBeenCalledOnce();
-    expect(onSelect).toHaveBeenCalledOnce();
+  it('names no tab panel (views keep their own) and is no button', () => {
+    const t = find(strip('a', tab({ value: 'a' })), (x) => x.attrs.role === 'tab');
+    expect(t.attrs).not.toHaveProperty('aria-controls');
+    expect(t.attrs).not.toHaveProperty('type');
   });
 
-  it('closes on a middle click beside a passed onAuxClick', () => {
-    const onClose = vi.fn();
-    const onAuxClick = vi.fn();
-    render({ onSelect: () => {}, onClose, onAuxClick }).onAuxClick({
-      button: 1,
-      preventDefault() {},
-    });
-    expect(onAuxClick).toHaveBeenCalledOnce();
-    expect(onClose).toHaveBeenCalledOnce();
+  it('selects none for a value no tab has', () => {
+    const el = strip(null, tab({ value: 'a' }), tab({ value: 'b' }));
+    const all = tags(el).filter((t) => t.attrs.role === 'tab');
+    expect(all.every((t) => t.attrs['aria-selected'] === 'false')).toBe(true);
+  });
+
+  it('a measuring copy is not a tab', () => {
+    const el = strip('a', tab({ value: 'a', measuring: true }));
+    expect(tags(el).some((t) => t.attrs.role === 'tab')).toBe(false);
+  });
+
+  it('a closable tab holds its × as a button named by closeLabel', () => {
+    const el = strip('a', tab({ value: 'a', onClose: () => {}, closeLabel: 'Close a' }));
+    expect(find(el, (t) => t.attrs['aria-label'] === 'Close a').name).toBe('button');
   });
 });
