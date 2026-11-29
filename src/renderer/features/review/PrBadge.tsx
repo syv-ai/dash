@@ -65,23 +65,27 @@ function pulse(pr: PullRequestInfo): string {
 }
 
 /** The PR's state icon; pulses while its checks run unless `still`. It takes
- *  its holder's ink, or `className`'s. */
+ *  its holder's ink, or `className`'s; `aria-hidden` where the state is
+ *  written beside it. */
 function StateIcon({
   pr,
   size,
   still,
   className,
+  'aria-hidden': hidden,
 }: {
   pr: PullRequestInfo;
   size: number;
   still?: boolean;
   className?: string;
+  'aria-hidden'?: boolean;
 }) {
   return (
     <PrStateIcon
       state={pr.state}
       size={size}
       className={cn('text-inherit', !still && pulse(pr), className)}
+      aria-hidden={hidden}
     />
   );
 }
@@ -114,12 +118,13 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   );
 }
 
-/** A PR's state icon in its state's colour (D133). */
+/** A PR's state icon in its state's colour (D133); its row writes the state
+ *  beside it (`PrStateLabel`), so the icon is hidden from screen readers. */
 function PrMark({ pr }: { pr: PullRequestInfo }) {
   return (
     <span className={badgeVariants({ tone: 'bare', size: 'icon' })}>
       {/* Its colour on the icon itself, so it holds in a menu row too. */}
-      <StateIcon pr={pr} size={11} className={iconColor(pr)} />
+      <StateIcon pr={pr} size={11} className={iconColor(pr)} aria-hidden />
     </span>
   );
 }
