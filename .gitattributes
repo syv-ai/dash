@@ -1,0 +1,3 @@
+# Baselines merge to the strictest of both sides (scripts/guard/baselineMerge.mjs).
+scripts/guard/baseline.json merge=baseline
+.dependency-cruiser-known-violations.json merge=baseline

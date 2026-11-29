@@ -28,7 +28,7 @@
     "smoke:fixture": "node scripts/smoke/fixture.mjs",
     "verify": "pnpm type-check && pnpm lint && pnpm test --coverage",
     "drizzle:generate": "drizzle-kit generate",
-    "prepare": "husky",
+    "prepare": "husky && git config merge.baseline.driver \"node scripts/guard/baselineMerge.mjs %O %A %B\"",
     "postinstall": "node scripts/sign-dev-electron.mjs && pnpm run rebuild"
   },
   "build": {
