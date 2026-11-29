@@ -7,7 +7,6 @@ import type { SpawnOpts } from '../WizardHost';
 import { getTuiHost } from '../hostInstance';
 import { PortsOnboardingWizard } from './PortsOnboardingWizard';
 import { PortsSetupWizard } from './PortsSetupWizard';
-import { portsOnboardingRelevant } from './relevance';
 import {
   detectPortsNeed,
   buildPortsSetupPrompt,
@@ -21,6 +20,17 @@ import { setInitialPrompt } from '@main/services/session';
 import { toastRenderer } from '../../utils/toast';
 
 const FEATURE_ID = 'ports';
+
+/**
+ * Ports onboarding is only relevant when the worktree has no
+ * `.dash/ports.json` yet — a project that already carries one (committed, or
+ * written by a previous setup run) is configured; offering setup again would
+ * re-onboard an already-onboarded project.
+ * @internal Test seam: relevance.test.ts checks it without the registry.
+ */
+export function portsOnboardingRelevant(cwd: string): boolean {
+  return !fs.existsSync(path.join(cwd, '.dash', 'ports.json'));
+}
 
 export function registerPortsWizard(): void {
   registerWizard({
