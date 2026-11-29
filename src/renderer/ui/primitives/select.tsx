@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
+import { Select as SelectPrimitive } from 'radix-ui';
 import { ChevronDown, Check, Info } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { focusRing, menuItem, menuSurface, radixMenuItemStates } from './styles';
@@ -36,9 +36,10 @@ interface SelectProps<T extends string> {
 }
 
 /**
- * Pick one of a few options. The trigger looks like an Input (hover-tint fill,
- * no border); the list is the menu surface. Built on Radix's dropdown radio
- * group rather than Radix Select, which isn't a dependency.
+ * Pick one of a few options, on Radix Select. The trigger looks like an Input
+ * (hover-tint fill, no border); the list is the menu surface, under the
+ * trigger and at least as wide as it. Radix refuses an empty-string item value
+ * (the agent picker's None is one), so it sees each option by its index.
  */
 export function Select<T extends string>({
   value,
@@ -50,40 +51,49 @@ export function Select<T extends string>({
   contentClassName,
   'aria-label': ariaLabel,
 }: SelectProps<T>) {
-  const selected = options.find((o) => o.value === value);
+  const index = options.findIndex((o) => o.value === value);
+  const selected = options[index];
   const render = renderOption ?? ((o: SelectOption<T>) => <OptionLabel option={o} />);
 
   return (
-    <DropdownMenuPrimitive.Root>
-      <DropdownMenuPrimitive.Trigger asChild>
+    <SelectPrimitive.Root
+      value={index < 0 ? '' : String(index)}
+      onValueChange={(i) => {
+        const picked = options[Number(i)];
+        if (picked) onValueChange(picked.value);
+      }}
+    >
+      <SelectPrimitive.Trigger asChild>
         <SelectTrigger aria-label={ariaLabel} className={className}>
           <span className="truncate text-left">
             {selected ? render(selected) : (placeholder ?? ' ')}
           </span>
         </SelectTrigger>
-      </DropdownMenuPrimitive.Trigger>
-      <DropdownMenuPrimitive.Portal>
-        <DropdownMenuPrimitive.Content
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
           align="start"
           sideOffset={4}
           className={cn(
             menuSurface,
-            'scrollbar-thin-hover max-h-80 min-w-(--radix-dropdown-menu-trigger-width) overflow-y-auto',
+            'max-h-80 min-w-(--radix-select-trigger-width)',
             contentClassName,
           )}
         >
-          <DropdownMenuPrimitive.RadioGroup
-            value={value}
-            onValueChange={(v) => onValueChange(v as T)}
-          >
-            {options.map((opt) => (
-              <DropdownMenuPrimitive.RadioItem
+          {/* Radix's stylesheet hides the viewport's scrollbar; the list keeps the thin one. */}
+          <SelectPrimitive.Viewport className="scrollbar-thin-hover [scrollbar-width:auto]! [&::-webkit-scrollbar]:block!">
+            {options.map((opt, i) => (
+              <SelectPrimitive.Item
                 key={opt.value}
-                value={opt.value}
+                value={String(i)}
+                textValue={opt.label}
                 disabled={opt.disabled}
                 className={cn(menuItem, radixMenuItemStates, 'justify-between')}
               >
-                <span className="truncate text-left">{render(opt)}</span>
+                <SelectPrimitive.ItemText asChild>
+                  <span className="truncate text-left">{render(opt)}</span>
+                </SelectPrimitive.ItemText>
                 {/* The disabled row takes no pointer; its ⓘ does. */}
                 {opt.disabled && opt.disabledReason && (
                   <Tooltip content={opt.disabledReason} side="right" delay={150}>
@@ -100,15 +110,15 @@ export function Select<T extends string>({
                     </span>
                   </Tooltip>
                 )}
-                <DropdownMenuPrimitive.ItemIndicator>
+                <SelectPrimitive.ItemIndicator>
                   <Check size={14} strokeWidth={1.8} />
-                </DropdownMenuPrimitive.ItemIndicator>
-              </DropdownMenuPrimitive.RadioItem>
+                </SelectPrimitive.ItemIndicator>
+              </SelectPrimitive.Item>
             ))}
-          </DropdownMenuPrimitive.RadioGroup>
-        </DropdownMenuPrimitive.Content>
-      </DropdownMenuPrimitive.Portal>
-    </DropdownMenuPrimitive.Root>
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
   );
 }
 

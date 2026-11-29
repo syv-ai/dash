@@ -53,13 +53,18 @@ export async function gallerySelectChecks({ inPage, check }) {
     await wait(400);
     const picked = { closed: !list(label), shows: text(trigger(label)), focus: document.activeElement === trigger(label) };
     await openByKey(label);
+    const reopened = highlighted(label);
     key('ArrowDown');
     await wait(200);
     key('Escape');
     await wait(400);
     const escaped = { closed: !list(label), shows: text(trigger(label)) };
-    return { opened, moved, picked, escaped };
+    return { opened, moved, picked, reopened, escaped };
   `);
+  check(
+    keys.reopened === 'Sonnet',
+    `select: opening by key starts on the selected row, not the first (${keys.reopened})`,
+  );
   check(
     keys.opened.open && keys.opened.at === 'Opus',
     `select: Enter opens the list on the selected row (${JSON.stringify(keys.opened)})`,
@@ -111,6 +116,18 @@ export async function gallerySelectChecks({ inPage, check }) {
   check(
     pointer.open && pointer.closed && pointer.shows === 'Opus',
     `select: a press opens it and a click on a row picks it (${JSON.stringify(pointer)})`,
+  );
+
+  const typed = await run(`
+    const label = 'Model';
+    trigger(label).focus();
+    key('h');
+    await wait(300);
+    return { open: !!list(label), shows: text(trigger(label)) };
+  `);
+  check(
+    !typed.open && typed.shows === 'Haiku',
+    `select: typing a letter on the closed trigger picks its option (${JSON.stringify(typed)})`,
   );
 
   const off = await run(`
