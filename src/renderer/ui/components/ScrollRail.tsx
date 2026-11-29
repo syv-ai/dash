@@ -4,10 +4,6 @@ import { cn } from '@renderer/lib';
 import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 import { RAIL_HIT_MIN_PX, RAIL_WIDTH_PX, railBar } from './railBar';
 
-/** A bar's place on the rail, for `top-(--at) h-(--size)`. */
-const barBox = (at: number, size: number) =>
-  ({ '--at': `${at}px`, '--size': `${size}px` }) as React.CSSProperties;
-
 /** How a mark is drawn: a bar in strong or faint ink, a solid bar in full
  *  ink, or a hollow box — shape and ink, not colour, tell kinds apart. */
 export type RailTick = 'strong' | 'faint' | 'solid' | 'hollow';
@@ -93,7 +89,7 @@ function Bar({
         aria-label={label}
         onClick={onSelect}
         className={cn('pointer-events-auto absolute top-(--at) h-(--size) cursor-pointer', lane)}
-        style={barBox(hit.top, hit.height)}
+        style={{ '--at': `${hit.top}px`, '--size': `${hit.height}px` } as React.CSSProperties}
       >
         {children(bar.top - hit.top, bar.height)}
       </Button>
@@ -144,7 +140,7 @@ export function ScrollRail({
           {(top, drawn) => (
             <span
               className={cn(spanVariants({ tone: s.tone }), 'top-(--at) h-(--size)')}
-              style={barBox(top, drawn)}
+              style={{ '--at': `${top}px`, '--size': `${drawn}px` } as React.CSSProperties}
             />
           )}
         </Bar>
@@ -163,7 +159,7 @@ export function ScrollRail({
           {(top, drawn) => (
             <span
               className={cn(tickVariants({ tick: m.tick }), 'top-(--at) h-(--size)')}
-              style={barBox(top, drawn)}
+              style={{ '--at': `${top}px`, '--size': `${drawn}px` } as React.CSSProperties}
             />
           )}
         </Bar>

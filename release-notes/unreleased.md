@@ -104,3 +104,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Comments:** a comment's gutter icon rests in the ghost button's ink and hover tint (its open colour unchanged); a bubble's letter spacing is the app's. Nothing to do.
 - **New task:** a pull request's icon in the branch picker's PR list shows its state's colour, as everywhere else (a menu row's icons forced the resting icon colour over it). Nothing to do.
 - **Markdown:** a code block sits on the hover tint, a quote reads in the second text tier, a "Suggested change" label as a caption, and a table in the text's own size. Nothing to do.
+- **Look:** an element with a border and no colour of its own takes the app's hairline (it was a solid grey), and the blame card in the editor firms to it on hover. Nothing to do.

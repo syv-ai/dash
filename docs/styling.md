@@ -4,11 +4,13 @@ The rules behind Dash's look. `src/renderer/index.css` holds the tokens and type
 
 ## What lint enforces
 
-`eslint.config.mjs` (renderer, outside `ui/`): `@shadcn/lint` warns on arbitrary values (so no `text-[…px]`), raw colours, inline styles, unknown classes and restyling a ui component; anywhere in the renderer, `duration-N`/`duration-[…]`, stock `ease-*` and inline `'Nms ease'` transitions warn. `ui/` owns raw styling and is exempt from all but the motion rule. A raw `<button>`/`<input>`/`<select>`/`<textarea>`/`<a>` is an error everywhere but `ui/primitives` (`ui/components` and `ui/blocks` included): they compose `Button`, `Input`, `Select`, `Textarea` and `TextLink`. The rest of this file is judgement.
+`eslint.config.mjs` (renderer, outside `ui/primitives`): `@shadcn/lint` errors on arbitrary values (so no `text-[…px]`), raw colours, inline styles, unknown classes, restyling a ui component and class strings it cannot read (U-D14). `ui/primitives` owns raw styling and is exempt; `ui/components` may restyle the primitives it is built from, and neither components nor blocks need static class strings (they compose shared fragments). Unstyled bases (`Tab`, `TabIndicator`, `CollapsibleTrigger`, `Label`, `AlertDialogTitle`/`Description`, `CharColumn`) take any class: their `className` is their look. Anywhere in the renderer, `duration-N`/`duration-[…]`, stock `ease-*` and inline `'Nms ease'` transitions warn. A raw `<button>`/`<input>`/`<select>`/`<textarea>`/`<a>` is an error everywhere but `ui/primitives` (`ui/components` and `ui/blocks` included): they compose `Button`, `Input`, `Select`, `Textarea` and `TextLink`. The rest of this file is judgement.
 
 ## Tokens
 
-Role tokens in `src/renderer/index.css` are the source of truth: `ground`, `well`, `raised`, `line`, `ink`/`ink-2`/`ink-3`/`ink-4`, `hover`, `select`, `btn`. The shadcn names (`background`, `muted-foreground`, …) are aliases until call sites move over. HSL tokens only; for faded text prefer `ink-2`/`ink-3` over `text-*-fade-N`.
+Role tokens in `src/renderer/index.css` are the source of truth: `ground`, `well`, `raised`, `line`, `ink`/`ink-2`/`ink-3`/`ink-4`, `hover`, `select`, `btn`. There are no shadcn aliases (`background`, `muted-foreground`, …) and no faded-text utilities: pick the ink tier. HSL tokens only.
+
+A value known only at run time (a measured place or size, a stagger delay, a theme's colour) goes in a CSS custom property on `style`, read by a class: ``style={{ '--row-y': `${y}px` } as CSSProperties}`` with `translate-row`, `top-(--at)`, `bg-(--swatch)`. Never a CSS property on `style`. A property list or grid template Tailwind has no name for is a named `@utility` in `index.css` (`transition-press`, `grid-cols-detail`), not an arbitrary value.
 
 `ink-4` is what a list shows but the work leaves out, via `ListRow`'s `faint`: gitignored paths and the left sidebar's "Archived projects", per-project "Archived" and "Sleeping tasks" folds; nothing else.
 

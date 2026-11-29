@@ -131,8 +131,7 @@ export default tseslint.config(
       ],
     },
   },
-  // Design-system lint (renderer only). Warnings, not errors, while the UI
-  // overhaul migrates call sites; ui/ owns raw styling and is exempt.
+  // Design-system lint (renderer only), errors outside ui/primitives (U-D14).
   // The theme is discovered from src/renderer/index.css (the one stylesheet
   // importing Tailwind); components are whatever is imported from a ui layer's index.
   {
@@ -145,15 +144,28 @@ export default tseslint.config(
       },
     },
     rules: {
-      'shadcn/no-arbitrary-values': 'warn',
-      'shadcn/no-raw-colors': 'warn',
-      'shadcn/no-inline-styles': 'warn',
-      'shadcn/no-unknown-classes': 'warn',
+      'shadcn/no-arbitrary-values': 'error',
+      'shadcn/no-raw-colors': 'error',
+      'shadcn/no-inline-styles': 'error',
+      'shadcn/no-unknown-classes': 'error',
       'shadcn/no-restyle': [
-        'warn',
-        { allow: ['layout'], contracts: [{ pattern: '^Tabs$', allow: ['layout', 'spacing'] }] },
+        'error',
+        {
+          allow: ['layout'],
+          contracts: [
+            { pattern: '^Tabs$', allow: ['layout', 'spacing'] },
+            // Unstyled bases: their className is the whole look, set by what
+            // builds on them (a tab strip's tab, a fold's trigger, a label, an
+            // alert's title, a counts column's colour).
+            {
+              pattern:
+                '^(Tab|TabIndicator|CollapsibleTrigger|Label|AlertDialogTitle|AlertDialogDescription|CharColumn)$',
+              allow: ['*'],
+            },
+          ],
+        },
       ],
-      'shadcn/require-static-classes': 'warn',
+      'shadcn/require-static-classes': 'error',
       'no-restricted-syntax': ['warn', ...adHocMotion],
     },
   },
@@ -165,8 +177,9 @@ export default tseslint.config(
     plugins: { guard: { rules: { 'raw-element': builtinRules.get('no-restricted-syntax') } } },
     rules: { 'guard/raw-element': ['error', COUNTED.raw.rule] },
   },
+  // ui/primitives owns raw styling: Dash's wrappers on Radix and the registry.
   {
-    files: ['src/renderer/ui/**'],
+    files: ['src/renderer/ui/primitives/**'],
     rules: {
       'shadcn/no-arbitrary-values': 'off',
       'shadcn/no-raw-colors': 'off',
@@ -174,9 +187,19 @@ export default tseslint.config(
       'shadcn/no-unknown-classes': 'off',
       'shadcn/no-restyle': 'off',
       'shadcn/require-static-classes': 'off',
-      // ui/ may restyle freely, but its motion takes the tokens too.
-      'no-restricted-syntax': ['warn', ...adHocMotion],
     },
+  },
+  // Components and blocks compose the primitives' shared class fragments
+  // (focusRing, cva variants, a look's table), which require-static-classes
+  // cannot read across modules; it only feeds no-restyle, which is off in
+  // components anyway (they are built from primitives, restyling them by design).
+  {
+    files: ['src/renderer/ui/components/**'],
+    rules: { 'shadcn/no-restyle': 'off', 'shadcn/require-static-classes': 'off' },
+  },
+  {
+    files: ['src/renderer/ui/blocks/**'],
+    rules: { 'shadcn/require-static-classes': 'off' },
   },
   // A bridge method is called, never passed as a value (selectors.mjs). Tests
   // may read a mocked one (`expect(ipc().x).toHaveBeenCalled()`).

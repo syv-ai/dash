@@ -76,8 +76,6 @@ function observeOffsetAndSize(
 /** Each item's wrapper: placed by the virtualizer through `transform`. */
 const ITEM = 'absolute top-0 left-0 w-full translate-row';
 const translate = (y: number) => `translateY(${y}px)`;
-/** A row's place, for `translate-row` (the slides animate the same transform). */
-const rowAt = (y: number) => ({ '--row-y': `${y}px` }) as React.CSSProperties;
 
 /** A removed row kept for its exit: its last render, at its old place. */
 interface Ghost extends RunSlot {
@@ -364,7 +362,8 @@ export function VirtualList({
             data-index={item.index}
             ref={virtualizer.measureElement}
             className={ITEM}
-            style={rowAt(item.start)}
+            // Its place, for `translate-row` (the slides animate the same transform).
+            style={{ '--row-y': `${item.start}px` } as React.CSSProperties}
           >
             {nodes.get(item.key)}
           </div>
@@ -376,7 +375,8 @@ export function VirtualList({
             aria-hidden
             inert
             className={cn(ITEM, 'pointer-events-none')}
-            style={rowAt(g.start)}
+            // Its place, for `translate-row` (the slides animate the same transform).
+            style={{ '--row-y': `${g.start}px` } as React.CSSProperties}
           >
             {g.node}
           </div>

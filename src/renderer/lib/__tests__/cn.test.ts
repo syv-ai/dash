@@ -6,20 +6,12 @@ describe('cn', () => {
     expect(cn('text-xs text-ink-2', 'text-base')).toBe('text-ink-2 text-base');
   });
 
-  it('treats a fade utility as a text colour', () => {
-    expect(cn('text-muted-fade-50', 'text-ink')).toBe('text-ink');
-  });
-
   it('lets a later radius tier win', () => {
     expect(cn('rounded-md', 'rounded-xl')).toBe('rounded-xl');
   });
 
   it('lets a later motion duration win', () => {
     expect(cn('duration-quick', 'duration-calm')).toBe('duration-calm');
-  });
-
-  it('treats fade-N as opacity', () => {
-    expect(cn('opacity-40', 'fade-70')).toBe('fade-70');
   });
 
   it('drops falsy inputs', () => {

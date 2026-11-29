@@ -65,6 +65,8 @@
   --color-state-work: hsl(var(--state-work));
   --color-state-unseen: hsl(var(--state-unseen));
   --color-state-done: hsl(var(--state-done));
+  /* Caution (usage, pace, confirm): a role, not agent state. */
+  --color-warn: hsl(var(--warn));
   /* The keyboard focus ring (ui/styles.ts focusRing): chrome, not state. */
   --color-focus: hsl(var(--focus));
   /* Lines added / deleted (diffstats, diff gutters, history): one pair app-wide. */
@@ -74,30 +76,6 @@
   --color-pr-merged: hsl(var(--pr-merged));
   /* Service ("port") terminals' tab tint. */
   --color-terminal-service: hsl(var(--terminal-service));
-
-  /* ── shadcn aliases (D3): mapped onto the roles so existing call sites
-     re-theme; call sites move to role names as they are touched. */
-  --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-warn: hsl(var(--warn));
-  --color-warn-foreground: hsl(var(--warn-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
 
   /* `bg-scrim` (modal backdrop), `border-edge/8` (hairline), `shadow-shade/30`
      (drop shadow). Light bakes a softer strength into the token, so the same
@@ -205,22 +183,6 @@
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-}
-
-/* Faded text: `text-muted-fade-50` is `text-muted-foreground/50` and
-   `text-fg-fade-40` is `text-foreground/40` in dark; light removes only
-   --text-fade-k of the fade, since an alpha fade on paper loses contrast much
-   faster. `fade-50` is the same for opacity. Prefer ink-2/ink-3 in new code. */
-@utility text-muted-fade-* {
-  color: hsl(
-    var(--muted-foreground) / calc(1 - (1 - --value(integer) * 0.01) * var(--text-fade-k))
-  );
-}
-@utility text-fg-fade-* {
-  color: hsl(var(--foreground) / calc(1 - (1 - --value(integer) * 0.01) * var(--text-fade-k)));
-}
-@utility fade-* {
-  opacity: calc(1 - (1 - --value(integer) * 0.01) * var(--text-fade-k));
 }
 
 /* Transitions over a property list Tailwind has no name for; each takes the
@@ -376,39 +338,9 @@
     --edge: 225 20% 20% / 0.8;
     --shade: 225 20% 20% / 0.3;
     --elevation: 0 0 0 1px hsl(225 20% 20% / 0.1), 0 18px 48px hsl(225 20% 20% / 0.14);
-    --text-fade-k: 0.7;
     /* A dialog's cap: within the window, whatever its size (ui/blocks/Dialog). */
     --dialog-max-w: 94vw;
     --dialog-max-h: 86vh;
-
-    /* Aliases. Opaque on purpose: call sites add their own alpha. */
-    --background: var(--ground);
-    --foreground: var(--ink);
-    --card: var(--well);
-    --card-foreground: var(--ink);
-    --popover: var(--raised);
-    --popover-foreground: var(--ink);
-    --primary: var(--btn);
-    --primary-foreground: var(--btn-ink);
-    --secondary: 225 16% 91%;
-    --secondary-foreground: var(--ink);
-    --muted: 225 16% 91%;
-    --muted-foreground: var(--ink-2);
-    --accent: 225 16% 92%;
-    --accent-foreground: var(--ink);
-    --destructive: var(--state-fail);
-    --destructive-foreground: 0 0% 100%;
-    --warn-foreground: 0 0% 100%;
-    --border: 225 12% 88%;
-    --input: 225 12% 85%;
-    --ring: var(--ink-3);
-
-    --surface-0: var(--well);
-    --surface-1: var(--ground);
-    --surface-2: 225 16% 89%;
-    --surface-3: 225 14% 85%;
-
-    --shadow-card: 0 0 0 1px hsl(var(--line)), 0 1px 3px hsl(225 20% 20% / 0.06);
 
     --loc-add: var(--state-done);
     --loc-del: var(--state-fail);
@@ -518,22 +450,6 @@
     --edge: 0 0% 100%;
     --shade: 0 0% 0%;
     --elevation: 0 0 0 1px hsl(0 0% 100% / 0.09), 0 24px 60px hsl(0 0% 0% / 0.7);
-    --text-fade-k: 1;
-
-    --secondary: 220 5% 15.5%;
-    --muted: 220 5% 15.5%;
-    --accent: 220 5% 14.5%;
-    --destructive-foreground: var(--btn-ink);
-    --warn-foreground: var(--btn-ink);
-    --border: 220 5% 15%;
-    --input: 220 5% 17%;
-
-    --surface-0: var(--ground);
-    --surface-1: var(--well);
-    --surface-2: var(--raised);
-    --surface-3: 220 5% 16%;
-
-    --shadow-card: 0 0 0 1px hsl(var(--line)), 0 12px 28px hsl(0 0% 0% / 0.45);
 
     /* 14.4:1 on ground, 13.3:1 on well: between ink and ink-2, as in light. */
     --git-untracked: 220 5% 86%;
@@ -559,10 +475,10 @@
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-line;
   }
   body {
-    @apply bg-background text-base text-foreground;
+    @apply bg-ground text-base text-ink;
     font-family: var(--font-sans);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
@@ -659,7 +575,7 @@
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.3);
+  background: hsl(var(--ink-2) / 0.3);
 }
 
 .scrollbar-none::-webkit-scrollbar {
@@ -691,10 +607,10 @@
   transition: background-color var(--motion-quick) var(--ease-settle);
 }
 .scrollbar-thin-hover:hover::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.3);
+  background: hsl(var(--ink-2) / 0.3);
 }
 .scrollbar-thin-hover:hover::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.45);
+  background: hsl(var(--ink-2) / 0.45);
 }
 
 /* ── Terminal resize curtain (`TerminalResizeVeil`) ───────── */
@@ -928,7 +844,7 @@
   background: hsl(var(--ink-3));
 }
 .status-dot-err {
-  background: hsl(var(--destructive));
+  background: hsl(var(--state-fail));
 }
 
 /* ── Focus Ring ───────────────────────────────────────────── */
@@ -936,8 +852,8 @@
 .focus-ring:focus-visible {
   outline: none;
   box-shadow:
-    0 0 0 2px hsl(var(--background)),
-    0 0 0 4px hsl(var(--ring) / 0.4);
+    0 0 0 2px hsl(var(--ground)),
+    0 0 0 4px hsl(var(--ink-3) / 0.4);
 }
 
 /* ── Diff Colors ──────────────────────────────────────────── */
@@ -960,16 +876,16 @@
 
 /* ── Diff Line Selection & Comments ──────────────────────── */
 .diff-line-selected {
-  background: hsl(var(--primary) / 0.12) !important;
+  background: hsl(var(--btn) / 0.12) !important;
 }
 .diff-line-commented {
-  border-left: 2px solid hsl(var(--primary) / 0.5);
+  border-left: 2px solid hsl(var(--btn) / 0.5);
 }
 .diff-gutter-clickable {
   cursor: pointer;
 }
 .diff-gutter-clickable:hover {
-  background: hsl(var(--primary) / 0.08);
+  background: hsl(var(--btn) / 0.08);
 }
 
 /* ── Tooltip (ui/Tooltip; Radix positions the wrapper) ──── */
@@ -1058,7 +974,7 @@
   font-weight: 600;
 }
 .monaco-comment-ln-shade-12 {
-  color: hsl(var(--primary)) !important;
+  color: hsl(var(--btn)) !important;
   font-weight: 600;
 }
 /* A comment's kind beside its lines (D10: shape, not colour): a dashed
@@ -1071,10 +987,10 @@
   border-left-style: dashed;
 }
 .monaco-select-line {
-  background-color: hsl(var(--primary) / 0.18);
+  background-color: hsl(var(--btn) / 0.18);
 }
 .monaco-select-line-margin {
-  background-color: hsl(var(--primary) / 0.32);
+  background-color: hsl(var(--btn) / 0.32);
 }
 /* Lines `dashctl show` points at: a calm wash on the selection role, never a
  * state colour, across the code and its gutter (shownLinesExtension). */
@@ -1095,17 +1011,17 @@
  * click inside it. Only the deliberate fade-OUT (set once, on hide, when nobody
  * is clicking) keeps a keyframe. */
 .monaco-blame-block {
-  background-color: hsl(var(--primary) / 0.07);
+  background-color: hsl(var(--btn) / 0.07);
 }
 .monaco-blame-block-out {
   animation: blame-block-out var(--motion-calm) var(--ease-settle) forwards;
 }
 @keyframes blame-block-out {
   from {
-    background-color: hsl(var(--primary) / 0.07);
+    background-color: hsl(var(--btn) / 0.07);
   }
   to {
-    background-color: hsl(var(--primary) / 0);
+    background-color: hsl(var(--btn) / 0);
   }
 }
 
@@ -1133,7 +1049,7 @@
  * default is very faint) so it stays clearly legible against the blame band that
  * now shares this overview strip. */
 .monaco-diff-editor .diffOverview .diffViewport {
-  background: hsl(var(--primary) / 0.3) !important;
+  background: hsl(var(--btn) / 0.3) !important;
 }
 
 /* The hovered commit's extent on the overview-ruler strip — subtle, behind the
@@ -1206,7 +1122,7 @@
 }
 /* Hover feedback — the card lifts slightly and firms up its surface/border. */
 .monaco-blame-ruler-label:hover {
-  border-color: hsl(var(--border));
+  border-color: hsl(var(--line));
   box-shadow: 0 6px 18px color-mix(in srgb, hsl(var(--shade)) 26%, transparent);
 }
 .blame-label-author {
