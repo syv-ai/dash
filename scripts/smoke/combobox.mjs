@@ -1,0 +1,245 @@
+// The issue picker's interactive behaviour (UI plan U3g), which the Node
+// tests cannot reach (no DOM there): cdp.mjs calls it with its page helpers.
+// The gallery's picker section holds "Search issues…" over five issues with
+// #412 picked, "Search work items…" whose search fails, and an "Open picker
+// dialog" button for "Search dialog issues…" inside a dialog. Each search
+// answers after 300ms; the picker waits 400ms after a keystroke.
+//
+// Keys, text and presses go through CDP's Input domain, so they are trusted
+// events with the browser's own focus and click rules.
+
+const KEYS = {
+  Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
+  Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  Backspace: { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 },
+  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
+};
+/** Past the keystroke wait and the search's answer. */
+const SEARCH_MS = 1200;
+/** Longer than a dialog's close: a dialog still there is staying. */
+const STAY_MS = 800;
+/** Past the list's entry: what a person's next press would wait at least. */
+const SETTLE_MS = 500;
+/** A row of the open list. */
+const ROW = '[data-radix-popper-content-wrapper] :is([role=menuitemcheckbox], [cmdk-item])';
+
+/** In the page: what the picker whose field shows `placeholder` shows. */
+function pickerState(placeholder) {
+  const field = document.querySelector(`input[placeholder="${placeholder}"]`);
+  if (!field) return null;
+  // The pinned gallery overlays are off (see `fresh`), so the one open popover is the list.
+  const list = document.querySelector('[data-radix-popper-content-wrapper] > [data-layer]');
+  const rows = [...(list?.querySelectorAll('[role=menuitemcheckbox], [cmdk-item]') ?? [])];
+  const text = (el) => el.innerText.replace(/\s+/g, ' ').trim();
+  // The picker: the widest box around the field that holds no other field.
+  let picker = field;
+  while (picker.parentElement?.querySelectorAll('input').length === 1) picker = picker.parentElement;
+  return {
+    open: !!list,
+    rows: rows.map(text),
+    checked: rows
+      .filter((r) => r.querySelector('[role=checkbox]')?.getAttribute('aria-checked') === 'true')
+      .map(text),
+    active: rows.filter((r) => r.getAttribute('data-selected') === 'true').map(text),
+    line: list && rows.length === 0 ? text(list) : null,
+    chips: [...picker.querySelectorAll('button[title=Remove]')].map(text),
+    spinning: !!field.parentElement.querySelector('svg.lucide-loader-circle'),
+    focused: document.activeElement === field,
+    dialog: !!field.closest('[role=dialog]'),
+  };
+}
+
+/** In the page: the centre of `selector` (the first whose text is `name`, if given), in view. */
+function centre(selector, name) {
+  const el = [...document.querySelectorAll(selector)].find(
+    (e) => name == null || e.innerText.replace(/\s+/g, ' ').trim().startsWith(name),
+  );
+  if (!el) return null;
+  const box = el.getBoundingClientRect();
+  if (box.bottom > innerHeight || box.top < 0) el.scrollIntoView({ block: 'center' });
+  const r = el.getBoundingClientRect();
+  return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+}
+
+/**
+ * @param {object} t the smoke run's helpers
+ * @param {(method: string, params?: object) => Promise<any>} t.send CDP
+ * @param {(fn: Function, ...args: any[]) => Promise<any>} t.inPage
+ * @param {(fn: Function, ...args: any[]) => Promise<any>} t.until
+ * @param {(ok: unknown, what: string) => boolean} t.check
+ * @param {string} t.origin
+ */
+export async function comboboxChecks({ send, inPage, until, check, origin }) {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function key(name) {
+    const { text, ...k } = KEYS[name];
+    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+  }
+  const type = (text) => send('Input.insertText', { text });
+  async function clickAt(point) {
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', buttons: 1, clickCount: 1 });
+  }
+  async function clickOn(selector, name) {
+    const point = await until(centre, selector, name);
+    if (!point) throw new Error(`no ${selector} "${name ?? ''}" to click`);
+    await clickAt(point);
+  }
+  const field = (placeholder) => `input[placeholder="${placeholder}"]`;
+  const state = (placeholder) => inPage(pickerState, placeholder);
+  /** The state once `ok` holds of it (run in the page), else the last one read. */
+  async function stateWhen(placeholder, ok) {
+    await until(`(p) => { const s = (${pickerState})(p); return s && (${ok})(s); }`, placeholder);
+    return state(placeholder);
+  }
+  /** Empty the focused field, as select-all and Backspace would. */
+  async function clear() {
+    await inPage(() => document.activeElement.select?.());
+    await key('Backspace');
+  }
+
+  async function fresh() {
+    await send('Page.navigate', { url: `${origin}/?gallery` });
+    await until((sel) => !!document.querySelector(sel), field('Search issues…'));
+    // The gallery pins its menus and popover open; the picker's list is then the one popover.
+    await inPage(() => {
+      const pin = document.querySelector('[aria-label="Pin overlays open"]');
+      if (pin?.getAttribute('aria-checked') === 'true') pin.click();
+    });
+    await until(() => !document.querySelector('[data-radix-popper-content-wrapper]'));
+  }
+
+  /** One check: `body` returns [ok, what it saw]; a throw fails it. */
+  async function test(name, body) {
+    let ok;
+    let seen;
+    try {
+      [ok, seen] = await body();
+    } catch (error) {
+      ok = false;
+      seen = `threw: ${error.message}`;
+    }
+    check(ok, `combobox: ${name} (${typeof seen === 'string' ? seen : JSON.stringify(seen)})`);
+  }
+
+  const ISSUES = 'Search issues…';
+  const ALL = [
+    '#412 Primitives on Radix',
+    '#398 Shell starts slowly',
+    '#377 Dark theme contrast',
+    '#351 Terminal loses its selection',
+    '#340 Theme the scrollbars',
+  ];
+
+  await fresh();
+
+  await test('focusing the field opens the list, searching, then on the recent items', async () => {
+    await clickOn(field(ISSUES));
+    const searching = await stateWhen(ISSUES, (s) => s.open);
+    const loaded = await stateWhen(ISSUES, (s) => s.rows.length > 0);
+    const ok =
+      searching.open &&
+      searching.focused &&
+      searching.spinning &&
+      searching.line === 'Searching…' &&
+      JSON.stringify(loaded.rows) === JSON.stringify(ALL) &&
+      JSON.stringify(loaded.checked) === JSON.stringify([ALL[0]]) &&
+      !loaded.spinning;
+    return [ok, { searching, loaded }];
+  });
+
+  await test('typing filters the list', async () => {
+    await type('theme');
+    await sleep(SEARCH_MS);
+    const s = await state(ISSUES);
+    return [JSON.stringify(s.rows) === JSON.stringify([ALL[2], ALL[4]]) && s.open, s];
+  });
+
+  await test('a search that matches nothing says No results', async () => {
+    await type('zzz');
+    await sleep(SEARCH_MS);
+    const s = await state(ISSUES);
+    return [s.open && s.rows.length === 0 && s.line === 'No results', s];
+  });
+
+  await test('a click on a row picks it and keeps the list open; a second unpicks it', async () => {
+    await clear();
+    await sleep(SEARCH_MS);
+    await clickOn(ROW,'#398');
+    const picked = await stateWhen(ISSUES, (s) => s.chips.length === 2);
+    await clickOn(ROW,'#398');
+    const unpicked = await stateWhen(ISSUES, (s) => s.chips.length === 1);
+    const ok =
+      picked.open &&
+      JSON.stringify(picked.chips) === JSON.stringify(['#412', '#398']) &&
+      picked.checked.includes(ALL[1]) &&
+      unpicked.open &&
+      JSON.stringify(unpicked.chips) === JSON.stringify(['#412']) &&
+      !unpicked.checked.includes(ALL[1]);
+    return [ok, { picked, unpicked }];
+  });
+
+  await test("Esc closes the list and the field keeps the focus", async () => {
+    await clickOn(field(ISSUES));
+    await stateWhen(ISSUES, (s) => s.open);
+    await key('Escape');
+    const s = await stateWhen(ISSUES, (s) => !s.open);
+    return [!s.open && s.focused, s];
+  });
+
+  await test("a chip's × removes it", async () => {
+    await clickOn(`button[title=Remove]`, '#412');
+    const s = await stateWhen(ISSUES, (s) => s.chips.length === 0);
+    return [s.chips.length === 0, s];
+  });
+
+  await test('a click outside closes the list', async () => {
+    await clickOn(field(ISSUES));
+    const opened = await stateWhen(ISSUES, (s) => s.open);
+    // Left of the field, in its section's padding: the list, as wide as the
+    // field and above or below it, never covers it.
+    const at = await inPage((sel) => {
+      const input = document.querySelector(sel);
+      const box = input.getBoundingClientRect();
+      return { x: input.closest('section').getBoundingClientRect().left + 4, y: box.top + box.height / 2 };
+    }, field(ISSUES));
+    // A press as the list mounts can come before Radix listens for one outside.
+    await sleep(SETTLE_MS);
+    await clickAt(at);
+    const s = await stateWhen(ISSUES, (s) => !s.open);
+    return [opened.open && !s.open, s];
+  });
+
+  await test('a failed search says why', async () => {
+    const WORK = 'Search work items…';
+    await clickOn(field(WORK));
+    const s = await stateWhen(WORK, (s) => s.line && s.line !== 'Searching…');
+    await key('Escape');
+    return [s.open && s.line === 'Azure DevOps answered 401: sign in again.', s];
+  });
+
+  await test('in a dialog a pick keeps the list, Esc closes the list and leaves the dialog', async () => {
+    const IN = 'Search dialog issues…';
+    await clickOn('button', 'Open picker dialog');
+    if (!(await until((sel) => !!document.querySelector(`[role=dialog] ${sel}`), field(IN))))
+      return [false, 'no dialog'];
+    await clickOn(field(IN));
+    await stateWhen(IN, (s) => s.rows.length > 0);
+    await clickOn(ROW,'#351');
+    const picked = await stateWhen(IN, (s) => s.chips.length === 1);
+    await key('Escape');
+    await sleep(STAY_MS);
+    const escaped = await state(IN);
+    await key('Escape');
+    const closed = await until(() => !document.querySelector('[role=dialog]'));
+    const ok =
+      picked.open &&
+      picked.dialog &&
+      JSON.stringify(picked.chips) === JSON.stringify(['#351']) &&
+      !escaped.open &&
+      escaped.dialog &&
+      closed;
+    return [ok, { picked, escaped, closed }];
+  });
+}

@@ -32,10 +32,11 @@
 //
 // A step that adds a boot module or a bus channel adds it to the lists below.
 // The Select's keys, pointer and Esc checks are in select.mjs; Segmented's and
-// the tab strips' in tabs.mjs.
+// the tab strips' in tabs.mjs; the issue picker's in combobox.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { comboboxChecks } from './combobox.mjs';
 import { launchFresh } from './instance.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import {
@@ -419,6 +420,10 @@ async function run() {
 
   await dialogChecks({ send: cdp.send, inPage, until, within, check, origin });
   check(await appShown(), 'the app is back after the dialog checks');
+
+  await comboboxChecks({ send: cdp.send, inPage, until, check, origin });
+  await cdp.send('Page.navigate', { url: `${origin}/` });
+  check(await appShown(), 'the app is back after the combobox checks');
 }
 
 // ── The gallery's folds ─────────────────────────────────────────────────────
