@@ -1,5 +1,5 @@
 // A fresh data folder for a smoke run, built from scratch each time: two git
-// projects (a commit and one edited file each), one task in each, the database
+// projects (four commits and one edited file each), one task in each, the database
 // made by the app's own migrations and DatabaseService (seedDb.cjs), and a
 // Claude Code stub, so no run needs Claude Code or touches your own data.
 //
@@ -141,6 +141,13 @@ function gitProject(dir) {
   git('init', '--quiet', '--initial-branch=main');
   git('add', '.');
   git('commit', '--quiet', '-m', 'Initial commit');
+  // A few more, so the commit graph has rows to move along (commitGraph.mjs).
+  mkdirSync(join(dir, 'notes'));
+  for (const n of [1, 2, 3]) {
+    writeFileSync(join(dir, 'notes', `${n}.md`), `Note ${n}\n`);
+    git('add', '.');
+    git('commit', '--quiet', '-m', `Add note ${n}`);
+  }
   writeFileSync(join(dir, EDITED[0]), EDITED[1]);
 }
 

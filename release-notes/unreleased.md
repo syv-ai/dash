@@ -114,3 +114,4 @@ Each change that users see adds its line here in the same change; at release the
 - **PR review:** the PR header moves with the view when you switch tabs. Nothing to do.
 - **History:** the task's PR row shows its state's icon in its state's colour (open green, a draft as a draft), as every other PR icon does; its description card's title, text and "Loading…" read in the app's type roles, as a commit's card does. Nothing to do.
 - **Pull requests:** Fix CI's button (a task's PR row, the PR badge) is a neutral icon button instead of a red one: red is kept for deleting and discarding. Nothing to do.
+- **Commit graph:** the commits are a list you can use from the keyboard: Tab reaches it once, on the selected commit (else the first), ↑ ↓ Home End move along it, and Enter or Space opens or closes a commit's detail as a click does; a commit's branch badges and links take Tab only from the focused commit. Nothing to do.

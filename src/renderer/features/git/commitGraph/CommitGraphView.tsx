@@ -2,7 +2,7 @@ import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useResource } from '@renderer/platform';
 import { Button } from '@renderer/ui/primitives';
-import { reducedMotion } from '@renderer/lib';
+import { reducedMotion, tabStopKey, treeKey } from '@renderer/lib';
 import { GraphSvg } from './GraphSvg';
 import { CommitRow } from './CommitRow';
 import { CommitDetailPanel } from './CommitDetail';
@@ -43,6 +43,20 @@ export function CommitGraphView({
   const [detailClosing, setDetailClosing] = useState(false);
 
   const githubSlug = useMemo(() => parseGithubSlug(gitRemote), [gitRemote]);
+
+  // The rows' keys (one Tab stop, the arrow keys move it; `lib/treeNav`, as
+  // `Tree`): the graph is a flat list, every row an item.
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const rowEls = useRef(new Map<string, HTMLElement>());
+  const nodes = useMemo(
+    () =>
+      (graphData?.commits ?? []).map((gc) => ({
+        key: gc.commit.hash,
+        depth: 0,
+        focusable: true,
+      })),
+    [graphData],
+  );
 
   const focusRow = useMemo(
     () =>
@@ -117,6 +131,15 @@ export function CommitGraphView({
     setDetailClosing(false);
   }
 
+  function handleRowKeys(e: React.KeyboardEvent) {
+    if (e.altKey || e.metaKey || e.ctrlKey) return;
+    const index = nodes.findIndex((n) => n.key === (e.target as HTMLElement).dataset.key);
+    const action = index < 0 ? null : treeKey(nodes, index, e.key);
+    if (!action || !('focus' in action)) return;
+    e.preventDefault();
+    rowEls.current.get(nodes[action.focus]!.key)?.focus();
+  }
+
   function handleSelectCommit(row: number) {
     if (selectedRow === row) {
       handleCloseDetail();
@@ -146,6 +169,7 @@ export function CommitGraphView({
   }
 
   const hasMore = graphData.commits.length < graphData.totalCount;
+  const tabStop = tabStopKey(nodes, focusKey, selectedRow);
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -166,19 +190,30 @@ export function CommitGraphView({
             className="flex-1 min-w-0"
             style={{ '--commit-row': `${ROW_HEIGHT}px` } as React.CSSProperties}
           >
-            {graphData.commits.map((gc, row) => (
-              <CommitRow
-                key={gc.commit.hash}
-                graphCommit={gc}
-                selected={selectedRow === row}
-                taskBranches={taskBranches}
-                onSelectTask={onSelectTask}
-                refColors={refColors}
-                rowIndex={row}
-                githubSlug={githubSlug}
-                onClick={() => handleSelectCommit(row)}
-              />
-            ))}
+            <div role="listbox" aria-label="Commits" onKeyDown={handleRowKeys}>
+              {graphData.commits.map((gc, row) => {
+                const key = gc.commit.hash;
+                return (
+                  <CommitRow
+                    key={key}
+                    graphCommit={gc}
+                    selected={selectedRow === row}
+                    taskBranches={taskBranches}
+                    onSelectTask={onSelectTask}
+                    refColors={refColors}
+                    rowIndex={row}
+                    githubSlug={githubSlug}
+                    tabStop={key === tabStop}
+                    rowRef={(el) => {
+                      if (el) rowEls.current.set(key, el);
+                      else rowEls.current.delete(key);
+                    }}
+                    onFocusRow={() => setFocusKey(key)}
+                    onClick={() => handleSelectCommit(row)}
+                  />
+                );
+              })}
+            </div>
 
             {/* Load more */}
             {hasMore && (

@@ -38,13 +38,14 @@
 // suggestions.mjs; the PR badge's menu in menus.mjs; a swipe at each wheel
 // surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
 // a tree's focus and reveal in treeFocus.mjs; the three rails' toggle, click
-// and drag in rails.mjs.
+// and drag in rails.mjs; the commit graph's rows in commitGraph.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { galleryIconButtonChecks } from './buttons.mjs';
 import { galleryConnectAdoChecks } from './connectAdo.mjs';
 import { comboboxChecks } from './combobox.mjs';
+import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
 import { railChecks } from './rails.mjs';
@@ -388,6 +389,7 @@ async function run() {
     await railChecks({ inPage, check });
   }
   await viewRowChecks({ inPage, check });
+  await commitGraphChecks({ send: cdp.send, inPage, until, check });
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
   const opened = await until(() =>

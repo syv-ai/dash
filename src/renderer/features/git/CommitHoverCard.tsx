@@ -55,11 +55,20 @@ export function CommitHoverCard({
 }
 
 /** A commit's hash, a link to its forge page when it has one. */
-export function CommitHash({ hash, url }: { hash: string; url: string | null }) {
+export function CommitHash({
+  hash,
+  url,
+  tabIndex,
+}: {
+  hash: string;
+  url: string | null;
+  /** The link's (`TextLink`'s). */
+  tabIndex?: number;
+}) {
   return (
     <span className="tabular-nums">
       {url ? (
-        <TextLink href={url} title="Open the commit on the remote">
+        <TextLink href={url} title="Open the commit on the remote" tabIndex={tabIndex}>
           {hash}
         </TextLink>
       ) : (
@@ -74,15 +83,18 @@ export function CommitAuthor({
   name,
   url,
   className,
+  tabIndex,
 }: {
   name: string;
   url: string | null;
   className?: string;
+  /** The link's (`TextLink`'s). */
+  tabIndex?: number;
 }) {
   return (
     <span className={className}>
       {url ? (
-        <TextLink href={url} title="Open the author's profile">
+        <TextLink href={url} title="Open the author's profile" tabIndex={tabIndex}>
           {name}
         </TextLink>
       ) : (

@@ -41,6 +41,7 @@ export function TextLink({
   onClick,
   title,
   inkAt,
+  tabIndex,
   children,
 }: {
   /** An http(s) URL, opened with the system browser. */
@@ -49,6 +50,9 @@ export function TextLink({
   title?: string;
   /** One of the logged places that keeps its text's ink (D274). */
   inkAt?: InkLinkSite;
+  /** -1 takes it out of the Tab order, for a list row whose own focus stands
+   *  in for it until the row is the list's tab stop (the commit graph). */
+  tabIndex?: number;
   children: React.ReactNode;
 }) {
   const look = inkAt ? linkBase : linkClass;
@@ -60,6 +64,7 @@ export function TextLink({
         target={web ? '_blank' : undefined}
         rel={web ? 'noreferrer' : undefined}
         title={title}
+        tabIndex={tabIndex}
         className={look}
         onClick={(e) => {
           e.preventDefault();
@@ -79,7 +84,7 @@ export function TextLink({
   return (
     <a
       role="button"
-      tabIndex={0}
+      tabIndex={tabIndex ?? 0}
       title={title}
       className={look}
       onClick={act}
