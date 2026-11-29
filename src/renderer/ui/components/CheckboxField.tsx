@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { cn } from '@renderer/lib';
-import { Checkbox } from '@renderer/ui/primitives';
+import { Checkbox, Label } from '@renderer/ui/primitives';
 
 /**
  * A `Checkbox` with its label beside it, for dialogs and forms; the whole
@@ -20,7 +20,7 @@ export function CheckboxField({
   className?: string;
 }) {
   return (
-    <label
+    <Label
       className={cn(
         'group flex items-center gap-2.5 text-left',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
@@ -36,6 +36,6 @@ export function CheckboxField({
       >
         {label}
       </span>
-    </label>
+    </Label>
   );
 }

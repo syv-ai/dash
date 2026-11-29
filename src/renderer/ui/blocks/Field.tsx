@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
 import { InfoTip } from '@renderer/ui/components';
-import type { TooltipContent } from '@renderer/ui/primitives';
+import { Label, type TooltipContent } from '@renderer/ui/primitives';
 
 /**
  * Form rows for dialogs (see `Dialog`). `FormSection` titles a group;
@@ -78,7 +78,7 @@ export function NoteLine({ tone, children }: { tone: NoteTone; children: React.R
  * A labelled input: `type-label` above (with its ⓘ), the control, and a
  * visible `note` under it only when it must be seen (a validation error, in
  * a `NoteLine`).
- * A `label` element wraps it, so clicking the label focuses the control;
+ * A `Label` wraps it, so clicking the label focuses the control;
  * pass `as="div"` when the row holds more than one control.
  */
 export function Field({
@@ -103,7 +103,7 @@ export function Field({
   className?: string;
   children: React.ReactNode;
 }) {
-  const Comp = as;
+  const Comp = as === 'label' ? Label : 'div';
   return (
     <Comp
       className={cn(
@@ -148,13 +148,13 @@ export function SettingRow({
   disabled?: boolean;
   children?: React.ReactNode;
 }) {
-  const Label = htmlFor ? 'label' : 'span';
+  const Name = htmlFor ? Label : 'span';
   return (
     <div className="grid gap-2 py-1">
       <div className="flex min-h-7.5 items-center gap-6">
         <div className="grid min-w-0 flex-1 gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <Label
+            <Name
               htmlFor={htmlFor}
               className={cn(
                 'type-body min-w-0 truncate',
@@ -163,7 +163,7 @@ export function SettingRow({
               )}
             >
               {label}
-            </Label>
+            </Name>
             {hint && <InfoTip content={hint} />}
           </div>
           {note && <Note>{note}</Note>}

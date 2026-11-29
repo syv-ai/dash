@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { Switch as SwitchPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 
@@ -32,7 +33,10 @@ const thumbVariants = cva(
   },
 );
 
-export type SwitchProps = Omit<React.ComponentProps<'button'>, 'onChange' | 'value'> &
+export type SwitchProps = Omit<
+  React.ComponentProps<typeof SwitchPrimitive.Root>,
+  'checked' | 'defaultChecked' | 'onCheckedChange' | 'value'
+> &
   Omit<VariantProps<typeof switchVariants>, 'locked'> & {
     checked: boolean;
     onCheckedChange: (checked: boolean) => void;
@@ -42,15 +46,13 @@ export type SwitchProps = Omit<React.ComponentProps<'button'>, 'onChange' | 'val
   };
 
 /**
- * The on/off switch (shadcn Switch API: `checked` / `onCheckedChange`). On is
+ * The on/off switch, on Radix Switch (the role, `aria-checked`, Space). On is
  * an ink-3 track under a ground thumb, off a select tint under an ink-2 one:
  * clearly on without the button tone's glare in dark (G4). `disabled` fades
  * it (not applicable now); `locked` holds it at full colour (see `SwitchField`
  * for the lock cue). For a labelled row use `SwitchField`.
  */
 export function Switch({
-  checked,
-  onCheckedChange,
   size,
   disabled,
   locked = false,
@@ -59,21 +61,17 @@ export function Switch({
   ...props
 }: SwitchProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
+    <SwitchPrimitive.Root
       disabled={disabled || locked}
       className={cn(switchVariants({ size, locked: locked && !disabled }), className)}
       onClick={(e) => {
         onClick?.(e);
         // Rows often answer clicks themselves; the switch's click is its own.
         e.stopPropagation();
-        if (!disabled && !locked) onCheckedChange(!checked);
       }}
       {...props}
     >
-      <span aria-hidden className={thumbVariants({ size })} />
-    </button>
+      <SwitchPrimitive.Thumb aria-hidden className={thumbVariants({ size })} />
+    </SwitchPrimitive.Root>
   );
 }

@@ -40,6 +40,7 @@ export { EmptyState } from './empty';
 export { HoverCard } from './hover-card';
 export { Input } from './input';
 export { Kbd } from './kbd';
+export { Label } from './label';
 export { Popover, PopoverAnchor, PopoverArrow, PopoverContent, PopoverTrigger } from './popover';
 export { Meter, clampPercent } from './progress';
 export {

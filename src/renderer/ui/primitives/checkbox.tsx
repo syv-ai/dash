@@ -1,11 +1,13 @@
 import { Check, Minus } from 'lucide-react';
+import { Checkbox as CheckboxPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 
 /**
- * A 14px round tick box, the app's one checkbox look: filled with a centred
- * tick when checked, a dash when partly (a folder whose files are only some of
- * them checked). Its click doesn't reach the row around it; inside a `<label>`
+ * A 14px round tick box on Radix Checkbox, the app's one checkbox look: filled
+ * with a centred tick when checked, a dash when partly (a folder whose files
+ * are only some of them checked: Radix's `indeterminate`, `aria-checked="mixed"`).
+ * Space ticks it. Its click doesn't reach the row around it; inside a `<label>`
  * the label's text toggles it too.
  */
 export function Checkbox({
@@ -19,17 +21,14 @@ export function Checkbox({
   disabled?: boolean;
   'aria-label'?: string;
 }) {
+  const Icon = checked === 'mixed' ? Minus : Check;
   return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
+    <CheckboxPrimitive.Root
+      checked={checked === 'mixed' ? 'indeterminate' : checked}
+      onCheckedChange={onChange}
+      onClick={(e) => e.stopPropagation()}
       aria-label={ariaLabel}
       disabled={disabled}
-      onClick={(e) => {
-        e.stopPropagation();
-        onChange();
-      }}
       className={cn(
         boxClass(checked),
         checked === false && 'enabled:hover:border-ink-2',
@@ -37,8 +36,10 @@ export function Checkbox({
         focusRing,
       )}
     >
-      <Mark checked={checked} />
-    </button>
+      <CheckboxPrimitive.Indicator asChild>
+        <Icon size={10} strokeWidth={3} />
+      </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Root>
   );
 }
 
@@ -48,12 +49,6 @@ const boxClass = (checked: boolean | 'mixed') =>
     // Quieter than a button: a faint ring, a mid-grey fill (`ink-3`).
     checked === false ? 'border-ink-3/60' : 'border-ink-3 bg-ink-3 text-ground',
   );
-
-function Mark({ checked }: { checked: boolean | 'mixed' }) {
-  if (checked === true) return <Check size={10} strokeWidth={3} />;
-  if (checked === 'mixed') return <Minus size={10} strokeWidth={3} />;
-  return null;
-}
 
 /** The same box, read-only: an item in rendered text (a Markdown task list),
  *  not a control: ticked when done, the neutral ring when open. */
@@ -65,7 +60,7 @@ export function CheckboxMark({ checked, className }: { checked: boolean; classNa
       aria-readonly
       className={cn(boxClass(checked), className)}
     >
-      <Mark checked={checked} />
+      {checked && <Check size={10} strokeWidth={3} />}
     </span>
   );
 }
