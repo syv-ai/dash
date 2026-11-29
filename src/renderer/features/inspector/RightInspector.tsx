@@ -1,6 +1,6 @@
 import {
   Suspense,
-  useEffect,
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -32,6 +32,7 @@ import {
   ViewPanel,
   ViewTabs,
   type ViewTabsOption,
+  MountSignal,
   MovableSlot,
   useMovable,
   HeldFrame,
@@ -461,19 +462,24 @@ export function RightInspector({
   const listWidth = motionListPct ?? splitAt ?? loadListWidth(listMode);
   if (!split && splitAt !== null) setSplitAt(null);
   if (split && splitAt !== listWidth) setSplitAt(listWidth);
-  // As the mode changes while split (the column splits at it already: the
-  // group's `defaultLayout`). The group registers its panels after this
-  // render's effects, so the resize waits a frame.
-  useEffect(() => {
-    if (!split) return;
-    listDragged.current = false;
-    const frame = requestAnimationFrame(() => {
-      const panel = listPanelRef.current;
-      const pct = motionListPctRef.current ?? loadListWidth(listMode);
-      if (panel && !panel.isCollapsed()) panel.resize(`${pct}%`);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [split, listMode, listPanelRef]);
+  // As it splits, and as the mode changes while split, the column takes that
+  // width: its content's ref is the mode's, so React hands the element over
+  // again on each. The group registers its panels after this commit, so the resize
+  // waits a frame; a column folded to its rail keeps the width it unfolds to.
+  const listFrame = useRef(0);
+  const sizeListAtMode = useCallback(
+    (element: HTMLDivElement | null) => {
+      cancelAnimationFrame(listFrame.current);
+      if (!element) return;
+      listDragged.current = false;
+      listFrame.current = requestAnimationFrame(() => {
+        const panel = listPanelRef.current;
+        const pct = motionListPctRef.current ?? loadListWidth(listMode);
+        if (panel && !panel.isCollapsed()) panel.resize(`${pct}%`);
+      });
+    },
+    [listMode, listPanelRef],
+  );
 
   // The view tabs' labels, measured: the list column (narrow, the sidebar)
   // never goes narrower than they and the row's chrome need.
@@ -803,6 +809,7 @@ export function RightInspector({
                   <HeldFrame held={treeHeld} railed={treeRailed}>
                     {treeRailed && <div className="h-full pr-2">{rail(unfoldFromRail)}</div>}
                     <div
+                      ref={sizeListAtMode}
                       className={cn('flex h-full min-h-0 flex-col pr-2', treeRailed && 'hidden')}
                     >
                       <MovableSlot host={top.host} />
@@ -869,7 +876,7 @@ export function RightInspector({
                                 </IconButton>
                               }
                             />
-                            <OnMount onMount={onEditorMounted} />
+                            <MountSignal onMount={onEditorMounted} />
                           </Suspense>
                         </EditorSheet>
                       </div>
@@ -914,14 +921,4 @@ function EditorSheet({
       {children}
     </div>
   );
-}
-
-/** Tells `onMount` once its Suspense boundary has committed (true), and
- *  when it goes (false). */
-function OnMount({ onMount }: { onMount?: (mounted: boolean) => void }) {
-  useEffect(() => {
-    onMount?.(true);
-    return () => onMount?.(false);
-  }, [onMount]);
-  return null;
 }
