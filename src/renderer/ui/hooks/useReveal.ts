@@ -20,10 +20,10 @@ export const pendingReveal = <R>(
 
 /**
  * A windowed list's way to its rows (D103, D107): `focusRow` scrolls to a
- * row and focuses it once it renders (it may be out of the window); `reveal`
- * waits until its row is among `rows`, then does the same (or only scrolls),
- * once per request. `rowRef(key)` is each row's element ref; `onFocusKey`
- * hears the row `focusRow` moves to, at once.
+ * row and focuses it, at once if it is rendered, else as it renders (it may
+ * be out of the window); `reveal` waits until its row is among `rows`, then
+ * does the same (or only scrolls), once per request. `rowRef(key)` is each
+ * row's element ref; `onFocusKey` hears the row `focusRow` moves to, at once.
  */
 export function useReveal<R>({
   rows,
@@ -40,7 +40,7 @@ export function useReveal<R>({
   onFocusKey: (key: string) => void;
 }) {
   const elements = React.useRef(new Map<string, HTMLElement>());
-  /** A row to focus once it renders. */
+  /** A row to focus as it renders. */
   const pendingFocus = React.useRef<string | null>(null);
   const revealed = React.useRef<Reveal<R> | null>(null);
   const pending = pendingReveal(reveal, revealed.current);
@@ -48,28 +48,32 @@ export function useReveal<R>({
   const focusRow = (index: number) => {
     const key = keys[index]!;
     onFocusKey(key);
-    pendingFocus.current = key;
     scrollToIndex(index);
+    const el = elements.current.get(key);
+    pendingFocus.current = el ? null : key;
+    el?.focus();
   };
 
+  // The request waits on its row: every render looks again until it is
+  // there, and a null or new request cancels the one before.
   React.useEffect(() => {
     const index = pending ? rows.findIndex(pending.at) : -1;
-    if (pending && index >= 0) {
-      revealed.current = pending;
-      if (pending.focus) focusRow(index);
-      else scrollToIndex(index);
-      pending.onDone?.();
-    }
-    const key = pendingFocus.current;
-    const el = key && elements.current.get(key);
-    if (!el) return;
-    pendingFocus.current = null;
-    el.focus();
+    if (!pending || index < 0) return;
+    revealed.current = pending;
+    if (pending.focus) focusRow(index);
+    else scrollToIndex(index);
+    pending.onDone?.();
   });
 
   const rowRef = (key: string) => (el: HTMLElement | null) => {
-    if (el) elements.current.set(key, el);
-    else elements.current.delete(key);
+    if (!el) {
+      elements.current.delete(key);
+      return;
+    }
+    elements.current.set(key, el);
+    if (pendingFocus.current !== key) return;
+    pendingFocus.current = null;
+    el.focus();
   };
 
   return { focusRow, rowRef };

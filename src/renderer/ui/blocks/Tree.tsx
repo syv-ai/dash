@@ -36,9 +36,6 @@ export interface TreeRowContext {
 /** `nodeOf` for rows that carry their own `TreeNode` fields. */
 export const ownNode = (row: TreeNode): TreeNode => row;
 
-/** A row to bring into view (`Tree`'s `reveal`). */
-export type { Reveal as TreeReveal } from '@renderer/ui/hooks';
-
 export interface TreeProps<R> {
   /** Every row on show, in order: the tree flattened (a closed branch's
    *  children left out), headings and gaps included. */

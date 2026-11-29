@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useWatch } from '@renderer/platform';
 import { LIST_ROW_PX } from '@renderer/ui/components';
-import { Tree, TreeHeading, type TreeReveal } from '@renderer/ui/blocks';
+import { Tree, TreeHeading } from '@renderer/ui/blocks';
+import type { Reveal } from '@renderer/ui/hooks';
 import type { OpenOptions } from './openOptions';
 import {
   flattenTree,
@@ -127,7 +128,7 @@ export function FileTree({
       });
     }
   }
-  const reveal = useMemo<TreeReveal<TreeRow> | null>(
+  const reveal = useMemo<Reveal<TreeRow> | null>(
     () => (asked.expand && asked.shows ? { at: standsFor(asked.expand.path), focus: true } : null),
     [asked],
   );

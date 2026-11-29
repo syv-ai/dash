@@ -16,16 +16,9 @@ import {
   Button,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { useDragReorder } from '@renderer/ui/hooks';
+import { type Reveal, useDragReorder } from '@renderer/ui/hooks';
 import { IconButton, HoverSwapSlot, LIST_ROW_PX, StatusDot } from '@renderer/ui/components';
-import {
-  BranchChevron,
-  Tree,
-  TreeRow,
-  ownNode,
-  type TreeReveal,
-  type TreeRowContext,
-} from '@renderer/ui/blocks';
+import { BranchChevron, Tree, TreeRow, ownNode, type TreeRowContext } from '@renderer/ui/blocks';
 import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
 import type { Project, Task } from '@shared/types';
@@ -180,7 +173,7 @@ export function ProjectsSection({
   // clears (only then: a sidebar shown later still reveals it), so no later
   // render or remount scrolls to it again. Every listed project has a row;
   // one that leaves the list clears the signal (`landProjects`).
-  const reveal = useMemo<TreeReveal<ProjectTreeRow> | null>(
+  const reveal = useMemo<Reveal<ProjectTreeRow> | null>(
     () =>
       justCreatedProjectId
         ? {

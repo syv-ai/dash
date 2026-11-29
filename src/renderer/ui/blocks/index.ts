@@ -29,7 +29,7 @@ export { PathInput } from './PathInput';
 export { PillTab, PillTabIndicator } from './PillTab';
 export { SwitchField } from './SwitchField';
 export { BranchChevron, Tree, TreeHeading, TreeRow, ownNode } from './Tree';
-export type { TreeReveal, TreeRowContext } from './Tree';
+export type { TreeRowContext } from './Tree';
 export { ViewPanel, ViewPanelBody, ViewTabs } from './ViewTabs';
 export type { ViewTabsOption } from './ViewTabs';
 export { ToastRow, ToastView } from './ToastView';
