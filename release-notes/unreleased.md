@@ -50,3 +50,4 @@ Each change that users see adds its line here in the same change; at release the
 - **History:** focusing a PR row with the keyboard shows its description card, as commit rows do. Nothing to do.
 - **Checkboxes:** Enter no longer ticks a checkbox; Space does (Radix Checkbox, WAI-ARIA). Switches still toggle on Enter.
 - **Labels:** double-clicking a setting's or field's name no longer selects its text (Radix Label).
+- **Labels:** double-clicking "All files" (Files) or "Viewed" (a PR file's toolbar) no longer selects its text. Nothing to do.

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { cn } from '@renderer/lib';
-import { Switch, Tooltip } from '@renderer/ui/primitives';
+import { Label, Switch, Tooltip } from '@renderer/ui/primitives';
 
 /** A Files top row's "All files" switch: off, the tree lists the changed
  *  files alone; on, every file with them (Files, review mode's Files). On,
@@ -16,13 +16,13 @@ export function AllFilesSwitch({
   const id = useId();
   return (
     <Tooltip content="List every file, not just the changed ones">
-      <label
+      <Label
         htmlFor={id}
         className={cn('flex cursor-pointer items-center gap-1.5', checked && 'type-subheading')}
       >
         All files
         <Switch id={id} size="sm" checked={checked} onCheckedChange={onChange} />
-      </label>
+      </Label>
     </Tooltip>
   );
 }

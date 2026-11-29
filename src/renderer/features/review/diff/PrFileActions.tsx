@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, ChevronsRight } from 'lucide-react';
 import type { PrProvider } from '@shared/types';
 import { usePrReview } from '../prHooks';
 import { reviewKey, useReviewSession } from '../reviewSession';
-import { Checkbox } from '@renderer/ui/primitives';
+import { Checkbox, Label } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { fileRows, nextUnviewed, viewedBlob } from '../outline';
 import type { ReviewNav } from './useReviewNavigation';
@@ -66,7 +66,7 @@ export function PrFileActions({
         <ChevronDown size={14} strokeWidth={1.8} />
       </IconButton>
       {row && (
-        <label className="type-label flex cursor-pointer items-center gap-1.5 px-1.5">
+        <Label className="type-label flex cursor-pointer items-center gap-1.5 px-1.5">
           <Checkbox
             checked={row.viewed}
             aria-label={row.viewed ? 'Mark not viewed' : 'Mark viewed'}
@@ -83,7 +83,7 @@ export function PrFileActions({
             }
           />
           Viewed
-        </label>
+        </Label>
       )}
       {next && (
         <IconButton size="sm" title="Next unviewed file" onClick={() => nav.open(next)}>
