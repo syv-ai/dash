@@ -1,8 +1,18 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settingsKeys';
-import { fanOutStorage, setToastPolicy, storage, type StoreModule } from '@renderer/platform';
-import { toastPolicyFrom } from './toastPolicy';
+import {
+  fanOutStorage,
+  setToastPolicy,
+  storage,
+  type StoreModule,
+  type ToastPolicy,
+} from '@renderer/platform';
+
+/** The toasts the person muted in Settings, as `platform/toast` reads them. */
+function toastPolicyFrom(s: Pick<SettingsState, 'updateNotificationsEnabled'>): ToastPolicy {
+  return { updateNotifications: s.updateNotificationsEnabled };
+}
 
 /** One plain value-setter per settings field: setTheme(v), setShowTaskTokens(v), … */
 type ValueSetters = {
