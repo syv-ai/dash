@@ -1,8 +1,9 @@
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { IconButton, TextLink, useOnResize } from '@renderer/ui';
+import { IconButton, TextLink } from '@renderer/ui';
 import type { BlameExtension } from '../binding/extensions/blame';
 import { useSignal } from '../binding/signal';
+import { useCardClamp } from './useCardClamp';
 
 interface Props {
   blame: BlameExtension;
@@ -22,18 +23,7 @@ interface Props {
 export function BlameCard({ blame, area, onHide, onOpenCommit }: Props) {
   const { mark, visible, slide, host } = useSignal(blame.shown);
 
-  // Keep the card fully visible: clamp its top so it never spills past the
-  // editor area's bottom (commits on the last lines of a file). Measured as
-  // the card mounts, as it moves to another mark and as its size changes,
-  // before the paint, so the clamp is never seen unapplied.
-  const clampRef = useOnResize<HTMLDivElement>(
-    ({ height }, el) => {
-      if (!mark || !area) return;
-      const maxTop = area.clientHeight - height - 4;
-      el.style.top = `${Math.max(4, Math.min(mark.top, maxTop))}px`;
-    },
-    { box: 'border', remeasureOn: mark },
-  );
+  const clampRef = useCardClamp(mark, area);
 
   if (!mark) return null;
   const { label } = mark;
