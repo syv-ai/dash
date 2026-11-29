@@ -55,8 +55,6 @@ import {
   DetailItem,
   DetailList,
   Dialog,
-  NavDialogLayout,
-  type NavDialogItem,
   Dot,
   FormSection,
   SettingRow,
@@ -72,6 +70,7 @@ import {
   Textarea,
   useDraft,
 } from '@renderer/ui';
+import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';
 import { SwatchStrip } from './SwatchStrip';
 import { ClaudeTab } from './ClaudeTab';
 import { dashVersion, setTelemetryEnabled, telemetryStatus } from './resources';

@@ -4,8 +4,7 @@ export type { BannerTone } from './Banner';
 export { ConfirmModal } from './ConfirmModal';
 export { ClipboardWriteProvider, DetailItem, DetailList, DetailSection } from './DetailList';
 export type { ClipboardWrite } from './DetailList';
-export { Dialog, DialogBody, DialogFooter, DialogHeader, NavDialogLayout } from './Dialog';
-export type { NavDialogItem } from './Dialog';
+export { Dialog, DialogBody, DialogClose, DialogFooter, DialogHeader, TitleLine } from './Dialog';
 export { EnvVarList } from './EnvVarList';
 export { Field, FormSection, NoteLine, SettingRow } from './Field';
 export {

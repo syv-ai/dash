@@ -31,14 +31,7 @@ export {
 } from '@renderer/ui/primitives';
 export { ClipboardWriteProvider, DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 export type { ClipboardWrite } from '@renderer/ui/blocks';
-export {
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-  type NavDialogItem,
-  NavDialogLayout,
-} from '@renderer/ui/blocks';
+export { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
 export { DisclosureButton } from '@renderer/ui/components';
 export { Dot, type DotTone } from '@renderer/ui/components';
 export { DrawerBar } from '@renderer/ui/components';
