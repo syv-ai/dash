@@ -50,8 +50,8 @@ export function TextLink({
   title?: string;
   /** One of the logged places that keeps its text's ink (D274). */
   inkAt?: InkLinkSite;
-  /** -1 takes it out of the Tab order, for a list row whose own focus stands
-   *  in for it until the row is the list's tab stop (the commit graph). */
+  /** -1 takes it out of the Tab order: a link inside a roving container,
+   *  reached by Tab only from the container's current item. */
   tabIndex?: number;
   children: React.ReactNode;
 }) {

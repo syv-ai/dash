@@ -2,7 +2,8 @@ import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useResource } from '@renderer/platform';
 import { Button } from '@renderer/ui/primitives';
-import { reducedMotion, tabStopKey, treeKey } from '@renderer/lib';
+import { reducedMotion } from '@renderer/lib';
+import { useRovingList } from '@renderer/ui/hooks';
 import { GraphSvg } from './GraphSvg';
 import { CommitRow } from './CommitRow';
 import { CommitDetailPanel } from './CommitDetail';
@@ -44,20 +45,6 @@ export function CommitGraphView({
 
   const githubSlug = useMemo(() => parseGithubSlug(gitRemote), [gitRemote]);
 
-  // The rows' keys (one Tab stop, the arrow keys move it; `lib/treeNav`, as
-  // `Tree`): the graph is a flat list, every row an item.
-  const [focusKey, setFocusKey] = useState<string | null>(null);
-  const rowEls = useRef(new Map<string, HTMLElement>());
-  const nodes = useMemo(
-    () =>
-      (graphData?.commits ?? []).map((gc) => ({
-        key: gc.commit.hash,
-        depth: 0,
-        focusable: true,
-      })),
-    [graphData],
-  );
-
   const focusRow = useMemo(
     () =>
       focusHash && graphData
@@ -71,6 +58,10 @@ export function CommitGraphView({
     selectedHash && graphData
       ? graphData.commits.findIndex((gc) => gc.commit.hash === selectedHash)
       : -1;
+  // The rows' keys: one Tab stop, the arrows move it (`useRovingList`).
+  const hashes = useMemo(() => (graphData?.commits ?? []).map((gc) => gc.commit.hash), [graphData]);
+  const roving = useRovingList(hashes, selectedRow);
+
   // Keyed by the selection, never another commit's (`keepPrevious` off): a
   // slower reply for the row clicked before lands under its own key.
   const detail = useResource(
@@ -131,15 +122,6 @@ export function CommitGraphView({
     setDetailClosing(false);
   }
 
-  function handleRowKeys(e: React.KeyboardEvent) {
-    if (e.altKey || e.metaKey || e.ctrlKey) return;
-    const index = nodes.findIndex((n) => n.key === (e.target as HTMLElement).dataset.key);
-    const action = index < 0 ? null : treeKey(nodes, index, e.key);
-    if (!action || !('focus' in action)) return;
-    e.preventDefault();
-    rowEls.current.get(nodes[action.focus]!.key)?.focus();
-  }
-
   function handleSelectCommit(row: number) {
     if (selectedRow === row) {
       handleCloseDetail();
@@ -169,7 +151,6 @@ export function CommitGraphView({
   }
 
   const hasMore = graphData.commits.length < graphData.totalCount;
-  const tabStop = tabStopKey(nodes, focusKey, selectedRow);
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -190,7 +171,7 @@ export function CommitGraphView({
             className="flex-1 min-w-0"
             style={{ '--commit-row': `${ROW_HEIGHT}px` } as React.CSSProperties}
           >
-            <div role="listbox" aria-label="Commits" onKeyDown={handleRowKeys}>
+            <div role="list" aria-label="Commits" onKeyDown={roving.onKeyDown}>
               {graphData.commits.map((gc, row) => {
                 const key = gc.commit.hash;
                 return (
@@ -203,12 +184,9 @@ export function CommitGraphView({
                     refColors={refColors}
                     rowIndex={row}
                     githubSlug={githubSlug}
-                    tabStop={key === tabStop}
-                    rowRef={(el) => {
-                      if (el) rowEls.current.set(key, el);
-                      else rowEls.current.delete(key);
-                    }}
-                    onFocusRow={() => setFocusKey(key)}
+                    tabStop={key === roving.tabStop}
+                    rowRef={roving.ref(key)}
+                    onFocusRow={() => roving.focused(key)}
                     onClick={() => handleSelectCommit(row)}
                   />
                 );

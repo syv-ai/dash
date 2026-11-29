@@ -1,8 +1,9 @@
-// The commit graph's rows from the keyboard (F1): a listbox with one Tab stop
-// (`lib/treeNav`'s roving model, as `Tree`). Tab reaches the rows, the arrow
-// keys and Home/End move along them, Enter does what a click does (selects
-// the commit and opens its detail; again on it, closes it), and keyboard focus
-// shows the focus ring. Keys go through CDP's Input domain as trusted events,
+// The commit graph's rows from the keyboard (F1): a list whose items' subject
+// buttons share one Tab stop (`lib/treeNav`'s roving model, as `Tree`). Tab
+// reaches a subject, the arrow keys and Home/End move along them, Enter does
+// what a click does (selects the commit and opens its detail; again on it,
+// closes it), keyboard focus shows the focus ring, and Tab from a subject
+// reaches its own row's badge and links only. Keys go through CDP's Input domain as trusted events,
 // so `:focus-visible` is the browser's own. Run on the fixture's first project.
 
 const KEYS = {
@@ -16,20 +17,22 @@ const KEYS = {
 
 /** Where the focus is against the graph's rows. */
 function focusState() {
-  const list = document.querySelector('[role=listbox][aria-label=Commits]');
-  const rows = list ? [...list.querySelectorAll('[role=option]')] : [];
+  const list = document.querySelector('[role=list][aria-label=Commits]');
+  const rows = list ? [...list.querySelectorAll('[role=listitem]')] : [];
+  // Each row's subject: its button, which the arrows move between.
+  const subjects = rows.map((r) => r.querySelector('button[data-key]'));
   const focus = document.activeElement;
-  const row = rows.indexOf(focus);
+  const row = subjects.indexOf(focus);
   const style = focus && getComputedStyle(focus);
   return {
     rows: rows.length,
     row,
     inList: Boolean(list?.contains(focus)),
-    // A control inside a row, and whose row.
-    innerOf: focus && focus !== list ? rows.findIndex((r) => r !== focus && r.contains(focus)) : -1,
+    // A badge or link with the focus, and whose row.
+    innerOf: row === -1 ? rows.findIndex((r) => r.contains(focus)) : -1,
     ring: row >= 0 && focus.matches(':focus-visible') && style.outlineStyle === 'solid',
-    selected: rows.findIndex((r) => r.getAttribute('aria-selected') === 'true'),
-    tabStops: rows.filter((r) => r.tabIndex === 0).length,
+    selected: subjects.findIndex((b) => b?.getAttribute('aria-expanded') === 'true'),
+    tabStops: subjects.filter((b) => b?.tabIndex === 0).length,
     detail: Boolean(document.querySelector('[aria-label="Close details"]')),
   };
 }
@@ -64,7 +67,7 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
     }
     check(
       reached.row === 0 && reached.tabStops === 1,
-      `commit graph: Tab reaches the first row, the list's one Tab stop (${said(reached)})`,
+      `commit graph: Tab reaches the first row's subject, the list's one Tab stop (${said(reached)})`,
     );
     check(reached.ring, `commit graph: the focused row shows the focus ring (${said(reached)})`);
 
@@ -100,13 +103,46 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
     const closed = await until(() => !document.querySelector('[aria-label="Close details"]'));
     check(closed, 'commit graph: Enter on the selected row closes its detail, as a click does');
 
-    // Tab from the row leaves it for its own controls or the list's end, never
-    // for another row's.
+    // Tab from a subject: the second row has no badge (and the fixture no
+    // links), so it leaves the list; the first row's task badge takes it.
     await key('Tab');
     const out = await state();
+    await inPage(() =>
+      document.querySelector('[role=list][aria-label=Commits] button[data-key]')?.focus(),
+    );
+    await key('Tab');
+    const badge = await state();
     check(
-      out.row === -1 && (out.innerOf === 1 || !out.inList),
-      `commit graph: Tab from a row goes to its own badges and links, then out (${said(out)})`,
+      out.row === -1 && !out.inList && badge.innerOf === 0,
+      `commit graph: Tab from a subject reaches its own row's badge, never another row's (${said([out, badge])})`,
+    );
+
+    // The focused commit goes (an amend or a rebase under it): the graph's
+    // data loses it, and the focus moves to the list's Tab stop, not the page.
+    await inPage(() =>
+      document.querySelector('[role=list][aria-label=Commits] button[data-key]')?.focus(),
+    );
+    await key('ArrowDown');
+    await key('ArrowDown');
+    const gone = await inPage(async () => {
+      const { useProjects } = await import('/state/projects/index.ts');
+      const { commitGraph } = await import('/features/git/resources.ts');
+      const { activeProjectId, projects } = useProjects.getState();
+      const cwd = projects.find((p) => p.id === activeProjectId)?.path;
+      const hash = document.activeElement?.dataset.key;
+      const data = cwd && commitGraph.get(cwd).data;
+      if (!data || !hash) return null;
+      commitGraph.set(cwd, {
+        ...data,
+        commits: data.commits.filter((c) => c.commit.hash !== hash),
+      });
+      return hash;
+    });
+    await sleep(200);
+    const kept = await state();
+    check(
+      gone && kept.rows === 3 && kept.row >= 0 && kept.tabStops === 1,
+      `commit graph: when the focused commit goes, the focus moves to the Tab stop (${said(kept)})`,
     );
   }
 
@@ -121,12 +157,12 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
   await show(true);
   // The fixture's projects have four commits each.
   const shown = await until(
-    () => document.querySelectorAll('[role=listbox][aria-label=Commits] [role=option]').length >= 4,
+    () => document.querySelectorAll('[role=list][aria-label=Commits] [role=listitem]').length >= 4,
   );
   try {
-    if (check(shown, 'commit graph: opens with its rows as a listbox of options')) await walk();
+    if (check(shown, 'commit graph: opens with its rows as a list of items')) await walk();
   } finally {
     await show(false);
-    await until(() => !document.querySelector('[role=listbox][aria-label=Commits]'));
+    await until(() => !document.querySelector('[role=list][aria-label=Commits]'));
   }
 }
