@@ -1,0 +1,57 @@
+# Styling
+
+The rules behind Dash's look. `src/renderer/index.css` holds the tokens and type roles; `lib/motion.ts` mirrors the motion tokens for script.
+
+## What lint enforces
+
+`eslint.config.mjs` (renderer, outside `ui/`): `@shadcn/lint` warns on arbitrary values (so no `text-[…px]`), raw colours, inline styles, unknown classes and restyling a ui component; a raw `<button>`/`<input>`/`<select>`/`<textarea>` is an error; anywhere in the renderer, `duration-N`/`duration-[…]`, stock `ease-*` and inline `'Nms ease'` transitions warn. `ui/` owns raw styling and is exempt from all but the motion rule. Everything below is for judgement.
+
+## Tokens
+
+Role tokens in `src/renderer/index.css` are the source of truth: `ground`, `well`, `raised`, `line`, `ink`/`ink-2`/`ink-3`/`ink-4`, `hover`, `select`, `btn`. The shadcn names (`background`, `muted-foreground`, …) are aliases until call sites move over. HSL tokens only; for faded text prefer `ink-2`/`ink-3` over `text-*-fade-N`.
+
+`ink-4` is what a list shows but the work leaves out, via `ListRow`'s `faint`: gitignored paths and the left sidebar's "Archived projects", per-project "Archived" and "Sleeping tasks" folds; nothing else.
+
+## Colour
+
+Colour means agent state only (S1): `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-done` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
+
+Seven logged exceptions; everything else is neutral:
+
+1. PR state (D133).
+2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too, D191, D272), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, D274; no others).
+3. Inline code (`code-ink`, via `ui/primitives/code`/`Markdown`, D271).
+4. A comment author's role badge (`Badge` tones `link`/`merged`, D223).
+5. A changed file's name in the file trees (`changed`, via `ListRow`'s `changed`, G1).
+6. The task marks beside a task's name: the main-checkout M and a favourite's star (the same `changed` gold, via `MainRepoBadge` and `FavoriteStar`, M2, T27).
+7. The health popover's memory timeline, whose line runs `state-done` green → `warn` → `state-fail` red by its distance to the warning threshold (`memoryColor`, via `ui/components/TimelineChart`'s `colorAt`, D62), and the popover header's breathing dot by the same scale (`ui/components/Dot`'s `color`).
+
+## Type
+
+One font family: system sans for all UI text, branch names, paths, shas, versions and counts included (`tabular-nums` where numbers align); `font-mono` only where the text is code (editor, terminals, code blocks and inline code, scripts, command output).
+
+Five text sizes: `text-xs` 11 · `sm` 12 · `base` 13 · `lg` 16 · `xl` 20. No `text-[…px]`.
+
+Text that names something takes a type role (D38, `index.css`): `type-title` (dialog/page titles), `type-heading` (section headings), `type-subheading` (group labels), `type-label` (key columns, field labels), `type-body`, `type-caption`. Each fixes size, weight and ink, so don't hand-assemble `text-sm font-medium text-ink-2` or add a colour beside one.
+
+## Shape and icons
+
+Five radii: `rounded-sm` 4 badges · `md` 7 controls · `lg` 8 rows/menus · `xl` 12 sheets · `2xl` 14 dialogs.
+
+Icons: lucide-react, 14px, stroke-width 1.8, colour `icon` token.
+
+## Components
+
+Use the ui primitives and components (the layer indexes `@renderer/ui/primitives`, `/components`, `/blocks`, `/hooks`), not raw `<button>`/`<input>`. Join classes with `cn()` (`lib/cn.ts`).
+
+## Motion
+
+Motion is calm (U6): use the motion tokens, never ad-hoc durations (`index.css`, mirrored for script in `lib/motion.ts`).
+
+- `duration-quick` 150 only for direct manipulation (hover, colour, press).
+- `duration-calm` 320 for most movement (tab indicators, view switches, dialogs, menus, toasts, folds, rows).
+- `--motion-tooltip` 240 for `ui/primitives/tooltip`'s arrival only.
+- `duration-slow` 480 for panels and large reveals.
+- Curves: `ease-settle` (gentle ease-out) and `ease-calm` (ease-in-out, for travel and exits).
+
+No bounce, small distances, and the editor's code never slides sideways. Every motion skips under reduced motion.
