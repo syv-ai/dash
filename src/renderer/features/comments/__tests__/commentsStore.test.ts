@@ -1258,10 +1258,17 @@ describe('commentsStore: a list in flight and the person’s own writes', () => 
   const ids = (store: () => { byFile: Record<string, DiffComment[]> }) =>
     (store().byFile['a.ts'] ?? []).map((c) => c.id);
 
-  it('a comment added while a list is in flight stays', async () => {
-    const { store, answer, settle } = await loaded([cmt({ id: 'a' })]);
-    // An agent's draft elsewhere: main says the task changed, the store asks again.
-    const reloading = store().reload();
+  /** Let the replies answered so far land. */
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('a comment added while a list is in flight stays, and the reload ends once the list asked again is in', async () => {
+    const { store, answer, settle, rows } = await loaded([cmt({ id: 'a' })]);
+    // An agent's draft: main says the task changed, the store asks again.
+    rows.set('agent', cmt({ id: 'agent', startLine: 9 }));
+    let atEnd: string[] | undefined;
+    const reloading = store()
+      .reload()
+      .then(() => (atEnd = ids(store)));
     const added = store().addComment({
       filePath: 'a.ts',
       startLine: 5,
@@ -1271,10 +1278,12 @@ describe('commentsStore: a list in flight and the person’s own writes', () => 
     })!;
     // The list was asked first: it is answered without the new comment.
     answer();
-    await reloading;
+    await tick();
     expect(ids(store)).toEqual(['a', added.id]);
+    expect(atEnd).toBeUndefined();
     await settle();
-    expect(ids(store)).toEqual(['a', added.id]);
+    await reloading;
+    expect(atEnd).toEqual(['a', added.id, 'agent']);
     expect(store().byFile['a.ts']![1]).toMatchObject({ text: 'mine', revision: 1 });
   });
 
@@ -1283,9 +1292,10 @@ describe('commentsStore: a list in flight and the person’s own writes', () => 
     const reloading = store().reload();
     store().remove('a');
     answer();
-    await reloading;
+    await tick();
     expect(ids(store)).toEqual(['b']);
     await settle();
+    await reloading;
     expect(rows.has('a')).toBe(false);
     expect(ids(store)).toEqual(['b']);
   });
@@ -1296,9 +1306,10 @@ describe('commentsStore: a list in flight and the person’s own writes', () => 
     const reloading = store().reload();
     store().updateText('a', 'mine', from);
     answer();
-    await reloading;
+    await tick();
     expect(store().byFile['a.ts']![0]!.text).toBe('mine');
     await settle();
+    await reloading;
     expect(store().byFile['a.ts']![0]).toMatchObject({ text: 'mine', revision: 2 });
   });
 
@@ -1312,5 +1323,45 @@ describe('commentsStore: a list in flight and the person’s own writes', () => 
     answer();
     await reloading;
     expect(ids(store)).toEqual(['agent']);
+  });
+
+  it('a delete the bridge throws at once still counts as answered: the next list is taken', async () => {
+    const { store, answer, rows } = await loaded([cmt({ id: 'a' }), cmt({ id: 'b' })]);
+    api.diffCommentsDelete = vi.fn(() => {
+      throw new Error('bridge gone');
+    }) as never;
+    store().remove('a');
+    await tick();
+    rows.set('agent', cmt({ id: 'agent', startLine: 9 }));
+    const reloading = store().reload();
+    answer();
+    await reloading;
+    // Main still has `a` (the delete never reached it), and the agent's draft.
+    expect(ids(store)).toEqual(['a', 'b', 'agent']);
+  });
+
+  it('holding a task whose dropped list waits to be asked again sends no other list', async () => {
+    const sim = main([cmt({ id: 'a' })]);
+    const useCommentsStore = await freshStore();
+    const store = useCommentsStore.getState;
+    const loading = store().loadForTask('t1');
+    store().addComment({
+      filePath: 'a.ts',
+      startLine: 5,
+      endLine: 5,
+      text: 'x',
+      viewScope: 'live',
+    });
+    // The first list lands before the comment's write: dropped, to be asked again.
+    sim.answer();
+    await tick();
+    store().holdTasks(['t1']);
+    store().holdTasks(['t1']);
+    expect(api.diffCommentsList).toHaveBeenCalledTimes(1);
+    await sim.settle();
+    await loading;
+    expect(api.diffCommentsList).toHaveBeenCalledTimes(2);
+    expect(store().isReady).toBe(true);
+    expect(ids(store)).toHaveLength(2);
   });
 });

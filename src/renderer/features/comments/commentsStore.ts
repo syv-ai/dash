@@ -253,7 +253,9 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         }
       }
       if (guard === 'current' && resp && !resp.success && resp.code === 'CONFLICT') {
-        await get()
+        // Not awaited: the reload waits for the task's open writes, which may
+        // be queued behind this one.
+        void get()
           .reload(row.taskId)
           .catch(() => undefined);
         toast.info("The agent changed this draft first, so your change wasn't applied.");
@@ -437,12 +439,22 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    * not answered yet. Main answers in the order it is asked, so a list asked
    * before a write, or answered while one waits its turn, may lack it while
    * the store already shows it: that list is dropped and asked again once
-   * main has answered them all (`reask`: with `orNone`, as it was asked).
+   * main has answered them all (`reask`).
    */
-  const writes = new Map<string, { made: number; open: number; reask?: boolean }>();
-  const writesOf = (taskId: string) => {
+  interface Writes {
+    made: number;
+    open: number;
+    /** Called when `open` is back to 0. */
+    drained: Array<() => void>;
+    /** The one list asked again for the lists dropped, until it is answered. */
+    reask?: Promise<void>;
+    /** Whether a dropped list was asked `orNone`: the one asked again is too. */
+    orNone: boolean;
+  }
+  const writes = new Map<string, Writes>();
+  const writesOf = (taskId: string): Writes => {
     let w = writes.get(taskId);
-    if (!w) writes.set(taskId, (w = { made: 0, open: 0 }));
+    if (!w) writes.set(taskId, (w = { made: 0, open: 0, drained: [], orNone: false }));
     return w;
   };
   /** A write of `taskId`'s begins; the returned call says main answered it. */
@@ -455,28 +467,29 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       if (answered) return;
       answered = true;
       w.open -= 1;
-      if (w.open > 0 || w.reask === undefined) return;
-      const orNone = w.reask;
-      w.reask = undefined;
-      if (isHeld(taskId)) void fetchTask(taskId, orNone);
+      if (w.open === 0) for (const resume of w.drained.splice(0)) resume();
     };
   };
   /** Delete row `id` of `taskId` in main, as one of the task's writes. */
   const deleteRow = (taskId: string, id: string) => {
     const done = beginWrite(taskId);
-    void ipc()
-      .diffCommentsDelete({ id })
+    // Sent now, in order with the store's other calls; a bridge that throws
+    // at once rejects, and the write is answered still.
+    void new Promise((resolve) => resolve(ipc().diffCommentsDelete({ id })))
       .catch(() => undefined)
       .finally(done);
   };
 
-  // The lists asked of main and not answered yet, by task: one at a time for
-  // a task that is only held.
+  // The lists asked of main and not answered yet, by task, and the tasks whose
+  // dropped list waits to be asked again: one at a time for a task that is
+  // only held.
   const loading = new Set<string>();
-  /** Read `taskId`'s rows from main into the store, if it is still held when
-   *  they come. A list that fails leaves what is held (`orNone`: or nothing,
-   *  for a task with none held yet). One that may lack the person's own
-   *  writes is asked again (`writes`). */
+  /**
+   * Read `taskId`'s rows from main into the store, if it is still held when
+   * they come; resolves once they are in. A list that fails leaves what is
+   * held (`orNone`: or nothing, for a task with none held yet). One that may
+   * lack the person's own writes resolves with the list asked again (`reask`).
+   */
   const fetchTask = async (taskId: string, orNone = false): Promise<void> => {
     loading.add(taskId);
     const asked = writesOf(taskId).made;
@@ -489,13 +502,27 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     }
     if (!isHeld(taskId)) return;
     const w = writesOf(taskId);
-    if (rows && (w.made !== asked || w.open > 0)) {
-      if (w.open === 0) return fetchTask(taskId, orNone);
-      w.reask = w.reask || orNone;
-      return;
-    }
+    if (rows && (w.made !== asked || w.open > 0)) return reask(taskId, orNone);
     if (rows) setTask(taskId, listed(taskId, rows));
     else if (orNone && !(taskId in get().byTask)) setTask(taskId, NO_COMMENTS);
+  };
+  /** Ask for `taskId`'s rows again once main has answered its writes: one
+   *  list however many were dropped, and the task loading until it is in. */
+  const reask = (taskId: string, orNone: boolean): Promise<void> => {
+    const w = writesOf(taskId);
+    w.orNone ||= orNone;
+    loading.add(taskId);
+    w.reask ??= new Promise<void>((resume) => {
+      if (w.open === 0) resume();
+      else w.drained.push(resume);
+    }).then(() => {
+      const none = w.orNone;
+      w.reask = undefined;
+      w.orNone = false;
+      loading.delete(taskId);
+      return isHeld(taskId) ? fetchTask(taskId, none) : undefined;
+    });
+    return w.reask;
   };
 
   /** A comment of a held task, shown or not. */
