@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, RefreshCw, Play, Square, Loader2 } from 'lucide-react';
 import { DrawerBar, IconButton } from '@renderer/ui';
 import { PortsPanel } from './PortsPanel';
+import { startAllServices, stopAllServices } from './store';
 import type { PortsState } from './usePortsState';
 
 interface PortsDrawerProps {
@@ -22,13 +23,13 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
   const runAll = () => {
     if (startingAll) return;
     setStartingAll(true);
-    void window.electronAPI.portsServiceStartAll(taskId).finally(() => setStartingAll(false));
+    void startAllServices(taskId).finally(() => setStartingAll(false));
   };
 
   const stopAll = () => {
     if (stoppingAll) return;
     setStoppingAll(true);
-    void window.electronAPI.portsServiceStopAll(taskId).finally(() => setStoppingAll(false));
+    void stopAllServices(taskId).finally(() => setStoppingAll(false));
   };
 
   return (

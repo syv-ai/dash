@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { ExternalLink, Play, Square, ScrollText, Loader2 } from 'lucide-react';
 import type { TaskPort, PortLiveness } from '@shared/types';
 import { cn } from '@renderer/lib';
+import { writeClipboard } from '@renderer/platform';
 import { IconButton, ListRow } from '@renderer/ui';
+import { openPortInBrowser, showServiceLogs, startService, stopService } from './store';
 
 interface PortsPanelProps {
   taskId: string;
@@ -65,8 +67,8 @@ function PortRow({
     if (busy) return;
     setBusy(true);
     try {
-      if (showStop) await window.electronAPI.portsServiceStop(taskId, port);
-      else await window.electronAPI.portsServiceStart(taskId, port);
+      if (showStop) await stopService(taskId, port);
+      else await startService(taskId, port);
     } finally {
       setBusy(false);
     }
@@ -90,7 +92,7 @@ function PortRow({
     port.envVar ? ` · $${port.envVar}` : ''
   } · ${statusText}`;
 
-  const openUrl = () => void window.electronAPI.portsOpenUrl(port.hostPort);
+  const openUrl = () => openPortInBrowser(port.hostPort);
 
   return (
     <li>
@@ -102,7 +104,7 @@ function PortRow({
           onClick: openUrl,
           onContextMenu: (e) => {
             e.preventDefault();
-            void window.electronAPI.clipboardWriteText(e.shiftKey ? String(port.hostPort) : url);
+            writeClipboard(e.shiftKey ? String(port.hostPort) : url);
           },
         }}
         leading={<span className={cn('size-1.5 shrink-0 rounded-full', dotClass)} aria-hidden />}
@@ -130,7 +132,7 @@ function PortRow({
               <IconButton
                 size="sm"
                 title={owned ? 'Show service terminal' : `Logs: ${port.logsCommand}`}
-                onClick={() => void window.electronAPI.portsServiceLogs(taskId, port)}
+                onClick={() => showServiceLogs(taskId, port)}
               >
                 <ScrollText size={14} strokeWidth={1.8} />
               </IconButton>

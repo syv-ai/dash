@@ -97,6 +97,34 @@ export async function refreshPorts(taskId: string): Promise<void> {
   }
 }
 
+// What a row and the drawer's header ask of main. Main pushes the outcome
+// (`ports:service:changed`, `ports:liveness`), so each only waits for the call.
+
+export async function startService(taskId: string, port: TaskPort): Promise<void> {
+  await ipc().portsServiceStart(taskId, port);
+}
+
+export async function stopService(taskId: string, port: TaskPort): Promise<void> {
+  await ipc().portsServiceStop(taskId, port);
+}
+
+export async function startAllServices(taskId: string): Promise<void> {
+  await ipc().portsServiceStartAll(taskId);
+}
+
+export async function stopAllServices(taskId: string): Promise<void> {
+  await ipc().portsServiceStopAll(taskId);
+}
+
+/** The service's terminal if Dash runs it, else its logs command. */
+export function showServiceLogs(taskId: string, port: TaskPort): void {
+  void ipc().portsServiceLogs(taskId, port);
+}
+
+export function openPortInBrowser(hostPort: number): void {
+  void ipc().portsOpenUrl(hostPort);
+}
+
 const NO_PORTS: TaskPort[] = [];
 
 /**
