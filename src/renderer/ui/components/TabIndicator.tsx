@@ -70,7 +70,7 @@ function midway(el: HTMLElement) {
  * `active` names the selected tab: when it changes, the surface slides
  * (`TAB_SLIDE_MS`, `EASE.settle`); any other move (a resize, a tab's width) it
  * follows at once. `className` is the shape's look (`folderIndicator`,
- * `pillIndicator`, `pillTabIndicator`).
+ * `pillTabIndicator`).
  */
 export function TabIndicator({ active, className }: { active: unknown; className?: string }) {
   const ref = React.useRef<HTMLDivElement>(null);

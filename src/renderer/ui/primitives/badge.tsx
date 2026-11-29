@@ -33,6 +33,8 @@ export const badgeVariants = cva(
         // lane, a logged exception): its ink on a wash of it.
         tint: 'bg-(--badge-tint)/20 text-(--badge-tint)',
         warn: 'bg-warn/12 text-warn',
+        // A draft PR's state: neutral, a step firmer than `neutral`.
+        quiet: 'bg-ink-3/15 text-ink-2',
       },
       size: {
         sm: 'h-4.5 px-1.5 text-xs',
@@ -55,6 +57,25 @@ export function Badge({ className, tone, size, weight, ...props }: BadgeProps) {
   return <span className={cn(badgeVariants({ tone, size, weight }), className)} {...props} />;
 }
 
+/** A pressable badge's hover: a tinted tone deepens its own wash; `neutral`,
+ *  on the hover tint already, deepens to the select one; one with no wash
+ *  takes the hover tint. */
+const PRESSABLE: Record<NonNullable<BadgeProps['tone']>, string> = {
+  neutral: 'hover:bg-select',
+  bare: 'hover:bg-hover',
+  outline: 'hover:bg-hover',
+  changed: 'hover:bg-hover',
+  needs: 'hover:bg-state-needs/20',
+  fail: 'hover:bg-state-fail/20',
+  work: 'hover:bg-state-work/20',
+  done: 'hover:bg-state-done/20',
+  link: 'hover:bg-link/20',
+  merged: 'hover:bg-pr-merged/20',
+  warn: 'hover:bg-warn/20',
+  quiet: 'hover:bg-ink-3/25',
+  tint: 'hover:bg-(--badge-tint)/30',
+};
+
 export type BadgeButtonProps = React.ComponentProps<'button'> & VariantProps<typeof badgeVariants>;
 
 /** A badge that is pressed: a popover's trigger drawn as its badge (a PR's
@@ -76,8 +97,7 @@ export function BadgeButton({
       className={cn(
         badgeVariants({ tone, size, weight }),
         'transition-colors duration-quick ease-settle',
-        // `neutral` rests on the hover tint already: it deepens to the select one.
-        (tone ?? 'neutral') === 'neutral' ? 'hover:bg-select' : 'hover:bg-hover',
+        PRESSABLE[tone ?? 'neutral'],
         focusRing,
         className,
       )}

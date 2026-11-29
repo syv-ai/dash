@@ -45,7 +45,8 @@ export function AlertDialog({
   );
 }
 
-/** The scrim and the card (`className` sizes it); named by `AlertDialogTitle`. */
+/** The scrim and the card, a confirm's 420 (as `Dialog`'s `sm`), capped to
+ *  the window like every dialog; named by `AlertDialogTitle`. */
 export function AlertDialogContent({
   className,
   children,
@@ -59,7 +60,11 @@ export function AlertDialogContent({
       <AlertDialogPrimitive.Overlay forceMount className={overlayClass()} {...close.overlay}>
         <AlertDialogPrimitive.Content
           forceMount
-          className={cn(CARD_CLASS, className)}
+          className={cn(
+            CARD_CLASS,
+            'w-105 max-h-(--dialog-max-h) max-w-(--dialog-max-w)',
+            className,
+          )}
           {...close.content}
           onOpenAutoFocus={(e) => {
             e.preventDefault();

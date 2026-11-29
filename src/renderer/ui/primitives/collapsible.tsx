@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Collapsible as CollapsiblePrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
+import { focusRing } from './styles';
 
 const OpenContext = React.createContext(false);
 
@@ -32,13 +33,21 @@ export function Collapsible({
   );
 }
 
-/** The fold's button (`asChild` for a row of the caller's). The
+/** The fold's button, with the focus ring (`asChild` for a row of the
+ *  caller's, which keeps its own look: no `className` then, so the trigger
+ *  can't restyle the element it lends its behaviour to). The
  *  `DisclosureChevron` inside it turns with its `data-state`. */
 export function CollapsibleTrigger({
   className,
   ...props
-}: React.ComponentProps<typeof CollapsiblePrimitive.Trigger>) {
-  return <CollapsiblePrimitive.Trigger className={cn('group/disclosure', className)} {...props} />;
+}: React.ComponentProps<typeof CollapsiblePrimitive.Trigger> &
+  ({ asChild: true; className?: never } | { asChild?: false })) {
+  return (
+    <CollapsiblePrimitive.Trigger
+      className={cn('group/disclosure', focusRing, className)}
+      {...props}
+    />
+  );
 }
 
 /**

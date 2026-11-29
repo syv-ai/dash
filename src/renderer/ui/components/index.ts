@@ -23,7 +23,7 @@ export { RAIL_PX, Rail, RailItem } from './Rail';
 export { RAIL_WIDTH_PX, railBar } from './railBar';
 export { ScrollRail } from './ScrollRail';
 export type { RailSpanTone, RailTick } from './ScrollRail';
-export { MeasuringRows, Segmented, pillIndicator, pillVariants, segmentTip } from './Segmented';
+export { MeasuringRows, Segmented, segmentTip } from './Segmented';
 export type { SegmentOption } from './Segmented';
 export { StatusDot } from './StatusDot';
 export type { AgentState } from './StatusDot';

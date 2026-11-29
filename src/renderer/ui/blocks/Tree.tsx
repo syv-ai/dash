@@ -10,8 +10,9 @@ import {
 } from '@renderer/ui/components';
 
 const VARIANTS = {
-  panel: { className: '', gap: 0 },
-  sidebar: { className: 'px-2 pt-1 pb-3', gap: 1 },
+  panel: { gap: 0 },
+  // Its padding is in the list's className below.
+  sidebar: { gap: 1 },
 } as const;
 
 /** What `Tree` hands each row it renders. */
@@ -153,7 +154,7 @@ export function Tree<R>({
       aria-label={ariaLabel}
       handleRef={listRef}
       onKeyDown={onKeyDown}
-      className={cn(VARIANTS[variant].className, className)}
+      className={cn(variant === 'sidebar' && 'px-2 pt-1 pb-3', className)}
       gapAbove={gapAbove}
       gap={VARIANTS[variant].gap}
       keys={keys}

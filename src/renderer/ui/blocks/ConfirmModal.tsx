@@ -8,7 +8,7 @@ import {
   AlertDialogTitle,
   Button,
 } from '@renderer/ui/primitives';
-import { DialogFooter, dialogSize } from './Dialog';
+import { DialogFooter } from './Dialog';
 
 /** A confirmation with Cancel / confirm buttons, on the `alert-dialog`
  *  primitive: over whatever asked (e.g. task settings), or on its own (an
@@ -41,7 +41,7 @@ export function ConfirmModal({
   const confirmed = React.useRef(false);
   return (
     <AlertDialog onClosing={() => (confirmed.current ? onConfirm() : onCancel())} onClose={onClose}>
-      <AlertDialogContent className={dialogSize('sm')}>
+      <AlertDialogContent>
         <div className="grid gap-1.5 px-5 pt-5 pb-2">
           {/* The title names the alertdialog, or the message does when there is none. */}
           {title ? (

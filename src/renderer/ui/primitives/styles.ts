@@ -1,3 +1,6 @@
+import { cva } from 'class-variance-authority';
+import { cn } from '@renderer/lib';
+
 /**
  * Class fragments shared across the primitives, so the families that must look
  * alike (every menu, every focusable control) are styled in one place.
@@ -60,3 +63,27 @@ export const fieldBase = `w-full min-w-0 ${fieldSurface} text-sm text-ink outlin
 /** The field surface on a box around the text field (an icon beside it,
  *  `CommandInput`'s `field`): its focus ring while the field inside has focus. */
 export const fieldSurfaceWithin = `${fieldSurface} focus-within:bg-well focus-within:ring-1 focus-within:ring-line`;
+
+/**
+ * A pill: one option of a row, the selected one on a select tint, no track or
+ * border. `Segmented`'s segments and a pill `Tab` (`ViewTabs`) share it.
+ */
+export const pillVariants = cva(
+  cn(
+    'flex min-w-0 items-center justify-center rounded-md font-medium transition-colors [&_svg]:shrink-0',
+    focusRing,
+  ),
+  {
+    variants: {
+      size: { sm: 'h-6 text-sm', md: 'h-7 text-sm' },
+      fullWidth: { true: 'flex-1', false: '' },
+      tight: { true: 'gap-1 px-1.5', false: 'gap-1.5 px-2.5' },
+      selected: { true: 'text-ink', false: 'text-ink-2 hover:text-ink' },
+      // The selected tint is a `TabIndicator` the row slides under its
+      // pills (`PillTabIndicator`), not the pill's own.
+      indicated: { true: '', false: '' },
+    },
+    compoundVariants: [{ selected: true, indicated: false, className: 'bg-select' }],
+    defaultVariants: { fullWidth: false, tight: false, selected: false, indicated: false },
+  },
+);

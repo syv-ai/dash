@@ -27,4 +27,4 @@ export { firstOpenThread, threadRange } from './outline';
 export { unresolvedThreads } from './threads';
 export { buildReviewPrompt } from './reviewPrompt';
 export type { ReviewLanding } from './landing';
-export { prBannerTone, prStatusText } from './prStatus';
+export { prStatusText, prTone } from './prStatus';

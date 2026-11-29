@@ -54,9 +54,10 @@ function RefBadge({
   } else {
     title = `Branch: ${commitRef.name}`;
   }
-  // A lane's colour tints the badge (`tint`); a ref off every lane is neutral.
-  const tone = color ? 'tint' : 'neutral';
-  const tint = color ? ({ '--badge-tint': color } as CSSProperties) : undefined;
+  // A branch takes its lane's colour (`tint`); a task's badge, and a ref off
+  // every lane, stay neutral: a coloured task would read as agent state.
+  const tone = color && !taskInfo ? 'tint' : 'neutral';
+  const tint = tone === 'tint' ? ({ '--badge-tint': color } as CSSProperties) : undefined;
   const content = (
     <>
       <BadgeIcon commitRef={commitRef} taskInfo={taskInfo} />

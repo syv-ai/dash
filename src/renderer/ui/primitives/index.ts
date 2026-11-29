@@ -70,7 +70,15 @@ export { Select, SelectTrigger } from './select';
 export type { SelectOption } from './select';
 export { Skeleton } from './skeleton';
 export { Slider } from './slider';
-export { focusRing, menuItem, menuLabel, pressedTint, quietAtRest, toastBody } from './styles';
+export {
+  focusRing,
+  menuItem,
+  menuLabel,
+  pillVariants,
+  pressedTint,
+  quietAtRest,
+  toastBody,
+} from './styles';
 export { Switch } from './switch';
 export { Tabs, TabsTrigger, useTabSelected } from './tabs';
 export { TextLink } from './text-link';

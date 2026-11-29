@@ -1,7 +1,13 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { Button, TabsTrigger, useTabSelected } from '@renderer/ui/primitives';
+import {
+  Button,
+  focusRing,
+  pillVariants,
+  TabsTrigger,
+  useTabSelected,
+} from '@renderer/ui/primitives';
 
 export type TabProps = React.ComponentProps<'div'> & {
   /** Its value in the strip's `Tabs`. */
@@ -17,6 +23,9 @@ export type TabProps = React.ComponentProps<'div'> & {
   /** A copy laid out only to be measured (out of sight): not a tab, never
    *  selected, so it measures as any tab does. */
   measuring?: boolean;
+  /** `pill`: `Segmented`'s pill look (`ViewTabs`' pill row); else the shape
+   *  building on it (`PillTab`, `FolderTab`) gives its look in `className`. */
+  look?: 'pill';
 };
 
 /** Whether a tab shows as the selected one: its strip's value, unless it is a
@@ -39,8 +48,8 @@ function closeFromKeyboard(tab: HTMLElement, onClose: () => void) {
 }
 
 /**
- * What every tab shape shares, unstyled: a `TabsTrigger` of its strip's
- * `Tabs` (the tab role, selection, the keys), middle-click to close, the
+ * What every tab shape shares: a `TabsTrigger` of its strip's `Tabs` (the
+ * tab role, selection, the keys), the focus ring, middle-click to close, the
  * label with its indicator, and the hover ×. The shapes (`PillTab`,
  * `FolderTab`) give it a `group/tab` class and their look.
  */
@@ -53,6 +62,8 @@ export function Tab({
   children,
   onAuxClick,
   onKeyDown,
+  look,
+  className,
   ...props
 }: TabProps) {
   const active = useTabActive({ value, measuring });
@@ -60,6 +71,14 @@ export function Tab({
     <div
       aria-keyshortcuts={onClose ? 'Delete' : undefined}
       {...props}
+      className={cn(
+        focusRing,
+        look === 'pill' && [
+          pillVariants({ size: 'sm', selected: active, indicated: true }),
+          'shrink-0 select-none',
+        ],
+        className,
+      )}
       onKeyDown={(e) => {
         onKeyDown?.(e);
         if (onClose && !e.defaultPrevented && (e.key === 'Delete' || e.key === 'Backspace')) {

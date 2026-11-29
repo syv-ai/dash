@@ -6,11 +6,9 @@ import { IconButton } from '@renderer/ui/components';
 import { useTruncated } from '@renderer/ui/hooks';
 
 /** A banner's colour, neutral without: `warn` (a caution the person answers,
- *  the `warn` role) or `fail` (something that didn't happen: the `state-fail`
- *  tint, as `Button`'s `destructive`). A PR's state tint (D133) comes in as
- *  `className` from its caller. */
-/** `warn` and `fail` say caution and failure; `done`, `merged`, `fail` and
- *  `quiet` (a draft) say a PR's state, its logged colour (D133). */
+ *  the `warn` role), `fail` (something that didn't happen: the `state-fail`
+ *  tint, as `Button`'s `destructive`), or a PR's state (D133, `prTone`):
+ *  `done`, `merged`, `fail`, `quiet` (a draft). */
 export type BannerTone = 'warn' | 'fail' | 'done' | 'merged' | 'quiet';
 
 const TINT: Record<BannerTone, string> = {

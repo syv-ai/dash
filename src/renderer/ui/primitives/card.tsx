@@ -8,7 +8,8 @@ import { cn } from '@renderer/lib';
  * (a thread over the code). `padding` md (20px) suits one comment; none
  * leaves it to content with its own rows (a header over a body).
  * `interactive`: the card opens something (a PR in a list): the pointer,
- * and the hover tint on a quick colour transition.
+ * and on hover the hover tint laid over its fill (`inset-shadow-hover`), so
+ * a raised card never darkens to what is under it.
  */
 export function Card({
   elevated = false,
@@ -27,7 +28,8 @@ export function Card({
         'min-w-0 rounded-xl border border-line bg-raised text-ink',
         elevated && 'shadow-raised',
         padding === 'md' && 'p-5',
-        interactive && 'cursor-pointer transition-colors duration-quick ease-settle hover:bg-hover',
+        interactive &&
+          'cursor-pointer transition-shadow duration-quick ease-settle hover:inset-shadow-hover',
         className,
       )}
       {...props}

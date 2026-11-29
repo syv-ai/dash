@@ -182,7 +182,7 @@ export function CommitGraphView({
 
             {/* Load more */}
             {hasMore && (
-              <div className="flex h-12 justify-center py-3">
+              <div className="my-2 flex h-(--commit-row) items-center justify-center">
                 <Button
                   variant="secondary"
                   size="sm"

@@ -1,6 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing } from '@renderer/ui/primitives';
 import { Tab, type TabProps, TabIndicator, useTabActive } from '@renderer/ui/components';
 
 /**
@@ -27,9 +26,8 @@ export const folderStripSlot = cn('flex shrink-0 items-center', folderStripBand)
 const folderTabVariants = cva(
   cn(
     'group/tab relative flex min-w-11 max-w-48 shrink-0 cursor-pointer items-center justify-center rounded-t-lg pr-4 pl-3 select-none',
-    'transition-folder',
-    focusRing,
-    // Inset, so the strip's scroll clip can't cut it.
+    'transition',
+    // Its focus ring (Tab's) inset, so the strip's scroll clip can't cut it.
     'focus-visible:-outline-offset-2',
   ),
   {
@@ -59,7 +57,7 @@ const folderTabVariants = cva(
 
 /** The open folder's shape as a sliding `TabIndicator`: on the sheet's
  *  surface, outlined on three sides, its open bottom over the sheet's edge. */
-export const folderIndicator = cn('rounded-t-lg border border-b-0 border-line', sheetSurface);
+const folderIndicator = cn('rounded-t-lg border border-b-0 border-line', sheetSurface);
 
 export type FolderTabProps = TabProps & Omit<VariantProps<typeof folderTabVariants>, 'active'>;
 

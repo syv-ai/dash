@@ -32,14 +32,15 @@ const SIZES = {
   lg: 'w-160',
   /** 760: new task, review sheets. */
   xl: 'w-190',
-  /** 960 × 86vh: a nav column plus content (`NavDialog`). */
-  nav: 'w-240 h-(--dialog-max-h) max-h-190',
+  /** 960 × 760, capped to the window as every size is: a nav column plus
+   *  content (`NavDialog`), a fixed height so switching pages never resizes it. */
+  nav: 'w-240 h-190',
 } as const;
 
 export type DialogSize = keyof typeof SIZES;
 
 /** The card's width for `size`, capped to the window. */
-export function dialogSize(size: DialogSize): string {
+function dialogSize(size: DialogSize): string {
   return cn('max-h-(--dialog-max-h) max-w-(--dialog-max-w)', SIZES[size]);
 }
 

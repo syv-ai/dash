@@ -1,18 +1,15 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
 import { Badge, Tabs, Tooltip } from '@renderer/ui/primitives';
-import { FolderTab, folderIndicator } from './FolderTab';
+import { FolderTab, FolderTabIndicator } from './FolderTab';
+import { PillTabIndicator } from './PillTab';
 import {
   MeasuringRows,
-  pillIndicator,
-  pillVariants,
   segmentTip,
   type SegmentOption,
   Tab,
   type TabProps,
-  TabIndicator,
   useSlideIn,
-  useTabActive,
 } from '@renderer/ui/components';
 import { firstFitting, useFittedDensity, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
 
@@ -34,49 +31,24 @@ export const fitViewTabs = (available: number, needs: readonly number[]): ViewTa
 export type ViewTabsVariant = 'folder' | 'pill';
 
 /**
- * Each look's parts: `indicator`, the selected tab's surface, sliding from
- * tab to tab (`TabIndicator`); `align`, where the tabs sit in the row;
- * `inset`, the room before the first tab (the folder's corner); `count`, the
- * count badge's look: a folder's on the badge's fill, a pill's bare and
- * unpadded, as on the selected pill's tint a fill would sit on a fill.
+ * Each look's count badge: a folder's on the badge's fill, a pill's bare and
+ * unpadded, as on the selected pill's tint a fill would sit on a fill. The
+ * looks' other parts are in `ViewTabs` below: where the tabs sit in the row
+ * (a folder's on its foot, inset clear of the sheet's corner; a pill's
+ * centred) and the selected tab's sliding surface (`FolderTabIndicator`,
+ * `PillTabIndicator`).
  */
-const LOOK: Record<
-  ViewTabsVariant,
-  {
-    indicator: string;
-    align: string;
-    inset: string;
-    count: { tone: 'neutral' | 'bare'; className?: string };
-  }
-> = {
-  folder: {
-    indicator: folderIndicator,
-    align: 'h-full items-end',
-    inset: 'pl-3',
-    count: { tone: 'neutral' },
-  },
-  pill: {
-    indicator: pillIndicator,
-    align: 'items-center',
-    inset: '',
-    count: { tone: 'bare', className: 'px-0' },
-  },
+const COUNT: Record<ViewTabsVariant, { tone: 'neutral' | 'bare'; className?: string }> = {
+  folder: { tone: 'neutral' },
+  pill: { tone: 'bare', className: 'px-0' },
 };
 
 /** One tab in the variant's look. */
 function ViewTab({ variant, className, ...props }: TabProps & { variant: ViewTabsVariant }) {
-  const active = useTabActive(props);
   return variant === 'folder' ? (
     <FolderTab className={cn('max-w-none pr-3', className)} {...props} />
   ) : (
-    <Tab
-      className={cn(
-        pillVariants({ size: 'sm', selected: active, indicated: true }),
-        'shrink-0 select-none',
-        className,
-      )}
-      {...props}
-    />
+    <Tab look="pill" className={className} {...props} />
   );
 }
 
@@ -97,7 +69,7 @@ function Label<T>({ opt, counted }: { opt: ViewTabsOption<T>; counted: boolean }
  *  still take `Tab`'s gap and push the label off centre. */
 function countBadge<T>(opt: ViewTabsOption<T>, counted: boolean, variant: ViewTabsVariant) {
   return counted && opt.count != null ? (
-    <Badge size="sm" {...LOOK[variant].count}>
+    <Badge size="sm" {...COUNT[variant]}>
       {opt.count}
     </Badge>
   ) : undefined;
@@ -180,8 +152,7 @@ export function ViewTabs<T extends string>({
       // from its full width down to its labels'.
       className={cn(
         'relative flex shrink-1000 grow-0 basis-(--full-need) gap-0.5 min-w-(--min-need)',
-        LOOK[variant].align,
-        LOOK[variant].inset,
+        variant === 'folder' ? 'h-full items-end pl-3' : 'items-center',
         className,
       )}
       style={
@@ -191,7 +162,11 @@ export function ViewTabs<T extends string>({
         } as React.CSSProperties
       }
     >
-      <TabIndicator active={value} className={LOOK[variant].indicator} />
+      {variant === 'folder' ? (
+        <FolderTabIndicator active={value} />
+      ) : (
+        <PillTabIndicator active={value} />
+      )}
       {options.map((opt) => {
         const tip = segmentTip(opt, counted);
         return (
@@ -215,7 +190,11 @@ export function ViewTabs<T extends string>({
           </Tooltip>
         );
       })}
-      <MeasuringRows sizerRef={sizerRef} densities={measured} className={LOOK[variant].inset}>
+      <MeasuringRows
+        sizerRef={sizerRef}
+        densities={measured}
+        className={variant === 'folder' ? 'pl-3' : undefined}
+      >
         {(d) =>
           options.map((opt) => (
             // A tab measures the same selected or not (its bold label's

@@ -102,7 +102,7 @@ import {
   useMovable,
 } from '@renderer/ui/components';
 import { useDomEvent } from '@renderer/ui/hooks';
-import { prBannerTone } from '@renderer/features/review';
+import { prTone } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
 import { ToastHost } from '../hosts/ToastHost';
 import { ConfirmHost } from '../hosts/ConfirmHost';
@@ -630,7 +630,7 @@ function Badges() {
           icon={<GitPullRequestArrow size={14} strokeWidth={1.8} />}
           dismissLabel="Exit review"
           onDismiss={() => {}}
-          tone={prBannerTone('open')}
+          tone={prTone('open')}
           className="w-80"
         >
           Reviewing PR #412

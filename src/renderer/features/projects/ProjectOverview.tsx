@@ -16,11 +16,11 @@ import type { TaskFromPr } from '@renderer/state/ui';
 import { useBranchPrs, useProjectPrList, useReviewModes } from '@renderer/features/review';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
-import { ActivityDot } from './ActivityDot';
+import { ActivityDot, agentStateOf } from './ActivityDot';
 import { LinkedItemLinks, MainRepoBadge, TaskActions } from '@renderer/features/tasks/views';
 import { ago } from '@shared/time';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
-import { IconButton, DisclosureButton } from '@renderer/ui/components';
+import { IconButton, DisclosureButton, StatusDot } from '@renderer/ui/components';
 import {
   Button,
   Collapsible,
@@ -185,25 +185,25 @@ export function ProjectOverview({
               </span>
               {busyCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-state-work" />
+                  <StatusDot state={agentStateOf('busy')} size="sm" />
                   {busyCount} busy
                 </span>
               )}
               {waitingCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-state-needs" />
+                  <StatusDot state={agentStateOf('waiting')} size="sm" />
                   {waitingCount} waiting
                 </span>
               )}
               {errorCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-state-fail" />
+                  <StatusDot state={agentStateOf('error')} size="sm" />
                   {errorCount} error
                 </span>
               )}
               {idleCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-state-done" />
+                  <StatusDot state={agentStateOf('idle')} size="sm" />
                   {idleCount} idle
                 </span>
               )}

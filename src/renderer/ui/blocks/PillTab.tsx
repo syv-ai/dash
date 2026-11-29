@@ -1,12 +1,10 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing } from '@renderer/ui/primitives';
 import { Tab, type TabProps, TabIndicator, useTabActive } from '@renderer/ui/components';
 
 const pillTabVariants = cva(
   cn(
     'group/tab relative flex h-6 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-md px-3 select-none transition-colors',
-    focusRing,
   ),
   {
     variants: {

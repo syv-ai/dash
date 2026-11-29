@@ -1,11 +1,9 @@
 import React from 'react';
-import { cn } from '@renderer/lib';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
   DisclosureChevron,
-  focusRing,
 } from '@renderer/ui/primitives';
 
 interface ExpandableProps {
@@ -25,7 +23,7 @@ interface ExpandableProps {
 export function Expandable({ label, defaultOpen = false, hint, children }: ExpandableProps) {
   return (
     <Collapsible defaultOpen={defaultOpen}>
-      <CollapsibleTrigger className={cn('-ml-0.5 flex items-center gap-1 rounded-sm', focusRing)}>
+      <CollapsibleTrigger className="-ml-0.5 flex items-center gap-1 rounded-sm">
         <DisclosureChevron />
         <span className="type-label">{label}</span>
         {hint && <span className="type-caption">{hint}</span>}

@@ -46,24 +46,10 @@ export function prStatusText(state: PrState): string {
   }
 }
 
-/** A tint of the state's colour with its text over it: a band or pill that
- *  says the state (readable in either theme). */
-export function prStatusTint(state: PrState): string {
-  switch (state) {
-    case 'merged':
-      return 'bg-pr-merged/12 text-pr-merged';
-    case 'closed':
-      return 'bg-state-fail/12 text-state-fail';
-    case 'draft':
-      return 'bg-ink-3/15 text-ink-2';
-    case 'open':
-    default:
-      return 'bg-state-done/12 text-state-done';
-  }
-}
-
-/** The banner tone that says a PR's state (review mode's banner). */
-export function prBannerTone(state: PrState): 'merged' | 'fail' | 'quiet' | 'done' {
+/** The tone that says a PR's state on a tinted surface, its logged colour
+ *  (D133): `Badge`'s and `Banner`'s `tone` (both have these). */
+export type PrTone = 'done' | 'merged' | 'fail' | 'quiet';
+export function prTone(state: PrState): PrTone {
   switch (state) {
     case 'merged':
       return 'merged';

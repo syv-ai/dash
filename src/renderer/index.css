@@ -113,6 +113,9 @@
 
   /* `shadow-raised`: the menu/dialog/tooltip elevation (hairline + drop). */
   --shadow-raised: var(--elevation);
+  /* `inset-shadow-hover`: the hover tint laid over a surface's own fill
+     (an interactive `Card`), where `bg-hover` would replace it. */
+  --inset-shadow-hover: inset 0 0 0 100vmax hsl(var(--hover));
   /* A comment bubble's soft lift over the code (`BubbleShell`), and its
      tail's. */
   --shadow-bubble:
@@ -185,20 +188,8 @@
   --font-mono: var(--font-mono);
 }
 
-/* Transitions over a property list Tailwind has no name for; each takes the
+/* A transition over a property list Tailwind has no name for; it takes the
    duration and curve classes beside it, like Tailwind's own. */
-@utility transition-folder {
-  /* A folder tab lifting on hover and changing tint (FolderTab). */
-  transition-property: translate, background-color, color;
-  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-press {
-  /* A pressable row: its tints, and the scale it shrinks to while held (ListRow). */
-  transition-property: color, background-color, scale;
-  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
 @utility transition-dash {
   /* A ring's fill running round, and its colour (ProgressRing). */
   transition-property: stroke-dashoffset, stroke;
@@ -338,9 +329,6 @@
     --edge: 225 20% 20% / 0.8;
     --shade: 225 20% 20% / 0.3;
     --elevation: 0 0 0 1px hsl(225 20% 20% / 0.1), 0 18px 48px hsl(225 20% 20% / 0.14);
-    /* A dialog's cap: within the window, whatever its size (ui/blocks/Dialog). */
-    --dialog-max-w: 94vw;
-    --dialog-max-h: 86vh;
 
     --loc-add: var(--state-done);
     --loc-del: var(--state-fail);
@@ -365,27 +353,20 @@
     --shade-2: 278 36% 38%;
 
     /* A commit graph's branch lanes (graphColors.ts), a logged colour
-       exception: graph data, one colour per lane so a line can be followed
-       through merges (docs/styling.md). The first two are the button ink and
-       lines added; the rest hold in both themes. */
-    --lane-1: var(--btn);
-    --lane-2: var(--loc-add);
-    --lane-3: 210 80% 60%;
-    --lane-4: 330 70% 60%;
-    --lane-5: 45 85% 55%;
-    --lane-6: 180 60% 50%;
-    --lane-7: 270 60% 65%;
-    --lane-8: 15 80% 58%;
-
-    /* Category palette: hashed category names map to a slot 1..8. */
-    --cat-1: 210 70% 48%;
-    --cat-2: 142 55% 40%;
-    --cat-3: 25 85% 50%;
-    --cat-4: 280 55% 55%;
-    --cat-5: 340 65% 50%;
-    --cat-6: 175 55% 38%;
-    --cat-7: 45 80% 45%;
-    --cat-8: 245 55% 58%;
+       exception (docs/styling.md): graph data, one colour per lane so a line
+       can be followed through merges. The first is neutral; the hues keep
+       clear of the agent states' (red 4, amber 34, green 152, blue 212,
+       purple 278): lime 65, chartreuse 95, green 120, teal 180, indigo 245,
+       magenta 305, pink 330. On well / dialog, a line 6.5 / 6.2:1 or more;
+       a branch's name on its 20% wash 4.6:1 or more. */
+    --lane-1: 225 14% 22%;
+    --lane-2: 65 85% 21%;
+    --lane-3: 95 60% 25%;
+    --lane-4: 120 45% 27%;
+    --lane-5: 180 80% 22%;
+    --lane-6: 245 55% 48%;
+    --lane-7: 305 50% 38%;
+    --lane-8: 330 60% 39%;
 
     --font-sans:
       'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -461,16 +442,24 @@
     --shade-1: 220 35% 80%;
     --shade-2: 280 38% 80%;
 
-    /* Lightness bumped so category badges stay legible on dark surfaces. */
-    --cat-1: 210 75% 65%;
-    --cat-2: 142 50% 55%;
-    --cat-3: 25 85% 62%;
-    --cat-4: 280 60% 70%;
-    --cat-5: 340 65% 65%;
-    --cat-6: 175 55% 55%;
-    --cat-7: 45 80% 60%;
-    --cat-8: 245 65% 72%;
+    /* The lanes in dark: on well / dialog, a line 6.4:1 or more; a branch's
+       name on its 20% wash 4.6:1 or more. */
+    --lane-1: 220 6% 91%;
+    --lane-2: 65 70% 58%;
+    --lane-3: 95 50% 58%;
+    --lane-4: 120 40% 58%;
+    --lane-5: 180 50% 52%;
+    --lane-6: 245 75% 75%;
+    --lane-7: 305 50% 70%;
+    --lane-8: 330 65% 72%;
   }
+}
+
+/* A dialog's cap, the same in both themes: within the window, whatever its
+   size (ui/blocks/Dialog's `dialogSize`, the confirm's card). */
+:root {
+  --dialog-max-w: 94vw;
+  --dialog-max-h: 86vh;
 }
 
 @layer base {

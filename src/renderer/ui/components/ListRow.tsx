@@ -39,7 +39,7 @@ const listRowVariants = cva(
       // and not at all under reduced motion. Tailwind v4's scale-* sets
       // `scale`, not `transform`, so that is the property listed.
       pressable: {
-        true: 'transition-press duration-quick motion-safe:active:not-has-[button:active]:scale-98',
+        true: 'transition duration-quick motion-safe:active:not-has-[button:active]:scale-98',
         false: '',
       },
     },

@@ -6,7 +6,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
   DisclosureChevron,
-  focusRing,
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { cn } from '@renderer/lib';
@@ -70,12 +69,7 @@ export function DetailSection({
       <section className="not-first:mt-1">
         <div className="flex min-h-9 flex-wrap items-center gap-x-2 bg-hover pr-3">
           <h3 className="type-heading flex min-w-0 flex-1 self-stretch">
-            <CollapsibleTrigger
-              className={cn(
-                'flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left',
-                focusRing,
-              )}
-            >
+            <CollapsibleTrigger className="flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 pl-3 text-left">
               <DisclosureChevron />
               <span>
                 {title}

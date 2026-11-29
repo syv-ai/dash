@@ -1,42 +1,14 @@
 import * as React from 'react';
-import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 import {
   Badge,
-  focusRing,
+  pillVariants,
   ToggleGroup,
   ToggleGroupItem,
   Tooltip,
   type TooltipContent,
 } from '@renderer/ui/primitives';
 import { firstFitting, useFittedDensity } from '@renderer/ui/hooks';
-
-/**
- * A pill: one option of a row, the selected one on a select tint, no track or
- * border. `Segmented`'s segments and `ViewTabs`' pill tabs share it.
- */
-export const pillVariants = cva(
-  cn(
-    'flex min-w-0 items-center justify-center rounded-md font-medium transition-colors [&_svg]:shrink-0',
-    focusRing,
-  ),
-  {
-    variants: {
-      size: { sm: 'h-6 text-sm', md: 'h-7 text-sm' },
-      fullWidth: { true: 'flex-1', false: '' },
-      tight: { true: 'gap-1 px-1.5', false: 'gap-1.5 px-2.5' },
-      selected: { true: 'text-ink', false: 'text-ink-2 hover:text-ink' },
-      // The selected tint is a `TabIndicator` (`pillIndicator`) the row
-      // slides under its pills, not the pill's own.
-      indicated: { true: '', false: '' },
-    },
-    compoundVariants: [{ selected: true, indicated: false, className: 'bg-select' }],
-    defaultVariants: { fullWidth: false, tight: false, selected: false, indicated: false },
-  },
-);
-
-/** The selected pill's tint as a sliding `TabIndicator`. */
-export const pillIndicator = 'rounded-md bg-select';
 
 /**
  * How a row of segments gives way as it narrows, in order: it drops the

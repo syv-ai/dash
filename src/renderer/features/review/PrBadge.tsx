@@ -8,11 +8,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
   Tooltip,
+  Badge,
   badgeVariants,
 } from '@renderer/ui/primitives';
 import { IconButton, ListRow } from '@renderer/ui/components';
 import { openExternal } from '@renderer/platform';
-import { ciPulse, ciText, prStateIcon, prStatusText, prStatusTint } from './prStatus';
+import { ciPulse, ciText, prStateIcon, prStatusText, prTone } from './prStatus';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import { ciLabel } from './labels';
@@ -271,8 +272,8 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
 
 export function PrNumberBadge({ number, state }: { number: number; state: PullRequestState }) {
   return (
-    <span className={cn(badgeVariants({ tone: 'neutral', size: 'sm' }), prStatusTint(state))}>
+    <Badge tone={prTone(state)} size="sm">
       PR #{number}
-    </span>
+    </Badge>
   );
 }

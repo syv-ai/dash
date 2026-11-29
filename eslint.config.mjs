@@ -153,7 +153,8 @@ export default tseslint.config(
         {
           allow: ['layout'],
           contracts: [
-            { pattern: '^Tabs$', allow: ['layout', 'spacing'] },
+            // Containers whose padding is their content's inset: the caller's.
+            { pattern: '^(Tabs|VirtualList|MeasuringRows)$', allow: ['layout', 'spacing'] },
             // Unstyled bases: their className is the whole look, set by what
             // builds on them (a tab strip's tab, a fold's trigger, a label, an
             // alert's title, a counts column's colour).
@@ -189,18 +190,13 @@ export default tseslint.config(
       'shadcn/require-static-classes': 'off',
     },
   },
-  // Components and blocks compose the primitives' shared class fragments
-  // (focusRing, cva variants, a look's table), which require-static-classes
-  // cannot read across modules; it only feeds no-restyle, which is off in
-  // components anyway (they are built from primitives, restyling them by design).
+  // Components are built from primitives, restyling them by design, so
+  // no-restyle is off there, and require-static-classes, which only feeds it.
   {
     files: ['src/renderer/ui/components/**'],
     rules: { 'shadcn/no-restyle': 'off', 'shadcn/require-static-classes': 'off' },
   },
-  {
-    files: ['src/renderer/ui/blocks/**'],
-    rules: { 'shadcn/require-static-classes': 'off' },
-  },
+
   // A bridge method is called, never passed as a value (selectors.mjs). Tests
   // may read a mocked one (`expect(ipc().x).toHaveBeenCalled()`).
   {

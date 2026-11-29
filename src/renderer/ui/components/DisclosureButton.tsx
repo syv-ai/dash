@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { CollapsibleTrigger, DisclosureChevron, focusRing } from '@renderer/ui/primitives';
+import { CollapsibleTrigger, DisclosureChevron } from '@renderer/ui/primitives';
 
 /**
  * The header row that folds a card open and shut (a thread card; a section
@@ -20,7 +20,6 @@ export function DisclosureButton({
     <CollapsibleTrigger
       className={cn(
         'flex min-w-0 flex-1 items-start gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-hover',
-        focusRing,
         className,
       )}
       {...props}
