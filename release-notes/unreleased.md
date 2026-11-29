@@ -83,3 +83,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Editor:** Reload from disk always clears undo, so an undo can't bring back the edits you gave up. Nothing to do.
 - **Layout:** toggling the sidebar and the task sidebar in quick succession no longer drops the first toggle. Nothing to do.
 - **Terminal:** quitting Dash or closing a terminal tab with a shell open no longer waits 3 s for the shell and then kills it: Dash now hangs the shell up, as closing a terminal does, so it exits at once and saves its history. Nothing to do.
+- **Quit (macOS):** an idle Dash told to quit by SIGTERM (`kill`, `pkill`) now exits, instead of staying up with no window and its servers stopped. Nothing to do.

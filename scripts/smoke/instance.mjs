@@ -107,33 +107,18 @@ async function browserClose(cdpPort) {
   }
 }
 
-/** Resolves once CDP lists no page (or is gone), or after `ms`. */
-async function pageClosed(cdpPort, ms) {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    try {
-      const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json`)).json();
-      if (!targets.some((t) => t.type === 'page')) return;
-    } catch {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}
-
 /**
- * Quit Electron so Dash's before-quit runs. Browser.close starts the quit; the
- * window closes once before-quit's cleanup is done and it quits again, but
- * Electron then idles instead of exiting, so a second Browser.close ends it.
- * `end` is the fallback. (SIGTERM runs before-quit too, then idles the same way.)
+ * Quit Electron through Browser.close, so Dash's before-quit runs. Resolves
+ * with how long it took to exit, or null when it did not within QUIT_MS and
+ * `end` had to.
  */
 async function quit(child, cdpPort) {
-  if (await browserClose(cdpPort)) {
-    await pageClosed(cdpPort, QUIT_MS);
-    await browserClose(cdpPort);
-  }
-  if (!(await exited(child, STOP_MS))) await end(child);
+  const start = Date.now();
+  const gone = (await browserClose(cdpPort)) && (await exited(child, QUIT_MS));
+  const quitMs = gone ? Date.now() - start : null;
+  if (!gone) await end(child);
   signalGroup(child, 'SIGKILL'); // helpers it left behind
+  return quitMs;
 }
 
 /** `root` for `dir`, new or empty, or a new temporary folder without one. */
@@ -148,9 +133,11 @@ function rootFolder(dir) {
 
 /**
  * Build a fixture in `dir` (or a temporary folder) and start Vite and Electron
- * on it. Resolves with the CDP port, the dev URL and `stop`, which ends both
- * and then removes a temporary folder unless `keep` (a failed run keeps it,
- * logs and all; `dir` always stays). SIGINT, SIGTERM or SIGHUP stops and keeps it.
+ * on it. Resolves with the CDP port, the dev URL, `quit`, which quits Electron
+ * and resolves with how long it took (null: it had to be ended), and `stop`,
+ * which ends both and then removes a temporary folder unless `keep` (a failed
+ * run keeps it, logs and all; `dir` always stays). SIGINT, SIGTERM or SIGHUP
+ * stops and keeps it.
  */
 export async function launchFresh({ dir } = {}) {
   const root = rootFolder(dir);
@@ -173,11 +160,12 @@ export async function launchFresh({ dir } = {}) {
   }
   for (const signal of SIGNALS) process.on(signal, onSignal);
 
-  /** Record `child`'s early exit, and how `stop` ends it. */
+  /** Record `child`'s early exit, and how `stop` ends it (once). */
   const track = (child, stopChild) => {
-    child.stop = () => stopChild(child);
+    let stopped = null;
+    child.stop = () => (stopped ??= stopChild(child));
     child.once('exit', (code, signal) => {
-      if (!stopping)
+      if (!stopped)
         early.push({ name: child.name, how: signal ?? `code ${code}`, log: child.log });
     });
     children.push(child);
@@ -214,7 +202,7 @@ export async function launchFresh({ dir } = {}) {
       return targets.some((t) => t.type === 'page' && t.url.startsWith(devUrl));
     });
     console.log(`smoke: an instance on CDP port ${cdpPort}, dev URL ${devUrl} (${root})`);
-    return { port: String(cdpPort), devUrl, stop };
+    return { port: String(cdpPort), devUrl, quit: electron.stop, stop };
   } catch (error) {
     await stop({ keep: true });
     throw error;

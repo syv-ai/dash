@@ -10,9 +10,10 @@
 // macOS/Linux (the fixture's Claude Code stub is bash). --fresh builds a
 // fixture (fixture.mjs: two git projects, a task in each, a Claude Code stub)
 // in a temporary folder, compiles main, starts Vite and Electron on free ports
-// beside your own Dash, runs, and stops them (instance.mjs). A passing run
-// removes the folder; a failing one, or Ctrl-C, keeps it, with vite.log and
-// electron.log.
+// beside your own Dash, runs, and stops them (instance.mjs); then starts an
+// idle one and stops that. Each must quit within QUIT_BUDGET_MS of
+// Browser.close. A passing run removes the folder; a failing one, or Ctrl-C,
+// keeps it, with vite.log and electron.log.
 //
 // --shots: a PNG of each of SCREENS into <dir>, numbered by its place there;
 // with --gallery, one of each gallery section too. A screen this data cannot
@@ -125,6 +126,8 @@ const PER_ID = [/^pty:(data|exit):/];
 
 const TASK_SWITCHES = 5;
 const WAIT_MS = 15_000;
+/** Dash exits about 0.1s after Browser.close; --fresh fails a slower quit. */
+const QUIT_BUDGET_MS = 1_500;
 
 const args = process.argv.slice(2);
 /** The value after `flag`, null without the flag; exits if the flag has none. */
@@ -817,6 +820,16 @@ async function takeShots() {
   if (galleryShots) await gallerySections();
 }
 
+/** Quit a --fresh `instance`, check it took at most QUIT_BUDGET_MS, and stop it. */
+async function checkQuit(instance, who) {
+  const quitMs = await instance.quit();
+  check(
+    quitMs !== null && quitMs <= QUIT_BUDGET_MS,
+    `${who} quits within ${QUIT_BUDGET_MS / 1000}s of Browser.close (${quitMs === null ? 'it did not, and was ended' : `${quitMs}ms`})`,
+  );
+  await instance.stop({ keep: failures.length > 0 });
+}
+
 try {
   await run();
   if (shotsDir) await takeShots();
@@ -824,8 +837,11 @@ try {
   check(false, `the run threw: ${error.message}`);
 } finally {
   cdp.close();
-  await instance?.stop({ keep: failures.length > 0 });
+  if (instance) await checkQuit(instance, 'Dash after the run');
 }
+// An idle Dash's cleanup is quick, which is what once left it up with no
+// window (main.ts, window-all-closed); after the run it is not idle.
+if (fresh) await checkQuit(await launchFresh(), 'an idle Dash');
 
 if (failures.length > 0) {
   console.error(

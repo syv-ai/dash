@@ -192,10 +192,16 @@ app.on('second-instance', () => {
   }
 });
 
+// Set once before-quit's cleanup has finished, so the re-issued quit passes straight through.
+let quitCleanupComplete = false;
+
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+  // macOS keeps an app without windows running, but not one that is quitting.
+  // A quit begun by SIGTERM or CDP's Browser.close whose cleanup is quick (an
+  // idle Dash: ~5ms) can land here instead of at will-quit once before-quit
+  // re-issues it; Electron no longer counts it as quitting. Without this the
+  // app stays up with no window and its servers stopped. (⌘Q never comes here.)
+  if (process.platform !== 'darwin' || quitCleanupComplete) app.quit();
 });
 
 app.on('activate', () => {
@@ -221,9 +227,6 @@ app.on('activate', () => {
     }
   })();
 });
-
-// Set once cleanup has finished so the re-issued quit passes straight through.
-let quitCleanupComplete = false;
 
 app.on('before-quit', (event) => {
   // Second pass (after cleanup re-issues app.quit()): let the quit proceed.
