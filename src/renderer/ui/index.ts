@@ -4,7 +4,7 @@
 
 export { Avatar } from './Avatar';
 export { Badge, BadgeButton, badgeVariants } from './Badge';
-export { Banner } from './Banner';
+export { Banner, type BannerTone } from './Banner';
 export { Button, buttonVariants } from './Button';
 export { Card } from './Card';
 export { CharColumn } from './CharColumn';

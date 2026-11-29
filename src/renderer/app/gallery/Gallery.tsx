@@ -415,7 +415,7 @@ function Badges() {
           icon={<GitPullRequestArrow size={14} strokeWidth={1.8} />}
           dismissLabel="Exit review"
           onDismiss={() => {}}
-          tone="open"
+          tone="done"
           className="w-80"
         >
           Reviewing PR #412

@@ -1,5 +1,13 @@
 import type { PrRef, PrState } from '@shared/types';
-import { Banner, prStateIcon } from '@renderer/ui';
+import { Banner, type BannerTone, prStateIcon } from '@renderer/ui';
+
+/** A PR's state as the banner's tint: GitHub's colours (D133). */
+const TONE: Record<PrState, BannerTone> = {
+  open: 'done',
+  draft: 'muted',
+  merged: 'merged',
+  closed: 'fail',
+};
 
 /**
  * Review mode's band across the task sidebar, above its views: "Reviewing PR
@@ -23,7 +31,7 @@ export function ReviewBanner({
       icon={<Icon size={14} strokeWidth={1.8} />}
       dismissLabel="Exit review"
       onDismiss={onExit}
-      tone={state}
+      tone={state && TONE[state]}
     >
       Reviewing PR <span className="tabular-nums">#{mode.number}</span>
     </Banner>

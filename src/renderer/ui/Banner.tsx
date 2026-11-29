@@ -1,26 +1,25 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
-import type { PrState } from '@shared/types';
 import { cn } from '@renderer/lib';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
-import { prStatusTint } from './prStatusColors';
 import { Tooltip } from './Tooltip';
 import { useTruncated } from './hooks/useTruncated';
 
-/** A banner's colour: a PR's state (GitHub's), `warn` (a caution the person
- *  answers, the `warn` role) or `fail` (something that didn't happen: the
- *  `state-fail` tint, the same convention as `Button`'s `destructive`);
- *  neutral without. */
-export type BannerTone = PrState | 'warn' | 'fail';
+/** A banner's colour, neutral without: `warn` (a caution the person answers,
+ *  the `warn` role), `fail` (something that didn't happen: the `state-fail`
+ *  tint, as `Button`'s `destructive`), and the tints a PR's state takes
+ *  (D133; the caller maps the state): `done` (open), `merged`, `muted`
+ *  (draft). */
+export type BannerTone = 'warn' | 'fail' | 'done' | 'merged' | 'muted';
 
-const TONE_TINT: Record<'warn' | 'fail', string> = {
+const TINT: Record<BannerTone, string> = {
   warn: 'bg-warn/10 text-warn',
   fail: 'bg-state-fail/12 text-state-fail',
+  done: 'bg-state-done/12 text-state-done',
+  merged: 'bg-pr-merged/12 text-pr-merged',
+  muted: 'bg-ink-3/15 text-ink-2',
 };
-
-const tint = (tone: BannerTone) =>
-  tone === 'warn' || tone === 'fail' ? TONE_TINT[tone] : prStatusTint(tone);
 
 /** A way to answer the banner: a small text button after its label. */
 export interface BannerAction {
@@ -84,7 +83,7 @@ export function Banner({
       role="status"
       className={cn(
         'type-body flex min-h-10 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-select py-1.5 pr-2 pl-3 [&_svg]:shrink-0',
-        tone && tint(tone),
+        tone && TINT[tone],
         className,
       )}
       {...props}
