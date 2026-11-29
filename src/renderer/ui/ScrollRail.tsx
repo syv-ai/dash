@@ -1,9 +1,8 @@
 import type * as React from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
+import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 import { RAIL_HIT_MIN_PX, RAIL_WIDTH_PX, railBar } from './railBar';
-import { Tooltip, type TooltipContent } from './Tooltip';
 
 /** How a mark is drawn: a bar in strong or faint ink, a solid bar in full
  *  ink, or a hollow box — shape and ink, not colour, tell kinds apart. */

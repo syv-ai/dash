@@ -1,8 +1,7 @@
 import * as React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { Button } from './Button';
-import { EmptyState } from './EmptyState';
+import { Button, EmptyState } from '@renderer/ui/primitives';
 
 /**
  * Catches a render error below it and shows a calm fallback in its place, so

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { isRichTooltip } from '../Tooltip';
+import { isRichTooltip } from '../tooltip';
 
 describe('isRichTooltip', () => {
   it('takes a card for a titled object', () => {

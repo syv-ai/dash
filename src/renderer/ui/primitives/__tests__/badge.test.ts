@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Badge } from '../Badge';
+import { Badge } from '../badge';
 
 /** The class tokens a rendered badge carries. */
 function classes(element: React.ReactElement): Set<string> {

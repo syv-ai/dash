@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
-import { useLatest } from './hooks/useLatest';
+import { useLatest } from '@renderer/ui/hooks';
 
 /*
  * How a tab switch moves: the selected tab's indicator glides from the old

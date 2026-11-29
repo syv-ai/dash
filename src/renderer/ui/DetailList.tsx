@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { Check, Copy } from 'lucide-react';
-import { useFlash } from './hooks/useFlash';
-import { DisclosureChevron } from './DisclosureChevron';
+import { useFlash } from '@renderer/ui/hooks';
+import { DisclosureChevron, focusRing } from '@renderer/ui/primitives';
 import { IconButton } from './IconButton';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
 
 /**
  * A titled block of a details view: a `type-heading` (with an optional action

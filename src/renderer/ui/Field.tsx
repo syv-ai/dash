@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
 import { InfoTip } from './InfoTip';
-import type { TooltipContent } from './Tooltip';
+import type { TooltipContent } from '@renderer/ui/primitives';
 
 /**
  * Form rows for dialogs (see `Dialog`). `FormSection` titles a group;

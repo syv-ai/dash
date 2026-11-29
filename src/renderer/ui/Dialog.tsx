@@ -4,8 +4,8 @@ import { cn } from '@renderer/lib';
 import { IconButton } from './IconButton';
 import { InfoTip } from './InfoTip';
 import { ListRow } from './ListRow';
-import { Modal, useModalClose, useModalTitleId } from './Modal';
-import type { TooltipContent } from './Tooltip';
+import { Modal, useModalClose, useModalTitleId } from '@renderer/ui/primitives';
+import type { TooltipContent } from '@renderer/ui/primitives';
 
 /**
  * The dialog pattern, built on `Modal` (which keeps the overlay, the Esc

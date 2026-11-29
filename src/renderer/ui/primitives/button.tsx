@@ -3,7 +3,7 @@ import { Slot } from 'radix-ui';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 import { focusRing, pressedTint } from './styles';
-import { Tooltip } from './Tooltip';
+import { Tooltip } from './tooltip';
 
 /**
  * The button. Variants: primary (the one neutral CTA), secondary (a quiet tint),

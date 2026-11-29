@@ -1,9 +1,9 @@
 import * as React from 'react';
-import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
+import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import { ChevronDown, Check, Info } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { focusRing, menuItem, menuSurface, radixMenuItemStates } from './styles';
-import { Tooltip } from './Tooltip';
+import { Tooltip } from './tooltip';
 
 export interface SelectOption<T extends string> {
   value: T;

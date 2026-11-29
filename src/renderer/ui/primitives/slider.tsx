@@ -1,4 +1,4 @@
-import * as SliderPrimitive from '@radix-ui/react-slider';
+import { Slider as SliderPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 

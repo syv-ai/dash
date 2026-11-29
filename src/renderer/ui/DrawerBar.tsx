@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ChevronUp } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
+import { focusRing } from '@renderer/ui/primitives';
 
 /** What a collapsed drawer signals: `live`, something runs in it (a steady
  *  green dot); `attention`, something in it waits on you (a warn tint and a

@@ -1,8 +1,8 @@
 import * as React from 'react';
-import * as TooltipPrimitive from '@radix-ui/react-tooltip';
+import { Tooltip as TooltipPrimitive } from 'radix-ui';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { Kbd } from './Kbd';
+import { Kbd } from './kbd';
 
 /** The window's top strip doubles as the macOS titlebar drag region; keep
  *  tooltips out of it so a header button's tooltip flips below. */

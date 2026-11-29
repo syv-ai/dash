@@ -1,8 +1,6 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import { marked, type Token, type Tokens } from 'marked';
-import { CheckboxMark } from './Checkbox';
-import { Code } from './Code';
-import { TextLink } from './TextLink';
+import { CheckboxMark, Code, TextLink } from '@renderer/ui/primitives';
 
 /**
  * Markdown (GitHub-flavoured) rendered as React elements from marked's tokens,

@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { cn } from '@renderer/lib';
-import { Checkbox } from './Checkbox';
+import { Checkbox } from '@renderer/ui/primitives';
 
 /**
  * A `Checkbox` with its label beside it, for dialogs and forms; the whole

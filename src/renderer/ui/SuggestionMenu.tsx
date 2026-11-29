@@ -1,7 +1,12 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { Popover, PopoverAnchor, PopoverContent } from './Popover';
-import { menuItem, menuLabel } from './styles';
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  menuItem,
+  menuLabel,
+} from '@renderer/ui/primitives';
 
 export interface Suggestion {
   value: string;

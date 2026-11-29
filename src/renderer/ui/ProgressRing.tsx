@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { clampPercent } from './Meter';
+import { clampPercent } from '@renderer/ui/primitives';
 
 interface ProgressRingProps {
   /** 0–100; values outside are clamped. Null draws the track alone (no reading). */

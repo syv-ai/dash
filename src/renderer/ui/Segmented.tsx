@@ -1,10 +1,8 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { Badge } from './Badge';
-import { focusRing } from './styles';
-import { Tooltip, type TooltipContent } from './Tooltip';
-import { firstFitting, useFittedDensity } from './hooks/useFittedDensity';
+import { Badge, focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { firstFitting, useFittedDensity } from '@renderer/ui/hooks';
 
 /**
  * A pill: one option of a row, the selected one on a select tint, no track or

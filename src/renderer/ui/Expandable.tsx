@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { cn } from '@renderer/lib';
-import { DisclosureChevron } from './DisclosureChevron';
-import { focusRing } from './styles';
+import { DisclosureChevron, focusRing } from '@renderer/ui/primitives';
 
 interface ExpandableProps {
   label: string;

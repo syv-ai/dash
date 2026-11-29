@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { badgeVariants } from './Badge';
-import { CheckboxMark } from './Checkbox';
-import { Popover, PopoverAnchor, PopoverContent } from './Popover';
-import { focusRing } from './styles';
+import {
+  badgeVariants,
+  CheckboxMark,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  focusRing,
+} from '@renderer/ui/primitives';
 
 interface SearchableMultiSelectProps<T> {
   /** The items matching a query; rejects with the reason a search failed. */

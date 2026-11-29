@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { Button } from './Button';
+import { Button, Tooltip } from '@renderer/ui/primitives';
 import { IconButton } from './IconButton';
-import { Tooltip } from './Tooltip';
-import { useTruncated } from './hooks/useTruncated';
+import { useTruncated } from '@renderer/ui/hooks';
 
 /** A banner's colour, neutral without: `warn` (a caution the person answers,
  *  the `warn` role) or `fail` (something that didn't happen: the `state-fail`

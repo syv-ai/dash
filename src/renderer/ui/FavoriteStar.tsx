@@ -1,5 +1,5 @@
 import { Star } from 'lucide-react';
-import { Tooltip } from './Tooltip';
+import { Tooltip } from '@renderer/ui/primitives';
 
 /**
  * A favourite task's mark beside its name: lucide `Star` as an outline,

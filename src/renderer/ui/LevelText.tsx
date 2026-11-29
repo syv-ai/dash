@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { clampPercent } from './Meter';
+import { clampPercent } from '@renderer/ui/primitives';
 
 /** A level's figure type: `LevelText`, and the reading inside a
  *  `ProgressRing` beside it, so the two read the same size as a row trades

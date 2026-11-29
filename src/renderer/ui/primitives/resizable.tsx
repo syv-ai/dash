@@ -21,7 +21,12 @@ import {
 } from 'react-resizable-panels';
 import { flushSync } from 'react-dom';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
-import { heldAcrossRail, RAIL_DRAG_SLOP_PX, railDragEnd, type Held } from './railCrossing';
+import {
+  heldAcrossRail,
+  RAIL_DRAG_SLOP_PX,
+  railDragEnd,
+  type Held,
+} from '@renderer/lib/railCrossing';
 
 export type { PanelImperativeHandle, PanelSize };
 

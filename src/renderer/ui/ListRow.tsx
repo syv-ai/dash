@@ -1,8 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
-import { Tooltip, type TooltipContent } from './Tooltip';
+import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /** Each size's row height (px), for a list that places rows before it
  *  measures them (`VirtualList`'s `estimateSize`). In step with the `size`

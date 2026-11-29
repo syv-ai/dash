@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampPercent } from '../Meter';
+import { clampPercent } from '../progress';
 
 describe('clampPercent', () => {
   it('keeps 0–100 and clamps outside it', () => {

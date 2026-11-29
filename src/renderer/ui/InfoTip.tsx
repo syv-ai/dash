@@ -1,8 +1,7 @@
 import * as React from 'react';
 import { Info } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
-import { Tooltip, type TooltipContent } from './Tooltip';
+import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /**
  * An explanation behind an ⓘ beside a label or heading: the `Tooltip` shows

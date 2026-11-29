@@ -1,8 +1,12 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { buttonVariants } from './Button';
-import { focusRing, pressedTint } from './styles';
-import { Tooltip, type TooltipContent } from './Tooltip';
+import {
+  buttonVariants,
+  focusRing,
+  pressedTint,
+  Tooltip,
+  type TooltipContent,
+} from '@renderer/ui/primitives';
 
 /** A rail's width (px), both sidebars': the app sidebar's collapsed panel,
  *  the task sidebar's, and its list column folded (it folds to the rail,

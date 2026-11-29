@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { Lock } from 'lucide-react';
 import { SettingRow } from './Field';
-import { Switch } from './Switch';
-import type { TooltipContent } from './Tooltip';
+import { Switch } from '@renderer/ui/primitives';
+import type { TooltipContent } from '@renderer/ui/primitives';
 
 /**
  * A labelled on/off setting: a `SettingRow` with a `Switch` at its end. The

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn, EASE, reducedMotion } from '@renderer/lib';
-import { observeSize } from './hooks/observeSize';
+import { observeSize } from '@renderer/ui/hooks';
 import { TAB_SLIDE_MS } from './tabMotion';
 
 /** The selected tab among a strip's: a shown one, not a measuring copy. */

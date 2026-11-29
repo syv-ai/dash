@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Button } from './Button';
+import { Button, useModalTitleId } from '@renderer/ui/primitives';
 import { Dialog, DialogFooter } from './Dialog';
-import { useModalTitleId } from './Modal';
 
 /** A confirmation with Cancel / confirm buttons, rendered as a nested
  *  dialog over whatever asked (e.g. task settings), or on its own (an agent

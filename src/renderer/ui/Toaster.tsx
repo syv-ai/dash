@@ -5,11 +5,9 @@ import { Toaster as Sonner, toast as sonner } from 'sonner';
 import type { ToastKind } from '@shared/toast';
 import { cn } from '@renderer/lib';
 import { attachToastHost, type ToastCommand } from '@renderer/platform';
-import { Button } from './Button';
-import { useOnResize } from './hooks/useMeasure';
+import { Button, toastBody, toastSurface, Tooltip } from '@renderer/ui/primitives';
+import { useOnResize } from '@renderer/ui/hooks';
 import { IconButton } from './IconButton';
-import { toastBody, toastSurface } from './styles';
-import { Tooltip } from './Tooltip';
 
 /** Sonner's toaster, headless: every toast is a `ToastView` (or the ports
  *  wizard) on `toastSurface`. The host of `platform/toast`'s queue: raise

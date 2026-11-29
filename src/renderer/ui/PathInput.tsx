@@ -2,7 +2,7 @@ import * as React from 'react';
 import { FolderOpen } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { IconButton } from './IconButton';
-import { Input } from './Input';
+import { Input } from '@renderer/ui/primitives';
 
 /**
  * A text field for a folder path with a folder picker at its end. Typing and

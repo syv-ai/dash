@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { DisclosureChevron } from './DisclosureChevron';
-import { focusRing } from './styles';
+import { DisclosureChevron, focusRing } from '@renderer/ui/primitives';
 
 /**
  * The header row that folds a card open and shut (a thread card; a section

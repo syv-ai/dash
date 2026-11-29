@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn, MOTION_MS } from '@renderer/lib';
-import { usePresence } from './hooks/usePresence';
+import { usePresence } from '@renderer/ui/hooks';
 
 /**
  * A layer that fills its positioned parent (`absolute inset-0`, above its

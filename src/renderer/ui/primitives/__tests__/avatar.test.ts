@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { initials } from '../Avatar';
+import { initials } from '../avatar';
 
 describe('initials', () => {
   it("takes a display name's first and last words", () => {

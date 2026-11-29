@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { Badge } from './Badge';
+import { Badge, Tooltip } from '@renderer/ui/primitives';
 import { FolderTab, folderIndicator } from './FolderTab';
 import {
   MeasuringRows,
@@ -12,9 +12,7 @@ import {
 import { Tab, type TabProps } from './Tab';
 import { TabIndicator } from './TabIndicator';
 import { useSlideIn } from './tabMotion';
-import { Tooltip } from './Tooltip';
-import { firstFitting, useFittedDensity } from './hooks/useFittedDensity';
-import { stepTab, useWheelTabSwitch } from './hooks/useWheelTabSwitch';
+import { firstFitting, useFittedDensity, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
 
 /** How the row gives way as it narrows: it drops the counts (they move into
  *  the tooltip). Its labels never truncate; the host keeps it at least as

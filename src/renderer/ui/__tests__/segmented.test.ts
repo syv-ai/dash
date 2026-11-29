@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fitDensity, segmentTip } from '../Segmented';
-import { firstFitting } from '../hooks/useFittedDensity';
+import { firstFitting } from '@renderer/ui/hooks';
 
 describe('fitDensity', () => {
   const needs = [300, 260, 230];

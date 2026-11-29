@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
+import { focusRing } from '@renderer/ui/primitives';
 import { Tab, type TabProps } from './Tab';
 import { TabIndicator } from './TabIndicator';
 

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { cn } from '@renderer/lib';
-import type { Held } from './railCrossing';
-import { useRailDrag } from './Resizable';
+import type { Held } from '@renderer/lib/railCrossing';
+import { useRailDrag } from '@renderer/ui/primitives';
 
 /** The content's look as it crosses to or from the rail. */
 const FADE = {
