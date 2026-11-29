@@ -11,6 +11,7 @@ import { DraftBadge, MovedBadge } from '@renderer/features/comments/views';
 import { PostReplyButtons } from './PostReplyButtons';
 import { AddReaction, ReactionChips } from './Reactions';
 import type { PrThreadContext } from './usePrThreadContext';
+import { openOnForge } from '../actions';
 
 /**
  * One comment's layout, posted or draft alike: the avatar in a gutter, then
@@ -115,7 +116,7 @@ export function PostedComment({
               <IconButton
                 size="sm"
                 title={`Open on ${providerName(provider)}`}
-                onClick={() => void window.electronAPI.openExternal(c.url)}
+                onClick={() => openOnForge(c.url)}
               >
                 <ExternalLink size={14} strokeWidth={1.8} />
               </IconButton>

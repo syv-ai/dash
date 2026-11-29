@@ -1,6 +1,6 @@
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import type { PullRequestInfo } from '@shared/types';
-import { toast } from '@renderer/platform';
+import { ipc, toast } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
 
 /**
@@ -21,7 +21,7 @@ export async function fixCi(taskId: string, pr: PullRequestInfo): Promise<void> 
   const failed = `Could not fetch the checks of PR #${pr.number}`;
   const report = await toast
     .progress(
-      window.electronAPI.prWriteCiReport({
+      ipc().prWriteCiReport({
         projectId,
         cwd,
         number: pr.number,

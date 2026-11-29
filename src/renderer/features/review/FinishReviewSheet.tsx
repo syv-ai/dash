@@ -40,7 +40,7 @@ import {
 import { diffTotals, plural, providerName } from './labels';
 import { checksRollup, checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
-import { toast } from '@renderer/platform';
+import { toast, writeClipboard } from '@renderer/platform';
 
 interface Props {
   review: PrReview;
@@ -347,7 +347,7 @@ function WriteError({
           title="Copy"
           size="sm"
           onClick={() => {
-            void window.electronAPI.clipboardWriteText(error.fix);
+            writeClipboard(error.fix);
             flashCopied();
           }}
         >
