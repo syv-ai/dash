@@ -76,14 +76,14 @@ describe('settleReviewMode', () => {
     expect(await why(new Error('getaddrinfo ENOTFOUND dev.azure.com'))).toBe('failed');
   });
 
-  it('lists none, ending the mode, on a forge Dash has no provider for', async () => {
+  it('lists none on a forge Dash has no provider for, keeping the stored mode', async () => {
     const { d, mode } = deps(gh(9), new UnsupportedForgeError());
     expect(await settleReviewMode('t', d)).toEqual({
       relevant: { branch: null, from: [], into: [] },
       unreachable: null,
-      mode: null,
+      mode: gh(9),
     });
-    expect(mode()).toBeNull();
+    expect(mode()).toEqual(gh(9));
   });
 });
 

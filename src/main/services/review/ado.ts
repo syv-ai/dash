@@ -30,6 +30,7 @@ import {
   adoLogStartLine,
   adoTimelineFailure,
   ciOf,
+  isAdoAuthRefusal,
 } from '@main/services/forge';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 import type { FailedCheck } from '@main/services/forge';
@@ -633,7 +634,7 @@ export function changeTrackingIds(pages: unknown[]): Map<string, number> {
 
 /** The PrWriteError for a failed ADO write. */
 export function adoWriteError(err: unknown): PrWriteError {
-  if (err instanceof AdoRequestError && (err.status === 401 || err.status === 403)) {
+  if (err instanceof AdoRequestError && isAdoAuthRefusal(err)) {
     return {
       kind: 'scope',
       fix: 'Give the PAT "Code (Read & write)" in Azure DevOps → User settings → Personal access tokens',

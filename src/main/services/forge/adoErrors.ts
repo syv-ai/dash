@@ -24,6 +24,22 @@ interface AdoFailureContext {
 
 const WHERE = 'Update it in Project Settings → Azure DevOps.';
 
+/** Whether Azure DevOps refused the PAT: 401 or 403, or its sign-in page (a
+ *  203, or HTML where JSON was asked for), which is how some endpoints answer
+ *  a bad token. Takes a failed answer or an `AdoRequestError`, which carry both. */
+export function isAdoAuthRefusal(failure: {
+  status?: number;
+  contentType?: string | null;
+}): boolean {
+  const status = failure.status ?? 0;
+  return (
+    status === 401 ||
+    status === 403 ||
+    status === 203 ||
+    /text\/html/i.test(failure.contentType ?? '')
+  );
+}
+
 export function describeAdoFailure(failure: AdoFailure, ctx: AdoFailureContext): string {
   if (failure.error !== undefined) {
     if (failure.error instanceof Error && failure.error.name === 'AbortError') {
@@ -33,9 +49,9 @@ export function describeAdoFailure(failure: AdoFailure, ctx: AdoFailureContext):
   }
 
   const status = failure.status ?? 0;
-  const isHtml = /text\/html/i.test(failure.contentType ?? '');
 
-  if (status === 401 || status === 203 || isHtml) {
+  // A 403 is the token's scope; the other refusals, the token itself.
+  if (isAdoAuthRefusal(failure) && status !== 403) {
     return `Azure DevOps rejected the Personal Access Token: it may be expired, revoked or mistyped. ${WHERE}`;
   }
   if (status === 403) {

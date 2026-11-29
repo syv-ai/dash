@@ -24,7 +24,7 @@ const WHY: Record<ConnectionNeeded, string> = {
   'not-configured':
     "This project has no Azure DevOps connection, so Dash can't show its pull requests.",
   reconnect:
-    "Azure DevOps refused this project's personal access token (expired, revoked, or without the Code scope), so Dash can't show its pull requests.",
+    "Azure DevOps refused this project's personal access token (expired, revoked, or without access to this repository), so Dash can't show its pull requests.",
 };
 
 /** The same, as the start of a sentence the link ends. */
@@ -33,7 +33,7 @@ const NOTE: Record<ConnectionNeeded, string> = {
   reconnect: "Azure DevOps refused this project's token, so no pull requests to show.",
 };
 
-/** The connection's state for what explains a PR list's absence. */
+/** Why the project's PRs can't be listed, as an empty state's description. */
 export const connectAdoWhy = (unreachable: ConnectionNeeded): string => WHY[unreachable];
 
 /** Where a PR's icon button would be (the task header): the offer, on the same 30px square. */

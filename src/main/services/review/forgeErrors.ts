@@ -1,5 +1,5 @@
 import { IpcError } from '@main/utils/errors';
-import { AdoRequestError } from '@main/services/forge';
+import { AdoRequestError, isAdoAuthRefusal } from '@main/services/forge';
 
 /** An Azure DevOps project with no connection saved (or one this build can't
  *  decrypt): its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
@@ -11,8 +11,8 @@ export class AdoNotConfiguredError extends IpcError {
   }
 }
 
-/** Azure DevOps refused the project's PAT (401/403: expired, revoked, or
- *  without the Code scope). `UNAUTHORIZED` over IPC, so the renderer can offer
+/** Azure DevOps refused the project's PAT (`isAdoAuthRefusal`: expired,
+ *  revoked, or without access to the repository). `UNAUTHORIZED` over IPC, so the renderer can offer
  *  to reconnect; the message is `describeAdoFailure`'s. */
 export class AdoUnauthorizedError extends IpcError {
   constructor(message: string) {
@@ -23,7 +23,7 @@ export class AdoUnauthorizedError extends IpcError {
 
 /** `err` as `AdoUnauthorizedError` when it is ADO refusing the PAT, else as it is. */
 export function adoAuthFailure(err: unknown): unknown {
-  if (err instanceof AdoRequestError && (err.status === 401 || err.status === 403)) {
+  if (err instanceof AdoRequestError && isAdoAuthRefusal(err)) {
     return new AdoUnauthorizedError(err.message);
   }
   return err;

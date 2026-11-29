@@ -86,13 +86,18 @@ describe('the ADO forge', () => {
   });
 
   it('says a refused PAT is UNAUTHORIZED on every listing, and leaves any other failure as it is', async () => {
-    const failing = (status: number) => {
+    const failing = (status: number, contentType: string | null = 'application/json') => {
       const { d } = deps({});
       d.request = async () => {
-        throw new AdoRequestError(`HTTP ${status}`, status);
+        throw new AdoRequestError(`HTTP ${status}`, status, contentType);
       };
       return makeAdoProvider(d);
     };
+    // ADO's sign-in page answers a bad token on some endpoints: a 203, or HTML on a 200.
+    await expect(failing(203).prsFrom(ctx, 'feature/x')).rejects.toThrow(AdoUnauthorizedError);
+    await expect(failing(200, 'text/html; charset=utf-8').list(ctx)).rejects.toThrow(
+      AdoUnauthorizedError,
+    );
     for (const status of [401, 403]) {
       const forge = failing(status);
       for (const read of [forge.prsFrom(ctx, 'feature/x'), forge.list(ctx), forge.listOpen(ctx)]) {

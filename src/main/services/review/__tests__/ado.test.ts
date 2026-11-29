@@ -362,9 +362,11 @@ describe('ADO request bodies', () => {
   });
 
   it('tells a token without write access apart', () => {
-    for (const status of [401, 403]) {
+    for (const status of [401, 403, 203]) {
       expect(adoWriteError(new AdoRequestError('no', status)).kind).toBe('scope');
     }
+    // The sign-in page on a 200: the token refused too.
+    expect(adoWriteError(new AdoRequestError('no', 200, 'text/html')).kind).toBe('scope');
     expect(adoWriteError(new AdoRequestError('Server error\nmore', 500))).toEqual({
       kind: 'other',
       message: 'Server error',

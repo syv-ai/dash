@@ -23,6 +23,7 @@ import type {
   RelevantPr,
   RelevantPrs,
 } from '@shared/types';
+import { connectionNeededFor } from '@shared/forgeConnection';
 import { useGit } from '@renderer/features/git';
 import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
 import type { Resource, Unsubscribe } from '@renderer/platform';
@@ -53,16 +54,11 @@ export const BRANCH_PRS_FRESH_MS = 5 * 60_000;
 
 const NO_PRS: BranchPrs = { current: [], all: [] };
 
-/** What the person can do about a failed PR lookup: connect the project's
- *  forge (`NOT_CONFIGURED`) or connect it again (`UNAUTHORIZED`). A standing
- *  fact, so it is data, replacing what was listed; null for any other
- *  failure (or none), which stays the resource's error and keeps it. */
-function connectionNeeded(reply: IpcResponse<unknown>): ConnectionNeeded | null {
-  if (reply.success) return null;
-  if (reply.code === 'NOT_CONFIGURED') return 'not-configured';
-  if (reply.code === 'UNAUTHORIZED') return 'reconnect';
-  return null;
-}
+/** A failed reply's `connectionNeededFor`: a standing fact the PR views offer
+ *  to act on, so it is data, replacing what was listed; null for success or
+ *  any other failure, which stays the resource's error and keeps it. */
+const connectionNeeded = (reply: IpcResponse<unknown>): ConnectionNeeded | null =>
+  reply.success ? null : connectionNeededFor(reply.code);
 
 async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
   const reply = await ipc().prForCheckout({
@@ -223,12 +219,13 @@ export const prReviews: Resource<PrTarget, PrReview> = createResource({
 });
 
 /**
- * A project's forge connection was saved or removed: everything Dash asked
- * its forge is forgotten (its tasks' branch and relevant PRs, its PR list,
- * its PRs' details and reviews), and what shows is asked again from nothing.
- * Forgotten, not marked stale: a stale key keeps its data through a failed
- * fetch, and a "Connect Azure DevOps" kept that way would outlive a
- * connection whose first ask fails (a bad PAT, the network).
+ * A project's forge connection was saved or removed: what Dash asked its
+ * forge is out of date. The PR lists (its tasks' branch and relevant PRs,
+ * its PR list) are forgotten and asked again from nothing: a stale key keeps
+ * its data through a failed fetch, and a "Connect Azure DevOps" kept that
+ * way would outlive a connection whose first ask fails (a bad PAT, the
+ * network). Its PRs' details and reviews hold no such offer, only marked
+ * stale: an open review keeps its threads and heads while it is asked again.
  */
 export function forgeConnectionChanged(projectId: string): void {
   const ofProject = (taskId: string) =>
@@ -236,8 +233,8 @@ export function forgeConnectionChanged(projectId: string): void {
   branchPrs.clear(ofProject);
   taskRelevant.clear(ofProject);
   projectPrList.clear(projectId);
-  prDetails.clear((pr) => pr.projectId === projectId);
-  prReviews.clear((pr) => pr.projectId === projectId);
+  prDetails.invalidate((pr) => pr.projectId === projectId);
+  prReviews.invalidate((pr) => pr.projectId === projectId);
 }
 
 /** A checkout to measure against a PR's head. `headSha` is the checkout's

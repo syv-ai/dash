@@ -1,4 +1,5 @@
 import type { PrRef, PrsUnreachable, RelevantPrs, TaskPrs } from '@shared/types';
+import { connectionNeededFor } from '@shared/forgeConnection';
 import { IpcError } from '@main/utils/errors';
 import { UnsupportedForgeError } from './resolve';
 
@@ -29,11 +30,8 @@ function liveMode(taskId: string, relevant: RelevantPrs, deps: ReviewModeDeps): 
 }
 
 /** Why `relevantPrs` rejected (see `PrsUnreachable`), by the error's IPC code. */
-function unreachable(err: unknown): PrsUnreachable {
-  if (err instanceof IpcError && err.code === 'NOT_CONFIGURED') return 'not-configured';
-  if (err instanceof IpcError && err.code === 'UNAUTHORIZED') return 'reconnect';
-  return 'failed';
-}
+const unreachable = (err: unknown): PrsUnreachable =>
+  (err instanceof IpcError && connectionNeededFor(err.code)) || 'failed';
 
 /** A project on no forge Dash has a provider for has no PRs, as `pr:forCheckout` says. */
 const NO_FORGE: RelevantPrs = { branch: null, from: [], into: [] };
@@ -42,17 +40,19 @@ const NO_FORGE: RelevantPrs = { branch: null, from: [], into: [] };
  * The task's relevant PRs and the PR it is in review mode for, ending a mode
  * that no longer holds. When the forge can't be asked, `relevant` is null,
  * `unreachable` says why, and the mode stays as stored: a failed ask says
- * nothing about the PR.
+ * nothing about the PR. On no forge Dash has a provider for, the listing is
+ * empty and the mode stays too: a remote that reads as none for a moment
+ * shouldn't end every task's review.
  */
 export async function settleReviewMode(taskId: string, deps: ReviewModeDeps): Promise<TaskPrs> {
   let relevant: RelevantPrs;
   try {
     relevant = await deps.relevantPrs(taskId);
   } catch (err) {
-    if (!(err instanceof UnsupportedForgeError)) {
-      return { relevant: null, unreachable: unreachable(err), mode: deps.storedMode(taskId) };
-    }
-    relevant = NO_FORGE;
+    const mode = deps.storedMode(taskId);
+    if (err instanceof UnsupportedForgeError)
+      return { relevant: NO_FORGE, unreachable: null, mode };
+    return { relevant: null, unreachable: unreachable(err), mode };
   }
   return { relevant, unreachable: null, mode: liveMode(taskId, relevant, deps) };
 }

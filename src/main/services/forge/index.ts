@@ -6,6 +6,7 @@ export {
   adoProjectSegment,
   adoRequest,
 } from './AzureDevOpsService';
+export { isAdoAuthRefusal } from './adoErrors';
 export { buildCiReport, ciReportPointer } from './ciReport';
 export type { FailedCheck } from './ciReport';
 export { ConnectionConfigService } from './ConnectionConfigService';

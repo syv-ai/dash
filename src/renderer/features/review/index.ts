@@ -15,9 +15,8 @@ export {
   prKey,
   reloadPrReview,
 } from './prStore';
-/** @internal Test seam: the inspector's sidebar test reads the relevant PRs it holds;
- *  the projects' connection test what a saved or removed connection forgets. */
-export { branchPrs, prDetails, prReviews, projectPrList, taskRelevant } from './prStore';
+/** @internal Test seam: the inspector's sidebar test reads the relevant PRs it holds. */
+export { taskRelevant } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
 export type { ReviewSurface } from './reviewMode';
 export { useReviewCheckout } from './liveCheckout';

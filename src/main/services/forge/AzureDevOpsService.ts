@@ -11,11 +11,13 @@ import { adoChecks } from './prRelevance';
 const TIMEOUT_MS = 15_000;
 const API_VERSION = '7.1';
 
-/** A failed Azure DevOps call, with the HTTP status when there was a response. */
+/** A failed Azure DevOps call, with the HTTP status and content type when
+ *  there was a response (see `isAdoAuthRefusal`). */
 export class AdoRequestError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    readonly contentType?: string | null,
   ) {
     super(message);
     this.name = 'AdoRequestError';
@@ -90,6 +92,7 @@ export async function adoRequest(
       throw new AdoRequestError(
         describeAdoFailure({ status: resp.status, body, contentType }, context),
         resp.status,
+        contentType,
       );
     }
 

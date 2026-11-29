@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeAdoFailure } from '../adoErrors';
+import { describeAdoFailure, isAdoAuthRefusal } from '../adoErrors';
 
 const ctx = { organizationUrl: 'https://dev.azure.com/myorg', project: 'AI og DT' };
 
@@ -68,5 +68,18 @@ describe('describeAdoFailure', () => {
       },
     );
     expect(msg).not.toContain('secretpat123');
+  });
+});
+
+describe('isAdoAuthRefusal', () => {
+  it('is a 401, a 403, a 203 or an HTML sign-in page', () => {
+    for (const status of [401, 403, 203]) expect(isAdoAuthRefusal({ status })).toBe(true);
+    expect(isAdoAuthRefusal({ status: 200, contentType: 'text/html; charset=utf-8' })).toBe(true);
+  });
+
+  it('is not a 5xx, a 404 or JSON', () => {
+    for (const status of [500, 503, 404]) expect(isAdoAuthRefusal({ status })).toBe(false);
+    expect(isAdoAuthRefusal({ status: 200, contentType: 'application/json' })).toBe(false);
+    expect(isAdoAuthRefusal({})).toBe(false);
   });
 });
