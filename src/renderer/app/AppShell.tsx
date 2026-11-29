@@ -10,7 +10,7 @@ import {
 } from '@renderer/ui';
 import { ConfirmHost } from './hosts/ConfirmHost';
 import { ErrorBoundary } from './ErrorBoundary';
-import { Toaster } from '@renderer/ui/browser';
+import { ToastHost } from './hosts/ToastHost';
 import { RemoteControlModal } from '@renderer/features/terminal/views';
 import { LeftSidebar, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
@@ -629,7 +629,7 @@ export function App() {
       <ConfirmHost />
       <ClaudeUpdateHost />
       <WhatsNewHost />
-      <Toaster />
+      <ToastHost />
     </div>
   );
 }

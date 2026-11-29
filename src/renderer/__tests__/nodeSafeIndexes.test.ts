@@ -68,8 +68,8 @@ describe('the Node-safe indexes', () => {
     expect(loaded).toEqual([]);
   });
 
-  it('would see one: ui/browser loads sonner', async () => {
-    await expect(import('@renderer/ui/browser')).rejects.toThrow();
+  it('would see one: ui/primitives/browser loads sonner', async () => {
+    await expect(import('@renderer/ui/primitives/browser')).rejects.toThrow();
     expect(loaded).toEqual(['sonner']);
   });
 });

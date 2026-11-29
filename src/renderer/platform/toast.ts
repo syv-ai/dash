@@ -1,6 +1,6 @@
 /**
  * The app's toasts, as a queue (D19). Every toast is a `ToastView` on the
- * Toaster's surface: `ui/Toaster` is the one host, and it draws what this
+ * Toaster's surface: `app/hosts/ToastHost` is the one host, and it draws what this
  * queue hands it. Durations, dedupe and the focus gate come from
  * `toastPolicy`; no caller passes a duration.
  *

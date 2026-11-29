@@ -15,7 +15,7 @@ export { createResource } from './resource';
 export type { Loaded, Resource, ResourceOptions, ResourceState, ShownState } from './resource';
 export { createWatch } from './watch';
 export type { Release, Watch, WatchOptions } from './watch';
-export { useNow, useResource, useStartupWindow, useWatch } from './react';
+export { useNow, useResource, useStartupWindow, useToastHost, useWatch } from './react';
 export { platformModule, runInit } from './module';
 export type { InitScope, StoreModule, Teardown } from './module';
 export { reportError } from './telemetry';

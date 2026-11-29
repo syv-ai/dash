@@ -1,61 +1,11 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
-import { Toaster as Sonner, toast as sonner } from 'sonner';
 import type { ToastKind } from '@shared/toast';
 import { cn } from '@renderer/lib';
-import { attachToastHost, type ToastCommand } from '@renderer/platform';
-import { Button, toastBody, toastSurface, Tooltip } from '@renderer/ui/primitives';
-import { useOnResize } from '@renderer/ui/hooks';
 import { IconButton } from '@renderer/ui/components';
-
-/** Sonner's toaster, headless: every toast is a `ToastView` (or the ports
- *  wizard) on `toastSurface`. The host of `platform/toast`'s queue: raise
- *  toasts through it, never sonner. */
-export function Toaster() {
-  // After sonner's own toaster (a child) subscribes, so the toasts raised
-  // before the host mounted land on it.
-  useEffect(() => attachToastHost(drawToast), []);
-  return (
-    // `contents`: a wrapper for the key handler only; sonner places itself.
-    <div className="contents" onKeyDown={dismissFocusedToast}>
-      <Sonner
-        position="bottom-right"
-        offset={16}
-        mobileOffset={16}
-        gap={8}
-        visibleToasts={3}
-        containerAriaLabel="Notifications"
-        toastOptions={{ unstyled: true, className: toastSurface }}
-      />
-    </div>
-  );
-}
-
-/** Draws one command from the toast queue with sonner. */
-function drawToast(command: ToastCommand): void {
-  if (command.type === 'dismiss') {
-    sonner.dismiss(command.id);
-  } else if (command.type === 'custom') {
-    sonner.custom(command.render, {
-      id: command.id,
-      duration: Infinity,
-      dismissible: command.dismissible,
-    });
-  } else {
-    const { duration, onDismiss, ...view } = command.toast;
-    sonner.custom(() => <ToastView {...view} />, { id: view.id, duration, onDismiss });
-  }
-}
-
-/** Esc dismisses the focused toast (⌥T, then Tab to it); sonner's own Esc
- *  only collapses the stack. A dialog's capture-phase Esc still wins. */
-function dismissFocusedToast(e: KeyboardEvent<HTMLDivElement>) {
-  if (e.key !== 'Escape') return;
-  const li = (e.target as HTMLElement).closest('[data-sonner-toast]');
-  const id = li?.querySelector<HTMLElement>('[data-toast-id]')?.dataset.toastId;
-  if (id) sonner.dismiss(id);
-}
+import { useOnResize } from '@renderer/ui/hooks';
+import { Button, toastBody, Tooltip } from '@renderer/ui/primitives';
 
 /** Whether a line-clamped child cuts its text, so the whole of it can go in
  *  a tooltip: measured as the text changes and as the toast resizes. */
@@ -90,6 +40,8 @@ interface ToastViewProps {
   action?: { label: string; onClick: () => void };
   /** An offer's own icon; other kinds take theirs from the kind. */
   icon?: LucideIcon;
+  /** Removes the toast: its ✕, and after its action runs. */
+  onDismiss: () => void;
 }
 
 /**
@@ -99,7 +51,16 @@ interface ToastViewProps {
  * failure icon wears colour; an error is announced at once (`role="alert"`),
  * everything else politely through sonner's live region.
  */
-export function ToastView({ id, kind, title, description, meta, action, icon }: ToastViewProps) {
+export function ToastView({
+  id,
+  kind,
+  title,
+  description,
+  meta,
+  action,
+  icon,
+  onDismiss,
+}: ToastViewProps) {
   const Icon = kind === 'offer' ? (icon ?? Info) : ICONS[kind];
   const alwaysDismiss = kind === 'offer' || kind === 'error';
   const [textRef, clamped] = useClamped<HTMLDivElement>(`${title}\n${description ?? ''}`);
@@ -136,7 +97,7 @@ export function ToastView({ id, kind, title, description, meta, action, icon }: 
               size="sm"
               onClick={() => {
                 action.onClick();
-                sonner.dismiss(id);
+                onDismiss();
               }}
             >
               {action.label}
@@ -146,7 +107,7 @@ export function ToastView({ id, kind, title, description, meta, action, icon }: 
             <IconButton
               size="sm"
               title="Dismiss"
-              onClick={() => sonner.dismiss(id)}
+              onClick={onDismiss}
               className={cn(
                 !alwaysDismiss &&
                   'opacity-0 group-hover/toast:opacity-100 group-focus-within/toast:opacity-100',

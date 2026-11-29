@@ -77,7 +77,7 @@ import {
 } from '@renderer/ui';
 import { prStatusTint } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
-import { Toaster } from '@renderer/ui/browser';
+import { ToastHost } from '../hosts/ToastHost';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { MainRepoBadge } from '@renderer/features/tasks/views';
@@ -164,7 +164,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
 
         {pinned && <Dialogs />}
       </div>
-      <Toaster />
+      <ToastHost />
     </div>
   );
 }

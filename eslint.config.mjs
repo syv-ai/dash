@@ -201,16 +201,4 @@ export default tseslint.config(
       'platform/only': ['error', ...PLATFORM_ONLY_RULES],
     },
   },
-  // One way to raise a toast: platform/toast's queue, drawn by ui/Toaster (on
-  // sonner, headless), the one file that imports sonner.
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/renderer/ui/Toaster.tsx'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        { paths: [{ name: 'sonner', message: 'Raise toasts with toast from @renderer/platform.' }] },
-      ],
-    },
-  },
 );

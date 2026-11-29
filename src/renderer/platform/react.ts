@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
+import { attachToastHost, type ToastHost } from './toast';
 import {
   IDLE,
   IDLE_SHOWN,
@@ -85,4 +86,14 @@ export function useStartupWindow(windowMs: number): boolean {
     return () => clearTimeout(timer);
   }, [open, windowMs]);
   return open;
+}
+
+/**
+ * Attach `draw` as the toast queue's host while mounted (`attachToastHost`).
+ * Call it in the component that renders the toaster: a child's effects run
+ * first, so the toaster has subscribed before the toasts raised earlier
+ * reach `draw`.
+ */
+export function useToastHost(draw: ToastHost): void {
+  useEffect(() => attachToastHost(draw), [draw]);
 }

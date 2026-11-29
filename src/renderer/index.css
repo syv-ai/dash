@@ -1227,7 +1227,7 @@
   display: none !important;
 }
 
-/* ── Sonner toasts (ui/Toaster, headless): the surface is `toastSurface` on
+/* ── Sonner toasts (ui/primitives/sonner, headless): the surface is `toastSurface` on
    each <li>; this tunes sonner's own stack and motion. ── */
 [data-sonner-toaster] {
   /* Above dialogs (z-50…70) so a toast stays usable over one, below the
