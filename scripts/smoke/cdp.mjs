@@ -29,12 +29,14 @@
 // built-in WebSocket and fetch.
 //
 // A step that adds a boot module or a bus channel adds it to the lists below.
-// The Select's keys, pointer and Esc checks are in select.mjs.
+// The Select's keys, pointer and Esc checks are in select.mjs; Segmented's and
+// the tab strips' in tabs.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { launchFresh } from './instance.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
+import { gallerySegmentedChecks, galleryTabChecks, taskSidebarTabChecks } from './tabs.mjs';
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
 const BOOT = [
@@ -348,6 +350,7 @@ async function run() {
           ?.innerText.trim().length,
     ));
   check(content, 'opening a file shows a Monaco editor with content');
+  if (content) await taskSidebarTabChecks({ inPage, check });
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
   const opened = await until(() =>
@@ -388,7 +391,11 @@ async function run() {
   check(gallery, 'the gallery loads');
   await checkBus('in the gallery', {});
   await galleryFolds();
-  if (gallery) await gallerySelectChecks({ inPage, check });
+  if (gallery) {
+    await gallerySelectChecks({ inPage, check });
+    await gallerySegmentedChecks({ inPage, check });
+    await galleryTabChecks({ inPage, check, send: cdp.send });
+  }
 
   await cdp.send('Page.navigate', { url: `${origin}/` });
   await sleep(500);

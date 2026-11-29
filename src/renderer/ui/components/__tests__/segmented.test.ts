@@ -1,6 +1,74 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { fitDensity, segmentTip } from '../Segmented';
+import { fitDensity, Segmented, segmentTip, type SegmentOption } from '../Segmented';
 import { firstFitting } from '@renderer/ui/hooks';
+import { byRole, tags } from '@renderer/ui/__tests__/helpers/markup';
+
+// Static markup: what the row says on first render (full density). Clicks,
+// keys, the disabled option's tip and the density at each width are checked
+// over CDP (scripts/smoke/tabs.mjs).
+type Filter = 'changed' | 'all' | 'stash';
+const OPTIONS: SegmentOption<Filter>[] = [
+  { value: 'changed', label: 'Changed', count: 4 },
+  { value: 'all', label: 'All files' },
+  { value: 'stash', label: 'Stash', disabled: true, title: 'Nothing stashed' },
+];
+const row = <T extends string | number | null>(
+  value: T,
+  options: SegmentOption<T>[],
+  props: { fullWidth?: boolean; size?: 'sm' | 'md' } = {},
+) =>
+  createElement(Segmented<T>, {
+    value,
+    options,
+    onChange: () => {},
+    'aria-label': 'Filter',
+    ...props,
+  });
+const radios = (el: React.ReactElement) => tags(el).filter((t) => t.attrs.role === 'radio');
+
+describe('Segmented', () => {
+  it('is a radiogroup named by its aria-label, one radio per option, the selected one checked', () => {
+    const el = row<Filter>('all', OPTIONS);
+    expect(byRole(el, 'radiogroup').attrs['aria-label']).toBe('Filter');
+    // The measuring rows hold no radio.
+    expect(radios(el).map((r) => [r.name, r.attrs['aria-checked']])).toEqual([
+      ['button', 'false'],
+      ['button', 'true'],
+      ['button', 'false'],
+    ]);
+  });
+
+  it('checks none while the value names no option', () => {
+    const el = row<Filter>('gone' as Filter, OPTIONS);
+    expect(radios(el).every((r) => r.attrs['aria-checked'] === 'false')).toBe(true);
+  });
+
+  it('a disabled option is aria-disabled, not disabled, so its tip can still show', () => {
+    const stash = radios(row<Filter>('changed', OPTIONS))[2]!;
+    expect(stash.attrs['aria-disabled']).toBe('true');
+    expect(stash.attrs).not.toHaveProperty('disabled');
+  });
+
+  it('takes null and number values', () => {
+    const el = row<number | null>(null, [
+      { value: null, label: 'Any' },
+      { value: 2, label: 'Two' },
+    ]);
+    expect(radios(el).map((r) => r.attrs['aria-checked'])).toEqual(['true', 'false']);
+    const two = row<number | null>(2, [
+      { value: null, label: 'Any' },
+      { value: 2, label: 'Two' },
+    ]);
+    expect(radios(two).map((r) => r.attrs['aria-checked'])).toEqual(['false', 'true']);
+  });
+
+  it('shows the labels and, at full density, the counts', () => {
+    const html = renderToStaticMarkup(row<Filter>('changed', OPTIONS, { size: 'sm' }));
+    for (const text of ['Changed', 'All files', 'Stash', '>4<']) expect(html).toContain(text);
+  });
+});
 
 describe('fitDensity', () => {
   const needs = [300, 260, 230];
