@@ -13,6 +13,14 @@
 // It also checks that every vi.mock-family specifier in a test at <head>
 // names a real file: a missed mock string fails no test, the real module just
 // loads in its place.
+//
+//   node scripts/refactor/assert-mechanical.mjs --ipc <base>..<head>
+//
+// Proves an ipc sweep (ipc.mjs, 8.8) instead: every changed file is a code
+// file under src/ whose tokens outside its imports are the same once each
+// `window.electronAPI` at <base> reads `ipc()`, and whose imports are the same
+// but for `ipc` added to (or a new import of) the platform index. The lowered
+// ratchet (scripts/guard/baseline.json) may ride along.
 // Dev-time only; deleted with scripts/refactor/ in P11.
 
 import { execFileSync } from 'node:child_process';
@@ -94,14 +102,7 @@ function reexported(index, text, exists) {
     .filter(Boolean);
 }
 
-function main() {
-  const arg = process.argv[2];
-  if (!arg) {
-    console.error('usage: node scripts/refactor/assert-mechanical.mjs <base>..<head>');
-    process.exit(2);
-  }
-  const [base, head] = range(arg);
-  const problems = [];
+function changesIn(base, head) {
   const raw = git('diff', '--name-status', '-M', '-z', base, head).split('\0').filter(Boolean);
   const changes = [];
   for (let i = 0; i < raw.length; ) {
@@ -110,6 +111,114 @@ function main() {
     const newFile = status.startsWith('R') || status.startsWith('C') ? raw[i++] : oldFile;
     changes.push({ status, oldFile, newFile });
   }
+  return changes;
+}
+
+function report(base, head, problems, what) {
+  if (problems.length) {
+    console.error(`assert-mechanical: ${base}..${head} is not mechanical:`);
+    for (const p of problems) console.error(`  ${p}`);
+    process.exit(1);
+  }
+  console.log(`assert-mechanical: ${base}..${head} is mechanical (${what}).`);
+}
+
+const PLATFORM_INDEX = 'src/renderer/platform/index.ts';
+
+/** A file's import declarations, each as comparable text, plus the ranges they span. */
+function importsOf(file, text, exists) {
+  const source = parse(file, text);
+  const decls = source.statements.filter(ts.isImportDeclaration);
+  const list = decls.map((d) => {
+    const clause = d.importClause;
+    const named = clause?.namedBindings;
+    return {
+      spec: d.moduleSpecifier.text,
+      platform:
+        !clause?.isTypeOnly && resolveSpecifier(file, d.moduleSpecifier.text, exists) === PLATFORM_INDEX,
+      head: `${clause?.isTypeOnly ? 'type ' : ''}${clause?.name?.text ?? ''}${named && ts.isNamespaceImport(named) ? `* as ${named.name.text}` : ''}`,
+      named:
+        named && ts.isNamedImports(named)
+          ? named.elements.map(
+              (e) =>
+                `${e.isTypeOnly ? 'type ' : ''}${e.propertyName ? `${e.propertyName.text} as ` : ''}${e.name.text}`,
+            )
+          : null,
+    };
+  });
+  return { list, ranges: decls.map((d) => [d.getStart(), d.getEnd()]) };
+}
+
+const key = (decl) => JSON.stringify([decl.spec, decl.head, decl.named]);
+
+/** The --ipc check: only `window.electronAPI` → `ipc()` and the `ipc` import changed. */
+function assertIpc(base, head) {
+  const problems = [];
+  const changes = changesIn(base, head);
+  const atBase = treeAt(base);
+  const atHead = treeAt(head);
+  for (const { status, oldFile, newFile } of changes) {
+    if (newFile === 'scripts/guard/baseline.json') continue;
+    if (status !== 'M' || !CODE.test(newFile) || !newFile.startsWith('src/')) {
+      problems.push(`${newFile}: ${status}, not a code file under src/ changed in place`);
+      continue;
+    }
+    const oldText = show(base, oldFile);
+    const newText = show(head, newFile);
+    const before = importsOf(oldFile, oldText, (rel) => atBase.has(rel));
+    const after = importsOf(newFile, newText, (rel) => atHead.has(rel));
+
+    const outside = (ranges) => (t) => !ranges.some(([a, b]) => t.start >= a && t.start < b);
+    const oldBody = tokens(oldFile, oldText).filter(outside(before.ranges));
+    const newBody = tokens(newFile, newText).filter(outside(after.ranges));
+    const expected = [];
+    for (let i = 0; i < oldBody.length; i++) {
+      const [a, b, c] = [oldBody[i], oldBody[i + 1], oldBody[i + 2]];
+      if (a.text === 'window' && b?.text === '.' && c?.text === 'electronAPI') {
+        expected.push('ipc', '(', ')');
+        i += 2;
+      } else expected.push(a.text);
+    }
+    const at = newBody.findIndex((t, i) => t.text !== expected[i]);
+    if (at !== -1 || newBody.length !== expected.length) {
+      const pos = at === -1 ? newText.length : newBody[at].start;
+      const line = lineOf(newText, pos);
+      problems.push(`${newFile}:${line}: not an ipc() rewrite: ${lineText(newText, line)}`);
+      continue;
+    }
+
+    // Imports: the same, but for `ipc` added to a platform import or a new one of its own.
+    const hadIpc = before.list.some((d) => d.platform && d.named?.includes('ipc'));
+    const stripped = hadIpc
+      ? after.list
+      : after.list
+          .map((d) =>
+            d.platform && d.named?.includes('ipc')
+              ? { ...d, named: d.named.filter((n) => n !== 'ipc') }
+              : d,
+          )
+          .filter((d) => !(d.platform && d.head === '' && d.named?.length === 0));
+    const was = before.list.map(key);
+    const is = stripped.map(key);
+    if (was.length !== is.length || was.some((k, i) => k !== is[i])) {
+      problems.push(`${newFile}: imports changed beyond adding ipc from the platform index`);
+    }
+  }
+  report(base, head, problems, `window.electronAPI → ipc() in ${changes.length} file(s)`);
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const ipcMode = args[0] === '--ipc';
+  const arg = ipcMode ? args[1] : args[0];
+  if (!arg) {
+    console.error('usage: node scripts/refactor/assert-mechanical.mjs [--ipc] <base>..<head>');
+    process.exit(2);
+  }
+  const [base, head] = range(arg);
+  if (ipcMode) return assertIpc(base, head);
+  const problems = [];
+  const changes = changesIn(base, head);
   const renamed = new Map(
     changes.filter((c) => c.status.startsWith('R')).map((c) => [c.oldFile, c.newFile]),
   );
@@ -190,14 +299,7 @@ function main() {
     }
   }
 
-  if (problems.length) {
-    console.error(`assert-mechanical: ${base}..${head} is not mechanical:`);
-    for (const p of problems) console.error(`  ${p}`);
-    process.exit(1);
-  }
-  console.log(
-    `assert-mechanical: ${base}..${head} is mechanical (${changes.length ? 'moves and import rewrites only' : 'no changes'}).`,
-  );
+  report(base, head, problems, changes.length ? 'moves and import rewrites only' : 'no changes');
 }
 
 main();
