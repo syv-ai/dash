@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { ContextUsage, EditorCommitListItem, GitStatus, Task } from '@shared/types';
 import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '@shared/urls';
 import { age } from '@shared/time';
@@ -6,6 +6,7 @@ import { useGit, useCommitLinks, useLastCommit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { selectProjectHasGit, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
+import { ipc, useNow, useResource } from '@renderer/platform';
 import {
   Badge,
   DetailItem,
@@ -25,6 +26,7 @@ import {
 } from '@renderer/features/git/views';
 import { useSectionOpen } from '@renderer/state/ui';
 import { taskDetailSections, type DetailRow } from './taskDetailRows';
+import { taskLastActive } from './lastActive';
 
 interface TaskDetailsProps {
   task: Task;
@@ -38,27 +40,20 @@ interface TaskDetailsProps {
   syncLinks: SyncLinks;
 }
 
+/** How often "4 minutes ago" ages. */
+const AGE_TICK_MS = 30_000;
+
 /**
  * When the task's conversation last changed, re-read whenever its session's
  * state moves, with a clock that ticks each half minute so "4 minutes ago" ages.
  */
-function useLastActive(taskId: string, activity: unknown): { ms: number | null; now: number } {
-  const [ms, setMs] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    let live = true;
-    void window.electronAPI.getTaskLastActive(taskId).then((r) => {
-      if (live) setMs(r.success ? (r.data ?? null) : null);
-    });
-    setNow(Date.now());
-    return () => {
-      live = false;
-    };
-  }, [taskId, activity]);
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
-  }, []);
+function useLastActive(
+  taskId: string,
+  activity: string | null,
+): { ms: number | null; now: number } {
+  const ms = useResource(taskLastActive, { taskId, activity }, { keepPrevious: true }).data ?? null;
+  // A read can land between ticks: never older than what it read.
+  const now = Math.max(useNow(AGE_TICK_MS), ms ?? 0);
   return { ms, now };
 }
 
@@ -134,7 +129,7 @@ export function TaskDetails({
         activity,
         livePermissionMode,
         lastActiveMs,
-        homeDir: window.electronAPI.getHomeDir(),
+        homeDir: ipc().getHomeDir(),
         now,
       }),
     [
