@@ -119,6 +119,16 @@ export function resolveSpecifier(fromRel, spec, exists) {
   return null;
 }
 
+/**
+ * The name `radix-ui` exports an old `@radix-ui/react-*` package under
+ * (`@radix-ui/react-context-menu` → `ContextMenu`), or null for any other
+ * specifier (UI plan U-D6).
+ */
+export function radixName(spec) {
+  const m = /^@radix-ui\/react-([a-z][a-z-]*)$/.exec(spec);
+  return m ? m[1].replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase()) : null;
+}
+
 /** The renderer's platform index, which exports `ipc` (8.8). */
 export const PLATFORM_INDEX = 'src/renderer/platform/index.ts';
 

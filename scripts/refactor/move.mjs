@@ -22,6 +22,16 @@
 //   up into a feature) keeps naming the file: it stays a visible violation
 //   instead of loading the whole feature.
 //
+// - A barrel that exists keeps its lines; only the names it does not export yet
+//   are added (and a placeholder `export {};` goes).
+// - `"radix": true` rewrites `import * as X from '@radix-ui/react-y'` to
+//   `import { Y as X } from 'radix-ui'` (UI plan U-D6); a named import from an
+//   old package is refused, as radix-ui exports each package as a namespace.
+// - `"shim": "<index.ts>"`: a re-export the shim's layer may no longer make
+//   (its file moved up, into a feature or the app) leaves the shim, and each
+//   import of that name through the shim is split off into an import of its
+//   new home, routed through `barrels` as above.
+//
 // Only specifier text changes, which assert-mechanical.mjs then proves.
 // Dev-time only; deleted with scripts/refactor/ in P11.
 
@@ -30,7 +40,14 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createRequire } from 'node:module';
 import { posix } from 'node:path';
 import ts from 'typescript';
-import { ALIASES, findSpecifiers, isLocal, resolveSpecifier } from './specifiers.mjs';
+import {
+  ALIASES,
+  findSpecifiers,
+  isLocal,
+  parse,
+  radixName,
+  resolveSpecifier,
+} from './specifiers.mjs';
 
 const require = createRequire(import.meta.url);
 const { allowed, classify } = require('../guard/layers.cjs');
@@ -161,55 +178,94 @@ function main() {
   // Pass 1: every specifier that changes, and what each barrel must export.
   const edits = new Map(); // new path → [{ start, end, value }]
   const exportsOf = new Map(); // surface file → Map(file → Map(name → type))
+  const need = (via, target, names) => {
+    if (!exportsOf.has(via)) exportsOf.set(via, new Map());
+    const byFile = exportsOf.get(via);
+    const entry = byFile.get(target) ?? new Map();
+    for (const { name, type } of names) entry.set(name, (entry.get(name) ?? true) && type);
+    byFile.set(target, entry);
+  };
+  /** The barrel surface `from` should import `target` through, or null (both at new paths). */
+  const routeOf = (from, target) => {
+    const barrel = barrels.find(
+      (b) =>
+        inside(target, b) &&
+        !isSurface(target, b) &&
+        !inside(from, b) &&
+        classify(from) !== classify(target) &&
+        // An import the table forbids keeps naming its file: through
+        // the barrel it would load the whole module, closing cycles.
+        allowed(from, surfaceOf(b, target), { typeOnly: true }).ok,
+    );
+    return barrel ? surfaceOf(barrel, target) : null;
+  };
+  const addEdit = (next, edit) => {
+    const list = edits.get(next) ?? [];
+    list.push(edit);
+    edits.set(next, list);
+  };
   for (const file of tracked.filter((f) => f.startsWith('src/') && CODE.test(f))) {
     const text = readFileSync(file, 'utf8');
     const next = moved(file);
     for (const s of findSpecifiers(file, text)) {
+      if (map.radix && s.kind === 'static' && radixName(s.value)) {
+        const clause = s.decl.importClause;
+        const ns =
+          clause &&
+          !clause.name &&
+          clause.namedBindings &&
+          ts.isNamespaceImport(clause.namedBindings)
+            ? clause.namedBindings.name.text
+            : null;
+        if (!ns) fail(`${file}: '${s.value}' is not a namespace import; rewrite it by hand`);
+        const name = radixName(s.value);
+        const value = `import { ${name === ns ? name : `${name} as ${ns}`} } from 'radix-ui';`;
+        addEdit(next, {
+          start: s.decl.getStart(),
+          end: s.decl.getEnd(),
+          from: s.value,
+          value,
+          source: file,
+        });
+        continue;
+      }
       if (!isLocal(s.value)) continue;
       const target = resolveSpecifier(file, s.value, existsOld);
       if (!target) continue;
       const nextTarget = moved(target);
-      const barrel =
-        s.kind === 'static'
-          ? barrels.find(
-              (b) =>
-                inside(nextTarget, b) &&
-                !isSurface(nextTarget, b) &&
-                !inside(next, b) &&
-                classify(next) !== classify(nextTarget) &&
-                // An import the table forbids keeps naming its file: through
-                // the barrel it would load the whole module, closing cycles.
-                allowed(next, surfaceOf(b, nextTarget), { typeOnly: true }).ok,
-            )
-          : undefined;
-      const names = barrel ? namedImports(s.decl) : null;
-      const via = barrel && names ? surfaceOf(barrel, nextTarget) : null;
+      const names = s.kind === 'static' ? namedImports(s.decl) : null;
+      const via = names ? routeOf(next, nextTarget) : null;
       if (next === file && nextTarget === target && !via) continue;
-      if (via) {
-        if (!exportsOf.has(via)) exportsOf.set(via, new Map());
-        const byFile = exportsOf.get(via);
-        const entry = byFile.get(nextTarget) ?? new Map();
-        for (const { name, type } of names) entry.set(name, (entry.get(name) ?? true) && type);
-        byFile.set(nextTarget, entry);
-      }
+      if (via) need(via, nextTarget, names);
       const value = format(next, nextTarget, s.value, via);
       if (value === s.value) continue;
-      const list = edits.get(next) ?? [];
-      list.push({ start: s.start, end: s.end, from: s.value, value, source: file });
-      edits.set(next, list);
+      addEdit(next, { start: s.start, end: s.end, from: s.value, value, source: file });
     }
   }
 
-  const surfaces = [...exportsOf.keys()].sort();
+  /** The names a barrel already exports, so a line is added for the rest only. */
+  const exportedBy = (surface) => {
+    if (!existsSync(surface)) return new Set();
+    return new Set(
+      parse(surface, readFileSync(surface, 'utf8'))
+        .statements.filter((s) => ts.isExportDeclaration(s) && s.exportClause)
+        .flatMap((s) => (ts.isNamedExports(s.exportClause) ? s.exportClause.elements : []))
+        .map((e) => e.name.text),
+    );
+  };
   const barrelText = (surface) => {
     const lines = [];
-    for (const [file, names] of [...exportsOf.get(surface)].sort(([a], [b]) => a.localeCompare(b))) {
+    const has = exportedBy(surface);
+    for (const [file, names] of [...exportsOf.get(surface)].sort(([a], [b]) =>
+      a.localeCompare(b),
+    )) {
       const spec = format(surface, file, '', null);
-      const values = [...names]
+      const fresh = [...names].filter(([n]) => !has.has(n));
+      const values = fresh
         .filter(([, t]) => !t)
         .map(([n]) => n)
         .sort();
-      const types = [...names]
+      const types = fresh
         .filter(([, t]) => t)
         .map(([n]) => n)
         .sort();
@@ -226,11 +282,13 @@ function main() {
     console.log(`  ${file}`);
     for (const e of list) console.log(`    '${e.from}' → '${e.value}'`);
   }
-  for (const surface of surfaces) {
-    console.log(`Barrel ${surface}:`);
-    for (const line of barrelText(surface)) console.log(`  ${line}`);
+  if (dry) {
+    for (const surface of [...exportsOf.keys()].sort()) {
+      console.log(`Barrel ${surface}:`);
+      for (const line of barrelText(surface)) console.log(`  ${line}`);
+    }
+    return;
   }
-  if (dry) return;
 
   // Pass 2: apply. Texts are read before any file moves.
   const texts = new Map(
@@ -247,15 +305,101 @@ function main() {
     }
     writeFileSync(next, text);
   }
-  for (const index of surfaces) {
+  const split = map.shim
+    ? splitShim(posix.normalize(map.shim), tracked.map(moved), routeOf, need)
+    : [];
+  for (const index of [...exportsOf.keys()].sort()) {
     const lines = barrelText(index);
     if (!lines.length) continue;
-    const existing = existsSync(index) ? readFileSync(index, 'utf8') : '';
-    const fresh = lines.filter((line) => !existing.includes(line));
-    writeFileSync(index, `${existing}${fresh.join('\n')}\n`);
+    const existing = existsSync(index)
+      ? readFileSync(index, 'utf8').replace(/^export \{\};\n/m, '')
+      : '';
+    writeFileSync(index, `${existing}${lines.join('\n')}\n`);
     git('add', index);
   }
-  git('add', ...new Set([...moves.values(), ...edits.keys()]));
+  git('add', ...new Set([...moves.values(), ...edits.keys(), ...split]));
+}
+
+/**
+ * Pass 3, on the moved tree: the shim's re-exports of files its layer may no
+ * longer import leave it, and every import of those names through the shim
+ * becomes an import of their new home. Returns the files it wrote.
+ */
+function splitShim(shim, files, routeOf, need) {
+  const shimText = readFileSync(shim, 'utf8');
+  const leaving = new Map(); // name the shim exported → { target, imported }
+  const cuts = [];
+  for (const d of parse(shim, shimText).statements) {
+    if (!ts.isExportDeclaration(d) || !d.moduleSpecifier || !d.exportClause) continue;
+    const target = resolveSpecifier(shim, d.moduleSpecifier.text, isFile);
+    if (!target || allowed(shim, target, { typeOnly: d.isTypeOnly }).ok) continue;
+    for (const e of d.exportClause.elements) {
+      leaving.set(e.name.text, { target, imported: (e.propertyName ?? e.name).text });
+    }
+    cuts.push([d.getFullStart(), d.getEnd()]);
+  }
+  if (!leaving.size) return [];
+  let next = shimText;
+  for (const [a, b] of cuts.reverse()) next = next.slice(0, a) + next.slice(b);
+  writeFileSync(shim, next);
+  const written = [shim];
+  console.log(`Leaving ${shim}: ${[...leaving.keys()].join(', ')}`);
+
+  for (const file of files.filter((f) => f.startsWith('src/') && CODE.test(f) && isFile(f))) {
+    const text = readFileSync(file, 'utf8');
+    const replacements = [];
+    for (const d of parse(file, text).statements) {
+      if (
+        !ts.isImportDeclaration(d) ||
+        resolveSpecifier(file, d.moduleSpecifier.text, isFile) !== shim
+      )
+        continue;
+      const clause = d.importClause;
+      const named = clause?.namedBindings;
+      if (!named || !ts.isNamedImports(named)) continue;
+      const out = named.elements.filter((e) => leaving.has((e.propertyName ?? e.name).text));
+      if (!out.length) continue;
+      if (clause.name) fail(`${file}: a default import beside the shim's names; split it by hand`);
+      const typeAll = clause.isTypeOnly;
+      const kept = named.elements.filter((e) => !out.includes(e));
+      const groups = new Map(); // target → elements
+      for (const e of out) {
+        const { target } = leaving.get((e.propertyName ?? e.name).text);
+        groups.set(target, [...(groups.get(target) ?? []), e]);
+      }
+      const lines = [];
+      if (kept.length) {
+        const spec = d.moduleSpecifier.text;
+        lines.push(
+          `import ${typeAll ? 'type ' : ''}{ ${kept.map((e) => e.getText()).join(', ')} } from '${spec}';`,
+        );
+      }
+      for (const [target, elements] of groups) {
+        const via = routeOf(file, target);
+        const names = elements.map((e) => {
+          const { imported } = leaving.get((e.propertyName ?? e.name).text);
+          return { name: imported, local: e.name.text, type: typeAll || e.isTypeOnly };
+        });
+        if (via) need(via, target, names);
+        const list = names.map(
+          (n) =>
+            `${n.type && !typeAll ? 'type ' : ''}${n.name === n.local ? n.name : `${n.name} as ${n.local}`}`,
+        );
+        lines.push(
+          `import ${typeAll ? 'type ' : ''}{ ${list.join(', ')} } from '${format(file, target, '', via)}';`,
+        );
+      }
+      replacements.push([d.getStart(), d.getEnd(), lines.join('\n')]);
+    }
+    if (!replacements.length) continue;
+    let out = text;
+    for (const [a, b, value] of replacements.reverse())
+      out = out.slice(0, a) + value + out.slice(b);
+    writeFileSync(file, out);
+    written.push(file);
+    console.log(`  split ${file}`);
+  }
+  return written;
 }
 
 main();

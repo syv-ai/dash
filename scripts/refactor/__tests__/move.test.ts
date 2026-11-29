@@ -157,6 +157,43 @@ describe('move.mjs', () => {
     );
   });
 
+  it('adds to an existing barrel only the names it does not export yet', () => {
+    put(`${FILES}/z.ts`, 'export const z = 0;\n');
+    put(`${FILES}/index.ts`, "// The files feature.\nexport { z } from './z';\n");
+    put(
+      'src/renderer/components/diffEditor/Z.tsx',
+      "import { z } from '../../features/files/z';\nexport const zz = z;\n",
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'barrel');
+    move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] });
+    expect(read(`${FILES}/index.ts`)).toBe(
+      "// The files feature.\nexport { z } from './z';\nexport { a } from './a';\nexport type { A } from './a';\n",
+    );
+  });
+
+  it('drops a barrel’s placeholder export when it gains a line', () => {
+    put(`${FILES}/index.ts`, '// The files feature.\nexport {};\n');
+    git('add', '-A');
+    git('commit', '-qm', 'placeholder');
+    move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] });
+    expect(read(`${FILES}/index.ts`)).toBe(
+      "// The files feature.\nexport { a } from './a';\nexport type { A } from './a';\n",
+    );
+  });
+
+  it('refuses a named import from an old Radix package under radix', () => {
+    put(
+      'src/renderer/ui/B.tsx',
+      "import { Slot } from '@radix-ui/react-slot';\nexport const B = Slot;\n",
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'slot');
+    expect(() =>
+      move({ moves: { 'src/renderer/ui/B.tsx': 'src/renderer/ui/primitives/b.tsx' }, radix: true }),
+    ).toThrow(/is not a namespace import/);
+  });
+
   it('changes nothing with --dry', () => {
     const out = move(
       { moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] },

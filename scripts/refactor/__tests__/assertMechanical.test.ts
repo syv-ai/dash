@@ -125,6 +125,81 @@ describe('assert-mechanical.mjs', () => {
     expect(r.stderr).toContain("src/renderer/lib/__tests__/c.test.ts:1: vi.mock('../gone');");
   });
 
+  describe('imports that change shape', () => {
+    const UI = 'src/renderer/ui';
+    beforeEach(() => {
+      put(`${UI}/Thing.tsx`, 'export const Thing = 1;\n');
+      put(`${UI}/Other.tsx`, 'export const Other = 2;\n');
+      put(`${UI}/index.ts`, "export { Other } from './Other';\nexport { Thing } from './Thing';\n");
+      put(
+        `${FILES}/View.tsx`,
+        "import { Other, Thing } from '@renderer/ui';\nexport const v = [Thing, Other];\n",
+      );
+      put(
+        `${UI}/Pop.tsx`,
+        // Enough lines that git still sees the rename beside the rewritten import.
+        "import * as PopoverPrimitive from '@radix-ui/react-popover';\nexport const P = PopoverPrimitive;\n" +
+          ['root', 'trigger', 'content', 'anchor', 'arrow']
+            .map((n) => `export const ${n} = PopoverPrimitive.${n};\n`)
+            .join(''),
+      );
+      commit('ui');
+      git('tag', '-f', 'base');
+      put(
+        'scripts/refactor/maps/ui.json',
+        JSON.stringify({
+          moves: {
+            [`${UI}/Thing.tsx`]: `${FILES}/Thing.tsx`,
+            [`${UI}/Pop.tsx`]: `${UI}/primitives/popover.tsx`,
+          },
+          barrels: [FILES],
+          shim: `${UI}/index.ts`,
+          radix: true,
+        }),
+      );
+      const r = node(MOVE, 'scripts/refactor/maps/ui.json');
+      if (r.status !== 0) throw new Error(r.stderr);
+      commit('move');
+    });
+
+    it('passes a name split off a shim into its new home, and a Radix import on radix-ui', () => {
+      expect(readFileSync(join(tree, `${FILES}/View.tsx`), 'utf8')).toBe(
+        "import { Other } from '@renderer/ui';\nimport { Thing } from './Thing';\nexport const v = [Thing, Other];\n",
+      );
+      expect(readFileSync(join(tree, `${UI}/index.ts`), 'utf8')).toBe(
+        "export { Other } from './Other';\n",
+      );
+      expect(readFileSync(join(tree, `${UI}/primitives/popover.tsx`), 'utf8')).toContain(
+        "import { Popover as PopoverPrimitive } from 'radix-ui';",
+      );
+      const r = node(ASSERT, 'base..HEAD');
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    });
+
+    it('fails a split import that binds another export', () => {
+      const v = join(tree, `${FILES}/View.tsx`);
+      writeFileSync(
+        v,
+        readFileSync(v, 'utf8').replace(
+          "import { Thing } from './Thing';",
+          "import { Other as Thing } from '@renderer/ui';",
+        ),
+      );
+      commit('retarget');
+      const r = node(ASSERT, 'base..HEAD');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${FILES}/View.tsx:1: not an import change: Thing names`);
+    });
+
+    it('fails a Radix import rewritten to another package', () => {
+      const p = join(tree, `${UI}/primitives/popover.tsx`);
+      writeFileSync(p, readFileSync(p, 'utf8').replace('{ Popover as', '{ Tooltip as'));
+      commit('retarget');
+      expect(node(ASSERT, 'base..HEAD').status).toBe(1);
+    });
+  });
+
   it('fails an added file that is not a barrel', () => {
     put('src/renderer/lib/d.ts', 'export const d = 4;\n');
     commit('add');

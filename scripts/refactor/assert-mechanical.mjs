@@ -7,7 +7,11 @@
 // both sides once module specifiers are masked (so a rewritten import, or one
 // that prettier re-wrapped, passes; any other change fails), every specifier
 // still names the module it named at <base> (at its new path, or through a
-// barrel that re-exports it; imports and the vi.mock family alike), every added file
+// barrel that re-exports it; imports and the vi.mock family alike). Where the
+// import declarations themselves changed (split off a shim, re-routed, an old
+// `@radix-ui/react-*` namespace now `radix-ui`'s export), the rest of the file
+// must have the same tokens and each binding name the same export of the same
+// module, followed through barrels; a barrel may gain or lose names. Every added file
 // is an index.ts or views.ts (a feature's two surfaces, D15) of `export … from` lines, nothing was deleted outright, and
 // the only other files touched are move maps (scripts/refactor/maps/).
 // It also checks that every vi.mock-family specifier in a test at <head>
@@ -33,6 +37,7 @@ import {
   isLocal,
   parse,
   platformImport,
+  radixName,
   resolveSpecifier,
 } from './specifiers.mjs';
 
@@ -85,10 +90,148 @@ function firstDifference(oldFile, oldText, newFile, newText) {
   return null;
 }
 
-/** An index.ts that only re-exports. */
+/** An index.ts that only re-exports (or is the empty placeholder `export {};`). */
 function isBarrel(file, text) {
   const source = parse(file, text);
-  return source.statements.every((s) => ts.isExportDeclaration(s) && s.moduleSpecifier);
+  return source.statements.every(
+    (s) =>
+      ts.isExportDeclaration(s) &&
+      (s.moduleSpecifier ||
+        (s.exportClause && ts.isNamedExports(s.exportClause) && !s.exportClause.elements.length)),
+  );
+}
+
+/**
+ * What `name` imported through `spec` in `from` is at `rev`: the module that
+ * defines it and its name there, following barrels' `export { … } from`. A
+ * package's name is the package; an old `@radix-ui/react-*` namespace is the
+ * `radix-ui` export it became (U-D6).
+ */
+function originOf(rev, from, spec, name, exists) {
+  if (!isLocal(spec)) {
+    const radix = radixName(spec);
+    return radix && name === '*' ? { mod: 'radix-ui', name: radix } : { mod: spec, name };
+  }
+  const target = resolveSpecifier(from, spec, exists);
+  if (!target) return { mod: `?${spec}`, name };
+  if (name !== '*' && SURFACE.test(target)) {
+    for (const d of parse(target, show(rev, target)).statements) {
+      if (!ts.isExportDeclaration(d) || !d.moduleSpecifier || !d.exportClause) continue;
+      if (!ts.isNamedExports(d.exportClause)) continue;
+      const e = d.exportClause.elements.find((x) => x.name.text === name);
+      if (e)
+        return originOf(
+          rev,
+          target,
+          d.moduleSpecifier.text,
+          (e.propertyName ?? e.name).text,
+          exists,
+        );
+    }
+  }
+  return { mod: target, name, local: true };
+}
+
+/**
+ * A file's static imports and re-exports as bindings, `key → what it names`,
+ * plus the ranges their declarations span. `rename` maps a <base> path to its
+ * <head> path, so both sides read in <head>'s coordinates.
+ */
+function bindingsOf(rev, file, text, exists, rename = (f) => f) {
+  const source = parse(file, text);
+  const bindings = new Map();
+  const ranges = [];
+  const add = (key, type, spec, name) => {
+    const o = originOf(rev, file, spec, name, exists);
+    const value = `${type ? 'type ' : ''}${o.local ? rename(o.mod) : o.mod}#${o.name}`;
+    // A side-effect import can repeat: count it.
+    const k = bindings.has(key) && key.startsWith('side:') ? `${key}+` : key;
+    bindings.set(k, value);
+  };
+  for (const d of source.statements) {
+    if (ts.isImportDeclaration(d)) {
+      ranges.push([d.getStart(), d.getEnd()]);
+      const spec = d.moduleSpecifier.text;
+      const clause = d.importClause;
+      if (!clause) {
+        add(`side:${spec}`, false, spec, '*');
+        continue;
+      }
+      if (clause.name) add(clause.name.text, clause.isTypeOnly, spec, 'default');
+      const named = clause.namedBindings;
+      if (named && ts.isNamespaceImport(named)) add(named.name.text, clause.isTypeOnly, spec, '*');
+      if (named && ts.isNamedImports(named)) {
+        for (const e of named.elements) {
+          add(
+            e.name.text,
+            clause.isTypeOnly || e.isTypeOnly,
+            spec,
+            (e.propertyName ?? e.name).text,
+          );
+        }
+      }
+    } else if (ts.isExportDeclaration(d) && d.moduleSpecifier) {
+      ranges.push([d.getStart(), d.getEnd()]);
+      const spec = d.moduleSpecifier.text;
+      if (!d.exportClause) add(`export *:${spec}`, d.isTypeOnly, spec, '*');
+      else if (ts.isNamedExports(d.exportClause)) {
+        for (const e of d.exportClause.elements) {
+          add(
+            `export ${e.name.text}`,
+            d.isTypeOnly || e.isTypeOnly,
+            spec,
+            (e.propertyName ?? e.name).text,
+          );
+        }
+      }
+    }
+  }
+  return { bindings, ranges };
+}
+
+/**
+ * Why two versions of a file differ beyond their imports, or null: the tokens
+ * outside the import and re-export declarations must be the same, and every
+ * binding must name what it named. Declarations may split, merge, reorder or
+ * re-route through a barrel. In a barrel only the names on both sides are
+ * compared: one may gain names or lose them (type-check holds the importers).
+ */
+function importLevelDifference(
+  base,
+  head,
+  oldFile,
+  oldText,
+  newFile,
+  newText,
+  inBase,
+  inHead,
+  renamed,
+) {
+  const rename = (f) => renamed.get(f) ?? f;
+  const before = bindingsOf(base, oldFile, oldText, inBase, rename);
+  const after = bindingsOf(head, newFile, newText, inHead);
+  const outside = (ranges) => (t) => !ranges.some(([a, b]) => t.start >= a && t.start < b);
+  const a = tokens(oldFile, oldText).filter(outside(before.ranges));
+  const b = tokens(newFile, newText).filter(outside(after.ranges));
+  const at = b.findIndex((t, i) => t.text !== a[i]?.text);
+  if (at !== -1 || a.length !== b.length) {
+    const line = at === -1 ? newText.split('\n').length : lineOf(newText, b[at].start);
+    return { line, text: lineText(newText, line) };
+  }
+  const barrel = SURFACE.test(newFile) && isBarrel(newFile, newText);
+  for (const [key, value] of after.bindings) {
+    const was = before.bindings.get(key);
+    if (was === undefined && barrel) continue;
+    if (was !== value) {
+      return { line: 1, text: `${key} names ${value}, but named ${was ?? 'nothing'}` };
+    }
+  }
+  if (!barrel) {
+    for (const key of before.bindings.keys()) {
+      if (!after.bindings.has(key)) return { line: 1, text: `${key} is no longer imported` };
+    }
+  }
+  return null;
 }
 
 function range(arg) {
@@ -259,16 +402,32 @@ function main() {
       continue;
     }
     const oldText = show(base, oldFile);
-    const diff = firstDifference(oldFile, oldText, newFile, newText);
-    if (diff) {
-      problems.push(`${newFile}:${diff.line}: not an import change: ${diff.text}`);
-      continue;
+    let before = findSpecifiers(oldFile, oldText);
+    let after = findSpecifiers(newFile, newText);
+    if (firstDifference(oldFile, oldText, newFile, newText)) {
+      // Not the same tokens: the import declarations may have been split or
+      // re-routed. Then the rest of the file pairs up as below.
+      const diff = importLevelDifference(
+        base,
+        head,
+        oldFile,
+        oldText,
+        newFile,
+        newText,
+        inBase,
+        inHead,
+        renamed,
+      );
+      if (diff) {
+        problems.push(`${newFile}:${diff.line}: not an import change: ${diff.text}`);
+        continue;
+      }
+      before = before.filter((s) => s.kind !== 'static');
+      after = after.filter((s) => s.kind !== 'static');
     }
     // Same tokens, so the specifiers pair up in order. Each must still name the
     // same module: the one it named at <base>, at its <head> path, or a barrel
     // (index.ts or views.ts) that re-exports it.
-    const before = findSpecifiers(oldFile, oldText);
-    const after = findSpecifiers(newFile, newText);
     after.forEach((s, k) => {
       const was = before[k];
       const at = `${newFile}:${lineOf(newText, s.start)}`;
