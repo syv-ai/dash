@@ -31,7 +31,8 @@ export {
   ContextMenuTrigger,
 } from './ContextMenu';
 export { CountBadge } from './CountBadge';
-export { DetailItem, DetailList, DetailSection } from './DetailList';
+export { ClipboardWriteProvider, DetailItem, DetailList, DetailSection } from './DetailList';
+export type { ClipboardWrite } from './DetailList';
 export {
   Dialog,
   DialogBody,

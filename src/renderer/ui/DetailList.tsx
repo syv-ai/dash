@@ -128,6 +128,19 @@ export function DetailList({
   );
 }
 
+/** Puts text on the clipboard; resolves once it is there, rejects if it failed. */
+export type ClipboardWrite = (text: string) => void | Promise<void>;
+
+const ClipboardWriteContext = React.createContext<ClipboardWrite | null>(null);
+
+/**
+ * How a `DetailItem`'s copy button writes, given once at each React root (the
+ * platform's `writeClipboard`, main's clipboard: the web one is unreliable on
+ * Linux): a primitive does not reach main (D89, D94). A copy button under no
+ * provider throws, so a missing one fails loudly rather than silently.
+ */
+export const ClipboardWriteProvider = ClipboardWriteContext.Provider;
+
 export function DetailItem({
   label,
   title,
@@ -139,7 +152,8 @@ export function DetailItem({
   label: React.ReactNode;
   /** Hover text for the value. */
   title?: string;
-  /** Text to put on the clipboard from a copy button beside the value. */
+  /** Text to put on the clipboard from a copy button beside the value
+   *  (written through `ClipboardWriteProvider`'s write). */
   copy?: string;
   /** The value is code (command text): set in the code font. */
   mono?: boolean;
@@ -161,9 +175,11 @@ export function DetailItem({
   );
 }
 
-/** Copies `text`; shows a check for a moment. Visible on the row's hover. */
+/** Copies `text`; shows a check for a moment once the write has landed. Visible on the row's hover. */
 function CopyButton({ text }: { text: string }) {
+  const write = React.useContext(ClipboardWriteContext);
   const [copied, flashCopied] = useFlash();
+  if (!write) throw new Error('DetailItem `copy` needs a ClipboardWriteProvider above it');
   return (
     <span
       className={cn(
@@ -175,9 +191,14 @@ function CopyButton({ text }: { text: string }) {
         size="sm"
         title={copied ? 'Copied' : 'Copy'}
         onClick={() => {
-          // The web clipboard, not main's: a primitive does not reach main (D94).
-          void navigator.clipboard.writeText(text);
-          flashCopied();
+          void (async () => {
+            try {
+              await write(text);
+              flashCopied();
+            } catch (error) {
+              console.error('[DetailItem] copy failed', error);
+            }
+          })();
         }}
       >
         {copied ? <Check size={14} strokeWidth={1.8} /> : <Copy size={14} strokeWidth={1.8} />}

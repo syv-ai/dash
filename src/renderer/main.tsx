@@ -3,10 +3,10 @@ import ReactDOM from 'react-dom/client';
 import { App } from './app/AppShell';
 import './index.css';
 import { boot, GALLERY_ORDER, startedModules } from './app/boot';
-import { bus, installElectronApiStub, reportError } from './platform';
+import { bus, installElectronApiStub, reportError, writeClipboard } from './platform';
 import { openFileLink } from '@renderer/features/editor';
 import { setFileLinkOpener } from '@renderer/features/terminal';
-import { ErrorBoundary } from '@renderer/ui';
+import { ClipboardWriteProvider, ErrorBoundary } from '@renderer/ui';
 
 // `?gallery` shows the primitives gallery instead of the app (dev only: the
 // branch is dead code in production builds, so the gallery isn't bundled).
@@ -56,7 +56,9 @@ if (gallery) {
   void import('./app/gallery/Gallery').then(({ Gallery }) =>
     root.render(
       <React.StrictMode>
-        <Gallery />
+        <ClipboardWriteProvider value={writeClipboard}>
+          <Gallery />
+        </ClipboardWriteProvider>
       </React.StrictMode>,
     ),
   );
@@ -64,7 +66,9 @@ if (gallery) {
   root.render(
     <React.StrictMode>
       <ErrorBoundary>
-        <App />
+        <ClipboardWriteProvider value={writeClipboard}>
+          <App />
+        </ClipboardWriteProvider>
       </ErrorBoundary>
     </React.StrictMode>,
   );
