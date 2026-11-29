@@ -266,14 +266,22 @@ async function run() {
     const tab = [...document.querySelectorAll('[role=tab]')].find((t) => /^Files/.test(t.innerText.trim()));
     if (!tab) return false;
     if (tab.getAttribute('aria-selected') !== 'true') tab.click();
-    // Any file row, in any section (`<section>:f:<path>`, files/model.ts): a
-    // changed file opens the editor just as an unchanged one does.
-    const row = document.querySelector('[role=treeitem][data-key*=":f:"]');
+    // A file row, in any section (`<section>:f:<path>`, files/model.ts): a
+    // changed file opens the editor just as an unchanged one does. The row
+    // shows no size or kind, so a text file by its extension (an empty,
+    // binary or large one shows no lines), else any.
+    const rows = [...document.querySelectorAll('[role=treeitem][data-key*=":f:"]')];
+    const text = /\.(ts|tsx|js|mjs|cjs|jsx|json|md|txt|css|html|ya?ml|toml|py|sh)$/i;
+    const row = rows.find((r) => text.test(r.dataset.key)) ?? rows[0];
     row?.click();
     return Boolean(row);
   });
+  // The editor's own lines: the inline diff's deleted-lines zone and the
+  // original side have `.view-lines` too.
   const content = filesOpened && (await until(() =>
-    document.querySelector('.monaco-editor .view-lines')?.innerText.trim().length,
+    document
+      .querySelector('.monaco-editor:not(.original-in-monaco-diff-editor) .lines-content > .view-lines')
+      ?.innerText.trim().length,
   ));
   check(content, 'opening a file shows a Monaco editor with content');
 
