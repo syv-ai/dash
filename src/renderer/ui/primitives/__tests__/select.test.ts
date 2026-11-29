@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { Shield } from 'lucide-react';
 import { Select, SelectTrigger, optionAt, type SelectOption } from '../select';
 import { Popover, PopoverTrigger } from '../popover';
 import { find, root, type Tag } from '@renderer/ui/__tests__/helpers/markup';
@@ -54,6 +55,17 @@ describe('Select', () => {
     const styled = (t: Tag) =>
       t.name === 'span' && /font-family:\s*Menlo/.test(t.attrs.style ?? '');
     expect(find(el, styled).name).toBe('span');
+  });
+
+  it("shows an option's icon before its label", () => {
+    const el = createElement(Select<string>, {
+      value: 'a',
+      onValueChange: noop,
+      options: [{ value: 'a', label: 'Careful', icon: Shield }],
+    });
+    const html = renderToStaticMarkup(el);
+    expect(html.indexOf('lucide-shield')).toBeGreaterThan(-1);
+    expect(html.indexOf('lucide-shield')).toBeLessThan(html.indexOf('Careful'));
   });
 
   it('shows the placeholder when the value is none of the options', () => {

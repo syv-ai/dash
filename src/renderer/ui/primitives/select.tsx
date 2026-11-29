@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Select as SelectPrimitive } from 'radix-ui';
-import { ChevronDown, Check, Info } from 'lucide-react';
+import { ChevronDown, Check, Info, type LucideIcon } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { focusRing, menuItem, menuSurface, radixMenuItemStates } from './styles';
 import { Tooltip } from './tooltip';
@@ -9,6 +9,8 @@ import { useLayerContent } from './layer';
 export interface SelectOption<T extends string> {
   value: T;
   label: string;
+  /** Shown before the label, in the list and the trigger, unless `renderOption` draws the option. */
+  icon?: LucideIcon;
   /** Sets the label in this font, to preview it (a terminal font picker). */
   fontFamily?: string;
   /** Shown but not pickable; `disabledReason` says why, behind an ⓘ. */
@@ -16,12 +18,20 @@ export interface SelectOption<T extends string> {
   disabledReason?: string;
 }
 
-/** An option's label, in its own font when it previews one. */
+/** An option's label: after its icon when it has one, in its own font when it previews one. */
 function OptionLabel<T extends string>({ option }: { option: SelectOption<T> }) {
-  return option.fontFamily ? (
+  const text = option.fontFamily ? (
     <span style={{ fontFamily: option.fontFamily }}>{option.label}</span>
   ) : (
     <>{option.label}</>
+  );
+  if (!option.icon) return text;
+  const Icon = option.icon;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2 align-middle">
+      <Icon size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
+      <span className="truncate">{text}</span>
+    </span>
   );
 }
 
