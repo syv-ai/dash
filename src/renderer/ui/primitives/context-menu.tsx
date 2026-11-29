@@ -11,6 +11,7 @@ import {
   menuSeparator,
   menuSurface,
 } from './styles';
+import { LayerRoot, useLayerContent } from './layer';
 
 /**
  * Dash's right-click menu (Radix, shadcn API), the same surface, rows and
@@ -21,7 +22,14 @@ import {
  *
  * Compose rows by hand, or declare them with `ContextMenuItems`.
  */
-export const ContextMenu = ContextMenuPrimitive.Root;
+export function ContextMenu(props: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
+  // Its own root, so a menu inside a popover doesn't take the popover's trigger.
+  return (
+    <LayerRoot>
+      <ContextMenuPrimitive.Root {...props} />
+    </LayerRoot>
+  );
+}
 
 /** The context-menu key, or Shift+F10 (the platforms' keyboard "right-click"). */
 function isMenuKey(e: KeyboardEvent): boolean {
@@ -68,8 +76,12 @@ export const ContextMenuTrigger = React.forwardRef<
 export function ContextMenuContent({
   className,
   onEscapeKeyDown,
+  ref,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  // No trigger registers (the area isn't what Radix gives the focus back to:
+  // that is what had it), so the opener is what has the focus.
+  const layer = useLayerContent(ref);
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
@@ -82,6 +94,7 @@ export function ContextMenuContent({
           e.stopPropagation();
         }}
         {...props}
+        {...layer}
       />
     </ContextMenuPrimitive.Portal>
   );

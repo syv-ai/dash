@@ -1119,6 +1119,19 @@ function Dialogs() {
             <DropdownMenuItem onSelect={() => setOpen(true)}>Open from menu</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <ContextMenu>
+          {/* Focusable, as a tree row is: a right-click focuses it before the menu opens. */}
+          <ContextMenuTrigger asChild>
+            <div tabIndex={0} className="rounded-lg bg-hover px-3 py-1.5 text-sm text-ink-3">
+              Dialog row
+            </div>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItems
+              items={[{ label: 'Open from context menu', onSelect: () => setOpen(true) }]}
+            />
+          </ContextMenuContent>
+        </ContextMenu>
         <Button size="sm" variant="ghost" onClick={() => setLog([])}>
           Clear log
         </Button>

@@ -2,9 +2,23 @@ import * as React from 'react';
 import { Popover as PopoverPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import { menuSurface } from './styles';
+import { LayerRoot, useLayerContent, useLayerTrigger } from './layer';
 
-export const Popover = PopoverPrimitive.Root;
-export const PopoverTrigger = PopoverPrimitive.Trigger;
+export function Popover(props: React.ComponentProps<typeof PopoverPrimitive.Root>) {
+  return (
+    <LayerRoot>
+      <PopoverPrimitive.Root {...props} />
+    </LayerRoot>
+  );
+}
+
+export function PopoverTrigger({
+  ref,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
+  return <PopoverPrimitive.Trigger ref={useLayerTrigger(ref)} {...props} />;
+}
+
 export const PopoverAnchor = PopoverPrimitive.Anchor;
 
 type ContentProps = React.ComponentProps<typeof PopoverPrimitive.Content> & {
@@ -25,8 +39,10 @@ export function PopoverContent({
   sideOffset = 8,
   align = 'start',
   container,
+  ref,
   ...props
 }: ContentProps) {
+  const layer = useLayerContent(ref);
   return (
     <PopoverPrimitive.Portal container={container ?? undefined}>
       <PopoverPrimitive.Content
@@ -34,6 +50,7 @@ export function PopoverContent({
         align={align}
         className={cn(menuSurface, 'p-0', surface === 'panel' && 'bg-dialog', className)}
         {...props}
+        {...layer}
       />
     </PopoverPrimitive.Portal>
   );

@@ -9,19 +9,35 @@ import {
   menuSeparator,
   menuSurface,
 } from './styles';
+import { LayerRoot, useLayerContent, useLayerTrigger } from './layer';
 
 /** Click-opened menu (Radix, shadcn API). Shares its surface and rows with
  *  ContextMenu and Select through `styles.ts`. */
-export const DropdownMenu = DropdownMenuPrimitive.Root;
-export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
+export function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  return (
+    <LayerRoot>
+      <DropdownMenuPrimitive.Root {...props} />
+    </LayerRoot>
+  );
+}
+
+export function DropdownMenuTrigger({
+  ref,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  return <DropdownMenuPrimitive.Trigger ref={useLayerTrigger(ref)} {...props} />;
+}
+
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 
 export function DropdownMenuContent({
   className,
   sideOffset = 6,
   align = 'start',
+  ref,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  const layer = useLayerContent(ref);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
@@ -29,6 +45,7 @@ export function DropdownMenuContent({
         align={align}
         className={cn(menuSurface, 'min-w-40', className)}
         {...props}
+        {...layer}
       />
     </DropdownMenuPrimitive.Portal>
   );

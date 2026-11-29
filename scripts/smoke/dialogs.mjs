@@ -55,11 +55,18 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
   }
-  const mouse = (type, { x, y }) =>
-    send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
-  async function clickAt(point) {
-    await mouse('mousePressed', point);
-    await mouse('mouseReleased', point);
+  const mouse = (type, { x, y }, button = 'left') =>
+    send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button,
+      buttons: button === 'left' ? 1 : 2,
+      clickCount: 1,
+    });
+  async function clickAt(point, button) {
+    await mouse('mousePressed', point, button);
+    await mouse('mouseReleased', point, button);
   }
   /** Press at `from`, move to `to` in steps, release there. */
   async function drag(from, to) {
@@ -86,8 +93,9 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
           .filter((e) => e.innerText.includes(h))
           .at(-1);
         const el = [
-          ...(root?.querySelectorAll('button, [role=switch], [role=menuitem], input, textarea') ??
-            []),
+          ...(root?.querySelectorAll(
+            'button, [role=switch], [role=menuitem], input, textarea, [tabindex]',
+          ) ?? []),
         ].find(
           (c) =>
             c.innerText?.trim() === l ||
@@ -105,11 +113,22 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
       scope,
       holding,
     );
-  async function clickOn(label, scope) {
+  async function clickOn(label, scope, button) {
     const point = await centreOf(label, scope);
     if (!point) throw new Error(`no "${label}" to click`);
-    await clickAt(point);
+    await clickAt(point, button);
   }
+  /** Focus the control whose text is `label`, as a Tab to it would. */
+  const focusOn = (label) =>
+    until((l) => {
+      const el = [...document.querySelectorAll('button, [tabindex]')].find(
+        (c) => c.innerText?.trim() === l,
+      );
+      el?.focus();
+      return Boolean(el) && document.activeElement === el;
+    }, label);
+  /** Whether the focus is on the control whose text is `label`. */
+  const hasFocus = (label) => until((l) => document.activeElement?.innerText?.trim() === l, label);
 
   // ── Page state ──
   /** Whether the dialog (or alertdialog) whose text holds `title` is up. */
@@ -217,34 +236,63 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     return inside && until(() => document.activeElement?.innerText?.trim() === 'Open dialog');
   });
 
-  await test('a dialog opened from a menu item returns focus to the menu trigger', async () => {
-    await fresh();
-    await clickOn('Dialog menu');
-    await clickOn('Open from menu');
+  /**
+   * The menu `menu` opens has gone, the dialog has the focus, and once Esc
+   * closes it the focus is on `opener`.
+   */
+  async function returnsTo(menu, opener) {
     if (!(await shows(TITLE))) return false;
-    // The menu item that had the focus is gone with its menu.
     const inside = await until(
-      (t) =>
-        ![...document.querySelectorAll('[role=menu]')].some((m) =>
-          m.innerText.includes('Open from menu'),
-        ) && dialogEl(t)?.contains(document.activeElement),
+      (m, t) =>
+        ![...document.querySelectorAll('[role=menu]')].some((el) => el.innerText.includes(m)) &&
+        dialogEl(t)?.contains(document.activeElement),
+      menu,
       TITLE,
     );
     await key('Escape');
     if (!(await gone(TITLE))) return false;
-    return (
-      Boolean(inside) &&
-      Boolean(await until(() => document.activeElement?.innerText?.trim() === 'Dialog menu'))
-    );
+    return Boolean(inside) && Boolean(await hasFocus(opener));
+  }
+
+  await test('a dialog opened from a menu item returns focus to the menu trigger', async () => {
+    await fresh();
+    // A press opens the menu without focusing its trigger.
+    await clickOn('Dialog menu');
+    await clickOn('Open from menu');
+    return returnsTo('Open from menu', 'Dialog menu');
   });
 
-  await test('Esc, then Esc and Done during the exit: canClose asked and closed logged once', async () => {
+  await test('a dialog opened from a keyboard-opened menu returns focus to the trigger', async () => {
+    await fresh();
+    if (!(await focusOn('Dialog menu'))) return false;
+    await key('Enter');
+    if (!(await hasFocus('Open from menu'))) return false;
+    await key('Enter');
+    return returnsTo('Open from menu', 'Dialog menu');
+  });
+
+  await test('a dialog opened from a context menu returns focus to the right-clicked row', async () => {
+    await fresh();
+    if (!(await focusOn('Open dialog'))) return false;
+    await clickOn('Dialog row', undefined, 'right');
+    await clickOn('Open from context menu');
+    return returnsTo('Open from context menu', 'Dialog row');
+  });
+
+  await test('Done during the exit of an Esc: canClose asked and closed logged once', async () => {
     if (!(await openFixture())) return false;
     await key('Escape');
-    // Radix drops an Esc once closed; Done calls the close path itself.
-    await key('Escape');
-    await clickOn('Done', SCOPE);
-    if (!(await gone(TITLE))) return false;
+    // Done calls the close path itself; the press lands on it while the exit runs.
+    const point = await centreOf('Done', SCOPE);
+    const onDone = await inPage(
+      (t, p) =>
+        Boolean(dialogEl(t)) &&
+        document.elementFromPoint(p.x, p.y)?.closest('button')?.innerText.trim() === 'Done',
+      TITLE,
+      point,
+    );
+    await clickAt(point);
+    if (!onDone || !(await gone(TITLE))) return false;
     await sleep(STAY_MS);
     return (await times('asked')) === 1 && (await times('closed')) === 1;
   });
@@ -359,7 +407,12 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     );
     return shows(WHATS_NEW);
   };
-  await test("the app's confirm(): Enter answers true, and a confirm right after keeps it", async () => {
+  await test("the app's confirm(): Enter answers true, a confirm right after keeps it, and focus goes back", async () => {
+    const opener = await inPage(() => {
+      const settings = document.querySelector('[aria-label=Settings]');
+      settings?.focus();
+      return document.activeElement === settings;
+    });
     await inPage(() =>
       import('/platform/index.ts').then(({ confirm }) => {
         window.__answers = [];
@@ -370,12 +423,15 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     );
     if (!(await confirmUp())) return false;
     await key('Enter');
-    // Within the first one's exit.
-    await inPage(() =>
+    // Within the first one's exit, which still has the focus: the second
+    // returns it to the first's opener.
+    const fading = await inPage(() =>
       import('/platform/index.ts').then(({ confirm }) => {
+        const first = Boolean(dialogEl('First smoke ask?', 'alertdialog'));
         confirm({ message: 'Second smoke ask?', confirmLabel: 'Yes' }).then((a) =>
           window.__answers.push(['second', a]),
         );
+        return first;
       }),
     );
     if (!(await shows('Second smoke ask?', 'alertdialog'))) return false;
@@ -384,11 +440,19 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     if (!(await gone('Second smoke ask?', 'alertdialog'))) return false;
     const answers = await until(() => window.__answers.length === 2 && window.__answers);
     return (
+      opener &&
+      fading &&
       JSON.stringify(answers) ===
         JSON.stringify([
           ['first', true],
           ['second', false],
-        ]) && !(await dialogWith('First smoke ask?', 'alertdialog'))
+        ]) &&
+      !(await dialogWith('First smoke ask?', 'alertdialog')) &&
+      Boolean(
+        await until(
+          () => document.activeElement === document.querySelector('[aria-label=Settings]'),
+        ),
+      )
     );
   });
 

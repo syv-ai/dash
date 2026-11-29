@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
 import { useLatest } from '@renderer/ui/hooks';
+import { handOver, LAYER_ATTR, openerOf } from './layer';
 
 // Lets nested close buttons (Settings's sidebar X, Skills's header X) run the
 // exit instead of calling the parent's onClose directly, which would unmount
@@ -30,37 +31,6 @@ const EXIT_FALLBACK_MS = MOTION_MS.calm + 200;
  *  Radix hears it; see KeybindingsTab.) */
 const OWNS_ESCAPE = '[data-diff-comment-input], [data-owns-escape="true"]';
 
-/** A floating layer that hands focus back when it closes: a menu, a popover. */
-const POPPER = '[data-radix-popper-content-wrapper]';
-
-/** The last element focused outside every popper layer, kept from the first
- *  dialog module load on: one capture listener for the app's life. */
-let focusedBeneathPoppers: Element | null = null;
-if (typeof document !== 'undefined')
-  document.addEventListener(
-    'focusin',
-    (e) => {
-      if (e.target instanceof Element && !e.target.closest(POPPER))
-        focusedBeneathPoppers = e.target;
-    },
-    true,
-  );
-
-/**
- * Where a dialog's focus goes back to on close: what has it as the dialog
- * opens, unless that sits in a menu or popover, which closes as its item
- * opens the dialog. Then a dropdown menu's trigger (the menu names it), else
- * what had focus before that layer opened (the terminal a context menu rose
- * over). The layer can't hand focus back itself: the dialog taking it counts
- * for the layer as an interaction outside, which skips its own return.
- */
-function openerOf(): Element | null {
-  const active = document.activeElement;
-  if (!active?.closest(POPPER)) return active;
-  const trigger = active.closest('[role=menu][aria-labelledby]')?.getAttribute('aria-labelledby');
-  return (trigger && document.getElementById(trigger)) || focusedBeneathPoppers;
-}
-
 /**
  * The one close path of a dialog or a confirm. Radix's root is controlled and
  * never closes on its own: Esc, an outside press and a close button all reach
@@ -70,7 +40,12 @@ function openerOf(): Element | null {
  * animation's end isn't guaranteed). A close asked for while one runs is
  * ignored, and an unmount mid-exit calls nothing.
  *
- * Focus goes back to the opener (`openerOf`).
+ * Focus goes back to the opener: what had it as the dialog opened, or, when
+ * that sat in a menu, a popover or a closing dialog, that layer's opener
+ * (`openerOf`). The menu can't give it back itself: it focuses its trigger
+ * once its exit ends, while the dialog's focus trap is up, which pulls the
+ * focus straight back in. From its close on, the dialog hands over to its
+ * opener too, so a dialog opened while it fades returns there.
  */
 export function useDialogClose({
   onClose,
@@ -86,7 +61,8 @@ export function useDialogClose({
   const phase = React.useRef<'open' | 'closing' | 'closed'>('open');
   const exitTimer = React.useRef<number | undefined>(undefined);
   // Read while rendering, before an autofocus field inside takes the focus.
-  const [opener] = React.useState(openerOf);
+  const [opener] = React.useState(() => openerOf(document.activeElement));
+  const content = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => () => window.clearTimeout(exitTimer.current), []);
   const finish = React.useCallback(() => {
     if (phase.current === 'closed') return;
@@ -99,11 +75,12 @@ export function useDialogClose({
     const { canClose: ask, onClosing: closing } = latest.current;
     if (ask && !ask()) return;
     phase.current = 'closing';
+    if (content.current) handOver(content.current, opener);
     closing?.();
     if (reducedMotion()) return finish();
     setOpen(false);
     exitTimer.current = window.setTimeout(finish, EXIT_FALLBACK_MS);
-  }, [latest, finish]);
+  }, [latest, finish, opener]);
   return {
     open,
     requestClose,
@@ -120,6 +97,8 @@ export function useDialogClose({
       },
     },
     content: {
+      ...LAYER_ATTR,
+      ref: content,
       onEscapeKeyDown: (e: KeyboardEvent) => {
         // A keydown can target `document` (no element focused), which has no `closest`.
         const target = e.target instanceof Element ? e.target : null;
