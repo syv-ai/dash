@@ -133,18 +133,18 @@ const taskLoadSeq = new Map<string, number>();
 let projectsLoadSeq = 0;
 let latestProjectsLoad: Promise<void> = Promise.resolve();
 
-/**
- * UI cleanup for a task main deleted (from the dialog or the control API):
- * every terminal session, its service tabs (main killed their PTYs), the
- * snapshot so a new task in the same cwd starts fresh, the selection, and
- * its folder's editor.
- */
 /** A project's tasks, archived ones included, as main has them; none when the read fails. */
 export async function fetchProjectTasks(projectId: string): Promise<Task[]> {
   const resp = await ipc().getTasks(projectId);
   return resp.success && resp.data ? resp.data : [];
 }
 
+/**
+ * UI cleanup for a task main deleted (from the dialog or the control API):
+ * every terminal session, its service tabs (main killed their PTYs), the
+ * snapshot so a new task in the same cwd starts fresh, the selection, and
+ * its folder's editor.
+ */
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
   releaseTaskTerminals(taskId, true);
