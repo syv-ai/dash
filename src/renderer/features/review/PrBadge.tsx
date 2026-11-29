@@ -2,15 +2,17 @@ import { Wrench } from 'lucide-react';
 import {
   BadgeButton,
   Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
   TextLink,
   Tooltip,
   badgeVariants,
-  menuLabel,
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
+import { openExternal } from '@renderer/platform';
 import { ciPulse, ciText, prStateIcon, prStatusText, prStatusTint } from './prStatus';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
@@ -88,48 +90,77 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   );
 }
 
-/** One PR as a row that opens it, with "Fix CI" when its checks fail; a past PR reads
- *  quieter. */
+/** A PR's state icon in its state's colour (D133). */
+function PrMark({ pr }: { pr: PullRequestInfo }) {
+  return (
+    <span className={cn(badgeVariants({ tone: 'bare', size: 'icon' }), iconColor(pr))}>
+      <StateIcon pr={pr} size={11} />
+    </span>
+  );
+}
+
+/** A PR's state in words, in its checks' or its state's colour. */
+function PrStateLabel({ pr }: { pr: PullRequestInfo }) {
+  return <span className={cn('shrink-0 text-xs', stateTextColor(pr))}>{stateText(pr)}</span>;
+}
+
+/** One PR in the badge's menu, which opens it, with Fix CI beside it when its checks
+ *  fail (for the pointer: a menu's keys walk its items only); a past PR reads quieter. */
+function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
+  return (
+    <div className="flex items-center gap-1">
+      <DropdownMenuItem tinted className="min-w-0 flex-1" onSelect={() => openExternal(pr.url)}>
+        <PrMark pr={pr} />
+        <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
+        <span className={cn('min-w-0 flex-1 truncate', !pr.current && 'text-ink-2')}>
+          {pr.title}
+        </span>
+        <PrStateLabel pr={pr} />
+      </DropdownMenuItem>
+      <FixCiButton pr={pr} taskId={taskId} />
+    </div>
+  );
+}
+
+/** Every PR from the branch, newest first; each item opens the PR. */
+function PrList({ prs, taskId }: { prs: PullRequestInfo[]; taskId?: string }) {
+  return (
+    <DropdownMenuContent
+      align="end"
+      className="min-w-65 max-w-95"
+      // The badge sits in rows that select on a click (a task card).
+      onClick={(e) => e.stopPropagation()}
+    >
+      <DropdownMenuLabel>PRs from this branch</DropdownMenuLabel>
+      {prs.map((pr) => (
+        <PrMenuItem key={pr.number} pr={pr} taskId={taskId} />
+      ))}
+    </DropdownMenuContent>
+  );
+}
+
+/** One PR in the task details' list, as a row that opens it, with Fix CI at its end
+ *  when its checks fail; a past PR reads quieter. */
 export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
     <div className="flex items-center gap-1">
       <TextLink href={pr.url} row className="min-w-0 flex-1">
-        <span className={cn(badgeVariants({ tone: 'bare', size: 'icon' }), iconColor(pr))}>
-          <StateIcon pr={pr} size={11} />
-        </span>
+        <PrMark pr={pr} />
         <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
         <span className={cn('truncate flex-1 min-w-0', !pr.current && 'text-ink-2')}>
           {pr.title}
         </span>
-        <span className={`shrink-0 text-xs ${stateTextColor(pr)}`}>{stateText(pr)}</span>
+        <PrStateLabel pr={pr} />
       </TextLink>
       <FixCiButton pr={pr} taskId={taskId} />
     </div>
   );
 }
 
-/** Every PR from the branch, newest first; each row opens the PR. */
-function PrList({ prs, taskId }: { prs: PullRequestInfo[]; taskId?: string }) {
-  return (
-    <PopoverContent
-      align="end"
-      className="min-w-65 max-w-95"
-      onClick={(e) => e.stopPropagation()}
-      // Don't land focus (and its ring) on the first row's Fix CI button.
-      onOpenAutoFocus={(e) => e.preventDefault()}
-    >
-      <div className={menuLabel}>PRs from this branch</div>
-      {prs.map((pr) => (
-        <PrRow key={pr.number} pr={pr} taskId={taskId} />
-      ))}
-    </PopoverContent>
-  );
-}
-
 /**
  * A task's PR, its icon coloured by state as on GitHub; an open PR's turns red while its
  * checks fail (its open-PR icon keeps it apart from a closed one) and pulses amber while
- * they run. Clicking lists every PR from the branch; with no current PR, the newest past
+ * they run. Clicking opens a menu of every PR from the branch; with no current PR, the newest past
  * one shows muted. The pill variants hide a closed PR; the icon variant always renders.
  */
 export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: PrBadgeProps) {
@@ -147,9 +178,9 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
   if (variant === 'icon' || variant === 'button') {
     const isButton = variant === 'button';
     return (
-      <Popover>
+      <DropdownMenu>
         <Tooltip content={tooltip}>
-          <PopoverTrigger asChild>
+          <DropdownMenuTrigger asChild>
             {isButton ? (
               <Button
                 variant="ghost"
@@ -173,10 +204,10 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
                 </span>
               </BadgeButton>
             )}
-          </PopoverTrigger>
+          </DropdownMenuTrigger>
         </Tooltip>
         <PrList prs={list} taskId={taskId} />
-      </Popover>
+      </DropdownMenu>
     );
   }
 
@@ -184,9 +215,9 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
   const iconSize = size === 'sm' ? 10 : 11;
   return (
     <span className="inline-flex items-center gap-0.5">
-      <Popover>
+      <DropdownMenu>
         <Tooltip content={tooltip}>
-          <PopoverTrigger asChild>
+          <DropdownMenuTrigger asChild>
             <BadgeButton tone="bare" size={size} onClick={(e) => e.stopPropagation()}>
               {/* `contents`: the badge still lays out the icon and the number. */}
               <span className={cn('contents', tint)}>
@@ -194,10 +225,10 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
                 PR #{pr.number}
               </span>
             </BadgeButton>
-          </PopoverTrigger>
+          </DropdownMenuTrigger>
         </Tooltip>
         <PrList prs={list} taskId={taskId} />
-      </Popover>
+      </DropdownMenu>
       {isCurrent && <FixCiButton pr={pr} taskId={taskId} />}
     </span>
   );

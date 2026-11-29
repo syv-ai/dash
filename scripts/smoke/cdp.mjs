@@ -35,12 +35,13 @@
 // pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
 // the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs;
 // the completion lists' (New task's `/`, the reply's @mentions) in
-// suggestions.mjs.
+// suggestions.mjs; the PR badge's menu in menus.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { galleryIconButtonChecks } from './buttons.mjs';
 import { comboboxChecks } from './combobox.mjs';
+import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
@@ -419,6 +420,7 @@ async function run() {
     await gallerySegmentedChecks({ inPage, check, send: cdp.send });
     await galleryTabChecks({ inPage, check, send: cdp.send });
     await galleryIconButtonChecks({ inPage, check });
+    await galleryPrMenuChecks({ send: cdp.send, inPage, check });
   }
 
   await cdp.send('Page.navigate', { url: `${origin}/` });
