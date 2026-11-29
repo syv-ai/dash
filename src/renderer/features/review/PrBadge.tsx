@@ -7,11 +7,10 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-  TextLink,
   Tooltip,
   badgeVariants,
 } from '@renderer/ui/primitives';
-import { IconButton } from '@renderer/ui/components';
+import { IconButton, ListRow } from '@renderer/ui/components';
 import { openExternal } from '@renderer/platform';
 import { ciPulse, ciText, prStateIcon, prStatusText, prStatusTint } from './prStatus';
 import { cn } from '@renderer/lib';
@@ -139,21 +138,25 @@ function PrList({ prs, taskId }: { prs: PullRequestInfo[]; taskId?: string }) {
   );
 }
 
-/** One PR in the task details' list, as a row that opens it, with Fix CI at its end
- *  when its checks fail; a past PR reads quieter. */
+/** One PR in the task details' list, a row like its neighbours': its number and title
+ *  open it, its state and (when its checks fail) Fix CI at its end; a past PR reads
+ *  quieter. */
 export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
-    <div className="flex items-center gap-1">
-      <TextLink href={pr.url} row className="min-w-0 flex-1">
-        <PrMark pr={pr} />
-        <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
-        <span className={cn('truncate flex-1 min-w-0', !pr.current && 'text-ink-2')}>
-          {pr.title}
-        </span>
-        <PrStateLabel pr={pr} />
-      </TextLink>
-      <FixCiButton pr={pr} taskId={taskId} />
-    </div>
+    <ListRow
+      size="sm"
+      dimmed={!pr.current}
+      leading={<PrMark pr={pr} />}
+      labelButton={{ onClick: () => openExternal(pr.url) }}
+      trailing={
+        <>
+          <PrStateLabel pr={pr} />
+          <FixCiButton pr={pr} taskId={taskId} />
+        </>
+      }
+    >
+      <span className="tabular-nums text-ink-3">#{pr.number}</span> {pr.title}
+    </ListRow>
   );
 }
 

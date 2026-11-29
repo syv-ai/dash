@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { focusRing, menuItem } from './styles';
+import { focusRing } from './styles';
 
 const linkBase = cn(
   'cursor-pointer rounded-sm underline-offset-2 transition-colors hover:underline',
@@ -10,14 +10,9 @@ const linkBase = cn(
 /**
  * The one link look (D191, D272): the `link` colour, no underline until
  * hovered; it inherits size, weight and wrapping. Markdown's links take it
- * too; the only other looks are `InkLinkSite`'s and `linkRow`.
+ * too; the only other look is `InkLinkSite`'s.
  */
 export const linkClass = cn(linkBase, 'text-link');
-
-/** A link that is a whole list row (a PR row): the menu row's look and
- *  hover tint, no underline. Its icons take the ink of what holds them, so
- *  a PR's state icon keeps its colour (D133). */
-const linkRow = cn(menuItem, 'hover:bg-hover [&_svg]:text-current', focusRing);
 
 /**
  * The places a link keeps the ink of the text around it, not link blue, and
@@ -27,23 +22,6 @@ const linkRow = cn(menuItem, 'hover:bg-hover [&_svg]:text-current', focusRing);
  * new member here.
  */
 export type InkLinkSite = 'review-title' | 'sync-text' | 'task-branch';
-
-/**
- * Which look a link takes, one at most: link blue by default, a logged
- * place's ink (`inkAt`, D274), or a whole list row (`row`).
- */
-type LinkLook =
-  | { inkAt?: undefined; row?: false }
-  | {
-      /** One of the logged places that keeps its text's ink (D274). */
-      inkAt: InkLinkSite;
-      row?: false;
-    }
-  | {
-      inkAt?: undefined;
-      /** A whole list row, not a link in text (`linkRow`). */
-      row: true;
-    };
 
 const isWebUrl = (href: string) => /^https?:\/\//i.test(href);
 
@@ -63,22 +41,18 @@ export function TextLink({
   onClick,
   title,
   inkAt,
-  row,
-  className,
   children,
-}: LinkLook & {
+}: {
   /** An http(s) URL, opened with the system browser. */
   href?: string;
   onClick?: () => void;
   /** Hover text. */
   title?: string;
-  /** Layout only (a row's share of its line, a margin). The look is the
-   *  props above; a look class here (a colour, a hover, an underline) is a
-   *  review reject. */
-  className?: string;
+  /** One of the logged places that keeps its text's ink (D274). */
+  inkAt?: InkLinkSite;
   children: React.ReactNode;
 }) {
-  const look = cn(row ? linkRow : inkAt ? linkBase : linkClass, className);
+  const look = inkAt ? linkBase : linkClass;
   if (href) {
     const web = isWebUrl(href);
     return (
