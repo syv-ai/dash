@@ -37,11 +37,11 @@ const after = (events: WheelInput[], gap = 16) => events.at(-1)!.t + gap;
  * gap anywhere near WHEEL_GAP_MS.
  */
 const FINGERS = [2, 5, 9, 14, 18, 20, 18, 15];
-function swipe(t0: number, sign = 1, tailMs = 1200): WheelInput[] {
-  const out: WheelInput[] = FINGERS.map((d, i) => ({ dx: sign * d, dy: 0, t: t0 + i * 12 }));
+function swipe(t0: number): WheelInput[] {
+  const out: WheelInput[] = FINGERS.map((d, i) => ({ dx: d, dy: 0, t: t0 + i * 12 }));
   const lift = out.at(-1)!.t;
-  for (let d = FINGERS.at(-1)! * 0.95, t = lift + 16; t - lift < tailMs; d *= 0.95, t += 16) {
-    out.push({ dx: (sign * Math.round(d * 10)) / 10, dy: 0, t });
+  for (let d = FINGERS.at(-1)! * 0.95, t = lift + 16; t - lift < 1200; d *= 0.95, t += 16) {
+    out.push({ dx: Math.round(d * 10) / 10, dy: 0, t });
   }
   return out;
 }
@@ -191,108 +191,6 @@ describe('wheelTabStep', () => {
   it('drops travel left over from an earlier gesture', () => {
     const { state } = run(stream(1, WHEEL_STEP_PX - 1));
     expect(run([{ dx: 2, dy: 0, t: WHEEL_GAP_MS + 1 }], state).steps).toEqual([]);
-  });
-});
-
-/*
- * The momentum tail's detection: a swipe begun inside the last one's tail.
- * Goes with the coast code.
- */
-const cut = (events: WheelInput[], ms: number) => {
-  const end = events[FINGERS.length - 1]!.t + ms;
-  return events.filter((e) => e.t <= end);
-};
-
-describe('wheelTabStep on a trackpad trace', () => {
-  it('steps again for a swipe that starts while the last one still coasts', () => {
-    for (const ms of [150, 400, 800]) {
-      const first = cut(swipe(0), ms);
-      const second = swipe(after(first));
-      expect(run([...first, ...second]).steps, `cut ${ms}ms in`).toEqual([1, 1]);
-    }
-  });
-
-  it('steps for each of several swipes in a row, never quiet in between', () => {
-    let t = 0;
-    const events: WheelInput[] = [];
-    for (let i = 0; i < 4; i++) {
-      const s = cut(swipe(t), 300);
-      events.push(...s);
-      t = after(s);
-    }
-    expect(run(events).steps).toEqual([1, 1, 1, 1]);
-  });
-
-  it('steps back for a swipe the other way during the tail', () => {
-    const first = cut(swipe(0), 300);
-    expect(run([...first, ...swipe(after(first), -1)]).steps).toEqual([1, -1]);
-  });
-
-  it('leaves a swipe that starts during the tail to a nested scroller that can move that way', () => {
-    const first = cut(swipe(0), 300);
-    const nested = () => true;
-    const second = swipe(after(first)).map((e) => ({ ...e, nested }));
-    const { steps, taken } = run([...first, ...second]);
-    expect(steps).toEqual([1]);
-    const handed = taken.lastIndexOf(true);
-    expect(handed).toBeLessThan(first.length + FINGERS.length);
-    expect(taken.slice(handed + 1).length).toBeGreaterThan(0);
-  });
-
-  it('asks the nested scroller again when a new swipe starts during the tail', () => {
-    let asked = 0;
-    const nested = () => (asked++, false);
-    const first = cut(swipe(0), 300).map((e) => ({ ...e, nested }));
-    const second = swipe(after(first)).map((e) => ({ ...e, nested }));
-    expect(run([...first, ...second]).steps).toEqual([1, 1]);
-    expect(asked).toBe(2);
-  });
-
-  it("doesn't step twice for fingers still speeding up after the step", () => {
-    const fast = [2, 4, 8, 16, 32, 64, 100, 60, 30].map((dx, i) => ({ dx, dy: 0, t: i * 12 }));
-    expect(run(fast).steps).toEqual([1]);
-  });
-
-  it("doesn't take coalesced momentum events for a new swipe", () => {
-    const tail = swipe(0);
-    const merge = (from: number, n: number) => ({
-      dx: tail.slice(from, from + n).reduce((sum, e) => sum + e.dx, 0),
-      dy: 0,
-      t: tail[from + n - 1]!.t,
-    });
-    const events = [...tail.slice(0, 20), tail[20]!, merge(21, 2), merge(23, 3), ...tail.slice(26)];
-    expect(run(events).steps).toEqual([1]);
-  });
-
-  it("doesn't take a late frame and its jitter for a new swipe", () => {
-    const gaps = [0, 14.7, 13.6, 14.4, 13.8, 80.8, 16.4, 13, 13.5, 17.7, 46.2, 18.6];
-    let t = 0;
-    const events = swipe(0).map((e, i) => ({ ...e, t: (t += gaps[i] ?? 16.7) }));
-    expect(run(events).steps).toEqual([1]);
-  });
-
-  it("doesn't take one fat event in the tail for a new swipe", () => {
-    const events = swipe(0).map((e, i) => (i === 30 ? { ...e, dx: e.dx * 3 } : e));
-    expect(run(events).steps).toEqual([1]);
-  });
-
-  it("doesn't take a tail's uneven sizes for a new swipe", () => {
-    const wobble = [1, 1.05, 1.1, 0.95, 1, 1.06, 1.12, 0.97];
-    const events = swipe(0).map((e, i) =>
-      i < FINGERS.length ? e : { ...e, dx: e.dx * wobble[i % 8]! },
-    );
-    expect(run(events).steps).toEqual([1]);
-  });
-
-  it("doesn't take a lifting finger's backward tick for a swipe back", () => {
-    const first = swipe(0);
-    const lift = FINGERS.length;
-    const events = [
-      ...first.slice(0, lift),
-      { dx: -1, dy: 0, t: first[lift - 1]!.t + 4 },
-      ...first.slice(lift),
-    ];
-    expect(run(events).steps).toEqual([1]);
   });
 });
 

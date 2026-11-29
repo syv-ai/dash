@@ -5,32 +5,19 @@ import { useLatest } from './useLatest';
  * A sideways scroll over a tabbed surface (its tab strip, or the view under
  * it) switches to the next or previous tab, one tab per swipe. A trackpad
  * fires a stream of small wheel events, so the core sums the sideways travel
- * to a threshold, steps once, and then holds further travel that way: the
- * rest of the swipe and the momentum tail macOS sends after the fingers
- * lift.
- *
- * The tail runs for a second or more at one event a frame, so a next swipe
- * often starts before it ends, with no quiet gap between them (touching the
- * pad cancels the tail and the new swipe's events follow at once). The DOM
- * gives a wheel event no phase, so the core reads the swipe from the speed's
- * shape: a tail's events only ever shrink and slow, so events speeding up
- * again after it shrank (two in a row, to at least twice the size they began
- * at) are a new swipe. Speed, not size alone: an event carrying several
- * frames' travel (a busy main thread merges them) is bigger but no faster.
- * Size, not speed alone: an event that comes late is slower but no smaller,
- * so it fakes neither the shrinking nor, once it passes, the speeding up.
- * Travel back the other way is never held: it steps back at the threshold.
+ * to a threshold, steps once, and then holds the rest of the gesture: the
+ * rest of the swipe and the momentum tail macOS sends after the fingers lift
+ * (a second or more at one event a frame). The gesture ends at the first
+ * quiet gap; a swipe begun inside the last one's tail is held with it (D90).
  *
  * A gesture has one owner, settled by its first moving event and kept until
- * it goes quiet or a new swipe starts in it (told by the shape above), which
- * is settled afresh the same way: a vertical start is a scroll (it never
- * switches, however it drifts); a sideways start over something that can
- * still scroll that way (a wide file, a table) is that scroller's, to its
- * edge and no further (the momentum hitting the edge doesn't switch); any
- * other sideways start is the tabs'. So a fresh sideways gesture over a
- * scroller already at its edge switches, as a browser's history swipe does,
- * and one over a scroller with room scrolls it, even straight after a swipe
- * that switched. Pure; the hook feeds it the surface's wheel events.
+ * it goes quiet: a vertical start is a scroll (it never switches, however it
+ * drifts); a sideways start over something that can still scroll that way
+ * (a wide file, a table) is that scroller's, to its edge and no further (the
+ * momentum hitting the edge doesn't switch); any other sideways start is the
+ * tabs'. So a fresh sideways gesture over a scroller already at its edge
+ * switches, as a browser's history swipe does, and one over a scroller with
+ * room scrolls it. Pure; the hook feeds it the surface's wheel events.
  */
 
 /** The sideways travel (px) a swipe needs before it steps. */
@@ -38,52 +25,23 @@ export const WHEEL_STEP_PX = 40;
 /** The quiet (ms) that ends a gesture: a momentum tail's events come every
  *  frame or so, so a gap this long is the fingers having stopped. */
 export const WHEEL_GAP_MS = 160;
-/** The least time (ms) a speed is taken over: events can share a time. */
-const MIN_DT_MS = 4;
 
 /** Whose a gesture is: the tabs' (it may switch), a nested scroller's, or a
  *  vertical scroll's (neither switches). */
 export type WheelOwner = 'tabs' | 'scroller' | 'vertical';
 
-/** The shape of the travel since a step, along the stepped direction: how
- *  a new swipe is told from the tail. Sizes are an event's |dx| in px. */
-export interface WheelCoast {
-  /** The last event's size, and its speed (px/ms). */
-  size: number;
-  speed: number;
-  /** The biggest since the step. */
-  peak: number;
-  /** Shrunk to half the peak or less since: a tail, so growth is a swipe. */
-  decayed: boolean;
-  /** Events in a row each faster than the one before. */
-  rises: number;
-  /** The size the current run of rises began from. */
-  from: number;
-}
-
 export interface WheelState {
-  /** The sideways travel summed since the swipe began (or last stepped). */
+  /** The sideways travel summed since the gesture began. */
   travel: number;
-  /** The direction this gesture last stepped in, 0 before it has: further
-   *  travel that way is held (the rest of the swipe, its momentum). */
-  stepped: -1 | 0 | 1;
-  /** Since the step; meaningful only while `stepped` is set. */
-  coast: WheelCoast;
+  /** This gesture has stepped: the rest of it is held. */
+  stepped: boolean;
   /** When the last wheel event came; -Infinity before any. */
   at: number;
   /** The gesture's owner; null until its first moving event. */
   owner: WheelOwner | null;
 }
 
-const STILL: WheelCoast = { size: 0, speed: 0, peak: 0, decayed: false, rises: 0, from: 0 };
-
-export const WHEEL_IDLE: WheelState = {
-  travel: 0,
-  stepped: 0,
-  coast: STILL,
-  at: -Infinity,
-  owner: null,
-};
+export const WHEEL_IDLE: WheelState = { travel: 0, stepped: false, at: -Infinity, owner: null };
 
 /** One wheel event, deltas in px. */
 export interface WheelInput {
@@ -92,34 +50,9 @@ export interface WheelInput {
   /** Its time, ms. */
   t: number;
   /** Whether a scroller under the pointer, inside the surface, can still
-   *  move along `dx`. Asked only of the first sideways event of a gesture,
-   *  or of a new swipe within one. */
+   *  move along `dx`. Asked only of the first moving event of a gesture. */
   nested?: () => boolean;
 }
-
-/** The coast after an event `size` px big `dt` ms after the last, and
- *  whether that event starts a new swipe (it sped up and grew again after
- *  the tail had shrunk). */
-function coastOn(c: WheelCoast, size: number, dt: number): { coast: WheelCoast; fresh: boolean } {
-  const speed = size / dt;
-  const rising = speed > c.speed;
-  const rises = rising ? c.rises + 1 : 0;
-  const from = rising && c.rises === 0 ? c.size : c.from;
-  const fresh = c.decayed && rises >= 2 && size >= 2 * from;
-  const peak = Math.max(c.peak, size);
-  return {
-    coast: { size, speed, peak, decayed: c.decayed || size <= peak / 2, rises, from },
-    fresh,
-  };
-}
-
-/** The coast a step starts from: its own event. */
-const settle = (size: number, dt: number): WheelCoast => ({
-  ...STILL,
-  size,
-  speed: size / dt,
-  peak: size,
-});
 
 /** The next state; the step it makes (+1 the next tab, -1 the previous, 0
  *  none; positive `dx`, scrolling right, is the next tab); and whether the
@@ -136,38 +69,24 @@ export function wheelTabStep(
   }
   const owner = was.owner ?? ownerOf(dx, dy, nested);
   if (owner !== 'tabs') return handOver(owner, t);
-  // Not sideways: it adds no travel.
-  if (!isSideways(dx, dy))
+  // Stepped already (the rest of the swipe, its tail), or not sideways: held,
+  // adding no travel.
+  if (was.stepped || !isSideways(dx, dy))
     return { state: { ...was, owner, travel: 0, at: t }, step: 0, take: true };
-  // The time since the last event, bounded: the first has none.
-  const dt = Math.min(Math.max(t - was.at, MIN_DT_MS), WHEEL_GAP_MS);
-  let { stepped, coast } = was;
-  if (stepped === Math.sign(dx)) {
-    const next = coastOn(coast, Math.abs(dx), dt);
-    coast = next.coast;
-    // The tail of the swipe that stepped: held.
-    if (!next.fresh)
-      return { state: { ...was, owner, coast, travel: 0, at: t }, step: 0, take: true };
-    // A new swipe: settled afresh, as a gesture's first event is.
-    const fresh = ownerOf(dx, dy, nested);
-    if (fresh !== 'tabs') return handOver(fresh, t);
-    stepped = 0;
-  }
   // A turn of direction starts the travel over.
   const before = Math.sign(was.travel) !== Math.sign(dx) ? 0 : was.travel;
   const travel = before + dx;
   if (Math.abs(travel) < WHEEL_STEP_PX) {
-    return { state: { owner, stepped, coast, travel, at: t }, step: 0, take: true };
+    return { state: { owner, stepped: false, travel, at: t }, step: 0, take: true };
   }
-  const step = travel > 0 ? 1 : -1;
   return {
-    state: { owner, stepped: step, coast: settle(Math.abs(dx), dt), travel: 0, at: t },
-    step,
+    state: { owner, stepped: true, travel: 0, at: t },
+    step: travel > 0 ? 1 : -1,
     take: true,
   };
 }
 
-/** Whose a gesture (or a new swipe within one) is, by its first event. */
+/** Whose a gesture is, by its first moving event. */
 const ownerOf = (dx: number, dy: number, nested: WheelInput['nested']): WheelOwner =>
   !isSideways(dx, dy) ? 'vertical' : nested?.() ? 'scroller' : 'tabs';
 
