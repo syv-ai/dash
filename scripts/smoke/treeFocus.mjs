@@ -1,7 +1,8 @@
 // A tree's focus and reveal (`Tree`, D103), which the Node tests cannot run:
 // the arrow keys move focus to the next row once it renders; a request to
 // show a folder (a folder's editor tab) opens it and focuses its row; a
-// project just created waits for its tree to show before it is revealed. cdp.mjs calls
+// project just created is revealed once its tree shows, and only then
+// cleared. cdp.mjs calls
 // this narrow on Files, on the fixture's first task. The stores are the
 // app's own modules, imported from Vite (its root is
 // src/renderer) by the URL the app loads them by.
@@ -61,21 +62,47 @@ export async function treeFocusChecks({ inPage, check, send }) {
     `tree: a request to show a folder opens it and focuses its row (${JSON.stringify(revealed)})`,
   );
 
-  // The app sidebar is folded to its rail by here, its tree unmounted: the
-  // signal waits for the sidebar to show it rather than clearing unrevealed.
+  // A project just created, with the app sidebar shown (its tree mounted):
+  // its row comes into view and the signal clears. Folded to its rail (the
+  // tree unmounted), the signal waits for the sidebar to show it. The
+  // sidebar is left as it was found.
   const project = await run(`
     const { useProjects } = await import('/state/projects/projectsStore.ts');
+    const { layout } = await import('/app/layout/layoutStore.ts');
+    const tree = () => document.querySelector('[role=tree][aria-label=Projects]');
+    const sidebar = async (show) => {
+      if (!!tree() !== show) layout.actions.toggleSidebar();
+      await until(() => !!tree() === show);
+      await wait(1000);
+    };
+    const signal = () => useProjects.getState().justCreatedProjectId;
     const id = useProjects.getState().projects.at(-1)?.id;
     if (!id) return { id: null };
-    const shown = !!document.querySelector('[role=tree][aria-label=Projects]');
+    const wasShown = !!tree();
+
+    await sidebar(true);
     useProjects.getState().setJustCreatedProject(id);
-    await (shown ? until(() => useProjects.getState().justCreatedProjectId === null) : wait(1000));
-    const left = useProjects.getState().justCreatedProjectId;
+    const cleared = await until(() => signal() === null);
+    const row = tree()?.querySelector('[role=treeitem][data-key="p:' + id + '"]');
+    const box = row?.getBoundingClientRect();
+    const view = tree()?.getBoundingClientRect();
+    const inView = !!box && !!view && box.top >= view.top && box.bottom <= view.bottom && box.height > 0;
+
+    await sidebar(false);
+    useProjects.getState().setJustCreatedProject(id);
+    await wait(1000);
+    const waited = signal();
     useProjects.getState().clearJustCreatedProject();
-    return { id, shown, left };
+
+    await sidebar(wasShown);
+    return { id, wasShown, cleared, inView, waited };
   `);
   check(
-    project.id && project.left === (project.shown ? null : project.id),
-    `tree: a project just created is revealed once its tree shows, and only then cleared (${JSON.stringify(project)})`,
+    project.id && project.cleared && project.inView,
+    `tree: a project just created comes into view in the shown sidebar and its signal clears (${JSON.stringify(project)})`,
+  );
+  check(
+    project.id && project.waited === project.id,
+    `tree: with the sidebar folded, a project just created waits for it to show (${JSON.stringify(project)})`,
   );
 }

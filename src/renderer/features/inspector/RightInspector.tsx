@@ -515,7 +515,7 @@ export function RightInspector({
           variant="folder"
           aria-label="Task sidebar view"
           value={segment}
-          onChange={pickTab}
+          onChange={(v) => pickTab(v)}
           onReselect={(next) => pickTab(next, true)}
           onMinWidth={onTabsMeasured}
           options={viewTabs}
@@ -675,7 +675,7 @@ export function RightInspector({
       <ViewPanel
         value={segment}
         order={viewTabs.map((t) => t.value)}
-        onChange={pickTab}
+        onChange={(v) => pickTab(v)}
         className="flex min-h-0 flex-1 flex-col"
       >
         {content}
