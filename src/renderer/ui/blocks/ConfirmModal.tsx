@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
 import { Button, useModalTitleId } from '@renderer/ui/primitives';
 import { Dialog, DialogFooter } from './Dialog';
+
+// A stable callback ref: React calls it once, as the panel mounts.
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 /** A confirmation with Cancel / confirm buttons, rendered as a nested
  *  dialog over whatever asked (e.g. task settings), or on its own (an agent
@@ -25,15 +27,12 @@ export function ConfirmModal({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => panelRef.current?.focus(), []);
-
   return (
     <Dialog size="sm" role="alertdialog" onClose={onCancel}>
       {/* Focused on open, so keys stop reaching whatever asked (an editor
           beneath would take the Enter). A focused button handles its own. */}
       <div
-        ref={panelRef}
+        ref={focusOnMount}
         tabIndex={-1}
         className="outline-none"
         onKeyDown={(e) => {
