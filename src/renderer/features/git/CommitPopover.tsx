@@ -147,7 +147,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
           />
           <CheckboxField
             checked={allowEmpty}
-            onChange={setAllowEmpty}
+            onCheckedChange={setAllowEmpty}
             label={
               <Tooltip content="Pass --allow-empty to git. Useful for marker / sync commits.">
                 <span>Allow empty commit</span>

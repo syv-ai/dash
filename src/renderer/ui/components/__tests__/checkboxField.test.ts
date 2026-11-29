@@ -9,7 +9,7 @@ type Props = Parameters<typeof CheckboxField>[0];
 const render = (props: Partial<Props> = {}) => {
   const el = createElement(CheckboxField, {
     checked: true,
-    onChange: () => {},
+    onCheckedChange: () => {},
     label: 'Delete branch',
     ...props,
   });

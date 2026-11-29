@@ -70,7 +70,7 @@ export function PrFileActions({
           <Checkbox
             checked={row.viewed}
             aria-label={row.viewed ? 'Mark not viewed' : 'Mark viewed'}
-            onChange={() =>
+            onCheckedChange={(viewed) =>
               useReviewSession
                 .getState()
                 .setViewed(
@@ -78,7 +78,7 @@ export function PrFileActions({
                   provider,
                   number,
                   row.file.path,
-                  row.viewed ? null : viewedBlob(row.file),
+                  viewed ? viewedBlob(row.file) : null,
                 )
             }
           />

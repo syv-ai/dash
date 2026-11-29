@@ -9,7 +9,7 @@ import { byRole, tags } from './helpers/markup';
 const noop = () => {};
 type Props = Parameters<typeof Checkbox>[0];
 const render = (props: Partial<Props> = {}) =>
-  createElement(Checkbox, { checked: false, onChange: noop, ...props });
+  createElement(Checkbox, { checked: false, onCheckedChange: noop, ...props });
 const box = (props?: Partial<Props>) => byRole(render(props), 'checkbox');
 /** The lucide icon inside, by name (`check`, `minus`), or none. */
 const mark = (el: ReactElement) =>

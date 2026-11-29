@@ -71,7 +71,7 @@ function DeleteTaskBody({ task, onConfirm }: DeleteTaskBodyProps) {
           <div className="grid gap-2.5">
             <CheckboxField
               checked={deleteWorktreeDir}
-              onChange={setDeleteWorktreeDir}
+              onCheckedChange={setDeleteWorktreeDir}
               label={
                 <>
                   Delete the worktree folder{' '}
@@ -81,7 +81,7 @@ function DeleteTaskBody({ task, onConfirm }: DeleteTaskBodyProps) {
             />
             <CheckboxField
               checked={deleteLocalBranch}
-              onChange={setDeleteLocalBranch}
+              onCheckedChange={setDeleteLocalBranch}
               label={
                 <>
                   Delete the local branch <span className="text-ink-3">{task.branch}</span>
@@ -91,7 +91,7 @@ function DeleteTaskBody({ task, onConfirm }: DeleteTaskBodyProps) {
             {hasRemoteBranch && (
               <CheckboxField
                 checked={deleteRemoteBranch}
-                onChange={setDeleteRemoteBranch}
+                onCheckedChange={setDeleteRemoteBranch}
                 label={
                   <>
                     Delete the remote branch{' '}

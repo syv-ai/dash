@@ -8,13 +8,13 @@ import { Checkbox, Label } from '@renderer/ui/primitives';
  */
 export function CheckboxField({
   checked,
-  onChange,
+  onCheckedChange,
   label,
   disabled,
   className,
 }: {
   checked: boolean;
-  onChange: (checked: boolean) => void;
+  onCheckedChange: (checked: boolean) => void;
   label: React.ReactNode;
   disabled?: boolean;
   className?: string;
@@ -27,7 +27,7 @@ export function CheckboxField({
         className,
       )}
     >
-      <Checkbox checked={checked} onChange={() => onChange(!checked)} disabled={disabled} />
+      <Checkbox checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
       <span
         className={cn(
           'text-base text-ink-2 transition-colors',

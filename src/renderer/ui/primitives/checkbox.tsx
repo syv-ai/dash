@@ -7,17 +7,18 @@ import { focusRing } from './styles';
  * A 14px round tick box on Radix Checkbox, the app's one checkbox look: filled
  * with a centred tick when checked, a dash when partly (a folder whose files
  * are only some of them checked: Radix's `indeterminate`, `aria-checked="mixed"`).
- * Space ticks it. Its click doesn't reach the row around it; inside a `<label>`
- * the label's text toggles it too.
+ * Space ticks it. Its click doesn't reach the row around it; inside a `Label`
+ * the label's text toggles it too. A click always asks for a boolean: from
+ * mixed it asks for checked.
  */
 export function Checkbox({
   checked,
-  onChange,
+  onCheckedChange,
   disabled,
   'aria-label': ariaLabel,
 }: {
   checked: boolean | 'mixed';
-  onChange: () => void;
+  onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   'aria-label'?: string;
 }) {
@@ -25,7 +26,7 @@ export function Checkbox({
   return (
     <CheckboxPrimitive.Root
       checked={checked === 'mixed' ? 'indeterminate' : checked}
-      onCheckedChange={onChange}
+      onCheckedChange={(next) => onCheckedChange(next === true)}
       onClick={(e) => e.stopPropagation()}
       aria-label={ariaLabel}
       disabled={disabled}

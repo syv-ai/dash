@@ -50,7 +50,10 @@ export type SwitchProps = Omit<
  * an ink-3 track under a ground thumb, off a select tint under an ink-2 one:
  * clearly on without the button tone's glare in dark (G4). `disabled` fades
  * it (not applicable now); `locked` holds it at full colour (see `SwitchField`
- * for the lock cue). For a labelled row use `SwitchField`.
+ * for the lock cue). For a labelled row use `SwitchField`. Inside a `<form>`,
+ * Radix adds a hidden input that dispatches a bubbling `click` when `checked`
+ * changes from code (TaskModal's `setUseWorktree`), so a form ancestor's
+ * onClick sees it.
  */
 export function Switch({
   size,

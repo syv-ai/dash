@@ -98,7 +98,7 @@ function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps
             {worktreeTasks.length > 0 && (
               <CheckboxField
                 checked={deleteWorktreeDirs}
-                onChange={setDeleteWorktreeDirs}
+                onCheckedChange={setDeleteWorktreeDirs}
                 label={
                   <>
                     Delete worktree folders{' '}
@@ -112,7 +112,7 @@ function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps
             {branchTasks.length > 0 && (
               <CheckboxField
                 checked={deleteLocalBranches}
-                onChange={setDeleteLocalBranches}
+                onCheckedChange={setDeleteLocalBranches}
                 label={
                   <>
                     Delete local branches{' '}
@@ -126,7 +126,7 @@ function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps
             {remoteTasks.length > 0 && (
               <CheckboxField
                 checked={deleteRemoteBranches}
-                onChange={setDeleteRemoteBranches}
+                onCheckedChange={setDeleteRemoteBranches}
                 label={
                   <>
                     Delete remote branches{' '}
