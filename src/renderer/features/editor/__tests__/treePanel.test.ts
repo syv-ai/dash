@@ -71,7 +71,7 @@ describe('tree panel', () => {
     expect(panel.expand).not.toHaveBeenCalled();
   });
 
-  it('a crossing after the first holds the content at its open width for the ease', () => {
+  it('a crossing with no ease (a drag) holds nothing', () => {
     const tree = createTreePanel(RAIL, false);
     const panel = fakePanel();
     tree.panelRef.current = panel as unknown as PanelImperativeHandle;
@@ -80,11 +80,14 @@ describe('tree panel', () => {
     // The mount's own crossing holds nothing.
     tree.cross(false);
     expect(tree.shown.get().held).toBeNull();
+    // A drag shuts it: the library collapses it, the flag never eased it.
     panel.collapsed = true;
     tree.cross(true);
-    expect(tree.shown.get()).toMatchObject({ folded: true, held: { width: 300 } });
-    vi.advanceTimersByTime(1000);
-    expect(tree.shown.get().held).toBeNull();
+    expect(tree.shown.get()).toMatchObject({ folded: true, held: null });
+    panel.collapsed = false;
+    tree.cross(false);
+    expect(tree.shown.get()).toMatchObject({ folded: false, held: null });
+    expect(vi.getTimerCount()).toBe(0);
     stop();
   });
 

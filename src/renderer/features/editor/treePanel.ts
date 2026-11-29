@@ -93,9 +93,11 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
       // (the toggle, the rail's click), and content unhidden on the flag
       // showed squeezed into the rail's width before its hold landed. This
       // turns over with the hold, in one render.
+      // Only a crossing the toggle eases holds: a drag (the library's own)
+      // follows the pointer, so its content has nothing to wait for.
       const was = extent.folded;
       extent.folded = next;
-      if (was === null || panelEaseMs() === 0) {
+      if (was === null || !shown.get().animate || panelEaseMs() === 0) {
         patch({ folded: next });
         return;
       }
