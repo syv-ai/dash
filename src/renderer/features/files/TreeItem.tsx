@@ -18,7 +18,7 @@ import {
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
-  type ContextMenuAction,
+  type ContextMenuEntry,
   Button,
   Tooltip,
 } from '@renderer/ui/primitives';
@@ -130,11 +130,27 @@ export function TreeItem({
     <ContextMenu>
       <ContextMenuTrigger asChild>{item}</ContextMenuTrigger>
       <ContextMenuContent>
-        {folder ? (
-          <FolderMenu cwd={cwd} path={path} open={row.open} onToggle={() => onActivate()} />
-        ) : (
-          <FileMenu cwd={cwd} path={path} canOpenToSide={canOpenToSide} onOpen={onActivate} />
-        )}
+        <PathMenu
+          cwd={cwd}
+          path={path}
+          head={
+            folder
+              ? [
+                  row.open
+                    ? { label: 'Collapse', icon: ChevronsDownUp, onSelect: () => onActivate() }
+                    : { label: 'Expand', icon: ChevronsUpDown, onSelect: () => onActivate() },
+                ]
+              : [
+                  // A menu open is deliberate: it keeps its tab (a click only previews).
+                  { label: 'Open', icon: FileText, onSelect: () => onActivate() },
+                  canOpenToSide && {
+                    label: 'Open in new pane',
+                    icon: Columns2,
+                    onSelect: () => onActivate({ toSide: true }),
+                  },
+                ]
+          }
+        />
       </ContextMenuContent>
     </ContextMenu>
   );
@@ -363,45 +379,27 @@ function CopyPathAction({ path }: { path: string }) {
   );
 }
 
-/** "Open in <IDE>" for a file or folder at `abs`. The menus that use it mount
- *  only while open, so the rows don't each subscribe to the IDE setting. */
-function useOpenInIdeItem(abs: string): ContextMenuAction {
+/**
+ * A row's right-click menu: what the row itself does (`head`: a file's Open,
+ * a folder's Expand), then what any path offers: copy it, reveal it, open it
+ * in the IDE. It mounts only while open, so the rows don't each subscribe to
+ * the IDE setting.
+ */
+function PathMenu({
+  cwd,
+  path,
+  head,
+}: {
+  cwd: string;
+  path: string;
+  head: readonly ContextMenuEntry[];
+}) {
+  const abs = absolutePath(cwd, path);
   const { ideId, openLabel } = usePreferredIde();
-  return {
-    label: openLabel,
-    icon: (
-      <span className="inline-flex size-3.5 items-center justify-center">
-        <IdeIcon ideId={ideId} size={14} />
-      </span>
-    ),
-    onSelect: () => void openInIde(abs),
-  };
-}
-
-/** A file's right-click menu. */
-function FileMenu({
-  cwd,
-  path,
-  canOpenToSide,
-  onOpen,
-}: {
-  cwd: string;
-  path: string;
-  canOpenToSide: boolean;
-  onOpen: (opts?: OpenOptions) => void;
-}) {
-  const abs = absolutePath(cwd, path);
-  const openInIdeItem = useOpenInIdeItem(abs);
   return (
     <ContextMenuItems
       items={[
-        // A menu open is deliberate: it keeps its tab (a click only previews).
-        { label: 'Open', icon: FileText, onSelect: () => onOpen() },
-        canOpenToSide && {
-          label: 'Open in new pane',
-          icon: Columns2,
-          onSelect: () => onOpen({ toSide: true }),
-        },
+        ...head,
         'separator',
         { label: 'Copy path', icon: Link2, onSelect: () => copyText(abs, 'path') },
         {
@@ -410,50 +408,16 @@ function FileMenu({
           onSelect: () => copyText(path, 'relative path'),
         },
         'separator',
+        { label: revealLabel(), icon: FolderOpen, onSelect: () => revealInFolder(abs) },
         {
-          label: revealLabel(),
-          icon: FolderOpen,
-          onSelect: () => revealInFolder(abs),
+          label: openLabel,
+          icon: (
+            <span className="inline-flex size-3.5 items-center justify-center">
+              <IdeIcon ideId={ideId} size={14} />
+            </span>
+          ),
+          onSelect: () => void openInIde(abs),
         },
-        openInIdeItem,
-      ]}
-    />
-  );
-}
-
-function FolderMenu({
-  cwd,
-  path,
-  open,
-  onToggle,
-}: {
-  cwd: string;
-  path: string;
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const abs = absolutePath(cwd, path);
-  const openInIdeItem = useOpenInIdeItem(abs);
-  return (
-    <ContextMenuItems
-      items={[
-        open
-          ? { label: 'Collapse', icon: ChevronsDownUp, onSelect: onToggle }
-          : { label: 'Expand', icon: ChevronsUpDown, onSelect: onToggle },
-        'separator',
-        { label: 'Copy path', icon: Link2, onSelect: () => copyText(abs, 'path') },
-        {
-          label: 'Copy relative path',
-          icon: Copy,
-          onSelect: () => copyText(path, 'relative path'),
-        },
-        'separator',
-        {
-          label: revealLabel(),
-          icon: FolderOpen,
-          onSelect: () => revealInFolder(abs),
-        },
-        openInIdeItem,
       ]}
     />
   );
