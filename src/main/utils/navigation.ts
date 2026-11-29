@@ -1,6 +1,6 @@
 /*
  * What the app's window may navigate to, and which links leave for the
- * browser (`window.ts`). Pure, so the rules are tested without a window.
+ * browser (`window.ts`, `app:openExternal`). Pure, so the rules are tested without a window.
  */
 
 /** A URL the browser (or mail app) may open: http(s) and mailto only, never

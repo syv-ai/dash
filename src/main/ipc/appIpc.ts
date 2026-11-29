@@ -6,6 +6,7 @@ import { errorResponse, ipcError } from './validate';
 import { taskEffortSchema } from '@shared/schemas/task';
 import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { GitService } from '@main/services/git';
+import { isExternalWebUrl } from '@main/utils/navigation';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { existsSync, readFileSync } from 'fs';
@@ -200,7 +201,11 @@ export function registerAppIpc(control: AppControlPort): void {
     return app.getVersion();
   });
 
-  handle('app:openExternal', [z.string()], async (_event, url) => {
+  // Only a web or mail link leaves (`navigation.ts`, as `window.open` does): a
+  // terminal's OSC 8 link is any program's output, and `file:`, `smb:` or an
+  // app's own scheme would hand it to whatever claims that scheme.
+  const webUrl = z.string().refine(isExternalWebUrl, 'not a web link');
+  handle('app:openExternal', [webUrl], async (_event, url) => {
     await shell.openExternal(url);
     return { success: true };
   });

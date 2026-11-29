@@ -2,7 +2,7 @@ import { BrowserWindow, shell } from 'electron';
 import * as path from 'path';
 import { getTuiHost } from '@main/wizard';
 import { applyZoom } from './zoom';
-import { isExternalWebUrl, mayNavigate } from './navigation';
+import { isExternalWebUrl, mayNavigate } from './utils/navigation';
 
 const isDev = process.argv.includes('--dev');
 

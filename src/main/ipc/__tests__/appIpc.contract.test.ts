@@ -156,17 +156,36 @@ describe('app IPC handle channels', () => {
 
   it('app:openExternal answers a failed open instead of throwing', async () => {
     m.openExternal.mockRejectedValue(new Error('no handler for the scheme'));
-    expect(await invoke('app:openExternal', 'weird://x')).toEqual({
+    expect(await invoke('app:openExternal', 'https://example.com')).toEqual({
       success: false,
       error: 'no handler for the scheme',
       code: 'UNKNOWN',
     });
   });
 
-  it('app:openExternal delegates to shell.openExternal', async () => {
-    m.openExternal.mockResolvedValue(undefined);
-    expect(await invoke('app:openExternal', 'https://example.com')).toEqual({ success: true });
-    expect(m.openExternal).toHaveBeenCalledWith('https://example.com');
+  it.each(['http://example.com', 'https://example.com/a?b#c'])(
+    'app:openExternal opens a web link (%s)',
+    async (url) => {
+      m.openExternal.mockResolvedValue(undefined);
+      expect(await invoke('app:openExternal', url)).toEqual({ success: true });
+      expect(m.openExternal).toHaveBeenCalledWith(url);
+    },
+  );
+
+  // A terminal's OSC 8 link is any program's output: only a web link may leave.
+  it.each([
+    'file:///Applications/Calculator.app',
+    'smb://attacker.example/share',
+    'javascript:alert(1)',
+    'cursor://file/etc/passwd',
+    'not a url',
+  ])('app:openExternal refuses %s and never opens it', async (url) => {
+    expect(await invoke('app:openExternal', url)).toMatchObject({
+      success: false,
+      error: expect.stringContaining('not a web link'),
+      code: 'VALIDATION',
+    });
+    expect(m.openExternal).not.toHaveBeenCalled();
   });
 
   // app:clipboardReadText takes no arguments.
