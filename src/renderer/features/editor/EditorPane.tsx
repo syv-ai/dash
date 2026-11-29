@@ -26,7 +26,6 @@ import { previewKind } from './editor/previewDocument';
 import './monaco-workers';
 import { Badge, Button } from '@renderer/ui/primitives';
 import { Banner } from '@renderer/ui/blocks';
-import { cn } from '@renderer/lib';
 
 interface EditorPaneProps {
   /** This pane's id, unique on the page: it holds the models it shows. */
@@ -325,13 +324,14 @@ export function EditorPane({
                 variant="pill"
                 onClick={() => void save()}
                 disabled={!dirty || saving}
-                className={cn('absolute right-4 bottom-16 z-10', savedPill && 'animate-save-flash')}
+                data-flash={savedPill || undefined}
+                className="absolute right-4 bottom-16 z-10"
               >
                 {saving ? 'Saving…' : 'Save'}
               </Button>
             )}
             {state.kind === 'loading' && displayed.kind === 'loaded' && (
-              <Badge className="absolute top-2 right-2 z-10 shadow-xs">
+              <Badge className="absolute top-2 right-2 z-10">
                 <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
                 Loading
               </Badge>

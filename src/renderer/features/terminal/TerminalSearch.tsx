@@ -63,7 +63,7 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
       : `${results.resultIndex + 1}/${results.resultCount}`;
 
   return (
-    <div className="absolute top-1 right-1 z-20 flex items-center gap-1 pl-2 pr-1 py-1 rounded-md bg-[hsl(var(--surface-1)/0.95)] border border-input/40 shadow-md">
+    <div className="absolute top-1 right-1 z-20 flex items-center gap-1 pl-2 pr-1 py-1 rounded-md bg-raised shadow-raised">
       <Input
         embedded
         ref={inputRef}
@@ -73,7 +73,7 @@ export function TerminalSearch({ searchAddon, onClose }: TerminalSearchProps) {
         placeholder="Find"
         className="h-6 w-44"
       />
-      <span className="text-xs text-muted-fade-70 tabular-nums min-w-[56px] text-right select-none">
+      <span className="min-w-14 select-none text-right text-xs tabular-nums text-ink-3">
         {counter}
       </span>
       <Tooltip content="Match case">

@@ -747,7 +747,7 @@
    A pulse, not a move: its length is its look (logged motion exception). */
 @keyframes save-flash {
   0% {
-    background-color: hsl(var(--primary) / 0.7);
+    background-color: hsl(var(--btn) / 0.7);
     box-shadow: 0 0 0 0 hsl(var(--git-added) / 0);
   }
   30% {
@@ -755,7 +755,7 @@
     box-shadow: 0 0 18px 2px hsl(var(--git-added) / 0.45);
   }
   100% {
-    background-color: hsl(var(--primary) / 0.7);
+    background-color: hsl(var(--btn) / 0.7);
     box-shadow: 0 0 0 0 hsl(var(--git-added) / 0);
   }
 }
@@ -1077,11 +1077,13 @@
  * diff marks, fades in/out. Narrow slice on the modified lane (rightmost). */
 .monaco-blame-ruler-band {
   position: absolute;
+  top: var(--blame-top);
+  height: var(--blame-height);
   right: 0;
   width: 9px;
-  /* Desaturated neutral (muted-foreground) — reads distinct from the primary
+  /* Desaturated neutral (ink-2) — reads distinct from the primary
    * viewport indicator and the green/red diff marks without being vibrant. */
-  background-color: hsl(var(--muted-foreground) / 0.2);
+  background-color: hsl(var(--ink-2) / 0.2);
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--motion-calm) var(--ease-settle);
@@ -1103,6 +1105,7 @@
  * then the wrapped subject. Fades with the band. */
 .monaco-blame-ruler-label {
   position: absolute;
+  top: var(--blame-top);
   right: 14px;
   z-index: 7;
   display: flex;

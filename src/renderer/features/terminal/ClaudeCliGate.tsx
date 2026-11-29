@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/types';
 import { recheckClaudeCli } from '@renderer/state/runtime';
-import { Button } from '@renderer/ui/primitives';
+import { Button, Card } from '@renderer/ui/primitives';
 
 /**
  * Replaces the task terminal when the Claude Code CLI is missing or older
@@ -24,32 +24,25 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
   }
 
   return (
-    <div className="h-full flex items-center justify-center px-6">
-      <div
-        className="max-w-[440px] w-full rounded-xl border border-border/40 p-5 animate-fade-in"
-        style={{ background: 'hsl(var(--surface-2))' }}
-      >
+    <div className="flex h-full animate-fade-in items-center justify-center px-6">
+      <Card className="w-full max-w-110">
         <div className="flex items-start gap-3.5">
-          <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-[hsl(var(--git-modified)/0.12)] ring-1 ring-[hsl(var(--git-modified))/0.25]">
-            <AlertTriangle
-              size={15}
-              className="text-[hsl(var(--git-modified))]"
-              strokeWidth={1.8}
-            />
+          <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-warn/12 ring-1 ring-warn/25">
+            <AlertTriangle size={15} className="text-warn" strokeWidth={1.8} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-base font-semibold text-foreground">
+            <p className="type-heading">
               {info.installed ? 'Claude Code needs an update' : 'Claude Code CLI not found'}
             </p>
-            <p className="text-sm text-muted-foreground leading-relaxed mt-1">
+            <p className="mt-1 text-sm leading-relaxed text-ink-2">
               {info.installed
                 ? `Dash runs task sessions on Claude Code ${info.minVersion} or newer. This machine has ${info.version ?? 'an unknown version'}.`
                 : `Dash runs task sessions through the Claude Code CLI (${info.minVersion} or newer).`}
             </p>
-            <pre className="mt-3 px-3 py-2 rounded-lg bg-accent/80 text-xs font-mono text-fg-fade-80 overflow-x-auto">
+            <pre className="mt-3 px-3 py-2 overflow-x-auto rounded-lg bg-hover font-mono text-xs text-ink-2">
               {command}
             </pre>
-            {info.path && <p className="text-xs text-fg-fade-40 truncate mt-2">{info.path}</p>}
+            {info.path && <p className="type-caption mt-2 truncate">{info.path}</p>}
             <Button
               variant="secondary"
               size="sm"
@@ -62,7 +55,7 @@ export function ClaudeCliGate({ info }: { info: ClaudeCliInfo }) {
             </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

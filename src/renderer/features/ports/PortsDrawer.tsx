@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, RefreshCw, Play, Square, Loader2 } from 'lucide-react';
+import { cn } from '@renderer/lib';
 import { DrawerBar, IconButton } from '@renderer/ui/components';
 import { PortsPanel } from './PortsPanel';
 import { startAllServices, stopAllServices } from './store';
@@ -33,23 +34,25 @@ export function PortsDrawer({ taskId, state, collapsed, onCollapse, onExpand }: 
   };
 
   return (
-    <div className="flex flex-col h-full ports-drawer-enter">
+    <div
+      className={cn(
+        'ports-drawer-enter flex h-full flex-col',
+        collapsed && 'border-t border-edge/8',
+      )}
+    >
       {collapsed ? (
         <DrawerBar
           label={LABEL}
           status={status}
           signal={state.anyRunning ? 'live' : null}
           onExpand={onExpand}
-          className="border-t border-edge/8 px-4"
         />
       ) : (
         <div className="ports-header flex items-center h-10 shrink-0 border-t border-edge/8">
-          <span className="ports-label ml-3 text-xs font-semibold uppercase tracking-[0.08em] text-foreground">
+          <span className="ports-label ml-3 text-xs font-semibold uppercase tracking-widest text-ink">
             {LABEL}
           </span>
-          <span className="ports-status ml-2 text-xs tabular-nums text-muted-fade-80">
-            {status}
-          </span>
+          <span className="ports-status type-caption ml-2 tabular-nums">{status}</span>
           <div className="flex-1" />
           {state.anyRunnable && (
             <IconButton

@@ -128,7 +128,7 @@ export function EditorHeader({
               rows: commentCount > 0 ? [{ label: 'Comments', value: commentCount }] : undefined,
             }}
           >
-            <span className="inline-flex items-center gap-1.5 h-6 text-xs font-medium min-w-0 text-primary">
+            <span className="inline-flex items-center gap-1.5 h-6 text-xs font-medium min-w-0 text-ink">
               <viewMeta.Icon size={12} strokeWidth={1.8} className="shrink-0" />
               <span className="whitespace-nowrap min-w-0 truncate">{viewMeta.label}</span>
               {commentCount > 0 && (

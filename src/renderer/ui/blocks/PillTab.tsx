@@ -5,7 +5,7 @@ import { Tab, type TabProps, TabIndicator, useTabActive } from '@renderer/ui/com
 
 const pillTabVariants = cva(
   cn(
-    'group/tab relative flex h-6 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-md px-3 select-none transition-colors',
+    'group/tab drawer-tab-in relative flex h-6 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-md px-3 select-none transition-colors',
     focusRing,
   ),
   {
@@ -19,7 +19,7 @@ const pillTabVariants = cva(
     },
     compoundVariants: [
       { tone: 'plain', active: false, className: 'hover:bg-hover' },
-      { tone: 'primary', active: false, className: 'bg-primary/10 hover:bg-primary/15' },
+      { tone: 'primary', active: false, className: 'bg-btn/10 hover:bg-btn/15' },
       {
         tone: 'service',
         active: false,
@@ -34,7 +34,7 @@ const pillTabVariants = cva(
  *  (it changes colour as it slides onto a tab of another tone). */
 const pillTabIndicator = cva('rounded-md transition-colors', {
   variants: {
-    tone: { plain: 'bg-select', primary: 'bg-primary/20', service: 'bg-terminal-service/25' },
+    tone: { plain: 'bg-select', primary: 'bg-btn/20', service: 'bg-terminal-service/25' },
   },
   defaultVariants: { tone: 'plain' },
 });

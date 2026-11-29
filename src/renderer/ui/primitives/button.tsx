@@ -28,10 +28,10 @@ const buttonVariants = cva(focusRing, {
       destructive: cn(CHROME, 'bg-state-fail/12 text-state-fail hover:bg-state-fail/20'),
       // Its own size, and it doesn't dim or let clicks through to the content
       // under it while disabled: it is disabled while it shows "Saving…" and
-      // its saved flash.
+      // its saved flash (`data-flash` on it plays it).
       pill: cn(
         CHROME,
-        'h-7 px-3 text-xs bg-btn/70 text-btn-ink shadow-lg shadow-shade/30 hover:bg-btn/85 disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100',
+        'h-7 px-3 text-xs bg-btn/70 text-btn-ink shadow-lg shadow-shade/30 hover:bg-btn/85 disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100 data-flash:animate-save-flash',
       ),
       // Pressed, it takes `pressedTint` like any toggle, and a darker hairline.
       chip: cn(

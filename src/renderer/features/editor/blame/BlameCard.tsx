@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { IconButton } from '@renderer/ui/components';
@@ -35,7 +36,9 @@ export function BlameCard({ blame, area, onHide, onOpenCommit }: Props) {
       className="monaco-blame-ruler-band"
       data-visible={visible}
       data-slide={slide}
-      style={{ top: mark.top, height: mark.height }}
+      style={
+        { '--blame-top': `${mark.top}px`, '--blame-height': `${mark.height}px` } as CSSProperties
+      }
     />
   );
   return (
@@ -46,7 +49,7 @@ export function BlameCard({ blame, area, onHide, onOpenCommit }: Props) {
         className="monaco-blame-ruler-label"
         data-visible={visible}
         data-slide={slide}
-        style={{ top: mark.top }}
+        style={{ '--blame-top': `${mark.top}px` } as CSSProperties}
         onMouseEnter={blame.hold}
         onMouseLeave={blame.release}
       >

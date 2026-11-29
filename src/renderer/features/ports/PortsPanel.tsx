@@ -21,9 +21,9 @@ const SOURCE_LABEL: Record<TaskPort['source'], string> = {
 };
 
 const STATE_DOT_CLASS: Record<PortLiveness, string> = {
-  up: 'bg-[hsl(var(--git-added))] shadow-[0_0_6px_hsl(var(--git-added)/0.55)]',
-  down: 'bg-foreground/25',
-  unknown: 'bg-foreground/40 animate-pulse',
+  up: 'bg-state-done',
+  down: 'bg-ink/25',
+  unknown: 'bg-ink/40 animate-pulse',
 };
 
 export function PortsPanel({ taskId, ports, liveness, serviceStates }: PortsPanelProps) {
@@ -96,7 +96,6 @@ function PortRow({
     <li>
       <ListRow
         size="sm"
-        className="pr-0.5 pl-1.5"
         labelButton={{
           tooltip,
           onClick: openUrl,
@@ -108,7 +107,7 @@ function PortRow({
         leading={<span className={cn('size-1.5 shrink-0 rounded-full', dotClass)} aria-hidden />}
         trailing={
           <>
-            <span className="text-xs text-muted-foreground tabular-nums">:{port.hostPort}</span>
+            <span className="text-xs tabular-nums text-ink-2">:{port.hostPort}</span>
             {(showRun || showStop) && (
               <IconButton
                 size="sm"

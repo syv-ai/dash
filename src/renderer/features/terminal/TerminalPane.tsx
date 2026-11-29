@@ -6,7 +6,9 @@ import { useAgentPaneHost } from './engine/useXtermHost';
 import type { PermissionMode } from '@shared/types';
 import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
-import { Button } from '@renderer/ui/primitives';
+import { cn } from '@renderer/lib';
+import { Button, Card } from '@renderer/ui/primitives';
+import resumingMark from '@renderer/assets/marks/resuming.svg';
 import { Overlay } from '@renderer/ui/components';
 
 /** The card over an agent pane with no session: its client exited, or its start was cancelled. */
@@ -45,9 +47,10 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
 
   return (
     <div
-      className={`w-full h-full relative transition-shadow ${
-        isDragOver ? 'ring-2 ring-inset ring-primary/30' : ''
-      }`}
+      className={cn(
+        'relative h-full w-full transition-shadow',
+        isDragOver && 'ring-2 ring-inset ring-btn/30',
+      )}
       onDragOver={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -68,59 +71,42 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
       {showSearch && searchAddon && (
         <TerminalSearch searchAddon={searchAddon} onClose={() => setShowSearch(false)} />
       )}
-      <Overlay open={restarting} background={terminalBg} passThrough className="flex-col gap-4">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 512 512"
-          className="w-16 h-16 opacity-60 animate-pulse"
-        >
-          <defs>
-            <linearGradient id="restart-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#0a0a0a" />
-              <stop offset="100%" stopColor="#1a1a2e" />
-            </linearGradient>
-            <linearGradient id="restart-dash" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#00ff88" />
-              <stop offset="100%" stopColor="#00cc6a" />
-            </linearGradient>
-          </defs>
-          <rect width="512" height="512" rx="108" fill="url(#restart-bg)" />
-          <rect x="136" y="240" width="240" height="36" rx="18" fill="url(#restart-dash)" />
-          <rect x="396" y="232" width="4" height="52" rx="2" fill="#00ff88" opacity="0.7" />
-        </svg>
-        <span className="text-base dark:text-neutral-400 text-neutral-500 font-medium">
-          Resuming your session...
-        </span>
-      </Overlay>
-      <Overlay open={!!detached?.reconnecting} background={terminalBg} className="gap-2">
-        <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
-        <span className="text-sm text-muted-foreground">Reconnecting…</span>
-      </Overlay>
-      <Overlay open={!!detached && !detached.reconnecting} background={terminalBg}>
-        <div
-          className="flex flex-col items-center gap-3 px-8 py-6 rounded-2xl border border-border/40 text-center max-w-[360px]"
-          style={{ background: 'hsl(var(--surface-2))' }}
-        >
-          <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-accent/80 text-icon">
-            <PlugZap size={16} strokeWidth={1.8} />
-          </div>
-          <div>
-            <p className="text-base font-medium text-foreground">{card.title}</p>
-            <p className="text-sm text-muted-foreground leading-relaxed mt-1">{card.body}</p>
-          </div>
-          <Button size="sm" onClick={reattach}>
-            {card.action}
-          </Button>
-          {!cancelled && (
-            <p className="text-xs text-muted-fade-60 leading-relaxed">
-              Inside the pane: <kbd>←</kbd> on an empty prompt opens agent view, <kbd>Esc</kbd>{' '}
-              leaves it, <kbd>Ctrl+Z</kbd> detaches.
-            </p>
-          )}
+      <Overlay open={restarting} background={terminalBg} passThrough>
+        <div className="flex flex-col items-center gap-4">
+          <img src={resumingMark} alt="" className="size-16 animate-pulse opacity-60" />
+          <span className="text-base font-medium text-ink-3">Resuming your session...</span>
         </div>
       </Overlay>
+      <Overlay open={!!detached?.reconnecting} background={terminalBg}>
+        <div className="flex items-center gap-2">
+          <Loader2 size={14} strokeWidth={1.8} className="animate-spin text-icon" />
+          <span className="text-sm text-ink-2">Reconnecting…</span>
+        </div>
+      </Overlay>
+      <Overlay open={!!detached && !detached.reconnecting} background={terminalBg}>
+        <Card className="max-w-90">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-hover text-icon">
+              <PlugZap size={16} strokeWidth={1.8} />
+            </div>
+            <div>
+              <p className="type-heading">{card.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-ink-2">{card.body}</p>
+            </div>
+            <Button size="sm" onClick={reattach}>
+              {card.action}
+            </Button>
+            {!cancelled && (
+              <p className="type-caption leading-relaxed">
+                Inside the pane: <kbd>←</kbd> on an empty prompt opens agent view, <kbd>Esc</kbd>{' '}
+                leaves it, <kbd>Ctrl+Z</kbd> detaches.
+              </p>
+            )}
+          </div>
+        </Card>
+      </Overlay>
       <Overlay open={isDragOver} tone="veil">
-        <div className="px-4 py-2 rounded-lg bg-primary/15 text-primary text-sm font-medium">
+        <div className="rounded-lg bg-select px-4 py-2 text-sm font-medium text-ink">
           Drop files to paste paths
         </div>
       </Overlay>

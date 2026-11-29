@@ -16,6 +16,7 @@ import {
   NO_DRAWER_TABS,
   selectDrawerTab,
 } from './drawerTabs';
+import { cn } from '@renderer/lib';
 import { useResource, useWatch } from '@renderer/platform';
 import { WIZARDS } from '@shared/wizards';
 import type { Tab } from '@shared/drawerTabs';
@@ -232,7 +233,6 @@ export function TerminalTabs({
         value={tab.id}
         measuring={measuring}
         data-tab-id={tab.id}
-        className="drawer-tab-in"
         tone={toneOf(tab.kind)}
         onClose={closeable ? () => handleCloseTab(tab.id) : undefined}
         closeLabel={`Close terminal ${tab.label}`}
@@ -327,7 +327,7 @@ export function TerminalTabs({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 gap-0.5 px-2"
+                    className="h-6"
                     aria-label={`${overflowTabs.length} more terminals`}
                   >
                     <ChevronsRight size={12} strokeWidth={2} />
@@ -386,10 +386,11 @@ export function TerminalTabs({
       <div ref={paneRef} className="relative min-h-0 flex-1">
         <div
           ref={containerRef}
-          className={`terminal-container terminal-drawer h-full ${
-            activeTabIsTui ? 'tui-canvas-host' : ''
-          } ${collapsed ? '' : 'px-2 pb-1.5'}`}
-          style={collapsed ? { height: 0, overflow: 'hidden' } : undefined}
+          className={cn(
+            'terminal-container terminal-drawer',
+            activeTabIsTui && 'tui-canvas-host',
+            collapsed ? 'h-0 overflow-hidden' : 'h-full px-2 pb-1.5',
+          )}
         />
         <TerminalResizeVeil id={activeTabId} />
       </div>
