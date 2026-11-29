@@ -5,10 +5,11 @@
 //   node scripts/smoke/cdp.mjs [--port <cdp port>]      (or DASH_CDP_PORT; default 9222)
 //                              [--shots <dir> [--gallery]]
 //
-// --shots: after the walk, a PNG of each screen `screens()` visits into <dir>;
+// --shots: a PNG of each of SCREENS into <dir>, numbered by its place there;
 // with --gallery, one of each gallery section too. A screen this data cannot
-// reach (no PR to review) is skipped and named, not failed. Edit a tracked
-// file in the first task's folder first, or the diff screen is skipped too.
+// reach is skipped and named: review, when the first task is in no PR's review
+// mode (shot before the walk leaves it); the diff, unless a tracked file in
+// the first task's folder is edited. A screen whose UI does not open fails.
 //
 // Start the instance first, beside your own Dash, with its own data and ports:
 //
@@ -112,11 +113,23 @@ const TASK_SWITCHES = 5;
 const WAIT_MS = 15_000;
 
 const args = process.argv.slice(2);
-const port = args.includes('--port')
-  ? args[args.indexOf('--port') + 1]
-  : (process.env.DASH_CDP_PORT ?? '9222');
-const shotsDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
+/** The value after `flag`, null without the flag; exits if the flag has none. */
+function valueOf(flag) {
+  if (!args.includes(flag)) return null;
+  const value = args[args.indexOf(flag) + 1];
+  if (value === undefined || value.startsWith('--')) {
+    console.error(`smoke: ${flag} needs a value`);
+    process.exit(2);
+  }
+  return value;
+}
+const port = valueOf('--port') ?? process.env.DASH_CDP_PORT ?? '9222';
+const shotsDir = valueOf('--shots');
 const galleryShots = args.includes('--gallery');
+if (galleryShots && !shotsDir) {
+  console.error('smoke: --gallery needs --shots <dir>');
+  process.exit(2);
+}
 
 // ── CDP ─────────────────────────────────────────────────────────────────────
 
@@ -171,9 +184,9 @@ async function inPage(fn, ...fnArgs) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Poll `fn` in the page until it returns something truthy; undefined on timeout. */
-async function until(fn, ...fnArgs) {
-  const deadline = Date.now() + WAIT_MS;
+/** Poll `fn` in the page until it returns something truthy; undefined after `ms`. */
+async function within(ms, fn, ...fnArgs) {
+  const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
     const value = await inPage(fn, ...fnArgs).catch(() => undefined); // mid-navigation: no context yet
     if (value) return value;
@@ -181,6 +194,7 @@ async function until(fn, ...fnArgs) {
   }
   return undefined;
 }
+const until = (fn, ...fnArgs) => within(WAIT_MS, fn, ...fnArgs);
 
 // ── Checks ──────────────────────────────────────────────────────────────────
 
@@ -290,6 +304,7 @@ async function run() {
   check(terminal, 'selecting a task shows a terminal with rows');
 
   // A task left in review mode shows the PR's files; the smoke wants the task's own.
+  if (shotsDir) await reviewShot();
   await inPage(() => document.querySelector('[aria-label="Exit review"]')?.click());
   const filesOpened = await until(() => {
     const tab = [...document.querySelectorAll('[role=tab]')].find((t) =>
@@ -372,20 +387,41 @@ async function run() {
 const SETTLE_MS = 1500;
 // Opening the editor slides the panels, then Monaco lays out at the new width.
 const EDITOR_SETTLE_MS = 2500;
-let shotCount = 0;
+// How long a task that is in review mode takes to say so once its terminal shows.
+const REVIEW_WAIT_MS = 3000;
+/** The app screens the UI plan compares step by step (U0), in their files' order. */
+const SCREENS = [
+  'sidebar-expanded',
+  'sidebar-collapsed',
+  'task-terminal',
+  'editor-diff',
+  'files-narrow',
+  'review',
+  'settings',
+  'confirm-over-dialog',
+  'new-task',
+  'command-palette',
+];
 
-/** A PNG of the window, or of `clip` (window pixels), as `<dir>/<nn>-<name>.png`. */
+/**
+ * A PNG of the window, or of `clip` (window pixels): `<nn>-<name>.png` for a
+ * screen, numbered by its place in SCREENS so a skip renames none after it;
+ * `<name>.png` for a gallery section.
+ */
 async function shoot(name, clip, settle = SETTLE_MS) {
   await sleep(settle);
   const { result } = await cdp.send('Page.captureScreenshot', {
     format: 'png',
     ...(clip && { clip: { ...clip, scale: 1 } }),
   });
-  const file = `${String(++shotCount).padStart(2, '0')}-${name}.png`;
+  const place = SCREENS.indexOf(name);
+  const file = `${place < 0 ? '' : `${String(place + 1).padStart(2, '0')}-`}${name}.png`;
   await writeFile(join(shotsDir, file), Buffer.from(result.data, 'base64'));
   console.log(`shot  ${file}`);
 }
 const skip = (name, why) => console.log(`skip  ${name}: ${why}`);
+/** A screen whose UI should have opened and did not. */
+const missed = (name, why) => check(false, `shot ${name}: ${why}`);
 
 /** A keydown on the window, where the app's keymap listens. */
 const press = (init) =>
@@ -405,10 +441,25 @@ const dialogShown = (label) =>
   );
 const noDialog = () => until(() => !document.querySelector('[role=dialog], [role=alertdialog]'));
 
-/** The app screens the UI plan compares step by step (U0), on the first task. */
+/** The review screen, on the selected task, before the walk leaves its review mode. */
+async function reviewShot() {
+  await mkdir(shotsDir, { recursive: true });
+  // The banner's ✕, or the button of a PR that could not load.
+  const inReview = await within(
+    REVIEW_WAIT_MS,
+    () =>
+      !!document.querySelector('[aria-label="Exit review"]') ||
+      [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Exit review'),
+  );
+  if (inReview) {
+    await shoot('review');
+  } else skip('review', 'the first task is not reviewing a PR (needs a reachable forge)');
+}
+
+/** The other app screens, on the first task. */
 async function screens() {
   const [task] = (await listedTasks(1)) ?? [];
-  if (!task) return skip('screens', 'no task listed');
+  if (!task) return missed('screens', 'no task listed');
   await appShown();
   await select(task);
   await until(() => document.querySelector('.xterm .xterm-screen')?.clientHeight);
@@ -423,7 +474,7 @@ async function screens() {
   if (await click('[aria-label="Hide task sidebar"]')) {
     await shoot('task-terminal');
     await click('[aria-label="Show task sidebar"]');
-  } else skip('task-terminal', 'no "Hide task sidebar"');
+  } else missed('task-terminal', 'no "Hide task sidebar"');
 
   // A changed file's row (`<section>:f:<path>` outside the all-files tree) opens its diff.
   const changed = await until(() => {
@@ -437,18 +488,13 @@ async function screens() {
     row?.click();
     return Boolean(row);
   });
-  if (changed && (await until(() => !!document.querySelector('.monaco-diff-editor .view-lines')))) {
+  if (!changed) skip('editor-diff', 'the task has no changed file');
+  else if (await until(() => !!document.querySelector('.monaco-diff-editor .view-lines'))) {
     await shoot('editor-diff', undefined, EDITOR_SETTLE_MS);
-  } else skip('editor-diff', 'the task has no changed file');
+  } else missed('editor-diff', 'the diff editor did not show');
   await press(ESCAPE);
   await until(() => !document.querySelector('.monaco-editor'));
   await shoot('files-narrow');
-
-  const inReview = await inPage(() =>
-    [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Exit review'),
-  );
-  if (inReview) await shoot('review');
-  else skip('review', 'the task is not reviewing a PR (needs a reachable forge)');
 
   await click('[aria-label=Settings]');
   if (await dialogShown('Settings')) {
@@ -472,20 +518,20 @@ async function screens() {
           .find((b) => b.innerText === 'Cancel')
           ?.click(),
       );
-    } else skip('confirm-over-dialog', 'the confirm did not show');
+    } else missed('confirm-over-dialog', 'the confirm did not show');
     await click('[role=dialog] [aria-label=Close]');
-  } else skip('settings', 'the dialog did not open');
+  } else missed('settings', 'the dialog did not open');
   await noDialog();
 
   await click('[aria-label="New task"]');
   if (await dialogShown('New task')) await shoot('new-task');
-  else skip('new-task', 'the dialog did not open');
+  else missed('new-task', 'the dialog did not open');
   await press(ESCAPE);
   await noDialog();
 
   await click('[aria-label="Find a task"]');
   if (await until(() => !!document.querySelector('[cmdk-root]'))) await shoot('command-palette');
-  else skip('command-palette', 'the finder did not open');
+  else missed('command-palette', 'the finder did not open');
   await press(ESCAPE);
   await noDialog();
 }
