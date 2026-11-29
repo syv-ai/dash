@@ -83,17 +83,19 @@ function mount(over: Partial<PaneSurface> = {}, model = new FakeLineModel(40)) {
 
 const cancelFrame = vi.fn();
 
+const BUFFER = 'file:///w/a.ts';
+let api: ReturnType<typeof makeElectronApiMock>;
+
 beforeEach(() => {
-  // The store saves a moved range a moment later, to main.
-  vi.useFakeTimers();
-  installWindow(makeElectronApiMock());
+  installWindow((api = makeElectronApiMock()));
   vi.stubGlobal('requestAnimationFrame', () => 7);
   vi.stubGlobal('cancelAnimationFrame', cancelFrame);
   cancelFrame.mockClear();
+  // No test leaves its unsaved moves to the next.
+  useCommentsStore.getState().dropMoves(BUFFER);
   store({});
 });
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
   resetWindow();
 });
@@ -164,21 +166,35 @@ describe('a pane’s comments on its widget', () => {
     const pane = mount();
     const { decorationId } = pane.binding.live.get()[0]!;
     pane.model.insertLines(1, 2);
-    // An older range in the store (a list from main under way) moves nothing.
-    store({ 'a.ts': [comment('c1', 3, { text: 'edited', sent: true })] });
+    store({ 'a.ts': [comment('c1', 5, { text: 'edited', sent: true })] });
     expect(pane.binding.live.get()[0]).toMatchObject({ text: 'edited', sent: true, decorationId });
     expect(pane.model.tracked()).toEqual([[5, 5]]);
   });
 
-  it('in a PR’s view the store’s range wins: a draft the agent moved moves here, and typing moves none in the store', () => {
+  it('a comment past the end of a short file sits on its last line, and is not tracked again with each change', () => {
+    store({ 'a.ts': [comment('c1', 99)] });
+    const pane = mount();
+    expect(pane.model.tracked()).toEqual([[40, 40]]);
+    const first = pane.binding.live.get()[0];
+    store({ 'a.ts': [comment('c1', 99), comment('c2', 7)] });
+    expect(pane.binding.live.get().find((c) => c.id === 'c1')).toBe(first);
+  });
+
+  it('in a PR’s view comments are anchored: an edit of the file moves and deletes none, and one the agent moved moves here', () => {
     store({ 'a.ts': [comment('c1', 3, { viewScope: PR_SCOPE })] });
+    // The PR's live view: the model is the working file.
     const pane = mount({ view: PR });
     pane.model.insertLines(1, 2);
-    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 5 });
+    expect(pane.model.tracked()).toEqual([[3, 3]]);
+    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 3, endLine: 3 });
+    pane.model.deleteLines(2, 6);
+    expect(pane.model.tracked()).toEqual([[3, 3]]);
     expect(linesInStore('c1')).toEqual([3, 3]);
     store({ 'a.ts': [comment('c1', 9, { endLine: 10, viewScope: PR_SCOPE })] });
     expect(pane.model.tracked()).toEqual([[9, 10]]);
     expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 9, endLine: 10 });
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
   });
 
   it('holds nothing while the file loads, and anchors again from the store after', () => {
@@ -210,13 +226,90 @@ describe('a pane’s comments on its widget', () => {
     expect(linesInStore('c2')).toEqual([1, 1]);
   });
 
-  it('an edit that deletes a comment’s whole block removes the comment', () => {
+  it('an edit that deletes a comment’s whole block hides the comment, and undoing it brings the comment back', () => {
     store({ 'a.ts': [comment('c1', 3, { endLine: 4 }), comment('c2', 9)] });
     const pane = mount();
     pane.model.deleteLines(2, 5);
     expect(linesInStore('c1')).toBeNull();
     expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['c2', 5]]);
     expect(pane.model.tracked()).toEqual([[5, 5]]);
+    // Hidden, not deleted: nothing went to main.
+    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+
+    pane.model.undo();
+    expect(pane.model.tracked().sort()).toEqual([
+      [3, 4],
+      [9, 9],
+    ]);
+    expect(pane.binding.live.get().find((c) => c.id === 'c1')).toMatchObject({
+      startLine: 3,
+      endLine: 4,
+    });
+    expect(linesInStore('c1')).toEqual([3, 4]);
+  });
+
+  it('an undo to another version than the one before the edit leaves the comment hidden', () => {
+    store({ 'a.ts': [comment('c1', 3)] });
+    const pane = mount();
+    pane.model.deleteLines(3, 3);
+    pane.model.insertLines(1, 1);
+    pane.model.undo();
+    expect(pane.binding.live.get()).toEqual([]);
+    pane.model.undo();
+    expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['c1', 3]]);
+  });
+
+  it('the save writes what typing and deleting did in one move, and nothing before it', async () => {
+    store({ 'a.ts': [comment('c1', 3), comment('c2', 9), comment('c3', 20)] });
+    const pane = mount();
+    pane.model.insertLines(1, 2);
+    pane.model.insertLines(1, 1);
+    pane.model.deleteLines(12, 12);
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(api.diffCommentsUpsert).not.toHaveBeenCalled();
+    await useCommentsStore.getState().saveMoves(BUFFER);
+    const line = (n: number) => ({ startLine: n, endLine: n });
+    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+      moves: [
+        { id: 'c1', from: line(3), to: line(6) },
+        { id: 'c2', from: line(9), to: null },
+        { id: 'c3', from: line(20), to: line(22) },
+      ],
+    });
+  });
+
+  it('giving the edits up puts each comment back on the lines main has it at', () => {
+    store({ 'a.ts': [comment('c1', 3), comment('c2', 9)] });
+    const pane = mount();
+    pane.model.insertLines(1, 5);
+    pane.model.deleteLines(14, 14);
+    useCommentsStore.getState().dropMoves(BUFFER);
+    expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([
+      ['c1', 3],
+      ['c2', 9],
+    ]);
+    expect(pane.model.tracked()).toEqual([
+      [3, 3],
+      [9, 9],
+    ]);
+  });
+
+  it("an agent's move during the person's unsaved one wins: the comment goes to the agent's lines", async () => {
+    store({ 'a.ts': [comment('c1', 3), comment('c2', 9)] });
+    const pane = mount();
+    pane.model.insertLines(1, 5);
+    api.diffCommentsList = vi.fn(() =>
+      Promise.resolve({ success: true, data: [comment('c1', 3), comment('c2', 30)] }),
+    );
+    await useCommentsStore.getState().reload();
+    expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([
+      ['c1', 8],
+      ['c2', 30],
+    ]);
+    expect(pane.model.tracked()).toEqual([
+      [8, 8],
+      [30, 30],
+    ]);
   });
 
   it('a file loaded again anchors its comments from the store, where typing left them', () => {
@@ -406,6 +499,53 @@ describe('two panes on one file', () => {
   });
 });
 
+describe('a PR’s live view beside the working file', () => {
+  it('editing the working file moves and hides its notes, and leaves the PR’s drafts where they are', async () => {
+    store({
+      'a.ts': [
+        comment('note', 10),
+        comment('gone', 12),
+        comment('draft', 12, { viewScope: PR_SCOPE, kind: 'comment' }),
+      ],
+    });
+    const model = new FakeLineModel(40);
+    const working = mount({}, model);
+    const pr = mount({ view: PR }, model);
+    // The lines both `gone` and the draft are on, then three typed at the top.
+    model.deleteLines(11, 13);
+    model.insertLines(1, 3);
+    expect(working.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['note', 13]]);
+    expect(pr.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['draft', 12]]);
+    expect(linesInStore('draft')).toEqual([12, 12]);
+    await useCommentsStore.getState().saveMoves(BUFFER);
+    const line = (n: number) => ({ startLine: n, endLine: n });
+    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+      moves: [
+        { id: 'gone', from: line(12), to: null },
+        { id: 'note', from: line(10), to: line(13) },
+      ],
+    });
+  });
+});
+
+describe('two tasks in one folder', () => {
+  it('share the file’s model, not its comments: the other task’s pane shows none of them', () => {
+    store({ 'a.ts': [comment('c1', 3)] });
+    const model = new FakeLineModel(40);
+    const mine = mount({}, model);
+    const theirs = mount({ activeTaskId: 't2' }, model);
+    expect(mine.binding.live.get().map((c) => c.id)).toEqual(['c1']);
+    expect(theirs.binding.live.get()).toEqual([]);
+    // Nor once the store holds the other task's.
+    useCommentsStore.setState({
+      taskId: 't2',
+      byFile: { 'a.ts': [comment('c9', 7, { taskId: 't2' })] },
+    });
+    expect(mine.binding.live.get()).toEqual([]);
+    expect(theirs.binding.live.get().map((c) => c.id)).toEqual(['c9']);
+  });
+});
+
 describe('a row’s hover', () => {
   it('lights the one comment that claims the line, and none on an overlap', () => {
     store({ 'a.ts': [comment('c1', 3, { endLine: 5 }), comment('c2', 5, { endLine: 6 })] });
@@ -426,6 +566,33 @@ describe('a row’s hover', () => {
 });
 
 describe('a pane taken down', () => {
+  it('an attach that throws leaves no tracker on the file’s model', () => {
+    store({ 'a.ts': [comment('c1', 3)] });
+    const model = new FakeLineModel(40);
+    const widget = new FakeDiffEditor();
+    widget.setModel({ original: new FakeLineModel(40, 'file:///w/a.ts@base'), modified: model });
+    // The zones cannot be put on the widget.
+    widget.modified.changeViewZones = () => {
+      throw new Error('no zones');
+    };
+    const controller = new EditorController<PaneSurface>([
+      createCommentsBinding(fakePage().page).extension,
+    ]);
+    controller.bind(widget.asMonaco, fakeMonaco);
+    const pane = {
+      filePath: 'a.ts',
+      view: WORKING,
+      activeTaskId: 't1',
+      isFileLoaded: true,
+      loadId: 1,
+      revealCommentId: null,
+      onClearReveal: () => {},
+    } as unknown as PaneSurface;
+    expect(() => controller.update(pane)).toThrow('no zones');
+    expect(model.tracked()).toEqual([]);
+    expect(model.listening).toBe(0);
+  });
+
   it('dispose leaves no listener, decoration or view zone', () => {
     store({ 'a.ts': [comment('c1', 3), comment('c2', 7)] });
     const pane = mount();

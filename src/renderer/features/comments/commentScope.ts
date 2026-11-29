@@ -11,8 +11,12 @@ import type { EditorView } from '@renderer/features/editor';
  *  scoped to the commit hash and stay there; a PR's to the PR. */
 export function commentScope(view: EditorView): string {
   if (view.kind === 'pr') return prScope(view.provider, view.number);
-  return view.kind === 'commit' ? `commit:${view.hash}` : 'live';
+  return view.kind === 'commit' ? `commit:${view.hash}` : WORKING_SCOPE;
 }
+
+/** The working tree's scope: the one whose comments sit on text that is
+ *  edited, and move with it. */
+export const WORKING_SCOPE = 'live';
 
 /** The 7-char short hash for a `commit:<hash>` scope, else null. */
 export function commitShortHash(scope: string): string | null {

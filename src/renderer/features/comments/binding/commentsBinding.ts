@@ -276,12 +276,35 @@ export function createCommentsBinding(page: Page) {
         },
       };
 
+      const dispose = () => {
+        bound = null;
+        for (const stop of subscriptions) stop();
+        for (const listener of listeners) listener.dispose();
+        if (frame !== null) cancelAnimationFrame(frame);
+        tracking?.stop();
+        tracking?.tracker.release();
+        tracking = null;
+        zones.detach();
+        selection.clear();
+        bands.clear();
+        live.set(NO_LIVE);
+        shades.set(NO_SHADES);
+        hovered.set(null);
+      };
+
       // Another widget: the composer of the one before goes.
       composer.set(CLOSED);
-      zones.attach(modified);
-      track();
-      reveal();
-      showZones();
+      try {
+        zones.attach(modified);
+        track();
+        reveal();
+        showZones();
+      } catch (err) {
+        // Nothing is returned to dispose: the model's tracker, held from
+        // `track` on, would outlive the pane.
+        dispose();
+        throw err;
+      }
 
       return {
         update(next, prev) {
@@ -303,20 +326,7 @@ export function createCommentsBinding(page: Page) {
           reveal();
           showZones();
         },
-        dispose() {
-          bound = null;
-          for (const stop of subscriptions) stop();
-          for (const listener of listeners) listener.dispose();
-          if (frame !== null) cancelAnimationFrame(frame);
-          tracking?.stop();
-          tracking?.tracker.release();
-          zones.detach();
-          selection.clear();
-          bands.clear();
-          live.set(NO_LIVE);
-          shades.set(NO_SHADES);
-          hovered.set(null);
-        },
+        dispose,
       };
     },
   };
