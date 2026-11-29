@@ -72,3 +72,7 @@ Each change that users see adds its line here in the same change; at release the
 - **Comments:** deleting part of a note's lines shrinks it to the lines left, instead of moving it onto a neighbouring line; deleting all of them hides it, at the end of the file too (before, it stayed on the line above). Undo brings it back. Nothing to do.
 - **Comments:** undo and redo put a note back on exactly the lines it had, also after Enter on an empty line or a paste over its lines. Nothing to do.
 - **Comments:** select all and Delete (or type over everything) now follows the notes like any other edit, instead of treating it as the file being reloaded: a note on the first line stays on what is left of it, the others are hidden until you undo. Nothing to do.
+- **Confirm dialogs:** a click outside no longer cancels; use Cancel or Esc.
+- **Confirm dialogs:** a confirm opens with its confirm button focused (before: the confirm itself), so Enter confirms and Tab reaches Cancel; both buttons now fade it out as Esc does, and its answer lands once it has. Nothing to do.
+- **Dialogs:** opening one moves focus into it (an autofocus field, else the dialog itself) and Tab stays inside while it is open; closing returns focus to what opened it (before: focus stayed behind the dialog and was lost on close). Nothing to do.
+- **Settings:** Esc while a shortcut records cancels the recording and leaves Settings open, as its hint says. Nothing to do.

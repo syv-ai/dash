@@ -134,8 +134,9 @@ export function showTheme(theme: Theme): void {
 /**
  * Dev-only page (`?gallery`, optional `&theme=light`) showing every primitive
  * in `ui/` and its states, for review in both themes. Menus,
- * popovers, the tooltip and the dialogs are pinned open; flip "Pin open" off
- * to use them normally. It opens in `initialTheme`, shown before it mounts.
+ * popovers and the tooltip are pinned open; flip "Pin open" off to use them
+ * normally. The dialogs open from their section (a modal dialog takes the
+ * page, so it cannot be pinned beside the rest). It opens in `initialTheme`, shown before it mounts.
  */
 export function Gallery({ initialTheme }: { initialTheme: Theme }) {
   const [theme, setTheme] = React.useState(initialTheme);
@@ -186,8 +187,6 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Banners />
           <Dialogs />
         </div>
-
-        {pinned && <PinnedDialogs />}
       </div>
       <ToastHost />
     </div>
@@ -1225,36 +1224,4 @@ function DialogFixture({ note, onClose }: { note: (what: string) => void; onClos
 function FixtureDone() {
   const close = useModalClose();
   return <Button onClick={close}>Done</Button>;
-}
-
-/** Each dialog sits in a transformed box, which becomes the containing block
- *  for the Modal's fixed backdrop, so they render side by side in the page. */
-function PinnedDialogs() {
-  return (
-    <div className="grid grid-cols-2 gap-4">
-      <div className="relative h-72 transform-gpu overflow-hidden rounded-xl bg-well">
-        <ConfirmModal
-          message="Delete this task and its worktree? Uncommitted changes are lost."
-          confirmLabel="Delete"
-          onConfirm={noop}
-          onCancel={noop}
-        />
-      </div>
-      <div className="relative h-72 transform-gpu overflow-hidden rounded-xl bg-well">
-        <Dialog size="sm" onClose={noop}>
-          <DialogHeader title="Task settings" description="smoke-review" />
-          <DialogBody>
-            <Field label="Branch">
-              <Input defaultValue="feat/primitives" />
-            </Field>
-            <SwitchField label="Let the agent reach Dash" checked onCheckedChange={noop} />
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="ghost">Cancel</Button>
-            <Button>Save</Button>
-          </DialogFooter>
-        </Dialog>
-      </div>
-    </div>
-  );
 }

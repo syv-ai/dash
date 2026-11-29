@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { DialogClose, DialogTitleLine } from '@renderer/ui/blocks';
 import { ListRow } from '@renderer/ui/components';
-import { type TooltipContent, useModalTitleId } from '@renderer/ui/primitives';
+import { DialogTitle, type TooltipContent } from '@renderer/ui/primitives';
 
 export interface NavDialogItem<T extends string> {
   id: T;
@@ -40,13 +40,12 @@ export function NavDialogLayout<T extends string>({
   navFooter?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const titleId = useModalTitleId();
   return (
     <div className="flex min-h-0 flex-1">
       <nav aria-label={title} className="flex w-52 shrink-0 flex-col bg-dialog-well">
-        <h2 id={titleId} className="type-title px-5 pt-5 pb-3">
-          {title}
-        </h2>
+        <DialogTitle asChild>
+          <h2 className="type-title px-5 pt-5 pb-3">{title}</h2>
+        </DialogTitle>
         <div className="scrollbar-thin-hover grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-2.5 pb-3">
           {groups.map((group) => (
             <div key={group.label} className="grid gap-0.5">

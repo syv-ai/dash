@@ -122,9 +122,8 @@ export function CommentInputBar({
           autoFocus
           // Grows with its text, so a long comment needn't scroll in a little box.
           autoGrow={{ minRows: 3, maxRows: 20 }}
-          // Marker the surrounding <Modal>'s window-capture Esc handler
-          // looks for — when focus is in here, Esc cancels the draft instead
-          // of closing the modal.
+          // Marker the surrounding <Modal>'s Esc looks for: when focus is in
+          // here, Esc cancels the draft instead of closing the modal.
           data-diff-comment-input="true"
           value={text}
           onChange={(e) => {

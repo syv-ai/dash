@@ -148,6 +148,8 @@ function KeyRecorder({
       variant={recording ? 'secondary' : 'ghost'}
       size="sm"
       aria-label={`${binding.label}: change shortcut`}
+      // Esc while recording cancels it, not the Settings dialog around it.
+      data-owns-escape={recording}
       onClick={() => setRecording(true)}
     >
       {recording ? (

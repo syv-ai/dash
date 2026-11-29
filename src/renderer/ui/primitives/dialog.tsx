@@ -1,42 +1,117 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import * as React from 'react';
+import { Dialog as DialogPrimitive } from 'radix-ui';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
+import { useLatest } from '@renderer/ui/hooks';
 
-// Lets nested close buttons (Settings's sidebar X, Skills's header X) trigger the
-// fade-out + scale-out animation instead of calling the parent's onClose directly,
-// which would unmount the modal mid-animation.
-const ModalCloseContext = createContext<(() => void) | undefined>(undefined);
+// Lets nested close buttons (Settings's sidebar X, Skills's header X) run the
+// exit instead of calling the parent's onClose directly, which would unmount
+// the modal mid-animation.
+const ModalCloseContext = React.createContext<(() => void) | undefined>(undefined);
 
-// The id the modal's title takes, so the dialog is named by it (aria-labelledby).
-const ModalTitleIdContext = createContext<string | undefined>(undefined);
-
-/** The id for the element that titles the enclosing <Modal> (DialogHeader's
- *  title, a confirm's question); undefined outside one. */
-export function useModalTitleId(): string | undefined {
-  return useContext(ModalTitleIdContext);
-}
-
-/** Use inside a <Modal>. Returns the animated close fn — backs out via fade-out and
- *  scale-out before unmounting. Throws if called outside <Modal>. */
+/** Use inside a <Modal>. Returns the animated close fn — asks `canClose`, then
+ *  backs out via fade-out and scale-out before `onClose`. Throws outside one. */
 export function useModalClose(): () => void {
-  const ctx = useContext(ModalCloseContext);
+  const ctx = React.useContext(ModalCloseContext);
   if (!ctx) {
     throw new Error('useModalClose must be called from inside <Modal>');
   }
   return ctx;
 }
 
+/** The heading that names the enclosing dialog (DialogHeader's title, Settings' nav title). */
+export const DialogTitle = DialogPrimitive.Title;
+
+// The exit runs on `--motion-calm`; past it plus a margin the dialog closes
+// even if no `animationend` arrives (a window that wasn't painting).
+const EXIT_FALLBACK_MS = MOTION_MS.calm + 200;
+
+/** A field that takes Esc for itself: the diff comment draft, a field whose
+ *  suggestion list is open, a shortcut recorder while it records. */
+const OWNS_ESCAPE = '[data-diff-comment-input], [data-owns-escape="true"]';
+
+/**
+ * The one close path of a dialog or a confirm. Radix's root is controlled and
+ * never closes on its own: Esc, an outside press and a close button all reach
+ * `requestClose`, which asks `canClose`, then runs the exit (`open` false:
+ * `data-state="closed"` and the exit classes) and calls `onClose` when the
+ * overlay's exit ends, or at once under reduced motion (a 0s animation's end
+ * isn't guaranteed). Focus goes back to what had it when the dialog opened.
+ */
+export function useDialogClose(onClose: () => void, canClose?: () => boolean) {
+  const [open, setOpen] = React.useState(true);
+  const latest = useLatest({ onClose, canClose });
+  const closed = React.useRef(false);
+  // Read while rendering, before an autofocus field inside takes the focus.
+  const [opener] = React.useState(() => document.activeElement);
+  const finish = React.useCallback(() => {
+    if (closed.current) return;
+    closed.current = true;
+    latest.current.onClose();
+  }, [latest]);
+  const requestClose = React.useCallback(() => {
+    const ask = latest.current.canClose;
+    if (ask && !ask()) return;
+    if (reducedMotion()) return finish();
+    setOpen(false);
+    window.setTimeout(finish, EXIT_FALLBACK_MS);
+  }, [latest, finish]);
+  return {
+    open,
+    requestClose,
+    root: {
+      open,
+      onOpenChange: (next: boolean) => {
+        if (!next) requestClose();
+      },
+    },
+    overlay: {
+      onAnimationEnd: (e: React.AnimationEvent) => {
+        // Only the overlay's own fade ends the exit, not a child's animation.
+        if (!open && e.target === e.currentTarget) finish();
+      },
+    },
+    content: {
+      onEscapeKeyDown: (e: KeyboardEvent) => {
+        // A keydown can target `document` (no element focused), which has no `closest`.
+        const target = e.target instanceof Element ? e.target : null;
+        if (target?.closest(OWNS_ESCAPE)) return e.preventDefault();
+        // The dialog's Esc goes no further: not to a terminal inside it, nor the keymap.
+        e.stopPropagation();
+      },
+      onCloseAutoFocus: (e: Event) => {
+        e.preventDefault();
+        if (opener instanceof HTMLElement && opener.isConnected)
+          opener.focus({ preventScroll: true });
+      },
+    },
+  };
+}
+
+/** The scrim over the app, holding the card. `top` pins the card's top a fixed
+ *  offset down (10vh, which with a dialog's 86vh cap still fits the window). */
+export function overlayClass(open: boolean, anchor: 'center' | 'top' = 'center') {
+  return cn(
+    'fixed inset-0 z-50 flex justify-center bg-scrim',
+    anchor === 'top' ? 'items-start pt-[10vh]' : 'items-center',
+    open ? 'animate-fade-in' : 'animate-fade-out',
+  );
+}
+
+/** The card. no-drag: Electron applies the titlebar's drag region regardless
+ *  of stacking, so without it a tall card's top edge (the diff editor's header
+ *  buttons) sits under the drag strip and swallows clicks. */
+export function cardClass(open: boolean, className?: string) {
+  return cn(
+    'titlebar-no-drag relative flex flex-col rounded-2xl bg-dialog text-ink shadow-raised outline-none',
+    className,
+    open ? 'animate-scale-in' : 'animate-scale-out',
+  );
+}
+
 interface ModalProps {
   onClose: () => void;
   /** Asked before any close starts (Escape, backdrop, a close button); false
-   *  keeps the modal open, e.g. over unsaved edits. */
+   *  keeps the modal open, e.g. while a review posts. */
   canClose?: () => boolean;
   /** Tailwind sizing for the card. Required — every caller decides its own footprint
    *  so we never silently coerce a small confirm dialog into a Settings-sized panel. */
@@ -49,148 +124,61 @@ interface ModalProps {
    *  fixed offset down and grows it downward, so a card that grows as you
    *  type (rows appearing under an input) never moves the input. */
   anchor?: 'center' | 'top';
-  /** `alertdialog` for a confirm that interrupts to ask; `dialog` otherwise. */
-  role?: 'dialog' | 'alertdialog';
-  /** The dialog's name when nothing inside renders a title (a palette);
-   *  otherwise the title found by useModalTitleId names it. */
+  /** The dialog's name when nothing inside renders a `DialogTitle` (a palette). */
   'aria-label'?: string;
   children: React.ReactNode;
 }
 
-// The exit runs on `--motion-calm` (`animate-fade-out`/`animate-scale-out`);
-// past it plus a margin the modal closes even if no `animationend` arrives (a
-// window that wasn't painting, an animation cut short).
-const EXIT_FALLBACK_MS = MOTION_MS.calm + 200;
-
-// Topmost modal owns Esc. When a modal opens inside another modal, the inner
-// pushes onto this stack so the outer's keydown handler bows out for Esc.
-const modalCloseStack: Array<() => void> = [];
-
+/**
+ * A modal dialog on Radix Dialog: a popover or select inside takes Esc first
+ * (Radix's layers), a confirm over it next, then the dialog. An outside press
+ * closes it only when it began on the scrim, so a drag from a panel handle
+ * inside that ends outside leaves it open. On open, focus moves to an
+ * autofocus field inside, else to the card itself (not its first control,
+ * whose tooltip would open and take the first Esc).
+ */
 export function Modal({
   onClose,
   canClose,
   size,
   overflow = 'hidden',
   anchor = 'center',
-  role = 'dialog',
   'aria-label': ariaLabel,
   children,
 }: ModalProps) {
-  const titleId = useId();
-  const [closing, setClosing] = useState(false);
-  // The latest onClose, called once however the exit ends (animation, the
-  // fallback timer, or at once under reduced motion).
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const closed = useRef(false);
-  const finishClose = useCallback(() => {
-    if (closed.current) return;
-    closed.current = true;
-    onCloseRef.current();
-  }, []);
-  const startClose = useCallback(() => {
-    // Reduced motion has no exit to wait for: a 0s animation's end event isn't
-    // guaranteed, and waiting on it once left an invisible backdrop over the app.
-    if (reducedMotion()) finishClose();
-    else setClosing(true);
-  }, [finishClose]);
-  const requestClose = useCallback(() => {
-    if (!canClose || canClose()) startClose();
-  }, [canClose, startClose]);
-  useEffect(() => {
-    if (!closing) return;
-    const timer = setTimeout(finishClose, EXIT_FALLBACK_MS);
-    return () => clearTimeout(timer);
-  }, [closing, finishClose]);
-  // Backdrop click should ONLY close when both mousedown and mouseup land on
-  // the backdrop itself. Without this, a drag that starts on a card child
-  // (e.g. a react-resizable-panels handle) and releases outside the card
-  // synthesizes a click event on the backdrop and the modal closes mid-drag.
-  const mouseDownOnBackdrop = useRef(false);
-
-  useEffect(() => {
-    modalCloseStack.push(requestClose);
-    return () => {
-      const i = modalCloseStack.indexOf(requestClose);
-      if (i >= 0) modalCloseStack.splice(i, 1);
-    };
-  }, [requestClose]);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-        // Let a Radix popover own the Esc when focus is inside it — its
-        // onEscapeKeyDown will close just the popover. Same for the diff-
-        // editor's comment textarea: it handles Esc to cancel the draft, and
-        // for a field whose suggestion list is open (`data-owns-escape`).
-        // A keydown can target `document` (no element focused), which has no `closest`.
-        const target = e.target instanceof Element ? e.target : null;
-        if (target?.closest('[data-radix-popper-content-wrapper]')) {
-          return;
-        }
-        if (target?.closest('[data-diff-comment-input], [data-owns-escape="true"]')) {
-          return;
-        }
-        // Only the topmost modal responds — keeps a nested dialog from
-        // cascade-closing its parent.
-        if (modalCloseStack[modalCloseStack.length - 1] !== requestClose) {
-          return;
-        }
-        e.preventDefault();
-        e.stopPropagation();
-        requestClose();
-      }
-    };
-    // Capture phase so the modal wins over xterm/pty listeners deeper in the tree.
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [requestClose]);
-
+  const close = useDialogClose(onClose, canClose);
+  const overlay = React.useRef<HTMLDivElement>(null);
   return (
-    <ModalCloseContext.Provider value={requestClose}>
-      <ModalTitleIdContext.Provider value={titleId}>
-        {/* The scrim token dims the app behind; it is dark ink in the light theme. */}
-        <div
-          className={cn(
-            'fixed inset-0 z-50 flex justify-center bg-scrim',
-            // Top: 10vh down, which with a dialog's 86vh cap still fits the window.
-            anchor === 'top' ? 'items-start pt-[10vh]' : 'items-center',
-            closing ? 'animate-fade-out' : 'animate-fade-in',
-          )}
-          onMouseDown={(e) => {
-            mouseDownOnBackdrop.current = e.target === e.currentTarget;
-          }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget && mouseDownOnBackdrop.current) {
-              requestClose();
-            }
-            mouseDownOnBackdrop.current = false;
-          }}
-          onAnimationEnd={(e) => {
-            // Only the backdrop's own fade ends the exit, not a child's animation.
-            if (closing && e.target === e.currentTarget) finishClose();
-          }}
+    <DialogPrimitive.Root {...close.root}>
+      <DialogPrimitive.Portal forceMount>
+        <DialogPrimitive.Overlay
+          ref={overlay}
+          forceMount
+          className={overlayClass(close.open, anchor)}
+          {...close.overlay}
         >
-          {/* no-drag: Electron applies the titlebar's drag region regardless of
-            stacking, so without it a tall modal's top edge (the diff editor's
-            header buttons) sits under the drag strip and swallows clicks. */}
-          <div
-            className={cn(
-              'titlebar-no-drag relative flex flex-col rounded-2xl bg-dialog text-ink shadow-raised',
-              size,
-              overflow === 'visible' ? 'overflow-visible' : 'overflow-hidden',
-              closing ? 'animate-scale-out' : 'animate-scale-in',
-            )}
-            role={role}
-            aria-modal="true"
+          <DialogPrimitive.Content
+            forceMount
             aria-label={ariaLabel}
-            aria-labelledby={ariaLabel ? undefined : titleId}
-            onClick={(e) => e.stopPropagation()}
+            className={cardClass(
+              close.open,
+              cn(size, overflow === 'visible' ? 'overflow-visible' : 'overflow-hidden'),
+            )}
+            {...close.content}
+            onOpenAutoFocus={(e) => {
+              e.preventDefault();
+              (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+            }}
+            onPointerDownOutside={(e) => {
+              if (e.detail.originalEvent.target !== overlay.current) e.preventDefault();
+            }}
           >
-            {children}
-          </div>
-        </div>
-      </ModalTitleIdContext.Provider>
-    </ModalCloseContext.Provider>
+            <ModalCloseContext.Provider value={close.requestClose}>
+              {children}
+            </ModalCloseContext.Provider>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Overlay>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

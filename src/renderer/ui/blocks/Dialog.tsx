@@ -2,13 +2,13 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { IconButton, InfoTip } from '@renderer/ui/components';
-import { Modal, useModalClose, useModalTitleId } from '@renderer/ui/primitives';
+import { DialogTitle, Modal, useModalClose } from '@renderer/ui/primitives';
 import type { TooltipContent } from '@renderer/ui/primitives';
 
 /**
- * The dialog pattern, built on `Modal` (which keeps the overlay, the Esc
- * stack, `canClose` and the close animation). A dialog is a header, a body
- * that scrolls, and, when it commits something, a footer:
+ * The dialog pattern, built on `Modal` (which keeps the overlay, the one
+ * close path with `canClose`, and the close animation). A dialog is a
+ * header, a body that scrolls, and, when it commits something, a footer:
  *
  *   <Dialog size="md" onClose={…}>
  *     <DialogHeader title="Project settings" description="…" />
@@ -38,13 +38,17 @@ const SIZES = {
 
 export type DialogSize = keyof typeof SIZES;
 
+/** The card's width for `size`, capped to the window. */
+export function dialogSize(size: DialogSize): string {
+  return cn('max-h-[86vh] max-w-[94vw]', SIZES[size]);
+}
+
 export function Dialog({
   size = 'md',
   onClose,
   canClose,
   overflow,
   anchor,
-  role,
   children,
 }: {
   size?: DialogSize;
@@ -53,18 +57,15 @@ export function Dialog({
   overflow?: 'hidden' | 'visible';
   /** `top` for a dialog that grows as you fill it in (see `Modal`). */
   anchor?: 'center' | 'top';
-  /** `alertdialog` for a confirm (see `Modal`). */
-  role?: 'dialog' | 'alertdialog';
   children: React.ReactNode;
 }) {
   return (
     <Modal
-      role={role}
       onClose={onClose}
       canClose={canClose}
       overflow={overflow}
       anchor={anchor}
-      size={cn('max-h-[86vh] max-w-[94vw]', SIZES[size])}
+      size={dialogSize(size)}
     >
       {children}
     </Modal>
@@ -106,7 +107,6 @@ export function DialogHeader({
   /** A rule under the header, for a body that scrolls under it. */
   divided?: boolean;
 }) {
-  const titleId = useModalTitleId();
   return (
     <header
       className={cn(
@@ -115,7 +115,7 @@ export function DialogHeader({
       )}
     >
       <div className="grid min-w-0 flex-1 gap-0.5 pt-1">
-        <DialogTitleLine id={titleId} title={title} hint={hint} />
+        <DialogTitleLine names title={title} hint={hint} />
         {description && <p className="type-caption truncate">{description}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -128,20 +128,19 @@ export function DialogHeader({
 
 /** A dialog or section title with its ⓘ. */
 export function DialogTitleLine({
-  id,
+  names = false,
   title,
   hint,
 }: {
-  /** Set when this title names the dialog (useModalTitleId). */
-  id?: string;
+  /** This title names the dialog (a `DialogTitle`). */
+  names?: boolean;
   title: React.ReactNode;
   hint?: TooltipContent;
 }) {
+  const Heading = names ? DialogTitle : 'h2';
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <h2 id={id} className="type-title truncate">
-        {title}
-      </h2>
+      <Heading className="type-title truncate">{title}</Heading>
       {hint && <InfoTip content={hint} side="bottom" />}
     </div>
   );

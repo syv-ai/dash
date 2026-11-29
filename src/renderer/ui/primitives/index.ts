@@ -1,6 +1,14 @@
 // Dash's wrappers on Radix and the shadcn registry (UI plan U2a fills it).
 // Node-safe: what loads a browser-only module (sonner) goes on browser.ts.
 export { Notice } from './alert';
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from './alert-dialog';
 export { Avatar } from './avatar';
 export { Badge, BadgeButton, badgeVariants } from './badge';
 export { Button, buttonVariants } from './button';
@@ -30,7 +38,7 @@ export {
   ContextMenuTrigger,
 } from './context-menu';
 export type { ContextMenuAction } from './context-menu';
-export { Modal, useModalClose, useModalTitleId } from './dialog';
+export { DialogTitle, Modal, useModalClose } from './dialog';
 export {
   DropdownMenu,
   DropdownMenuContent,

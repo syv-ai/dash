@@ -16,6 +16,8 @@ export function Toaster() {
         gap={8}
         visibleToasts={3}
         containerAriaLabel="Notifications"
+        // A modal dialog turns pointer events off on body: toasts still take clicks over one.
+        className="pointer-events-auto"
         toastOptions={{ unstyled: true, className: toastSurface }}
       />
     </div>
@@ -36,7 +38,7 @@ export function dismissToast(id: string): void {
 }
 
 /** Esc dismisses the focused toast (⌥T, then Tab to it); sonner's own Esc
- *  only collapses the stack. A dialog's capture-phase Esc still wins. */
+ *  only collapses the stack. An open dialog keeps the focus, and its Esc. */
 function dismissFocusedToast(e: KeyboardEvent<HTMLDivElement>) {
   if (e.key !== 'Escape') return;
   const li = (e.target as HTMLElement).closest('[data-sonner-toast]');

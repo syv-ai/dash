@@ -781,16 +781,10 @@ async function gallerySections() {
   try {
     await sleep(SETTLE_MS);
     const boxes = await inPage(() =>
-      [
-        ...document.querySelectorAll('section:has(> h2)'),
-        document.querySelector('[role=alertdialog]')?.closest('.grid-cols-2'),
-      ]
-        .filter(Boolean)
-        .map((el) => {
-          const { x, y, width: w, height: h } = el.getBoundingClientRect();
-          const title = el.matches('section') ? el.querySelector('h2').innerText : 'Dialogs';
-          return { title, box: { x, y, width: w, height: h } };
-        }),
+      [...document.querySelectorAll('section:has(> h2)')].map((el) => {
+        const { x, y, width: w, height: h } = el.getBoundingClientRect();
+        return { title: el.querySelector('h2').innerText, box: { x, y, width: w, height: h } };
+      }),
     );
     for (const { title, box } of boxes) {
       const slug = title

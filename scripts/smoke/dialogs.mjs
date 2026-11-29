@@ -113,6 +113,9 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     return dialogWith(title, role);
   }
   const SCOPE = ['[role=dialog]', TITLE];
+  /** The confirm is up and has the focus (its layer then hears Esc). */
+  const confirmUp = () =>
+    until(() => document.querySelector('[role=alertdialog]')?.contains(document.activeElement));
   const BACKDROP = { x: 4, y: 4 };
 
   async function fresh() {
@@ -205,11 +208,18 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     return stays(TITLE);
   });
 
-  await test('closing returns focus to the opener', async () => {
+  await test('opening moves focus into the dialog; closing returns it to the opener', async () => {
     if (!(await openFixture())) return false;
+    const inside = await until(
+      (t) =>
+        [...document.querySelectorAll('[role=dialog]')]
+          .find((d) => d.innerText.includes(t))
+          ?.contains(document.activeElement),
+      TITLE,
+    );
     await key('Escape');
     if (!(await gone(TITLE))) return false;
-    return until(() => document.activeElement?.innerText?.trim() === 'Open dialog');
+    return inside && until(() => document.activeElement?.innerText?.trim() === 'Open dialog');
   });
 
   await test('useModalClose runs the exit before onClose', async () => {
@@ -253,24 +263,38 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   await test('a confirm over a dialog takes focus and Enter confirms', async () => {
     if (!(await openFixture())) return false;
     await clickOn('Ask', SCOPE);
-    const focused = await until(() =>
-      [...document.querySelectorAll('[role=alertdialog]')]
-        .find((d) => d.innerText.includes('Discard changes?'))
-        ?.contains(document.activeElement),
-    );
+    // On its confirm button, so Enter is the button's own.
+    const focused = await until(() => {
+      const confirm = [...document.querySelectorAll('[role=alertdialog]')].find((d) =>
+        d.innerText.includes('Discard changes?'),
+      );
+      return (
+        confirm?.contains(document.activeElement) && document.activeElement.innerText === 'Discard'
+      );
+    });
     await key('Enter');
     return (
       focused &&
       Boolean(await logged('confirmed')) &&
       (await gone('Discard changes?', 'alertdialog')) &&
-      (await stays(TITLE))
+      (await stays(TITLE)) &&
+      Boolean(await until(() => document.activeElement?.innerText?.trim() === 'Ask'))
     );
+  });
+
+  await test('an outside click leaves a confirm open', async () => {
+    if (!(await openFixture())) return false;
+    await clickOn('Ask', SCOPE);
+    if (!(await confirmUp())) return false;
+    await clickAt(BACKDROP);
+    const held = await stays('Discard changes?', 'alertdialog');
+    return held && !(await log()).includes('cancelled');
   });
 
   await test('Esc cancels a confirm', async () => {
     if (!(await openFixture())) return false;
     await clickOn('Ask', SCOPE);
-    if (!(await until(() => !!document.querySelector('[role=alertdialog]')))) return false;
+    if (!(await confirmUp())) return false;
     await key('Escape');
     return (
       Boolean(await logged('cancelled')) &&
@@ -317,6 +341,28 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
       WHATS_NEW,
     );
   };
+  await test('Esc while a shortcut records cancels the recording and leaves Settings open', async () => {
+    await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
+    const settings = ['[role=dialog]', 'Keybindings'];
+    await clickOn('Keybindings', settings);
+    const label = await until(() =>
+      document.querySelector('[aria-label$=": change shortcut"]')?.getAttribute('aria-label'),
+    );
+    await clickOn(label, settings);
+    const recording = await until(
+      (l) => document.querySelector(`[aria-label="${l}"]`)?.innerText.includes('Press keys'),
+      label,
+    );
+    await key('Escape');
+    const stopped = await until(
+      (l) => !document.querySelector(`[aria-label="${l}"]`)?.innerText.includes('Press keys'),
+      label,
+    );
+    const open = await stays('Keybindings');
+    await key('Escape');
+    return recording && stopped && open && (await gone('Keybindings'));
+  });
+
   await test("What's new closes on Esc and on Close", async () => {
     if (!(await openWhatsNew())) return false;
     await key('Escape');
