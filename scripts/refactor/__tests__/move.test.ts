@@ -223,6 +223,67 @@ describe('move.mjs', () => {
     ).toThrow(/is not a namespace import/);
   });
 
+  describe('splitBarrels', () => {
+    const UI = 'src/renderer/ui';
+    beforeEach(() => {
+      put(`${UI}/primitives/index.ts`, "export { Button, type Size } from './button';\n");
+      put(`${UI}/primitives/button.tsx`, 'export const Button = 1;\nexport type Size = 2;\n');
+      put(`${UI}/blocks/index.ts`, "export { Banner } from './Banner';\n");
+      put(`${UI}/blocks/Banner.tsx`, 'export const Banner = 3;\n');
+      put(
+        `${UI}/index.ts`,
+        [
+          "export { Button } from '@renderer/ui/primitives';",
+          "export type { Size } from '@renderer/ui/primitives';",
+          "export { Banner } from '@renderer/ui/blocks';",
+          "export { a as lifted } from '@renderer/lib/a';",
+          '',
+        ].join('\n'),
+      );
+      put(
+        `${FILES}/View.tsx`,
+        [
+          "import { Banner, type Size, lifted, Button as B } from '@renderer/ui';",
+          "import type { Button } from '@renderer/ui';",
+          'export const v: Size = [Banner, lifted, B] as never as Button;',
+          '',
+        ].join('\n'),
+      );
+      git('add', '-A');
+      git('commit', '-qm', 'barrel');
+    });
+
+    it('splits each import into one per home, keeping type modifiers and name order', () => {
+      move({ moves: {}, barrels: ['src/renderer/lib'], splitBarrels: [`${UI}/index.ts`] });
+      expect(read(`${FILES}/View.tsx`)).toBe(
+        [
+          "import { Banner } from '@renderer/ui/blocks';",
+          "import { type Size, Button as B } from '@renderer/ui/primitives';",
+          // A name the barrel lifted from a file goes through that file's barrel, under its own name.
+          "import { a as lifted } from '@renderer/lib';",
+          "import type { Button } from '@renderer/ui/primitives';",
+          'export const v: Size = [Banner, lifted, B] as never as Button;',
+          '',
+        ].join('\n'),
+      );
+      expect(existsSync(join(tree, `${UI}/index.ts`))).toBe(false);
+      expect(read('src/renderer/lib/index.ts')).toBe("export { a } from './a';\n");
+      // lib's own import of a.ts stays as written: neither end moved.
+      expect(read('src/renderer/lib/b.ts')).toContain("from './a'");
+    });
+
+    it('refuses a barrel that something names other than by a named import', () => {
+      put(`${FILES}/__tests__/view.test.ts`, "vi.mock('@renderer/ui');\n");
+      git('add', '-A');
+      git('commit', '-qm', 'mock');
+      expect(() => move({ moves: {}, splitBarrels: [`${UI}/index.ts`] })).toThrow(
+        `${FILES}/__tests__/view.test.ts:1`,
+      );
+      expect(existsSync(join(tree, `${UI}/index.ts`))).toBe(true);
+      expect(read(`${FILES}/View.tsx`)).toContain("from '@renderer/ui';");
+    });
+  });
+
   it('changes nothing with --dry', () => {
     const out = move(
       { moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] },

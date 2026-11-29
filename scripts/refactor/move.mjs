@@ -32,6 +32,11 @@
 //   (its file moved up, into a feature or the app) leaves the shim, and each
 //   import of that name through the shim is split off into an import of its
 //   new home, routed through `barrels` as above.
+// - `"splitBarrels": ["<index.ts>"]`: each barrel goes (UI plan U3). Every
+//   named import through it becomes one import per home its names come from
+//   (the module the barrel re-exported each from, routed through `barrels`),
+//   keeping `type` modifiers and name order; any other reference to it is
+//   refused. "moves" may be empty.
 //
 // Only specifier text changes, which assert-mechanical.mjs then proves.
 // Dev-time only; deleted with scripts/refactor/ in P11.
@@ -49,6 +54,7 @@ import {
   parse,
   radixName,
   resolveSpecifier,
+  splitImport,
 } from './specifiers.mjs';
 
 const require = createRequire(import.meta.url);
@@ -57,6 +63,7 @@ const { allowed, classify } = require('../guard/layers.cjs');
 const CODE = /\.[cm]?[jt]sx?$/;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 const isFile = (rel) => existsSync(rel) && statSync(rel).isFile();
+const lineOf = (text, pos) => text.slice(0, pos).split('\n').length;
 const fail = (message) => {
   console.error(`move: ${message}`);
   process.exit(1);
@@ -236,9 +243,10 @@ function main() {
       const target = resolveSpecifier(file, s.value, existsOld);
       if (!target) continue;
       const nextTarget = moved(target);
+      // Neither end moved: the import stays as written, barrels or not.
+      if (next === file && nextTarget === target) continue;
       const names = s.kind === 'static' ? namedImports(s.decl) : null;
       const via = names ? routeOf(next, nextTarget) : null;
-      if (next === file && nextTarget === target && !via) continue;
       if (via) need(via, nextTarget, names);
       const value = format(next, nextTarget, s.value, via);
       if (value === s.value) continue;
@@ -308,9 +316,15 @@ function main() {
     }
     writeFileSync(next, text);
   }
-  const split = map.shim
-    ? splitShim(posix.normalize(map.shim), tracked.map(moved), routeOf, need)
-    : [];
+  const files = tracked.map(moved);
+  const split = [
+    ...(map.shim
+      ? splitBarrel(posix.normalize(map.shim), files, routeOf, need, { remove: false })
+      : []),
+    ...(map.splitBarrels ?? []).flatMap((b) =>
+      splitBarrel(posix.normalize(b), files, routeOf, need, { remove: true }),
+    ),
+  ];
   // Two files of one layer now come through one barrel: one import each.
   for (const file of new Set([...edits.keys(), ...split])) {
     const merged = mergeImports(file, readFileSync(file, 'utf8'));
@@ -329,85 +343,79 @@ function main() {
 }
 
 /**
- * Pass 3, on the moved tree: the shim's re-exports of files its layer may no
- * longer import leave it, and every import of those names through the shim
- * becomes an import of their new home. Returns the files it wrote.
+ * Pass 3, on the moved tree: names leave a barrel, and every import of one
+ * through the barrel becomes an import of its new home (splitImport), routed
+ * through `barrels`. A shim loses the re-exports its layer may no longer make
+ * (their file moved up, into a feature or the app); a split barrel loses them
+ * all and is deleted, so any other reference to it (a default or namespace
+ * import, `export … from`, import(), a mock) is refused before anything is
+ * written. Returns the files it wrote.
  */
-function splitShim(shim, files, routeOf, need) {
-  const shimText = readFileSync(shim, 'utf8');
-  const leaving = new Map(); // name the shim exported → { target, imported }
+function splitBarrel(barrel, files, routeOf, need, { remove }) {
+  const barrelText = readFileSync(barrel, 'utf8');
+  const leaving = new Map(); // name the barrel exported → { target, imported }
   const cuts = [];
-  for (const d of parse(shim, shimText).statements) {
+  for (const d of parse(barrel, barrelText).statements) {
     if (!ts.isExportDeclaration(d) || !d.moduleSpecifier || !d.exportClause) continue;
-    const target = resolveSpecifier(shim, d.moduleSpecifier.text, isFile);
-    if (!target || allowed(shim, target, { typeOnly: d.isTypeOnly }).ok) continue;
+    const target = resolveSpecifier(barrel, d.moduleSpecifier.text, isFile);
+    if (!target || (!remove && allowed(barrel, target, { typeOnly: d.isTypeOnly }).ok)) continue;
     for (const e of d.exportClause.elements) {
       leaving.set(e.name.text, { target, imported: (e.propertyName ?? e.name).text });
     }
     cuts.push([d.getFullStart(), d.getEnd()]);
   }
   if (!leaving.size) return [];
-  let next = shimText;
-  for (const [a, b] of cuts.reverse()) next = next.slice(0, a) + next.slice(b);
-  writeFileSync(shim, next);
-  const written = [shim];
-  console.log(`Leaving ${shim}: ${[...leaving.keys()].join(', ')}`);
 
+  const rewrites = new Map(); // file → its split text
+  const refused = [];
   for (const file of files.filter((f) => f.startsWith('src/') && CODE.test(f) && isFile(f))) {
+    if (file === barrel) continue;
     const text = readFileSync(file, 'utf8');
     const replacements = [];
-    for (const d of parse(file, text).statements) {
-      if (
-        !ts.isImportDeclaration(d) ||
-        resolveSpecifier(file, d.moduleSpecifier.text, isFile) !== shim
-      )
+    for (const s of findSpecifiers(file, text)) {
+      if (resolveSpecifier(file, s.value, isFile) !== barrel) continue;
+      const clause = s.decl && ts.isImportDeclaration(s.decl) ? s.decl.importClause : null;
+      const named = clause?.namedBindings && ts.isNamedImports(clause.namedBindings);
+      if (clause?.name && named && !remove) {
+        fail(`${file}: a default import beside the shim's names; split it by hand`);
+      }
+      if (!named || clause.name) {
+        if (remove) refused.push(`${file}:${lineOf(text, s.start)}`);
         continue;
-      const clause = d.importClause;
-      const named = clause?.namedBindings;
-      if (!named || !ts.isNamedImports(named)) continue;
-      const out = named.elements.filter((e) => leaving.has((e.propertyName ?? e.name).text));
-      if (!out.length) continue;
-      if (clause.name) fail(`${file}: a default import beside the shim's names; split it by hand`);
-      const typeAll = clause.isTypeOnly;
-      const kept = named.elements.filter((e) => !out.includes(e));
-      const groups = new Map(); // target → elements
-      for (const e of out) {
-        const { target } = leaving.get((e.propertyName ?? e.name).text);
-        groups.set(target, [...(groups.get(target) ?? []), e]);
       }
-      const lines = [];
-      if (kept.length) {
-        const spec = d.moduleSpecifier.text;
-        lines.push(
-          `import ${typeAll ? 'type ' : ''}{ ${kept.map((e) => e.getText()).join(', ')} } from '${spec}';`,
-        );
-      }
-      for (const [target, elements] of groups) {
-        const via = routeOf(file, target);
-        const names = elements.map((e) => {
-          const { imported } = leaving.get((e.propertyName ?? e.name).text);
-          return { name: imported, local: e.name.text, type: typeAll || e.isTypeOnly };
-        });
-        if (via) need(via, target, names);
-        const list = names.map(
-          (n) =>
-            `${n.type && !typeAll ? 'type ' : ''}${n.name === n.local ? n.name : `${n.name} as ${n.local}`}`,
-        );
-        lines.push(
-          `import ${typeAll ? 'type ' : ''}{ ${list.join(', ')} } from '${format(file, target, '', via)}';`,
-        );
-      }
-      replacements.push([d.getStart(), d.getEnd(), lines.join('\n')]);
+      const value = splitImport(s.decl, (name, type) => {
+        const home = leaving.get(name);
+        if (!home) return null;
+        const via = routeOf(file, home.target);
+        if (via) need(via, home.target, [{ name: home.imported, type }]);
+        return { spec: format(file, home.target, '', via), name: home.imported };
+      });
+      if (value !== null) replacements.push([s.decl.getStart(), s.decl.getEnd(), value]);
     }
     if (!replacements.length) continue;
     let out = text;
     for (const [a, b, value] of replacements.reverse())
       out = out.slice(0, a) + value + out.slice(b);
-    writeFileSync(file, out);
-    written.push(file);
+    rewrites.set(file, out);
+  }
+  if (refused.length) {
+    fail(
+      `${barrel} goes, but these name it other than by a named import; rewrite them by hand:\n  ${refused.join('\n  ')}`,
+    );
+  }
+
+  console.log(`Leaving ${barrel}: ${[...leaving.keys()].join(', ')}`);
+  if (remove) git('rm', '-q', barrel);
+  else {
+    let next = barrelText;
+    for (const [a, b] of cuts.reverse()) next = next.slice(0, a) + next.slice(b);
+    writeFileSync(barrel, next);
+  }
+  for (const [file, text] of rewrites) {
+    writeFileSync(file, text);
     console.log(`  split ${file}`);
   }
-  return written;
+  return [...(remove ? [] : [barrel]), ...rewrites.keys()];
 }
 
 main();

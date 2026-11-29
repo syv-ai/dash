@@ -240,6 +240,91 @@ describe('assert-mechanical.mjs', () => {
     });
   });
 
+  describe('a barrel split into its homes', () => {
+    const UI = 'src/renderer/ui';
+    const VIEW = `${FILES}/View.tsx`;
+    const edit = (rel: string, from: string, to: string) => {
+      put(rel, readFileSync(join(tree, rel), 'utf8').replace(from, to));
+      commit('tamper');
+      return node(ASSERT, 'base..HEAD');
+    };
+    beforeEach(() => {
+      put(`${UI}/primitives/index.ts`, "export { Button, Input } from './button';\n");
+      put(`${UI}/primitives/button.tsx`, 'export const Button = 1;\nexport const Input = 2;\n');
+      put(`${UI}/blocks/index.ts`, "export { Banner } from './Banner';\n");
+      put(`${UI}/blocks/Banner.tsx`, 'export const Banner = 3;\n');
+      put(
+        `${UI}/index.ts`,
+        "export { Button, Input } from '@renderer/ui/primitives';\nexport { Banner } from '@renderer/ui/blocks';\n",
+      );
+      put(
+        VIEW,
+        "import { Banner, Button, type Input } from '@renderer/ui';\nexport const v = [Banner, Button] as Input[];\n",
+      );
+      // One home only: the specifier alone changes.
+      put(`${FILES}/One.tsx`, "import { Input } from '@renderer/ui';\nexport const one = Input;\n");
+      commit('ui');
+      git('tag', '-f', 'base');
+      put(
+        'scripts/refactor/maps/split.json',
+        JSON.stringify({ moves: {}, splitBarrels: [`${UI}/index.ts`] }),
+      );
+      const r = node(MOVE, 'scripts/refactor/maps/split.json');
+      if (r.status !== 0) throw new Error(r.stderr);
+      commit('split');
+    });
+
+    it('passes a split import whose names are unchanged, and the barrel deleted', () => {
+      expect(readFileSync(join(tree, VIEW), 'utf8')).toBe(
+        "import { Banner } from '@renderer/ui/blocks';\nimport { Button, type Input } from '@renderer/ui/primitives';\nexport const v = [Banner, Button] as Input[];\n",
+      );
+      expect(readFileSync(join(tree, `${FILES}/One.tsx`), 'utf8')).toContain(
+        "import { Input } from '@renderer/ui/primitives';",
+      );
+      const r = node(ASSERT, 'base..HEAD');
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    });
+
+    it('fails a one-home import sent to another module', () => {
+      const r = edit(`${FILES}/One.tsx`, '@renderer/ui/primitives', '@renderer/ui/blocks');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${FILES}/One.tsx:1: not an import change: Input names`);
+    });
+
+    it('fails a split that drops a name', () => {
+      const r = edit(VIEW, 'Button, type Input', 'type Input');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${VIEW}:1: not an import change`);
+    });
+
+    it('fails a split that renames a name', () => {
+      const r = edit(VIEW, 'Button, type Input', 'Input as Button, type Input');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${VIEW}:1: not an import change: Button names`);
+    });
+
+    it('fails a split that drops a type modifier', () => {
+      const r = edit(VIEW, 'type Input', 'Input');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${VIEW}:1: not an import change: Input names`);
+    });
+
+    it('fails a file that still names the deleted barrel', () => {
+      put(`${FILES}/late.ts`, "export const late = () => import('@renderer/ui');\n");
+      commit('late');
+      const r = node(ASSERT, 'base..HEAD');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${FILES}/late.ts:1: '@renderer/ui' names a deleted barrel`);
+    });
+  });
+
+  it('fails a deleted file that is not a barrel', () => {
+    git('rm', '-q', 'src/renderer/lib/a.ts');
+    commit('rm');
+    expect(node(ASSERT, 'base').stderr).toContain('src/renderer/lib/a.ts: deleted, not moved');
+  });
+
   it('fails an added file that is not a barrel', () => {
     put('src/renderer/lib/d.ts', 'export const d = 4;\n');
     commit('add');

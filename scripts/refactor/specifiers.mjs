@@ -168,6 +168,41 @@ export function mergeImports(file, text) {
   return out;
 }
 
+/**
+ * A named import declaration as one declaration per home its names now come
+ * from: `homeOf(name, isType)` gives `{ spec, name }` for an imported name that
+ * moves (the specifier it now comes through and its name there), or null for
+ * one that stays on the declaration's own specifier. Names keep their order,
+ * homes the order of their first name (the kept ones first); `import type` and
+ * an inline `type` stay as written, and so does a local alias. Null when no
+ * name moves.
+ */
+export function splitImport(decl, homeOf) {
+  const clause = decl.importClause;
+  const named = clause?.namedBindings;
+  if (!named || !ts.isNamedImports(named)) return null;
+  const spec = decl.moduleSpecifier.text;
+  const groups = new Map([[spec, []]]);
+  let moved = false;
+  for (const e of named.elements) {
+    const home = homeOf((e.propertyName ?? e.name).text, clause.isTypeOnly || e.isTypeOnly);
+    if (!home) {
+      groups.get(spec).push(e.getText());
+      continue;
+    }
+    moved = true;
+    const local = e.name.text;
+    const text = `${e.isTypeOnly ? 'type ' : ''}${home.name === local ? local : `${home.name} as ${local}`}`;
+    groups.set(home.spec, [...(groups.get(home.spec) ?? []), text]);
+  }
+  if (!moved) return null;
+  const type = clause.isTypeOnly ? 'type ' : '';
+  return [...groups]
+    .filter(([, names]) => names.length)
+    .map(([from, names]) => `import ${type}{ ${names.join(', ')} } from '${from}';`)
+    .join('\n');
+}
+
 /** The renderer's platform index, which exports `ipc` (8.8). */
 export const PLATFORM_INDEX = 'src/renderer/platform/index.ts';
 

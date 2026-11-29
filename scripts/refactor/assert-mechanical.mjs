@@ -14,8 +14,11 @@
 // module, followed through barrels; a barrel may gain or lose names (and so
 // load a module it did not, `export {} from` included), but no file there may
 // hold an `export *`, whose names that check cannot follow. Every added file
-// is an index.ts or views.ts (a feature's two surfaces, D15) of `export … from` lines, nothing was deleted outright, and
-// the only other files touched are move maps (scripts/refactor/maps/).
+// is an index.ts or views.ts (a feature's two surfaces, D15) of `export … from` lines,
+// nothing was deleted outright but a barrel of re-exports that no specifier at
+// <head> names any more (one split into the modules it re-exported, UI plan
+// U3: its importers' bindings, checked as above, still name the same exports),
+// and the only other files touched are move maps (scripts/refactor/maps/).
 // It also checks that every vi.mock-family specifier in a test at <head>
 // names a real file: a missed mock string fails no test, the real module just
 // loads in its place.
@@ -48,7 +51,12 @@ const MAPS = /^scripts\/refactor\/maps\//;
 const SURFACE = /(^|\/)(index|views|browser)\.ts$/;
 const TEST = /(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 28 });
-const show = (rev, file) => git('show', `${rev}:${file}`);
+const shown = new Map();
+const show = (rev, file) => {
+  const at = `${rev}:${file}`;
+  if (!shown.has(at)) shown.set(at, git('show', at));
+  return shown.get(at);
+};
 
 /** Tokens without trivia; specifiers masked; a comma before a closing bracket dropped. */
 function tokens(file, text) {
@@ -407,13 +415,20 @@ function main() {
   const atHead = treeAt(head);
   const inBase = (rel) => atBase.has(rel);
   const inHead = (rel) => atHead.has(rel);
+  // Deleted barrels: what imported one is checked by its bindings, below.
+  const gone = new Set();
+  for (const { status, oldFile } of changes) {
+    if (status !== 'D') continue;
+    if (SURFACE.test(oldFile) && isBarrel(oldFile, show(base, oldFile))) gone.add(oldFile);
+    else problems.push(`${oldFile}: deleted, not moved`);
+  }
+  const namesGone = (file, specifiers) =>
+    specifiers.some(
+      (s) => s.kind === 'static' && gone.has(resolveSpecifier(file, s.value, inBase)),
+    );
 
   for (const { status, oldFile, newFile } of changes) {
-    if (MAPS.test(newFile)) continue;
-    if (status === 'D') {
-      problems.push(`${oldFile}: deleted, not moved`);
-      continue;
-    }
+    if (MAPS.test(newFile) || status === 'D') continue;
     if (!CODE.test(newFile)) {
       problems.push(`${newFile}: not a code file`);
       continue;
@@ -428,9 +443,10 @@ function main() {
     const oldText = show(base, oldFile);
     let before = findSpecifiers(oldFile, oldText);
     let after = findSpecifiers(newFile, newText);
-    if (firstDifference(oldFile, oldText, newFile, newText)) {
-      // Not the same tokens: the import declarations may have been split or
-      // re-routed. Then the rest of the file pairs up as below.
+    if (namesGone(oldFile, before) || firstDifference(oldFile, oldText, newFile, newText)) {
+      // Not the same tokens, or an import of a deleted barrel: the import
+      // declarations may have been split or re-routed. Then the rest of the
+      // file pairs up as below.
       const diff = importLevelDifference(
         base,
         head,
@@ -481,17 +497,19 @@ function main() {
     });
   }
 
-  // Every mock in a test at <head> names a file that exists at <head>.
+  // Every mock in a test at <head> names a file that exists at <head>, and
+  // no specifier anywhere names a deleted barrel.
   for (const file of [...atHead].filter(
-    (f) => TEST.test(f) && CODE.test(f) && f.startsWith('src/'),
+    (f) => (gone.size || TEST.test(f)) && CODE.test(f) && f.startsWith('src/'),
   )) {
     const text = show(head, file);
     for (const s of findSpecifiers(file, text)) {
-      if (s.kind !== 'mock' || !isLocal(s.value)) continue;
-      if (!resolveSpecifier(file, s.value, inHead)) {
-        problems.push(
-          `${file}:${lineOf(text, s.start)}: ${lineText(text, lineOf(text, s.start))} names no file`,
-        );
+      if (!isLocal(s.value) || resolveSpecifier(file, s.value, inHead)) continue;
+      const line = lineOf(text, s.start);
+      if (s.kind === 'mock' && TEST.test(file)) {
+        problems.push(`${file}:${line}: ${lineText(text, line)} names no file`);
+      } else if (gone.has(resolveSpecifier(file, s.value, inBase))) {
+        problems.push(`${file}:${line}: '${s.value}' names a deleted barrel`);
       }
     }
   }
