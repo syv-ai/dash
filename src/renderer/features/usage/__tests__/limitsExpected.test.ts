@@ -72,6 +72,21 @@ describe('limitsExpectedModule', () => {
     expect(stored()).toBe(false);
   });
 
+  it('writes only when the answer changes, not on every status line', () => {
+    const setItem = vi.spyOn(window.localStorage, 'setItem');
+    stop = runInit(limitsExpectedModule.init);
+    vi.advanceTimersByTime(LIMITS_WAIT_MS);
+    for (let i = 1; i <= 5; i++)
+      s.runtime.setState({ contextUsage: { t1: { percentage: i } as unknown as ContextUsage } });
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(stored()).toBe(false);
+    for (let i = 1; i <= 5; i++) {
+      s.runtime.setState({ rateLimits: { ...limits, n: i } as unknown as RateLimits });
+    }
+    expect(setItem).toHaveBeenCalledTimes(2);
+    expect(stored()).toBe(true);
+  });
+
   it('a wait with no status line leaves the answer as it was', () => {
     storage.set(LIMITS_EXPECTED, false);
     stop = runInit(limitsExpectedModule.init);

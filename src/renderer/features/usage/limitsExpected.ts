@@ -1,5 +1,12 @@
-import { clock, onSelect, storage, type StorageKey, type StoreModule } from '@renderer/platform';
-import { useRuntime } from '@renderer/state/runtime';
+import {
+  clock,
+  onSelect,
+  shallowEqual,
+  storage,
+  type StorageKey,
+  type StoreModule,
+} from '@renderer/platform';
+import { useRuntime, type RuntimeState } from '@renderer/state/runtime';
 
 /**
  * How long the limits may take to arrive before the usage row stops waiting
@@ -29,23 +36,26 @@ export const limitsExpectedModule: StoreModule = {
   after: ['runtime'],
   init({ add }) {
     let waited = false;
-    const learn = () => {
-      const { rateLimits, contextUsage } = useRuntime.getState();
-      if (rateLimits !== undefined) storage.set(LIMITS_EXPECTED, true);
-      else if (waited && Object.values(contextUsage).some((c) => c !== undefined)) {
-        storage.set(LIMITS_EXPECTED, false);
-      }
+    // What storage holds, so a status line that changes nothing writes nothing.
+    let stored = storage.get(LIMITS_EXPECTED);
+    const store = (expected: boolean) => {
+      if (expected === stored) return;
+      stored = expected;
+      storage.set(LIMITS_EXPECTED, expected);
     };
-    add(
-      onSelect(useRuntime, (s) => [s.rateLimits !== undefined, s.contextUsage] as const, learn, {
-        immediate: true,
-        equals: (a, b) => a[0] === b[0] && a[1] === b[1],
-      }),
-    );
+    const heard = (s: RuntimeState) => ({
+      limits: s.rateLimits !== undefined,
+      status: Object.values(s.contextUsage).some((c) => c !== undefined),
+    });
+    const learn = ({ limits, status }: ReturnType<typeof heard>) => {
+      if (limits) store(true);
+      else if (waited && status) store(false);
+    };
+    add(onSelect(useRuntime, heard, learn, { immediate: true, equals: shallowEqual }));
     add(
       clock.after(Math.max(0, LIMITS_WAIT_MS - performance.now()), () => {
         waited = true;
-        learn();
+        learn(heard(useRuntime.getState()));
       }),
     );
   },
