@@ -1,0 +1,55 @@
+// Dead-code check (`pnpm lint:dead`): knip twice, once over what ships
+// (`--production`, the `!` patterns: an export only a test uses is reported) and
+// once over everything (tests, scripts, configs: an unused file, dependency or
+// devDependency is reported). knip's plugins read the vite, vitest and eslint
+// configs: the renderer's entry through vite's index.html, the tests through
+// vitest's include. The path aliases come from the tsconfigs. A test seam (an
+// export only tests use, on purpose) carries `@internal` in its JSDoc, which
+// the production run skips. `--no-config-hints` on the full run: it would ask
+// to drop typescript7 below, which only the production run needs ignored.
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": [
+    // main's entry (package.json `main` names the compiled copy) and the preload
+    // window.ts loads by path; renderer/main.tsx is found through vite's index.html.
+    "src/main/entry.ts!",
+    "src/main/preload.ts!",
+    // Run by hand (`node scripts/generate-sounds.mjs`).
+    "scripts/generate-sounds.mjs",
+    // Run by claude-hook.sh, the PostToolUse hook in .claude/settings.json.
+    "scripts/guard/claude-hook.mjs",
+    // Run by fixture.mjs as Electron's main process, by path.
+    "scripts/smoke/seedDb.cjs",
+    // P11 deletes: the refactor scripts, run by hand.
+    "scripts/refactor/*.mjs",
+  ],
+  "project": ["src/**/*.{ts,tsx}!", "!src/**/__tests__/**!", "scripts/**/*.{mjs,cjs,ts}"],
+  "paths": {
+    // The smoke scripts import renderer modules in the page by their dev-server
+    // URL; vite's root is src/renderer.
+    "/*": ["src/renderer/*"],
+  },
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [
+    // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled
+    // language servers), unpacked by package.json's asarUnpack, and typescript7
+    // by scripts/afterPack.cjs.
+    "pyright",
+    "typescript7",
+    // Imported from CSS (`@import 'tailwindcss'` in src/renderer/index.css),
+    // which knip doesn't read.
+    "tailwindcss",
+    // electron-builder's own package, which scripts/afterPack.cjs reads `Arch`
+    // from inside electron-builder's hook.
+    "builder-util",
+    // Unused: the orchestrator removes them (D106), and these lines with them.
+    "electron-log",
+    "motion",
+    "@modelcontextprotocol/sdk",
+  ],
+  "ignoreBinaries": [
+    // A system binary: processTree.test.ts measures a process with perl, as
+    // main's process-tree probe does.
+    "perl",
+  ],
+}
