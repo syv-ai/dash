@@ -38,7 +38,8 @@ export interface ReplyPoster {
 }
 
 /** `heldBack`: line comments a submit kept as drafts, written on an older head of the
- *  PR; `posted`: the drafts that reached it. */
+ *  PR; `posted`: the drafts that reached it (on an error, those before it: ADO posts one
+ *  at a time). */
 export type PrWriteResult =
   | { ok: true; heldBack?: number; posted?: number }
   | { ok: false; error: PrWriteError; posted?: number };

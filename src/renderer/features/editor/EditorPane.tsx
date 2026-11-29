@@ -141,7 +141,8 @@ export function EditorPane({
     if (shownAgain || diskVersion !== read.diskVersion) reload();
   }
 
-  // State, not a ref, so the popover's `container` re-renders with the node
+  // State, not a ref, so the popover's `container` re-renders with the node; a
+  // ref alone doesn't re-render.
   const [editorAreaEl, setEditorAreaEl] = useState<HTMLDivElement | null>(null);
 
   // What the pane, and the layers above the editor, do on its Monaco widget,

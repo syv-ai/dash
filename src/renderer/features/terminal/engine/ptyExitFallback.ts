@@ -20,7 +20,7 @@ export function foreignSessionJobId(id: string): string | null {
  * detached (the session lives on), so it shows the Detached card, or with
  * `reattach` (Dash cycled the session) re-attaches on its own. Main-spawned
  * tabs must NOT respawn: a shell would make `hasPty(tabId)` true again, so
- * ServiceRunner would report the dead service as live and Stop would kill
+ * ServiceRunner would report the dead service as Dash-owned and Stop would kill
  * an innocent shell.
  */
 export function ptyExitFallback(

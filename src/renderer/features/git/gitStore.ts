@@ -161,7 +161,8 @@ export const useGitStatus = (cwd: string | null): ShownState<GitStatus> =>
 /**
  * Read `cwd` again for what the watch heard. A read in flight is joined and one
  * more queued after it: what was heard may postdate it, and events superseding
- * each read in turn would let none land. Anything heard meanwhile is skipped.
+ * each read in turn would let none land. Anything heard meanwhile is skipped:
+ * the queued read will see it.
  */
 const readAfter = new Set<string>();
 function readAgain(cwd: string): void {

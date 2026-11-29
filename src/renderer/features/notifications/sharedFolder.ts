@@ -3,8 +3,10 @@ import { toast, type Unsubscribe } from '@renderer/platform';
 import { sharedFolderOffenders, sharedFolderSummary } from './sharedFolderRules';
 
 /**
- * Warn once per run about tasks on a branch that share a folder: they would
- * resume each other's sessions and switch branches under each other.
+ * Warn once per run about tasks on a branch that share a folder (from before
+ * Dash kept one such task per folder): they would resume each other's
+ * sessions and switch branches under each other. Asked once every project's
+ * tasks have loaded.
  */
 export function warnSharedFolders(): Unsubscribe {
   let fired = false;

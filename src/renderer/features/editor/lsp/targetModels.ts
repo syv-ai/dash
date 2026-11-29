@@ -76,7 +76,8 @@ export async function ensurePeekModels(worktree: string, uris: string[]): Promis
 /**
  * Make sure every file an edit touches has a model, so the edit can be
  * applied. A file not loaded yet opens in a background tab, where the user
- * sees and saves its unsaved edits. False when a file can't be loaded.
+ * sees and saves its unsaved edits. False when a file can't be loaded or isn't
+ * in the active task's worktree.
  */
 export async function ensureEditModels(worktree: string, uris: string[]): Promise<boolean> {
   const task = selectActiveTask(useProjects.getState());

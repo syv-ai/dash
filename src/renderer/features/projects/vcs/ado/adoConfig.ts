@@ -1,7 +1,9 @@
 /**
  * A project's Azure DevOps connection as main holds it, keyed by the project.
  * The form's draft is seeded from this key only, so the previous project's
- * organisation and PAT can never be saved to another.
+ * organisation and PAT can never be saved to another. Dash writes it only
+ * through save and remove, which update the cache too; an edit to main's
+ * config.json from outside Dash shows on the next read.
  */
 import type { AzureDevOpsConfig } from '@shared/types';
 import { createResource, ipc, unwrap, type ResourceState } from '@renderer/platform';

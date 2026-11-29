@@ -50,7 +50,8 @@ export function SleepTaskButton({
 }
 
 /** A task card's toolbar: "Put to sleep" plus a "…" menu. Every control stops
- *  propagation so it never triggers the card's own select handler. */
+ *  propagation so it never triggers the card's own select handler. Parents own the
+ *  positioning and hover-reveal; this renders just the row. */
 export function TaskActions({
   taskId,
   activityState,

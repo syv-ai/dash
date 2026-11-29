@@ -61,6 +61,7 @@ export const useSettings = create<SettingsStore>()(
  * Brings the stored settings in: the one-off migrations, then the hydration.
  * Nothing may set a setting before it runs (the write would persist a default
  * over the stored value), and nothing before it in the boot order toasts.
+ * Then the toasts the person muted stay muted (`platform/toast` asks here).
  */
 export const settingsModule: StoreModule = {
   name: 'settings',

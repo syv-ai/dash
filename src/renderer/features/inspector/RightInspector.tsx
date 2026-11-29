@@ -765,6 +765,7 @@ export function RightInspector({
                   // actions beside their text (the tree and commits do with less),
                   // and the view tabs need theirs in full.
                   minSize={Math.max(listMinPx ?? 0, reviewing ? REVIEW_LIST_MIN_PX : 0) || '15%'}
+                  // Review mode's wider default needs more room.
                   maxSize={reviewing ? '60%' : '50%'}
                   {...treePanel}
                   // Dragged out of its rail (the panel's own drag, not the

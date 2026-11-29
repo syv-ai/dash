@@ -27,6 +27,7 @@ export function reviewCheckout({
   uncommitted,
   wasLive,
 }: {
+  /** Null: not known yet, or the head isn't in the checkout. */
   facts: CheckoutVsHead | null;
   /** Null: detached. */
   branch: string | null;

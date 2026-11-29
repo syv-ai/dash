@@ -4,10 +4,12 @@ import type { PullRequestInfo } from '@shared/types';
 export type SeenPrStates = Record<string, string>;
 
 /**
- * Which tasks' PRs were just merged, and the states to remember next. A PR
- * merged the first time Dash looks stays quiet (no burst of toasts for old
- * tasks). Nothing is forgotten: a task missing from `taskIds` may only belong
- * to a project not loaded yet.
+ * Which tasks' PRs were just merged, and the states to remember next. A task
+ * is offered only when its PR was seen in another state before, so a merge
+ * made while Dash was closed is caught but one merged the first time Dash
+ * looks stays quiet. A null PR (none, or a failed fetch) keeps what was seen.
+ * Nothing is forgotten: a task missing from `taskIds` may only belong to a
+ * project not loaded yet.
  */
 export function newlyMergedPrs(
   seen: SeenPrStates,

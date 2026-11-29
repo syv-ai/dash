@@ -46,10 +46,10 @@ export interface EditChange {
   text: string;
 }
 
-/** True when an edit deletes every line a comment is anchored to: only a pure deletion from
- *  column 1 of its first line past its last (a replacement keeps one line as anchor). One
- *  ending exactly on its last line (an end-of-file block) is kept: better a stale comment
- *  than a valid one dropped. */
+/** True when an edit deletes every line a comment is anchored to: only a pure deletion
+ *  starting at or before column 1 of its first line and ending past its last (a replacement
+ *  keeps one line as anchor). One ending exactly on its last line (an end-of-file block) is
+ *  kept: better a stale comment than a valid one dropped. */
 export function isWholeBlockDeleted(
   commentStart: number,
   commentEnd: number,

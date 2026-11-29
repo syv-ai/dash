@@ -51,7 +51,8 @@ function showWarning(alert: MemoryAlert): void {
 /**
  * System health: its alerts become a toast offering to sleep the idle tasks
  * (in the background main raises a desktop notification and the toast waits
- * for focus), and its snapshots feed the sidebar's health icon.
+ * for focus), and its snapshots feed the sidebar's health icon. Main gets the
+ * settings from settingsSync.
  */
 export const systemHealthModule: StoreModule = {
   name: 'systemHealth',

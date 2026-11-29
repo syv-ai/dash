@@ -1,6 +1,7 @@
 /**
  * When the PR cache (`prStore`) is fetched again: the one poller and every rule that
- * refetches on a change. Each rule reads the stores as it fires, never as they were when
+ * refetches on a change. Started by the review boot module, so there is one of each however
+ * many views show PRs; each rule reads the stores as it fires, never as they were when
  * something mounted.
  *
  * The timers, each resting while Dash is in the background and catching up

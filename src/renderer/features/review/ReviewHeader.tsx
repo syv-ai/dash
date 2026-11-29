@@ -101,7 +101,9 @@ export function PrTitle({
 }
 
 /** "who wants to merge n commits into base from head", its parts linked: the commits to
- *  History where `onShowCommits` is given (a PR read without git leaves the count out). */
+ *  History where `onShowCommits` is given (a PR read without git leaves the count out).
+ *  The branches link to the forge; a fork's head is plain text, as origin has no such
+ *  branch. */
 export function PrMergeLine({
   review,
   remote,

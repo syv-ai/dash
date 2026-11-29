@@ -265,7 +265,9 @@ const saves = new Map<string, Promise<void>>();
 /**
  * Run `save` of `model`'s file once the one before it has ended: one save of a
  * file at a time. Each reads the disk stamp the one before left (a save sent
- * beside another would carry the stamp the other replaces).
+ * beside another would carry the stamp the other replaces). What rides on the
+ * buffer hears each save begin and end before the next begins (`beginSave` …
+ * `markSaved`/`failSave`).
  */
 export function queueSave(model: Model, save: () => Promise<void>): Promise<void> {
   const uri = model.uri.toString();

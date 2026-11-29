@@ -335,6 +335,7 @@ function TaskModalBody({
       dashAccess: controlSupported ? dashAccess : false,
       // '' (not undefined) when cleared: the project default was prefilled.
       extraArgs: extraArgs.trim(),
+      // [] (not undefined) when cleared, as above.
       addDirs: normalizeAddDirs(addDirs),
     };
 

@@ -51,8 +51,9 @@ export interface Resource<K, T extends Loaded> {
    * Always fetches, superseding the one in flight; with `via`, through that
    * function (a batch reply's slice, a load-more). A `via` fetch is the key's
    * fetch in flight like any other: a later `refresh`/`set`/`invalidate`/`clear`
-   * drops it (so a poll drops a load-more: hold the poll meanwhile), and an
-   * `ensure` meanwhile joins it.
+   * drops it (so a poll drops a load-more, whose promise rejects with an
+   * `AbortError`: run it again, or hold the poll meanwhile), and an `ensure`
+   * meanwhile joins it.
    */
   refresh(key: K, via?: Fetch<K, T>): Promise<T>;
   /** Mark stale; refetch the keys that have subscribers. A fetch in flight is superseded: it began before the change. */

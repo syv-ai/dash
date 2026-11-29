@@ -21,7 +21,8 @@ export function closeWhatsNew(): void {
  * On the first launch after an update, the What's-new dialog with the notes
  * since the last version shown (a setting, so a manual .dmg update counts too).
  * The version is recorded even when `updates` is muted, so a muted person
- * isn't asked again on every launch.
+ * isn't asked again on every launch. A fresh install catches up silently; with
+ * no notes bundled for those versions, nothing opens.
  */
 export function offerWhatsNew(): Unsubscribe {
   let cancelled = false;

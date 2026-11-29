@@ -41,6 +41,7 @@ export const SYNCED: readonly SyncedSetting[] = [
     (s) => s.effortLevel,
     (level) => ipc().setDefaultEffort(defaultEffortFrom(level)),
   ),
+  // Read in main's before-quit handler.
   synced(
     (s) => s.stopSessionsOnQuit,
     (value) => ipc().setStopSessionsOnQuit(value),

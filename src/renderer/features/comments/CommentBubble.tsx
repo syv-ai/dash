@@ -39,6 +39,7 @@ interface Props {
   kind: DiffCommentKind;
   /** Make this note a PR review comment (a PR's note only). */
   onPromote?(): void;
+  /** Make this comment a note to the agent (a PR's line comment only). */
   onDemote?(): void;
   /** A PR line draft written on an older head of the PR: that commit. Its lines
    *  may sit on other code now, and posting the review holds it back. Null otherwise. */

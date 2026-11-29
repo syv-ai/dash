@@ -126,10 +126,14 @@ export function listenToCommitEvents(): Unsubscribe {
 /** One checkout's run, its actions (as `CommitRuns`') bound to it. */
 export interface CommitRun {
   state: CommitRunState;
+  /** Start a commit of the staged files; throws when git refuses to start. */
   start: (message: string, allowEmpty: boolean, stagedPaths: string[]) => Promise<void>;
   cancel: () => void;
+  /** Leave a finished run's view for the file list. */
   dismiss: () => void;
+  /** Files a hook re-wrote: staged before the commit, unstaged after it failed. */
   autoFixPaths: (unstagedPaths: ReadonlySet<string>) => string[];
+  /** Stage the hook's fixes and commit again with the same message. */
   stageFixesAndRetry: (paths: string[]) => Promise<void>;
 }
 

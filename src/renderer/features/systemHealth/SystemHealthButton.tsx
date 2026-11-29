@@ -41,7 +41,7 @@ const GAP_MS = 12 * 60_000;
 
 /**
  * The sidebar's health icon: neutral while healthy, `warn` amber past the
- * threshold or under warn pressure, breathing under critical pressure
+ * threshold or under macOS's warn pressure, breathing under critical pressure
  * (`healthLevel`). Main samples faster while its popover is open.
  */
 export function SystemHealthButton({

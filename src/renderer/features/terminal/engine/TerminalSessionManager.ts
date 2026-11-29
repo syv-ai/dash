@@ -106,7 +106,9 @@ export class TerminalSessionManager {
   private lastPtyRows = 0;
   private lastMemoryCheckAt = 0;
   private savedViewportY: number | null = null;
-  // Null for terminals that always use xterm's DOM renderer (see createGpu).
+  // WebGL renderer, kept on the most recently attached terminals (see
+  // WebglLifecycle). Null for terminals that always use xterm's DOM renderer
+  // (see createGpu).
   private readonly gpu: WebglLifecycle<WebglAddon> | null;
   private stopCanvasRepaint: () => void = () => {};
   // The DOM renderer (shell-only sessions) lays glyphs at the font's real
@@ -419,10 +421,12 @@ export class TerminalSessionManager {
 
   private createGpu(): WebglLifecycle<WebglAddon> | null {
     // xterm 6's WebGL renderer paints a transparent background solid black;
-    // the DOM renderer composites alpha correctly.
+    // the DOM renderer composites alpha correctly. (Opaque main terminals keep
+    // WebGL for output performance.)
     if (this.shellOnly) return null;
 
-    // On Linux, WebGL has had compositing bugs that blank the terminal on
+    // xterm 6 removed the canvas renderer; the choices are WebGL or the DOM
+    // renderer. On Linux, WebGL has had compositing bugs that blank the terminal on
     // content updates. NOTE: the DOM renderer historically clips the last
     // glyph of full rows — re-verify on Linux under the current Chromium.
     const isLinux = navigator.userAgent.includes('Linux');

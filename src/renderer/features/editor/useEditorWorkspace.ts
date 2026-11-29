@@ -47,7 +47,8 @@ export interface EditorWorkspace {
    *  Tabs the new view has nothing for close (see `workspace.ts`). */
   selectView(next: EditorView): void;
   /** Show the PR's view at its review's head (see `workspace.ts`); false,
-   *  with a toast, when it couldn't be. */
+   *  with a toast, when it couldn't be. Once `signal` aborts (review mode moved
+   *  on while the review loaded) it shows nothing and says nothing. */
   showPr(pr: PrRef, signal?: AbortSignal): Promise<boolean>;
   data: EditorViewData;
   layout: EditorLayout;
@@ -64,7 +65,8 @@ export interface EditorWorkspace {
   /** A comment to reveal once its file shows (cross-file navigation). */
   revealCommentId: string | null;
   clearRevealComment(): void;
-  /** Reveal a comment once the view shows its `scope` (see `workspace.ts`). */
+  /** Reveal a comment once the view shows its `scope` (see
+   *  `editorWorkspace.revealComment`). */
   revealComment(path: string, commentId: string, scope: string): void;
 }
 

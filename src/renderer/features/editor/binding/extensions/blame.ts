@@ -205,7 +205,8 @@ export function blameExtension(): BlameExtension {
         if (!overLabel) hide();
       }, LEAVE_GRACE_MS);
     };
-    // Also cancels a pending show armed while crossing other lines en route.
+    // Pins the shown commit: cancels the pending hide and a pending show armed
+    // while crossing other lines en route.
     hold = () => {
       overLabel = true;
       clearTimer();
@@ -216,7 +217,8 @@ export function blameExtension(): BlameExtension {
       scheduleHide();
     };
 
-    // Not on scroll, which doesn't move the band.
+    // On the strip's geometry changing (resize, wrap toggle, content height),
+    // not on scroll, which doesn't move the band.
     const resync = () => {
       if (!shownRun) return;
       const mark = buildMark(shownRun);

@@ -7,7 +7,8 @@ export type SeenBranchPrs = Record<string, Record<number, PullRequestState>>;
  * Which PRs from task branches were opened or merged since the last look (`pr_opened`,
  * `branch_merged`). A branch listed for the first time says nothing (its PRs may predate
  * Dash looking). Keyed by branch, so a task that switches branch (review mode checks out a
- * PR's) doesn't count that branch's PRs as new.
+ * PR's) doesn't count that branch's PRs as new. PRs that drop out of a listing are
+ * remembered.
  */
 export function prOutcomes(
   seen: SeenBranchPrs,
