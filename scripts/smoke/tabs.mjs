@@ -560,7 +560,6 @@ export async function editorTabChecks({ inPage, check, send }) {
     const afterMenu = selected(label, names);
     document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }));
     await until(() => !document.querySelector('[role=menu]'));
-    editorTab(names[1]).focus();
     return { paths, names, previewed, kept, both, menu, afterMenu, menuClosed: !document.querySelector('[role=menu]') };
   `);
   if (!check(r.paths.length === 2, `editor tabs: two text files to open (${r.paths})`)) return;
@@ -576,6 +575,13 @@ export async function editorTabChecks({ inPage, check, send }) {
     `editor tabs: a right click on an inactive tab opens its menu without selecting it (${JSON.stringify(r)})`,
   );
 
+  // Once the editor has settled (it takes focus as a file opens).
+  const focusedFirst = await run(`
+    await wait(800);
+    const t = tab('Open files', ${JSON.stringify(r.names[1])});
+    t.focus();
+    return document.activeElement === t;
+  `);
   await key(send, 'Delete');
   const closed = await run(`
     const label = 'Open files';
@@ -592,8 +598,8 @@ export async function editorTabChecks({ inPage, check, send }) {
     return group('Open files') ? tabs('Open files').length : 0;
   `);
   check(
-    closed.left.join() === r.names[0] && closed.focus === r.names[0] && none === 0,
-    `editor tabs: Delete closes the focused tab and focus moves to its neighbour (${JSON.stringify({ ...closed, none })})`,
+    focusedFirst && closed.left.join() === r.names[0] && closed.focus === r.names[0] && none === 0,
+    `editor tabs: Delete closes the focused tab and focus moves to its neighbour (${JSON.stringify({ focusedFirst, ...closed, none })})`,
   );
 }
 
