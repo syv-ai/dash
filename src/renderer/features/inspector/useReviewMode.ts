@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { PrRef, PrReview, RelevantPrs, Task } from '@shared/types';
+import type { PrRef, PrReview, PrState, RelevantPrs, Task } from '@shared/types';
 import { parsePrScope } from '@shared/prScope';
 import {
   ensurePrReview,
@@ -13,6 +13,7 @@ import {
   firstOpenThread,
   threadRange,
   useTaskPrs,
+  shownPrState,
 } from '@renderer/features/review';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { PrEntry } from '@renderer/features/git/views';
@@ -23,6 +24,9 @@ import { firstChangedTreeFile, viewOnSegment, type CodeSegment } from './sidebar
 import type { ReviewLanding } from '@renderer/features/review';
 
 const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
+
+/** History's PR row as data: its state in place of the icon drawn from it. */
+export type HistoryPr = Omit<PrEntry, 'icon'> & { state: PrState };
 
 /** What review mode needs of the task sidebar it runs in. */
 export interface ReviewModeSidebar {
@@ -43,8 +47,9 @@ export interface ReviewMode {
   refreshPrs: () => void;
   /** The branch's own PR and its unresolved threads (the rail's PRs badge). */
   own: (BranchPr & { threads: number }) | null;
-  /** History's row for the branch's own PR (normal mode only). */
-  historyPr: PrEntry | null;
+  /** History's row for the branch's own PR (normal mode only), but for its
+   *  icon, which the view draws from `state`. */
+  historyPr: HistoryPr | null;
   /** In review mode, History's commits: the PR's. Null in normal mode. */
   commits: { commits: CommitSummary[]; loading: boolean } | null;
   /** Enter review mode for `pr`, on Overview or the view given. */
@@ -104,11 +109,12 @@ export function useReviewMode(
   );
   const prCommits = usePrCommits(task.path, prRange);
 
-  const historyPr: PrEntry | null =
+  const historyPr: HistoryPr | null =
     !reviewing && ownPr
       ? {
           number: ownPr.number,
           title: ownPr.title,
+          state: shownPrState(ownPr),
           body: ownReview?.body ?? null,
           threads: ownReview ? ownThreads : null,
           additions: ownPr.additions ?? null,

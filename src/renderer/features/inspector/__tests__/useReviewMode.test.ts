@@ -593,6 +593,15 @@ describe("useReviewMode: the branch's own PR", () => {
     expect(modeOf(task.id)).toEqual({ provider: 'github', number: 9 });
   });
 
+  it("History's row shows the PR's state, a draft as a draft", () => {
+    setMode(null, {
+      from: [{ provider: 'github', number: 9, title: 'PR 9', state: 'open', draft: true }],
+      into: [],
+    } as unknown as RelevantPrs);
+    const { hook } = setup();
+    expect(hook.result.historyPr?.state).toBe('draft');
+  });
+
   it('before the relevant listing, an open PR the lookup found stands in', () => {
     setMode(null);
     h.found.byTask[task.id] = [{ provider: 'github', number: 4, title: 'x', state: 'open' }];

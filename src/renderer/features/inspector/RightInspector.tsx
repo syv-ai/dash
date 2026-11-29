@@ -65,7 +65,13 @@ import {
   type SidebarView,
 } from './sidebarState';
 import { LIST_DEFAULTS, loadListWidth, saveListWidth, type ListMode } from './inspectorWidths';
-import { PrsView, ReviewBanner, ReviewView, paneLayers } from '@renderer/features/review/views';
+import {
+  PrStateIcon,
+  PrsView,
+  ReviewBanner,
+  ReviewView,
+  paneLayers,
+} from '@renderer/features/review/views';
 import {
   useReviewCheckout,
   prsTabShown,
@@ -552,7 +558,12 @@ export function RightInspector({
       view={view}
       onSelectView={selectView}
       commentCountByScope={ws.commentCountByScope}
-      pr={review.historyPr}
+      pr={
+        review.historyPr && {
+          ...review.historyPr,
+          icon: <PrStateIcon state={review.historyPr.state} />,
+        }
+      }
       commitFiles={view.kind === 'commit' ? ws.data.changedFiles : []}
       activePath={activePath(ws.layout)}
       onOpenFile={openFile}

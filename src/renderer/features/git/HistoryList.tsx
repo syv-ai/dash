@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowUp, ChevronDown, ChevronRight, GitPullRequestArrow, History } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ArrowUp, ChevronDown, ChevronRight, History } from 'lucide-react';
 import { age } from '@shared/time';
 import type { FileChange } from '@shared/types';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
@@ -15,6 +15,9 @@ import { cn } from '@renderer/lib';
 export interface PrEntry {
   number: number;
   title: string;
+  /** Its state icon in its state's colour (review's `PrStateIcon`): History
+   *  sits below review, so it is handed the icon drawn. */
+  icon: ReactNode;
   body: string | null;
   threads: number | null;
   /** Its lines added and deleted; null where the forge doesn't say. */
@@ -228,17 +231,17 @@ function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
       onOpen={pr.onPeek}
       content={
         <>
-          <div className="text-base leading-snug font-medium wrap-break-word text-ink">
+          <div className="type-heading wrap-break-word">
             #{pr.number} {pr.title}
           </div>
           {pr.body === null ? (
-            <div className="text-sm text-ink-3">Loading…</div>
+            <div className="type-caption">Loading…</div>
           ) : pr.body.trim() ? (
-            <div className="text-sm leading-relaxed text-ink-2">
+            <div className="type-body">
               <Markdown text={pr.body} />
             </div>
           ) : (
-            <div className="text-sm text-ink-3 italic">No description.</div>
+            <div className="type-caption">No description.</div>
           )}
         </>
       }
@@ -251,7 +254,7 @@ function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
         leading={
           <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
             <span className={cn(COL.sha, 'flex items-center gap-1')}>
-              <GitPullRequestArrow size={14} strokeWidth={1.8} className="text-icon" />
+              {pr.icon}
               <span>#{pr.number}</span>
             </span>
             <span className={COL.when} />
