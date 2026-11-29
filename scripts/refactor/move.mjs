@@ -144,7 +144,8 @@ const inside = (rel, dir) => rel.startsWith(`${dir}/`);
 
 /** A feature's views go through views.ts, the rest through index.ts (D15). */
 const splits = (barrel) => barrel.startsWith('src/renderer/features/');
-const isSurface = (rel, barrel) => rel === `${barrel}/index.ts` || rel === `${barrel}/views.ts`;
+const isSurface = (rel, barrel) =>
+  [`${barrel}/index.ts`, `${barrel}/views.ts`, `${barrel}/browser.ts`].includes(rel);
 const surfaceOf = (barrel, target) =>
   splits(barrel) && /\.tsx$/.test(target) ? `${barrel}/views.ts` : `${barrel}/index.ts`;
 

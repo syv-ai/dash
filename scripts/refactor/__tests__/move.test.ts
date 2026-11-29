@@ -172,6 +172,18 @@ describe('move.mjs', () => {
     );
   });
 
+  it('leaves an import of a feature’s browser.ts on it', () => {
+    put(`${FILES}/browser.ts`, 'export const host = 1;\n');
+    put(
+      'src/renderer/app/Shell.tsx',
+      "import { host } from '@renderer/features/files/browser';\nexport const s = host;\n",
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'browser');
+    move({ moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts` }, barrels: [FILES] });
+    expect(read('src/renderer/app/Shell.tsx')).toContain("from '@renderer/features/files/browser'");
+  });
+
   it('drops a barrel’s placeholder export when it gains a line', () => {
     put(`${FILES}/index.ts`, '// The files feature.\nexport {};\n');
     git('add', '-A');
