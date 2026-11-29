@@ -73,6 +73,11 @@ const UI_FILES = ['src/renderer/ui/**'];
 export const SANCTIONED_EFFECT_FILES = [
   ...EFFECT_UI_FILES,
   ...SHIM_UI_FILES,
+  // The two blocks that still hold an effect, sanctioned by name as the shim
+  // sanctioned them: ConfirmModal's focus-on-open goes with U3a (AlertDialog
+  // focuses its action); Tree's reveal effect has no step yet.
+  'src/renderer/ui/blocks/ConfirmModal.tsx',
+  'src/renderer/ui/blocks/Tree.tsx',
   'src/renderer/platform/react.ts',
   'src/renderer/features/terminal/engine/useXtermHost.ts',
   'src/renderer/features/editor/binding/useEditorBinding.ts',
