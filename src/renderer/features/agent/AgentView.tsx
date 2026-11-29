@@ -17,8 +17,10 @@ import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { FilesTopRow, FileTree } from '@renderer/features/files/views';
 import { buildTree, type TreeSection } from '@renderer/features/files';
-import { copyText, revealLabel, toast, confirm } from '@renderer/platform';
+import { copyText, ipc, revealInFolder, revealLabel, confirm } from '@renderer/platform';
 import {
+  deleteMemory,
+  revealMemoryFolder,
   useProjectMemory,
   MEMORY_ISSUE_LABELS,
   MEMORY_TYPE_LABELS,
@@ -186,7 +188,7 @@ export function AgentView({
   );
 }
 
-const HOME = window.electronAPI.getHomeDir();
+const HOME = ipc().getHomeDir();
 
 /** The panes, in order: the tabs' and the panel's slide. */
 const AGENT_PANES: readonly AgentPane[] = ['scratchpad', 'memory'];
@@ -218,27 +220,6 @@ function PaneScope({ text, tooltip }: { text: string; tooltip: string }) {
         {text}
       </p>
     </Tooltip>
-  );
-}
-
-/** Surface a failed action instead of dropping it. */
-async function attempt(
-  action: Promise<{ success: boolean; error?: string }>,
-  fallback: string,
-): Promise<void> {
-  try {
-    const res = await action;
-    if (!res.success) toast.error(res.error || fallback);
-  } catch (err) {
-    console.error(fallback, err);
-    toast.error(fallback);
-  }
-}
-
-function revealMemoryFolder(projectPath: string): Promise<void> {
-  return attempt(
-    window.electronAPI.memoryOpenDir({ projectPath }),
-    'Could not reveal the memory folder',
   );
 }
 
@@ -349,10 +330,7 @@ function MemoryPane({
       destructive: true,
     });
     if (!ok) return;
-    await attempt(
-      window.electronAPI.memoryDelete({ projectPath, file: entry.file }),
-      'Could not delete the memory',
-    );
+    await deleteMemory(projectPath, entry.file);
   };
 
   const noMemory = entries.length === 0 && !hasIndex;
@@ -465,7 +443,7 @@ function MemoryPane({
                           {
                             label: revealLabel(),
                             icon: FolderOpen,
-                            onSelect: () => window.electronAPI.showItemInFolder(pathOf(entry.file)),
+                            onSelect: () => revealInFolder(pathOf(entry.file)),
                           },
                           'separator',
                           {
