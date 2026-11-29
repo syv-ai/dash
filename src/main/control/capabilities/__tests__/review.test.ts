@@ -664,6 +664,23 @@ describe('versions (#234)', () => {
     expect(changed).toEqual(['me']);
   });
 
+  it("refuses an agent's write from its read of a draft deleted since, once the person puts it back", async () => {
+    put(row({ id: 'd1', revision: 1 }));
+    expect(await call('review.drafts_get', { id: 'd1' })).toMatchObject({ revision: 1 });
+    // A submit posts it, then the person restores their text over the gap.
+    comments.delete('d1');
+    const restored = comments.upsertFromUser({
+      ...row({ id: 'd1' }),
+      text: 'mine',
+      afterRevision: 1,
+    });
+    expect(restored.revision).toBe(2);
+    expect(
+      await status(call('review.drafts_update', { id: 'd1', body: 'stale', ifUnchangedSince: 1 })),
+    ).toBe(409);
+    expect(comments.get('d1')!.text).toBe('mine');
+  });
+
   it('refuses a summary write when the summary changed since', async () => {
     await call('review.summary_set', { number: 12, body: 'first', ifUnchangedSince: '' });
     const { updatedAt } = (await call('review.summary_get', { number: 12 })) as {

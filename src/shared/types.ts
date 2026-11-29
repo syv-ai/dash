@@ -1277,6 +1277,10 @@ export interface DiffCommentInput {
   /** Refuse the write (a CONFLICT) unless the row is still at this revision:
    *  the one the person started editing. */
   ifUnchangedSince?: number;
+  /** The last revision a deleted row with this id reached (the person
+   *  putting their deleted draft back): the row is written past it, so a
+   *  revision read of the deleted row never passes for the new one (D100). */
+  afterRevision?: number;
 }
 
 /** A comment's lines in its file. */

@@ -892,22 +892,24 @@ describe('commentsStore: comments moved by unsaved edits', () => {
       expect(shown()).toEqual([['a', 1]]);
 
       api.diffCommentsUpsert = vi.fn((row: DiffComment) =>
-        Promise.resolve({ success: true, data: { ...row, revision: 1 } }),
+        Promise.resolve({ success: true, data: { ...row, revision: 4 } }),
       ) as never;
       offered().action.onClick();
       expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
         expect.not.objectContaining({ ifUnchangedSince: expect.anything() }),
       );
+      // Past the revision the deleted row reached: a read of it is stale.
       expect(api.diffCommentsUpsert.mock.calls[0]![0]).toMatchObject({
         id: 'c',
         text: 'reworded',
         startLine: 9,
+        afterRevision: 3,
       });
       expect(shown()).toEqual([
         ['a', 1],
         ['c', 9],
       ]);
-      await vi.waitFor(() => expect(store().byFile['a.ts']![1]!.revision).toBe(1));
+      await vi.waitFor(() => expect(store().byFile['a.ts']![1]!.revision).toBe(4));
       await save();
       expect(api.diffCommentsMove).not.toHaveBeenCalled();
       expect(api.diffCommentsDelete).not.toHaveBeenCalled();

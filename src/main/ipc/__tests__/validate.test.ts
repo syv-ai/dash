@@ -135,10 +135,11 @@ describe('diffCommentInputSchema', () => {
   const ok = (over: object) =>
     diffCommentInputSchema.safeParse({ ...input, startLine: 3, endLine: 5, ...over }).success;
 
-  it('takes lines of a file, and a revision to guard the write with', () => {
+  it('takes lines of a file, a revision to guard the write with, and one to write past', () => {
     expect(ok({})).toBe(true);
     expect(ok({ startLine: 5 })).toBe(true);
     expect(ok({ ifUnchangedSince: 0 })).toBe(true);
+    expect(ok({ afterRevision: 3 })).toBe(true);
   });
 
   it('refuses lines before the first, lines that end before they start, part lines, and a version that is no revision', () => {
@@ -147,6 +148,8 @@ describe('diffCommentInputSchema', () => {
     expect(ok({ endLine: 5.5 })).toBe(false);
     expect(ok({ ifUnchangedSince: '2026-01-01T00:00:00Z' })).toBe(false);
     expect(ok({ ifUnchangedSince: 1.5 })).toBe(false);
+    expect(ok({ afterRevision: -1 })).toBe(false);
+    expect(ok({ afterRevision: 1.5 })).toBe(false);
   });
 });
 

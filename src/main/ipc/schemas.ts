@@ -144,6 +144,7 @@ export const diffCommentInputSchema = z
     kind: z.enum(['note', 'comment']).optional(),
     commit: z.string().nullable().optional(),
     ifUnchangedSince: z.number().int().min(0).optional(),
+    afterRevision: z.number().int().min(0).optional(),
   })
   .refine(endsAfterStart, ENDS_BEFORE_START);
 

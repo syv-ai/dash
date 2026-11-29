@@ -166,10 +166,13 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    * - `{ since }`: an edit of the text, from the revision editing began at;
    * - 'current': a change made in the editor (kind, sent, commit), from the
    *   revision the store held when it was made;
-   * - 'none': a new row, or the person putting their own text back.
+   * - 'none': a new row, or the person putting their own text back;
+   * - `{ after }`: the person putting a deleted draft back: a new row,
+   *   written past the last revision the deleted one reached, so a write
+   *   from a read of that one is refused (D100).
    * A refused write means the agent got there first.
    */
-  type Guard = { since: number } | 'current' | 'none';
+  type Guard = { since: number } | { after: number } | 'current' | 'none';
   type UpsertResponse = Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsUpsert']>>;
   // One row's writes go one after another, so each builds on the revision the
   // one before it got back.
@@ -204,7 +207,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     patch: Partial<DiffCommentInput> = {},
     guard: Guard = 'current',
   ): Promise<UpsertResponse | undefined> => {
-    const from = guard === 'none' ? undefined : guard === 'current' ? row.revision : guard.since;
+    const { since: from, after }: { since?: number; after?: number } =
+      guard === 'current' ? { since: row.revision } : guard === 'none' ? {} : guard;
     const write = async (): Promise<UpsertResponse | undefined> => {
       // Past the person's own writes queued before this one.
       const since = from === undefined ? undefined : pastOwn(row.id, from);
@@ -225,6 +229,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
           commit: row.commit,
           ...patch,
           ...(since === undefined ? {} : { ifUnchangedSince: since }),
+          ...(after === undefined ? {} : { afterRevision: after }),
         });
       } catch {
         return undefined; // best effort, like the rest of the store
@@ -267,6 +272,9 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   /** The agent changed or deleted a draft the person was editing: show it as
    *  it is now, and let them put their text back. */
   const onConflict = async (mine: DiffComment, current: DiffComment | undefined) => {
+    // The last revision of the row seen here, before the reload lets it go:
+    // a deleted one put back is written past it.
+    const last = Math.max(mine.revision, find(mine.id)?.revision ?? 0, own.get(mine.id)?.at ?? 0);
     // A reload that fails must not cost the person their text: it is offered
     // back either way.
     await get()
@@ -288,12 +296,12 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
             if (current) {
               get().updateText(mine.id, mine.text);
             } else {
-              // A new row, not sent yet: nothing of the deleted one's is left
-              // to save.
-              const restored = { ...mine, revision: 0 };
+              // A new row in place of the deleted one, not sent yet: of that
+              // one only its count of revisions goes on.
+              const restored = { ...mine, revision: last };
               unsaved.delete(mine.id);
               place(restored);
-              void persist(restored, {}, 'none');
+              void persist(restored, {}, { after: last });
             }
           },
         },
