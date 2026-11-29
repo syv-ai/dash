@@ -38,7 +38,7 @@ import {
   type PrTarget,
 } from './prStore';
 import { useReviewModes } from './reviewMode';
-import { reviewKey, useReviewSession } from './reviewSession';
+import { useReviewSession } from './reviewSession';
 import { headMovedPast } from './unpushed';
 
 /** How often the active task's PRs are looked up. */
@@ -81,18 +81,18 @@ export function installPrSync(): Teardown {
   };
 
   /** The task's own share of its review of the PR: the files it marked
-   *  viewed, and its summary. */
+   *  viewed, and its summary. `only: 'missing'` asks again for what a failed
+   *  load left out, and keeps what landed. */
   const loadSession = (task: Task, only?: 'missing'): void => {
     const pr = useReviewModes.getState().modes[task.id];
     if (!pr) return;
     const session = useReviewSession.getState();
-    const key = reviewKey(task.id, pr.provider, pr.number);
-    if (!only || session.viewed[key] === undefined) {
-      void session.loadViewed(task.id, pr.provider, pr.number);
+    if (only) {
+      session.loadMissing(task.id, pr.provider, pr.number);
+      return;
     }
-    if (!only || session.summaries[key] === undefined) {
-      void session.loadReview(task.id, pr.provider, pr.number);
-    }
+    void session.loadViewed(task.id, pr.provider, pr.number);
+    void session.loadReview(task.id, pr.provider, pr.number);
   };
 
   const reloadReview = (): void => {
@@ -100,7 +100,6 @@ export function installPrSync(): Teardown {
     const target = modeTarget(task);
     if (!task || !target) return;
     void reloadPrReview(target);
-    // A load that failed is asked for again; one that landed is kept.
     loadSession(task, 'missing');
   };
 

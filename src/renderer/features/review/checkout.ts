@@ -72,8 +72,6 @@ export function nextLiveAt({
   return facts && !facts.atHead ? null : liveAt;
 }
 
-/** "Your checkout differs from the PR: 2 local commits · uncommitted
- *  changes. Exit review to see them." Null when it doesn't. */
 /** A checkout measured against a PR's head, naming both (`at` null: it could
  *  not be measured). */
 export interface CheckoutFacts {
@@ -93,6 +91,8 @@ export function measureFor(
   return facts && facts.cwd === cwd && facts.head === head ? facts.at : null;
 }
 
+/** "Your checkout differs from the PR: 2 local commits · uncommitted
+ *  changes. Exit review to see them." Null when it doesn't. */
 export function checkoutNotice(differences: readonly string[]): string | null {
   if (differences.length === 0) return null;
   return `Your checkout differs from the PR: ${differences.join(' · ')}. Exit review to see them.`;

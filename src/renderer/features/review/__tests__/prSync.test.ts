@@ -472,6 +472,36 @@ describe('what refetches on a change', () => {
     expect(api.prReviewViewed).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps asking after a failed load though the person marked a file and typed a summary meanwhile', async () => {
+    api.prReviewViewed = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'busy' })
+      .mockResolvedValue(ok({ 'a.ts': 'blob', 'b.ts': 'blob' }));
+    api.prReviewGetSummary = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('busy'))
+      .mockResolvedValue(ok(null));
+    const { useReviewModes } = await start();
+    const { REVIEW_POLL_MS } = await import('../prSync');
+    const { useReviewSession, reviewKey } = await import('../reviewSession');
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    // Both are present now, neither from main.
+    useReviewSession.getState().setViewed('t1', 'github', 4, 'b.ts', 'blob');
+    useReviewSession.getState().setSummary('t1', 'github', 4, 'LGTM');
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_MS);
+    expect(api.prReviewViewed).toHaveBeenCalledTimes(2);
+    expect(api.prReviewGetSummary).toHaveBeenCalledTimes(2);
+    expect(useReviewSession.getState().viewed[reviewKey('t1', 'github', 4)]).toEqual({
+      'a.ts': 'blob',
+      'b.ts': 'blob',
+    });
+    // Loaded: the poll leaves them alone.
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_MS);
+    expect(api.prReviewViewed).toHaveBeenCalledTimes(2);
+    expect(api.prReviewGetSummary).toHaveBeenCalledTimes(2);
+  });
+
   it("another task's lookups and reviews move nothing for the active one", async () => {
     const { branchPrs, reloadPrReview } = await start();
     api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4, { state: 'merged' })])));

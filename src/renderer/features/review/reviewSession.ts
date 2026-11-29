@@ -73,6 +73,10 @@ interface ReviewSessionState {
   refreshSummaries: (taskId: string) => Promise<void>;
   /** Fetch the files of a PR the task marked viewed. */
   loadViewed: (taskId: string, provider: PrProvider, number: number) => Promise<void>;
+  /** Fetch what of the task's review of a PR has not come from main yet (a
+   *  load that failed). What the person did meanwhile, a mark or a summary
+   *  typed, is no load: it does not stand in for main's. */
+  loadMissing: (taskId: string, provider: PrProvider, number: number) => void;
   /** Mark a file viewed at `blob` (null unmarks it): shown at once, saved behind. */
   setViewed: (
     taskId: string,
@@ -298,6 +302,10 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
     return queued;
   };
 
+  /** The review keys whose marks and summary came from main: apart from the
+   *  ones present, which a mark or typing before a failed load also makes. */
+  const loaded = { viewed: new Set<string>(), summaries: new Set<string>() };
+
   const loadSummary = async (taskId: string, provider: PrProvider, number: number) => {
     const key = reviewKey(taskId, provider, number);
     try {
@@ -306,6 +314,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       if (resp.success && !unsaved.has(key)) {
         putSummary(key, resp.data ?? null);
         summaryBase.set(key, resp.data?.updatedAt ?? '');
+        loaded.summaries.add(key);
       }
     } catch {
       /* stays as it was */
@@ -355,13 +364,22 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
     },
 
     loadViewed: async (taskId, provider, number) => {
+      const key = reviewKey(taskId, provider, number);
       try {
         const resp = await ipc().prReviewViewed({ taskId, provider, number });
-        if (resp.success && resp.data)
-          set({ viewed: { ...get().viewed, [reviewKey(taskId, provider, number)]: resp.data } });
+        if (resp.success && resp.data) {
+          set({ viewed: { ...get().viewed, [key]: resp.data } });
+          loaded.viewed.add(key);
+        }
       } catch {
         /* stays as it was */
       }
+    },
+
+    loadMissing: (taskId, provider, number) => {
+      const key = reviewKey(taskId, provider, number);
+      if (!loaded.viewed.has(key)) void get().loadViewed(taskId, provider, number);
+      if (!loaded.summaries.has(key)) void loadSummary(taskId, provider, number);
     },
 
     setViewed: (taskId, provider, number, path, blob) => {
@@ -370,7 +388,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       if (blob === null) delete marks[path];
       else marks[path] = blob;
       set({ viewed: { ...get().viewed, [key]: marks } });
-      void window.electronAPI
+      void ipc()
         .prReviewSetViewed({ taskId, provider, number, path, blob })
         .catch(() => undefined);
     },
