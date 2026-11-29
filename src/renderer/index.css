@@ -606,6 +606,13 @@
   width: 3px;
   height: 3px;
 }
+/* Radix Select's stylesheet hides its viewport's scrollbar; the list keeps the thin one. */
+.scrollbar-thin-hover[data-radix-select-viewport] {
+  scrollbar-width: auto;
+}
+.scrollbar-thin-hover[data-radix-select-viewport]::-webkit-scrollbar {
+  display: block;
+}
 .scrollbar-thin-hover::-webkit-scrollbar-track {
   background: transparent;
 }

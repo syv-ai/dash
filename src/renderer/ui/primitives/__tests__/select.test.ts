@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Select, SelectTrigger, type SelectOption } from '../select';
+import { Select, SelectTrigger, optionAt, type SelectOption } from '../select';
 import { Popover, PopoverTrigger } from '../popover';
 import { find, root, type Tag } from '@renderer/ui/__tests__/helpers/markup';
 
@@ -79,6 +79,17 @@ describe('Select', () => {
     const html = renderToStaticMarkup(select());
     expect(html).not.toContain('Opus');
     expect(html).not.toContain('Not on this plan');
+  });
+});
+
+describe('optionAt', () => {
+  it('names the option at the index Radix sends', () => {
+    expect(optionAt(OPTIONS, '1')?.value).toBe('sonnet');
+    expect(optionAt(OPTIONS, '0')?.value).toBe('opus');
+  });
+
+  it("names none for Radix's empty value (a form reset), not the first option", () => {
+    expect(optionAt(OPTIONS, '')).toBeUndefined();
   });
 });
 

@@ -59,11 +59,11 @@ export function Select<T extends string>({
     <SelectPrimitive.Root
       value={index < 0 ? '' : String(index)}
       onValueChange={(i) => {
-        const picked = options[Number(i)];
+        const picked = optionAt(options, i);
         if (picked) onValueChange(picked.value);
       }}
     >
-      <SelectPrimitive.Trigger asChild>
+      <SelectPrimitive.Trigger asChild onKeyDown={noTypeaheadWhileClosed}>
         <SelectTrigger aria-label={ariaLabel} className={className}>
           <span className="truncate text-left">
             {selected ? render(selected) : (placeholder ?? ' ')}
@@ -81,8 +81,7 @@ export function Select<T extends string>({
             contentClassName,
           )}
         >
-          {/* Radix's stylesheet hides the viewport's scrollbar; the list keeps the thin one. */}
-          <SelectPrimitive.Viewport className="scrollbar-thin-hover [scrollbar-width:auto]! [&::-webkit-scrollbar]:block!">
+          <SelectPrimitive.Viewport className="scrollbar-thin-hover">
             {options.map((opt, i) => (
               <SelectPrimitive.Item
                 key={opt.value}
@@ -120,6 +119,28 @@ export function Select<T extends string>({
       </SelectPrimitive.Portal>
     </SelectPrimitive.Root>
   );
+}
+
+/**
+ * The option Radix's value names, by index. Radix also sends `''` (a form
+ * reset, its hidden native select's change), which names none.
+ */
+export function optionAt<T extends string>(
+  options: SelectOption<T>[],
+  value: string,
+): SelectOption<T> | undefined {
+  return value === '' ? undefined : options[Number(value)];
+}
+
+/**
+ * Radix picks an option per letter typed on the closed trigger, and each pick
+ * is a change the caller acts on (a sound plays, a restart is asked). A
+ * prevented key skips Radix's handler; Space still opens, and the open list
+ * keeps its own typeahead.
+ */
+function noTypeaheadWhileClosed(event: React.KeyboardEvent) {
+  const printable = event.key.length === 1 && event.key !== ' ';
+  if (printable && !event.ctrlKey && !event.altKey && !event.metaKey) event.preventDefault();
 }
 
 /**

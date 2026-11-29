@@ -57,4 +57,4 @@ Each change that users see adds its line here in the same change; at release the
 - **New task:** a folded "Context prompt" or "Advanced" no longer leaves a small gap under its label (Task settings and project settings too). Nothing to do.
 - **Projects:** a project's "Archived (n)" tasks fold open and shut with the calm motion instead of appearing at once. Nothing to do.
 - **Commit:** a pre-commit hook's output folds open and shut with the calm motion, under the standard chevron. Nothing to do.
-- **Dropdowns:** a dropdown (a setting, a new task's permission mode, model or effort) now picks an option when you type its first letters while it has focus, without opening it; opened from the keyboard, its list starts on the option you have, not the first. Nothing to do.
+- **Dropdowns:** a dropdown (a setting, a new task's permission mode, model or effort) opened from the keyboard now starts its list on the option you have, not the first; typing a letter in the open list still jumps to its option. Nothing to do.
