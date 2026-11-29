@@ -65,19 +65,6 @@ export function prStatusTint(state: PrState): string {
   }
 }
 
-/** The tint as a clickable pill: a stronger tint on hover. */
-export function prStatusPill(state: PrState): string {
-  const hover =
-    state === 'merged'
-      ? 'hover:bg-pr-merged/20'
-      : state === 'closed'
-        ? 'hover:bg-state-fail/20'
-        : state === 'draft'
-          ? 'hover:bg-ink-3/25'
-          : 'hover:bg-state-done/20';
-  return `${prStatusTint(state)} ${hover}`;
-}
-
 /** A PR icon's breaths while its checks run, else nothing: a few, then it
  *  holds in the running colour (D59). */
 export function ciPulse(ci: CiState): string {

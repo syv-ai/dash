@@ -1,7 +1,7 @@
 import { CharColumn } from './CharColumn';
 
 /** The characters each side of a column of line counts needs ("+128" is 4),
- *  so rows line up (`lineStatsColumns`). 0: no row has that side. */
+ *  so rows line up. 0: no row has that side. */
 export interface LineStatsColumns {
   add: number;
   del: number;
@@ -9,19 +9,6 @@ export interface LineStatsColumns {
 
 /** A count's width with its sign; a zero is left out, so it needs none. */
 const chars = (n: number | null | undefined) => (n ? String(n).length + 1 : 0);
-
-/** The column widths that fit every row's counts. */
-export function lineStatsColumns(
-  rows: Iterable<{ additions?: number | null; deletions?: number | null }>,
-): LineStatsColumns {
-  let add = 0;
-  let del = 0;
-  for (const r of rows) {
-    add = Math.max(add, chars(r.additions));
-    del = Math.max(del, chars(r.deletions));
-  }
-  return { add, del };
-}
 
 /** The width of one cell holding a row's whole "+12 −3", in characters, that
  *  fits every row's (`LineStats`' `width`): both counts and the space between. */
@@ -43,7 +30,7 @@ export function lineStatsWidth(
  * out; both zero renders nothing.
  *
  * With `columns`, the two are separate right-aligned columns (`CharColumn`),
- * each as wide as the list's widest (from `lineStatsColumns`); a zero side
+ * each as wide as the list's widest; a zero side
  * leaves its column blank, so the digits of a list line up down each column.
  * With `width` instead, the pair sits together in one left-aligned cell that
  * wide (from `lineStatsWidth`), so whatever follows lines up down the list.

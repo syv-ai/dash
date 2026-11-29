@@ -55,7 +55,6 @@ import {
   ScrollRail,
   type RailSpanTone,
   type RailTick,
-  PanelHeader,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -664,21 +663,8 @@ function Rows() {
     { id: 'old-spike', state: 'idle', time: '3d' },
   ];
   return (
-    <Section title="PanelHeader · ListRow · DetailList · EmptyState">
+    <Section title="ListRow · DetailList · EmptyState">
       <div className="flex flex-col">
-        <PanelHeader
-          title="Tasks"
-          actions={
-            <>
-              <IconButton title="Search" size="sm">
-                <Search size={14} strokeWidth={1.8} />
-              </IconButton>
-              <IconButton title="New task" size="sm">
-                <Plus size={14} strokeWidth={1.8} />
-              </IconButton>
-            </>
-          }
-        />
         {tasks.map((t) => (
           <ListRow
             key={t.id}

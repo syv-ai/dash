@@ -94,7 +94,6 @@ export { Modal, useModalClose } from './Modal';
 export { MovableSlot, useMovable } from './Movable';
 export { Notice } from './Notice';
 export { Overlay } from './Overlay';
-export { PanelHeader } from './PanelHeader';
 export { PathInput } from './PathInput';
 export { PillTab, PillTabIndicator } from './PillTab';
 export { Popover, PopoverArrow, PopoverContent, PopoverTrigger } from './Popover';
