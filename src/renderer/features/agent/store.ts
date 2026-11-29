@@ -40,8 +40,7 @@ export const scratchpadWatch = createWatch<string>({
 
 /**
  * The task's scratchpad while mounted: undefined until the first read lands
- * (never another task's: `keepPrevious` off, a switch shows nothing rather
- * than the last task's files), null when the task has had no session.
+ * (never another task's: `keepPrevious` off), null with no session yet.
  */
 export function useTaskScratchpad(taskId: string): TaskScratchpad | null | undefined {
   useWatch(scratchpadWatch, taskId);

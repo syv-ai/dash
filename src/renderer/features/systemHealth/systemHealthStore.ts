@@ -50,9 +50,8 @@ export const useSystemHealthStore = create<SystemHealthState>((set) => ({
 }));
 
 /**
- * Main's live sampling (every 5 s instead of every 30), held while the health
- * popover is open; each acquire also asks main for the timeline so far. An
- * answer that lands after the popover closed is dropped.
+ * Main's live sampling (every 5 s, not 30), held while the health popover is
+ * open; an answer that lands after it closed is dropped.
  */
 export const healthLive = createWatch<'popover'>({
   key: (k) => k,

@@ -49,11 +49,8 @@ export function restingTaskIds(i: RestInputs): string[] {
   );
 }
 
-/**
- * The rest clocks after a change: a task still at rest keeps when its rest
- * began, a task newly at rest starts now, and any other drops out, so a turn,
- * a wait, an unseen finish or a look at the task starts its clock again.
- */
+/** The rest clocks after a change: a task still at rest keeps its start, one
+ *  newly at rest starts now, and any other drops out. */
 export function trackRest(
   prev: ReadonlyMap<string, number>,
   resting: readonly string[],

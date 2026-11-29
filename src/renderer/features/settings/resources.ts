@@ -1,8 +1,6 @@
 /**
- * What the Settings pages read from main. Each is fetched when a page that
- * shows it mounts; one that may have changed since (Claude Code's settings
- * files) is read again then, showing the last value meanwhile. The CLI is
- * runtime's (`claudeCli`), read again each time Settings opens.
+ * What the Settings pages read from main, fetched when a page that shows it
+ * mounts. The CLI is runtime's (`claudeCli`), read again each time Settings opens.
  */
 import { createResource, ipc, onSelect, unwrap, type Unsubscribe } from '@renderer/platform';
 import { readClaudeCli } from '@renderer/state/runtime';

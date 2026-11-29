@@ -35,9 +35,7 @@ function useBusyOutdatedNames(outdated: ClaudeUpdateState['outdated']): string[]
 
 /**
  * Restart the live sessions that run an older Claude Code onto the installed
- * one: now (interrupting) or once every task is done. Opened from the toast
- * and the sidebar's update icon. While a "when done" restart waits, it says so
- * and offers to stop waiting or to interrupt after all.
+ * one: now (interrupting) or once every task is done.
  */
 export function ClaudeUpdateDialog({
   state,

@@ -52,9 +52,8 @@ export function offerReviewComments(): Unsubscribe {
     });
   };
 
-  // Each task's newest current PR, as the lookups find them: a change in any
-  // task's PRs is the occasion to look at every open one (at most once a
-  // minute each).
+  // Each task's newest current PR: a change in any task's PRs is the occasion
+  // to look at every open one (at most once a minute each).
   const newest = new Map<string, PullRequestInfo | undefined>();
   const off = onBranchPrs((changed, found) => {
     {

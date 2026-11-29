@@ -19,11 +19,9 @@ export const isOutOfSync = (status: Sync): boolean =>
   status.hasUpstream && (status.ahead > 0 || status.behind > 0);
 
 /**
- * Where the branch stands against its upstream: "↑ 32 ahead" over "↓ 6
- * behind", one per line (the arrows and counts in the lines-added/deleted
- * green and red), each a link to those commits; "Up to date with upstream",
- * or "No upstream" (Details' Upstream row). The lines start flush with each
- * other. Links in the one link look; the counts keep their green and red.
+ * Where the branch stands against its upstream (Details' Upstream row): "↑ 32
+ * ahead" over "↓ 6 behind", each a link to those commits, or "Up to date with
+ * upstream" or "No upstream".
  */
 export function SyncStatus({ status, links }: { status: Sync; links: SyncLinks }) {
   if (!status.hasUpstream) return <span>No upstream</span>;
@@ -169,9 +167,7 @@ export function SyncTextLeast({ status }: { status: Sync }) {
  * "3 commits ahead, 1 behind", for a branch and upstream that have moved apart
  * (`isOutOfSync`): Files' top row, always. Secondary ink, the counts green and
  * red, each part a link to those commits that keeps that ink (D274); it
- * inherits size. Where the words
- * don't fit (measured, `fitSync`) it reads "↑3 ↓1", the words in its tooltip.
- * It takes the room it is given (it grows to fill a flex row).
+ * inherits size. Where the words don't fit (`fitSync`) it reads "↑3 ↓1".
  */
 export function SyncText({ status, links }: { status: Sync; links: SyncLinks }) {
   const { rootRef, sizerRef, density } = useFittedDensity<SyncDensity>(

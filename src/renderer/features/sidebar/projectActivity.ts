@@ -4,11 +4,8 @@ import type { AgentState } from '@renderer/ui/components';
 export type ProjectActivity = 'busy' | 'idle' | 'waiting' | 'error' | null;
 
 /**
- * Roll up a project's task activity into a single status, using the same
- * severity order the sidebar dots use (error > waiting > busy > idle).
- * Archived tasks are ignored, and so are sleeping (`stopped`) ones: opening
- * a sleeping task resumes it just like one that never ran, so neither gets a
- * dot — only a live session does.
+ * A project's task activity as one status (error > waiting > busy > idle).
+ * Archived and sleeping tasks are ignored: only a live session gets a dot.
  */
 export function getProjectActivity(
   tasks: Task[],

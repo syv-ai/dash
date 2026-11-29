@@ -67,10 +67,8 @@ export interface TaskMenuHandlers {
 }
 
 /**
- * The items every task menu shows, in groups (favourite; open, reveal and
- * copy; the task's own settings and tools; archive; delete last): the task
- * cards' "…" menu, the task header's, and both task lists' right-click menu. All render this list, so
- * they can't drift apart; a menu adds its own extras around it.
+ * The items every task menu shows (the cards' "…", the header's, the lists'
+ * right-click), so they can't drift apart; a menu adds its extras around it.
  */
 export function TaskMenuItems({
   taskId,

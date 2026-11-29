@@ -42,11 +42,9 @@ interface BranchPrPickerProps {
   branchError: string | null;
   onSelectBranch: (b: BranchInfo) => void;
   onRetry: () => void;
-  /** Show the "Pull requests" group. */
   showPrs: boolean;
-  /** Flag branches that are already checked out as "in use". Only meaningful
-   *  when the selection will be checked out directly — branching off one is
-   *  fine, so the caller passes false in new-branch mode to avoid noise. */
+  /** Flag checked-out branches "in use"; false in new-branch mode, where
+   *  branching off one is fine. */
   markInUse: boolean;
   /** Show the ahead/behind badges. Hidden when the task is cut from the fetched
    *  remote ref, since the local branch's state isn't used then. */
@@ -57,18 +55,15 @@ interface BranchPrPickerProps {
   /** Fired after the PR head has been fetched into `branch`. `checkedOut` is
    *  true when that branch is already checked out elsewhere. */
   onSelectPr: (branch: string, prTitle: string, checkedOut: boolean) => void;
-  /** The PR the dialog opened on (a task started from the project page's
-   *  Pull requests) and its preparation: the list is open on it meanwhile,
-   *  its row shows the fetch under way, and a failure stays in sight. */
+  /** The PR the dialog opened on and its preparation: the list is open on it
+   *  meanwhile, and a failure stays in sight. */
   initialPick?: PrPick | null;
 }
 
 /**
- * Combined branch + PR picker — one Combobox (Radix Popover + cmdk Command)
- * with a Branches / Pull requests tab (Segmented) at the top. Each tab has its
- * own searchable list, so a long branch list never buries the PRs. Selecting a
- * PR fetches its head branch, then reports it via onSelectPr exactly like
- * picking a branch. PRs load lazily the first time the PR tab is opened.
+ * Combined branch + PR picker: a Branches / Pull requests tab over one
+ * Combobox, each tab its own searchable list, so a long branch list never
+ * buries the PRs. Picking a PR fetches its head branch, then reports it.
  */
 export function BranchPrPicker({
   branches,
@@ -89,9 +84,7 @@ export function BranchPrPicker({
   const [tab, setTab] = useState<PickerTab>(initialPick ? 'pr' : 'branch');
   const [prepareError, setPrepareError] = useState<string | null>(null);
   const [preparingId, setPreparingId] = useState<number | null>(null);
-  // Tracks which PR (if any) the current selection came from, so the trigger
-  // can show a status-colored "PR #n" badge. Cleared whenever a plain branch
-  // is chosen.
+  // The PR the selection came from, for the trigger's "PR #n" badge.
   const [pickedPr, setPickedPr] = useState<{
     number: number;
     head: string;
@@ -142,8 +135,7 @@ export function BranchPrPicker({
     }
   }
 
-  // Branch fetch failure replaces the control with a retry affordance, matching
-  // the prior behavior — a worktree can't be created without a branch.
+  // A worktree can't be created without a branch: a failed fetch offers a retry.
   if (branchError) {
     return (
       <Notice icon={<AlertCircle size={14} strokeWidth={1.8} />}>

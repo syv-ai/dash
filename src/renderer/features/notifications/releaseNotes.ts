@@ -19,9 +19,8 @@ export const bundledNotes: ReleaseNote[] = Object.entries(
   }),
 ).map(([path, text]) => ({ version: path.slice(path.lastIndexOf('/') + 1, -'.md'.length), text }));
 
-/** Parse a version into [major, minor, patch]. Tolerates a leading `v`, a
- *  pre-release/build suffix (`-beta.1`, `+build`), and the dev `.DEV` marker
- *  (a 4th dotted segment, simply ignored). Missing or non-numeric parts → 0. */
+/** [major, minor, patch], tolerating a `v`, a `-beta.1`/`+build` suffix and the
+ *  dev `.DEV` segment; missing or non-numeric parts → 0. */
 function parseVersion(version: string): [number, number, number] {
   const core = version.replace(/^v/i, '').split(/[-+]/)[0]!;
   const parts = core.split('.');

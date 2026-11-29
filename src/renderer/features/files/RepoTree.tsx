@@ -22,7 +22,6 @@ import {
  *  tallies them (D270). */
 export interface ViewedColumn {
   paths: ReadonlySet<string>;
-  /** Mark `path` viewed, or not. */
   onToggle: (path: string, viewed: boolean) => void;
 }
 
@@ -42,18 +41,15 @@ interface RepoTreeProps {
   /** Directories the listing names as one entry (symlinked ones): shown as
    *  folders, listed when opened. */
   repoDirs?: readonly string[];
-  /** The working tree's gitignored files and folders: listed quietly with
-   *  all files. */
+  /** The working tree's gitignored files and folders. */
   repoIgnored?: RepoListing;
-  /** The paths that have a diff in this view, with status and line stats. */
   changedFiles: readonly FileChange[];
   /** List only the changed files (and their folders), not the whole repo. */
   changedOnly: boolean;
   filesLoading: boolean;
   /** The file showing in the focused editor group. */
   selectedPath: string;
-  /** Open a file in the focused group (a click: as its preview), or
-   *  `toSide` in the other one. */
+  /** Open a file in the focused group, or `toSide` in the other one. */
   onOpenFile: (path: string, opts?: OpenOptions) => void;
   /** The editor shows one pane: a file's menu offers "Open in new pane". */
   canOpenToSide: boolean;
@@ -76,11 +72,7 @@ interface RepoTreeProps {
 const NO_DIRS: readonly string[] = [];
 const NO_LISTING: RepoListing = { files: [], dirs: [] };
 
-/**
- * A view's files as one tree: its changes, or the whole repo with them
- * (Files on all files, a PR's files), under its
- * `TreeHeader`.
- */
+/** A view's files as one tree, its changes or the whole repo, under its `TreeHeader`. */
 export function RepoTree({
   cwd,
   git,
@@ -106,12 +98,9 @@ export function RepoTree({
   // Plain files have no changes to filter on, and nothing git ignores.
   const changedOnly = git && changedOnlyProp;
 
-  // "All files" means every local file, gitignored ones included, so a
-  // local-only config or scratch file can be reached. Ignored files are a
-  // working-tree concept (a commit's tree can't contain them); git collapses
-  // fully ignored folders to one entry (quiet, read when opened), which keeps
-  // `node_modules/` from flooding the tree. They come with the repo's paths,
-  // so they show (quiet) in the same frame as the rest.
+  // "All files" includes gitignored ones, so a local-only config can be
+  // reached; a commit's tree can't hold them. Git collapses fully ignored
+  // folders to one entry, which keeps `node_modules/` from flooding the tree.
   const showIgnored = git && !changedOnly && working;
   const ignored = showIgnored ? repoIgnored : NO_LISTING;
   // The disk changed under the tree: its open lazy folders read again.

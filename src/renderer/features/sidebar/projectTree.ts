@@ -34,7 +34,6 @@ export interface ProjectTreeInput {
   openArchived: ReadonlySet<string>;
   archivedProjects: Project[];
   archivedProjectsOpen: boolean;
-  /** Whether a project has sessions no task owns. */
   hasOtherSessions: (project: Project) => boolean;
 }
 

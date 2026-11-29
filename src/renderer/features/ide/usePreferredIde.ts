@@ -16,9 +16,8 @@ export function resolveIdeId(
 }
 
 /**
- * The IDE "Open in IDE" will launch, for labelling it: its id (for IdeIcon) and
- * a ready-made "Open in Cursor" / "Open in IDE" label. One source so the task
- * header button and every task "…" menu name the same IDE.
+ * The IDE "Open in IDE" will launch, for labelling it: its id and label. One
+ * source, so the task header and every task menu name the same IDE.
  */
 export function usePreferredIde(): { ideId: string | null; openLabel: string } {
   const preferredIDE = useSettings((s) => s.preferredIDE);

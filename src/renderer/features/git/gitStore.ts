@@ -32,11 +32,8 @@ async function currentBranch(cwd: string): Promise<string | null | undefined> {
 }
 
 export interface GitState {
-  /**
-   * Each task's checked-out branch as last read (null: detached HEAD). Unlike
-   * `task.branch`, the branch Dash created it on, this follows a session that
-   * switched branches. Read it through useTaskBranch.
-   */
+  /** Each task's checked-out branch as last read (null: detached HEAD); unlike
+   *  `task.branch`, it follows a session that switched. Read via useTaskBranch. */
   branchByTask: Record<string, string | null>;
   showCommitGraph: boolean;
   /** When set, the commit-graph modal selects + scrolls to this commit on open
@@ -46,7 +43,6 @@ export interface GitState {
 
 export interface GitActions {
   setShowCommitGraph: (v: Updater<boolean>) => void;
-  /** Open the commit-graph modal scrolled to a specific commit. */
   openCommitGraphAtCommit: (hash: string) => void;
   setCommitGraphFocusHash: (hash: string | null) => void;
   // Live wiring — driven by the git module on active-task/project change.
@@ -85,12 +81,8 @@ export function sameGitStatus(a: GitStatus, b: GitStatus): boolean {
   });
 }
 
-/**
- * Whether HEAD stands somewhere else for the task's PRs: another branch or
- * commit (made, amended, reset, pulled), or the upstream moved (ahead /
- * behind). A PR may have opened, been pushed to or merged since, so its
- * lookup is stale.
- */
+/** Whether HEAD or its upstream moved, so the task's PR lookup is stale (a PR
+ *  may have opened, been pushed to or merged since). */
 export function headMoved(a: GitStatus, b: GitStatus): boolean {
   return (
     a.branch !== b.branch ||
@@ -167,11 +159,9 @@ export const useGitStatus = (cwd: string | null): ShownState<GitStatus> =>
   useResource(gitStatus, cwd);
 
 /**
- * Read `cwd` again for what the watch heard (a file event, the poll). A read
- * in flight (the watch's first, an action's) is joined, and one more follows
- * it: what was heard may have come after it began, and a stream of events
- * superseding each read in turn would let none land. With that one queued,
- * a tick or an event meanwhile is skipped: the queued read will see it.
+ * Read `cwd` again for what the watch heard. A read in flight is joined and one
+ * more queued after it: what was heard may postdate it, and events superseding
+ * each read in turn would let none land. Anything heard meanwhile is skipped.
  */
 const readAfter = new Set<string>();
 function readAgain(cwd: string): void {

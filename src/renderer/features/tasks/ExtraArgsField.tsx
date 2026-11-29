@@ -7,11 +7,9 @@ const HINT =
   "Your own claude flags for this task's session, after Dash's (e.g. --chrome). Quote like a shell; nothing is expanded. Flags Dash sets itself, like permissions and model, are refused and point to their picker.";
 
 /**
- * A task's extra `claude` arguments: one line in the code font, checked as
- * it's typed (validateExtraArgs) with what's blocked or risky in the open
- * under it, as the field's notes (blocked in `fail`, risky in `warn`). A labelled field rather than a settings
- * row: a command line wants the column's width. `onCommit` (Task settings) fires on Enter or leaving the field,
- * only for a line that can be passed.
+ * A task's extra `claude` arguments, checked as typed (validateExtraArgs). A
+ * labelled field, not a settings row: a command line wants the column's width.
+ * `onCommit` fires on Enter or blur, only for a line that can be passed.
  */
 export function ExtraArgsField({
   value,

@@ -32,13 +32,10 @@ function restingNow(): string[] {
 }
 
 /**
- * Settings → System health → Auto-sleep: puts a task's session to sleep, as
- * its "Put to sleep" does, once it has rested, seen, for the chosen time.
- * The rest clocks follow every store change, so a turn between two checks
- * still restarts one; the check itself is coarse (checkEveryMs). It lives in
- * the renderer because "seen" (unseenTaskIds) and the task on screen are the
- * renderer's, as are the terminals a sleep disposes. A change of the setting
- * starts the clocks over with the new limit.
+ * Auto-sleep: puts a task's session to sleep once it has rested, seen, for the
+ * chosen time. The rest clocks follow every store change, so a turn between two
+ * coarse checks still restarts one. It lives in the renderer because "seen" and
+ * the task on screen are the renderer's, as are the terminals a sleep disposes.
  */
 export function autoSleep(): Unsubscribe {
   let stopSleeper: Unsubscribe | null = null;

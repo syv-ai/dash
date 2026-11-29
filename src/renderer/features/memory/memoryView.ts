@@ -56,11 +56,8 @@ export function memoryIssueTexts({ issues }: ListedMemory): string[] {
   return texts;
 }
 
-/**
- * What the Memory pane says above the list when the index and what Claude sees have
- * come apart: the index has outgrown what a session loads, or it points at
- * memories that are gone.
- */
+/** What the Memory pane says when the index has outgrown what a session loads,
+ *  or points at memories that are gone. */
 export function memoryNotices(memory: ProjectMemory): string[] {
   const notices: string[] = [];
   const cut = memory.entries.filter((e) => e.pastIndexLimit).length;
@@ -84,10 +81,8 @@ export function newMemoriesLabel(count: number): string {
 }
 
 /**
- * The task whose Agent tab shows a project's memory, asked for from the
- * project (its menu, its new-memory count): the active task when it is one of
- * the project's, else its first open task in the project's task order;
- * null when the project has none. Every task of a repo shares one memory.
+ * The task whose Agent tab shows a project's memory: the active task when it is
+ * the project's, else its first open one. Every task of a repo shares one memory.
  */
 export function memoryTaskOf(
   projectTasks: readonly Task[],

@@ -45,8 +45,7 @@ import {
   type TreeRow as FileTreeRow,
 } from './model';
 
-/** Every file tree's row size (Files, a PR's files, the Agent tab's
- *  scratchpad): its height is `LIST_ROW_PX[FILE_ROW]`. */
+/** Every file tree's row size: its height is `LIST_ROW_PX[FILE_ROW]`. */
 export const FILE_ROW: keyof typeof LIST_ROW_PX = 'xs';
 
 const STATUS_LETTER: Record<FileChangeStatus, string> = {
@@ -65,8 +64,7 @@ export interface TreeItemProps {
   ctx: TreeRowContext;
   cwd: string;
   cols: TreeColumns;
-  /** Shown quietly: a PR's viewed file. (An ignored one, or a folder, is
-   *  fainter still, from its row.) */
+  /** Shown quietly: a PR's viewed file. */
   quiet: boolean;
   badges: FileBadges | undefined;
   /** Hover actions; null: the default (copy the relative path). */
@@ -233,13 +231,9 @@ function Badges({
   );
 }
 
-/** The row's values at rest, each as wide as the tree's widest value: lines
- *  added and removed (a folder's while it is closed), a file's status letter
- *  (boxed when staged; an untracked folder's U) and, in a PR's tree, a check
- *  once it is viewed. A folder shows no count of its changes: its lines say
- *  as much, and the counts crowded the column. Blank columns before the
- *  row's first value aren't drawn (`rowColumns`), so its name runs up to
- *  that value. */
+/** The row's values at rest, each as wide as the tree's widest value. A folder
+ *  shows no count of its changes: its lines say as much, and the counts
+ *  crowded the column. */
 function Values({
   values: { cols, add, del, status },
   badges,
@@ -369,10 +363,8 @@ function CopyPathAction({ path }: { path: string }) {
   );
 }
 
-/** "Open in Cursor" (or the chosen IDE's name) for a file or folder at `abs`,
- *  as the task header and task menus name it. With no IDE known it still reads
- *  "Open in IDE", and main says why it can't. The menus that use it mount only
- *  while open, so the rows don't each subscribe to the IDE setting. */
+/** "Open in <IDE>" for a file or folder at `abs`. The menus that use it mount
+ *  only while open, so the rows don't each subscribe to the IDE setting. */
 function useOpenInIdeItem(abs: string): ContextMenuAction {
   const { ideId, openLabel } = usePreferredIde();
   return {

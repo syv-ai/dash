@@ -15,8 +15,7 @@ export interface SlashQuery {
 
 /**
  * The slash command the caret is in, or null: a `/` that opens the text, or
- * follows only other `/commands` there, then name characters (letters,
- * digits, `-`, `_`, `.`, `:`) up to the caret.
+ * follows only other `/commands` there, then name characters up to the caret.
  */
 export function slashCommandAt(text: string, caret: number): SlashQuery | null {
   const m = /^\s*(?:\/[\w.:-]+\s+)*\/([\w.:-]*)$/u.exec(text.slice(0, caret));

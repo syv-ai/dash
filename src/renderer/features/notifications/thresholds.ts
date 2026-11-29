@@ -37,8 +37,7 @@ export function alertThresholds(): Unsubscribe {
 
     // Context window is per session, so each PTY on its own.
     for (const [ptyId, usage] of Object.entries(contextUsage)) {
-      // No task name means the toast can't say which task it is about; skip
-      // it. The key stays unfired, so it fires once the name is known.
+      // Unnamed, the toast can't say which task: the key stays unfired until it is.
       const taskName = taskNames[ptyId];
       if (!taskName) continue;
       fire(

@@ -2,11 +2,7 @@ import type { LinkedItem } from '@shared/types';
 import { linkedItemUrl } from '@shared/urls';
 import { TextLink, Tooltip } from '@renderer/ui/primitives';
 
-/**
- * The GitHub issues / ADO work items attached to a task at creation, as
- * `#id` links to the item (its title on hover; plain `#id` where the remote
- * gives no URL). Past `max`, a quiet "+N" stands for the rest.
- */
+/** A task's linked issues / work items as `#id` links; past `max`, a quiet "+N". */
 export function LinkedItemLinks({
   items,
   gitRemote,

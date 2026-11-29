@@ -12,7 +12,6 @@ import { PR_GROUPS, prListView, prRowRoute, type PrRowRoute } from './projectPrR
 
 /** What a row's actions do, by the page. */
 export interface ProjectPrActions {
-  /** Show the task. */
   goToTask: (taskId: string) => void;
   /** Open the new-task flow on the PR's head; `review` enters review mode on
    *  it once the task is made. */
@@ -22,12 +21,9 @@ export interface ProjectPrActions {
 }
 
 /**
- * The project page's Pull requests: every open PR of the project, grouped by
- * where you stand on it (`groupProjectPrs`: waiting on you, yours, everyone
- * else), each the PR card (`PrCard`, the task PRs view's own), read from the
- * forge alone: the page never fetches into the
- * project's checkout. Loading, a forge Dash can't ask, no open PRs and a
- * failed listing each say so.
+ * The project page's Pull requests: every open PR, grouped by where you stand
+ * on it (`groupProjectPrs`), read from the forge alone: the page never fetches
+ * into the project's checkout.
  */
 export function ProjectPrs({
   project,

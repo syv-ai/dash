@@ -91,8 +91,7 @@ export function CommitGraphView({
     }
   }
 
-  // Build a map from ref name → lane color index so badges match their graph lane
-  // Must be before early returns to satisfy Rules of Hooks
+  // Badges match their graph lane. Before the early returns (Rules of Hooks).
   const refColors = useMemo(() => {
     const map = new Map<string, number>();
     if (!graphData) return map;

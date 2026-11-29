@@ -41,7 +41,6 @@ export const SYNCED: readonly SyncedSetting[] = [
     (s) => s.effortLevel,
     (level) => ipc().setDefaultEffort(defaultEffortFrom(level)),
   ),
-  // Read in main's before-quit handler.
   synced(
     (s) => s.stopSessionsOnQuit,
     (value) => ipc().setStopSessionsOnQuit(value),
@@ -91,9 +90,7 @@ export interface MainBackedSetting<T> {
 
 /**
  * A setting main owns. Nothing is pushed until main's value is read (or the
- * read fails); then main's value is applied, unless the setting changed here
- * meanwhile: that change wins and is pushed once. After that, each change is
- * pushed.
+ * read fails); a change made here meanwhile wins and is pushed once.
  */
 export function createMainBackedSetting<T>({
   read,

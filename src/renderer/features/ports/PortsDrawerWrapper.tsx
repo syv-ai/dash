@@ -23,15 +23,9 @@ interface PortsDrawerWrapperProps {
 const COLLAPSED_SIZE = '5%';
 
 /**
- * Splits the right inspector into a resizable vertical stack: the wrapped
- * content (git changes) on top, the Services drawer below, with a drag handle
- * between them. Mirrors the terminal drawer — a real collapsible `Panel` whose
- * size persists (via `autoSaveId`) and whose collapse/expand is driven
- * imperatively through `panelRef`.
- *
- * Falls through to plain children when the task has no ports declared, so
- * projects that don't use service management don't see an empty drawer. The
- * pre-setup affordance lives in a separate toast (see usePortsOnboarding).
+ * The right inspector's content over the Services drawer, a collapsible
+ * `Panel` whose size persists (`autoSaveId`). Plain children when the task
+ * declares no ports, so there is no empty drawer.
  */
 export function PortsDrawerWrapper({
   taskId,

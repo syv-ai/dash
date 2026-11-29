@@ -1,6 +1,6 @@
 /*
  * The two letters that name a live session on the app sidebar's rail, under
- * its dot: pure, so the rules are tested without a DOM.
+ * its dot.
  *
  * A task's initials are the first letters of its name's first two words
  * ("smoke-review" → "sr", "r15-live-review" → "rl"), or a one-word name's
@@ -46,12 +46,7 @@ function byAge(a: Named, b: Named): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/**
- * Each task's initials (by id), distinct across `tasks` where its name
- * allows: those whose first pair is theirs alone keep it; where several
- * share one, the oldest keeps it and the others take, oldest first, their
- * next pair no task holds, else their first letter with a digit from 2.
- */
+/** Each task's initials (by id), distinct across `tasks` where its name allows. */
 export function railInitials(tasks: readonly Named[]): Map<string, string> {
   const candidates = new Map(tasks.map((t) => [t.id, initialsCandidates(t.name)]));
   const optionsOf = (t: Named) => candidates.get(t.id) ?? ['?'];

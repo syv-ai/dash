@@ -12,11 +12,8 @@ const BARE: Record<ActivityState, ActivityInfo> = {
 
 /**
  * What a task list shows of each task's activity: its state, and a waiting or
- * failed task's whole entry (the row's reason). The rest (the tool at work,
- * compacting, the mode) changes on nearly every hook and only the row's own
- * tooltip reads it (`TaskCard` selects that itself), so every other task maps
- * to one shared `{ state }`. Selected with `useShallow`, a list re-renders when
- * a state changes, not on each tool call.
+ * failed task's whole entry. Every other task maps to one shared `{ state }`,
+ * so under `useShallow` a list re-renders on a state change, not each tool call.
  */
 export function listedActivity(
   activity: Record<string, ActivityInfo>,
@@ -117,11 +114,8 @@ function byRecency(a: Task, b: Task): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/**
- * Every non-archived task across projects, ordered by what it asks of the
- * user: needs you, failed, working, done, then idle. Within a state, most
- * recently updated first.
- */
+/** Every non-archived task across projects, in `STATE_ORDER`, most recently
+ *  updated first within a state. */
 export function orderTasksByState(
   tasks: Task[],
   activity: Record<string, ActivityInfo>,
@@ -148,11 +142,7 @@ export function orderTasksByState(
   };
 }
 
-/**
- * Every task with a live session, in list order: the active rows, then the
- * idle ones that aren't asleep. The collapsed rail shows these, as it listed
- * live sessions before the sidebar rebuild.
- */
+/** Every task with a live session, in list order (the collapsed rail's rows). */
 export function liveRows(list: TaskStateList): TaskStateRow[] {
   return [...list.active, ...list.idle.filter((r) => r.state !== 'asleep')];
 }

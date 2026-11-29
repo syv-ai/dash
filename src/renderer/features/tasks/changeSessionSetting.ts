@@ -49,10 +49,9 @@ function save(task: Task, change: SessionSettingChange): Promise<Task | null> {
 }
 
 /**
- * Change a task's session setting from anywhere in Dash (the task menu, Task
- * settings): confirm, save, and restart a session so it resumes under the
- * new value. Resolves with the saved task, or null when nothing changed. The
- * restart isn't awaited: the caller shows the new value while it runs.
+ * Change a task's session setting: confirm, save, and restart a session so it
+ * resumes under the new value. Resolves with the saved task, or null when
+ * nothing changed; the restart isn't awaited.
  */
 export async function changeSessionSetting(
   task: Task,

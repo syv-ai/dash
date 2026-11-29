@@ -120,10 +120,8 @@ export interface OpenFolders {
 }
 
 /**
- * A tree holds its open lazy folders while it shows them (`useWatch`): each
- * new set (a folder opened or closed, a cwd or version moved) holds the cwd
- * and reads the ones not yet read; the set it left lets go a macrotask
- * later, so the cwd stays held across the move.
+ * A tree holds its open lazy folders while it shows them (`useWatch`); the set
+ * it left lets go a macrotask later, so the cwd stays held across the move.
  */
 export const openFolderReads = createWatch<OpenFolders>({
   key: ({ dirs, cwd, version, dirPaths }) => [dirs.id, cwd, version, ...dirPaths].join('\0'),

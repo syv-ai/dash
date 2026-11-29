@@ -1,9 +1,7 @@
 /*
- * The file tree's model, pure: building a tree from changed files (and, for a
- * whole-repo tree, every listed path), folding single-child folder chains,
- * which folders are open, and the visible rows as one flat list that the
- * component windows. Every file tree in the app (Files, a PR's files, the
- * Agent tab's scratchpad) renders these rows through `FileTree`.
+ * The file tree's model, pure: the tree, its folded chains, which folders are
+ * open, and the visible rows as one flat list the component windows. Every
+ * file tree in the app (Files, a PR's files, the Agent tab) renders these rows.
  */
 import type {
   DiffComment,
@@ -36,7 +34,6 @@ export interface FolderTally {
   del: number;
   /** Lines of its untracked files (their size, not edits). */
   untrackedAdd: number;
-  /** Changed files beneath it that are staged. */
   staged: number;
 }
 
@@ -134,11 +131,9 @@ function tallyUp(node: TreeFolder): FolderTally {
   return t;
 }
 
-/** Marks each folder that git sees as one untracked or ignored whole, from
- *  what it holds: all of it ignored, or all untracked and ignored with
- *  something untracked. A lazy folder keeps what its listing said (its
- *  contents aren't known), a folder git lists as an untracked change is
- *  untracked. An empty folder is neither. */
+/** Marks each folder git sees as one untracked or ignored whole. A lazy folder
+ *  keeps what its listing said (its contents aren't known); an empty one is
+ *  neither. */
 function markWholes(node: TreeFolder): void {
   for (const child of node.folders.values()) markWholes(child);
   if (node.change?.status === 'untracked') node.untracked = true;
@@ -522,16 +517,14 @@ export function treeColumns(
   return cols;
 }
 
-/** The columns, left to right, in the order a row draws them. */
 const COLUMN_ORDER = ['threads', 'comments', 'add', 'del', 'status', 'viewed'] as const;
 
 /** Which of a row's columns hold a value. */
 export type FilledColumns = Record<(typeof COLUMN_ORDER)[number], boolean>;
 
-/** The tree's columns as one row draws them: those after its first value
- *  keep their width, so values line up down the tree; the blank ones before
- *  it are dropped, so its name runs up to that value. Null: the row has no
- *  values (an open folder, an unchanged file) and its name takes the row. */
+/** The tree's columns as one row draws them: those after its first value keep
+ *  their width so values line up; blanks before it drop so its name runs up to
+ *  it. Null: the row has no values and its name takes the row. */
 export function rowColumns(cols: TreeColumns, filled: FilledColumns): TreeColumns | null {
   const first = COLUMN_ORDER.findIndex((c) => filled[c] && cols[c]);
   if (first < 0) return null;

@@ -63,8 +63,7 @@ interface TaskModalProps {
   gitRemote: string | null;
   /** The active tasks already working in the project's folder (not in a worktree). */
   inPlaceTasks?: readonly { id: string; name: string }[];
-  /** Pre-resolved at App-level so the issue picker + branch banner render at
-   *  their final size on first paint, avoiding a visible "settle" as the modal grows. */
+  /** Pre-resolved, so the issue picker and branch banner don't settle as the modal grows. */
   ghAvailable: boolean;
   adoConfigured: boolean;
   initialBranches?: BranchInfo[];
@@ -200,13 +199,11 @@ function TaskModalBody({
   const [gitInitLoading, setGitInitLoading] = useState(false);
   const [createNewBranch, setCreateNewBranch] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  // When the chosen branch is behind its upstream, whether to fast-forward it to
-  // remote before creating the task. Reset whenever the selected branch changes.
+  // Whether to fast-forward a branch behind its upstream before creating the task.
   const [updateFromRemote, setUpdateFromRemote] = useState(false);
 
   // The project's cached branches when it has some, so the status banner
-  // renders at its final height on first paint; read here when it has none
-  // (the modal opened before the cache filled, or git was just initialized here).
+  // renders at its final height on first paint; read here when it has none.
   const fetchedBranches = useResource(
     branchList,
     gitReady && !initialBranches?.length ? projectPath : null,
@@ -236,7 +233,6 @@ function TaskModalBody({
   const showGithub = linkedItems === 'issues' && ghAvailable;
   const showAdo = linkedItems === 'workItems' && adoConfigured;
 
-  // Search callbacks for SearchableMultiSelect
   const searchGithubIssues = useCallback(
     (query: string) => queryGithubIssues(projectPath, query),
     [projectPath],
@@ -263,9 +259,8 @@ function TaskModalBody({
     }
   }
 
-  // A fresh git repo (no commits/branches) can't host a worktree and has no
-  // branch to select — surface it as an in-place task instead of dead-ending
-  // the disabled "Create Task" button.
+  // A fresh repo (no commits) can't host a worktree and has no branch to
+  // select: it becomes an in-place task, not a dead "Create Task" button.
   const { repoHasNoCommits, requiresBranchSelection } = getTaskCreatability({
     gitReady,
     branchFetchDone,
@@ -279,13 +274,11 @@ function TaskModalBody({
     !gitReady || repoHasNoCommits ? sharedFolderWarning(inPlaceTasks.map((t) => t.name)) : null;
 
   const directCheckout = isDirectCheckout({ createNewBranch, useWorktree });
-  // A worktree can't be created on a branch that's already checked out (primary
-  // repo or another worktree) — git refuses it. Block that selection up front
-  // and steer toward "Create new branch". In-place checkout is exempt: switching
-  // the primary repo to its own current branch is legal.
+  // Git refuses a worktree on a branch checked out elsewhere, so block it up
+  // front. In-place checkout is exempt: switching the primary repo to its own
+  // current branch is legal.
   const branchInUse = useWorktree && !createNewBranch && !!selectedBranch?.checkedOut;
-  // Name the holder: the project's own checkout, a (possibly archived) task,
-  // or a foreign worktree. `tasksByProject` includes archived tasks.
+  // Name the holder; `tasksByProject` includes archived tasks.
   const projectTasks = useProjects((s) => (projectId ? s.tasksByProject[projectId] : undefined));
   const branchHolder = branchInUse
     ? describeBranchHolder(
@@ -293,11 +286,9 @@ function TaskModalBody({
       )
     : '';
 
-  // The PR head has been fetched to `branch`. Drive the existing flow on it,
-  // honoring the current mode: in "Create new branch" it becomes the base for a
-  // fresh branch; otherwise it's checked out directly (worktree-existing). The
-  // create handler keys off createNewBranch, so leave that toggle as-is. Prefill
-  // the name from the PR title if the user hasn't typed one.
+  // The PR head has been fetched to `branch`: in "Create new branch" it becomes
+  // the base, else it's checked out directly. The create handler keys off
+  // createNewBranch, so that toggle is left as-is.
   function handlePrPrepared(branch: string, prTitle: string, checkedOut: boolean) {
     setUseWorktree(true);
     const prBranch: BranchInfo = {
@@ -327,7 +318,6 @@ function TaskModalBody({
     e.preventDefault();
     if (!name.trim() || isCreating) return;
 
-    // Build unified linkedItems from both providers
     const ghItems: LinkedItem[] = selectedIssues.map(linkedGithubIssue);
     const adoItems: LinkedItem[] = selectedWorkItems.map(linkedAdoWorkItem);
     const allLinkedItems: LinkedItem[] = [...ghItems, ...adoItems];
@@ -345,12 +335,10 @@ function TaskModalBody({
       dashAccess: controlSupported ? dashAccess : false,
       // '' (not undefined) when cleared: the project default was prefilled.
       extraArgs: extraArgs.trim(),
-      // [] (not undefined) when cleared, as above.
       addDirs: normalizeAddDirs(addDirs),
     };
 
-    // The "Update from remote" choice only applies to a direct checkout of a
-    // branch that's behind its upstream — mirror the banner's visibility.
+    // Only for a direct checkout of a branch behind its upstream, as the banner shows.
     const behind = selectedBranch?.upstream?.behind ?? 0;
     const wantRemote = updateFromRemote && behind > 0 && directCheckout;
 
@@ -397,12 +385,9 @@ function TaskModalBody({
   const canSubmit =
     !!name.trim() &&
     !isCreating &&
-    // Block submit when git is ready but no branch is selected (e.g. branch
-    // fetch failed). Otherwise we'd silently create the task on whatever
-    // branch the project happens to be on. Waived for a commitless repo,
-    // which legitimately has no branch to select.
+    // No branch selected (e.g. the fetch failed) would silently create the task
+    // on whatever branch the project is on.
     !requiresBranchSelection &&
-    // Worktree on an already-checked-out branch would fail at create.
     !branchInUse &&
     extraArgsOk &&
     addDirsOk;
@@ -529,8 +514,7 @@ function TaskModalBody({
                   initialPick={fromPr}
                 />
 
-                {/* Selected branch is checked out elsewhere, so a worktree on it
-                    would fail. Block it and point at "New branch". */}
+                {/* A worktree on it would fail: point at "New branch". */}
                 {branchInUse && (
                   <Notice icon={<GitBranch size={14} strokeWidth={1.8} />}>
                     {selectedBranch?.name} is checked out{branchHolder ? ` ${branchHolder}` : ''}.

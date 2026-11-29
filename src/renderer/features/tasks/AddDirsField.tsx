@@ -10,11 +10,9 @@ const HINT =
   "More folders Claude may read and edit in this task's session (claude --add-dir), each a full path. Claude Code must trust each one: if it doesn't yet, the task asks you to accept its trust prompt for that folder.";
 
 /**
- * A task's extra folders (`--add-dir`): one `PathInput` per folder (type or
- * pick), a remove button each, and Add folder. `value` is the draft, blank
- * rows included. With `saved` and `onApply` (Task settings) an Apply button
- * shows while the draft differs, since applying restarts a running session:
- * one deliberate step, not a restart per keystroke or pick.
+ * A task's extra folders (`--add-dir`). With `saved` and `onApply` an Apply
+ * button shows while the draft differs: applying restarts a running session,
+ * so it is one deliberate step, not a restart per keystroke.
  */
 export function AddDirsField({
   value,

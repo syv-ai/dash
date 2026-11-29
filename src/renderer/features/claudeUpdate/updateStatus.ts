@@ -1,9 +1,6 @@
 import type { AutoUpdateStatus } from '@shared/types';
 
-/**
- * Presentation helpers for the updater. Pure so the wording of each state —
- * including the failure states that used to be invisible — is pinned by tests.
- */
+/** Presentation helpers for the updater: each state's wording, failures included. */
 
 /** One line summarising where the updater has got to. */
 export function updateHeadline(status: AutoUpdateStatus | null): string {

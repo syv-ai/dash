@@ -10,11 +10,7 @@ const ICONS: Record<UpdateIndicator['kind'], React.ReactNode> = {
   restarting: <RefreshCw size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />,
 };
 
-/**
- * The sidebar's Claude Code update icon, beside Settings: there while any live
- * session runs an older Claude Code than the installed one, or while a
- * restart is pending or under way; it opens the restart dialog.
- */
+/** The sidebar's Claude Code update icon (`updateIndicator`); it opens the restart dialog. */
 export function ClaudeUpdateButton() {
   const indicator = updateIndicator(useRuntime((s) => s.claudeUpdate));
   const setOpen = useUi((s) => s.setClaudeUpdateOpen);

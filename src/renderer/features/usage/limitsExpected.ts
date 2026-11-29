@@ -26,10 +26,9 @@ export const LIMITS_EXPECTED: StorageKey<boolean> = {
 };
 
 /**
- * Learns, for the next start, whether the account has limits: yes once they
- * arrive; no once the startup wait is over and a status line came without
- * them. A wait with no status line at all (no session spoke yet) proves
- * nothing and leaves the answer as it was.
+ * Learns, for the next start, whether the account has limits. A wait with no
+ * status line at all (no session spoke yet) proves nothing and leaves the
+ * answer as it was.
  */
 export const limitsExpectedModule: StoreModule = {
   name: 'limitsExpected',

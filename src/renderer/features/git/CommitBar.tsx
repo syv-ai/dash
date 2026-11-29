@@ -8,13 +8,8 @@ import { CommitPopover } from './CommitPopover';
 import type { CommitRun } from './commitRun';
 import { getBindingKeys, type KeyBinding } from '@renderer/lib';
 
-/**
- * The working tree's commit actions, as Files' footer on its changes: Stage all
- * and Unstage all (each off while it has nothing to act on), then Commit.
- * Where the list is narrow, the stage buttons keep their icons alone (their
- * tooltips name them). All of it acts in `cwd`, the checkout whose status it
- * counts.
- */
+/** Files' footer: Stage all, Unstage all and Commit, all acting in `cwd`, the
+ *  checkout whose status it counts. */
 export function CommitBar({ cwd, run }: { cwd: string; run: CommitRun }) {
   const files = useGitStatus(cwd).data?.files;
   const keybindings = useSettings((s) => s.keybindings);

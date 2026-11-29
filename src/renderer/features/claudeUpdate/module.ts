@@ -5,10 +5,8 @@ import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 
 /**
- * The Claude Code update flow's toast: the first time sessions lag behind a
- * newly installed version, once per version per run (the sidebar icon stays
- * after it goes), and not while a restart is under way. Its action opens the
- * restart dialog (`ClaudeUpdateHost`).
+ * The Claude Code update toast: once per version per run when sessions lag
+ * behind a newly installed version, not while a restart is under way.
  */
 export const claudeUpdateModule: StoreModule = {
   name: 'claudeUpdate',

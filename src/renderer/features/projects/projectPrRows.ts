@@ -49,9 +49,7 @@ export function prListView(
 
 /**
  * What a row offers, by the task on its head branch (`taskForPr`): go to that
- * task, or start one from the PR (the new-task flow, prefilled); either way
- * Review goes through a task: the task's, in review mode, or a new one that
- * enters review mode once made.
+ * task, or start one from the PR. Review always goes through a task.
  */
 export type PrRowRoute =
   | { kind: 'task'; taskId: string }

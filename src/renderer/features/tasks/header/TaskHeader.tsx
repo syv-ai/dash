@@ -46,12 +46,9 @@ interface TaskHeaderProps {
 }
 
 /**
- * The task sheet's title row: the name, a chevron and the branch, and linked
- * issues on the left; the model, token badge and pull request, then open in IDE,
- * "…" (remote control, commit graph, the task's actions) and the
- * right-sidebar toggle on the right. The labels fit by measurement
- * (`headerFit`). Ahead/behind live in Files' sync row.
- * The row drags the window; its controls don't.
+ * The task sheet's title row: the name and its labels, fitted by measurement
+ * (`headerFit`), then the task's controls. The row drags the window; its
+ * controls don't.
  */
 export function TaskHeader({
   task,

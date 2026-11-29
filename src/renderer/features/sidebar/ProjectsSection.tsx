@@ -101,7 +101,6 @@ export function ProjectsSection({
   const taskActivity = useRuntime(useShallow((s) => listedActivity(s.taskActivity)));
   const newMemoryCounts = useRuntime((s) => s.newMemoryCounts);
   const supervisorSessions = useRuntime((s) => s.supervisorSessions);
-  // Derive from the stable map reference (see the useShallow caveat in CLAUDE.md).
   const owned = useMemo(() => taskOwnership(tasksByProject), [tasksByProject]);
   const justCreatedProjectId = useProjects((s) => s.justCreatedProjectId);
   const clearJustCreatedProject = useProjects((s) => s.clearJustCreatedProject);
@@ -113,8 +112,6 @@ export function ProjectsSection({
   // Read once; each fold writes it, so it holds across restarts.
   const [expandedProjects, setExpandedProjects] = useState(() => storage.get(EXPANDED_PROJECTS));
 
-  // Each visible task's PRs: its row reads them (`TaskCard`), which is what
-  // has them looked up and swept; nothing polls from here.
   // Projects whose archived-tasks list is open.
   const [openArchived, setOpenArchived] = useState<Set<string>>(new Set());
   // Project whose "…" menu is open: its toolbar stays revealed off-hover.

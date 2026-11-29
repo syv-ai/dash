@@ -40,13 +40,9 @@ const MIN_SPAN_MS = 10 * 60_000;
 const GAP_MS = 12 * 60_000;
 
 /**
- * The sidebar's health icon (Settings → System health), beside Settings, or
- * above it on the rail: the neutral icon while healthy, `warn` amber past the
- * threshold or under macOS's warn pressure, and breathing too under critical
- * pressure (`healthLevel`, the memory warning's own verdict). It opens a
- * popover with Dash's total against the threshold, the OS's pressure, the
- * heaviest tasks (each selects its task) and the warning's "Sleep N idle
- * tasks"; main samples faster while it is open, so the numbers move.
+ * The sidebar's health icon: neutral while healthy, `warn` amber past the
+ * threshold or under warn pressure, breathing under critical pressure
+ * (`healthLevel`). Main samples faster while its popover is open.
  */
 export function SystemHealthButton({
   rail = false,
@@ -100,14 +96,8 @@ export function SystemHealthButton({
   );
 }
 
-/**
- * The popover, top to bottom: the title, with a dot at the row's end that
- * breathes in the line's colour (`memoryColor`) while open; the figure and
- * its timeline as one instrument on a sunk well; the machine's facts as a
- * quiet key/value grid; the heaviest tasks; and the actions. Below the
- * figure everything reads at one size: keys, the tasks' heading and the
- * footer's line in `type-label`, values and tasks in ink.
- */
+/** The popover: the title with its breathing dot (`memoryColor`), the figure
+ *  and its timeline, the machine's facts, the heaviest tasks and the actions. */
 function HealthPanel({
   snapshot,
   onSelectTask,
@@ -269,10 +259,8 @@ function MemoryTimeline({ snapshot }: { snapshot: SystemHealthSnapshot }) {
 const SHARE_HINT =
   "Dash's part of the memory installed, not of what's available. Available swings as other apps start and stop, so a share of it would jump about and pass 100% under pressure.";
 
-/** The machine, beside Dash's own figure: how much memory is still
- *  available to apps, Dash's share of what is installed (`machineShare`
- *  says why not of what is available), and the OS's pressure where it
- *  has one. */
+/** The machine beside Dash's own figure: memory still available, Dash's share
+ *  of what is installed (`machineShare`), and the OS's pressure where it has one. */
 function MachineMemory({ snapshot }: { snapshot: SystemHealthSnapshot }) {
   const share = machineShare(snapshot);
   const { machine, pressure } = snapshot;

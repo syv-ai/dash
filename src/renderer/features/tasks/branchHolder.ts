@@ -1,10 +1,7 @@
 /**
- * Who holds a checked-out branch, for the New Task modal's "in use" notice.
- *
- * Git refuses a branch in a second worktree, so the modal blocks it — but a
- * bare "in use" reads as a Dash bug when the holder is invisible (the
- * project's own checkout, or an archived task whose worktree still exists).
- * Name the holder so the user knows what to do about it.
+ * Who holds a checked-out branch, for the New Task modal's "in use" notice: a
+ * bare "in use" reads as a Dash bug when the holder is invisible (the project's
+ * own checkout, or an archived task whose worktree still exists).
  */
 export interface BranchHolderTask {
   name: string;

@@ -8,10 +8,8 @@ const HINT =
   "Environment variables for this task's session only, over Settings → Claude's. Dash's own, ANTHROPIC_*, CLAUDE_CODE_* and credentials aren't taken.";
 
 /**
- * Task settings' Environment: the task's own env vars as a draft, with an
- * Apply button while it differs from the saved one (applying restarts a
- * running session: one deliberate step, as for Folders). Each key a person
- * can't set is named under it, and Apply waits until none is left.
+ * Task settings' Environment: the task's env vars as a draft, with Apply while
+ * it differs (applying restarts a running session, as for Folders).
  */
 export function EnvVarsField({
   value,

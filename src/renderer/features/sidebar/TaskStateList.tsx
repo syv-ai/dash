@@ -31,11 +31,8 @@ interface TaskStateListProps extends TaskRowActions {
 }
 
 /**
- * The left sidebar's default view: favourites first (any state), then every
- * live task across projects by state (`taskGroups`), and the sleeping ones
- * folded under "Sleeping tasks", open or closed as last left. Each row
- * is a `TaskCard`, as in the Projects view, with a second line: its project
- * (and why, for needs-you and failed).
+ * The left sidebar's default view: the tasks across projects in `taskGroups`,
+ * each a `TaskCard` with its project (and why) on a second line.
  */
 export function TaskStateList({
   rows: list,

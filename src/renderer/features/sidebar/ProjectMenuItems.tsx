@@ -18,11 +18,7 @@ export interface ProjectMenuHandlers {
   onDelete: () => void;
 }
 
-/**
- * A project row's menu items, for its "…" dropdown and its right-click menu
- * alike, in groups: new task; open, reveal and copy; the project's views and
- * settings; archive; delete last (it confirms).
- */
+/** A project row's menu items, for its "…" dropdown and its right-click menu alike. */
 export function ProjectMenuItems({
   project,
   parts: { Item, Separator },

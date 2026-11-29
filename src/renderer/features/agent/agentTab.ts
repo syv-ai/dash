@@ -1,9 +1,6 @@
 /*
- * The task sidebar's Agent tab: what Claude Code keeps beside the code. Its
- * Scratchpad pane is the session's scratchpad folder; its Memory pane the
- * project's auto memory (shared by every worktree of the repo), with the
- * repo's CLAUDE.md files, which Claude Code's docs also count as memory, as a
- * small group of their own.
+ * The task sidebar's Agent tab: the session's scratchpad, and the project's
+ * auto memory (shared by every worktree) with the repo's CLAUDE.md files.
  */
 
 import { MEMORY_TYPES } from '@shared/types';
@@ -16,13 +13,10 @@ import { treeOrder } from '@renderer/features/files';
 export type AgentPane = 'scratchpad' | 'memory';
 
 /**
- * The Scratchpad pane's first line and its tooltip: whose folder it is and
- * when it goes, true to where main found it. A job's `tmp/` goes with the job
- * (`claude rm`): when the task is deleted (a main-checkout task's checkout
- * stays) or its session restarts as a new job. The session's own scratchpad,
+ * The Scratchpad pane's first line and its tooltip: whose folder it is and when
+ * it goes. A job's `tmp/` goes with the job (`claude rm`): when the task is
+ * deleted or its session restarts as a new job. The session's own scratchpad,
  * used only while the task has no job, lives in the system temp folder.
- * Either way it is this session's folder only: a file Claude was told to save
- * elsewhere, another job's folder included, doesn't show.
  */
 export function scratchpadScope(
   task: Pick<Task, 'name' | 'useWorktree'>,

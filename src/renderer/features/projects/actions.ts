@@ -39,11 +39,8 @@ export async function cloneRepo(options: { url: string; parentDir: string }): Pr
   return resp.data.path;
 }
 
-/**
- * Read a project's git facts again (after `git init` in it), save them and
- * reload the list. A failure toasts and leaves the list; it never rejects,
- * since the task dialog fires it and moves on.
- */
+/** Read a project's git facts again (after `git init`) and reload the list.
+ *  Never rejects: the task dialog fires it and moves on. */
 export async function refreshProjectGit(project: Project): Promise<void> {
   try {
     const git = await ipc().detectGit(project.path);

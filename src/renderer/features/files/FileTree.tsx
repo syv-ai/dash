@@ -61,12 +61,8 @@ const estimate = (row: TreeRow | undefined) =>
   row?.kind === 'section' ? 28 : LIST_ROW_PX[FILE_ROW];
 
 /**
- * The app's one file tree (Files, a PR's files, the Agent tab's scratchpad), on the
- * shared `ui/Tree` (windowing, focus, the arrow keys): its sections' folders
- * (folded) and files, depth first. It owns which folders are open (changed
- * ones and the selection's by default; lazy folders read when opened) and
- * every row's look (`TreeItem`). Trees differ only in what they pass:
- * sections, hover actions, a Space action, badges and quiet paths.
+ * The app's one file tree, on the shared `ui/Tree`. It owns which folders are
+ * open and every row's look (`TreeItem`); trees differ only in what they pass.
  */
 export function FileTree({
   sections,

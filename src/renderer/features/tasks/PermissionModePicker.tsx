@@ -38,8 +38,7 @@ export function PermissionModePicker({
   helperText?: string;
   /** `field`: label above (a form); `row`: one settings row, select at the end. */
   layout?: 'field' | 'row';
-  /** `row` only, the select's width: `md` lines up with the settings dialogs'
-   *  fields; `sm` leaves the name room in a narrow column. */
+  /** `row` only, the select's width: `md` lines up with the settings fields. */
   width?: 'sm' | 'md';
   /** Claude Code's word on bypass for the session's folder: Yolo is off, with
    *  why, when it isn't available. Null while unknown. */

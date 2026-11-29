@@ -15,10 +15,8 @@ interface MainRepoBadgeProps {
 /**
  * Marks a task that runs in the project's own folder rather than a worktree.
  * In a repository, an M (for main) in the changed-file gold, the one colour
- * beside the task name that isn't agent state (M2). A plain folder has no
- * worktrees to tell it from, so every task runs there and gets no M; the
- * mark there is a quiet one in the badge's bare ink when other active tasks
- * share the folder (folderSharing), whose edits can collide with its own.
+ * beside the task name that isn't agent state (M2). In a plain folder every
+ * task runs there: a quiet mark only when others share it (folderSharing).
  */
 export function MainRepoBadge({ task }: MainRepoBadgeProps) {
   const branch = useTaskBranch(task);

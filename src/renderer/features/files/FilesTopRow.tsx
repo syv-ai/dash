@@ -16,14 +16,9 @@ export const fitFilesTopRow = (available: number, needs: readonly number[]): Fil
   firstFitting(available - FILES_TOP_ROW_COMFORT_PX, needs, ['both'] as const) ?? 'start';
 
 /**
- * A Files pane's top row: what it says at the start (Files' sync text, review
- * Files' tally) and its "All files" switch at the end, over a centred hairline
- * across 80 % of the pane, with room above and below it so the row reads as
- * a band of its own. The start takes the room the end leaves (the sync text
- * fits itself to it). Where even `startLeast` (the start at its most compact;
- * `start` itself by default) and the end don't fit side by side (measured,
- * `fitFilesTopRow`), the end hides and the start keeps the row. Shown while it
- * holds either.
+ * A Files pane's top row: the sync text or tally at the start, the "All files"
+ * switch at the end. Where even `startLeast` and the end don't fit side by side
+ * (`fitFilesTopRow`), the end hides.
  */
 export function FilesTopRow({
   start,

@@ -31,11 +31,9 @@ function sessionDot(s: SupervisorSession): { state: AgentState; label: string } 
 }
 
 /**
- * Collapsed "Other sessions" group under a project: sessions Claude Code's
- * supervisor lists inside the project (including its worktrees) that no Dash
- * task owns — started from a plain `claude` or `claude --bg`, or left behind
- * by a deleted task. Background sessions can be attached, stopped, removed or
- * adopted as a task; interactive ones (no job id) show state only.
+ * Collapsed "Other sessions" group under a project: supervisor sessions inside
+ * the project that no Dash task owns. Background sessions can be attached,
+ * stopped, removed or adopted; interactive ones (no job id) show state only.
  */
 export function ForeignSessionsSection({ project, onSelectTask }: ForeignSessionsSectionProps) {
   const [open, setOpen] = useState(false);
@@ -45,8 +43,6 @@ export function ForeignSessionsSection({ project, onSelectTask }: ForeignSession
   const stopSession = useRuntime((s) => s.stopSession);
   const removeSession = useRuntime((s) => s.removeSession);
   const adoptSession = useRuntime((s) => s.adoptSession);
-  // Derive from the stable map reference (a selector returning fresh Sets
-  // would re-render forever — see the useShallow caveat in CLAUDE.md).
   const tasksByProject = useProjects((s) => s.tasksByProject);
   const owned = useMemo(() => taskOwnership(tasksByProject), [tasksByProject]);
 

@@ -14,9 +14,8 @@ export const USAGE_MEASURED = ['full', 'noPace'] as const;
  *  while its rings still sit apart, before they read cramped. */
 export const USAGE_COMFORT_PX = 32;
 
-/** The first density whose natural width, plus `USAGE_COMFORT_PX`, fits
- *  `available`; `needs` holds the natural widths of `USAGE_MEASURED`, in
- *  that order. */
+/** The first density whose natural width (`needs`, in `USAGE_MEASURED` order)
+ *  plus `USAGE_COMFORT_PX` fits `available`. */
 export function fitUsage(available: number, needs: readonly number[]): UsageDensity {
   return firstFitting(available - USAGE_COMFORT_PX, needs, USAGE_MEASURED) ?? 'compact';
 }

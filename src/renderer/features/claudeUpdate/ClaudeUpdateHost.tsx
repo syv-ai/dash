@@ -2,10 +2,7 @@ import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { ClaudeUpdateDialog } from './ClaudeUpdateDialog';
 
-/**
- * The Claude Code update flow's restart dialog. Its toast, the first time
- * sessions lag behind a newly installed version, is `claudeUpdateModule`'s.
- */
+/** The Claude Code update flow's restart dialog; its toast is `claudeUpdateModule`'s. */
 export function ClaudeUpdateHost() {
   const state = useRuntime((s) => s.claudeUpdate);
   const open = useUi((s) => s.claudeUpdateOpen);

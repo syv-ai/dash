@@ -7,11 +7,8 @@ import { seenKey } from './seenStore';
 
 const SEEN = seenKey<SeenPrStates>('prStatesSeen');
 
-/**
- * When polling sees a task's PR merged, offer once to archive the task. The
- * last state seen per task is kept across restarts, so a merge made while
- * Dash was closed is offered on the next launch.
- */
+/** When polling sees a task's PR merged, offer once to archive it; kept across
+ *  restarts, so a merge made while Dash was closed is offered next launch. */
 export function offerMergedPrs(): Unsubscribe {
   let seen = storage.get(SEEN);
   return onBranchPrs((taskId, prs) => {

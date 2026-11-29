@@ -3,7 +3,7 @@ import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig
 import { validateExtraArgs } from '@shared/extraArgs';
 import { addDirProblem, normalizeAddDirs } from '@shared/addDirs';
 
-/** The editable shape of the Project Settings form. */
+/** The Project Settings form's values. */
 export interface ConfigureValues {
   name: string;
   baseRef: string;

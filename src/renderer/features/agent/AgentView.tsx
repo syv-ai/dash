@@ -190,8 +190,7 @@ const homeDir = () => ipc().getHomeDir();
 /** The panes, in order: the tabs' and the panel's slide. */
 const AGENT_PANES: readonly AgentPane[] = ['scratchpad', 'memory'];
 
-/** The panes' tabs. Memory counts the memory files: not MEMORY.md (the
- *  index) nor the repo's CLAUDE.md files (instructions, not memories). */
+/** The panes' tabs; Memory counts memories, not MEMORY.md nor CLAUDE.md files. */
 function agentPaneTabs(memoryCount: number | undefined): ViewTabsOption<AgentPane>[] {
   return AGENT_PANES.map((value) =>
     value === 'scratchpad'
@@ -200,11 +199,9 @@ function agentPaneTabs(memoryCount: number | undefined): ViewTabsOption<AgentPan
   );
 }
 
-/** A pane's first line: whose it is (the session's, the project's), and the
- *  tooltip saying more. When the line doesn't fit, the tooltip leads with it
- *  in full and the line takes focus, so the cut-off text can be read from the
- *  keyboard too. Inset 22px, its text in line with the pill tabs' and the
- *  rows' labels. */
+/** A pane's first line: whose it is, and the tooltip saying more. Cut off, the
+ *  tooltip leads with it in full and the line takes focus, so the text can be
+ *  read from the keyboard too. */
 function PaneScope({ text, tooltip }: { text: string; tooltip: string }) {
   const [ref, cut] = useTruncated<HTMLParagraphElement>(text);
   return (

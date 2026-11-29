@@ -18,10 +18,9 @@ export const NAME_MIN_PX = 128;
 export const HEADER_COMFORT_PX = 16;
 
 /**
- * How many labels to hide, in `HEADER_LABELS` order, so the rest fit
- * `available` beside the task name at `min(name, NAME_MIN_PX)`. `widths` are
- * the labels' natural widths in that order; 0 is a label that isn't there
- * (it costs no gap). All of them when even the last alone doesn't fit.
+ * How many labels to hide, in `HEADER_LABELS` order, so the rest fit beside
+ * the task name at `min(name, NAME_MIN_PX)`. A 0 width is a label that isn't
+ * there (it costs no gap).
  */
 export function hiddenLabelCount(
   available: number,

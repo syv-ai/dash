@@ -16,10 +16,8 @@ export function showTaskMemory(taskId: string): void {
 }
 
 /**
- * Show a project's memory, from its menu or its new-memory count: in the
- * Agent tab of its active task, or of its first open one (`memoryTaskOf`).
- * Memory belongs to the repo, so any of its tasks shows the same; a project
- * with no open task says so instead.
+ * Show a project's memory in the Agent tab of a task (`memoryTaskOf`); a
+ * project with no open task says so instead.
  */
 export function showProjectMemory(projectId: string): void {
   const { projects, tasksByProject, activeTaskId } = useProjects.getState();

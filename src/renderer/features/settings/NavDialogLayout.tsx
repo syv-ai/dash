@@ -12,11 +12,9 @@ export interface NavDialogItem<T extends string> {
 }
 
 /**
- * A dialog with a nav column (Settings): the column is `dialog-well`, sunk one step
- * from the card and set apart by tone, as the main view's sidebars are; the
- * title sits at its top, then grouped `ListRow`s (the current one on the
- * select tint). The content column titles the current section and scrolls,
- * its text capped at a readable width. Use inside `<Dialog size="nav">`.
+ * A dialog with a nav column (Settings), `dialog-well`, set apart by tone as
+ * the main view's sidebars are, beside the current section, which scrolls.
+ * Use inside `<Dialog size="nav">`.
  */
 export function NavDialogLayout<T extends string>({
   title,
@@ -33,7 +31,6 @@ export function NavDialogLayout<T extends string>({
   groups: Array<{ label: string; items: Array<NavDialogItem<T>> }>;
   value: T;
   onChange: (id: T) => void;
-  /** The current section's name. */
   heading: React.ReactNode;
   /** What the section holds, behind an ⓘ beside its name. */
   hint?: TooltipContent;

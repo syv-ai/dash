@@ -7,27 +7,17 @@ import { TaskMenuItems, onTaskMenuCloseAutoFocus } from './TaskMenuItems';
 
 interface TaskActionsProps {
   taskId: string;
-  /** The task's activity state; the "Put to sleep" (power) button shows only
-   *  while there is a live session — not for a task with none, nor for one
-   *  already sleeping (`stopped`), where the button would be a no-op. */
+  /** The task's activity state; "Put to sleep" shows only while it is live. */
   activityState?: ActivityState;
   onOpenIde: () => void;
   onClose: () => void;
   onSettings: () => void;
   onArchive: () => void;
   onDelete: () => void;
-  /** Fires when the "…" menu opens or closes, so a hover-revealed parent can
-   *  stay visible while the menu is up even though the pointer has left. */
+  /** So a hover-revealed parent stays visible while the menu is up. */
   onMenuOpenChange?: (open: boolean) => void;
 }
 
-/**
- * The shared task-card action toolbar — rendered identically in the left-sidebar
- * TaskCard and the ProjectOverview cards: the one-click "Put to sleep" button
- * plus a "…" menu for the rest (IDE, settings, archive, delete). Every control
- * stops propagation so it never triggers the card's own select handler.
- * Parents own the positioning and hover-reveal; this renders just the row.
- */
 /** A session the power button can put to sleep: present and not already asleep. */
 export function hasLiveSession(state: ActivityState | undefined): boolean {
   return !!state && state !== 'stopped';
@@ -59,6 +49,8 @@ export function SleepTaskButton({
   );
 }
 
+/** A task card's toolbar: "Put to sleep" plus a "…" menu. Every control stops
+ *  propagation so it never triggers the card's own select handler. */
 export function TaskActions({
   taskId,
   activityState,

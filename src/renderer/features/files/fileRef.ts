@@ -12,10 +12,8 @@ export function fileRef(filePath: string, lines: LineRange | null): string {
 }
 
 /**
- * A tab's file outside the task's worktree, which a tab names by its absolute
- * path (worktree files by their repo-relative one): a file of Claude Code's
- * own folders for the task, its scratchpad or its project's memory (A10).
- * It opens as a plain file: the working view, no git, no comments.
+ * A tab's file outside the task's worktree, named by its absolute path: its
+ * scratchpad or its project's memory (A10). It opens as a plain file.
  */
 export function isOutsideWorktree(filePath: string): boolean {
   return filePath.startsWith('/');

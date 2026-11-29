@@ -2,10 +2,8 @@ import { useProjects } from '@renderer/state/projects';
 import { bus, toast, type Unsubscribe } from '@renderer/platform';
 
 /**
- * A task's notice (`dashctl tasks notify`) that no watch of whoever messaged
- * it took: Dash holds it for their next watch, and shows it here so it isn't
- * missed. One toast per task, updated in place with the latest and a count,
- * until the person closes it or opens the task.
+ * A task's notice (`dashctl tasks notify`) that no watch took: held for the
+ * next watch, and shown here so it isn't missed, one toast per task.
  */
 export function showHeldNotices(): Unsubscribe {
   const unseen = new Map<string, number>();

@@ -68,10 +68,8 @@ interface WorkingFilesProps {
   onScope: (scope: FilesScope) => void;
   /** The commit in flight (or just finished): shown in place of the changes. */
   run: CommitRun;
-  /** Open a change's diff: staged against HEAD, or the working tree's. A
-   *  click previews it (`preview`), ⌥-click opens it beside (`toSide`). */
+  /** Open a change's diff: staged against HEAD, or the working tree's. */
   onOpenChange: (path: string, staged: boolean, opts?: OpenOptions) => void;
-  /** Open a file of the whole repo in the editor's view. */
   onOpenFile: (path: string, opts?: OpenOptions) => void;
   /** The editor's file and view: its row reads as current. */
   activePath: string | null;
@@ -87,13 +85,9 @@ const NO_FILES: readonly FileChange[] = [];
 /**
  * Normal mode's Files: a top row with where the branch stands against its
  * upstream (while they differ; else the changes' tally, as review Files' row
- * has, D269) and the "All files" switch, then one tree. Off
- * (`changed`), the working tree's changes as staged and unstaged sections,
- * or the commit run while one is shown (no switch), or "No changes" with the
- * sync text under it instead; on (`all`), every file with its changes, a staged one's letter boxed. Changed
- * rows swap their line counts for stage (or unstage), .gitignore and discard
- * on hover, and Space stages too, either way (all files: in the working tree's
- * view, which those act on). A plain folder (no git) has its files alone.
+ * has, D269) and the "All files" switch, then one tree: the changes as staged
+ * and unstaged sections (or the commit run, or "No changes"), or every file.
+ * A plain folder (no git) has its files alone.
  */
 export function WorkingFiles({
   cwd,
@@ -387,13 +381,9 @@ function StageButton({
   );
 }
 
-/** A change's hover actions: stage or unstage it, .gitignore an untracked
- *  file or folder, discard unstaged changes (a folder's after a confirm).
- *  Each acts in `cwd`, the checkout `files` were read from; a file's discard
- *  waits while they are not `fresh` (a status kept from before). None (null)
- *  leaves the tree's default actions in place, so this is called as a
- *  function: an element that renders nothing would still count as actions
- *  and hide the default. */
+/** A change's hover actions, each in `cwd`; a file's discard waits while
+ *  `files` aren't `fresh`. Called as a function, not rendered: an element that
+ *  renders nothing would still count as actions and hide the tree's default. */
 function changeActions(
   row: ItemRow,
   files: readonly FileChange[],

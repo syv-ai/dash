@@ -54,10 +54,8 @@ function PortRow({
   owned: boolean;
 }) {
   const [busy, setBusy] = useState(false);
-  // `owned` (Dash spawned this service and its PTY is alive) is authoritative —
-  // a running service shows as up and offers Stop even before the liveness
-  // probe confirms the port is listening (it may bind late, or on a port the
-  // project didn't wire to the allocated one).
+  // `owned` (Dash's PTY is alive) wins: the port may bind late, or not on the
+  // allocated one, and the service still shows up and offers Stop.
   const running = owned || state === 'up';
   const showStop = running;
   const showRun = !running && Boolean(port.runCommand);

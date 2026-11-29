@@ -60,10 +60,8 @@ export function healthSummary(s: SystemHealthSnapshot | null): string {
   return s.pressure ? `${usage} · Memory pressure ${PRESSURE_LABEL[s.pressure]}` : usage;
 }
 
-/** "1.2 GB under the warning", "307 MB over the warning", "At the warning"
- *  within half a megabyte: how far Dash's
- *  total sits from the threshold, the health popover's line beside the
- *  figure (the chart's dashed line already names the threshold). */
+/** "1.2 GB under the warning", "307 MB over", "At the warning" within half a
+ *  megabyte: how far Dash's total sits from the threshold. */
 export function headroomLabel(totalBytes: number, thresholdBytes: number): string {
   const gap = thresholdBytes - totalBytes;
   const size = formatMemory(Math.abs(gap));

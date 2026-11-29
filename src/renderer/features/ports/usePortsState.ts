@@ -28,12 +28,8 @@ const NO_SERVICES: ServiceStates = {};
 const noRefresh = () => Promise.resolve();
 
 /**
- * The ports drawer's view of a task (`store.ts`): holds main's liveness watch
- * while mounted and reads the three resources.
- *
- * `keepPrevious` on the list only, and only to hold the split while the new
- * task's list loads (`shownPorts`). Liveness and service states never carry
- * over: another task's "up" is wrong here.
+ * The ports drawer's view of a task (`store.ts`). `keepPrevious` on the list
+ * only (`shownPorts`): another task's "up" is wrong here.
  */
 export function usePortsState(taskId: string | null): PortsState {
   useWatch(portsWatch, taskId);

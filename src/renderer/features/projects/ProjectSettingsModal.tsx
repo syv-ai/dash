@@ -34,11 +34,8 @@ export function ProjectSettingsModal({ project, onClose, onRename }: ProjectSett
 
 type BodyProps = Omit<ProjectSettingsModalProps, 'onClose'>;
 
-/**
- * Each opening reads the project's files afresh (`projectSettings`, keyed by
- * the opening) and seeds its drafts from that read once: never from another
- * project's or an earlier opening's (`keepPrevious` off).
- */
+/** Each opening reads the project's files afresh (`projectSettings`) and seeds
+ *  its drafts once: never from another project's or an earlier opening's. */
 function ProjectSettingsBody({ project, onRename }: BodyProps) {
   const [opening] = useState(nextOpening);
   const loaded = useResource(projectSettings, { path: project.path, opening }).data;

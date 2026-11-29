@@ -33,7 +33,6 @@ export function GraphSvg({ commits, maxLanes, selectedRow }: GraphSvgProps) {
           const color = getLaneColor(conn.color);
 
           if (conn.fromColumn === conn.toColumn) {
-            // Straight vertical line
             return (
               <line
                 key={`${row}-${ci}`}
@@ -48,7 +47,6 @@ export function GraphSvg({ commits, maxLanes, selectedRow }: GraphSvgProps) {
             );
           }
 
-          // Curved line for merge/branch
           const midY = (y1 + y2) / 2;
           const d = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
           return (

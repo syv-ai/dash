@@ -10,14 +10,9 @@ const TWO_DIGITS = '00%';
 
 /**
  * A live task's session context as its percent at the row's end: the right
- * sidebar's Session level (`levelCells`, so the figures never disagree) read
- * as the narrow limits row reads it (`LevelReading`), a size down for a list
- * row and plain ink until it nears full (green would read as the session's
- * state), with the same rich tooltip (percent,
- * tokens). The card sets the column it sits in. Nothing until the session
- * has replied, or while the setting hides the session level, but always a
- * two-digit reading's room, so no row's name moves as a percent comes or
- * changes.
+ * sidebar's Session level (`levelCells`, so the figures never disagree), plain
+ * ink until it nears full (green would read as the session's state). Always a
+ * two-digit reading's room, so no row's name moves as a percent comes.
  */
 export function ContextLevel({ usage }: { usage: ContextUsage | undefined }) {
   const showSession = useSettings((s) => s.showUsageInline);

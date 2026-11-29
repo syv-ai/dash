@@ -7,11 +7,9 @@ export interface SeenReview {
 }
 
 /**
- * Of `open`, the review's unresolved threads (review's `unresolvedThreads`),
- * those with comments not in `seen`, and what to
- * remember next. The first look at a PR only records its comments, so opening
- * Dash on an old PR doesn't announce its whole history. Ids are only added,
- * so a thread resolved and reopened later isn't announced again.
+ * Of `open`'s unresolved threads, those with comments not in `seen`, and what
+ * to remember next. The first look at a PR only records, so an old PR doesn't
+ * announce its history; ids are only added, so a reopened thread stays quiet.
  */
 export function newReviewComments(
   seen: SeenReview | undefined,

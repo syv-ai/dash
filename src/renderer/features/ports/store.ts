@@ -1,12 +1,7 @@
 /**
- * The ports drawer's data, per task: the declared ports, their liveness and
- * Dash's ownership of each service, as resources (latest wins, never another
- * task's data under this one), and main's liveness watch as a ref-counted
- * watch that the drawer holds while it shows the task.
- *
- * Main's events invalidate the list and the service states and write the
- * liveness through (`portsModule`). Once the watch is up, the list and the
- * liveness load again: an edit made before main was watching reached no
+ * The ports drawer's data, per task, as resources, and main's liveness watch,
+ * ref-counted while the drawer shows the task. Once the watch is up, the list
+ * and liveness load again: an edit made before main was watching reached no
  * page, and the probing it started is what the liveness reads.
  */
 import { create } from 'zustand';
@@ -128,11 +123,9 @@ export function openPortInBrowser(hostPort: number): void {
 const NO_PORTS: TaskPort[] = [];
 
 /**
- * What the drawer shows of a task's list read with `keepPrevious`: on a task
- * switch the previous task's list holds the split (`hasContent`) while the
- * new one loads, so the layout does not jump, but its rows are never shown
- * (a row's Run acts on the task). Once the new list has settled, failed
- * included, only the task's own list counts.
+ * What the drawer shows of a list read with `keepPrevious`: the previous task's
+ * list holds the layout while the new one loads, but its rows are never shown
+ * (a row's Run acts on the task).
  */
 export function shownPorts(list: ShownState<TaskPort[]>): {
   ports: TaskPort[];
@@ -156,10 +149,9 @@ export interface PortsSummary {
 }
 
 /**
- * A service counts as "up" when Dash owns its live PTY or the liveness probe
- * sees the port listening — the rule the row dots use, so the header counter
- * tracks them. A running-but-not-listening service (bound the default port,
- * not the allocated one) would otherwise leave the counter stuck at 0.
+ * A service is "up" when Dash owns its live PTY or the port listens, as the row
+ * dots say: a service bound to the default port, not the allocated one, would
+ * otherwise leave the counter stuck at 0.
  */
 export function portsSummary(
   ports: readonly TaskPort[],

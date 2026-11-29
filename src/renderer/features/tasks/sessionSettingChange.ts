@@ -9,7 +9,7 @@ import { normalizeAddDirs, sameAddDirs } from '@shared/addDirs';
 import { EFFORT_LABELS, type TaskEffort } from '@shared/effort';
 
 /**
- * What changing a task's session settings takes. Pure, so it is tested.
+ * What changing a task's session settings takes.
  *
  * None of them applies to a running session live. Dash dispatches a session
  * as `claude --bg` with the mode and model as flags (`supervisorSession.ts`),
@@ -19,14 +19,10 @@ import { EFFORT_LABELS, type TaskEffort } from '@shared/effort';
  *
  * - Permission mode: Claude Code can't enter bypassPermissions in a session
  *   started without it (permission-modes docs).
- * - Model: `/model <name>` typed into the session is a live switch, but it
- *   also saves the model as the user's default for every new session
- *   (model-config docs: "Typing `/model <name>` directly behaves like Enter",
- *   which saves the default), and keystrokes into the pty would land in
- *   whatever the person is typing. Only the picker's `s` key is session-only,
- *   and driving a picker blind isn't reliable. Claude Code has no supported
- *   control channel for it, so the model restarts too: the owner's call is
- *   restart-and-resume over typing into Claude Code's input (2026-11-27).
+ * - Model: `/model <name>` switches live but also saves the user's default
+ *   (model-config docs), and pty keystrokes would land in whatever the person
+ *   is typing; only the picker's `s` key is session-only, and driving a picker
+ *   blind isn't reliable. So the model restarts too (owner's call, 2026-11-27).
  */
 
 export type SessionSettingChange =
@@ -203,10 +199,8 @@ export function sessionModeNote(
 }
 
 /**
- * Whether the model the status line reports (its `model.display_name`,
- * "Sonnet 4.6") isn't the task's: switched with `/model` in the session, or
- * a restart still pending. A task on the user's default names no family, so
- * nothing it runs is a mismatch.
+ * Whether the model the status line reports (`model.display_name`) isn't the
+ * task's. A task on the user's default names no family, so nothing is a mismatch.
  */
 export function liveModelDiffers(
   taskModel: TaskModel,

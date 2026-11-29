@@ -37,9 +37,7 @@ interface LeftSidebarProps {
   onReorderProjects?: (reordered: Project[]) => void;
   onReorderTasks?: (projectId: string, reordered: Task[]) => void;
   onReorderTasksCommit?: (projectId: string, reordered: Task[]) => void;
-  /** The view tabs' least width (px), once measured: the host keeps the
-   *  sidebar at least as wide as its view row then needs
-   *  (`leftSidebarMinPx`). */
+  /** The view tabs' least width (px), once measured (`leftSidebarMinPx`). */
   onTabsMinWidth?: (px: number) => void;
 }
 
@@ -47,13 +45,9 @@ interface LeftSidebarProps {
 const isMac = () => ipc().getPlatform() === 'darwin';
 
 /**
- * The app sidebar: Projects | Tasks view tabs (`ViewTabs`' pills; counting
- * projects and live sessions) with, in the Projects view, create a project
- * (a task is made under its project) and find at the row's end, over the
- * project tree or the state-ordered task list, and settings at the foot, with
- * the health icon (Settings → System health) and the Claude Code update icon
- * beside it (above it on the rail).
- * Collapsed, it is a rail of the tasks with a live session (`SessionRail`).
+ * The app sidebar: Projects | Tasks view tabs over the project tree or the
+ * state-ordered task list, settings at the foot. Collapsed, it is a rail of
+ * the tasks with a live session (`SessionRail`).
  */
 export function LeftSidebar(props: LeftSidebarProps) {
   const { projects, activeProjectId, tasksByProject, activeTaskId, collapsed } = props;
@@ -117,10 +111,9 @@ export function LeftSidebar(props: LeftSidebarProps) {
           options={viewOptions}
         />
         <div className="min-w-0 flex-1" />
-        {/* Tasks are made under their project, so only the Projects view
-            creates (a project); the Tasks view keeps its slot empty, so the
-            row (the tabs' fit, find) is the same in both views. Create sits
-            before find, so find holds the row's end in both. */}
+        {/* Only the Projects view creates (tasks are made under their
+            project); the Tasks view keeps the slot empty, so the row is the
+            same in both views. */}
         {projectsView ? (
           <IconButton size="sm" title="Create project" onClick={props.onOpenFolder}>
             <Plus size={14} strokeWidth={1.8} />
