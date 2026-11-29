@@ -79,7 +79,7 @@ export function createCommentsBinding(page: Page) {
       const bands = modified.createDecorationsCollection();
       const range = (lines: LineRange) => new monaco.Range(lines.start, 1, lines.end, 1);
 
-      /** Comments are on here: the store holds this pane's task's. */
+      /** Comments are on here: the store shows this pane's task's. */
       const enabled = () => {
         const s = useCommentsStore.getState();
         return !s.disabled && s.taskId === pane.activeTaskId;

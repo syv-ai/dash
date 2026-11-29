@@ -34,7 +34,7 @@ export interface CommentPolicy {
 
 /** A file's notes and comments, for the pane's slots (the editor's `PaneLayers`). */
 export interface CommentLayer {
-  /** Comments are on here: the store holds this pane's task's. */
+  /** Comments are on here: the store shows this pane's task's. */
   enabled: boolean;
   /** That task's comments by file; none while off. */
   byFile: Record<string, DiffComment[]>;

@@ -53,7 +53,9 @@ export function snapshotUri(absPath: string, rev: string): string {
 }
 
 /** The working file at `uri` as a path inside the folder `dir` (forward
- *  slashes, as git names it); null for a file outside it. */
+ *  slashes, as git names it); null for a file outside it. Compared as
+ *  written: a uri that names the file another way (a language server's
+ *  realpath, another case on a case-insensitive disk) is outside. */
 export function workingPathIn(dir: string, uri: string): string | null {
   const prefix = workingUri(dir.replace(/[\\/]+$/, '')) + '/';
   return uri.startsWith(prefix) ? decodeURIComponent(uri.slice(prefix.length)) : null;
@@ -269,17 +271,24 @@ export function beginSave(model: Model): number {
 }
 
 /** The model was written to disk: at `versionId`, the version written, when
- *  edits may have landed since. */
-export function markSaved(
-  model: Model,
-  stamp: DiskStamp,
-  versionId = model.getAlternativeVersionId(),
-): void {
+ *  edits may have landed since. A model closed meanwhile has nothing left to
+ *  settle. */
+export function markSaved(model: Model, stamp: DiskStamp, versionId?: number): void {
   const uri = model.uri.toString();
   const e = entries.get(uri);
-  if (!e?.saved) return;
-  settle(e, stamp, versionId);
+  if (e?.saved && e.model === model) {
+    settle(e, stamp, versionId ?? model.getAlternativeVersionId());
+  }
+  // Said of a file closed since the save began, too: it was written all the
+  // same, and its close (`discarded`) must not be the last word on what
+  // rides on its edits.
   tellBuffer('saved', uri);
+}
+
+/** The save of `model` that began wrote nothing (refused, failed, the disk
+ *  moved on). */
+export function failSave(model: Model): void {
+  tellBuffer('saveFailed', model.uri.toString());
 }
 
 /** The disk stamp a save of `model` checks against. */

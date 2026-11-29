@@ -833,6 +833,200 @@ describe('commentsStore: comments moved by unsaved edits', () => {
     expect(shown()).toEqual([['a', 16]]);
   });
 
+  it('a save that lands after its buffer closed still writes where it found the comments: the close does not take the moves back', async () => {
+    const { store, shown, edit } = await loaded(at('a', 10), at('c', 30));
+    edit({ a: 12 }, ['c']);
+    store().stageMoves(BUFFER);
+    // The tab closes with the write under way: no model is left to place them.
+    await store().dropMoves(BUFFER);
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(shown()).toEqual([
+      ['a', 10],
+      ['c', 30],
+    ]);
+    await store().saveMoves(BUFFER);
+    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith(
+      written({ id: 'a', from: lines(10), to: lines(12) }, { id: 'c', from: lines(30), to: null }),
+    );
+    expect(shown()).toEqual([['a', 12]]);
+    // Nothing of them is left unsaved.
+    api.diffCommentsMove.mockClear();
+    await store().saveMoves(BUFFER);
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+  });
+
+  it('a save that wrote nothing leaves the moves unsaved, and one whose buffer closed meanwhile where the file has them', async () => {
+    const { store, shown, edit, save } = await loaded(at('a', 10), at('c', 30));
+    edit({ a: 12 }, ['c']);
+    store().stageMoves(BUFFER);
+    await store().unstageMoves(BUFFER);
+    expect(shown()).toEqual([['a', 12]]);
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+
+    store().stageMoves(BUFFER);
+    await store().dropMoves(BUFFER);
+    await store().unstageMoves(BUFFER);
+    expect(shown()).toEqual([
+      ['a', 10],
+      ['c', 30],
+    ]);
+    await save();
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+  });
+
+  describe('a draft changed or deleted under an edit of it, while its lines are hidden', () => {
+    /** The toast's offer to put the person's text back. */
+    const offered = () => toast.offer.mock.calls.at(-1)![1] as { action: { onClick(): void } };
+
+    it('"Restore mine" writes it as a new row on the lines main had it at, and the save of the buffer deletes nothing', async () => {
+      const c = at('c', 9, { revision: 3 });
+      const { store, shown, edit, save } = await loaded(at('a', 1), c);
+      edit({}, ['c']);
+      // Main no longer has it (posted by a submit): the edit is refused.
+      api.diffCommentsUpsert = vi.fn(() =>
+        Promise.resolve({ success: false, code: 'CONFLICT', error: 'deleted', data: null }),
+      ) as never;
+      lists(at('a', 1));
+      store().updateText('c', 'reworded', c);
+      await vi.waitFor(() => expect(toast.offer).toHaveBeenCalledTimes(1));
+      expect(shown()).toEqual([['a', 1]]);
+
+      api.diffCommentsUpsert = vi.fn((row: DiffComment) =>
+        Promise.resolve({ success: true, data: { ...row, revision: 1 } }),
+      ) as never;
+      offered().action.onClick();
+      expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
+        expect.not.objectContaining({ ifUnchangedSince: expect.anything() }),
+      );
+      expect(api.diffCommentsUpsert.mock.calls[0]![0]).toMatchObject({
+        id: 'c',
+        text: 'reworded',
+        startLine: 9,
+      });
+      expect(shown()).toEqual([
+        ['a', 1],
+        ['c', 9],
+      ]);
+      await vi.waitFor(() => expect(store().byFile['a.ts']![1]!.revision).toBe(1));
+      await save();
+      expect(api.diffCommentsMove).not.toHaveBeenCalled();
+      expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    });
+
+    it('"Use mine" writes the text over the agent’s, from the revision it is at; it stays hidden, and the undo shows it with the person’s text', async () => {
+      const c = at('c', 9, { revision: 3 });
+      const agents = at('c', 9, { revision: 4, text: 'the agent’s', author: 'agent' });
+      const { store, shown, edit, undo, save } = await loaded(at('a', 1), c);
+      edit({}, ['c']);
+      api.diffCommentsUpsert = vi.fn(() =>
+        Promise.resolve({ success: false, code: 'CONFLICT', error: 'changed', data: agents }),
+      ) as never;
+      lists(at('a', 1), agents);
+      store().updateText('c', 'reworded', c);
+      await vi.waitFor(() => expect(toast.offer).toHaveBeenCalledTimes(1));
+      expect(shown()).toEqual([['a', 1]]);
+
+      api.diffCommentsUpsert = vi.fn((row: DiffComment) =>
+        Promise.resolve({ success: true, data: { ...row, revision: 5 } }),
+      ) as never;
+      offered().action.onClick();
+      expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: 'c', text: 'reworded', ifUnchangedSince: 4 }),
+      );
+      await vi.waitFor(() => expect(api.diffCommentsUpsert).toHaveReturned());
+      expect(shown()).toEqual([['a', 1]]);
+      undo(1);
+      await vi.waitFor(() =>
+        expect(store().byFile['a.ts']![1]).toMatchObject({
+          id: 'c',
+          startLine: 9,
+          text: 'reworded',
+          revision: 5,
+        }),
+      );
+      await save();
+      expect(api.diffCommentsMove).not.toHaveBeenCalled();
+      expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    });
+
+    it('still offers the person their text when the reload after the refusal fails', async () => {
+      const c = at('c', 9, { revision: 3 });
+      const { store } = await loaded(c);
+      api.diffCommentsUpsert = vi.fn(() =>
+        Promise.resolve({ success: false, code: 'CONFLICT', error: 'changed', data: c }),
+      ) as never;
+      api.diffCommentsList = vi.fn(() => Promise.reject(new Error('main is gone')));
+      store().updateText('c', 'reworded', c);
+      await vi.waitFor(() => expect(toast.offer).toHaveBeenCalledTimes(1));
+      expect(toast.offer.mock.calls[0]![1]).toMatchObject({ description: 'reworded' });
+    });
+  });
+
+  describe('the tasks held beside the one shown (D100)', () => {
+    const listsByTask = (rows: Record<string, DiffComment[]>) => {
+      api.diffCommentsList = vi.fn(({ taskId }: { taskId: string }) =>
+        Promise.resolve({ success: true, data: rows[taskId] ?? [] }),
+      ) as never;
+    };
+    const their = (id: string, startLine: number) => at(id, startLine, { taskId: 't2' });
+    const linesOf = (store: () => { byTask: Record<string, Record<string, DiffComment[]>> }) =>
+      Object.fromEntries(
+        Object.entries(store().byTask).map(([taskId, byFile]) => [
+          taskId,
+          (byFile['a.ts'] ?? []).map((c) => [c.id, c.startLine]),
+        ]),
+      );
+
+    it('holds the comments of the tasks asked for, reads each once, and lets go of the ones no longer asked for', async () => {
+      const { store } = await loaded(at('a', 10));
+      listsByTask({ t1: [at('a', 10)], t2: [their('n', 20)] });
+      store().holdTasks(['t1', 't2']);
+      store().holdTasks(['t1', 't2']);
+      await vi.waitFor(() => expect(store().byTask).toHaveProperty('t2'));
+      expect(api.diffCommentsList).toHaveBeenCalledExactlyOnceWith({ taskId: 't2' });
+      expect(linesOf(store)).toEqual({ t1: [['a', 10]], t2: [['n', 20]] });
+      expect(store().byFile).toBe(store().byTask.t1);
+
+      store().holdTasks([]);
+      expect(linesOf(store)).toEqual({ t1: [['a', 10]] });
+    });
+
+    it('showing a task that is held shows it at once, keeps the other, and an edit of the buffer moves both', async () => {
+      const { store, edit } = await loaded(at('a', 10));
+      listsByTask({ t1: [at('a', 10)], t2: [their('n', 20)] });
+      store().holdTasks(['t1', 't2']);
+      await vi.waitFor(() => expect(store().byTask).toHaveProperty('t2'));
+      const switching = store().loadForTask('t2');
+      expect(store()).toMatchObject({ taskId: 't2', isReady: true });
+      expect(store().byFile['a.ts']!.map((c) => c.id)).toEqual(['n']);
+      edit({ a: 12, n: 22 });
+      await switching;
+      expect(linesOf(store)).toEqual({ t1: [['a', 12]], t2: [['n', 22]] });
+    });
+
+    it('reads a held task again when main says its comments changed, shown or not', async () => {
+      const { store } = await loaded(at('a', 10));
+      const { bus, runInit } = await import('@renderer/platform');
+      const { commentsModule } = await import('../module');
+      const stop = runInit(commentsModule.init);
+      listsByTask({ t1: [at('a', 10)], t2: [their('n', 20)] });
+      store().holdTasks(['t2']);
+      await vi.waitFor(() => expect(store().byTask).toHaveProperty('t2'));
+      listsByTask({ t1: [at('a', 10)], t2: [their('n', 20), their('m', 30)] });
+      bus.emit('diffComments:changed', { taskId: 't2' });
+      await vi.waitFor(() =>
+        expect(linesOf(store).t2).toEqual([
+          ['n', 20],
+          ['m', 30],
+        ]),
+      );
+      const calls = api.diffCommentsList.mock.calls.length;
+      bus.emit('diffComments:changed', { taskId: 'not-held' });
+      expect(api.diffCommentsList).toHaveBeenCalledTimes(calls);
+      stop();
+    });
+  });
+
   it('a deleted comment has no move left to save', async () => {
     const { store, edit, save } = await loaded(at('a', 10), at('b', 20, { sent: true }));
     edit({ a: 11, b: 21 });

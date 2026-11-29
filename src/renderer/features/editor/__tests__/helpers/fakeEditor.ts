@@ -90,6 +90,14 @@ export class FakeLineModel implements FakeTextModel {
     });
   }
   getDecorationRange = (id: string) => this.ranges.get(id) ?? null;
+  private disposed = false;
+  isDisposed = () => this.disposed;
+  /** As Monaco's: a disposed model takes no decorations. */
+  dispose(): void {
+    this.disposed = true;
+    this.ranges.clear();
+    this.contentListeners.clear();
+  }
   onDidChangeContent = (listener: Listener) => {
     this.contentListeners.add(listener);
     return { dispose: () => void this.contentListeners.delete(listener) };

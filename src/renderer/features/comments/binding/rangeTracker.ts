@@ -43,8 +43,10 @@ export interface RangeTracker {
  * The store says what exists and where; the decorations are kept on its
  * lines (clamped to the file), so a move from outside (an agent's, a revert
  * of unsaved edits) is followed in every scope. `of` names whose comments
- * they are now (null: none). What an edit of the model does depends on the
- * scope (D98):
+ * they are now: one task's in an anchored scope, every task's that has the
+ * file in the working tree's (D100). The ones of a task the store does not
+ * hold (yet) are left out, and the rest stay tracked. What an edit of the
+ * model does depends on the scope (D98):
  * - the working tree's comments move with the text (`followsEdits`). The
  *   store is told at once, with the buffer's version before and after: it
  *   keeps the moves beside the buffer until it is saved, hides a comment
@@ -54,7 +56,7 @@ export interface RangeTracker {
  *   change, also when the model shown is the working file (a PR's live
  *   view): an edit moves or deletes none of them.
  */
-function createRangeTracker(model: Model, of: () => Tracked | null, followsEdits: boolean) {
+function createRangeTracker(model: Model, of: () => readonly Tracked[], followsEdits: boolean) {
   const live: Signal<LiveComment[]> = createSignal(NO_LIVE);
   const buffer = model.uri.toString();
   /** The store's comments were anchored on the model, and are kept equal since. */
@@ -65,19 +67,26 @@ function createRangeTracker(model: Model, of: () => Tracked | null, followsEdits
   let seen = model.getVersionId();
   /** What waits for the edit under way to be seen (`afterEdit`). */
   let waiting: Array<() => void> = [];
+  /** The tasks whose working comments are followed here. */
+  let following: ReadonlySet<string> = new Set();
 
   const publish = (next: LiveComment[]) => live.set(next.length > 0 ? next : NO_LIVE);
 
-  /** The store's comments on these lines, or null while it holds another
-   *  task's or is still loading. Reply drafts belong to their PR thread's
-   *  card, not to lines. */
+  /** The store's comments on these lines, or null while it holds none of
+   *  the tasks they are of. Reply drafts belong to their PR thread's card,
+   *  not to lines. */
   const stored = (): DiffComment[] | null => {
-    const s = useCommentsStore.getState();
-    const whose = of();
-    if (!whose || s.disabled || s.taskId !== whose.taskId || !s.isReady) return null;
-    return (s.byFile[whose.filePath] ?? []).filter(
-      (c) => c.viewScope === whose.scope && !isReplyDraft(c),
-    );
+    const { byTask } = useCommentsStore.getState();
+    let rows: DiffComment[] | null = null;
+    for (const whose of of()) {
+      const byFile = byTask[whose.taskId];
+      if (!byFile) continue;
+      rows ??= [];
+      for (const c of byFile[whose.filePath] ?? []) {
+        if (c.viewScope === whose.scope && !isReplyDraft(c)) rows.push(c);
+      }
+    }
+    return rows;
   };
 
   const read: RangeReader = (decorationId) => {
@@ -165,7 +174,20 @@ function createRangeTracker(model: Model, of: () => Tracked | null, followsEdits
     if (changed) publish(next);
   };
 
+  /** A task that left the file's folder is followed no more: no later edit
+   *  or undo here would reach its comments, so what the unsaved edits did to
+   *  them is given up rather than saved unseen. */
+  const unfollowGone = () => {
+    if (!followsEdits) return;
+    const was = following;
+    following = new Set(of().map((whose) => whose.taskId));
+    for (const taskId of was) {
+      if (!following.has(taskId)) void useCommentsStore.getState().untrackMoves(buffer, taskId);
+    }
+  };
+
   const follow = () => {
+    unfollowGone();
     const from = stored();
     if (!from) {
       untrack(live.get());
@@ -222,6 +244,8 @@ function createRangeTracker(model: Model, of: () => Tracked | null, followsEdits
 
   return {
     live,
+    /** Whose comments these are changed (`of`). */
+    follow,
     /** Each comment's lines on the model now. */
     lines(): Map<string, DiffCommentLines> {
       return new Map(projectRanges(live.get(), read).map((c) => [c.id, linesOf(c)]));
@@ -235,7 +259,8 @@ function createRangeTracker(model: Model, of: () => Tracked | null, followsEdits
     dispose(): void {
       unsubscribe();
       listener.dispose();
-      untrack(live.get());
+      // A model disposed already took its decorations with it.
+      if (!model.isDisposed()) untrack(live.get());
       publish(NO_LIVE);
       for (const run of waiting.splice(0)) run();
     },
@@ -246,13 +271,28 @@ type Tracker = ReturnType<typeof createRangeTracker>;
 
 // ── The working tree's comments: tracked for the model's life (D99) ──
 
-/** The working file models open now, by uri, each with its tracker. */
-const working = new Map<string, { model: Model; tracker: Tracker; isDirty(): boolean }>();
+/** A task that has a working file, and the file's path in its folder. */
+export interface FileOwner {
+  taskId: string;
+  filePath: string;
+}
 
-/** What the editor's registry knows of a working file. */
+interface WorkingEntry {
+  model: Model;
+  tracker: Tracker;
+  /** The tasks that have the file now: the tracker reads them as they are. */
+  whose: { owners: readonly FileOwner[] };
+  isDirty(): boolean;
+}
+/** The working file models open now, by uri, each with its tracker. */
+const working = new Map<string, WorkingEntry>();
+
+/** What the editor's registry and the task list know of a working file. */
 export interface WorkingFiles {
-  /** The file at `uri` as a path in `taskId`'s folder; null outside it. */
-  fileIn(taskId: string, uri: string): string | null;
+  /** The tasks whose folder holds the file at `uri`: two tasks working in
+   *  one folder both have it (`shared/folderSharing`), and so does a task
+   *  whose folder is above another's. */
+  ownersOf(uri: string): readonly FileOwner[];
   /** The file at `uri` has unsaved edits. */
   isDirty(uri: string): boolean;
 }
@@ -260,30 +300,61 @@ export interface WorkingFiles {
 /**
  * Track the working tree's comments on every working file's model, from its
  * opening to its closing: whichever view the panes on it show (a PR's live
- * view edits the same file) and whether or not one shows it (a rename across
- * files edits a file in a background tab). They are the loaded task's, on
- * the file the model is in that task's folder. Returns what the editor's
- * working-model feed calls.
+ * view edits the same file), whether or not one shows it (a rename across
+ * files edits a file in a background tab), and whichever task the editor
+ * shows. They are the notes of every task that has the file (D100): the
+ * buffer is one, so an edit moves them all, and the store holds those tasks'
+ * comments for as long as the file is open (`holdTasks`). One task's notes
+ * come in when its list does: on a buffer edited before that, they are
+ * placed where main has them.
+ *
+ * Returns what the editor's working-model feed calls, `retask` for when the
+ * tasks or their folders change, and `dispose`.
  */
-export function workingRanges({ fileIn, isDirty }: WorkingFiles) {
+export function workingRanges({ ownersOf, isDirty }: WorkingFiles) {
+  /** The store holds the comments of every task with an open working file. */
+  const hold = () => {
+    const taskIds = new Set<string>();
+    for (const { whose } of working.values()) for (const o of whose.owners) taskIds.add(o.taskId);
+    useCommentsStore.getState().holdTasks([...taskIds]);
+  };
+  const close = (uri: string, entry: WorkingEntry) => {
+    working.delete(uri);
+    entry.tracker.dispose();
+  };
   return {
     opened(model: Model): void {
       const uri = model.uri.toString();
-      if (working.has(uri)) return;
-      const of = (): Tracked | null => {
-        const { taskId } = useCommentsStore.getState();
-        const filePath = taskId ? fileIn(taskId, uri) : null;
-        return taskId && filePath ? { taskId, filePath, scope: WORKING_SCOPE } : null;
-      };
-      const tracker = createRangeTracker(model, of, true);
-      working.set(uri, { model, tracker, isDirty: () => isDirty(uri) });
+      const known = working.get(uri);
+      if (known) {
+        if (known.model === model && !model.isDisposed()) return;
+        // The uri's model was replaced without a word of its closing.
+        close(uri, known);
+      }
+      const whose = { owners: ownersOf(uri) };
+      const tracker = createRangeTracker(
+        model,
+        () => whose.owners.map((o) => ({ ...o, scope: WORKING_SCOPE })),
+        true,
+      );
+      working.set(uri, { model, tracker, whose, isDirty: () => isDirty(uri) });
+      hold();
     },
     closed(model: Model): void {
       const uri = model.uri.toString();
       const entry = working.get(uri);
       if (entry?.model !== model) return;
-      working.delete(uri);
-      entry.tracker.dispose();
+      close(uri, entry);
+      hold();
+    },
+    /** A task came, went, or changed its folder: each file is its owners'. */
+    retask(): void {
+      for (const [uri, entry] of working) entry.whose.owners = ownersOf(uri);
+      hold();
+      for (const entry of [...working.values()]) entry.tracker.follow();
+    },
+    dispose(): void {
+      for (const [uri, entry] of [...working]) close(uri, entry);
     },
   };
 }
@@ -314,7 +385,7 @@ const anchored = new WeakMap<Model, Map<string, Entry>>();
 /**
  * `tracked`'s comments on `model`, for a pane that shows them there. The
  * working tree's on a working file are the model's own (`workingRanges`):
- * the pane reads them while the store holds its task. The rest (a commit's,
+ * the pane reads its task's among them. The rest (a commit's,
  * a PR's, a working view of a file that is gone) are anchored: one tracker
  * shared by the panes showing them, started for the first, ended when the
  * last lets go.
@@ -323,9 +394,20 @@ export function trackRanges(model: Model, tracked: Tracked): RangeTracker {
   const own = tracked.scope === WORKING_SCOPE ? working.get(model.uri.toString()) : undefined;
   if (own?.model === model) {
     const { live } = own.tracker;
-    const mine = () => useCommentsStore.getState().taskId === tracked.taskId;
+    // One array for as long as the model's is the same.
+    let from: LiveComment[] = NO_LIVE;
+    let mine: LiveComment[] = NO_LIVE;
+    const get = () => {
+      const all = live.get();
+      if (all !== from) {
+        from = all;
+        const next = all.filter((c) => c.taskId === tracked.taskId);
+        mine = next.length === all.length ? all : next.length > 0 ? next : NO_LIVE;
+      }
+      return mine;
+    };
     return {
-      live: { get: () => (mine() ? live.get() : NO_LIVE), subscribe: live.subscribe },
+      live: { get, subscribe: live.subscribe },
       unsavedBuffer: () => (own.isDirty() ? model.uri.toString() : undefined),
       release() {},
     };
@@ -335,7 +417,7 @@ export function trackRanges(model: Model, tracked: Tracked): RangeTracker {
   if (!onModel) anchored.set(model, (onModel = new Map()));
   let entry = onModel.get(key);
   if (!entry) {
-    const tracker = createRangeTracker(model, () => tracked, false);
+    const tracker = createRangeTracker(model, () => [tracked], false);
     onModel.set(key, (entry = { tracker, holders: 0 }));
   }
   entry.holders++;

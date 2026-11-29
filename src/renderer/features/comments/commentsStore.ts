@@ -44,21 +44,34 @@ export interface BufferEdit {
 }
 
 export interface CommentsState {
+  /** The task the editor shows. */
   taskId: string | null;
-  /** The task's comments, each at its lines in its file's buffer: where main
-   *  has it, or where the buffer's unsaved edits moved it (D98). One whose
-   *  lines they deleted is left out: until an undo brings the lines back or
-   *  the edits are given up, and for good once they are saved. */
+  /** The shown task's comments, each at its lines in its file's buffer: where
+   *  main has it, or where the buffer's unsaved edits moved it (D98). One
+   *  whose lines they deleted is left out: until an undo brings the lines
+   *  back or the edits are given up, and for good once they are saved. */
   byFile: Record<string, DiffComment[]>;
+  /** Every held task's comments, as `byFile` has the shown task's (it is
+   *  `byTask[taskId]`): the shown task's, and those of every task whose
+   *  folder holds a working file open in the editor (`holdTasks`, D100). An
+   *  edit of a file moves the notes of each task that has the file, whichever
+   *  task is shown. */
+  byTask: Record<string, Record<string, DiffComment[]>>;
+  /** The shown task's comments are loaded. */
   isReady: boolean;
   disabled: boolean;
 }
 
 export interface CommentsActions {
+  /** Show `taskId`'s comments: at once when they are held already, and read
+   *  again from main either way. */
   loadForTask: (taskId: string | null) => Promise<void>;
-  /** Refetch the loaded task's comments in place (no empty flash), after
-   *  they changed outside the editor. */
-  reload: () => Promise<void>;
+  /** Refetch a held task's comments in place (no empty flash), after they
+   *  changed outside the editor: the shown task's, unless one is named. */
+  reload: (taskId?: string) => Promise<void>;
+  /** Hold these tasks' comments beside the shown task's, and let the rest
+   *  go: the tasks whose folders hold the working files open now. */
+  holdTasks: (taskIds: readonly string[]) => void;
   addComment: (input: AddInput) => DiffComment | null;
   /** Save new text. `from` is the draft as the person started editing it: if
    *  the agent changed or deleted it meanwhile, nothing is overwritten and the
@@ -74,10 +87,10 @@ export interface CommentsActions {
   clearSent: (scope?: string) => void;
   /** Make a note a PR comment, or back. */
   setKind: (id: string, kind: DiffCommentKind) => void;
-  /** What an edit of `buffer` (its model's uri) did to the loaded task's
-   *  comments on it: shown at once, and kept beside the buffer until it is
-   *  saved (`stageMoves`, `saveMoves`) or its edits are given up
-   *  (`dropMoves`). */
+  /** What an edit of `buffer` (its model's uri) did to the comments on it,
+   *  of every task that has the file: shown at once, and kept beside the
+   *  buffer until it is saved (`stageMoves`, `saveMoves`) or its edits are
+   *  given up (`dropMoves`). */
   moveRanges: (buffer: string, edit: BufferEdit) => void;
   /** A save of `buffer` begins: where its comments are now is what the save
    *  writes, whatever is typed while the file is written. */
@@ -85,11 +98,19 @@ export interface CommentsActions {
   /** `buffer` was written to disk: where the save found its comments goes
    *  to main, in one write, whichever task they are of. */
   saveMoves: (buffer: string) => Promise<void>;
+  /** The save of `buffer` wrote nothing: what it would have written is
+   *  unsaved as before. */
+  unstageMoves: (buffer: string) => Promise<void>;
   /** `buffer`'s unsaved edits are gone: its comments are back where the
    *  file has them. One written on the unsaved buffer has no lines in the
-   *  file yet: it goes to `placed` (where the buffer's model tracked it to),
-   *  or stays on its lines. */
+   *  file yet: it goes to `placed` (where the buffer's model tracked it to;
+   *  none: the model is closed), or stays on its lines. A save under way
+   *  still writes what it began with: its `saveMoves` stands. */
   dropMoves: (buffer: string, placed?: ReadonlyMap<string, DiffCommentLines>) => Promise<void>;
+  /** `taskId`'s comments on `buffer` are no longer followed there (the task
+   *  left the folder): what its unsaved edits did to them is given up, since
+   *  no later edit or undo of the buffer would reach them. */
+  untrackMoves: (buffer: string, taskId: string) => Promise<void>;
   /** Delete `taskId`'s comments on paths not among `existingFilePaths`: the
    *  task named, whichever task's comments the store holds. */
   prune: (taskId: string, existingFilePaths: ReadonlySet<string>) => Promise<{ deleted: number }>;
@@ -98,6 +119,8 @@ export interface CommentsActions {
 export type CommentsStore = CommentsState & CommentsActions;
 
 type ByFile = Record<string, DiffComment[]>;
+type ByTask = Record<string, ByFile>;
+const NO_COMMENTS: ByFile = {};
 
 function groupByFile(comments: readonly DiffComment[]): ByFile {
   const byFile: ByFile = {};
@@ -114,33 +137,29 @@ function keepingSame(prev: ByFile, next: ByFile): ByFile {
   }
   return next;
 }
-const without = (byFile: ByFile, ids: ReadonlySet<string>): ByFile =>
-  keepingSame(
-    byFile,
-    groupByFile(
-      Object.values(byFile)
-        .flat()
-        .filter((c) => !ids.has(c.id)),
-    ),
-  );
-function upsertInto(byFile: ByFile, comment: DiffComment): ByFile {
-  const rest = Object.values(byFile)
-    .flat()
-    .filter((c) => c.id !== comment.id);
-  return keepingSame(byFile, groupByFile([...rest, comment]));
-}
-function findById(byFile: ByFile, id: string): DiffComment | undefined {
-  for (const list of Object.values(byFile)) {
-    const hit = list.find((c) => c.id === id);
-    if (hit) return hit;
+const rowsOf = (byFile: ByFile | undefined): DiffComment[] => Object.values(byFile ?? {}).flat();
+function findById(byTask: ByTask, id: string): DiffComment | undefined {
+  for (const byFile of Object.values(byTask)) {
+    for (const list of Object.values(byFile)) {
+      const hit = list.find((c) => c.id === id);
+      if (hit) return hit;
+    }
   }
   return undefined;
 }
+/** What the store shows of `byTask` while the editor shows `taskId`. */
+const shownOf = (taskId: string | null, byTask: ByTask) => ({
+  byTask,
+  byFile: (taskId && byTask[taskId]) || NO_COMMENTS,
+  isReady: taskId === null || taskId in byTask,
+});
 
-/** Task-scoped comments store. Optimistic-applies mutations to local state,
- *  fires the IPC for persistence in the background, and ignores IPC errors
- *  (best-effort persistence; local state is the UI source of truth). Matches
- *  the app's other Zustand stores — driveable under node via getState(). */
+/** Comments store: the shown task's, and those of the tasks sharing a folder
+ *  with an open working file (D100). Optimistic-applies mutations to local
+ *  state, fires the IPC for persistence in the background, and ignores IPC
+ *  errors (best-effort persistence; local state is the UI source of truth).
+ *  Matches the app's other Zustand stores — driveable under node via
+ *  getState(). */
 export const useCommentsStore = create<CommentsStore>((set, get) => {
   /**
    * How a write is checked against the row in main:
@@ -227,7 +246,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       }
       if (guard === 'current' && resp && !resp.success && resp.code === 'CONFLICT') {
         await get()
-          .reload()
+          .reload(row.taskId)
           .catch(() => undefined);
         toast.info("The agent changed this draft first, so your change wasn't applied.");
       }
@@ -248,7 +267,11 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   /** The agent changed or deleted a draft the person was editing: show it as
    *  it is now, and let them put their text back. */
   const onConflict = async (mine: DiffComment, current: DiffComment | undefined) => {
-    await get().reload();
+    // A reload that fails must not cost the person their text: it is offered
+    // back either way.
+    await get()
+      .reload(mine.taskId)
+      .catch(() => undefined);
     // Its ✕ keeps theirs (or lets a deleted draft go).
     toast.offer(
       current
@@ -269,7 +292,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
               // to save.
               const restored = { ...mine, revision: 0 };
               unsaved.delete(mine.id);
-              set((st) => ({ byFile: upsertInto(st.byFile, restored) }));
+              place(restored);
               void persist(restored, {}, 'none');
             }
           },
@@ -280,7 +303,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
 
   /**
    * What a buffer's unsaved edits did to a comment (D98, D99): kept here,
-   * beside the buffer and whichever task the store holds, until main has the
+   * beside the buffer and whichever tasks the store holds, until main has the
    * comment where the file on disk does. Only the editor moves a working
    * file's comments (agents and dashctl write PR drafts), so main's lines
    * are the ones last written from here.
@@ -298,11 +321,16 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     /** Its lines in the buffer: the last ones it had, once an edit deleted them. */
     to: DiffCommentLines;
     /** The buffer's version before the edit that deleted its lines (an undo
-     *  back to it shows the comment again); null while it has lines. */
+     *  back to it shows the comment again); null while it has lines. Only an
+     *  edit its file's tracker saw sets it (`moveRanges`), and the tracker
+     *  sees every edit and undo of the buffer for as long as it lives. */
     hiddenAt: number | null;
     /** What the save under way writes: `to`, or null for a hidden one, as
      *  the save began. */
     staged?: DiffCommentLines | null;
+    /** The buffer closed while that save was under way: where the save puts
+     *  the comment is where it is from then on. */
+    closed?: true;
   }
   const unsaved = new Map<string, Unsaved>();
   const unsavedIn = (buffer: string) => [...unsaved].filter(([, u]) => u.buffer === buffer);
@@ -316,6 +344,28 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   const forgetSettled = (buffer: string) => {
     for (const [id, u] of unsavedIn(buffer)) if (settled(u)) unsaved.delete(id);
   };
+
+  // ── The tasks held ──
+
+  /** The tasks whose comments are wanted beside the shown task's. */
+  let wanted: ReadonlySet<string> = new Set();
+  const isHeld = (taskId: string) => taskId === get().taskId || wanted.has(taskId);
+  /** Change the held tasks' comments; what is shown follows. */
+  const setTasks = (change: (byTask: ByTask) => ByTask) =>
+    set((s) => {
+      const byTask = change(s.byTask);
+      return byTask === s.byTask ? s : shownOf(s.taskId, byTask);
+    });
+  const setTask = (taskId: string, byFile: ByFile) =>
+    setTasks((byTask) => ({
+      ...byTask,
+      [taskId]: keepingSame(byTask[taskId] ?? NO_COMMENTS, byFile),
+    }));
+  /** The held comments but those of tasks no longer held. */
+  const heldOnly = (byTask: ByTask): ByTask =>
+    Object.keys(byTask).every(isHeld)
+      ? byTask
+      : Object.fromEntries(Object.entries(byTask).filter(([taskId]) => isHeld(taskId)));
 
   /**
    * Rows as the store shows them: each where its buffer's unsaved edits have
@@ -333,20 +383,27 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       }),
     );
 
-  /** The loaded task's rows, the ones not shown too. */
-  const held = (): DiffComment[] => {
-    const taskId = get().taskId;
-    const rows = Object.values(get().byFile).flat();
+  /** A held task's rows, the ones not shown too. */
+  const held = (taskId: string): DiffComment[] => {
+    const rows = rowsOf(get().byTask[taskId]);
     for (const u of unsaved.values())
       if (!shown(u) && u.saved.taskId === taskId) rows.push(u.saved);
     return rows;
   };
-  /** Change the unsaved moves, and show the loaded task's rows as they
+  /** Change the unsaved moves, and show every held task's rows as they
    *  leave them. */
   const reshow = (change: () => void) => {
-    const rows = held();
+    const rows = Object.keys(get().byTask).map((taskId) => [taskId, held(taskId)] as const);
     change();
-    set((s) => ({ byFile: keepingSame(s.byFile, project(rows)) }));
+    setTasks((byTask) => ({
+      ...byTask,
+      ...Object.fromEntries(
+        rows.map(([taskId, of]) => [
+          taskId,
+          keepingSame(byTask[taskId] ?? NO_COMMENTS, project(of)),
+        ]),
+      ),
+    }));
   };
 
   /** `taskId`'s rows from main, as shown. Main's word on each row replaces
@@ -362,18 +419,58 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     return project(rows);
   };
 
-  /** A comment of the loaded task, shown or not. */
+  // The lists asked of main and not answered yet, by task: one at a time for
+  // a task that is only held.
+  const loading = new Set<string>();
+  /** Read `taskId`'s rows from main into the store, if it is still held when
+   *  they come. A list that fails leaves what is held (`orNone`: or nothing,
+   *  for a task with none held yet). */
+  const fetchTask = async (taskId: string, orNone = false) => {
+    loading.add(taskId);
+    let rows: DiffComment[] | undefined;
+    try {
+      const resp = await ipc().diffCommentsList({ taskId });
+      rows = resp.success && resp.data ? resp.data : undefined;
+    } finally {
+      loading.delete(taskId);
+    }
+    if (!isHeld(taskId)) return;
+    if (rows) setTask(taskId, listed(taskId, rows));
+    else if (orNone && !(taskId in get().byTask)) setTask(taskId, NO_COMMENTS);
+  };
+
+  /** A comment of a held task, shown or not. */
   const find = (id: string): DiffComment | undefined => {
     const mine = unsaved.get(id);
-    if (mine && !shown(mine)) return mine.saved.taskId === get().taskId ? mine.saved : undefined;
-    return findById(get().byFile, id);
+    if (mine && !shown(mine)) return isHeld(mine.saved.taskId) ? mine.saved : undefined;
+    return findById(get().byTask, id);
   };
+  /** `row` among its task's, in place of the one with its id. */
+  const place = (row: DiffComment) =>
+    setTasks((byTask) => {
+      const byFile = byTask[row.taskId];
+      if (!byFile) return byTask;
+      const rest = rowsOf(byFile).filter((c) => c.id !== row.id);
+      return { ...byTask, [row.taskId]: keepingSame(byFile, groupByFile([...rest, row])) };
+    });
   /** `row` in place of the one held with its id: one that is not shown stays so. */
   const put = (row: DiffComment) => {
     const mine = unsaved.get(row.id);
     if (mine && !shown(mine)) mine.saved = { ...row, ...linesOf(mine.saved) };
-    else set((s) => ({ byFile: upsertInto(s.byFile, row) }));
+    else place(row);
   };
+  /** The held comments without `ids`. */
+  const dropRows = (ids: ReadonlySet<string>) =>
+    setTasks((byTask) =>
+      Object.fromEntries(
+        Object.entries(byTask).map(([taskId, byFile]) => [
+          taskId,
+          rowsOf(byFile).some((c) => ids.has(c.id))
+            ? keepingSame(byFile, groupByFile(rowsOf(byFile).filter((c) => !ids.has(c.id))))
+            : byFile,
+        ]),
+      ),
+    );
 
   // One buffer's moves go to main one write after another: each is written
   // from the lines the one before it left.
@@ -426,10 +523,10 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         if (row) refused = true;
         else gone.add(id);
       }
-      if (gone.size > 0) set((s) => ({ byFile: without(s.byFile, gone) }));
+      if (gone.size > 0) dropRows(gone);
       if (refused) {
         await get()
-          .reload()
+          .reload(taskId)
           .catch(() => undefined);
       }
     };
@@ -446,14 +543,34 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     for (const buffer of new Set([...unsaved.values()].map((u) => u.buffer))) void flush(buffer);
   };
 
+  /**
+   * The unsaved edits that moved `entries` are gone: each is back where the
+   * file has it, and shown. One written on the unsaved buffer has no lines in
+   * the file yet: it goes to `placed`'s (none: the buffer's model is closed),
+   * or stays on its lines. A save under way still writes what it began with,
+   * whatever became of the buffer: what it staged is kept for its
+   * `saveMoves`.
+   */
+  const giveUp = (
+    entries: ReadonlyArray<readonly [string, Unsaved]>,
+    placed?: ReadonlyMap<string, DiffCommentLines>,
+  ) => {
+    for (const [id, u] of entries) {
+      const saving = u.staged !== undefined;
+      if (u.disk === undefined && !saving) u.disk = placed?.get(id) ?? u.to;
+      if (u.disk) u.to = u.disk;
+      u.hiddenAt = null;
+      if (saving && !placed) u.closed = true;
+    }
+  };
+
   const removeWhere = (pred: (c: DiffComment) => boolean) => {
     if (!get().taskId) return;
-    const ids = Object.values(get().byFile)
-      .flat()
+    const ids = rowsOf(get().byFile)
       .filter(pred)
       .map((c) => c.id);
     if (ids.length === 0) return;
-    set((s) => ({ byFile: without(s.byFile, new Set(ids)) }));
+    dropRows(new Set(ids));
     for (const id of ids) {
       unsaved.delete(id);
       void ipc().diffCommentsDelete({ id });
@@ -462,32 +579,31 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
 
   return {
     taskId: null,
-    byFile: {},
+    byFile: NO_COMMENTS,
+    byTask: {},
     isReady: false,
     disabled: true,
 
     loadForTask: async (taskId) => {
-      set({ taskId, disabled: taskId === null, isReady: false, byFile: {} });
-      if (!taskId) {
-        set({ isReady: true });
-        return;
-      }
-      const resp = await ipc().diffCommentsList({ taskId });
-      // Guard against a racing loadForTask for a different task.
-      if (get().taskId !== taskId) return;
-      const list = resp.success && resp.data ? resp.data : [];
-      // A buffer left unsaved on another task still has its comments where
-      // its edits put them.
-      set({ byFile: listed(taskId, list), isReady: true });
+      // The tasks held beside it stay as they are: nothing of theirs waits
+      // on this load (D100).
+      set((s) => ({ taskId, disabled: taskId === null, ...shownOf(taskId, s.byTask) }));
+      setTasks(heldOnly);
+      if (taskId) await fetchTask(taskId, true);
     },
 
-    reload: async () => {
-      const taskId = get().taskId;
-      if (!taskId) return;
-      const resp = await ipc().diffCommentsList({ taskId });
-      if (get().taskId !== taskId || !resp.success || !resp.data) return;
-      set((s) => ({ byFile: keepingSame(s.byFile, listed(taskId, resp.data!)) }));
+    reload: async (taskId = get().taskId ?? undefined) => {
+      if (!taskId || !isHeld(taskId)) return;
+      await fetchTask(taskId);
       flushAll();
+    },
+
+    holdTasks: (taskIds) => {
+      wanted = new Set(taskIds);
+      setTasks(heldOnly);
+      for (const taskId of wanted) {
+        if (!(taskId in get().byTask) && !loading.has(taskId)) void fetchTask(taskId, true);
+      }
     },
 
     addComment: (input) => {
@@ -521,7 +637,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
           hiddenAt: null,
         });
       }
-      set((s) => ({ byFile: upsertInto(s.byFile, comment) }));
+      place(comment);
       void persist(comment, {}, 'none');
       return comment;
     },
@@ -558,7 +674,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
 
     remove: (id) => {
       if (!get().taskId) return;
-      set((s) => ({ byFile: without(s.byFile, new Set([id])) }));
+      dropRows(new Set([id]));
       unsaved.delete(id);
       void ipc().diffCommentsDelete({ id });
     },
@@ -593,20 +709,17 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     },
 
     moveRanges: (buffer, { moved, hidden = [], before, now }) => {
-      const taskId = get().taskId;
-      if (!taskId) return;
-      const mine = (u: Unsaved) => u.buffer === buffer && u.saved.taskId === taskId;
       // An undo back to the version before an edit hid them.
-      const restored = [...unsaved.values()].filter(
-        (u) => mine(u) && u.hiddenAt === now && !hidden.includes(u.saved.id),
-      );
+      const restored = unsavedIn(buffer)
+        .map(([, u]) => u)
+        .filter((u) => u.hiddenAt === now && !hidden.includes(u.saved.id));
       if (moved.length === 0 && hidden.length === 0 && restored.length === 0) return;
       reshow(() => {
         /** What is unsaved of the shown row `id`, from now on if nothing was. */
         const entry = (id: string): Unsaved | undefined => {
           const known = unsaved.get(id);
-          if (known) return mine(known) ? known : undefined;
-          const row = findById(get().byFile, id);
+          if (known) return known.buffer === buffer ? known : undefined;
+          const row = findById(get().byTask, id);
           if (!row) return undefined;
           const fresh: Unsaved = {
             buffer,
@@ -625,7 +738,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         }
         for (const id of hidden) {
           const u = entry(id);
-          const row = findById(get().byFile, id);
+          const row = findById(get().byTask, id);
           if (!u || !row) continue;
           // From here on the row is held only beside the buffer.
           u.saved = { ...row, ...linesOf(u.saved) };
@@ -637,7 +750,10 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     },
 
     stageMoves: (buffer) => {
-      for (const [, u] of unsavedIn(buffer)) u.staged = u.hiddenAt === null ? u.to : null;
+      for (const [, u] of unsavedIn(buffer)) {
+        u.staged = u.hiddenAt === null ? u.to : null;
+        u.closed = undefined;
+      }
     },
 
     saveMoves: (buffer) => {
@@ -646,20 +762,37 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
           if (u.staged === undefined) continue;
           u.disk = u.staged;
           u.staged = undefined;
+          if (!u.closed) continue;
+          // No buffer is left to say otherwise.
+          u.closed = undefined;
+          u.hiddenAt = null;
+          if (u.disk) u.to = u.disk;
         }
       });
       return flush(buffer);
     },
 
+    unstageMoves: (buffer) => {
+      for (const [, u] of unsavedIn(buffer)) {
+        u.staged = undefined;
+        if (!u.closed) continue;
+        // Closed with its edits, and nothing was written: as for any close.
+        u.closed = undefined;
+        if (u.disk === undefined) u.disk = u.to;
+      }
+      return flush(buffer);
+    },
+
     dropMoves: (buffer, placed) => {
-      reshow(() => {
-        for (const [id, u] of unsavedIn(buffer)) {
-          if (u.disk === undefined) u.disk = placed?.get(id) ?? u.to;
-          if (u.disk) u.to = u.disk;
-          u.hiddenAt = null;
-          u.staged = undefined;
-        }
-      });
+      reshow(() => giveUp(unsavedIn(buffer), placed));
+      return flush(buffer);
+    },
+
+    untrackMoves: (buffer, taskId) => {
+      const theirs = unsavedIn(buffer).filter(([, u]) => u.saved.taskId === taskId);
+      if (theirs.length === 0) return Promise.resolve();
+      // A save under way was begun while they were followed: it stands.
+      reshow(() => giveUp(theirs, new Map()));
       return flush(buffer);
     },
 
@@ -670,10 +803,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       });
       if (!resp.success || !resp.data) return { deleted: 0 };
       if (resp.data.deleted > 0) {
-        const list = await ipc().diffCommentsList({ taskId });
-        if (get().taskId === taskId && list.success && list.data) {
-          set({ byFile: listed(taskId, list.data) });
-        }
+        await fetchTask(taskId);
       }
       return resp.data;
     },

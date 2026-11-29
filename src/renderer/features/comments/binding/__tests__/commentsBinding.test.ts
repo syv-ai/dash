@@ -46,18 +46,37 @@ const comment = (id: string, startLine: number, over: Partial<DiffComment> = {})
   ...over,
 });
 
+/** The store shows t1, with these comments of it. */
 const store = (byFile: Record<string, DiffComment[]>) =>
-  useCommentsStore.setState({ taskId: 't1', disabled: false, isReady: true, byFile });
+  useCommentsStore.setState((s) => ({
+    taskId: 't1',
+    disabled: false,
+    isReady: true,
+    byFile,
+    byTask: { ...s.byTask, t1: byFile },
+  }));
+/** The store holds these comments of another task. */
+const storeOf = (taskId: string, byFile: Record<string, DiffComment[]>) =>
+  useCommentsStore.setState((s) => ({ byTask: { ...s.byTask, [taskId]: byFile } }));
 
 const BUFFER = 'file:///w/a.ts';
 
-/** The working files open, as the boot module follows the editor's
- *  registry: every task's folder is /w. */
+/** The working files open, as the boot module follows the editor's registry
+ *  and the task list: the folder of each of `tasks` is /w. */
 const dirty = new Set<string>();
+let tasks = ['t1'];
 const ranges = workingRanges({
-  fileIn: (_taskId, uri) => (uri.startsWith('file:///w/') ? uri.slice('file:///w/'.length) : null),
+  ownersOf: (uri) =>
+    uri.startsWith('file:///w/')
+      ? tasks.map((taskId) => ({ taskId, filePath: uri.slice('file:///w/'.length) }))
+      : [],
   isDirty: (uri) => dirty.has(uri),
 });
+/** The tasks working in /w are these now. */
+function inFolder(...taskIds: string[]): void {
+  tasks = taskIds;
+  ranges.retask();
+}
 const opened: FakeLineModel[] = [];
 /** A working file's model opens: its comments are tracked from here on. */
 function open(model = new FakeLineModel(40)): FakeLineModel {
@@ -137,6 +156,8 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 7);
   vi.stubGlobal('cancelAnimationFrame', cancelFrame);
   cancelFrame.mockClear();
+  tasks = ['t1'];
+  useCommentsStore.setState({ byTask: {} });
   store({});
 });
 afterEach(async () => {
@@ -733,21 +754,181 @@ describe('a PR’s live view beside the working file', () => {
   });
 });
 
+/*
+ * Two tasks working in one folder share the file's buffer (D100): its
+ * tracker follows the notes of both, whichever the editor shows, so an edit
+ * made for one moves the other's, and an undo reaches what an edit hid.
+ */
 describe('two tasks in one folder', () => {
-  it('share the file’s model, not its comments: the other task’s pane shows none of them', () => {
+  /** Main's rows, by task. */
+  let rows: Record<string, DiffComment[]>;
+  const theirs = (id: string, startLine: number) => comment(id, startLine, { taskId: 't2' });
+  const linesOf = (taskId: string) =>
+    (useCommentsStore.getState().byTask[taskId]?.['a.ts'] ?? []).map((c) => [c.id, c.startLine]);
+  const show = (taskId: string) => useCommentsStore.getState().loadForTask(taskId);
+  /** Both tasks are in /w, the editor shows t1, and the file is open. */
+  async function shared(byTask: Record<string, DiffComment[]>) {
+    rows = byTask;
+    api.diffCommentsList = vi.fn(({ taskId }: { taskId: string }) =>
+      Promise.resolve({ success: true, data: rows[taskId] ?? [] }),
+    ) as never;
+    useCommentsStore.setState({ byTask: {} });
+    inFolder('t1', 't2');
+    await show('t1');
+    const pane = mount();
+    await vi.waitFor(() => expect(useCommentsStore.getState().byTask).toHaveProperty('t2'));
+    return pane;
+  }
+
+  it('share the file’s model, not its comments: each task’s pane shows its own', () => {
     store({ 'a.ts': [comment('c1', 3)] });
     const model = new FakeLineModel(40);
     const mine = mount({}, model);
-    const theirs = mount({ activeTaskId: 't2' }, model);
+    const other = mount({ activeTaskId: 't2' }, model);
     expect(mine.binding.live.get().map((c) => c.id)).toEqual(['c1']);
-    expect(theirs.binding.live.get()).toEqual([]);
-    // Nor once the store holds the other task's.
-    useCommentsStore.setState({
-      taskId: 't2',
-      byFile: { 'a.ts': [comment('c9', 7, { taskId: 't2' })] },
+    expect(other.binding.live.get()).toEqual([]);
+    storeOf('t2', { 'a.ts': [theirs('c9', 7)] });
+    inFolder('t1', 't2');
+    expect(mine.binding.live.get().map((c) => c.id)).toEqual(['c1']);
+    expect(other.binding.live.get().map((c) => c.id)).toEqual(['c9']);
+    // One list for as long as nothing of the model's changed.
+    expect(other.binding.live.get()).toBe(other.binding.live.get());
+  });
+
+  it('a note one task’s edit hid is back with the undo made while the other task is shown; the other’s save deletes nothing', async () => {
+    const pane = await shared({ t1: [comment('c', 3), comment('d', 9)], t2: [theirs('n', 20)] });
+    pane.model.deleteLines(2, 5);
+    expect(linesOf('t1')).toEqual([['d', 5]]);
+
+    await show('t2');
+    pane.update({ activeTaskId: 't2' });
+    expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['n', 16]]);
+    pane.model.undo();
+    await save();
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+    expect(linesOf('t1')).toEqual([
+      ['c', 3],
+      ['d', 9],
+    ]);
+    expect(pane.model.tracked().sort()).toEqual([
+      [20, 20],
+      [3, 3],
+      [9, 9],
+    ]);
+  });
+
+  it('the undo is seen while the switch to the other task is still loading', async () => {
+    const pane = await shared({ t1: [comment('c', 3)] });
+    pane.model.deleteLines(2, 5);
+    expect(linesOf('t1')).toEqual([]);
+    // A task not held yet: the store is not ready until its list comes.
+    inFolder('t1', 't2', 't3');
+    const switching = show('t3');
+    expect(useCommentsStore.getState().isReady).toBe(false);
+    pane.model.undo();
+    pane.model.insertLines(1, 2);
+    await switching;
+    expect(linesOf('t1')).toEqual([['c', 5]]);
+    await save();
+    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith({
+      taskId: 't1',
+      moves: [{ id: 'c', from: line(3), to: line(5) }],
     });
-    expect(mine.binding.live.get()).toEqual([]);
-    expect(theirs.binding.live.get().map((c) => c.id)).toEqual(['c9']);
+  });
+
+  it('the other task’s notes are where the first one’s unsaved edits left their text; deleting the lines the first typed deletes none of them', async () => {
+    const pane = await shared({ t1: [], t2: [theirs('n', 2)] });
+    // t1 types three lines at the top: n's text is on line 5 now.
+    pane.model.insertLines(1, 3);
+    await show('t2');
+    pane.update({ activeTaskId: 't2' });
+    expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['n', 5]]);
+
+    // t2 deletes what t1 typed: n's own lines are untouched.
+    pane.model.deleteLines(1, 3);
+    expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['n', 2]]);
+    await save();
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+  });
+
+  it('an edit made while one task is shown moves the other’s notes, and the save writes each task’s own', async () => {
+    const pane = await shared({ t1: [comment('a', 10)], t2: [theirs('n', 20)] });
+    await show('t2');
+    pane.update({ activeTaskId: 't2' });
+    pane.model.insertLines(1, 2);
+    expect(linesOf('t1')).toEqual([['a', 12]]);
+    expect(linesOf('t2')).toEqual([['n', 22]]);
+    await save();
+    expect(api.diffCommentsMove.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      { taskId: 't1', moves: [{ id: 'a', from: line(10), to: line(12) }] },
+      { taskId: 't2', moves: [{ id: 'n', from: line(20), to: line(22) }] },
+    ]);
+  });
+});
+
+describe('the working files’ trackers and the task list', () => {
+  it('a task whose folder comes after the file was opened has its notes tracked from then on', async () => {
+    inFolder();
+    store({ 'a.ts': [comment('c1', 10)] });
+    const model = open();
+    expect(model.tracked()).toEqual([]);
+    inFolder('t1');
+    expect(model.tracked()).toEqual([[10, 10]]);
+    model.insertLines(1, 2);
+    expect(linesInStore('c1')).toEqual([12, 12]);
+  });
+
+  it('a task that leaves the folder is followed no more: what the unsaved edits did to its notes is given up, and the save deletes none', async () => {
+    inFolder('t1', 't2');
+    storeOf('t2', {
+      'a.ts': [comment('n', 3, { taskId: 't2' }), comment('m', 9, { taskId: 't2' })],
+    });
+    store({ 'a.ts': [comment('c1', 20)] });
+    const model = open();
+    model.deleteLines(2, 5);
+    expect(model.tracked().sort()).toEqual([
+      [16, 16],
+      [5, 5],
+    ]);
+    inFolder('t1');
+    expect(model.tracked()).toEqual([[16, 16]]);
+    // No undo would reach n here any more.
+    model.undo();
+    await save();
+    expect(api.diffCommentsMove).not.toHaveBeenCalled();
+    expect(api.diffCommentsDelete).not.toHaveBeenCalled();
+  });
+
+  it('a model opened at a uri whose last one was never said closed takes its place', () => {
+    store({ 'a.ts': [comment('c1', 10)] });
+    const first = open();
+    expect(first.tracked()).toEqual([[10, 10]]);
+    first.dispose();
+    const second = new FakeLineModel(40);
+    opened.push(second);
+    ranges.opened(second as never);
+    expect(second.tracked()).toEqual([[10, 10]]);
+    expect(first.listening).toBe(0);
+    second.insertLines(1, 1);
+    expect(linesInStore('c1')).toEqual([11, 11]);
+    // A second word of the same model changes nothing.
+    ranges.opened(second as never);
+    expect(second.tracked()).toEqual([[11, 11]]);
+    opened.splice(opened.indexOf(first), 1);
+  });
+
+  it('taken down, no tracker is left on any model', () => {
+    store({ 'a.ts': [comment('c1', 10)], 'b.ts': [comment('c2', 4, { filePath: 'b.ts' })] });
+    const a = open();
+    const b = open(new FakeLineModel(40, 'file:///w/b.ts'));
+    expect([a.tracked(), b.tracked()]).toEqual([[[10, 10]], [[4, 4]]]);
+    ranges.dispose();
+    expect([a.tracked(), b.tracked(), a.listening, b.listening]).toEqual([[], [], 0, 0]);
+    a.insertLines(1, 1);
+    expect(linesInStore('c1')).toEqual([10, 10]);
+    opened.length = 0;
   });
 });
 

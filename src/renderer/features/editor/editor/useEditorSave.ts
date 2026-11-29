@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
-import { beginSave, diskStamp, isDirty, markSaved, type DiskStamp } from '../models';
+import { beginSave, diskStamp, failSave, isDirty, markSaved, type DiskStamp } from '../models';
 import { confirm } from '@renderer/platform';
 
 export interface StaleInfo {
@@ -66,6 +66,7 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
       const content = model.getValue();
       setSaving(true);
       setSaveError(null);
+      let written = false;
       try {
         const resp = await window.electronAPI.editorWriteWorking({
           cwd,
@@ -88,18 +89,15 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
           });
           return;
         }
-        if (!model.isDisposed()) {
-          markSaved(
-            model,
-            { mtimeMs: resp.data.mtimeMs, sizeBytes: resp.data.sizeBytes },
-            versionId,
-          );
-        }
+        // Also for a model closed since: what rode on its edits was saved.
+        markSaved(model, { mtimeMs: resp.data.mtimeMs, sizeBytes: resp.data.sizeBytes }, versionId);
+        written = true;
         onSaved?.(content);
         setStale(null);
         setSavedPill(true);
         window.setTimeout(() => setSavedPill(false), 1000);
       } finally {
+        if (!written) failSave(model);
         setSaving(false);
       }
     },

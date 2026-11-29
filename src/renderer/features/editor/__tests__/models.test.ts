@@ -375,7 +375,7 @@ describe('models: a working file as a path in a folder', () => {
 describe("models: the buffer feed (what rides on a file's unsaved edits)", () => {
   const A = 'file:///w/a.ts';
   const follow = () => {
-    const listener = { saving: vi.fn(), saved: vi.fn(), discarded: vi.fn() };
+    const listener = { saving: vi.fn(), saved: vi.fn(), saveFailed: vi.fn(), discarded: vi.fn() };
     return { listener, off: buffers.onBuffer(listener) };
   };
 
@@ -390,6 +390,29 @@ describe("models: the buffer feed (what rides on a file's unsaved edits)", () =>
     expect(listener.saved.mock.calls).toEqual([[A]]);
     working('p2', '/w/a.ts', 'written by an agent');
     expect(listener.discarded).not.toHaveBeenCalled();
+  });
+
+  it('a save that lands after its file was closed still says saved, after the close said discarded; one that wrote nothing says so', async () => {
+    const { listener } = follow();
+    const model = working('p');
+    model.edit('mine');
+    const written = m.beginSave(model as never);
+    m.release('p', model as never);
+    await tick();
+    expect(listener.discarded.mock.calls).toEqual([[A]]);
+    expect(listener.saved).not.toHaveBeenCalled();
+    m.markSaved(model as never, stamp(2, 2), written);
+    expect(listener.saved.mock.calls).toEqual([[A]]);
+
+    // The file open again, as the disk has it: the old model's save is not its own.
+    const again = working('p', '/w/a.ts', 'disk');
+    again.edit('more');
+    m.markSaved(model as never, stamp(3, 3), written);
+    expect(m.isDirty(A)).toBe(true);
+
+    m.beginSave(again as never);
+    m.failSave(again as never);
+    expect(listener.saveFailed.mock.calls).toEqual([[A]]);
   });
 
   it('unsaved edits given up say discarded: a reload from disk, an undo back to the save, a close', async () => {
