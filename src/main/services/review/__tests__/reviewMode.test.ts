@@ -6,6 +6,7 @@ import {
   settleReviewMode,
   type ReviewModeDeps,
 } from '../reviewMode';
+import { AdoNotConfiguredError, UnsupportedForgeError } from '../resolve';
 import { listRelevantPrs } from '../relevantPrs';
 
 const pr = (number: number, provider: RelevantPr['provider'] = 'github') =>
@@ -43,7 +44,11 @@ describe('reviewModeHolds', () => {
 describe('settleReviewMode', () => {
   it('keeps a mode that holds, with the relevant PRs', async () => {
     const { d, mode } = deps(gh(7), relevant([3], [7]));
-    expect(await settleReviewMode('t', d)).toEqual({ relevant: relevant([3], [7]), mode: gh(7) });
+    expect(await settleReviewMode('t', d)).toEqual({
+      relevant: relevant([3], [7]),
+      unreachable: null,
+      mode: gh(7),
+    });
     expect(mode()).toEqual(gh(7));
   });
 
@@ -55,8 +60,19 @@ describe('settleReviewMode', () => {
 
   it('keeps the stored mode when the forge cannot be asked', async () => {
     const { d, mode } = deps(gh(9), new Error('offline'));
-    expect(await settleReviewMode('t', d)).toEqual({ relevant: null, mode: gh(9) });
+    expect(await settleReviewMode('t', d)).toEqual({
+      relevant: null,
+      unreachable: 'offline',
+      mode: gh(9),
+    });
     expect(mode()).toEqual(gh(9));
+  });
+
+  it('says why the forge cannot be asked: no connection, no forge, or offline', async () => {
+    const why = async (err: Error) => (await settleReviewMode('t', deps(null, err).d)).unreachable;
+    expect(await why(new AdoNotConfiguredError())).toBe('not-configured');
+    expect(await why(new UnsupportedForgeError())).toBe('no-forge');
+    expect(await why(new Error('getaddrinfo ENOTFOUND dev.azure.com'))).toBe('offline');
   });
 });
 

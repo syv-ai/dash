@@ -229,6 +229,47 @@ describe('the task readers', () => {
     expect(api.prForCheckout).toHaveBeenCalledTimes(1);
   });
 
+  it('useBranchPrs says a project has no Azure DevOps connection, where offline keeps the PRs', async () => {
+    const notConfigured = {
+      success: false,
+      error: 'Azure DevOps not configured',
+      code: 'NOT_CONFIGURED',
+    };
+    const offline = { success: false, error: 'getaddrinfo ENOTFOUND', code: 'UNKNOWN' };
+    api.prForCheckout = vi
+      .fn()
+      .mockResolvedValueOnce(ok([pr(7)]))
+      .mockResolvedValueOnce(offline)
+      .mockResolvedValueOnce(notConfigured);
+    const { renderHook, useBranchPrs, branchPrs } = fresh();
+    const h = renderHook(() => useBranchPrs('t1'));
+    await settle();
+    await branchPrs.refresh('t1').catch(() => {});
+    expect(h.result).toEqual({ current: [pr(7)], all: [pr(7)] });
+    await branchPrs.refresh('t1');
+    expect(h.result).toEqual({ current: [], all: [], unreachable: 'not-configured' });
+  });
+
+  it('a saved or removed connection asks the project’s tasks again', async () => {
+    api.prForCheckout = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'x', code: 'NOT_CONFIGURED' })
+      .mockResolvedValue(ok([pr(7)]));
+    const { renderHook, useBranchPrs, forgeConnectionChanged } = fresh(
+      [proj('p1'), proj('p2')],
+      [task('t1', 'p1'), task('t2', 'p2')],
+    );
+    const h = renderHook(() => useBranchPrs('t1'));
+    renderHook(() => useBranchPrs('t2'));
+    await settle();
+    expect(h.result?.unreachable).toBe('not-configured');
+    forgeConnectionChanged('p1');
+    await settle();
+    expect(h.result).toEqual({ current: [pr(7)], all: [pr(7)] });
+    // t2 is another project's: asked once.
+    expect(api.prForCheckout).toHaveBeenCalledTimes(3);
+  });
+
   it('useTaskPrs says undefined for the mode until main has, and refresh lists again', async () => {
     const mode = { provider: 'github' as const, number: 4 };
     api.prReviewRelevant = vi.fn(() => Promise.resolve(ok({ relevant: null, mode })));

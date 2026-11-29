@@ -322,6 +322,8 @@ export interface TokenStatsRollup {
  *   `data.folder` names it. The pane offers the same prompt, in that folder.
  * - `CONFLICT`: a conditional write found the row changed (or gone) since the
  *   version it named; `data` holds the current row, if any.
+ * - `NOT_CONFIGURED`: the project's forge needs a connection Dash doesn't have
+ *   (an Azure DevOps remote with no PAT saved); the renderer offers to connect.
  * - `UNKNOWN`: any other caught error (the default).
  */
 export type IpcErrorCode =
@@ -337,6 +339,7 @@ export type IpcErrorCode =
   /** A file read was given a directory. */
   | 'IS_DIRECTORY'
   | 'CONFLICT'
+  | 'NOT_CONFIGURED'
   | 'UNKNOWN';
 
 /** Result of the startup `claude --version` probe, as exposed to the renderer. */
@@ -1040,8 +1043,16 @@ export interface CheckoutVsHead {
 
 /** A task's relevant PRs (null when the forge couldn't be asked) and the PR
  *  it is in review mode for (`task_review_targets`), or null. */
+/** Why a task's PRs couldn't be listed: its project has no forge Dash has a
+ *  provider for (no remote, or another forge), an Azure DevOps one with no
+ *  connection, or the forge failed (offline, gh failing), which says nothing
+ *  about the PRs. */
+export type PrsUnreachable = 'no-forge' | 'not-configured' | 'offline';
+
 export interface TaskPrs {
   relevant: RelevantPrs | null;
+  /** Why `relevant` is null; null when it isn't. */
+  unreachable: PrsUnreachable | null;
   mode: PrRef | null;
 }
 

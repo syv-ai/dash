@@ -28,4 +28,8 @@ export function prTargetOf(
 export interface BranchPrs {
   current: PullRequestInfo[];
   all: PullRequestInfo[];
+  /** Set, with no PRs, when the project's Azure DevOps connection is missing:
+   *  a standing fact, not a failed lookup (offline is the resource's error,
+   *  which keeps the PRs last found). */
+  unreachable?: 'not-configured';
 }

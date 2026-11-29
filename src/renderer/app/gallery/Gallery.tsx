@@ -108,7 +108,7 @@ import { ToastHost } from '../hosts/ToastHost';
 import { ConfirmHost } from '../hosts/ConfirmHost';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { CommentInputBar } from '@renderer/features/comments/views';
-import { PrBadge, PrRow } from '@renderer/features/review/views';
+import { ConnectAdoButton, ConnectAdoNote, PrBadge, PrRow } from '@renderer/features/review/views';
 import { DeleteTaskModal, MainRepoBadge } from '@renderer/features/tasks/views';
 import { usageColor } from '@renderer/features/usage';
 import { confirm, toast } from '@renderer/platform';
@@ -641,6 +641,16 @@ function Badges() {
         <PrBadge prs={[PR_FAILING]} allPrs={PRS} size="sm" taskId="gallery" />
         <PrBadge prs={[]} allPrs={[PR_MERGED]} />
         <PrBadge prs={[PR_PASSING]} variant="icon" />
+      </Line>
+      {/* Where the PR label and the details' PRs show, for an Azure DevOps
+          project with no connection (`BranchPrLabel`). */}
+      <Line>
+        <span data-gallery-connect-ado className="inline-flex">
+          <ConnectAdoButton projectId="gallery" />
+        </span>
+        <div className="w-80">
+          <ConnectAdoNote projectId="gallery" />
+        </div>
       </Line>
       {/* The task details' PR rows. */}
       <div className="grid w-80" data-gallery-pr-rows>

@@ -2,6 +2,7 @@ import type { AzureDevOpsConfig, PrProvider, Project } from '@shared/types';
 import { parseAdoRemote, providerForRemote } from '@shared/urls';
 import { githubProvider } from './github';
 import { adoProvider } from './ado';
+import { IpcError } from '@main/utils/errors';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Lookups the resolver needs; the IPC layer passes the app's (DatabaseService, ConnectionConfigService). */
@@ -26,6 +27,16 @@ export class UnsupportedForgeError extends Error {
   }
 }
 
+/** An Azure DevOps project with no connection saved (or one this build can't
+ *  decrypt): its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
+ *  offer to connect rather than show nothing. */
+export class AdoNotConfiguredError extends IpcError {
+  constructor() {
+    super('Azure DevOps not configured', 'NOT_CONFIGURED');
+    this.name = 'AdoNotConfiguredError';
+  }
+}
+
 /** The adapter of the forge a remote is on, for what needs only the checkout
  *  (no project, so no ADO credentials). */
 export function forgeForRemote(remote: string | null): ForgeProvider | null {
@@ -47,7 +58,7 @@ export function prContextFor(
   const ctx: PrContext = { cwd, projectId, remote };
   if (provider === 'ado') {
     const config = deps.getAdoConfig(projectId);
-    if (!config) throw new Error('Azure DevOps not configured');
+    if (!config) throw new AdoNotConfiguredError();
     const repository = remote ? parseAdoRemote(remote)?.repository : undefined;
     if (!repository) throw new Error('Could not determine repository from remote');
     ctx.ado = { ...config, repository };

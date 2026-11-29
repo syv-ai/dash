@@ -42,6 +42,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { galleryIconButtonChecks } from './buttons.mjs';
+import { galleryConnectAdoChecks } from './connectAdo.mjs';
 import { comboboxChecks } from './combobox.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
@@ -431,6 +432,7 @@ async function run() {
     await galleryTabChecks({ inPage, check, send: cdp.send });
     await galleryIconButtonChecks({ inPage, check });
     await galleryPrMenuChecks({ send: cdp.send, inPage, check });
+    await galleryConnectAdoChecks({ inPage, check });
   }
 
   await cdp.send('Page.navigate', { url: `${origin}/` });

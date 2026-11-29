@@ -4,6 +4,7 @@ import type { InvokeChannel } from '@shared/ipc';
 const m = vi.hoisted(() => ({
   reply: vi.fn(),
   replyGeneral: vi.fn(),
+  prsForCheckout: vi.fn(),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
@@ -19,7 +20,7 @@ vi.mock('@main/services/review', () => ({
   loadPrReview: vi.fn(),
   taskReviews: () => ({ reply: m.reply }),
   SummaryConflictError: class extends Error {},
-  prsForCheckout: vi.fn(),
+  prsForCheckout: m.prsForCheckout,
   writeCiReport: vi.fn(),
   viewedFilesRepo: vi.fn(),
 }));
@@ -63,5 +64,19 @@ describe('the reply channels post what the person wrote', () => {
     expect(
       await invoke('prReview:replyGeneral', { ...where, number: 4, to, body: '' }),
     ).toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('pr:forCheckout', () => {
+  it("passes a failure's code through, so the renderer can tell no connection from no PRs", async () => {
+    const { IpcError } = await import('@main/utils/errors');
+    m.prsForCheckout.mockRejectedValue(
+      new IpcError('Azure DevOps not configured', 'NOT_CONFIGURED'),
+    );
+    expect(await invoke('pr:forCheckout', { ...where, defaultBranch: 'main' })).toEqual({
+      success: false,
+      error: 'Azure DevOps not configured',
+      code: 'NOT_CONFIGURED',
+    });
   });
 });

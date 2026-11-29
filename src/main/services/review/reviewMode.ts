@@ -1,4 +1,5 @@
-import type { PrRef, RelevantPrs, TaskPrs } from '@shared/types';
+import type { PrRef, PrsUnreachable, RelevantPrs, TaskPrs } from '@shared/types';
+import { AdoNotConfiguredError, UnsupportedForgeError } from './resolve';
 
 /** What review mode takes: where it is kept, and the task's relevant PRs. */
 export interface ReviewModeDeps {
@@ -26,15 +27,27 @@ function liveMode(taskId: string, relevant: RelevantPrs, deps: ReviewModeDeps): 
   return null;
 }
 
+/** Why `relevantPrs` rejected (see `PrsUnreachable`). */
+function unreachable(err: unknown): PrsUnreachable {
+  if (err instanceof AdoNotConfiguredError) return 'not-configured';
+  if (err instanceof UnsupportedForgeError) return 'no-forge';
+  return 'offline';
+}
+
 /**
  * The task's relevant PRs and the PR it is in review mode for, ending a mode
- * that no longer holds. When the forge can't be asked, `relevant` is null and
- * the mode stays as stored: offline says nothing about the PR.
+ * that no longer holds. When the forge can't be asked, `relevant` is null,
+ * `unreachable` says why, and the mode stays as stored: offline says nothing
+ * about the PR.
  */
 export async function settleReviewMode(taskId: string, deps: ReviewModeDeps): Promise<TaskPrs> {
-  const relevant = await deps.relevantPrs(taskId).catch(() => null);
-  if (!relevant) return { relevant: null, mode: deps.storedMode(taskId) };
-  return { relevant, mode: liveMode(taskId, relevant, deps) };
+  let relevant: RelevantPrs;
+  try {
+    relevant = await deps.relevantPrs(taskId);
+  } catch (err) {
+    return { relevant: null, unreachable: unreachable(err), mode: deps.storedMode(taskId) };
+  }
+  return { relevant, unreachable: null, mode: liveMode(taskId, relevant, deps) };
 }
 
 /**

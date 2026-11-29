@@ -7,6 +7,7 @@
  */
 import type { AzureDevOpsConfig } from '@shared/types';
 import { createResource, ipc, unwrap, type ResourceState } from '@renderer/platform';
+import { forgeConnectionChanged } from '@renderer/features/review';
 
 export const adoConfig = createResource<string, AzureDevOpsConfig | null>({
   name: 'adoConfig',
@@ -46,9 +47,11 @@ export function adoForm(
 export async function saveAdoConfig(projectId: string, config: AzureDevOpsConfig): Promise<void> {
   unwrap(await ipc().adoSaveConfig(config, projectId));
   adoConfig.set(projectId, config);
+  forgeConnectionChanged(projectId);
 }
 
 export async function removeAdoConfig(projectId: string): Promise<void> {
   unwrap(await ipc().adoRemoveConfig(projectId));
   adoConfig.set(projectId, null);
+  forgeConnectionChanged(projectId);
 }

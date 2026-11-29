@@ -276,14 +276,16 @@ describe('taskRelevant and the review mode', () => {
     expect(modeOf('t1')).toEqual(mode);
   });
 
-  it('a reply with no listing (the forge could not be asked) keeps the last one', async () => {
+  it('a reply with no listing keeps the last one offline, and drops it with no connection', async () => {
     api.prReviewRelevant = vi
       .fn()
-      .mockResolvedValueOnce(ok({ relevant: relevant(4), mode: null }))
-      .mockResolvedValue(ok({ relevant: null, mode: null }));
+      .mockResolvedValueOnce(ok({ relevant: relevant(4), unreachable: null, mode: null }))
+      .mockResolvedValueOnce(ok({ relevant: null, unreachable: 'offline', mode: null }))
+      .mockResolvedValueOnce(ok({ relevant: null, unreachable: 'not-configured', mode: null }));
     const { taskRelevant } = await fresh();
     await taskRelevant.refresh('t1');
     expect(await taskRelevant.refresh('t1')).toEqual(relevant(4));
+    expect(await taskRelevant.refresh('t1')).toBeNull();
   });
 
   // R4

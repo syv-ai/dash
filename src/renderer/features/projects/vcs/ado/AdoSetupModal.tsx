@@ -47,7 +47,7 @@ function AdoSetupBody({ projectId, organizationUrl, project, onClose }: AdoSetup
     <>
       <DialogHeader
         title="Connect Azure DevOps"
-        hint="This project's remote is on Azure DevOps. Add a personal access token to link work items to tasks."
+        hint="This project's remote is on Azure DevOps. Add a personal access token to see its pull requests and link work items to tasks."
       />
       <DialogBody>
         <FormSection>

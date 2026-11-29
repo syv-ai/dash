@@ -3,6 +3,7 @@ import type { AzureDevOpsConfig, Project } from '@shared/types';
 import {
   prContextFor,
   prContextForProject,
+  AdoNotConfiguredError,
   UnsupportedForgeError,
   type PrContextDeps,
 } from '../resolve';
@@ -45,7 +46,11 @@ describe('prContextFor', () => {
 
   it('needs an ADO config and a repository for an ADO remote', () => {
     const remote = 'git@ssh.dev.azure.com:v3/org/Proj/repo';
-    expect(() => prContextFor('p1', '/wt', deps(remote))).toThrow('Azure DevOps not configured');
+    expect(() => prContextFor('p1', '/wt', deps(remote))).toThrow(AdoNotConfiguredError);
+    // The code the renderer offers to connect on (`NOT_CONFIGURED`).
+    expect(() => prContextFor('p1', '/wt', deps(remote))).toThrow(
+      expect.objectContaining({ code: 'NOT_CONFIGURED' }),
+    );
     expect(() => prContextFor('p1', '/wt', deps('https://dev.azure.com/org/Proj', ado))).toThrow(
       'Could not determine repository from remote',
     );

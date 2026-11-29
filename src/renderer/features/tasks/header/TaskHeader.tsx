@@ -21,7 +21,7 @@ import { IconButton } from '@renderer/ui/components';
 import { useFittedDensity } from '@renderer/ui/hooks';
 import { IdeIcon } from '@renderer/features/ide/views';
 import { useBranchPrs } from '@renderer/features/review';
-import { PrBadge } from '@renderer/features/review/views';
+import { BranchPrLabel } from '@renderer/features/review/views';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../TaskMenuItems';
 import { cn, formatBinding } from '@renderer/lib';
@@ -132,14 +132,7 @@ export function TaskHeader({
         precise
       />
     ),
-    pr: (
-      <PrBadge
-        prs={branchPrs?.current ?? []}
-        allPrs={branchPrs?.all}
-        taskId={task.id}
-        variant="button"
-      />
-    ),
+    pr: <BranchPrLabel prs={branchPrs} projectId={project.id} taskId={task.id} />,
   };
   // A label that renders nothing (no tokens, no PR) measures 0
   // and takes no slot, so it leaves no stray gap. Unmeasured, all show.

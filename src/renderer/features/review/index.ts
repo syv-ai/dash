@@ -6,6 +6,7 @@ export { useBranchPrs, usePrDetails, usePrReview, useProjectPrList, useTaskPrs }
 export type { ProjectPrListing } from './prHooks';
 export {
   ensurePrReview,
+  forgeConnectionChanged,
   heldPrReview,
   heldRelevant,
   onBranchPrs,

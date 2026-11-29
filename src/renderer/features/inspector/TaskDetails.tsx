@@ -11,7 +11,7 @@ import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 import { Markdown } from '@renderer/ui/components';
 import { useBranchPrs } from '@renderer/features/review';
-import { PrRow } from '@renderer/features/review/views';
+import { ConnectAdoNote, PrRow } from '@renderer/features/review/views';
 import {
   SyncStatus,
   type SyncLinks,
@@ -100,7 +100,8 @@ export function TaskDetails({
   const activity = useRuntime((s) => s.taskActivity[task.id]?.state ?? null);
   const livePermissionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode ?? null);
   const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
-  const prs = useBranchPrs(task.id)?.all;
+  const branchPrs = useBranchPrs(task.id);
+  const prs = branchPrs?.all;
   const lastCommit = useLastCommit(task.path, hasGit);
   const { ms: lastActiveMs, now } = useLastActive(task.id, activity);
 
@@ -189,6 +190,12 @@ export function TaskDetails({
               </DetailItem>
             )}
           </DetailList>
+        </DetailSection>
+      )}
+
+      {branchPrs?.unreachable === 'not-configured' && (
+        <DetailSection title="Pull requests">
+          <ConnectAdoNote projectId={task.projectId} />
         </DetailSection>
       )}
 

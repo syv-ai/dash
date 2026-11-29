@@ -1,5 +1,6 @@
 export { paneLayers } from './diff/usePaneLayers';
 export { PrCard } from './ListedPr';
+export { BranchPrLabel, ConnectAdoButton, ConnectAdoNote } from './ConnectAdo';
 export { PrBadge, PrNumberBadge, PrRow } from './PrBadge';
 export { PrsView } from './PrsView';
 export { ReviewBanner } from './ReviewBanner';

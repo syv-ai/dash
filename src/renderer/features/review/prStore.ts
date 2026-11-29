@@ -44,16 +44,16 @@ export interface PrTarget extends ProjectPr {
 export const BRANCH_PRS_FRESH_MS = 5 * 60_000;
 
 const NO_PRS: BranchPrs = { current: [], all: [] };
+const NOT_CONFIGURED: BranchPrs = { current: [], all: [], unreachable: 'not-configured' };
 
 async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
-  const all =
-    unwrap(
-      await ipc().prForCheckout({
-        projectId: target.projectId,
-        cwd: target.cwd,
-        defaultBranch: target.defaultBranch,
-      }),
-    ) ?? [];
+  const reply = await ipc().prForCheckout({
+    projectId: target.projectId,
+    cwd: target.cwd,
+    defaultBranch: target.defaultBranch,
+  });
+  if (!reply.success && reply.code === 'NOT_CONFIGURED') return NOT_CONFIGURED;
+  const all = unwrap(reply) ?? [];
   return { current: all.filter((p) => p.current), all };
 }
 
@@ -170,8 +170,10 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
     const asked = useReviewModes.getState().ask(taskId);
     const reply = unwrap(await ipc().prReviewRelevant({ taskId }));
     if (!reply) throw new Error('unknown error');
-    // No listing (the forge could not be asked): the last one stays.
-    const relevant = reply.relevant ?? taskRelevant.get(taskId).data ?? null;
+    // No listing: offline, the last one stays; with no forge or no
+    // connection there are none to show.
+    const last = reply.unreachable === 'offline' ? taskRelevant.get(taskId).data : null;
+    const relevant = reply.relevant ?? last ?? null;
     if (signal.aborted) return relevant;
     useReviewModes.getState().settle(taskId, reply.mode, asked);
     const projectId = selectTaskById(useProjects.getState(), taskId)?.projectId;
@@ -181,6 +183,19 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
     return relevant;
   },
 });
+
+/**
+ * A project's forge connection was saved or removed: what Dash asked its
+ * forge before is out of date (its tasks' branch and relevant PRs, its PR
+ * list); the shown ones are asked again at once.
+ */
+export function forgeConnectionChanged(projectId: string): void {
+  const ofProject = (taskId: string) =>
+    selectTaskById(useProjects.getState(), taskId)?.projectId === projectId;
+  branchPrs.invalidate(ofProject);
+  taskRelevant.invalidate(ofProject);
+  projectPrList.invalidate(projectId);
+}
 
 /** Per project PR and checkout: its review (threads, files, checks, base and head). */
 export const prReviews: Resource<PrTarget, PrReview> = createResource({
