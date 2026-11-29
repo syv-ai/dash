@@ -7,18 +7,14 @@ import { Tooltip } from './Tooltip';
 import { useTruncated } from './hooks/useTruncated';
 
 /** A banner's colour, neutral without: `warn` (a caution the person answers,
- *  the `warn` role), `fail` (something that didn't happen: the `state-fail`
- *  tint, as `Button`'s `destructive`), and the tints a PR's state takes
- *  (D133; the caller maps the state): `done` (open), `merged`, `muted`
- *  (draft). */
-export type BannerTone = 'warn' | 'fail' | 'done' | 'merged' | 'muted';
+ *  the `warn` role) or `fail` (something that didn't happen: the `state-fail`
+ *  tint, as `Button`'s `destructive`). A PR's state tint (D133) comes in as
+ *  `className` from its caller. */
+export type BannerTone = 'warn' | 'fail';
 
 const TINT: Record<BannerTone, string> = {
   warn: 'bg-warn/10 text-warn',
   fail: 'bg-state-fail/12 text-state-fail',
-  done: 'bg-state-done/12 text-state-done',
-  merged: 'bg-pr-merged/12 text-pr-merged',
-  muted: 'bg-ink-3/15 text-ink-2',
 };
 
 /** A way to answer the banner: a small text button after its label. */

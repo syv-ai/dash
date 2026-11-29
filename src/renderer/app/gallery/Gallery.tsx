@@ -74,7 +74,9 @@ import {
   PillTabIndicator,
   Textarea,
   Tooltip,
+  prStatusTint,
 } from '@renderer/ui';
+import { cn } from '@renderer/lib';
 import { Toaster } from '@renderer/ui/browser';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
@@ -421,8 +423,7 @@ function Badges() {
           icon={<GitPullRequestArrow size={14} strokeWidth={1.8} />}
           dismissLabel="Exit review"
           onDismiss={() => {}}
-          tone="done"
-          className="w-80"
+          className={cn(prStatusTint('open'), 'w-80')}
         >
           Reviewing PR #412
         </Banner>
