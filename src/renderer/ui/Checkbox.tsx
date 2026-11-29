@@ -1,6 +1,5 @@
 import { Check, Minus } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { CheckStateIcon } from './CheckStateIcon';
 import { focusRing } from './styles';
 
 /**
@@ -57,17 +56,16 @@ function Mark({ checked }: { checked: boolean | 'mixed' }) {
 }
 
 /** The same box, read-only: an item in rendered text (a Markdown task list),
- *  not a control. Done, it is the passing check's solid green tick
- *  (`CheckStateIcon`); open, the neutral ring. */
+ *  not a control: ticked when done, the neutral ring when open. */
 export function CheckboxMark({ checked, className }: { checked: boolean; className?: string }) {
   return (
     <span
       role="checkbox"
       aria-checked={checked}
       aria-readonly
-      className={cn(checked ? 'inline-flex' : boxClass(false), className)}
+      className={cn(boxClass(checked), className)}
     >
-      {checked && <CheckStateIcon state="passing" />}
+      <Mark checked={checked} />
     </span>
   );
 }

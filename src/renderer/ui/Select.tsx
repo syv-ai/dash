@@ -1,9 +1,9 @@
 import * as React from 'react';
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, Info } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { InfoTip } from './InfoTip';
 import { focusRing, menuItem, menuSurface, radixMenuItemStates } from './styles';
+import { Tooltip } from './Tooltip';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -86,12 +86,19 @@ export function Select<T extends string>({
                 <span className="truncate text-left">{render(opt)}</span>
                 {/* The disabled row takes no pointer; its ⓘ does. */}
                 {opt.disabled && opt.disabledReason && (
-                  <InfoTip
-                    content={opt.disabledReason}
-                    label="Why it is off"
-                    side="right"
-                    className="pointer-events-auto"
-                  />
+                  <Tooltip content={opt.disabledReason} side="right" delay={150}>
+                    <span
+                      role="img"
+                      tabIndex={0}
+                      aria-label="Why it is off"
+                      className={cn(
+                        'pointer-events-auto inline-flex shrink-0 cursor-help rounded-full text-icon transition-colors hover:text-ink',
+                        focusRing,
+                      )}
+                    >
+                      <Info size={14} strokeWidth={1.8} aria-hidden />
+                    </span>
+                  </Tooltip>
                 )}
                 <DropdownMenuPrimitive.ItemIndicator>
                   <Check size={14} strokeWidth={1.8} />
