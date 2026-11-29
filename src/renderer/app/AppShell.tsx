@@ -27,7 +27,12 @@ import {
   ProjectSettingsModal,
   AdoSetupModal,
 } from '@renderer/features/projects/views';
-import { confirmDeleteProject, finishProjectCreation } from '@renderer/features/projects';
+import {
+  confirmDeleteProject,
+  finishProjectCreation,
+  refreshProjectGit,
+  renameProject,
+} from '@renderer/features/projects';
 import { SettingsModal } from '@renderer/features/settings/views';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
 import type { Task, CreateTaskOptions } from '@shared/types';
@@ -184,7 +189,6 @@ export function App() {
 
   // ── Data Loading (projectsStore actions) ─────────────────
 
-  const loadProjects = useProjects((s) => s.loadProjects);
   const handleReorderProjects = useProjects((s) => s.reorderProjects);
   const handleReorderTasks = useProjects((s) => s.reorderTasks);
   const handleReorderTasksCommit = useProjects((s) => s.commitTaskReorder);
@@ -501,18 +505,7 @@ export function App() {
               onClose={() => setShowTaskModal(false)}
               onCreate={handleCreateTask}
               onGitInit={() => {
-                if (modalProject) {
-                  void window.electronAPI.detectGit(modalProject.path).then(async (gitResp) => {
-                    const gitInfo = gitResp.success ? gitResp.data : null;
-                    await window.electronAPI.saveProject({
-                      ...modalProject,
-                      isGitRepo: gitInfo?.isGitRepo ?? true,
-                      gitRemote: gitInfo?.remote ?? null,
-                      gitBranch: gitInfo?.branch ?? null,
-                    });
-                    await loadProjects();
-                  });
-                }
+                if (modalProject) void refreshProjectGit(modalProject);
               }}
             />
           );
@@ -555,8 +548,7 @@ export function App() {
             const proj = projects.find((p) => p.id === id);
             if (!proj) return;
             void (async () => {
-              await window.electronAPI.saveProject({ ...proj, name: newName });
-              await loadProjects();
+              await renameProject(proj, newName);
               setProjectSettingsTarget((prev) =>
                 prev?.id === id ? { ...prev, name: newName } : prev,
               );

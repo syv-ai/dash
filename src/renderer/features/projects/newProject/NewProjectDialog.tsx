@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
-import { clock, useResource } from '@renderer/platform';
+import { clock, ipc, useResource } from '@renderer/platform';
 import {
   Button,
   Dialog,
@@ -26,6 +26,7 @@ import {
 } from './classifySource';
 import { ScaffoldTerminal } from './ScaffoldTerminal';
 import { pathFacts } from '../resources';
+import { addProjectFolder, cloneRepo, createEmptyFolder, initGitIn } from '../actions';
 
 interface NewProjectDialogProps {
   onClose: () => void;
@@ -143,7 +144,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
   const [name, setName] = useKeyedDraft(key, inferredName);
   const [initGit, setInitGit] = useKeyedDraft(key, shown.kind === 'new-folder');
   const [parentDir, setParentDir] = useState<string | null>(null);
-  const home = window.electronAPI.getHomeDir();
+  const home = ipc().getHomeDir();
   const cloneInto = parentDir ?? tildify(usualProjectsDir(projectPaths, home), home);
   const [methodId, setMethodId] = useState(CLONE_METHODS[0]!.id);
   const template = isRemote(shown) && !!getCloneMethod(methodId)?.interactive;
@@ -164,17 +165,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
 
   /** Save a folder on disk as a project, with git as detected. */
   async function addFolder(path: string, displayName: string) {
-    const git = await window.electronAPI.detectGit(path);
-    const info = git.success ? git.data : null;
-    const saved = await window.electronAPI.saveProject({
-      name: displayName,
-      path,
-      isGitRepo: info?.isGitRepo ?? false,
-      gitRemote: info?.remote ?? null,
-      gitBranch: info?.branch ?? null,
-    });
-    if (!saved.success || !saved.data) throw new Error(saved.error || 'Couldn’t save the project');
-    onCreated(saved.data.id);
+    onCreated(await addProjectFolder(path, displayName));
     close();
   }
 
@@ -187,21 +178,16 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
       case 'local-repo':
         return addFolder(s.path, projectName(s.path));
       case 'local-folder': {
-        if (initGit) {
-          const resp = await window.electronAPI.gitInit(s.path);
-          if (!resp.success) throw new Error(resp.error || 'git init failed');
-        }
+        if (initGit) await initGitIn(s.path);
         return addFolder(s.path, projectName(s.path));
       }
       case 'new-folder': {
-        const resp = await window.electronAPI.projectCreateEmpty({
+        const path = await createEmptyFolder({
           parentDir: dirname(s.path),
           name: basename(s.path),
           initGit,
         });
-        if (!resp.success || !resp.data)
-          throw new Error(resp.error || 'Couldn’t create the folder');
-        return addFolder(resp.data.path, projectName(resp.data.path));
+        return addFolder(path, projectName(path));
       }
       case 'github':
       case 'ado':
@@ -210,9 +196,8 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
           setScaffoldSessionId(`scaffold-${Date.now()}`);
           return;
         }
-        const resp = await window.electronAPI.projectClone({ url: s.url, parentDir: cloneInto });
-        if (!resp.success || !resp.data) throw new Error(resp.error || 'Clone failed');
-        return addFolder(resp.data.path, projectName(resp.data.path));
+        const path = await cloneRepo({ url: s.url, parentDir: cloneInto });
+        return addFolder(path, projectName(path));
       }
     }
   }

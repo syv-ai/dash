@@ -2,7 +2,7 @@ import { Archive, Brain, FolderOpen, GitGraph, Link2, Plus, Settings, Trash2 } f
 import type { Project } from '@shared/types';
 import { IdeIcon } from '@renderer/features/ide/views';
 import type { MenuParts } from '@renderer/features/tasks/views';
-import { copyText, revealLabel } from '@renderer/platform';
+import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { usePreferredIde, openInIde } from '@renderer/features/ide';
 
 export interface ProjectMenuHandlers {
@@ -51,7 +51,7 @@ export function ProjectMenuItems({
         </span>
         {openLabel}
       </Item>
-      <Item onSelect={() => window.electronAPI.showItemInFolder(project.path)}>
+      <Item onSelect={() => revealInFolder(project.path)}>
         <FolderOpen size={13} strokeWidth={1.8} />
         {revealLabel()}
       </Item>
