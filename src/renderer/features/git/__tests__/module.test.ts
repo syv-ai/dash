@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GitStatus } from '@shared/types';
+import type { GitStatus, Task } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 
 /* The git module's wiring: what HEAD moving reads again. */
@@ -66,6 +66,20 @@ describe('gitModule', () => {
     gitStatus.set('/wt/a', status({ headSha: 'b2', ahead: 1 }));
     expect(api.gitGetUpstreamCommits).toHaveBeenCalledWith('/wt/a');
     expect(api.editorListCommits).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
+  });
+
+  it('a HEAD moved while away reads them again on coming back', async () => {
+    const gitStatus = await boot();
+    const { useGit } = await import('../gitStore');
+    (api as unknown as Record<string, unknown>).gitGetStatus = vi.fn(() =>
+      Promise.resolve({ success: true, data: status({ headSha: 'b2' }) }),
+    );
+    useGit.getState().watchActiveTask({ id: 'a', path: '/wt/a' } as Task);
+    await settle();
+    expect(gitStatus.get('/wt/a').data?.headSha).toBe('b2');
+    expect(api.gitGetUpstreamCommits).toHaveBeenCalledWith('/wt/a');
+    expect(api.editorListCommits).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
+    useGit.getState().stopWatch();
   });
 
   it('a file edit reads neither again', async () => {

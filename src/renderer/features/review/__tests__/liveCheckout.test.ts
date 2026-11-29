@@ -85,8 +85,8 @@ async function start() {
   const live = () => useLiveCheckout.getState().checkout.live;
   /** Open `id`, its own status in (`headSha`: where its HEAD is). */
   const open = (id: string, headSha = 'h1') => {
-    // As the git module does on a switch: the task opened drops what was held of it.
-    gitStatus.clear(`/wt/${id}`);
+    // As the git module does on a switch: what was held of the task opened goes stale.
+    gitStatus.invalidate(`/wt/${id}`);
     useProjects.setState({ activeTaskId: id });
     gitStatus.set(`/wt/${id}`, status({ headSha }));
   };

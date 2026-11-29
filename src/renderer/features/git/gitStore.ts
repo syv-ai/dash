@@ -192,10 +192,10 @@ export const useGit = create<GitStore>((set, get) => ({
     watchTeardown = null;
     if (!task) return;
     const { id, path: cwd } = task;
-    // A status kept from the last visit is this task's but old (HEAD may have
-    // moved meanwhile): it shows nothing to act on until it is read again.
-    // `clear` reads a key someone holds already; else read it here.
-    gitStatus.clear(cwd);
+    // A status kept from the last visit is this task's own but old (HEAD may
+    // have moved meanwhile): it stays shown, stale, while it is read again in
+    // place. `invalidate` reads a key someone holds already; else read it here.
+    gitStatus.invalidate(cwd);
     if (!gitStatus.fetching(cwd)) void gitStatus.refresh(cwd);
     void ipc().gitWatch({ id, cwd });
     const offGit = bus.on('git:fileChanged', (changedId) => {

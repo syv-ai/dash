@@ -179,21 +179,31 @@ describe('gitStatus (a resource keyed by checkout)', () => {
     expect(gitStatus.get('/wt/a').data?.headSha).toBe('a1');
   });
 
-  it('coming back to a task shows nothing until its status is read again', async () => {
+  it('coming back to a task shows its own last status, stale, until it is read again', async () => {
     const held = holdStatusReplies(api);
     const { useGit, gitStatus } = await freshStores();
+    const { headMoved } = await import('../gitStore');
     useGit.getState().watchActiveTask(task('a', 'p1'));
     held.shift()!.answer(status({ headSha: 'a1' }));
     useGit.getState().watchActiveTask(task('b', 'p1'));
     held.shift()!.answer(status({ headSha: 'b1' }));
     await settle();
+    const moves: string[] = [];
+    const off = gitStatus.watch((cwd, now, was) => {
+      if (now.data && was.data && headMoved(was.data, now.data)) moves.push(cwd);
+    });
 
-    // HEAD moved in A while away: what was held of it is no status to act on.
+    // HEAD moved in A while away: what was held of it shows, marked stale
+    // (its single-file discard waits, `fileActions`), as it is read again.
     useGit.getState().watchActiveTask(task('a', 'p1'));
-    expect(gitStatus.get('/wt/a').data).toBeUndefined();
+    expect(gitStatus.get('/wt/a')).toMatchObject({ data: { headSha: 'a1' }, stale: true });
     held.shift()!.answer(status({ headSha: 'a2' }));
     await settle();
-    expect(gitStatus.get('/wt/a').data?.headSha).toBe('a2');
+    off();
+
+    expect(gitStatus.get('/wt/a')).toMatchObject({ data: { headSha: 'a2' }, stale: false });
+    // The move from the last visit to now is seen, so what HEAD moving reads goes again.
+    expect(moves).toEqual(['/wt/a']);
     expect(api.gitGetStatus).toHaveBeenCalledTimes(3);
   });
 });

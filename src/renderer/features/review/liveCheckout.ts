@@ -114,7 +114,9 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
       ? (prReviews.get({ projectId: task.projectId, cwd: task.path, number: mode.number }).data ??
         null)
       : null;
-    const status = gitStatus.get(task.path).data ?? null;
+    // A status kept from before, being read again, is no word on the checkout now.
+    const read = gitStatus.get(task.path);
+    const status = read.stale ? null : (read.data ?? null);
     const head = review?.head ?? null;
     const target = head ? { cwd: task.path, head, headSha: status?.headSha ?? null } : null;
     hold(target);

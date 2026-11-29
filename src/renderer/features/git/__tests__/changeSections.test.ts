@@ -89,14 +89,21 @@ describe('row actions', () => {
   });
 
   it('discards an unstaged file, .gitignores an untracked one', () => {
-    expect(fileActions(f('a.ts'))).toEqual({ canDiscard: true, canIgnore: false });
-    expect(fileActions(f('a.ts', 'modified', true))).toEqual({
-      canDiscard: false,
-      canIgnore: false,
+    const can = (canDiscard: boolean, canIgnore: boolean) => ({
+      canDiscard,
+      discardReady: canDiscard,
+      canIgnore,
     });
-    expect(fileActions(f('a.ts', 'deleted'))).toEqual({ canDiscard: false, canIgnore: false });
-    expect(fileActions(f('n.ts', 'untracked'))).toEqual({ canDiscard: true, canIgnore: true });
-    expect(fileActions(f('.env', 'ignored'))).toEqual({ canDiscard: false, canIgnore: false });
+    expect(fileActions(f('a.ts'))).toEqual(can(true, false));
+    expect(fileActions(f('a.ts', 'modified', true))).toEqual(can(false, false));
+    expect(fileActions(f('a.ts', 'deleted'))).toEqual(can(false, false));
+    expect(fileActions(f('n.ts', 'untracked'))).toEqual(can(true, true));
+    expect(fileActions(f('.env', 'ignored'))).toEqual(can(false, false));
+  });
+
+  it('holds a discard while the status it was shown from is being read again', () => {
+    expect(fileActions(f('a.ts'), false)).toMatchObject({ canDiscard: true, discardReady: false });
+    expect(fileActions(f('a.ts'), true)).toMatchObject({ discardReady: true });
   });
 });
 

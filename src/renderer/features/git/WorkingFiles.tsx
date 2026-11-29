@@ -110,6 +110,7 @@ export function WorkingFiles({
 }: WorkingFilesProps) {
   const read = useGitStatus(repo.git ? cwd : null);
   const gitStatus = read.data ?? null;
+  const fresh = !read.stale;
   const changedOnly = scope === 'changed';
   const working = repo.git && view.kind === 'working';
   const files = gitStatus?.files ?? NO_FILES;
@@ -128,6 +129,7 @@ export function WorkingFiles({
           tally={false}
           working={false}
           cwd={cwd}
+          fresh={fresh}
           onOpenFile={onOpenFile}
           activePath={activePath}
           view={view}
@@ -169,6 +171,7 @@ export function WorkingFiles({
           files={gitStatus.files}
           tally={tallyInRow ? null : tally}
           cwd={cwd}
+          fresh={fresh}
           run={run}
           onOpenChange={onOpenChange}
           activePath={activePath}
@@ -185,6 +188,7 @@ export function WorkingFiles({
           tally={!tallyInRow}
           working={working}
           cwd={cwd}
+          fresh={fresh}
           onOpenFile={onOpenFile}
           activePath={activePath}
           view={view}
@@ -207,6 +211,7 @@ function ChangedFiles({
   files,
   tally,
   cwd,
+  fresh,
   run,
   onOpenChange,
   activePath,
@@ -219,6 +224,8 @@ function ChangedFiles({
   /** Its tally, drawn above the tree; null: the top row shows it. */
   tally: FolderTally | null;
   cwd: string;
+  /** `files` are the checkout's as it stands (not a status kept from before, being read again). */
+  fresh: boolean;
   run: CommitRun;
   onOpenChange: WorkingFilesProps['onOpenChange'];
   activePath: string | null;
@@ -271,7 +278,7 @@ function ChangedFiles({
         canOpenToSide={canOpenToSide}
         badges={badges}
         onOpenComment={onOpenComment}
-        actions={(row) => changeActions(row, files, cwd)}
+        actions={(row) => changeActions(row, files, cwd, fresh)}
         spaceAction={(row) => stageToggle(row, files, cwd)}
         gapAbove={!tally}
       />
@@ -287,6 +294,7 @@ function AllFiles({
   tally,
   working,
   cwd,
+  fresh,
   onOpenFile,
   activePath,
   view,
@@ -300,6 +308,7 @@ function AllFiles({
   tally: boolean;
   working: boolean;
   cwd: string;
+  fresh: boolean;
   onOpenFile: WorkingFilesProps['onOpenFile'];
   activePath: string | null;
   view: EditorView;
@@ -329,7 +338,7 @@ function AllFiles({
         canOpenToSide={canOpenToSide}
         badgeCounts={badges}
         onOpenComment={repo.openComment}
-        actions={working ? (row) => changeActions(row, files, cwd) : undefined}
+        actions={working ? (row) => changeActions(row, files, cwd, fresh) : undefined}
         spaceAction={working ? (row) => stageToggle(row, files, cwd) : undefined}
         tally={tally}
       />
@@ -372,11 +381,17 @@ function StageButton({
 
 /** A change's hover actions: stage or unstage it, .gitignore an untracked
  *  file or folder, discard unstaged changes (a folder's after a confirm).
- *  Each acts in `cwd`, the checkout `files` were read from. None (null)
+ *  Each acts in `cwd`, the checkout `files` were read from; a file's discard
+ *  waits while they are not `fresh` (a status kept from before). None (null)
  *  leaves the tree's default actions in place, so this is called as a
  *  function: an element that renders nothing would still count as actions
  *  and hide the default. */
-function changeActions(row: ItemRow, files: readonly FileChange[], cwd: string): ReactNode {
+function changeActions(
+  row: ItemRow,
+  files: readonly FileChange[],
+  cwd: string,
+  fresh: boolean,
+): ReactNode {
   const stage = stageAction(row, files);
   const stageButton = stage && (
     <StageButton action={stage} folder={row.kind === 'folder'} cwd={cwd} />
@@ -384,7 +399,7 @@ function changeActions(row: ItemRow, files: readonly FileChange[], cwd: string):
   if (row.kind === 'file') {
     const change = row.file.change;
     if (!change) return null;
-    const { canDiscard, canIgnore } = fileActions(change);
+    const { canDiscard, discardReady, canIgnore } = fileActions(change, fresh);
     if (!stage && !canDiscard && !canIgnore) return null;
     return (
       <>
@@ -392,9 +407,12 @@ function changeActions(row: ItemRow, files: readonly FileChange[], cwd: string):
         {canIgnore && <IgnoreAction cwd={cwd} path={change.path} folder={false} />}
         {canDiscard && (
           <IconButton
-            title="Discard changes"
+            title={
+              discardReady ? 'Discard changes' : 'Discard changes (once the status is read again)'
+            }
             size="sm"
             variant="destructive"
+            disabled={!discardReady}
             onClick={(e) => {
               e.stopPropagation();
               void discardFiles(cwd, [change.path]);

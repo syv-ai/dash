@@ -145,10 +145,14 @@ export function folderActions(folder: TreeFolder) {
 
 /** What a file's hover actions may do: discard an unstaged change (not a
  *  deletion, nor an ignored file listed by all files), or .gitignore an
- *  untracked file. */
-export function fileActions(change: FileChange) {
+ *  untracked file. Discard, which can't be undone and asks nothing, waits
+ *  (`discardReady`) while the status it was shown from is `fresh` no more:
+ *  the file may have changed since. */
+export function fileActions(change: FileChange, fresh = true) {
+  const canDiscard = !change.staged && change.status !== 'deleted' && change.status !== 'ignored';
   return {
-    canDiscard: !change.staged && change.status !== 'deleted' && change.status !== 'ignored',
+    canDiscard,
+    discardReady: canDiscard && fresh,
     canIgnore: change.status === 'untracked',
   };
 }
