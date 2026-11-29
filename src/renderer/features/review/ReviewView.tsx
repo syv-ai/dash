@@ -10,7 +10,6 @@ import type { OpenOptions } from '@renderer/features/files';
 import type { ReviewLanding } from './landing';
 import { Button, EmptyState, Notice, Tooltip } from '@renderer/ui/primitives';
 import { Segmented } from '@renderer/ui/components';
-import { ViewPanelBody } from '@renderer/ui/blocks';
 import { finishButton, finishOffered, unsentNoteCount } from './finishReview';
 import { FinishReviewSheet } from './FinishReviewSheet';
 import { ThreadsTab } from './ThreadsTab';
@@ -141,8 +140,7 @@ function Review({
             {notice}
           </Notice>
         )}
-        {/* The header stays put on a switch; only the view below it moves. */}
-        <ViewPanelBody className="min-h-0 flex-1">
+        <div className="min-h-0 flex-1">
           {tab === 'overview' ? (
             <ReviewOverview
               review={review}
@@ -207,7 +205,7 @@ function Review({
           ) : (
             history
           )}
-        </ViewPanelBody>
+        </div>
       </div>
       {/* The one way to Finish review…, on every view, in reach however far
           the column scrolls. */}

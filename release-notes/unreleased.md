@@ -111,3 +111,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Agent access:** when the Dash that started a session is closed, or refuses its token, dashctl now says so and names the restart, instead of "Dash is not running" or `{"error":"unauthorized"}`.
 - **Sidebars:** dragging a collapsed rail opens it at its minimum width; keep dragging to size it.
 - **Tabs:** swipe sideways to switch as before; pause briefly between two swipes.
+- **Review:** the PR header moves with the view when you switch tabs.
