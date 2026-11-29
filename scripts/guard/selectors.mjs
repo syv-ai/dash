@@ -7,7 +7,7 @@ export const EFFECT_RULE = {
   selector:
     'CallExpression[callee.name=/^use(Layout)?Effect$/], CallExpression[callee.property.name=/^use(Layout)?Effect$/]',
   message:
-    '[effect] React effects live only in the sanctioned primitives (ui/, platform/react, useXtermHost, useEditorBinding); move the side effect into a store.',
+    '[effect] React effects live only in the sanctioned primitives (ui/primitives, ui/components, ui/hooks, platform/react, useXtermHost, useEditorBinding); move the side effect into a store.',
 };
 
 /** Direct IPC: the renderer's one door to main is platform/. */
@@ -62,10 +62,17 @@ export const PLATFORM_ONLY_RULES = [
 
 const TESTS = ['src/renderer/**/__tests__/**'];
 
-export const UI_FILES = ['src/renderer/ui/**'];
+// The UI layers (layers.cjs). Blocks compose and hold no effect (UI plan U-D8).
+export const PRIMITIVE_FILES = ['src/renderer/ui/primitives/**'];
+export const EFFECT_UI_FILES = ['src/renderer/ui/{primitives,components,hooks}/**'];
+// Today's ui files, in the layers.cjs shim until U3 moves them into the layers.
+const SHIM_UI_FILES = ['src/renderer/ui/*'];
+// Raw elements stay allowed across ui until U4 narrows `raw` to PRIMITIVE_FILES.
+const UI_FILES = ['src/renderer/ui/**'];
 
 export const SANCTIONED_EFFECT_FILES = [
-  ...UI_FILES,
+  ...EFFECT_UI_FILES,
+  ...SHIM_UI_FILES,
   'src/renderer/platform/react.ts',
   'src/renderer/features/terminal/engine/useXtermHost.ts',
   'src/renderer/features/editor/binding/useEditorBinding.ts',

@@ -13,6 +13,8 @@
 // `mayImport` lists the layers a layer may import besides itself; `idx(x)`
 // allows only x's index.ts, `typeOnly(x)` only type imports. Anything not
 // listed is forbidden. Targets under __tests__/ are left to `not-to-test`.
+// A `sealed` layer's components (.tsx) do not import each other either: what
+// composes one is a layer above (D89, ui/components).
 
 const idx = (layer) => ({ layer, index: true });
 const typeOnly = (layer) => ({ layer, typeOnly: true });
@@ -53,6 +55,8 @@ const FEATURE_TIERS = [
 ];
 
 const R = 'src/renderer/';
+const UI = `${R}ui/`;
+const UI_LAYERS = ['r-ui:hooks', 'r-ui:primitives', 'r-ui:components', 'r-ui:blocks'];
 
 // ── Renderer cross-feature stores, lowest first.
 const STATE_ORDER = ['settings', 'projects', 'ui', 'runtime'];
@@ -64,7 +68,7 @@ const serviceLayers = SERVICE_TIERS.flat().map((p) => `main-service:${p}`);
 const stateLayers = STATE_ORDER.map((s) => `r-state:${s}`);
 const featureLayers = FEATURE_TIERS.flat().map((f) => `r-feature:${f}`);
 
-/** @type {{ name: string, path: string[], mayImport: (string|{layer:string,index?:boolean,typeOnly?:boolean})[], hint: string }[]} */
+/** @type {{ name: string, path: string[], mayImport: (string|{layer:string,index?:boolean,typeOnly?:boolean})[], sealed?: boolean, hint: string }[]} */
 const LAYERS = [
   {
     name: 'shared',
@@ -216,10 +220,44 @@ const LAYERS = [
     mayImport: ['r-lib', 'shared', 'shared-ipc'],
     hint: 'platform sits under ui, state and features: lib and shared only.',
   },
+  // The UI layers (D89; UI plan U1): hooks under primitives under components
+  // under blocks, each imported through its index.
+  {
+    name: 'r-ui:hooks',
+    path: [`${UI}hooks/`],
+    mayImport: ['r-lib'],
+    hint: 'ui/hooks are React and DOM hooks over lib only.',
+  },
+  {
+    name: 'r-ui:primitives',
+    path: [`${UI}primitives/`],
+    mayImport: ['r-ui:hooks', 'r-lib'],
+    hint: 'A primitive is Dash’s wrapper on one Radix/shadcn component: plumbing, other primitives, lib and ui/hooks. No @shared, platform, state, component or feature.',
+  },
+  {
+    name: 'r-ui:components',
+    path: [`${UI}components/`],
+    mayImport: [idx('r-ui:primitives'), idx('r-ui:hooks'), 'r-lib'],
+    sealed: true,
+    hint: 'A component imports primitives (ui/primitives/index.ts), lib, ui/hooks and its own .ts helpers, never another component: what composes a component is a block.',
+  },
+  {
+    name: 'r-ui:blocks',
+    path: [`${UI}blocks/`],
+    mayImport: [
+      idx('r-ui:components'),
+      idx('r-ui:primitives'),
+      idx('r-ui:hooks'),
+      'r-lib',
+      typeOnly('shared'),
+    ],
+    hint: 'A shared block composes components and primitives and takes its data as props: no store, platform or feature.',
+  },
+  // Shim until U3 moves today's ui files into the layers above and deletes it.
   {
     name: 'r-ui',
-    path: [`${R}ui/`],
-    mayImport: ['r-lib', idx('r-platform'), 'shared'],
+    path: [UI],
+    mayImport: [...UI_LAYERS, 'r-lib', idx('r-platform'), 'shared'],
     hint: 'ui primitives take what they show through props, and reach app state through an injected notifier set at boot, never a store or a feature.',
   },
   ...STATE_ORDER.map((s, i) => ({
@@ -235,6 +273,7 @@ const LAYERS = [
       ...below(FEATURE_TIERS, f).map((g) => idx(`r-feature:${g}`)),
       ...stateLayers.map(idx),
       idx('r-ui'),
+      ...UI_LAYERS.map(idx),
       idx('r-platform'),
       idx('r-lib'),
       'shared',
@@ -245,7 +284,7 @@ const LAYERS = [
     name: 'r-app',
     path: [`${R}app/`, `${R}*`],
     mayImport: [
-      ...['r-lib', 'r-platform', 'r-ui', ...stateLayers, ...featureLayers].map(idx),
+      ...['r-lib', 'r-platform', 'r-ui', ...UI_LAYERS, ...stateLayers, ...featureLayers].map(idx),
       'shared',
     ],
     hint: 'The app shell imports every renderer module through its index.',
@@ -358,8 +397,14 @@ function allowed(fromFile, toFile, opts = {}) {
   }
   const fromLayer = classify(from);
   const toLayer = classify(to);
-  if (!fromLayer || !toLayer || fromLayer === toLayer) return { ok: true };
+  if (!fromLayer || !toLayer) return { ok: true };
   const layer = BY_NAME.get(fromLayer);
+  if (fromLayer === toLayer) {
+    const components = [from, to].every((f) => f.endsWith('.tsx') && !isTest(f));
+    return layer.sealed && components
+      ? { ok: false, rule: `sealed:${fromLayer}`, hint: layer.hint }
+      : { ok: true };
+  }
   const grant = layer.mayImport.map(normalise).find((g) => g.layer === toLayer);
   if (!grant) {
     return {
@@ -401,8 +446,22 @@ const TYPE_DEPS = ['type-only', 'pre-compilation-only', 'type-import'];
 // its one barrel is .tsx throughout, and loads under Node.
 const FEATURE_VIEW = '^src/renderer/(?:features|app)/.+\\.tsx$';
 const INDEX_TS = '^src/renderer/.+/index\\.ts$';
-const NODE_SAFE_INDEX = '^src/renderer/((features|state)/[^/]+|ui)/index\\.ts$';
+// `ui/index.ts` until U3 deletes the shim.
+const NODE_SAFE_INDEX =
+  '^src/renderer/((features|state)/[^/]+|ui(/(primitives|components|blocks|hooks))?)/index\\.ts$';
 const BROWSER_ONLY_NPM = 'node_modules/.*(monaco-editor|@xterm/|sonner)';
+// What only a primitive wraps, and the packages a primitive may import at all.
+// `@radix-ui/` leaves both when U7a drops the old packages. No `.d.ts`
+// exemption: the resolver takes a package's types first (`cmdk`, `marked` and
+// `react-resizable-panels` resolve to their .d.ts), so one would let them through.
+const UI_PLUMBING_NPM = 'node_modules/(@radix-ui/|radix-ui/|cmdk/|sonner/|react-resizable-panels/)';
+const PRIMITIVE_NPM =
+  'node_modules/(react|react-dom|radix-ui|@radix-ui/[^/]+|cmdk|sonner|react-resizable-panels|class-variance-authority|lucide-react)/';
+const PRIMITIVES = '^src/renderer/ui/primitives/';
+// Today's ui files, in the r-ui shim: U2 moves the ones that wrap plumbing into
+// ui/primitives, and U3 deletes the shim with this exemption. Not known
+// violations: the baselines check lets that list only shrink (baselines.mjs).
+const UI_SHIM_FILES = '^src/renderer/ui/[^/]+$';
 
 function toDepcruiseRules() {
   const rules = [
@@ -487,6 +546,21 @@ function toDepcruiseRules() {
       from: { path: '^src/renderer/features/[^/]+/browser\\.ts$' },
       to: { path: FEATURE_VIEW, reachable: true },
     },
+    {
+      name: 'plumbing-in-primitives',
+      severity: 'error',
+      comment:
+        'Radix, cmdk, sonner and react-resizable-panels are imported only by ui/primitives: use the primitive that wraps it.',
+      from: { path: '^src/', pathNot: [PRIMITIVES, UI_SHIM_FILES, TESTS] },
+      to: { path: UI_PLUMBING_NPM },
+    },
+    {
+      name: 'primitive-npm',
+      severity: 'error',
+      comment: 'A primitive imports only the listed packages: add one to PRIMITIVE_NPM on purpose.',
+      from: { path: PRIMITIVES, pathNot: TESTS },
+      to: { path: 'node_modules/', pathNot: PRIMITIVE_NPM },
+    },
     // A cycle whose every edge survives compilation breaks module load order.
     {
       name: 'no-runtime-cycle',
@@ -528,6 +602,16 @@ function toDepcruiseRules() {
       from,
       to: { path: CODE, pathNot: allowedPaths },
     });
+    if (layer.sealed) {
+      const component = `${REGEX.get(layer.name)}.+\\.tsx$`;
+      rules.push({
+        name: `sealed:${layer.name}`,
+        severity: 'error',
+        comment: layer.hint,
+        from: { path: component, pathNot: TESTS },
+        to: { path: component, pathNot: TESTS },
+      });
+    }
     const indexed = grants.filter((g) => g.index);
     if (indexed.length) {
       rules.push({

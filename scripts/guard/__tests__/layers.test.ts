@@ -235,7 +235,7 @@ describe('toDepcruiseRules', () => {
         dependencies: { resolved: string; dependencyTypes: string[]; rules?: { name: string }[] }[];
       }[];
     };
-    const boundary = /^(layer:|deep:|type-only:|no-renderer-to-main$|not-to-test$)/;
+    const boundary = /^(layer:|deep:|type-only:|sealed:|no-renderer-to-main$|not-to-test$)/;
     const mismatches: string[] = [];
     let edges = 0;
     for (const m of result.modules) {
