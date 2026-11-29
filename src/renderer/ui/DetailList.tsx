@@ -175,7 +175,8 @@ function CopyButton({ text }: { text: string }) {
         size="sm"
         title={copied ? 'Copied' : 'Copy'}
         onClick={() => {
-          window.electronAPI.clipboardWriteText(text);
+          // The web clipboard, not main's: a primitive does not reach main (D94).
+          void navigator.clipboard.writeText(text);
           flashCopied();
         }}
       >

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Plus, X } from 'lucide-react';
 import { addDirProblem, normalizeAddDirs, sameAddDirs } from '@shared/addDirs';
+import { pickFolder } from '@renderer/platform';
 import { Button, Field, NoteLine, IconButton, PathInput } from '@renderer/ui';
 
 const HINT =
@@ -53,6 +54,7 @@ export function AddDirsField({
             pickerTitle="Choose a folder…"
             value={folder}
             onValueChange={(f) => set(i, f)}
+            pickFolder={pickFolder}
           />
           <IconButton
             size="sm"

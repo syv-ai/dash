@@ -5,24 +5,27 @@ import { IconButton } from './IconButton';
 import { Input } from './Input';
 
 /**
- * A text field for a folder path with the native folder picker at its end.
- * Typing and pasting work as in any `Input`; the picker's choice replaces the
- * value through `onValueChange`.
+ * A text field for a folder path with a folder picker at its end. Typing and
+ * pasting work as in any `Input`; the picker's choice replaces the value
+ * through `onValueChange`. The caller brings the picker (`pickFolder`, the
+ * platform's native one): a primitive does not reach main (D89, D94).
  */
 export function PathInput({
   value,
   onValueChange,
+  pickFolder,
   pickerTitle = 'Choose a folder…',
   className,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange'> & {
   value: string;
   onValueChange: (value: string) => void;
+  /** Opens the picker; resolves with the folder chosen, or null. */
+  pickFolder: () => Promise<string | null>;
   pickerTitle?: string;
 }) {
   async function pick() {
-    const resp = await window.electronAPI.showOpenDialog();
-    const folder = resp.success ? resp.data?.[0] : undefined;
+    const folder = await pickFolder();
     if (folder) onValueChange(folder);
   }
   return (

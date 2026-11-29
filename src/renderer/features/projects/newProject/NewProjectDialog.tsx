@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
-import { clock, ipc, useResource } from '@renderer/platform';
+import { clock, ipc, pickFolder, useResource } from '@renderer/platform';
 import {
   Button,
   Dialog,
@@ -241,6 +241,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
               setInput(v);
               setError(null);
             }}
+            pickFolder={pickFolder}
             disabled={locked}
             autoFocus
           />
@@ -403,6 +404,7 @@ function SourceOptions({
                 className="w-72"
                 value={cloneInto}
                 onValueChange={onCloneInto}
+                pickFolder={pickFolder}
                 disabled={disabled}
               />
             }

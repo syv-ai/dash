@@ -26,8 +26,10 @@ export type InkLinkSite = 'review-title' | 'sync-text' | 'task-branch';
 const isWebUrl = (href: string) => /^https?:\/\//i.test(href);
 
 /**
- * A link inside text. `href` opens in the browser (http(s) only); `onClick`
- * acts in the app. Both render an inline `<a>` (an action is a
+ * A link inside text. An http(s) `href` opens in the browser: it targets a new
+ * window, which main's window-open handler sends to the system browser
+ * (`setWindowOpenHandler`, window.ts), so the primitive never reaches main
+ * itself (D94). Any other `href` goes nowhere. `onClick` acts in the app. Both render an inline `<a>` (an action is a
  * `role="button"` one, reached by Tab and fired by Enter or Space), never a
  * `<button>`: a button is an atomic inline box, so a long link inside a
  * truncating parent was cut off rather than ellipsized.
@@ -50,16 +52,18 @@ export function TextLink({
 }) {
   const className = inkAt ? linkBase : linkClass;
   if (href) {
+    const web = isWebUrl(href);
     return (
       <a
         href={href}
+        target={web ? '_blank' : undefined}
+        rel="noreferrer"
         title={title}
         className={className}
         onClick={(e) => {
-          e.preventDefault();
+          if (!web) e.preventDefault();
           e.stopPropagation();
           onClick?.();
-          if (isWebUrl(href)) void window.electronAPI.openExternal(href);
         }}
       >
         {children}

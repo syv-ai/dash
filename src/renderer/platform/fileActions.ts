@@ -17,6 +17,12 @@ export function revealInFolder(path: string): void {
   ipc().showItemInFolder(path);
 }
 
+/** The native folder picker: the folder chosen, or null when cancelled or failed. */
+export async function pickFolder(): Promise<string | null> {
+  const resp = await ipc().showOpenDialog();
+  return (resp.success && resp.data?.[0]) || null;
+}
+
 /** "Reveal in Finder", in the platform's words. */
 export function revealLabel(): string {
   const platform = ipc().getPlatform();
