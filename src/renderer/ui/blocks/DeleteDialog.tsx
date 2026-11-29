@@ -1,4 +1,4 @@
-import type * as React from 'react';
+import { useState, type ReactNode } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { CheckboxField } from '@renderer/ui/components';
 import { Button, useModalClose } from '@renderer/ui/primitives';
@@ -13,37 +13,78 @@ export interface DeleteOption {
   onCheckedChange: (checked: boolean) => void;
 }
 
+interface DeleteContentProps {
+  /** The question: "Delete task?". */
+  title: string;
+  /** What the delete removes (its name), under the title. */
+  subject: string;
+  /** What else goes with it, or must be known first (a protected task's note). */
+  losses?: ReactNode;
+  options?: readonly DeleteOption[];
+}
+
 /**
  * The confirm for a delete that can take more with it (a task, a project):
  * the title and what goes (`subject`) in the header, what else is lost
  * (`losses`), a checkbox per optional extra, and Cancel / a red Delete.
- * While `busy` (the delete runs) Delete says so and nothing else answers:
- * the buttons and options are off, and Esc and a click outside are ignored.
- * The caller holds the options' state and `busy`, and unmounts the dialog
- * when the delete is done.
+ * While the delete runs (`onConfirm`'s promise) Delete says so and nothing
+ * else answers: the buttons and options are off, and Esc and a click outside
+ * are ignored. The caller holds the options' state and unmounts the dialog
+ * when the delete is done; a delete that fails leaves it open again.
  */
 export function DeleteDialog({
+  onConfirm,
+  onClose,
+  ...content
+}: DeleteContentProps & {
+  /** The delete. A failure it expects it reports itself (a toast) and resolves. */
+  onConfirm: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog size="sm" onClose={onClose} canClose={() => !busy}>
+      <DeleteDialogContent
+        {...content}
+        busy={busy}
+        onConfirm={() => void runDelete(onConfirm, setBusy)}
+      />
+    </Dialog>
+  );
+}
+
+/**
+ * Runs the delete with `busy` on until it settles. A rejection it did not
+ * expect goes to the window's error report, as an uncaught error would, never
+ * an unhandled rejection. Exported for its test.
+ */
+export async function runDelete(
+  remove: () => Promise<void>,
+  setBusy: (busy: boolean) => void,
+): Promise<void> {
+  setBusy(true);
+  try {
+    await remove();
+  } catch (error) {
+    reportError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
+/** The dialog's header, options and buttons for a given `busy`; exported for
+ *  its markup test (a static render can't run the delete). */
+export function DeleteDialogContent({
   title,
   subject,
   losses,
   options = [],
   busy,
   onConfirm,
-  onClose,
-}: {
-  /** The question: "Delete task?". */
-  title: string;
-  /** What the delete removes (its name), under the title. */
-  subject: string;
-  /** What else goes with it, or must be known first (a protected task's note). */
-  losses?: React.ReactNode;
-  options?: readonly DeleteOption[];
-  busy: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
+}: DeleteContentProps & { busy: boolean; onConfirm: () => void }) {
+  const close = useModalClose();
   return (
-    <Dialog size="sm" onClose={onClose} canClose={() => !busy}>
+    <>
       <DialogHeader title={title} description={subject} closeDisabled={busy} />
       <DialogBody>
         {losses && <div className="type-body grid gap-2.5">{losses}</div>}
@@ -71,27 +112,19 @@ export function DeleteDialog({
           </div>
         )}
       </DialogBody>
-      <DeleteFooter busy={busy} onConfirm={onConfirm} />
-    </Dialog>
-  );
-}
-
-/** Cancel (through the dialog's animated close) and Delete. */
-function DeleteFooter({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }) {
-  const close = useModalClose();
-  return (
-    <DialogFooter>
-      <Button variant="ghost" onClick={close} disabled={busy}>
-        Cancel
-      </Button>
-      <Button variant="destructive" onClick={onConfirm} disabled={busy}>
-        {busy ? (
-          <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
-        ) : (
-          <Trash2 size={14} strokeWidth={1.8} />
-        )}
-        {busy ? 'Deleting…' : 'Delete'}
-      </Button>
-    </DialogFooter>
+      <DialogFooter>
+        <Button variant="ghost" onClick={close} disabled={busy}>
+          Cancel
+        </Button>
+        <Button variant="destructive" onClick={onConfirm} disabled={busy}>
+          {busy ? (
+            <Loader2 size={14} strokeWidth={1.8} className="motion-safe:animate-spin" />
+          ) : (
+            <Trash2 size={14} strokeWidth={1.8} />
+          )}
+          {busy ? 'Deleting…' : 'Delete'}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }

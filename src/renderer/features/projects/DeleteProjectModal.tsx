@@ -38,7 +38,6 @@ export function DeleteProjectModal({
   const [deleteWorktreeDirs, setDeleteWorktreeDirs] = useState(true);
   const [deleteLocalBranches, setDeleteLocalBranches] = useState(true);
   const [deleteRemoteBranches, setDeleteRemoteBranches] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const worktreeTasks = useMemo(() => tasks.filter((t) => t.useWorktree), [tasks]);
 
@@ -63,15 +62,6 @@ export function DeleteProjectModal({
     () => candidateRemoteTasks.filter((t) => remoteBranchTaskIds?.includes(t.id)),
     [candidateRemoteTasks, remoteBranchTaskIds],
   );
-
-  async function confirm() {
-    setBusy(true);
-    try {
-      await onConfirm({ deleteWorktreeDirs, deleteLocalBranches, deleteRemoteBranches });
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const options: DeleteOption[] = [];
   if (worktreeTasks.length > 0)
@@ -102,8 +92,7 @@ export function DeleteProjectModal({
       subject={project.name}
       losses="The project and all its tasks are removed from Dash."
       options={options}
-      busy={busy}
-      onConfirm={() => void confirm()}
+      onConfirm={() => onConfirm({ deleteWorktreeDirs, deleteLocalBranches, deleteRemoteBranches })}
       onClose={onClose}
     />
   );

@@ -12,38 +12,35 @@ interface RemoveWorktreeOptions {
   deleteRemoteBranch: boolean;
 }
 
+const DEFAULT_CHOICES: RemoveWorktreeOptions = {
+  deleteWorktreeDir: true,
+  deleteLocalBranch: true,
+  deleteRemoteBranch: false,
+};
+
+/** The choices for `taskId`, back to their defaults when the task changes, so
+ *  they are always this task's (race #220); the dialog stays mounted. */
+function useChoices(taskId: string) {
+  const [held, setHeld] = useState({ taskId, ...DEFAULT_CHOICES });
+  const choices = held.taskId === taskId ? held : { taskId, ...DEFAULT_CHOICES };
+  const set = (key: keyof RemoveWorktreeOptions) => (value: boolean) =>
+    setHeld({ ...choices, [key]: value });
+  return { choices, set };
+}
+
 interface DeleteTaskModalProps {
   task: Task;
   onClose: () => void;
   onConfirm: (options?: RemoveWorktreeOptions) => Promise<void>;
 }
 
-export function DeleteTaskModal(props: DeleteTaskModalProps) {
-  // Keyed by task: the choices are this task's (race #220).
-  return <DeleteTaskDialog key={props.task.id} {...props} />;
-}
-
-function DeleteTaskDialog({ task, onClose, onConfirm }: DeleteTaskModalProps) {
-  const [deleteWorktreeDir, setDeleteWorktreeDir] = useState(true);
-  const [deleteLocalBranch, setDeleteLocalBranch] = useState(true);
-  const [deleteRemoteBranch, setDeleteRemoteBranch] = useState(false);
-  const [busy, setBusy] = useState(false);
+export function DeleteTaskModal({ task, onClose, onConfirm }: DeleteTaskModalProps) {
+  const { choices, set } = useChoices(task.id);
   // Only a branch Dash made is offered for deletion on the remote.
   const offersRemote = task.useWorktree && task.branchCreatedByDash && !!task.branch;
   const hasRemoteBranch =
     useResource(remoteBranch, offersRemote ? { cwd: task.path, branch: task.branch } : null)
       .data === true;
-
-  async function confirm() {
-    setBusy(true);
-    try {
-      await onConfirm(
-        task.useWorktree ? { deleteWorktreeDir, deleteLocalBranch, deleteRemoteBranch } : undefined,
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const options: DeleteOption[] = [];
   if (task.useWorktree) {
@@ -51,22 +48,22 @@ function DeleteTaskDialog({ task, onClose, onConfirm }: DeleteTaskModalProps) {
       {
         label: 'Delete the worktree folder',
         note: task.path.split(/[\\/]/).slice(-3).join('/'),
-        checked: deleteWorktreeDir,
-        onCheckedChange: setDeleteWorktreeDir,
+        checked: choices.deleteWorktreeDir,
+        onCheckedChange: set('deleteWorktreeDir'),
       },
       {
         label: 'Delete the local branch',
         note: task.branch,
-        checked: deleteLocalBranch,
-        onCheckedChange: setDeleteLocalBranch,
+        checked: choices.deleteLocalBranch,
+        onCheckedChange: set('deleteLocalBranch'),
       },
     );
     if (hasRemoteBranch)
       options.push({
         label: 'Delete the remote branch',
         note: `origin/${task.branch}`,
-        checked: deleteRemoteBranch,
-        onCheckedChange: setDeleteRemoteBranch,
+        checked: choices.deleteRemoteBranch,
+        onCheckedChange: set('deleteRemoteBranch'),
       });
   }
 
@@ -87,8 +84,17 @@ function DeleteTaskDialog({ task, onClose, onConfirm }: DeleteTaskModalProps) {
         )
       }
       options={options}
-      busy={busy}
-      onConfirm={() => void confirm()}
+      onConfirm={() =>
+        onConfirm(
+          task.useWorktree
+            ? {
+                deleteWorktreeDir: choices.deleteWorktreeDir,
+                deleteLocalBranch: choices.deleteLocalBranch,
+                deleteRemoteBranch: choices.deleteRemoteBranch,
+              }
+            : undefined,
+        )
+      }
       onClose={onClose}
     />
   );

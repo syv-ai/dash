@@ -68,11 +68,14 @@ function StateIcon({ pr, size, still }: { pr: PullRequestInfo; size: number; sti
   return <Icon size={size} strokeWidth={size < 14 ? 2 : 1.8} className={still ? '' : pulse(pr)} />;
 }
 
+/** Whether "Fix CI" applies: an open PR whose checks fail, in a task. */
+function canFixCi(pr: PullRequestInfo, taskId?: string): taskId is string {
+  return !!taskId && pr.state === 'open' && pr.ci === 'failing';
+}
+
 /** "Fix CI" for a PR with failing checks: types a prompt pointing at them into the task. */
 function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
-  if (!taskId || pr.state !== 'open' || pr.ci !== 'failing') {
-    return null;
-  }
+  if (!canFixCi(pr, taskId)) return null;
   return (
     <IconButton
       title={`Fix CI: send PR #${pr.number}'s failed checks to this task`}
@@ -103,12 +106,12 @@ function PrStateLabel({ pr }: { pr: PullRequestInfo }) {
   return <span className={cn('shrink-0 text-xs', stateTextColor(pr))}>{stateText(pr)}</span>;
 }
 
-/** One PR in the badge's menu, which opens it, with Fix CI beside it when its checks
- *  fail (for the pointer: a menu's keys walk its items only); a past PR reads quieter. */
+/** One PR in the badge's menu, which opens it, and under it "Fix CI" when its checks
+ *  fail; a past PR reads quieter. */
 function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
-    <div className="flex items-center gap-1">
-      <DropdownMenuItem tinted className="min-w-0 flex-1" onSelect={() => openExternal(pr.url)}>
+    <>
+      <DropdownMenuItem tinted onSelect={() => openExternal(pr.url)}>
         <PrMark pr={pr} />
         <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
         <span className={cn('min-w-0 flex-1 truncate', !pr.current && 'text-ink-2')}>
@@ -116,8 +119,13 @@ function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
         </span>
         <PrStateLabel pr={pr} />
       </DropdownMenuItem>
-      <FixCiButton pr={pr} taskId={taskId} />
-    </div>
+      {canFixCi(pr, taskId) && (
+        <DropdownMenuItem onSelect={() => void fixCi(taskId, pr)}>
+          <Wrench size={14} strokeWidth={1.8} />
+          Fix CI for #{pr.number}
+        </DropdownMenuItem>
+      )}
+    </>
   );
 }
 
@@ -138,15 +146,14 @@ function PrList({ prs, taskId }: { prs: PullRequestInfo[]; taskId?: string }) {
   );
 }
 
-/** One PR in the task details' list, a row like its neighbours': its number and title
- *  open it, its state and (when its checks fail) Fix CI at its end; a past PR reads
- *  quieter. */
+/** One PR in the task details' list, a row like its neighbours': its icon, number and
+ *  title open it, its state and (when its checks fail) Fix CI at its end; a past PR's
+ *  row is dimmed. */
 export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
     <ListRow
       size="sm"
       dimmed={!pr.current}
-      leading={<PrMark pr={pr} />}
       labelButton={{ onClick: () => openExternal(pr.url) }}
       trailing={
         <>
@@ -155,7 +162,11 @@ export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) 
         </>
       }
     >
-      <span className="tabular-nums text-ink-3">#{pr.number}</span> {pr.title}
+      <span className="flex min-w-0 items-center gap-2">
+        <PrMark pr={pr} />
+        <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
+        <span className="truncate">{pr.title}</span>
+      </span>
     </ListRow>
   );
 }

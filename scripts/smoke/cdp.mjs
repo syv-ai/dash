@@ -699,7 +699,10 @@ async function closeEditor() {
   if (!(await inPage(() => !!document.querySelector('.monaco-editor')))) return;
   await inPage(() => document.querySelector('.monaco-editor textarea')?.focus());
   await press(ESCAPE);
-  check(await until(() => !document.querySelector('.monaco-editor')), 'Esc in the editor closes it');
+  check(
+    await until(() => !document.querySelector('.monaco-editor')),
+    'Esc in the editor closes it',
+  );
 }
 const dialogShown = (label) =>
   until(
@@ -743,10 +746,16 @@ async function screens() {
   await appShown();
 
   if (await click(HIDE_TASK_SIDEBAR)) {
-    check(await until((s) => !!document.querySelector(s), SHOW_TASK_SIDEBAR), 'the task sidebar hides');
+    check(
+      await until((s) => !!document.querySelector(s), SHOW_TASK_SIDEBAR),
+      'the task sidebar hides',
+    );
     await shoot('task-terminal');
     await clickNeeded(SHOW_TASK_SIDEBAR);
-    check(await until((s) => !!document.querySelector(s), HIDE_TASK_SIDEBAR), 'the task sidebar shows');
+    check(
+      await until((s) => !!document.querySelector(s), HIDE_TASK_SIDEBAR),
+      'the task sidebar shows',
+    );
   } else missed('task-terminal', 'no "Hide task sidebar"');
 
   // A changed file's row (`<section>:f:<path>` outside the all-files tree) opens its diff.

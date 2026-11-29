@@ -123,9 +123,16 @@ const PR_PASSING: PullRequestInfo = {
   state: 'open',
   provider: 'github',
   ci: 'passing',
+  current: true,
 };
 const PR_FAILING: PullRequestInfo = { ...PR_PASSING, number: 398, title: 'Shell', ci: 'failing' };
-const PR_MERGED: PullRequestInfo = { ...PR_PASSING, number: 377, title: 'Theme', state: 'merged' };
+const PR_MERGED: PullRequestInfo = {
+  ...PR_PASSING,
+  number: 377,
+  title: 'Theme',
+  state: 'merged',
+  current: false,
+};
 const PRS = [PR_PASSING, PR_FAILING, PR_MERGED];
 
 const noop = () => {};

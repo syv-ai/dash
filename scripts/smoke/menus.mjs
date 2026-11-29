@@ -1,17 +1,20 @@
 // The PR list behind a PrBadge (UI plan U6c), in the gallery's "Badge ·
-// StatusDot" section: `PR #398` (open, checks failing, with a task, so Fix
-// CI) lists PRs #412, #398 and #377 as a DropdownMenu. What it pins is the
-// browser's and Radix's (roving focus, Esc, focus return, computed colour),
-// so it runs over CDP; keys go through CDP's Input domain as trusted events.
+// StatusDot" section: `PR #398` (open, checks failing, with a task) lists PRs
+// #412, #398 and #377 as a DropdownMenu, with "Fix CI for #398" under #398.
+// Under it, the task details' PR rows (`data-gallery-pr-rows`). What it pins
+// is the browser's and Radix's (roving focus, Tab, Esc, focus return, computed
+// colour), so it runs over CDP; keys go through CDP's Input domain as trusted
+// events.
 
 const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
   ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
+  Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
 };
 const TRIGGER = 'PR #398';
 
-/** The PR menu's state: open or not, its rows, its label, where the focus is. */
+/** The PR menu's state: open or not, its items, its label, where the focus is. */
 function prMenu(trigger) {
   const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === trigger);
   const menu = t && document.getElementById(t.getAttribute('aria-controls'));
@@ -21,13 +24,30 @@ function prMenu(trigger) {
     open: Boolean(menu),
     role: menu?.getAttribute('role') ?? null,
     label: menu ? [...menu.children].some((c) => c.innerText === 'PRs from this branch') : false,
-    items: [...(menu?.querySelectorAll('[role=menuitem]') ?? [])].map((i) => ({
-      text: i.innerText.replace(/\s+/g, ' ').trim(),
-      focused: i === focus,
-      icon: i.querySelector("svg") && getComputedStyle(i.querySelector("svg")).color,
-    })),
-    fixCi: Boolean(menu?.querySelector('[aria-label^="Fix CI"]')),
+    items: [...(menu?.querySelectorAll('[role=menuitem]') ?? [])].map((i) => {
+      const svg = i.querySelector('svg');
+      return {
+        text: i.innerText.replace(/\s+/g, ' ').trim(),
+        focused: i === focus,
+        icon: svg && getComputedStyle(svg).color,
+      };
+    }),
   };
+}
+
+/** The task details' PR rows: each row's label button, its other buttons, its ink. */
+function prRows() {
+  const rows = document.querySelector('[data-gallery-pr-rows]');
+  if (!rows) return null;
+  return [...rows.children].map((row) => {
+    const [label, ...rest] = row.querySelectorAll('button');
+    return {
+      label: label?.innerText.replace(/\s+/g, ' ').trim(),
+      iconInLabel: Boolean(label?.querySelector('svg')),
+      others: rest.map((b) => b.getAttribute('aria-label') ?? b.innerText.trim()),
+      ink: getComputedStyle(row).color,
+    };
+  });
 }
 
 /**
@@ -47,6 +67,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   }
   const state = () => inPage(prMenu, TRIGGER);
   const said = (v) => JSON.stringify(v);
+  const focusedText = (s) => s.items.find((i) => i.focused)?.text;
 
   const focused = await inPage((name) => {
     const t = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name);
@@ -61,24 +82,26 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   check(
     opened.role === 'menu' &&
       opened.label &&
-      opened.items.length === 3 &&
-      opened.items[0].text.startsWith('#412') &&
+      JSON.stringify(opened.items.map((i) => i.text.split(' ')[0])) ===
+        JSON.stringify(['#412', '#398', 'Fix', '#377']) &&
       opened.items[0].focused,
     `pr menu: Enter opens a menu under its label, the first PR focused (${said(opened)})`,
   );
+  const prIcons = opened.items.filter((i) => i.text.startsWith('#')).map((i) => i.icon);
   check(
-    new Set(opened.items.map((i) => i.icon)).size > 1,
-    `pr menu: each PR's icon keeps its state's colour (${said(opened.items.map((i) => i.icon))})`,
+    new Set(prIcons).size === 3,
+    `pr menu: each PR's icon keeps its state's colour (${said(prIcons)})`,
   );
-  check(opened.fixCi, `pr menu: the failing PR's row has its Fix CI (${said(opened)})`);
 
   await key('ArrowDown');
-  const second = await state();
+  const second = focusedText(await state());
   await key('ArrowDown');
-  const third = await state();
+  const third = focusedText(await state());
+  await key('ArrowDown');
+  const fourth = focusedText(await state());
   check(
-    second.items[1]?.focused && third.items[2]?.focused,
-    `pr menu: ArrowDown walks the PRs (${said([second.items, third.items])})`,
+    second?.startsWith('#398') && third === 'Fix CI for #398' && fourth?.startsWith('#377'),
+    `pr menu: ArrowDown walks the PRs and reaches the failing PR's Fix CI (${said([second, third, fourth])})`,
   );
 
   await key('Escape');
@@ -87,4 +110,30 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     !closed.open && closed.triggerFocused,
     `pr menu: Esc closes it and gives the focus back to the badge (${said(closed)})`,
   );
+
+  // The task details' rows: the label button holds the icon, number and title;
+  // Fix CI is a Tab stop of its own on the failing PR; a past PR is dimmed.
+  const rows = await inPage(prRows);
+  check(
+    rows?.length === 3 &&
+      rows.every((r) => r.iconInLabel) &&
+      JSON.stringify(rows.map((r) => r.label)) ===
+        JSON.stringify(['#412 Primitives', '#398 Shell', '#377 Theme']) &&
+      JSON.stringify(rows.map((r) => r.others.length)) === JSON.stringify([0, 1, 0]),
+    `pr rows: the icon, number and title are one button, Fix CI trails the failing PR (${said(rows)})`,
+  );
+  check(
+    rows && rows[0].ink !== rows[2].ink && rows[0].ink === rows[1].ink,
+    `pr rows: a past PR's row is dimmed (${said(rows?.map((r) => r.ink))})`,
+  );
+  const tabbed = await inPage(() => {
+    const row = document.querySelector('[data-gallery-pr-rows]').children[1];
+    row.querySelector('button').focus();
+    return true;
+  });
+  await key('Tab');
+  const onFixCi = await inPage(() =>
+    document.activeElement?.getAttribute('aria-label')?.startsWith('Fix CI'),
+  );
+  check(tabbed && onFixCi, 'pr rows: Tab from the failing PR reaches its Fix CI');
 }
