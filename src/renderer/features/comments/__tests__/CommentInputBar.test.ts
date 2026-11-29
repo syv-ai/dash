@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { otherKind } from '../commentKind';
+import { otherKind } from '../CommentInputBar';
 
 describe('otherKind', () => {
   it('flips a note to a comment and back', () => {

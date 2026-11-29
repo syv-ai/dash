@@ -14,7 +14,6 @@ import {
 } from '@renderer/platform';
 import { selectActiveTask, selectTaskByPath, useProjects } from '@renderer/state/projects';
 import { addCloseGuard } from './closeGuard';
-import { pickFirstChangedFile } from './data/viewData';
 import { readStoredView, writeStoredView } from './data/viewPersistence';
 import { commitFiles, commitFilesKey, repoListing, repoListingKey } from './data/viewResources';
 import { useEditors, type DiffFileTarget } from './editorsStore';
@@ -30,6 +29,14 @@ import {
 import { park, retainedOnUnmount, unpark } from './retention';
 import { activePath, openPaths, type GroupIndex } from './tabs/editorLayout';
 import type { EditorView } from './types';
+
+/** First changed file's path for the auto-pick-on-empty-selection behavior.
+ *  Null when the view has no changes (a clean working tree): the pane then
+ *  shows its empty state and waits for a pick from the tree.
+ *  @internal Test seam: workspace.test.ts checks the pick alone. */
+export function pickFirstChangedFile(changedFiles: FileChange[]): string | null {
+  return changedFiles.length > 0 ? changedFiles[0]!.path : null;
+}
 
 /*
  * The open task's editor workspace, outside React: the view it shows and what

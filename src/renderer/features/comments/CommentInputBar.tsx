@@ -4,8 +4,12 @@ import type { DiffCommentKind } from '@shared/types';
 import { Button, Kbd, Avatar, Textarea } from '@renderer/ui/primitives';
 import { Segmented, SuggestionMenu } from '@renderer/ui/components';
 import { useSuggestionField } from '@renderer/ui/hooks';
-import { otherKind } from './commentKind';
 import { MENTION } from './mentions';
+
+/** The other kind: what ⌘⇧N flips the composer to.
+ *  @internal Test seam: CommentInputBar.test.ts checks the flip alone. */
+export const otherKind = (k: DiffCommentKind): DiffCommentKind =>
+  k === 'note' ? 'comment' : 'note';
 
 /** A fresh draft's kind and the switch that picks it. */
 export interface ComposerKind {

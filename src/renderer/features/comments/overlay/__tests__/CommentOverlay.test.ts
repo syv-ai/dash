@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { leadingIndentPx } from '../indentOffset';
+import { leadingIndentPx } from '../CommentOverlay';
 
 describe('leadingIndentPx', () => {
   it('counts leading spaces at the space width', () => {

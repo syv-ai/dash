@@ -6,9 +6,12 @@ import {
   type Signal,
   type ZoneTarget,
 } from '@renderer/features/editor';
-import { MOTION_MS } from '@renderer/lib';
-import { BUBBLE_FADE } from '../bubbleFade';
+import { EASE, MOTION_MS } from '@renderer/lib';
 import type { LineRange, DiffComment } from '../types';
+
+/** A bubble's fade (in as it opens, out as it folds), inside the editor's
+ *  view zone that grows over `MOTION_MS.slow`. */
+const BUBBLE_FADE = `opacity ${MOTION_MS.calm}ms ${EASE.settle}`;
 
 // Vertical padding inside the viewzone — asymmetric so the bubble sits closer
 // to the code line above than to the anchor line below (the tail dangles into

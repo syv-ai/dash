@@ -9,7 +9,22 @@ import { CommentIcon } from '../CommentIcon';
 import { DraftBubble } from '../DraftBubble';
 import type { ComposerKind } from '../CommentInputBar';
 import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX } from './viewzones';
-import { leadingIndentPx } from './indentOffset';
+
+/**
+ * How far a line's text starts past its left edge, from its leading whitespace (monospace
+ * font). Not asked of Monaco: `getOffsetForColumn` renders the editor first, firing its
+ * size events into other components while `CommentOverlay` renders. All whitespace: 0.
+ * @internal Test seam: CommentOverlay.test.ts checks the measure alone.
+ */
+export function leadingIndentPx(line: string, tabSize: number, spaceWidth: number): number {
+  let columns = 0;
+  for (const ch of line) {
+    if (ch === ' ') columns += 1;
+    else if (ch === '\t') columns += tabSize - (columns % tabSize);
+    else return columns * spaceWidth;
+  }
+  return 0;
+}
 
 interface Props {
   /** The pane's comments on its Monaco widget: what is drawn is read from it. */

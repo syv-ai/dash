@@ -2,10 +2,21 @@ import type { BlameLine } from '@shared/types';
 import { MOTION_MS } from '@renderer/lib';
 import { blameResource, type BlameKey } from '../../blame/blameResource';
 import { blameLabel, contiguousBlock, type BlameLabel } from '../../blame/formatBlame';
-import { refForView } from '../../blame/refForView';
-import type { EditorView } from '../../types';
 import type { BoundEditor, EditorExtension } from '../EditorController';
 import { createSignal, type Signal } from '../signal';
+import { frozenCommit, readOnlyView, type EditorView } from '../../types';
+
+/**
+ * The git ref to blame against for a view's *modified* side:
+ *  - `working` → the working file on disk (no rev → `null`, which the
+ *    IPC turns into a plain `git blame` that includes uncommitted lines)
+ *  - `commit` → that commit's hash; `pr` → the PR's head, or the working
+ *    file when the view is live on it
+ * @internal Test seam: blame.test.ts checks the ref alone.
+ */
+export function refForView(view: EditorView): string | null {
+  return readOnlyView(view) ? (frozenCommit(view)?.hash ?? null) : null;
+}
 
 /** Rest-on-a-line delay before blame first appears (ms). */
 const HOVER_DELAY_MS = 350;

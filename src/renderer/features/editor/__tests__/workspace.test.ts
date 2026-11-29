@@ -46,8 +46,13 @@ const { useEditors } = await import('../editorsStore');
 const { useEditorTabs, selectLayout } = await import('../editorTabsStore');
 const { mayCloseEditor } = await import('../closeGuard');
 const { commitFiles, repoListing } = await import('../data/viewResources');
-const { connectWorkspaceHost, editorWorkspace, editorWorkspaceModule, useWorkspace } =
-  await import('../workspace');
+const {
+  connectWorkspaceHost,
+  editorWorkspace,
+  editorWorkspaceModule,
+  pickFirstChangedFile,
+  useWorkspace,
+} = await import('../workspace');
 
 const WORKING = { kind: 'working', ref: 'HEAD' } as const;
 const COMMIT = { kind: 'commit', hash: 'abc' } as const;
@@ -523,5 +528,22 @@ describe('closing the editor', () => {
     openEditor({ filePath: 'a.ts' });
     await mayCloseEditor(cwd);
     expect(h.confirm).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('pickFirstChangedFile', () => {
+  const fc = (path: string): FileChange => ({
+    path,
+    status: 'modified',
+    staged: false,
+    additions: 0,
+    deletions: 0,
+  });
+
+  it('returns first changed file path for the active view kind', () => {
+    expect(pickFirstChangedFile([fc('a.ts'), fc('b.ts')])).toBe('a.ts');
+  });
+  it('returns null when there are no changed files (clean tree → empty pane)', () => {
+    expect(pickFirstChangedFile([])).toBeNull();
   });
 });

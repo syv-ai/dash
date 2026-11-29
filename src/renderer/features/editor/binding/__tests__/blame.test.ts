@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { refForView } from './refForView';
+import { refForView } from '../extensions/blame';
 
 describe('refForView', () => {
   it('blames the working file (null ref) for a working view', () => {
