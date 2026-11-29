@@ -1193,3 +1193,124 @@ describe('commentsStore: a write that waits its turn', () => {
     );
   });
 });
+
+/*
+ * A list of a task's rows asked before the person's own write, or answered
+ * before main had it, must not take that write back (N1, D104): main answers
+ * in the order it was asked, so the reply comes after the store showed the
+ * write, without it.
+ */
+describe('commentsStore: a list in flight and the person’s own writes', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    api = makeElectronApiMock();
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  /** Main's rows, each call held until it is answered, oldest first: a call
+   *  acts on the rows as they are when its turn comes, as main does. */
+  function main(initial: DiffComment[]) {
+    const rows = new Map(initial.map((row) => [row.id, row]));
+    const calls: Array<() => void> = [];
+    const hold = <T>(run: () => T) => new Promise<T>((resolve) => calls.push(() => resolve(run())));
+    api.diffCommentsList = vi.fn(({ taskId }: { taskId: string }) =>
+      hold(() => ({
+        success: true,
+        data: [...rows.values()].filter((row) => row.taskId === taskId),
+      })),
+    ) as never;
+    // Every write goes through: what is checked here is the order, not the guards.
+    api.diffCommentsUpsert = vi.fn((row: DiffComment) =>
+      hold(() => {
+        const saved = { ...row, revision: (rows.get(row.id)?.revision ?? 0) + 1 };
+        rows.set(row.id, saved);
+        return { success: true, data: saved };
+      }),
+    ) as never;
+    api.diffCommentsDelete = vi.fn(({ id }: { id: string }) =>
+      hold(() => {
+        rows.delete(id);
+        return { success: true };
+      }),
+    ) as never;
+    /** Answer the oldest call held. */
+    const answer = () => calls.shift()!();
+    /** Answer every call held, and the ones they lead to. */
+    const settle = async () => {
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 0));
+        if (calls.length === 0) return;
+        answer();
+      }
+    };
+    return { rows, answer, settle };
+  }
+
+  async function loaded(initial: DiffComment[]) {
+    const sim = main(initial);
+    const useCommentsStore = await freshStore();
+    const loading = useCommentsStore.getState().loadForTask('t1');
+    sim.answer();
+    await loading;
+    return { ...sim, store: useCommentsStore.getState };
+  }
+  const ids = (store: () => { byFile: Record<string, DiffComment[]> }) =>
+    (store().byFile['a.ts'] ?? []).map((c) => c.id);
+
+  it('a comment added while a list is in flight stays', async () => {
+    const { store, answer, settle } = await loaded([cmt({ id: 'a' })]);
+    // An agent's draft elsewhere: main says the task changed, the store asks again.
+    const reloading = store().reload();
+    const added = store().addComment({
+      filePath: 'a.ts',
+      startLine: 5,
+      endLine: 5,
+      text: 'mine',
+      viewScope: 'live',
+    })!;
+    // The list was asked first: it is answered without the new comment.
+    answer();
+    await reloading;
+    expect(ids(store)).toEqual(['a', added.id]);
+    await settle();
+    expect(ids(store)).toEqual(['a', added.id]);
+    expect(store().byFile['a.ts']![1]).toMatchObject({ text: 'mine', revision: 1 });
+  });
+
+  it('a comment removed while a list is in flight stays gone', async () => {
+    const { store, answer, settle, rows } = await loaded([cmt({ id: 'a' }), cmt({ id: 'b' })]);
+    const reloading = store().reload();
+    store().remove('a');
+    answer();
+    await reloading;
+    expect(ids(store)).toEqual(['b']);
+    await settle();
+    expect(rows.has('a')).toBe(false);
+    expect(ids(store)).toEqual(['b']);
+  });
+
+  it('new text written while a list is in flight stays', async () => {
+    const { store, answer, settle } = await loaded([cmt({ id: 'a', text: 'hello' })]);
+    const from = store().byFile['a.ts']![0]!;
+    const reloading = store().reload();
+    store().updateText('a', 'mine', from);
+    answer();
+    await reloading;
+    expect(store().byFile['a.ts']![0]!.text).toBe('mine');
+    await settle();
+    expect(store().byFile['a.ts']![0]).toMatchObject({ text: 'mine', revision: 2 });
+  });
+
+  it('a list asked once main has answered every write is taken as it is', async () => {
+    const { store, answer, settle, rows } = await loaded([cmt({ id: 'a' })]);
+    store().remove('a');
+    await settle();
+    // The agent writes a draft; the next list has it.
+    rows.set('agent', cmt({ id: 'agent', startLine: 9 }));
+    const reloading = store().reload();
+    answer();
+    await reloading;
+    expect(ids(store)).toEqual(['agent']);
+  });
+});

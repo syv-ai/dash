@@ -209,6 +209,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   ): Promise<UpsertResponse | undefined> => {
     const { since: from, after }: { since?: number; after?: number } =
       guard === 'current' ? { since: row.revision } : guard === 'none' ? {} : guard;
+    const done = beginWrite(row.taskId);
     const write = async (): Promise<UpsertResponse | undefined> => {
       // Past the person's own writes queued before this one.
       const since = from === undefined ? undefined : pastOwn(row.id, from);
@@ -233,6 +234,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         });
       } catch {
         return undefined; // best effort, like the rest of the store
+      } finally {
+        done();
       }
       const saved = resp?.success ? resp.data : undefined;
       if (saved) {
@@ -428,14 +431,55 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     return project(rows);
   };
 
+  /**
+   * Per task, the person's writes (an upsert, a delete) against the lists
+   * asked of main (N1, D104): how many were made here, and how many main has
+   * not answered yet. Main answers in the order it is asked, so a list asked
+   * before a write, or answered while one waits its turn, may lack it while
+   * the store already shows it: that list is dropped and asked again once
+   * main has answered them all (`reask`: with `orNone`, as it was asked).
+   */
+  const writes = new Map<string, { made: number; open: number; reask?: boolean }>();
+  const writesOf = (taskId: string) => {
+    let w = writes.get(taskId);
+    if (!w) writes.set(taskId, (w = { made: 0, open: 0 }));
+    return w;
+  };
+  /** A write of `taskId`'s begins; the returned call says main answered it. */
+  const beginWrite = (taskId: string) => {
+    const w = writesOf(taskId);
+    w.made += 1;
+    w.open += 1;
+    let answered = false;
+    return () => {
+      if (answered) return;
+      answered = true;
+      w.open -= 1;
+      if (w.open > 0 || w.reask === undefined) return;
+      const orNone = w.reask;
+      w.reask = undefined;
+      if (isHeld(taskId)) void fetchTask(taskId, orNone);
+    };
+  };
+  /** Delete row `id` of `taskId` in main, as one of the task's writes. */
+  const deleteRow = (taskId: string, id: string) => {
+    const done = beginWrite(taskId);
+    void ipc()
+      .diffCommentsDelete({ id })
+      .catch(() => undefined)
+      .finally(done);
+  };
+
   // The lists asked of main and not answered yet, by task: one at a time for
   // a task that is only held.
   const loading = new Set<string>();
   /** Read `taskId`'s rows from main into the store, if it is still held when
    *  they come. A list that fails leaves what is held (`orNone`: or nothing,
-   *  for a task with none held yet). */
-  const fetchTask = async (taskId: string, orNone = false) => {
+   *  for a task with none held yet). One that may lack the person's own
+   *  writes is asked again (`writes`). */
+  const fetchTask = async (taskId: string, orNone = false): Promise<void> => {
     loading.add(taskId);
+    const asked = writesOf(taskId).made;
     let rows: DiffComment[] | undefined;
     try {
       const resp = await ipc().diffCommentsList({ taskId });
@@ -444,6 +488,12 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       loading.delete(taskId);
     }
     if (!isHeld(taskId)) return;
+    const w = writesOf(taskId);
+    if (rows && (w.made !== asked || w.open > 0)) {
+      if (w.open === 0) return fetchTask(taskId, orNone);
+      w.reask = w.reask || orNone;
+      return;
+    }
     if (rows) setTask(taskId, listed(taskId, rows));
     else if (orNone && !(taskId in get().byTask)) setTask(taskId, NO_COMMENTS);
   };
@@ -574,7 +624,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   };
 
   const removeWhere = (pred: (c: DiffComment) => boolean) => {
-    if (!get().taskId) return;
+    const taskId = get().taskId;
+    if (!taskId) return;
     const ids = rowsOf(get().byFile)
       .filter(pred)
       .map((c) => c.id);
@@ -582,7 +633,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     dropRows(new Set(ids));
     for (const id of ids) {
       unsaved.delete(id);
-      void ipc().diffCommentsDelete({ id });
+      deleteRow(taskId, id);
     }
   };
 
@@ -682,10 +733,12 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     },
 
     remove: (id) => {
-      if (!get().taskId) return;
+      const shownTask = get().taskId;
+      if (!shownTask) return;
+      const taskId = find(id)?.taskId ?? shownTask;
       dropRows(new Set([id]));
       unsaved.delete(id);
-      void ipc().diffCommentsDelete({ id });
+      deleteRow(taskId, id);
     },
 
     markSent: (ids) => {
