@@ -14,13 +14,15 @@ import { DialogFooter } from './Dialog';
  *  settings) or on its own (an agent outside Dash asking for access). The
  *  answer (`onConfirm` / `onCancel`) comes as it is chosen; `onClose` once its
  *  exit has run, to unmount it. `destructive` for a confirm that throws work
- *  away (no warning icon: colour is for agent state). */
+ *  away (no warning icon: colour is for agent state). `focusCancel` puts the
+ *  focus on Cancel, for a confirm whose safe answer is no: Enter then cancels. */
 export function ConfirmModal({
   title,
   message,
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive = false,
+  focusCancel = false,
   onConfirm,
   onCancel,
   onClose,
@@ -31,13 +33,19 @@ export function ConfirmModal({
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Cancel has the focus on open, not the confirm button. */
+  focusCancel?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   onClose: () => void;
 }) {
   const confirmed = React.useRef(false);
   return (
-    <AlertDialog onClosing={() => (confirmed.current ? onConfirm() : onCancel())} onClose={onClose}>
+    <AlertDialog
+      onClosing={() => (confirmed.current ? onConfirm() : onCancel())}
+      onClose={onClose}
+      focus={focusCancel ? 'cancel' : 'action'}
+    >
       <AlertDialogContent>
         <div className="grid gap-1.5 px-5 pt-5 pb-2">
           {/* The title names the alertdialog, or the message does when there is none. */}

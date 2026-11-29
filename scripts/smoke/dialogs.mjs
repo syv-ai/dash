@@ -705,6 +705,29 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     );
   });
 
+  await test('a confirm() with focusCancel opens on Cancel, so Enter answers false', async () => {
+    const opener = await focusSettings();
+    await inPage(() =>
+      import('/platform/index.ts').then(({ confirm }) => {
+        window.__answers = [];
+        confirm({ message: 'Careful smoke ask?', confirmLabel: 'Yes', focusCancel: true }).then(
+          (a) => window.__answers.push(a),
+        );
+      }),
+    );
+    if (!(await confirmUp())) return false;
+    const focused = await inPage(() => document.activeElement?.innerText.trim());
+    await key('Enter');
+    if (!(await gone('Careful smoke ask?', 'alertdialog'))) return false;
+    const answers = await until(() => window.__answers.length === 1 && window.__answers);
+    return (
+      opener &&
+      focused === 'Cancel' &&
+      JSON.stringify(answers) === '[false]' &&
+      Boolean(await settingsFocused())
+    );
+  });
+
   await test('Esc while a shortcut records cancels the recording and leaves Settings open', async () => {
     await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
     const settings = ['[role=dialog]', 'Keybindings'];

@@ -12,6 +12,9 @@ export interface ConfirmOptions {
   confirmLabel: string;
   /** A confirm that throws work away (Discard). */
   destructive?: boolean;
+  /** Cancel has the focus, so Enter says no: a confirm whose safe answer is
+   *  no (a link that may not go where it says). */
+  focusCancel?: boolean;
 }
 
 export interface PendingConfirm extends ConfirmOptions {
