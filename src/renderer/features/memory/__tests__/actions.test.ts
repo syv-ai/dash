@@ -10,7 +10,7 @@ vi.mock('@renderer/platform/toast', () => ({
 beforeEach(() => vi.mocked(toast.error).mockClear());
 
 describe('deleteMemory', () => {
-  it('deleteMemory toasts the error and leaves state unchanged on failure', async () => {
+  it("deleteMemory toasts main's error on failure", async () => {
     const memoryDelete = vi.fn(() => Promise.resolve({ success: false, error: 'In use' }));
     const api = makeElectronApiMock({ memoryDelete });
     vi.stubGlobal('window', { electronAPI: api });
