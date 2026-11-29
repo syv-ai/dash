@@ -134,8 +134,21 @@ function setLanguage(model: Model, language: string): void {
   if (model.getLanguageId() !== lang) monaco.editor.setModelLanguage(model, lang);
 }
 
+/** Whether a read stamped `read` is of an older version of the file than
+ *  the one stamped `held`: written before it, or at the same time with
+ *  another size (a disk whose clock is too coarse to order them; the
+ *  model's version wins, and a save of it still checks the size). */
+function olderThan(read: DiskStamp, held: DiskStamp): boolean {
+  return (
+    read.mtimeMs < held.mtimeMs ||
+    (read.mtimeMs === held.mtimeMs && read.sizeBytes !== held.sizeBytes)
+  );
+}
+
 /** The working file at `absPath`, held by `holder`. Unsaved edits win over
- *  the freshly read `text`, unless `force` (reload from disk). */
+ *  the freshly read `text`, unless `force` (reload from disk); so does the
+ *  version the model has when `text` is older (a read answered after a save
+ *  or a later read landed). */
 export function acquireWorking(
   holder: string,
   absPath: string,
@@ -149,7 +162,7 @@ export function acquireWorking(
   if (existing?.saved) {
     existing.holders.add(holder);
     setLanguage(existing.model, language);
-    if (force || !existing.saved.dirty) {
+    if (force || (!existing.saved.dirty && !olderThan(stamp, existing.saved.stamp))) {
       const hadEdits = existing.saved.dirty;
       if (existing.model.getValue() !== text) existing.model.setValue(text);
       settle(existing, stamp, existing.model.getAlternativeVersionId());

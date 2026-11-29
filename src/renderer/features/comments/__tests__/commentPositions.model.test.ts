@@ -476,8 +476,8 @@ async function run(
     );
 
   /** The file as the editor reads it, once the saves under way have
-   *  landed. (A read that overtakes a queued save's write would put the
-   *  older text into a clean buffer: an editor race, not this test's.) */
+   *  landed. (A read from before a save, answered after it, is the
+   *  registry's to drop: `acquireWorking`, pinned in models.test.) */
   const readDisk = async (file: string) => {
     await settle();
     const asked = main.readFile(abs(file));

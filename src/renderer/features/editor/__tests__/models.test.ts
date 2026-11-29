@@ -263,6 +263,24 @@ describe('models: what an acquire does to an open model', () => {
     expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(false);
   });
 
+  it('a read from before a save that lands after it keeps the saved text and stamp; a newer read is taken', async () => {
+    const model = working('p');
+    model.edit('mine');
+    // The folder watch's read of the file as it was, answered once the save is done.
+    await m.saveWorking(model as never, async () => stamp(2, 2));
+    m.acquireWorking('watch', '/w/a.ts', 'disk', 'typescript', stamp(1, 1));
+    expect(model.getValue()).toBe('mine');
+    expect(m.diskStamp(model as never)).toEqual(stamp(2, 2));
+    expect(m.isDirty(model.uri.toString())).toBe(false);
+    // As old, as far as a coarse clock tells: the same time, another size.
+    m.acquireWorking('watch', '/w/a.ts', 'disk', 'typescript', stamp(2, 1));
+    expect(model.getValue()).toBe('mine');
+
+    m.acquireWorking('watch', '/w/a.ts', 'written by an agent', 'typescript', stamp(3, 3));
+    expect(model.getValue()).toBe('written by an agent');
+    expect(m.diskStamp(model as never)).toEqual(stamp(3, 3));
+  });
+
   it('sets the language when it changes, plaintext when none', () => {
     const model = working('p');
     m.acquireWorking('p', '/w/a.ts', 'disk', '', stamp());

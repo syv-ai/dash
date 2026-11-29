@@ -66,3 +66,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Task sidebar:** a double click on a view that wasn't selected only selects it; before, it also toggled the sidebar between narrow and expanded. A double click on the selected view still toggles. Nothing to do.
 - **Tabs:** Delete (or the Mac's delete key) closes the focused terminal or editor tab, and focus moves to the tab beside it; a tab's × no longer takes a Tab stop of its own. Nothing to do.
 - **Terminal:** the "» N" overflow sits beside + at the strip's end, not after the last tab that fits. Nothing to do.
+- **Editor:** a save racing a file-watch reload no longer reverts the buffer to the old text. Nothing to do.
