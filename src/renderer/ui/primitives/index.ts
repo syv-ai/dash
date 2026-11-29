@@ -38,7 +38,6 @@ export {
 } from './dropdown-menu';
 export { EmptyState } from './empty';
 export { HoverCard } from './hover-card';
-export type { HoverCardTrigger } from './hover-card';
 export { Input } from './input';
 export { Kbd } from './kbd';
 export { Popover, PopoverAnchor, PopoverArrow, PopoverContent, PopoverTrigger } from './popover';

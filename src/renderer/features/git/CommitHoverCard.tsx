@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { age } from '@shared/time';
 import type { CommitSummary } from '@renderer/features/editor';
-import { HoverCard, type HoverCardTrigger, TextLink } from '@renderer/ui/primitives';
+import { HoverCard, TextLink } from '@renderer/ui/primitives';
 import { LineStats } from '@renderer/ui/blocks';
 import { useCommitLinks } from './useCommitLinks';
 
@@ -14,20 +14,20 @@ export function CommitHoverCard({
   commit,
   cwd,
   side,
-  trigger,
+  children,
 }: {
   commit: CommitSummary;
   /** The checkout the commit is read from (its remote gives the links). */
   cwd: string;
   side?: 'right' | 'left';
-  trigger: (handlers: HoverCardTrigger) => ReactElement;
+  /** The anchor: one element that takes a ref and spreads props. */
+  children: ReactElement;
 }) {
   const [peeked, setPeeked] = useState(false);
   const links = useCommitLinks(cwd, commit.hash, peeked);
   const when = age(commit.authorDate * 1000, Date.now());
   return (
     <HoverCard
-      trigger={trigger}
       side={side}
       onOpen={() => setPeeked(true)}
       footer={
@@ -42,9 +42,14 @@ export function CommitHoverCard({
           </span>
         </div>
       }
+      content={
+        <>
+          <div className="type-heading wrap-break-word">{commit.subject || '(no subject)'}</div>
+          {commit.body && <div className="type-body whitespace-pre-wrap">{commit.body}</div>}
+        </>
+      }
     >
-      <div className="type-heading wrap-break-word">{commit.subject || '(no subject)'}</div>
-      {commit.body && <div className="type-body whitespace-pre-wrap">{commit.body}</div>}
+      {children}
     </HoverCard>
   );
 }

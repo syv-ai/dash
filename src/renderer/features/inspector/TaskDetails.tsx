@@ -326,18 +326,13 @@ function LastCommit({
   // The subject gives way to the hash and age, which always show.
   return (
     <span className="flex min-w-0 items-baseline gap-1.5">
-      <CommitHoverCard
-        commit={commit}
-        cwd={cwd}
-        side="left"
-        trigger={(hover) => (
-          <span {...hover} className="min-w-0 truncate">
-            <TextLink onClick={() => onOpen(commit.hash)}>
-              {commit.subject || '(no subject)'}
-            </TextLink>
-          </span>
-        )}
-      />
+      <CommitHoverCard commit={commit} cwd={cwd} side="left">
+        <span className="min-w-0 truncate">
+          <TextLink onClick={() => onOpen(commit.hash)}>
+            {commit.subject || '(no subject)'}
+          </TextLink>
+        </span>
+      </CommitHoverCard>
       <span className="type-caption shrink-0 tabular-nums">
         <CommitHash hash={commit.shortHash} url={links.commitUrl} /> ·{' '}
         {age(commit.authorDate * 1000, Date.now())}

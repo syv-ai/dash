@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { Avatar as AvatarPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 
 /** Up to two letters for `name`: a display name's first and last words'
@@ -17,7 +18,7 @@ export function initials(name: string): string {
 /**
  * A person without a picture: their initials on a neutral disc (24px), or an
  * `icon` in it (the agent, a draft). Neutral by rule: colour means agent
- * state.
+ * state. No image yet, so the fallback renders on first paint (no `delayMs`).
  */
 export function Avatar({
   name,
@@ -29,14 +30,16 @@ export function Avatar({
   className?: string;
 }) {
   return (
-    <span
+    <AvatarPrimitive.Root
       aria-hidden
       className={cn(
         'inline-flex size-6 shrink-0 select-none items-center justify-center rounded-full bg-select text-xs font-semibold leading-none text-ink-2',
         className,
       )}
     >
-      {Icon ? <Icon size={14} strokeWidth={1.8} className="text-icon" /> : initials(name)}
-    </span>
+      <AvatarPrimitive.Fallback>
+        {Icon ? <Icon size={14} strokeWidth={1.8} className="text-icon" /> : initials(name)}
+      </AvatarPrimitive.Fallback>
+    </AvatarPrimitive.Root>
   );
 }

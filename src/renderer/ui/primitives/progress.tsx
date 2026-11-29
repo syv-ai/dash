@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
+import { Progress as ProgressPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 
 /** A state, or `warn`: caution, a level past its limit (not agent state). */
@@ -75,20 +76,20 @@ export function Meter({
   const pct = clampPercent(value);
   const colorVar = color ? ({ '--meter-color': color } as React.CSSProperties) : undefined;
   const track = (
-    <div
+    // Radix names it `progressbar`; a level asks for `meter` over it.
+    <ProgressPrimitive.Root
       role={role}
-      aria-valuenow={Math.round(pct)}
-      aria-valuemin={0}
-      aria-valuemax={100}
+      value={Math.round(pct)}
+      max={100}
       aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
       title={title}
       className={cn('overflow-hidden rounded-full bg-hover', size === 'sm' ? 'h-0.5' : 'h-1')}
     >
-      <div
+      <ProgressPrimitive.Indicator
         className={cn(fillVariants({ tone }), color && 'bg-(--meter-color)')}
         style={{ ...colorVar, width: `${pct}%` }}
       />
-    </div>
+    </ProgressPrimitive.Root>
   );
   if (label === undefined) return <div className={className}>{track}</div>;
   return (

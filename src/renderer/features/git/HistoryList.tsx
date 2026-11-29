@@ -179,48 +179,43 @@ function CommitRow({
   const Chevron = unfolded ? ChevronDown : ChevronRight;
   const when = age(commit.authorDate * 1000, Date.now());
   return (
-    <CommitHoverCard
-      commit={commit}
-      cwd={cwd}
-      trigger={(hover) => (
-        <ListRow
-          ref={selected ? scrollIntoSight : undefined}
-          size="sm"
-          selected={selected}
-          aria-expanded={selected ? unfolded : undefined}
-          leading={
-            <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
-              <span className={COL.sha}>{commit.shortHash}</span>
-              <span className={COL.when}>{when}</span>
-              <span className={COL.author}>{commit.authorName}</span>
-              <LineStats add={commit.additions} del={commit.deletions} width={statsWidth} />
-            </span>
-          }
-          trailing={
-            (commentCount > 0 || unpushed || selected) && (
-              <>
-                {commentCount > 0 && <Badge size="sm">{commentCount}</Badge>}
-                {unpushed && (
-                  <ArrowUp
-                    size={14}
-                    strokeWidth={1.8}
-                    className="text-loc-add"
-                    aria-label="Not pushed"
-                  />
-                )}
-                {selected && (
-                  <Chevron size={14} strokeWidth={1.8} className="text-icon" aria-hidden />
-                )}
-              </>
-            )
-          }
-          onClick={onSelect}
-          {...hover}
-        >
-          {commit.subject || '(no subject)'}
-        </ListRow>
-      )}
-    />
+    <CommitHoverCard commit={commit} cwd={cwd}>
+      <ListRow
+        ref={selected ? scrollIntoSight : undefined}
+        size="sm"
+        selected={selected}
+        aria-expanded={selected ? unfolded : undefined}
+        leading={
+          <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
+            <span className={COL.sha}>{commit.shortHash}</span>
+            <span className={COL.when}>{when}</span>
+            <span className={COL.author}>{commit.authorName}</span>
+            <LineStats add={commit.additions} del={commit.deletions} width={statsWidth} />
+          </span>
+        }
+        trailing={
+          (commentCount > 0 || unpushed || selected) && (
+            <>
+              {commentCount > 0 && <Badge size="sm">{commentCount}</Badge>}
+              {unpushed && (
+                <ArrowUp
+                  size={14}
+                  strokeWidth={1.8}
+                  className="text-loc-add"
+                  aria-label="Not pushed"
+                />
+              )}
+              {selected && (
+                <Chevron size={14} strokeWidth={1.8} className="text-icon" aria-hidden />
+              )}
+            </>
+          )
+        }
+        onClick={onSelect}
+      >
+        {commit.subject || '(no subject)'}
+      </ListRow>
+    </CommitHoverCard>
   );
 }
 
@@ -231,50 +226,50 @@ function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
   return (
     <HoverCard
       onOpen={pr.onPeek}
-      trigger={(hover) => (
-        <ListRow
-          as="div"
-          role="button"
-          tabIndex={0}
-          size="sm"
-          leading={
-            <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
-              <span className={cn(COL.sha, 'flex items-center gap-1')}>
-                <GitPullRequestArrow size={14} strokeWidth={1.8} className="text-icon" />
-                <span>#{pr.number}</span>
-              </span>
-              <span className={COL.when} />
-              <span className={COL.author} />
-              <LineStats add={pr.additions ?? 0} del={pr.deletions ?? 0} width={statsWidth} />
-            </span>
-          }
-          trailing={(pr.threads ?? 0) > 0 && <Badge size="sm">{pr.threads}</Badge>}
-          onClick={pr.onOpen}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              pr.onOpen();
-            }
-          }}
-          onMouseEnter={hover.onMouseEnter}
-          onMouseLeave={hover.onMouseLeave}
-        >
-          {pr.title}
-        </ListRow>
-      )}
+      content={
+        <>
+          <div className="text-base leading-snug font-medium wrap-break-word text-ink">
+            #{pr.number} {pr.title}
+          </div>
+          {pr.body === null ? (
+            <div className="text-sm text-ink-3">Loading…</div>
+          ) : pr.body.trim() ? (
+            <div className="text-sm leading-relaxed text-ink-2">
+              <Markdown text={pr.body} />
+            </div>
+          ) : (
+            <div className="text-sm text-ink-3 italic">No description.</div>
+          )}
+        </>
+      }
     >
-      <div className="text-base leading-snug font-medium wrap-break-word text-ink">
-        #{pr.number} {pr.title}
-      </div>
-      {pr.body === null ? (
-        <div className="text-sm text-ink-3">Loading…</div>
-      ) : pr.body.trim() ? (
-        <div className="text-sm leading-relaxed text-ink-2">
-          <Markdown text={pr.body} />
-        </div>
-      ) : (
-        <div className="text-sm text-ink-3 italic">No description.</div>
-      )}
+      <ListRow
+        as="div"
+        role="button"
+        tabIndex={0}
+        size="sm"
+        leading={
+          <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
+            <span className={cn(COL.sha, 'flex items-center gap-1')}>
+              <GitPullRequestArrow size={14} strokeWidth={1.8} className="text-icon" />
+              <span>#{pr.number}</span>
+            </span>
+            <span className={COL.when} />
+            <span className={COL.author} />
+            <LineStats add={pr.additions ?? 0} del={pr.deletions ?? 0} width={statsWidth} />
+          </span>
+        }
+        trailing={(pr.threads ?? 0) > 0 && <Badge size="sm">{pr.threads}</Badge>}
+        onClick={pr.onOpen}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            pr.onOpen();
+          }
+        }}
+      >
+        {pr.title}
+      </ListRow>
     </HoverCard>
   );
 }
