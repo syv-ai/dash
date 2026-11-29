@@ -29,10 +29,15 @@ export function useControlInfo(): ControlInfo | null {
 /** The open access request, if any. */
 export const useAccessRequest = create<{ requestId: string | null }>(() => ({ requestId: null }));
 
+/** The open request's id once it is answered. */
+let answered: string | null = null;
+
 /** Answer request `id` as it is chosen: Allow also turns the Settings switch
- *  on; Deny leaves it off. The prompt stays up for its exit (`endAccessRequest`). */
+ *  on; Deny leaves it off. The first answer holds. The prompt stays up for its
+ *  exit (`endAccessRequest`). */
 export function answerAccessRequest(id: string, allowed: boolean): void {
-  if (useAccessRequest.getState().requestId !== id) return;
+  if (useAccessRequest.getState().requestId !== id || answered === id) return;
+  answered = id;
   if (allowed) useSettings.getState().setOrchestratorAccess(true);
   ipc().answerOrchestratorAccess({ id, allowed });
 }
@@ -49,9 +54,13 @@ export const controlModule: StoreModule = {
   after: ['settings'],
   init({ add }) {
     add(
-      bus.on('app:orchestratorAccessRequest', ({ id }) =>
-        useAccessRequest.setState({ requestId: id }),
-      ),
+      bus.on('app:orchestratorAccessRequest', ({ id }) => {
+        // A newer request takes the prompt: an unanswered one is denied, so
+        // its `dashctl` hears now instead of at main's timeout.
+        const open = useAccessRequest.getState().requestId;
+        if (open !== null) answerAccessRequest(open, false);
+        useAccessRequest.setState({ requestId: id });
+      }),
     );
     add(bus.on('app:orchestratorAccessRequestEnded', ({ id }) => endAccessRequest(id)));
   },

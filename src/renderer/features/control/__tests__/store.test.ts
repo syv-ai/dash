@@ -95,6 +95,21 @@ describe('the outside-access prompt', () => {
     expect(api.answerOrchestratorAccess).toHaveBeenLastCalledWith({ id: 'r2', allowed: false });
   });
 
+  it('a newer request denies the open one unless it was answered', () => {
+    platform.bus.emit('app:orchestratorAccessRequest', { id: 'r1' });
+    platform.bus.emit('app:orchestratorAccessRequest', { id: 'r2' });
+    expect(api.answerOrchestratorAccess).toHaveBeenCalledWith({ id: 'r1', allowed: false });
+    expect(request()).toBe('r2');
+
+    store.answerAccessRequest('r2', true);
+    platform.bus.emit('app:orchestratorAccessRequest', { id: 'r3' });
+    expect(api.answerOrchestratorAccess.mock.calls).toEqual([
+      [{ id: 'r1', allowed: false }],
+      [{ id: 'r2', allowed: true }],
+    ]);
+    expect(request()).toBe('r3');
+  });
+
   it('an answer to a request that is not open sends nothing', () => {
     store.answerAccessRequest('r1', true);
     platform.bus.emit('app:orchestratorAccessRequest', { id: 'r2' });

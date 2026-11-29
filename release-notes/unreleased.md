@@ -78,3 +78,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Dialogs:** Esc first closes a tooltip that's open inside a dialog, then the dialog. Nothing to do.
 - **Toasts:** while a dialog is open, toasts are not announced to screen readers and ⌥T can't reach them; close the dialog first.
 - **Settings:** Esc while a shortcut records cancels the recording and leaves Settings open, as its hint says. Nothing to do.
+- **dashctl:** when a second outside agent asks for access while the prompt still asks for the first, the first is denied at once (its `dashctl` reports it instead of waiting out the 90 s timeout) and the prompt asks for the second. Ask again from the first if you want it allowed.
