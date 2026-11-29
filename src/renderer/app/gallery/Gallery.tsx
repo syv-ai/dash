@@ -97,11 +97,12 @@ import {
 import { prStatusTint } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
 import { ToastHost } from '../hosts/ToastHost';
+import { ConfirmHost } from '../hosts/ConfirmHost';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { MainRepoBadge } from '@renderer/features/tasks/views';
 import { usageColor } from '@renderer/features/usage';
-import { toast } from '@renderer/platform';
+import { confirm, toast } from '@renderer/platform';
 
 type Theme = 'dark' | 'light';
 
@@ -189,6 +190,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
         </div>
       </div>
       <ToastHost />
+      <ConfirmHost />
     </div>
   );
 }
@@ -1095,13 +1097,15 @@ function Menus({ pinned }: { pinned: boolean }) {
 /**
  * A live dialog with one of each thing its behaviours concern: a popover, a
  * field that owns Esc, a hold on closing, a dialog and a confirm over it, a
- * toast, a `Movable` whose portal sits outside the dialog. The smoke run's
+ * toast, a `Movable` whose portal sits outside the dialog; and beside it a
+ * select whose pick asks the app's `confirm()` (a restart). The smoke run's
  * dialog checks (scripts/smoke/dialogs.mjs) drive it by these labels and read
  * what happened from the log line.
  */
 function Dialogs() {
   const [open, setOpen] = React.useState(false);
   const [log, setLog] = React.useState<string[]>([]);
+  const [effort, setEffort] = React.useState('high');
   const note = React.useCallback((what: string) => setLog((was) => [...was, what]), []);
   return (
     <Section title="Dialog">
@@ -1132,6 +1136,24 @@ function Dialogs() {
             />
           </ContextMenuContent>
         </ContextMenu>
+        <Select
+          value={effort}
+          onValueChange={(next) =>
+            void confirm({
+              message: 'Restart the session to switch?',
+              confirmLabel: 'Restart',
+            }).then((yes) => {
+              note(yes ? 'restarted' : 'kept');
+              if (yes) setEffort(next);
+            })
+          }
+          aria-label="Effort"
+          className="w-28"
+          options={[
+            { value: 'low', label: 'Low' },
+            { value: 'high', label: 'High' },
+          ]}
+        />
         <Button size="sm" variant="ghost" onClick={() => setLog([])}>
           Clear log
         </Button>

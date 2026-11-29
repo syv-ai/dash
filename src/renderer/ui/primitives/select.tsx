@@ -4,6 +4,7 @@ import { ChevronDown, Check, Info } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { focusRing, menuItem, menuSurface, radixMenuItemStates } from './styles';
 import { Tooltip } from './tooltip';
+import { useLayerContent } from './layer';
 
 export interface SelectOption<T extends string> {
   value: T;
@@ -40,6 +41,8 @@ interface SelectProps<T extends string> {
  * (hover-tint fill, no border); the list is the menu surface, under the
  * trigger and at least as wide as it. Radix refuses an empty-string item value
  * (the agent picker's None is one), so it sees each option by its index.
+ * The list is a layer whose opener is the trigger, so a confirm a pick asks
+ * for (a restart) gives the focus back to the trigger, not to the gone row.
  */
 export function Select<T extends string>({
   value,
@@ -54,6 +57,8 @@ export function Select<T extends string>({
   const index = options.findIndex((o) => o.value === value);
   const selected = options[index];
   const render = renderOption ?? ((o: SelectOption<T>) => <OptionLabel option={o} />);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  const layer = useLayerContent(undefined, trigger);
 
   return (
     <SelectPrimitive.Root
@@ -63,7 +68,7 @@ export function Select<T extends string>({
         if (picked) onValueChange(picked.value);
       }}
     >
-      <SelectPrimitive.Trigger asChild onKeyDown={noTypeaheadWhileClosed}>
+      <SelectPrimitive.Trigger ref={trigger} asChild onKeyDown={noTypeaheadWhileClosed}>
         <SelectTrigger aria-label={ariaLabel} className={className}>
           <span className="truncate text-left">
             {selected ? render(selected) : (placeholder ?? ' ')}
@@ -80,6 +85,7 @@ export function Select<T extends string>({
             'max-h-80 min-w-(--radix-select-trigger-width)',
             contentClassName,
           )}
+          {...layer}
         >
           <SelectPrimitive.Viewport className="scrollbar-thin-hover">
             {options.map((opt, i) => (

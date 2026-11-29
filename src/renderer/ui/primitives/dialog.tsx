@@ -45,7 +45,10 @@ const OWNS_ESCAPE = '[data-diff-comment-input], [data-owns-escape="true"]';
  * (`openerOf`). The menu can't give it back itself: it focuses its trigger
  * once its exit ends, while the dialog's focus trap is up, which pulls the
  * focus straight back in. From its close on, the dialog hands over to its
- * opener too, so a dialog opened while it fades returns there.
+ * opener too, so a dialog opened while it fades returns there, and so does it
+ * when it unmounts unclosed (a confirm replaced by the next in one commit).
+ * The opener is resolved as the dialog closes, not as it opens: what had the
+ * focus may sit in a layer that hands over only in that same commit.
  */
 export function useDialogClose({
   onClose,
@@ -61,8 +64,24 @@ export function useDialogClose({
   const phase = React.useRef<'open' | 'closing' | 'closed'>('open');
   const exitTimer = React.useRef<number | undefined>(undefined);
   // Read while rendering, before an autofocus field inside takes the focus.
-  const [opener] = React.useState(() => openerOf(document.activeElement));
-  const content = React.useRef<HTMLDivElement>(null);
+  const [opened] = React.useState(() => document.activeElement);
+  const content = React.useRef<HTMLDivElement | null>(null);
+  // Radix composes this with a ref of its own made each render, so React
+  // detaches and reattaches it on every render: only a card gone from the
+  // page once the commit is done has unmounted.
+  const contentRef = React.useCallback(
+    (el: HTMLDivElement | null) => {
+      content.current = el;
+      if (!el) return;
+      return () => {
+        content.current = null;
+        queueMicrotask(() => {
+          if (!el.isConnected) handOver(el, opened);
+        });
+      };
+    },
+    [opened],
+  );
   React.useEffect(() => () => window.clearTimeout(exitTimer.current), []);
   const finish = React.useCallback(() => {
     if (phase.current === 'closed') return;
@@ -75,12 +94,12 @@ export function useDialogClose({
     const { canClose: ask, onClosing: closing } = latest.current;
     if (ask && !ask()) return;
     phase.current = 'closing';
-    if (content.current) handOver(content.current, opener);
+    if (content.current) handOver(content.current, opened);
     closing?.();
     if (reducedMotion()) return finish();
     setOpen(false);
     exitTimer.current = window.setTimeout(finish, EXIT_FALLBACK_MS);
-  }, [latest, finish, opener]);
+  }, [latest, finish, opened]);
   return {
     open,
     requestClose,
@@ -98,7 +117,7 @@ export function useDialogClose({
     },
     content: {
       ...LAYER_ATTR,
-      ref: content,
+      ref: contentRef,
       onEscapeKeyDown: (e: KeyboardEvent) => {
         // A keydown can target `document` (no element focused), which has no `closest`.
         const target = e.target instanceof Element ? e.target : null;
@@ -108,6 +127,7 @@ export function useDialogClose({
       },
       onCloseAutoFocus: (e: Event) => {
         e.preventDefault();
+        const opener = openerOf(opened);
         if (opener instanceof HTMLElement && opener.isConnected)
           opener.focus({ preventScroll: true });
       },

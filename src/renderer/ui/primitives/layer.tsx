@@ -2,11 +2,12 @@ import * as React from 'react';
 
 /*
  * Where focus goes back to when a dialog closes. A dialog keeps what had the
- * focus as it opened, but that can sit in a layer that is going away: a menu
- * or popover whose row opened it, or a confirm still fading out. Each such
- * layer hands over to its own opener, recorded here, keyed by the layer's
- * surface (marked `data-layer`): a menu or popover from the moment it opens,
- * a dialog from the moment its close starts.
+ * focus as it opened, but that can sit in a layer that is going away: a menu,
+ * popover or select list whose row opened it, or a confirm still fading out.
+ * Each such layer hands over to its own opener, recorded here, keyed by the
+ * layer's surface (marked `data-layer`): a menu, popover or select list from
+ * the moment it opens, a dialog from the moment its close starts (or it
+ * unmounts unclosed).
  */
 
 const openers = new WeakMap<Element, Element | null>();
@@ -37,9 +38,23 @@ export function LayerRoot({ children }: { children: React.ReactNode }) {
   return <TriggerContext.Provider value={trigger}>{children}</TriggerContext.Provider>;
 }
 
-function setRef<T>(ref: React.Ref<T> | undefined, el: T | null): void {
-  if (typeof ref === 'function') ref(el);
-  else if (ref) ref.current = el;
+/** Sets `ref` to `el`; returns the cleanup a React 19 callback ref gave back. */
+function setRef<T>(ref: React.Ref<T> | undefined, el: T | null): (() => void) | undefined {
+  if (typeof ref === 'function') {
+    const cleanup = ref(el);
+    return typeof cleanup === 'function' ? cleanup : undefined;
+  }
+  if (ref) ref.current = el;
+  return undefined;
+}
+
+/** Passes `el` on to `ref` from a ref callback, returning the callback's
+ *  cleanup: `ref`'s own when it gave one, else one that clears it to null, as
+ *  React would. (A caller that still detaches with null just passes it on.) */
+function chain<T>(ref: React.Ref<T> | undefined, el: T | null) {
+  const cleanup = setRef(ref, el);
+  if (el === null) return undefined;
+  return cleanup ?? (() => void setRef(ref, null));
 }
 
 /** The trigger's ref, kept for its `LayerRoot` and passed on to `ref`. */
@@ -48,26 +63,38 @@ export function useLayerTrigger<T extends Element>(ref: React.Ref<T> | undefined
   return React.useCallback(
     (el: T | null) => {
       if (trigger) trigger.current = el;
-      setRef(ref, el);
+      const detach = chain(ref, el);
+      return (
+        detach &&
+        (() => {
+          if (trigger?.current === el) trigger.current = null;
+          detach();
+        })
+      );
     },
     [trigger, ref],
   );
 }
 
 /**
- * A menu's or popover's content props: the layer mark, and a ref (passed on to
- * `ref`) that records the opener as the surface mounts: the trigger when the
- * root has one, else what has the focus. React sets it in its commit, before
- * Radix's focus scope moves the focus in from an effect. (Not in
- * `onOpenAutoFocus`: Radix keeps that private on menu contents, and a
- * submenu's overrides any caller's.)
+ * A menu's, popover's or select's content props: the layer mark, and a ref
+ * (passed on to `ref`) that records the opener as the surface mounts: the
+ * trigger (`own`, else the `LayerRoot`'s) when there is one, else what has the
+ * focus. React sets it in its commit, before Radix's focus scope moves the
+ * focus in from an effect. (Not in `onOpenAutoFocus`: Radix keeps that private
+ * on menu contents, and a submenu's overrides any caller's.) Once per surface:
+ * a ref that changes identity re-runs on the same element, by then focused.
  */
-export function useLayerContent<T extends Element>(ref: React.Ref<T> | undefined) {
-  const trigger = React.useContext(TriggerContext);
+export function useLayerContent<T extends Element>(
+  ref: React.Ref<T> | undefined,
+  own?: React.RefObject<Element | null>,
+) {
+  const root = React.useContext(TriggerContext);
+  const trigger = own ?? root;
   const record = React.useCallback(
     (el: T | null) => {
-      if (el) handOver(el, trigger?.current ?? document.activeElement);
-      setRef(ref, el);
+      if (el && !openers.has(el)) handOver(el, trigger?.current ?? document.activeElement);
+      return chain(ref, el);
     },
     [trigger, ref],
   );

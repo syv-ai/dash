@@ -395,6 +395,28 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     return Boolean(await logged('movable')) && (await stays(TITLE));
   });
 
+  await test("a pick that asks the app's confirm() gives the focus back to the select", async () => {
+    await fresh();
+    // By the pointer, which opens Radix's select without focusing its trigger.
+    await clickOn('Effort');
+    await clickOn('Low', ['[role=listbox]', 'Low']);
+    if (!(await confirmUp())) return false;
+    // Answered once the list is gone: until then its own exit can still hand
+    // the focus to the trigger, after the confirm's close.
+    const listGone = () =>
+      ![...document.querySelectorAll('[role=listbox]')].some((l) => l.innerText.includes('Low'));
+    if (!(await until(listGone))) return false;
+    await sleep(STAY_MS);
+    await key('Enter');
+    return (
+      Boolean(await logged('restarted')) &&
+      (await gone('Restart the session to switch?', 'alertdialog')) &&
+      Boolean(
+        await until(() => document.activeElement === document.querySelector('[aria-label=Effort]')),
+      )
+    );
+  });
+
   // What's new, in the app: the dev server serves the renderer from its root.
   await send('Page.navigate', { url: `${origin}/` });
   await until(
@@ -407,14 +429,36 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     );
     return shows(WHATS_NEW);
   };
-  await test("the app's confirm(): Enter answers true, a confirm right after keeps it, and focus goes back", async () => {
-    // The app's own focus lands first: a task's terminal takes it as it attaches.
-    await within(3000, () => document.activeElement !== document.body);
-    const opener = await inPage(() => {
+  /**
+   * The app's own focus has landed (a task's terminal takes it as it
+   * attaches): on an element, unchanged for half a second; at most 5s.
+   */
+  async function focusSettled() {
+    const deadline = Date.now() + 5000;
+    let since = Date.now();
+    while (Date.now() < deadline) {
+      const same = await inPage(() => {
+        const was = window.__focusSeen;
+        window.__focusSeen = document.activeElement;
+        return was === document.activeElement && document.activeElement !== document.body;
+      });
+      if (!same) since = Date.now();
+      else if (Date.now() - since >= 500) return;
+      await sleep(100);
+    }
+  }
+  /** Focus Settings, where each confirm below must give the focus back. */
+  const focusSettings = () =>
+    inPage(() => {
       const settings = document.querySelector('[aria-label=Settings]');
       settings?.focus();
       return document.activeElement === settings;
     });
+  const settingsFocused = () =>
+    until(() => document.activeElement === document.querySelector('[aria-label=Settings]'));
+  await test("the app's confirm(): Enter answers true, a confirm right after keeps it, and focus goes back", async () => {
+    await focusSettled();
+    const opener = await focusSettings();
     await inPage(() =>
       import('/platform/index.ts').then(({ confirm }) => {
         window.__answers = [];
@@ -450,11 +494,40 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
           ['second', false],
         ]) &&
       !(await dialogWith('First smoke ask?', 'alertdialog')) &&
-      Boolean(
-        await until(
-          () => document.activeElement === document.querySelector('[aria-label=Settings]'),
-        ),
-      )
+      Boolean(await settingsFocused())
+    );
+  });
+
+  await test("a confirm() that replaces an unanswered one gives the focus back to the first's opener", async () => {
+    const opener = await focusSettings();
+    const ask = (which) =>
+      inPage(
+        (w) =>
+          import('/platform/index.ts').then(({ confirm }) => {
+            confirm({ message: `Replaced smoke ask (${w})?`, confirmLabel: 'Yes' }).then((a) =>
+              window.__answers.push([w, a]),
+            );
+          }),
+        which,
+      );
+    await inPage(() => void (window.__answers = []));
+    await ask('first');
+    if (!(await confirmUp())) return false;
+    // Unanswered, with its button focused: the second replaces it in one commit.
+    await ask('second');
+    if (!(await shows('Replaced smoke ask (second)?', 'alertdialog'))) return false;
+    if (!(await confirmUp())) return false;
+    await key('Escape');
+    if (!(await gone('Replaced smoke ask (second)?', 'alertdialog'))) return false;
+    const answers = await until(() => window.__answers.length === 2 && window.__answers);
+    return (
+      opener &&
+      JSON.stringify(answers) ===
+        JSON.stringify([
+          ['first', false],
+          ['second', false],
+        ]) &&
+      Boolean(await settingsFocused())
     );
   });
 
