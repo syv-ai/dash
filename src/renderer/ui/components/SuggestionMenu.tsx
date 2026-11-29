@@ -18,8 +18,8 @@ export interface Suggestion {
 /**
  * Suggestions under a text field while the person types (an @mention, a
  * completion): a menu-surface list anchored to `children`, which keeps focus.
- * The field owns the keys and the highlighted row (`active`, moved with
- * `nextSuggestion`); a click picks too. A `Popover`, never focused itself.
+ * The field owns the keys and the highlighted row (`active`, from
+ * `useSuggestionField`); a click picks too. A `Popover`, never focused itself.
  */
 export function SuggestionMenu({
   open,
@@ -56,7 +56,8 @@ export function SuggestionMenu({
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         onPointerDownOutside={onDismiss}
-        onEscapeKeyDown={onDismiss}
+        // Esc is the field's (useSuggestionField): closing here first, from
+        // Radix's document listener, would leave the field's own Esc to run.
         className="min-w-48 max-w-72 p-1.5"
       >
         {label && <div className={menuLabel}>{label}</div>}
@@ -83,7 +84,3 @@ export function SuggestionMenu({
     </Popover>
   );
 }
-
-/** The row `step` (±1) from `active` among `count`, wrapping round. */
-export const nextSuggestion = (active: number, step: 1 | -1, count: number): number =>
-  count === 0 ? 0 : (active + step + count) % count;

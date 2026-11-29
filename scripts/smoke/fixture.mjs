@@ -117,6 +117,11 @@ const PROJECT_FILES = {
   'README.md': '# Smoke project\n\nA fixture for the Dash smoke run.\n',
   'src/app.ts': 'export function greet(name: string): string {\n  return `Hello, ${name}`;\n}\n',
 };
+/** The user's Claude Code commands, so New task's `/` list has rows (Dash adds its own skills beside them). */
+const USER_COMMANDS = {
+  'commands/fix-issue.md': '---\ndescription: Fix a GitHub issue\n---\nFix issue $ARGUMENTS.\n',
+  'commands/write-tests.md': '---\ndescription: Write tests for a file\n---\nWrite tests.\n',
+};
 const EDITED = [
   'src/app.ts',
   'export function greet(name: string): string {\n  return `Hi, ${name}!`;\n}\n',
@@ -154,7 +159,11 @@ export function buildFixture(dir) {
   // The paths Dash will see (macOS's /tmp is /private/tmp).
   const plan = fixturePlan(realpathSync(dir));
   for (const project of plan.projects) gitProject(project.path);
-  mkdirSync(plan.claudeConfig, { recursive: true });
+  // The user's slash commands, for New task's `/` list (suggestions.mjs).
+  for (const [file, text] of Object.entries(USER_COMMANDS)) {
+    mkdirSync(dirname(join(plan.claudeConfig, file)), { recursive: true });
+    writeFileSync(join(plan.claudeConfig, file), text);
+  }
   writeFileSync(plan.claudeBin, claudeStub(plan));
   chmodSync(plan.claudeBin, 0o755);
 

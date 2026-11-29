@@ -1,23 +1,19 @@
-import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import type { SlashCommand } from '@shared/slashCommands';
 import { useResource } from '@renderer/platform';
-import { nextSuggestion } from '@renderer/ui/components';
+import { type SuggestionTrigger, useSuggestionField } from '@renderer/ui/hooks';
 import { slashCommands } from './resources';
-import {
-  filterSlashCommands,
-  insertSlashCommand,
-  slashCommandAt,
-  type SlashQuery,
-} from './slashCommandQuery';
+import { filterSlashCommands, insertSlashCommand, slashCommandAt } from './slashCommandQuery';
 
-const NO_COMMANDS: SlashCommand[] = [];
+const SLASH: SuggestionTrigger<SlashCommand> = {
+  at: slashCommandAt,
+  filter: filterSlashCommands,
+  value: (command) => command.name,
+  insert: insertSlashCommand,
+};
 
-/**
- * `/` completion for the context prompt: the project's slash commands and
- * skills (loaded once per project), what the menu lists, the highlighted row
- * and the keys (↑↓ move, ↵ or ⇥ pick, Esc closes) the field runs before its
- * own. Mirrors `useMentions`; without commands it is inert.
- */
+/** `/` completion for the context prompt, over the project's slash commands
+ *  and skills (loaded once per project). */
 export function useSlashCommands({
   field,
   projectPath,
@@ -29,90 +25,6 @@ export function useSlashCommands({
   text: string;
   setText: (text: string) => void;
 }) {
-  const commands = useResource(slashCommands, projectPath).data ?? NO_COMMANDS;
-
-  const [caret, setCaret] = useState(0);
-  // The highlighted row, for the command whose `/` is at `start`: a new one
-  // starts at the top of the list.
-  const [pointer, setPointer] = useState({ start: -1, index: 0 });
-  // The `/` the person closed the menu on: it stays shut until they type another.
-  const [dismissedAt, setDismissedAt] = useState<number | null>(null);
-
-  const query: SlashQuery | null = useMemo(
-    () => (commands.length ? slashCommandAt(text, caret) : null),
-    [commands, text, caret],
-  );
-  const matches = useMemo(
-    () => (query ? filterSlashCommands(commands, query.query) : []),
-    [commands, query],
-  );
-  const active = query && pointer.start === query.start ? pointer.index : 0;
-  const setActive = useCallback(
-    (index: number) => setPointer({ start: query?.start ?? -1, index }),
-    [query],
-  );
-  // Once no command is being typed, a closed menu may open again (a new `/`
-  // can sit where the dismissed one did, at the prompt's start). Adjusted
-  // while rendering.
-  if (!query && dismissedAt !== null) setDismissedAt(null);
-  const open = !!query && matches.length > 0 && dismissedAt !== query.start;
-
-  /** Read the caret after an edit or a move. */
-  const track = useCallback(() => {
-    const el = field.current;
-    if (el) setCaret(el.selectionStart ?? el.value.length);
-  }, [field]);
-
-  const pick = useCallback(
-    (name: string) => {
-      if (!query) return;
-      const next = insertSlashCommand(text, query, caret, name);
-      setText(next.text);
-      setCaret(next.caret);
-      // Put the caret after the name once React has written the value.
-      requestAnimationFrame(() => {
-        const el = field.current;
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(next.caret, next.caret);
-      });
-    },
-    [query, text, caret, setText, field],
-  );
-
-  /** Run first in the field's keydown; true when the menu took the key. */
-  const onKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-      if (!open || e.metaKey || e.ctrlKey || e.altKey) return false;
-      const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-      if (step) {
-        e.preventDefault();
-        setActive(nextSuggestion(active, step, matches.length));
-        return true;
-      }
-      if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        pick(matches[Math.min(active, matches.length - 1)]!.name);
-        return true;
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setDismissedAt(query!.start);
-        return true;
-      }
-      return false;
-    },
-    [open, matches, active, setActive, pick, query],
-  );
-
-  return {
-    open,
-    matches,
-    active,
-    setActive,
-    pick,
-    track,
-    onKeyDown,
-    dismiss: () => query && setDismissedAt(query.start),
-  };
+  const commands = useResource(slashCommands, projectPath).data;
+  return useSuggestionField({ field, text, setText, trigger: SLASH, source: commands });
 }

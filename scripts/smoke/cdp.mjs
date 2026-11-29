@@ -33,7 +33,8 @@
 // A step that adds a boot module or a bus channel adds it to the lists below.
 // The Select's keys, pointer and Esc checks are in select.mjs; the option
 // pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
-// the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs.
+// the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs;
+// New task's `/` list in suggestions.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -50,6 +51,7 @@ import {
   terminalTabChecks,
 } from './tabs.mjs';
 import { dialogChecks } from './dialogs.mjs';
+import { suggestionChecks } from './suggestions.mjs';
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
 const BOOT = [
@@ -432,6 +434,8 @@ async function run() {
 
   await appOptionPickerChecks({ inPage, until, check });
   check(await appShown(), 'the app is back after the option picker checks');
+  await suggestionChecks({ send: cdp.send, inPage, until, check });
+  check(await appShown(), 'the app is back after the suggestion checks');
 }
 
 // ── The gallery's folds ─────────────────────────────────────────────────────

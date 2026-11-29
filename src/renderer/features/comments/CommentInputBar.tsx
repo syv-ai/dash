@@ -107,7 +107,7 @@ export function CommentInputBar({
       <SuggestionMenu
         open={mention.open}
         label="People on this PR"
-        items={mention.matches.map((name) => ({
+        items={mention.items.map((name) => ({
           value: name,
           label: name,
           leading: <Avatar name={name} />,
@@ -115,7 +115,7 @@ export function CommentInputBar({
         active={mention.active}
         onActiveChange={mention.setActive}
         onPick={mention.pick}
-        onDismiss={mention.dismiss}
+        onDismiss={mention.close}
       >
         <Textarea
           ref={field}
@@ -126,11 +126,8 @@ export function CommentInputBar({
           // here, Esc cancels the draft instead of closing the modal.
           data-diff-comment-input="true"
           value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            mention.track();
-          }}
-          onSelect={mention.track}
+          onChange={mention.onChange}
+          onSelect={mention.onSelect}
           onKeyDown={(e) => {
             // Stop ALL keys (incl. Escape) from bubbling to the surrounding
             // Modal — the popover handles its own dismiss via onCancel.

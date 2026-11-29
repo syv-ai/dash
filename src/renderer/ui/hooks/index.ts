@@ -9,5 +9,6 @@ export { useLatest } from './useLatest';
 export { type Size, useMeasure, useOnResize } from './useMeasure';
 export { usePresence } from './usePresence';
 export { useSettleIn } from './useSettleIn';
+export { type SuggestionTrigger, useSuggestionField } from './useSuggestionField';
 export { useTruncated } from './useTruncated';
 export { type ScrollProbe, stepTab, useWheelTabSwitch } from './useWheelTabSwitch';

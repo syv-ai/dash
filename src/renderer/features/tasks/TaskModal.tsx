@@ -605,7 +605,7 @@ function TaskModalBody({
               <SuggestionMenu
                 open={slash.open}
                 label="Skills and commands"
-                items={slash.matches.map((c) => ({
+                items={slash.items.map((c) => ({
                   value: c.name,
                   label: (
                     <>
@@ -617,20 +617,15 @@ function TaskModalBody({
                 active={slash.active}
                 onActiveChange={slash.setActive}
                 onPick={slash.pick}
-                onDismiss={slash.dismiss}
+                onDismiss={slash.close}
               >
                 <Textarea
                   ref={contextField}
                   aria-label="Context prompt"
                   value={contextPrompt}
-                  onChange={(e) => {
-                    setContextPrompt(e.target.value);
-                    slash.track();
-                  }}
-                  onSelect={slash.track}
-                  onKeyDown={(e) => {
-                    slash.onKeyDown(e);
-                  }}
+                  onChange={slash.onChange}
+                  onSelect={slash.onSelect}
+                  onKeyDown={slash.onKeyDown}
                   data-owns-escape={slash.open}
                   rows={8}
                   placeholder="Conventions, links, the ask. Start with / to run a skill or command."
