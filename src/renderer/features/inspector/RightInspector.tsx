@@ -1,6 +1,5 @@
 import {
   Suspense,
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -50,8 +49,7 @@ import { viewRowMinPx } from './viewRowFit';
 import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
-import type { AgentPane } from '@renderer/features/agent';
-import { cn, matchesBinding, stateCell, type KeyBinding } from '@renderer/lib';
+import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
 import { track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
@@ -63,7 +61,6 @@ import {
   firstTreeFile,
   pickSegment,
   normalViews,
-  segmentAvailable,
   type CodeSegment,
   type NormalView,
   type SidebarView,
@@ -77,7 +74,8 @@ import {
   useReviewTally,
   firstOpenThread,
 } from '@renderer/features/review';
-import { initialSegment, useReviewMode } from './useReviewMode';
+import { useReviewMode } from './useReviewMode';
+import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import type { SyncLinks } from '@renderer/features/git/views';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { DiffFileTarget } from '@renderer/features/editor';
@@ -215,29 +213,17 @@ export function RightInspector({
     'mode',
     railed ? 'rail' : expandedProp ? 'expanded' : 'narrow',
   );
-  // A task in review mode opens on Overview.
-  // Review mode reads the view as of now (`currentSegment`), between renders.
-  const [segment, setSegmentShown] = useState<Segment>(() => initialSegment(task.id));
-  const [{ set: setSegment, current: currentSegment }] = useState(() =>
-    stateCell(segment, setSegmentShown),
-  );
+  // The view shown, the open task's (`taskSidebar`): a task in review mode
+  // opens on Overview, and review mode moves it between renders.
+  const segment = useTaskSidebar((s) => s.segment);
+  const lastCodeSegment = useTaskSidebar((s) => s.lastCode);
+  const { show: showSegment, showDetails } = taskSidebar;
   // Expanded, Details takes the whole body over the terminals, as narrow;
   // the editor stays mounted out of sight, so leaving Details finds it as it
   // was.
   const split = expanded && segment !== 'details';
-  // Where the Details toggle returns to.
-  const [lastCodeSegment, setLastCodeSegment] = useState<CodeSegment>(() =>
-    initialSegment(task.id),
-  );
-  const showSegment = useCallback(
-    (next: CodeSegment) => {
-      setSegment(next);
-      setLastCodeSegment(next);
-    },
-    [setSegment],
-  );
   // Agent's pane: the session's scratchpad or the project's memory.
-  const [agentPane, setAgentPane] = useState<AgentPane>('scratchpad');
+  const agentPane = useTaskSidebar((s) => s.agentPane);
   // Files' scope: the user's pick for this task, else the changes when its
   // status first loads with any, else all files. Taken once, so the tree
   // doesn't swap under the user as changes come and go.
@@ -279,40 +265,11 @@ export function RightInspector({
   };
 
   // ── Review mode: the PRs from and into the branch, and the one reviewed ──
-  const review = useReviewMode(task, ws, { currentSegment, showSegment, openFile, openEditor });
+  const review = useReviewMode(task, ws, { openFile, openEditor });
   const { mode } = review;
   const reviewing = mode !== null;
   const tally = useReviewTally(task.id, review.review);
 
-  // Asked for this task's memory (a menu's "Memories", a project's count,
-  // `showMemory`): Agent on its Memory pane, shown narrow if collapsed (A12).
-  // Agent is normal mode's alone, so the ask ends review mode first.
-  const memoryAsked = useUi((s) => s.memoryRequestTaskId === task.id);
-  const onShowRef = useRef(onShow);
-  onShowRef.current = onShow;
-  const railedRef = useRef(railed);
-  railedRef.current = railed;
-  const exitReviewRef = useRef<(() => void) | null>(null);
-  exitReviewRef.current = reviewing ? review.exit : null;
-  useEffect(() => {
-    if (!memoryAsked) return;
-    useUi.getState().setMemoryRequestTaskId(null);
-    exitReviewRef.current?.();
-    showSegment('agent');
-    setAgentPane('memory');
-    if (railedRef.current) onShowRef.current({ terminal: false });
-  }, [memoryAsked, showSegment]);
-  // Asked to show a PR (`dashctl review open`): review mode for it, which
-  // lands on Overview, shown narrow if collapsed.
-  const prAsked = useUi((s) => (s.prRequest?.taskId === task.id ? s.prRequest.pr : null));
-  const enterReviewRef = useRef(review.enter);
-  enterReviewRef.current = review.enter;
-  useEffect(() => {
-    if (!prAsked) return;
-    useUi.getState().setPrRequest(null);
-    enterReviewRef.current(prAsked);
-    if (railedRef.current) onShowRef.current({ terminal: false });
-  }, [prAsked]);
 
   // Leaving History drops the commit it showed (D2): for the PR's view in
   // review mode, the working tree otherwise.
@@ -379,7 +336,7 @@ export function RightInspector({
   // The rail's clicks: the view tabs' own pick (a single click), or Details,
   // then show.
   const showFromRail = ({ view: on, terminal }: RailShow) => {
-    if (on === 'details') setSegment('details');
+    if (on === 'details') showDetails();
     else if (on) onPickSegment(on, false);
     onShow({ terminal });
   };
@@ -387,7 +344,7 @@ export function RightInspector({
   // beside the editor; the terminal opens its drawer under the editor.
   const columnRef = useRef<HTMLDivElement>(null);
   const unfoldFromRail = ({ view: on, terminal }: RailShow) => {
-    if (on === 'details') setSegment('details');
+    if (on === 'details') showDetails();
     else if (on) onPickSegment(on, false);
     useEditorTabs.getState().setTreeCollapsed(false);
     if (!terminal) return;
@@ -404,15 +361,12 @@ export function RightInspector({
   };
   const toggleDetails = () => {
     if (segment === 'details') selectSegment(lastCodeSegment);
-    else setSegment('details');
+    else showDetails();
   };
-  const viewDiff = useCallback(
-    (filePath: string, staged: boolean) => {
-      showSegment('files');
-      onViewDiff(filePath, staged);
-    },
-    [onViewDiff, showSegment],
-  );
+  const viewDiff = (filePath: string, staged: boolean) => {
+    showSegment('files');
+    onViewDiff(filePath, staged);
+  };
   // History: the branch's commits, or in review mode the PR's.
   const commits = review.commits ? review.commits.commits : ws.data.commits;
   const showPrCommits = () => {
@@ -532,13 +486,10 @@ export function RightInspector({
 
   // PRs: normal mode's tab while the branch has PRs from or into it; once
   // the last goes, its view leaves for Files, as History's does once the
-  // folder has no git.
+  // folder has no git (`sidebarModule`).
   const prCount = taskPrList(review.relevant).length;
   const prsShown = prsTabShown(review.relevant);
   const available = useMemo(() => ({ git: hasGit, prs: prsShown }), [hasGit, prsShown]);
-  useEffect(() => {
-    if (segmentAvailable(segment, available) !== segment) showSegment('files');
-  }, [segment, available, showSegment]);
   // The rail's PRs item; normal mode only.
   const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
 
@@ -692,7 +643,7 @@ export function RightInspector({
     <AgentView
       task={task}
       pane={agentPane}
-      onPane={setAgentPane}
+      onPane={taskSidebar.setAgentPane}
       repoPaths={ws.data.repoPaths}
       activePath={activePath(ws.layout)}
       onOpenFile={(path) => openFile(path, { preview: true })}

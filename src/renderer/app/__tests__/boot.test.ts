@@ -204,6 +204,7 @@ describe('boot', () => {
       'editorWorkspace',
       'workspaceHost',
       'layout',
+      'taskSidebar',
       'tasks',
       'systemHealth',
       'ports',

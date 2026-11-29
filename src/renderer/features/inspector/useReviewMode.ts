@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { PrRef, PrReview, RelevantPrs, Task } from '@shared/types';
 import { parsePrScope } from '@shared/prScope';
 import {
@@ -19,23 +19,13 @@ import type { PrEntry } from '@renderer/features/git/views';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { usePrCommits, openFileAt } from '@renderer/features/editor';
-import {
-  firstChangedTreeFile,
-  segmentOnMode,
-  viewForMode,
-  viewOnSegment,
-  type CodeSegment,
-} from './sidebarState';
+import { firstChangedTreeFile, viewOnSegment, type CodeSegment } from './sidebarState';
 import type { ReviewLanding } from '@renderer/features/review';
 
 const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
 
 /** What review mode needs of the task sidebar it runs in. */
 export interface ReviewModeSidebar {
-  /** The view the sidebar shows now, ahead of the render that shows it. */
-  currentSegment: () => CodeSegment | 'details';
-  /** Show a view (also where Details returns to). */
-  showSegment: (next: CodeSegment) => void;
   /** Open a file in the editor, expanding the sidebar. */
   openFile: (path: string, opts?: OpenOptions) => void;
   /** Expand on the editor as it is. */
@@ -76,15 +66,14 @@ export interface ReviewMode {
 
 /**
  * Review mode in the task sidebar (spec Revision 3): entering and exiting,
- * the surface the mode's machine moves (`reviewMode`: the editor following
- * the mode's PR, Overview being the mode's alone), the branch's own PR (one
- * source for the rail's PRs badge and History's row), and the PR's commits
- * for History. The rules are `sidebarState`'s; this applies them to the
- * sidebar's segment and the editor's workspace.
+ * the jumps into and out of it, the branch's own PR (one source for the
+ * rail's PRs badge and History's row), and the PR's commits for History.
+ * What the mode's machine moves on its own is `reviewSurface`'s, wired
+ * once per open task by the sidebar's boot module.
  */
 export function useReviewMode(
   task: Pick<Task, 'id' | 'branch' | 'path' | 'projectId'>,
-  ws: Pick<EditorWorkspace, 'currentView' | 'selectView' | 'showPr' | 'revealComment'>,
+  ws: Pick<EditorWorkspace, 'currentView' | 'selectView' | 'revealComment'>,
   sidebar: ReviewModeSidebar,
 ): ReviewMode {
   const taskPrs = useTaskPrs(task);
@@ -92,8 +81,7 @@ export function useReviewMode(
   const reviewing = mode !== null;
   const { projectId, path: cwd } = task;
   const review = usePrReview(mode ? { projectId, cwd, number: mode.number } : null);
-  const { currentView, selectView, showPr } = ws;
-  const { currentSegment, showSegment } = sidebar;
+  const { currentView, selectView } = ws;
 
   // ── The branch's own PR: the rail's PRs badge and History's row ──
   const detected = useBranchPrs(task.id)?.current;
@@ -102,40 +90,6 @@ export function useReviewMode(
   const ownTarget = ownPr ? { projectId, cwd, number: ownPr.number } : null;
   const ownReview = usePrReview(ownTarget);
   const ownThreads = ownReview ? unresolvedThreads(ownReview).length : 0;
-
-  // The editor and the sidebar follow review mode (`reviewMode`'s machine says
-  // when; the rules are `sidebarState`'s, applied to what shows now): the
-  // PR's view at its loaded head while in it (a push re-points it), never a
-  // PR's view out of it, and however the mode ends (✕, main ending it, a
-  // save main refused, a jump to a note outside the PR) the one exit rule.
-  // A task found in review mode, or entering it, shows Overview (or the view
-  // it was entered on); Overview and Threads are the mode's alone, so ending
-  // the mode leaves them for Files. The workspace and the sidebar say what
-  // shows now, ahead of the render: two changes in one tick (an exit, then a
-  // jump) must not read the same render.
-  useEffect(
-    () =>
-      useReviewModes.getState().attach(task.id, {
-        showPr: (pr, { at, signal, overCommit }) => {
-          if (overCommit || viewForMode({ mode: pr, view: currentView(), review: at }) === 'pr') {
-            void showPr(pr, signal);
-          }
-        },
-        showWorking: (ended) => {
-          const view = currentView();
-          if (viewForMode({ mode: null, ended, view, review: null }) === 'working') {
-            selectView(WORKING);
-          }
-        },
-        showSegment: (on, landOn) => {
-          const segment = currentSegment();
-          const next =
-            landOn ?? segmentOnMode({ segment, was: on === 'exit', now: on === 'enter' });
-          if (next !== segment && next !== 'details') showSegment(next);
-        },
-      }),
-    [task.id, currentView, selectView, showPr, currentSegment, showSegment],
-  );
 
   const modes = () => useReviewModes.getState();
   const enter = (pr: PrRef, on?: ReviewLanding) => modes().setMode(task.id, pr, on);
@@ -219,15 +173,4 @@ export function useReviewMode(
       sidebar.openEditor();
     },
   };
-}
-
-/** The view the task sidebar opens on: Overview for a task already in
- *  review mode (as far as the store knows), else Files. */
-export function initialSegment(taskId: string): 'overview' | 'files' {
-  const mode = modeOf(taskId);
-  return segmentOnMode({
-    segment: 'files',
-    was: undefined,
-    now: mode === undefined ? undefined : mode !== null,
-  });
 }

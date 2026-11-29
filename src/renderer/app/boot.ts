@@ -10,7 +10,7 @@
  */
 import { editorModule } from '@renderer/features/editor';
 import { editorWorkspaceModule } from '@renderer/features/editor/browser';
-import { workspaceHostModule } from '@renderer/features/inspector/browser';
+import { sidebarModule, workspaceHostModule } from '@renderer/features/inspector/browser';
 import { gitModule } from '@renderer/features/git';
 import { tasksModule } from '@renderer/features/tasks';
 import { systemHealthModule } from '@renderer/features/systemHealth';
@@ -54,6 +54,13 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   editorWorkspaceModule,
   workspaceHostModule,
   layoutModule({ focusTask: (id) => sessionRegistry.get(id)?.focus(), expandShellDrawer }),
+  // Collapsed to its rail (not mid-motion), the sidebar shows narrow.
+  sidebarModule({
+    showNarrow: () => {
+      if (!layout.useLayout.getState().motion)
+        layout.actions.showInspectorNarrow({ terminal: false });
+    },
+  }),
   tasksModule,
   systemHealthModule,
   portsModule,

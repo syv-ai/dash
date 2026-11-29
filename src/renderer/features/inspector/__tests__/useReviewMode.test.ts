@@ -58,7 +58,9 @@ vi.mock('@renderer/features/review/prHooks', () => ({
 vi.mock('@renderer/features/editor/data/usePrCommits', () => ({ usePrCommits: h.usePrCommits }));
 vi.mock('@renderer/features/editor/openFileAt', () => ({ openFileAt: h.openFileAt }));
 
-const { useReviewMode, initialSegment } = await import('../useReviewMode');
+const { useReviewMode } = await import('../useReviewMode');
+const { reviewSurface } = await import('../reviewSurface');
+const { initialSegment } = await import('../taskSidebar');
 const { useReviewModes, modeOf } = await import('@renderer/features/review');
 h.modeOf = modeOf;
 const { usePrCommits, openFileAt, prCommits } = h;
@@ -71,6 +73,7 @@ let task = { id: 't0', branch: 'feat', path: '/w', projectId: 'p1' };
 const PR: PrRef = { provider: 'github', number: 7 } as PrRef;
 const PR8: PrRef = { provider: 'github', number: 8 } as PrRef;
 let api: ReturnType<typeof makeElectronApiMock>;
+const detaches: (() => void)[] = [];
 
 type View =
   | { kind: 'working'; ref?: string }
@@ -139,8 +142,11 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
     openFile: vi.fn(),
     openEditor: vi.fn(),
   };
+  // The sidebar's boot module wires the surface once the task opens.
+  const leave = useReviewModes.getState().attach(task.id, reviewSurface(ws as never, sidebar));
+  detaches.push(leave);
   const hook = renderHook(() => useReviewMode(task, ws as never, sidebar));
-  return { hook, ws, sidebar, state };
+  return { hook, ws, sidebar, state, leave };
 }
 
 /** Main settles the task's mode (as a `prs:changed` reload would). */
@@ -161,6 +167,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   unmountAll();
+  for (const leave of detaches.splice(0)) leave();
   resetWindow();
 });
 
@@ -246,9 +253,9 @@ describe('useReviewMode: entering', () => {
 
   it('leaving the task while its PR loads aborts the show (R1)', () => {
     setMode(null);
-    const { hook, ws } = setup();
+    const { hook, ws, leave } = setup();
     hook.result.enter(PR);
-    hook.unmount();
+    leave();
     expect(ws.showPr.mock.calls[0]![1]?.aborted).toBe(true);
   });
 

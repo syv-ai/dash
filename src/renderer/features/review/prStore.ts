@@ -248,6 +248,16 @@ export function reloadPrReview(target: PrTarget, opts: { force?: boolean } = {})
 export const heldPrReview = (target: PrTarget): PrReview | null =>
   prReviews.get(target).data ?? null;
 
+/** The open PRs from and into the task's branch as last listed; null until they are. */
+export const heldRelevant = (taskId: string): RelevantPrs | null =>
+  taskRelevant.get(taskId).data ?? null;
+
+/** Hear of any task's relevant PRs changing, not their status. */
+export const onRelevantData = (listener: () => void): (() => void) =>
+  taskRelevant.watch((_taskId, state, before) => {
+    if (state.data !== before.data) listener();
+  });
+
 /** Hear of any review's data changing, not its status (a reload under way, or one that failed). */
 export const onPrReviewData = (listener: () => void): (() => void) =>
   prReviews.watch((_target, state, before) => {

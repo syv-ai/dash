@@ -7,13 +7,16 @@ export type { ProjectPrListing } from './prHooks';
 export {
   ensurePrReview,
   heldPrReview,
+  heldRelevant,
   onBranchPrs,
   onPrReviewData,
+  onRelevantData,
   prKey,
   reloadPrReview,
 } from './prStore';
 export type { BranchPrs } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
+export type { ReviewSurface } from './reviewMode';
 export { useReviewCheckout } from './liveCheckout';
 export { reviewModule } from './module';
 export { useReviewTally } from './useReviewTally';
