@@ -456,11 +456,6 @@ const UI_PLUMBING_NPM = 'node_modules/(@radix-ui/|radix-ui/|cmdk/|sonner/|react-
 const PRIMITIVE_NPM =
   'node_modules/(react|react-dom|radix-ui|@radix-ui/[^/]+|cmdk|sonner|react-resizable-panels|class-variance-authority|lucide-react)/';
 const PRIMITIVES = '^src/renderer/ui/primitives/';
-// The shim's files that wrap plumbing today, named so a new one is flagged: U2
-// moves them into ui/primitives, and U3 deletes the shim with this exemption.
-// Not known violations: the baselines check lets that list only shrink
-// (baselines.mjs).
-const UI_SHIM_PLUMBING = `^src/renderer/ui/(${['Toaster'].join('|')})\\.tsx$`;
 
 function toDepcruiseRules() {
   const rules = [
@@ -543,7 +538,7 @@ function toDepcruiseRules() {
       severity: 'error',
       comment:
         'Radix, cmdk, sonner and react-resizable-panels are imported only by ui/primitives: use the primitive that wraps it.',
-      from: { path: '^src/', pathNot: [PRIMITIVES, UI_SHIM_PLUMBING, ...TEST_FILES] },
+      from: { path: '^src/', pathNot: [PRIMITIVES, ...TEST_FILES] },
       to: { path: UI_PLUMBING_NPM },
     },
     {
