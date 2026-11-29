@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import Database from 'better-sqlite3';
 import type { editor as monacoEditor } from 'monaco-editor';
-import type { DiffComment } from '@shared/types';
+import { isPrScope } from '@shared/prScope';
+import type { DiffComment, DiffCommentInput, DiffCommentMove } from '@shared/types';
 import {
   isDirty,
   onWorkingModel,
@@ -25,15 +27,42 @@ vi.mock('@renderer/features/editor/monaco-workers', async () => {
   return { monaco: textModelMonaco() };
 });
 
+// A conflict's offer to put the person's text back: no window to show it in.
+vi.mock('@renderer/platform/toast', () => ({
+  toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },
+}));
+
+// Main's own diff-comments handlers, repo and migrations, on an in-memory
+// database, as diffCommentsIpc.test.ts sets them up: `ipcMain.handle`
+// records each handler, which the renderer's calls reach in turn.
+const mainSide = vi.hoisted(() => ({
+  db: null as unknown,
+  handlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
+}));
+vi.mock('@main/db/client', () => ({ getRawDb: () => mainSide.db }));
+vi.mock('electron', () => ({
+  ipcMain: {
+    handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) =>
+      mainSide.handlers.set(channel, fn),
+  },
+}));
+
+import { runMigrations } from '@main/db';
+import { registerDiffCommentsIpc } from '@main/ipc/diffCommentsIpc';
+import { diffCommentsRepo } from '@main/services/comments';
+
 /*
  * Where a diff comment's lines are kept, checked against random sessions
  * (D98–D100). Each sequence is a seeded run of what a person, an agent and
  * the disk do to one or two files that one or two tasks share: typing lines
  * around and inside comments, deleting them, undo and redo, saves that land
  * or fail, reloads from disk, closing and reopening, a second pane, a task
- * switch, an agent moving a PR draft or writing the file. It runs on Monaco's
- * real text models, the real model registry, store and range trackers, and a
- * fake main that keeps the rows and the disk and answers in order. Every line
+ * switch, an agent moving or editing a PR draft or writing the file, a note
+ * edited from a read the agent overtook, a comment removed mid-edit. It runs
+ * on Monaco's real text models, the real model registry, store and range
+ * trackers, and main's own diff-comments handlers and repo on an in-memory
+ * database, called through one queue answered in order (the files on disk
+ * are the queue's too). Every line
  * of a file is a unique token, so "the same text" is checkable: each comment
  * remembers the first and last line it was written on. After every step the
  * invariants below hold, or the run fails with its seed and the shortest
@@ -101,6 +130,7 @@ const OP_KINDS = [
   'agentEditsDraft',
   'agentWritesFile',
   'editNote',
+  'removeComment',
   'mainAnswersOne',
 ] as const;
 type OpKind = (typeof OP_KINDS)[number];
@@ -124,7 +154,8 @@ const WEIGHTS: Record<OpKind, number> = {
   agentMovesDraft: 1,
   agentEditsDraft: 1,
   agentWritesFile: 1,
-  editNote: 1,
+  editNote: 2,
+  removeComment: 1,
   mainAnswersOne: 2,
 };
 
@@ -181,7 +212,8 @@ interface Expected {
   first: string;
   last: string;
   text: string;
-  /** A save wrote its file without its lines: it is gone for good. */
+  /** A save wrote its file without its lines, or the person removed it:
+   *  it is gone for good. */
   deleted: boolean;
   /** A PR draft: the lines main has it on (only an agent moves them). */
   lines?: { startLine: number; endLine: number };
@@ -204,8 +236,8 @@ function locate(lines: readonly string[], c: Expected) {
  * line's number, so the line it was written on slides out of it. The
  * tracker's decoration ends at column 1 of the last line (`rangeTracker`'s
  * `track`) and never grows at its edges, so an insert there lands after it.
- * Seed 1 found it; the runs avoid those edits until it is fixed, and the
- * `.fails` test below replays it.
+ * Seed 1 found it; the runs avoid those edits until it is fixed, and the test
+ * below pins it.
  */
 const endsAt = (t: { startLine: number; endLine: number }, line: number) =>
   t.startLine < line && t.endLine === line;
@@ -243,10 +275,48 @@ async function run(
   const dir = `/w${n}`;
   const taskIds = Array.from({ length: session.tasks }, (_, i) => `r${n}t${i + 1}`);
   const mainSays: string[] = [];
-  const main: FakeMain = createFakeMain((what) => mainSays.push(what));
+  const repo = diffCommentsRepo();
+  /** The revisions the agent's writes took each row to. */
+  const agentWrote: Array<{ id: string; revision: number }> = [];
+  /** Text edits asked of main and not answered: the text, and the revision
+   *  of the read the person edited. */
+  const notes: Array<{ id: string; text: string; from: number }> = [];
+  /** Main answers an edit of a note's text: unless an agent wrote the row
+   *  past the read it was edited from (CONFLICT: theirs stays), the text is
+   *  the person's. */
+  const answersNote = (input: DiffCommentInput) => {
+    const i = notes.findIndex((note) => note.id === input.id && note.text === input.text);
+    if (i < 0) return;
+    const [note] = notes.splice(i, 1);
+    const overtaken = agentWrote.some((w) => w.id === note!.id && w.revision > note!.from);
+    const c = expected.find((e) => e.id === note!.id)!;
+    if (!overtaken && !c.deleted) c.text = note!.text;
+  };
+  const main: FakeMain = createFakeMain({
+    invoke: (channel, args) => mainSide.handlers.get(channel)!(null, args),
+    violation: (what) => mainSays.push(what),
+    answering: (channel, args) => {
+      if (channel === 'diffComments:upsert') answersNote(args as DiffCommentInput);
+      if (channel === 'diffComments:move') {
+        for (const { id } of (args as { moves: DiffCommentMove[] }).moves) {
+          const row = repo.get(id);
+          if (row && isPrScope(row.viewScope)) mainSays.push(`a working edit moves PR draft ${id}`);
+        }
+      }
+    },
+  });
   installWindow(makeElectronApiMock(main.api));
   const store = () => useCommentsStore.getState();
   const abs = (file: string) => `${dir}/${file}`;
+
+  // The rows a comment's foreign keys name.
+  const db = mainSide.db as Database.Database;
+  db.prepare(`INSERT INTO projects (id, name, path) VALUES (?, 'p', ?)`).run(`r${n}`, dir);
+  for (const taskId of taskIds) {
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path) VALUES (?, ?, ?, 'b', ?)`,
+    ).run(taskId, `r${n}`, taskId, dir);
+  }
 
   // The disk, and the rows main holds.
   for (const file of session.files) {
@@ -257,7 +327,7 @@ async function run(
   const expected: Expected[] = session.comments.map((c, i) => {
     const file = session.files[c.file]!;
     const lines = main.disk.get(abs(file))!.text.split('\n');
-    const row: DiffComment = {
+    const row = repo.upsertFromUser({
       id: `r${n}c${i + 1}`,
       taskId: taskIds[c.task]!,
       filePath: file,
@@ -266,16 +336,10 @@ async function run(
       text: `note ${i + 1}`,
       sent: false,
       viewScope: c.scope,
-      side: 'RIGHT',
-      replyTo: null,
       commit: c.scope === 'live' ? null : 'head',
-      author: 'user',
       kind: c.scope === 'live' ? 'note' : 'comment',
-      revision: 1,
-      createdAt: '',
-      updatedAt: '',
-    };
-    main.seed(row);
+    });
+    main.seeded(row);
     return {
       id: row.id,
       taskId: row.taskId,
@@ -305,6 +369,9 @@ async function run(
   const panes: Pane[] = [];
   let shown = taskIds[0]!;
   let typed = 0;
+  let edits = 0;
+  /** Drafts the person began editing: the row as they began. */
+  const editing = new Map<string, DiffComment>();
   let panesMade = 0;
   const log: string[] = [];
 
@@ -567,19 +634,24 @@ async function run(
       }
       case 'agentMovesDraft':
       case 'agentEditsDraft': {
-        const drafts = expected.filter((c) => c.lines);
+        const drafts = expected.filter((c) => c.lines && !c.deleted);
         if (!drafts.length) return null;
         const c = pick(p0, drafts);
-        const row = main.rows.get(c.id)!;
+        const row = repo.get(c.id)!;
+        const draft = { ...row };
+        let did = `an agent edits ${c.id}'s text`;
         if (op.kind === 'agentMovesDraft') {
           const startLine = Math.max(1, row.startLine + int(p1, -3, 3));
           c.lines = { startLine, endLine: startLine + int(p2, 0, 1) };
-          main.agentWrites({ ...row, ...c.lines });
-          return `an agent moves ${c.id} to ${c.lines.startLine}-${c.lines.endLine}`;
+          Object.assign(draft, c.lines);
+          did = `an agent moves ${c.id} to ${startLine}-${c.lines.endLine}`;
+        } else {
+          c.text = draft.text = `${row.text}+`;
         }
-        c.text = `${row.text}+`;
-        main.agentWrites({ ...row, text: c.text });
-        return `an agent edits ${c.id}'s text`;
+        // dashctl's write (`TaskReviews.saveAgentDraft`): the repo's, then the event.
+        const saved = main.agentWrites(() => repo.upsertFromAgent(draft));
+        agentWrote.push({ id: c.id, revision: saved.revision });
+        return did;
       }
       case 'agentWritesFile': {
         const file = pick(p0, session.files);
@@ -599,15 +671,36 @@ async function run(
         return `an agent writes line ${i + 1} of ${file}${model ? (reloads ? ' (reloaded)' : ' (buffer dirty)') : ''}`;
       }
       case 'editNote': {
-        const rows = Object.values(store().byFile)
-          .flat()
-          .filter((c) => c.viewScope === 'live');
-        if (!rows.length) return null;
-        const row = pick(p0, rows);
-        const c = expected.find((e) => e.id === row.id)!;
-        c.text = `${row.text}!`;
-        store().updateText(row.id, c.text, row);
-        return `edit ${row.id}'s text`;
+        // A note or PR draft the store shows, or one the person began
+        // editing (and may since have been changed by the agent, or removed).
+        const shownRows = Object.values(store().byFile).flat();
+        const ids = [...new Set([...shownRows.map((c) => c.id), ...editing.keys()])].sort();
+        if (!ids.length) return null;
+        const id = pick(p0, ids);
+        const row = shownRows.find((c) => c.id === id);
+        const began = editing.get(id);
+        if (!began && row && p1 < 0.4) {
+          editing.set(id, row);
+          return `begin editing ${id}'s text (at revision ${row.revision})`;
+        }
+        editing.delete(id);
+        const from = began ?? row!;
+        const text = `${from.text}!${++edits}`;
+        // Main hears of it only if the store still has it (else the person is
+        // told it was deleted): a note it never hears stays unanswered.
+        notes.push({ id, text, from: from.revision });
+        store().updateText(id, text, from);
+        return began
+          ? `finish editing ${id}'s text, from revision ${from.revision}`
+          : `edit ${id}'s text`;
+      }
+      case 'removeComment': {
+        const shownRows = Object.values(store().byFile).flat();
+        if (!shownRows.length) return null;
+        const row = pick(p0, shownRows);
+        expected.find((e) => e.id === row.id)!.deleted = true;
+        store().remove(row.id);
+        return `remove ${row.id}`;
       }
       case 'mainAnswersOne': {
         if (!main.pending()) return null;
@@ -650,7 +743,7 @@ async function run(
   /** Checked once nothing is in flight. */
   const settledHolds = () => {
     for (const c of expected) {
-      const row = main.rows.get(c.id);
+      const row = repo.get(c.id);
       if (c.deleted) {
         holds('a deleted comment never comes back', !row, () => `${c.id} is in main`);
         continue;
@@ -696,6 +789,11 @@ async function run(
           () =>
             `${c.id} (${c.first}..${c.last}) shown at ${row ? `${row.startLine}-${row.endLine}` : 'nowhere'}, ` +
             `buffer has it at ${want ? `${want.startLine}-${want.endLine}` : 'nowhere (deleted, unsaved)'}`,
+        );
+        holds(
+          'the store shows each comment’s text',
+          !row || row.text === c.text,
+          () => `${c.id}: "${row!.text}", not "${c.text}"`,
         );
       }
     }
@@ -789,10 +887,14 @@ async function check(seed: number, steps: number, knownBugsAvoided = true): Prom
 
 describe('diff comment positions, over random sessions (D98–D100)', () => {
   beforeAll(() => {
+    mainSide.db = new Database(':memory:');
+    runMigrations({ hasGit: () => false });
+    registerDiffCommentsIpc();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
   });
   afterAll(() => {
     vi.useRealTimers();
+    (mainSide.db as Database.Database).close();
   });
 
   it(`hold every invariant through ${ONLY_SEED ? `seed ${ONLY_SEED}` : `${RUNS} sessions of ${STEPS} steps`}`, async () => {
@@ -803,11 +905,13 @@ describe('diff comment positions, over random sessions (D98–D100)', () => {
     }
   }, 60_000);
 
-  it.fails(
-    'KNOWN BUG: lines put in at the start of a comment’s last line push that line out of it (seed 1)',
-    async () => {
-      const broken = await check(1, STEPS, false);
-      if (broken) expect.fail(broken);
-    },
-  );
+  // The run breaks this invariant, and only this one: a harness that crashes
+  // fails here rather than passing as the known bug.
+  it('KNOWN BUG: lines put in at the start of a comment’s last line push that line out of it (seed 1)', async () => {
+    const broken = await check(1, STEPS, false);
+    expect(broken).toContain('type 2 line(s) above line 15 of a.ts (at its start) [inside r');
+    expect(broken).toMatch(
+      /→ the store shows each comment where its buffer has its text: r\d+c1 \(a13\.\.a15\) shown at 13-15, buffer has it at 13-17$/,
+    );
+  });
 });

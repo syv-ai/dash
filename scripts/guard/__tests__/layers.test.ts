@@ -140,6 +140,24 @@ describe('allowed', () => {
     );
   });
 
+  it('lets the comment-positions model test, and no other renderer test, run main’s comments', () => {
+    const model = 'src/renderer/features/comments/__tests__/commentPositions.model.test.ts';
+    expect(classify(model)).toBe('comments-model-integration');
+    expect(allowed(model, 'src/main/ipc/diffCommentsIpc.ts').ok).toBe(true);
+    expect(allowed(model, 'src/main/services/comments/index.ts').ok).toBe(true);
+    expect(notOk(allowed(model, 'src/main/services/git/index.ts')).rule).toBe(
+      'layer:comments-model-integration',
+    );
+    expect(
+      notOk(
+        allowed(
+          'src/renderer/features/comments/__tests__/commentsStore.test.ts',
+          'src/main/services/comments/index.ts',
+        ),
+      ).rule,
+    ).toBe('no-renderer-to-main');
+  });
+
   it('keeps production code off tests', () => {
     expect(notOk(allowed('src/main/main.ts', 'src/main/__tests__/preload.test.ts')).rule).toBe(
       'not-to-test',

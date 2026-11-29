@@ -1,15 +1,13 @@
-import { isPrScope } from '@shared/prScope';
-import { sameLines } from '@shared/diffComments';
-import type { DiffComment, DiffCommentInput, DiffCommentMove } from '@shared/types';
+import type { DiffComment } from '@shared/types';
 import type { WriteResult } from '@renderer/features/editor/__tests__/helpers/workingFiles';
 
 /*
- * Main, as the comments store and the editor's save reach it: the comment
- * rows (as `diffCommentsRepo` keeps them), the files on disk, and the
- * renderer events. Calls wait in one queue and are answered in the order they
- * were asked (`answer`), so a test can leave some in flight while the person
- * goes on typing. What breaks a rule main enforces, or should never be asked,
- * is reported to `violation` rather than thrown.
+ * What stands between the renderer and main's own handlers in a test that
+ * runs both: one queue the calls wait in, answered in the order they were
+ * asked (`answer`), so a test can leave some in flight while the person goes
+ * on typing; the files on disk; the renderer events; and a watch on the
+ * revisions main hands out (D100). The comment rows are main's: `invoke`
+ * runs its registered handler.
  */
 
 export interface DiskFile {
@@ -18,94 +16,63 @@ export interface DiskFile {
 }
 
 type Handler = (payload: unknown) => void;
-const ok = <T>(data: T) => ({ success: true as const, data });
 
-export function createFakeMain(violation: (what: string) => void) {
-  const rows = new Map<string, DiffComment>();
-  /** The highest revision each id ever had, a deleted row's too (D100). */
+export interface FakeMainDeps {
+  /** Main's handler of `channel`, on its arguments. */
+  invoke(channel: string, args: unknown): unknown;
+  /** A rule of main's broken: reported, not thrown. */
+  violation(what: string): void;
+  /** Main is about to answer a call (the test's clock). */
+  answering?(channel: string, args: unknown): void;
+}
+
+const CHANNELS = {
+  diffCommentsList: 'diffComments:list',
+  diffCommentsUpsert: 'diffComments:upsert',
+  diffCommentsMove: 'diffComments:move',
+  diffCommentsDelete: 'diffComments:delete',
+} as const;
+
+export function createFakeMain({ invoke, violation, answering }: FakeMainDeps) {
+  /** The highest revision each id was ever written at, a deleted row's too. */
   const highest = new Map<string, number>();
   const disk = new Map<string, DiskFile>();
   const queue: Array<() => void> = [];
   const handlers = new Map<string, Set<Handler>>();
 
-  const ask = <T>(work: () => T): Promise<T> =>
+  const ask = <T>(work: () => T | Promise<T>): Promise<T> =>
     new Promise<T>((resolve) => queue.push(() => resolve(work())));
-  const copy = (row: DiffComment): DiffComment => ({ ...row });
 
-  /** `row` at a new revision: one past every revision its id had. */
-  const written = (row: DiffComment) => {
+  /** A row main answered with: a write takes it past every revision its id
+   *  had; anything else never takes it back. */
+  const watch = (row: DiffComment, written: boolean) => {
     const before = highest.get(row.id) ?? 0;
-    if (row.revision <= before) {
+    if (written ? row.revision <= before : row.revision < before) {
       violation(`revision of ${row.id} went from ${before} to ${row.revision}`);
     }
     highest.set(row.id, Math.max(before, row.revision));
-    rows.set(row.id, row);
-    return copy(row);
+  };
+  const rowsOf = (resp: unknown): DiffComment[] => {
+    const data = (resp as { success?: boolean; data?: unknown } | undefined)?.success
+      ? (resp as { data?: unknown }).data
+      : undefined;
+    return Array.isArray(data)
+      ? data
+      : data && typeof data === 'object'
+        ? [data as DiffComment]
+        : [];
   };
 
-  /** `diffCommentsRepo.upsertFromUser`, with the IPC handler's CONFLICT. */
-  const upsertFromUser = ({ ifUnchangedSince, afterRevision, ...input }: DiffCommentInput) => {
-    const current = rows.get(input.id);
-    if (ifUnchangedSince !== undefined && current?.revision !== ifUnchangedSince) {
-      return {
-        success: false as const,
-        error: 'conflict',
-        code: 'CONFLICT',
-        data: current && copy(current),
-      };
-    }
-    const now = new Date().toISOString();
-    const base = current ?? {
-      ...input,
-      side: input.side ?? 'RIGHT',
-      replyTo: input.replyTo ?? null,
-      commit: input.commit ?? null,
-      kind: input.kind ?? 'note',
-      author: 'user' as const,
-      revision: 0,
-      createdAt: now,
-    };
-    return ok(
-      written({
-        ...base,
-        filePath: input.filePath,
-        text: input.text,
-        sent: input.sent,
-        viewScope: input.viewScope,
-        kind: input.kind ?? base.kind,
-        commit: input.commit ?? base.commit,
-        author: current && current.text === input.text ? current.author : 'user',
-        revision: Math.max(current?.revision ?? 0, afterRevision ?? 0) + 1,
-        updatedAt: now,
-      }),
-    );
-  };
-
-  /** `moveEach` over `diffCommentsRepo.moveWithFile`: one move at a time,
-   *  a refused one answered where its row is. */
-  const move = (taskId: string, moves: readonly DiffCommentMove[]) => {
-    const answer: DiffComment[] = [];
-    for (const { id, from, to } of moves) {
-      const row = rows.get(id);
-      if (!row || row.taskId !== taskId) continue;
-      if (isPrScope(row.viewScope)) violation(`a working edit asked to move PR draft ${id}`);
-      const valid =
-        from.startLine >= 1 &&
-        from.endLine >= from.startLine &&
-        (!to || (to.startLine >= 1 && to.endLine >= to.startLine));
-      if (!valid || !sameLines(row, from) || isPrScope(row.viewScope)) {
-        answer.push(copy(row));
-      } else if (!to) {
-        rows.delete(id);
-      } else {
-        // A move is not a change of the draft: its revision stays.
-        const moved = { ...row, startLine: to.startLine, endLine: to.endLine };
-        rows.set(id, moved);
-        answer.push(copy(moved));
-      }
-    }
-    return ok(answer);
-  };
+  const call =
+    (method: keyof typeof CHANNELS) =>
+    (args: unknown): Promise<unknown> =>
+      ask(async () => {
+        const channel = CHANNELS[method];
+        answering?.(channel, args);
+        const resp = await invoke(channel, args);
+        for (const row of rowsOf(resp)) watch(row, method === 'diffCommentsUpsert');
+        return resp;
+      });
 
   /** `editorWriteWorking`: refused when the disk moved on since `expectedMtimeMs`. */
   const writeFile = (
@@ -122,21 +89,17 @@ export function createFakeMain(violation: (what: string) => void) {
     return { written: file.mtimeMs };
   };
 
+  const emit = (channel: string, payload: unknown) => {
+    for (const h of handlers.get(channel) ?? []) h(payload);
+  };
+
   return {
-    rows,
     disk,
     /** What the renderer's `window.electronAPI` reaches. */
     api: {
-      diffCommentsList: ({ taskId }: { taskId: string }) =>
-        ask(() => ok([...rows.values()].filter((r) => r.taskId === taskId).map(copy))),
-      diffCommentsUpsert: (input: DiffCommentInput) => ask(() => upsertFromUser(input)),
-      diffCommentsDelete: ({ id }: { id: string }) =>
-        ask(() => {
-          rows.delete(id);
-          return ok(undefined);
-        }),
-      diffCommentsMove: ({ taskId, moves }: { taskId: string; moves: DiffCommentMove[] }) =>
-        ask(() => move(taskId, moves)),
+      ...Object.fromEntries(
+        Object.keys(CHANNELS).map((m) => [m, call(m as keyof typeof CHANNELS)]),
+      ),
       on: (channel: string, handler: Handler) => {
         let set = handlers.get(channel);
         if (!set) handlers.set(channel, (set = new Set()));
@@ -154,19 +117,16 @@ export function createFakeMain(violation: (what: string) => void) {
     pending: () => queue.length,
     /** Answer the oldest call. */
     answer: () => queue.shift()?.(),
-    /** An agent (dashctl) writes a PR draft: a new revision, and the
-     *  renderer is told. */
-    agentWrites: (row: DiffComment) => {
-      const current = rows.get(row.id)!;
-      written({
-        ...row,
-        author: current.text === row.text ? current.author : 'agent',
-        revision: current.revision + 1,
-      });
-      for (const h of handlers.get('diffComments:changed') ?? []) h({ taskId: row.taskId });
+    /** Main writes a row outside the editor (an agent's draft, through
+     *  `write`), and the renderer is told. */
+    agentWrites(write: () => DiffComment): DiffComment {
+      const row = write();
+      watch(row, true);
+      emit('diffComments:changed', { taskId: row.taskId });
+      return row;
     },
-    /** A row as it is first stored (a test's seed). */
-    seed: (row: DiffComment) => void written({ ...row, revision: 1 }),
+    /** A row as a test seeds it. */
+    seeded: (row: DiffComment) => watch(row, true),
   };
 }
 

@@ -14,7 +14,9 @@
 // allows only x's index.ts, `typeOnly(x)` only type imports. Anything not
 // listed is forbidden. Targets under __tests__/ are left to `not-to-test`.
 // A `sealed` layer's components (.tsx) do not import each other either: what
-// composes one is a layer above (D89, ui/components).
+// composes one is a layer above (D89, ui/components). A `spansProcesses`
+// layer is a renderer test that runs main's code beside the renderer's, so
+// `no-renderer-to-main` leaves it to its grants.
 
 const idx = (layer) => ({ layer, index: true });
 const typeOnly = (layer) => ({ layer, typeOnly: true });
@@ -68,7 +70,7 @@ const serviceLayers = SERVICE_TIERS.flat().map((p) => `main-service:${p}`);
 const stateLayers = STATE_ORDER.map((s) => `r-state:${s}`);
 const featureLayers = FEATURE_TIERS.flat().map((f) => `r-feature:${f}`);
 
-/** @type {{ name: string, path: string[], mayImport: (string|{layer:string,index?:boolean,typeOnly?:boolean})[], sealed?: boolean, hint: string }[]} */
+/** @type {{ name: string, path: string[], mayImport: (string|{layer:string,index?:boolean,typeOnly?:boolean})[], sealed?: boolean, spansProcesses?: boolean, hint: string }[]} */
 const LAYERS = [
   {
     name: 'shared',
@@ -278,6 +280,23 @@ const LAYERS = [
     ],
     hint: 'A feature imports the index of a feature to its left (terminal … settings, in FEATURE_TIERS order), state, ui, platform and lib indexes, and shared; a call the other way is a callback on the lower feature’s interface.',
   })),
+  // The comment-positions model test: the renderer's comments store, range
+  // trackers and working models over main's own diff-comments handlers, repo
+  // and migrations on an in-memory database. Nothing else belongs here.
+  {
+    name: 'comments-model-integration',
+    path: ['src/renderer/features/comments/__tests__/commentPositions.model'],
+    spansProcesses: true,
+    mayImport: [
+      'r-feature:comments',
+      idx('r-platform'),
+      'main-ipc',
+      idx('main-service:comments'),
+      idx('main-db'),
+      'shared',
+    ],
+    hint: 'Only the comment-positions model test runs main beside the renderer; any other renderer test fakes window.electronAPI.',
+  },
   {
     name: 'r-app',
     path: [`${R}app/`, `${R}*`],
@@ -388,7 +407,11 @@ function allowed(fromFile, toFile, opts = {}) {
       ? { ok: true }
       : { ok: false, rule: 'not-to-test', hint: 'Production code never imports a test file.' };
   }
-  if (/^src\/(renderer|types)\//.test(from) && to.startsWith('src/main/')) {
+  if (
+    /^src\/(renderer|types)\//.test(from) &&
+    to.startsWith('src/main/') &&
+    !BY_NAME.get(classify(from))?.spansProcesses
+  ) {
     return {
       ok: false,
       rule: 'no-renderer-to-main',
@@ -455,13 +478,16 @@ const PRIMITIVE_NPM =
   'node_modules/(react|react-dom|radix-ui|@radix-ui/[^/]+|cmdk|sonner|react-resizable-panels|class-variance-authority|lucide-react)/';
 const PRIMITIVES = '^src/renderer/ui/primitives/';
 
+// The layers `no-renderer-to-main` leaves to their grants.
+const SPANNING = LAYERS.filter((l) => l.spansProcesses).map((l) => REGEX.get(l.name));
+
 function toDepcruiseRules() {
   const rules = [
     {
       name: 'no-renderer-to-main',
       severity: 'error',
       comment: allowed('src/renderer/x.ts', 'src/main/x.ts').hint,
-      from: { path: '^src/(renderer|types)/' },
+      from: { path: '^src/(renderer|types)/', pathNot: SPANNING },
       to: { path: '^src/main/' },
     },
     {
