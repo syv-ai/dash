@@ -20,7 +20,13 @@ const m = vi.hoisted(() => {
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
     github: { isAvailable: fn(), searchIssues: fn() },
-    comments: { listByTask: fn(), upsertFromUser: fn(), delete: fn(), prune: fn() },
+    comments: {
+      listByTask: fn(),
+      upsertFromUser: fn(),
+      moveWithFile: fn(),
+      delete: fn(),
+      prune: fn(),
+    },
     db: {
       getTask: fn(),
       getProjects: fn(),
@@ -259,6 +265,14 @@ const cases: Case[] = [
     service: m.comments.delete,
     calledWith: ['c1'],
     answers: ok(),
+  },
+  {
+    channel: 'diffComments:move',
+    args: [{ moves: [{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }] }],
+    service: m.comments.moveWithFile,
+    returns: [],
+    calledWith: [[{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }]],
+    answers: ok([]),
   },
   {
     channel: 'diffComments:pruneForTask',
@@ -531,6 +545,10 @@ describe('validation', () => {
     ['diffComments:list', [{}]],
     ['diffComments:upsert', [{}]],
     ['diffComments:delete', [{}]],
+    [
+      'diffComments:move',
+      [{ moves: [{ id: 'c1', from: { startLine: 0, endLine: 1 }, to: null }] }],
+    ],
     ['diffComments:pruneForTask', [{ taskId: 't1' }]],
     ['db:saveProject', [{ name: 'n' }]],
     ['db:deleteProject', [1, {}]],

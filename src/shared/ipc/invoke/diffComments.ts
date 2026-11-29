@@ -1,4 +1,4 @@
-import type { DiffComment, DiffCommentInput, IpcResponse } from '../../types';
+import type { DiffComment, DiffCommentInput, DiffCommentMove, IpcResponse } from '../../types';
 import type { Direct } from '../contract';
 
 /** A task's review comments attached to diffs. */
@@ -12,6 +12,13 @@ export interface DiffCommentsInvoke {
     'diffCommentsUpsert',
     [c: DiffCommentInput],
     IpcResponse<DiffComment>
+  >;
+  /** The moves a saved file made, in one write; answers with the moved
+   *  comments that still exist, as main has them now. */
+  'diffComments:move': Direct<
+    'diffCommentsMove',
+    [args: { moves: DiffCommentMove[] }],
+    IpcResponse<DiffComment[]>
   >;
   'diffComments:delete': Direct<'diffCommentsDelete', [args: { id: string }], IpcResponse<void>>;
   'diffComments:pruneForTask': Direct<

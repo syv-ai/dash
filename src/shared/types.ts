@@ -1274,6 +1274,21 @@ export interface DiffCommentInput {
   ifUnchangedSince?: string;
 }
 
+/** A comment's lines in its file. */
+export interface DiffCommentLines {
+  startLine: number;
+  endLine: number;
+}
+
+/** A comment the edits of its file moved, as `diffComments:move` takes it
+ *  when the file is saved: `from` the lines main has it at, `to` its lines in
+ *  the saved file (null: the edits deleted them, and it goes with them). */
+export interface DiffCommentMove {
+  id: string;
+  from: DiffCommentLines;
+  to: DiffCommentLines | null;
+}
+
 // ── Auto-update ─────────────────────────────────────────────
 
 export type AutoUpdateState = 'idle' | 'checking' | 'available' | 'downloading' | 'ready';

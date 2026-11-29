@@ -1,7 +1,7 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { errorResponse } from './validate';
-import { diffCommentInputSchema } from './schemas';
+import { diffCommentInputSchema, diffCommentMovesSchema } from './schemas';
 import { DraftConflictError, diffCommentsRepo } from '@main/services/comments';
 import type { DiffComment, IpcResponse } from '@shared/types';
 
@@ -21,6 +21,10 @@ export function registerDiffCommentsIpc(): void {
       }
       return errorResponse(err);
     }
+  });
+
+  handle('diffComments:move', [diffCommentMovesSchema], (_e, { moves }) => {
+    return { success: true, data: diffCommentsRepo().moveWithFile(moves) };
   });
 
   handle('diffComments:delete', [z.looseObject({ id: z.string() })], (_e, args) => {

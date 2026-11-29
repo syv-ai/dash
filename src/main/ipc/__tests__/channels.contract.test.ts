@@ -279,6 +279,7 @@ describe('IPC channel set', () => {
           "db:saveTask",
           "diffComments:delete",
           "diffComments:list",
+          "diffComments:move",
           "diffComments:pruneForTask",
           "diffComments:upsert",
           "drawerTabs:add",

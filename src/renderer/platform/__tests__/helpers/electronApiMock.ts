@@ -107,6 +107,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     diffCommentsList: vi.fn(() => ok([])),
     diffCommentsUpsert: vi.fn((c: unknown) => ok(c)),
     diffCommentsDelete: vi.fn(() => ok(undefined)),
+    diffCommentsMove: vi.fn(() => ok([])),
     diffCommentsPruneForTask: vi.fn(() => ok({ deleted: 0 })),
     ...overrides,
     // Bridge methods only: a key the bridge no longer has fails type-check.

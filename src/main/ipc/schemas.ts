@@ -137,6 +137,22 @@ export const diffCommentInputSchema = z.object({
   ifUnchangedSince: z.string().optional(),
 });
 
+const diffCommentLinesSchema = z.object({
+  startLine: z.number().int().min(1),
+  endLine: z.number().int().min(1),
+});
+
+/** `diffComments:move` — `DiffCommentMove[]`. */
+export const diffCommentMovesSchema = z.object({
+  moves: z.array(
+    z.object({
+      id: z.string(),
+      from: diffCommentLinesSchema,
+      to: diffCommentLinesSchema.nullable(),
+    }),
+  ),
+});
+
 /** `PortsTuiToMain`: what the ports wizard's toast sends back. */
 export const portsTuiToMainSchema = z.union([
   z.object({ type: z.literal('ready'), version: z.number() }),

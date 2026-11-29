@@ -1,8 +1,14 @@
 import type { Database, Statement } from 'better-sqlite3';
 import { getRawDb } from '@main/db';
-import { prScope } from '@shared/prScope';
-import { isPrunable, isReplyDraft, isSubmittable, kindFor } from '@shared/diffComments';
-import type { DiffComment, DiffCommentInput, DiffCommentKind, PrProvider } from '@shared/types';
+import { isPrScope, prScope } from '@shared/prScope';
+import { isPrunable, isReplyDraft, isSubmittable, kindFor, sameLines } from '@shared/diffComments';
+import type {
+  DiffComment,
+  DiffCommentInput,
+  DiffCommentKind,
+  DiffCommentMove,
+  PrProvider,
+} from '@shared/types';
 
 interface DiffCommentRow {
   id: string;
@@ -83,10 +89,21 @@ export interface DiffCommentsRepo {
   listByScope(taskId: string, viewScope: string): DiffComment[];
   get(id: string): DiffComment | undefined;
   /** A write from the diff editor. New rows are the user's; an existing row
-   *  becomes the user's only when its text changes (range snapshots and the
-   *  sent flag keep an agent's draft the agent's). With `ifUnchangedSince`,
-   *  throws a DraftConflictError unless the row is still at that version. */
+   *  becomes the user's only when its text changes (the sent flag and the
+   *  kind keep an agent's draft the agent's), and keeps its lines: only
+   *  `moveWithFile` and an agent move it. With `ifUnchangedSince`, throws a
+   *  DraftConflictError unless the row is still at that version. */
   upsertFromUser(input: DiffCommentInput): DiffComment;
+  /**
+   * The comments a saved file's edits moved, in one transaction (D98): each
+   * goes to its new lines, or is deleted with the lines it was on. A move is
+   * not a change of the draft: `updatedAt`, its version, stays, so it never
+   * refuses an agent's next write. One that is no longer at `from` was moved
+   * from outside meanwhile (an agent) and is left there, and a PR's draft is
+   * never moved or deleted by an edit: its lines are the PR's. Returns the
+   * ones that still exist, as they are now.
+   */
+  moveWithFile(moves: readonly DiffCommentMove[]): DiffComment[];
   /** A draft written, edited or moved by an agent. Rewriting the person's text
    *  makes it the agent's; moving it or changing its kind doesn't. */
   upsertFromAgent(draft: AgentDraft): DiffComment;
@@ -121,8 +138,6 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
         ON CONFLICT(id) DO UPDATE SET
           file_path  = excluded.file_path,
           commit_sha = COALESCE(@commit, diff_editor_comments.commit_sha),
-          start_line = excluded.start_line,
-          end_line   = excluded.end_line,
           text       = excluded.text,
           sent       = excluded.sent,
           view_scope = excluded.view_scope,
@@ -147,6 +162,9 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
           text       = excluded.text,
           updated_at = excluded.updated_at`,
     ),
+    move: db.prepare(
+      `UPDATE diff_editor_comments SET start_line = @startLine, end_line = @endLine WHERE id = @id`,
+    ),
     delete: db.prepare(`DELETE FROM diff_editor_comments WHERE id = ?`),
     pathsByTask: db.prepare(
       `SELECT id, file_path, view_scope FROM diff_editor_comments WHERE task_id = ?`,
@@ -170,6 +188,20 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
   const deleteByIds = db.transaction((ids: readonly string[]) => {
     for (const id of ids) s.delete!.run(id);
   });
+
+  const moveWithFile = db.transaction((moves: readonly DiffCommentMove[]) =>
+    moves.flatMap(({ id, from, to }) => {
+      const row = get(id);
+      if (!row) return [];
+      if (!sameLines(row, from) || isPrScope(row.viewScope)) return [row];
+      if (!to) {
+        s.delete!.run(id);
+        return [];
+      }
+      s.move!.run({ id, ...to });
+      return [{ ...row, ...to }];
+    }),
+  );
 
   return {
     listByTask: (taskId) => (s.listByTask!.all(taskId) as DiffCommentRow[]).map(rowToComment),
@@ -202,6 +234,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
       });
       return mustGet(draft.id);
     },
+    moveWithFile,
     delete: (id) => void s.delete!.run(id),
     deleteByIds: (ids) => {
       if (ids.length > 0) deleteByIds(ids);

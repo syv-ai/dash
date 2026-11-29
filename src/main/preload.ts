@@ -213,6 +213,7 @@ const invoke = {
   // Diff editor comments
   diffCommentsList: call('diffComments:list'),
   diffCommentsUpsert: call('diffComments:upsert'),
+  diffCommentsMove: call('diffComments:move'),
   diffCommentsDelete: call('diffComments:delete'),
   diffCommentsPruneForTask: call('diffComments:pruneForTask'),
 

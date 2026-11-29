@@ -1,5 +1,5 @@
 import { isPrScope } from './prScope';
-import type { DiffComment, DiffCommentKind, PrReviewThread } from './types';
+import type { DiffComment, DiffCommentKind, DiffCommentLines, PrReviewThread } from './types';
 
 /*
  * What a note, a comment and a reply are, and which of them each action may
@@ -13,6 +13,15 @@ import type { DiffComment, DiffCommentKind, PrReviewThread } from './types';
 
 type Kinded = { kind?: DiffCommentKind };
 type Scoped = { viewScope: string };
+
+/** Just the lines of a comment, or of anything on lines. */
+export const linesOf = ({ startLine, endLine }: DiffCommentLines): DiffCommentLines => ({
+  startLine,
+  endLine,
+});
+
+export const sameLines = (a: DiffCommentLines, b: DiffCommentLines): boolean =>
+  a.startLine === b.startLine && a.endLine === b.endLine;
 
 /** A draft reply to a PR thread, rather than a comment on lines. */
 export const isReplyDraft = (c: Pick<DiffComment, 'replyTo'>): boolean => c.replyTo != null;
