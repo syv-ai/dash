@@ -5,8 +5,7 @@ import { cn } from '@renderer/lib';
 import { focusRing, pressedTint } from './styles';
 import { Tooltip } from './tooltip';
 
-/** Every variant's frame but `bare`'s: an inline row of label and icons,
- *  rounded, medium weight, dimmed and inert while disabled. */
+/** Every variant's frame but `bare`'s. */
 const CHROME =
   'inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-[background-color,color,opacity] disabled:pointer-events-none disabled:opacity-40 [&_svg]:shrink-0';
 
@@ -62,8 +61,7 @@ export type ButtonProps = React.ComponentProps<'button'> &
     /** Disabled, and why, in a tooltip on a wrapper (a disabled `<button>`
      *  gets no mouse events, so it couldn't show one itself). */
     disabledReason?: string | null;
-    /** A toggle that is on: the select tint and ink, and aria-pressed (the
-     *  find bar's Match case). Leave undefined for a plain button. */
+    /** A toggle that is on (the find bar's Match case); undefined for a plain button. */
     pressed?: boolean;
   };
 

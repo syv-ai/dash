@@ -4,15 +4,9 @@ import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 
 /**
- * The badge base: a small rounded-sm tag. `neutral` is ink on the hover
- * tint (light text on a faint fill, never grey on grey); the state tones tint
- * by agent state; `bare` has no fill (icon or text marks), `changed` is
- * bare in the changed-file gold (MainRepoBadge); `warn` tints in the
- * caution role (a risky setting, never agent state); `outline` is a
- * hairline ring, the quiet sibling of `neutral` where two counts sit side by
- * side. Padding leaves the text room either side (sm 6px, md 8px).
- * A count is a `sm` badge (`outline` for a second count beside a filled one).
- * `TokenBadge`, `MainRepoBadge` and `PrBadge` build on it.
+ * The badge base. `neutral` is ink on the hover tint, never grey on grey;
+ * `warn` is the caution role (a risky setting), never agent state. A count is
+ * a `sm` badge, `outline` for a second count beside a filled one.
  */
 export const badgeVariants = cva(
   'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm tabular-nums [&_svg]:shrink-0',
@@ -57,9 +51,7 @@ export function Badge({ className, tone, size, weight, ...props }: BadgeProps) {
   return <span className={cn(badgeVariants({ tone, size, weight }), className)} {...props} />;
 }
 
-/** A pressable badge's hover: a tinted tone deepens its own wash; `neutral`,
- *  on the hover tint already, deepens to the select one; one with no wash
- *  takes the hover tint. */
+/** A pressable badge's hover: a tone deepens its own wash; one with none takes the hover tint. */
 const PRESSABLE: Record<NonNullable<BadgeProps['tone']>, string> = {
   neutral: 'hover:bg-select',
   bare: 'hover:bg-hover',
@@ -78,11 +70,8 @@ const PRESSABLE: Record<NonNullable<BadgeProps['tone']>, string> = {
 
 export type BadgeButtonProps = React.ComponentProps<'button'> & VariantProps<typeof badgeVariants>;
 
-/** A badge that is pressed: a popover's trigger drawn as its badge (a PR's
- *  number and state), a pick that its press removes (a `Combobox` chip). The
- *  same look as `Badge`, with a neutral tint on hover that says it can be
- *  pressed, and the focus ring. A colour of its own (a PR's state) goes on its
- *  content, not on the button. */
+/** A badge that is pressed (a popover's trigger, a `Combobox` chip). A colour
+ *  of its own (a PR's state) goes on its content, not on the button. */
 export function BadgeButton({
   className,
   tone,

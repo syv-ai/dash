@@ -59,10 +59,8 @@ interface TooltipProps {
 }
 
 /**
- * Hover label for a control (Radix Tooltip, shadcn look): raised, small,
- * rounded-md. Plain text wraps at a readable width and honours `\n`; a
- * `RichTooltip` lays out a titled card (`TooltipCard`). Opens on hover after
- * `delay`, and on keyboard focus — not on programmatic focus, so a dialog that
+ * Hover label for a control, on Radix Tooltip. Opens on hover after `delay`,
+ * and on keyboard focus — not on programmatic focus, so a dialog that
  * autofocuses a button doesn't pop its tooltip. Empty content keeps it shut;
  * the trigger stays wrapped either way, so content that comes and goes (a
  * count moving into the tip) never remounts, or unfocuses, the child.
@@ -102,11 +100,7 @@ export function Tooltip({ content, side = 'top', delay = 1000, open, children }:
   );
 }
 
-/**
- * A rich tooltip's layout, on its own (the gallery shows it pinned): the
- * title in the heading role beside its icon and keycaps, the body in the body
- * role, the rows as a label column (`type-label`) against their values.
- */
+/** A rich tooltip's layout, on its own (the gallery shows it pinned). */
 export function TooltipCard({ title, icon: Icon, shortcut, body, rows }: RichTooltip) {
   return (
     <div className="flex flex-col gap-1.5">

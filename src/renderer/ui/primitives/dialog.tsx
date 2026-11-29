@@ -34,15 +34,12 @@ const OWNS_ESCAPE = '[data-diff-comment-input], [data-owns-escape="true"]';
 /**
  * The one close path of a dialog or a confirm. Radix's root is controlled and
  * never closes on its own: Esc, an outside press and a close button all reach
- * `requestClose`, which asks `canClose`, then calls `onClosing` and runs the
- * exit (`open` false: `data-state="closed"` and the exit classes), and calls
- * `onClose` when the overlay's exit ends, or at once under reduced motion (a 0s
- * animation's end isn't guaranteed). A close asked for while one runs is
- * ignored, and an unmount mid-exit calls nothing. Esc is the top layer's
- * from the commit that mounts it, a render before Radix's (`escapeAbove`).
+ * `requestClose`. `onClose` runs when the overlay's exit ends, or at once under
+ * reduced motion (a 0s animation's end isn't guaranteed). Esc is the top
+ * layer's from the commit that mounts it, a render before Radix's (`escapeAbove`).
  *
- * Focus goes back to the opener: what had it as the dialog opened, or, when
- * that sat in a menu, a popover or a closing dialog, that layer's opener
+ * Focus goes back to the opener or, when that sat in a menu, a popover or a
+ * closing dialog, that layer's opener
  * (`openerOf`). The menu can't give it back itself: it focuses its trigger
  * once its exit ends, while the dialog's focus trap is up, which pulls the
  * focus straight back in. From its close on, the dialog hands over to its
@@ -161,11 +158,9 @@ interface ModalProps {
   /** Asked before any close starts (Escape, backdrop, a close button); false
    *  keeps the modal open, e.g. while a review posts. */
   canClose?: () => boolean;
-  /** Tailwind sizing for the card. Required — every caller decides its own footprint
-   *  so we never silently coerce a small confirm dialog into a Settings-sized panel. */
+  /** Tailwind sizing for the card; required, so a confirm never gets a Settings-sized card. */
   size: string;
-  /** Card overflow. Default 'hidden'; use 'visible' when internal content (e.g. a
-   *  dropdown positioned absolutely from inside the modal) needs to escape the
+  /** 'visible' lets content inside (an absolutely positioned dropdown) escape the
    *  card's rounded bounds. */
   overflow?: 'hidden' | 'visible';
   /** Where the card sits. `center` (default) centres it; `top` pins its top a

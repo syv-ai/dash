@@ -46,7 +46,6 @@ export function TextLink({
   /** An http(s) URL, opened with the system browser. */
   href?: string;
   onClick?: () => void;
-  /** Hover text. */
   title?: string;
   /** One of the logged places that keeps its text's ink (D274). */
   inkAt?: InkLinkSite;

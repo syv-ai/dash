@@ -22,9 +22,8 @@ export function PopoverTrigger({
 export const PopoverAnchor = PopoverPrimitive.Anchor;
 
 type ContentProps = React.ComponentProps<typeof PopoverPrimitive.Content> & {
-  /** Portal target. Defaults to body. Pass a positioned, overflow-hidden
-   *  element to clip the popover inside it (useful for scrollable surfaces
-   *  like an editor pane). */
+  /** Portal target: a positioned, overflow-hidden element clips the popover
+   *  inside it (an editor pane). */
   container?: HTMLElement | null;
   /** `menu`: the menu surface (raised). `panel`: a read-out (the system
    *  health popover) on the dialog's deeper tone, so an inset `dialog-well`

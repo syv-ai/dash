@@ -16,11 +16,8 @@ const ICON: Record<NoticeTone | 'neutral', string> = {
   warn: 'text-warn',
 };
 
-/**
- * A quiet note inside a surface, saying why it reads as it does (a checkout
- * that differs from the PR): neutral, a leading icon, text that wraps.
- * Unlike `Banner` it names no mode and has no way out. Rounded-lg as a row.
- */
+/** A quiet note inside a surface, saying why it reads as it does (a checkout
+ *  that differs from the PR). Unlike `Banner` it names no mode and has no way out. */
 export function Notice({
   icon,
   tone,

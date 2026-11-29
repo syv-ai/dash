@@ -23,11 +23,10 @@ export function Command({ className, ...props }: React.ComponentProps<typeof Com
  *  active row; these attributes are taken off while a floating list is closed. */
 const LIST_ATTRS = ['aria-controls', 'aria-activedescendant'] as const;
 
-/** The search line over a list (the palette's, a picker popover's), or with
- *  `field` a text field in a form whose list floats under it (`Combobox`): the
- *  text field's fill and focus ring. `loading` turns its search icon into a
- *  spinner. `expanded` says whether a floating list is shown (cmdk writes
- *  `aria-expanded="true"` whatever it is); leave it out where the list always is. */
+/** The search line over a list, or with `field` a text field in a form whose
+ *  list floats under it (`Combobox`). `expanded` says whether a floating list
+ *  is shown (cmdk writes `aria-expanded="true"` whatever it is); leave it out
+ *  where the list always is. */
 export function CommandInput({
   className,
   field = false,

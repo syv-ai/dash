@@ -12,11 +12,9 @@ export type ToggleGroupProps = Omit<
   };
 
 /**
- * One of a few options, on Radix ToggleGroup (`type="single"`): a
- * `radiogroup` of `radio` buttons with `aria-checked`, one Tab stop, and the
- * arrow keys moving between them (wrapping); Space or Enter picks. Always
- * controlled, and one stays picked: pressing the picked item again asks
- * Radix to clear the value, which is ignored.
+ * One of a few options, on Radix ToggleGroup (`type="single"`). Always
+ * controlled, and one stays picked: pressing the picked item again asks Radix
+ * to clear the value, which is ignored.
  */
 export function ToggleGroup({ value, onValueChange, ...props }: ToggleGroupProps) {
   return (

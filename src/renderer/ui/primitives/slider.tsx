@@ -2,11 +2,8 @@ import { Slider as SliderPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 
-/**
- * Single-value slider (shadcn's Slider on Radix): a 4px hover-tint track, the
- * filled range in ink-2, an ink thumb. Pair it with the current value shown
- * beside it; the slider itself carries no label text.
- */
+/** Single-value slider on Radix. Pair it with the current value shown beside
+ *  it; the slider itself carries no label text. */
 export function Slider({
   value,
   onValueChange,

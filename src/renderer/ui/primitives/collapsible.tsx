@@ -7,12 +7,9 @@ import { focusRing } from './styles';
 const OpenContext = React.createContext(false);
 
 /**
- * Everything that folds (a band in a view, a card's header, a form's optional
- * fields, a sidebar list), on Radix Collapsible: `open`/`onOpenChange` or
- * `defaultOpen`, the trigger's `aria-expanded`, and `aria-controls` naming the
- * content while open. `asChild` makes the caller's element the root. It holds
- * the open state itself (controlled or not) so a `lazy` content can read it:
- * Radix keeps its own context private.
+ * Everything that folds, on Radix Collapsible. It holds the open state itself
+ * (controlled or not) so a `lazy` content can read it: Radix keeps its own
+ * context private.
  */
 export function Collapsible({
   open: openProp,
@@ -34,11 +31,9 @@ export function Collapsible({
 }
 
 /** The fold's button, with the focus ring and the disclosure group its
- *  `DisclosureChevron` turns with (`data-state`). `asChild` lends the
- *  behaviour to a row of the caller's, which keeps its own look and focus
- *  ring: no classes of the trigger's are merged onto it and it takes no
- *  `className`; a chevron inside it turns with the `Collapsible`, given the
- *  `group/disclosure` there. */
+ *  `DisclosureChevron` turns with. `asChild` lends the behaviour to the
+ *  caller's row, which keeps its own look: give the `Collapsible` the
+ *  `group/disclosure` for a chevron inside it to turn. */
 export function CollapsibleTrigger({
   className,
   ...props
@@ -53,8 +48,7 @@ export function CollapsibleTrigger({
 }
 
 /**
- * What folds away, height-animated by `.collapse-grid` (`index.css`:
- * `duration-calm`, `ease-settle`, none under reduced motion). It stays
+ * What folds away, height-animated by `.collapse-grid` (`index.css`). It stays
  * mounted while shut, so a fold keeps its fields' text and its lists' state,
  * but hidden once folded: out of the Tab order and the accessibility tree.
  * `lazy` holds the children back until the first open, then keeps them, for a
@@ -90,11 +84,8 @@ export function CollapsibleContent({
   );
 }
 
-/**
- * The chevron of everything that folds: right when shut, turned down when
- * open, in step with `.collapse-grid` (`duration-calm`, `ease-settle`; none
- * under reduced motion). It follows the `CollapsibleTrigger` it sits in.
- */
+/** The chevron of everything that folds, turning with the `CollapsibleTrigger`
+ *  it sits in, in step with `.collapse-grid`. */
 export function DisclosureChevron({ className }: { className?: string }) {
   return (
     <ChevronRight

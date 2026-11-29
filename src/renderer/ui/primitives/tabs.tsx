@@ -16,12 +16,9 @@ export type TabsProps = Omit<
 
 /**
  * A strip of tabs, on Radix Tabs: one element, the `tablist` (Radix's root
- * slotted onto its list), holding `TabsTrigger`s anywhere inside it. One Tab
- * stop, on the selected tab; the arrow keys move focus along the tabs
- * (wrapping) without selecting, and Enter or Space selects (manual
- * activation: arrowing along the task sidebar mounts no view on the way); a
- * press selects. Always controlled. No `Tabs.Content`: each view keeps its own
- * mounting (`ViewPanel`).
+ * slotted onto its list). Manual activation, so arrowing along the task
+ * sidebar mounts no view on the way. No `Tabs.Content`: each view keeps its
+ * own mounting (`ViewPanel`).
  */
 export function Tabs({ value, onValueChange, onKeyDown, ...props }: TabsProps) {
   return (
@@ -54,11 +51,9 @@ export function useTabSelected(value: string): boolean {
 
 /**
  * One tab of a `Tabs`: always the caller's element (`asChild`), so a tab can
- * be a `div` with a close × inside it. Radix gives it `role="tab"`,
- * `aria-selected`, its roving `tabIndex`, and selects it on a press (the
- * primary button, on mousedown) or Enter/Space. No `aria-controls`: there is
- * no tab panel to name; and no `id`, which nothing references and which Radix
- * builds from the value (an editor tab's is a path, no valid id).
+ * be a `div` with a close × inside it. No `aria-controls`: there is no tab
+ * panel to name; and no `id`, which nothing references and which Radix builds
+ * from the value (an editor tab's is a path, no valid id).
  */
 export function TabsTrigger(
   props: Omit<React.ComponentProps<typeof TabsPrimitive.Trigger>, 'asChild'>,

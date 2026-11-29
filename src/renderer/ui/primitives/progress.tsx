@@ -38,7 +38,6 @@ const meterToneText: Record<MeterTone, string> = {
 interface MeterProps {
   /** 0–100; values outside are clamped. */
   value: number;
-  /** Fill colour: ink-3, warn, or a state. */
   tone?: MeterTone;
   /** Any CSS colour for the fill and the percent, over `tone`: a usage
    *  meter passes `usageColor(value)`, the limits' ramp (T30). */
@@ -57,10 +56,7 @@ interface MeterProps {
   className?: string;
 }
 
-/**
- * A level or progress bar: a 4px hover-tint track with a rounded fill. It
- * serves usage (coloured by a usage ramp) and progress (neutral) alike.
- */
+/** A level or progress bar: usage (coloured by a usage ramp) and progress (neutral) alike. */
 export function Meter({
   value,
   tone = 'neutral',

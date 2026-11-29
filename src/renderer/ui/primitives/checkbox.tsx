@@ -4,12 +4,9 @@ import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 
 /**
- * A 14px round tick box on Radix Checkbox, the app's one checkbox look: filled
- * with a centred tick when checked, a dash when partly (a folder whose files
- * are only some of them checked: Radix's `indeterminate`, `aria-checked="mixed"`).
- * Space ticks it. Its click doesn't reach the row around it; inside a `Label`
- * the label's text toggles it too. A click always asks for a boolean: from
- * mixed it asks for checked.
+ * The app's one checkbox, on Radix Checkbox: a dash when partly checked (a
+ * folder only some of whose files are). Its click doesn't reach the row around
+ * it. A click always asks for a boolean: from mixed it asks for checked.
  */
 export function Checkbox({
   checked,

@@ -10,11 +10,10 @@ const CLOSE_DELAY_MS = 80;
 
 /**
  * A card beside its anchor that opens on hover (or keyboard focus) after a
- * short rest and stays open while the pointer is on it: a title, a body, a
- * footer. It never takes focus from the list it hovers over. `children` is
- * the anchor (one element that takes a ref and spreads props), `content` what
- * the card shows; `onOpen` runs each time it opens (fetch what it shows).
- * A `footer` (a meta line) stays put under a rule while a long body scrolls.
+ * short rest and stays open while the pointer is on it. It never takes focus
+ * from the list it hovers over. `children` must take a ref and spread props;
+ * `onOpen` runs each time it opens (fetch what it shows). A `footer` stays put
+ * under a rule while a long body scrolls.
  */
 export function HoverCard({
   children,

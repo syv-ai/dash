@@ -2,11 +2,8 @@ import * as React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@renderer/lib';
 
-/**
- * What an empty list or pane shows: an icon (or a larger illustration), one
- * line, an optional second line and action, centred: the title in
- * `type-body`, the rest in ink-2 (ink-3 sank into the dark ground).
- */
+/** What an empty list or pane shows. The rest under the title is ink-2:
+ *  ink-3 sank into the dark ground. */
 export function EmptyState({
   icon,
   illustration: Illustration,

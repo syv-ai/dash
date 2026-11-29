@@ -3,16 +3,11 @@ import { cn } from '@renderer/lib';
 import { focusRing } from './styles';
 
 /**
- * A card: a raised sheet (rounded-xl, hairline) that sets one item apart from
- * the surface it sits on — a comment thread in a list, on the well.
- * `elevated` adds the floating shadow, for a card drawn over other content
- * (a thread over the code). `padding` md (20px) suits one comment; none
- * leaves it to content with its own rows (a header over a body).
- * `interactive`: the card opens something (a PR in a list): the pointer,
- * the focus ring, and on hover the hover tint laid over its fill: the inset
- * shadow is there at rest in transparent and only its colour changes, so it
- * fades in, beside `elevated`'s shadow too, and a raised card never darkens
- * to what is under it.
+ * A raised sheet that sets one item apart from the surface it sits on (a
+ * comment thread in a list); `elevated` for one drawn over other content.
+ * `interactive`'s hover tint is an inset shadow there at rest in transparent,
+ * so only its colour changes: it fades in, beside `elevated`'s shadow too, and
+ * a raised card never darkens to what is under it.
  */
 export function Card({
   elevated = false,

@@ -47,9 +47,7 @@ interface SelectProps<T extends string> {
 }
 
 /**
- * Pick one of a few options, on Radix Select. The trigger looks like an Input
- * (hover-tint fill, no border); the list is the menu surface, under the
- * trigger and at least as wide as it. Radix refuses an empty-string item value
+ * Pick one of a few options, on Radix Select. Radix refuses an empty-string item value
  * (the agent picker's None is one), so it sees each option by its index.
  * The list is a layer whose opener is the trigger, so a confirm a pick asks
  * for (a restart) gives the focus back to the trigger, not to the gone row.
@@ -159,11 +157,8 @@ function noTypeaheadWhileClosed(event: React.KeyboardEvent) {
   if (printable && !event.ctrlKey && !event.altKey && !event.metaKey) event.preventDefault();
 }
 
-/**
- * The select's field: an Input-like hover-tint fill, the value, and a chevron
- * that turns while open. On its own it is the trigger of a richer picker (a
- * searchable branch list in a Popover); pass it as the Radix trigger's child.
- */
+/** The select's field. On its own it is the trigger of a richer picker (a
+ *  searchable branch list in a Popover); pass it as the Radix trigger's child. */
 export function SelectTrigger({ className, children, ...props }: React.ComponentProps<'button'>) {
   return (
     <button

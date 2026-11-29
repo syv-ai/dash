@@ -13,15 +13,8 @@ import {
 } from './styles';
 import { LayerRoot, useLayerContent } from './layer';
 
-/**
- * Dash's right-click menu (Radix, shadcn API), the same surface, rows and
- * separators as DropdownMenu. The Trigger wraps the area that answers
- * right-click; the menu opens at the pointer, or under the trigger from the
- * keyboard (the context-menu key, or Shift+F10). It stacks above modals
- * (z-70) since rows inside dialogs use it.
- *
- * Compose rows by hand, or declare them with `ContextMenuItems`.
- */
+/** Dash's right-click menu on Radix, DropdownMenu's surface and rows. It
+ *  stacks above modals (z-70) since rows inside dialogs use it. */
 export function ContextMenu(props: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   // Its own root, so a menu inside a popover doesn't take the popover's trigger.
   return (
