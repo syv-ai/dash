@@ -247,10 +247,7 @@ function TaskModalBody({
 
   // Only offered when the project has a connection (`showAdo`), so a project is named.
   const searchAdoWorkItems = useCallback(
-    (query: string) =>
-      projectId
-        ? queryAdoWorkItems(projectId, query)
-        : Promise.resolve({ success: true as const, data: [] }),
+    (query: string) => (projectId ? queryAdoWorkItems(projectId, query) : Promise.resolve([])),
     [projectId],
   );
 

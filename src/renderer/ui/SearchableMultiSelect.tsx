@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
-import type { IpcResponse } from '@shared/types';
 import { cn } from '@renderer/lib';
 import { badgeVariants } from './Badge';
 import { CheckboxMark } from './Checkbox';
@@ -8,8 +7,8 @@ import { Popover, PopoverAnchor, PopoverContent } from './Popover';
 import { focusRing } from './styles';
 
 interface SearchableMultiSelectProps<T> {
-  /** Perform a search and return results via IpcResponse */
-  onSearch: (query: string) => Promise<IpcResponse<T[]>>;
+  /** The items matching a query; rejects with the reason a search failed. */
+  onSearch: (query: string) => Promise<T[]>;
   /** Currently selected items */
   selected: T[];
   /** Called when selection changes */
@@ -57,13 +56,8 @@ export function SearchableMultiSelect<T>({
     if (results.length > 0) return;
     setLoading(true);
     try {
-      const resp = await onSearch('');
-      if (resp.success && resp.data) {
-        setResults(resp.data);
-        setError(null);
-      } else {
-        setError(resp.error || 'Search failed');
-      }
+      setResults(await onSearch(''));
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -79,14 +73,10 @@ export function SearchableMultiSelect<T>({
       debounceRef.current = setTimeout(() => {
         void (async () => {
           try {
-            const resp = await onSearch(q);
+            const items = await onSearch(q);
             if (gen !== searchGenRef.current) return; // discard stale results
-            if (resp.success && resp.data) {
-              setResults(resp.data);
-              setError(null);
-            } else {
-              setError(resp.error || 'Search failed');
-            }
+            setResults(items);
+            setError(null);
           } catch (err) {
             if (gen !== searchGenRef.current) return;
             setError(err instanceof Error ? err.message : String(err));
