@@ -23,7 +23,6 @@ import {
   NOTIFICATION_SOUNDS,
   SOUND_LABELS,
   playNotificationSound,
-  toast,
   useResource,
 } from '@renderer/platform';
 import type { NotificationSound } from '@renderer/platform';
@@ -35,6 +34,7 @@ import {
 } from '@renderer/features/terminal';
 import { ago } from '@shared/time';
 import { updateHeadline } from '@renderer/features/claudeUpdate';
+import { browseCustomIde } from './actions';
 import {
   AUTO_SLEEP_CHOICES,
   AUTO_SLEEP_LABELS,
@@ -461,15 +461,6 @@ function IdeTab({ availableIDEs }: { availableIDEs: Array<{ id: string; label: s
   const pathId = useId();
   const argsId = useId();
 
-  async function browse() {
-    const res = await window.electronAPI.pickExecutable();
-    if (!res.success) {
-      toast.error(res.error || 'Failed to open file picker');
-      return;
-    }
-    if (res.data) setCustomIDE({ ...customIDE, path: res.data });
-  }
-
   const ideOptions = [
     ...(availableIDEs.length > 0
       ? [
@@ -537,7 +528,7 @@ function IdeTab({ availableIDEs }: { availableIDEs: Array<{ id: string; label: s
                     onChange={(e) => setCustomIDE({ ...customIDE, path: e.target.value })}
                     placeholder="/Applications/MyIDE.app/…/myide"
                   />
-                  <IconButton title="Browse" onClick={() => void browse()}>
+                  <IconButton title="Browse" onClick={() => void browseCustomIde()}>
                     <FolderOpen size={14} strokeWidth={1.8} />
                   </IconButton>
                 </span>

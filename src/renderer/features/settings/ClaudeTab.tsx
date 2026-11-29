@@ -3,7 +3,7 @@ import { AlertCircle, Check, Copy } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/types';
 import { shellQuote } from '@shared/shellQuote';
 import { useControlInfo } from '@renderer/features/control';
-import { useResource } from '@renderer/platform';
+import { useResource, writeClipboard } from '@renderer/platform';
 import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
 import { DEFAULT_EFFORTS, EFFORT_LABELS, type DefaultEffort } from '@shared/effort';
@@ -252,7 +252,7 @@ function OrchestratorAccessSection() {
               size="sm"
               title={copied ? 'Copied' : 'Copy path'}
               onClick={() => {
-                window.electronAPI.clipboardWriteText(command);
+                writeClipboard(command);
                 flashCopied();
               }}
             >
