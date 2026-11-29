@@ -2,15 +2,12 @@ import { marked } from 'marked';
 import { imageSources, inlineImages, type ImageShown } from './previewImages';
 
 /*
- * The documents the editor's rendered preview shows (`PreviewFrame`): a
- * Markdown file converted and themed with Dash's tokens, an HTML file as
- * authored. Both are untrusted file content, so every document carries the
- * same head: a CSP that allows no network, no scripts and no form posts, and
- * a default link target that turns a link's click into a window-open request,
- * which main hands to the browser (http(s) only, `window.ts`). The iframe's
- * sandbox and main's navigation guard are the other two layers.
- *
- * Pure, so the documents are tested without a DOM.
+ * The documents the editor's rendered preview shows (`PreviewFrame`). Both
+ * kinds are untrusted file content, so every document carries the same head:
+ * a CSP (no network, scripts or form posts) and a default link target that
+ * turns a click into a window-open request main hands to the browser (http(s)
+ * only, `window.ts`). The iframe's sandbox and main's navigation guard are the
+ * other two layers.
  */
 
 // GitHub-flavored markdown, rendered to a string synchronously (no async
@@ -123,7 +120,6 @@ function markdownStyles(c: PreviewPalette): string {
   `;
 }
 
-/** The HTML a file's text previews as, before its head and images. */
 function previewBody(kind: PreviewKind, text: string): string {
   return kind === 'html' ? text : (marked.parse(text) as string);
 }

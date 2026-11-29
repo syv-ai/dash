@@ -45,13 +45,9 @@ interface Props {
 const PLAIN_VIEW: EditorView = { kind: 'working', ref: 'HEAD' };
 
 /**
- * The editor's groups: one, or two side by side (resizable), each a stack of
- * case files — a tab strip on the chrome whose active tab opens into the sheet
- * below it, the pane showing that file. The host gives them the chrome to sit
- * on; each group draws its own sheet. The panes keep one Monaco widget each
- * and swap models as tabs change; files open in a tab stay loaded (unsaved
- * edits included) until their last tab closes (the workspace store holds
- * them, and guards the editor's close: `workspace.ts`).
+ * The editor's groups: one, or two side by side, each a tab strip over its
+ * sheet. Each pane keeps one Monaco widget and swaps models as tabs change;
+ * files in a tab stay loaded until their last tab closes (`workspace.ts`).
  */
 export function EditorGroups({
   ws,
@@ -130,10 +126,8 @@ export function EditorGroups({
     openAt,
     openPreview,
   });
-  // Editor-wide, so once: at the end of the last group's tab row, the
-  // editor's top-right corner however it splits (the tree toggle holds the
-  // first group's start). Language servers show here only when unwell, ahead
-  // of the host's actions.
+  // Editor-wide, so once: the editor's top-right corner however it splits.
+  // Language servers show here only when unwell.
   const editorActions = (
     <>
       {ws.git && <LspStatusIndicator worktree={cwd} />}
@@ -255,12 +249,9 @@ const monacoScrollsAlong: ScrollProbe = (el, dx) => {
 };
 
 /**
- * A group's pane in its sheet. Switching to another of its tabs never moves
- * it: a page of code sliding sideways is dizzying (U6), so the new file only
- * settles in place with its fade (`EditorViewport`), while the tab strip's
- * indicator glides. The one Monaco widget stays mounted. A sideways scroll
- * over it steps to the next or previous tab, unless the file under the
- * pointer can scroll that way (`useWheelTabSwitch`).
+ * A group's pane in its sheet. Switching tabs never moves it: a page of code
+ * sliding sideways is dizzying (U6), so the new file settles in place with
+ * its fade. A sideways scroll steps tabs unless the file can scroll that way.
  */
 function GroupPane({
   active,

@@ -28,7 +28,6 @@ export interface GroupSurface {
   layout: EditorLayout;
   /** Open a file and reveal `range` once it shows. */
   openAt(path: string, range: TextRange): void;
-  /** Open a file as the focused group's preview. */
   openPreview(path: string): void;
 }
 
@@ -36,15 +35,12 @@ export interface GroupSurface {
  *  Monaco widget is their extensions' (`bindPane`); a hook only reads the
  *  widget's geometry (`editor`), for what it draws over the code. */
 export interface PaneSurface {
-  /** The editor group the pane shows. */
   group: GroupIndex;
   cwd: string;
   filePath: string;
-  /** The view the file shows in. */
   view: EditorView;
   /** The task whose comments show here, or null. */
   activeTaskId: string | null;
-  /** The project `cwd` belongs to, or null. */
   projectId: string | null;
   /** The file is in the workspace's folder; one outside it opens plain. */
   inWorktree: boolean;
@@ -52,7 +48,7 @@ export interface PaneSurface {
   isFileLoaded: boolean;
   /** The load on screen; a new number with each fresh one (0 before the first). */
   loadId: number;
-  /** The loaded file's language id ('' until it loads). */
+  /** '' until it loads. */
   language: string;
   /** The pane's widget, bound by its controller; null while none is. */
   editor: BoundEditor | null;
@@ -61,14 +57,12 @@ export interface PaneSurface {
   /** A comment to reveal once it lives on this file, then `onClearReveal`. */
   revealCommentId: string | null;
   onClearReveal(): void;
-  /** Jump to a comment, switching to its view and file as needed. */
   onNavigateToComment(scope: string, filePath: string, commentId: string): void;
 }
 
 /** What a pane's render tells its layers' extensions: what its hooks are told. */
 export interface LayerContext<Groups = unknown> {
   pane: PaneSurface;
-  /** What `useGroups` answered. */
   groups: Groups;
 }
 

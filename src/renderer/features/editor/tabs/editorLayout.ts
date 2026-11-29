@@ -20,7 +20,6 @@ export interface EditorGroup {
 }
 
 export interface EditorLayout {
-  /** One group, or two side by side. */
   groups: EditorGroup[];
   /** The last focused group: the one keyboard and a plain "open" act on.
    *  Clicking or focusing into a group, activating a tab and opening a file

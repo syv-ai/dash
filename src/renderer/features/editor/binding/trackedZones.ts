@@ -27,17 +27,10 @@ export interface ZoneBox {
 type Ref = (el: HTMLElement | null) => void;
 
 /**
- * Monaco view zones by key, with what is drawn over them: empty room under a
- * line, and an overlay outside Monaco's DOM (React's) kept on that room from
- * Monaco's layout callbacks. The pattern of VSCode's editor/contrib/zoneWidget
- * and Theia's monaco-editor-zone-widget: the zone reserves the space, the
- * overlay tracks it (sidesteps the stale getTopForLineNumber() while a
- * height moves).
- *
- * It holds the zones (`set`, `resize`), their boxes, the overlay's elements
- * by part (`ref`: the same function each render, measured on request) and
- * tells `place` when a key's box or elements changed. What a zone's height
- * is, and how it gets there, is the caller's.
+ * Monaco view zones by key, with a React overlay kept on each from Monaco's
+ * layout callbacks. The pattern of VSCode's editor/contrib/zoneWidget: the
+ * zone reserves the space, the overlay tracks it (sidesteps the stale
+ * getTopForLineNumber() while a height moves). Heights are the caller's.
  */
 export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
   let editor: monacoEditor.ICodeEditor | null = null;
@@ -83,8 +76,7 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
      * `startHeight` of it, and one whose line moved follows it. A zone that
      * takes the line of one removed in the same pass is handed that one's
      * box (`replaced`), and starts placed there instead of after Monaco's
-     * first layout of it. Returns the keys that took a box over. Heights of
-     * zones already held are `resize`'s. Nothing to change touches nothing.
+     * first layout of it. Returns the keys that took a box over.
      */
     set(
       targets: readonly ZoneTarget[],
@@ -113,7 +105,6 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
             const { key, afterLineNumber } = target;
             const held = zones.get(key);
             if (held) {
-              // The code shifted under it.
               if (held.zone.afterLineNumber !== afterLineNumber) {
                 held.zone.afterLineNumber = afterLineNumber;
                 accessor.layoutZone(held.id);
@@ -168,7 +159,6 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
     /** A held zone's height as last set; undefined for none. */
     heightOf: (key: string): number | undefined => zones.get(key)?.zone.heightInPx,
 
-    /** Make a held zone `px` tall. */
     resize(key: string, px: number): void {
       const entry = zones.get(key);
       if (!entry || entry.zone.heightInPx === px) return;
@@ -186,10 +176,8 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
     measured: (part: string, key: string): number | undefined => measured.get(name(part, key)),
 
     /**
-     * `part` of `key`'s overlay, as a ref: one function per part and key,
-     * the same each render (React calls a new one with null and then the
-     * node, on every render). The element is held while in the page, placed
-     * as it arrives, and with `onHeight` measured: told each new height.
+     * `part` of `key`'s overlay, as a ref: the same function each render
+     * (React calls a new one with null and then the node, on every render).
      */
     ref(part: string, key: string, onHeight?: (px: number) => void): Ref {
       const named = name(part, key);

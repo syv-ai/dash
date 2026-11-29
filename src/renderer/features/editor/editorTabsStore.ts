@@ -59,11 +59,8 @@ interface EditorTabsState {
   open(key: string, path: string, opts?: OpenOptions): void;
   activate(key: string, group: GroupIndex, path: string): void;
   close(key: string, group: GroupIndex, path: string): void;
-  /** Close several of `group`'s tabs at once. */
   closeMany(key: string, group: GroupIndex, paths: string[]): void;
-  /** Keep a preview tab open. */
   pin(key: string, group: GroupIndex, path: string): void;
-  /** Close every tab `keep` turns down. */
   retain(key: string, keep: (path: string, preview: boolean) => boolean): void;
   focusGroup(key: string, group: GroupIndex): void;
   /** Open `path` in the focused group, as its preview, and reveal `range` there. */

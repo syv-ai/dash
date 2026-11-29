@@ -142,12 +142,10 @@ const MIN_TUI_DRAWER_PX = 300;
 const TUI_COLS_FALLBACK_PX = 420;
 
 /**
- * Sizes the drawer around the active side-car TUI tab (`tuiId`, null when the
- * active tab is no TUI): grows it so the CTA screen fits, and reports the
- * pinned canvas's width so the host can hug it. The canvas lays out a frame or
- * two after the attach, so it is measured over a few frames, with a rough
- * fallback. Reports false when no TUI is active and on unmount (a task
- * switch), so the panel restores.
+ * Sizes the drawer around the active side-car TUI tab: grows it so the CTA
+ * screen fits and reports the pinned canvas's width. The canvas lays out a
+ * frame or two after the attach, so it is measured over a few frames. Reports
+ * false on unmount (a task switch), so the panel restores.
  */
 export function useTuiDrawer(
   tuiId: string | null,

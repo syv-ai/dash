@@ -137,10 +137,8 @@ class SessionRegistryImpl {
   }
 
   /**
-   * Restart every agent + shell PTY associated with a task. Used by the
-   * port-management flow so new env vars are picked up without losing the
-   * agent's Claude session. TUI PTYs (e.g. the ports onboarding TUI) are
-   * filtered out — they don't read the same env and a forced restart would
+   * Restart every agent + shell PTY of a task, so new env vars (ports) are
+   * picked up. Not TUI PTYs: they don't read the same env, and a restart would
    * tear down their state machine mid-flow.
    */
   async restartAllForTask(taskId: string): Promise<void> {

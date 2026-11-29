@@ -14,7 +14,6 @@ import {
 const NO_FILES: FileChange[] = [];
 const NO_LISTING: RepoListing = { files: [], dirs: [] };
 const NO_COMMITS: CommitSummary[] = [];
-/** History lists this many commits. */
 const HISTORY_COMMITS = 50;
 
 export interface EditorViewData {
@@ -45,14 +44,9 @@ export interface ViewDataEnabled {
 const answered = (state: ShownState<unknown>, on: boolean) =>
   !on || (!state.placeholder && (state.status === 'ready' || state.status === 'error'));
 
-/** Composes the view-dependent git reads (a commit's or PR's files, repo
- *  paths, commits) behind one hook. Owns no view/selection
- *  state — those stay in the workspace; this just turns (cwd, view,
- *  workingFiles) into the merged data the sidebar + pane consume. Without
- *  `git` (a folder that is no task's worktree) only its files are listed.
- *  Each read shows what it last showed until its new answer is in; the
- *  commit list is read again when `headSha` moves (a commit or checkout made
- *  anywhere). */
+/** The view-dependent git reads (a commit's or PR's files, repo paths,
+ *  commits) behind one hook. Without `git` only the folder's files are
+ *  listed; the commit list is read again when `headSha` moves. */
 export function useEditorViewData(
   cwd: string,
   view: EditorView,

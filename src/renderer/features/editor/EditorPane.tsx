@@ -42,12 +42,10 @@ interface EditorPaneProps {
   /** When set, the editor reveals the comment with this id once it lives in
    *  the current file's hydrated decorations, then calls onClearReveal. */
   revealCommentId: string | null;
-  /** Jump to a comment, switching to its view (scope) + file as needed. */
   onNavigateToComment: (scope: string, filePath: string, commentId: string) => void;
   onClearReveal: () => void;
   /** The project `cwd` belongs to (PR review calls name it). */
   projectId: string | null;
-  /** The editor group this pane shows. */
   group: GroupIndex;
   /** What is drawn on the file besides its code (see `paneLayers`), and
    *  what the groups' layers answered, which the pane's are called with. */
@@ -143,8 +141,7 @@ export function EditorPane({
     if (shownAgain || diskVersion !== read.diskVersion) reload();
   }
 
-  // State (not ref) so the popover's `container` prop sees the actual node
-  // after mount — refs alone don't trigger a re-render.
+  // State, not a ref, so the popover's `container` re-renders with the node
   const [editorAreaEl, setEditorAreaEl] = useState<HTMLDivElement | null>(null);
 
   // What the pane, and the layers above the editor, do on its Monaco widget,
@@ -189,15 +186,14 @@ export function EditorPane({
   });
 
   const editable = !isCommitView && working !== null;
-  // Shared with every other view of the file: one buffer, one dirty flag.
   useSyncExternalStore(subscribeDirty, dirtyVersion);
   const dirty = editable && isDirty(working.uri.toString());
   // Unchanged files open as a plain editor: never split into two columns.
   const changed =
     displayed.kind === 'loaded' && displayed.originalContent !== displayed.modifiedContent;
 
-  // Fade-on-file-change: the new file's first load, once its content has
-  // actually landed (not on the click), so the fade-in coincides with the swap.
+  // Once the new file's content has landed (not on the click), so the fade-in
+  // coincides with the swap.
   const fadeLoadId = useFileFade(state);
 
   // Loaded and on screen: decorations go on the models the widget shows.
@@ -254,8 +250,6 @@ export function EditorPane({
     ready: isFileLoaded,
     reveal: revealRange,
     onRevealed,
-    // Inline git blame: on hover, a same-commit block highlight in the editor
-    // body plus a band + info card on the right overview-ruler strip.
     blame: git && blameEnabled,
     blameable: isFileLoaded && state.kind === 'loaded' && !state.isBinary && !state.isLargeFile,
     layer: { pane: surface, groups: groupLayers },
@@ -350,7 +344,6 @@ export function EditorPane({
             <ReviewRail editor={editor} rail={binding.rail} marks={layer.marks} />
             {layer.overlays}
           </EditorViewport>
-          {/* Below the code, not over it. */}
           {layer.footer && (
             <div className="flex shrink-0 justify-end border-t border-edge/6 px-3 py-1">
               {layer.footer}

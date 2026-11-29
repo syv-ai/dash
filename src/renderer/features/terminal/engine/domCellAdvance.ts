@@ -1,11 +1,8 @@
 /**
- * The DOM renderer's real per-column advance, for sizing a shell terminal's
- * grid (see `TerminalSessionManager.measureDomCellWidth`). It is read from a
- * probe run of glyphs laid out inside `.xterm-rows`, so it inherits the rows'
- * font and letter-spacing, and never from a row's width over the column count:
- * a row read before xterm re-rendered a resize divides a stale width by the
- * new columns, and the fit that follows feeds the wrong advance back in (a
- * fixed point at 2 columns, or thousands).
+ * The DOM renderer's real per-column advance, from a probe run of glyphs inside
+ * `.xterm-rows` (it inherits the rows' font). Never a row's width over its
+ * columns: read before xterm re-rendered a resize, the fit that follows feeds
+ * the wrong advance back in (a fixed point at 2 columns, or thousands).
  */
 
 /** How many glyphs the probe lays out: enough to average sub-pixel advance. */

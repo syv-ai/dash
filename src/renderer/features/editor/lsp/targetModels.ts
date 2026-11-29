@@ -23,7 +23,6 @@ function existing(uri: string): Model | null {
   return monaco.editor.getModel(monaco.Uri.parse(uri));
 }
 
-/** `uri`'s path inside `worktree`, or null outside it. */
 function relativePath(worktree: string, uri: string): string | null {
   const parsed = monaco.Uri.parse(uri);
   if (parsed.scheme !== 'file') return null;
@@ -76,10 +75,8 @@ export async function ensurePeekModels(worktree: string, uris: string[]): Promis
 
 /**
  * Make sure every file an edit touches has a model, so the edit can be
- * applied. A file not loaded yet is read and opened in a background tab of
- * the active task's editor: its edits are unsaved, and the tab is where the
- * user sees and saves them. Returns false when a file can't be loaded (or
- * isn't in the active task's worktree).
+ * applied. A file not loaded yet opens in a background tab, where the user
+ * sees and saves its unsaved edits. False when a file can't be loaded.
  */
 export async function ensureEditModels(worktree: string, uris: string[]): Promise<boolean> {
   const task = selectActiveTask(useProjects.getState());

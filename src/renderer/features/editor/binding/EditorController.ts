@@ -47,11 +47,9 @@ export function onPart<C, P>(
 }
 
 /**
- * Binds a pane's extensions to its Monaco widget, outside React. A pane
- * `bind`s the widget when it mounts and hands over its context after each
- * render (`useEditorBinding`); the controller attaches the extensions with
- * the first context a widget sees, forwards the later ones, and disposes
- * them, last first, when the widget goes.
+ * Binds a pane's extensions to its Monaco widget, outside React: attached
+ * with the first context a widget sees, told the later ones, disposed last
+ * first when the widget goes.
  */
 export class EditorController<C> {
   /** The widget bound now, for what React draws around it. */
@@ -72,7 +70,6 @@ export class EditorController<C> {
     );
   }
 
-  /** The pane's context as of its latest render. */
   update(ctx: C): void {
     const prev = this.ctx;
     this.ctx = ctx;

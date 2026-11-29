@@ -35,12 +35,10 @@ interface Props {
   onToggleSideBySide(): void;
   /** The file differs from its base: a split view has something to show. */
   canSideBySide: boolean;
-  /** Inline git-blame toggle (default on, persisted). */
   blameEnabled: boolean;
   onToggleBlame(): void;
   /** Show the Code | Preview toggle (HTML files only). */
   canPreview: boolean;
-  /** True when the rendered preview is showing instead of the editor. */
   previewing: boolean;
   onTogglePreview(next: boolean): void;
   /** Comments anchored to the open commit — shown after the "Showing …" label. */

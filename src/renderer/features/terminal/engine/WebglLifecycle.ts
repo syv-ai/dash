@@ -30,12 +30,10 @@ export interface LosableContext {
 }
 
 /**
- * Owns a terminal's WebGL addon: attach() loads it if the terminal has none,
- * and it stays across detach so switching back is instant, until dispose()
- * frees the context. How many terminals stay ready is the kept-terminals rule
- * (keptTerminals.ts), which disposes the rest. A loss while detached waits for
- * the next attach(), and repeated losses leave the terminal on xterm's DOM
- * renderer for good.
+ * Owns a terminal's WebGL addon: it stays across detach so switching back is
+ * instant, until dispose() frees the context (how many stay is keptTerminals').
+ * A loss while detached waits for the next attach(); repeated losses leave the
+ * terminal on the DOM renderer for good.
  */
 export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
   private addon: A | null = null;
@@ -48,7 +46,6 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
     private readonly deps: {
       /** Build a new addon (imports @xterm/addon-webgl). */
       create: () => Promise<A>;
-      /** Load the addon into the terminal. */
       install: (addon: A) => void;
       /** The addon's live WebGL context, read just before it is disposed. */
       findContext: () => LosableContext | null;
@@ -92,8 +89,6 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
       this.deps.install(addon);
       this.addon = addon;
     } catch (err) {
-      // A GPU-renderer failure drops to xterm's DOM renderer; log it so that
-      // regression is visible, not mysterious.
       console.warn('[terminal] WebGL renderer failed, using DOM renderer:', err);
     }
   }

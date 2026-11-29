@@ -12,7 +12,6 @@ const FILE_SETTLE_FROM = 0.4;
 interface Props {
   displayed: LoadState;
   currentState: LoadState;
-  /** The diff widget's options (`diffOptions`). */
   options: monacoEditor.IDiffEditorConstructionOptions;
   theme: EditorTheme;
   /** The widget mounted (null: it is going); see `DiffEditorHost`. */
@@ -20,15 +19,9 @@ interface Props {
     editor: monacoEditor.IStandaloneDiffEditor | null,
     monaco?: typeof import('monaco-editor'),
   ): void;
-  /** Caller passes a ref-callback so it can render comment widgets and the
-   *  inline-input popover into the editor area. */
   areaRef: (el: HTMLDivElement | null) => void;
-  /** The load a newly opened file fades in on (`useFileFade`): each new one
-   *  settles the Monaco wrapper in place with the content swap. Monaco itself
-   *  stays mounted to preserve the no-flash behavior. */
+  /** The load a newly opened file fades in on (`useFileFade`). */
   fadeLoadId: number | null;
-  /** Extra children rendered inside the editor area (after Monaco). Used for
-   *  the loading pill, save button, comment widgets, etc. */
   children?: React.ReactNode;
 }
 

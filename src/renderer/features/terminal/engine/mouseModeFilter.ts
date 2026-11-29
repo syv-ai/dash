@@ -1,15 +1,8 @@
 /**
- * Filter for redundant mouse-tracking DECSET sequences.
- *
- * Claude Code re-sends `CSI ? 1000;1002;1003;1006 h` whenever its TUI grows
- * (the prompt wraps, output streams in). xterm treats every DECSET as a mouse
- * protocol change, and on a protocol change its SelectionService calls
- * `disable()`, which wipes the current selection — so any highlight, including
- * a select-all, vanishes the moment Claude renders another row.
- *
- * Re-asserting a mode that is already on is a no-op for the terminal, so the
- * session manager swallows those sequences before xterm sees them. Modes that
- * are not on yet, and any non-mouse mode, pass straight through.
+ * Claude Code re-sends `CSI ? 1000;1002;1003;1006 h` whenever its TUI grows.
+ * xterm treats every DECSET as a mouse protocol change, on which its
+ * SelectionService wipes the selection. Re-asserting a mode already on is a
+ * no-op for the terminal, so those sequences are swallowed; any other passes.
  */
 
 /** xterm mouse tracking + encoding modes that fire `onProtocolChange`. */

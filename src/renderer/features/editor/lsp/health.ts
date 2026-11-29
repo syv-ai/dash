@@ -26,9 +26,7 @@ export interface HealthLog {
 }
 
 export interface HealthStep {
-  /** Per server id, for the next step. */
   tracked: Map<string, TrackedServer>;
-  /** The servers to show, in the order given. */
   unhealthy: LspServerStatus[];
   logs: HealthLog[];
   /** When a server still within its start grace runs out of it, or null. */

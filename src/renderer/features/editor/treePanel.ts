@@ -23,14 +23,12 @@ export interface TreePanelShown {
 
 export interface TreePanel {
   readonly id: number;
-  /** The `ResizablePanel`'s handle. */
   readonly panelRef: { current: PanelImperativeHandle | null };
   readonly shown: Signal<TreePanelShown>;
   /** The panel crossed to (`folded`) or from its rail; `dragged`: into the
    *  rail, its content already faded out by the panel (`dragOpen`), so its
    *  rail comes at once. */
   cross(folded: boolean, dragged?: boolean): void;
-  /** The panel's size as it reports it. */
   resized(size: { inPixels: number; asPercentage: number }): void;
   /** Ease the panel to the flag as it changes, until the returned stop. */
   follow(): Unsubscribe;
@@ -103,7 +101,7 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
         patch({ folded: next });
         return;
       }
-      // Where it is heading, from the layout (the DOM is still easing).
+      // From the layout: the DOM is still easing.
       const pct = panelRef.current?.getSize().asPercentage ?? 0;
       const held = heldAcrossRail(
         { px: was ? collapsedSize : extent.openPx, collapsed: was },

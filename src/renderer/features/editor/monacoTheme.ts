@@ -2,9 +2,8 @@ import { hslChannelsToHex } from '@renderer/lib';
 import type { ITheme as XtermTheme } from '@xterm/xterm';
 
 // Bump the version suffix whenever defineMonacoThemeFromTerminal's output
-// changes — Monaco caches themes by name, and the EditorPane's theme effect
-// only re-applies when `themeName` actually changes, so renaming forces a
-// fresh defineTheme + setTheme on already-open editors.
+// changes: Monaco caches themes by name, and open editors re-apply only on a
+// new name.
 export const MONACO_THEME_DARK = 'dash-terminal-dark-v11';
 export const MONACO_THEME_LIGHT = 'dash-terminal-light-v11';
 
@@ -16,9 +15,7 @@ export function roleColor(token: string, fallback: string, alpha = 1): string {
   return hslChannelsToHex(value, alpha) ?? fallback;
 }
 
-/** Define a Monaco theme that mirrors the xterm.js terminal palette. Keeps
- *  the diff editor visually consistent with whichever palette the user
- *  has selected (Default, Dracula, Tokyo Night, …). */
+/** Define a Monaco theme that mirrors the terminal palette the user picked. */
 export function defineMonacoThemeFromTerminal(
   monaco: typeof import('monaco-editor'),
   themeName: string,
@@ -64,14 +61,11 @@ export function defineMonacoThemeFromTerminal(
       'editorGutter.foldingControlForeground': icon,
       'editorWidget.background': bg,
       'editorWidget.border': line,
-      // Gutter and overview ruler — fully transparent so the right-side diff
-      // strip and the line-number gutter both blend into editor.background.
+      // Transparent, so the diff strip and the gutter blend into the background.
       'editorGutter.background': '#00000000',
       'editorOverviewRuler.background': '#00000000',
       'editorOverviewRuler.border': '#00000000',
       'editorGutter.commentRangeForeground': bg,
-      // Scrollbar track inherits editor.background; slider becomes a faint
-      // overlay rather than a distinct tinted strip.
       'scrollbar.shadow-sm': '#00000000',
       'scrollbarSlider.background': slider(0.25),
       'scrollbarSlider.hoverBackground': slider(0.4),
@@ -83,11 +77,9 @@ export function defineMonacoThemeFromTerminal(
       // borders so the diff editor doesn't sprout its own backdrop.
       'diffEditor.diagonalFill': '#00000000',
       'diffEditor.border': '#00000000',
-      // Insert/remove washes, from the loc pair (index.css). Monaco paints
-      // both behind the text (view overlays), but on a wholly added line the
-      // text wash stacks on the line wash, so each stays faint: together
-      // ~16% (was ~28–31%), and code on an added line keeps ~11:1 (was ~9).
-      // A changed run inside a line still reads (17% on 7%).
+      // Insert/remove washes, from the loc pair (index.css). On a wholly added
+      // line the text wash stacks on the line wash, so each stays faint:
+      // together ~16%, and code on an added line keeps ~11:1.
       'diffEditor.insertedLineBackground': roleColor('--loc-add', '#3fb95012', 0.07),
       'diffEditor.removedLineBackground': roleColor('--loc-del', '#f8504912', 0.07),
       'diffEditor.insertedTextBackground': roleColor('--loc-add', '#3fb9501a', 0.1),

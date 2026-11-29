@@ -69,8 +69,7 @@ export function ShellDrawerWrapper({
   // defaultSize re-registers the panel, which forgets the size to expand to.
   const [startedCollapsed] = useState(collapsed);
 
-  // Grow the drawer to at least `px` tall (expanding first if collapsed) —
-  // side-car TUI start screens need a minimum height to render fully.
+  // Side-car TUI start screens need a minimum height to render fully.
   const ensureHeight = useCallback(
     (px: number) => {
       const total = groupRef.current?.clientHeight ?? 0;

@@ -43,12 +43,8 @@ const TAB_WIDTH_ESTIMATE_PX = 56;
 /** The strip's gap after each tab (`gap-0.5`); offsetWidth leaves it out. */
 const TAB_GAP_PX = 2;
 
-/**
- * Split the tab strip into a visible prefix + an overflow set so the visible
- * tabs fit `trackWidth`. The active tab is always kept visible (never
- * overflowed); other tabs fill the remaining budget left-to-right and the rest
- * collapse into the `» N` dropdown. Pure — measured widths come in via `widths`.
- */
+/** Split the tab strip into a visible prefix that fits `trackWidth` and the
+ *  `» N` overflow; the active tab is always visible. */
 function computeTabLayout(
   tabs: Tab[],
   activeTabId: string | null,
@@ -56,12 +52,10 @@ function computeTabLayout(
   widths: Map<string, number>,
 ): { visibleTabs: Tab[]; overflowTabs: Tab[] } {
   const widthOf = (t: Tab) => (widths.get(t.id) ?? TAB_WIDTH_ESTIMATE_PX) + TAB_GAP_PX;
-  // Not measured yet, or everything fits → show all, no dropdown.
   if (trackWidth <= 0) return { visibleTabs: tabs, overflowTabs: [] };
   const total = tabs.reduce((sum, t) => sum + widthOf(t), 0);
   if (total <= trackWidth) return { visibleTabs: tabs, overflowTabs: [] };
 
-  // Overflow exists — reserve the chip, pin the active tab, fill the rest.
   const budget = trackWidth - OVERFLOW_TRIGGER_PX;
   const active = tabs.find((t) => t.id === activeTabId);
   const fitted = new Set<string>();
@@ -73,7 +67,7 @@ function computeTabLayout(
   for (const t of tabs) {
     if (fitted.has(t.id)) continue;
     const w = widthOf(t);
-    if (used + w > budget) break; // contiguous prefix; stop at first that overflows
+    if (used + w > budget) break; // a contiguous prefix
     used += w;
     fitted.add(t.id);
   }
@@ -121,30 +115,24 @@ export function TerminalTabs({
   const paneRef = useRef<HTMLDivElement>(null);
   useWatch(drawerTabsFeed, taskId);
   const { tabs, activeTabId, liveIds } = useResource(drawerTabs, taskId).data ?? NO_DRAWER_TABS;
-  // TUI tabs pulse as a "hot" notification until first activated.
+  // TUI tabs pulse until first activated.
   const [seenTuiIds, setSeenTuiIds] = useState<Set<string>>(new Set());
   const pendingFocusRef = useRef<string | null>(null);
-  // Tab-overflow: measured tab widths (by id) + the available track width drive
-  // the split into a visible prefix and a `» N` dropdown. A hidden row lays out
-  // every tab off-screen so even tabs currently in the dropdown have a real
-  // measured width (an estimate would over- or under-fill the bar).
+  // A hidden row lays out every tab off-screen so even tabs in the dropdown
+  // have a real measured width (an estimate would over- or under-fill the bar).
   const tabWidthsRef = useRef<Map<string, number>>(new Map());
   const [trackWidth, setTrackWidth] = useState(0);
   const [, setWidthsVersion] = useState(0);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const activeKind = activeTab?.kind;
-  // Activating a TUI tab marks it seen (stops the hot pulse): derived while
-  // rendering, no effect.
   if (activeTab?.kind === 'tui' && !seenTuiIds.has(activeTab.id)) {
     setSeenTuiIds(new Set(seenTuiIds).add(activeTab.id));
   }
   useTuiDrawer(activeKind === 'tui' ? activeTabId : null, onEnsureHeight, onTuiActiveChange);
 
-  // Attach the active tab's session to the container. 'service' tabs are
-  // TUI-like for attach purposes: the PTY was spawned by main (never
-  // self-spawn a shell) and output won't redraw on reattach, so the snapshot
-  // replays.
+  // 'service' tabs are TUI-like for attach: main spawned the PTY (never
+  // self-spawn a shell) and output won't redraw on reattach, so it replays.
   useDrawerTabHost(
     containerRef,
     activeTab
@@ -156,12 +144,10 @@ export function TerminalTabs({
   // Logs button with a Dash-owned tab: main asks us to surface that tab.
   useDrawerFocusRequests(taskId, onExpand);
 
-  // Focus terminal when the user explicitly expands the drawer
   useFocusOnExpand(collapsed, activeTabId);
 
-  // Which wizards have already produced their artifact (e.g. ports setup wrote
-  // .dash/ports.json) — drives the green checkmark. Refreshed when the dropdown
-  // opens so it reflects the latest on-disk state.
+  // Which wizards have produced their artifact (ports setup wrote
+  // .dash/ports.json); refreshed when the dropdown opens.
   const [wizardDone, setWizardDone] = useState<Record<string, boolean>>({});
 
   async function refreshWizardDone() {
@@ -189,14 +175,10 @@ export function TerminalTabs({
     selectDrawerTab(taskId, tabId);
   }
 
-  // Track the available width of the tab strip (the track only exists in the
-  // expanded branch, so its ref attaches as the drawer expands).
+  // The track only exists expanded, so its ref attaches as the drawer expands.
   const trackRef = useOnResize<HTMLDivElement>((_, track) => setTrackWidth(track.clientWidth));
 
-  // Measure every tab from the hidden row (before paint) and cache its width.
   // Bump the version only when a width actually changed, so this can't loop.
-  // Re-measures when the tab set changes, and as the row resizes (a tab's
-  // label or live dot changing its width).
   const measureRef = useOnResize<HTMLDivElement>(
     (_, row) => {
       let changed = false;
@@ -215,8 +197,7 @@ export function TerminalTabs({
   );
 
   function renderTab(tab: Tab) {
-    // TUI tabs are Dash speaking: a primary tint, plus an inline red dot
-    // beside the label until first activated. A service tab keeps the
+    // TUI tabs are Dash speaking, so they take a tint; a service tab keeps the
     // port-terminal wash, so it reads apart from a plain shell.
     const isHotTui = tab.kind === 'tui' && !seenTuiIds.has(tab.id);
     const isActive = tab.id === activeTabId;
@@ -291,11 +272,7 @@ export function TerminalTabs({
         />
       ) : (
         <div ref={stripRef} className="relative flex items-center gap-0.5 h-9 shrink-0 pl-1.5">
-          {/* The active tab's tint, sliding from tab to tab. */}
           <PillTabIndicator active={activeTabId} tone={activeTone} />
-          {/* Hidden measuring row — lays out every shell/service tab off-screen
-              so the overflow split below uses real measured widths even for tabs
-              currently collapsed into the dropdown. */}
           <div
             ref={measureRef}
             aria-hidden
@@ -303,9 +280,8 @@ export function TerminalTabs({
           >
             {stripTabs.map(renderTab)}
           </div>
-          {/* Tabs that fit render in the track; the rest collapse into a `» N`
-              dropdown so the trailing +/collapse controls stay reachable when
-              the panel is narrow. The active tab is always kept visible. */}
+          {/* The overflow keeps the trailing +/collapse controls reachable
+              when the panel is narrow. */}
           <div
             ref={trackRef}
             className="flex items-center gap-0.5 h-full flex-1 min-w-0 overflow-hidden"
@@ -341,8 +317,6 @@ export function TerminalTabs({
               </DropdownMenu>
             )}
           </div>
-          {/* TUI tabs (e.g. ports setup) sit right-aligned and tinted so they read
-              as Dash speaking, not another terminal. */}
           {tabs.filter((t) => t.kind === 'tui').map(renderTab)}
           <DropdownMenu
             onOpenChange={(open) => {
@@ -378,9 +352,8 @@ export function TerminalTabs({
           </IconButton>
         </div>
       )}
-      {/* Terminal container always in DOM to avoid re-attach on expand.
-          TUI tabs render on a fixed-size xterm canvas — center it so the
-          pinned 80-col frame reads as a dialog, not mispadded output. */}
+      {/* Always in the DOM, to avoid a re-attach on expand. A TUI's pinned
+          80-col frame is centred, so it reads as a dialog. */}
       <div ref={paneRef} className="relative min-h-0 flex-1">
         <div
           ref={containerRef}

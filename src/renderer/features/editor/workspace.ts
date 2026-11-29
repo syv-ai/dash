@@ -32,26 +32,16 @@ import { activePath, openPaths, type GroupIndex } from './tabs/editorLayout';
 import type { EditorView } from './types';
 
 /*
- * The open task's editor workspace, outside React: the view it shows (the
- * working tree, a commit, a PR in review mode) and what follows from it
- * without anyone rendering. Once a picked view's files are in, the tabs it
- * has nothing for close and its first changed file opens; a new target opens
- * its file; a restored commit that is gone falls back to the working tree;
- * a comment's reveal waits for a view of its scope; the open tabs' files
- * stay alive, and closing the editor asks about unsaved edits. The view
- * picked reads back at once (`currentView`): two changes in one tick (an
- * exit, then a jump) never read a stale render. Components read it through
- * `useEditorWorkspace`.
+ * The open task's editor workspace, outside React: the view it shows and what
+ * follows from it without anyone rendering. The view picked reads back at
+ * once (`currentView`): two changes in one tick (an exit, then a jump) never
+ * read a stale render. Components read it through `useEditorWorkspace`.
  */
 
 export type WorkspaceGitStatus = Pick<GitStatus, 'files' | 'headSha'>;
 
-/**
- * The editor's one port onto the features above it (git, comments, review):
- * what the workspace reads of them and asks of them, in the store and in
- * `useEditorWorkspace` alike. Its host connects it at boot
- * (`connectWorkspaceHost`).
- */
+/** The editor's one port onto the features above it (git, comments, review);
+ *  its host connects it at boot (`connectWorkspaceHost`). */
 export interface WorkspaceHost {
   /** The git status of the checkout at `cwd`; null until it is read, and
    *  while the status held is another folder's. */
@@ -60,13 +50,11 @@ export interface WorkspaceHost {
   commentsByFile(taskId: string): Readonly<Record<string, DiffComment[]>>;
   /** The scope a view's comments are anchored to ('live', 'commit:<sha>', a PR's). */
   scopeOf(view: EditorView): string;
-  /** How many comments need attention, per scope. */
   countsByScope(byFile: Readonly<Record<string, DiffComment[]>>): Map<string, number>;
   /** Delete a task's comments on paths that are not among `present`. */
   pruneComments(taskId: string, present: Set<string>): void;
   /** A project's PR's review as last fetched into the checkout at `cwd`, or null. */
   reviewOf(projectId: string, cwd: string, pr: PrRef): PrReview | null;
-  /** Fetch a PR's review. */
   loadReview(
     projectId: string,
     cwd: string,
@@ -77,7 +65,6 @@ export interface WorkspaceHost {
   /** A view that could not be shown was dropped for the working tree (a
    *  restored commit whose sha is gone): whoever decides the view may pick another. */
   viewDropped(key: string): void;
-  /** Hear of any change in what the reads above answer. */
   subscribe(listener: () => void): () => void;
 }
 
@@ -114,7 +101,6 @@ interface Pending {
   validated: boolean;
   /** The editor's groups are up: its tabs' files are held and its close is guarded. */
   held: (() => void) | null;
-  /** The paths the task's comments were last pruned against. */
   prunedFor: readonly string[] | null;
   /** A comment to reveal once a view of its scope shows; a view of another scope ends it. */
   reveal: { path: string; commentId: string; scope: string } | null;
@@ -133,7 +119,6 @@ let wait = idle();
 let host: WorkspaceHost | null = null;
 const hostListeners = new Set<() => void>();
 
-/** The workspace, if `key` is the one open. */
 const workspace = (key: string): Workspace | null => {
   const ws = useWorkspace.getState().current;
   return ws?.key === key ? ws : null;
@@ -172,7 +157,6 @@ function workspaceTaskId(ws: WorkspaceId): string | null {
   return task?.id === ws.key ? ws.key : null;
 }
 
-/** The README at the repo's root, if it has one. */
 function findReadme(paths: readonly string[]): string | null {
   return paths.find((p) => /^readme(\.(md|markdown|txt|rst))?$/i.test(p)) ?? null;
 }
@@ -195,7 +179,6 @@ function read<K, T extends Loaded>(
   return state;
 }
 
-/** The paths of the tree `view` lists, or null until they are read. */
 function listedPaths(cwd: string, view: EditorView, fetch: boolean): readonly string[] | null {
   const state = read(repoListing, repoListingKey(cwd, view), fetch);
   return answered(state) ? (state.data?.files ?? NO_PATHS) : null;
@@ -227,7 +210,6 @@ function reconcile(): void {
     host.pruneComments(taskId, new Set(working));
   }
 
-  // Nothing open yet: the README, when the repo has one.
   if (wait.wantReadme && paths && paths.length > 0) {
     wait.wantReadme = false;
     const readme = findReadme(paths);
@@ -335,7 +317,6 @@ function holdTabs(ws: Workspace, open: boolean): void {
     };
   }
   retain(holder, files());
-  // Editing a preview tab keeps it.
   layoutOf(ws.key).groups.forEach((g, i) => {
     if (g.preview && isDirty(workingUri(absolutePath(ws.cwd, g.preview)))) {
       useEditorTabs.getState().pin(ws.key, i as GroupIndex, g.preview);
@@ -370,7 +351,6 @@ export const editorWorkspace = {
    */
   open(id: WorkspaceId): void {
     close();
-    // A task's tabs are kept across restarts.
     useEditorTabs.getState().load(id.key, true);
     const target = editorOf(id.cwd)?.target;
     const picked = target?.initialView ?? readStoredView(id.cwd) ?? WORKING;
@@ -518,7 +498,6 @@ export const editorWorkspaceModule: StoreModule = {
     );
     add(repoListing.watch(({ cwd }) => inFolder(cwd) && reconcile()));
     add(commitFiles.watch(({ cwd }) => inFolder(cwd) && reconcile()));
-    // The tabs changed, or a file went dirty: what is held follows.
     add(
       useEditorTabs.subscribe((s, prev) => {
         if (s.layouts !== prev.layouts) reconcile();

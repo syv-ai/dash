@@ -9,7 +9,7 @@ import { createSignal, type Signal } from '../signal';
 
 /** Rest-on-a-line delay before blame first appears (ms). */
 const HOVER_DELAY_MS = 350;
-/** Editor block fade-out duration: the CSS animation's (`--motion-calm`). */
+/** The CSS fade-out's duration (`--motion-calm`). */
 const BLOCK_FADE_MS = MOTION_MS.calm;
 /** Grace period after the mouse leaves the editor before blame hides — lets the
  *  pointer travel onto the (interactive) label without it vanishing first. */
@@ -32,9 +32,8 @@ export interface BlameShown {
    *  fade out in place. */
   mark: BlameRulerMark | null;
   visible: boolean;
-  /** True only when the card moves directly between two commits (visible→visible)
-   *  — drives the eased top/height slide. False on a fresh appear so the card
-   *  doesn't glide in from the previous commit's position. */
+  /** Only a move between two shown commits slides; a fresh appear doesn't
+   *  glide in from the previous commit's position. */
   slide: boolean;
   /** A div inserted as the first child of Monaco's `.diffOverview` so the band
    *  paints BEHIND the ruler's diff add/delete marks; null until located. */
@@ -48,13 +47,12 @@ export interface BlameContext {
   /** Blame is on (the header's toggle, in a git worktree). Off, nothing is
    *  fetched or drawn. */
   blame: boolean;
-  /** The file is loaded text, on screen. */
   blameable: boolean;
 }
 
 export interface BlameExtension extends EditorExtension<BlameContext> {
   shown: Signal<BlameShown>;
-  /** Keep blame shown while the pointer is over the card (cancels the hide). */
+  /** Keep blame shown while the pointer is over the card. */
   hold(): void;
   /** The pointer left the card: schedule the grace-period hide. */
   release(): void;
@@ -69,14 +67,9 @@ function keyOf({ cwd, filePath, view, blame, blameable }: BlameContext): BlameKe
 }
 
 /**
- * Inline git blame for the modified editor. Reads per-line authorship for the
- * file and view on screen (`blameResource`); then, on hover (after a short
- * rest delay), highlights the contiguous run of lines belonging to the hovered
- * line's commit in the editor body, and surfaces that run as a band + a
- * compact info card on the right overview-ruler strip (`shown`). The card is
- * interactive (its × disables blame); `hold`/`release` keep it shown while the
- * pointer is on it. Everything fades in/out. Hovering only re-applies
- * decorations — no IPC.
+ * Inline git blame for the modified editor: on a hover's rest, the hovered
+ * commit's run of lines is highlighted and shown as a band + card on the
+ * overview ruler (`shown`). Hovering only re-applies decorations — no IPC.
  */
 export function blameExtension(): BlameExtension {
   const shown = createSignal<BlameShown>(HIDDEN);
@@ -107,8 +100,7 @@ export function blameExtension(): BlameExtension {
     }
     patch({ host });
 
-    // The commit run currently displayed (1-indexed, inclusive), or null when
-    // hidden. Used to suppress re-renders while the mouse stays inside the run.
+    // 1-indexed, inclusive; suppresses re-renders while the mouse stays in it.
     let shownRun: { start: number; end: number } | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let outTimer: ReturnType<typeof setTimeout> | null = null;
@@ -133,9 +125,8 @@ export function blameExtension(): BlameExtension {
       ]);
     };
 
-    // Map a commit run to a band + label on the right overview-ruler strip. The
-    // strip shows the whole file scaled into the editor's height, so this is
-    // pure content→strip math (independent of scroll). Null until laid out.
+    // The strip shows the whole file scaled into the editor's height, so this
+    // is content→strip math, independent of scroll. Null until laid out.
     const buildMark = (run: { start: number; end: number }): BlameRulerMark | null => {
       const viewportHeight = modified.getLayoutInfo().height;
       const scrollHeight = modified.getScrollHeight();
@@ -160,7 +151,6 @@ export function blameExtension(): BlameExtension {
       const run = shownRun;
       shownRun = null;
       patch({ visible: false }); // band + label fade out, geometry retained
-      // Fade the editor block out (out-animation), then drop the decoration.
       clearOutTimer();
       paintBlock(run, 'monaco-blame-block-out');
       outTimer = setTimeout(() => {
@@ -177,9 +167,7 @@ export function blameExtension(): BlameExtension {
         hide();
         return;
       }
-      clearOutTimer(); // cancel any pending fade-out clear
-      // A move between two already-shown commits should slide; a fresh appear
-      // (was hidden) should snap to position, then fade in.
+      clearOutTimer();
       const moving = shownRun !== null;
       shownRun = run;
       paintBlock(run, 'monaco-blame-block');
@@ -187,10 +175,8 @@ export function blameExtension(): BlameExtension {
       if (mark) patch({ slide: moving, mark, visible: true });
     };
 
-    // Hover-to-line with a rest delay. Moving *within* the shown commit run is a
-    // no-op (it's the same commit), so it neither re-renders nor re-delays.
-    // Pointing at a different line/run (re)starts the delay; the current blame,
-    // if any, stays put until the new one is ready.
+    // Hover-to-line: moving within the shown run is a no-op; another run (re)starts the
+    // delay, and the current blame stays put until the new one is ready.
     const onLine = (lineNumber: number) => {
       clearTimer();
       if (shownRun && lineNumber >= shownRun.start && lineNumber <= shownRun.end) return;
@@ -200,10 +186,8 @@ export function blameExtension(): BlameExtension {
       }, HOVER_DELAY_MS);
     };
 
-    // Hiding on mouse-leave is deferred by a grace period so the pointer can
-    // travel from the code onto the interactive label without it vanishing.
-    // While the pointer is actually ON the label, `overLabel` makes hover
-    // authoritative — no editor event (even a late onMouseLeave) can hide it.
+    // While the pointer is ON the label, no editor event (even a late
+    // onMouseLeave) can hide it.
     let leaveTimer: ReturnType<typeof setTimeout> | null = null;
     let overLabel = false;
     const cancelHide = () => {
@@ -214,29 +198,25 @@ export function blameExtension(): BlameExtension {
     };
     const scheduleHide = () => {
       if (overLabel) return; // card hover wins — never hide while on it
-      clearTimer(); // cancel a pending show
+      clearTimer();
       cancelHide();
       leaveTimer = setTimeout(() => {
         leaveTimer = null;
         if (!overLabel) hide();
       }, LEAVE_GRACE_MS);
     };
-    // Pointer entered the label → pin the current commit: cancel the pending
-    // hide AND any pending show (armed while crossing other lines en route), so
-    // the block + band + card stay frozen to be clicked.
+    // Also cancels a pending show armed while crossing other lines en route.
     hold = () => {
       overLabel = true;
       clearTimer();
       cancelHide();
     };
-    // Pointer left the label → resume the normal grace-period hide.
     release = () => {
       overLabel = false;
       scheduleHide();
     };
 
-    // Re-sync the ruler band when the strip's geometry changes (resize, wrap
-    // toggle, content height) — not on scroll, which doesn't move the band.
+    // Not on scroll, which doesn't move the band.
     const resync = () => {
       if (!shownRun) return;
       const mark = buildMark(shownRun);

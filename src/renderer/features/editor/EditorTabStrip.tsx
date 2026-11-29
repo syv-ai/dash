@@ -44,13 +44,9 @@ function scrollIntoSight(el: HTMLElement | null): void {
   el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-/** A group's open files as folder tabs over its sheet (the active one opens
- *  into it), with a dirty dot on unsaved ones and the preview tab in italics;
- *  right-click for keep/close commands. The strip overlaps the sheet by 1px so the
- *  active tab covers the sheet's top edge where they join. The open folder's
- *  shape slides from tab to tab (`TabIndicator`); a sideways scroll over a
- *  strip whose tabs all fit steps to the next or previous file (one that
- *  overflows scrolls instead). */
+/** A group's open files as folder tabs over its sheet. The strip overlaps the
+ *  sheet by 1px so the active tab covers the sheet's top edge where they join;
+ *  a sideways scroll steps files unless the strip overflows (it scrolls). */
 export function EditorTabStrip({
   cwd,
   tabs,
@@ -90,7 +86,6 @@ export function EditorTabStrip({
       >
         <FolderTabIndicator active={active} />
         {tabs.map((path) => {
-          // A file shows its name (its path on hover).
           const title = path;
           const label = basename(path);
           const dirty = isDirty(workingUri(absolutePath(cwd, path)));

@@ -22,10 +22,8 @@ export interface OpenEditor {
 }
 
 interface EditorsState {
-  /**
-   * Per task worktree, its open editor; no entry, closed. Per folder, so each task keeps its own editor
-   * (and its unsaved edits) while another is active.
-   */
+  /** Per task worktree, so each task keeps its own editor (and its unsaved
+   *  edits) while another is active; no entry, closed. */
   byCwd: Record<string, OpenEditor>;
   /** Open (or show) `target.cwd`'s editor on `target`: a task's sidebar expands. */
   open(target: DiffFileTarget): void;

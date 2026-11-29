@@ -41,16 +41,12 @@ import {
 } from './sessionRuns';
 import { ipc } from '@renderer/platform';
 
-// Heap mark above which a terminal trims its own scrollback to relieve pressure.
-// `performance.memory.usedJSHeapSize` is the WHOLE renderer heap (React, Monaco,
-// every terminal), so the mark must clear normal baseline usage (Monaco alone
-// puts a working app at 130–160MB) — otherwise the trim fires constantly. Only
-// genuine pressure should trip it.
+// Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
+// the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
+// mark must clear baseline usage or the trim fires constantly.
 const MEMORY_LIMIT_BYTES = 600 * 1024 * 1024; // 600MB
-// Don't re-check more often than this; the trim is sticky so one pass per window
-// is plenty and it must never run per output chunk (that was the flicker bug).
+// The trim is sticky, so one pass per window; never per output chunk (flicker).
 const MEMORY_CHECK_INTERVAL_MS = 5_000;
-// Floor the scrollback never drops below when trimming under pressure.
 const MIN_SCROLLBACK = 10_000;
 // A drawer shell's scrollback while shown. Hidden, it keeps MIN_SCROLLBACK:
 // main's mirror restores only its last 1,000 lines on a reload anyway, so a
@@ -99,54 +95,39 @@ export class TerminalSessionManager {
   private readonly onShown: (() => void) | null;
   /** The scrollback while shown; memory pressure lowers it (checkMemory). */
   private scrollbackCap: number;
-  // A trailing 250ms debounce: a panel ease (PANEL_EASE_MS) resizes every
-  // frame, so the fit lands once, at the final size; cancels itself when the
-  // container hides
+  // A trailing debounce: a panel ease resizes every frame, so the fit lands
+  // once, at the final size
   private fitScheduler = new FitScheduler(() => this.fit(), 250);
   // Swallows Claude Code's redundant mouse-mode re-assertions, which would
   // otherwise make xterm drop the selection on every TUI growth.
   private mouseModes = new MouseModeTracker();
-  // A hidden kept task terminal's output, held unparsed until it is shown.
   private readonly hiddenOutput = new HiddenOutput();
   private lastPtyCols = 0;
   private lastPtyRows = 0;
   private lastMemoryCheckAt = 0;
   private savedViewportY: number | null = null;
-  // WebGL renderer, kept on the most recently attached terminals (see
-  // WebglLifecycle). Null for terminals that always use xterm's DOM renderer
-  // (see createGpu).
+  // Null for terminals that always use xterm's DOM renderer (see createGpu).
   private readonly gpu: WebglLifecycle<WebglAddon> | null;
-  // Disconnects the installed WebGL canvas's same-frame repaint (see
-  // repaintOnCanvasResize).
   private stopCanvasRepaint: () => void = () => {};
-  // Shell-only sessions use xterm 6's DOM renderer (WebGL paints their
-  // transparent background black). The DOM renderer lays each row's glyphs at
-  // the font's real advance, which runs slightly wider than xterm's reported
-  // `css.cell.width`; over a full row that drift pushes the last glyph past the
-  // right gutter. We measure the real advance from a rendered row and divide by
-  // it (instead of the under-reported cell width) when sizing the grid. Unset
-  // until the first row has rendered. WebGL terminals snap to the cell grid, so
-  // this stays undefined for them.
+  // The DOM renderer (shell-only sessions) lays glyphs at the font's real
+  // advance, slightly wider than xterm's reported `css.cell.width`; over a row
+  // that drift pushes the last glyph past the gutter, so the grid is sized by
+  // the measured advance. Unset until a row renders; always unset under WebGL.
   private domCellWidth?: number;
-  // A fresh shell spawn stays blank for ~1.5s while the user's dotfiles load
-  // before the shell prints its first prompt. We paint a dim `folder $` ghost
-  // the instant the terminal is ready, then wipe it when real output arrives so
-  // the handoff is seamless. True only while the ghost is on screen.
+  // A fresh shell stays blank ~1.5s while dotfiles load, so a dim `folder $`
+  // ghost shows until real output wipes it. True only while it is on screen.
   private placeholderActive = false;
   readonly shellOnly: boolean;
   readonly isTui: boolean;
   /**
    * Side-car clack TUIs (`tui:` ids) render on a fixed TUI_COLS×TUI_ROWS
-   * canvas — clack never repaints on resize, so these sessions are exempt
-   * from all fitting. Service tabs share isTui for attach purposes but stay
-   * fully fitted.
+   * canvas: clack never repaints on resize, so they are exempt from fitting.
+   * Service tabs share isTui but stay fitted.
    */
   private readonly pinnedTui: boolean;
   private themeId: string;
-  // Claude Code's TUI rewrites cells continuously, which causes xterm to drop
-  // the visible selection before the user can press the copy shortcut. Cache
-  // the last non-empty selection on every change so Ctrl+Shift+C / Cmd+C can
-  // still copy it even after xterm has cleared the highlight.
+  // Claude Code's TUI rewrites cells continuously, so xterm drops the selection
+  // before the copy shortcut; the copy keys fall back to the last non-empty one.
   private lastSelection = '';
   constructor(opts: {
     id: string;
@@ -186,15 +167,12 @@ export class TerminalSessionManager {
 
     this.terminal = new Terminal({
       scrollback: this.scrollbackCap,
-      // Side-car TUIs render at the same size as a regular terminal.
       ...TERMINAL_BASE_OPTIONS,
       fontFamily: getTerminalFont(),
       allowProposedApi: true,
-      // Shell-only sessions sit on the floating right-pane glass — render
-      // with alpha so the frosted background shows through xterm's canvas.
+      // Shell-only sessions sit on the right pane's glass, which shows through.
       allowTransparency: this.shellOnly,
       theme: this.effectiveTheme(resolveTheme(this.themeId, this.isDark)),
-      // Pinned TUIs are non-interactive; no blinking xterm caret.
       cursorBlink: !this.pinnedTui,
       linkHandler: {
         activate: (_event, uri) => {
@@ -229,8 +207,6 @@ export class TerminalSessionManager {
       ),
     );
 
-    // Cache selection on every change — Claude Code's TUI rewrites cells as the
-    // user drags, which clears xterm's selection before the copy shortcut fires.
     this.terminal.onSelectionChange(() => {
       const sel = this.terminal.getSelection();
       if (sel) this.lastSelection = sel;
@@ -285,11 +261,9 @@ export class TerminalSessionManager {
       const isKeyC = e.code === 'KeyC';
       const isKeyV = e.code === 'KeyV';
 
-      // Copy: Cmd+C (macOS) or Ctrl+Shift+C (Linux) — copy terminal selection.
-      // Also Ctrl+C on any platform when there's an active selection (matches
-      // native terminal behaviour: Ctrl+C copies when selected, sends SIGINT
-      // otherwise). Explicit shortcuts fall back to lastSelection so users can
-      // still copy after the TUI has cleared xterm's highlight.
+      // Copy: Cmd+C (macOS) or Ctrl+Shift+C (Linux); also Ctrl+C anywhere with
+      // a selection (as native terminals: copies when selected, else SIGINT).
+      // Explicit shortcuts fall back to lastSelection.
       const isExplicitCopy =
         (isMac && e.metaKey && isKeyC && !e.ctrlKey) ||
         (!isMac && e.ctrlKey && e.shiftKey && isKeyC);
@@ -327,9 +301,8 @@ export class TerminalSessionManager {
         return false;
       }
 
-      // Find: Cmd+F (macOS) or Ctrl+F (Linux/Win). Intercepted at the xterm
-      // layer so the binding fires even while the terminal owns keyboard
-      // focus. Caller wires this to the in-terminal search overlay.
+      // Find: Cmd+F (macOS) or Ctrl+F (Linux/Win), intercepted here so it fires
+      // while the terminal owns focus.
       if (
         this.onFindKey &&
         e.code === 'KeyF' &&
@@ -374,7 +347,6 @@ export class TerminalSessionManager {
       return true;
     });
 
-    // Send input to PTY
     this.terminal.onData((data) => {
       ipc().ptyInput({ id: this.id, data });
     });
@@ -433,7 +405,6 @@ export class TerminalSessionManager {
     return this.isTaskPane && !this.isShown;
   }
 
-  /** Shown again: write the held output, in order. */
   private writeHeldOutput(): void {
     this.writeOutput(this.hiddenOutput.take());
   }
@@ -447,20 +418,15 @@ export class TerminalSessionManager {
   }
 
   private createGpu(): WebglLifecycle<WebglAddon> | null {
-    // Shell-only sessions render transparent (allowTransparency: true, theme
-    // background rgba(0,0,0,0)) so the floating right-pane glass shows through.
-    // xterm 6's WebGL renderer paints a transparent background as solid black,
-    // so use the built-in DOM renderer for these — it composites alpha
-    // correctly. (Opaque main terminals keep WebGL for output performance.)
-    if (this.shellOnly) return null; // built-in DOM renderer — alpha-correct
+    // xterm 6's WebGL renderer paints a transparent background solid black;
+    // the DOM renderer composites alpha correctly.
+    if (this.shellOnly) return null;
 
-    // xterm 6 removed the canvas renderer; the choices are WebGL or xterm's
-    // built-in DOM renderer. On Linux, WebGL has had compositing bugs that
-    // blank the terminal on content updates (typing, output), so we use the
-    // DOM renderer there. NOTE: the DOM renderer historically clips the last
+    // On Linux, WebGL has had compositing bugs that blank the terminal on
+    // content updates. NOTE: the DOM renderer historically clips the last
     // glyph of full rows — re-verify on Linux under the current Chromium.
     const isLinux = navigator.userAgent.includes('Linux');
-    if (isLinux) return null; // built-in DOM renderer
+    if (isLinux) return null;
 
     return new WebglLifecycle({
       create: async () => {
@@ -504,16 +470,11 @@ export class TerminalSessionManager {
 
   private async mount(container: HTMLElement): Promise<void> {
     if (!this.opened) {
-      // First time: open xterm in this container
       this.terminal.open(container);
       this.opened = true;
-      // TUI sessions render on a fixed canvas: clack paints a frame at the
-      // dims it sees and never repaints on resize, so the xterm is pinned to
-      // the side-car's spawn dims and exempted from all fitting below.
       if (this.pinnedTui) {
         this.terminal.resize(TUI_COLS, TUI_ROWS);
       }
-      // Sync .xterm background so padding gutters match the theme
       const bg = this.effectiveTheme(resolveTheme(this.themeId, this.isDark)).background;
       if (this.terminal.element && bg) {
         this.terminal.element.style.backgroundColor = bg;
@@ -522,10 +483,8 @@ export class TerminalSessionManager {
       if (this.terminal.element && ipc().getPlatform() === 'win32') {
         this.terminal.element.style.paddingRight = '24px';
       }
-      // Load GPU addon after terminal is in DOM
       await this.gpu?.attach();
     } else {
-      // Re-attach: move the xterm element back into the visible container
       const xtermEl = this.terminal.element;
       if (xtermEl && xtermEl.parentElement !== container) {
         container.appendChild(xtermEl);
@@ -538,7 +497,6 @@ export class TerminalSessionManager {
   }
 
   private observe(container: HTMLElement): void {
-    // Resize observer
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
     }
@@ -555,9 +513,7 @@ export class TerminalSessionManager {
   }
 
   private bufferStartup(): void {
-    // Buffer PTY data while we start the process and restore the snapshot.
-    // connectPtyListeners() checks dataBuffer and pushes into it instead
-    // of writing directly to the terminal. We flush after setup completes.
+    // Buffer PTY data while the process starts and the snapshot restores.
     this.dataBuffer = [];
     this.connectPtyListeners();
 
@@ -576,17 +532,12 @@ export class TerminalSessionManager {
     result: { isDirectSpawn: boolean; showShellPlaceholder: boolean; autoFocus?: boolean },
     token: OpToken,
   ): void {
-    // Hide xterm's real cursor for direct spawns — Ink renders its own
-    // character cursor in the input field; xterm's cursor just blinks
-    // at the wrong position (end of buffer). Skip for shell-only.
-    // Pinned TUIs are non-interactive: clack draws its own caret, so xterm's
-    // would just blink in the empty row below the frame.
+    // Ink (direct spawns) and clack (pinned TUIs) draw their own caret; xterm's
+    // would blink at the wrong position.
     if ((result.isDirectSpawn && !this.shellOnly) || this.pinnedTui) {
       this.terminal.write('\x1b[?25l');
     }
 
-    // If we buffered PTY data during startup, flush it now that the
-    // snapshot has been restored and the terminal is ready.
     if (this.dataBuffer !== null) {
       const buffered = this.dataBuffer;
       this.dataBuffer = null;
@@ -596,7 +547,6 @@ export class TerminalSessionManager {
       if (buffered.length > 0) this.onActivity?.('output');
     }
 
-    // Re-attach path: listeners weren't set up above, connect them now
     if (!this.unsubData) {
       this.connectPtyListeners();
     }
@@ -608,19 +558,15 @@ export class TerminalSessionManager {
       // would send \x1b[I as PTY input before the new Ink process is ready,
       // causing stray "O"/"I" chars in the input field.
       this.terminal.write('\x1b[?1004l');
-      // TUI sessions keep their pinned canvas — fitting here mid-drawer
-      // animation shrank the PTY to transitional dims and the side-car's
-      // clack frame (which never repaints on resize) rendered garbled.
-      // fitTerminal() sizes the xterm grid + syncs the PTY in one place.
+      // Fitting a pinned TUI mid-drawer animation shrank the PTY to transitional
+      // dims and garbled the clack frame.
       if (!this.pinnedTui) this.fitTerminal();
       if (result.autoFocus !== false) {
         this.terminal.focus();
       }
 
-      // Paint the dim `folder` / `$` ghost now that the grid is sized. Mirrors
-      // the two-line zsh prompt (folder name, then `$` on the next line) so the
-      // real prompt lands in the same spot — the wipe-on-first-data below makes
-      // the swap seamless.
+      // The ghost mirrors the two-line zsh prompt so the real one lands in the
+      // same spot.
       if (result.showShellPlaceholder) {
         const folder = this.cwd.split('/').filter(Boolean).pop() ?? this.cwd;
         this.terminal.write(`\x1b[2m${folder}\r\n$ \x1b[0m`);
@@ -635,13 +581,9 @@ export class TerminalSessionManager {
   }
 
   /**
-   * Re-link to a backing PTY that main just respawned under the same id
-   * (service Run-again). Unlike dispose(), this does NOT kill the PTY — main
-   * already started the new process. It drops the stale data/exit listeners,
-   * wipes the dead run's output, and re-runs attach() so ptyStart reattaches
-   * to the new process (claiming ownership + replaying its mirror). Without
-   * this, the cached session keeps ptyStarted=true and never reconnects, so a
-   * live service renders a blank terminal.
+   * Re-link to a PTY main just respawned under the same id (service Run-again);
+   * unlike dispose(), it does not kill the PTY. Without it the cached session
+   * keeps ptyStarted=true and a live service renders a blank terminal.
    */
   resetForRespawn(): Promise<void> {
     return runRespawn(this.lifecycle, this.host, (container, opts) => this.attach(container, opts));
@@ -652,7 +594,6 @@ export class TerminalSessionManager {
     if (this.isDrawerShell) this.terminal.options.scrollback = MIN_SCROLLBACK;
     this.savedViewportY = this.terminal.buffer.active.viewportY;
 
-    // Stop timers
     if (this.readyFallbackTimer) {
       clearTimeout(this.readyFallbackTimer);
       this.readyFallbackTimer = null;
@@ -666,7 +607,6 @@ export class TerminalSessionManager {
     this.onCwdChangeCallback = null;
     this.lifecycle.detach();
 
-    // Stop resize observer
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
@@ -675,7 +615,6 @@ export class TerminalSessionManager {
     this.currentContainer = null;
     // Keeps the WebGL addon until dispose (see keptTerminals).
     this.gpu?.detach();
-    // Terminal element stays in DOM but container will be unmounted by React
   }
 
   dispose() {
@@ -807,22 +746,11 @@ export class TerminalSessionManager {
   }
 
   /**
-   * User-initiated restart — kill the current PTY and respawn fresh so the
-   * new process inherits whatever env vars / settings have changed since
-   * the original spawn. Used by the port-management flow to pick up newly
-   * allocated env vars without losing the Claude session (the main process
-   * re-spawns with `claude --continue`).
-   *
-   * Branches on shellOnly because `restartAllForTask` blindly iterates
-   * every PTY associated with the task — agent (taskId) + drawer shells
-   * (shell:taskId, shell:taskId:*). Without the branch we'd call
-   * ptyStartDirect on the shell-mode sessions and spawn Claude inside the
-   * shell drawer's PTY ID, leaving the drawer mirroring the agent's CC
-   * session after the next refresh.
-   *
-   * Tears down the existing listeners before kill so the onPtyExit
-   * shell-fallback path doesn't fire — we want a clean re-spawn, not the
-   * "process died, give me a shell" recovery.
+   * Kill the PTY and respawn so the process picks up changed env (ports), the
+   * session kept by `claude --continue`. Branches on shellOnly because
+   * `restartAllForTask` iterates every PTY of the task, drawer shells too; a
+   * shell must not respawn as Claude. Listeners go before the kill so the
+   * exit's shell fallback doesn't fire.
    */
   restart(): Promise<void> {
     return runRestart(this.lifecycle, this.port, this.host);
@@ -874,7 +802,6 @@ export class TerminalSessionManager {
 
   onReady(cb: (() => void) | null) {
     this.onReadyCallback = cb;
-    // If ready already fired before the callback was registered, call immediately
     if (cb && this.readyFired) {
       cb();
     }
@@ -909,25 +836,18 @@ export class TerminalSessionManager {
     this.terminal.focus();
   }
 
-  /**
-   * CSS px width of the rendered grid — used to size the drawer panel to hug
-   * a pinned TUI canvas (clack can't reflow, so the panel fits the canvas
-   * rather than the reverse). 0 before the renderer has laid out.
-   */
+  /** CSS px width of the rendered grid, for the drawer to hug a pinned TUI
+   *  (clack can't reflow); 0 before layout. */
   getCanvasWidthPx(): number {
     const screen = this.terminal.element?.querySelector('.xterm-screen') as HTMLElement | null;
     return screen?.offsetWidth ?? 0;
   }
 
   /**
-   * Columns/rows that fill the padded content box — like FitAddon's
-   * proposeDimensions, but WITHOUT subtracting a fixed scrollbar reserve.
-   * FitAddon reserves `viewport.scrollBarWidth` (~15-19px) on the right for a
-   * scrollbar we hide entirely (and that Claude's NO_FLICKER mode never uses),
-   * which left the grid short of the right edge — a lopsided gutter. We measure
-   * the same cell size FitAddon uses and divide the `.xterm` element's real
-   * content box (clientWidth, which already subtracts any actual scrollbar) by
-   * it. Falls back to FitAddon if xterm's internal render metrics ever move.
+   * Columns/rows that fill the padded content box: FitAddon's
+   * proposeDimensions without its ~15–19px scrollbar reserve, for a scrollbar
+   * Dash hides (a lopsided gutter otherwise). Falls back to FitAddon if xterm's
+   * internal render metrics move.
    */
   private proposeDims(): { cols: number; rows: number } | undefined {
     const el = this.terminal.element;
@@ -941,13 +861,10 @@ export class TerminalSessionManager {
     if (!el || !cell?.width || !cell?.height) {
       return this.fitAddon.proposeDimensions();
     }
-    // Measure the `.xterm` element's OWN content box via clientWidth/Height
-    // (not the parent's computed width): clientWidth subtracts any ancestor
-    // scrollbar that the element doesn't actually get to paint into, whereas
-    // getComputedStyle().width does not. Using the parent width over-measured
-    // by the scrollbar's ~16px, handing out columns that don't fit — invisible
-    // under WebGL (it clips) but a visible right-edge overlap under the DOM
-    // renderer. clientWidth already includes padding, so subtract it back out.
+    // The element's OWN clientWidth, not the parent's computed width: it
+    // subtracts an ancestor scrollbar the element can't paint into (~16px of
+    // overlap under the DOM renderer otherwise). It includes padding, so
+    // subtract that.
     const es = window.getComputedStyle(el);
     const availW =
       el.clientWidth -
@@ -957,14 +874,10 @@ export class TerminalSessionManager {
       el.clientHeight -
       (parseInt(es.getPropertyValue('padding-top')) +
         parseInt(es.getPropertyValue('padding-bottom')));
-    // A hidden / not-yet-laid-out element has clientWidth/Height 0, so availW/H
-    // go non-positive. Bail to undefined so the resize is skipped (rather than
-    // shipping a squashed grid) until the layout settles.
+    // Hidden or not laid out: skip the resize rather than ship a squashed grid.
     if (!Number.isFinite(availW) || !Number.isFinite(availH) || availW <= 0 || availH <= 0) {
       return undefined;
     }
-    // Shell-only (DOM renderer) lays glyphs wider than `cell.width`; once we've
-    // measured the real advance, size columns against it so the grid fits.
     const colWidth = this.shellOnly && this.domCellWidth ? this.domCellWidth : cell.width;
     return {
       cols: Math.max(2, Math.floor(availW / colWidth)),
@@ -973,15 +886,10 @@ export class TerminalSessionManager {
   }
 
   /**
-   * Read the DOM renderer's actual per-column advance and cache it in
-   * `domCellWidth`. xterm's reported `css.cell.width` under-counts the real
-   * glyph advance, so rows render wider than the grid xterm sizes and the last
-   * glyph spills past the right padding. The advance comes from a probe run of
-   * glyphs inside `.xterm-rows` (`domCellAdvance`), never from a row's width
-   * over the column count, which a read before xterm re-renders a resize
-   * turns into a self-confirming wrong advance. When the measure changes the
-   * answer, re-fit once; a stable one is a no-op, so this converges. No-op for
-   * WebGL terminals, whose grid is pixel-snapped to the cell.
+   * Cache the DOM renderer's real per-column advance in `domCellWidth`, from a
+   * probe run of glyphs (`domCellAdvance`), never a row's width over its
+   * columns: read before xterm re-renders a resize, that self-confirms a wrong
+   * advance. Re-fits once when the answer changes, so it converges.
    */
   private measureDomCellWidth(): void {
     if (!this.shellOnly) return;
@@ -1032,11 +940,7 @@ export class TerminalSessionManager {
     this.setTerminalTheme(this.themeId, isDark);
   }
 
-  /**
-   * Shell-only sessions render with a transparent xterm canvas so the floating
-   * right-pane glass shows through. Paired with `allowTransparency: true` on
-   * the Terminal constructor.
-   */
+  /** Shell-only sessions get a transparent background (with `allowTransparency`). */
   private effectiveTheme(theme: ITheme): ITheme {
     return this.shellOnly ? glassTheme(theme) : theme;
   }
@@ -1052,15 +956,13 @@ export class TerminalSessionManager {
       // Re-apply after reloading the addon on next attach.
     }
 
-    // Sync .xterm background so padding gutters match the theme
+    // So the padding gutters match the theme
     if (this.terminal.element && theme.background) {
       this.terminal.element.style.backgroundColor = theme.background;
     }
 
-    // Trigger SIGWINCH so the TUI redraws with the new ANSI palette.
-    // rows+1 then rows forces the PTY process to handle SIGWINCH. Skipped
-    // for pinned TUI sessions — clack uses ANSI-16 colors, which xterm
-    // re-themes without a repaint.
+    // rows+1 then rows forces a SIGWINCH so the TUI redraws in the new palette.
+    // Not for pinned TUIs: clack's ANSI-16 colours re-theme without a repaint.
     if (this.lifecycle.ptyStarted && this.opened && !this.pinnedTui) {
       const dims = this.proposeDims();
       if (dims) {
@@ -1075,24 +977,15 @@ export class TerminalSessionManager {
 
   setTerminalFont(fontFamily: string) {
     this.terminal.options.fontFamily = fontFamily;
-    // Cell metrics change when the font does; refit so the grid + PTY row/col
-    // dimensions match the new glyph size.
     try {
       this.fitTerminal();
     } catch {
-      // Fit can throw if the terminal isn't attached yet; safe to ignore —
-      // the next attach() will fit anyway.
+      // Throws before attach; the next attach() fits anyway.
     }
   }
 
-  /**
-   * Columns handed to the PTY. We give it the full xterm grid width — no
-   * right-side reserve. The reserve existed to keep the old DOM renderer from
-   * clipping the last glyph, but Dash now renders via WebGL (no clip), hides
-   * the scrollbar entirely, and runs Claude Code with CLAUDE_CODE_NO_FLICKER=1
-   * (it manages its own scrolling, so the xterm scrollbar is never used). A
-   * reserve now just leaves dead space on the right.
-   */
+  /** Columns handed to the PTY: the full grid, no right-side reserve (the
+   *  scrollbar is hidden and NO_FLICKER Claude Code never uses it). */
   private ptyCols(cols: number): number {
     return Math.max(1, cols);
   }
@@ -1113,12 +1006,8 @@ export class TerminalSessionManager {
     };
   }
 
-  /**
-   * Size the xterm grid to the container and sync the PTY — the single place
-   * both attach() and the resize observer route through. FitAddon already
-   * subtracts the `.xterm` padding (the gutter) when proposing columns, so the
-   * grid fits with an even margin on both sides; no extra reserve is needed.
-   */
+  /** Size the xterm grid to the container and sync the PTY: the one place
+   *  attach() and the resize observer route through. */
   private fitTerminal(): void {
     if (this.pinnedTui) return;
     const dims = this.proposeDims();
@@ -1133,10 +1022,6 @@ export class TerminalSessionManager {
     if (this.terminal.cols !== dims.cols || this.terminal.rows !== dims.rows) {
       this.terminal.resize(dims.cols, dims.rows);
     }
-    // Measure the DOM renderer's real glyph advance and re-fit if it differs
-    // from what we sized with — see `domCellWidth`. The first fit sizes with
-    // the under-reported cell width, this reads the actual rendered width, and
-    // the follow-up fit lands the column count that fits the padded box.
     this.measureDomCellWidth();
     const cols = this.ptyCols(dims.cols);
     // Skip redundant PTY resizes to avoid SIGWINCH prompt redraw
@@ -1155,7 +1040,6 @@ export class TerminalSessionManager {
   }
 
   private fit() {
-    // TUI sessions are pinned to TUI_COLS×TUI_ROWS — never fit or resize.
     if (this.pinnedTui) return;
     try {
       // Never fit against a hidden container — FitAddon clamps to a 1-row
@@ -1218,10 +1102,8 @@ export class TerminalSessionManager {
         // deleted or put to sleep): nothing failed, so write nothing. The run
         // offers Re-attach if the pane still shows (sessionRuns).
       } else if (resp.code === 'UNSUPPORTED_CLI') {
-        // Missing or too-old Claude Code. MainContent normally renders the
-        // ClaudeCliGate panel instead of mounting this terminal at all; if we
-        // still got here, say why and stay put — a shell in the task pane
-        // would hide the real problem.
+        // Normally ClaudeCliGate shows instead of this terminal; if not, say
+        // why and stay put — a shell here would hide the real problem.
         this.terminal.write(
           clackBlock('error', 'Cannot start the task session.', resp.error ?? 'Unsupported CLI'),
         );
@@ -1304,8 +1186,7 @@ export class TerminalSessionManager {
       clearTimeout(this.readyFallbackTimer);
       this.readyFallbackTimer = null;
     }
-    // Re-hide xterm cursor — Ink's init sends \x1b[?25h which overrides
-    // the cursor hide we wrote before data started flowing
+    // Ink's init sends \x1b[?25h, overriding the earlier hide
     this.terminal.write('\x1b[?25l');
     if (this.onReadyCallback) {
       this.onReadyCallback();
@@ -1313,13 +1194,11 @@ export class TerminalSessionManager {
   }
 
   private connectPtyListeners() {
-    // Clean up old listeners
     if (this.unsubData) this.unsubData();
     if (this.unsubExit) this.unsubExit();
 
     let firedDataReady = false;
 
-    // Listen for PTY data
     this.unsubData = ipc().onPtyData(this.id, (data) => {
       if (this.lifecycle.disposed) return;
 
@@ -1329,8 +1208,8 @@ export class TerminalSessionManager {
         return;
       }
 
-      // On first data after a restart, fire ready after 800ms delay
-      // to let Ink finish rendering the TUI
+      // After a restart, ready fires a beat after the first data so Ink
+      // finishes rendering
       if (this.lifecycle.awaitingReady && !firedDataReady) {
         firedDataReady = true;
         setTimeout(() => this.fireReady(), 800);
@@ -1359,7 +1238,6 @@ export class TerminalSessionManager {
     this.unsubExit = ipc().onPtyExit(this.id, (info) => {
       if (this.lifecycle.disposed) return;
 
-      // Ensure PTY is cleaned up in main process
       ipc().ptyKill(this.id);
 
       const fallback = ptyExitFallback(this.id, this.isTui, this.shellOnly, info.reattach);
@@ -1386,7 +1264,6 @@ export class TerminalSessionManager {
       }
       this.terminal.write(clackExitBlock(info.exitCode));
 
-      // Show xterm's real cursor for the shell fallback
       this.terminal.write('\x1b[?25h');
 
       void ipc()
@@ -1425,18 +1302,10 @@ export class TerminalSessionManager {
   }
 
   /**
-   * Relieve renderer memory pressure by trimming THIS terminal's scrollback when
-   * the heap runs genuinely high. Throttled (never per output chunk) and
-   * non-destructive: lowering the scrollback cap drops the oldest off-screen
-   * lines WITHOUT clearing the visible viewport, so it frees memory with no
-   * repaint, and the reduced cap is sticky so it doesn't re-fire on the next
-   * chunk.
-   *
-   * The previous version called `terminal.clear()` on every chunk once over a
-   * 128MB limit and immediately restored scrollback to 100k — so with a normal
-   * (Monaco-loaded) heap parked above 128MB it wiped + repainted the TUI on
-   * every output chunk, flickering "like crazy" while output streamed (e.g. the
-   * repaints Claude Code emits while scrolling in NO_FLICKER mode).
+   * Trim THIS terminal's scrollback when the heap runs genuinely high.
+   * Throttled and non-destructive: lowering the cap drops the oldest
+   * off-screen lines without clearing the viewport (no repaint, unlike
+   * `terminal.clear()`, which flickered per chunk), and the cap is sticky.
    */
   private checkMemory() {
     if (typeof performance === 'undefined' || !('memory' in performance)) return;
@@ -1445,9 +1314,7 @@ export class TerminalSessionManager {
     this.lastMemoryCheckAt = now;
     const mem = (performance as unknown as { memory: { usedJSHeapSize: number } }).memory;
     if (mem.usedJSHeapSize <= MEMORY_LIMIT_BYTES) return;
-    if (this.scrollbackCap <= MIN_SCROLLBACK) return; // already at the floor
-    // Halve toward the floor; lowering the cap trims the oldest scrollback lines
-    // in place — no clear(), no viewport repaint.
+    if (this.scrollbackCap <= MIN_SCROLLBACK) return;
     this.scrollbackCap = Math.max(MIN_SCROLLBACK, Math.floor(this.scrollbackCap / 2));
     if (this.isShown) this.terminal.options.scrollback = this.scrollbackCap;
   }

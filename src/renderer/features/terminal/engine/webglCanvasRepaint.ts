@@ -9,22 +9,16 @@ interface RenderServiceInternals {
  * Repaints `terminal` in the same frame its WebGL `canvas` is resized; returns
  * a disconnect.
  *
- * xterm's WebGL renderer sizes its canvas to the box's device pixels (a
- * ResizeObserver on `device-pixel-content-box`). Setting a canvas's size
- * clears it, and the renderer only asks for a repaint, which its render
- * debouncer runs on the next animation frame, so the frame in between shows a
- * blank terminal. At a fractional device pixel ratio (Dash's default zoom
- * makes it one) the box's device width flips by a pixel as its left edge
- * crosses pixel boundaries, so a terminal that only slides sideways clears on
- * about every other frame: the main column's Claude Code terminal flickered
- * all through a ⌘B ease with the task sidebar expanded, which holds the
+ * Setting a canvas's size clears it, and xterm's renderer repaints only on the
+ * next animation frame, so the frame between is blank. At a fractional device
+ * pixel ratio (Dash's default zoom) a box that only slides sideways flips its
+ * device width by a pixel, so the terminal flickered all through a ⌘B ease
+ * with the task sidebar expanded, which holds the
  * column's width but moves it (F1).
  *
- * This observes the same box from an observer created after xterm's
- * (observers run in creation order) and renders at once, before the frame
- * paints. It uses xterm's private `_renderRows` (as `proposeDims` reads its
- * render dimensions); if a release moves it, this does nothing and the
- * flicker comes back rather than anything breaking.
+ * An observer created after xterm's runs after it (creation order) and
+ * renders at once, through xterm's private `_renderRows`; if a release moves
+ * it, the flicker comes back rather than anything breaking.
  */
 export function repaintOnCanvasResize(terminal: Terminal, canvas: HTMLCanvasElement): () => void {
   const renderService = (

@@ -23,7 +23,6 @@ export function viewRevisions(view: EditorView): { original: string; modified: s
 }
 
 export interface ModelsContext {
-  /** This pane, as a model holder. */
   holder: string;
   cwd: string;
   filePath: string;

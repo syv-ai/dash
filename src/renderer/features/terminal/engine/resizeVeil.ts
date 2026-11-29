@@ -25,7 +25,6 @@ export type TerminalActivity =
   | 'resize'
   /** It fitted its grid (and the PTY) to its box. */
   | 'fit'
-  /** The program wrote output. */
   | 'output'
   /** A fresh attach client is starting; nothing is painted yet. */
   | 'attach';

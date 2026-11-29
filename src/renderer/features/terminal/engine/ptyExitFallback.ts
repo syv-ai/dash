@@ -16,17 +16,12 @@ export function foreignSessionJobId(id: string): string | null {
 
 /**
  * Decides what the renderer does when a tab's PTY exits. Shell tabs fall
- * back to a fresh interactive shell. Agent panes are `claude attach` clients
- * whose exit means "detached" (Esc out of agent view, Ctrl+Z, session
- * stopped) — the session lives on under the supervisor, so the pane shows a
- * Detached card with Re-attach instead of a shell. Main-spawned tabs
- * (service runs, side-car TUIs) must NOT respawn — a respawned shell would
- * make `hasPty(tabId)` true again, so ServiceRunner.status would report the
- * dead service as Dash-owned and Stop would kill an innocent shell.
- *
- * `reattach` is main's hint that Dash itself cycled the session (the API's
- * tasks.restart) and is starting it again: an agent
- * pane re-attaches on its own instead of showing the card.
+ * back to a fresh shell. An agent pane's `claude attach` client exiting means
+ * detached (the session lives on), so it shows the Detached card, or with
+ * `reattach` (Dash cycled the session) re-attaches on its own. Main-spawned
+ * tabs must NOT respawn: a shell would make `hasPty(tabId)` true again, so
+ * ServiceRunner would report the dead service as live and Stop would kill
+ * an innocent shell.
  */
 export function ptyExitFallback(
   tabId: string,

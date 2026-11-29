@@ -46,10 +46,8 @@ export interface EditorWorkspace {
   /** Show another view; a commit or PR view opens its first changed file.
    *  Tabs the new view has nothing for close (see `workspace.ts`). */
   selectView(next: EditorView): void;
-  /** Show the PR's view at the head its review was last loaded at, loading
-   *  it first if it isn't; resolves false (with a toast) when it couldn't be.
-   *  Once `signal` aborts (what asked no longer wants it: review mode moved
-   *  on while the review loaded) it shows nothing and says nothing. */
+  /** Show the PR's view at its review's head (see `workspace.ts`); false,
+   *  with a toast, when it couldn't be. */
   showPr(pr: PrRef, signal?: AbortSignal): Promise<boolean>;
   data: EditorViewData;
   layout: EditorLayout;
@@ -57,7 +55,6 @@ export interface EditorWorkspace {
   activateTab(group: GroupIndex, path: string): void;
   closeTab(group: GroupIndex, path: string): void;
   closeTabs(group: GroupIndex, paths: string[]): void;
-  /** Keep a preview tab open. */
   pinTab(group: GroupIndex, path: string): void;
   focusGroup(group: GroupIndex): void;
   /** Per-file badges for the tree: comments in this view, PR threads. */
@@ -67,9 +64,7 @@ export interface EditorWorkspace {
   /** A comment to reveal once its file shows (cross-file navigation). */
   revealCommentId: string | null;
   clearRevealComment(): void;
-  /** Once the view shows the comment's `scope`, open its file and reveal it
-   *  as the pane hydrates. The view is the caller's to show; a view of
-   *  another scope arriving first drops the reveal. */
+  /** Reveal a comment once the view shows its `scope` (see `workspace.ts`). */
   revealComment(path: string, commentId: string, scope: string): void;
 }
 
@@ -93,11 +88,9 @@ function actionsOf(key: string) {
 }
 
 /**
- * A task's editor workspace, as its sidebar reads it: the view and what
- * follows from it are the store's (`workspace.ts`); this adds the view's
- * files and commits, the tabs and the comment badges (read through the
- * workspace's port onto the features that hold them), for the parts the
- * sidebar lays out in two columns. Nothing here acts: it only reads.
+ * A task's editor workspace, as its sidebar reads it: the view is the store's
+ * (`workspace.ts`); this adds the view's files and commits, the tabs and the
+ * comment badges. It only reads.
  */
 export function useEditorWorkspace({
   tabsKey,
@@ -139,12 +132,10 @@ export function useEditorWorkspace({
   const commentsByFile =
     useWorkspaceHost((h) => (activeTaskId ? h?.commentsByFile(activeTaskId) : undefined)) ??
     NO_COMMENTS;
-  // The PR's review threads, in a PR's view.
   const viewReview = useWorkspaceHost((h) =>
     view.kind === 'pr' && projectId ? (h?.reviewOf(projectId, cwd, view) ?? null) : null,
   );
 
-  // ── View-dependent git data ──
   const data = useEditorViewData(
     cwd,
     view,

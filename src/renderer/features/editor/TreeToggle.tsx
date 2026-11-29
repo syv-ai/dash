@@ -16,9 +16,7 @@ import { createTreePanel, treePanelFollows } from './treePanel';
 /** Props for the `ResizablePanel` holding the tree: collapsible to
  *  `collapsedSize` (px; the host's rail), easing when the toggle drives it,
  *  and kept in step with the remembered flag. `held`: its content's hold
- *  while it crosses to or from the rail, toggled or dragged (`ui/HeldFrame`;
- *  dragged out of the rail, the panel's own `dragOpen` settles it),
- *  at its open width; `railed`: it shows its rail. */
+ *  while it crosses to or from the rail (`ui/HeldFrame`). */
 export function useTreePanel(collapsedSize: number) {
   // At mount the panel takes the flag without easing; after, the flag eases
   // it there (`treePanel`), while mounted.

@@ -63,7 +63,7 @@ export class HiddenOutput {
     return out;
   }
 
-  /** Forget it all (the terminal was reset, so it no longer applies). */
+  /** Forget it all (the terminal was reset). */
   clear(): void {
     this.chunks = [];
     this.size = 0;

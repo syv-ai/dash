@@ -1,11 +1,9 @@
 import { railBar } from '@renderer/ui/components';
 
 /*
- * The review rail's marks, as data: one per PR thread on a line, comment draft
- * and note in the open file, spanning its lines where they sit in the file. Pure, so
- * the placement and paint order are tested without Monaco (D80). What there
- * is to mark reaches the rail as `RailMarkSource`s, from the features that
- * own threads and comments (the editor's layers).
+ * The review rail's marks, as data: one per PR thread, comment draft and note
+ * in the open file. Pure, so the placement and paint order are tested without
+ * Monaco (D80).
  */
 
 /** What a mark stands for; the rail draws each kind as its own tick. */
@@ -22,7 +20,6 @@ export interface RailMarkSource {
   endLine: number;
   /** Who wrote it: "@ana", or "Comment" / "Note to agent" for your own. */
   who: string;
-  /** Its first line of text. */
   text: string;
 }
 
@@ -48,7 +45,6 @@ export interface RailGeometry {
   /** A line's top in the editor's content, view zones and wrapping included. */
   topFor(line: number): number;
   lineHeight: number;
-  /** The editor's scroll height. */
   contentHeight: number;
   /** The rail's height (the editor's viewport). */
   railHeight: number;
@@ -125,13 +121,10 @@ export interface RailChange {
 }
 
 /**
- * The open diff's changes as bars in the review rail's change lane, beside its
- * marks:
- * each spans its lines in the modified file, placed through the editor's
- * geometry as `railMarks` places ticks; a deletion sits at the point the lines
- * left. Changes of one kind whose drawn bars (each at least `RAIL_BAR_MIN_PX`
- * tall) would touch merge into one over both, so a long file draws separate
- * bars, never a pile of overlapping ones, and no bar shrinks to a dot.
+ * The open diff's changes as bars in the review rail's change lane, placed as
+ * `railMarks` places ticks. Bars of one kind that would touch (each at least
+ * `RAIL_BAR_MIN_PX` tall) merge, so a long file never draws a pile of
+ * overlapping ones and no bar shrinks to a dot.
  */
 export function railChanges(
   changes: readonly RailLineChange[],

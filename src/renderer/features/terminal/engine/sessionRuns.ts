@@ -57,7 +57,6 @@ export interface SessionHost {
    * wrote why). `cancelled`: a kill superseded it in main, and it wrote nothing.
    */
   startPty(): Promise<{ ok: boolean; isDirectSpawn: boolean; cancelled?: boolean }>;
-  /** The size to spawn a PTY at. */
   spawnSize(): { cols: number; rows: number };
   /** The attach's synchronous end: cursor, buffered output, listeners, the first fit. */
   finishAttach(
@@ -70,12 +69,9 @@ export interface SessionHost {
   resetTerminal(): void;
   connectPtyListeners(): void;
   dropPtyListeners(): void;
-  /** Writes what was buffered and stops buffering. */
   flushBuffered(): void;
   armReadyFallback(): void;
-  /** Stops buffering without writing. */
   clearBuffer(): void;
-  /** The pane the session is shown in, if any. */
   readonly container: HTMLElement | null;
 }
 
@@ -113,8 +109,7 @@ export async function runAttach(
   if (life.disposed) return;
   host.show(container);
   await host.mount(container);
-  // A later pane op (a remount's attach), a detach or a dispose came during
-  // the await: this attach is over.
+  // Superseded or disposed during the await
   if (!token.current) return;
   host.observe(container);
   const finish = (result: { isDirectSpawn: boolean; showShellPlaceholder: boolean }) =>
@@ -151,7 +146,6 @@ export async function runAttach(
 
   let reattached = false;
   let isDirectSpawn = false;
-  // A fresh shell spawn with nothing to restore gets the dim `folder $` ghost.
   let showShellPlaceholder = false;
   if (!life.ptyStarted) {
     host.bufferStartup();
@@ -235,8 +229,7 @@ export async function runAttach(
         }
       }
     } else {
-      // Claude Code: main finds (or dispatches) the task's session and spawns
-      // a `claude attach` client, which repaints the whole screen.
+      // main spawns a `claude attach` client, which repaints the whole screen.
       if (!life.reconnecting) host.setDetached(null);
       // Veil the pane until the new client paints (K4).
       host.activity('attach');
@@ -254,13 +247,10 @@ export async function runAttach(
 }
 
 /**
- * Kills the PTY and starts it again, so the process picks up what changed
- * since it was spawned (env vars, settings). A shell is killed and respawned;
- * an agent pane is re-dispatched (a foreign session only gets a fresh attach
- * client). The old listeners go first, so the exit fallback doesn't run.
- *
- * Single-flight: a restart asked for while one runs joins it. Only a dispose
- * stops it; a PTY its start brought up after the dispose is killed.
+ * Kills the PTY and starts it again, so the process picks up changed env and
+ * settings (a foreign session only gets a fresh attach client). The old
+ * listeners go first, so the exit fallback doesn't run. Single-flight; only a
+ * dispose stops it, and a PTY started after the dispose is killed.
  */
 export function runRestart(
   life: SessionLifecycle,

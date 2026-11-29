@@ -3,8 +3,6 @@ import { tellBuffer } from './buffers';
 import { monaco } from './monaco-workers';
 
 /*
- * The editor's text models, in one place.
- *
  * A working-tree file is one model per absolute path, at `file://<abs>`,
  * shared by every tab and group that shows it: an edit in one group shows in
  * the other, and the file is dirty once, not per view. Language servers sync
@@ -30,7 +28,6 @@ export interface DiskStamp {
 
 interface Entry {
   model: Model;
-  /** Panes showing it. */
   holders: Set<string>;
   /** Working files only: the alternative version id at the last load or save
    *  (undoing back to it is clean again), and the disk stamp then. */
@@ -137,12 +134,8 @@ function setLanguage(model: Model, language: string): void {
   if (model.getLanguageId() !== lang) monaco.editor.setModelLanguage(model, lang);
 }
 
-/**
- * The working file at `absPath`, held by `holder`. A model already open keeps
- * its buffer when it has unsaved edits (they win over the disk); otherwise it
- * takes the freshly read `text`. `force` takes the disk's text regardless
- * (reload from disk).
- */
+/** The working file at `absPath`, held by `holder`. Unsaved edits win over
+ *  the freshly read `text`, unless `force` (reload from disk). */
 export function acquireWorking(
   holder: string,
   absPath: string,
@@ -259,7 +252,6 @@ function scheduleDispose(uri: string): void {
     e.model.dispose();
     if (wasDirty) {
       notify();
-      // Closed with its unsaved edits.
       tellBuffer('discarded', uri);
     }
   }, 0);
@@ -271,12 +263,9 @@ function scheduleDispose(uri: string): void {
 const saves = new Map<string, Promise<void>>();
 
 /**
- * Run `save` of `model`'s file once the one before it has ended: one save of
- * a file at a time, however many groups show it or keys ask. Each reads the
- * disk stamp and the text the one before left (a save sent beside another
- * would carry the stamp the other replaces), and what rides on the buffer
- * hears each save begin and end before the next begins (`beginSave` …
- * `markSaved`/`failSave`).
+ * Run `save` of `model`'s file once the one before it has ended: one save of a
+ * file at a time. Each reads the disk stamp the one before left (a save sent
+ * beside another would carry the stamp the other replaces).
  */
 export function queueSave(model: Model, save: () => Promise<void>): Promise<void> {
   const uri = model.uri.toString();

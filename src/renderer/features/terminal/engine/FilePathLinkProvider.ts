@@ -1,16 +1,15 @@
 import type { Terminal, ILinkProvider, ILink, IBufferRange } from '@xterm/xterm';
 
-// File extensions to match — strong false-positive guard
+// A known extension: the strong false-positive guard
 const EXTENSIONS =
   'ts|tsx|js|jsx|mjs|cjs|json|md|mdx|py|rb|rs|go|java|kt|swift|c|cpp|h|hpp|css|scss|less|html|xml|yaml|yml|toml|sql|sh|bash|zsh|vue|svelte|astro|graphql|gql|proto|prisma|env|lock|txt|csv|log|conf|cfg|ini|makefile|dockerfile';
 
-// Matches file paths with at least one `/`, a known extension, and optional :line:col
-// Uses negative lookbehind: path must NOT be preceded by a path character (word char, slash, etc.)
-// This handles Claude Code's TUI characters (⏺, ⎿, box-drawing) without needing to enumerate them
+// A negative lookbehind (no path character before it) handles Claude Code's TUI
+// characters (⏺, ⎿, box-drawing) without enumerating them
 const FILE_PATH_RE = new RegExp(
   `(?:^|(?<![\\w.@/\\\\-]))` + // boundary: not preceded by a path character
     `(` +
-    `(?:\\.{0,2}/)?` + // optional ./ or ../ or / prefix (bare relative paths also match)
+    `(?:\\.{0,2}/)?` + // optional ./ or ../ or / prefix
     `[\\w.@-]+(?:/[\\w.@-]+)+` + // at least one dir separator (avoids matching lone filenames)
     `\\.(?:${EXTENSIONS})(?![\\w.])` + // require known extension (word boundary prevents .ts matching .tsx)
     `(?::(\\d+)(?::(\\d+))?)?)`, // optional :line:col
@@ -35,11 +34,9 @@ function parseLinksFromText(lineText: string): ParsedLink[] {
     const fullMatch = match[0];
     const startIndex = match.index;
 
-    // Extract line:col from the match groups
     const line = match[2] ? parseInt(match[2], 10) : undefined;
     const col = match[3] ? parseInt(match[3], 10) : undefined;
 
-    // The file path is the match without the :line:col suffix
     const colonSuffix =
       col != null ? `:${match[2]}:${match[3]}` : line != null ? `:${match[2]}` : '';
     const filePath = fullMatch.slice(0, fullMatch.length - colonSuffix.length);
@@ -84,7 +81,7 @@ export class FilePathLinkProvider implements ILinkProvider {
       return;
     }
 
-    // Collect full unwrapped line text (this line + any continuation lines below)
+    // The full unwrapped line: this one + its continuation lines below
     let lineText = line.translateToString(true);
     let wrappedLines = 0;
     let nextLineIdx = bufferLineNumber; // 0-based: bufferLineNumber is already the next
@@ -104,7 +101,6 @@ export class FilePathLinkProvider implements ILinkProvider {
 
     const cols = this.terminal.cols;
     const links: ILink[] = parsed.map((p) => {
-      // Calculate buffer range accounting for wrapped lines
       const startRow = bufferLineNumber + Math.floor(p.startIndex / cols);
       const startCol = (p.startIndex % cols) + 1; // 1-based
       const endOffset = p.endIndex - 1;

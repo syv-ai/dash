@@ -12,12 +12,9 @@ export type LoadState =
   | { kind: 'error'; message: string; code?: IpcErrorCode }
   | {
       kind: 'loaded';
-      /** Monotonic id, bumped once per completed read. Consumers that must
-       *  reset their buffers on a *fresh load* key off this instead of the
-       *  state object's identity — in-place patches (save updating mtime/size)
-       *  create a new object but keep the same loadId. */
+      /** Bumped once per completed read: what a fresh load is keyed by, not
+       *  the object's identity (a save's in-place patch keeps the loadId). */
       loadId: number;
-      /** The file this load read. */
       filePath: string;
       originalContent: string;
       modifiedContent: string;
@@ -40,7 +37,6 @@ export interface FileKey {
 /** What one read settles at: the file, or why it couldn't be read. */
 type Settled = Extract<LoadState, { kind: 'loaded' | 'error' }>;
 
-/** Bumped once per completed read, across every pane. */
 let loadSeq = 0;
 
 const failure = (resp: { error?: string; code?: IpcErrorCode }): Settled => ({
@@ -122,9 +118,7 @@ const LOADING: LoadState = { kind: 'loading' };
 const EMPTY: LoadState = { kind: 'empty' };
 
 /** Loads working-tree or commit content for one (cwd, filePath, view), for
- *  one pane. The returned `state` is always for the most recent set of
- *  inputs: `loading` from the render that changes them. The hook does NOT
- *  handle decorations or draft buffers — those are caller concerns. */
+ *  one pane: `state` is `loading` from the render that changes the inputs. */
 export function useFileLoad(
   cwd: string,
   filePath: string,
@@ -133,7 +127,6 @@ export function useFileLoad(
   onIsDirectory?: (path: string) => void,
 ): {
   state: LoadState;
-  /** Read the file again (reload from disk), `loading` meanwhile. */
   reload(): void;
 } {
   const isDirectory = useLatest(onIsDirectory);
