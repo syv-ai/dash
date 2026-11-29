@@ -84,4 +84,52 @@ describe('tree panel', () => {
     expect(tree.shown.get().held).toBeNull();
     stop();
   });
+
+  it('a panel that mounts after the flag moved is eased to the flag', () => {
+    const tree = createTreePanel(RAIL, false);
+    const stop = tree.follow();
+    // The flag folds while the split has still to commit: no handle yet.
+    useEditorTabs.setState({ treeCollapsed: true });
+    const panel = fakePanel();
+    tree.panelRef.current = panel as unknown as PanelImperativeHandle;
+    tree.resized({ inPixels: 300, asPercentage: 30 });
+    vi.advanceTimersByTime(16);
+    expect(panel.collapse).toHaveBeenCalledOnce();
+    // Only its first size lines it up.
+    tree.resized({ inPixels: 40, asPercentage: 4 });
+    vi.advanceTimersByTime(1000);
+    expect(panel.collapse).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('the flag back before the ease begins leaves it not easing', () => {
+    const tree = createTreePanel(RAIL, false);
+    const panel = fakePanel();
+    tree.panelRef.current = panel as unknown as PanelImperativeHandle;
+    const stop = tree.follow();
+    useEditorTabs.setState({ treeCollapsed: true });
+    useEditorTabs.setState({ treeCollapsed: false });
+    expect(tree.shown.get().animate).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(panel.collapse).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('a crossing renders once, and a change of nothing not at all', () => {
+    const tree = createTreePanel(RAIL, false);
+    const panel = fakePanel();
+    tree.panelRef.current = panel as unknown as PanelImperativeHandle;
+    const stop = tree.follow();
+    tree.resized({ inPixels: 300, asPercentage: 30 });
+    tree.cross(false);
+    const renders = vi.fn();
+    const off = tree.shown.subscribe(renders);
+    tree.cross(false);
+    expect(renders).not.toHaveBeenCalled();
+    panel.collapsed = true;
+    tree.cross(true);
+    expect(renders).toHaveBeenCalledOnce();
+    off();
+    stop();
+  });
 });

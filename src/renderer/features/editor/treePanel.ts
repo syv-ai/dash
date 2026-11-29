@@ -43,7 +43,14 @@ let nextId = 0;
 export function createTreePanel(collapsedSize: number, folded: boolean): TreePanel {
   const panelRef: TreePanel['panelRef'] = { current: null };
   const shown = createSignal<TreePanelShown>({ animate: false, held: null, folded });
-  const patch = (next: Partial<TreePanelShown>) => shown.set({ ...shown.get(), ...next });
+  // A patch that changes nothing keeps the value, so its readers don't
+  // render again.
+  const patch = (next: Partial<TreePanelShown>) => {
+    const now = shown.get();
+    const keys = Object.keys(next) as (keyof TreePanelShown)[];
+    if (keys.every((key) => Object.is(now[key], next[key]))) return;
+    shown.set({ ...now, ...next });
+  };
   // The open width (px) and the split's (px), as the panel last reported
   // them; `folded` as of the last crossing (null before the first, the
   // mount's own, which holds nothing).
@@ -54,12 +61,20 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
   };
   let stopEase: Unsubscribe = () => {};
   let stopHold: Unsubscribe = () => {};
+  let following = false;
+  // The handle the panel last reported its size through: a new one is a
+  // panel that mounted since, perhaps after the flag moved.
+  let attached: PanelImperativeHandle | null = null;
 
   /** Ease the panel to `collapsed`, if it isn't there already. */
   const drive = (collapsed: boolean) => {
     stopEase();
     const panel = panelRef.current;
-    if (!panel || panel.isCollapsed() === collapsed) return;
+    if (!panel || panel.isCollapsed() === collapsed) {
+      // Back where it is before the ease began: nothing eases.
+      patch({ animate: false });
+      return;
+    }
     patch({ animate: true });
     // Let the ease attribute land before the size changes.
     const frame = requestAnimationFrame(() => (collapsed ? panel.collapse() : panel.expand()));
@@ -81,18 +96,20 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
       // (the toggle, the rail's click), and content unhidden on the flag
       // showed squeezed into the rail's width before its hold landed. This
       // turns over with the hold, in one render.
-      patch({ folded: next });
       const was = extent.folded;
       extent.folded = next;
-      if (was === null || dragged || panelEaseMs() === 0) return;
+      if (was === null || dragged || panelEaseMs() === 0) {
+        patch({ folded: next });
+        return;
+      }
       // Where it is heading, from the layout (the DOM is still easing).
       const pct = panelRef.current?.getSize().asPercentage ?? 0;
       const held = heldAcrossRail(
         { px: was ? collapsedSize : extent.openPx, collapsed: was },
         { px: (pct / 100) * extent.groupPx, collapsed: next },
       );
+      patch(held ? { folded: next, held } : { folded: next });
       if (!held) return;
-      patch({ held });
       stopHold();
       stopHold = clock.after(panelEaseMs(), () => patch({ held: null }));
     },
@@ -101,10 +118,19 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
       // Folding, the layout is collapsed from the first frame: the width kept
       // is the one it had open.
       if (panelRef.current?.isCollapsed() === false) extent.openPx = size.inPixels;
+      // Its first size since it mounted: the flag may have moved while it had
+      // no handle to drive (the split still to commit), so it mounted as the
+      // flag was; line it up.
+      if (panelRef.current && panelRef.current !== attached) {
+        attached = panelRef.current;
+        if (following) drive(useEditorTabs.getState().treeCollapsed);
+      }
     },
     follow() {
+      following = true;
       const off = onSelect(useEditorTabs, (s) => s.treeCollapsed, drive, { immediate: true });
       return () => {
+        following = false;
         off();
         stopEase();
         stopHold();

@@ -704,7 +704,9 @@ export function createLayout() {
    * (`putShownOnScreen`). Folding waits for both: the list panel it folds
    * mounts with the split, and a collapsed sidebar hides it, so the file
    * would never come on screen. A microtask later, past the store update
-   * (and any render) that brought it, as the show runs a planned motion.
+   * that brought it (not past its render: React may commit the split after
+   * the list's fold is set, and the list panel lines itself up with the fold
+   * as it mounts, `treePanel`), as the show runs a planned motion.
    */
   const showingChanged = () =>
     queueMicrotask(() => {

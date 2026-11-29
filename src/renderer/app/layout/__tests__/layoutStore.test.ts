@@ -514,4 +514,18 @@ describe('a shown file', () => {
     expect(state().expanded).toBe(false);
     expect(shown('t2')?.onScreen).toBe(false);
   });
+
+  it('a show pending for another task comes on screen once that task is active', async () => {
+    const t2 = { id: 't2', projectId: 'p1', name: 't2', path: '/w/t2' } as Task;
+    useProjects.setState({ tasksByProject: { p1: [task, t2] } });
+    mount();
+    show('t2');
+    await flush();
+    useProjects.setState({ activeTaskId: 't2' });
+    await flush();
+    expect(state().expanded).toBe(true);
+    expect(useEditors.getState().byCwd[t2.path]).toBeDefined();
+    expect(useEditorTabs.getState().treeCollapsed).toBe(true);
+    expect(shown('t2')?.onScreen).toBe(true);
+  });
 });
