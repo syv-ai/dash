@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
+import { useLatest } from './useLatest';
 
 /**
  * Settles `ref`'s element in place each time `key` changes (and at mount with
@@ -13,15 +14,15 @@ export function useSettleIn(
   key: string | number | null,
   from: number,
 ): void {
+  // Only a new key settles, not a new `from`.
+  const latestFrom = useLatest(from);
   React.useLayoutEffect(() => {
     const el = ref.current;
     if (key === null || !el || reducedMotion()) return;
     el.getAnimations().forEach((a) => a.cancel());
-    el.animate([{ opacity: from }, { opacity: 1 }], {
+    el.animate([{ opacity: latestFrom.current }, { opacity: 1 }], {
       duration: MOTION_MS.calm,
       easing: EASE.settle,
     });
-    // Only a new key settles, not a new `from`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [ref, latestFrom, key]);
 }

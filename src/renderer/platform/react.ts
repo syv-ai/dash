@@ -55,11 +55,13 @@ export function useResource<K, T extends Loaded>(
 export function useWatch<K>(watch: Watch<K>, key: K | null): void {
   // The key by value: an object key built in render must not re-acquire.
   const id = key === null ? null : JSON.stringify(key);
+  // Held with its id, replaced while rendering only when the id changes.
+  const [held, setHeld] = useState({ id, key });
+  if (held.id !== id) setHeld({ id, key });
   useEffect(() => {
-    if (key === null) return;
-    return watch.acquire(key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `id` stands for `key`
-  }, [watch, id]);
+    if (held.key === null) return;
+    return watch.acquire(held.key);
+  }, [watch, held]);
 }
 
 /** The time now (epoch ms), read again every `periodMs` while the window shows. */

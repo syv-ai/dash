@@ -46,8 +46,7 @@ export function useOnResize<E extends Element = HTMLElement>(
   const latest = useLatest(onResize);
   return React.useCallback(
     (el: E | null) => attachResize(el, (size, at) => latest.current(size, at), { box, disabled }),
-    // `remeasureOn` re-attaches the ref, which measures at once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasureOn` is read by React, not the callback: a new one is a new ref, which React re-attaches, and that measures at once
     [box, disabled, latest, remeasureOn],
   );
 }

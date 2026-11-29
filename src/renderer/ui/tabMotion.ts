@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
+import { useLatest } from './hooks/useLatest';
 
 /*
  * How a tab switch moves: the selected tab's indicator glides from the old
@@ -48,11 +49,13 @@ export function useSlideIn<T>(
   order: readonly T[],
 ): void {
   const was = React.useRef(value);
+  // Only a change of tab moves it, not a change of the strip's tabs.
+  const latestOrder = useLatest(order);
   React.useLayoutEffect(() => {
     const from = was.current;
     was.current = value;
     const el = ref.current;
-    const dir = slideDirection(order, from, value);
+    const dir = slideDirection(latestOrder.current, from, value);
     if (!el || dir === 0 || reducedMotion()) return;
     el.getAnimations().forEach((a) => a.cancel());
     el.animate(
@@ -62,7 +65,5 @@ export function useSlideIn<T>(
       ],
       { duration: PANE_SLIDE_MS, easing: EASE.settle },
     );
-    // Only a change of tab moves it, not a change of the strip's tabs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [ref, latestOrder, value]);
 }

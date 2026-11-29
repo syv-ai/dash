@@ -147,7 +147,9 @@ function useRef<R>(init: R): { current: R } {
   return inst.slots[i] as { current: R };
 }
 
-function useMemo<V>(make: () => V, deps: readonly unknown[]): V {
+// One slot for both useMemo and useCallback, not named as a hook: the lint
+// rule would read this file's own useCallback as a call to React's.
+function memo<V>(make: () => V, deps: readonly unknown[]): V {
   const inst = instance();
   const i = inst.index++;
   const prev = inst.slots[i] as { deps: Deps; value: V } | undefined;
@@ -157,8 +159,10 @@ function useMemo<V>(make: () => V, deps: readonly unknown[]): V {
   return value;
 }
 
+const useMemo = memo;
+
 function useCallback<F>(fn: F, deps: readonly unknown[]): F {
-  return useMemo(() => fn, deps);
+  return memo(() => fn, deps);
 }
 
 function useSyncExternalStore<V>(subscribe: (cb: () => void) => () => void, get: () => V): V {

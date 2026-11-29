@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
+import { useLatest } from '@renderer/ui';
 import { applyTheme, type EditorTheme } from '../binding/extensions/appearance';
 import { monaco } from '../monaco-workers';
 
@@ -24,11 +25,16 @@ interface Props {
  * its children's refs, can give the widget its models in the same commit.
  */
 export function DiffEditorHost({ options, theme, onMount }: Props) {
+  // Read once, as the widget is made; later ones reach it through the binding.
+  const made = useLatest({ options, theme });
   const host = useCallback(
     (el: HTMLDivElement | null) => {
       if (!el) return;
-      applyTheme(monaco, theme);
-      const ed = monaco.editor.createDiffEditor(el, { automaticLayout: true, ...options });
+      applyTheme(monaco, made.current.theme);
+      const ed = monaco.editor.createDiffEditor(el, {
+        automaticLayout: true,
+        ...made.current.options,
+      });
       onMount(ed, monaco);
       return () => {
         onMount(null);
@@ -38,8 +44,7 @@ export function DiffEditorHost({ options, theme, onMount }: Props) {
         ed.dispose();
       };
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `options` and `theme` are read once, as the widget is made
-    [onMount],
+    [made, onMount],
   );
   return <div ref={host} className="h-full w-full" />;
 }

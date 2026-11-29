@@ -57,9 +57,9 @@ export default tseslint.config(
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
-      // React hooks correctness; deps are advisory (some effects intentionally manage deps).
+      // React hooks correctness: deps are honest; a dep the rule can't see is a disable with its reason.
       'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
   // One import per module (a type-only one may stand beside it).
