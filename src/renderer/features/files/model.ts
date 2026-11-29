@@ -407,10 +407,11 @@ export function revealKeys(sections: readonly TreeSection[], path: string): stri
   return keys;
 }
 
-/** The row standing for folder `path` (a folded chain covers several). */
-export function folderRowIndex(rows: readonly TreeRow[], path: string): number {
-  return rows.findIndex((r) => r.kind === 'folder' && r.chain.includes(path));
-}
+/** Whether `row` stands for folder `path` (a folded chain covers several). */
+export const standsFor =
+  (path: string) =>
+  (row: TreeRow): boolean =>
+    row.kind === 'folder' && row.chain.includes(path);
 
 // ── Columns ──────────────────────────────────────────────────
 

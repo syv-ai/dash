@@ -133,7 +133,7 @@ export {
   BranchChevron,
   ownNode,
   Tree,
-  type TreeHandle,
+  type TreeReveal,
   TreeHeading,
   TreeRow,
   type TreeRowContext,

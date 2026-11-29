@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
 import { Plus, Trash2, ArchiveRestore, MoreHorizontal, FolderPlus } from 'lucide-react';
 import {
   DropdownMenu,
@@ -18,7 +18,7 @@ import {
   Tree,
   TreeRow,
   ownNode,
-  type TreeHandle,
+  type TreeReveal,
   type TreeRowContext,
   LIST_ROW_PX,
   StatusDot,
@@ -43,6 +43,8 @@ import { openInIde } from '@renderer/features/ide';
 import { useSettings } from '@renderer/state/settings';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
+import { storage } from '@renderer/platform';
+import { EXPANDED_PROJECTS } from './expandedProjects';
 
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
@@ -109,23 +111,8 @@ export function ProjectsSection({
   const restoreProject = useProjects((s) => s.restoreProject);
   const [archivedProjectsOpen, setArchivedProjectsOpen] = useState(false);
 
-  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem('expandedProjects');
-      if (!raw) return new Set();
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed))
-        return new Set(parsed.filter((v): v is string => typeof v === 'string'));
-      return new Set();
-    } catch (err) {
-      console.warn('Failed to parse expandedProjects from localStorage, resetting:', err);
-      localStorage.removeItem('expandedProjects');
-      return new Set();
-    }
-  });
-  useEffect(() => {
-    localStorage.setItem('expandedProjects', JSON.stringify([...expandedProjects]));
-  }, [expandedProjects]);
+  // Read once; each fold writes it, so it holds across restarts.
+  const [expandedProjects, setExpandedProjects] = useState(() => storage.get(EXPANDED_PROJECTS));
 
   // Each visible task's PRs: its row reads them (`TaskCard`), which is what
   // has them looked up and swept; nothing polls from here.
@@ -161,15 +148,11 @@ export function ProjectsSection({
   );
 
   function toggleCollapse(projectId: string) {
-    setExpandedProjects((prev) => {
-      const next = new Set(prev);
-      if (next.has(projectId)) {
-        next.delete(projectId);
-      } else {
-        next.add(projectId);
-      }
-      return next;
-    });
+    const next = new Set(expandedProjects);
+    if (next.has(projectId)) next.delete(projectId);
+    else next.add(projectId);
+    setExpandedProjects(next);
+    storage.set(EXPANDED_PROJECTS, next);
   }
 
   function toggleArchived(projectId: string) {
@@ -196,17 +179,18 @@ export function ProjectsSection({
       foreignSessionsFor(project, supervisorSessions, owned).length > 0,
   });
 
-  // One-shot: scroll the freshly-created project's row into view, then clear
-  // the signal so we never scroll again on unrelated re-renders.
-  const treeRef = useRef<TreeHandle>(null);
-  const newRowIndex = justCreatedProjectId
-    ? rows.findIndex((r) => r.kind === 'project' && r.project.id === justCreatedProjectId)
-    : -1;
-  useEffect(() => {
-    if (!justCreatedProjectId) return;
-    if (newRowIndex >= 0) treeRef.current?.scrollToRow(newRowIndex);
-    clearJustCreatedProject();
-  }, [justCreatedProjectId, newRowIndex, clearJustCreatedProject]);
+  // A project just created: its row comes into view once, then the signal
+  // clears, so no later render (or remount) scrolls to it again.
+  const reveal = useMemo<TreeReveal<ProjectTreeRow> | null>(
+    () =>
+      justCreatedProjectId
+        ? {
+            at: (r) => r.kind === 'project' && r.project.id === justCreatedProjectId,
+            onDone: clearJustCreatedProject,
+          }
+        : null,
+    [justCreatedProjectId, clearJustCreatedProject],
+  );
 
   /** A project row drags to reorder the projects, previewing on every pass. */
   const projectDrag = (project: Project) => ({
@@ -463,7 +447,7 @@ export function ProjectsSection({
       aria-label="Projects"
       rows={rows}
       nodeOf={ownNode}
-      handleRef={treeRef}
+      reveal={reveal}
       variant="sidebar"
       className="min-h-0 flex-1"
       isSelected={(row) => row.kind === 'task' && row.task.id === activeTaskId}

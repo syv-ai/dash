@@ -1,9 +1,11 @@
-import { ipc } from '@renderer/platform';
+import { createWatch, ipc } from '@renderer/platform';
 import type { Listing } from './model';
 
 type Read = (cwd: string, dirPath: string) => Promise<Listing>;
 
 export interface DirListings {
+  /** Tells two trees' reads apart (`openFolderReads`). */
+  readonly id: number;
   /** Read the folders not yet read for this cwd and version. A new cwd starts empty; a new version keeps what was read until each folder reads again. */
   request(cwd: string, version: number, dirPaths: readonly string[]): void;
   /** The listings read for `cwd`: empty for any cwd but the latest requested. Same map until one lands. */
@@ -12,6 +14,8 @@ export interface DirListings {
 }
 
 const EMPTY: ReadonlyMap<string, Listing> = new Map();
+
+let nextId = 0;
 
 /**
  * One file tree's lazy folders (ignored, or symlinks), read as they open.
@@ -29,6 +33,7 @@ export function createDirListings(read: Read = readDir): DirListings {
   const listeners = new Set<() => void>();
 
   return {
+    id: ++nextId,
     request(nextCwd, nextVersion, dirPaths) {
       if (nextCwd !== cwd) {
         cwd = nextCwd;
@@ -68,3 +73,21 @@ async function readDir(cwd: string, dirPath: string): Promise<Listing> {
   const resp = await ipc().editorListDir({ cwd, dirPath });
   return resp.success && resp.data ? resp.data : { error: resp.error ?? 'Could not list folder' };
 }
+
+/** The lazy folders a tree shows open, at its cwd and disk version. */
+export interface OpenFolders {
+  dirs: DirListings;
+  cwd: string;
+  version: number;
+  dirPaths: readonly string[];
+}
+
+/**
+ * A tree holds its open lazy folders' reads while it shows them (`useWatch`):
+ * each new set it shows (a folder opened, a cwd or version moved) asks for
+ * the ones not yet read. Nothing to stop: a read lands only where it was asked.
+ */
+export const openFolderReads = createWatch<OpenFolders>({
+  key: ({ dirs, cwd, version, dirPaths }) => [dirs.id, cwd, version, ...dirPaths].join('\0'),
+  start: ({ dirs, cwd, version, dirPaths }) => dirs.request(cwd, version, dirPaths),
+});

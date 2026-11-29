@@ -1,13 +1,14 @@
 import * as React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { LIST_ROW_PX, Tree, TreeHeading, type TreeHandle } from '@renderer/ui';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useWatch } from '@renderer/platform';
+import { LIST_ROW_PX, Tree, TreeHeading, type TreeReveal } from '@renderer/ui';
 import type { OpenOptions } from './openOptions';
 import {
   flattenTree,
-  folderRowIndex,
   isSelected,
   openKey,
   revealKeys,
+  standsFor,
   treeColumns,
   treeNode,
   type FileBadges,
@@ -17,7 +18,7 @@ import {
   type TreeSelection,
 } from './model';
 import { FILE_ROW, TreeItem, TreeNote } from './TreeItem';
-import { createDirListings } from './dirListings';
+import { createDirListings, openFolderReads } from './dirListings';
 
 export type FileRow = Extract<TreeRow, { kind: 'file' }>;
 
@@ -99,43 +100,38 @@ export function FileTree({
     setOpen((m) => new Map(m).set(openKey(row.section, row.folder.path), !row.open));
   }, []);
 
-  useEffect(() => {
-    const open = rows.flatMap((row) =>
-      row.kind === 'folder' && row.open && row.folder.lazy ? [row.folder.path] : [],
-    );
-    dirs.request(cwd, listingVersion, open);
-  }, [dirs, rows, cwd, listingVersion]);
-
-  const treeRef = useRef<TreeHandle>(null);
+  const openLazy = useMemo(
+    () =>
+      rows.flatMap((row) =>
+        row.kind === 'folder' && row.open && row.folder.lazy ? [row.folder.path] : [],
+      ),
+    [rows],
+  );
+  useWatch(openFolderReads, { dirs, cwd, version: listingVersion, dirPaths: openLazy });
 
   // A tab that names a folder asked to show it: open it and the folders
-  // holding it, then bring its row into view, focused.
-  const revealing = useRef<string | null>(null);
-  useEffect(() => {
-    if (!expand) return;
-    revealing.current = expand.path;
+  // holding it (as the request comes in, once per request, not as the
+  // sections change), then bring its row into view, focused, once it is
+  // there (inside a lazy folder, once that is read).
+  const [opened, setOpened] = useState<FileTreeProps['expand']>(null);
+  if (expand && expand !== opened) {
+    setOpened(expand);
     setOpen((m) => {
       const next = new Map(m);
       for (const key of revealKeys(sections, expand.path)) next.set(key, true);
       return next;
     });
-    // Only on a new request, not as the sections change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expand]);
-  useEffect(() => {
-    const path = revealing.current;
-    if (path === null) return;
-    const index = folderRowIndex(rows, path);
-    if (index < 0) return;
-    revealing.current = null;
-    treeRef.current?.focusRow(index);
-  });
+  }
+  const reveal = useMemo<TreeReveal<TreeRow> | null>(
+    () => expand && { at: standsFor(expand.path), focus: true },
+    [expand],
+  );
 
   return (
     <Tree
       rows={rows}
       nodeOf={treeNode}
-      handleRef={treeRef}
+      reveal={reveal}
       className="min-h-0 flex-1"
       gapAbove={gapAbove}
       isSelected={(row) => isSelected(row, selected)}

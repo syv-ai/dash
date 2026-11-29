@@ -5,7 +5,7 @@ import {
   defaultOpen,
   flattenTree,
   folded,
-  folderRowIndex,
+  standsFor,
   isChanged,
   isSelected,
   revealKeys,
@@ -405,8 +405,8 @@ describe('revealing a folder', () => {
 
   it('finds the row standing for it, inside a folded chain too', () => {
     const rows = flattenTree(one(buildTree([f('x.ts'), f('a/b/c/y.ts')])), state());
-    expect(folderRowIndex(rows, 'a/b')).toBe(0);
-    expect(folderRowIndex(rows, 'nope')).toBe(-1);
+    expect(rows.findIndex(standsFor('a/b'))).toBe(0);
+    expect(rows.findIndex(standsFor('nope'))).toBe(-1);
   });
 });
 

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn, tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
 import { ListRow, type ListRowProps } from './ListRow';
@@ -25,11 +25,15 @@ export interface TreeRowContext {
 /** `nodeOf` for rows that carry their own `TreeNode` fields. */
 export const ownNode = (row: TreeNode): TreeNode => row;
 
-export interface TreeHandle {
-  /** Focus row `index`, scrolling it into view (it may not be rendered yet). */
-  focusRow(index: number): void;
-  /** Bring row `index` into view, focus left where it is. */
-  scrollToRow(index: number): void;
+/** A row to bring into view (`Tree`'s `reveal`). */
+export interface TreeReveal<R> {
+  /** The row: the first that matches, as soon as one does (it may wait on a
+   *  branch that opens with it, or a folder still being read). */
+  at: (row: R) => boolean;
+  /** Focus it too; otherwise focus stays where it is. */
+  focus?: boolean;
+  /** It was brought into view. */
+  onDone?: () => void;
 }
 
 export interface TreeProps<R> {
@@ -46,7 +50,9 @@ export interface TreeProps<R> {
   renderRow: (row: R, ctx: TreeRowContext, index: number) => React.ReactNode;
   /** A row's height before it is measured. */
   estimateSize: (row: R) => number;
-  handleRef?: React.Ref<TreeHandle>;
+  /** Bring a row into view once it is there, once per request: a new
+   *  object asks again, one at mount included. */
+  reveal?: TreeReveal<R> | null;
   /** Layout only: size the scroller (`min-h-0 flex-1`). */
   className?: string;
   /** `panel` (a sidebar panel's tree: Files, the editor modal) or `sidebar`
@@ -74,7 +80,7 @@ export function Tree<R>({
   onToggle,
   renderRow,
   estimateSize,
-  handleRef,
+  reveal = null,
   className,
   variant = 'panel',
   gapAbove,
@@ -94,11 +100,23 @@ export function Tree<R>({
     pendingFocus.current = key;
     listRef.current?.scrollToIndex(index);
   };
-  useImperativeHandle(handleRef, () => ({
-    focusRow,
-    scrollToRow: (index) => listRef.current?.scrollToIndex(index),
-  }));
+
+  // The request as it comes in, derived in render; it waits for its row.
+  const [asked, setAsked] = useState<TreeReveal<R> | null>(null);
+  const [revealing, setRevealing] = useState<TreeReveal<R> | null>(null);
+  if (reveal && reveal !== asked) {
+    setAsked(reveal);
+    setRevealing(reveal);
+  }
+
   useEffect(() => {
+    const index = revealing ? rows.findIndex(revealing.at) : -1;
+    if (revealing && index >= 0) {
+      setRevealing(null);
+      if (revealing.focus) focusRow(index);
+      else listRef.current?.scrollToIndex(index);
+      revealing.onDone?.();
+    }
     const key = pendingFocus.current;
     const el = key && elements.current.get(key);
     if (!el) return;

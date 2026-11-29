@@ -1,0 +1,18 @@
+import type { StorageKey } from '@renderer/platform';
+
+/** The projects whose task lists are unfolded in the sidebar, by id; none
+ *  when nothing is stored or what is stored is not a list. */
+export const EXPANDED_PROJECTS: StorageKey<ReadonlySet<string>> = {
+  name: 'expandedProjects',
+  decode: (raw) => {
+    try {
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return new Set(
+        Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [],
+      );
+    } catch {
+      return new Set();
+    }
+  },
+  encode: (ids) => JSON.stringify([...ids]),
+};
