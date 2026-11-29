@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { DEFAULT_KEYBINDINGS, groupByCategory, useSettings } from '@renderer/state/settings';
 import { Badge, Button, FormSection, SettingRow, IconButton, useDomEvent, Kbd } from '@renderer/ui';
@@ -115,6 +115,11 @@ function KeyRecorder({
 }) {
   const [recording, setRecording] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
+  // Recording over: the button lets go of the focus it took on the click.
+  const stop = () => {
+    setRecording(false);
+    ref.current?.blur();
+  };
 
   useDomEvent(
     recording ? window : null,
@@ -123,20 +128,16 @@ function KeyRecorder({
       e.preventDefault();
       e.stopPropagation();
       if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-        setRecording(false);
+        stop();
         return;
       }
       const result = bindingFromEvent(e);
       if (!result) return;
       onChange({ ...binding, ...result });
-      setRecording(false);
+      stop();
     },
     { capture: true },
   );
-
-  useEffect(() => {
-    if (!recording) ref.current?.blur();
-  }, [recording]);
 
   return (
     <Button

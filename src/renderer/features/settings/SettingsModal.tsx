@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -123,8 +123,12 @@ const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
 
 const isTab = (v: string | undefined): v is SettingsTab => !!v && v in SECTIONS;
 
-/** A section's element id, for a link into it (`initialTab` "performance#sessions"). */
-const sectionId = (name: string) => `settings-section-${name}`;
+/** The ref of the section a link lands on (`initialTab` "performance#sessions"): one
+ *  function, so it runs once, as the section mounts. */
+const scrollToStart = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start' });
+
+/** The ref a section takes by its name: `scrollToStart` for the one the dialog opened on. */
+type LandOn = (name: string) => ((el: HTMLElement | null) => void) | undefined;
 
 interface SettingsModalProps {
   initialTab?: string;
@@ -148,10 +152,13 @@ export function SettingsModal({
   // "tab" or "tab#section": a link can land on one section of a page.
   const [initialId, initialSection] = (initialTab ?? '').split('#');
   const [tab, setTab] = useState<SettingsTab>(isTab(initialId) ? initialId : 'appearance');
-  useEffect(() => {
-    if (!initialSection) return;
-    document.getElementById(sectionId(initialSection))?.scrollIntoView({ block: 'start' });
-  }, [initialSection]);
+  // The section the dialog opened on, until the person picks another page.
+  const [landing, setLanding] = useState(initialSection);
+  const showTab = (to: SettingsTab) => {
+    setTab(to);
+    setLanding(undefined);
+  };
+  const landOn = (name: string) => (name === landing ? scrollToStart : undefined);
   const claudeInfo = useResource(claudeCli, 'cli').data ?? null;
   const appVersion = useResource(dashVersion, 'app').data ?? '';
 
@@ -175,7 +182,7 @@ export function SettingsModal({
         title="Settings"
         groups={groups}
         value={tab}
-        onChange={setTab}
+        onChange={showTab}
         heading={SECTIONS[tab].label}
         hint={tab === 'keybindings' ? KEYBINDINGS_HINT : undefined}
         actions={tab === 'keybindings' ? <ResetAllKeybindings /> : undefined}
@@ -189,7 +196,7 @@ export function SettingsModal({
         )}
         {tab === 'keybindings' && <KeybindingsTab />}
         {tab === 'usage' && <UsageTab latestRateLimits={latestRateLimits} />}
-        {tab === 'performance' && <PerformanceTab />}
+        {tab === 'performance' && <PerformanceTab landOn={landOn} />}
         {tab === 'updates' && (
           <UpdatesTab appVersion={appVersion} onShowWhatsNew={onShowWhatsNew} />
         )}
@@ -198,7 +205,7 @@ export function SettingsModal({
           <AboutTab
             appVersion={appVersion}
             updateStatus={updateStatus}
-            onShowUpdates={() => setTab('updates')}
+            onShowUpdates={() => showTab('updates')}
           />
         )}
       </NavDialogLayout>
@@ -334,7 +341,7 @@ function NotificationsTab() {
 /** What Dash and its sessions cost the machine, and what keeps it down:
  *  Memory (the health icon, the warning, their threshold; SystemHealthService),
  *  Sessions (auto-sleep) and Terminals (how many stay ready). */
-function PerformanceTab() {
+function PerformanceTab({ landOn }: { landOn: LandOn }) {
   const icon = useSettings((s) => s.systemHealthIcon);
   const setIcon = useSettings((s) => s.setSystemHealthIcon);
   const warning = useSettings((s) => s.memoryWarning);
@@ -361,7 +368,7 @@ function PerformanceTab() {
 
   return (
     <>
-      <FormSection title="Memory" id={sectionId('memory')}>
+      <FormSection title="Memory" ref={landOn('memory')}>
         <SwitchField
           label="Health icon"
           hint={{
@@ -408,7 +415,7 @@ function PerformanceTab() {
         />
       </FormSection>
 
-      <FormSection title="Sessions" id={sectionId('sessions')}>
+      <FormSection title="Sessions" ref={landOn('sessions')}>
         <SettingRow
           label="Sleep idle sessions"
           hint={{
@@ -427,7 +434,7 @@ function PerformanceTab() {
         />
       </FormSection>
 
-      <FormSection title="Terminals" id={sectionId('terminals')}>
+      <FormSection title="Terminals" ref={landOn('terminals')}>
         <SettingRow
           label="Kept ready"
           hint="Recently viewed task terminals that show instantly. An older task reconnects when you open it, taking a moment to redraw. Fewer use less memory."
