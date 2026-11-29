@@ -11,7 +11,7 @@ export {
 } from './alert-dialog';
 export { Avatar } from './avatar';
 export { Badge, BadgeButton, badgeVariants } from './badge';
-export { Button, buttonVariants } from './button';
+export { Button } from './button';
 export { Card } from './card';
 export { Checkbox, CheckboxMark } from './checkbox';
 export { Code } from './code';

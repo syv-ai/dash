@@ -1,18 +1,16 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /** Each size's row height (px), for a list that places rows before it
  *  measures them (`VirtualList`'s `estimateSize`). In step with the `size`
  *  classes below. */
 export const LIST_ROW_PX = { xs: 26, sm: 32, dense: 32, md: 36 } as const;
 
+// The focus ring is `Button`'s (`RowFrame`), not the row's own.
 const listRowVariants = cva(
-  cn(
-    'group/row flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-ink transition-colors hover:bg-hover data-[selected=true]:bg-select [&_svg]:shrink-0',
-    focusRing,
-  ),
+  'group/row flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-ink transition-colors hover:bg-hover data-[selected=true]:bg-select [&_svg]:shrink-0',
   {
     variants: {
       // `dense`: `sm`'s 32px with `md`'s 13px label, the left sidebar's
@@ -135,10 +133,8 @@ export function ListRow({
   className,
   style,
   children,
-  type = 'button',
   ...props
 }: ListRowProps) {
-  const Comp = labelButton ? 'div' : as;
   const text = <span className={cn('min-w-0 truncate', strong && STRONG)}>{children}</span>;
   const label = badges ? (
     <span className="flex min-w-0 items-center gap-1.5">
@@ -149,8 +145,8 @@ export function ListRow({
     text
   );
   return (
-    <Comp
-      type={Comp === 'button' ? type : undefined}
+    <RowFrame
+      asDiv={!!labelButton || as === 'div'}
       data-selected={selected}
       aria-current={selected ? 'true' : undefined}
       className={cn(
@@ -196,7 +192,27 @@ export function ListRow({
           <span className="flex shrink-0 items-center gap-1.5 text-ink-3">{trailing}</span>
         )}
       </span>
-    </Comp>
+    </RowFrame>
+  );
+}
+
+/** The row's element through `Button`'s `bare` (its focus ring), the row
+ *  drawing the rest: a `<button>`, or a `<div>` when it holds buttons. */
+function RowFrame({
+  asDiv,
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLElement> & { asDiv: boolean }) {
+  if (!asDiv)
+    return (
+      <Button variant="bare" {...props}>
+        {children}
+      </Button>
+    );
+  return (
+    <Button variant="bare" asChild {...props}>
+      <div>{children}</div>
+    </Button>
   );
 }
 
@@ -209,13 +225,13 @@ function LabelButton({
 }: NonNullable<ListRowProps['labelButton']> & { children: React.ReactNode }) {
   return (
     <Tooltip content={tooltip}>
-      <button
-        type="button"
-        className={cn('flex min-w-0 flex-1 rounded-sm text-left', focusRing, className)}
+      <Button
+        variant="bare"
+        className={cn('flex min-w-0 flex-1 rounded-sm text-left', className)}
         {...props}
       >
         {children}
-      </button>
+      </Button>
     </Tooltip>
   );
 }

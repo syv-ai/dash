@@ -366,7 +366,44 @@ function Buttons({ pinned }: { pinned: boolean }) {
         <Kbd>⇧</Kbd>
         <Kbd>Esc</Kbd>
       </Line>
+      <IconButtonsInRow />
     </Section>
+  );
+}
+
+/**
+ * IconButtons in a clickable row, as a task card or a tree row holds them:
+ * the row counts what it hears. A disabled one's click and Enter stop at it;
+ * an enabled one's reach the row, which is the caller's to stop (checked over
+ * CDP, scripts/smoke/buttons.mjs).
+ */
+function IconButtonsInRow() {
+  const [heard, setHeard] = React.useState(0);
+  const hear = () => setHeard((n) => n + 1);
+  return (
+    <ListRow
+      as="div"
+      role="button"
+      tabIndex={0}
+      size="sm"
+      data-heard={heard}
+      onClick={hear}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') hear();
+      }}
+      trailing={
+        <>
+          <IconButton title="Archive (unavailable)" size="sm" disabled>
+            <Archive size={14} strokeWidth={1.8} />
+          </IconButton>
+          <IconButton title="Open folder" size="sm">
+            <Folder size={14} strokeWidth={1.8} />
+          </IconButton>
+        </>
+      }
+    >
+      <span className="tabular-nums">A clickable row, heard {heard}</span>
+    </ListRow>
   );
 }
 

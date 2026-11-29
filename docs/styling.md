@@ -4,7 +4,7 @@ The rules behind Dash's look. `src/renderer/index.css` holds the tokens and type
 
 ## What lint enforces
 
-`eslint.config.mjs` (renderer, outside `ui/`): `@shadcn/lint` warns on arbitrary values (so no `text-[…px]`), raw colours, inline styles, unknown classes and restyling a ui component; a raw `<button>`/`<input>`/`<select>`/`<textarea>` is an error; anywhere in the renderer, `duration-N`/`duration-[…]`, stock `ease-*` and inline `'Nms ease'` transitions warn. `ui/` owns raw styling and is exempt from all but the motion rule. The rest of this file is judgement.
+`eslint.config.mjs` (renderer, outside `ui/`): `@shadcn/lint` warns on arbitrary values (so no `text-[…px]`), raw colours, inline styles, unknown classes and restyling a ui component; anywhere in the renderer, `duration-N`/`duration-[…]`, stock `ease-*` and inline `'Nms ease'` transitions warn. `ui/` owns raw styling and is exempt from all but the motion rule. A raw `<button>`/`<input>`/`<select>`/`<textarea>`/`<a>` is an error everywhere but `ui/primitives` (`ui/components` and `ui/blocks` included): they compose `Button`, `Input`, `Select`, `Textarea` and `TextLink`. The rest of this file is judgement.
 
 ## Tokens
 
@@ -19,7 +19,7 @@ Colour means agent state only (S1): `state-work` amber, `state-needs` purple = w
 Eight logged exceptions; everything else is neutral:
 
 1. PR state (D133).
-2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too, D191, D272), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, D274; no others).
+2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too, D191, D272), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, D274), and `TextLink`'s `row`, a link that is a whole list row (a PR row), in the menu row's ink; no others.
 3. Inline code (`code-ink`, via `ui/primitives/code`/`Markdown`, D271).
 4. A comment author's role badge (`Badge` tones `link`/`merged`, D223).
 5. A changed file's name in the file trees (`changed`, via `ListRow`'s `changed`, G1).

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { TabsTrigger, useTabSelected } from '@renderer/ui/primitives';
+import { Button, TabsTrigger, useTabSelected } from '@renderer/ui/primitives';
 
 export type TabProps = React.ComponentProps<'div'> & {
   /** Its value in the strip's `Tabs`. */
@@ -97,8 +97,8 @@ export function Tab({
       {onClose && (
         // The pointer's: no Tab stop, and hidden from assistive tech, which
         // closes the tab with Delete (`aria-keyshortcuts`).
-        <button
-          type="button"
+        <Button
+          variant="bare"
           tabIndex={-1}
           aria-hidden
           aria-label={closeLabel ?? 'Close'}
@@ -111,7 +111,7 @@ export function Tab({
           }}
         >
           <X size={10} strokeWidth={2} />
-        </button>
+        </Button>
       )}
     </div>
   );

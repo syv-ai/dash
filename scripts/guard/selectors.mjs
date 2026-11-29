@@ -16,10 +16,11 @@ export const IPC_RULE = {
   message: '[ipc] Reach main through platform/ipc, not window.electronAPI.',
 };
 
-/** A raw form element outside the ui/ primitives. */
+/** A raw control (a form element or a link) outside ui/primitives. */
 export const RAW_ELEMENT_RULE = {
-  selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]',
-  message: '[raw] Use the ui/ primitive instead of a raw form element.',
+  selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|a)$/]',
+  message:
+    '[raw] Use the ui/primitives control (Button, Input, Select, Textarea, TextLink) instead of a raw element.',
 };
 
 /** bus.emit is for tests; production code receives events, it does not fake them. */
@@ -65,8 +66,6 @@ const TESTS = ['src/renderer/**/__tests__/**'];
 // The UI layers (layers.cjs). Blocks compose and hold no effect (UI plan U-D8).
 export const PRIMITIVE_FILES = ['src/renderer/ui/primitives/**'];
 export const EFFECT_UI_FILES = ['src/renderer/ui/{primitives,components,hooks}/**'];
-// Raw elements stay allowed across ui until U4 narrows `raw` to PRIMITIVE_FILES.
-const UI_FILES = ['src/renderer/ui/**'];
 
 export const SANCTIONED_EFFECT_FILES = [
   ...EFFECT_UI_FILES,
@@ -84,6 +83,6 @@ export const PLATFORM_FILES = ['src/renderer/platform/**'];
 export const COUNTED = {
   effect: { rule: EFFECT_RULE, ignores: [...SANCTIONED_EFFECT_FILES, ...TESTS] },
   ipc: { rule: IPC_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
-  raw: { rule: RAW_ELEMENT_RULE, ignores: [...UI_FILES, ...TESTS] },
+  raw: { rule: RAW_ELEMENT_RULE, ignores: [...PRIMITIVE_FILES, ...TESTS] },
   'bus-emit': { rule: BUS_EMIT_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
 };

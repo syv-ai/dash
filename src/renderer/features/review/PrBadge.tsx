@@ -5,9 +5,9 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  TextLink,
   Tooltip,
   badgeVariants,
-  menuItem,
   menuLabel,
 } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
@@ -93,24 +93,16 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
 export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
     <div className="flex items-center gap-1">
-      <a
-        href={pr.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(
-          menuItem,
-          // The state icon takes its badge's colour, not the menu's icon ink (D133).
-          'min-w-0 flex-1 hover:bg-hover [&_svg]:text-current',
-          !pr.current && 'text-ink-2',
-        )}
-      >
+      <TextLink href={pr.url} row className="min-w-0 flex-1">
         <span className={cn(badgeVariants({ tone: 'bare', size: 'icon' }), iconColor(pr))}>
           <StateIcon pr={pr} size={11} />
         </span>
         <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
-        <span className="truncate flex-1 min-w-0">{pr.title}</span>
+        <span className={cn('truncate flex-1 min-w-0', !pr.current && 'text-ink-2')}>
+          {pr.title}
+        </span>
         <span className={`shrink-0 text-xs ${stateTextColor(pr)}`}>{stateText(pr)}</span>
-      </a>
+      </TextLink>
       <FixCiButton pr={pr} taskId={taskId} />
     </div>
   );

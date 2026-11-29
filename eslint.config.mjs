@@ -157,8 +157,8 @@ export default tseslint.config(
       'no-restricted-syntax': ['warn', ...adHocMotion],
     },
   },
-  // A raw form element outside ui/ is an error: the raw ratchet reached 0
-  // (P2). Its own rule name, so it keeps its scope beside the motion rule.
+  // A raw control outside ui/primitives is an error: the raw ratchet reached 0
+  // (P2, U4). Its own rule name, so it keeps its scope beside the motion rule.
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
     ignores: COUNTED.raw.ignores,
@@ -174,7 +174,7 @@ export default tseslint.config(
       'shadcn/no-unknown-classes': 'off',
       'shadcn/no-restyle': 'off',
       'shadcn/require-static-classes': 'off',
-      // ui/ may use raw elements, but its motion takes the tokens too.
+      // ui/ may restyle freely, but its motion takes the tokens too.
       'no-restricted-syntax': ['warn', ...adHocMotion],
     },
   },

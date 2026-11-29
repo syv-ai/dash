@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn, getBindingKeys, type KeyBinding } from '@renderer/lib';
-import { buttonVariants, pressedTint, Tooltip } from '@renderer/ui/primitives';
+import { Button, pressedTint, Tooltip } from '@renderer/ui/primitives';
 
 interface IconButtonProps extends Omit<React.ComponentProps<'button'>, 'title'> {
   /** Tooltip text, also the accessible name (not a native title, which would double up). */
@@ -57,7 +57,7 @@ const DISABLED = 'opacity-40 hover:bg-transparent hover:text-icon';
 
 /**
  * Icon-only button: `Button size="icon"` plus a required tooltip label, which
- * is also its aria-label. Spreads extra props and its ref onto the `<button>`,
+ * is also its aria-label. Spreads extra props and its ref onto the button,
  * so it can be the `asChild` target of a Radix trigger (dropdown menu, popover).
  */
 export function IconButton({
@@ -82,15 +82,17 @@ export function IconButton({
           : title
       }
     >
-      <button
-        type="button"
+      {/* Its own pressed tint, not Button's `pressed`: the tint must land
+          after the variant's ink to win over it. */}
+      <Button
+        variant="ghost"
+        size={size === 'sm' ? 'icon-sm' : 'icon'}
         aria-label={title}
         onClick={disabled ? inertHandlers.onClick : onClick}
         onKeyDown={disabled ? inertHandlers.onKeyDown : onKeyDown}
         aria-disabled={disabled || undefined}
         aria-pressed={pressed}
         className={cn(
-          buttonVariants({ variant: 'ghost', size: size === 'sm' ? 'icon-sm' : 'icon' }),
           variantStyles[variant],
           pressed && pressedTint,
           disabled && DISABLED,
@@ -99,7 +101,7 @@ export function IconButton({
         {...rest}
       >
         {children}
-      </button>
+      </Button>
     </Tooltip>
   );
 }

@@ -1,12 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import {
-  buttonVariants,
-  focusRing,
-  pressedTint,
-  Tooltip,
-  type TooltipContent,
-} from '@renderer/ui/primitives';
+import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /** A rail's width (px), both sidebars': the app sidebar's collapsed panel,
  *  the task sidebar's, and its list column folded (it folds to the rail,
@@ -42,11 +36,11 @@ export function Rail({
   return (
     <div className="relative h-full w-full">
       <Tooltip content={tooltip} side="left">
-        <button
-          type="button"
+        <Button
+          variant="bare"
           aria-label={label}
           onClick={onClick}
-          className={cn('absolute inset-0 rounded-lg transition-colors hover:bg-hover', focusRing)}
+          className="absolute inset-0 rounded-lg transition-colors hover:bg-hover"
         />
       </Tooltip>
       {/* Over the space, letting its clicks through but for the items'. */}
@@ -105,24 +99,12 @@ export function RailItem({
 const ITEM_LAYOUT = 'flex w-full flex-col items-center gap-0.5 py-1';
 
 /** A `RailItem`'s button, without its tooltip: spreads its props and ref
- *  onto the `<button>`, so it can be its `Tooltip`'s trigger. */
+ *  onto the button, so it can be its `Tooltip`'s trigger. */
 function RailItemButton({
-  pressed,
   className,
   ...props
 }: React.ComponentProps<'button'> & { pressed?: boolean }) {
   return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      className={cn(
-        buttonVariants({ variant: 'ghost' }),
-        'h-auto px-0',
-        ITEM_LAYOUT,
-        pressed && pressedTint,
-        className,
-      )}
-      {...props}
-    />
+    <Button variant="ghost" className={cn('h-auto px-0', ITEM_LAYOUT, className)} {...props} />
   );
 }

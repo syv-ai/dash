@@ -1,5 +1,4 @@
-import { cn } from '@renderer/lib';
-import { Button, focusRing, Tooltip } from '@renderer/ui/primitives';
+import { Button, Tooltip } from '@renderer/ui/primitives';
 
 /** One reaction as a toggle, pressed when the viewer gave it. Neutral, not a forge's blue:
  *  colour means agent state. */
@@ -21,21 +20,12 @@ export function ReactionChip({
   const label = `${name} · ${count}${pressed ? ' · you reacted' : ''}`;
   return (
     <Tooltip content={pressed ? `${name}: click to take yours back` : name}>
-      {/* No variant or size: the chip draws its own look over Button's base. */}
       <Button
-        variant={null}
-        size={null}
+        variant="chip"
         aria-label={label}
-        aria-pressed={pressed}
+        pressed={pressed}
         disabled={disabled}
         onClick={onToggle}
-        className={cn(
-          'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-normal tabular-nums transition-colors disabled:opacity-40',
-          pressed
-            ? 'border-ink-3 bg-select text-ink'
-            : 'border-line text-ink-2 hover:bg-hover hover:text-ink',
-          focusRing,
-        )}
       >
         <span aria-hidden className="text-sm leading-none">
           {emoji}

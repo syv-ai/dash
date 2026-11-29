@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 import { RAIL_HIT_MIN_PX, RAIL_WIDTH_PX, railBar } from './railBar';
 
 /** How a mark is drawn: a bar in strong or faint ink, a solid bar in full
@@ -84,15 +84,15 @@ function Bar({
   const hit = railBar(at, size, height, RAIL_HIT_MIN_PX);
   return (
     <Tooltip content={tip ?? label} side="left" delay={150}>
-      <button
-        type="button"
+      <Button
+        variant="bare"
         aria-label={label}
         onClick={onSelect}
-        className={cn('pointer-events-auto absolute cursor-pointer', lane, focusRing)}
+        className={cn('pointer-events-auto absolute cursor-pointer', lane)}
         style={{ top: hit.top, height: hit.height }}
       >
         {children(bar.top - hit.top, bar.height)}
-      </button>
+      </Button>
     </Tooltip>
   );
 }
