@@ -1,5 +1,5 @@
 import { cn } from '@renderer/lib';
-import { focusRing, Tooltip } from '@renderer/ui/primitives';
+import { Button, focusRing, Tooltip } from '@renderer/ui/primitives';
 
 /**
  * One reaction on a comment, as a toggle: its emoji and count, pressed (the
@@ -25,14 +25,16 @@ export function ReactionChip({
   const label = `${name} · ${count}${pressed ? ' · you reacted' : ''}`;
   return (
     <Tooltip content={pressed ? `${name}: click to take yours back` : name}>
-      <button
-        type="button"
+      {/* No variant or size: the chip draws its own look over Button's base. */}
+      <Button
+        variant={null}
+        size={null}
         aria-label={label}
         aria-pressed={pressed}
         disabled={disabled}
         onClick={onToggle}
         className={cn(
-          'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs tabular-nums transition-colors disabled:opacity-40',
+          'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-normal tabular-nums transition-colors disabled:opacity-40',
           pressed
             ? 'border-ink-3 bg-select text-ink'
             : 'border-line text-ink-2 hover:bg-hover hover:text-ink',
@@ -43,7 +45,7 @@ export function ReactionChip({
           {emoji}
         </span>
         {count}
-      </button>
+      </Button>
     </Tooltip>
   );
 }
