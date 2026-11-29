@@ -3,6 +3,12 @@
 // module that did not start, a bus handler that doubled.
 //
 //   node scripts/smoke/cdp.mjs [--port <cdp port>]      (or DASH_CDP_PORT; default 9222)
+//                              [--shots <dir> [--gallery]]
+//
+// --shots: after the walk, a PNG of each screen `screens()` visits into <dir>;
+// with --gallery, one of each gallery section too. A screen this data cannot
+// reach (no PR to review) is skipped and named, not failed. Edit a tracked
+// file in the first task's folder first, or the diff screen is skipped too.
 //
 // Start the instance first, beside your own Dash, with its own data and ports:
 //
@@ -21,6 +27,9 @@
 // built-in WebSocket and fetch.
 //
 // A step that adds a boot module or a bus channel adds it to the lists below.
+
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
 const BOOT = [
@@ -106,6 +115,8 @@ const args = process.argv.slice(2);
 const port = args.includes('--port')
   ? args[args.indexOf('--port') + 1]
   : (process.env.DASH_CDP_PORT ?? '9222');
+const shotsDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
+const galleryShots = args.includes('--gallery');
 
 // ── CDP ─────────────────────────────────────────────────────────────────────
 
@@ -210,17 +221,25 @@ async function checkBus(when, expected = CHANNELS) {
     expected === CHANNELS
       ? await inPage(() => ({
           drawer: !!document.querySelector('.terminal-drawer'),
-          git: [...document.querySelectorAll('[role=tab]')].some((tab) => /^History/.test(tab.innerText.trim())),
+          git: [...document.querySelectorAll('[role=tab]')].some((tab) =>
+            /^History/.test(tab.innerText.trim()),
+          ),
         }))
       : { drawer: false, git: false };
   const overlays = [shown.drawer && DRAWER, shown.git && GIT_WATCH].filter(Boolean);
   const problems = channelProblems(await busCounts(), plus(expected, ...overlays));
-  check(problems.length === 0, `bus handlers ${when}${problems.length ? ` (${problems.join('; ')})` : ''}`);
+  check(
+    problems.length === 0,
+    `bus handlers ${when}${problems.length ? ` (${problems.join('; ')})` : ''}`,
+  );
 }
 
 async function checkBoot(when, expected) {
   const started = await until(() => window.__dashBoot?.().length && window.__dashBoot());
-  check(same(started, expected), `boot ran ${expected.join(', ')} once each ${when} (got ${started})`);
+  check(
+    same(started, expected),
+    `boot ran ${expected.join(', ')} once each ${when} (got ${started})`,
+  );
 }
 
 /** The project list, brought out of its rail if an open editor folded the sidebar. */
@@ -229,6 +248,26 @@ const appShown = () =>
     document.querySelector('[aria-label="Show sidebar"]')?.click();
     return document.querySelectorAll('[role=tree][aria-label=Projects] [role=treeitem]').length;
   });
+
+const select = (key) =>
+  inPage((k) => document.querySelector(`[role=treeitem][data-key="${k}"]`)?.click(), key);
+
+/** The first `count` task rows' keys, unfolding projects until that many show. */
+const listedTasks = (count) =>
+  until(async (n) => {
+    const taskKeys = () =>
+      [...document.querySelectorAll('[role=treeitem][data-key^="t:"]')].map(
+        (row) => row.dataset.key,
+      );
+    for (const fold of document.querySelectorAll(
+      '[role=treeitem][data-key^="p:"] [aria-label=Expand]',
+    )) {
+      if (taskKeys().length >= n) break;
+      fold.click();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    return taskKeys().length >= n ? taskKeys().slice(0, n) : null;
+  }, count);
 
 // ── The run ─────────────────────────────────────────────────────────────────
 
@@ -239,21 +278,8 @@ async function run() {
   await checkBoot('on first load', BOOT);
   await checkBus('on first load');
 
-  // Unfold projects until two tasks show.
-  const tasks = await until(async () => {
-    const taskKeys = () =>
-      [...document.querySelectorAll('[role=treeitem][data-key^="t:"]')].map((row) => row.dataset.key);
-    for (const fold of document.querySelectorAll('[role=treeitem][data-key^="p:"] [aria-label=Expand]')) {
-      if (taskKeys().length >= 2) break;
-      fold.click();
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-    return taskKeys().length >= 2 ? taskKeys().slice(0, 2) : null;
-  });
+  const tasks = await listedTasks(2);
   if (!check(tasks, 'two tasks are listed')) return;
-
-  const select = (key) =>
-    inPage((k) => document.querySelector(`[role=treeitem][data-key="${k}"]`)?.click(), key);
 
   await select(tasks[0]);
   const terminal = await until(() => {
@@ -266,7 +292,9 @@ async function run() {
   // A task left in review mode shows the PR's files; the smoke wants the task's own.
   await inPage(() => document.querySelector('[aria-label="Exit review"]')?.click());
   const filesOpened = await until(() => {
-    const tab = [...document.querySelectorAll('[role=tab]')].find((t) => /^Files/.test(t.innerText.trim()));
+    const tab = [...document.querySelectorAll('[role=tab]')].find((t) =>
+      /^Files/.test(t.innerText.trim()),
+    );
     if (!tab) return false;
     if (tab.getAttribute('aria-selected') !== 'true') tab.click();
     // A file row, in any section (`<section>:f:<path>`, files/model.ts): a
@@ -281,15 +309,22 @@ async function run() {
   });
   // The editor's own lines: the inline diff's deleted-lines zone and the
   // original side have `.view-lines` too.
-  const content = filesOpened && (await until(() =>
-    document
-      .querySelector('.monaco-editor:not(.original-in-monaco-diff-editor) .lines-content > .view-lines')
-      ?.innerText.trim().length,
-  ));
+  const content =
+    filesOpened &&
+    (await until(
+      () =>
+        document
+          .querySelector(
+            '.monaco-editor:not(.original-in-monaco-diff-editor) .lines-content > .view-lines',
+          )
+          ?.innerText.trim().length,
+    ));
   check(content, 'opening a file shows a Monaco editor with content');
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
-  const opened = await until(() => document.querySelector('[role=dialog]')?.innerText.includes('Settings'));
+  const opened = await until(() =>
+    document.querySelector('[role=dialog]')?.innerText.includes('Settings'),
+  );
   await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
   const closed = await until(() => !document.querySelector('[role=dialog]'));
   check(opened && closed, 'the settings dialog opens and closes');
@@ -298,7 +333,11 @@ async function run() {
   for (let i = 1; i <= TASK_SWITCHES; i++) {
     const key = tasks[i % 2];
     await select(key);
-    await until((k) => document.querySelector(`[role=treeitem][data-key="${k}"]`)?.dataset.selected === 'true', key);
+    await until(
+      (k) =>
+        document.querySelector(`[role=treeitem][data-key="${k}"]`)?.dataset.selected === 'true',
+      key,
+    );
     await sleep(400);
   }
   await checkBus(`after switching tasks ${TASK_SWITCHES} times`);
@@ -313,7 +352,9 @@ async function run() {
   await sleep(500);
   await checkBoot('in the gallery', GALLERY_BOOT);
   const gallery = await until(
-    () => document.querySelector('#root')?.children.length && !document.querySelector('[data-testid=sidebar]'),
+    () =>
+      document.querySelector('#root')?.children.length &&
+      !document.querySelector('[data-testid=sidebar]'),
   );
   check(gallery, 'the gallery loads');
   await checkBus('in the gallery', {});
@@ -324,8 +365,188 @@ async function run() {
   await checkBus('after the gallery');
 }
 
+// ── Screenshots (--shots) ───────────────────────────────────────────────────
+
+// Well past the slowest motion token (duration-slow, 480ms): a panel's slide is
+// followed by the terminal's and the tab indicator's own layout, so nothing is mid-move.
+const SETTLE_MS = 1500;
+// Opening the editor slides the panels, then Monaco lays out at the new width.
+const EDITOR_SETTLE_MS = 2500;
+let shotCount = 0;
+
+/** A PNG of the window, or of `clip` (window pixels), as `<dir>/<nn>-<name>.png`. */
+async function shoot(name, clip, settle = SETTLE_MS) {
+  await sleep(settle);
+  const { result } = await cdp.send('Page.captureScreenshot', {
+    format: 'png',
+    ...(clip && { clip: { ...clip, scale: 1 } }),
+  });
+  const file = `${String(++shotCount).padStart(2, '0')}-${name}.png`;
+  await writeFile(join(shotsDir, file), Buffer.from(result.data, 'base64'));
+  console.log(`shot  ${file}`);
+}
+const skip = (name, why) => console.log(`skip  ${name}: ${why}`);
+
+/** A keydown on the window, where the app's keymap listens. */
+const press = (init) =>
+  inPage((i) => window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...i })), init);
+const ESCAPE = { key: 'Escape', code: 'Escape' };
+const TOGGLE_SIDEBAR = { key: 'b', code: 'KeyB', metaKey: true };
+const click = (selector) =>
+  inPage((s) => {
+    const el = document.querySelector(s);
+    el?.click();
+    return Boolean(el);
+  }, selector);
+const dialogShown = (label) =>
+  until(
+    (l) => [...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(l)),
+    label,
+  );
+const noDialog = () => until(() => !document.querySelector('[role=dialog], [role=alertdialog]'));
+
+/** The app screens the UI plan compares step by step (U0), on the first task. */
+async function screens() {
+  const [task] = (await listedTasks(1)) ?? [];
+  if (!task) return skip('screens', 'no task listed');
+  await appShown();
+  await select(task);
+  await until(() => document.querySelector('.xterm .xterm-screen')?.clientHeight);
+  await press(ESCAPE); // an editor left open
+  await shoot('sidebar-expanded');
+
+  await press(TOGGLE_SIDEBAR);
+  await shoot('sidebar-collapsed');
+  await press(TOGGLE_SIDEBAR);
+  await appShown();
+
+  if (await click('[aria-label="Hide task sidebar"]')) {
+    await shoot('task-terminal');
+    await click('[aria-label="Show task sidebar"]');
+  } else skip('task-terminal', 'no "Hide task sidebar"');
+
+  // A changed file's row (`<section>:f:<path>` outside the all-files tree) opens its diff.
+  const changed = await until(() => {
+    const tab = [...document.querySelectorAll('[role=tab]')].find((t) =>
+      /^Files/.test(t.innerText.trim()),
+    );
+    if (tab?.getAttribute('aria-selected') === 'false') tab.click();
+    const row = document.querySelector(
+      '[role=treeitem][data-key*=":f:"]:not([data-key^="files:"])',
+    );
+    row?.click();
+    return Boolean(row);
+  });
+  if (changed && (await until(() => !!document.querySelector('.monaco-diff-editor .view-lines')))) {
+    await shoot('editor-diff', undefined, EDITOR_SETTLE_MS);
+  } else skip('editor-diff', 'the task has no changed file');
+  await press(ESCAPE);
+  await until(() => !document.querySelector('.monaco-editor'));
+  await shoot('files-narrow');
+
+  const inReview = await inPage(() =>
+    [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Exit review'),
+  );
+  if (inReview) await shoot('review');
+  else skip('review', 'the task is not reviewing a PR (needs a reachable forge)');
+
+  await click('[aria-label=Settings]');
+  if (await dialogShown('Settings')) {
+    await shoot('settings');
+    // The dev server serves the renderer from its root (vite.config.ts), so this is the
+    // app's own platform module and its one confirm queue.
+    await inPage(() =>
+      import('/platform/index.ts').then(({ confirm }) => {
+        void confirm({
+          title: 'Discard changes?',
+          message: 'Unsaved edits are lost.',
+          confirmLabel: 'Discard',
+          destructive: true,
+        });
+      }),
+    );
+    if (await until(() => !!document.querySelector('[role=alertdialog]'))) {
+      await shoot('confirm-over-dialog');
+      await inPage(() =>
+        [...document.querySelectorAll('[role=alertdialog] button')]
+          .find((b) => b.innerText === 'Cancel')
+          ?.click(),
+      );
+    } else skip('confirm-over-dialog', 'the confirm did not show');
+    await click('[role=dialog] [aria-label=Close]');
+  } else skip('settings', 'the dialog did not open');
+  await noDialog();
+
+  await click('[aria-label="New task"]');
+  if (await dialogShown('New task')) await shoot('new-task');
+  else skip('new-task', 'the dialog did not open');
+  await press(ESCAPE);
+  await noDialog();
+
+  await click('[aria-label="Find a task"]');
+  if (await until(() => !!document.querySelector('[cmdk-root]'))) await shoot('command-palette');
+  else skip('command-palette', 'the finder did not open');
+  await press(ESCAPE);
+  await noDialog();
+}
+
+/**
+ * Each gallery section, the window made as tall as the gallery so none is cut.
+ * The metrics and the clip are in window pixels, the page's boxes in CSS
+ * pixels: Dash's UI zoom (webFrame) is the factor between them.
+ */
+async function gallerySections() {
+  await cdp.send('Page.navigate', { url: `${origin}/?gallery` });
+  await until(() => document.querySelectorAll('section:has(> h2)').length);
+  const { zoom } = (await cdp.send('Page.getLayoutMetrics')).result.cssVisualViewport;
+  const { width, height } = await inPage(() => ({
+    width: window.innerWidth,
+    height: document.querySelector('#root > div')?.scrollHeight ?? window.innerHeight,
+  }));
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: Math.round(width * zoom),
+    height: Math.round(height * zoom),
+    deviceScaleFactor: 0,
+    mobile: false,
+  });
+  try {
+    await sleep(SETTLE_MS);
+    const boxes = await inPage(() =>
+      [
+        ...document.querySelectorAll('section:has(> h2)'),
+        document.querySelector('[role=alertdialog]')?.closest('.grid-cols-2'),
+      ]
+        .filter(Boolean)
+        .map((el) => {
+          const { x, y, width: w, height: h } = el.getBoundingClientRect();
+          const title = el.matches('section') ? el.querySelector('h2').innerText : 'Dialogs';
+          return { title, box: { x, y, width: w, height: h } };
+        }),
+    );
+    for (const { title, box } of boxes) {
+      const slug = title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const clip = Object.fromEntries(Object.entries(box).map(([k, v]) => [k, v * zoom]));
+      await shoot(`gallery-${slug}`, clip);
+    }
+  } finally {
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    await cdp.send('Page.navigate', { url: `${origin}/` });
+    await appShown();
+  }
+}
+
+async function takeShots() {
+  await mkdir(shotsDir, { recursive: true });
+  await screens();
+  if (galleryShots) await gallerySections();
+}
+
 try {
   await run();
+  if (shotsDir) await takeShots();
 } catch (error) {
   check(false, `the run threw: ${error.message}`);
 } finally {
@@ -333,7 +554,9 @@ try {
 }
 
 if (failures.length > 0) {
-  console.error(`\nsmoke: ${failures.length} failed:\n${failures.map((f) => `  - ${f}`).join('\n')}`);
+  console.error(
+    `\nsmoke: ${failures.length} failed:\n${failures.map((f) => `  - ${f}`).join('\n')}`,
+  );
   process.exit(1);
 }
 console.log('\nsmoke: all checks passed');
