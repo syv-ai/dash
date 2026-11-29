@@ -19,20 +19,18 @@ export const pendingReveal = <R>(
 
 /**
  * A request to bring a row into view (D103, D107): it waits until its row is
- * among `rows`, then focuses it (`focusRow`, `useRovingList`'s, which scrolls
- * a windowed list to it and focuses it as it renders) or only scrolls to it,
- * once per request.
+ * among `rows`, then focuses it or only scrolls to it, once per request,
+ * through the list's own roving focus (`useRovingList`'s `focusRow` and
+ * `scrollTo`), so a row is reached one way.
  */
 export function useReveal<R>({
   rows,
   reveal,
-  focusRow,
-  scrollToIndex,
+  list,
 }: {
   rows: readonly R[];
   reveal: Reveal<R> | null;
-  focusRow: (index: number) => void;
-  scrollToIndex: (index: number) => void;
+  list: { focusRow: (index: number) => void; scrollTo: (index: number) => void };
 }) {
   const revealed = React.useRef<Reveal<R> | null>(null);
   const pending = pendingReveal(reveal, revealed.current);
@@ -43,8 +41,8 @@ export function useReveal<R>({
     const index = pending ? rows.findIndex(pending.at) : -1;
     if (!pending || index < 0) return;
     revealed.current = pending;
-    if (pending.focus) focusRow(index);
-    else scrollToIndex(index);
+    if (pending.focus) list.focusRow(index);
+    else list.scrollTo(index);
     pending.onDone?.();
   });
 }

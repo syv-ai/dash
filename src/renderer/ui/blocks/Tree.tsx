@@ -86,7 +86,6 @@ export function Tree<R>({
   'aria-label': ariaLabel,
 }: TreeProps<R>) {
   const listRef = useRef<VirtualListHandle>(null);
-  const scrollToIndex = (index: number) => listRef.current?.scrollToIndex(index);
 
   const nodes = useMemo(() => rows.map(nodeOf), [rows, nodeOf]);
   const keys = useMemo(() => nodes.map((n) => n.key), [nodes]);
@@ -94,17 +93,17 @@ export function Tree<R>({
   const roving = useRovingList({
     nodes,
     selectedIndex,
-    scrollToIndex,
+    scrollToIndex: (index) => listRef.current?.scrollToIndex(index),
     onToggle: (index) => onToggle(rows[index]!, index),
   });
-  useReveal({ rows, reveal, focusRow: roving.focusRow, scrollToIndex });
+  useReveal({ rows, reveal, list: roving });
 
   return (
     <VirtualList
       role="tree"
       aria-label={ariaLabel}
       handleRef={listRef}
-      {...roving.listProps}
+      onKeyDown={roving.onKeyDown}
       className={cn(treePadding({ variant }), className)}
       gapAbove={gapAbove}
       gap={VARIANTS[variant].gap}

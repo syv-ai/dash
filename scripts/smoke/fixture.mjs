@@ -116,6 +116,11 @@ const PROJECT_FILES = {
   '.gitignore': '.claude/settings.local.json\n',
   'README.md': '# Smoke project\n\nA fixture for the Dash smoke run.\n',
   'src/app.ts': 'export function greet(name: string): string {\n  return `Hello, ${name}`;\n}\n',
+  // A folder of more rows than the Files tree's window holds open, so End
+  // has a row to scroll to (treeFocus.mjs).
+  ...Object.fromEntries(
+    Array.from({ length: 60 }, (_, i) => [`many/file-${String(i + 1).padStart(2, '0')}.md`, '']),
+  ),
 };
 /** The user's Claude Code commands, so New task's `/` list has rows (Dash adds its own skills beside them). */
 const USER_COMMANDS = {

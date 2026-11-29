@@ -145,9 +145,9 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
     );
 
     // The focused commit goes (an amend or a rebase under it): the graph's
-    // data loses it, and the focus moves to the list's Tab stop, not the page.
-    // What Chromium dispatches as the focused node is removed is recorded too:
-    // the refocus counts on the list hearing no blur that leaves it.
+    // data loses it, and the focus moves to the commit now in its place (the
+    // third row), not the page. What Chromium dispatches as the focused node
+    // is removed (blur and focusout, no relatedTarget) is recorded too.
     await inPage(() =>
       document.querySelector('[role=list][aria-label=Commits] button[data-key]')?.focus(),
     );
@@ -157,8 +157,8 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
     await sleep(200);
     const kept = await state();
     check(
-      gone && kept.rows === 3 && kept.row >= 0 && kept.tabStops === 1,
-      `commit graph: when the focused commit goes, the focus moves to the Tab stop (${said({ kept, removalEvents: gone?.events })})`,
+      gone && kept.rows === 3 && kept.row === 2 && kept.tabStops === 1,
+      `commit graph: when the focused commit goes, the focus moves to the commit now in its place (${said({ kept, removalEvents: gone?.events })})`,
     );
 
     // Focus left the list first (to the page): a commit going then takes

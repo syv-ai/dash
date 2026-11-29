@@ -70,3 +70,11 @@ export function tabStopKey(
   if (focusKey !== null && rows.some((r) => r.key === focusKey)) return focusKey;
   return rows[selectedIndex]?.key ?? rows.find((r) => r.focusable)?.key;
 }
+
+/** The focusable row nearest `index` once the row that stood there went:
+ *  the first at or after it, else the last before it; -1 when none is. */
+export function nearestFocusable(rows: readonly TreeNode[], index: number): number {
+  for (let i = Math.max(0, index); i < rows.length; i++) if (rows[i]!.focusable) return i;
+  for (let i = Math.min(index, rows.length) - 1; i >= 0; i--) if (rows[i]!.focusable) return i;
+  return -1;
+}

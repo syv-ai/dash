@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tabStopKey, treeKey, type TreeNode } from '../treeNav';
+import { nearestFocusable, tabStopKey, treeKey, type TreeNode } from '../treeNav';
 
 const branch = (key: string, depth: number, open: boolean): TreeNode => ({
   key,
@@ -65,5 +65,20 @@ describe('tabStopKey', () => {
     expect(tabStopKey(rows, 'gone', 7)).toBe('r');
     expect(tabStopKey(rows, null, -1)).toBe('p');
     expect(tabStopKey([], null, -1)).toBeUndefined();
+  });
+});
+
+describe('nearestFocusable', () => {
+  it('takes the row now at the index, or the next focusable after it', () => {
+    expect(nearestFocusable(rows, 2)).toBe(2);
+    expect(nearestFocusable(rows, 4)).toBe(5);
+    expect(nearestFocusable(rows, 6)).toBe(7);
+  });
+
+  it('past the last focusable, the last one before; none, -1', () => {
+    expect(nearestFocusable(rows, 8)).toBe(7);
+    expect(nearestFocusable(rows.slice(0, 5), 4)).toBe(3);
+    expect(nearestFocusable([heading('A')], 0)).toBe(-1);
+    expect(nearestFocusable([], 0)).toBe(-1);
   });
 });
