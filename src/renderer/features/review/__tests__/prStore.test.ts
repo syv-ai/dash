@@ -138,7 +138,7 @@ describe('prCheckouts', () => {
     api.prReviewCheckout = vi.fn(() => Promise.resolve(ok(at)));
     const { prCheckouts } = await fresh();
     const target = { cwd: '/wt/t1', head: 'h1', headSha: 's1' };
-    expect(await prCheckouts.ensure(target)).toEqual({ head: 'h1', at });
+    expect(await prCheckouts.ensure(target)).toEqual({ cwd: '/wt/t1', head: 'h1', at });
     await prCheckouts.ensure(target);
     expect(api.prReviewCheckout).toHaveBeenCalledExactlyOnceWith({ cwd: '/wt/t1', head: 'h1' });
     await prCheckouts.ensure({ ...target, headSha: 's2' });
@@ -152,10 +152,12 @@ describe('prCheckouts', () => {
       .mockRejectedValueOnce(new Error('gone'));
     const { prCheckouts } = await fresh();
     expect(await prCheckouts.ensure({ cwd: '/wt/t1', head: 'h1', headSha: null })).toEqual({
+      cwd: '/wt/t1',
       head: 'h1',
       at: null,
     });
     expect(await prCheckouts.ensure({ cwd: '/wt/t2', head: 'h1', headSha: null })).toEqual({
+      cwd: '/wt/t2',
       head: 'h1',
       at: null,
     });

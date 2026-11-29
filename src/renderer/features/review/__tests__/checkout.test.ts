@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutNotice, nextLiveAt, reviewCheckout } from '../checkout';
+import { checkoutNotice, measureFor, nextLiveAt, reviewCheckout } from '../checkout';
 
 const at = { atHead: true, ahead: 0, behind: 0 };
 const rule = (over: Partial<Parameters<typeof reviewCheckout>[0]> = {}) =>
@@ -79,5 +79,19 @@ describe('checkoutNotice', () => {
       'Your checkout differs from the PR: 1 local commit · uncommitted changes. Exit review to see them.',
     );
     expect(checkoutNotice([])).toBeNull();
+  });
+});
+
+describe('measureFor', () => {
+  const facts = { cwd: '/wt/t1', head: 'h1', at };
+
+  it('reads a measure of this checkout against this head', () => {
+    expect(measureFor(facts, '/wt/t1', 'h1')).toBe(at);
+  });
+
+  it('reads nothing from the task before’s measure, or an older head’s', () => {
+    expect(measureFor(facts, '/wt/t2', 'h1')).toBeNull();
+    expect(measureFor(facts, '/wt/t1', 'h2')).toBeNull();
+    expect(measureFor(null, '/wt/t1', 'h1')).toBeNull();
   });
 });

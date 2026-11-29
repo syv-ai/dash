@@ -440,6 +440,38 @@ describe('what refetches on a change', () => {
     });
   });
 
+  it('two tasks in one folder reviewing one PR each load their own marks and summary', async () => {
+    const shared = [task('t1', { path: '/p/p1' }), task('t2', { path: '/p/p1' })];
+    const { useProjects, useReviewModes } = await start(shared);
+    useReviewModes.getState().setMode('t1', mode);
+    useReviewModes.getState().setMode('t2', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(api.prReviewViewed).mockClear();
+    vi.mocked(api.prReviewGetSummary).mockClear();
+    useProjects.setState({ activeTaskId: 't2' });
+    await vi.advanceTimersByTimeAsync(0);
+    const theirs = { taskId: 't2', provider: 'github', number: 4 };
+    expect(api.prReviewViewed).toHaveBeenCalledExactlyOnceWith(theirs);
+    expect(api.prReviewGetSummary).toHaveBeenCalledExactlyOnceWith(theirs);
+  });
+
+  it('asks again for viewed marks that failed to load, with the review’s poll, until they are in', async () => {
+    api.prReviewViewed = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'busy' })
+      .mockResolvedValue(ok({ 'a.ts': 'blob' }));
+    const { useReviewModes } = await start();
+    const { REVIEW_POLL_MS } = await import('../prSync');
+    useReviewModes.getState().setMode('t1', mode);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.prReviewViewed).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_MS);
+    expect(api.prReviewViewed).toHaveBeenCalledTimes(2);
+    // Loaded: the poll leaves them alone.
+    await vi.advanceTimersByTimeAsync(REVIEW_POLL_MS);
+    expect(api.prReviewViewed).toHaveBeenCalledTimes(2);
+  });
+
   it("another task's lookups and reviews move nothing for the active one", async () => {
     const { branchPrs, reloadPrReview } = await start();
     api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(4, { state: 'merged' })])));

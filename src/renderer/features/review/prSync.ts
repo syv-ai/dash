@@ -19,9 +19,9 @@
  * - its HEAD moved (a commit, a pull, a push): its branch PRs, a burst folded
  *   into the lookup under way plus one after it;
  * - its branch, or its branch PRs' numbers and states: its relevant PRs;
- * - its review-mode PR: that PR's review and the task's viewed marks on it,
- *   and its relevant PRs again when the
- *   review's state changes (main ends a mode whose PR merged or closed);
+ * - its review-mode PR: that PR's review and the task's viewed marks and
+ *   summary on it (asked for again with the review's poll until they load),
+ *   and its relevant PRs again when the review's state changes (main ends a mode whose PR merged or closed);
  * - its branch PRs show the mode PR's head past the loaded one (a push): the
  *   review at once, once per head seen (D96).
  */
@@ -38,7 +38,7 @@ import {
   type PrTarget,
 } from './prStore';
 import { useReviewModes } from './reviewMode';
-import { useReviewSession } from './reviewSession';
+import { reviewKey, useReviewSession } from './reviewSession';
 import { headMovedPast } from './unpushed';
 
 /** How often the active task's PRs are looked up. */
@@ -80,9 +80,28 @@ export function installPrSync(): Teardown {
     branchPrs.refresh(taskId).then(done, done);
   };
 
+  /** The task's own share of its review of the PR: the files it marked
+   *  viewed, and its summary. */
+  const loadSession = (task: Task, only?: 'missing'): void => {
+    const pr = useReviewModes.getState().modes[task.id];
+    if (!pr) return;
+    const session = useReviewSession.getState();
+    const key = reviewKey(task.id, pr.provider, pr.number);
+    if (!only || session.viewed[key] === undefined) {
+      void session.loadViewed(task.id, pr.provider, pr.number);
+    }
+    if (!only || session.summaries[key] === undefined) {
+      void session.loadReview(task.id, pr.provider, pr.number);
+    }
+  };
+
   const reloadReview = (): void => {
-    const target = modeTarget(activeTask());
-    if (target) void reloadPrReview(target);
+    const task = activeTask();
+    const target = modeTarget(task);
+    if (!task || !target) return;
+    void reloadPrReview(target);
+    // A load that failed is asked for again; one that landed is kept.
+    loadSession(task, 'missing');
   };
 
   // ── The timers: each catches up on its own ──
@@ -117,15 +136,14 @@ export function installPrSync(): Teardown {
       }
     }
     const target = modeTarget(task);
-    const reviewing = target ? prReviews.id(target) : '';
+    // By task too: two tasks in one folder reviewing one PR each have their
+    // own marks and summary.
+    const reviewing = task && target ? `${task.id}\0${prReviews.id(target)}` : '';
     if (reviewing !== reviewed) {
       reviewed = reviewing;
-      const pr = task && useReviewModes.getState().modes[task.id];
-      if (!task || !target || !pr) return;
+      if (!task || !target) return;
       void reloadPrReview(target);
-      const session = useReviewSession.getState();
-      void session.loadViewed(task.id, pr.provider, pr.number);
-      void session.loadReview(task.id, pr.provider, pr.number);
+      loadSession(task);
     }
   };
   stops.push(

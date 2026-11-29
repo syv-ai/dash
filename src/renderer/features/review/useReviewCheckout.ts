@@ -5,7 +5,13 @@ import { useGit, useTaskBranch } from '@renderer/features/git';
 import { useModeReview } from './prHooks';
 import { prCheckouts } from './prStore';
 import { useReviewSession } from './reviewSession';
-import { checkoutNotice, nextLiveAt, reviewCheckout, type ReviewCheckout } from './checkout';
+import {
+  checkoutNotice,
+  measureFor,
+  nextLiveAt,
+  reviewCheckout,
+  type ReviewCheckout,
+} from './checkout';
 import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '@renderer/features/editor/browser';
 
 /**
@@ -26,7 +32,8 @@ export function useReviewCheckout(
   const branch = status ? status.branch : taskBranch;
   const head = review?.head ?? null;
   const headSha = status?.headSha ?? null;
-  // Measured again as HEAD moves; the last measure stays until the next is in.
+  // Measured again as HEAD moves; this checkout's last measure stays until
+  // the next is in.
   const target = useMemo(
     () => (head ? { cwd: task.path, head, headSha } : null),
     [task.path, head, headSha],
@@ -40,7 +47,7 @@ export function useReviewCheckout(
   // The head the right side was last live at: edits made there keep it live,
   // across a task switch too (the store's, not this mount's).
   const liveAt = useReviewSession((s) => s.liveHeads[task.id] ?? null);
-  const at = facts && facts.head === head ? facts.at : null;
+  const at = measureFor(facts, task.path, head);
   const result = review
     ? reviewCheckout({
         facts: at,
