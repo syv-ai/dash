@@ -23,33 +23,40 @@ const INITIAL_BUBBLE_HEIGHT_PX = 96;
 const INITIAL_DRAFT_HEIGHT_PX = 130;
 
 export interface ViewzoneGroup {
-  /** Stable key — same (startLine, endLine) → same key across renders. */
+  /** Its oldest comment's id: the group is the same one wherever typing
+   *  moves its lines, so its zone, its fold and its bubble's node stay (a
+   *  moved comment never replays its entrance). */
   key: string;
   anchorLine: number;
   comments: LiveComment[];
 }
 
+const older = (a: LiveComment, b: LiveComment) =>
+  a.createdAt < b.createdAt || (a.createdAt === b.createdAt && a.id < b.id) ? a : b;
+
 /** One group per IDENTICAL (startLine, endLine), in line order: a partial
  *  overlap does not stack. */
 export function anchorGroups(live: readonly LiveComment[]): ViewzoneGroup[] {
-  const byKey = new Map<string, LiveComment[]>();
+  const byLines = new Map<string, LiveComment[]>();
   for (const c of live) {
-    const key = `${c.startLine}:${c.endLine}`;
-    const list = byKey.get(key);
+    const lines = `${c.startLine}:${c.endLine}`;
+    const list = byLines.get(lines);
     if (list) list.push(c);
-    else byKey.set(key, [c]);
+    else byLines.set(lines, [c]);
   }
-  return [...byKey]
-    .map(([key, comments]) => ({ key, anchorLine: comments[0]!.startLine, comments }))
+  return [...byLines.values()]
+    .map((comments) => ({
+      key: comments.reduce(older).id,
+      anchorLine: comments[0]!.startLine,
+      comments,
+    }))
     .sort((a, b) => a.anchorLine - b.anchorLine);
 }
 
-/** The composer's zone key. An edit reuses its comment's group key, so the
- *  draft takes the persisted zone over (no remove and add, no flash); a
- *  fresh one gets a zone of its own. */
-export function draftKey(range: LineRange | null, editingId: string | null): string | null {
-  if (!range) return null;
-  return editingId ? `${range.start}:${range.end}` : `draft:${range.start}:${range.end}`;
+/** A fresh draft's zone key: a zone of its own. (An edit's draft rides on
+ *  its comment's group's zone, so the two crossfade in place.) */
+export function draftKey(range: LineRange | null): string | null {
+  return range ? `draft:${range.start}:${range.end}` : null;
 }
 
 /** What the zones reserve room for, as of the render now in the page. */
@@ -151,7 +158,7 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
 
   const sync = () => {
     const { groups, pendingRange, editingId } = wants;
-    const fresh = draftKey(pendingRange, editingId);
+    const fresh = draftKey(pendingRange);
     const targets = new Map<string, ZoneTarget & { isDraft: boolean }>();
     // The group whose comment is being edited fits the taller of its bubble
     // and the draft crossfading over it.
@@ -239,6 +246,9 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
         next.onDidScrollChange(bump),
         next.onDidLayoutChange(bump),
         next.onDidContentSizeChange(bump),
+        // An edit above an anchored comment (a PR's draft on the working
+        // file) leaves it on its line: so its zone.
+        next.onDidChangeModelContent(zones.settle),
       ];
     },
 

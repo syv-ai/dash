@@ -107,8 +107,17 @@ export class FakeLineModel implements FakeTextModel {
   private changed(e: { isFlush?: boolean; changes: unknown[] }): void {
     for (const listener of [...this.contentListeners]) listener({ isFlush: false, ...e });
   }
-  /** Type `count` new lines above line `at`. */
-  insertLines(at: number, count: number): void {
+  /** As Monaco's: a new id with every edit, the earlier one back on an undo. */
+  getAlternativeVersionId = () => this.version;
+  private version = 1;
+  private nextVersion = 2;
+  /** How to take each edit back, with the version before it. */
+  private readonly undos: Array<{ version: number; revert(): void }> = [];
+  private edited(revert: () => void): void {
+    this.undos.push({ version: this.version, revert });
+    this.version = this.nextVersion++;
+  }
+  private insert(at: number, count: number): void {
     this.lines += count;
     for (const r of this.ranges.values()) {
       if (r.startLineNumber >= at) r.startLineNumber += count;
@@ -124,8 +133,7 @@ export class FakeLineModel implements FakeTextModel {
       ],
     });
   }
-  /** Delete lines `from`..`to` whole. */
-  deleteLines(from: number, to: number): void {
+  private remove(from: number, to: number): void {
     const count = to - from + 1;
     this.lines -= count;
     const land = (line: number) => (line > to ? line - count : Math.min(line, from));
@@ -143,9 +151,29 @@ export class FakeLineModel implements FakeTextModel {
       ],
     });
   }
-  /** Swap the whole text for `lines` lines (a file's load). */
+  /** Type `count` new lines above line `at`. */
+  insertLines(at: number, count: number): void {
+    this.edited(() => this.remove(at, at + count - 1));
+    this.insert(at, count);
+  }
+  /** Delete lines `from`..`to` whole. */
+  deleteLines(from: number, to: number): void {
+    this.edited(() => this.insert(from, to - from + 1));
+    this.remove(from, to);
+  }
+  /** Take the last edit back: its lines return, a decoration it collapsed
+   *  stays collapsed. */
+  undo(): void {
+    const last = this.undos.pop();
+    if (!last) return;
+    this.version = last.version;
+    last.revert();
+  }
+  /** Swap the whole text for `lines` lines (a file's load): no undo past it. */
   replaceAll(lines: number): void {
     this.lines = lines;
+    this.undos.length = 0;
+    this.version = this.nextVersion++;
     for (const r of this.ranges.values()) r.startLineNumber = r.endLineNumber = lines;
     this.changed({ isFlush: true, changes: [] });
   }
@@ -177,6 +205,8 @@ export class FakeCodeEditor {
   readonly zones = new Map<string, FakeZone>();
   /** How many times the zones were changed (`changeViewZones`). */
   zoneChanges = 0;
+  /** How many times a zone was laid out again (`layoutZone`). */
+  zoneLayouts = 0;
 
   constructor(ledger: Ledger) {
     this.events = new Emitter(ledger);
@@ -227,7 +257,7 @@ export class FakeCodeEditor {
         return id;
       },
       removeZone: (id: string) => void this.zones.delete(id),
-      layoutZone: () => {},
+      layoutZone: () => void this.zoneLayouts++,
     });
   }
   getOption = () => LINE_HEIGHT;

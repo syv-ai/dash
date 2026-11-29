@@ -94,7 +94,7 @@ function Bubbles({
   const pendingRange = composer.dragging ? null : composer.range;
   const pendingText = composer.text;
   const editingId = composer.editing?.id ?? null;
-  const draftKey = draftKeyOf(pendingRange, editingId);
+  const draftKey = draftKeyOf(pendingRange);
 
   if (!area) return null;
   if (groups.length === 0 && !pendingRange) return null;

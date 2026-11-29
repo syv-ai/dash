@@ -42,19 +42,25 @@ afterEach(() => {
 describe('anchorGroups', () => {
   it('groups comments on identical lines, in line order; an overlap is its own group', () => {
     const groups = anchorGroups([live('b', 7), live('a', 3, 5), live('c', 3, 5), live('d', 3, 4)]);
-    expect(groups.map((g) => [g.key, g.comments.map((c) => c.id)])).toEqual([
-      ['3:5', ['a', 'c']],
-      ['3:4', ['d']],
-      ['7:7', ['b']],
+    expect(groups.map((g) => [g.anchorLine, g.comments.map((c) => c.id)])).toEqual([
+      [3, ['a', 'c']],
+      [3, ['d']],
+      [7, ['b']],
     ]);
+  });
+
+  it('keys a group by its oldest comment, not its lines: the same group wherever typing moves it', () => {
+    const [before] = anchorGroups([live('b', 3), live('a', 3)]);
+    const [after] = anchorGroups([live('b', 9), live('a', 9)]);
+    expect(before!.key).toBe('a');
+    expect(after!.key).toBe('a');
   });
 });
 
 describe('draftKey', () => {
-  it('is the edited group’s key for an edit, and its own for a fresh draft', () => {
-    expect(draftKey(null, null)).toBeNull();
-    expect(draftKey({ start: 3, end: 5 }, 'c1')).toBe('3:5');
-    expect(draftKey({ start: 3, end: 5 }, null)).toBe('draft:3:5');
+  it('is a fresh draft’s own key, and none while the composer is closed', () => {
+    expect(draftKey(null)).toBeNull();
+    expect(draftKey({ start: 3, end: 5 })).toBe('draft:3:5');
   });
 });
 
@@ -75,7 +81,7 @@ describe('the comment view zones', () => {
   it('a persisted bubble’s zone opens from nothing to its measured height over the slow motion', () => {
     const z = mount();
     const bubble = element();
-    z.zones.innerRef('3:3')(bubble);
+    z.zones.innerRef('c1')(bubble);
     z.resize(bubble, 60);
     z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
     expect(z.heights()).toEqual([[2, 0]]);
@@ -106,16 +112,41 @@ describe('the comment view zones', () => {
     expect(frames).toEqual([]);
   });
 
+  it('a comment typing moved keeps its zone, which follows it to its line: no second entrance', () => {
+    const z = mount();
+    z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
+    runFrames(480);
+    z.zones.toggle('c1');
+    runFrames(480);
+    z.zones.show({ groups: anchorGroups([live('c1', 5)]), pendingRange: null, editingId: null });
+    // The same zone, still folded, under the new line; nothing tweens.
+    expect(z.editor.zones.size).toBe(1);
+    expect(z.heights()).toEqual([[4, 0]]);
+    expect(frames).toEqual([]);
+  });
+
+  it('an edit of the text puts each zone back under its line: Monaco moved it with the lines above', () => {
+    const z = mount();
+    z.zones.show({
+      groups: anchorGroups([live('c1', 3), live('c2', 9)]),
+      pendingRange: null,
+      editingId: null,
+    });
+    const before = z.editor.zoneLayouts;
+    z.editor.fire('changeModelContent');
+    expect(z.editor.zoneLayouts).toBe(before + 2);
+  });
+
   it('folds a group to nothing and opens it again', () => {
     const z = mount();
     z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
     runFrames(480);
     expect(z.heights()).toEqual([[2, 120]]);
-    z.zones.toggle('3:3');
+    z.zones.toggle('c1');
     runFrames(480);
     expect(z.heights()).toEqual([[2, 0]]);
-    expect(z.zones.collapsed.get().has('3:3')).toBe(true);
-    z.zones.toggle('3:3');
+    expect(z.zones.collapsed.get().has('c1')).toBe(true);
+    z.zones.toggle('c1');
     runFrames(480);
     expect(z.heights()).toEqual([[2, 120]]);
   });
@@ -123,7 +154,7 @@ describe('the comment view zones', () => {
   it('moves a bubble’s wrapper onto its zone from Monaco’s layout callbacks', () => {
     const z = mount();
     const wrapper = element();
-    z.zones.wrapperRef('3:3')(wrapper);
+    z.zones.wrapperRef('c1')(wrapper);
     z.zones.show({ groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null });
     const [zone] = [...z.editor.zones.values()];
     zone!.onDomNodeTop?.(54);

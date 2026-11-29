@@ -153,6 +153,16 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
       return tookOver;
     },
 
+    /** Put every zone back under the line held for it. Monaco moves a zone
+     *  with the lines typed above it; what is anchored to a line number, not
+     *  to the text, has not moved. */
+    settle(): void {
+      if (zones.size === 0) return;
+      editor?.changeViewZones((accessor) => {
+        for (const { id } of zones.values()) accessor.layoutZone(id);
+      });
+    },
+
     has: (key: string): boolean => zones.has(key),
 
     /** A held zone's height as last set; undefined for none. */
