@@ -408,6 +408,8 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     return shows(WHATS_NEW);
   };
   await test("the app's confirm(): Enter answers true, a confirm right after keeps it, and focus goes back", async () => {
+    // The app's own focus lands first: a task's terminal takes it as it attaches.
+    await within(3000, () => document.activeElement !== document.body);
     const opener = await inPage(() => {
       const settings = document.querySelector('[aria-label=Settings]');
       settings?.focus();
