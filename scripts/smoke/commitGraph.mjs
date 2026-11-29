@@ -37,6 +37,33 @@ function focusState() {
   };
 }
 
+/** In the page: drop the commit `which` names from the graph's data, as an
+ *  amend or a rebase would ('focused': the focused subject's; 'stop': the
+ *  Tab stop's). Returns its hash and the focus events the removal
+ *  dispatched, by type and whether they named where the focus went. */
+async function dropCommit(which) {
+  const { useProjects } = await import('/state/projects/index.ts');
+  const { commitGraph } = await import('/features/git/resources.ts');
+  const { activeProjectId, projects } = useProjects.getState();
+  const cwd = projects.find((p) => p.id === activeProjectId)?.path;
+  const data = cwd && commitGraph.get(cwd).data;
+  const row =
+    which === 'focused'
+      ? document.activeElement
+      : document.querySelector('[role=list][aria-label=Commits] button[data-key][tabindex="0"]');
+  const hash = row?.dataset.key;
+  if (!data || !hash) return null;
+  const events = [];
+  const log = (e) => events.push(`${e.type}:${e.relatedTarget ? 'element' : 'none'}`);
+  document.addEventListener('focusout', log, true);
+  document.addEventListener('blur', log, true);
+  commitGraph.set(cwd, { ...data, commits: data.commits.filter((c) => c.commit.hash !== hash) });
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+  document.removeEventListener('focusout', log, true);
+  document.removeEventListener('blur', log, true);
+  return { hash, events };
+}
+
 /**
  * @param {object} t the smoke run's helpers
  * @param {(method: string, params?: object) => Promise<any>} t.send CDP
@@ -119,30 +146,35 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
 
     // The focused commit goes (an amend or a rebase under it): the graph's
     // data loses it, and the focus moves to the list's Tab stop, not the page.
+    // What Chromium dispatches as the focused node is removed is recorded too:
+    // the refocus counts on the list hearing no blur that leaves it.
     await inPage(() =>
       document.querySelector('[role=list][aria-label=Commits] button[data-key]')?.focus(),
     );
     await key('ArrowDown');
     await key('ArrowDown');
-    const gone = await inPage(async () => {
-      const { useProjects } = await import('/state/projects/index.ts');
-      const { commitGraph } = await import('/features/git/resources.ts');
-      const { activeProjectId, projects } = useProjects.getState();
-      const cwd = projects.find((p) => p.id === activeProjectId)?.path;
-      const hash = document.activeElement?.dataset.key;
-      const data = cwd && commitGraph.get(cwd).data;
-      if (!data || !hash) return null;
-      commitGraph.set(cwd, {
-        ...data,
-        commits: data.commits.filter((c) => c.commit.hash !== hash),
-      });
-      return hash;
-    });
+    const gone = await inPage(dropCommit, 'focused');
     await sleep(200);
     const kept = await state();
     check(
       gone && kept.rows === 3 && kept.row >= 0 && kept.tabStops === 1,
-      `commit graph: when the focused commit goes, the focus moves to the Tab stop (${said(kept)})`,
+      `commit graph: when the focused commit goes, the focus moves to the Tab stop (${said({ kept, removalEvents: gone?.events })})`,
+    );
+
+    // Focus left the list first (to the page): a commit going then takes
+    // nothing back to the list. (The dialog's focus trap may take it to the
+    // dialog itself as nodes go; that is Radix's, not the list's.)
+    await key('ArrowDown');
+    const before = await inPage(() => {
+      document.activeElement?.blur();
+      return document.activeElement === document.body;
+    });
+    const left = await inPage(dropCommit, 'stop');
+    await sleep(200);
+    const after = await state();
+    check(
+      before && left && after.rows === 2 && !after.inList,
+      `commit graph: a commit going after the focus left the list doesn't pull it back (${said({ before, left, after })})`,
     );
   }
 

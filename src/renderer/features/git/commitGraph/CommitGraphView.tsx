@@ -59,8 +59,12 @@ export function CommitGraphView({
       ? graphData.commits.findIndex((gc) => gc.commit.hash === selectedHash)
       : -1;
   // The rows' keys: one Tab stop, the arrows move it (`useRovingList`).
-  const hashes = useMemo(() => (graphData?.commits ?? []).map((gc) => gc.commit.hash), [graphData]);
-  const roving = useRovingList(hashes, selectedRow);
+  const nodes = useMemo(
+    () =>
+      (graphData?.commits ?? []).map((gc) => ({ key: gc.commit.hash, depth: 0, focusable: true })),
+    [graphData],
+  );
+  const roving = useRovingList({ nodes, selectedIndex: selectedRow });
 
   // Keyed by the selection, never another commit's (`keepPrevious` off): a
   // slower reply for the row clicked before lands under its own key.
@@ -171,7 +175,7 @@ export function CommitGraphView({
             className="flex-1 min-w-0"
             style={{ '--commit-row': `${ROW_HEIGHT}px` } as React.CSSProperties}
           >
-            <div role="list" aria-label="Commits" onKeyDown={roving.onKeyDown}>
+            <div role="list" aria-label="Commits" {...roving.listProps}>
               {graphData.commits.map((gc, row) => {
                 const key = gc.commit.hash;
                 return (
@@ -185,7 +189,7 @@ export function CommitGraphView({
                     rowIndex={row}
                     githubSlug={githubSlug}
                     tabStop={key === roving.tabStop}
-                    rowRef={roving.ref(key)}
+                    rowRef={roving.rowRef(key)}
                     onFocusRow={() => roving.focused(key)}
                     onClick={() => handleSelectCommit(row)}
                   />

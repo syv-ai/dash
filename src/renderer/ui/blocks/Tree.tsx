@@ -1,15 +1,15 @@
 import { cva } from 'class-variance-authority';
 import * as React from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { cn, tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
+import { cn, type TreeNode } from '@renderer/lib';
 import {
   ListRow,
   type ListRowProps,
   VirtualList,
   type VirtualListHandle,
 } from '@renderer/ui/components';
-import { useReveal, type Reveal } from '@renderer/ui/hooks';
+import { useReveal, useRovingList, type Reveal } from '@renderer/ui/hooks';
 
 const VARIANTS = {
   panel: { gap: 0 },
@@ -69,7 +69,7 @@ export interface TreeProps<R> {
  * tasks. Rows come in flat (the caller flattens its own model) and windowed,
  * so a repo-sized tree stays light, and move calmly as they change
  * (`VirtualList`, T14). The tree owns focus (one tab stop, moved by the arrow
- * keys; `lib/treeNav`) and the selection's tint; the caller owns the rows,
+ * keys; `useRovingList`) and the selection's tint; the caller owns the rows,
  * which branches are open, and every row's look (`TreeRow`).
  */
 export function Tree<R>({
@@ -85,39 +85,26 @@ export function Tree<R>({
   gapAbove,
   'aria-label': ariaLabel,
 }: TreeProps<R>) {
-  const [focusKey, setFocusKey] = useState<string | null>(null);
   const listRef = useRef<VirtualListHandle>(null);
+  const scrollToIndex = (index: number) => listRef.current?.scrollToIndex(index);
 
   const nodes = useMemo(() => rows.map(nodeOf), [rows, nodeOf]);
   const keys = useMemo(() => nodes.map((n) => n.key), [nodes]);
-  const { focusRow, rowRef } = useReveal({
-    rows,
-    keys,
-    reveal,
-    scrollToIndex: (index) => listRef.current?.scrollToIndex(index),
-    onFocusKey: setFocusKey,
-  });
-
   const selectedIndex = rows.findIndex((r, i) => isSelected(r, i));
-  const tabStop = tabStopKey(nodes, focusKey, selectedIndex);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.altKey || e.metaKey || e.ctrlKey) return;
-    const index = nodes.findIndex((n) => n.key === (e.target as HTMLElement).dataset.key);
-    if (index < 0) return;
-    const action = treeKey(nodes, index, e.key);
-    if (!action) return;
-    e.preventDefault();
-    if ('focus' in action) focusRow(action.focus);
-    else onToggle(rows[action.toggle]!, action.toggle);
-  };
+  const roving = useRovingList({
+    nodes,
+    selectedIndex,
+    scrollToIndex,
+    onToggle: (index) => onToggle(rows[index]!, index),
+  });
+  useReveal({ rows, reveal, focusRow: roving.focusRow, scrollToIndex });
 
   return (
     <VirtualList
       role="tree"
       aria-label={ariaLabel}
       handleRef={listRef}
-      onKeyDown={onKeyDown}
+      {...roving.listProps}
       className={cn(treePadding({ variant }), className)}
       gapAbove={gapAbove}
       gap={VARIANTS[variant].gap}
@@ -132,9 +119,9 @@ export function Tree<R>({
           {
             node,
             selected: i === selectedIndex || isSelected(row, i),
-            tabStop: node.key === tabStop,
-            onFocusRow: () => setFocusKey(node.key),
-            rowRef: rowRef(node.key),
+            tabStop: node.key === roving.tabStop,
+            onFocusRow: () => roving.focused(node.key),
+            rowRef: roving.rowRef(node.key),
           },
           i,
         );

@@ -18,40 +18,24 @@ export const pendingReveal = <R>(
 ): Reveal<R> | null => (reveal && reveal !== revealed ? reveal : null);
 
 /**
- * A windowed list's way to its rows (D103, D107): `focusRow` scrolls to a
- * row and focuses it, at once if it is rendered, else as it renders (it may
- * be out of the window); `reveal` waits until its row is among `rows`, then
- * does the same (or only scrolls), once per request. `rowRef(key)` is each
- * row's element ref; `onFocusKey` hears the row `focusRow` moves to, at once.
+ * A request to bring a row into view (D103, D107): it waits until its row is
+ * among `rows`, then focuses it (`focusRow`, `useRovingList`'s, which scrolls
+ * a windowed list to it and focuses it as it renders) or only scrolls to it,
+ * once per request.
  */
 export function useReveal<R>({
   rows,
-  keys,
   reveal,
+  focusRow,
   scrollToIndex,
-  onFocusKey,
 }: {
   rows: readonly R[];
-  /** Each row's key, in `rows`' order. */
-  keys: readonly string[];
   reveal: Reveal<R> | null;
+  focusRow: (index: number) => void;
   scrollToIndex: (index: number) => void;
-  onFocusKey: (key: string) => void;
 }) {
-  const elements = React.useRef(new Map<string, HTMLElement>());
-  /** A row to focus as it renders. */
-  const pendingFocus = React.useRef<string | null>(null);
   const revealed = React.useRef<Reveal<R> | null>(null);
   const pending = pendingReveal(reveal, revealed.current);
-
-  const focusRow = (index: number) => {
-    const key = keys[index]!;
-    onFocusKey(key);
-    scrollToIndex(index);
-    const el = elements.current.get(key);
-    pendingFocus.current = el ? null : key;
-    el?.focus();
-  };
 
   // The request waits on its row: every render looks again until it is
   // there, and a null or new request cancels the one before.
@@ -63,17 +47,4 @@ export function useReveal<R>({
     else scrollToIndex(index);
     pending.onDone?.();
   });
-
-  const rowRef = (key: string) => (el: HTMLElement | null) => {
-    if (!el) {
-      elements.current.delete(key);
-      return;
-    }
-    elements.current.set(key, el);
-    if (pendingFocus.current !== key) return;
-    pendingFocus.current = null;
-    el.focus();
-  };
-
-  return { focusRow, rowRef };
 }
