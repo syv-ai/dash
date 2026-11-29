@@ -203,4 +203,15 @@ describe('runMigrations: a diff comment’s revision (D100)', () => {
     expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
     expect(revisions()).toMatchObject([{ revision: 7 }, { revision: 1 }]);
   });
+
+  it('adds the column only where it is missing: another error stops the start', () => {
+    runMigrations({ hasGit: () => false });
+    db.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
+    const exec = db.exec.bind(db);
+    vi.spyOn(db, 'exec').mockImplementation((sql: string) => {
+      if (sql.includes('ADD COLUMN revision')) throw new Error('disk I/O error');
+      return exec(sql);
+    });
+    expect(() => runMigrations({ hasGit: () => false })).toThrow('disk I/O error');
+  });
 });

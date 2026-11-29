@@ -9,6 +9,12 @@ export interface MigrationPorts {
 export function runMigrations({ hasGit }: MigrationPorts): void {
   const rawDb = getRawDb();
   if (!rawDb) throw new Error('Raw database not available');
+  const hasColumn = (table: string, column: string) =>
+    (
+      rawDb
+        .prepare(`SELECT COUNT(*) AS c FROM pragma_table_info(?) WHERE name = ?`)
+        .get(table, column) as { c: number }
+    ).c > 0;
 
   rawDb.pragma('foreign_keys = OFF');
 
@@ -187,13 +193,7 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
     ['tasks', 'setup_script'],
     ['tasks', 'teardown_script'],
   ] as const) {
-    const has =
-      (
-        rawDb
-          .prepare(`SELECT COUNT(*) AS c FROM pragma_table_info('${table}') WHERE name = ?`)
-          .get(col) as { c: number }
-      ).c > 0;
-    if (has) rawDb.exec(`ALTER TABLE ${table} DROP COLUMN ${col}`);
+    if (hasColumn(table, col)) rawDb.exec(`ALTER TABLE ${table} DROP COLUMN ${col}`);
   }
 
   // Deprecated since 0.9.9 — kept so existing DBs don't break, but no longer
@@ -529,10 +529,9 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
 
   // A draft's version is a revision main counts, not its updated_at, which
   // can repeat within a millisecond (D100). Every row there is starts at 1.
-  try {
+  // Added only when missing, so any other failure stops the start.
+  if (!hasColumn('diff_editor_comments', 'revision')) {
     rawDb.exec(`ALTER TABLE diff_editor_comments ADD COLUMN revision INTEGER NOT NULL DEFAULT 1`);
-  } catch {
-    /* already exists */
   }
 
   rawDb.pragma('foreign_keys = ON');
