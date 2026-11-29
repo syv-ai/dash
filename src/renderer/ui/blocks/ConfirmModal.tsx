@@ -10,14 +10,11 @@ import {
 } from '@renderer/ui/primitives';
 import { DialogFooter } from './Dialog';
 
-/** A confirmation with Cancel / confirm buttons, on the `alert-dialog`
- *  primitive: over whatever asked (e.g. task settings), or on its own (an
- *  agent outside Dash asking for access). The confirm button has the focus,
- *  so Enter confirms; Cancel and Escape cancel; a click outside does nothing.
- *  The answer (`onConfirm` / `onCancel`) comes as it is chosen; `onClose`
- *  once its exit has run, to unmount it. `destructive` for a confirm that
- *  throws work away (the button says so; no warning icon, colour is for
- *  agent state). */
+/** A confirmation with Cancel / confirm buttons, over whatever asked (task
+ *  settings) or on its own (an agent outside Dash asking for access). The
+ *  answer (`onConfirm` / `onCancel`) comes as it is chosen; `onClose` once its
+ *  exit has run, to unmount it. `destructive` for a confirm that throws work
+ *  away (no warning icon: colour is for agent state). */
 export function ConfirmModal({
   title,
   message,

@@ -5,10 +5,9 @@ import { IconButton } from '@renderer/ui/components';
 import { Input } from '@renderer/ui/primitives';
 
 /**
- * A text field for a folder path with a folder picker at its end. Typing and
- * pasting work as in any `Input`; the picker's choice replaces the value
- * through `onValueChange`. The caller brings the picker (`pickFolder`, the
- * platform's native one): a primitive does not reach main (D89, D94).
+ * A text field for a folder path with a folder picker at its end. The caller
+ * brings the picker (`pickFolder`, the platform's native one): a primitive
+ * does not reach main (D89, D94).
  */
 export function PathInput({
   value,

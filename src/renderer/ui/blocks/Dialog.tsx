@@ -16,10 +16,8 @@ import type { TooltipContent } from '@renderer/ui/primitives';
  *     <DialogFooter><Button variant="ghost">Cancel</Button><Button>Save</Button></DialogFooter>
  *   </Dialog>
  *
- * The card is `dialog` (a step under `raised`, so menus and tooltips over it
- * lift off), rounded-2xl, no border; header and footer are set apart by
- * space, not rules (`divided` adds a rule where a long body scrolls under
- * them). Explanations sit behind an ⓘ (`hint`), not in captions. A dialog
+ * The card is `dialog`, a step under `raised`, so menus and tooltips over it
+ * lift off. Explanations sit behind an ⓘ (`hint`), not in captions. A dialog
  * that applies changes live has no footer.
  */
 
@@ -39,7 +37,6 @@ const SIZES = {
 
 export type DialogSize = keyof typeof SIZES;
 
-/** The card's width for `size`, capped to the window. */
 function dialogSize(size: DialogSize): string {
   return cn(dialogCap, SIZES[size]);
 }
@@ -83,11 +80,7 @@ export function DialogClose({ disabled }: { disabled?: boolean }) {
   );
 }
 
-/**
- * The dialog's title (`type-title`) with an optional ⓘ (`hint`), an optional
- * line under it that names what the dialog acts on (`description`: a path, a
- * task), optional icon actions, and the close button.
- */
+/** The dialog's title line, its icon actions and the close button. */
 export function DialogHeader({
   title,
   hint,
@@ -147,7 +140,7 @@ export function DialogTitleLine({
   );
 }
 
-/** The scrolling middle: 20px sides, its blocks 20px apart. */
+/** The scrolling middle. */
 export function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div

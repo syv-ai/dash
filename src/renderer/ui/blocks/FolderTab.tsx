@@ -34,14 +34,10 @@ const folderTabVariants = cva(
   ),
   {
     variants: {
-      // The open folder: on the sheet's surface, outlined on three sides, its
-      // open bottom laid over the sheet's top edge (the strip overlaps the
-      // sheet by 1px). The rest sit behind on the chrome, and lift on hover;
-      // their sides keep the outline's 1px, clear, so a folder is as wide
-      // open as closed and opening one never moves the tabs beside it.
       // The open folder's shape is the strip's sliding `TabIndicator`
-      // (`folderIndicator`); the tab keeps its box (the outline's 1px
-      // included, clear) so it measures the same.
+      // (`folderIndicator`). Every tab keeps the outline's 1px, clear, so a
+      // folder is as wide open as closed and opening one never moves the
+      // tabs beside it.
       active: {
         true: 'z-10 h-8 border border-b-0 border-transparent text-ink',
         false: cn(

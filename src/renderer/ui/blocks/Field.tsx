@@ -11,11 +11,8 @@ import { Label, type TooltipContent } from '@renderer/ui/primitives';
  * consequence, an error) stays in the open (`note`).
  */
 
-/**
- * A titled group of rows: `type-heading` (with its ⓘ), an optional action at
- * the end, then the rows. No card, no fill, no rules: rows are set apart by
- * their height.
- */
+/** A titled group of rows. No card, no fill, no rules: rows are set apart by
+ *  their height. */
 export function FormSection({
   ref,
   title,
@@ -75,11 +72,9 @@ export function NoteLine({ tone, children }: { tone: NoteTone; children: React.R
 }
 
 /**
- * A labelled input: `type-label` above (with its ⓘ), the control, and a
- * visible `note` under it only when it must be seen (a validation error, in
- * a `NoteLine`).
- * A `Label` wraps it, so clicking the label focuses the control;
- * pass `as="div"` when the row holds more than one control.
+ * A labelled input, a `note` under it only when it must be seen (a validation
+ * error). A `Label` wraps it, so clicking the label focuses the control; pass
+ * `as="div"` when the row holds more than one control.
  */
 export function Field({
   label,
@@ -124,11 +119,9 @@ export function Field({
 }
 
 /**
- * A setting, strictly one row: its name (`type-body`) and ⓘ on the left, the
- * `control` at the end. `note` is a short line under it that must stay
+ * A setting, strictly one row. `note` is a short line under it that must stay
  * visible (a consequence); `children` go under the row at full width, for
  * what the setting reveals (a path to copy, a download's progress).
- * `htmlFor` binds the name to the control.
  */
 export function SettingRow({
   label,

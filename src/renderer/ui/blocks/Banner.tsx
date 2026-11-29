@@ -48,14 +48,9 @@ export function nodeText(node: React.ReactNode): string {
 
 /**
  * A mode the surface is in, or a state it waits on you to answer, said in a
- * band across it: an optional leading icon, the label, its `actions`, and a
- * ✕ that ends it (its tooltip names what ✕ does). Neutral (the select tint)
- * or, with `tone`, tinted with its text in the tone's colour; the leading
- * icon takes the text's colour, the ✕ the `icon` colour. The label is
- * `type-body`, the tone's colour replacing its ink; cut off, it shows in
- * full in a tooltip and takes focus, so it can be read from the keyboard.
- * 40px high, rounded-lg as a row; where the label would get under 10rem,
- * the actions wrap beneath it.
+ * band across it, with a ✕ that ends it (its tooltip names what ✕ does). A
+ * cut-off label shows in full in a tooltip and takes focus, so it can be read
+ * from the keyboard.
  */
 export function Banner({
   icon,

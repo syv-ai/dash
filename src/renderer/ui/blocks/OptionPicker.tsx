@@ -8,12 +8,9 @@ import { SettingRow } from './Field';
 const WIDTHS = { sm: 'w-48', md: 'w-56' } as const;
 export type PickerWidth = keyof typeof WIDTHS;
 
-/**
- * One setting picked from a few options (a task's model, permission mode,
- * effort, agent): a `SettingRow` named `label`, the `Select` at its end. The
- * ⓘ describes the chosen option (`hintFor`), so it follows the pick; `note`
- * is the line that must stay in view.
- */
+/** One setting picked from a few options (a task's model, permission mode,
+ *  effort, agent). The ⓘ describes the chosen option (`hintFor`), so it
+ *  follows the pick. */
 export function OptionPicker<T extends string>({
   label,
   icon,

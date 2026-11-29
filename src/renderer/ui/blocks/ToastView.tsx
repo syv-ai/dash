@@ -46,11 +46,10 @@ interface ToastViewProps {
 }
 
 /**
- * One toast's row: icon, title over a description or meta line, at most one
- * action, and ✕. The ✕ shows on hover or focus for a transient toast, always
- * for an offer or an error (the ones worth a deliberate dismissal). Only the
- * failure icon wears colour; an error is announced at once (`role="alert"`),
- * everything else politely through sonner's live region.
+ * One toast's row. The ✕ shows on hover or focus for a transient toast, always
+ * for an offer or an error (the ones worth a deliberate dismissal). An error
+ * is announced at once (`role="alert"`), everything else politely through
+ * sonner's live region.
  */
 export function ToastView({
   id,

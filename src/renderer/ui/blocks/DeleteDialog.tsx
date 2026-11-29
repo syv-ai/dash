@@ -24,13 +24,11 @@ interface DeleteContentProps {
 }
 
 /**
- * The confirm for a delete that can take more with it (a task, a project):
- * the title and what goes (`subject`) in the header, what else is lost
- * (`losses`), a checkbox per optional extra, and Cancel / a red Delete.
- * While the delete runs (`onConfirm`'s promise) Delete says so and nothing
- * else answers: the buttons and options are off, and Esc and a click outside
- * are ignored. The caller holds the options' state and unmounts the dialog
- * when the delete is done; a delete that fails leaves it open again.
+ * The confirm for a delete that can take more with it (a task, a project).
+ * While the delete runs (`onConfirm`'s promise) nothing else answers: the
+ * buttons and options are off, and Esc and a click outside are ignored. The
+ * caller holds the options' state and unmounts the dialog when the delete is
+ * done; a delete that fails leaves it open again.
  */
 export function DeleteDialog({
   onConfirm,

@@ -11,17 +11,13 @@ import { IconButton } from '@renderer/ui/components';
 import { cn } from '@renderer/lib';
 
 /**
- * A titled block of a details view: a `type-heading` (with an optional action
- * at its end; the action wraps under a long title, which never truncates),
- * then its rows. Sections stack with their own spacing.
- * `collapsible` makes it a band instead: the app's one drawer inside a view
- * (D273), the heading on a faint fill (`hover`, an overlay that reads on any
- * surface; no rules), a `Collapsible` that folds the rows away (they stay
- * mounted). Keep its open state with `useSectionOpen`. Banded
- * sections stack 4px apart, so two folded bands never fuse.
- * A `summary` follows the title quietly ("Checks · 1 passing").
- * Rows sit in one `minmax(0, 1fr)` column (`grid-cols-1`), never an `auto`
- * one, so a truncating row ellipsizes at the pane's edge instead of widening it.
+ * A titled block of a details view; the action wraps under a long title,
+ * which never truncates. `collapsible` makes it a band instead: the app's one
+ * drawer inside a view (D273), the heading on the `hover` fill, an overlay
+ * that reads on any surface. Keep its open state with `useSectionOpen`.
+ * Banded sections stack 4px apart, so two folded bands never fuse. Rows sit
+ * in one `minmax(0, 1fr)` column, never an `auto` one, so a truncating row
+ * ellipsizes at the pane's edge instead of widening it.
  */
 export function DetailSection({
   title,
@@ -97,12 +93,8 @@ function Summary({ text }: { text?: string | null }) {
   return text ? <span className="type-caption tabular-nums"> · {text}</span> : null;
 }
 
-/**
- * Key/value rows: labels quiet in a fixed column, values in ink taking the
- * rest (truncated; the full value in the tooltip or behind copy).
- * `numeric`: the values are figures, set flush right in tabular numerals so
- * they line up with a list of sizes under them (the system health popover).
- */
+/** Key/value rows. `numeric`: the values are figures, set flush right so they
+ *  line up with a list of sizes under them (the system health popover). */
 export function DetailList({
   numeric = false,
   children,

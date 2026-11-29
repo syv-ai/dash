@@ -41,11 +41,8 @@ const pillTabIndicator = cva('rounded-md transition-colors', {
 
 export type PillTabProps = TabProps & Omit<VariantProps<typeof pillTabVariants>, 'active'>;
 
-/**
- * A tab in a strip of open things (terminals): a pill, the Segmented look,
- * with an optional indicator and a hover ×. The strip (`Tabs`) owns layout
- * and selection and draws the active tint (`PillTabIndicator`).
- */
+/** A tab in a strip of open things (terminals), in the Segmented look. The
+ *  strip draws the active tint (`PillTabIndicator`). */
 export function PillTab({ tone, arrives, className, ...props }: PillTabProps) {
   const active = useTabActive(props);
   return <Tab className={cn(pillTabVariants({ tone, active, arrives }), className)} {...props} />;
