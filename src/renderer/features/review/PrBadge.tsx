@@ -10,12 +10,8 @@ import {
   badgeVariants,
   menuItem,
   menuLabel,
-  ciPulse,
-  ciText,
-  prStateIcon,
-  prStatusText,
-  prStatusTint,
 } from '@renderer/ui';
+import { ciPulse, ciText, prStateIcon, prStatusText, prStatusTint } from './prStatus';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import { ciLabel } from './labels';

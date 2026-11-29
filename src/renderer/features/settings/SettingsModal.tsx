@@ -67,12 +67,12 @@ import {
   Segmented,
   Select,
   Slider,
-  SwatchStrip,
   SwitchField,
   TextLink,
   Textarea,
   useDraft,
 } from '@renderer/ui';
+import { SwatchStrip } from './SwatchStrip';
 import { ClaudeTab } from './ClaudeTab';
 import { dashVersion, setTelemetryEnabled, telemetryStatus } from './resources';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { confirmQueue } from '@renderer/platform';
-import { ConfirmModal } from './ConfirmModal';
+import { ConfirmModal } from '@renderer/ui/blocks';
 
 /** Renders the pending confirm (`platform/confirm`), if any, and answers it.
  *  Mount one, after the app's other modals, so it shows over them. */

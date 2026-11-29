@@ -1,6 +1,6 @@
 import type { PrCheck } from '@shared/types';
 import { cn } from '@renderer/lib';
-import { checkLook } from './prStatusColors';
+import { checkLook } from './prStatus';
 
 /**
  * A check's state (or a PR's rolled-up checks) as a solid icon: `checkLook`'s

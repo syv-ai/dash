@@ -1,0 +1,39 @@
+{
+  "moves": {
+    "src/renderer/ui/Banner.tsx": "src/renderer/ui/blocks/Banner.tsx",
+    "src/renderer/ui/__tests__/banner.test.ts": "src/renderer/ui/blocks/__tests__/banner.test.ts",
+    "src/renderer/ui/ConfirmModal.tsx": "src/renderer/ui/blocks/ConfirmModal.tsx",
+    "src/renderer/ui/DetailList.tsx": "src/renderer/ui/blocks/DetailList.tsx",
+    "src/renderer/ui/Dialog.tsx": "src/renderer/ui/blocks/Dialog.tsx",
+    "src/renderer/ui/EnvVarList.tsx": "src/renderer/ui/blocks/EnvVarList.tsx",
+    "src/renderer/ui/Field.tsx": "src/renderer/ui/blocks/Field.tsx",
+    "src/renderer/ui/FolderTab.tsx": "src/renderer/ui/blocks/FolderTab.tsx",
+    "src/renderer/ui/LineStats.tsx": "src/renderer/ui/blocks/LineStats.tsx",
+    "src/renderer/ui/__tests__/lineStats.test.ts": "src/renderer/ui/blocks/__tests__/lineStats.test.ts",
+    "src/renderer/ui/PathInput.tsx": "src/renderer/ui/blocks/PathInput.tsx",
+    "src/renderer/ui/PillTab.tsx": "src/renderer/ui/blocks/PillTab.tsx",
+    "src/renderer/ui/SwitchField.tsx": "src/renderer/ui/blocks/SwitchField.tsx",
+    "src/renderer/ui/Tree.tsx": "src/renderer/ui/blocks/Tree.tsx",
+    "src/renderer/ui/__tests__/treeReveal.test.ts": "src/renderer/ui/blocks/__tests__/treeReveal.test.ts",
+    "src/renderer/ui/ViewTabs.tsx": "src/renderer/ui/blocks/ViewTabs.tsx",
+    "src/renderer/ui/__tests__/viewTabs.test.ts": "src/renderer/ui/blocks/__tests__/viewTabs.test.ts",
+    "src/renderer/ui/ConfirmHost.tsx": "src/renderer/app/hosts/ConfirmHost.tsx",
+    "src/renderer/ui/ErrorBoundary.tsx": "src/renderer/app/ErrorBoundary.tsx",
+    "src/renderer/ui/CheckStateIcon.tsx": "src/renderer/features/review/CheckStateIcon.tsx",
+    "src/renderer/ui/prStatusColors.ts": "src/renderer/features/review/prStatus.ts",
+    "src/renderer/ui/__tests__/prStatusColors.test.ts": "src/renderer/features/review/__tests__/prStatus.test.ts",
+    "src/renderer/ui/FavoriteStar.tsx": "src/renderer/features/tasks/FavoriteStar.tsx",
+    "src/renderer/ui/ReactionChip.tsx": "src/renderer/features/review/diff/ReactionChip.tsx",
+    "src/renderer/ui/Swatch.tsx": "src/renderer/features/settings/SwatchStrip.tsx"
+  },
+  "barrels": [
+    "src/renderer/ui/primitives",
+    "src/renderer/ui/components",
+    "src/renderer/ui/blocks",
+    "src/renderer/ui/hooks",
+    "src/renderer/features/review",
+    "src/renderer/features/tasks",
+    "src/renderer/features/settings"
+  ],
+  "shim": "src/renderer/ui/index.ts"
+}

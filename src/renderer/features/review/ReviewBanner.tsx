@@ -1,5 +1,6 @@
 import type { PrRef, PrState } from '@shared/types';
-import { Banner, prStateIcon, prStatusTint } from '@renderer/ui';
+import { Banner } from '@renderer/ui';
+import { prStateIcon, prStatusTint } from './prStatus';
 
 /**
  * Review mode's band across the task sidebar, above its views: "Reviewing PR

@@ -74,8 +74,8 @@ import {
   PillTabIndicator,
   Textarea,
   Tooltip,
-  prStatusTint,
 } from '@renderer/ui';
+import { prStatusTint } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
 import { Toaster } from '@renderer/ui/browser';
 import { TokenBadge } from '@renderer/features/usage/views';

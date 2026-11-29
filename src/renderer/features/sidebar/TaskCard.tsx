@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react';
 import { Globe } from 'lucide-react';
 import type { Task, ActivityInfo } from '@shared/types';
-import { SleepTaskButton, TaskContextMenu, MainRepoBadge } from '@renderer/features/tasks/views';
+import {
+  SleepTaskButton,
+  TaskContextMenu,
+  MainRepoBadge,
+  FavoriteStar,
+} from '@renderer/features/tasks/views';
 import {
   TreeRow,
   type TreeRowContext,
@@ -9,7 +14,6 @@ import {
   type AgentState,
   Tooltip,
   HoverSwapSlot,
-  FavoriteStar,
 } from '@renderer/ui';
 import { PrBadge } from '@renderer/features/review/views';
 import type { DragHandlers } from '@renderer/ui';

@@ -7,9 +7,9 @@ import {
   EXPAND_EASE_MS,
   RAIL_PX,
   HeldFrame,
-  ConfirmHost,
-  ErrorBoundary,
 } from '@renderer/ui';
+import { ConfirmHost } from './hosts/ConfirmHost';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Toaster } from '@renderer/ui/browser';
 import { RemoteControlModal } from '@renderer/features/terminal/views';
 import { LeftSidebar, TaskFinder } from '@renderer/features/sidebar/views';

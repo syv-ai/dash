@@ -6,7 +6,8 @@ import { boot, GALLERY_ORDER, startedModules } from './app/boot';
 import { bus, installElectronApiStub, reportError, writeClipboard } from './platform';
 import { openFileLink } from '@renderer/features/editor';
 import { setFileLinkOpener } from '@renderer/features/terminal';
-import { ClipboardWriteProvider, ErrorBoundary } from '@renderer/ui';
+import { ClipboardWriteProvider } from '@renderer/ui';
+import { ErrorBoundary } from './app/ErrorBoundary';
 
 // `?gallery` shows the primitives gallery instead of the app (dev only: the
 // branch is dead code in production builds, so the gallery isn't bundled).

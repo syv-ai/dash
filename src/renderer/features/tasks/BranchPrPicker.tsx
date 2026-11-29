@@ -23,8 +23,8 @@ import {
   Notice,
   SelectTrigger,
   TextLink,
-  prStatusText,
 } from '@renderer/ui';
+import { prStatusText } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';
 import { useResource } from '@renderer/platform';

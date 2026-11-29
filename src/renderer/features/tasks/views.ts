@@ -14,3 +14,4 @@ export type { MenuParts } from './TaskMenuItems';
 export { TaskModal } from './TaskModal';
 export { TaskSettingsModal } from './TaskSettingsModal';
 // Browser-only: it restarts sessions through xterm's registry.
+export { FavoriteStar } from './FavoriteStar';

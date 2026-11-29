@@ -1,6 +1,6 @@
 import { CircleCheck, CircleEllipsis, CircleMinus, CircleX } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
-import { checkLook } from '../prStatusColors';
+import { checkLook } from '../prStatus';
 
 describe('checkLook', () => {
   it('says each state with its own glyph', () => {
