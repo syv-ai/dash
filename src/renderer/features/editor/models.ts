@@ -85,11 +85,15 @@ export function isDirty(uri: string): boolean {
   return entries.get(uri)?.saved?.dirty ?? false;
 }
 
+/** Any unsaved working file whose uri passes `where`. */
+export function anyDirty(where: (uri: string) => boolean): boolean {
+  for (const [uri, e] of entries) if (e.saved?.dirty && where(uri)) return true;
+  return false;
+}
+
 /** Any unsaved working file under `dir`. */
 export function anyDirtyUnder(dir: string): boolean {
-  const prefix = workingUri(dir.replace(/\/+$/, '')) + '/';
-  for (const [uri, e] of entries) if (e.saved?.dirty && uri.startsWith(prefix)) return true;
-  return false;
+  return anyDirty((uri) => workingPathIn(dir, uri) !== null);
 }
 
 function updateDirty(e: Entry): void {

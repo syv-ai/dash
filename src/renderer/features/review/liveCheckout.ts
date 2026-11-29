@@ -10,7 +10,13 @@ import { create } from 'zustand';
 import type { Task } from '@shared/types';
 import { useGit } from '@renderer/features/git';
 import type { Teardown, Unsubscribe } from '@renderer/platform';
-import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
+import {
+  activeTaskFolders,
+  holdersOf,
+  selectActiveTask,
+  selectProjectHasGit,
+  useProjects,
+} from '@renderer/state/projects';
 import {
   checkoutNotice,
   measureFor,
@@ -24,8 +30,10 @@ import { useReviewModes } from './reviewMode';
 
 /** The editor's unsaved edits, as far as the checkout cares: its port here. */
 export interface UnsavedEdits {
-  /** Any unsaved edit in a file under `dir`. */
-  anyUnder(dir: string): boolean;
+  /** Any unsaved edit in a file whose working uri passes `where`. */
+  any(where: (uri: string) => boolean): boolean;
+  /** The path of the file at `uri` inside `dir`; null outside it. */
+  pathIn(dir: string, uri: string): string | null;
   /** Hear of any file's unsaved state changing. */
   subscribe(listener: () => void): Unsubscribe;
 }
@@ -67,8 +75,10 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
   const liveHeads = new Map<string, string>();
   /** The checkout measure held (its key read, so fetched and refetched). */
   let held: { id: string; release: Unsubscribe } | null = null;
-  /** The last measure in, of whichever checkout and head: `measureFor` tells. */
-  let lastFacts: CheckoutFacts | null = null;
+  /** The active task's last measure in, of whichever head (`measureFor`
+   *  tells): it stands while HEAD moves, until the next is in. Another task's
+   *  is no measure of this one's, nor its own from before it was left. */
+  let lastFacts: { taskId: string; facts: CheckoutFacts | null } | null = null;
 
   const hold = (target: CheckoutTarget | null): void => {
     const id = target && prCheckouts.id(target);
@@ -82,6 +92,15 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
     claim.release = prCheckouts.subscribe(target, update);
   };
 
+  /** Any unsaved edit in a file the task holds (D100): a main-checkout
+   *  task's edits leave out the worktrees under it. */
+  const unsavedIn = (taskId: string): boolean => {
+    const folders = activeTaskFolders(useProjects.getState().tasksByProject);
+    return edits.any((uri) =>
+      holdersOf(folders, (dir) => edits.pathIn(dir, uri)).some((h) => h.taskId === taskId),
+    );
+  };
+
   const derive = (): { taskId: string | null; checkout: ReviewCheckout } => {
     const projects = useProjects.getState();
     const task = selectActiveTask(projects) ?? null;
@@ -89,6 +108,7 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
       hold(null);
       return { taskId: null, checkout: NOT_LIVE };
     }
+    if (lastFacts?.taskId !== task.id) lastFacts = { taskId: task.id, facts: null };
     const mode = useReviewModes.getState().modes[task.id];
     const review = mode
       ? (prReviews.get({ projectId: task.projectId, cwd: task.path, number: mode.number }).data ??
@@ -104,7 +124,7 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
       liveHeads.delete(task.id);
       return { taskId: task.id, checkout: NOT_LIVE };
     }
-    lastFacts = prCheckouts.get(target).data ?? lastFacts;
+    lastFacts.facts = prCheckouts.get(target).data ?? lastFacts.facts;
     const hasGit = selectProjectHasGit(projects, task.projectId);
     const branch = status
       ? status.branch
@@ -112,9 +132,9 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
         ? (git.branchByTask[task.id] ?? task.branch)
         : '';
     // Unknown (null) until the task's own status is in.
-    const uncommitted = edits.anyUnder(task.path) || (status ? status.files.length > 0 : null);
+    const uncommitted = unsavedIn(task.id) || (status ? status.files.length > 0 : null);
     const liveAt = liveHeads.get(task.id) ?? null;
-    const at = measureFor(lastFacts, task.path, head);
+    const at = measureFor(lastFacts.facts, task.path, head);
     const checkout = reviewCheckout({
       facts: at,
       branch,

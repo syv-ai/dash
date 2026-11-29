@@ -1,4 +1,4 @@
-import { anyDirtyUnder, subscribeDirty } from '@renderer/features/editor/browser';
+import { anyDirty, subscribeDirty, workingPathIn } from '@renderer/features/editor/browser';
 import type { StoreModule } from '@renderer/platform';
 import { installLiveCheckout } from './liveCheckout';
 
@@ -12,6 +12,6 @@ export const reviewCheckoutModule: StoreModule = {
   name: 'reviewCheckout',
   after: ['projects', 'git', 'review'],
   init({ add }) {
-    add(installLiveCheckout({ anyUnder: anyDirtyUnder, subscribe: subscribeDirty }));
+    add(installLiveCheckout({ any: anyDirty, pathIn: workingPathIn, subscribe: subscribeDirty }));
   },
 };

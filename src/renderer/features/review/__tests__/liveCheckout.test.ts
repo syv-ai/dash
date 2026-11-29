@@ -19,7 +19,10 @@ vi.mock('@renderer/platform/toast', () => ({
 }));
 
 const ok = (data: unknown) => Promise.resolve({ success: true, data });
-const task = { id: 't1', projectId: 'p1', name: 't1', branch: 'feature', path: '/wt/t1' } as Task;
+const taskAt = (id: string, path: string) =>
+  ({ id, projectId: 'p1', name: id, branch: 'feature', path, archivedAt: null }) as Task;
+const task = taskAt('t1', '/wt/t1');
+const other = taskAt('t2', '/wt/t2');
 const project = { id: 'p1', name: 'p1', path: '/p', isGitRepo: true } as Project;
 const PR = { provider: 'github' as const, number: 4 };
 const review = { provider: 'github', number: 4, base: 'b', head: 'h1', headRef: 'feature' };
@@ -28,11 +31,23 @@ const status = (over: Partial<GitStatus> = {}): GitStatus =>
 
 let api: ReturnType<typeof makeElectronApiMock>;
 let stop: (() => void) | null = null;
-const dirty = { under: new Set<string>(), listeners: new Set<() => void>() };
-const edit = (dir: string, on: boolean) => {
-  if (on) dirty.under.add(dir);
-  else dirty.under.delete(dir);
+// The editor's unsaved files by uri (file://<abs>), without Monaco.
+const dirty = { uris: new Set<string>(), listeners: new Set<() => void>() };
+const edit = (file: string, on: boolean) => {
+  if (on) dirty.uris.add(`file://${file}`);
+  else dirty.uris.delete(`file://${file}`);
   for (const l of dirty.listeners) l();
+};
+/** A measure the test lands itself (`land`), for the next checkout asked. */
+const pendingMeasure = () => {
+  let land = () => {};
+  api.prReviewCheckout = vi.fn(
+    () =>
+      new Promise((ok) => {
+        land = () => ok({ success: true, data: { atHead: true, ahead: 0, behind: 0 } });
+      }),
+  ) as unknown as typeof api.prReviewCheckout;
+  return () => land();
 };
 
 async function start() {
@@ -40,7 +55,7 @@ async function start() {
   const { useProjects } = await import('@renderer/state/projects');
   useProjects.setState({
     projects: [project],
-    tasksByProject: { p1: [task] },
+    tasksByProject: { p1: [task, other] },
     activeProjectId: 'p1',
     activeTaskId: 't1',
   });
@@ -50,7 +65,11 @@ async function start() {
   const { useReviewModes } = await import('../reviewMode');
   const { installLiveCheckout, useLiveCheckout } = await import('../liveCheckout');
   stop = installLiveCheckout({
-    anyUnder: (d) => dirty.under.has(d),
+    any: (where) => [...dirty.uris].some(where),
+    pathIn: (dir, uri) => {
+      const prefix = `file://${dir.replace(/\/+$/, '')}/`;
+      return uri.startsWith(prefix) ? uri.slice(prefix.length) : null;
+    },
     subscribe: (l) => {
       dirty.listeners.add(l);
       return () => void dirty.listeners.delete(l);
@@ -64,7 +83,13 @@ async function start() {
     await vi.waitFor(() => expect(prCheckouts.get(measured).data).toBeDefined());
   };
   const live = () => useLiveCheckout.getState().checkout.live;
-  return { useGit, useReviewModes, useLiveCheckout, enter, live };
+  /** Open `id`, its own status in (`headSha`: where its HEAD is). */
+  const open = (id: string, headSha = 'h1') => {
+    useProjects.setState({ activeTaskId: id });
+    useGit.setState({ gitStatus: status({ headSha }), gitStatusCwd: `/wt/${id}` });
+  };
+  const setTasks = (...tasks: Task[]) => useProjects.setState({ tasksByProject: { p1: tasks } });
+  return { useGit, useReviewModes, useLiveCheckout, enter, live, open, setTasks };
 }
 
 beforeEach(() => {
@@ -74,7 +99,7 @@ beforeEach(() => {
     ok({ atHead: true, ahead: 0, behind: 0 }),
   ) as unknown as typeof api.prReviewCheckout;
   installWindow(api);
-  dirty.under.clear();
+  dirty.uris.clear();
   dirty.listeners.clear();
 });
 afterEach(() => {
@@ -99,7 +124,7 @@ describe('the review checkout, derived in the store', () => {
     const { enter, live, useLiveCheckout } = await start();
     await enter();
     await vi.waitFor(() => expect(live()).toBe(true));
-    edit('/wt/t1', true);
+    edit('/wt/t1/a.ts', true);
     expect(live()).toBe(true);
     expect(useLiveCheckout.getState().checkout.differences).toEqual(['uncommitted changes']);
   });
@@ -117,8 +142,57 @@ describe('the review checkout, derived in the store', () => {
     await vi.waitFor(() => expect(live()).toBe(true));
     useReviewModes.getState().setMode('t1', null);
     expect(live()).toBe(false);
-    edit('/wt/t1', true);
+    edit('/wt/t1/a.ts', true);
     await enter();
     expect(live()).toBe(false);
+  });
+
+  it('the live head is kept per task across switches: edits made there keep it live', async () => {
+    const { enter, live, open } = await start();
+    await enter();
+    await vi.waitFor(() => expect(live()).toBe(true));
+    edit('/wt/t1/a.ts', true);
+    open('t2');
+    expect(live()).toBe(false);
+    open('t1');
+    await vi.waitFor(() => expect(live()).toBe(true));
+  });
+
+  it('switching back shows not-live until the checkout is measured again', async () => {
+    const { enter, live, open } = await start();
+    await enter();
+    await vi.waitFor(() => expect(live()).toBe(true));
+    open('t2');
+    // HEAD moved while away: the measure from before is no measure of it.
+    const land = pendingMeasure();
+    open('t1', 'h2');
+    expect(live()).toBe(false);
+    land();
+    await vi.waitFor(() => expect(live()).toBe(true));
+  });
+
+  it('HEAD moving measures the checkout again; the last measure stands until then', async () => {
+    const { enter, live, useGit } = await start();
+    await enter();
+    await vi.waitFor(() => expect(live()).toBe(true));
+    const land = pendingMeasure();
+    useGit.setState({ gitStatus: status({ headSha: 'h2' }) });
+    expect(api.prReviewCheckout).toHaveBeenCalledWith({ cwd: '/wt/t1', head: 'h1' });
+    expect(live()).toBe(true);
+    land();
+    await vi.waitFor(() => expect(api.prReviewCheckout).toHaveBeenCalledTimes(1));
+    expect(live()).toBe(true);
+  });
+
+  it("a main-checkout task's edits leave out the worktrees under it (D100)", async () => {
+    const { enter, live, setTasks, useGit, useLiveCheckout } = await start();
+    // t1 is the main checkout; t2's worktree sits inside it.
+    setTasks(task, taskAt('t2', '/wt/t1/.claude/worktrees/t2'));
+    edit('/wt/t1/.claude/worktrees/t2/b.ts', true);
+    await enter();
+    await vi.waitFor(() => expect(live()).toBe(true));
+    expect(useLiveCheckout.getState().checkout.differences).toEqual([]);
+    edit('/wt/t1/b.ts', true);
+    expect(useLiveCheckout.getState().checkout.differences).toEqual(['uncommitted changes']);
   });
 });

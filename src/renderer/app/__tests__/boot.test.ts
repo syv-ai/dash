@@ -4,6 +4,7 @@ import { createMemoryStorage } from '../../platform';
 
 // What the stores behind the boot order import that Node cannot load (xterm, Monaco, sonner, audio).
 vi.mock('@renderer/features/editor/models', () => ({
+  anyDirty: () => false,
   anyDirtyUnder: () => false,
   dirtyVersion: () => 0,
   isDirty: () => false,

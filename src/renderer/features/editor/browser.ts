@@ -2,7 +2,7 @@
 // and the page a pane's bindings measure in.
 export { browserPage } from './binding/browserPage';
 export {
-  anyDirtyUnder,
+  anyDirty,
   dirtyVersion,
   isDirty,
   onWorkingModel,
