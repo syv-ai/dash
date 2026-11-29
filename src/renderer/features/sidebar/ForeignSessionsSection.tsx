@@ -60,11 +60,7 @@ export function ForeignSessionsSection({ project, onSelectTask }: ForeignSession
 
   return (
     <>
-      <Disclosure
-        label={`Other sessions (${rows.length})`}
-        open={open}
-        onToggle={() => setOpen((v) => !v)}
-      >
+      <Disclosure label={`Other sessions (${rows.length})`} open={open} onOpenChange={setOpen}>
         {rows.map((row) => {
           const dot = sessionDot(row);
           const key = row.id ?? row.sessionId ?? `${row.cwd}:${row.startedAt}`;

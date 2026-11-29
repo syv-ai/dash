@@ -5,12 +5,12 @@ import { Disclosure } from '../Disclosure';
 import { find } from '@renderer/ui/__tests__/helpers/markup';
 
 // The sidebar's fold over a list ("Other sessions"): static markup on first
-// render. A click calling onToggle and the fold's motion are checked over CDP.
+// render. A click calling onOpenChange and the fold's motion are checked over CDP.
 const disclosure = (open: boolean) =>
   createElement(Disclosure, {
     label: 'Other sessions (2)',
     open,
-    onToggle: () => {},
+    onOpenChange: () => {},
     children: createElement('span', null, 'a session'),
   });
 const trigger = (open: boolean) => find(disclosure(open), (t) => 'aria-expanded' in t.attrs);

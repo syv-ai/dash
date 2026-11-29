@@ -7,16 +7,16 @@ import { BranchChevron } from '@renderer/ui/blocks';
 export function Disclosure({
   label,
   open,
-  onToggle,
+  onOpenChange,
   children,
 }: {
   label: string;
   open: boolean;
-  onToggle: () => void;
+  onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (
-    <Collapsible open={open} onOpenChange={onToggle}>
+    <Collapsible open={open} onOpenChange={onOpenChange}>
       <CollapsibleTrigger asChild>
         <ListRow
           size="sm"
