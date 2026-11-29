@@ -564,7 +564,9 @@ describe('TerminalSessionManager: OSC 8 links', () => {
   /** Click the link a line shows, `text` in cells 1…n, pointing at `uri`. */
   const click = (text: string, uri: string) => {
     Object.assign(term().buffer.active, {
+      // No link ids on the cells: the range's own text.
       getLine: () => ({
+        getCell: () => undefined,
         translateToString: (_t: boolean, a: number, b: number) => text.slice(a, b),
       }),
     });
@@ -589,6 +591,7 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     click('https://bank.com', 'https://evil.example/login');
     await flush();
     const ask = confirmQueue.pending()!;
+    expect(ask).toMatchObject({ title: 'Open a page on evil.example?', focusCancel: true });
     expect(ask.message).toContain('https://evil.example/login');
     expect(api.openExternal).not.toHaveBeenCalled();
     ask.settle(false);
