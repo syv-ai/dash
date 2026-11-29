@@ -214,6 +214,7 @@ describe('boot', () => {
       'memory',
       'agent',
       'claudeUpdate',
+      'limitsExpected',
       'control',
       'notifications',
       'wizardToasts',

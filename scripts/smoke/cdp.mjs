@@ -47,6 +47,7 @@ const BOOT = [
   'memory',
   'agent',
   'claudeUpdate',
+  'limitsExpected',
   'control',
   'notifications',
   'wizardToasts',

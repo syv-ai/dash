@@ -19,6 +19,7 @@ import { notificationsModule } from '@renderer/features/notifications/browser';
 import { wizardToastsModule } from '@renderer/features/notifications';
 import { agentModule } from '@renderer/features/agent';
 import { claudeUpdateModule } from '@renderer/features/claudeUpdate';
+import { limitsExpectedModule } from '@renderer/features/usage';
 import { controlModule } from '@renderer/features/control';
 import { filesModule } from '@renderer/features/files';
 import { memoryModule } from '@renderer/features/memory';
@@ -67,6 +68,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   memoryModule,
   agentModule,
   claudeUpdateModule,
+  limitsExpectedModule,
   controlModule,
   notificationsModule,
   wizardToastsModule(WizardScreen),

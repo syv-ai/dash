@@ -342,7 +342,7 @@ export function UsageSection({ contextUsage, rateLimits, paces }: UsageSectionPr
   const showLimits = useSettings((s) => s.showRateLimits);
   const showPace = useSettings((s) => s.showPace);
   const now = useMinuteClock();
-  const limitsPending = useLimitsPending(rateLimits, contextUsage !== undefined);
+  const limitsPending = useLimitsPending(rateLimits);
 
   const pressing = showPace && showLimits && rateLimits ? pressingPace(paces) : null;
 
