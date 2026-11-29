@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
-import { Search } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { menuItem } from './styles';
 
@@ -19,16 +19,36 @@ export function Command({ className, ...props }: React.ComponentProps<typeof Com
   );
 }
 
+/** The search line over a list (the palette's, a picker popover's), or with
+ *  `field` a text field in a form whose list floats under it (`Combobox`): the
+ *  text field's fill and focus ring. `loading` turns its search icon into a
+ *  spinner. */
 export function CommandInput({
   className,
+  field = false,
+  loading = false,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & { field?: boolean; loading?: boolean }) {
+  const Icon = loading ? Loader2 : Search;
   return (
-    <div className="flex items-center gap-2 px-3" cmdk-input-wrapper="">
-      <Search size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
+    <div
+      className={cn(
+        'flex items-center gap-2',
+        field
+          ? 'h-7.5 rounded-md bg-hover px-2.5 transition-colors focus-within:bg-well focus-within:ring-1 focus-within:ring-line hover:bg-select'
+          : 'px-3',
+      )}
+      cmdk-input-wrapper=""
+    >
+      <Icon
+        size={14}
+        strokeWidth={1.8}
+        className={cn('shrink-0 text-icon', loading && 'animate-spin')}
+      />
       <CommandPrimitive.Input
         className={cn(
-          'flex h-10 w-full bg-transparent text-base text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed disabled:opacity-40',
+          'bg-transparent text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed disabled:opacity-40',
+          field ? 'min-w-0 flex-1 text-sm' : 'flex h-10 w-full text-base',
           className,
         )}
         {...props}

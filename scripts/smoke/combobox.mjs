@@ -172,6 +172,8 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
     const unpicked = await stateWhen(ISSUES, (s) => s.chips.length === 1);
     const ok =
       picked.open &&
+      picked.focused &&
+      unpicked.focused &&
       JSON.stringify(picked.chips) === JSON.stringify(['#412', '#398']) &&
       picked.checked.includes(ALL[1]) &&
       unpicked.open &&
@@ -180,7 +182,54 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
     return [ok, { picked, unpicked }];
   });
 
-  await test("Esc closes the list and the field keeps the focus", async () => {
+  await test('arrows move through the list, Enter ticks and unticks the active row', async () => {
+    // From wherever the pointer left the active row.
+    const from = await state(ISSUES);
+    const at = ALL.indexOf(from.active[0]);
+    const next = ALL[at + 1];
+    await key('ArrowDown');
+    const moved = await stateWhen(ISSUES, (s) => s.active[0] !== from.active[0]);
+    await key('Enter');
+    const ticked = await stateWhen(ISSUES, (s) => s.chips.length === 2);
+    await key('Enter');
+    const unticked = await stateWhen(ISSUES, (s) => s.chips.length === 1);
+    const ok =
+      at >= 0 &&
+      at < ALL.length - 1 &&
+      moved.active[0] === next &&
+      ticked.open &&
+      ticked.focused &&
+      ticked.checked.includes(next) &&
+      ticked.chips[1] === next.split(' ')[0] &&
+      unticked.open &&
+      JSON.stringify(unticked.chips) === JSON.stringify(['#412']);
+    return [ok, { from: from.active, moved: moved.active, ticked, unticked }];
+  });
+
+  await test('after a search the top match is active, and Enter ticks it', async () => {
+    await type('dark');
+    const found = await stateWhen(ISSUES, (s) => s.rows.length === 1);
+    await key('Enter');
+    const ticked = await stateWhen(ISSUES, (s) => s.chips.length === 2);
+    await clear();
+    await stateWhen(ISSUES, (s) => s.rows.length === ALL.length);
+    const ok =
+      found.active[0] === ALL[2] &&
+      JSON.stringify(ticked.chips) === JSON.stringify(['#412', '#377']) &&
+      ticked.focused;
+    return [ok, { found, ticked }];
+  });
+
+  await test('with the list closed Enter ticks nothing', async () => {
+    await key('Escape');
+    await stateWhen(ISSUES, (s) => !s.open);
+    await key('Enter');
+    await sleep(SETTLE_MS);
+    const s = await state(ISSUES);
+    return [!s.open && JSON.stringify(s.chips) === JSON.stringify(['#412', '#377']), s];
+  });
+
+  await test('Esc closes the list and the field keeps the focus', async () => {
     await clickOn(field(ISSUES));
     await stateWhen(ISSUES, (s) => s.open);
     await key('Escape');
@@ -190,8 +239,8 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
 
   await test("a chip's × removes it", async () => {
     await clickOn(`button[title=Remove]`, '#412');
-    const s = await stateWhen(ISSUES, (s) => s.chips.length === 0);
-    return [s.chips.length === 0, s];
+    const s = await stateWhen(ISSUES, (s) => s.chips.length === 1);
+    return [JSON.stringify(s.chips) === JSON.stringify(['#377']), s];
   });
 
   await test('a click outside closes the list', async () => {
@@ -236,6 +285,8 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
     const ok =
       picked.open &&
       picked.dialog &&
+      picked.focused &&
+      escaped.focused &&
       JSON.stringify(picked.chips) === JSON.stringify(['#351']) &&
       !escaped.open &&
       escaped.dialog &&

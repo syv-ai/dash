@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SearchableMultiSelect } from '../SearchableMultiSelect';
+import { Combobox } from '../Combobox';
 import { find, tags, type Tag } from '@renderer/ui/__tests__/helpers/markup';
 
 // Static markup: the closed picker, before anything is typed. Opening it,
@@ -16,10 +16,10 @@ const ISSUES: Issue[] = [
   { number: 7, title: 'Dark mode' },
 ];
 const picker = (selected: Issue[] = []) =>
-  createElement(SearchableMultiSelect<Issue>, {
-    onSearch: () => Promise.resolve(ISSUES),
-    selected,
-    onSelect: () => {},
+  createElement(Combobox<Issue>, {
+    search: () => Promise.resolve(ISSUES),
+    value: selected,
+    onValueChange: () => {},
     getKey: (i) => i.number,
     getLabel: (i) => `#${i.number}`,
     renderItem: (i) => i.title,

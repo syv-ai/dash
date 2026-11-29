@@ -79,6 +79,7 @@ import {
   folderSheet,
 } from '@renderer/ui/blocks';
 import {
+  Combobox,
   DisclosureButton,
   Expandable,
   Overlay,
@@ -87,7 +88,6 @@ import {
   MovableSlot,
   ProgressRing,
   ScrollRail,
-  SearchableMultiSelect,
   type RailSpanTone,
   type RailTick,
   Segmented,
@@ -188,7 +188,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Toasts />
           <Banners />
           <Dialogs />
-          <MultiSelects />
+          <Comboboxes />
         </div>
       </div>
       <ToastHost />
@@ -1313,10 +1313,10 @@ function IssuePicker({
 }) {
   const [selected, setSelected] = React.useState(initial);
   return (
-    <SearchableMultiSelect<GalleryIssue>
-      onSearch={search}
-      selected={selected}
-      onSelect={setSelected}
+    <Combobox<GalleryIssue>
+      search={search}
+      value={selected}
+      onValueChange={setSelected}
       getKey={(i) => i.number}
       getLabel={(i) => `#${i.number}`}
       renderItem={(i) => (
@@ -1333,10 +1333,10 @@ function IssuePicker({
 /** The issue picker: a search over a fixed list, one that fails, and one in a
  *  dialog. The smoke run's checks (scripts/smoke/combobox.mjs) find each by
  *  its placeholder. */
-function MultiSelects() {
+function Comboboxes() {
   const [open, setOpen] = React.useState(false);
   return (
-    <Section title="SearchableMultiSelect">
+    <Section title="Combobox">
       <IssuePicker
         search={searchIssues}
         placeholder="Search issues…"

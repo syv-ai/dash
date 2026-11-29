@@ -1,6 +1,7 @@
 // Components built from primitives only, never from another component (UI plan U2b fills it).
 export { CharColumn } from './CharColumn';
 export { CheckboxField } from './CheckboxField';
+export { Combobox } from './Combobox';
 export { DisclosureButton } from './DisclosureButton';
 export { Dot } from './Dot';
 export type { DotTone } from './Dot';
@@ -22,7 +23,6 @@ export { RAIL_PX, Rail, RailItem } from './Rail';
 export { RAIL_WIDTH_PX, railBar } from './railBar';
 export { ScrollRail } from './ScrollRail';
 export type { RailSpanTone, RailTick } from './ScrollRail';
-export { SearchableMultiSelect } from './SearchableMultiSelect';
 export { MeasuringRows, Segmented, pillIndicator, pillVariants, segmentTip } from './Segmented';
 export type { SegmentOption } from './Segmented';
 export { StatusDot } from './StatusDot';

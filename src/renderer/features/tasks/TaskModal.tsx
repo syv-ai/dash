@@ -1,11 +1,6 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
-import {
-  SearchableMultiSelect,
-  SuggestionMenu,
-  Expandable,
-  Segmented,
-} from '@renderer/ui/components';
+import { Combobox, SuggestionMenu, Expandable, Segmented } from '@renderer/ui/components';
 import { Badge, Button, Input, useModalClose, Notice, Textarea } from '@renderer/ui/primitives';
 import {
   Dialog,
@@ -650,10 +645,10 @@ function TaskModalBody({
                 trailing="optional"
               >
                 {showGithub && (
-                  <SearchableMultiSelect<GithubIssue>
-                    onSearch={searchGithubIssues}
-                    selected={selectedIssues}
-                    onSelect={setSelectedIssues}
+                  <Combobox<GithubIssue>
+                    search={searchGithubIssues}
+                    value={selectedIssues}
+                    onValueChange={setSelectedIssues}
                     getKey={(i) => i.number}
                     getLabel={(i) => `#${i.number}`}
                     renderItem={(issue) => <GithubIssueRow issue={issue} />}
@@ -661,10 +656,10 @@ function TaskModalBody({
                   />
                 )}
                 {showAdo && (
-                  <SearchableMultiSelect<AzureDevOpsWorkItem>
-                    onSearch={searchAdoWorkItems}
-                    selected={selectedWorkItems}
-                    onSelect={setSelectedWorkItems}
+                  <Combobox<AzureDevOpsWorkItem>
+                    search={searchAdoWorkItems}
+                    value={selectedWorkItems}
+                    onValueChange={setSelectedWorkItems}
                     getKey={(i) => i.id}
                     getLabel={(i) => `#${i.id}`}
                     renderItem={(item) => <AdoWorkItemRow item={item} />}
