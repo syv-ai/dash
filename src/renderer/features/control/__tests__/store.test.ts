@@ -108,6 +108,9 @@ describe('the outside-access prompt', () => {
       [{ id: 'r2', allowed: true }],
     ]);
     expect(request()).toBe('r3');
+    // The newer one starts unanswered.
+    store.answerAccessRequest('r3', false);
+    expect(api.answerOrchestratorAccess).toHaveBeenLastCalledWith({ id: 'r3', allowed: false });
   });
 
   it('an answer to a request that is not open sends nothing', () => {

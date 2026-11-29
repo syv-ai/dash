@@ -26,27 +26,26 @@ export function useControlInfo(): ControlInfo | null {
   return useResource(controlInfo, INFO).data ?? null;
 }
 
-/** The open access request, if any. */
-export const useAccessRequest = create<{ requestId: string | null }>(() => ({ requestId: null }));
-
-/** The open request's id once it is answered. */
-let answered: string | null = null;
+/** The open access request, if any, and whether it is answered. */
+export const useAccessRequest = create<{ requestId: string | null; answered: boolean }>(() => ({
+  requestId: null,
+  answered: false,
+}));
 
 /** Answer request `id` as it is chosen: Allow also turns the Settings switch
  *  on; Deny leaves it off. The first answer holds. The prompt stays up for its
  *  exit (`endAccessRequest`). */
 export function answerAccessRequest(id: string, allowed: boolean): void {
-  if (useAccessRequest.getState().requestId !== id || answered === id) return;
-  answered = id;
+  const { requestId, answered } = useAccessRequest.getState();
+  if (requestId !== id || answered) return;
+  useAccessRequest.setState({ answered: true });
   if (allowed) useSettings.getState().setOrchestratorAccess(true);
   ipc().answerOrchestratorAccess({ id, allowed });
 }
 
 /** Close request `id`'s prompt (its exit has run, or main ended it); a newer one stays. */
 export function endAccessRequest(id: string): void {
-  useAccessRequest.setState(({ requestId }) => ({
-    requestId: requestId === id ? null : requestId,
-  }));
+  useAccessRequest.setState((s) => (s.requestId === id ? { requestId: null, answered: false } : s));
 }
 
 export const controlModule: StoreModule = {
@@ -59,7 +58,7 @@ export const controlModule: StoreModule = {
         // its `dashctl` hears now instead of at main's timeout.
         const open = useAccessRequest.getState().requestId;
         if (open !== null) answerAccessRequest(open, false);
-        useAccessRequest.setState({ requestId: id });
+        useAccessRequest.setState({ requestId: id, answered: false });
       }),
     );
     add(bus.on('app:orchestratorAccessRequestEnded', ({ id }) => endAccessRequest(id)));
