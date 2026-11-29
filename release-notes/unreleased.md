@@ -60,3 +60,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Dropdowns:** a dropdown (a setting, a new task's permission mode, model or effort) opened from the keyboard now starts its list on the option you have, not the first; typing a letter in the open list still jumps to its option. Nothing to do.
 - **Task sidebar:** the open folder under the selected view (Files, History, Agent) shows again after you close the editor; before, it could stay hidden until you switched view. Nothing to do.
 - **Tabs:** switching again while the tab indicator is still sliding carries it on from where it is, instead of jumping back towards the tab it was leaving. Nothing to do.
+- **Switches:** a segmented switch that fills its row (the branch picker's Branches | Pull requests, the Claude Code update dialog's choice) drops its counts and tightens before it cuts a label short; before, a longer label could be cut while the counts still showed. Nothing to do.

@@ -905,7 +905,7 @@ function Switches() {
   const reselect = () => setReselected((n) => n + 1);
   return (
     <Section title="Segmented · ViewTabs">
-      <div data-gallery-fit className="w-80 max-w-full">
+      <div data-gallery-fit className="w-80">
         <Segmented
           value={filter}
           onChange={setFilter}

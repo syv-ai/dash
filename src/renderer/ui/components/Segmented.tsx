@@ -200,7 +200,14 @@ export function Segmented<T extends string | number | null>({
           segment
         );
       })}
-      <MeasuringRows sizerRef={sizerRef} densities={measured}>
+      {/* A full-width row gives each segment an equal share, so it needs
+          its widest segment's width times their number: measured as a grid
+          of equal columns at its natural width. */}
+      <MeasuringRows
+        sizerRef={sizerRef}
+        densities={measured}
+        className={fullWidth ? 'grid grid-flow-col auto-cols-fr' : undefined}
+      >
         {(d) =>
           options.map((opt) => (
             <span key={String(opt.value)} className={pillVariants({ size, tight: d === 'tight' })}>

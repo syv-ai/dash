@@ -121,8 +121,9 @@ export async function gallerySegmentedChecks({ inPage, check }) {
     const loose = read().pad;
     const densityOf = ({ badge, pad, cut }) =>
       cut ? 'truncated' : badge ? 'full' : pad < loose ? 'tight' : 'uncounted';
+    const initial = densityOf(read());
     const seen = [];
-    for (let w = 320; w >= 80; w -= 4) {
+    for (let w = 560; w >= 80; w -= 4) {
       host.style.width = w + 'px';
       await frame();
       await frame();
@@ -145,8 +146,16 @@ export async function gallerySegmentedChecks({ inPage, check }) {
     const rail = group('Rail filter');
     const railFits = rail.scrollWidth <= rail.parentElement.clientWidth + 1;
     const railCut = radios('Rail filter').some((r) => labelsOf(r).some((s) => s.scrollWidth > s.clientWidth + 0.5));
-    return { seen, restored, kept, railFits, railCut, loose, rowWidth: row.clientWidth };
+    return { seen, initial, restored, kept, railFits, railCut, loose, rowWidth: row.clientWidth };
   `);
+  check(
+    JSON.stringify(fit.seen) === JSON.stringify(['full', 'uncounted', 'tight', 'truncated']),
+    `segmented: density falls full → uncounted → tight → truncated (${fit.seen.join(' → ')})`,
+  );
+  check(
+    fit.restored === fit.initial,
+    `segmented: back at 320px it is as it was (${fit.initial} → ${fit.restored})`,
+  );
   check(
     fit.kept,
     'segmented: a density change keeps focus on the segment (the button never remounts)',
