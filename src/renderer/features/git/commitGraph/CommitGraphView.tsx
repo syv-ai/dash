@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { useResource } from '@renderer/platform';
 import { Button } from '@renderer/ui';
+import { reducedMotion } from '@renderer/lib';
 import { GraphSvg } from './GraphSvg';
 import { CommitRow } from './CommitRow';
 import { CommitDetailPanel } from './CommitDetail';
@@ -106,7 +107,9 @@ export function CommitGraphView({
   }, [graphData]);
 
   function handleCloseDetail() {
-    setDetailClosing(true);
+    // Reduced motion: no fold runs, so no transitionend comes to wait for.
+    if (reducedMotion()) handleDetailClosed();
+    else setDetailClosing(true);
   }
 
   function handleDetailClosed() {

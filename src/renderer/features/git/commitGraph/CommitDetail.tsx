@@ -4,7 +4,7 @@ import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import { useCommitLinks } from '../useCommitLinks';
 import { fullDate } from '@shared/time';
 import { LineStats, IconButton } from '@renderer/ui';
-import { cn, EASE, MOTION_MS } from '@renderer/lib';
+import { cn } from '@renderer/lib';
 
 interface CommitDetailProps {
   detail: CommitDetailType | null;
@@ -13,6 +13,8 @@ interface CommitDetailProps {
   /** The checkout the commit is read from (its remote gives the links). */
   cwd: string;
   onClose: () => void;
+  /** It folded away (`open` went false). Under reduced motion nothing folds,
+   *  so the caller closes at once instead of waiting for this. */
   onClosed: () => void;
 }
 
@@ -28,14 +30,14 @@ export function CommitDetailPanel({
 
   return (
     <div
-      // It opens from nothing as it mounts (`starting:`), and folds back to it.
+      // It opens from nothing as it mounts (`starting:`), and folds back to
+      // it: a panel, on the slow token, so reduced motion lands at once
+      // (and the caller closes without waiting for a fold that never runs).
       className={cn(
         'shrink-0 border-l border-border/60 flex flex-col overflow-hidden starting:w-0 starting:opacity-0',
+        'transition-all duration-slow ease-settle',
         open ? 'w-85 opacity-100' : 'w-0 opacity-0',
       )}
-      style={{
-        transition: `width ${MOTION_MS.slow}ms ${EASE.settle}, opacity ${MOTION_MS.calm}ms ${EASE.settle}`,
-      }}
       onTransitionEnd={(e) => {
         if (e.propertyName === 'width' && !open) onClosed();
       }}
