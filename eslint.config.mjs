@@ -155,9 +155,10 @@ export default tseslint.config(
           contracts: [
             // Containers whose padding is their content's inset: the caller's.
             { pattern: '^(Tabs|VirtualList|MeasuringRows)$', allow: ['layout', 'spacing'] },
-            // Unstyled bases: their className is the whole look, set by what
-            // builds on them (a tab strip's tab, a fold's trigger, a label, an
-            // alert's title, a counts column's colour).
+            // Bases whose look comes from what builds on them, beyond the
+            // little they own (a tab's and a fold trigger's focus ring, the
+            // pill tab): a tab strip's tab, a fold's trigger, a label, an
+            // alert's title, a counts column's colour.
             {
               pattern:
                 '^(Tab|TabIndicator|CollapsibleTrigger|Label|AlertDialogTitle|AlertDialogDescription|CharColumn)$',

@@ -1,5 +1,6 @@
 import type { ActivityError, ActivityInfo, ActivityState, Project, Task } from '@shared/types';
 import type { AgentState } from '@renderer/ui/components';
+import { agentState } from '@renderer/features/tasks';
 
 /** One shared entry per state, for the tasks whose list row shows no more than it. */
 const BARE: Record<ActivityState, ActivityInfo> = {
@@ -80,26 +81,6 @@ const ERROR_LABELS: Record<ActivityError['type'], string> = {
 /** A failed task's reason: the error's own message, else a label for its type. */
 export function failureReason(error: ActivityError | undefined): string {
   return error?.message?.trim() || ERROR_LABELS[error?.type ?? 'unknown'];
-}
-
-/**
- * A task's agent state. `waiting` needs you, `error` failed, `busy` works; an
- * idle session is done until the user has seen it, then idle. A sleeping
- * (`stopped`) session and one that never ran are asleep: no live session.
- */
-export function agentState(info: ActivityInfo | undefined, unseen: boolean): AgentState {
-  switch (info?.state) {
-    case 'waiting':
-      return 'needs';
-    case 'error':
-      return 'fail';
-    case 'busy':
-      return 'work';
-    case 'idle':
-      return unseen ? 'done' : 'idle';
-    default:
-      return 'asleep';
-  }
 }
 
 function reasonFor(state: AgentState, info: ActivityInfo | undefined): string | undefined {

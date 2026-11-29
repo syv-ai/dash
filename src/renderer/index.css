@@ -113,9 +113,10 @@
 
   /* `shadow-raised`: the menu/dialog/tooltip elevation (hairline + drop). */
   --shadow-raised: var(--elevation);
-  /* `inset-shadow-hover`: the hover tint laid over a surface's own fill
-     (an interactive `Card`), where `bg-hover` would replace it. */
-  --inset-shadow-hover: inset 0 0 0 100vmax hsl(var(--hover));
+  /* `inset-shadow-fill`: a tint laid over a surface's whole fill, in the
+     colour an `inset-shadow-<colour>` gives it (an interactive `Card`'s
+     hover tint), where a `bg-*` would replace the fill. */
+  --inset-shadow-fill: inset 0 0 0 100vmax hsl(var(--hover));
   /* A comment bubble's soft lift over the code (`BubbleShell`), and its
      tail's. */
   --shadow-bubble:
@@ -354,19 +355,18 @@
 
     /* A commit graph's branch lanes (graphColors.ts), a logged colour
        exception (docs/styling.md): graph data, one colour per lane so a line
-       can be followed through merges. The first is neutral; the hues keep
-       clear of the agent states' (red 4, amber 34, green 152, blue 212,
-       purple 278): lime 65, chartreuse 95, green 120, teal 180, indigo 245,
-       magenta 305, pink 330. On well / dialog, a line 6.5 / 6.2:1 or more;
-       a branch's name on its 20% wash 4.6:1 or more. */
+       can be followed through merges. The first is neutral; the four hues
+       keep 35° or more from every state, link and PR colour (red 4, amber
+       34, state green 152, blue 212 for unseen and links, merged 262,
+       purple 278), and where one comes nearest (teal 180, 28° from state
+       green and 32° from blue) its lightness sets it apart: yellow-green 85,
+       green 110, teal 180, magenta 315. On well / dialog a line reads 6.5:1
+       or more; a branch's name on its 20% wash 4.8:1 or more. */
     --lane-1: 225 14% 22%;
-    --lane-2: 65 85% 21%;
-    --lane-3: 95 60% 25%;
-    --lane-4: 120 45% 27%;
-    --lane-5: 180 80% 22%;
-    --lane-6: 245 55% 48%;
-    --lane-7: 305 50% 38%;
-    --lane-8: 330 60% 39%;
+    --lane-2: 85 80% 22%;
+    --lane-3: 110 55% 26%;
+    --lane-4: 180 85% 21%;
+    --lane-5: 315 50% 38%;
 
     --font-sans:
       'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -442,16 +442,14 @@
     --shade-1: 220 35% 80%;
     --shade-2: 280 38% 80%;
 
-    /* The lanes in dark: on well / dialog, a line 6.4:1 or more; a branch's
-       name on its 20% wash 4.6:1 or more. */
+    /* The lanes in dark: on well / dialog a line reads 6.8:1 or more; a
+       branch's name on its 20% wash 4.9:1 or more. Green is lighter and teal
+       darker than state green (150 40% 55%), so neither reads as it. */
     --lane-1: 220 6% 91%;
-    --lane-2: 65 70% 58%;
-    --lane-3: 95 50% 58%;
-    --lane-4: 120 40% 58%;
-    --lane-5: 180 50% 52%;
-    --lane-6: 245 75% 75%;
-    --lane-7: 305 50% 70%;
-    --lane-8: 330 65% 72%;
+    --lane-2: 85 60% 55%;
+    --lane-3: 110 50% 66%;
+    --lane-4: 180 65% 42%;
+    --lane-5: 315 50% 70%;
   }
 }
 

@@ -33,10 +33,12 @@ export function Collapsible({
   );
 }
 
-/** The fold's button, with the focus ring (`asChild` for a row of the
- *  caller's, which keeps its own look: no `className` then, so the trigger
- *  can't restyle the element it lends its behaviour to). The
- *  `DisclosureChevron` inside it turns with its `data-state`. */
+/** The fold's button, with the focus ring and the disclosure group its
+ *  `DisclosureChevron` turns with (`data-state`). `asChild` lends the
+ *  behaviour to a row of the caller's, which keeps its own look and focus
+ *  ring: no classes of the trigger's are merged onto it and it takes no
+ *  `className`; a chevron inside it turns with the `Collapsible`, given the
+ *  `group/disclosure` there. */
 export function CollapsibleTrigger({
   className,
   ...props
@@ -44,7 +46,7 @@ export function CollapsibleTrigger({
   ({ asChild: true; className?: never } | { asChild?: false })) {
   return (
     <CollapsiblePrimitive.Trigger
-      className={cn('group/disclosure', focusRing, className)}
+      className={props.asChild ? undefined : cn('group/disclosure', focusRing, className)}
       {...props}
     />
   );

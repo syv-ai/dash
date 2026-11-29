@@ -1,3 +1,4 @@
+import { cva } from 'class-variance-authority';
 import * as React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
@@ -11,9 +12,13 @@ import {
 
 const VARIANTS = {
   panel: { gap: 0 },
-  // Its padding is in the list's className below.
   sidebar: { gap: 1 },
 } as const;
+
+/** Each variant's padding round the rows (the list's className). */
+const treePadding = cva('', {
+  variants: { variant: { panel: '', sidebar: 'px-2 pt-1 pb-3' } },
+});
 
 /** What `Tree` hands each row it renders. */
 export interface TreeRowContext {
@@ -154,7 +159,7 @@ export function Tree<R>({
       aria-label={ariaLabel}
       handleRef={listRef}
       onKeyDown={onKeyDown}
-      className={cn(variant === 'sidebar' && 'px-2 pt-1 pb-3', className)}
+      className={cn(treePadding({ variant }), className)}
       gapAbove={gapAbove}
       gap={VARIANTS[variant].gap}
       keys={keys}

@@ -71,6 +71,8 @@ export type { SelectOption } from './select';
 export { Skeleton } from './skeleton';
 export { Slider } from './slider';
 export {
+  dialogCap,
+  dialogSm,
   focusRing,
   menuItem,
   menuLabel,

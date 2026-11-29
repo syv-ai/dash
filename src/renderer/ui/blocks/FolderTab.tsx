@@ -26,6 +26,8 @@ export const folderStripSlot = cn('flex shrink-0 items-center', folderStripBand)
 const folderTabVariants = cva(
   cn(
     'group/tab relative flex min-w-11 max-w-48 shrink-0 cursor-pointer items-center justify-center rounded-t-lg pr-4 pl-3 select-none',
+    // The lift (`translate`) and the tints; Tailwind's `transition` also
+    // fades the outline, border and shadow, which is fine.
     'transition',
     // Its focus ring (Tab's) inset, so the strip's scroll clip can't cut it.
     'focus-visible:-outline-offset-2',

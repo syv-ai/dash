@@ -14,9 +14,10 @@ import {
 import type { Project, Task } from '@shared/types';
 import type { TaskFromPr } from '@renderer/state/ui';
 import { useBranchPrs, useProjectPrList, useReviewModes } from '@renderer/features/review';
+import { agentState } from '@renderer/features/tasks';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
-import { ActivityDot, agentStateOf } from './ActivityDot';
+import { ActivityDot } from './ActivityDot';
 import { LinkedItemLinks, MainRepoBadge, TaskActions } from '@renderer/features/tasks/views';
 import { ago } from '@shared/time';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
@@ -185,25 +186,25 @@ export function ProjectOverview({
               </span>
               {busyCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <StatusDot state={agentStateOf('busy')} size="sm" />
+                  <StatusDot state={agentState({ state: 'busy' }, false)} size="sm" />
                   {busyCount} busy
                 </span>
               )}
               {waitingCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <StatusDot state={agentStateOf('waiting')} size="sm" />
+                  <StatusDot state={agentState({ state: 'waiting' }, false)} size="sm" />
                   {waitingCount} waiting
                 </span>
               )}
               {errorCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <StatusDot state={agentStateOf('error')} size="sm" />
+                  <StatusDot state={agentState({ state: 'error' }, false)} size="sm" />
                   {errorCount} error
                 </span>
               )}
               {idleCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <StatusDot state={agentStateOf('idle')} size="sm" />
+                  <StatusDot state={agentState({ state: 'idle' }, false)} size="sm" />
                   {idleCount} idle
                 </span>
               )}

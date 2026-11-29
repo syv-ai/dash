@@ -38,6 +38,10 @@ export type ViewTabsVariant = 'folder' | 'pill';
  * centred) and the selected tab's sliding surface (`FolderTabIndicator`,
  * `PillTabIndicator`).
  */
+/** The room before a folder row's first tab, clear of the sheet's 12px
+ *  corner: the row's and its measuring copy's, so the fit measures the row. */
+const FOLDER_INSET = 'pl-3';
+
 const COUNT: Record<ViewTabsVariant, { tone: 'neutral' | 'bare'; className?: string }> = {
   folder: { tone: 'neutral' },
   pill: { tone: 'bare', className: 'px-0' },
@@ -152,7 +156,7 @@ export function ViewTabs<T extends string>({
       // from its full width down to its labels'.
       className={cn(
         'relative flex shrink-1000 grow-0 basis-(--full-need) gap-0.5 min-w-(--min-need)',
-        variant === 'folder' ? 'h-full items-end pl-3' : 'items-center',
+        variant === 'folder' ? ['h-full items-end', FOLDER_INSET] : 'items-center',
         className,
       )}
       style={
@@ -193,7 +197,7 @@ export function ViewTabs<T extends string>({
       <MeasuringRows
         sizerRef={sizerRef}
         densities={measured}
-        className={variant === 'folder' ? 'pl-3' : undefined}
+        className={variant === 'folder' ? FOLDER_INSET : undefined}
       >
         {(d) =>
           options.map((opt) => (

@@ -23,8 +23,11 @@ export type TabProps = React.ComponentProps<'div'> & {
   /** A copy laid out only to be measured (out of sight): not a tab, never
    *  selected, so it measures as any tab does. */
   measuring?: boolean;
-  /** `pill`: `Segmented`'s pill look (`ViewTabs`' pill row); else the shape
-   *  building on it (`PillTab`, `FolderTab`) gives its look in `className`. */
+  /** `pill`: `Segmented`'s pill look (`ViewTabs`' pill row). A prop, not a
+   *  shape of its own, because a component can't wrap another component
+   *  (the ui layers) and a block can't read the pill's variants to pass them
+   *  as classes. The other shapes (`PillTab`, `FolderTab`) are blocks that
+   *  give their look in `className`. */
   look?: 'pill';
 };
 

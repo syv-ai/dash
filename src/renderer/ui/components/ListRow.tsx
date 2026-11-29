@@ -36,8 +36,9 @@ const listRowVariants = cva(
       // back on release (`duration-quick`, a logged motion exception: direct
       // manipulation answers at once; `scale` takes no layout, so nothing
       // beside it moves). Not while a control inside it is the one pressed,
-      // and not at all under reduced motion. Tailwind v4's scale-* sets
-      // `scale`, not `transform`, so that is the property listed.
+      // and not at all under reduced motion. Tailwind's `transition` covers
+      // `scale` (which v4's scale-* sets) and the tints, and also fades the
+      // `dragging` row's opacity, which is fine.
       pressable: {
         true: 'transition duration-quick motion-safe:active:not-has-[button:active]:scale-98',
         false: '',

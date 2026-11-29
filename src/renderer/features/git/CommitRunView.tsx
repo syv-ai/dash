@@ -183,7 +183,7 @@ function HookItem({ hook }: { hook: HookRecord }) {
       )}
     >
       {expandable ? (
-        <Collapsible open={open} onOpenChange={setOpen}>
+        <Collapsible open={open} onOpenChange={setOpen} className="group/disclosure">
           <CollapsibleTrigger asChild>{row}</CollapsibleTrigger>
           <CollapsibleContent>
             <div className="scrollbar-thin-hover max-h-60 overflow-y-auto border-t border-line bg-ground px-3.5 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink-2">

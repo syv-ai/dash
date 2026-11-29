@@ -50,6 +50,13 @@ export const menuItemDestructive =
 /** A section label inside a menu. */
 export const menuLabel = 'type-subheading px-3 pt-2 pb-1';
 
+/** A dialog's cap, within the window whatever its size (`--dialog-max-*`):
+ *  every `Dialog` size's and the confirm's. */
+export const dialogCap = 'max-h-(--dialog-max-h) max-w-(--dialog-max-w)';
+
+/** 420: a confirm's and a delete's width (`AlertDialogContent`, `Dialog`'s `sm`). */
+export const dialogSm = 'w-105';
+
 /** A hairline between menu groups. */
 export const menuSeparator = '-mx-1.5 my-1.5 h-px bg-line';
 

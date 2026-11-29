@@ -2,7 +2,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { IconButton, InfoTip } from '@renderer/ui/components';
-import { DialogTitle, Modal, useModalClose } from '@renderer/ui/primitives';
+import { DialogTitle, dialogCap, dialogSm, Modal, useModalClose } from '@renderer/ui/primitives';
 import type { TooltipContent } from '@renderer/ui/primitives';
 
 /**
@@ -25,7 +25,7 @@ import type { TooltipContent } from '@renderer/ui/primitives';
 
 const SIZES = {
   /** 420: confirms, deletes. */
-  sm: 'w-105',
+  sm: dialogSm,
   /** 480: small forms (project and task settings). */
   md: 'w-120',
   /** 640: wizards. */
@@ -41,7 +41,7 @@ export type DialogSize = keyof typeof SIZES;
 
 /** The card's width for `size`, capped to the window. */
 function dialogSize(size: DialogSize): string {
-  return cn('max-h-(--dialog-max-h) max-w-(--dialog-max-w)', SIZES[size]);
+  return cn(dialogCap, SIZES[size]);
 }
 
 export function Dialog({

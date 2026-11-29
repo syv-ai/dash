@@ -2,6 +2,7 @@ import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 import { CARD_CLASS, overlayClass, useDialogClose } from './dialog';
+import { dialogCap, dialogSm } from './styles';
 
 interface AlertDialogState {
   close: ReturnType<typeof useDialogClose>;
@@ -45,8 +46,8 @@ export function AlertDialog({
   );
 }
 
-/** The scrim and the card, a confirm's 420 (as `Dialog`'s `sm`), capped to
- *  the window like every dialog; named by `AlertDialogTitle`. */
+/** The scrim and the card, a confirm's width (`dialogSm`, `Dialog`'s `sm`),
+ *  capped to the window like every dialog; named by `AlertDialogTitle`. */
 export function AlertDialogContent({
   className,
   children,
@@ -60,11 +61,7 @@ export function AlertDialogContent({
       <AlertDialogPrimitive.Overlay forceMount className={overlayClass()} {...close.overlay}>
         <AlertDialogPrimitive.Content
           forceMount
-          className={cn(
-            CARD_CLASS,
-            'w-105 max-h-(--dialog-max-h) max-w-(--dialog-max-w)',
-            className,
-          )}
+          className={cn(CARD_CLASS, dialogSm, dialogCap, className)}
           {...close.content}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
