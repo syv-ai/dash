@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
+import { Slot } from 'radix-ui';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 import { focusRing, pressedTint } from './styles';
@@ -72,7 +72,7 @@ export function Button({
   pressed,
   ...props
 }: ButtonProps) {
-  const Comp = asChild ? Slot : 'button';
+  const Comp = asChild ? Slot.Root : 'button';
   const button = (
     <Comp
       type={asChild ? undefined : type}
