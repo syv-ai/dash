@@ -840,7 +840,7 @@ try {
   if (instance) await checkQuit(instance, 'Dash after the run');
 }
 // An idle Dash's cleanup is quick, which is what once left it up with no
-// window (main.ts, window-all-closed); after the run it is not idle.
+// window (main.ts, before-quit's re-issued quit); after the run it is not idle.
 if (fresh) await checkQuit(await launchFresh(), 'an idle Dash');
 
 if (failures.length > 0) {
