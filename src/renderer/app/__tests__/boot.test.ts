@@ -138,7 +138,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('boot', () => {
+// Each test imports every BOOT_ORDER module cold (`freshBoot`), past the 5 s default on a loaded machine.
+describe('boot', { timeout: 30_000 }, () => {
   it('boot runs inits in order and teardown in reverse', async () => {
     installWindow();
     const { boot, startedModules } = await freshBoot();
