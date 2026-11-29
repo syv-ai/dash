@@ -93,6 +93,36 @@ describe('fitViewRow', () => {
   });
 });
 
+describe('the view row with no extras', () => {
+  // Today's only row: the tabs and the end (Details). Its end needs the
+  // empty middle's padding and the end itself beside the tabs at their least.
+  const tabs = 219;
+  const least = tabs + 8 + VIEW_ROW_END_PX;
+
+  it('shows the end while it fits beside the tabs at their least', () => {
+    for (const shown of [false, true]) {
+      expect(fitViewRow(least, tabs, [], shown).details).toBe(true);
+      expect(fitViewRow(least + 500, tabs, [], shown).details).toBe(true);
+    }
+  });
+
+  it('drops the end once it no longer fits, shown or not', () => {
+    for (const shown of [false, true]) {
+      expect(fitViewRow(least - 1, tabs, [], shown).details).toBe(false);
+      expect(fitViewRow(tabs, tabs, [], shown).details).toBe(false);
+    }
+  });
+
+  it('takes half a pixel of slack for fractional layout widths', () => {
+    expect(fitViewRow(least - 0.5, tabs, [], false).details).toBe(true);
+    expect(fitViewRow(least - 0.6, tabs, [], false).details).toBe(false);
+  });
+
+  it('always fits the end at the least width the sidebar is kept at', () => {
+    expect(fitViewRow(viewRowMinPx(tabs) - 8, tabs, [], false).details).toBe(true);
+  });
+});
+
 describe('viewRowMinPx', () => {
   it('is the tabs at their least, the empty middle, one icon slot, the row end and the gutter', () => {
     // Normal mode's labels measure 207 px (D176), plus the fixed 12 px inset.

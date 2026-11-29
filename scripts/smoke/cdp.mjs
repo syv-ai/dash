@@ -35,7 +35,9 @@
 // pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
 // the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs;
 // the completion lists' (New task's `/`, the reply's @mentions) in
-// suggestions.mjs; the PR badge's menu in menus.mjs.
+// suggestions.mjs; the PR badge's menu in menus.mjs; a swipe at each wheel
+// surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
+// a tree's focus and reveal in treeFocus.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -45,6 +47,9 @@ import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
+import { treeFocusChecks } from './treeFocus.mjs';
+import { viewRowChecks } from './viewRow.mjs';
+import { wheelChecks } from './wheel.mjs';
 import {
   editorTabChecks,
   gallerySegmentedChecks,
@@ -374,6 +379,11 @@ async function run() {
     await editorTabChecks({ inPage, check, send: cdp.send });
   }
   await terminalTabChecks({ inPage, check, send: cdp.send });
+  if (content) {
+    await wheelChecks({ inPage, check, send: cdp.send });
+    await treeFocusChecks({ inPage, check, send: cdp.send });
+  }
+  await viewRowChecks({ inPage, check });
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
   const opened = await until(() =>
