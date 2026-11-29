@@ -149,7 +149,10 @@ export default tseslint.config(
       'shadcn/no-raw-colors': 'warn',
       'shadcn/no-inline-styles': 'warn',
       'shadcn/no-unknown-classes': 'warn',
-      'shadcn/no-restyle': ['warn', { allow: ['layout'] }],
+      'shadcn/no-restyle': [
+        'warn',
+        { allow: ['layout'], contracts: [{ pattern: '^Tabs$', allow: ['layout', 'spacing'] }] },
+      ],
       'shadcn/require-static-classes': 'warn',
       'no-restricted-syntax': ['warn', ...adHocMotion],
     },
