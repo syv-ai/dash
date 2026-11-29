@@ -26,13 +26,15 @@ export type InkLinkSite = 'review-title' | 'sync-text' | 'task-branch';
 const isWebUrl = (href: string) => /^https?:\/\//i.test(href);
 
 /**
- * A link inside text. An http(s) `href` opens in the browser: it targets a new
+ * A link inside text. An http(s) `href` opens in the browser: a click is
+ * always prevented (no Alt-click download, no navigation) and opens a new
  * window, which main's window-open handler sends to the system browser
  * (`setWindowOpenHandler`, window.ts), so the primitive never reaches main
- * itself (D94). Any other `href` goes nowhere. `onClick` acts in the app. Both render an inline `<a>` (an action is a
- * `role="button"` one, reached by Tab and fired by Enter or Space), never a
- * `<button>`: a button is an atomic inline box, so a long link inside a
- * truncating parent was cut off rather than ellipsized.
+ * itself (D94). Any other `href` goes nowhere. `onClick` acts in the app.
+ * Both render an inline `<a>` (an action is a `role="button"` one, reached by
+ * Tab and fired by Enter or Space), never a `<button>`: a button is an atomic
+ * inline box, so a long link inside a truncating parent was cut off rather
+ * than ellipsized.
  */
 export function TextLink({
   href,
@@ -57,13 +59,14 @@ export function TextLink({
       <a
         href={href}
         target={web ? '_blank' : undefined}
-        rel="noreferrer"
+        rel={web ? 'noreferrer' : undefined}
         title={title}
         className={className}
         onClick={(e) => {
-          if (!web) e.preventDefault();
+          e.preventDefault();
           e.stopPropagation();
           onClick?.();
+          if (web) window.open(href, '_blank', 'noopener');
         }}
       >
         {children}
