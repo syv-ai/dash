@@ -199,6 +199,7 @@ describe('boot', () => {
       'comments',
       'commentRanges',
       'review',
+      'reviewCheckout',
       'editor',
       'editorWorkspace',
       'workspaceHost',

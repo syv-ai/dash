@@ -28,6 +28,7 @@ import { keymapModule } from './keymap';
 import { commentsModule } from '@renderer/features/comments';
 import { commentRangesModule } from '@renderer/features/comments/browser';
 import { reviewModule } from '@renderer/features/review';
+import { reviewCheckoutModule } from '@renderer/features/review/browser';
 import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
@@ -48,6 +49,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   commentsModule,
   commentRangesModule,
   reviewModule,
+  reviewCheckoutModule,
   editorModule,
   editorWorkspaceModule,
   workspaceHostModule,

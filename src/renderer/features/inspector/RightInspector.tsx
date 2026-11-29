@@ -70,8 +70,8 @@ import {
 } from './sidebarState';
 import { LIST_DEFAULTS, loadListWidth, saveListWidth, type ListMode } from './inspectorWidths';
 import { PrsView, ReviewBanner, ReviewView, paneLayers } from '@renderer/features/review/views';
-import { useReviewCheckout } from '@renderer/features/review/browser';
 import {
+  useReviewCheckout,
   prsTabShown,
   taskPrList,
   useReviewTally,

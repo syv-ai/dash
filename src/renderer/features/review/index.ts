@@ -14,6 +14,7 @@ export {
 } from './prStore';
 export type { BranchPrs } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
+export { useReviewCheckout } from './liveCheckout';
 export { reviewModule } from './module';
 export { useReviewTally } from './useReviewTally';
 export { branchPr } from './branchPr';
