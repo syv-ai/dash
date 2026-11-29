@@ -1,14 +1,25 @@
+import { ipc } from './ipc';
 import { toast } from './toast';
+
+/** Put `text` on the clipboard, quietly: the caller shows its own feedback. */
+export function writeClipboard(text: string): void {
+  ipc().clipboardWriteText(text);
+}
 
 /** Put `text` on the clipboard and say so (`what`: "relative path"). */
 export function copyText(text: string, what: string): void {
-  window.electronAPI.clipboardWriteText(text);
+  writeClipboard(text);
   toast.copied(what, text);
+}
+
+/** Show `path` in the system file manager ("Reveal in Finder"). */
+export function revealInFolder(path: string): void {
+  ipc().showItemInFolder(path);
 }
 
 /** "Reveal in Finder", in the platform's words. */
 export function revealLabel(): string {
-  const platform = window.electronAPI.getPlatform();
+  const platform = ipc().getPlatform();
   if (platform === 'darwin') return 'Reveal in Finder';
   if (platform === 'win32') return 'Reveal in File Explorer';
   return 'Reveal in file manager';
