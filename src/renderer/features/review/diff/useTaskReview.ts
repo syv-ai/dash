@@ -9,12 +9,8 @@ export interface TaskReviewState {
   setSummary: (body: string) => void;
 }
 
-/**
- * A task's review of a PR, for a caller to read and act on. `prSync` loads it
- * as the task enters review mode for the PR; summaries an agent writes arrive
- * through the store's change-event refresh. Without a task or a PR it's an
- * inert empty review.
- */
+/** A task's review of a PR: `prSync` loads it on entering review mode; an agent's summaries
+ *  arrive through the store's change-event refresh. Inert without a task or a PR. */
 export function useTaskReview(
   taskId: string | null,
   pr: { provider: PrProvider; number: number } | null,

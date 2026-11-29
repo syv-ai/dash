@@ -41,13 +41,8 @@ function useGroupLayers({
   return view.kind === 'pr' ? nav : null;
 }
 
-/**
- * What is drawn on the file a pane shows: your notes and comments, and in a
- * PR's view its review threads over them, with the view's answers to what a
- * new one is (`usePrView`), the toolbar's thread steps and Viewed tick, and
- * below the code the notes still to send. What sits on the pane's Monaco
- * widget is `bound`'s (`bindReviewPane`); this draws what it found.
- */
+/** What is drawn on the file a pane shows: notes and comments, a PR view's threads over
+ *  them, the toolbar's steps and Viewed tick. What sits on the widget is `bound`'s. */
 function usePaneLayers(
   pane: PaneSurface,
   groupNav: GroupLayers,

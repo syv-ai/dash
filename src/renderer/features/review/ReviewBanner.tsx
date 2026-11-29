@@ -3,9 +3,8 @@ import { Banner } from '@renderer/ui/blocks';
 import { prStateIcon, prStatusTint } from './prStatus';
 
 /**
- * Review mode's band across the task sidebar, above its views: "Reviewing PR
- * #n" in the PR's state colour, GitHub's (open green, draft grey, merged
- * purple, closed red; neutral until the PR loads), its ✕ exiting the mode.
+ * Review mode's band across the task sidebar: "Reviewing PR #n" in the PR's state
+ * colour (neutral until it loads), its ✕ exiting the mode.
  * PR state is the one colour outside agent state the sidebar shows (D133).
  */
 export function ReviewBanner({

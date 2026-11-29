@@ -4,15 +4,12 @@ const GAP_PX = 2;
 /** The row's one icon slot: Details, or an extra's compact form in its
  *  place: a 24px icon button. */
 const ICON_SLOT_PX = 24;
-/** The row's end padding (4). */
 const END_PAD_PX = 4;
-/** The view row's end, in px: the icon slot (24), the row's two 2px gaps and
- *  its 4px end padding. */
+/** The view row's end, in px. */
 export const VIEW_ROW_END_PX = ICON_SLOT_PX + 2 * GAP_PX + END_PAD_PX;
 /** The middle's padding (8), which keeps its focus rings inside its clip; it
  *  stays when the middle is empty. */
 export const VIEW_ROW_MIDDLE_PAD_PX = 8;
-/** The list column's gutter around the row (8). */
 const LIST_GUTTER_PX = 8;
 
 /** The list column's least width: the view tabs at their least (the corner

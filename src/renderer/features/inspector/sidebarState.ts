@@ -1,8 +1,5 @@
 /*
- * The task sidebar's states (see CLAUDE.md): collapsed (its rail, `rail.ts`;
- * only the Hide control or ⌘⌥B), narrow (one column, no editor pane) and expanded
- * (editor panes beside the tree or list). Opening a file expands it; these
- * decide what the view switch does to it.
+ * What the view switch does to the task sidebar's states (see CLAUDE.md).
  *
  * Normal mode's views are Files, History and Agent (spec Revision 5; Agent,
  * A1: the session's scratchpad and the project's memory, `agentTab`), and
@@ -45,12 +42,8 @@ export type SegmentPick =
    *  their own). */
   | 'none';
 
-/**
- * Re-picking the current view changes the state only on a double click
- * (`reselect`); a single click on it does nothing. Then: expanded goes
- * narrow; narrow expands on its first file, unless it has none; never
- * collapses. Another view keeps the state.
- */
+/** What picking a view does: only a double click on the current one (`reselect`)
+ *  changes the state, and it never collapses; another view keeps the state. */
 export function pickSegment({
   current,
   next,

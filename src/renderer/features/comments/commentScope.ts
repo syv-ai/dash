@@ -3,12 +3,8 @@ import { needsAttention } from '@shared/diffComments';
 import type { DiffCommentKind } from '@shared/types';
 import type { EditorView } from '@renderer/features/editor';
 
-/** The content-identity a comment is anchored to.
- *
- *  `working` views render the live working file as the modified side: their
- *  comments share the `'live'` scope (index or HEAD). A `commit` view renders
- *  frozen content where that line means something else, so its comments are
- *  scoped to the commit hash and stay there; a PR's to the PR. */
+/** The content identity a comment is anchored to: working views share `'live'` (the live
+ *  file is the modified side); a commit's frozen content, its hash; a PR's, the PR. */
 export function commentScope(view: EditorView): string {
   if (view.kind === 'pr') return prScope(view.provider, view.number);
   return view.kind === 'commit' ? `commit:${view.hash}` : WORKING_SCOPE;

@@ -28,8 +28,7 @@ const SHADE_INK: Record<Shade | 0, string> = {
   2: 'text-comment-shade-2 hover:text-comment-shade-2',
 };
 
-/** Gutter trigger button. Colored by state: muted when collapsed, shade
- *  color when expanded. Count badge shown when count >= 2. */
+/** Gutter trigger: muted when collapsed, its shade's colour when expanded. */
 export function CommentIcon({
   shade,
   state,

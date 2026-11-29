@@ -41,28 +41,19 @@ interface ReviewViewProps {
   onOpenFile: (path: string, opts?: OpenOptions) => void;
   /** The editor shows one group (a file's menu offers "Open in new pane"). */
   canOpenToSide: boolean;
-  /** Show the PR's commits (History). */
   onShowCommits: () => void;
   /** Show another of the column's views (About's counts: Files, Threads). */
   onShowTab: (tab: ReviewLanding) => void;
   /** How the task's checkout differs from the PR, when it does (the diff
    *  then shows the PR's head read-only). */
   notice: string | null;
-  /** Show a draft or note where it was written. */
   onNavigate: (scope: string, path: string, commentId: string) => void;
-  /** Leave review mode. */
   onExit: () => void;
 }
 
 /**
- * The task sidebar's list column in review mode (spec Revision 4), under the
- * mode's banner and views: the PR's header, then the picked view: Overview,
- * Files (the PR's changed files, or all at its head), Threads (a switch
- * between every exchange with the author, the person's drafts among them,
- * and the notes to the agent) or History; Finish review… is the column's
- * sticky footer on every view, the one way to it.
- * Narrow it is the whole column; expanded, the list column beside the
- * editor's PR view.
+ * The task sidebar's list column in review mode (spec Revision 4): the PR's header, then
+ * the picked view; Finish review… is its sticky footer on every view, the one way to it.
  */
 export function ReviewView(props: ReviewViewProps) {
   return <Review key={`${props.mode.provider}:${props.mode.number}`} {...props} />;

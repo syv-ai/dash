@@ -36,7 +36,6 @@ export const isViewed = (file: PrFile, marks: Readonly<Record<string, string>>):
 export interface FileRow {
   file: PrFile;
   viewed: boolean;
-  /** Its unresolved threads. */
   threads: number;
   /** The person's comments on it (drafts the review will post). */
   drafts: number;
@@ -299,7 +298,6 @@ export const lineLabel = (c: Pick<DiffComment, 'startLine' | 'endLine'>): string
 export interface NavStop {
   path: string;
   line: number;
-  /** The thread's or draft's id. */
   id: string;
 }
 

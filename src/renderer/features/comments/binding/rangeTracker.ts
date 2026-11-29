@@ -31,7 +31,6 @@ export interface RangeTracker {
   /** The buffer these comments move with, while it has unsaved edits: one
    *  written now is on the buffer's lines, not yet the file's. */
   unsavedBuffer(): string | undefined;
-  /** This pane no longer shows the model. */
   release(): void;
 }
 
@@ -307,9 +306,6 @@ export interface WorkingFiles {
  * comments for as long as the file is open (`holdTasks`). One task's notes
  * come in when its list does: on a buffer edited before that, they are
  * placed where main has them.
- *
- * Returns what the editor's working-model feed calls, `retask` for when the
- * tasks or their folders change, and `dispose`.
  */
 export function workingRanges({ ownersOf, isDirty }: WorkingFiles) {
   /** The store holds the comments of every task with an open working file. */

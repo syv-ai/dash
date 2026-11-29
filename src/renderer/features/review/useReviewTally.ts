@@ -4,9 +4,7 @@ import type { PrReview } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
 import { reviewComments, reviewTally } from './outline';
 
-/** Review mode's counts for the task (`reviewTally`): the view switch's
- *  Threads tab and the Threads | Notes switch show the same ones.
- *  Null until the PR's review has loaded. */
+/** Review mode's counts for the task (`reviewTally`); null until the PR's review loads. */
 export function useReviewTally(
   taskId: string,
   review: PrReview | null,

@@ -55,12 +55,8 @@ export const REVIEWER_STATE_ICONS: Record<PrReviewer['state'], LucideIcon> = {
   pending: CircleDashed,
 };
 
-/**
- * "Reviewers ✓ ann, ⊗ cy, ◌ dee (required)": the PR's reviewers as one roster
- * (`reviewerRoster`), each led by a quiet mark saying where they stand, its
- * word on hover. A group or team adds a people mark, a required reviewer
- * "(required)", and one who declined (ADO) reads in faint ink.
- */
+/** "Reviewers ✓ ann, ⊗ cy, ◌ dee (required)": one roster (`reviewerRoster`), each led by
+ *  a quiet mark; one who declined (ADO) reads in faint ink. */
 function Reviewers({ reviewers }: { reviewers: PrReviewer[] }) {
   const roster = reviewerRoster(reviewers);
   if (roster.length === 0) return null;
@@ -120,12 +116,8 @@ function Issues({ issues }: { issues: PrIssue[] }) {
   );
 }
 
-/**
- * The Review view's Overview tab, under the PR's header: About (`PrAbout`),
- * its checks and its description, each a band that folds; the open ones are
- * remembered for the session. The general conversation lives in the Threads
- * tab.
- */
+/** The Review view's Overview tab: About (`PrAbout`), checks and description, each a band
+ *  that folds, remembered for the session. */
 export function ReviewOverview({
   review,
   remote,
@@ -134,7 +126,6 @@ export function ReviewOverview({
 }: {
   review: PrReview;
   remote: string | null;
-  /** Show the Files tab. */
   onShowFiles: () => void;
   /** Show the Threads tab, on its threads. */
   onShowThreads: () => void;
@@ -166,14 +157,9 @@ export function ReviewOverview({
 }
 
 /**
- * About's facts, a bulleted list (review mode's Overview, the PRs view's
- * PRs): `lead` first, then how far the PR is behind its base, when it was
- * opened and last moved, its files and lines changed (the count a link to
- * Files, given `onShowFiles`; only where git listed them), threads (the count
- * a link to Threads, given `onShowThreads`), reviewers, assignees and linked
- * issues, then `tail`; a card leaves the counts to its head (`counts`). A
- * review read from the forge alone (the project page)
- * has no files and no distance behind base, so says neither.
+ * About's facts, a bulleted list between `lead` and `tail`: distance behind base, dates,
+ * files and threads (each a link where given), reviewers, assignees and issues. A review
+ * read from the forge alone (the project page) has no files and no distance behind base.
  */
 export function PrAbout({
   review,

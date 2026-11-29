@@ -36,7 +36,6 @@ export interface ReviewMode {
   /** The PR the task is in review mode for; null in normal mode (and until
    *  main has said). */
   mode: PrRef | null;
-  /** That PR's review as last fetched. */
   review: PrReview | null;
   /** The open PRs from and into the branch; null until first listed. */
   relevant: RelevantPrs | null;
@@ -51,7 +50,6 @@ export interface ReviewMode {
   /** Enter review mode for `pr`, on Overview or the view given. */
   enter: (pr: PrRef, on?: ReviewLanding) => void;
   exit: () => void;
-  /** Open a file of the PR in the PR's view. */
   openFile: (path: string, opts?: OpenOptions) => void;
   /** Expand on a re-picked narrow view, when review mode decides what opens
    *  (Overview and Files: the PR's first changed file; Threads: the first
@@ -65,11 +63,9 @@ export interface ReviewMode {
 }
 
 /**
- * Review mode in the task sidebar (spec Revision 3): entering and exiting,
- * the jumps into and out of it, the branch's own PR (one source for the
- * rail's PRs badge and History's row), and the PR's commits for History.
- * What the mode's machine moves on its own is `reviewSurface`'s, wired
- * once per open task by the sidebar's boot module.
+ * Review mode in the task sidebar (spec Revision 3): entering, exiting and the jumps, the
+ * branch's own PR (the rail's badge and History's row) and the PR's commits for History.
+ * What the mode's machine moves on its own is `reviewSurface`'s.
  */
 export function useReviewMode(
   task: Pick<Task, 'id' | 'branch' | 'path' | 'projectId'>,

@@ -11,12 +11,8 @@ const why = (e: PrWriteError): string =>
       ? `the token can't write to this PR (${e.fix})`
       : 'you have a pending review on the PR';
 
-/**
- * Post reply / Post & resolve for a draft reply on the own PR: the person's
- * gate for a reply (theirs or the agent's). Both disable while it posts; a
- * refusal toasts and keeps the draft. The thread card and the Threads tab
- * both use it.
- */
+/** Post reply / Post & resolve on the own PR: the person's gate for a reply (theirs or the
+ *  agent's). A refusal toasts and keeps the draft. */
 export function PostReplyButtons({ draft, poster }: { draft: DiffComment; poster: ReplyPoster }) {
   const posting = useReviewSession((s) => !!s.posting[draft.id]);
   const post = async (resolve: boolean) => {

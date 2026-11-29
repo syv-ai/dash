@@ -16,7 +16,6 @@ interface Props {
   /** The pane's widget, for its geometry; null while none is bound. */
   editor: BoundEditor | null;
   area: HTMLDivElement | null;
-  /** Click the × on a bubble → permanently delete that comment. */
   onDeleteComment(id: string): void;
   /** Click the reopen control on a sent bubble → mark that comment unsent. */
   onReopenComment(id: string): void;
@@ -24,7 +23,6 @@ interface Props {
   /** Origin tag for every bubble (e.g. 'Commit abc1234') when the open view
    *  isn't the plain working tree; undefined otherwise. */
   scopeLabel?: string;
-  /** Bubble width as a fraction of the editor's content width. */
   bubbleWidthFraction?: number;
   /** In a PR view: a note offers this to make it a comment. */
   onPromoteComment?(id: string): void;
@@ -36,7 +34,6 @@ interface Props {
   onAnchorComment?(id: string): void;
   /** The draft's submit button ('Add note', 'Add comment'). */
   draftSubmitLabel?: string;
-  /** A fresh draft's note/comment switch. */
   draftKind?: ComposerKind;
   /** Save a fresh note and send it to the agent at once. */
   onSendNowDraft?(text: string): void;
@@ -51,10 +48,8 @@ export function CommentOverlay({ editor, ...props }: Props) {
   return editor ? <Bubbles editor={editor} {...props} /> : null;
 }
 
-/** Renders one bubble-stack + one icon per anchor group (`anchorGroups`:
- *  only same-anchor comments share a trigger). The Monaco view-zone
- *  lifecycle (reserve space, measure, animate, position) is `viewzones`';
- *  this component is rendering + geometry only. */
+/** One bubble stack and one icon per anchor group (`anchorGroups`); the view-zone lifecycle
+ *  is `viewzones`', this is rendering and geometry only. */
 function Bubbles({
   binding,
   editor,
@@ -111,9 +106,7 @@ function Bubbles({
     area.getBoundingClientRect().left;
   const iconLeft = editorX + layout.decorationsLeft + 4;
   const contentLeft = layout.contentLeft;
-  // Bubble starts at the very left edge of the gutter (lineNumbersLeft is
-  // 0 when there's no glyphMargin, which is our case). Width stays at the
-  // configured fraction of the content area.
+  // lineNumbersLeft is 0 without a glyphMargin, which is our case.
   const bubbleLeft = editorX + layout.lineNumbersLeft;
   // Side by side halves contentWidth, so the fraction alone gets cramped: keep
   // a readable floor, never wider than the editor column itself.
@@ -121,13 +114,9 @@ function Bubbles({
     Math.max(Math.round(layout.contentWidth * bubbleWidthFraction), MIN_BUBBLE_PX),
     layout.width - layout.lineNumbersLeft - 16,
   );
-  // Tail tip should land at the first non-whitespace character of the
-  // anchor line below — i.e. where the line's content actually starts
-  // visually, not at indented whitespace. Computed per-anchor since
-  // indentation differs per line, from the text (leadingIndentPx): Monaco's
-  // getOffsetForColumn renders the editor mid-render, and its size events
-  // then set another component's state (ReviewRail's) during this render.
-  // Falls back to contentLeft when the line is entirely whitespace.
+  // The tail tip lands at the anchor line's first non-whitespace character, from the text
+  // (leadingIndentPx): Monaco's getOffsetForColumn renders the editor mid-render, and its
+  // size events then set ReviewRail's state during this render.
   const model = modifiedEditor.getModel();
   const spaceWidth = modifiedEditor.getOption(monaco.editor.EditorOption.fontInfo).spaceWidth;
   const tailLeftForAnchor = (anchorLine: number): number => {
@@ -187,12 +176,8 @@ function Bubbles({
       {groups.map(({ key, anchorLine, comments }) => {
         const tailLeftPx = tailLeftForAnchor(anchorLine);
         const isCollapsed = collapsed.has(key);
-        // If this group contains the comment being edited, render the
-        // DraftBubble alongside the BubbleStack inside the same wrapper.
-        // The persisted bubble fades out (CommentBubble's own opacity
-        // transition keyed off `editingId`), the DraftBubble fades in (CSS
-        // `animate-fade-in`), and they overlap at the same top — read-only
-        // morphs into editable in place, no DOM gap.
+        // The edited comment's DraftBubble shares the stack's wrapper: one fades out as the
+        // other fades in at the same top, so read-only morphs into editable in place.
         const editingComment = comments.find((c) => c.id === editingId);
         return (
           <div
@@ -218,9 +203,7 @@ function Bubbles({
                 left: bubbleLeft,
                 width: bubbleWidth,
                 pointerEvents: isCollapsed ? 'none' : 'auto',
-                // opacity is imperatively driven by onComputedHeight; start
-                // at 0 and the CSS transition smooths the per-frame updates
-                // into a single coherent fade-in.
+                // Driven by onComputedHeight; the CSS transition smooths the per-frame updates.
                 opacity: 0,
                 transition: BUBBLE_FADE,
               }}

@@ -16,9 +16,7 @@ interface Props {
   sent: boolean;
   /** Drafted by a task's agent (a PR review draft); the person hasn't edited it yet. */
   byAgent?: boolean;
-  /** Origin tag (e.g. 'Working tree', 'Commit abc1234') shown when the open
-   *  view isn't the plain working tree, so it's clear which diff this anchors
-   *  to. Undefined → no tag. */
+  /** Origin tag ('Commit abc1234') when the view isn't the plain working tree. */
   scopeLabel?: string;
   /** Only the bottom-most bubble in a stack shows a tail. */
   hasTail: boolean;
@@ -35,16 +33,12 @@ interface Props {
   /** Click the in-bubble reopen control on a SENT comment → mark it unsent so
    *  it rejoins the next prompt. Only rendered when `sent`. */
   onReopen(): void;
-  /** True when this comment is currently being edited — the persisted
-   *  card fades to opacity 0 while the DraftBubble crossfades in beside
-   *  it, so the read-only → editable transition reads as a single morph
-   *  instead of an unmount + remount pop. */
+  /** Being edited: the card fades out while the DraftBubble crossfades in, so read-only →
+   *  editable reads as one morph, not an unmount + remount pop. */
   isFadingOut: boolean;
-  /** A note to the agent or a comment for the PR's author. */
   kind: DiffCommentKind;
   /** Make this note a PR review comment (a PR's note only). */
   onPromote?(): void;
-  /** Make this comment a note to the agent (a PR's line comment only). */
   onDemote?(): void;
   /** A PR line draft written on an older head of the PR: that commit. Its lines
    *  may sit on other code now, and posting the review holds it back. Null otherwise. */
@@ -53,10 +47,8 @@ interface Props {
   onAnchor?(): void;
 }
 
-/** One persisted speech-bubble card: its header (where it sits, what kind
- *  it is, and on hover its actions: edit, promote/demote, reopen, delete,
- *  right-aligned on that line), then its text. Editing keeps the header and
- *  turns the text into the composer (`DraftBubble`). */
+/** One persisted speech-bubble card: its header (actions on hover), then its text. Editing
+ *  keeps the header and turns the text into the composer (`DraftBubble`). */
 export function CommentBubble({
   shade,
   meta,

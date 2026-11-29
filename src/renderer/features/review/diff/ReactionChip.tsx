@@ -1,12 +1,8 @@
 import { cn } from '@renderer/lib';
 import { Button, focusRing, Tooltip } from '@renderer/ui/primitives';
 
-/**
- * One reaction on a comment, as a toggle: its emoji and count, pressed (the
- * select tint and an ink ring) when the viewer gave it. Neutral, not a
- * forge's blue: colour means agent state. `name` is its tooltip and, with
- * the count, its accessible name.
- */
+/** One reaction as a toggle, pressed when the viewer gave it. Neutral, not a forge's blue:
+ *  colour means agent state. */
 export function ReactionChip({
   emoji,
   name,

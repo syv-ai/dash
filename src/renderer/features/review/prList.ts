@@ -26,11 +26,9 @@ export function taskPrList(relevant: RelevantPrs | null): RelevantPr[] {
 }
 
 /**
- * What a PR card (`PrCard`) draws: the PR as its forge tells it, with the
- * parts only git can tell (its files, commits, merge-base and distance behind
- * base) where it was read through a checkout. The task's PRs view loads the
- * full review (`PrReview` is one); the project page reads its forge alone
- * (`PrDetails`), as it must never fetch into the project's checkout.
+ * What a PR card draws: the forge's PR, with the parts only git can tell where it was read
+ * through a checkout. The project page reads the forge alone (`PrDetails`), as it must
+ * never fetch into the project's checkout.
  */
 export type PrCardReview = PrDetails & Partial<Pick<PrReview, PrGitField>>;
 

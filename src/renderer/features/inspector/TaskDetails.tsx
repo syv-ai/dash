@@ -82,12 +82,7 @@ function Rows({ rows }: { rows: DetailRow[] }) {
   );
 }
 
-/**
- * The Details tab: everything about the task in calm sections, each shown
- * only when it has something to say: the task, its session, usage, git,
- * pull requests, linked items and the context prompt (read only; the line
- * on top opens the task settings).
- */
+/** The Details tab: the task in calm sections, each shown only when it has something to say. */
 export function TaskDetails({
   task,
   modelName,
@@ -267,11 +262,8 @@ function BranchLink({
   );
 }
 
-/**
- * The branch the checkout tracks, `origin/feat/x` linked to its page on the
- * forge (only an `origin` branch: the project's remote is origin's), then
- * how far ahead and behind it the checkout is.
- */
+/** The branch the checkout tracks, linked to the forge (only an `origin` branch: the
+ *  project's remote is origin's), then how far ahead and behind it the checkout is. */
 function UpstreamRows({
   status,
   remote,

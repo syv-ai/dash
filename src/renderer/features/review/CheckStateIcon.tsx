@@ -3,10 +3,9 @@ import { cn } from '@renderer/lib';
 import { checkLook } from './prStatus';
 
 /**
- * A check's state (or a PR's rolled-up checks) as a solid icon: `checkLook`'s
- * lucide circle filled in its tone (`currentColor`), the glyph inside cut out
- * in `well` (white in light, the sheet in dark), pulsing while it runs. Lucide has no filled variants; filling
- * its own circle keeps the outline icons' geometry and stroke (14px, 1.8).
+ * A check's state (or a PR's rolled-up checks) as a solid icon: `checkLook`'s circle filled
+ * in its tone, the glyph cut out in `well`, pulsing while it runs. Lucide has no filled
+ * variants; filling its own circle keeps the outline icons' geometry and stroke.
  */
 export function CheckStateIcon({
   state,

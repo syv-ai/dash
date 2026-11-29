@@ -1,13 +1,8 @@
 import type { DiffComment, Shade } from './types';
 
-/** Greedy interval-graph 2-coloring. Sorts by (startLine, id) for stability,
- *  then for each comment picks the smallest unused shade among partial-
- *  overlap neighbors. Same-anchor (identical range) comments don't count
- *  as overlap — bubble stacking handles their differentiation.
- *
- *  Returns Map<commentId, 1 | 2>. Limitation: 3+ way mutual overlap requires
- *  3+ colors; this algorithm degrades by reusing shades, which is
- *  acceptable for v1. */
+/** Greedy interval-graph 2-colouring by (startLine, id): the smallest shade unused among
+ *  partial-overlap neighbours (same-anchor comments stack instead). A 3+ way overlap
+ *  reuses a shade. */
 export function assignShades(comments: ReadonlyArray<DiffComment>): Map<string, Shade> {
   const sorted = [...comments].sort(
     (a, b) => a.startLine - b.startLine || a.id.localeCompare(b.id),

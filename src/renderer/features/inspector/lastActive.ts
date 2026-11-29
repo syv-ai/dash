@@ -6,11 +6,8 @@ export interface LastActiveKey {
   activity: string | null;
 }
 
-/**
- * When the task's conversation last changed (epoch ms), null when main
- * doesn't know. Keyed by the session's state too, and never fresh: each
- * state the session moves to reads it again.
- */
+/** When the task's conversation last changed (epoch ms), null when main doesn't know;
+ *  never fresh, so each state the session moves to reads it again. */
 export const taskLastActive: Resource<LastActiveKey, number | null> = createResource({
   name: 'taskLastActive',
   key: ({ taskId, activity }) => `${taskId}\0${activity ?? ''}`,

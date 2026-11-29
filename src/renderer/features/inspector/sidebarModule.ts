@@ -21,13 +21,10 @@ export interface SidebarShell {
 const activeTask = () => selectActiveTask(useProjects.getState()) ?? null;
 
 /**
- * The task sidebar's boot module: the open task's views (`taskSidebar`),
- * started over as each task becomes the open one; review mode's surface for
- * that task, wired once (the editor's workspace and the sidebar's views,
- * both outside React); the asks to show the task's memory or a PR; and a
- * view whose reason went (the branch's last PR, the folder's git) giving way
- * to Files. Browser-only (the workspace reaches Monaco's models), so it boots
- * from `browser.ts`, after the workspace opens the task.
+ * The task sidebar's boot module: the open task's views and review mode's surface for it,
+ * the asks to show its memory or a PR, and a view whose reason went giving way to Files.
+ * Browser-only (the workspace reaches Monaco's models): it boots from `browser.ts`, after
+ * the workspace opens the task.
  */
 export const sidebarModule = (shell: SidebarShell): StoreModule => ({
   name: 'taskSidebar',

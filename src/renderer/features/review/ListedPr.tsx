@@ -21,7 +21,6 @@ export function ListedPr({
   projectId: string;
   /** The project's remote: where branch and people links point. */
   remote: string | null;
-  /** Enter review mode on it. */
   onReview: () => void;
 }) {
   const { details, error } = usePrDetails(projectId, pr);
@@ -42,14 +41,10 @@ const fromOwnControl = (target: EventTarget, card: EventTarget) => {
 };
 
 /**
- * A PR as a card, wherever PRs are listed (the task's PRs view, the project
- * page): its state-coloured icon and title; its number (to the forge) and
- * where its review stands; who wants to merge how many commits into what
- * from what; and one line about the person ("You approved it 2 days ago"),
- * held by a skeleton of its size until the PR's details come, so nothing
- * moves when they do. The card is the way into review mode; its links keep
- * their own clicks. `actions` sits at the title's end (the project page's
- * task, or Start task).
+ * A PR as a card, wherever PRs are listed: its icon and title, number and review standing,
+ * the merge line, and one line on where the person stands, held by a skeleton of its size
+ * until the details come, so nothing moves. The card enters review mode; its links keep
+ * their own clicks.
  */
 export function PrCard({
   pr,

@@ -1,10 +1,7 @@
 /**
- * What the diff's right side is in the active task's review mode (see
- * `reviewCheckout`), derived in the store from what decides it: the task's
- * git status and branch, unsaved edits under its checkout, the review of its
- * mode's PR, and the checkout measured against that PR's head (again each
- * time HEAD moves; the last measure stands until the next is in). Out of
- * review mode, or until its PR has loaded: not live.
+ * The active task's review-mode right side (`reviewCheckout`), derived in the store from
+ * git status, unsaved edits, the PR's review and the checkout measured against its head
+ * (again each time HEAD moves). Out of review mode, or until the PR loads: not live.
  */
 import { create } from 'zustand';
 import type { Task } from '@shared/types';
@@ -34,7 +31,6 @@ export interface UnsavedEdits {
   any(where: (uri: string) => boolean): boolean;
   /** The path of the file at `uri` inside `dir`; null outside it. */
   pathIn(dir: string, uri: string): string | null;
-  /** Hear of any file's unsaved state changing. */
   subscribe(listener: () => void): Unsubscribe;
 }
 

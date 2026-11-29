@@ -10,11 +10,8 @@ import type { PrReview } from '@shared/types';
 /** Placeholder authors that aren't people to tag. */
 const NOBODY = new Set(['ghost', 'Unknown', '']);
 
-/**
- * The PR's participants, each once: its author, its reviewers, its
- * assignees, then everyone who commented (threads and conversation) — the
- * PR's own people first, the rest in the order they spoke.
- */
+/** The PR's participants, each once: author, reviewers, assignees, then commenters in the
+ *  order they spoke. */
 export function mentionCandidates(
   review: Pick<PrReview, 'author' | 'reviewers' | 'assignees' | 'threads' | 'conversation'>,
 ): string[] {

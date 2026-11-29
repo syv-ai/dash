@@ -88,11 +88,8 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   );
 }
 
-/**
- * One PR as a row that opens it: state icon, number, title, state label, and
- * "Fix CI" when its checks fail. A past (not current) PR reads quieter. The
- * PR list's rows; the Details tab lists the task's PRs with it too.
- */
+/** One PR as a row that opens it, with "Fix CI" when its checks fail; a past PR reads
+ *  quieter. */
 export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
     <div className="flex items-center gap-1">
@@ -138,13 +135,10 @@ function PrList({ prs, taskId }: { prs: PullRequestInfo[]; taskId?: string }) {
 }
 
 /**
- * A task's PR, its icon coloured by state as on GitHub (open green, merged
- * purple, closed red with the closed-PR icon). An open PR's icon turns red
- * while its checks fail (its open-PR icon keeps it apart from a closed one),
- * and amber, pulsing like the busy session orb, while they run. Clicking lists every PR from the branch. With no
- * current PR, the branch's newest past one shows muted. The pill variants
- * hide a closed PR; the icon variant always renders. Shared by the task header
- * (button), the ProjectView task cards (sm pill) and the sidebar rows (icon).
+ * A task's PR, its icon coloured by state as on GitHub; an open PR's turns red while its
+ * checks fail (its open-PR icon keeps it apart from a closed one) and pulses amber while
+ * they run. Clicking lists every PR from the branch; with no current PR, the newest past
+ * one shows muted. The pill variants hide a closed PR; the icon variant always renders.
  */
 export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: PrBadgeProps) {
   const list = allPrs && allPrs.length > 0 ? allPrs : prs;

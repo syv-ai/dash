@@ -15,11 +15,9 @@ import { selectActiveTask, useProjects } from '@renderer/state/projects';
 const NO_COMMENTS: Readonly<Record<string, DiffComment[]>> = {};
 
 /**
- * The editor's workspace port (`WorkspaceHost`), connected to the features
- * above the editor: git's status, the comments and their upkeep, the PRs'
- * reviews, and review mode's say when a view is dropped. The sidebar hosts
- * the editor, so it does the connecting; it also loads the open task's
- * comments, which the editor and the PR lists read.
+ * The editor's workspace port (`WorkspaceHost`), connected to the features above the
+ * editor (git, comments, PR reviews, review mode). The sidebar hosts the editor, so it
+ * does the connecting; it also loads the open task's comments.
  */
 export const workspaceHostModule: StoreModule = {
   name: 'workspaceHost',

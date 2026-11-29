@@ -61,14 +61,9 @@ const PR_STATE_LABELS: Record<PrReview['state'], string> = {
 };
 
 /**
- * Finish review: the one place a review posts. Two columns: on the left what
- * the review is (the PR and its branches, linked; its state, checks and
- * changes; the person's last review; its threads and the drafts that post),
- * the verdict and the summary (the review's PR-level comment, a stored draft
- * the agent may have written), which takes the column's height left; on
- * the right every thread a comment or reply of the review posts in, as the
- * Threads tab draws them (threads fold), on a sheet that scrolls on its own.
- * Then a button that says what posts where. Nothing posts from the keyboard.
+ * Finish review: the one place a review posts. Left, what the review is, the verdict and
+ * the summary (a stored draft the agent may have written); right, every thread it posts
+ * in, as the Threads tab draws them. Nothing posts from the keyboard.
  */
 export function FinishReviewSheet(props: Props) {
   // Read when a close is asked for, which can come before a re-render.

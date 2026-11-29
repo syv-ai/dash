@@ -177,14 +177,8 @@ export interface FinishButton {
   title: string | null;
 }
 
-/**
- * The button's words, "where it stands · what it does": drafts waiting lead
- * ("2 drafts · Finish review…"); without any, the person's last review
- * ("Approved · Review again…"), or a nudge once commits have landed since it
- * ("Re-review new commits…"); before any review, "Review…". The summary
- * counts as a draft. The count is words, not a badge: a badge's tones don't
- * read on the primary button.
- */
+/** The button's words, "where it stands · what it does" ("2 drafts · Finish review…",
+ *  "Approved · Review again…"). Words, not a badge: a badge's tones don't read on primary. */
 export function finishButton(
   {
     drafts,

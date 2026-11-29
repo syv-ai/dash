@@ -71,8 +71,7 @@ export interface ZoneWants {
   anchored: boolean;
 }
 
-// ease-in-out cubic — symmetric, gentle at both ends. Pairs with the CSS
-// opacity transition on the bubble wrapper.
+// ease-in-out cubic. Pairs with the CSS opacity transition on the bubble wrapper.
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /** The parts of a bubble's overlay: its wrapper (the zone's box), the bubble
@@ -82,11 +81,9 @@ const INNER = 'inner';
 const DRAFT = 'draft';
 
 /**
- * The room under a pane's comment bubbles: one tracked zone
- * (`createTrackedZones`) above each anchor line, as tall as the bubble
- * measured there, tweened on the entrance, collapse and edit swaps, and
- * handed from a draft to the comment it becomes. The bubbles are React
- * overlays (`CommentOverlay`). Lives for the pane; `attach`ed to each widget.
+ * The room under a pane's comment bubbles: one tracked zone above each anchor line, as tall
+ * as its bubble, tweened on entrance, collapse and edit swaps, and handed from a draft to
+ * the comment it becomes. Lives for the pane; `attach`ed to each widget.
  */
 export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
   /** The groups folded to their gutter icon. */
@@ -100,7 +97,6 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
   let listeners: IDisposable[] = [];
   let wants: ZoneWants = { groups: [], pendingRange: null, editingId: null, anchored: false };
 
-  /** requestAnimationFrame ids of the height tweens, by key. */
   const animations = new Map<string, number>();
   /** Zones that took a just-removed one's place: their bubble shows at once. */
   const handedOver = new Set<string>();
@@ -232,7 +228,6 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
     collapsed,
     layout,
 
-    /** Fold a group to its gutter icon, or open it again. */
     toggle(key: string): void {
       const next = new Set(collapsed.get());
       if (!next.delete(key)) next.add(key);

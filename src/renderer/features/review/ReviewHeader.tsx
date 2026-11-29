@@ -6,7 +6,6 @@ import { prStateIcon, prStatusText } from './prStatus';
 import { mergeVerb, plural, providerName } from './labels';
 import type { PrHead } from './prList';
 
-/** A branch, linked to its page on the forge when the remote names one. */
 /** A branch, linked to its page: `href` where the caller knows it (a fork's
  *  branch), else origin's by `remote`; plain text with neither. */
 export function Branch({
@@ -29,12 +28,9 @@ export function Branch({
 }
 
 /**
- * A PR's head: review mode's (spec Revision 3), under the mode's banner and
- * views. The PR's title row (`PrTitle`) with an `action` at its end, then
- * who wants to merge what into what (`PrMergeLine`). The diff totals are
- * About's. A failed reload says why until the next lands (reloads are
- * automatic in review mode: `useReviewData`). A PR card (`PrCard`) builds its
- * own head from the same two pieces.
+ * A PR's head in review mode (spec Revision 3): `PrTitle`, then `PrMergeLine`; `PrCard`
+ * builds its own from the same two. A failed reload says why until the next lands
+ * (reloads are automatic: `useReviewData`).
  */
 export function ReviewHeader({
   review,
@@ -50,7 +46,6 @@ export function ReviewHeader({
   error: string | null;
   /** Show the PR's commits in History; without it the count is plain text. */
   onShowCommits?: () => void;
-  /** A control at the title row's end. */
   action?: ReactNode;
 }) {
   return (
@@ -105,13 +100,8 @@ export function PrTitle({
   );
 }
 
-/**
- * "who wants to merge n commits into base from head", in secondary ink, its
- * links in the link colour: the author to their profile, the commits to
- * History where `onShowCommits` is given (a PR read without git leaves the
- * count out), the branches to the forge (a fork's head is plain text, as
- * origin has no such branch).
- */
+/** "who wants to merge n commits into base from head", its parts linked: the commits to
+ *  History where `onShowCommits` is given (a PR read without git leaves the count out). */
 export function PrMergeLine({
   review,
   remote,

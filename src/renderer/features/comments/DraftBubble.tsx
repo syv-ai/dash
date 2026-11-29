@@ -6,8 +6,7 @@ import type { LineRange } from './types';
 
 interface Props {
   range: LineRange;
-  /** Prefilled text when re-opening to edit a persisted comment. Empty
-   *  string for a fresh draft. */
+  /** The edited comment's text; empty for a fresh draft. */
   initialText: string;
   tailLeftPx: number;
   submitLabel?: string;
@@ -22,11 +21,8 @@ interface Props {
   onCancel(): void;
 }
 
-/** Bubble-chrome wrapper around the existing CommentInputBar. Same shell as
- *  the persisted CommentBubble so creation and reading feel like one
- *  material; an edit keeps the card's header and rule, so read and edit
- *  differ only in the text field and the footer. Always shade-1 (a draft
- *  has no overlap relationship yet). */
+/** CommentInputBar in the persisted card's shell, so writing and reading feel like one
+ *  material; an edit keeps the card's header and rule. Always shade 1 (no overlap yet). */
 export function DraftBubble({
   range,
   initialText,

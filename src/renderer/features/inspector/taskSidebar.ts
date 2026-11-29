@@ -1,10 +1,7 @@
 /**
- * The open task's sidebar views, outside React: the view shown, where the
- * Details toggle returns to, and Agent's pane. Review mode moves the view
- * between renders (its surface reads it back at once), and the sidebar's
- * boot module answers the requests to show a view (`sidebarModule`), so
- * the view is the store's, not a component's state. One task's at a time:
- * each task becoming the open one starts it over (`open`).
+ * The open task's sidebar views, outside React: review mode moves the view between
+ * renders and `sidebarModule` answers asks to show one, so the view is the store's, not
+ * a component's. One task's at a time (`open` starts it over).
  */
 import { create } from 'zustand';
 import type { AgentPane } from '@renderer/features/agent';
@@ -16,7 +13,6 @@ interface TaskSidebarState {
   taskId: string | null;
   /** What the list shows: a view, or the task's details. */
   segment: SidebarView;
-  /** The view the Details toggle returns to. */
   lastCode: CodeSegment;
   /** Agent's pane: the session's scratchpad or the project's memory. */
   agentPane: AgentPane;

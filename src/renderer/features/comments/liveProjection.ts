@@ -26,16 +26,11 @@ export interface ContentChangeLite {
   changes: ReadonlyArray<{ rangeOffset: number; text: string }>;
 }
 
-/** True when an edit replaced the model's ENTIRE text in one operation — i.e.
- *  a file (re)load. `@monaco-editor/react` pushes new `modified` content with
- *  `executeEdits(fullRange, { forceMoveMarkers: true })`, which collapses every
- *  comment decoration onto the last line; `setValue` (commit view) fires a
- *  flush. Either way the decoration ranges are now garbage and the caller must
- *  re-anchor comments from the store rather than read them back. An incremental
- *  edit (typing, paste) is never a full replace, so live tracking is preserved.
- *
- *  Signature of the lib's edit: a single change at offset 0 whose inserted text
- *  IS the whole post-edit document. */
+/** True when an edit replaced the model's whole text in one operation: a file (re)load.
+ *  `@monaco-editor/react` pushes new content with `executeEdits(fullRange,
+ *  { forceMoveMarkers: true })`, which collapses every decoration onto the last line
+ *  (`setValue` fires a flush), so the caller re-anchors from the store. Its signature: one
+ *  change at offset 0 whose inserted text is the whole document. */
 export function isFullModelReplace(e: ContentChangeLite, currentValue: string): boolean {
   if (e.isFlush) return true;
   if (e.changes.length !== 1) return false;
@@ -43,9 +38,7 @@ export function isFullModelReplace(e: ContentChangeLite, currentValue: string): 
   return only.rangeOffset === 0 && only.text === currentValue;
 }
 
-/** A single content edit, reduced to the fields needed to decide whether it
- *  deleted a comment's anchor block. Mirrors Monaco's IModelContentChange
- *  (range + replacement text). */
+/** A content edit, as Monaco's IModelContentChange has it (range + replacement text). */
 export interface EditChange {
   startLine: number;
   startColumn: number;
@@ -53,14 +46,10 @@ export interface EditChange {
   text: string;
 }
 
-/** True when an incremental edit deletes EVERY line a whole-line comment is
- *  anchored to, leaving no line to re-anchor on. Only a *pure deletion* (empty
- *  replacement) whose removed range starts at/before the comment's first line
- *  (at column 1) and extends past its last line qualifies: replacing the block
- *  with new text is an edit (the comment keeps that line as a single anchor),
- *  and any surviving boundary line keeps the comment. A deletion ending exactly
- *  on the comment's last line (e.g. an end-of-file block) is conservatively
- *  kept — far better to leave a stale comment than to drop a valid one. */
+/** True when an edit deletes every line a comment is anchored to: only a pure deletion from
+ *  column 1 of its first line past its last (a replacement keeps one line as anchor). One
+ *  ending exactly on its last line (an end-of-file block) is kept: better a stale comment
+ *  than a valid one dropped. */
 export function isWholeBlockDeleted(
   commentStart: number,
   commentEnd: number,
@@ -87,8 +76,7 @@ export function commentsDeletedByEdit(
   return ids;
 }
 
-/** True when both arrays have the same ids in the same order with identical
- *  ranges. Used to avoid publishing a new reference when nothing moved. */
+/** Same ids in the same order with the same ranges: nothing moved, publish nothing new. */
 export function rangesEqual(a: ReadonlyArray<LiveComment>, b: ReadonlyArray<LiveComment>): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {

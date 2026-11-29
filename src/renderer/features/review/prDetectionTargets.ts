@@ -8,13 +8,8 @@ export interface PrDetectionTarget {
   projectId: string;
 }
 
-/**
- * The lookup for a task of `project`. Main reads the checkout's live branch,
- * so a session that switched branches is covered and the default branch
- * yields none; the recorded `task.branch` (fixed at creation) is not
- * consulted. Null for a task or project that is gone, and for a plain
- * folder's task: no branches, no PRs. Pure, so it is tested without IPC.
- */
+/** The lookup for a task of `project`; main reads the checkout's live branch, not the
+ *  recorded `task.branch`. Null for a task or project that is gone, or a plain folder's. */
 export function prTargetOf(
   project: Project | undefined,
   task: Task | undefined,

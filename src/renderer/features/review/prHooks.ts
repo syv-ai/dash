@@ -40,7 +40,6 @@ export interface TaskPrsView {
   /** The PR the task is in review mode for; null in normal mode, undefined
    *  until main has said. */
   mode: PrRef | null | undefined;
-  /** List again (the PRs view showing). */
   refresh: () => void;
 }
 
@@ -114,12 +113,9 @@ export interface ProjectPrListing {
 }
 
 /**
- * The project's open PRs, listed each time a view starts showing them,
- * grouped by where you stand on them, each with the task on its head branch
- * (see `groupProjectPrs`). `listing` is undefined until the first listing
- * settles; `groups` is null until then and on a forge Dash has no provider
- * for (`listing.prs` null); `reload` lists them again. A plain folder
- * (`selectProjectHasGit`) has no PRs: nothing is asked.
+ * The project's open PRs, listed each time a view starts showing them, grouped by where you
+ * stand (`groupProjectPrs`). `groups` is null until the first listing and on a forge Dash
+ * has no provider for. A plain folder has no PRs: nothing is asked.
  */
 export function useProjectPrList(projectId: string): {
   listing: ProjectPrListing | undefined;

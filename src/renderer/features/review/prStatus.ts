@@ -13,10 +13,7 @@ import type { CiState, PrCheck, PrState } from '@shared/types';
 
 /*
  * The one colour outside agent state the design system grants a domain (D133):
- * a PR's state as GitHub shows it, for every PR surface (header badge, picker,
- * lists, review mode's banner and title): open green (state-done), draft grey
- * (ink-2), merged purple (pr-merged), closed red (state-fail), each with
- * GitHub's icon. Returned as Tailwind class fragments.
+ * a PR's state as GitHub shows it, with GitHub's icons, on every PR surface.
  */
 
 /** The state's icon: GitHub's open-PR icon has the arrowhead (ca7987b). */
@@ -81,10 +78,8 @@ export function ciText(ci: CiState): string {
       : 'text-state-done';
 }
 
-/** How one check state (or a PR's rolled-up checks) looks: a circle icon whose
- *  glyph says the state, coloured as `ciText` colours the rollup (skipped stays
- *  the neutral `icon`), pulsing while it runs. One mapping for the rollup and
- *  every check row; `CheckStateIcon` draws it solid. */
+/** How one check state (or the rollup) looks: a circle icon coloured as `ciText` colours
+ *  the rollup (skipped stays neutral), pulsing while it runs. `CheckStateIcon` draws it. */
 export function checkLook(state: PrCheck['state']): {
   icon: LucideIcon;
   tone: string;

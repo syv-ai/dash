@@ -39,7 +39,6 @@ export interface TaskDetailsInput {
   livePermissionMode: SessionPermissionMode | null;
   /** When the conversation last changed (its transcript's mtime, epoch ms). */
   lastActiveMs: number | null;
-  /** The home folder, shown as `~` in paths. */
   homeDir: string;
   /** Epoch ms: "4 minutes ago" is measured from it. */
   now: number;
@@ -87,12 +86,8 @@ const MODEL_LABELS: Record<TaskModel, string> = {
   fable: 'Fable',
 };
 
-/**
- * When the task's session last did something: "Active now" while it works;
- * else its conversation's last change (or, without a transcript, when it
- * stopped) as "4 minutes ago", the exact time in the tooltip. Null when it never
- * ran.
- */
+/** "Active now" while the session works, else its conversation's last change (without a
+ *  transcript, when it stopped) as "4 minutes ago"; null when it never ran. */
 export function lastActiveRow(
   input: Pick<TaskDetailsInput, 'task' | 'activity' | 'lastActiveMs' | 'now'>,
 ): DetailRow | null {

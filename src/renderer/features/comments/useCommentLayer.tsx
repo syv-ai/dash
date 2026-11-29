@@ -18,13 +18,11 @@ const NO_COMMENTS: Record<string, DiffComment[]> = {};
 /** What the view a file shows in decides about the notes and comments
  *  written on it: a PR's view has its own answers, any other the plain ones. */
 export interface CommentPolicy {
-  /** What a new one written here is. */
   newKind: DiffCommentKind;
   /** Pick what new ones are; null where everything is a note. */
   setNewKind: ((kind: DiffCommentKind) => void) | null;
   /** A comment, not only a note, can be written here. */
   canComment: boolean;
-  /** A note can be made a comment here. */
   canPromote: boolean;
   /** The commit new line drafts are written on (a PR's head), or null. */
   commit: string | null;
@@ -46,16 +44,11 @@ export interface CommentLayer {
   gutter: boolean;
   /** The review rail's marks for them, at their live lines. */
   marks: readonly RailMarkSource[];
-  /** The bubbles, their gutter icons and the composer, over the code. */
   overlay: ReactNode;
 }
 
-/**
- * The notes and comments on the file a pane shows, for its slots: what the
- * pane's comments binding found on its Monaco widget (their live lines, the
- * composer), drawn as the bubbles and the composer, with the view's policy
- * for what a new one is and the send of one to the agent.
- */
+/** The notes and comments on the file a pane shows, for its slots: the binding's live lines
+ *  and composer, drawn, with the view's policy for what a new one is. */
 export function useCommentLayer(
   pane: PaneSurface,
   policy: CommentPolicy,

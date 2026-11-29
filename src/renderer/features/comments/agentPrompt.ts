@@ -3,11 +3,9 @@ import { isPrComment } from '@shared/diffComments';
 import type { DiffCommentKind } from '@shared/types';
 
 /**
- * Prompts typed into a task's session (with `typeIntoTask`) about code: a head
- * line, then per item where it is (`path:a-b`, with its scope), the code there
- * when known, and what was said about it. Notes and comments from the editor
- * are built here; a PR's review threads build theirs on the same items
- * (review's `buildReviewPrompt`).
+ * Prompts typed into a task's session about code: a head line, then per item its place
+ * (`path:a-b`, with its scope), the code when known, and what was said. A PR's review
+ * threads build theirs on the same items (review's `buildReviewPrompt`).
  */
 
 /** One item of a prompt: a location line, an optional code excerpt, the text. */

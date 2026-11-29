@@ -60,10 +60,8 @@ export function saveInspectorWidth(which: keyof InspectorWidths, pct: number): v
 
 /*
  * The expanded sidebar's list column, in % of the sidebar: one width per
- * mode, since review mode's column (the PR's overview, files and comments)
- * reads better wider than the tree. A width the user drags is kept for that
- * mode and never set for them; double-clicking the divider goes back to the
- * mode's default.
+ * mode, since review mode's column reads better wider than the tree. Only a
+ * width the user drags is kept.
  */
 
 export type ListMode = 'normal' | 'review';

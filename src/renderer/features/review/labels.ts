@@ -12,10 +12,8 @@ import { dateTime, type ClockOptions } from '@shared/time';
 /** The forge's name, as people say it. */
 export const providerName = (p: PrProvider): string => (p === 'ado' ? 'Azure DevOps' : 'GitHub');
 
-/** What a comment's author is to the PR, for the badge beside their name:
- *  "Author" for whoever opened it (first, should they also be listed as a
- *  reviewer), "Reviewer" for anyone assigned or requested to review, else
- *  nothing. Forge logins compare case-insensitively. */
+/** A comment author's role badge: "Author" first, else "Reviewer", else nothing. Forge
+ *  logins compare case-insensitively. */
 export function commentRole(
   author: string,
   pr: { author: string; reviewers: readonly Pick<PrReviewer, 'name'>[] },

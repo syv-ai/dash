@@ -6,17 +6,13 @@ export interface RowDecoration {
   signature: RowSignature;
 }
 
-/** Pure: given comments + shadeMap, compute the minimal set of per-row
- *  decorations needed to paint shade-aware bands. Coalesces consecutive
- *  same-signature rows into a single decoration range for efficiency. */
+/** The fewest row decorations that paint the shade bands: a run of same-signature rows is one. */
 export function computeRowDecorations(
   comments: ReadonlyArray<DiffComment>,
   shades: ReadonlyMap<string, Shade>,
 ): RowDecoration[] {
   if (comments.length === 0) return [];
 
-  // Walk every line from the lowest startLine to the highest endLine,
-  // computing the row's signature. Coalesce runs.
   let lo = Infinity;
   let hi = -Infinity;
   for (const c of comments) {
@@ -62,8 +58,7 @@ function signatureForLine(
   return null;
 }
 
-/** Returns ids of every comment whose range contains the given line.
- *  Used by hover-ambiguity detection (skip highlight if ≥2). */
+/** The comments on `line`: the hover lights none when two or more claim it. */
 export function commentIdsAtLine(comments: ReadonlyArray<DiffComment>, line: number): string[] {
   const out: string[] = [];
   for (const c of comments) {

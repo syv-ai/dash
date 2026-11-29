@@ -4,12 +4,8 @@ import { useProjects } from '@renderer/state/projects';
 import { ListedPr } from './ListedPr';
 import { taskPrList } from './prList';
 
-/**
- * The task sidebar's PRs view (normal mode's, there while the branch has
- * PRs from or into it, `prsTabShown`): each PR a card (`ListedPr`), the
- * branch's own first, then those into it (`taskPrList`). A card enters
- * review mode on its PR.
- */
+/** The task sidebar's PRs view: a card per PR (`ListedPr`), the branch's own first, then
+ *  those into it (`taskPrList`). */
 export function PrsView({
   task,
   relevant,

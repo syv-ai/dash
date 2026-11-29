@@ -2,12 +2,8 @@ import { anyDirty, subscribeDirty, workingPathIn } from '@renderer/features/edit
 import type { StoreModule } from '@renderer/platform';
 import { installLiveCheckout } from './liveCheckout';
 
-/**
- * The review checkout's boot module: the active task's review-mode right
- * side, kept derived (`installLiveCheckout`), its unsaved edits read from
- * the editor's models. Browser-only (it reaches Monaco), so it boots from
- * `browser.ts`.
- */
+/** The review checkout's boot module (`installLiveCheckout`). Browser-only (it reads
+ *  Monaco's models for unsaved edits), so it boots from `browser.ts`. */
 export const reviewCheckoutModule: StoreModule = {
   name: 'reviewCheckout',
   after: ['projects', 'git', 'review'],

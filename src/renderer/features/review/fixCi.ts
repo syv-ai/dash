@@ -3,11 +3,8 @@ import type { PullRequestInfo } from '@shared/types';
 import { ipc, toast } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
 
-/**
- * "Fix CI": main writes the PR's failed checks to a file in the task's
- * checkout; this opens the task and types a one-line prompt pointing at that
- * file into its session, left as a draft for the user to send.
- */
+/** "Fix CI": main writes the failed checks to a file in the checkout; this types a prompt
+ *  pointing at it into the task's session, unsent. */
 export async function fixCi(taskId: string, pr: PullRequestInfo): Promise<void> {
   const state = useProjects.getState();
   const { projects } = state;

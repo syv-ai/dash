@@ -17,16 +17,10 @@ export interface SurfaceSidebar {
 }
 
 /**
- * Review mode's surface for a task (`ReviewSurface`): the editor and the
- * sidebar follow the mode (`reviewMode`'s machine says when; the rules are
- * `sidebarState`'s, applied to what shows now): the PR's view at its loaded
- * head while in it (a push re-points it), never a PR's view out of it, and
- * however the mode ends (✕, main ending it, a save main refused, a jump to a
- * note outside the PR) the one exit rule. A task found in review mode, or
- * entering it, shows Overview (or the view it was entered on); Overview and
- * Threads are the mode's alone, so ending the mode leaves them for Files.
- * The workspace and the sidebar say what shows now, ahead of the render: two
- * changes in one tick (an exit, then a jump) must not read the same render.
+ * Review mode's surface for a task (`ReviewSurface`): the editor and the sidebar follow
+ * the mode (`reviewMode`'s machine says when, `sidebarState`'s rules say what), one exit
+ * rule however it ends. The workspace and the sidebar say what shows now, ahead of the
+ * render: two changes in one tick (an exit, then a jump) must not read the same render.
  */
 export function reviewSurface(ws: SurfaceWorkspace, sidebar: SurfaceSidebar): ReviewSurface {
   return {

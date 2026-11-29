@@ -18,15 +18,9 @@ interface RailPrs {
 }
 
 /**
- * The task sidebar collapsed: a rail of what it would show at a glance, top
- * to bottom: the usage row's levels, the session's context and the account's
- * limits (their percent, coloured by use; the rest in their tooltips), how far the branch and its upstream have moved apart
- * ("↑3" over "↓1"), the changed files and the PRs (badged with the unresolved
- * threads on the branch's own); at its foot, Details and the terminal. A
- * click shows the sidebar narrow (`RAIL_SHOW`): ahead/behind on History, the
- * changes on Files, the PRs on PRs, Details on Details, the terminal and the
- * rail's own space as it was, the terminal opened and focused. A limit only
- * has its tooltip.
+ * The task sidebar collapsed: the usage levels (percent, coloured by use), ahead/behind
+ * ("↑3" over "↓1"), the changes and the PRs (badged with the own PR's unresolved threads);
+ * Details and the terminal at its foot. A click leads where `RAIL_SHOW` says.
  */
 export function TaskRail({
   contextUsage,
@@ -43,7 +37,6 @@ export function TaskRail({
   status: GitStatus | null;
   /** The PRs; null in review mode, or with none from or into the branch. */
   prs: RailPrs | null;
-  /** Show the sidebar narrow, as `show` says. */
   onShow: (show: RailShow) => void;
 }) {
   const showSession = useSettings((s) => s.showUsageInline);

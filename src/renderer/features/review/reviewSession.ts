@@ -37,7 +37,6 @@ export interface ReplyPoster {
   review: Pick<PrReview, 'provider' | 'number'>;
 }
 
-/** `posted`: drafts that reached the PR before the error (ADO posts one at a time). */
 /** `heldBack`: line comments a submit kept as drafts, written on an older head of the
  *  PR; `posted`: the drafts that reached it. */
 export type PrWriteResult =
@@ -57,7 +56,6 @@ interface ReviewSessionState {
   /** Per project PR (`kindPickKey`): what the person last picked in the
    *  composer there, kept for the session (in memory only). */
   kindPicks: Record<string, DiffCommentKind>;
-  /** Remember the composer's kind for a PR. */
   pickKind: (projectId: string, pr: PrRef, kind: DiffCommentKind) => void;
   /** Per task and PR (`reviewKey`): the draft summary, the review's PR-level
    *  comment. Null when there is none; absent until loaded. */
@@ -67,7 +65,6 @@ interface ReviewSessionState {
   loadReview: (taskId: string, provider: PrProvider, number: number) => Promise<void>;
   /** Refetch each loaded summary of the task, after an agent changed it. */
   refreshSummaries: (taskId: string) => Promise<void>;
-  /** Fetch the files of a PR the task marked viewed. */
   loadViewed: (taskId: string, provider: PrProvider, number: number) => Promise<void>;
   /** Fetch what of the task's review of a PR has not come from main yet (a
    *  load that failed). What the person did meanwhile, a mark or a summary
@@ -103,7 +100,6 @@ interface ReviewSessionState {
     content: PrReactionContent,
     on: boolean,
   ) => Promise<PrWriteResult>;
-  /** Draft replies being posted, by id. */
   posting: Record<string, true>;
   /**
    * Post a draft reply to its thread at once (the own PR's Post reply), and

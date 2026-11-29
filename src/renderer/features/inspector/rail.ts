@@ -1,10 +1,4 @@
-/*
- * The collapsed task sidebar is a rail (see CLAUDE.md's sidebar states): the
- * usage row's levels (`levelCells`), how far the branch and its upstream have
- * moved apart, the changed files and the PRs, stacked; Details and the
- * terminal at its foot. These decide what it shows and where a click on it
- * leads.
- */
+/* What the collapsed task sidebar's rail (`TaskRail`) shows and where a click on it leads. */
 
 import type { GitStatus } from '@shared/types';
 import type { SidebarView } from './sidebarState';

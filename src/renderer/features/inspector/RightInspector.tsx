@@ -119,8 +119,7 @@ interface RightInspectorProps {
   paces: LimitPaces;
   contextUsage?: ContextUsage;
   /** What the editor opened on, or null while it isn't mounted (closed, or
-   *  not yet: it mounts once the sidebar has eased to its expanded width).
-   *  Each new target opens its file. */
+   *  not yet: it mounts once the sidebar has eased to its expanded width). */
   diff: DiffFileTarget | null;
   /** The editor shows beside the list (expanded); otherwise the sidebar is
    *  narrow, an open editor kept mounted out of sight. */
@@ -139,13 +138,11 @@ interface RightInspectorProps {
   shellDrawerRef: RefObject<PanelImperativeHandle | null>;
   onTuiActiveChange: (active: boolean, canvasPx?: number) => void;
   onTaskSettings: () => void;
-  /** The view tabs' least width (px), once measured and again as the views
-   *  change: the host keeps the sidebar at least as wide as its view row
-   *  then needs (`viewRowMinPx`), so the labels read in full. */
+  /** The view tabs' least width (px), as measured: the host keeps the sidebar
+   *  that wide (`viewRowMinPx`), so the labels read in full. */
   onTabsMinWidth?: (px: number) => void;
-  /** Collapsed (and not mid-motion): it shows its rail (`TaskRail`), the rest
-   *  kept mounted out of sight (the editor's tabs and unsaved edits, the
-   *  terminals) and out of reach of the keyboard. */
+  /** Collapsed (and not mid-motion): the rest stays mounted out of sight and
+   *  out of reach of the keyboard. */
   railed: boolean;
   /** Show the sidebar narrow, from the rail; `terminal`: its drawer opened,
    *  the active terminal focused once the show is over. */
@@ -156,15 +153,9 @@ interface RightInspectorProps {
 const REVIEW_LIST_MIN_PX = 320;
 
 /**
- * The task sidebar: its usage on top, then the view switch.
- * Narrow: one column (the files, or the commits)
- * over the task's terminals. Expanded, a file open: that column, under the
- * usage and the view switch, runs full height on the left; the editor sits
- * over the terminals on the right, from the sidebar's top.
- * Opening a file expands it; re-picking the current view goes back to
- * narrow, the editor kept mounted out of sight. Details, either way, spans
- * the whole body over the terminals. The terminals stay mounted throughout,
- * so the shell is never re-attached.
+ * The task sidebar: its usage, the view switch, and the list (and, expanded,
+ * the editor) over the task's terminals, which stay mounted throughout so the
+ * shell is never re-attached.
  */
 export function RightInspector({
   task,
@@ -211,9 +202,8 @@ export function RightInspector({
   const segment = useTaskSidebar((s) => s.segment);
   const lastCodeSegment = useTaskSidebar((s) => s.lastCode);
   const { show: showSegment, showDetails } = taskSidebar;
-  // Expanded, Details takes the whole body over the terminals, as narrow;
-  // the editor stays mounted out of sight, so leaving Details finds it as it
-  // was.
+  // Expanded, Details takes the whole body; the editor stays mounted out of
+  // sight, so leaving Details finds it as it was.
   const split = expanded && segment !== 'details';
   // Agent's pane: the session's scratchpad or the project's memory.
   const agentPane = useTaskSidebar((s) => s.agentPane);
@@ -251,7 +241,6 @@ export function RightInspector({
   const openEditor = () => {
     if (!expanded) onOpenEditor();
   };
-  // Opening a file is what expands the sidebar.
   const openFile = (path: string, opts?: OpenOptions) => {
     ws.openFile(path, opts);
     openEditor();
@@ -271,9 +260,8 @@ export function RightInspector({
     // PRs lists them again as it shows, as the forge may have moved on.
     if (next === 'prs') review.refreshPrs();
   };
-  // Double-clicking the current view (`reselect`; a single click does
-  // nothing) while expanded goes narrow (never collapsed: that is the Hide
-  // control's, or ⌘⌥B's); while narrow, it expands on the view's first file.
+  // `reselect` goes narrow, never collapsed (that is the Hide control's, or
+  // ⌘⌥B's); narrow, it expands on the view's first file.
   // Expanded with the tree folded away, picking another view unfolds it,
   // easing as the tree toggle does; leaving Details keeps the fold as it was.
   const onPickSegment = (next: CodeSegment, reselect: boolean) => {
@@ -359,7 +347,6 @@ export function RightInspector({
     showSegment('files');
     onViewDiff(filePath, staged);
   };
-  // History: the branch's commits, or in review mode the PR's.
   const commits = review.commits ? review.commits.commits : ws.data.commits;
   const showPrCommits = () => {
     selectSegment('history');
@@ -487,7 +474,6 @@ export function RightInspector({
   const prCount = taskPrList(review.relevant).length;
   const prsShown = prsTabShown(review.relevant);
   const available = useMemo(() => ({ git: hasGit, prs: prsShown }), [hasGit, prsShown]);
-  // The rail's PRs item; normal mode only.
   const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
 
   // Normal mode's tabs, by view (`normalViews` picks and orders them).
@@ -556,7 +542,6 @@ export function RightInspector({
     />
   );
 
-  // Review mode's band, above the views it scopes.
   const banner = mode && (
     <div className="shrink-0 px-1 pt-1 pb-3">
       <ReviewBanner mode={mode} state={review.review?.state ?? null} onExit={review.exit} />
@@ -676,7 +661,6 @@ export function RightInspector({
   // PRs (normal mode's): a drawer per PR from or into the branch.
   const prsView = <PrsView task={task} relevant={review.relevant} onReview={review.enter} />;
 
-  // The tree or list column: review mode's, the files, the commits, Agent or PRs.
   const tree =
     reviewColumn ||
     (segment === 'history'
@@ -781,7 +765,6 @@ export function RightInspector({
                   // actions beside their text (the tree and commits do with less),
                   // and the view tabs need theirs in full.
                   minSize={Math.max(listMinPx ?? 0, reviewing ? REVIEW_LIST_MIN_PX : 0) || '15%'}
-                  // Review mode's wider default needs more room.
                   maxSize={reviewing ? '60%' : '50%'}
                   {...treePanel}
                   // Dragged out of its rail (the panel's own drag, not the

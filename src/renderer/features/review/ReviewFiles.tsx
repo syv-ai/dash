@@ -15,11 +15,9 @@ export interface RepoFiles {
 }
 
 /**
- * Review mode's Files tab: one tree, the PR's changed files by default, or
- * with "All files" every file at its head. Changed files are badged with their
- * open threads and the person's draft comments; hovering one (or Space) marks
- * it viewed or not, a viewed one quiet with a check beside its counts; the top
- * row tallies "n viewed" beside the switch.
+ * Review mode's Files tab: one tree, the PR's changed files or, with "All files", every
+ * file at its head. Changed files carry their threads and drafts, and a viewed mark
+ * (hover or Space toggles it).
  */
 export function ReviewFiles({
   review,

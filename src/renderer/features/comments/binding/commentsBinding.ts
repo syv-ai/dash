@@ -20,7 +20,7 @@ import { NO_LIVE, trackRanges, type RangeTracker } from './rangeTracker';
 
 /** The comment being written: on which lines, and over which one (an edit). */
 export interface Composer {
-  /** Its lines; null while closed. */
+  /** Null while closed. */
   range: LineRange | null;
   /** The gutter drag picking the lines is still under way: the box waits,
    *  so it doesn't take the focus mid-drag. */
@@ -46,13 +46,10 @@ export interface NewComment {
 const storedOf = ({ decorationId: _decorationId, ...stored }: LiveComment): DiffComment => stored;
 
 /**
- * A pane's notes and comments on its Monaco widget, outside React: their
- * live lines (the file's model tracks them, `rangeTracker`; the pane only
- * draws them), their row bands, the gutter drag that picks lines for a
- * new one, the composer's state, the hover that ties a row to its bubble,
- * the jump to one asked for from outside, and the view zones under the
- * bubbles (`viewzones`). The pane's render tells it the file and view
- * (`PaneSurface`). What React draws it reads from the signals here.
+ * A pane's notes and comments on its Monaco widget, outside React: their live lines (the
+ * model's `rangeTracker`; the pane only draws them), row bands, the gutter drag, the
+ * composer, the hover, the jump asked for from outside, and the view zones (`viewzones`).
+ * React draws what the signals here say.
  */
 export function createCommentsBinding(page: Page) {
   /** The file's comments at their live lines. */

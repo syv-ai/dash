@@ -55,15 +55,9 @@ function extraWidths(extras: readonly ViewRowExtra[], widths: readonly number[])
 }
 
 /**
- * The task sidebar's view row, on the sheet's top edge, 1px over, like the
- * editor's tab strip: the view tabs, the middle's extras, then `end`
- * (Details). Who gives way as it narrows: the tabs' counts (`ViewTabs`,
- * which shrinks first), then `end` (unless `endPressed`: it is the view
- * shown), then the extras, last first, each to its compact form and then
- * hidden (`fitViewRow`); `end` never comes back in an extra's place. The
- * tabs' inset and labels never give way, and one icon (`end`, or the first
- * extra's compact form) always fits: the sidebar is kept as wide as they
- * need (`viewRowMinPx`).
+ * The task sidebar's view row, 1px over the sheet's top edge like the editor's tab strip:
+ * the view tabs, the middle's extras, then `end` (Details). It gives way as `fitViewRow`
+ * says; the sidebar is kept wide enough for the tabs' labels and one icon (`viewRowMinPx`).
  */
 export function ViewRow({
   tabs,

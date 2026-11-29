@@ -24,14 +24,9 @@ const prOf = ({ view, projectId, cwd }: PaneSurface): PrTarget | null =>
   view.kind === 'pr' && projectId ? { projectId, cwd, number: view.number } : null;
 
 /**
- * A PR's review threads under the lines of the file a pane shows, on its
- * Monaco widget, outside React: one tracked zone (`createTrackedZones`)
- * below each thread's last line, as tall as its card measured, and the card
- * (a React overlay in the editor area, `PrThreadOverlay`) kept on it. It
- * reads the PR cache itself and publishes the file's threads (`threads`);
- * the pane's render draws them and tells it the file and view, and it
- * reserves their room once that render is in the page, so a card and its
- * room arrive in one frame. Outside a PR's view it holds nothing.
+ * A PR's review threads under a pane's lines, outside React: a tracked zone below each
+ * thread's last line, as tall as its card (`PrThreadOverlay`). Room is reserved once the
+ * render that draws them is in the page, so a card and its room arrive in one frame.
  */
 export function createThreadZones(page: Pick<Page, 'observe' | 'spacer'>) {
   /** The open file's threads on the PR's side, once the file has loaded. */

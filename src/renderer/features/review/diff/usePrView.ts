@@ -17,7 +17,6 @@ export interface PrView {
   setNewKind: ((kind: DiffCommentKind) => void) | null;
   /** The PR's draft scope, or null without a review or a task to own drafts. */
   draftScope: string | null;
-  /** A note can be promoted to a PR comment here. */
   canPromote: boolean;
   /** What the thread cards under the lines work with; null until the review loads. */
   threadContext: PrThreadContext | null;
@@ -36,7 +35,6 @@ export function usePrView({
   cwd,
 }: {
   view: EditorView;
-  /** The view's comment scope. */
   scope: string;
   activeTaskId: string | null;
   projectId: string | null;

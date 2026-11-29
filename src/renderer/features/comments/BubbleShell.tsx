@@ -20,9 +20,8 @@ interface Props {
   children: ReactNode;
 }
 
-/** Reusable bubble chrome — rounded corners, soft shadow, downward tail.
- *  Used by both CommentBubble (persisted) and DraftBubble (WIP input) so
- *  reading and writing share one visual language. */
+/** Bubble chrome (rounded corners, soft shadow, downward tail), shared by CommentBubble and
+ *  DraftBubble so reading and writing look alike. */
 export function BubbleShell({
   shade,
   hasTail,

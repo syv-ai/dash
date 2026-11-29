@@ -44,7 +44,6 @@ interface ReviewModeState {
 type ReviewModeEvent =
   /** The person enters review mode for `pr`, on `landOn` (Overview if none). */
   | { type: 'enter'; pr: PrRef; landOn?: ReviewLanding }
-  /** The person leaves review mode. */
   | { type: 'exit' }
   /** Main's answer to a question asked at `asked` changes: the mode it holds. */
   | { type: 'loaded'; mode: PrRef | null; asked: number }
@@ -52,7 +51,6 @@ type ReviewModeEvent =
   | { type: 'saved'; pr: PrRef | null }
   /** Main could not save the mode the person's change number `change` set. */
   | { type: 'saveFailed'; change: number; error: string }
-  /** The person retried the save that failed. */
   | { type: 'retry' }
   /** The person asked for the mode's PR's view (a PR's file, a jump to its
    *  note): over a commit picked in History too. */
@@ -64,7 +62,6 @@ type ReviewModeEvent =
   | { type: 'reconcile' };
 
 type ReviewModeEffect =
-  /** Save the mode in main. */
   | { type: 'persist'; pr: PrRef | null; change: number }
   /** The editor follows the mode's PR: its view, at `at` when that is known to
    *  be its range; over a commit picked in History too when `overCommit`. */
@@ -77,7 +74,6 @@ type ReviewModeEffect =
   | { type: 'saveFailed'; error: string; held: Mode }
   /** The mode changed since: the failed save's toast goes. */
   | { type: 'dismissFailure' }
-  /** Ask main which mode it holds. */
   | { type: 'ask' };
 
 const UNKNOWN: ReviewModeState = { mode: undefined, saved: undefined, changes: 0, failed: null };

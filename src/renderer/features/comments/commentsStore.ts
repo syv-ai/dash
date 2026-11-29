@@ -44,7 +44,6 @@ export interface BufferEdit {
 }
 
 export interface CommentsState {
-  /** The task the editor shows. */
   taskId: string | null;
   /** The shown task's comments, each at its lines in its file's buffer: where
    *  main has it, or where the buffer's unsaved edits moved it (D98). One
@@ -57,7 +56,6 @@ export interface CommentsState {
    *  edit of a file moves the notes of each task that has the file, whichever
    *  task is shown. */
   byTask: Record<string, Record<string, DiffComment[]>>;
-  /** The shown task's comments are loaded. */
   isReady: boolean;
   disabled: boolean;
 }
@@ -85,7 +83,6 @@ export interface CommentsActions {
   /** Remove all sent notes, optionally limited to one view scope. PR comments
    *  stay: sending one to the agent doesn't take it off the PR. */
   clearSent: (scope?: string) => void;
-  /** Make a note a PR comment, or back. */
   setKind: (id: string, kind: DiffCommentKind) => void;
   /** What an edit of `buffer` (its model's uri) did to the comments on it,
    *  of every task that has the file: shown at once, and kept beside the
@@ -157,9 +154,7 @@ const shownOf = (taskId: string | null, byTask: ByTask) => ({
 /** Comments store: the shown task's, and those of the tasks sharing a folder
  *  with an open working file (D100). Optimistic-applies mutations to local
  *  state, fires the IPC for persistence in the background, and ignores IPC
- *  errors (best-effort persistence; local state is the UI source of truth).
- *  Matches the app's other Zustand stores — driveable under node via
- *  getState(). */
+ *  errors (best-effort persistence; local state is the UI source of truth). */
 export const useCommentsStore = create<CommentsStore>((set, get) => {
   /**
    * How a write is checked against the row in main:
@@ -322,7 +317,6 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    * are the ones last written from here.
    */
   interface Unsaved {
-    /** The buffer: its model's uri. */
     buffer: string;
     /** The row at the lines main has it at: what its move is written from.
      *  While it is not shown, the row itself: what a change of it acts on. */

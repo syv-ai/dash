@@ -13,14 +13,10 @@ export interface ReviewCheckout {
 }
 
 /**
- * The diff always shows the PR's pushed head. When the task's checkout is
- * at that head with a clean tree the right side is the live file (the same
- * text); otherwise the PR's head, read-only, and the differences say why.
- * Edits made while live keep it live (`wasLive`, until HEAD moves): the
- * person's buffer isn't swapped out under them, the notice just appears.
- * Differences are only told on the PR's head branch: off it (reviewing a PR
- * into this branch) the checkout is expected to differ, and saying so is
- * noise. `facts` null: not known yet, or the head isn't in the checkout.
+ * The diff shows the PR's pushed head: the live file when the checkout is at it and clean,
+ * else the head read-only. Edits made while live keep it live (`wasLive`, until HEAD
+ * moves): the buffer isn't swapped out under the person. Differences are only told on the
+ * PR's head branch: off it the checkout is expected to differ.
  * `uncommitted` null: the tree's status isn't known yet, so it may be dirty
  * (D124: a dirty tree starts read-only).
  */
@@ -32,9 +28,8 @@ export function reviewCheckout({
   wasLive,
 }: {
   facts: CheckoutVsHead | null;
-  /** The branch checked out (null: detached). */
+  /** Null: detached. */
   branch: string | null;
-  /** The PR's head branch. */
   headRef: string;
   /** The tree has changes, saved or not; null until its status is known. */
   uncommitted: boolean | null;

@@ -18,12 +18,8 @@ function KindLabel({ kind }: { kind: DiffCommentKind }) {
   );
 }
 
-/**
- * A note or comment card's top line, read or being edited alike: its kind,
- * lines and tags on the left, `actions` right-aligned on the same line. The
- * line keeps an icon button's height with or without them, so the card
- * doesn't move as it turns editable.
- */
+/** A card's top line, read or edited alike: kind, lines and tags, `actions` right-aligned.
+ *  It keeps an icon button's height either way, so the card doesn't move as it turns editable. */
 export function BubbleHeader({
   kind,
   meta,

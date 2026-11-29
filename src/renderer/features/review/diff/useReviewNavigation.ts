@@ -20,14 +20,12 @@ export type AttachReviewNav = (
 ) => () => void;
 
 export interface ReviewNav {
-  /** There is a thread or draft to step to. */
   canStep: boolean;
   /** Step the focused group's editor to its next (1) or previous (-1) stop. */
   step: (dir: NavDirection) => void;
   /** Open a file of the PR in the focused group, as its preview (the toolbar's
    *  Next unviewed file). Stable across renders. */
   open: (path: string) => void;
-  /** Stable across renders. */
   attach: AttachReviewNav;
 }
 

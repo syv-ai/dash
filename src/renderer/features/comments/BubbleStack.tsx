@@ -3,7 +3,7 @@ import { CommentBubble } from './CommentBubble';
 import { canDemote, canPromote, isMoved, isPrComment } from '@shared/diffComments';
 
 interface Props {
-  /** Comments anchored at this line. ≥1; >1 means stacked. */
+  /** ≥1; >1 means stacked. */
   comments: LiveComment[];
   /** Shade per comment id — passed through from the overlay's assignment pass. */
   shadeById: ReadonlyMap<string, Shade>;
@@ -15,20 +15,16 @@ interface Props {
   /** Dbl-click on a bubble → re-open the WIP popover prefilled with that
    *  comment's text. */
   onEdit(comment: LiveComment): void;
-  /** Click the in-bubble × → delete this comment. */
   onDelete(id: string): void;
   /** Click the in-bubble reopen control on a sent comment → mark it unsent. */
   onReopen(id: string): void;
   /** Origin tag for every bubble in this view (e.g. 'Commit abc1234'), or
    *  undefined in the plain working view where no tag is needed. */
   scopeLabel?: string;
-  /** Id of the comment currently being edited — its persisted card fades
-   *  out as the DraftBubble crossfades in beside it. Null when nothing is
-   *  being edited. */
+  /** The comment being edited: its card fades out as the DraftBubble crossfades in. */
   editingId: string | null;
   /** In a PR view: let a note become a comment. */
   onPromote?(id: string): void;
-  /** Let a line comment become a note. */
   onDemote?(id: string): void;
   /** In a PR view, its head: a draft written on an older one shows as moved. */
   prHead?: string | null;
@@ -46,9 +42,7 @@ export function bubbleMeta(comments: readonly LiveComment[], i: number): string 
   return comments.length >= 2 ? `${metaLabel(c)} — ${i + 1} of ${comments.length}` : metaLabel(c);
 }
 
-/** A vertical stack of one or more speech bubbles. Only the bottom-most
- *  bubble carries a tail. Caller decides whether to render this — when
- *  the comment block is collapsed, simply don't mount this. */
+/** A vertical stack of one or more speech bubbles; only the bottom-most carries a tail. */
 export function BubbleStack({
   comments,
   shadeById,
