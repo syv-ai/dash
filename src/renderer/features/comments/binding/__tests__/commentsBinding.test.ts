@@ -7,6 +7,11 @@ import {
   fakeMonaco,
 } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
 import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useCommentsStore } from '../../commentsStore';
 import { createCommentsBinding } from '../commentsBinding';
 
@@ -16,6 +21,8 @@ import { createCommentsBinding } from '../commentsBinding';
  */
 
 const WORKING = { kind: 'working' } as EditorView;
+const PR = { kind: 'pr', provider: 'github', number: 4 } as EditorView;
+const PR_SCOPE = 'pr:github:4';
 
 const comment = (id: string, startLine: number, over: Partial<DiffComment> = {}): DiffComment => ({
   id,
@@ -39,9 +46,9 @@ const comment = (id: string, startLine: number, over: Partial<DiffComment> = {})
 const store = (byFile: Record<string, DiffComment[]>) =>
   useCommentsStore.setState({ taskId: 't1', disabled: false, isReady: true, byFile });
 
-function mount(over: Partial<PaneSurface> = {}) {
+/** A pane on `model`: its own widget, the file's model shared or its own. */
+function mount(over: Partial<PaneSurface> = {}, model = new FakeLineModel(40)) {
   const widget = new FakeDiffEditor();
-  const model = new FakeLineModel(40);
   widget.setModel({ original: new FakeLineModel(40, 'file:///w/a.ts@base'), modified: model });
   const page = fakePage();
   const binding = createCommentsBinding(page.page);
@@ -74,12 +81,29 @@ function mount(over: Partial<PaneSurface> = {}) {
   };
 }
 
+const cancelFrame = vi.fn();
+
 beforeEach(() => {
-  vi.stubGlobal('requestAnimationFrame', () => 1);
-  vi.stubGlobal('cancelAnimationFrame', () => {});
+  // The store saves a moved range a moment later, to main.
+  vi.useFakeTimers();
+  installWindow(makeElectronApiMock());
+  vi.stubGlobal('requestAnimationFrame', () => 7);
+  vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+  cancelFrame.mockClear();
   store({});
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  resetWindow();
+});
+
+const linesInStore = (id: string) => {
+  const c = Object.values(useCommentsStore.getState().byFile)
+    .flat()
+    .find((c) => c.id === id);
+  return c ? [c.startLine, c.endLine] : null;
+};
 
 describe('a pane’s comments on its widget', () => {
   it('decorations equal the stored comments for the file', () => {
@@ -139,10 +163,22 @@ describe('a pane’s comments on its widget', () => {
     store({ 'a.ts': [comment('c1', 3)] });
     const pane = mount();
     const { decorationId } = pane.binding.live.get()[0]!;
-    pane.model.moveDecoration(decorationId, 5, 5);
+    pane.model.insertLines(1, 2);
+    // An older range in the store (a list from main under way) moves nothing.
     store({ 'a.ts': [comment('c1', 3, { text: 'edited', sent: true })] });
     expect(pane.binding.live.get()[0]).toMatchObject({ text: 'edited', sent: true, decorationId });
     expect(pane.model.tracked()).toEqual([[5, 5]]);
+  });
+
+  it('in a PR’s view the store’s range wins: a draft the agent moved moves here, and typing moves none in the store', () => {
+    store({ 'a.ts': [comment('c1', 3, { viewScope: PR_SCOPE })] });
+    const pane = mount({ view: PR });
+    pane.model.insertLines(1, 2);
+    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 5 });
+    expect(linesInStore('c1')).toEqual([3, 3]);
+    store({ 'a.ts': [comment('c1', 9, { endLine: 10, viewScope: PR_SCOPE })] });
+    expect(pane.model.tracked()).toEqual([[9, 10]]);
+    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 9, endLine: 10 });
   });
 
   it('holds nothing while the file loads, and anchors again from the store after', () => {
@@ -160,32 +196,38 @@ describe('a pane’s comments on its widget', () => {
     expect(mount({ activeTaskId: null }).binding.live.get()).toEqual([]);
   });
 
-  it('switching file writes the live ranges to the store under the file left', () => {
-    store({ 'a.ts': [comment('c1', 3)] });
+  it('typing that moves a comment republishes it at its new lines, and tells the store at once', () => {
+    store({ 'a.ts': [comment('c1', 3), comment('c2', 1)] });
     const pane = mount();
-    pane.model.moveDecoration(pane.binding.live.get()[0]!.decorationId, 6, 6);
-    const snapshotRanges = vi.fn();
-    useCommentsStore.setState({ snapshotRanges });
-    pane.update({ filePath: 'b.ts', isFileLoaded: false });
-    expect(snapshotRanges).toHaveBeenCalledExactlyOnceWith('a.ts', [
-      { id: 'c1', startLine: 6, endLine: 6 },
-    ]);
+    pane.model.insertLines(2, 1);
+    expect(pane.binding.live.get().find((c) => c.id === 'c1')).toMatchObject({
+      startLine: 4,
+      endLine: 4,
+    });
+    expect(pane.rules()).toContainEqual([4, 'monaco-comment-rule-note']);
+    expect(linesInStore('c1')).toEqual([4, 4]);
+    // The one above the edit stays, in the store too.
+    expect(linesInStore('c2')).toEqual([1, 1]);
   });
 
-  it('typing that moves a comment republishes it at its new lines', () => {
+  it('an edit that deletes a comment’s whole block removes the comment', () => {
+    store({ 'a.ts': [comment('c1', 3, { endLine: 4 }), comment('c2', 9)] });
+    const pane = mount();
+    pane.model.deleteLines(2, 5);
+    expect(linesInStore('c1')).toBeNull();
+    expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['c2', 5]]);
+    expect(pane.model.tracked()).toEqual([[5, 5]]);
+  });
+
+  it('a file loaded again anchors its comments from the store, where typing left them', () => {
     store({ 'a.ts': [comment('c1', 3)] });
     const pane = mount();
-    pane.model.moveDecoration(pane.binding.live.get()[0]!.decorationId, 4, 4);
-    pane.widget.modified.fire('changeModelContent', {
-      changes: [
-        {
-          range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 },
-          text: '\n',
-        },
-      ],
-    });
-    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 4, endLine: 4 });
-    expect(pane.rules()).toEqual([[4, 'monaco-comment-rule-note']]);
+    pane.model.insertLines(1, 5);
+    // The load swaps the whole text, which shoves every decoration to the end.
+    pane.model.replaceAll(40);
+    expect(pane.model.tracked()).toEqual([[8, 8]]);
+    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 8 });
+    expect(linesInStore('c1')).toEqual([8, 8]);
   });
 
   it('reveals a comment asked for from outside once it lives here, then clears the ask', () => {
@@ -263,11 +305,104 @@ describe('the composer', () => {
     expect(updateText).toHaveBeenCalledExactlyOnceWith('c1', 'better', comment('c1', 3));
   });
 
-  it('closes when a fresh load comes on screen', () => {
+  it('follows a drag from the gutter across the window, until the button lets go', () => {
+    const pane = mount();
+    pane.widget.modified.fire('mouseDown', press(4));
+    pane.widget.modified.pointerLine = 7;
+    pane.page.point('mousemove');
+    expect(pane.binding.composer.get()).toMatchObject({
+      range: { start: 4, end: 7 },
+      dragging: true,
+    });
+    pane.page.point('mouseup');
+    expect(pane.binding.composer.get()).toMatchObject({
+      range: { start: 4, end: 7 },
+      dragging: false,
+    });
+    // No drag under way: the pointer moves nothing.
+    pane.widget.modified.pointerLine = 12;
+    pane.page.point('mousemove');
+    expect(pane.binding.composer.get().range).toEqual({ start: 4, end: 7 });
+  });
+
+  it('keeps what is being typed when the file loads again, unless its lines are gone', () => {
+    const pane = mount();
+    pane.binding.compose({ start: 30, end: 31 });
+    // An agent wrote the file: a fresh load of it.
+    pane.update({ loadId: 2 });
+    expect(pane.binding.composer.get().range).toEqual({ start: 30, end: 31 });
+    pane.model.replaceAll(20);
+    pane.update({ loadId: 3 });
+    expect(pane.binding.composer.get().range).toBeNull();
+  });
+
+  it('closes with its file, and with its view', () => {
     const pane = mount();
     pane.binding.compose({ start: 4, end: 4 });
-    pane.update({ loadId: 2 });
+    pane.update({ filePath: 'b.ts', isFileLoaded: false });
     expect(pane.binding.composer.get().range).toBeNull();
+    pane.update({ isFileLoaded: true });
+    pane.binding.compose({ start: 4, end: 4 });
+    pane.update({ view: PR });
+    expect(pane.binding.composer.get().range).toBeNull();
+  });
+
+  it('closes when the pane gets another widget', () => {
+    const pane = mount();
+    pane.binding.compose({ start: 4, end: 4 });
+    const next = new FakeDiffEditor();
+    next.setModel({ original: new FakeLineModel(40, 'file:///w/a.ts@base'), modified: pane.model });
+    pane.controller.bind(next.asMonaco, fakeMonaco);
+    pane.update({});
+    expect(pane.binding.composer.get().range).toBeNull();
+  });
+});
+
+describe('two panes on one file', () => {
+  const both = () => {
+    const model = new FakeLineModel(40);
+    return { model, a: mount({}, model) };
+  };
+
+  it('track its comments once, on the model: the second pane sees where typing in the first left them', () => {
+    store({ 'a.ts': [comment('c1', 10)] });
+    const { model, a } = both();
+    model.insertLines(2, 5);
+    const b = mount({}, model);
+    expect(b.binding.live.get()[0]).toMatchObject({ startLine: 15, endLine: 15 });
+    // One decoration, read by both.
+    expect(model.tracked()).toEqual([[15, 15]]);
+    expect(b.binding.live.get()[0]).toBe(a.binding.live.get()[0]);
+    model.insertLines(1, 1);
+    expect(a.binding.live.get()[0]).toMatchObject({ startLine: 16 });
+    expect(b.binding.live.get()[0]).toMatchObject({ startLine: 16 });
+  });
+
+  it('one leaving leaves the other its comments; both leaving leaves the store their lines', () => {
+    store({ 'a.ts': [comment('c1', 10)] });
+    const { model, a } = both();
+    const b = mount({}, model);
+    model.insertLines(2, 5);
+    a.controller.dispose();
+    expect(model.tracked()).toEqual([[15, 15]]);
+    expect(b.binding.live.get()[0]).toMatchObject({ startLine: 15 });
+    b.update({ filePath: 'b.ts', isFileLoaded: false });
+    expect(model.tracked()).toEqual([]);
+    expect(model.listening).toBe(0);
+    expect(linesInStore('c1')).toEqual([15, 15]);
+  });
+
+  it('a reload after a write from outside keeps them where they were tracked', () => {
+    store({ 'a.ts': [comment('c1', 10)] });
+    const { model, a } = both();
+    const b = mount({}, model);
+    model.insertLines(2, 5);
+    model.replaceAll(60);
+    for (const pane of [a, b]) {
+      pane.update({ loadId: 2 });
+      expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 15, endLine: 15 });
+    }
+    expect(model.tracked()).toEqual([[15, 15]]);
   });
 });
 
@@ -301,11 +436,22 @@ describe('a pane taken down', () => {
 
     pane.controller.dispose();
     expect(pane.widget.ledger.live).toBe(0);
+    expect(pane.model.listening).toBe(0);
+    expect(pane.page.pointerListeners()).toBe(0);
     expect(pane.model.tracked()).toEqual([]);
     expect(pane.widget.modified.decorations()).toEqual([]);
     expect(pane.widget.modified.zones.size).toBe(0);
+    expect(pane.binding.live.get()).toEqual([]);
     // The store no longer reaches the widget.
     store({ 'a.ts': [comment('c9', 2)] });
     expect(pane.model.tracked()).toEqual([]);
+  });
+
+  it('dispose cancels the frame that would bring a fresh draft’s line into view', () => {
+    const pane = mount();
+    pane.binding.compose({ start: 9, end: 9 });
+    expect(cancelFrame).not.toHaveBeenCalled();
+    pane.controller.dispose();
+    expect(cancelFrame).toHaveBeenCalledExactlyOnceWith(7);
   });
 });

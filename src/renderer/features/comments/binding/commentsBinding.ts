@@ -1,5 +1,4 @@
-import type { IDisposable, editor as monacoEditor } from 'monaco-editor';
-import { isReplyDraft } from '@shared/diffComments';
+import type { IDisposable } from 'monaco-editor';
 import type { DiffCommentKind } from '@shared/types';
 import {
   createSignal,
@@ -17,7 +16,7 @@ import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
 import type { DiffComment, LineRange, LiveComment, Shade } from '../types';
 import { bandDecorations } from './bands';
-import { fileComments, NO_LIVE } from './fileComments';
+import { NO_LIVE, trackRanges, type RangeTracker } from './rangeTracker';
 
 /** The comment being written: on which lines, and over which one (an edit). */
 export interface Composer {
@@ -47,13 +46,13 @@ export interface NewComment {
 const storedOf = ({ decorationId: _decorationId, ...stored }: LiveComment): DiffComment => stored;
 
 /**
- * A pane's notes and comments on its Monaco widget, outside React: the
- * decorations that track them (`fileComments`), their row bands, the gutter
- * drag that picks lines for a new one, the composer's state, the hover that
- * ties a row to its bubble, the jump to one asked for from outside, and the
- * view zones under the bubbles (`viewzones`). It reads the comments store
- * itself; the pane's render tells it the file and view (`PaneSurface`).
- * What React draws it reads from the signals here.
+ * A pane's notes and comments on its Monaco widget, outside React: their
+ * live lines (the file's model tracks them, `rangeTracker`, for every pane
+ * that shows it), their row bands, the gutter drag that picks lines for a
+ * new one, the composer's state, the hover that ties a row to its bubble,
+ * the jump to one asked for from outside, and the view zones under the
+ * bubbles (`viewzones`). The pane's render tells it the file and view
+ * (`PaneSurface`). What React draws it reads from the signals here.
  */
 export function createCommentsBinding(page: Page) {
   /** The file's comments at their live lines. */
@@ -76,7 +75,6 @@ export function createCommentsBinding(page: Page) {
     attach(widget, first) {
       const { modified, monaco } = widget;
       let pane = first;
-      const files = fileComments(widget, live);
       const selection = modified.createDecorationsCollection();
       const bands = modified.createDecorationsCollection();
       const range = (lines: LineRange) => new monaco.Range(lines.start, 1, lines.end, 1);
@@ -87,19 +85,30 @@ export function createCommentsBinding(page: Page) {
         return !s.disabled && s.taskId === pane.activeTaskId;
       };
 
-      const show = () => {
-        const s = useCommentsStore.getState();
+      /** The comments of the file on screen, tracked on its model. */
+      let tracking: { model: object; key: string; tracker: RangeTracker; stop(): void } | null =
+        null;
+      /** Follow the model the widget shows now, for the pane's file and view;
+       *  nothing while its load is not on screen (the model is another
+       *  content's) or outside a task. */
+      const track = () => {
+        const model = pane.isFileLoaded && pane.activeTaskId ? modified.getModel() : null;
         const scope = commentScope(pane.view);
-        // Reply drafts belong to their PR thread's card, not to lines.
-        const stored = enabled()
-          ? (s.byFile[pane.filePath] ?? []).filter((c) => c.viewScope === scope && !isReplyDraft(c))
-          : [];
-        files.show({
-          filePath: pane.filePath,
-          scope,
-          ready: pane.isFileLoaded && s.isReady,
-          stored,
-        });
+        const key = `${pane.activeTaskId}\0${pane.filePath}\0${scope}`;
+        if (model === (tracking?.model ?? null) && (!model || key === tracking?.key)) return;
+        tracking?.stop();
+        tracking?.tracker.release();
+        tracking = null;
+        if (model && pane.activeTaskId) {
+          const tracker = trackRanges(model, {
+            taskId: pane.activeTaskId,
+            filePath: pane.filePath,
+            scope,
+          });
+          const stop = tracker.live.subscribe(() => live.set(tracker.live.get()));
+          tracking = { model, key, tracker, stop };
+        }
+        live.set(tracking?.tracker.live.get() ?? NO_LIVE);
       };
 
       const paintBands = () =>
@@ -182,7 +191,6 @@ export function createCommentsBinding(page: Page) {
       };
 
       const subscriptions: Array<() => void> = [
-        useCommentsStore.subscribe(show),
         live.subscribe(() => {
           shades.set(assignShades(live.get()));
           paintBands();
@@ -227,7 +235,7 @@ export function createCommentsBinding(page: Page) {
       bound = {
         add(lines, text, as) {
           if (!enabled() || !modified.getModel()) return null;
-          // Its decoration comes with the store's change (`show`).
+          // Its decoration comes with the store's change (the model's tracker).
           const created = useCommentsStore.getState().addComment({
             filePath: pane.filePath,
             startLine: lines.start,
@@ -271,33 +279,41 @@ export function createCommentsBinding(page: Page) {
       // Another widget: the composer of the one before goes.
       composer.set(CLOSED);
       zones.attach(modified);
-      show();
+      track();
       reveal();
       showZones();
 
       return {
         update(next, prev) {
           pane = next;
-          // The file leaves: its ranges, as typing moved them, go to the store.
-          if (prev.filePath !== next.filePath) {
-            files.snapshot(prev.filePath, commentScope(prev.view));
-          }
-          // A fresh load is on screen: the previous file's composer goes.
-          if (prev.loadId !== next.loadId && next.loadId !== 0) composer.set(CLOSED);
-          show();
+          const c = composer.get();
+          // The composer is on a file in a view: it goes with either. A
+          // fresh load of the same file (an agent wrote it) keeps what is
+          // being typed, unless its lines are no longer there.
+          const elsewhere =
+            prev.filePath !== next.filePath || commentScope(prev.view) !== commentScope(next.view);
+          const lineCount = modified.getModel()?.getLineCount() ?? 0;
+          const cutOff =
+            prev.loadId !== next.loadId &&
+            next.loadId !== 0 &&
+            !!c.range &&
+            c.range.end > lineCount;
+          if (elsewhere || cutOff) composer.set(CLOSED);
+          track();
           reveal();
           showZones();
         },
         dispose() {
           bound = null;
-          files.snapshot(pane.filePath, commentScope(pane.view));
           for (const stop of subscriptions) stop();
           for (const listener of listeners) listener.dispose();
           if (frame !== null) cancelAnimationFrame(frame);
+          tracking?.stop();
+          tracking?.tracker.release();
           zones.detach();
-          files.dispose();
           selection.clear();
           bands.clear();
+          live.set(NO_LIVE);
           shades.set(NO_SHADES);
           hovered.set(null);
         },

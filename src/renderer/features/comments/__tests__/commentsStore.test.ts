@@ -182,16 +182,80 @@ describe('commentsStore', () => {
     );
   });
 
-  it('snapshotRanges patches start/end and persists', async () => {
+  it('moveRanges holds the new lines at once and saves them once, after the last move', async () => {
+    api.diffCommentsList = vi.fn(() =>
+      Promise.resolve({ success: true, data: [cmt({ id: 'a', startLine: 1, endLine: 1 })] }),
+    );
+    const useCommentsStore = await freshStore();
+    const { RANGE_SAVE_MS } = await import('../commentsStore');
+    await useCommentsStore.getState().loadForTask('t1');
+    vi.useFakeTimers();
+    try {
+      // A line typed above it, then another.
+      useCommentsStore.getState().moveRanges('a.ts', [{ id: 'a', startLine: 2, endLine: 2 }]);
+      expect(useCommentsStore.getState().byFile['a.ts']![0]!.startLine).toBe(2);
+      vi.advanceTimersByTime(RANGE_SAVE_MS - 1);
+      useCommentsStore.getState().moveRanges('a.ts', [{ id: 'a', startLine: 3, endLine: 3 }]);
+      vi.advanceTimersByTime(RANGE_SAVE_MS - 1);
+      expect(api.diffCommentsUpsert).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: 'a', startLine: 3, endLine: 3 }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a reload keeps the lines a comment moved to while main has not heard of the move', async () => {
+    // Main still lists the row where it was: the move is not saved yet.
+    api.diffCommentsList = vi.fn(() =>
+      Promise.resolve({
+        success: true,
+        data: [cmt({ id: 'a', startLine: 10, endLine: 10 }), cmt({ id: 'b', startLine: 20 })],
+      }),
+    );
+    const useCommentsStore = await freshStore();
+    await useCommentsStore.getState().loadForTask('t1');
+    useCommentsStore.getState().moveRanges('a.ts', [{ id: 'a', startLine: 15, endLine: 15 }]);
+    await useCommentsStore.getState().reload();
+    expect(useCommentsStore.getState().byFile['a.ts']![0]).toMatchObject({
+      id: 'a',
+      startLine: 15,
+    });
+    // Main moved the other one (an agent did): its lines are main's.
+    api.diffCommentsList = vi.fn(() =>
+      Promise.resolve({
+        success: true,
+        data: [
+          cmt({ id: 'a', startLine: 10, endLine: 10 }),
+          cmt({ id: 'b', startLine: 30, endLine: 30, updatedAt: 'v2' }),
+        ],
+      }),
+    );
+    await useCommentsStore.getState().reload();
+    expect(useCommentsStore.getState().byFile['a.ts']!.map((c) => [c.id, c.startLine])).toEqual([
+      ['a', 15],
+      ['b', 30],
+    ]);
+    // And the move is saved as it stands.
+    await vi.waitFor(() =>
+      expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: 'a', startLine: 15 }),
+      ),
+    );
+  });
+
+  it('switching task saves the lines moved in the one left', async () => {
     api.diffCommentsList = vi.fn(() =>
       Promise.resolve({ success: true, data: [cmt({ id: 'a', startLine: 1, endLine: 1 })] }),
     );
     const useCommentsStore = await freshStore();
     await useCommentsStore.getState().loadForTask('t1');
-    useCommentsStore.getState().snapshotRanges('a.ts', [{ id: 'a', startLine: 10, endLine: 12 }]);
-    expect(useCommentsStore.getState().byFile['a.ts']![0]!.startLine).toBe(10);
-    expect(api.diffCommentsUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'a', startLine: 10, endLine: 12 }),
+    useCommentsStore.getState().moveRanges('a.ts', [{ id: 'a', startLine: 4, endLine: 4 }]);
+    void useCommentsStore.getState().loadForTask('t2');
+    expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'a', taskId: 't1', startLine: 4 }),
     );
   });
 
@@ -291,19 +355,17 @@ describe('commentsStore', () => {
     );
   });
 
-  it("doesn't save a range snapshot that didn't move, and guards one that did", async () => {
+  it("doesn't save a range that didn't move, and guards one that did", async () => {
     api.diffCommentsList = vi.fn(() =>
       Promise.resolve({ success: true, data: [cmt({ id: 'a', startLine: 1, endLine: 2 })] }),
     );
     const useCommentsStore = await freshStore();
     await useCommentsStore.getState().loadForTask('t1');
-    useCommentsStore.getState().snapshotRanges('a.ts', [{ id: 'a', startLine: 1, endLine: 2 }]);
-    expect(api.diffCommentsUpsert).not.toHaveBeenCalled();
-    useCommentsStore.getState().snapshotRanges('a.ts', [{ id: 'a', startLine: 3, endLine: 4 }]);
-    await vi.waitFor(() =>
-      expect(api.diffCommentsUpsert).toHaveBeenCalledWith(
-        expect.objectContaining({ startLine: 3, ifUnchangedSince: '2026-01-01T00:00:00Z' }),
-      ),
+    useCommentsStore.getState().moveRanges('a.ts', [{ id: 'a', startLine: 1, endLine: 2 }]);
+    useCommentsStore.getState().moveRanges('a.ts', [{ id: 'a', startLine: 3, endLine: 4 }]);
+    await vi.waitFor(() => expect(api.diffCommentsUpsert).toHaveBeenCalled());
+    expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ startLine: 3, ifUnchangedSince: '2026-01-01T00:00:00Z' }),
     );
   });
 

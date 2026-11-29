@@ -16,11 +16,16 @@ interface AddInput {
   /** A PR line draft: the PR head its lines are in. */
   commit?: string | null;
 }
-export interface RangeSnapshot {
+/** Where a comment is now, as typing in its file moved it. */
+export interface MovedRange {
   id: string;
   startLine: number;
   endLine: number;
 }
+
+/** How long after the last move a comment's new lines are saved: typing
+ *  above one moves it with every line. */
+export const RANGE_SAVE_MS = 400;
 
 export interface CommentsState {
   taskId: string | null;
@@ -49,7 +54,9 @@ export interface CommentsActions {
   clearSent: (scope?: string) => void;
   /** Make a note a PR comment, or back. */
   setKind: (id: string, kind: DiffCommentKind) => void;
-  snapshotRanges: (filePath: string, snapshots: ReadonlyArray<RangeSnapshot>) => void;
+  /** The lines typing moved comments of `filePath` to: held at once, saved
+   *  shortly after the last move (`RANGE_SAVE_MS`). */
+  moveRanges: (filePath: string, moved: ReadonlyArray<MovedRange>) => void;
   /** Delete `taskId`'s comments on paths not among `existingFilePaths`: the
    *  task named, whichever task's comments the store holds. */
   prune: (taskId: string, existingFilePaths: ReadonlySet<string>) => Promise<{ deleted: number }>;
@@ -247,6 +254,36 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     );
   };
 
+  // The rows whose lines moved here and are not yet written.
+  const unsavedRanges = new Set<string>();
+  let rangeSave: ReturnType<typeof setTimeout> | undefined;
+  /** Write the moved rows now, each as the store holds it. */
+  const saveRanges = () => {
+    clearTimeout(rangeSave);
+    rangeSave = undefined;
+    const ids = [...unsavedRanges];
+    unsavedRanges.clear();
+    for (const id of ids) {
+      const row = findById(get().byFile, id);
+      if (row) void persist(row);
+    }
+  };
+
+  /** Main's rows, each at the lines the store holds it at while main has not
+   *  heard of a move: one not yet written, or written to the version main
+   *  still lists (the write is under way). */
+  const listed = (rows: DiffComment[]): Record<string, DiffComment[]> => {
+    const held = get().byFile;
+    return groupByFile(
+      rows.map((row) => {
+        const mine = findById(held, row.id);
+        return mine && (unsavedRanges.has(row.id) || mine.updatedAt === row.updatedAt)
+          ? { ...row, startLine: mine.startLine, endLine: mine.endLine }
+          : row;
+      }),
+    );
+  };
+
   const removeWhere = (pred: (c: DiffComment) => boolean) => {
     if (!get().taskId) return;
     const ids: string[] = [];
@@ -265,6 +302,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     disabled: true,
 
     loadForTask: async (taskId) => {
+      // The task left takes its moved lines with it.
+      saveRanges();
       set({ taskId, disabled: taskId === null, isReady: false, byFile: {} });
       if (!taskId) {
         set({ isReady: true });
@@ -282,7 +321,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       if (!taskId) return;
       const resp = await window.electronAPI.diffCommentsList({ taskId });
       if (get().taskId !== taskId || !resp.success || !resp.data) return;
-      set({ byFile: groupByFile(resp.data) });
+      set({ byFile: listed(resp.data) });
     },
 
     addComment: (input) => {
@@ -377,16 +416,16 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       void persist(next, { kind });
     },
 
-    snapshotRanges: (filePath, all) => {
+    moveRanges: (filePath, all) => {
       if (!get().taskId) return;
       // Only ranges that moved: an unchanged write would still be a new version,
       // and tell an agent the person changed a draft they only looked at.
-      const snapshots = all.filter((snap) => {
-        const c = findById(get().byFile, snap.id);
-        return c && (c.startLine !== snap.startLine || c.endLine !== snap.endLine);
+      const moved = all.filter((to) => {
+        const c = findById(get().byFile, to.id);
+        return c && (c.startLine !== to.startLine || c.endLine !== to.endLine);
       });
-      if (snapshots.length === 0) return;
-      const patches = new Map(snapshots.map((s) => [s.id, s]));
+      if (moved.length === 0) return;
+      const patches = new Map(moved.map((to) => [to.id, to]));
       set((s) => {
         const list = s.byFile[filePath];
         if (!list) return {};
@@ -396,10 +435,9 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         });
         return { byFile: { ...s.byFile, [filePath]: updated } };
       });
-      for (const snap of snapshots) {
-        const existing = findById(get().byFile, snap.id);
-        if (existing) void persist(existing, { startLine: snap.startLine, endLine: snap.endLine });
-      }
+      for (const { id } of moved) unsavedRanges.add(id);
+      clearTimeout(rangeSave);
+      rangeSave = setTimeout(saveRanges, RANGE_SAVE_MS);
     },
 
     prune: async (taskId, existingFilePaths) => {
@@ -411,7 +449,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       if (resp.data.deleted > 0) {
         const list = await window.electronAPI.diffCommentsList({ taskId });
         if (get().taskId === taskId && list.success && list.data) {
-          set({ byFile: groupByFile(list.data) });
+          set({ byFile: listed(list.data) });
         }
       }
       return resp.data;

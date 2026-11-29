@@ -66,11 +66,13 @@ export interface FakeTextModel {
   getValue(): string;
 }
 
-/** A model of `lines` lines that tracks decorations by id, as Monaco's does
- *  (without moving them: a test moves one with `moveDecoration`). */
+/** A model of `lines` lines that tracks decorations by id and moves them
+ *  with its edits as Monaco's does: whole lines put in or taken out, and the
+ *  whole text swapped (which shoves every decoration onto the last line). */
 export class FakeLineModel implements FakeTextModel {
   private next = 0;
   private readonly ranges = new Map<string, FakeDecoration['range']>();
+  private readonly contentListeners = new Set<Listener>();
   constructor(
     public lines: number,
     private readonly name = 'file:///w/a.ts',
@@ -82,17 +84,70 @@ export class FakeLineModel implements FakeTextModel {
     for (const id of old) this.ranges.delete(id);
     return added.map((d) => {
       const id = `d${++this.next}`;
-      this.ranges.set(id, d.range);
+      const { startLineNumber, endLineNumber } = d.range;
+      this.ranges.set(id, { startLineNumber, endLineNumber });
       return id;
     });
   }
   getDecorationRange = (id: string) => this.ranges.get(id) ?? null;
+  onDidChangeContent = (listener: Listener) => {
+    this.contentListeners.add(listener);
+    return { dispose: () => void this.contentListeners.delete(listener) };
+  };
+
+  // ── What tests drive ──
+  /** Listeners still on the model's content. */
+  get listening(): number {
+    return this.contentListeners.size;
+  }
   /** Every tracking decoration now on the model, as `[start, end]` lines. */
   tracked(): Array<[number, number]> {
     return [...this.ranges.values()].map((r) => [r.startLineNumber, r.endLineNumber]);
   }
-  moveDecoration(id: string, startLineNumber: number, endLineNumber: number): void {
-    this.ranges.set(id, { startLineNumber, endLineNumber });
+  private changed(e: { isFlush?: boolean; changes: unknown[] }): void {
+    for (const listener of [...this.contentListeners]) listener({ isFlush: false, ...e });
+  }
+  /** Type `count` new lines above line `at`. */
+  insertLines(at: number, count: number): void {
+    this.lines += count;
+    for (const r of this.ranges.values()) {
+      if (r.startLineNumber >= at) r.startLineNumber += count;
+      if (r.endLineNumber >= at) r.endLineNumber += count;
+    }
+    this.changed({
+      changes: [
+        {
+          range: { startLineNumber: at, startColumn: 1, endLineNumber: at, endColumn: 1 },
+          rangeOffset: at * 8,
+          text: '\n'.repeat(count),
+        },
+      ],
+    });
+  }
+  /** Delete lines `from`..`to` whole. */
+  deleteLines(from: number, to: number): void {
+    const count = to - from + 1;
+    this.lines -= count;
+    const land = (line: number) => (line > to ? line - count : Math.min(line, from));
+    for (const r of this.ranges.values()) {
+      r.startLineNumber = land(r.startLineNumber);
+      r.endLineNumber = land(r.endLineNumber);
+    }
+    this.changed({
+      changes: [
+        {
+          range: { startLineNumber: from, startColumn: 1, endLineNumber: to + 1, endColumn: 1 },
+          rangeOffset: from * 8,
+          text: '',
+        },
+      ],
+    });
+  }
+  /** Swap the whole text for `lines` lines (a file's load). */
+  replaceAll(lines: number): void {
+    this.lines = lines;
+    for (const r of this.ranges.values()) r.startLineNumber = r.endLineNumber = lines;
+    this.changed({ isFlush: true, changes: [] });
   }
 }
 
@@ -183,7 +238,10 @@ export class FakeCodeEditor {
   getModel = () => this.model;
   getValue = () => this.model?.getValue() ?? '';
   getSelection = () => this.selection;
-  getTargetAtClientPoint = () => null;
+  /** The line under the pointer, for `getTargetAtClientPoint`. */
+  pointerLine: number | null = null;
+  getTargetAtClientPoint = () =>
+    this.pointerLine === null ? null : { position: { lineNumber: this.pointerLine } };
   setPosition(position: { lineNumber: number; column: number }) {
     this.position = position;
   }
