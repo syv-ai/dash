@@ -29,10 +29,12 @@
 // built-in WebSocket and fetch.
 //
 // A step that adds a boot module or a bus channel adds it to the lists below.
+// The Select's keys, pointer and Esc checks are in select.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { launchFresh } from './instance.mjs';
+import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
 const BOOT = [
@@ -351,6 +353,7 @@ async function run() {
   const opened = await until(() =>
     document.querySelector('[role=dialog]')?.innerText.includes('Settings'),
   );
+  if (opened) await dialogSelectChecks({ inPage, check });
   await inPage(() => document.querySelector('[role=dialog] [aria-label=Close]')?.click());
   const closed = await until(() => !document.querySelector('[role=dialog]'));
   check(opened && closed, 'the settings dialog opens and closes');
@@ -385,6 +388,7 @@ async function run() {
   check(gallery, 'the gallery loads');
   await checkBus('in the gallery', {});
   await galleryFolds();
+  if (gallery) await gallerySelectChecks({ inPage, check });
 
   await cdp.send('Page.navigate', { url: `${origin}/` });
   await sleep(500);

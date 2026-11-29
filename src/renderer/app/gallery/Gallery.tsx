@@ -340,6 +340,7 @@ function Buttons({ pinned }: { pinned: boolean }) {
 function Fields() {
   const [text, setText] = React.useState('feat/primitives');
   const [model, setModel] = React.useState<'opus' | 'sonnet' | 'haiku'>('opus');
+  const [mode, setMode] = React.useState<'ask' | 'edits' | 'yolo'>('ask');
   const [on, setOn] = React.useState(true);
   const [level, setLevel] = React.useState(40);
   const [view, setView] = React.useState<'changed' | 'all' | 'staged'>('changed');
@@ -359,6 +360,21 @@ function Fields() {
           { value: 'opus', label: 'Opus' },
           { value: 'sonnet', label: 'Sonnet' },
           { value: 'haiku', label: 'Haiku' },
+        ]}
+      />
+      <Select
+        value={mode}
+        onValueChange={setMode}
+        aria-label="Permission mode"
+        options={[
+          { value: 'ask', label: 'Ask' },
+          { value: 'edits', label: 'Accept edits' },
+          {
+            value: 'yolo',
+            label: 'Yolo',
+            disabled: true,
+            disabledReason: 'Claude Code turns it off in this folder.',
+          },
         ]}
       />
       <Line>
