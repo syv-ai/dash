@@ -69,9 +69,6 @@ export const EFFECT_UI_FILES = ['src/renderer/ui/{primitives,components,hooks}/*
 
 export const SANCTIONED_EFFECT_FILES = [
   ...EFFECT_UI_FILES,
-  // The one block that still holds an effect, sanctioned by name: Tree's
-  // reveal moves into ui/hooks/useReveal in B5a (D107).
-  'src/renderer/ui/blocks/Tree.tsx',
   'src/renderer/platform/react.ts',
   'src/renderer/features/terminal/engine/useXtermHost.ts',
   'src/renderer/features/editor/binding/useEditorBinding.ts',

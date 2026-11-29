@@ -219,7 +219,9 @@ const SURFACE = 'data-wheel-tabs';
 
 /**
  * Switches tabs on a sideways scroll over `ref`'s element: a tab strip, or
- * the view under it. `onStep` gets +1 (the next tab) or -1 once per gesture.
+ * the view under it. Once per gesture, `onChange` gets the tab after
+ * `current` in `order` (or before it); nothing past either end, or while
+ * `current` is null.
  * A gesture that starts over a nested scroller that can still move that way
  * (natively, or by `probe`) is left to it (see `wheelTabStep`); a strip
  * that overflows and scrolls sideways itself keeps the wheel for its scroll
@@ -230,12 +232,17 @@ const SURFACE = 'data-wheel-tabs';
  * through; and a gesture the tabs own stops there, so nothing under it
  * scrolls (or, in a terminal, turns into arrow keys).
  */
-export function useWheelTabSwitch(
+export function useWheelTabSwitch<T>(
   ref: React.RefObject<HTMLElement | null>,
-  onStep: (step: -1 | 1) => void,
+  order: readonly T[],
+  current: T | null,
+  onChange: (next: T) => void,
   probe?: ScrollProbe,
 ): void {
-  const onStepRef = useLatest(onStep);
+  const onStepRef = useLatest((step: -1 | 1) => {
+    const next = current === null ? undefined : stepTab(order, current, step);
+    if (next !== undefined) onChange(next);
+  });
   const probeRef = useLatest(probe);
   // The strip can unmount and remount under the same ref (the drawer's tabs
   // render only while it's open), so re-check the element after every render

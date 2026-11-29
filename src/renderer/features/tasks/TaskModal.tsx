@@ -22,7 +22,6 @@ import {
 import type {
   BranchInfo,
   CreateTaskOptions,
-  PullRequest,
   GithubIssue,
   AzureDevOpsWorkItem,
   LinkedItem,
@@ -76,75 +75,34 @@ interface TaskModalProps {
   onGitInit?: () => void;
 }
 
-export function TaskModal(props: TaskModalProps) {
+export function TaskModal({ onClose, ...body }: TaskModalProps) {
   return (
     // Visible overflow: the issue picker's list drops below the card.
-    <Dialog size="xl" onClose={props.onClose} overflow="visible">
-      <TaskModalBody
-        projectPath={props.projectPath}
-        projectId={props.projectId}
-        isGitRepo={props.isGitRepo}
-        gitRemote={props.gitRemote}
-        inPlaceTasks={props.inPlaceTasks}
-        ghAvailable={props.ghAvailable}
-        adoConfigured={props.adoConfigured}
-        initialBranches={props.initialBranches}
-        taskDefaults={props.taskDefaults}
-        onCreate={props.onCreate}
-        onGitInit={props.onGitInit}
-      />
+    <Dialog size="xl" onClose={onClose} overflow="visible">
+      <TaskModalBody {...body} />
     </Dialog>
   );
 }
 
-interface TaskModalBodyProps {
-  projectPath: string;
-  projectId?: string;
-  isGitRepo: boolean;
-  gitRemote: string | null;
-  inPlaceTasks?: readonly { id: string; name: string }[];
-  ghAvailable: boolean;
-  adoConfigured: boolean;
-  initialBranches?: BranchInfo[];
-  taskDefaults?: TaskModalDefaults | null;
-  onCreate: (options: CreateTaskOptions) => Promise<boolean>;
-  onGitInit?: () => void;
-}
+type TaskModalBodyProps = Omit<TaskModalProps, 'onClose'>;
 
-function GithubIssueRow({ issue }: { issue: GithubIssue }) {
+/** An issue's or a work item's row in its picker: `#id title`, then its tags. */
+function LinkedItemRow({ id, title, tags }: { id: number; title: string; tags: string[] }) {
   return (
     <>
       <div className="flex items-center gap-1.5">
-        <span className="type-caption shrink-0 tabular-nums">#{issue.number}</span>
-        <span className="type-body truncate">{issue.title}</span>
+        <span className="type-caption shrink-0 tabular-nums">#{id}</span>
+        <span className="type-body truncate">{title}</span>
       </div>
-      {issue.labels.length > 0 && (
+      {tags.length > 0 && (
         <div className="mt-0.5 flex flex-wrap gap-1">
-          {issue.labels.slice(0, 3).map((label) => (
-            <Badge key={label} size="sm">
-              {label}
+          {tags.map((tag) => (
+            <Badge key={tag} size="sm">
+              {tag}
             </Badge>
           ))}
         </div>
       )}
-    </>
-  );
-}
-
-function AdoWorkItemRow({ item }: { item: AzureDevOpsWorkItem }) {
-  return (
-    <>
-      <div className="flex items-center gap-1.5">
-        <span className="type-caption shrink-0 tabular-nums">#{item.id}</span>
-        <span className="type-body truncate">{item.title}</span>
-      </div>
-      <div className="mt-0.5 flex flex-wrap gap-1">
-        {[item.type, item.state, ...(item.tags?.slice(0, 2) ?? [])].map((tag) => (
-          <Badge key={tag} size="sm">
-            {tag}
-          </Badge>
-        ))}
-      </div>
     </>
   );
 }
@@ -346,32 +304,25 @@ function TaskModalBody({
     const behind = selectedBranch?.upstream?.behind ?? 0;
     const wantRemote = updateFromRemote && behind > 0 && directCheckout;
 
-    let options: CreateTaskOptions;
-    if (repoHasNoCommits) {
-      // No commits yet → run in the project dir; worktrees need a base commit.
-      options = { ...base, kind: 'in-place-no-git' };
-    } else if (useWorktree) {
-      if (createNewBranch && selectedBranch) {
-        options = { ...base, kind: 'worktree-new-branch', baseRef: selectedBranch.ref, pushRemote };
-      } else if (selectedBranch) {
-        options = {
-          ...base,
-          kind: 'worktree-existing',
-          branch: selectedBranch.name,
-          updateFromRemote: wantRemote,
-        };
-      } else {
-        return; // Submit was gated by the disabled check; defensive.
-      }
-    } else if (gitReady && selectedBranch) {
+    // No git, or no commits yet (worktrees need a base commit): the project dir.
+    let options: CreateTaskOptions = { ...base, kind: 'in-place-no-git' };
+    if (!repoHasNoCommits && useWorktree) {
+      if (!selectedBranch) return; // Submit was gated by the disabled check; defensive.
+      options = createNewBranch
+        ? { ...base, kind: 'worktree-new-branch', baseRef: selectedBranch.ref, pushRemote }
+        : {
+            ...base,
+            kind: 'worktree-existing',
+            branch: selectedBranch.name,
+            updateFromRemote: wantRemote,
+          };
+    } else if (!repoHasNoCommits && gitReady && selectedBranch) {
       options = {
         ...base,
         kind: 'in-place-checkout',
         branch: selectedBranch.name,
         updateFromRemote: wantRemote,
       };
-    } else {
-      options = { ...base, kind: 'in-place-no-git' };
     }
 
     setIsCreating(true);
@@ -385,6 +336,8 @@ function TaskModalBody({
 
   const behind = selectedBranch?.upstream?.behind ?? 0;
   const ahead = selectedBranch?.upstream?.ahead ?? 0;
+  // A picked branch the task can start from: its notes on the remote show.
+  const branchUsable = !!selectedBranch && !branchError && !branchInUse;
   const offersPrs = showGithub || showAdo;
   const canSubmit =
     !!name.trim() &&
@@ -526,7 +479,7 @@ function TaskModalBody({
                   </Notice>
                 )}
 
-                {selectedBranch && !branchError && !branchInUse && behind > 0 && directCheckout && (
+                {branchUsable && behind > 0 && directCheckout && (
                   <div className="grid gap-2">
                     <Notice icon={<ArrowDown size={14} strokeWidth={1.8} />}>
                       {behind} {behind === 1 ? 'commit' : 'commits'} behind the remote.{' '}
@@ -549,25 +502,16 @@ function TaskModalBody({
                 )}
                 {/* New-branch case: the branch is cut from the freshly fetched
                     remote ref, so the local branch's ahead/behind isn't used. */}
-                {selectedBranch &&
-                  !branchError &&
-                  !branchInUse &&
-                  !directCheckout &&
-                  selectedBranch.upstream && (
-                    <p className="type-caption">
-                      Starts from the latest origin/{selectedBranch.name}.
-                    </p>
-                  )}
-                {selectedBranch &&
-                  !branchError &&
-                  !branchInUse &&
-                  directCheckout &&
-                  behind === 0 &&
-                  ahead > 0 && (
-                    <p className="type-caption tabular-nums">
-                      {ahead} {ahead === 1 ? 'commit' : 'commits'} ahead of the remote.
-                    </p>
-                  )}
+                {branchUsable && !directCheckout && selectedBranch.upstream && (
+                  <p className="type-caption">
+                    Starts from the latest origin/{selectedBranch.name}.
+                  </p>
+                )}
+                {branchUsable && directCheckout && behind === 0 && ahead > 0 && (
+                  <p className="type-caption tabular-nums">
+                    {ahead} {ahead === 1 ? 'commit' : 'commits'} ahead of the remote.
+                  </p>
+                )}
               </Field>
             )}
 
@@ -653,7 +597,13 @@ function TaskModalBody({
                     onValueChange={setSelectedIssues}
                     getKey={(i) => i.number}
                     getLabel={(i) => `#${i.number}`}
-                    renderItem={(issue) => <GithubIssueRow issue={issue} />}
+                    renderItem={(issue) => (
+                      <LinkedItemRow
+                        id={issue.number}
+                        title={issue.title}
+                        tags={issue.labels.slice(0, 3)}
+                      />
+                    )}
                     placeholder="Search GitHub issues…"
                     label="GitHub issues"
                   />
@@ -665,7 +615,13 @@ function TaskModalBody({
                     onValueChange={setSelectedWorkItems}
                     getKey={(i) => i.id}
                     getLabel={(i) => `#${i.id}`}
-                    renderItem={(item) => <AdoWorkItemRow item={item} />}
+                    renderItem={(item) => (
+                      <LinkedItemRow
+                        id={item.id}
+                        title={item.title}
+                        tags={[item.type, item.state, ...(item.tags?.slice(0, 2) ?? [])]}
+                      />
+                    )}
                     placeholder="Search work items…"
                     label="Azure DevOps work items"
                   />

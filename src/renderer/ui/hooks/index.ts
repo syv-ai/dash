@@ -8,6 +8,7 @@ export { useFlash } from './useFlash';
 export { useLatest } from './useLatest';
 export { useMeasure, useOnResize } from './useMeasure';
 export { usePresence } from './usePresence';
+export { type Reveal, useReveal } from './useReveal';
 export { useSettleIn } from './useSettleIn';
 export {
   type SuggestionQuery,
@@ -15,4 +16,4 @@ export {
   useSuggestionField,
 } from './useSuggestionField';
 export { useTruncated } from './useTruncated';
-export { type ScrollProbe, stepTab, useWheelTabSwitch } from './useWheelTabSwitch';
+export { type ScrollProbe, useWheelTabSwitch } from './useWheelTabSwitch';

@@ -11,7 +11,7 @@ import {
   type TabProps,
   useSlideIn,
 } from '@renderer/ui/components';
-import { firstFitting, useFittedDensity, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
+import { firstFitting, useFittedDensity, useWheelTabSwitch } from '@renderer/ui/hooks';
 
 /** How the row gives way as it narrows: it drops the counts (they move into
  *  the tooltip). Its labels never truncate; the host keeps it at least as
@@ -134,14 +134,12 @@ export function ViewTabs<T extends string>({
   // whose `detail` counts the clicks (a pointer event's is 0), before Radix
   // selects on the same press (the tab's own handler runs first).
   const selectedAtPress = React.useRef(false);
-  useWheelTabSwitch(rootRef, (step) => {
-    const next = stepTab(
-      options.map((o) => o.value),
-      value,
-      step,
-    );
-    if (next !== undefined) onChange(next);
-  });
+  useWheelTabSwitch(
+    rootRef,
+    options.map((o) => o.value),
+    value,
+    onChange,
+  );
 
   return (
     <Tabs
@@ -262,10 +260,7 @@ export function ViewPanel<T extends string>({
     body.current = el;
   }, []);
   useSlideIn(moving, value, order);
-  useWheelTabSwitch(ref, (step) => {
-    const next = stepTab(order, value, step);
-    if (next !== undefined) onChange(next);
-  });
+  useWheelTabSwitch(ref, order, value, onChange);
   return (
     <PanelBody.Provider value={setBody}>
       <div ref={ref} className={className}>

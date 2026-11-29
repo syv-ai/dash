@@ -8,7 +8,7 @@ import {
   EmptyState,
 } from '@renderer/ui/primitives';
 import { folderSheet } from '@renderer/ui/blocks';
-import { stepTab, useWheelTabSwitch, type ScrollProbe } from '@renderer/ui/hooks';
+import { useWheelTabSwitch, type ScrollProbe } from '@renderer/ui/hooks';
 import { cn, matchesBinding } from '@renderer/lib';
 import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
@@ -265,14 +265,7 @@ function GroupPane({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useWheelTabSwitch(
-    ref,
-    (step) => {
-      const next = active === null ? undefined : stepTab(tabs, active, step);
-      if (next !== undefined) onSelect(next);
-    },
-    monacoScrollsAlong,
-  );
+  useWheelTabSwitch(ref, tabs, active, onSelect, monacoScrollsAlong);
   return (
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
       {children}

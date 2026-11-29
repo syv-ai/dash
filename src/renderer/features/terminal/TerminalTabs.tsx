@@ -35,7 +35,7 @@ import {
   Tabs,
 } from '@renderer/ui/primitives';
 import { IconButton, DrawerBar, useSlideIn } from '@renderer/ui/components';
-import { useOnResize, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
+import { useOnResize, useWheelTabSwitch } from '@renderer/ui/hooks';
 import { PillTab, PillTabIndicator } from '@renderer/ui/blocks';
 
 /** Px reserved for the `» N` overflow chip (its gap included) until it has
@@ -274,12 +274,8 @@ export function TerminalTabs({
   const activeTone = toneOf(tabs.find((t) => t.id === activeTabId)?.kind);
   useSlideIn(paneRef, activeTabId, order);
   // Over the strip or the terminal under it (xterm doesn't scroll sideways).
-  const stepTerminal = (step: -1 | 1) => {
-    const next = activeTabId === null ? undefined : stepTab(order, activeTabId, step);
-    if (next !== undefined) handleSelectTab(next);
-  };
-  useWheelTabSwitch(stripRef, stepTerminal);
-  useWheelTabSwitch(paneRef, stepTerminal);
+  useWheelTabSwitch(stripRef, order, activeTabId, handleSelectTab);
+  useWheelTabSwitch(paneRef, order, activeTabId, handleSelectTab);
 
   return (
     <div className="h-full flex flex-col">

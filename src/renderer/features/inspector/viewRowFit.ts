@@ -1,80 +1,30 @@
-/** The view row's gap between its parts (tabs, middle, end) and between the
- *  middle's items: 2px. */
+/** The view row's gap between its parts (tabs, middle, end): 2px. */
 const GAP_PX = 2;
-/** The row's one icon slot: Details, or an extra's compact form in its
- *  place: a 24px icon button. */
+/** The row's one icon slot, Details: a 24px icon button. */
 const ICON_SLOT_PX = 24;
 const END_PAD_PX = 4;
 /** The view row's end, in px. */
-export const VIEW_ROW_END_PX = ICON_SLOT_PX + 2 * GAP_PX + END_PAD_PX;
-/** The middle's padding (8), which keeps its focus rings inside its clip; it
- *  stays when the middle is empty. */
-export const VIEW_ROW_MIDDLE_PAD_PX = 8;
+const VIEW_ROW_END_PX = ICON_SLOT_PX + 2 * GAP_PX + END_PAD_PX;
+/** The middle's padding (8), which keeps the band's ends clear of the tabs
+ *  and the end; it stays though the middle is empty. */
+const VIEW_ROW_MIDDLE_PAD_PX = 8;
 const LIST_GUTTER_PX = 8;
 
-/** The list column's least width: the view tabs at their least (the corner
- *  inset and labels, no counts), the empty middle, the row's end with its
- *  icon slot, and the gutter. So the slot always holds Details alone, or the
- *  first extra's compact form (R12). */
+/** The row's least width with its end: the view tabs at their least (the
+ *  corner inset and labels, no counts), the empty middle, and the end. */
+const withEndPx = (tabsMinPx: number) => tabsMinPx + VIEW_ROW_MIDDLE_PAD_PX + VIEW_ROW_END_PX;
+
+/** The list column's least width: the row with its end, and the gutter. So
+ *  the end (Details) always fits. */
 export function viewRowMinPx(tabsMinPx: number): number {
-  return tabsMinPx + VIEW_ROW_MIDDLE_PAD_PX + VIEW_ROW_END_PX + LIST_GUTTER_PX;
-}
-
-/** An extra's natural width, and its compact form's (an icon button, no
- *  wider than the icon slot), if it has one. */
-export interface ViewRowExtraPx {
-  px: number;
-  compactPx?: number;
-}
-
-/** How an extra shows. */
-export type ExtraFit = 'full' | 'compact' | 'hidden';
-
-/** What the row shows besides its tabs. */
-export interface ViewRowFit {
-  /** Per extra, in their order. */
-  extras: ExtraFit[];
-  details: boolean;
+  return withEndPx(tabsMinPx) + LIST_GUTTER_PX;
 }
 
 /**
- * What the view row shows beside its tabs, at their least (they drop their
- * counts first, flex-shrinking ahead of the rest), in `rowPx`. The extras, in
- * order of keeping, each in full, else compact, else hidden, in what is left
- * beside those kept before it; so a wide extra that doesn't fit doesn't take
- * a narrower one after it down with it. Details gives way before any extra
- * does: it shows only while every extra shows in full, and never comes back
- * in place of one that gave way (R12). While Details is the view shown
- * (`detailsShown`) it keeps its place ahead of the extras instead.
+ * Whether the view row's end (Details) fits in `rowPx` beside the tabs at
+ * their least (they drop their counts first, flex-shrinking ahead of it).
  */
-export function fitViewRow(
-  rowPx: number,
-  tabsMinPx: number,
-  extras: readonly ViewRowExtraPx[],
-  detailsShown: boolean,
-): ViewRowFit {
+export function viewRowEndFits(rowPx: number, tabsMinPx: number): boolean {
   // Half a pixel of slack: layout widths are fractional, client widths not.
-  let room = rowPx - tabsMinPx - GAP_PX - VIEW_ROW_MIDDLE_PAD_PX - END_PAD_PX + 0.5;
-  const take = (px: number) => {
-    if (px > room) return false;
-    room -= px;
-    return true;
-  };
-  const takeDetails = () => take(GAP_PX + ICON_SLOT_PX);
-  let details = detailsShown && takeDetails();
-  let inMiddle = 0;
-  const fits = extras.map(({ px, compactPx }): ExtraFit => {
-    const gap = inMiddle > 0 ? GAP_PX : 0;
-    if (take(px + gap)) {
-      inMiddle++;
-      return 'full';
-    }
-    if (compactPx !== undefined && take(compactPx + gap)) {
-      inMiddle++;
-      return 'compact';
-    }
-    return 'hidden';
-  });
-  if (!detailsShown) details = fits.every((f) => f === 'full') && takeDetails();
-  return { extras: fits, details };
+  return rowPx + 0.5 >= withEndPx(tabsMinPx);
 }

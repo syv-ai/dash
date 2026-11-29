@@ -1,6 +1,6 @@
 import { cva } from 'class-variance-authority';
 import * as React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn, tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
 import {
@@ -9,6 +9,7 @@ import {
   VirtualList,
   type VirtualListHandle,
 } from '@renderer/ui/components';
+import { useReveal, type Reveal } from '@renderer/ui/hooks';
 
 const VARIANTS = {
   panel: { gap: 0 },
@@ -36,22 +37,7 @@ export interface TreeRowContext {
 export const ownNode = (row: TreeNode): TreeNode => row;
 
 /** A row to bring into view (`Tree`'s `reveal`). */
-export interface TreeReveal<R> {
-  /** The row: the first that matches, as soon as one does (it may wait on a
-   *  branch that opens with it, or a folder still being read). */
-  at: (row: R) => boolean;
-  /** Focus it too; otherwise focus stays where it is. */
-  focus?: boolean;
-  /** It was brought into view. */
-  onDone?: () => void;
-}
-
-/** The request still waiting for its row: `reveal`, unless it is the one
- *  already revealed. Nothing latches: a null or new request cancels. */
-export const pendingReveal = <R,>(
-  reveal: TreeReveal<R> | null,
-  revealed: TreeReveal<R> | null,
-): TreeReveal<R> | null => (reveal && reveal !== revealed ? reveal : null);
+export type { Reveal as TreeReveal } from '@renderer/ui/hooks';
 
 export interface TreeProps<R> {
   /** Every row on show, in order: the tree flattened (a closed branch's
@@ -70,7 +56,7 @@ export interface TreeProps<R> {
   /** Bring a row into view once it is there, once per request: a new
    *  object asks again, one at mount included; null cancels a waiting one.
    *  Pass one only when its row can be in this tree. */
-  reveal?: TreeReveal<R> | null;
+  reveal?: Reveal<R> | null;
   /** Layout only: size the scroller (`min-h-0 flex-1`). */
   className?: string;
   /** `panel` (a sidebar panel's tree: Files, the editor modal) or `sidebar`
@@ -106,37 +92,15 @@ export function Tree<R>({
 }: TreeProps<R>) {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const listRef = useRef<VirtualListHandle>(null);
-  const elements = useRef(new Map<string, HTMLElement>());
-  /** A row to focus once it renders (it may be scrolled out of the window). */
-  const pendingFocus = useRef<string | null>(null);
 
   const nodes = useMemo(() => rows.map(nodeOf), [rows, nodeOf]);
   const keys = useMemo(() => nodes.map((n) => n.key), [nodes]);
-  const focusRow = (index: number) => {
-    const key = nodes[index]!.key;
-    setFocusKey(key);
-    pendingFocus.current = key;
-    listRef.current?.scrollToIndex(index);
-  };
-
-  // The request still waiting for its row: the latest, until it is the one
-  // revealed. A null or new request cancels the one before (D103).
-  const revealed = useRef<TreeReveal<R> | null>(null);
-  const pending = pendingReveal(reveal, revealed.current);
-
-  useEffect(() => {
-    const index = pending ? rows.findIndex(pending.at) : -1;
-    if (pending && index >= 0) {
-      revealed.current = pending;
-      if (pending.focus) focusRow(index);
-      else listRef.current?.scrollToIndex(index);
-      pending.onDone?.();
-    }
-    const key = pendingFocus.current;
-    const el = key && elements.current.get(key);
-    if (!el) return;
-    pendingFocus.current = null;
-    el.focus();
+  const { focusRow, rowRef } = useReveal({
+    rows,
+    keys,
+    reveal,
+    scrollToIndex: (index) => listRef.current?.scrollToIndex(index),
+    onFocusKey: setFocusKey,
   });
 
   const selectedIndex = rows.findIndex((r, i) => isSelected(r, i));
@@ -175,10 +139,7 @@ export function Tree<R>({
             selected: i === selectedIndex || isSelected(row, i),
             tabStop: node.key === tabStop,
             onFocusRow: () => setFocusKey(node.key),
-            rowRef: (el) => {
-              if (el) elements.current.set(node.key, el);
-              else elements.current.delete(node.key);
-            },
+            rowRef: rowRef(node.key),
           },
           i,
         );

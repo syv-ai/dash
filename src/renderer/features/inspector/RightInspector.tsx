@@ -80,13 +80,8 @@ import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { DiffFileTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
-import type { ContextUsage, RateLimits, Task } from '@shared/types';
+import type { ContextUsage, RateLimits, Task, UpstreamCommits } from '@shared/types';
 import type { LimitPaces } from '@renderer/state/runtime';
-
-/** What the sidebar's list shows: the files (the changes, or the whole repo
- *  with them) and the commits, or in review mode the PR's overview, files, comments and commits
- *  (the view switch, always in words), or the task's details. */
-type Segment = SidebarView;
 
 /** The motion goes between narrow and expanded: it holds the split. */
 function holdsSplit(motion: SidebarMotion | null): boolean {
@@ -313,19 +308,26 @@ export function RightInspector({
     if (path) openFile(path, { preview: true });
     else openEditor();
   };
-  // The rail's clicks: the view tabs' own pick (a single click), or Details,
-  // then show.
-  const showFromRail = ({ view: on, terminal }: RailShow) => {
+  // A view tab's own pick (a single click; `reselect`, the second of a
+  // double); Details is the row's end, not a tab.
+  const pickTab = (next: SidebarView, reselect = false) => {
+    if (next !== 'details') onPickSegment(next, reselect);
+  };
+  // A rail's click: Details, or the view tabs' own pick.
+  const pickFromRail = (on: RailShow['view']) => {
     if (on === 'details') showDetails();
-    else if (on) onPickSegment(on, false);
+    else if (on) pickTab(on);
+  };
+  // The collapsed sidebar's rail: the pick, then show.
+  const showFromRail = ({ view: on, terminal }: RailShow) => {
+    pickFromRail(on);
     onShow({ terminal });
   };
-  // The folded list column's rail: the same picks, unfolding the column
-  // beside the editor; the terminal opens its drawer under the editor.
+  // The folded list column's rail: the pick, unfolding the column beside
+  // the editor; the terminal opens its drawer under the editor.
   const columnRef = useRef<HTMLDivElement>(null);
   const unfoldFromRail = ({ view: on, terminal }: RailShow) => {
-    if (on === 'details') showDetails();
-    else if (on) onPickSegment(on, false);
+    pickFromRail(on);
     useEditorTabs.getState().setTreeCollapsed(false);
     if (!terminal) return;
     const drawer = shellDrawerRef.current;
@@ -370,23 +372,17 @@ export function RightInspector({
   // The ahead / behind counts: History on the newest unpushed commit (they
   // are marked there), and the commit graph on the upstream's tip.
   const unpushed = useUnpushedCommits(task.path);
+  // A fresh read (`staleMs` 0): the counts may have moved since the last.
+  const withUpstream = (show: (commits: UpstreamCommits) => void) => () => {
+    void upstreamCommits.ensure(task.path).then(show, () => {});
+  };
   const syncLinks: SyncLinks = {
-    // A fresh read (`staleMs` 0): the counts may have moved since the last.
-    onShowUnpushed: () => {
-      void upstreamCommits.ensure(task.path).then(
-        ({ unpushed: [newest] }) => newest && openCommit(newest),
-        () => {},
-      );
-    },
-    onShowUpstream: () => {
-      void upstreamCommits.ensure(task.path).then(
-        ({ upstreamHead }) =>
-          upstreamHead
-            ? useGit.getState().openCommitGraphAtCommit(upstreamHead)
-            : useGit.getState().setShowCommitGraph(true),
-        () => {},
-      );
-    },
+    onShowUnpushed: withUpstream(({ unpushed: [newest] }) => newest && openCommit(newest)),
+    onShowUpstream: withUpstream(({ upstreamHead }) =>
+      upstreamHead
+        ? useGit.getState().openCommitGraphAtCommit(upstreamHead)
+        : useGit.getState().setShowCommitGraph(true),
+    ),
   };
 
   const files = gitStatus?.files ?? [];
@@ -477,7 +473,7 @@ export function RightInspector({
   const railPrs = reviewing || !prsShown ? null : { count: prCount, own: review.own };
 
   // Normal mode's tabs, by view (`normalViews` picks and orders them).
-  const normalTabs: Record<NormalView, ViewTabsOption<Segment>> = {
+  const normalTabs: Record<NormalView, ViewTabsOption<SidebarView>> = {
     files: {
       value: 'files',
       label: 'Files',
@@ -491,7 +487,7 @@ export function RightInspector({
 
   // The views' tabs, in order (Details is the row's end button, not a tab).
   // Review mode has no Agent: the PR is the subject, not the session.
-  const viewTabs: ViewTabsOption<Segment>[] = reviewing
+  const viewTabs: ViewTabsOption<SidebarView>[] = reviewing
     ? [
         { value: 'overview', label: 'Overview' },
         {
@@ -514,15 +510,13 @@ export function RightInspector({
   const header = (
     <ViewRow
       tabsMinPx={tabsMinPx}
-      extras={[]}
-      endPressed={segment === 'details'}
       tabs={
-        <ViewTabs<Segment>
+        <ViewTabs<SidebarView>
           variant="folder"
           aria-label="Task sidebar view"
           value={segment}
-          onChange={(next) => next !== 'details' && onPickSegment(next, false)}
-          onReselect={(next) => next !== 'details' && onPickSegment(next, true)}
+          onChange={pickTab}
+          onReselect={(next) => pickTab(next, true)}
           onMinWidth={onTabsMeasured}
           options={viewTabs}
         />
@@ -681,7 +675,7 @@ export function RightInspector({
       <ViewPanel
         value={segment}
         order={viewTabs.map((t) => t.value)}
-        onChange={(next) => next !== 'details' && onPickSegment(next, false)}
+        onChange={pickTab}
         className="flex min-h-0 flex-1 flex-col"
       >
         {content}

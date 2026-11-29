@@ -1,7 +1,7 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Pin, X } from 'lucide-react';
 import { FolderTab, FolderTabIndicator, folderStripSlot } from '@renderer/ui/blocks';
-import { stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
+import { useWheelTabSwitch } from '@renderer/ui/hooks';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -64,10 +64,7 @@ export function EditorTabStrip({
   const closeBinding = useSettings((s) => s.keybindings.closeEditorTab);
   const trackRef = useRef<HTMLDivElement>(null);
 
-  useWheelTabSwitch(trackRef, (step) => {
-    const next = active === null ? undefined : stepTab(tabs, active, step);
-    if (next !== undefined) onSelect(next);
-  });
+  useWheelTabSwitch(trackRef, tabs, active, onSelect);
 
   return (
     <div className="@container/strip relative z-10 -mb-px flex h-9 shrink-0 items-center gap-0.5 pr-1">
