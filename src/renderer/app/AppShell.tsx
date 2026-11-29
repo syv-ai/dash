@@ -48,6 +48,7 @@ import { WhatsNewHost } from '@renderer/features/notifications/views';
 import { useRuntime } from '@renderer/state/runtime';
 import { useShallow } from 'zustand/react/shallow';
 import {
+  fetchProjectTasks,
   useProjects,
   selectActiveProject,
   selectActiveTask,
@@ -211,8 +212,8 @@ export function App() {
     }
     const archived = archivedProjects.find((p) => p.id === id);
     if (!archived) return;
-    void window.electronAPI.getTasks(id).then((resp) => {
-      setArchivedDeleteTasks(resp.success && resp.data ? resp.data : []);
+    void fetchProjectTasks(id).then((tasks) => {
+      setArchivedDeleteTasks(tasks);
       setDeleteProjectTarget(archived);
     });
   }

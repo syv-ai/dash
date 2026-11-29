@@ -39,6 +39,8 @@ import { ModelPicker } from './ModelPicker';
 import { getTaskCreatability } from './taskModalCreatability';
 import { isDirectCheckout } from './directCheckout';
 import { useControlInfo } from '@renderer/features/control';
+import { initGitRepo } from '@renderer/features/git';
+import { queryAdoWorkItems, queryGithubIssues } from './actions';
 import { BranchPrPicker } from './BranchPrPicker';
 import { findBranchHolder, describeBranchHolder } from './branchHolder';
 import { useProjects } from '@renderer/state/projects';
@@ -239,7 +241,7 @@ function TaskModalBody({
 
   // Search callbacks for SearchableMultiSelect
   const searchGithubIssues = useCallback(
-    (query: string) => window.electronAPI.githubSearchIssues(projectPath, query),
+    (query: string) => queryGithubIssues(projectPath, query),
     [projectPath],
   );
 
@@ -247,7 +249,7 @@ function TaskModalBody({
   const searchAdoWorkItems = useCallback(
     (query: string) =>
       projectId
-        ? window.electronAPI.adoSearchWorkItems(query, projectId)
+        ? queryAdoWorkItems(projectId, query)
         : Promise.resolve({ success: true as const, data: [] }),
     [projectId],
   );
@@ -255,12 +257,12 @@ function TaskModalBody({
   async function handleGitInit() {
     setGitInitLoading(true);
     try {
-      const resp = await window.electronAPI.gitInit(projectPath);
-      if (resp.success) {
-        setGitReady(true);
-        setUseWorktree(true);
-        onGitInit?.();
-      }
+      await initGitRepo(projectPath);
+      setGitReady(true);
+      setUseWorktree(true);
+      onGitInit?.();
+    } catch {
+      // The button stays; a second press tries again.
     } finally {
       setGitInitLoading(false);
     }

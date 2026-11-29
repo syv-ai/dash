@@ -21,12 +21,6 @@ export async function addProjectFolder(path: string, name: string): Promise<stri
   return saved.data.id;
 }
 
-/** `git init` in a folder. */
-export async function initGitIn(path: string): Promise<void> {
-  const resp = await ipc().gitInit(path);
-  if (!resp.success) throw new Error(resp.error || 'git init failed');
-}
-
 /** Create an empty folder (with git if asked); resolves with its path. */
 export async function createEmptyFolder(options: {
   parentDir: string;

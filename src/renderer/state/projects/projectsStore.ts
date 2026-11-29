@@ -139,6 +139,12 @@ let latestProjectsLoad: Promise<void> = Promise.resolve();
  * snapshot so a new task in the same cwd starts fresh, the selection, and
  * its folder's editor.
  */
+/** A project's tasks, archived ones included, as main has them; none when the read fails. */
+export async function fetchProjectTasks(projectId: string): Promise<Task[]> {
+  const resp = await ipc().getTasks(projectId);
+  return resp.success && resp.data ? resp.data : [];
+}
+
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
   releaseTaskTerminals(taskId, true);
@@ -410,10 +416,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     // worktree); an archived project's tasks aren't loaded here, so fetch
     // them for the pane cleanup.
     let projectTasks = useProjects.getState().tasksByProject[project.id];
-    if (!projectTasks) {
-      const resp = await ipc().getTasks(project.id);
-      projectTasks = resp.success && resp.data ? resp.data : [];
-    }
+    projectTasks ??= await fetchProjectTasks(project.id);
     const resp = await ipc().deleteProject(project.id, {
       deleteWorktreeDir: options.deleteWorktreeDirs,
       deleteLocalBranch: options.deleteLocalBranches,

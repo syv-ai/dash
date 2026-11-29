@@ -26,7 +26,8 @@ import {
 } from './classifySource';
 import { ScaffoldTerminal } from './ScaffoldTerminal';
 import { pathFacts } from '../resources';
-import { addProjectFolder, cloneRepo, createEmptyFolder, initGitIn } from '../actions';
+import { initGitRepo } from '@renderer/features/git';
+import { addProjectFolder, cloneRepo, createEmptyFolder } from '../actions';
 
 interface NewProjectDialogProps {
   onClose: () => void;
@@ -178,7 +179,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
       case 'local-repo':
         return addFolder(s.path, projectName(s.path));
       case 'local-folder': {
-        if (initGit) await initGitIn(s.path);
+        if (initGit) await initGitRepo(s.path);
         return addFolder(s.path, projectName(s.path));
       }
       case 'new-folder': {

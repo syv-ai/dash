@@ -16,7 +16,7 @@ import { IdeIcon } from '@renderer/features/ide/views';
 import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';
 import { useProjects, selectProjectHasGit, selectTaskById } from '@renderer/state/projects';
-import { copyText, revealLabel } from '@renderer/platform';
+import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { changeSessionSetting, useBypassAvailability } from './changeSessionSetting';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
@@ -110,7 +110,7 @@ export function TaskMenuItems({
       </Item>
       {task && (
         <>
-          <Item onSelect={() => window.electronAPI.showItemInFolder(task.path)}>
+          <Item onSelect={() => revealInFolder(task.path)}>
             <FolderOpen size={13} strokeWidth={1.8} />
             {revealLabel()}
           </Item>
