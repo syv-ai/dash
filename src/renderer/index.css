@@ -715,11 +715,6 @@
   grid-template-rows: 0fr;
   transition: grid-template-rows var(--motion-calm) var(--ease-settle);
 }
-@media (prefers-reduced-motion: reduce) {
-  .collapse-grid {
-    transition: none;
-  }
-}
 .collapse-grid:has(> [data-state='open']) {
   grid-template-rows: 1fr;
 }
@@ -733,11 +728,6 @@
 .collapse-grid > [data-state='closed'] {
   visibility: hidden;
   transition: visibility 0s linear var(--motion-calm);
-}
-@media (prefers-reduced-motion: reduce) {
-  .collapse-grid > [data-state='closed'] {
-    transition: none;
-  }
 }
 
 /* Save-button success flash: brief pulse toward git-added green, soft glow.

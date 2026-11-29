@@ -174,7 +174,12 @@ function HookItem({ hook }: { hook: HookRecord }) {
     </ListRow>
   );
   return (
-    <div className={cn('rounded-md overflow-hidden', open && 'bg-[hsl(var(--surface-2)/0.4)]')}>
+    <div
+      className={cn(
+        'rounded-md overflow-hidden transition-colors duration-calm ease-settle',
+        open && 'bg-[hsl(var(--surface-2)/0.4)]',
+      )}
+    >
       {expandable ? (
         <Collapsible open={open} onOpenChange={setOpen}>
           <CollapsibleTrigger asChild>{row}</CollapsibleTrigger>
