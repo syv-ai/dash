@@ -1,7 +1,12 @@
 import { useSettings, type KeyBindingMap } from '@renderer/state/settings';
 import { matchesBinding } from '@renderer/lib';
 import { ipc, onSelect, type StoreModule } from '@renderer/platform';
-import { selectActiveProjectTasks, selectActiveTask, useProjects } from '@renderer/state/projects';
+import {
+  selectActiveProjectTasks,
+  selectActiveTask,
+  selectProjectHasGit,
+  useProjects,
+} from '@renderer/state/projects';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { stageAll, unstageAll, useGit } from '@renderer/features/git';
@@ -298,6 +303,10 @@ export function keyContext(
   layout: LayoutActions,
 ): GlobalKeyContext {
   const projects = () => useProjects.getState();
+  const gitTask = () => {
+    const task = selectActiveTask(projects());
+    return task && selectProjectHasGit(projects(), task.projectId) ? task : null;
+  };
   const ui = () => useUi.getState();
   const repo = () => useGit.getState();
   const activeTasks = () => selectActiveProjectTasks(projects());
@@ -341,13 +350,13 @@ export function keyContext(
       const next = cycledTaskId(activeTasks(), projects().activeTaskId, direction);
       if (next) projects().setActiveTask(next);
     },
-    // The keys act in the task open now.
+    // The keys act in the task open now, when its folder has git.
     stageAll: () => {
-      const task = selectActiveTask(projects());
+      const task = gitTask();
       if (task) void stageAll(task.path);
     },
     unstageAll: () => {
-      const task = selectActiveTask(projects());
+      const task = gitTask();
       if (task) void unstageAll(task.path);
     },
     toggleCommitGraph: () => repo().setShowCommitGraph((v) => !v),

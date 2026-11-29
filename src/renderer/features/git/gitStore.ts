@@ -58,12 +58,14 @@ export interface GitActions {
 
 export type GitStore = GitState & GitActions;
 
-/** Whether two statuses hold the same branch, HEAD, counts and file changes, in order. */
+/** Whether two statuses hold the same branch, HEAD, upstream, counts and file changes, in order. */
 export function sameGitStatus(a: GitStatus, b: GitStatus): boolean {
   if (
     a.branch !== b.branch ||
     a.headSha !== b.headSha ||
     a.hasUpstream !== b.hasUpstream ||
+    a.upstream?.remote !== b.upstream?.remote ||
+    a.upstream?.branch !== b.upstream?.branch ||
     a.ahead !== b.ahead ||
     a.behind !== b.behind ||
     a.files.length !== b.files.length

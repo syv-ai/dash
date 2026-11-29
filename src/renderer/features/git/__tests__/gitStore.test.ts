@@ -423,6 +423,15 @@ describe('gitStore: whether HEAD moved', () => {
     expect(sameGitStatus(status(), status())).toBe(true);
     expect(sameGitStatus(status(), status({ headSha: 'b2' }))).toBe(false);
   });
+
+  it('tells statuses apart by the upstream tracked, so a re-pointed upstream reaches the sync text', async () => {
+    const { sameGitStatus } = await import('../gitStore');
+    const tracking = (remote: string, branch: string) => status({ upstream: { remote, branch } });
+    expect(sameGitStatus(tracking('origin', 'feature'), tracking('origin', 'feature'))).toBe(true);
+    expect(sameGitStatus(tracking('origin', 'feature'), tracking('fork', 'feature'))).toBe(false);
+    expect(sameGitStatus(tracking('origin', 'feature'), tracking('origin', 'other'))).toBe(false);
+    expect(sameGitStatus(tracking('origin', 'feature'), status({ upstream: null }))).toBe(false);
+  });
 });
 
 describe('gitStore branchByTask (the live branch, not the one recorded at creation)', () => {

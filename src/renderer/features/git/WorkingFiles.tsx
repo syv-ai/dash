@@ -140,6 +140,14 @@ export function WorkingFiles({
     );
   }
   if (!gitStatus) {
+    if (read.status === 'error') {
+      return (
+        <EmptyState
+          title="Couldn't read the changes"
+          description={read.error instanceof Error ? read.error.message : undefined}
+        />
+      );
+    }
     return <EmptyState title={read.status === 'loading' ? 'Loading…' : 'No task selected'} />;
   }
   const showingRun = changedOnly && isShowingRun(run.state);
