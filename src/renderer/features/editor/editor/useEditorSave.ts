@@ -1,6 +1,14 @@
 import { useCallback, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
-import { beginSave, diskStamp, failSave, isDirty, markSaved, type DiskStamp } from '../models';
+import {
+  beginSave,
+  diskStamp,
+  failSave,
+  isDirty,
+  markSaved,
+  queueSave,
+  type DiskStamp,
+} from '../models';
 import { confirm } from '@renderer/platform';
 
 export interface StaleInfo {
@@ -57,49 +65,57 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
   }
 
   const save = useCallback(
-    async (expected?: DiskStamp) => {
-      if (!model || !isDirty(model.uri.toString())) return;
-      const stamp = expected ?? diskStamp(model);
-      if (!stamp) return;
-      // What is written is this version: edits typed during the write stay dirty.
-      const versionId = beginSave(model);
-      const content = model.getValue();
-      setSaving(true);
-      setSaveError(null);
-      let written = false;
-      try {
-        const resp = await window.electronAPI.editorWriteWorking({
-          cwd,
-          filePath,
-          content,
-          expectedMtimeMs: stamp.mtimeMs,
-          expectedSizeBytes: stamp.sizeBytes,
-        });
-        // A genuine failure (path rejected, fs error) comes back as
-        // success:false — surface it instead of faking a stale conflict, which
-        // would show a phantom "changed on disk" prompt and drop the edit.
-        if (!resp.success || !resp.data) {
-          setSaveError(resp.error ?? 'Could not save the file.');
-          return;
-        }
-        if (resp.data.ok === false) {
-          setStale({
-            currentMtimeMs: resp.data.currentMtimeMs,
-            currentSizeBytes: resp.data.currentSizeBytes,
+    (expected?: DiskStamp) => {
+      if (!model) return Promise.resolve();
+      // After any save of the file under way: from the text and stamp it leaves.
+      return queueSave(model, async () => {
+        if (!isDirty(model.uri.toString())) return;
+        const stamp = expected ?? diskStamp(model);
+        if (!stamp) return;
+        // What is written is this version: edits typed during the write stay dirty.
+        const versionId = beginSave(model);
+        const content = model.getValue();
+        setSaving(true);
+        setSaveError(null);
+        let written = false;
+        try {
+          const resp = await window.electronAPI.editorWriteWorking({
+            cwd,
+            filePath,
+            content,
+            expectedMtimeMs: stamp.mtimeMs,
+            expectedSizeBytes: stamp.sizeBytes,
           });
-          return;
+          // A genuine failure (path rejected, fs error) comes back as
+          // success:false — surface it instead of faking a stale conflict, which
+          // would show a phantom "changed on disk" prompt and drop the edit.
+          if (!resp.success || !resp.data) {
+            setSaveError(resp.error ?? 'Could not save the file.');
+            return;
+          }
+          if (resp.data.ok === false) {
+            setStale({
+              currentMtimeMs: resp.data.currentMtimeMs,
+              currentSizeBytes: resp.data.currentSizeBytes,
+            });
+            return;
+          }
+          // Also for a model closed since: what rode on its edits was saved.
+          markSaved(
+            model,
+            { mtimeMs: resp.data.mtimeMs, sizeBytes: resp.data.sizeBytes },
+            versionId,
+          );
+          written = true;
+          onSaved?.(content);
+          setStale(null);
+          setSavedPill(true);
+          window.setTimeout(() => setSavedPill(false), 1000);
+        } finally {
+          if (!written) failSave(model);
+          setSaving(false);
         }
-        // Also for a model closed since: what rode on its edits was saved.
-        markSaved(model, { mtimeMs: resp.data.mtimeMs, sizeBytes: resp.data.sizeBytes }, versionId);
-        written = true;
-        onSaved?.(content);
-        setStale(null);
-        setSavedPill(true);
-        window.setTimeout(() => setSavedPill(false), 1000);
-      } finally {
-        if (!written) failSave(model);
-        setSaving(false);
-      }
+      });
     },
     [cwd, filePath, model, onSaved],
   );

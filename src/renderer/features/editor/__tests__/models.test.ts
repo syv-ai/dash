@@ -415,6 +415,43 @@ describe("models: the buffer feed (what rides on a file's unsaved edits)", () =>
     expect(listener.saveFailed.mock.calls).toEqual([[A]]);
   });
 
+  it('one save of a file at a time: one that fails while the next is asked for ends before the next begins, so the next ends as its own', async () => {
+    const heard: string[] = [];
+    buffers.onBuffer({
+      saving: () => void heard.push('saving'),
+      saved: () => void heard.push('saved'),
+      saveFailed: () => void heard.push('saveFailed'),
+      discarded: () => void heard.push('discarded'),
+    });
+    const model = working('p');
+    model.edit('first');
+    let fail!: () => void;
+    const first = m.queueSave(model as never, async () => {
+      m.beginSave(model as never);
+      await new Promise<void>((done) => (fail = done));
+      m.failSave(model as never);
+    });
+    model.edit('second');
+    const read: string[] = [];
+    let land: (() => void) | undefined;
+    const second = m.queueSave(model as never, async () => {
+      read.push(model.getValue());
+      const written = m.beginSave(model as never);
+      await new Promise<void>((done) => (land = done));
+      m.markSaved(model as never, stamp(2, 2), written);
+    });
+    fail();
+    await first;
+    await vi.waitFor(() => expect(land).toBeDefined());
+    land!();
+    await second;
+    // What rides on the buffer stages once per save: the failure takes back
+    // only the first's.
+    expect(heard).toEqual(['saving', 'saveFailed', 'saving', 'saved']);
+    expect(read).toEqual(['second']);
+    expect(m.isDirty(model.uri.toString())).toBe(false);
+  });
+
   it('unsaved edits given up say discarded: a reload from disk, an undo back to the save, a close', async () => {
     const { listener, off } = follow();
     const model = working('p');

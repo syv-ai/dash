@@ -263,6 +263,30 @@ function scheduleDispose(uri: string): void {
 
 // ── Save state ───────────────────────────────────────────────
 
+/** The save of each working file under way, by uri: the last one queued. */
+const saves = new Map<string, Promise<void>>();
+
+/**
+ * Run `save` of `model`'s file once the one before it has ended: one save of
+ * a file at a time, however many groups show it or keys ask. Each reads the
+ * disk stamp and the text the one before left (a save sent beside another
+ * would carry the stamp the other replaces), and what rides on the buffer
+ * hears each save begin and end before the next begins (`beginSave` …
+ * `markSaved`/`failSave`).
+ */
+export function queueSave(model: Model, save: () => Promise<void>): Promise<void> {
+  const uri = model.uri.toString();
+  const prev = saves.get(uri);
+  const queued = prev ? prev.then(save, save) : save();
+  saves.set(uri, queued);
+  void queued
+    .finally(() => {
+      if (saves.get(uri) === queued) saves.delete(uri);
+    })
+    .catch(() => undefined);
+  return queued;
+}
+
 /** A save of `model` begins. Returns the version being written: what
  *  `markSaved` takes once it is on disk. */
 export function beginSave(model: Model): number {

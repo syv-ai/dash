@@ -1,4 +1,6 @@
-/** What became of a working file's unsaved edits. */
+/** What became of a working file's unsaved edits. One save of a file at a
+ *  time (`queueSave`): `saving` is followed by its `saved` or `saveFailed`
+ *  before the next `saving`. */
 export interface BufferListener {
   /** A save begins: the buffer as it is now is what gets written. */
   saving(uri: string): void;
