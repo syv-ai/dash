@@ -167,7 +167,7 @@ export function forgetTask(taskId: string): void {
   messages.delete(taskId);
 }
 
-/** Tests only. */
+/** @internal Tests only. */
 export function resetTaskInboxes(): void {
   inboxes.clear();
   messages.clear();

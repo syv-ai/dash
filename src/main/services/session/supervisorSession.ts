@@ -258,11 +258,3 @@ export function activityFromSupervisor(row: SupervisorSession | undefined): Supe
   if (row.status === 'waiting') return { state: 'waiting', detail: row.waitingFor };
   return { state: 'idle' };
 }
-
-/** Rows whose cwd is `dir` itself or lives under it. */
-export function isUnderDir(cwd: string, dir: string): boolean {
-  const norm = (p: string) => p.replace(/[\\/]+$/, '');
-  const a = norm(cwd);
-  const b = norm(dir);
-  return a === b || a.startsWith(b + '/') || a.startsWith(b + '\\');
-}

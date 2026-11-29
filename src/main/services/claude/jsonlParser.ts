@@ -1,9 +1,7 @@
 import {
-  EMPTY_METRICS,
   type ContentBlock,
   type MessageType,
   type ParsedSessionMessage,
-  type SessionMetrics,
   type ToolCallInfo,
   type ToolResultInfo,
   type TokenUsage,
@@ -147,59 +145,5 @@ export function parseJsonlLine(line: string): ParsedSessionMessage | null {
     toolResults,
     requestId: entry.requestId,
     version: typeof entry.version === 'string' ? entry.version : undefined,
-  };
-}
-
-/**
- * Claude Code streams multiple assistant entries per API response, all sharing
- * one requestId. Only the last entry has final token counts — keep that one.
- */
-export function deduplicateByRequestId(messages: ParsedSessionMessage[]): ParsedSessionMessage[] {
-  const lastIndexByRequestId = new Map<string, number>();
-  for (let i = 0; i < messages.length; i++) {
-    const rid = messages[i]!.requestId;
-    if (rid) {
-      lastIndexByRequestId.set(rid, i);
-    }
-  }
-
-  if (lastIndexByRequestId.size === 0) return messages;
-
-  return messages.filter((msg, i) => {
-    if (!msg.requestId) return true;
-    return lastIndexByRequestId.get(msg.requestId) === i;
-  });
-}
-
-/** Caller is expected to pass already-deduped messages (see {@link deduplicateByRequestId}). */
-export function calculateMetrics(messages: ParsedSessionMessage[]): SessionMetrics {
-  if (messages.length === 0) return { ...EMPTY_METRICS };
-
-  let inputTokens = 0;
-  let outputTokens = 0;
-  let cacheReadTokens = 0;
-  let minTime = Infinity;
-  let maxTime = -Infinity;
-
-  for (const msg of messages) {
-    const t = new Date(msg.timestamp).getTime();
-    if (!isNaN(t)) {
-      if (t < minTime) minTime = t;
-      if (t > maxTime) maxTime = t;
-    }
-    if (msg.usage) {
-      inputTokens += msg.usage.input_tokens ?? 0;
-      outputTokens += msg.usage.output_tokens ?? 0;
-      cacheReadTokens += msg.usage.cache_read_input_tokens ?? 0;
-    }
-  }
-
-  return {
-    durationMs: maxTime > minTime ? maxTime - minTime : 0,
-    totalTokens: inputTokens + cacheReadTokens + outputTokens,
-    inputTokens,
-    outputTokens,
-    cacheReadTokens,
-    messageCount: messages.length,
   };
 }

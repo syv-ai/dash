@@ -1,20 +1,17 @@
 export { activityEvents, activityMonitor } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
-export { DrawerTabsService } from './DrawerTabsService';
 export { isHookTarget } from './hookTarget';
 export {
   FOREIGN_SESSION_PTY_PREFIX,
   UntrustedWorkspaceError,
   discardInitialPrompt,
   getUntrustedRoot,
-  hasPty,
   killAll,
   killByOwner,
   persistAllMirrors,
   killPty,
   killPtyAwait,
   listForTask,
-  readPtyText,
   recheckWorkspaceTrust,
   releasePageClients,
   removeTaskSession,
@@ -29,7 +26,6 @@ export {
   setInitialPrompt,
   setSessionAccess,
   setStopSessionsOnQuit,
-  startCommandPty,
   startDirectPty,
   startPty,
   startSessionAttach,
@@ -37,7 +33,7 @@ export {
   stopTaskSession,
   writePty,
 } from './ptyManager';
-export type { PtyKind, SessionAccess, SessionAccessPort } from './ptyManager';
+export type { SessionAccess, SessionAccessPort } from './ptyManager';
 export { removeShellHistory } from './ptyShellConfig';
 export { getServiceRunner, initDrawerTabsService } from './serviceRunner';
 export { remoteControlService } from './remoteControlService';
@@ -52,7 +48,9 @@ export {
   taskMessageLog,
 } from './taskInbox';
 export { noteHookSession } from './taskSessions';
-export type { TaskInbox, TaskMessageLog, TaskMessageRecord } from './taskInbox';
+export type { TaskInbox, TaskMessageLog } from './taskInbox';
+/** @internal Test seam: the control tests' fixtures build a message log. */
+export type { TaskMessageRecord } from './taskInbox';
 export { TerminalMirror } from './TerminalMirror';
 export { removeTaskSettings } from './taskSettings';
 export { terminalSnapshotService } from './TerminalSnapshotService';

@@ -18,8 +18,6 @@ export interface Project {
   updatedAt: string;
 }
 
-export type IssueProvider = 'github' | 'ado';
-
 export interface LinkedGithubIssue {
   provider: 'github';
   id: number;
@@ -383,14 +381,6 @@ export interface RemoveWorktreeOptions {
   deleteWorktreeDir?: boolean;
   deleteLocalBranch?: boolean;
   deleteRemoteBranch?: boolean;
-}
-
-export interface PtyOptions {
-  id: string;
-  cwd: string;
-  cols: number;
-  rows: number;
-  permissionMode?: PermissionMode;
 }
 
 export interface TerminalSnapshot {
@@ -1064,9 +1054,6 @@ export interface RemoteControlState {
 
 // ── Diff editor IPC ───────────────────────────────────────────
 
-/** Reference for the "original" side of a working-tree diff: HEAD or staged index. */
-export type WorkingRef = 'HEAD' | 'index';
-
 /** A folder's paths for the editor's tree: its files, and the directories git
  *  lists as a single entry (a symlinked directory, or a fully ignored one),
  *  which the tree shows as folders and lists lazily (`editorListDir`). */
@@ -1191,27 +1178,6 @@ export type PortLiveness = 'up' | 'down' | 'unknown';
 export interface PortLivenessUpdate {
   taskId: string;
   results: Record<number, PortLiveness>;
-}
-
-export interface PortHeuristicGuess {
-  label: string;
-  envVar: string;
-  defaultPort: number;
-}
-
-/** Result of the project-shape heuristic. `alreadyConfigured` short-circuits
- *  the panel's onboarding card when .dash/ports.json already exists, so the
- *  renderer can call detect unconditionally without first probing the list.
- *  `configError` is set when the file exists but failed to parse — distinct
- *  from "file doesn't exist" so the onboarding poll can stop and surface
- *  the error to the user instead of waiting forever for a file that's there
- *  but malformed. */
-export interface PortHeuristicResult {
-  needsPorts: boolean;
-  signals: string[];
-  guesses: PortHeuristicGuess[];
-  alreadyConfigured: boolean;
-  configError?: string;
 }
 
 // ── Diff editor comments ──────────────────────────────────────

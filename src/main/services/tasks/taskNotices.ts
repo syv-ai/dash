@@ -114,7 +114,7 @@ export function forgetTaskNotices(taskId: string): void {
   }
 }
 
-/** Tests only. */
+/** @internal Tests only. */
 export function resetTaskNotices(): void {
   listeners.clear();
   held.clear();

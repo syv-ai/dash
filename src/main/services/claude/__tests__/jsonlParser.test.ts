@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseJsonlLine, deduplicateByRequestId, calculateMetrics } from '../jsonlParser';
-import type { ParsedSessionMessage } from '@shared/sessionTypes';
+import { parseJsonlLine } from '../jsonlParser';
 import { installDriftReporter } from '@main/claudeContract/driftReporter';
 import type { DriftReport } from '@main/claudeContract/types';
 
@@ -9,21 +8,6 @@ function installReporter(): DriftReport[] {
   const sent: DriftReport[] = [];
   installDriftReporter({ dir: null, send: (r) => (sent.push(r), true) });
   return sent;
-}
-
-function msg(partial: Partial<ParsedSessionMessage>): ParsedSessionMessage {
-  return {
-    uuid: 'u',
-    parentUuid: null,
-    type: 'assistant',
-    timestamp: '2025-01-01T00:00:00Z',
-    content: '',
-    isSidechain: false,
-    isMeta: false,
-    toolCalls: [],
-    toolResults: [],
-    ...partial,
-  };
 }
 
 describe('parseJsonlLine', () => {
@@ -99,63 +83,5 @@ describe('parseJsonlLine', () => {
     const out = parseJsonlLine(line)!;
     expect(out.toolCalls).toEqual([{ id: 'tu_1', name: 'Bash', input: { command: 'ls' } }]);
     expect(out.toolResults).toEqual([{ toolUseId: 'tu_1', content: 'ok', isError: false }]);
-  });
-});
-
-describe('deduplicateByRequestId', () => {
-  it('keeps only the LAST entry per requestId — Claude Code streams multiple, only last has final tokens', () => {
-    const a = msg({ uuid: 'a', requestId: 'r1', usage: { input_tokens: 10, output_tokens: 0 } });
-    const b = msg({ uuid: 'b', requestId: 'r1', usage: { input_tokens: 10, output_tokens: 50 } });
-    const c = msg({ uuid: 'c', requestId: 'r2' });
-    const out = deduplicateByRequestId([a, b, c]);
-    expect(out.map((m) => m.uuid)).toEqual(['b', 'c']);
-  });
-
-  it('preserves entries without requestId untouched', () => {
-    const a = msg({ uuid: 'a' });
-    const b = msg({ uuid: 'b' });
-    expect(deduplicateByRequestId([a, b])).toHaveLength(2);
-  });
-
-  it('returns the input array unchanged when nothing has a requestId', () => {
-    const input = [msg({ uuid: 'a' }), msg({ uuid: 'b' })];
-    expect(deduplicateByRequestId(input)).toBe(input);
-  });
-});
-
-describe('calculateMetrics', () => {
-  it('returns zeroed metrics for an empty list', () => {
-    expect(calculateMetrics([])).toEqual({
-      durationMs: 0,
-      totalTokens: 0,
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      messageCount: 0,
-    });
-  });
-
-  it('sums input/output/cache tokens across entries', () => {
-    const a = msg({ usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 20 } });
-    const b = msg({ usage: { input_tokens: 200, output_tokens: 75, cache_read_input_tokens: 10 } });
-    const m = calculateMetrics([a, b]);
-    expect(m.inputTokens).toBe(300);
-    expect(m.outputTokens).toBe(125);
-    expect(m.cacheReadTokens).toBe(30);
-    expect(m.totalTokens).toBe(300 + 125 + 30);
-    expect(m.messageCount).toBe(2);
-  });
-
-  it('computes durationMs from min/max valid timestamps; ignores NaN', () => {
-    const a = msg({ timestamp: '2025-01-01T00:00:00Z' });
-    const b = msg({ timestamp: 'not a date' });
-    const c = msg({ timestamp: '2025-01-01T00:00:30Z' });
-    const m = calculateMetrics([a, b, c]);
-    expect(m.durationMs).toBe(30_000);
-  });
-
-  it('returns durationMs=0 when only one valid timestamp exists', () => {
-    const a = msg({ timestamp: '2025-01-01T00:00:00Z' });
-    expect(calculateMetrics([a]).durationMs).toBe(0);
   });
 });

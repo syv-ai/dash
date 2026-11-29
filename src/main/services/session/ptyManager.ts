@@ -1601,8 +1601,10 @@ export async function startCommandPty(options: {
   return { reattached: false };
 }
 
-// Test-only hooks, in no index: the Map is module-private.
+// Test-only hooks, in no index: the Map is module-private. Each is @internal,
+// so knip's production run doesn't report it.
 
+/** @internal */
 export function __testReset(): void {
   for (const record of ptys.values()) {
     record.mirror?.dispose();
@@ -1617,12 +1619,13 @@ export function __testReset(): void {
   lastIsDark = true;
 }
 
-/** Swap node-pty for a fake (`require` is not reached by vi.mock). */
+/** @internal Swap node-pty for a fake (`require` is not reached by vi.mock). */
 export function __setPtyModuleForTest(mod: unknown): void {
   ptyModule = mod as typeof import('node-pty') | null;
   ptyLoadError = null;
 }
 
+/** @internal */
 export function __registerForTest(
   id: string,
   rec: { kind: PtyKind; taskId: string | null; featureId: string | null },

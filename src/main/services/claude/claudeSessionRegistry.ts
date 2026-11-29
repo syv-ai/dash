@@ -39,7 +39,8 @@ export interface LiveSession {
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 
-/** Parse one registry file; null for a malformed or partial one (no numeric pid). */
+/** @internal Parse one registry file; null for a malformed or partial one (no numeric pid).
+ *  The rule readLiveSessions runs (parseJson, then sessionEntryFrom), whole for its tests. */
 export function parseSessionEntry(raw: string): SessionEntry | null {
   return sessionEntryFrom(parseJson(raw));
 }

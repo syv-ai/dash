@@ -81,7 +81,7 @@ export function isWatched(key: string): boolean {
   return held.has(key);
 }
 
-/** The live keys and how many senders hold each: for tests and the smoke check. */
+/** @internal The live keys and how many senders hold each: for the tests' leak checks. */
 export function watchedKeys(): Array<{ key: string; senders: number }> {
   return [...held].map(([key, watch]) => ({ key, senders: watch.senders.size }));
 }

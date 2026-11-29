@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { aggregateTokenStatsForTaskPath, TokenStatsAggregator } from '../taskTokenAggregator';
 import { claudeProjectDir } from '../claudePaths';
-import { calculateMetrics, deduplicateByRequestId, parseJsonlLine } from '../jsonlParser';
+import { parseJsonlLine } from '../jsonlParser';
 import { computeCostUsd } from '../claudePricing';
 import type { ParsedSessionMessage } from '@shared/sessionTypes';
 
@@ -213,10 +213,19 @@ async function fullRead(paths: string[]) {
     }
   }
   if (all.length === 0) return { totalTokens: 0, totalCostUsd: 0 };
-  const deduped = deduplicateByRequestId(all);
+  // Claude Code streams several entries per request, one requestId on each;
+  // only the last has the final counts.
+  const last = new Map(all.map((m, i) => [m.requestId, i]));
+  const deduped = all.filter((m, i) => !m.requestId || last.get(m.requestId) === i);
+  let totalTokens = 0;
   let totalCostUsd = 0;
-  for (const msg of deduped) if (msg.usage) totalCostUsd += computeCostUsd(msg.usage, msg.model);
-  return { totalTokens: calculateMetrics(deduped).totalTokens, totalCostUsd };
+  for (const { usage, model } of deduped) {
+    if (!usage) continue;
+    totalTokens +=
+      (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.output_tokens ?? 0);
+    totalCostUsd += computeCostUsd(usage, model);
+  }
+  return { totalTokens, totalCostUsd };
 }
 
 describe('TokenStatsAggregator, read on as transcripts grow', () => {

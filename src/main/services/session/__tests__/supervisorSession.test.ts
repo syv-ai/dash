@@ -6,7 +6,6 @@ import {
   buildSessionSettings,
   parseAgentsJson,
   activityFromSupervisor,
-  isUnderDir,
   sameSessions,
   SESSION_REMOVED_DETAIL,
   SESSION_SLEEPING_DETAIL,
@@ -302,14 +301,5 @@ describe('activityFromSupervisor', () => {
       state: 'stopped',
       detail: SESSION_REMOVED_DETAIL,
     });
-  });
-});
-
-describe('isUnderDir', () => {
-  it('matches the dir itself and descendants only', () => {
-    expect(isUnderDir('/repo', '/repo')).toBe(true);
-    expect(isUnderDir('/repo/.claude/worktrees/t', '/repo/')).toBe(true);
-    expect(isUnderDir('/repo-other/x', '/repo')).toBe(false);
-    expect(isUnderDir('/re', '/repo')).toBe(false);
   });
 });
