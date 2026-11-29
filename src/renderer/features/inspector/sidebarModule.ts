@@ -14,7 +14,7 @@ import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { reviewSurface } from './reviewSurface';
 
 export interface SidebarShell {
-  /** Show the task sidebar narrow if it is collapsed to its rail. */
+  /** Show the task sidebar narrow if it rests on its rail. */
   showNarrow(): void;
 }
 
@@ -31,7 +31,7 @@ const activeTask = () => selectActiveTask(useProjects.getState()) ?? null;
  */
 export const sidebarModule = (shell: SidebarShell): StoreModule => ({
   name: 'taskSidebar',
-  after: ['projects', 'review', 'editorWorkspace'],
+  after: ['projects', 'review', 'editorWorkspace', 'workspaceHost'],
   init({ add }) {
     // ── The open task's views, and review mode's surface for it ──
     let detach: (() => void) | null = null;

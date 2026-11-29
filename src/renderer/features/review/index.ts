@@ -13,6 +13,7 @@ export {
   onRelevantData,
   prKey,
   reloadPrReview,
+  taskRelevant,
 } from './prStore';
 export type { BranchPrs } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';

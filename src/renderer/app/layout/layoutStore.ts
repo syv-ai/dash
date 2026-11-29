@@ -528,6 +528,13 @@ export function createLayout() {
       showInspector(restoreLeft, terminal);
     },
 
+    /** An ask to show something in the task sidebar (a PR, the task's
+     *  memory): narrow if it rests on its rail. Mid-motion (hiding, say), the
+     *  motion is left to finish. */
+    showNarrowIfRailed() {
+      if (!get().motion) actions.showInspectorNarrow({ terminal: false });
+    },
+
     /** Open or close the task's terminal drawer; reads the panel, not the
      *  setting, so it can't go stale. */
     toggleShellDrawer() {

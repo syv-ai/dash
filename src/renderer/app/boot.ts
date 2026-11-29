@@ -59,13 +59,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
     expandShellDrawer,
     loadEditor: loadEditorGroups,
   }),
-  // Collapsed to its rail (not mid-motion), the sidebar shows narrow.
-  sidebarModule({
-    showNarrow: () => {
-      if (!layout.useLayout.getState().motion)
-        layout.actions.showInspectorNarrow({ terminal: false });
-    },
-  }),
+  sidebarModule({ showNarrow: layout.actions.showNarrowIfRailed }),
   tasksModule,
   systemHealthModule,
   portsModule,

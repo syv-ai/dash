@@ -424,6 +424,22 @@ describe('collapsed', () => {
     expect(left.collapsed).toBe(false);
   });
 
+  it('an ask to show something shows a railed sidebar narrow, but never mid-motion', async () => {
+    mount();
+    layout.actions.toggleInspector();
+    // Easing to the rail: collapsed already, the motion not over.
+    await vi.advanceTimersByTimeAsync(300);
+    expect(state().motion).toMatchObject({ to: 'hidden', phase: 'easing' });
+    expect(inspector.collapsed).toBe(true);
+    layout.actions.showNarrowIfRailed();
+    expect(state().motion).toMatchObject({ to: 'hidden' });
+    await settle();
+    expect(inspector.collapsed).toBe(true);
+    layout.actions.showNarrowIfRailed();
+    await settle();
+    expect(inspector.collapsed).toBe(false);
+  });
+
   it("the rail's terminal show opens the drawer before the ease", async () => {
     mount({ inspectorCollapsed: true });
     const drawer = new FakePanel(40, true);

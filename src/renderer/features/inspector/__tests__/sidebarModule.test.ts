@@ -29,23 +29,6 @@ vi.mock('@renderer/features/editor/browser', () => ({
     showPr: ws.showPr,
   },
 }));
-// The branch's relevant PRs as the PR cache holds them.
-const prs = vi.hoisted(() => ({
-  byTask: {} as Record<string, unknown>,
-  listeners: new Set<() => void>(),
-}));
-vi.mock('@renderer/features/review', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  heldRelevant: (taskId: string) => prs.byTask[taskId] ?? null,
-  onRelevantData: (listener: () => void) => {
-    prs.listeners.add(listener);
-    return () => void prs.listeners.delete(listener);
-  },
-}));
-const listed = (taskId: string, relevant: unknown) => {
-  prs.byTask[taskId] = relevant;
-  for (const l of prs.listeners) l();
-};
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
 }));
@@ -73,7 +56,7 @@ async function start() {
     activeTaskId: 't1',
   });
   const { useUi } = await import('@renderer/state/ui');
-  const { useReviewModes, modeOf } = await import('@renderer/features/review');
+  const { useReviewModes, modeOf, taskRelevant } = await import('@renderer/features/review');
   const { taskSidebar, useTaskSidebar } = await import('../taskSidebar');
   const { sidebarModule } = await import('../sidebarModule');
   const { runInit } = await import('@renderer/platform');
@@ -84,13 +67,13 @@ async function start() {
     settle(taskId, mode, ask(taskId));
   };
   const view = () => useTaskSidebar.getState();
-  return { useProjects, useUi, useReviewModes, modeOf, taskSidebar, view, settle };
+  /** The branch's relevant PRs, as the PR cache holds them. */
+  const listed = (taskId: string, relevant: RelevantPrs) => taskRelevant.set(taskId, relevant);
+  return { useProjects, useUi, useReviewModes, modeOf, taskSidebar, view, settle, listed };
 }
 
 beforeEach(() => {
   ws.views = {};
-  prs.byTask = {};
-  prs.listeners.clear();
   vi.clearAllMocks();
   api = makeElectronApiMock();
   api.prReviewSetMode = vi.fn(() => ok(undefined)) as unknown as typeof api.prReviewSetMode;
@@ -130,6 +113,17 @@ describe('the task sidebar module', () => {
     expect(view()).toMatchObject({ taskId: 't2' });
   });
 
+  it('a task switch aborts a PR view still loading for the task left', async () => {
+    const { useProjects, useReviewModes, settle } = await start();
+    settle('t1', null);
+    ws.showPr.mockImplementationOnce(() => new Promise<boolean>(() => {}));
+    useReviewModes.getState().setMode('t1', PR);
+    const signal = (ws.showPr.mock.calls[0] as unknown as [string, PrRef, AbortSignal])[2];
+    expect(signal.aborted).toBe(false);
+    useProjects.setState({ activeTaskId: 't2' });
+    expect(signal.aborted).toBe(true);
+  });
+
   it('a memory ask for the open task ends review mode, shows Agent on Memory, and the sidebar narrow', async () => {
     const { useUi, modeOf, view, settle } = await start();
     settle('t1', PR);
@@ -161,7 +155,7 @@ describe('the task sidebar module', () => {
   });
 
   it("PRs gives way to Files once the branch's last PR from or into it goes", async () => {
-    const { taskSidebar, view } = await start();
+    const { taskSidebar, view, listed } = await start();
     listed('t1', { branch: 'feat', from: [{ number: 7 }], into: [] } as unknown as RelevantPrs);
     taskSidebar.show('prs');
     expect(view().segment).toBe('prs');
