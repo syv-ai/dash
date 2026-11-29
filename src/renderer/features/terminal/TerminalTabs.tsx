@@ -233,6 +233,7 @@ export function TerminalTabs({
         value={tab.id}
         measuring={measuring}
         data-tab-id={tab.id}
+        arrives
         tone={toneOf(tab.kind)}
         onClose={closeable ? () => handleCloseTab(tab.id) : undefined}
         closeLabel={`Close terminal ${tab.label}`}

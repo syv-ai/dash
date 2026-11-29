@@ -5,7 +5,7 @@ import { Tab, type TabProps, TabIndicator, useTabActive } from '@renderer/ui/com
 
 const pillTabVariants = cva(
   cn(
-    'group/tab drawer-tab-in relative flex h-6 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-md px-3 select-none transition-colors',
+    'group/tab relative flex h-6 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-md px-3 select-none transition-colors',
     focusRing,
   ),
   {
@@ -16,6 +16,8 @@ const pillTabVariants = cva(
       // The active tint is the strip's sliding `TabIndicator`
       // (`PillTabIndicator`), not the tab's own.
       active: { true: 'text-ink', false: 'text-ink-2 hover:text-ink' },
+      // A tab that rises in as it mounts (a terminal opened in the drawer).
+      arrives: { true: 'drawer-tab-in', false: '' },
     },
     compoundVariants: [
       { tone: 'plain', active: false, className: 'hover:bg-hover' },
@@ -26,7 +28,7 @@ const pillTabVariants = cva(
         className: 'bg-terminal-service/10 hover:bg-terminal-service/15',
       },
     ],
-    defaultVariants: { tone: 'plain', active: false },
+    defaultVariants: { tone: 'plain', active: false, arrives: false },
   },
 );
 
@@ -46,9 +48,9 @@ export type PillTabProps = TabProps & Omit<VariantProps<typeof pillTabVariants>,
  * with an optional indicator and a hover ×. The strip (`Tabs`) owns layout
  * and selection and draws the active tint (`PillTabIndicator`).
  */
-export function PillTab({ tone, className, ...props }: PillTabProps) {
+export function PillTab({ tone, arrives, className, ...props }: PillTabProps) {
   const active = useTabActive(props);
-  return <Tab className={cn(pillTabVariants({ tone, active }), className)} {...props} />;
+  return <Tab className={cn(pillTabVariants({ tone, active, arrives }), className)} {...props} />;
 }
 
 /** A strip of pill tabs' active tint, sliding from tab to tab
