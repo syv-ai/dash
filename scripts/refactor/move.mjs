@@ -22,6 +22,7 @@
 //   up into a feature) keeps naming the file: it stays a visible violation
 //   instead of loading the whole feature.
 //
+// - Named imports of one specifier in a rewritten file merge into one.
 // - A barrel that exists keeps its lines; only the names it does not export yet
 //   are added (and a placeholder `export {};` goes).
 // - `"radix": true` rewrites `import * as X from '@radix-ui/react-y'` to
@@ -44,6 +45,7 @@ import {
   ALIASES,
   findSpecifiers,
   isLocal,
+  mergeImports,
   parse,
   radixName,
   resolveSpecifier,
@@ -308,6 +310,11 @@ function main() {
   const split = map.shim
     ? splitShim(posix.normalize(map.shim), tracked.map(moved), routeOf, need)
     : [];
+  // Two files of one layer now come through one barrel: one import each.
+  for (const file of new Set([...edits.keys(), ...split])) {
+    const merged = mergeImports(file, readFileSync(file, 'utf8'));
+    if (merged !== null) writeFileSync(file, merged);
+  }
   for (const index of [...exportsOf.keys()].sort()) {
     const lines = barrelText(index);
     if (!lines.length) continue;

@@ -170,6 +170,15 @@ function bindingsOf(rev, file, text, exists, rename = (f) => f) {
           );
         }
       }
+    } else if (
+      ts.isExportDeclaration(d) &&
+      !d.moduleSpecifier &&
+      d.exportClause &&
+      ts.isNamedExports(d.exportClause) &&
+      !d.exportClause.elements.length
+    ) {
+      // A barrel's placeholder `export {};` exports nothing.
+      ranges.push([d.getStart(), d.getEnd()]);
     } else if (ts.isExportDeclaration(d) && d.moduleSpecifier) {
       ranges.push([d.getStart(), d.getEnd()]);
       const spec = d.moduleSpecifier.text;

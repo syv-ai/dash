@@ -182,6 +182,23 @@ describe('move.mjs', () => {
     );
   });
 
+  it('merges two imports that now come through one barrel', () => {
+    put('src/renderer/lib/d.ts', 'export const d = 4;\n');
+    put(
+      'src/renderer/components/diffEditor/Two.tsx',
+      "import { a } from '../../lib/a';\nimport type { A } from '../../lib/a';\nimport { d } from '../../lib/d';\nexport const t: A = a + d;\n",
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'two');
+    move({
+      moves: { 'src/renderer/lib/a.ts': `${FILES}/a.ts`, 'src/renderer/lib/d.ts': `${FILES}/d.ts` },
+      barrels: [FILES],
+    });
+    expect(read('src/renderer/components/diffEditor/Two.tsx')).toBe(
+      "import { a, d } from '@renderer/features/files';\nimport type { A } from '@renderer/features/files';\nexport const t: A = a + d;\n",
+    );
+  });
+
   it('refuses a named import from an old Radix package under radix', () => {
     put(
       'src/renderer/ui/B.tsx',

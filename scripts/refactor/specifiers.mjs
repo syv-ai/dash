@@ -129,6 +129,45 @@ export function radixName(spec) {
   return m ? m[1].replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase()) : null;
 }
 
+/**
+ * `text` with its named imports of one specifier merged into the first such
+ * declaration (value and `import type` kept apart, as no-duplicate-imports
+ * allows): what two rewrites to one barrel leave. Null when nothing merges.
+ */
+export function mergeImports(file, text) {
+  const groups = new Map();
+  for (const d of parse(file, text).statements) {
+    const clause = d.importClause;
+    if (!ts.isImportDeclaration(d) || !clause || clause.name) continue;
+    if (!clause.namedBindings || !ts.isNamedImports(clause.namedBindings)) continue;
+    const key = `${clause.isTypeOnly ? 'type ' : ''}${d.moduleSpecifier.text}`;
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  const edits = [];
+  for (const decls of groups.values()) {
+    if (decls.length < 2) continue;
+    const [first, ...rest] = decls;
+    const elements = decls.flatMap((d) =>
+      d.importClause.namedBindings.elements.map((e) => e.getText()),
+    );
+    const type = first.importClause.isTypeOnly ? 'type ' : '';
+    edits.push([
+      first.getStart(),
+      first.getEnd(),
+      `import ${type}{ ${elements.join(', ')} } from '${first.moduleSpecifier.text}';`,
+    ]);
+    for (const d of rest) {
+      const end = text[d.getEnd()] === '\n' ? d.getEnd() + 1 : d.getEnd();
+      edits.push([d.getStart(), end, '']);
+    }
+  }
+  if (!edits.length) return null;
+  let out = text;
+  for (const [a, b, value] of edits.sort((x, y) => y[0] - x[0]))
+    out = out.slice(0, a) + value + out.slice(b);
+  return out;
+}
+
 /** The renderer's platform index, which exports `ipc` (8.8). */
 export const PLATFORM_INDEX = 'src/renderer/platform/index.ts';
 
