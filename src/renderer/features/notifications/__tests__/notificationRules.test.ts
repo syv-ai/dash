@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Project, Task } from '@shared/types';
 import { billionMilestones } from '../billionToast';
 import { sharedFolderOffenders, sharedFolderSummary } from '../sharedFolderRules';
-import { taskNamesOf } from '../taskNames';
+import { taskNamesOf } from '../thresholds';
 
 const task = (id: string, projectId = 'p1', over: Partial<Task> = {}): Task =>
   ({

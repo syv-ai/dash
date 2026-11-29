@@ -1,8 +1,18 @@
-import { taskNamesOf } from './taskNames';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { anyOf, onSelect, shallowEqual, toast, type Unsubscribe } from '@renderer/platform';
+import type { Task } from '@shared/types';
+
+/** Task names by id, across projects.
+ *  @internal Test seam: notificationRules.test.ts checks it alone. */
+export function taskNamesOf(tasksByProject: Record<string, Task[]>): Record<string, string> {
+  const names: Record<string, string> = {};
+  for (const tasks of Object.values(tasksByProject)) {
+    for (const t of tasks) names[t.id] = t.name;
+  }
+  return names;
+}
 
 /**
  * Toast once when a session's context or the account's limits cross their

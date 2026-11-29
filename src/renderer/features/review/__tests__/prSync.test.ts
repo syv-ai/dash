@@ -529,3 +529,13 @@ describe('what refetches on a change', () => {
     expect(useReviewModes.getState().modes.t2).toBeNull();
   });
 });
+
+describe('headMovedPast', () => {
+  it('holds only when both heads are known and differ', async () => {
+    const { headMovedPast } = await import('../prSync');
+    expect(headMovedPast('b', 'a')).toBe(true);
+    expect(headMovedPast('a', 'a')).toBe(false);
+    expect(headMovedPast(undefined, 'a')).toBe(false);
+    expect(headMovedPast('b', null)).toBe(false);
+  });
+});

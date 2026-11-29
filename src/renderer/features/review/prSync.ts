@@ -39,7 +39,6 @@ import {
 } from './prStore';
 import { useReviewModes } from './reviewMode';
 import { useReviewSession } from './reviewSession';
-import { headMovedPast } from './unpushed';
 
 /** How often the active task's PRs are looked up. */
 export const PR_POLL_MS = 30_000;
@@ -47,6 +46,18 @@ export const PR_POLL_MS = 30_000;
 export const REVIEW_POLL_MS = 60_000;
 /** How often every shown task's PRs are: as old as a shown one may get. */
 export const SWEEP_MS = BRANCH_PRS_FRESH_MS;
+
+/**
+ * Whether the PR's head as last detected for the task (its badge's lookup,
+ * refetched as HEAD moves, D97) has moved past the head the review was loaded
+ * at: a push landed, so the review should reload now rather than at its next
+ * 60 s refresh (D96). Not while either is unknown.
+ * @internal Test seam: prSync.test.ts checks it alone.
+ */
+export const headMovedPast = (
+  detected: string | undefined,
+  loaded: string | null | undefined,
+): boolean => !!detected && !!loaded && detected !== loaded;
 
 const activeTask = (): Task | null => selectActiveTask(useProjects.getState()) ?? null;
 
