@@ -71,7 +71,6 @@ const SHELL_PANELS = ['sidebar', 'main'];
 const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
 
 export function App() {
-  // Projects/tasks domain state lives in projectsStore; subscribe via selectors.
   const projects = useProjects((s) => s.projects);
   const tasksByProject = useProjects((s) => s.tasksByProject);
   const activeProjectId = useProjects((s) => s.activeProjectId);
@@ -81,7 +80,6 @@ export function App() {
   const ghAvailable = useProjects((s) => s.ghAvailable);
   const adoConfiguredById = useProjects((s) => s.adoConfiguredById);
   const branchesByProject = useProjects((s) => s.branchesByProject);
-  // Action aliases keep existing call sites compiling unchanged.
   const setActiveProjectId = useProjects((s) => s.setActiveProject);
   const setActiveTaskId = useProjects((s) => s.setActiveTask);
   // ── UI / modal state (uiStore) ───────────────────────────
@@ -110,12 +108,8 @@ export function App() {
   const terminalTheme = useSettings((s) => s.terminalTheme);
   const availableIDEs = useProjects((s) => s.availableIDEs);
 
-  // Store-level live subscriptions + reactive bootstrap (runtime init, token rollups,
-  // git watcher/poll, PR detection). React schedules WHEN; the stores own HOW.
-
-  // Activity, status line and remote-control state (runtimeStore; fed by its
-  // init() subscriptions). App reads only the slices it renders: the whole
-  // activity or status-line map would re-render the app on every hook.
+  // Only the slices it renders: the whole activity or status-line map would
+  // re-render the app on every hook.
   const remoteControlStates = useRuntime((s) => s.remoteControlStates);
   const remoteControlModalPtyId = useUi((s) => s.remoteControlModalPtyId);
   const setRemoteControlModalPtyId = useUi((s) => s.setRemoteControlModalPtyId);
@@ -151,8 +145,6 @@ export function App() {
     const { sidebarCollapsed, changesPanelCollapsed } = useSettings.getState();
     return { sidebar: sidebarCollapsed, inspector: changesPanelCollapsed };
   });
-  // The shell's layout (`layout/layoutStore`): the panels' handles, their
-  // least widths and the planned motion every move of theirs takes.
   const { refs, actions } = layout;
   const expanded = useLayout((s) => s.expanded);
   const sidebarMotion = useLayout((s) => s.motion);
@@ -164,13 +156,12 @@ export function App() {
   const inspectorMinPx = useLayout(inspectorMinSize);
   const activeProject = useProjects(selectActiveProject);
 
-  // Color of the active terminal bg — used to make the main-pane header strip
-  // blend with whatever palette the user has selected (default / Dracula / Tokyo Night / …)
+  // The main-pane header strip blends with the terminal palette.
   const terminalBg = useMemo(
     () => resolveTheme(terminalTheme, isDark).background || undefined,
     [terminalTheme, isDark],
   );
-  // Full ITheme passed to the file editor so its Monaco view matches the terminal.
+  // So the editor's Monaco view matches the terminal.
   const resolvedTerminalTheme = useMemo(
     () => resolveTheme(terminalTheme, isDark),
     [terminalTheme, isDark],
@@ -182,10 +173,7 @@ export function App() {
   // of sight while narrow), Claude's own folders for the task included (A10).
   const inlineEditor = activeTask ? (editors[activeTask.path] ?? null) : null;
 
-  // All non-archived tasks for the active project (for cycling).
-  // selectActiveProjectTasks filters → a fresh array every call, so it must be wrapped in
-  // useShallow; a raw subscription feeds useSyncExternalStore an ever-changing snapshot and
-  // loops infinitely. (selectActiveProject/Task return existing objects, so they're stable.)
+  // A fresh array every call: useShallow, or it loops.
   const activeProjectTasks = useProjects(useShallow(selectActiveProjectTasks));
 
   // ── Data Loading (projectsStore actions) ─────────────────
@@ -227,7 +215,6 @@ export function App() {
   const taskModalDefaults = useUi((s) => s.taskModalDefaults);
 
   async function handleCreateTask(options: CreateTaskOptions): Promise<boolean> {
-    // Modal-selected project (App-owned) takes precedence over the active one.
     const created = await useProjects
       .getState()
       .createTask(options, taskModalProjectId || activeProjectId || undefined);
@@ -253,7 +240,6 @@ export function App() {
 
   async function persistTaskUpdate(task: Task, patch: Partial<Task>): Promise<Task | null> {
     const updated = await useProjects.getState().updateTask(task, patch);
-    // Keep the (App-owned) task-settings modal target in sync with the save.
     if (updated) setTaskSettingsTarget((prev) => (prev?.id === updated.id ? updated : prev));
     return updated;
   }
@@ -262,10 +248,8 @@ export function App() {
 
   function handleViewDiff(filePath: string, staged: boolean) {
     if (!activeTask) return;
-    // Monaco loads HEAD/index + working copy itself via files:readForEdit;
-    // App.tsx just opens the modal with the file identity. Pin the working view
-    // explicitly so clicking a specific file always shows its working diff
-    // rather than restoring the editor's last (possibly commit/branch) view.
+    // Pin the working view, so a clicked file shows its working diff rather
+    // than the editor's last (possibly commit/branch) view.
     useEditors.getState().open({
       cwd: activeTask.path,
       filePath,

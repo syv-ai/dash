@@ -1,8 +1,4 @@
-/**
- * Renderer display formatters. These are presentation-only and used solely by
- * the UI, so they live under renderer/lib — not src/shared, which is reserved
- * for helpers genuinely shared across the main and renderer processes.
- */
+/** Renderer display formatters: presentation only, so not in src/shared. */
 
 import { dateTime, span, type ClockOptions } from '@shared/time';
 
@@ -70,10 +66,7 @@ export function formatResetTime(epochSeconds: number, nowMs = Date.now()): strin
   return diffMs <= 0 ? 'now' : `in ${span(diffMs)}`;
 }
 
-/**
- * When an epoch-seconds timestamp falls, in full (`dateTime`). '' for
- * 0 (no reset time known).
- */
+/** When an epoch-seconds timestamp falls, in full (`dateTime`); '' for 0 (none known). */
 export function formatResetAt(epochSeconds: number, clock?: ClockOptions): string {
   return epochSeconds ? dateTime(epochSeconds * 1000, clock) : '';
 }

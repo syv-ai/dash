@@ -10,20 +10,17 @@ export function str(def: string): Codec<string> {
   return { decode: (raw) => (raw === null ? def : raw), encode: (v) => v };
 }
 
-/** Boolean stored as 'true'/'false', defaulting to true when the key is absent.
- *  Matches the legacy `stored === null ? true : stored === 'true'` idiom. */
+/** Boolean stored as 'true'/'false', defaulting to true when the key is absent. */
 export function boolDefaultTrue(): Codec<boolean> {
   return { decode: (raw) => (raw === null ? true : raw === 'true'), encode: (v) => String(v) };
 }
 
-/** Boolean stored as 'true'/'false', defaulting to false when absent.
- *  Matches the legacy `stored === 'true'` idiom. */
+/** Boolean stored as 'true'/'false', defaulting to false when absent. */
 export function boolDefaultFalse(): Codec<boolean> {
   return { decode: (raw) => raw === 'true', encode: (v) => String(v) };
 }
 
-/** Boolean defaulting to true unless explicitly 'false'.
- *  Matches the legacy `stored !== 'false'` idiom. */
+/** Boolean defaulting to true unless explicitly 'false'. */
 export function boolNotFalse(): Codec<boolean> {
   return { decode: (raw) => raw !== 'false', encode: (v) => String(v) };
 }
@@ -36,9 +33,8 @@ export function strEnum<T extends string>(allowed: readonly T[], def: T): Codec<
   };
 }
 
-/** number | null, where `null` (and the legacy `'null'` string) means "unset";
- *  a non-numeric stored value falls back to `fallback`. A stored `0` is kept as
- *  0 (not coerced to the fallback the way `parseInt(raw) || fallback` would). */
+/** number | null, where `null` (and the legacy `'null'` string) means "unset"; a
+ *  non-numeric stored value falls back to `fallback`, a stored `0` stays 0. */
 export function nullableInt(fallback: number): Codec<number | null> {
   return {
     decode: (raw) => {
@@ -50,8 +46,7 @@ export function nullableInt(fallback: number): Codec<number | null> {
   };
 }
 
-/** string | undefined, where an absent key decodes to undefined (the "default").
- *  Empty string and other values are preserved verbatim. */
+/** string | undefined: an absent key decodes to undefined; any stored string is kept verbatim. */
 export function strOrUndefined(): Codec<string | undefined> {
   return {
     decode: (raw) => (raw === null ? undefined : raw),
@@ -77,8 +72,7 @@ export function stringSet(): Codec<Set<string>> {
   };
 }
 
-/** JSON value with parse-failure fallback to `def`. An optional `validate`
- *  predicate rejects structurally-wrong parsed values (falling back to `def`). */
+/** JSON value; a parse failure, or a value `validate` rejects, falls back to `def`. */
 export function json<T>(def: T, validate?: (v: unknown) => boolean): Codec<T> {
   return {
     decode: (raw) => {

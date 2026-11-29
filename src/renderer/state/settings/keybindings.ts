@@ -166,8 +166,7 @@ export const DEFAULT_KEYBINDINGS: KeyBindingMap = {
   },
 };
 
-/** Merge a stored (possibly partial/older) keybindings JSON string onto the
- *  defaults so newly-added bindings always appear. null/invalid → defaults. */
+/** A stored (possibly older) keybindings JSON merged onto the defaults, so new bindings appear. */
 export function parseKeybindings(raw: string | null): KeyBindingMap {
   if (raw) {
     try {
@@ -184,7 +183,7 @@ export function parseKeybindings(raw: string | null): KeyBindingMap {
   return { ...DEFAULT_KEYBINDINGS };
 }
 
-/** Group bindings by category, preserving definition order */
+/** Bindings by category, in definition order. */
 export function groupByCategory(
   bindings: KeyBindingMap,
 ): { category: string; items: KeyBinding[] }[] {

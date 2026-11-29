@@ -5,12 +5,9 @@ import { Button, EmptyState } from '@renderer/ui/primitives';
 
 /**
  * Catches a render error below it and shows a calm fallback in its place, so
- * one area failing leaves the rest of the window usable (a root one keeps the
- * window from going blank). Reporting is the root's `onCaughtError`
- * (main.tsx), React 19's callback for every error a boundary catches, so
- * nothing reports twice. `area` names what failed and offers "Try again"
- * (remount); without it the fallback fills the window and offers "Reload".
- * A change of `resetKey` (the task shown) clears the error.
+ * one area failing leaves the rest of the window usable. It doesn't report:
+ * the root's `onCaughtError` (main.tsx) hears every caught error, so nothing
+ * reports twice. A change of `resetKey` (the task shown) clears the error.
  */
 export class ErrorBoundary extends React.Component<
   {

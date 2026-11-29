@@ -36,19 +36,13 @@ import { createPlannedMotion, type MotionPlan, type MotionState } from './planne
  * handles live here, so what moves them (a key binding, a click, the active
  * task's editor expanding) is an action anyone can call, not a callback a
  * view registers. The state is a zustand store; the actions sit beside it
- * (zustand's "no store actions" practice), as they hold the handles.
- *
- * The task sidebar is collapsed (its rail), narrow (one column) or expanded
- * (the editor beside the list): collapsing is the panel's own; narrow ⇄
- * expanded follows the active task's editor (shown or hidden), which
- * `layoutModule` watches.
+ * (zustand's "no store actions" practice), as they hold the handles. Narrow ⇄
+ * expanded follows the active task's editor, which `layoutModule` watches.
  */
 
-/** Chrome around the pinned TUI canvas (panel padding + drawer gutter) added
- *  to the measured canvas px so the panel hugs it without clipping. */
+/** Chrome around the pinned TUI canvas (panel padding + drawer gutter), in px. */
 const TUI_PANEL_CHROME_PX = 52;
-/** Trim the hugged panel width — the canvas has built-in right whitespace, so
- *  the panel can sit narrower than the full canvas without clipping content. */
+/** The canvas has built-in right whitespace, so the hugging panel can sit narrower. */
 const TUI_PANEL_WIDTH_SCALE = 0.85;
 /** Bounds for the hugged right-panel width (%): the panel's min, and the
  *  widest a narrow sidebar opens at. */
@@ -76,7 +70,7 @@ export interface LayoutDeps {
   focusTask(taskId: string): void;
   /** Open the terminal drawer to the size it had (`expandShellDrawer`). */
   expandShellDrawer(drawer: PanelImperativeHandle): void;
-  /** Load the editor's chunk (once; later calls resolve at once). */
+  /** Load the editor's chunk (once). */
   loadEditor(): Promise<unknown>;
 }
 
@@ -87,7 +81,6 @@ const NO_DEPS: LayoutDeps = {
 };
 
 export interface LayoutState {
-  /** The active task's editor shows expanded beside the list. */
   expanded: boolean;
   /** The task sidebar's planned motion, if it holds its content (see
    *  `SidebarMotion`); `leftHold`: the left sidebar's, while it eases;
@@ -98,7 +91,7 @@ export interface LayoutState {
   /** The panels' `animate` flags: set as a move starts, cleared once eased. */
   sidebarAnimating: boolean;
   changesAnimating: boolean;
-  /** The view tabs' least widths (px), once measured. */
+  /** The view tabs' least width (px), once measured. */
   sidebarTabsPx: number | undefined;
   inspectorTabsPx: number | undefined;
 }
@@ -150,7 +143,6 @@ export function createLayout() {
   const get = useLayout.getState;
   let deps: LayoutDeps = NO_DEPS;
 
-  // The panels' handles and the frames' bodies, filled in as they mount.
   const sidebarPanel: Slot<PanelImperativeHandle> = { current: null };
   const shellDrawerPanel: Slot<PanelImperativeHandle> = { current: null };
   const sidebarBody: Slot<HTMLDivElement> = { current: null };
@@ -164,13 +156,12 @@ export function createLayout() {
   // Whether the width the task sidebar comes back at is the expanded one
   // (set however it collapsed).
   let expandedAtCollapse = false;
-  // The width before a side-car TUI sized the panel to hug it.
   let sizeBeforeTui: number | null = null;
   // The width (%) the panel had when the user last hid it: showing goes back
   // to it (the library's own is out of reach, and the motion holds the
   // content at it before the panel opens).
   let shownPct: number | null = null;
-  // The editor closing (`closeEditor`) closes once it has gone narrow.
+  // `closeEditor`'s editor, closed once it has gone narrow.
   let pendingClose: string | null = null;
   // A change of `expanded` that came before the task sidebar's panel
   // mounted (a task selected from the project page): planned once it has.
@@ -211,15 +202,11 @@ export function createLayout() {
   const clearAnimating = (flag: 'sidebarAnimating' | 'changesAnimating', ms: number) =>
     setTimeout(() => set({ [flag]: false }), ms);
 
-  // Hide ⇄ show is the planned motion too (D264): hiding, the content stays
-  // as it is, clipped by the closing panel, until it has closed; showing, it
-  // is there at the width the panel opens to before it opens. The editor,
-  // expanded, keeps its width and doesn't fade.
-  // Showing; `restoreLeft`: the left sidebar comes back in the same ease
-  // (the rail's show, narrowing a sidebar whose expanding collapsed it);
-  // `withTerminal`: the terminal drawer opens in the held layout, before the
-  // ease, so the content the panel opens on is its end layout, and the active
-  // terminal takes the keyboard once the motion is over.
+  // Hide ⇄ show is the planned motion too (D264): hiding, the content stays,
+  // clipped by the closing panel, until it has closed; showing, it is there at
+  // the width the panel opens to before it opens. `restoreLeft`: the left
+  // sidebar comes back in the same ease; `withTerminal`: the drawer opens in the
+  // held layout, before the ease, and its terminal takes the keyboard after.
   const showInspector = (restoreLeft: boolean, withTerminal = false) => {
     const panel = inspector;
     if (!panel?.isCollapsed()) return;
@@ -255,7 +242,6 @@ export function createLayout() {
         panel.resize(`${pct}%`);
         return Math.round((groupPx * panel.getSize().asPercentage) / 100);
       },
-      // As the `focusTerminal` shortcut does, in the drawer.
       done: withTerminal
         ? () =>
             inspectorBody.current
@@ -265,41 +251,29 @@ export function createLayout() {
     });
   };
 
-  // The editor closing (`closeEditor`) closes once it has gone narrow;
-  // expanding again keeps it.
+  // Expanding again keeps a `pendingClose` editor.
   const settleClose = () => {
     const cwd = pendingClose;
     pendingClose = null;
     if (cwd && useEditors.getState().byCwd[cwd]?.hidden) useEditors.getState().close(cwd);
   };
 
-  // Expanding eases the task sidebar to its expanded width, going narrow back
-  // to its narrow one, each remembered. One panel, resized: swapping panels
-  // re-registers them, and the width jumps.
+  // One panel, resized between its remembered narrow and expanded widths:
+  // swapping panels re-registers them, and the width jumps.
   //
-  // The motion is planned so nothing arrives mid-ease (D177, D258, D259): the
-  // sidebar takes its expanded layout first (split, the editor mounted but
-  // clear), held at the expanded width and clipped by the panel, its list
-  // exactly as wide as the narrow column was, so the list never moves and
-  // only the panel's edge does. Expanding collapses the left sidebar in the
-  // same ease, its room going to the editor; going narrow gives it back
-  // unless the user has toggled it since. The ease (EXPAND_EASE_MS,
-  // `ease-calm`, for every panel and the editor's fade) then starts, and the
-  // editor fades in over it (out, going narrow). Going narrow, the split
-  // holds until the ease ends, the narrow column taking the list's width. An
-  // editor opening for the first time is waited for (its chunk, then the
-  // frames its mount takes), so Monaco's start-up lands before the ease,
-  // not in it.
+  // Planned so nothing arrives mid-ease (D177, D258, D259): the sidebar takes
+  // its expanded layout first (the editor mounted but clear), held at the
+  // expanded width and clipped by the panel, its list as wide as the narrow
+  // column was, so only the panel's edge moves. Expanding collapses the left
+  // sidebar in the same ease; going narrow gives it back unless the user has
+  // toggled it since. Going narrow, the split holds until the ease ends.
   //
-  // Planned as the editor's state changes, before React renders it: the
-  // held layout lands in the same render as the change (the editor never
-  // shows for a frame before it clears), and going narrow measures the
-  // split's list while it is still there.
+  // Planned before React renders the change: the held layout lands in the same
+  // render (the editor never shows for a frame before it clears), and going
+  // narrow measures the split's list while it is still there.
   //
-  // A task switch (`switched`) that lands narrow holds nothing: the content
-  // swaps wholesale, and the list it would measure is the outgoing task's
-  // (another mode's clamp, say). The panel eases straight to the narrow
-  // width.
+  // A task switch (`switched`) that lands narrow holds nothing: the list it
+  // would measure is the outgoing task's. The panel eases straight to narrow.
   const planExpanded = (expanded: boolean, switched = false) => {
     cancelExpandPlan();
     cancelExpandPlan = () => {};
@@ -412,7 +386,6 @@ export function createLayout() {
     });
   };
 
-  /** The active task and whether its editor shows expanded. */
   const selectShown = () => ({
     expanded: selectExpanded(useProjects.getState(), useEditors.getState()),
     taskId: useProjects.getState().activeTaskId,
@@ -433,19 +406,14 @@ export function createLayout() {
   };
 
   const actions = {
-    /** Each view row's least width (px) as its tabs measure it. */
     setSidebarTabsPx: (px: number) => set({ sidebarTabsPx: px }),
     setInspectorTabsPx: (px: number) => set({ inspectorTabsPx: px }),
 
     /**
-     * ⌘B and the left sidebar's own toggle. They take the planned motion too
-     * (D266): the task sidebar's content isn't held (it keeps its width, or
-     * reflows as it takes or gives the room); the left sidebar's content
-     * follows the motion's rail rule (`sidebarRail`), held at its width and
-     * faded (`leftHold`). With the task sidebar expanded, the room the left
-     * sidebar frees goes to the task sidebar and the room it takes comes back
-     * from it: the centre keeps its width. Otherwise the centre gives and
-     * takes, as the library does.
+     * ⌘B and the left sidebar's own toggle, through the planned motion (D266):
+     * the left sidebar's content is held at its width and faded (`leftHold`).
+     * With the task sidebar expanded, the room the left sidebar frees or takes
+     * is the task sidebar's: the centre keeps its width.
      */
     toggleSidebar() {
       if (!sidebarPanel.current) return;
@@ -475,13 +443,8 @@ export function createLayout() {
       });
     },
 
-    /**
-     * ⌘⌥B and the Hide/Show control. Collapsing (to its rail) hides the task
-     * sidebar without closing the editor: it stays mounted out of sight
-     * (tabs, panes, unsaved edits) and showing brings it back at the width
-     * it left. Collapsing takes the keyboard from it back to the task's
-     * Claude Code TUI.
-     */
+    /** ⌘⌥B and the Hide/Show control. Collapsing keeps the editor mounted out of
+     *  sight and hands the keyboard back to the task's Claude Code TUI. */
     toggleInspector() {
       const panel = inspector;
       if (!panel) return;
@@ -503,12 +466,10 @@ export function createLayout() {
     },
 
     /**
-     * The rail's clicks show the sidebar narrow; `terminal`: its drawer
-     * opened, the active terminal focused once the show is over. Hidden
-     * expanded, it goes narrow behind the rail first (committed at once, so
-     * the show plans from the narrow width and layout), then shows; the left
-     * sidebar, if expanding collapsed it, comes back in the show's ease, not
-     * on its own.
+     * The rail's clicks show the sidebar narrow (`terminal`: its drawer opened).
+     * Hidden expanded, it goes narrow behind the rail first (committed at once,
+     * so the show plans from the narrow layout); a left sidebar expanding
+     * collapsed comes back in the show's ease, not on its own.
      */
     showInspectorNarrow({ terminal }: { terminal: boolean }) {
       if (!inspector?.isCollapsed()) return;
@@ -548,11 +509,9 @@ export function createLayout() {
 
     /**
      * Close `cwd`'s editor (asking about unsaved edits) and hand the keyboard
-     * back to the task's Claude Code TUI. RAF defers past React's commit so
-     * the editor is gone before xterm grabs focus. An editor shown in its
-     * task's sidebar goes narrow first, through the planned motion (D264),
-     * and closes once it has eased (`pendingClose`, settled by the plan), so
-     * the panel's edge eases rather than the split dropping at once.
+     * back to the TUI; RAF defers past React's commit so the editor is gone
+     * before xterm grabs focus. A shown editor goes narrow first (D264) and
+     * closes once it has eased (`pendingClose`).
      */
     closeEditor(cwd: string) {
       void mayCloseEditor(cwd).then((ok) => {
@@ -576,19 +535,15 @@ export function createLayout() {
     editorShown: () => get().expanded && inspector?.isCollapsed() === false,
 
     /**
-     * While a side-car TUI is the active drawer tab, smoothly size the right
-     * panel (the drawer lives inside it) to hug the TUI's pinned canvas —
-     * clack can't reflow, so the panel fits the canvas, not the reverse.
-     * Restore the user's width when the TUI finishes / closes / is
-     * cancelled. The drawer stays mounted while the sidebar is collapsed:
-     * that never expands it.
+     * While a side-car TUI is the active drawer tab, size the task sidebar to
+     * hug its pinned canvas (clack can't reflow); the user's width comes back
+     * when it ends. A collapsed sidebar is never expanded by it.
      */
     tuiPanelActive(active: boolean, canvasPx?: number) {
       const panel = inspector;
       if (!panel) return;
       if (active) {
-        // canvasPx may arrive 0/undefined on the first frame; ignore until a
-        // real measurement lands so we don't snap to a bogus width.
+        // canvasPx may be 0/undefined on the first frame: wait for a real one.
         if (!canvasPx || sizeBeforeTui !== null) return;
         if (panel.isCollapsed()) return;
         const targetPct = Math.max(
@@ -692,16 +647,12 @@ export function createLayout() {
   };
 
   /**
-   * The active task's sidebar puts a shown file on screen: it comes out of
-   * its rail if collapsed (narrow first, as the rail's click shows it) and
-   * opens the editor expanded (the left sidebar folds to its rail, D259);
-   * once the editor shows expanded, the list column folds beside it
-   * (`putShownOnScreen`). Folding waits for both: the list panel it folds
-   * mounts with the split, and a collapsed sidebar hides it, so the file
-   * would never come on screen. A microtask later, past the store update
-   * that brought it (not past its render: React may commit the split after
-   * the list's fold is set, and the list panel lines itself up with the fold
-   * as it mounts, `treePanel`), as the show runs a planned motion.
+   * The active task's sidebar puts a shown file on screen: out of its rail if
+   * collapsed, the editor expanded (D259), then the list column folds beside it
+   * (`putShownOnScreen`), which waits for both: the list panel mounts with the
+   * split, and a collapsed sidebar hides it. A microtask later, past the store
+   * update (not its render: the list panel lines itself up with the fold as it
+   * mounts, `treePanel`).
    */
   const showingChanged = () =>
     queueMicrotask(() => {

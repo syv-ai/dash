@@ -18,11 +18,9 @@ export const sameTaskFolders = (a: readonly TaskFolder[], b: readonly TaskFolder
   a.length === b.length && a.every((f, i) => f.taskId === b[i]!.taskId && f.path === b[i]!.path);
 
 /**
- * The tasks whose folder holds a file most closely (D100): a main-checkout
- * task's folder holds the worktrees under it, but a file in one is that
- * worktree's task's. Tasks working in the one folder all hold it. `within`
- * is the file's path inside a folder (null: outside it); each holder comes
- * with its own.
+ * The tasks whose folder holds a file most closely (D100): a file in a worktree
+ * under a main-checkout task's folder is the worktree task's. Tasks sharing one
+ * folder all hold it, each with its own `within` (null: outside it).
  */
 export function holdersOf(
   folders: readonly TaskFolder[],

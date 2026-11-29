@@ -34,7 +34,6 @@ export interface Projection {
   perHour: number;
   /** Time until 100 % at this pace; null when the window resets first. */
   toLimitMs: number | null;
-  /** Time until the window resets. */
   resetsInMs: number;
   /** The used % the window would reach at its reset at this pace (over 100:
    *  the limit comes first). */
@@ -144,9 +143,9 @@ export function ratePerHour(
 }
 
 /**
- * Where the window's average pace so far takes the limit: used % over the
- * time since the window started (`windowMs` before its reset), carried on to
- * the reset. Null without a reset time or under MIN_ELAPSED_MS in.
+ * Where the window's average pace so far (used % since it started, `windowMs`
+ * before its reset) takes the limit by the reset. Null without a reset time
+ * or under MIN_ELAPSED_MS in.
  */
 export function projectAverage(
   info: RateLimitInfo,
@@ -168,10 +167,7 @@ export function projectAverage(
   };
 }
 
-/**
- * Each reported limit's pace as of its latest reading. Limits not reported
- * are left out.
- */
+/** Each reported limit's pace as of its latest reading. */
 export function limitPaces(histories: LimitHistories, limits: RateLimits): LimitPaces {
   const out: LimitPaces = {};
   for (const key of Object.keys(LOOK_BACK_MS) as LimitKey[]) {

@@ -50,7 +50,6 @@ export interface RuntimeState {
   shownLimits: RateLimits | undefined;
   /** Recent readings of the limits, in memory, for their pace. */
   limitHistories: LimitHistories;
-  /** Each limit's pace, from `limitHistories`. */
   paces: LimitPaces;
   remoteControlStates: Record<string, RemoteControlState>;
   projectTokenStats: Record<string, TokenStatsRollup>;
@@ -74,7 +73,6 @@ export interface RuntimeActions {
   refreshNewMemoryCounts: () => Promise<void>;
   /** The project's memory showed: clear its badge, here and in the DB. */
   markMemorySeen: (projectId: string) => Promise<void>;
-  /** Ask main for a fresh supervisor listing. */
   refreshSessions: () => Promise<void>;
   stopSession: (jobId: string) => Promise<void>;
   removeSession: (jobId: string) => Promise<void>;
@@ -82,11 +80,9 @@ export interface RuntimeActions {
   adoptSession: (projectId: string, jobId: string) => Promise<Task | null>;
   /** Ask main to look for an update now (bypasses the background cooldown). */
   checkForUpdates: () => Promise<void>;
-  /** Restart into a downloaded update. */
   installUpdate: () => Promise<void>;
   /** Restart the outdated sessions on the installed Claude Code, now or once every task is done. */
   restartClaudeSessions: (mode: ClaudeUpdateMode) => Promise<void>;
-  /** Drop a pending "restart when done". */
   cancelClaudeRestart: () => Promise<void>;
   /** Wire every live IPC subscription, registering each one's teardown as it is made. */
   init: (scope: InitScope) => void;
@@ -149,9 +145,8 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
       toast.error(resp.error ?? 'Could not check for updates');
       return;
     }
-    // The check may have been a no-op (already downloading, or inside the
-    // cooldown) without emitting anything, so reconcile from the source of
-    // truth — otherwise the card can sit on "Checking…" forever.
+    // The check may have been a no-op (already downloading, or in the cooldown)
+    // that emits nothing; without this the card can sit on "Checking…" forever.
     const status = await ipc().autoUpdateGetStatus();
     if (status.success && status.data) set({ updateStatus: status.data });
   },

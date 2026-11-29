@@ -1,12 +1,10 @@
 /*
  * Structural sharing for plain data, after TanStack Query's `replaceEqualDeep`.
  *
- * IPC hands the renderer a fresh copy of every object on each push (the
- * structured clone), so a store that keeps what arrived re-renders every
- * subscriber even when one entry moved. Setting `replaceEqualDeep(prev, next)`
- * instead keeps each part of `prev` that is deeply equal to its counterpart
- * in `next`: an unchanged entry keeps its identity, and so does the whole
- * value when nothing changed, so `Object.is` selectors skip the render.
+ * IPC hands the renderer a fresh copy of every object on each push, so a store
+ * that keeps what arrived re-renders every subscriber even when one entry
+ * moved; this keeps each unchanged part's identity, so `Object.is` selectors
+ * skip the render.
  */
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

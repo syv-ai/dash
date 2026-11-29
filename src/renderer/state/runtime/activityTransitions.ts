@@ -14,12 +14,10 @@ export interface ActivityTracker {
 export const emptyTracker = (): ActivityTracker => ({ state: {}, busySince: {} });
 
 /**
- * Fold an activity update into the tracker. `finished`: tasks that went from
- * busy to idle on their own after at least MIN_BUSY_DURATION_MS of work (an
- * idle the user interrupted into is seen, so it doesn't count); `started`: tasks
- * that went from idle to busy. A task first seen busy (Dash opened mid-turn,
- * or the supervisor listing created its entry) is timed from that sighting,
- * so its turn still finishes.
+ * Fold an activity update into the tracker. `finished`: busy → idle on its own
+ * after at least MIN_BUSY_DURATION_MS (an interrupt is seen, so it doesn't
+ * count); `started`: idle → busy. A task first seen busy (Dash opened mid-turn)
+ * is timed from that sighting, so its turn still finishes.
  */
 export function observeActivity(
   tracker: ActivityTracker,

@@ -27,9 +27,7 @@ export interface MotionPlan {
   /** Moves the panels. Returns the held width (px) when it is only known
    *  once the panel has its end layout (showing: the library clamps it). */
   move: () => number | void;
-  /** The left sidebar moves with it. */
   movesLeft?: boolean;
-  /** After the ease. */
   done?: () => void;
 }
 
@@ -45,14 +43,10 @@ export interface PlannedMotion {
 
 /**
  * The shell's planned motion (D258, D262, D264, D266), one for every way its
- * sidebars move (narrow ⇄ expanded, closing the editor, hide ⇄ show, ⌘B),
- * so they can't drift: the content takes its held layout first (`held`: it
- * paints, clipped by the panel), then, once frames settle, every panel eases
- * over EXPAND_EASE_MS with `ease-calm` (`easing`), and the content lets go
- * after. A new motion cancels the one running. `onState` hears each phase
- * (null once over); the left sidebar's hold is measured by `measureLeft`
- * around the move of any plan that `movesLeft`; `animate` sets the panels'
- * `animate` flags.
+ * sidebars move, so they can't drift: the content takes its held layout first
+ * (`held`: it paints, clipped by the panel), then, once frames settle, every
+ * panel eases (`easing`), and the content lets go after. A new motion cancels
+ * the one running.
  */
 export function createPlannedMotion({
   onState,

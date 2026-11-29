@@ -32,11 +32,8 @@ export interface StoreModule {
   init(scope: InitScope): void;
 }
 
-/**
- * Run an `init` and return the teardown of everything it registered, last
- * first. If it throws, what it had registered is torn down before the throw
- * goes on: a failed init leaves nothing behind.
- */
+/** Run an `init` and return the teardown of everything it registered, last first;
+ *  a throw tears down what it had registered first. */
 export function runInit(init: (scope: InitScope) => void): Teardown {
   const teardowns: Teardown[] = [];
   let done = false;

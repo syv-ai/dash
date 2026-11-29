@@ -28,7 +28,7 @@ export function matchesBinding(
   return modMatch && shiftMatch && altMatch && keyMatch;
 }
 
-/** Get individual key labels as an array for rendering as keycaps */
+/** The binding's key labels, one per keycap. */
 export function getBindingKeys(binding: KeyBinding): string[] {
   const keys: string[] = [];
   if (binding.mod) keys.push(isMac ? '\u2318' : 'Ctrl');
@@ -61,7 +61,6 @@ export function formatBinding(binding: KeyBinding): string {
 export function bindingFromEvent(
   e: KeyboardEvent,
 ): Omit<KeyBinding, 'id' | 'label' | 'category'> | null {
-  // Ignore bare modifier presses
   if (['Meta', 'Control', 'Shift', 'Alt'].includes(e.key)) return null;
 
   return {

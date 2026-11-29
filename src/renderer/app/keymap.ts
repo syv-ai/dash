@@ -85,9 +85,8 @@ export interface GlobalKeyContext {
 /** App's window keydown handler. */
 export function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void {
   const { keybindings } = ctx;
-  // Ctrl+Tab / Ctrl+Shift+Tab — MRU walk (works even when terminal is
-  // focused). Ignore auto-repeat so holding Tab doesn't spin: one step per
-  // physical press, like OS alt-tab. Release of Ctrl commits (see keyup).
+  // Ctrl+Tab / Ctrl+Shift+Tab — MRU walk, from the terminal too. Auto-repeat is
+  // ignored: one step per physical press, like OS alt-tab; Ctrl's release commits.
   if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
     e.preventDefault();
     if (!e.repeat) ctx.cycleRotation(e.shiftKey ? -1 : 1);
@@ -187,7 +186,6 @@ export function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void 
       ctx.closeAddProject();
     }
   }
-  // Cmd+Shift+1..9 to jump to project by index
   if (e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey) {
     const digit = e.code >= 'Digit1' && e.code <= 'Digit9' ? parseInt(e.code[5]!, 10) : 0;
     if (digit > 0 && digit <= ctx.projectCount) {
@@ -195,7 +193,6 @@ export function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void 
       ctx.jumpToProject(digit - 1);
     }
   }
-  // Cmd+1..9 to jump to task by index
   if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
     const digit = e.key >= '1' && e.key <= '9' ? parseInt(e.key, 10) : 0;
     if (digit > 0 && digit <= ctx.taskCount) {
@@ -214,12 +211,9 @@ export function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void 
 }
 
 /**
- * MRU (most-recently-used) cycling for Ctrl+Tab. The MRU holds rotation task
- * ids most-recent-first; a walk is the in-flight hold-Tab session. A quick
- * single Ctrl+Tab jumps to the last-viewed task; holding Ctrl and tapping Tab
- * walks further down a frozen snapshot, and releasing Ctrl commits the
- * landing task to the front of the MRU. Single taps toggle the two
- * most-recent while a held walk can reach deeper tasks.
+ * MRU cycling for Ctrl+Tab. A single tap toggles the two most recent tasks;
+ * holding Ctrl and tapping Tab walks a frozen snapshot, and releasing Ctrl
+ * commits the landing task to the front.
  */
 export class TaskCycle {
   private mru: string[] = [];
@@ -269,14 +263,12 @@ export class TaskCycle {
     this.walk = null;
   }
 
-  /** The MRU, most recent first. */
   order(): readonly string[] {
     return this.mru;
   }
 }
 
-/** Commits a walk when Ctrl is released or the window loses focus. Returns
- *  the cleanup. */
+/** Commits a walk when Ctrl is released or the window loses focus. */
 export function bindCycleCommit(
   target: Pick<Window, 'addEventListener' | 'removeEventListener'>,
   commit: () => void,
@@ -292,11 +284,7 @@ export function bindCycleCommit(
   };
 }
 
-/**
- * The context `handleGlobalKey` reads. Built once; every field reads the
- * stores when the handler asks, so a key reads only what its
- * binding needs, as it is at the key.
- */
+/** The context `handleGlobalKey` reads: built once, every field read at the key. */
 export function keyContext(
   isMac: boolean,
   cycle: TaskCycle,
@@ -417,12 +405,8 @@ export function keyContext(
   };
 }
 
-/**
- * The one global keydown listener, Ctrl+Tab's MRU (kept fresh on every
- * ordinary task switch, not while a walk previews) and its commit on Ctrl's
- * release or blur. Bindings are read at the key, so a rebinding needs no
- * reload.
- */
+/** The one global keydown listener, Ctrl+Tab's MRU and its commit; bindings are read
+ *  at the key, so a rebinding needs no reload. */
 export const keymapModule = (layout: LayoutActions): StoreModule => ({
   name: 'keymap',
   after: ['settings', 'runtime', 'projects', 'git'],

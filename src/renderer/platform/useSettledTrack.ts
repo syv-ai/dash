@@ -2,10 +2,8 @@ import { useEffect, useRef } from 'react';
 import { track } from './telemetry';
 
 /**
- * Report `value` (as `property`) once it has held for `settleMs` and differs
- * from what was last reported: a layout that passes through a state on its
- * way elsewhere (mid-ease) isn't counted. The first value is the baseline,
- * not a change.
+ * Report `value` (as `property`) once it has held for `settleMs` and differs from
+ * the last report, so a state passed mid-ease isn't counted; the first is the baseline.
  */
 export function useSettledTrack(
   event: string,

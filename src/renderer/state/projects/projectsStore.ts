@@ -111,8 +111,7 @@ export interface ProjectsActions {
   /** Change how a task's session launches (extra arguments, …); returns the
    *  updated task. A session picks it up when it restarts. */
   setLaunchOptions: (taskItem: Task, patch: Partial<TaskLaunchOptions>) => Promise<Task | null>;
-  /** Pin a task to the top of the task list, or unpin it. Shown at once;
-   *  put back (with a toast) if main refuses. */
+  /** Pin or unpin a task; shown at once, put back (with a toast) if main refuses. */
   setFavorite: (taskItem: Task, favorite: boolean) => Promise<void>;
   /** Protect the task from agents archiving or deleting it; resolves with the saved task. */
   setProtected: (taskItem: Task, value: boolean) => Promise<Task | null>;
@@ -161,12 +160,7 @@ export async function fetchProjectTasks(projectId: string): Promise<Task[]> {
   return resp.success && resp.data ? resp.data : [];
 }
 
-/**
- * UI cleanup for a task main deleted (from the dialog or the control API):
- * every terminal session, its service tabs (main killed their PTYs), the
- * snapshot so a new task in the same cwd starts fresh, the selection, and
- * its folder's editor.
- */
+/** UI cleanup for a task main deleted; its snapshot goes so a new task in its cwd starts fresh. */
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
   releaseTaskTerminals(taskId, true);
@@ -175,8 +169,7 @@ function forgetDeletedTask(task: Task) {
   releaseTaskFolder(task);
 }
 
-/** UI cleanup for a task main archived: its terminal sessions and service
- *  tabs, and its editor. */
+/** UI cleanup for a task main archived. */
 function forgetArchivedTask(task: Task) {
   releaseTaskTerminals(task.id, true);
   releaseTaskFolder(task);
@@ -565,10 +558,9 @@ export const selectActiveProject = (s: ProjectsState): Project | null =>
   s.projects.find((p) => p.id === s.activeProjectId) ?? null;
 
 /**
- * Whether the project is a git checkout (`project.isGitRepo`, which main
- * keeps in step with its folder's `.git`): the one test of whether its tasks
- * get git's views (branch, changes, History, PRs, review) and git's polling.
- * A project not (yet) loaded counts as git, as Dash did before it knew.
+ * Whether the project is a git checkout (main keeps `isGitRepo` in step with
+ * its `.git`): the one test of whether its tasks get git's views and polling.
+ * A project not (yet) loaded counts as git.
  */
 export const selectProjectHasGit = (
   s: Pick<ProjectsState, 'projects'>,
@@ -585,10 +577,7 @@ function findTask(s: TaskLookupState, match: (t: Task) => boolean): Task | undef
   return undefined;
 }
 
-/**
- * The task with this id, in any project (archived included). Returns the
- * stored object itself, so it's safe as a hook selector without useShallow.
- */
+/** The task with this id, in any project (archived included); the stored object: no useShallow. */
 export const selectTaskById = (s: TaskLookupState, id: string): Task | undefined =>
   findTask(s, (t) => t.id === id);
 

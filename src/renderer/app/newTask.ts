@@ -15,11 +15,8 @@ interface TaskModalPrefill {
   defaults: TaskModalDefaults | null;
 }
 
-/**
- * Ready the dialog for `projectId` (from `fromPr` if given): the project's
- * task defaults, read before it shows, and the PR's head, fetched into a
- * branch from now on (the dialog shows how that goes, `usePrPick`).
- */
+/** The project's task defaults, read before the dialog shows, and the PR's head, fetched
+ *  into a branch from now on (the dialog shows how that goes, `usePrPick`). */
 async function prefillFor(projectId: string, fromPr?: TaskFromPr): Promise<TaskModalPrefill> {
   // Read from the store (not a closure) so a freshly-created project resolves.
   const project = useProjects.getState().projects.find((p) => p.id === projectId);

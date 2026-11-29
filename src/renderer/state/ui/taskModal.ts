@@ -8,8 +8,7 @@ export interface TaskFromPr {
   review: boolean;
 }
 
-/** Project-level prefill for the New Task fields, loaded from .dash/config.json.
- *  Prefill only — sets each field's default value; the user can still change it. */
+/** Project-level defaults for the New Task fields, from .dash/config.json. */
 export interface TaskModalDefaults {
   baseRef?: string;
   permissionMode?: PermissionMode;

@@ -11,11 +11,8 @@ export function framesSettled(stamps: readonly number[], run = 2): boolean {
   return true;
 }
 
-/**
- * Calls `done` once frames arrive on time again (the long frames of a mount
- * or a layout are over), or after `capMs`, whichever comes first, from a task
- * of its own. Returns a cancel.
- */
+/** Calls `done` once frames arrive on time again, or after `capMs`, from a task of its
+ *  own. Returns a cancel. */
 export function whenFramesSettle(done: () => void, capMs: number): () => void {
   const stamps: number[] = [];
   let raf = 0;

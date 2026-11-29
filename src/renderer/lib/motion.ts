@@ -2,12 +2,7 @@
  * Dash's motion tokens for script: the same values `index.css` sets
  * (`--motion-quick`, `--motion-tooltip`, `--motion-calm`, `--motion-slow`, `--ease-settle`,
  * `--ease-calm`), for Web Animations and timers, which can't take a `var()`.
- * `motion.test.ts` keeps the two in step.
- *
- * Motion is calm (U6): longer than you'd expect, small distances, eased out,
- * no bounce. `quick` is only for direct manipulation (hover, colour, press);
- * `tooltip` is ui/Tooltip's arrival only (a hover label shouldn't lag the
- * pointer); `calm` is most movement; `slow` is panels and large reveals.
+ * `motion.test.ts` keeps the two in step. Which to use where: CLAUDE.md (U6).
  */
 
 /** Durations (ms). */

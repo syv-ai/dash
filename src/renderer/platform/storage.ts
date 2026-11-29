@@ -97,10 +97,9 @@ export interface FanOutField<S> {
 }
 
 /**
- * A zustand `PersistStorage` that keeps each field of the state under its own
- * storage name, through its codec, instead of one JSON blob: Set- and
- * Map-valued fields survive, and each name stays readable on its own. The
- * persist `name` is ignored.
+ * A zustand `PersistStorage` that keeps each field under its own storage name,
+ * through its codec, not one JSON blob: Set and Map fields survive. The persist
+ * `name` is ignored.
  */
 export function fanOutStorage<S>(
   fields: readonly FanOutField<S>[],

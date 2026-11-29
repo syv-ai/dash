@@ -96,15 +96,14 @@ export interface SettingsState {
   autoSleepAfter: AutoSleepAfter;
 }
 
-/** One entry per managed setting: the store field, its existing storage
- *  key, and the codec reproducing the legacy on-disk encoding. */
+/** One managed setting: its store field, its storage key and its on-disk codec. */
 export interface RegistryEntry<K extends keyof SettingsState = keyof SettingsState> {
   field: K;
   key: string;
   codec: Codec<SettingsState[K]>;
 }
 
-/** Legacy shape guard for customIDE — matches the old App.tsx parse check. */
+/** Legacy shape guard for customIDE. */
 function isCustomIDE(v: unknown): boolean {
   const o = v as { path?: unknown; args?: unknown } | null;
   return !!o && typeof o.path === 'string' && Array.isArray(o.args);
@@ -135,8 +134,8 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   // Renamed from showBurnRate (D248); the stored key stays, so the opt-in carries over.
   entry('showPace', 'showBurnRate', boolDefaultFalse()),
   // Removed keys (showActiveTasksSection, showContextUsageOnTaskCards,
-  // showContextBarOnTaskCards, shellDrawerPosition) are simply no longer read;
-  // stored values linger, unused.
+  // showContextBarOnTaskCards, shellDrawerPosition) are no longer read; their
+  // stored values linger, so don't reuse those names.
   entry('sidebarView', 'sidebarView', strEnum(['tasks', 'projects'] as const, 'projects')),
   // Renamed from inactiveSessionsOpen; the stored key stays, so the fold carries over.
   entry('sleepingTasksOpen', 'inactiveSessionsOpen', boolDefaultFalse()),
@@ -189,7 +188,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('updateNotificationsEnabled', 'updateNotificationsEnabled', boolDefaultTrue()),
   entry('lastSeenReleaseNotesVersion', 'lastSeenReleaseNotesVersion', strOrUndefined()),
   entry('memoryWarning', 'memoryWarning', boolDefaultTrue()),
-  // parseFloat gives NaN for absent or garbage values; the clamp maps NaN to the default.
+  // NaN maps to the default, as above.
   entry('memoryWarningGb', 'memoryWarningGb', {
     decode: (raw) => clampMemoryWarningGb(parseFloat(raw ?? '')),
     encode: (v) => String(v),

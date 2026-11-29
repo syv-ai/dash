@@ -110,9 +110,8 @@ export const startedModules = (): readonly string[] => started;
 
 /**
  * Run each module's `init` in order; the returned teardown runs theirs in
- * reverse. Throws if the app is already booted, or the order is wrong (a
- * mistake in the list, caught at the first run). An `init` that throws is
- * reported, what it had started is torn down, and the rest still start.
+ * reverse. Throws if already booted or the order is wrong; an `init` that
+ * throws is reported and torn down, and the rest still start.
  */
 export function boot(modules: readonly StoreModule[] = BOOT_ORDER): Teardown {
   if (booted) throw new Error('boot: already booted; run the teardown first');

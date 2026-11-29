@@ -1,8 +1,4 @@
-/**
- * The Claude Code CLI Dash found: one value for the whole renderer. The task
- * terminal is gated on it (MainContent, ClaudeCliGate) and Settings → Claude
- * shows it, all through this resource.
- */
+/** The Claude Code CLI Dash found: one value for the whole renderer. */
 import type { ClaudeCliInfo } from '@shared/types';
 import { createResource, ipc, isAbortError, unwrap } from '@renderer/platform';
 

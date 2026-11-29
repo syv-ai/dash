@@ -20,14 +20,10 @@ import type { Watch } from './watch';
 const subscribeToNothing = () => () => {};
 
 /**
- * Read a resource's key, fetching it if needed. A null key reads the frozen
- * idle state and fetches nothing.
- *
- * `keepPrevious`: while the new key has no data yet, the data last shown
- * under another key stays, with `placeholder: true`. Use it where a blank
- * frame between keys would flicker and the old data is harmless (file content,
- * a commit page); leave it off where the old data under the new key is the
- * bug (anything acted on).
+ * Read a resource's key, fetching it if needed; a null key fetches nothing.
+ * `keepPrevious` keeps the last key's data (`placeholder: true`) until the new
+ * key has some: for a blank frame that would flicker over harmless old data
+ * (file content), never for data that is acted on.
  */
 export function useResource<K, T extends Loaded>(
   resource: Resource<K, T>,
@@ -73,10 +69,8 @@ export function useNow(periodMs: number): number {
 }
 
 /**
- * Whether this window loaded less than `windowMs` ago (app start or a
- * reload). It turns false once, on time, and stays false: the deadline for
- * a placeholder whose value may never come (a skeleton must not pulse for
- * good).
+ * Whether this window loaded less than `windowMs` ago; it turns false once, on
+ * time: the deadline for a placeholder whose value may never come.
  */
 export function useStartupWindow(windowMs: number): boolean {
   const [open, setOpen] = useState(() => performance.now() < windowMs);

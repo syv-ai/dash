@@ -65,10 +65,9 @@ const LOCAL: Record<string, () => string> = {
 };
 
 /**
- * For `?gallery` and other runs without main: installs a `window.electronAPI`
- * whose invokes resolve a failed response and whose subscriptions never fire.
- * Does nothing when the preload's bridge is there. Call it before anything
- * reaches for `ipc()`.
+ * For `?gallery` and other runs without main: a `window.electronAPI` whose invokes
+ * resolve a failed response and whose subscriptions never fire, unless the
+ * preload's bridge is there. Call it before anything reaches for `ipc()`.
  */
 export function installElectronApiStub(): void {
   if (window.electronAPI) return;

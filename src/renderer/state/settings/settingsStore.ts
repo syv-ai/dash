@@ -23,9 +23,7 @@ export type SettingsStore = SettingsState & SettingsActions;
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => {
-      // Value-setters are generated from the registry so a new setting gets its
-      // `set<Field>` action for free; the three updater-capable actions below
-      // override their generated value-only versions.
+      // The three updater-capable actions below override their generated versions.
       const valueSetters = Object.fromEntries(
         SETTINGS_REGISTRY.map((e) => [
           `set${e.field[0]!.toUpperCase()}${e.field.slice(1)}`,
@@ -61,10 +59,8 @@ export const useSettings = create<SettingsStore>()(
 
 /**
  * Brings the stored settings in: the one-off migrations, then the hydration.
- * Until it has run the store holds the defaults, so nothing may set a setting
- * before boot (the write would persist a default over the stored value).
- * Then the toasts the person muted stay muted (`platform/toast` asks here);
- * nothing before it in the boot order toasts.
+ * Nothing may set a setting before it runs (the write would persist a default
+ * over the stored value), and nothing before it in the boot order toasts.
  */
 export const settingsModule: StoreModule = {
   name: 'settings',

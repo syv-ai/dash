@@ -93,12 +93,8 @@ function prefetchForActiveProject(): () => void {
   );
 }
 
-/**
- * The project list and every listed project's tasks: the stored selection,
- * the first loads, main's pushes (a project or a task list changed, a task
- * to focus, a ports migration's new task) and the rules that follow the
- * lists (unseen marks, the rotation order, a vanished selection).
- */
+/** The project list and every listed project's tasks: the stored selection, main's pushes
+ *  and the rules that follow the lists. */
 export const projectsModule: StoreModule = {
   name: 'projects',
   after: ['runtime'],

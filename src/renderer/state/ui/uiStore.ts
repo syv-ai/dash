@@ -35,9 +35,7 @@ export interface UiState {
   taskFinderOpen: boolean;
   /** The "restart sessions on the new Claude Code" dialog (toast action, sidebar icon). */
   claudeUpdateOpen: boolean;
-  /** A task whose sidebar should show Agent's Memory pane (a menu's
-   *  "Memories", a project's new-memory count); its sidebar takes it once
-   *  it shows. */
+  /** A task whose sidebar should show Agent's Memory pane; its sidebar takes it once it shows. */
   memoryRequestTaskId: string | null;
   /** A task to show in review mode for a PR (`dashctl review open`); its
    *  sidebar takes it once it shows. */
