@@ -5,7 +5,12 @@ import checkFile from 'eslint-plugin-check-file';
 import globals from 'globals';
 import { plugin as shadcn } from '@shadcn/lint';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
-import { BRIDGE_METHOD_VALUE_RULES, COUNTED } from './scripts/guard/selectors.mjs';
+import {
+  BRIDGE_METHOD_VALUE_RULES,
+  COUNTED,
+  PLATFORM_FILES,
+  PLATFORM_ONLY_RULES,
+} from './scripts/guard/selectors.mjs';
 
 // Motion is calm (U6): every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -178,6 +183,18 @@ export default tseslint.config(
     },
     rules: {
       'bridge/method-value': ['error', ...BRIDGE_METHOD_VALUE_RULES],
+    },
+  },
+  // Web Storage and setInterval only in platform/ (storage, clock): the
+  // grep in the plan's end-to-end check reached 0 (P8.3).
+  {
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    ignores: [...PLATFORM_FILES, 'src/renderer/**/__tests__/**'],
+    plugins: {
+      platform: { rules: { only: builtinRules.get('no-restricted-syntax') } },
+    },
+    rules: {
+      'platform/only': ['error', ...PLATFORM_ONLY_RULES],
     },
   },
   // One way to raise a toast: platform/toast's queue, drawn by ui/Toaster (on

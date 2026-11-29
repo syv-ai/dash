@@ -42,6 +42,24 @@ export const BRIDGE_METHOD_VALUE_RULES = [
     'Call a bridge method; passing it as a value forwards every argument (a React event, say) across IPC. Wrap it: () => ipc().method().',
 }));
 
+/**
+ * Web Storage and intervals outside platform/: values go through a
+ * StorageKey on platform/storage, ticks through platform/clock. Matches the
+ * name anywhere (`localStorage.x`, `window.localStorage`, `typeof setInterval`).
+ * Not counted: an error from the start (eslint.config.mjs).
+ */
+export const PLATFORM_ONLY_RULES = [
+  {
+    selector: 'Identifier[name=/^(localStorage|sessionStorage)$/]',
+    message:
+      '[storage] Read and write through a StorageKey with storage from @renderer/platform, not Web Storage.',
+  },
+  {
+    selector: "Identifier[name='setInterval']",
+    message: '[timer] Tick with clock.every from @renderer/platform, not setInterval.',
+  },
+];
+
 const TESTS = ['src/renderer/**/__tests__/**'];
 
 export const UI_FILES = ['src/renderer/ui/**'];
@@ -53,12 +71,12 @@ export const SANCTIONED_EFFECT_FILES = [
   'src/renderer/features/editor/binding/useEditorBinding.ts',
 ];
 
-export const IPC_FILES = ['src/renderer/platform/**'];
+export const PLATFORM_FILES = ['src/renderer/platform/**'];
 
 /** Where each counted rule applies: the renderer minus its allowed files and tests. */
 export const COUNTED = {
   effect: { rule: EFFECT_RULE, ignores: [...SANCTIONED_EFFECT_FILES, ...TESTS] },
-  ipc: { rule: IPC_RULE, ignores: [...IPC_FILES, ...TESTS] },
+  ipc: { rule: IPC_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
   raw: { rule: RAW_ELEMENT_RULE, ignores: [...UI_FILES, ...TESTS] },
-  'bus-emit': { rule: BUS_EMIT_RULE, ignores: [...IPC_FILES, ...TESTS] },
+  'bus-emit': { rule: BUS_EMIT_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
 };
