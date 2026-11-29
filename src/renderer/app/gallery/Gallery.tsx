@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   Archive,
+  Bot,
   Copy,
   FileText,
   Folder,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { PullRequestInfo } from '@shared/types';
 import {
+  Avatar,
   Badge,
   Button,
   Command,
@@ -38,6 +40,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   EmptyState,
+  HoverCard,
   Input,
   Kbd,
   Meter,
@@ -155,6 +158,8 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Fields />
           <Badges />
           <Meters />
+          <Avatars />
+          <HoverCards />
           <Rings />
           <Skeletons />
           <Rails />
@@ -459,6 +464,46 @@ function Meters() {
       <Meter label="Session context" value={62} />
       <Meter value={35} role="progressbar" aria-label="Downloading" />
       <Meter value={70} tone="work" size="sm" aria-label="Context" />
+    </Section>
+  );
+}
+
+function Avatars() {
+  return (
+    <Section title="Avatar">
+      <Line>
+        {['Ann Reviewer', 'nthomsencph', 'jo-ann_lee', ''].map((name) => (
+          <Avatar key={name} name={name} />
+        ))}
+        <Avatar name="Claude" icon={Bot} />
+      </Line>
+    </Section>
+  );
+}
+
+/** Hover a row (or tab to it) to open its card; the count shows `onOpen`. */
+function HoverCards() {
+  const [opens, setOpens] = React.useState(0);
+  return (
+    <Section title="HoverCard">
+      <HoverCard
+        onOpen={() => setOpens((n) => n + 1)}
+        footer={<div className="type-caption">a1b2c3d · Ann Reviewer · 2h</div>}
+        content={
+          <>
+            <div className="type-heading">Build the primitives on Radix</div>
+            <div className="type-body">
+              The card opens after a short rest, stays while the pointer is on it and never takes
+              focus.
+            </div>
+          </>
+        }
+      >
+        <ListRow size="sm" leading={<GitMerge size={14} strokeWidth={1.8} />} onClick={noop}>
+          Hover this commit
+        </ListRow>
+      </HoverCard>
+      <p className="type-caption tabular-nums">Opened {opens} times</p>
     </Section>
   );
 }
