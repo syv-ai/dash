@@ -44,7 +44,6 @@ export function Dialog({
   size = 'md',
   onClose,
   canClose,
-  elevated,
   overflow,
   anchor,
   role,
@@ -52,8 +51,7 @@ export function Dialog({
 }: {
   size?: DialogSize;
   onClose: () => void;
-  canClose?: () => boolean | Promise<boolean>;
-  elevated?: boolean;
+  canClose?: () => boolean;
   overflow?: 'hidden' | 'visible';
   /** `top` for a dialog that grows as you fill it in (see `Modal`). */
   anchor?: 'center' | 'top';
@@ -66,7 +64,6 @@ export function Dialog({
       role={role}
       onClose={onClose}
       canClose={canClose}
-      elevated={elevated}
       overflow={overflow}
       anchor={anchor}
       size={cn('max-h-[86vh] max-w-[94vw]', SIZES[size])}

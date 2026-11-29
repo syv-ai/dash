@@ -24,8 +24,7 @@ export function useModalTitleId(): string | undefined {
 }
 
 /** Use inside a <Modal>. Returns the animated close fn — backs out via fade-out and
- *  scale-out before unmounting. Throws if called outside <Modal>; use
- *  useCloseHandler for components that render both inside and outside Modal. */
+ *  scale-out before unmounting. Throws if called outside <Modal>. */
 export function useModalClose(): () => void {
   const ctx = useContext(ModalCloseContext);
   if (!ctx) {
@@ -34,19 +33,11 @@ export function useModalClose(): () => void {
   return ctx;
 }
 
-/** Like useModalClose, but for components that may render in both modal and
- *  non-modal contexts. Returns the animated close fn when inside <Modal>,
- *  otherwise the supplied fallback (typically the parent's onClose prop,
- *  which dismisses immediately). */
-export function useCloseHandler(fallback: () => void): () => void {
-  return useContext(ModalCloseContext) ?? fallback;
-}
-
 interface ModalProps {
   onClose: () => void;
   /** Asked before any close starts (Escape, backdrop, a close button); false
    *  keeps the modal open, e.g. over unsaved edits. */
-  canClose?: () => boolean | Promise<boolean>;
+  canClose?: () => boolean;
   /** Tailwind sizing for the card. Required — every caller decides its own footprint
    *  so we never silently coerce a small confirm dialog into a Settings-sized panel. */
   size: string;
@@ -54,13 +45,6 @@ interface ModalProps {
    *  dropdown positioned absolutely from inside the modal) needs to escape the
    *  card's rounded bounds. */
   overflow?: 'hidden' | 'visible';
-  /** Inline style merged onto the card div. Use for one-off overrides (e.g.
-   *  a more transparent background) — beats class-based bg utilities. */
-  cardStyle?: React.CSSProperties;
-  /** Raise the backdrop above the default z-50 so this modal stacks over
-   *  another already-open modal (e.g. the commit graph opened from the diff
-   *  editor's blame card). */
-  elevated?: boolean;
   /** Where the card sits. `center` (default) centres it; `top` pins its top a
    *  fixed offset down and grows it downward, so a card that grows as you
    *  type (rows appearing under an input) never moves the input. */
@@ -87,8 +71,6 @@ export function Modal({
   canClose,
   size,
   overflow = 'hidden',
-  cardStyle,
-  elevated = false,
   anchor = 'center',
   role = 'dialog',
   'aria-label': ariaLabel,
@@ -113,8 +95,7 @@ export function Modal({
     else setClosing(true);
   }, [finishClose]);
   const requestClose = useCallback(() => {
-    if (!canClose) return startClose();
-    void Promise.resolve(canClose()).then((ok) => ok && startClose());
+    if (!canClose || canClose()) startClose();
   }, [canClose, startClose]);
   useEffect(() => {
     if (!closing) return;
@@ -171,10 +152,9 @@ export function Modal({
         {/* The scrim token dims the app behind; it is dark ink in the light theme. */}
         <div
           className={cn(
-            'fixed inset-0 flex justify-center bg-scrim',
+            'fixed inset-0 z-50 flex justify-center bg-scrim',
             // Top: 10vh down, which with a dialog's 86vh cap still fits the window.
             anchor === 'top' ? 'items-start pt-[10vh]' : 'items-center',
-            elevated ? 'z-[60]' : 'z-50',
             closing ? 'animate-fade-out' : 'animate-fade-in',
           )}
           onMouseDown={(e) => {
@@ -201,7 +181,6 @@ export function Modal({
               overflow === 'visible' ? 'overflow-visible' : 'overflow-hidden',
               closing ? 'animate-scale-out' : 'animate-scale-in',
             )}
-            style={cardStyle}
             role={role}
             aria-modal="true"
             aria-label={ariaLabel}
