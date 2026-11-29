@@ -182,7 +182,6 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^15.15.0",
     "husky": "^9.1.7",
-    "lint-staged": "^16.2.7",
     "lucide-react": "^1.77.0",
     "postcss": "^8.4.0",
     "prettier": "^3.3.0",
