@@ -1,9 +1,10 @@
-import { X, GitCommit, User, Clock, FileText } from 'lucide-react';
+import { X, GitCommit, User, Clock, FileText, Loader2 } from 'lucide-react';
 import type { CommitDetail as CommitDetailType } from '@shared/types';
 import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import { useCommitLinks } from '../useCommitLinks';
 import { fullDate } from '@shared/time';
 import { LineStats } from '@renderer/ui/blocks';
+import { Badge } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
 import { cn } from '@renderer/lib';
 
@@ -35,7 +36,7 @@ export function CommitDetailPanel({
       // it: a panel, on the slow token, so reduced motion lands at once
       // (and the caller closes without waiting for a fold that never runs).
       className={cn(
-        'shrink-0 border-l border-border/60 flex flex-col overflow-hidden starting:w-0 starting:opacity-0',
+        'shrink-0 border-l border-line flex flex-col overflow-hidden starting:w-0 starting:opacity-0',
         'transition-all duration-slow ease-settle',
         open ? 'w-85 opacity-100' : 'w-0 opacity-0',
       )}
@@ -46,7 +47,7 @@ export function CommitDetailPanel({
       {/* Inner wrapper with fixed width so content clips instead of reflowing */}
       <div className="flex flex-col flex-1 min-w-85 min-h-0">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 h-10 border-b border-border/60 shrink-0">
+        <div className="flex items-center justify-between px-4 h-10 border-b border-line shrink-0">
           <span className="type-subheading">Details</span>
           <IconButton size="sm" title="Close details" onClick={onClose}>
             <X size={14} strokeWidth={1.8} />
@@ -57,7 +58,7 @@ export function CommitDetailPanel({
         <div className="scrollbar-thin-hover flex-1 overflow-y-auto p-4">
           {loading && (
             <div className="flex items-center justify-center h-32">
-              <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+              <Loader2 size={16} strokeWidth={1.8} className="animate-spin text-icon" />
             </div>
           )}
 
@@ -70,7 +71,7 @@ export function CommitDetailPanel({
               {detail.body && <p className="type-body whitespace-pre-wrap">{detail.body}</p>}
 
               {/* Meta */}
-              <div className="flex flex-col gap-2 pt-2 border-t border-border/40">
+              <div className="flex flex-col gap-2 pt-2 border-t border-line">
                 <div className="type-caption flex items-center gap-2">
                   <GitCommit size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
                   <CommitHash hash={detail.commit.hash.slice(0, 12)} url={links.commitUrl} />
@@ -89,7 +90,7 @@ export function CommitDetailPanel({
               {(detail.stats.filesChanged > 0 ||
                 detail.stats.additions > 0 ||
                 detail.stats.deletions > 0) && (
-                <div className="flex flex-col gap-1.5 pt-2 border-t border-border/40">
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-line">
                   <div className="type-caption flex items-center gap-2">
                     <FileText size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
                     <span>
@@ -105,14 +106,9 @@ export function CommitDetailPanel({
 
               {/* Refs */}
               {detail.commit.refs.length > 0 && (
-                <div className="flex flex-wrap gap-1 pt-2 border-t border-border/40">
+                <div className="flex flex-wrap gap-1 pt-2 border-t border-line">
                   {detail.commit.refs.map((ref) => (
-                    <span
-                      key={ref.name}
-                      className="inline-flex items-center px-1.5 py-px rounded-md text-xs font-semibold bg-accent text-fg-fade-90"
-                    >
-                      {ref.name}
-                    </span>
+                    <Badge key={ref.name}>{ref.name}</Badge>
                   ))}
                 </div>
               )}

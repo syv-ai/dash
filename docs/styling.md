@@ -16,7 +16,7 @@ Role tokens in `src/renderer/index.css` are the source of truth: `ground`, `well
 
 Colour means agent state only (S1): `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-done` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
 
-Eight logged exceptions; everything else is neutral:
+Nine logged exceptions; everything else is neutral:
 
 1. PR state (D133); in a menu, a PR's state icon keeps it through `DropdownMenuItem`'s `tinted`.
 2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too, D191, D272), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, D274); no others.
@@ -26,6 +26,7 @@ Eight logged exceptions; everything else is neutral:
 6. The task marks beside a task's name: the main-checkout M and a favourite's star (the same `changed` gold, via `features/tasks/MainRepoBadge` and `features/tasks/FavoriteStar`, M2, T27).
 7. The health popover's memory timeline, whose line runs `state-done` green → `warn` → `state-fail` red by its distance to the warning threshold (`memoryColor`, via `ui/components/TimelineChart`'s `colorAt`, D62), and the popover header's breathing dot by the same scale (`ui/components/Dot`'s `color`).
 8. Destructive actions are red, the platform standard: `Button`'s `destructive` variant and a destructive menu row (`menuItemDestructive` in `ui/primitives/styles.ts`), both `state-fail` (D119). Only an action that deletes or discards takes it; removing a chip or a filter is not destructive.
+9. The commit graph's branch lanes, graph data: one colour per lane, so a line can be followed through merges and crossings and its ref badge matched to it; position alone loses a lane past the first crossing (`--lane-1`…`--lane-8`, via `features/git/commitGraph/graphColors.ts` and `Badge`'s `tint` tone, D124).
 
 ## Type
 

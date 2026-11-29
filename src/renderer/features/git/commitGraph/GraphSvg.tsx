@@ -22,7 +22,7 @@ export function GraphSvg({ commits, maxLanes, selectedRow }: GraphSvgProps) {
   }
 
   return (
-    <svg width={width} height={height} className="shrink-0" style={{ minWidth: width }}>
+    <svg width={width} height={height} className="shrink-0">
       {/* Connection lines */}
       {commits.map((gc, row) =>
         gc.connections.map((conn, ci) => {
@@ -73,13 +73,13 @@ export function GraphSvg({ commits, maxLanes, selectedRow }: GraphSvgProps) {
         return (
           <g key={gc.commit.hash}>
             {/* Background ring for contrast */}
-            <circle cx={x} cy={y} r={NODE_RADIUS + 1.5} fill="hsl(var(--background))" />
+            <circle cx={x} cy={y} r={NODE_RADIUS + 1.5} fill="hsl(var(--ground))" />
             {/* Commit dot */}
             <circle
               cx={x}
               cy={y}
               r={isMerge ? NODE_RADIUS + 1 : NODE_RADIUS}
-              fill={isSelected ? color : isMerge ? 'hsl(var(--background))' : color}
+              fill={isSelected ? color : isMerge ? 'hsl(var(--ground))' : color}
               stroke={color}
               strokeWidth={isMerge ? LINE_WIDTH : isSelected ? 2.5 : 0}
             />

@@ -29,6 +29,9 @@ export const badgeVariants = cva(
         link: 'bg-link/12 text-link',
         merged: 'bg-pr-merged/12 text-pr-merged',
         changed: 'text-changed',
+        // A colour of the caller's own in `--badge-tint` (a commit graph's
+        // lane, a logged exception): its ink on a wash of it.
+        tint: 'bg-(--badge-tint)/20 text-(--badge-tint)',
         warn: 'bg-warn/12 text-warn',
       },
       size: {

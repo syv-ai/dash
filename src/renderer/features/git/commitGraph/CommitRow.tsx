@@ -1,12 +1,11 @@
-import React from 'react';
+import type { CSSProperties } from 'react';
 import { GitBranch, SquareTerminal, FolderGit2, Tag } from 'lucide-react';
 import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import type { GraphCommit, CommitRef } from '@shared/types';
 import type { TaskBranchInfo } from './types';
 import { getLaneColor } from './graphColors';
-import { ROW_HEIGHT } from './graphLayout';
 import { ago } from '@shared/time';
-import { Tooltip } from '@renderer/ui/primitives';
+import { Badge, BadgeButton, Tooltip } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
 
 interface CommitRowProps {
@@ -55,8 +54,9 @@ function RefBadge({
   } else {
     title = `Branch: ${commitRef.name}`;
   }
-  const clickable = taskInfo && onClickTask;
-
+  // A lane's colour tints the badge (`tint`); a ref off every lane is neutral.
+  const tone = color ? 'tint' : 'neutral';
+  const tint = color ? ({ '--badge-tint': color } as CSSProperties) : undefined;
   const content = (
     <>
       <BadgeIcon commitRef={commitRef} taskInfo={taskInfo} />
@@ -64,44 +64,24 @@ function RefBadge({
     </>
   );
 
-  const badgeClass = `inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold mr-1.5 leading-none ${clickable ? 'cursor-pointer hover:brightness-125' : ''}`;
-
-  if (color) {
-    return (
-      <Tooltip content={title}>
-        <span
-          className={badgeClass}
-          style={{ backgroundColor: `color-mix(in srgb, ${color} 20%, transparent)`, color }}
-          onClick={
-            clickable
-              ? (e) => {
-                  e.stopPropagation();
-                  onClickTask(taskInfo.id);
-                }
-              : undefined
-          }
-        >
-          {content}
-        </span>
-      </Tooltip>
-    );
-  }
-
   return (
     <Tooltip content={title}>
-      <span
-        className={cn(badgeClass, 'bg-accent/80 text-foreground')}
-        onClick={
-          clickable
-            ? (e) => {
-                e.stopPropagation();
-                onClickTask(taskInfo.id);
-              }
-            : undefined
-        }
-      >
-        {content}
-      </span>
+      {taskInfo && onClickTask ? (
+        <BadgeButton
+          tone={tone}
+          style={tint}
+          onClick={(e) => {
+            e.stopPropagation();
+            onClickTask(taskInfo.id);
+          }}
+        >
+          {content}
+        </BadgeButton>
+      ) : (
+        <Badge tone={tone} style={tint}>
+          {content}
+        </Badge>
+      )}
     </Tooltip>
   );
 }
@@ -117,7 +97,6 @@ export function CommitRow({
   onClick,
 }: CommitRowProps) {
   const { commit } = graphCommit;
-  const staggerDelay = rowIndex < 30 ? `${rowIndex * 12}ms` : '0ms';
 
   const commitUrl = githubSlug ? `https://github.com/${githubSlug}/commit/${commit.hash}` : null;
   const authorUrl = githubSlug
@@ -127,11 +106,12 @@ export function CommitRow({
   return (
     <div
       className={cn(
-        'flex items-center gap-2 px-3 cursor-pointer transition-colors',
-        selected ? 'bg-primary/10' : 'hover:bg-accent/50',
+        'flex h-(--commit-row) cursor-pointer items-center gap-2 px-3 transition-colors',
+        selected ? 'bg-select' : 'hover:bg-hover',
         rowIndex < 30 && 'animate-commit-row',
       )}
-      style={{ height: ROW_HEIGHT, animationDelay: staggerDelay }}
+      // The first rows arrive one after another (`animate-commit-row` reads it).
+      style={rowIndex < 30 ? ({ '--row-delay': `${rowIndex * 12}ms` } as CSSProperties) : undefined}
       onClick={onClick}
     >
       <div className="flex-1 min-w-0 flex items-center gap-2">
@@ -145,7 +125,7 @@ export function CommitRow({
               (r) => r.type !== 'remote' || !localNames.has(r.name.replace(/^[^/]+\//, '')),
             );
             return filtered.length > 0 ? (
-              <div className="flex items-center shrink-0">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {filtered.map((r) => {
                   const colorIdx = refColors.get(r.name);
                   const task = taskBranches.get(r.name);
@@ -164,7 +144,7 @@ export function CommitRow({
           })()}
 
         {/* Subject */}
-        <span className="truncate text-sm text-foreground">{commit.subject}</span>
+        <span className="truncate text-sm text-ink">{commit.subject}</span>
       </div>
 
       {/* Author and hash: links to the forge where it knows them. */}
@@ -178,7 +158,7 @@ export function CommitRow({
       </span>
 
       {/* Relative date */}
-      <span className="text-xs text-muted-fade-70 shrink-0 w-14 text-right tabular-nums">
+      <span className="w-14 shrink-0 text-right text-xs tabular-nums text-ink-3">
         {ago(commit.authorDate * 1000, Date.now())}
       </span>
     </div>

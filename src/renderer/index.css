@@ -382,6 +382,19 @@
     --shade-1: 218 34% 35%;
     --shade-2: 278 36% 38%;
 
+    /* A commit graph's branch lanes (graphColors.ts), a logged colour
+       exception: graph data, one colour per lane so a line can be followed
+       through merges (docs/styling.md). The first two are the button ink and
+       lines added; the rest hold in both themes. */
+    --lane-1: var(--btn);
+    --lane-2: var(--loc-add);
+    --lane-3: 210 80% 60%;
+    --lane-4: 330 70% 60%;
+    --lane-5: 45 85% 55%;
+    --lane-6: 180 60% 50%;
+    --lane-7: 270 60% 65%;
+    --lane-8: 15 80% 58%;
+
     /* Category palette: hashed category names map to a slot 1..8. */
     --cat-1: 210 70% 48%;
     --cat-2: 142 55% 40%;
@@ -806,7 +819,7 @@
   }
 }
 .animate-commit-row {
-  animation: commitRowIn var(--motion-calm) var(--ease-settle) both;
+  animation: commitRowIn var(--motion-calm) var(--ease-settle) var(--row-delay, 0ms) both;
 }
 
 /* ── Drawer tabs ──────────────────────────────────────────── */

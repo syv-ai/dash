@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, X, ArrowLeft, RotateCw, Minus } from 'lucide-react';
+import { Check, X, ArrowLeft, RotateCw, Minus, Loader2 } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import {
   Button,
@@ -21,8 +21,8 @@ interface CommitRunViewProps {
 }
 
 const STATUS_ICON: Record<HookStatus, React.ReactNode> = {
-  Passed: <Check size={12} strokeWidth={2.5} className="text-[hsl(var(--git-added))]" />,
-  Failed: <X size={12} strokeWidth={2.5} className="text-[hsl(var(--destructive))]" />,
+  Passed: <Check size={12} strokeWidth={2.5} className="text-state-done" />,
+  Failed: <X size={12} strokeWidth={2.5} className="text-state-fail" />,
   Skipped: <Minus size={12} strokeWidth={2.5} className="text-icon" />,
 };
 
@@ -42,13 +42,13 @@ export function CommitRunView({
   const hasManual = failedHooks.some((h) => !h.modifiedFiles && (h.diagnostic ?? '').length > 0);
 
   return (
-    <div className="flex flex-col h-full bg-[hsl(var(--surface-1))]">
+    <div className="flex h-full flex-col bg-well">
       <Header state={state} onCancel={onCancel} />
       {passed || failed || skipped ? (
         <div className="px-3 pt-2 flex gap-3 tabular-nums text-xs">
-          {passed ? <span className="text-[hsl(var(--git-added))]">{passed} passed</span> : null}
-          {failed ? <span className="text-[hsl(var(--destructive))]">{failed} failed</span> : null}
-          {skipped ? <span className="text-muted-foreground">{skipped} skipped</span> : null}
+          {passed ? <span className="text-state-done">{passed} passed</span> : null}
+          {failed ? <span className="text-state-fail">{failed} failed</span> : null}
+          {skipped ? <span className="text-ink-2">{skipped} skipped</span> : null}
         </div>
       ) : null}
       <div className="scrollbar-thin-hover flex-1 overflow-y-auto px-1.5 py-2 flex flex-col gap-0.5">
@@ -56,7 +56,7 @@ export function CommitRunView({
           <HookItem key={`${h.name}-${i}`} hook={h} />
         ))}
         {state.raw && (
-          <pre className="mt-2 mx-2 p-2 rounded-md bg-[hsl(var(--surface-0))] text-xs font-mono text-fg-fade-80 whitespace-pre-wrap wrap-break-word">
+          <pre className="mt-2 mx-2 p-2 rounded-md bg-hover font-mono text-xs text-ink-2 whitespace-pre-wrap wrap-break-word">
             {state.raw}
           </pre>
         )}
@@ -104,33 +104,37 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
   const isFailed = state.status === 'failed';
   const isCancelled = state.status === 'cancelled';
   const bgClass = isFailed
-    ? 'bg-[hsl(var(--destructive)/0.14)] text-[hsl(var(--destructive))]'
+    ? 'bg-state-fail/14 text-state-fail'
     : isCancelled
-      ? 'bg-[hsl(var(--muted-foreground)/0.15)] text-muted-foreground'
-      : 'bg-[hsl(var(--primary)/0.12)] text-primary';
+      ? 'bg-ink-2/15 text-ink-2'
+      : 'bg-select text-ink';
   const subtitle = isRunning
     ? `hook ${state.hooks.length} so far`
     : isCancelled
       ? 'no commit created'
       : 'pre-commit';
   return (
-    <div className="shrink-0 flex items-center gap-2.5 px-3.5 pt-3 pb-2.5 border-b border-border/40">
+    <div className="shrink-0 flex items-center gap-2.5 px-3.5 pt-3 pb-2.5 border-b border-line">
       <span
         className={cn(
           'w-7 h-7 rounded-md inline-flex items-center justify-center shrink-0',
           bgClass,
         )}
       >
-        {isRunning ? <Spinner /> : <X size={14} strokeWidth={2.5} />}
+        {isRunning ? (
+          <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
+        ) : (
+          <X size={14} strokeWidth={2.5} />
+        )}
       </span>
       <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-        <span className="text-base font-medium text-foreground">
+        <span className="type-heading">
           {isRunning ? 'Running pre-commit' : isFailed ? titleForFailed(state) : 'Cancelled'}
         </span>
-        <span className="text-xs text-muted-foreground">{subtitle}</span>
+        <span className="type-caption">{subtitle}</span>
       </div>
       {isRunning && (
-        <Button variant="destructive" size="sm" onClick={onCancel} className="gap-1">
+        <Button variant="destructive" size="sm" onClick={onCancel}>
           <X size={14} strokeWidth={1.8} />
           Cancel
         </Button>
@@ -151,7 +155,7 @@ function HookItem({ hook }: { hook: HookRecord }) {
   const row = (
     <ListRow
       size="sm"
-      className={cn('gap-2.5 rounded-none', !expandable && 'cursor-default')}
+      className={cn(!expandable && 'cursor-default')}
       leading={
         <span className="w-3.5 h-3.5 flex items-center justify-center">
           {STATUS_ICON[hook.status]}
@@ -160,15 +164,13 @@ function HookItem({ hook }: { hook: HookRecord }) {
       trailing={
         <>
           {hook.duration != null && (
-            <span className="tabular-nums text-xs text-muted-foreground">
-              {hook.duration.toFixed(1)}s
-            </span>
+            <span className="text-xs tabular-nums text-ink-2">{hook.duration.toFixed(1)}s</span>
           )}
           {expandable && <DisclosureChevron />}
         </>
       }
     >
-      <span className={cn('text-sm', hook.status === 'Failed' && 'text-destructive')}>
+      <span className={cn('text-sm', hook.status === 'Failed' && 'text-state-fail')}>
         {hook.name}
       </span>
     </ListRow>
@@ -177,16 +179,16 @@ function HookItem({ hook }: { hook: HookRecord }) {
     <div
       className={cn(
         'rounded-md overflow-hidden transition-colors duration-calm ease-settle',
-        open && 'bg-[hsl(var(--surface-2)/0.4)]',
+        open && 'bg-hover',
       )}
     >
       {expandable ? (
         <Collapsible open={open} onOpenChange={setOpen}>
           <CollapsibleTrigger asChild>{row}</CollapsibleTrigger>
           <CollapsibleContent>
-            <div className="bg-[hsl(var(--surface-0))] border-t border-border/40 px-3.5 py-2.5 max-h-60 scrollbar-thin-hover overflow-y-auto text-xs font-mono leading-relaxed whitespace-pre-wrap text-fg-fade-85">
+            <div className="scrollbar-thin-hover max-h-60 overflow-y-auto border-t border-line bg-ground px-3.5 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink-2">
               {hook.modifiedFiles && (
-                <div className="text-[hsl(var(--warn))] mb-1">files were modified by this hook</div>
+                <div className="mb-1 text-warn">files were modified by this hook</div>
               )}
               {hook.diagnostic}
             </div>
@@ -209,8 +211,8 @@ function Footer({
   secondary?: { label: string; icon: React.ReactNode; onClick: () => void };
 }) {
   return (
-    <div className="shrink-0 border-t border-border/40 p-2.5 flex flex-col gap-2">
-      {hint && <span className="text-xs text-muted-foreground px-1">{hint}</span>}
+    <div className="flex shrink-0 flex-col gap-2 border-t border-line p-2.5">
+      {hint && <span className="type-caption px-1">{hint}</span>}
       <div className="flex gap-1.5">
         {primary && (
           <Button onClick={primary.onClick} className="flex-1">
@@ -222,7 +224,7 @@ function Footer({
           <Button
             variant="secondary"
             onClick={secondary.onClick}
-            className={cn(primary ? 'px-3.5' : 'flex-1')}
+            className={primary ? undefined : 'flex-1'}
           >
             {secondary.icon}
             {secondary.label}
@@ -230,11 +232,5 @@ function Footer({
         )}
       </div>
     </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <span className="block w-3 h-3 rounded-full border-2 border-primary/25 border-t-primary animate-spin" />
   );
 }

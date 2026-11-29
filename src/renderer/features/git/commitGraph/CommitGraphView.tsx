@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useResource } from '@renderer/platform';
 import { Button } from '@renderer/ui/primitives';
 import { reducedMotion } from '@renderer/lib';
@@ -129,8 +130,8 @@ export function CommitGraphView({
     return (
       <div className="flex items-center justify-center h-full">
         <div className="flex items-center gap-3">
-          <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-          <span className="text-base text-muted-foreground">Loading commit history...</span>
+          <Loader2 size={16} strokeWidth={1.8} className="animate-spin text-icon" />
+          <span className="text-base text-ink-2">Loading commit history...</span>
         </div>
       </div>
     );
@@ -139,7 +140,7 @@ export function CommitGraphView({
   if (!graphData || graphData.commits.length === 0) {
     return (
       <div className="flex items-center justify-center h-full">
-        <span className="text-base text-muted-foreground">No commits found</span>
+        <span className="text-base text-ink-2">No commits found</span>
       </div>
     );
   }
@@ -152,7 +153,7 @@ export function CommitGraphView({
       <div ref={scrollToFocus} className="scrollbar-thin-hover flex-1 overflow-y-auto min-w-0">
         <div className="flex">
           {/* SVG graph column */}
-          <div className="shrink-0 sticky left-0 z-10 bg-card">
+          <div className="shrink-0 sticky left-0 z-10 bg-well">
             <GraphSvg
               commits={graphData.commits}
               maxLanes={graphData.maxLanes}
@@ -160,8 +161,11 @@ export function CommitGraphView({
             />
           </div>
 
-          {/* Commit rows */}
-          <div className="flex-1 min-w-0">
+          {/* Commit rows, as tall as the graph's (ROW_HEIGHT) */}
+          <div
+            className="flex-1 min-w-0"
+            style={{ '--commit-row': `${ROW_HEIGHT}px` } as React.CSSProperties}
+          >
             {graphData.commits.map((gc, row) => (
               <CommitRow
                 key={gc.commit.hash}
@@ -178,7 +182,7 @@ export function CommitGraphView({
 
             {/* Load more */}
             {hasMore && (
-              <div className="flex justify-center py-3" style={{ height: ROW_HEIGHT + 16 }}>
+              <div className="flex h-12 justify-center py-3">
                 <Button
                   variant="secondary"
                   size="sm"
