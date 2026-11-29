@@ -75,7 +75,7 @@ export interface TreeProps<R> {
  * The app's one tree: the file trees and the left sidebar's projects and
  * tasks. Rows come in flat (the caller flattens its own model, `TreeNode`
  * for the keys) and are windowed, so a repo-sized tree stays light. Rows
- * move calmly as they change (`VirtualList`'s `animate`, T14): a branch's
+ * move calmly as they change (`VirtualList`, T14): a branch's
  * rows uncover as it opens, rows slide to a new place, removed rows cover. The tree
  * owns focus (one tab stop, moved by the arrow keys; `lib/treeNav`) and the
  * selection's tint; the caller owns the rows, which branches are open, and
@@ -153,7 +153,6 @@ export function Tree<R>({
       gapAbove={gapAbove}
       gap={VARIANTS[variant].gap}
       keys={keys}
-      animate
       estimateSize={(i) => estimateSize(rows[i]!)}
     >
       {(i) => {

@@ -102,7 +102,6 @@ interface Shown {
  * rows, each a `data-ghost` element.
  */
 function useListMotion(
-  enabled: boolean,
   keys: readonly React.Key[],
   items: readonly VirtualItem[],
   nodes: Map<React.Key, React.ReactNode>,
@@ -131,7 +130,7 @@ function useListMotion(
   }>(null);
   if (change.current?.keys !== keys) {
     const was = shown.current;
-    const moving = enabled && was !== null && !sameKeys(was.keys, keys) && !reducedMotion();
+    const moving = was !== null && !sameKeys(was.keys, keys) && !reducedMotion();
     const listed = moving ? new Set(keys) : new Set<React.Key>();
     const gone = moving ? goneRows(was.slots, (k) => listed.has(k)) : [];
     const before = new Set(was?.keys);
@@ -164,7 +163,7 @@ function useListMotion(
     const was = shown.current;
     shown.current = { keys, slots, nodes, layout: virtualizer.measurementsCache };
     const box = boxRef.current;
-    if (!enabled || !was || !box || reducedMotion()) return;
+    if (!was || !box || reducedMotion()) return;
     const changed = !sameKeys(was.keys, keys);
     if (changed && cut) {
       // Every row straight to its place.
@@ -289,9 +288,9 @@ function useListMotion(
  * is the scroller, padded as a sidebar list (6px across, 8px below; `gapAbove`
  * 8px above too): size it through `className` (`flex-1 min-h-0`).
  *
- * `animate`: rows move as the list changes (`useListMotion`): a new `keys`
- * array that differs from the last is a change; pass the same array (or an
- * equal one) when nothing changed.
+ * Rows move as the list changes (`useListMotion`, T14): a new `keys` array
+ * that differs from the last is a change; pass the same array (or an equal
+ * one) when nothing changed.
  */
 export function VirtualList({
   keys,
@@ -301,7 +300,6 @@ export function VirtualList({
   handleRef,
   gapAbove = false,
   gap,
-  animate = false,
   ...props
 }: {
   /** Every item's key, in order: the list. */
@@ -315,8 +313,6 @@ export function VirtualList({
   gapAbove?: boolean;
   /** Pixels between items. */
   gap?: number;
-  /** Rows slide, enter and leave as the list changes. */
-  animate?: boolean;
 } & Omit<React.ComponentProps<'div'>, 'children' | 'style'>) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const boxRef = React.useRef<HTMLDivElement>(null);
@@ -339,7 +335,6 @@ export function VirtualList({
   const nodes = new Map<React.Key, React.ReactNode>();
   for (const item of items) nodes.set(item.key, children(item.index));
   const ghosts = useListMotion(
-    animate,
     keys,
     items,
     nodes,
