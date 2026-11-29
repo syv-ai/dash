@@ -37,6 +37,13 @@ export type { NotificationSound } from './sounds';
 export { track } from './telemetry';
 export { useMinuteClock } from './useMinuteClock';
 export { useSettledTrack } from './useSettledTrack';
-export { copyText, pickFolder, revealInFolder, revealLabel, writeClipboard } from './fileActions';
+export {
+  copyText,
+  openExternal,
+  pickFolder,
+  revealInFolder,
+  revealLabel,
+  writeClipboard,
+} from './fileActions';
 export { anyOf, onSelect, shallowEqual } from './select';
 export type { SelectOptions, Subscribable } from './select';

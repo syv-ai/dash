@@ -12,6 +12,11 @@ export function copyText(text: string, what: string): void {
   toast.copied(what, text);
 }
 
+/** Open `url` in the system browser (a PR's check run, a comment on the forge). */
+export function openExternal(url: string): void {
+  void ipc().openExternal(url);
+}
+
 /** Show `path` in the system file manager ("Reveal in Finder"). */
 export function revealInFolder(path: string): void {
   ipc().showItemInFolder(path);

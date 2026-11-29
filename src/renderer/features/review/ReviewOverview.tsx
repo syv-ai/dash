@@ -35,7 +35,7 @@ import { useSectionOpen } from '@renderer/state/ui';
 import { cn } from '@renderer/lib';
 import type { PrCardReview } from './prList';
 import { Branch } from './ReviewHeader';
-import { openOnForge } from './actions';
+import { openExternal } from '@renderer/platform';
 
 /** A person, linked to their page on the forge when it has one. */
 function Person({ name, url }: { name: string; url: string | null }) {
@@ -313,7 +313,7 @@ export function Checks({
               }
               as={url ? 'button' : 'div'}
               title={url ? `Open ${c.name}` : c.name}
-              onClick={url ? () => openOnForge(url) : undefined}
+              onClick={url ? () => openExternal(url) : undefined}
             >
               {c.name}
             </ListRow>
