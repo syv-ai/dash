@@ -393,7 +393,7 @@ async function run() {
   await galleryFolds();
   if (gallery) {
     await gallerySelectChecks({ inPage, check });
-    await gallerySegmentedChecks({ inPage, check });
+    await gallerySegmentedChecks({ inPage, check, send: cdp.send });
     await galleryTabChecks({ inPage, check, send: cdp.send });
   }
 

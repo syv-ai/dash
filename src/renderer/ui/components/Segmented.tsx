@@ -1,7 +1,14 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { Badge, focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import {
+  Badge,
+  focusRing,
+  ToggleGroup,
+  ToggleGroupItem,
+  Tooltip,
+  type TooltipContent,
+} from '@renderer/ui/primitives';
 import { firstFitting, useFittedDensity } from '@renderer/ui/hooks';
 
 /**
@@ -83,6 +90,16 @@ export type SegmentOption<T> = {
   title?: string;
 };
 
+/** The option at the index Radix sends (each segment's value is its index:
+ *  an option's own may be a number or null); none for one that is off. */
+export function segmentAt<T>(
+  options: readonly SegmentOption<T>[],
+  index: string,
+): SegmentOption<T> | undefined {
+  const option = options[Number(index)];
+  return option?.disabled ? undefined : option;
+}
+
 function SegmentBody<T>({ opt, density }: { opt: SegmentOption<T>; density: SegmentDensity }) {
   return (
     <>
@@ -132,7 +149,10 @@ export function MeasuringRows<D extends string>({
 /**
  * Pill tabs: a row of mutually exclusive options, the selected one on a select
  * tint. No track, no border — tone carries it. Use it for view switches
- * (settings tabs, a list's filter) and small option sets.
+ * (settings tabs, a list's filter) and small option sets. On `ToggleGroup`:
+ * one Tab stop, the arrow keys between the options, Space picks; the selected
+ * one stays selected when pressed again, and an option that is off keeps its
+ * tooltip but can't be picked.
  *
  * Fits its width (`SegmentDensity`): an invisible copy of the row at each
  * density is measured, and the row takes the widest that fits. A container
@@ -164,31 +184,33 @@ export function Segmented<T extends string | number | null>({
   const fullNeed = needs[0];
 
   const tight = density === 'tight' || density === 'truncated';
+  const selected = options.findIndex((o) => o.value === value);
   return (
-    <div
+    <ToggleGroup
       ref={rootRef}
-      role="radiogroup"
+      value={selected < 0 ? '' : String(selected)}
+      onValueChange={(i) => {
+        const picked = segmentAt(options, i);
+        if (picked) onChange(picked.value);
+      }}
       aria-label={ariaLabel}
       className={cn('relative gap-0.5', fullWidth ? 'flex w-full' : 'inline-flex max-w-full')}
       style={fullWidth || fullNeed == null ? undefined : { width: fullNeed }}
     >
-      {options.map((opt) => {
+      {options.map((opt, i) => {
         const tip = segmentTip(opt, density === 'full');
         const segment = (
-          <button
+          <ToggleGroupItem
             key={String(opt.value)}
-            type="button"
-            role="radio"
-            aria-checked={opt.value === value}
+            value={String(i)}
             aria-disabled={opt.disabled || undefined}
-            onClick={opt.disabled ? undefined : () => onChange(opt.value)}
             className={cn(
-              pillVariants({ size, fullWidth, tight, selected: opt.value === value }),
+              pillVariants({ size, fullWidth, tight, selected: i === selected }),
               opt.disabled && 'opacity-40 hover:text-ink-2',
             )}
           >
             <SegmentBody opt={opt} density={density} />
-          </button>
+          </ToggleGroupItem>
         );
         // Wrapped whenever a tip can appear, so a density change never
         // remounts (and unfocuses) the button.
@@ -216,6 +238,6 @@ export function Segmented<T extends string | number | null>({
           ))
         }
       </MeasuringRows>
-    </div>
+    </ToggleGroup>
   );
 }

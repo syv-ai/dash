@@ -61,3 +61,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Task sidebar:** the open folder under the selected view (Files, History, Agent) shows again after you close the editor; before, it could stay hidden until you switched view. Nothing to do.
 - **Tabs:** switching again while the tab indicator is still sliding carries it on from where it is, instead of jumping back towards the tab it was leaving. Nothing to do.
 - **Switches:** a segmented switch that fills its row (the branch picker's Branches | Pull requests, the Claude Code update dialog's choice) drops its counts and tightens before it cuts a label short; before, a longer label could be cut while the counts still showed. Nothing to do.
+- **Segmented controls:** Tab moves to the row once, onto the selected option, and the arrow keys move between its options (wrapping round); Space or Enter picks. Before, Tab stopped at every option. Nothing to do.

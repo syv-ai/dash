@@ -59,8 +59,26 @@ const PAGE_HELPERS = `
 /** Run `body` (an async function's body, with the helpers in scope) in the page. */
 const inPageWith = (inPage, body) => inPage(`async () => { ${PAGE_HELPERS} ${body} }`);
 
+const KEYS = {
+  Tab: { code: 'Tab', keyCode: 9 },
+  ArrowLeft: { code: 'ArrowLeft', keyCode: 37 },
+  ArrowRight: { code: 'ArrowRight', keyCode: 39 },
+  Enter: { code: 'Enter', keyCode: 13, text: '\r' },
+  ' ': { code: 'Space', keyCode: 32, text: ' ' },
+};
+
+/** A real key press on the focused element (CDP input, so Tab moves focus and
+ *  Space clicks a button), optionally with Shift. */
+async function key(send, name, { shift = false } = {}) {
+  const { code, keyCode, text } = KEYS[name];
+  const base = { key: name, code, windowsVirtualKeyCode: keyCode, modifiers: shift ? 8 : 0 };
+  await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...base, text });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+  await new Promise((r) => setTimeout(r, 80));
+}
+
 /** The gallery's Segmented rows: clicks, a disabled option, the density at each width. */
-export async function gallerySegmentedChecks({ inPage, check }) {
+export async function gallerySegmentedChecks({ inPage, check, send }) {
   const run = (body) => inPageWith(inPage, body);
 
   const clicks = await run(`
@@ -163,6 +181,50 @@ export async function gallerySegmentedChecks({ inPage, check }) {
   check(
     fit.railFits && fit.railCut,
     `segmented: at the 56px rail it truncates within its width (${JSON.stringify(fit)})`,
+  );
+
+  // The keys: one Tab stop, the arrows move focus (wrapping) and Space picks.
+  const focused = () =>
+    run(`
+      const el = document.activeElement;
+      return { group: el?.closest('[role=radiogroup]')?.getAttribute('aria-label') ?? null, name: nameOf(el, FILTERS), checked: checked('Changes filter') };
+    `);
+  await run(
+    `press(radio('Changes filter', 'Changed')); radio('Changes filter', 'Changed').focus();`,
+  );
+  await key(send, 'Tab');
+  const tabbedOut = await focused();
+  await key(send, 'Tab', { shift: true });
+  const tabbedIn = await focused();
+  await key(send, 'ArrowRight');
+  const right = await focused();
+  await key(send, 'ArrowLeft');
+  await key(send, 'ArrowLeft');
+  const wrapped = await focused();
+  await key(send, 'ArrowLeft');
+  await key(send, ' ');
+  const spaced = await focused();
+  await key(send, 'ArrowRight');
+  await key(send, ' ');
+  const offSpaced = await focused();
+  await run(`press(radio('Changes filter', 'Changed')); document.activeElement.blur();`);
+  check(
+    tabbedOut.group === 'Rail filter' &&
+      tabbedIn.group === 'Changes filter' &&
+      tabbedIn.name === 'Changed',
+    `segmented: Tab leaves the row from any segment and Shift+Tab comes back to the selected one (${JSON.stringify({ tabbedOut, tabbedIn })})`,
+  );
+  check(
+    right.name === 'All files' &&
+      right.checked === 'Changed' &&
+      wrapped.name === 'Stash' &&
+      spaced.name === 'Staged' &&
+      spaced.checked === 'Staged',
+    `segmented: arrow keys move focus and wrap; Space selects (${JSON.stringify({ right, wrapped, spaced })})`,
+  );
+  check(
+    offSpaced.name === 'Stash' && offSpaced.checked === 'Staged',
+    `segmented: Space on an option that is off picks nothing (${JSON.stringify(offSpaced)})`,
   );
 }
 

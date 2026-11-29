@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { fitDensity, Segmented, segmentTip, type SegmentOption } from '../Segmented';
+import { fitDensity, Segmented, segmentAt, segmentTip, type SegmentOption } from '../Segmented';
 import { firstFitting } from '@renderer/ui/hooks';
 import { byRole, tags } from '@renderer/ui/__tests__/helpers/markup';
 
@@ -67,6 +67,22 @@ describe('Segmented', () => {
   it('shows the labels and, at full density, the counts', () => {
     const html = renderToStaticMarkup(row<Filter>('changed', OPTIONS, { size: 'sm' }));
     for (const text of ['Changed', 'All files', 'Stash', '>4<']) expect(html).toContain(text);
+  });
+});
+
+describe('segmentAt', () => {
+  it('names the option at the index Radix sends, whatever its own value', () => {
+    const any: SegmentOption<number | null>[] = [
+      { value: null, label: 'Any' },
+      { value: 2, label: 'Two' },
+    ];
+    expect(segmentAt(any, '0')?.value).toBeNull();
+    expect(segmentAt(any, '1')?.value).toBe(2);
+  });
+
+  it('names none for an option that is off, so it is never picked', () => {
+    expect(segmentAt(OPTIONS, '2')).toBeUndefined();
+    expect(segmentAt(OPTIONS, '0')?.value).toBe('changed');
   });
 });
 
