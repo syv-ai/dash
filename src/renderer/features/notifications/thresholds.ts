@@ -1,8 +1,8 @@
+import type { Task } from '@shared/types';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { anyOf, onSelect, shallowEqual, toast, type Unsubscribe } from '@renderer/platform';
-import type { Task } from '@shared/types';
 
 /** Task names by id, across projects.
  *  @internal Test seam: notificationRules.test.ts checks it alone. */

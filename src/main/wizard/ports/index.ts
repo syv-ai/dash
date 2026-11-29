@@ -26,9 +26,8 @@ const FEATURE_ID = 'ports';
  * `.dash/ports.json` yet — a project that already carries one (committed, or
  * written by a previous setup run) is configured; offering setup again would
  * re-onboard an already-onboarded project.
- * @internal Test seam: relevance.test.ts checks it without the registry.
  */
-export function portsOnboardingRelevant(cwd: string): boolean {
+function portsOnboardingRelevant(cwd: string): boolean {
   return !fs.existsSync(path.join(cwd, '.dash', 'ports.json'));
 }
 

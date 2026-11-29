@@ -12,7 +12,7 @@ import { frozenCommit, readOnlyView, type EditorView } from '../../types';
  *    IPC turns into a plain `git blame` that includes uncommitted lines)
  *  - `commit` → that commit's hash; `pr` → the PR's head, or the working
  *    file when the view is live on it
- * @internal Test seam: blame.test.ts checks the ref alone.
+ * @internal Test seam: extensions.test.ts checks the ref alone.
  */
 export function refForView(view: EditorView): string | null {
   return readOnlyView(view) ? (frozenCommit(view)?.hash ?? null) : null;

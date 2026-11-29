@@ -4,7 +4,6 @@ import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settin
 import {
   fanOutStorage,
   setToastPolicy,
-  storage,
   type StoreModule,
   type ToastPolicy,
 } from '@renderer/platform';

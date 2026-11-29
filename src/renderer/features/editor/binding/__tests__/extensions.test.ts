@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeDiffEditor, fakeMonaco } from '../../__tests__/helpers/fakeEditor';
 import { EditorController, type EditorExtension } from '../EditorController';
+import { refForView } from '../extensions/blame';
 import { bufferExtension, saveActionExtension } from '../extensions/buffer';
 import { contextClickExtension } from '../extensions/contextClick';
 import { railExtension } from '../extensions/rail';
@@ -8,7 +9,8 @@ import { revealRangeExtension } from '../extensions/revealRange';
 
 /*
  * The pane's smaller extensions, each alone on a recording widget (the
- * models, shown lines and blame are pinned in `paneBinding.test.ts`).
+ * models, shown lines and blame's hover are pinned in `paneBinding.test.ts`;
+ * blame's ref is here).
  */
 
 function bound<C>(extension: EditorExtension<C>, ctx: C) {
@@ -125,5 +127,22 @@ describe('⌘S', () => {
     widget.modified.actions.find((a) => a.id === 'dash.save')?.run();
     expect(first).not.toHaveBeenCalled();
     expect(latest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('refForView', () => {
+  it('blames the working file (null ref) for a working view', () => {
+    expect(refForView({ kind: 'working', ref: 'HEAD' })).toBeNull();
+    expect(refForView({ kind: 'working', ref: 'index' })).toBeNull();
+  });
+
+  it('blames at the commit hash for a commit view', () => {
+    expect(refForView({ kind: 'commit', hash: 'abc1234' })).toBe('abc1234');
+  });
+
+  it("blames a PR view at its head, or the working file when it's live", () => {
+    const pr = { kind: 'pr', provider: 'github', number: 1, base: 'b', head: 'h' } as const;
+    expect(refForView(pr)).toBe('h');
+    expect(refForView({ ...pr, live: true })).toBeNull();
   });
 });

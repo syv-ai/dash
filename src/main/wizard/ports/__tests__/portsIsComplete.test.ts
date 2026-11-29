@@ -26,4 +26,9 @@ describe('ports wizard isComplete', () => {
     fs.writeFileSync(path.join(dir, '.dash', 'ports.json'), '{"services":[]}');
     expect(getWizard('ports')?.isComplete?.(dir)).toBe(true);
   });
+
+  it('not complete with an empty .dash dir alone', () => {
+    fs.mkdirSync(path.join(dir, '.dash'));
+    expect(getWizard('ports')?.isComplete?.(dir)).toBe(false);
+  });
 });
