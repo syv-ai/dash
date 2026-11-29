@@ -7,6 +7,7 @@ import {
   fakeMonaco,
 } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
 import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
+import { textModelMonaco } from '@renderer/features/editor/__tests__/helpers/textModels';
 import { toast } from '@renderer/platform';
 import {
   installWindow,
@@ -15,7 +16,7 @@ import {
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useCommentsStore } from '../../commentsStore';
 import { createCommentsBinding } from '../commentsBinding';
-import { afterDiscard, workingRanges } from '../rangeTracker';
+import { afterDiscard, trackRanges, workingRanges } from '../rangeTracker';
 
 /*
  * A pane's comments on a recording Monaco widget: what the binding draws on
@@ -169,6 +170,18 @@ afterEach(async () => {
   resetWindow();
 });
 
+/** A pane's comments at their live lines, as `[start, end]`. */
+const shown = (pane: { binding: { live: { get(): DiffComment[] } } }) =>
+  pane.binding.live.get().map((c) => [c.startLine, c.endLine]);
+/** Where a working file's tracker has `taskId`'s notes now, whether or not a
+ *  pane shows them. */
+const carried = (model: object, taskId = 't1') => {
+  const tracker = trackRanges(model as never, { taskId, filePath: 'a.ts', scope: 'live' });
+  const lines = tracker.live.get().map((c) => [c.startLine, c.endLine]);
+  tracker.release();
+  return lines;
+};
+
 const linesInStore = (id: string) => {
   const c = Object.values(useCommentsStore.getState().byFile)
     .flat()
@@ -177,13 +190,13 @@ const linesInStore = (id: string) => {
 };
 
 describe('a pane’s comments on its widget', () => {
-  it('decorations equal the stored comments for the file', () => {
+  it('live comments equal the stored comments for the file', () => {
     store({
       'a.ts': [comment('c1', 3), comment('c2', 9, { endLine: 11, kind: 'comment' })],
       'b.ts': [comment('c3', 5, { filePath: 'b.ts' })],
     });
     const pane = mount();
-    expect(pane.model.tracked()).toEqual([
+    expect(shown(pane)).toEqual([
       [3, 3],
       [9, 11],
     ]);
@@ -209,41 +222,40 @@ describe('a pane’s comments on its widget', () => {
     ).toEqual(['live']);
   });
 
-  it('a comment added to the store adds one decoration', () => {
+  it('a comment added to the store adds one live comment', () => {
     store({ 'a.ts': [comment('c1', 3)] });
     const pane = mount();
     const first = pane.binding.live.get()[0];
     store({ 'a.ts': [comment('c1', 3), comment('c2', 7)] });
-    expect(pane.model.tracked()).toEqual([
+    expect(shown(pane)).toEqual([
       [3, 3],
       [7, 7],
     ]);
-    // The one already there keeps its decoration.
+    // The one already there is the same.
     expect(pane.binding.live.get()[0]).toBe(first);
   });
 
-  it('a comment removed from the store loses its decoration', () => {
+  it('a comment removed from the store goes from the live ones', () => {
     store({ 'a.ts': [comment('c1', 3), comment('c2', 7)] });
     const pane = mount();
     store({ 'a.ts': [comment('c2', 7)] });
-    expect(pane.model.tracked()).toEqual([[7, 7]]);
+    expect(shown(pane)).toEqual([[7, 7]]);
     expect(pane.rules()).toEqual([[7, 'monaco-comment-rule-note']]);
   });
 
   it('an edit in the store reaches the live comment without moving it', () => {
     store({ 'a.ts': [comment('c1', 3)] });
     const pane = mount();
-    const { decorationId } = pane.binding.live.get()[0]!;
     pane.model.insertLines(1, 2);
     store({ 'a.ts': [comment('c1', 5, { text: 'edited', sent: true })] });
-    expect(pane.binding.live.get()[0]).toMatchObject({ text: 'edited', sent: true, decorationId });
-    expect(pane.model.tracked()).toEqual([[5, 5]]);
+    expect(pane.binding.live.get()[0]).toMatchObject({ text: 'edited', sent: true });
+    expect(shown(pane)).toEqual([[5, 5]]);
   });
 
-  it('a comment past the end of a short file sits on its last line, and is not tracked again with each change', () => {
+  it('a comment past the end of a short file sits on its last line, and is not placed again with each change', () => {
     store({ 'a.ts': [comment('c1', 99)] });
     const pane = mount();
-    expect(pane.model.tracked()).toEqual([[40, 40]]);
+    expect(shown(pane)).toEqual([[40, 40]]);
     const first = pane.binding.live.get()[0];
     store({ 'a.ts': [comment('c1', 99), comment('c2', 7)] });
     expect(pane.binding.live.get().find((c) => c.id === 'c1')).toBe(first);
@@ -254,14 +266,12 @@ describe('a pane’s comments on its widget', () => {
     // The PR's live view: the model is the working file.
     const pane = mount({ view: PR });
     pane.model.insertLines(1, 2);
-    expect(pane.model.tracked()).toEqual([[3, 3]]);
-    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 3, endLine: 3 });
+    expect(shown(pane)).toEqual([[3, 3]]);
     pane.model.deleteLines(2, 6);
-    expect(pane.model.tracked()).toEqual([[3, 3]]);
+    expect(shown(pane)).toEqual([[3, 3]]);
     expect(linesInStore('c1')).toEqual([3, 3]);
     store({ 'a.ts': [comment('c1', 9, { endLine: 10, viewScope: PR_SCOPE })] });
-    expect(pane.model.tracked()).toEqual([[9, 10]]);
-    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 9, endLine: 10 });
+    expect(shown(pane)).toEqual([[9, 10]]);
     expect(api.diffCommentsMove).not.toHaveBeenCalled();
     expect(api.diffCommentsDelete).not.toHaveBeenCalled();
   });
@@ -279,11 +289,13 @@ describe('a pane’s comments on its widget', () => {
   it('a PR’s drafts are tracked only while a pane shows them', () => {
     store({ 'a.ts': [comment('c1', 3, { viewScope: PR_SCOPE })] });
     const pane = mount({ view: PR });
-    expect(pane.model.tracked()).toEqual([[3, 3]]);
+    // The working file's own tracker, and the PR's beside it.
+    expect(pane.model.listening).toBe(2);
     pane.update({ isFileLoaded: false });
-    expect(pane.model.tracked()).toEqual([]);
+    expect(pane.model.listening).toBe(1);
     pane.update({ isFileLoaded: true });
-    expect(pane.model.tracked()).toEqual([[3, 3]]);
+    expect(pane.model.listening).toBe(2);
+    expect(shown(pane)).toEqual([[3, 3]]);
   });
 
   it('holds nothing for another task’s folder', () => {
@@ -311,19 +323,14 @@ describe('a pane’s comments on its widget', () => {
     pane.model.deleteLines(2, 5);
     expect(linesInStore('c1')).toBeNull();
     expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['c2', 5]]);
-    expect(pane.model.tracked()).toEqual([[5, 5]]);
     // Hidden, not deleted: nothing went to main.
     expect(api.diffCommentsDelete).not.toHaveBeenCalled();
 
     pane.model.undo();
-    expect(pane.model.tracked().sort()).toEqual([
+    expect(shown(pane).sort()).toEqual([
       [3, 4],
       [9, 9],
     ]);
-    expect(pane.binding.live.get().find((c) => c.id === 'c1')).toMatchObject({
-      startLine: 3,
-      endLine: 4,
-    });
     expect(linesInStore('c1')).toEqual([3, 4]);
   });
 
@@ -367,10 +374,6 @@ describe('a pane’s comments on its widget', () => {
       ['c1', 3],
       ['c2', 9],
     ]);
-    expect(pane.model.tracked()).toEqual([
-      [3, 3],
-      [9, 9],
-    ]);
   });
 
   it('an undo back to the saved text puts each comment on its saved lines, though the editor says so before the undo is seen here', async () => {
@@ -401,10 +404,9 @@ describe('a pane’s comments on its widget', () => {
     store({ 'a.ts': [comment('c1', 3)] });
     const pane = mount();
     pane.model.insertLines(1, 5);
-    // The load swaps the whole text, which shoves every decoration to the end.
+    // The load swaps the whole text, which says nothing of where lines went.
     pane.model.replaceAll(40);
-    expect(pane.model.tracked()).toEqual([[8, 8]]);
-    expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 8 });
+    expect(shown(pane)).toEqual([[8, 8]]);
     expect(linesInStore('c1')).toEqual([8, 8]);
   });
 
@@ -480,7 +482,7 @@ describe('the composer', () => {
     dirty.add(BUFFER);
     pane.binding.compose({ start: 5, end: 5 });
     const id = pane.binding.submit('on unsaved text', { kind: 'note', commit: null })!;
-    expect(pane.model.tracked()).toEqual([[5, 5]]);
+    expect(shown(pane)).toEqual([[5, 5]]);
     pane.model.undo();
     await discard();
     expect(linesInStore(id)).toEqual([3, 3]);
@@ -604,8 +606,7 @@ describe('two panes on one file', () => {
     model.insertLines(2, 5);
     const b = mount({}, model);
     expect(b.binding.live.get()[0]).toMatchObject({ startLine: 15, endLine: 15 });
-    // One decoration, read by both.
-    expect(model.tracked()).toEqual([[15, 15]]);
+    // One tracker, read by both.
     expect(b.binding.live.get()[0]).toBe(a.binding.live.get()[0]);
     model.insertLines(1, 1);
     expect(a.binding.live.get()[0]).toMatchObject({ startLine: 16 });
@@ -622,10 +623,9 @@ describe('two panes on one file', () => {
     b.update({ filePath: 'b.ts', isFileLoaded: false });
     // No pane shows it: typing still moves its comments.
     model.insertLines(1, 1);
-    expect(model.tracked()).toEqual([[16, 16]]);
+    expect(carried(model)).toEqual([[16, 16]]);
     expect(linesInStore('c1')).toEqual([16, 16]);
     close(model);
-    expect(model.tracked()).toEqual([]);
     expect(model.listening).toBe(0);
     expect(linesInStore('c1')).toEqual([16, 16]);
   });
@@ -638,9 +638,8 @@ describe('two panes on one file', () => {
     model.replaceAll(60);
     for (const pane of [a, b]) {
       pane.update({ loadId: 2 });
-      expect(pane.binding.live.get()[0]).toMatchObject({ startLine: 15, endLine: 15 });
+      expect(shown(pane)).toEqual([[15, 15]]);
     }
-    expect(model.tracked()).toEqual([[15, 15]]);
   });
 });
 
@@ -719,7 +718,7 @@ describe('a working file’s notes, whatever shows the file (D99)', () => {
   it('a file outside the loaded task’s folder carries none of its notes', () => {
     store({ 'a.ts': [comment('c1', 3)] });
     const model = open(new FakeLineModel(40, 'file:///elsewhere/a.ts'));
-    expect(model.tracked()).toEqual([]);
+    expect(carried(model)).toEqual([]);
     model.insertLines(1, 2);
     expect(linesInStore('c1')).toEqual([3, 3]);
   });
@@ -811,10 +810,12 @@ describe('two tasks in one folder', () => {
       ['c', 3],
       ['d', 9],
     ]);
-    expect(pane.model.tracked().sort()).toEqual([
-      [20, 20],
-      [3, 3],
-      [9, 9],
+    expect([carried(pane.model).sort(), carried(pane.model, 't2')]).toEqual([
+      [
+        [3, 3],
+        [9, 9],
+      ],
+      [[20, 20]],
     ]);
   });
 
@@ -873,9 +874,9 @@ describe('the working files’ trackers and the task list', () => {
     inFolder();
     store({ 'a.ts': [comment('c1', 10)] });
     const model = open();
-    expect(model.tracked()).toEqual([]);
+    expect(carried(model)).toEqual([]);
     inFolder('t1');
-    expect(model.tracked()).toEqual([[10, 10]]);
+    expect(carried(model)).toEqual([[10, 10]]);
     model.insertLines(1, 2);
     expect(linesInStore('c1')).toEqual([12, 12]);
   });
@@ -888,12 +889,9 @@ describe('the working files’ trackers and the task list', () => {
     store({ 'a.ts': [comment('c1', 20)] });
     const model = open();
     model.deleteLines(2, 5);
-    expect(model.tracked().sort()).toEqual([
-      [16, 16],
-      [5, 5],
-    ]);
+    expect([carried(model), carried(model, 't2')]).toEqual([[[16, 16]], [[5, 5]]]);
     inFolder('t1');
-    expect(model.tracked()).toEqual([[16, 16]]);
+    expect([carried(model), carried(model, 't2')]).toEqual([[[16, 16]], []]);
     // No undo would reach n here any more.
     model.undo();
     await save();
@@ -904,18 +902,18 @@ describe('the working files’ trackers and the task list', () => {
   it('a model opened at a uri whose last one was never said closed takes its place', () => {
     store({ 'a.ts': [comment('c1', 10)] });
     const first = open();
-    expect(first.tracked()).toEqual([[10, 10]]);
+    expect(carried(first)).toEqual([[10, 10]]);
     first.dispose();
     const second = new FakeLineModel(40);
     opened.push(second);
     ranges.opened(second as never);
-    expect(second.tracked()).toEqual([[10, 10]]);
+    expect(carried(second)).toEqual([[10, 10]]);
     expect(first.listening).toBe(0);
     second.insertLines(1, 1);
     expect(linesInStore('c1')).toEqual([11, 11]);
     // A second word of the same model changes nothing.
     ranges.opened(second as never);
-    expect(second.tracked()).toEqual([[11, 11]]);
+    expect(carried(second)).toEqual([[11, 11]]);
     opened.splice(opened.indexOf(first), 1);
   });
 
@@ -923,9 +921,9 @@ describe('the working files’ trackers and the task list', () => {
     store({ 'a.ts': [comment('c1', 10)], 'b.ts': [comment('c2', 4, { filePath: 'b.ts' })] });
     const a = open();
     const b = open(new FakeLineModel(40, 'file:///w/b.ts'));
-    expect([a.tracked(), b.tracked()]).toEqual([[[10, 10]], [[4, 4]]]);
+    expect([carried(a), carried(b)]).toEqual([[[10, 10]], [[4, 4]]]);
     ranges.dispose();
-    expect([a.tracked(), b.tracked(), a.listening, b.listening]).toEqual([[], [], 0, 0]);
+    expect([a.listening, b.listening]).toEqual([0, 0]);
     a.insertLines(1, 1);
     expect(linesInStore('c1')).toEqual([10, 10]);
     opened.length = 0;
@@ -975,7 +973,6 @@ describe('a pane taken down', () => {
       onClearReveal: () => {},
     } as unknown as PaneSurface;
     expect(() => controller.update(pane)).toThrow('no zones');
-    expect(model.tracked()).toEqual([]);
     expect(model.listening).toBe(0);
   });
 
@@ -996,13 +993,13 @@ describe('a pane taken down', () => {
     expect(pane.widget.ledger.live).toBe(0);
     expect(pane.model.listening).toBe(0);
     expect(pane.page.pointerListeners()).toBe(0);
-    expect(pane.model.tracked()).toEqual([]);
     expect(pane.widget.modified.decorations()).toEqual([]);
     expect(pane.widget.modified.zones.size).toBe(0);
     expect(pane.binding.live.get()).toEqual([]);
     // The store no longer reaches the widget.
     store({ 'a.ts': [comment('c9', 2, { viewScope: PR_SCOPE })] });
-    expect(pane.model.tracked()).toEqual([]);
+    expect(pane.binding.live.get()).toEqual([]);
+    expect(pane.model.listening).toBe(0);
   });
 
   it('dispose cancels the frame that would bring a fresh draft’s line into view', () => {
@@ -1011,5 +1008,245 @@ describe('a pane taken down', () => {
     expect(cancelFrame).not.toHaveBeenCalled();
     pane.controller.dispose();
     expect(cancelFrame).toHaveBeenCalledExactlyOnceWith(7);
+  });
+});
+
+/*
+ * A working comment is the whole lines it was written on (`followEdits`):
+ * each edit on a real Monaco text model, as the editor makes it, and its
+ * undo, which puts the comment back where it was.
+ */
+describe('a working comment’s lines through an edit and its undo', () => {
+  const monaco = textModelMonaco();
+  /** `l1`..`l8`, or these lines, open as the working file, with `t1`'s
+   *  comments on `lines`. */
+  function file(
+    comments: Array<[number, number]>,
+    text = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8'],
+  ) {
+    store({
+      'a.ts': comments.map(([start, end], i) => comment(`c${i + 1}`, start, { endLine: end })),
+    });
+    const model = monaco.editor.createModel(text.join('\n'), 'plaintext', monaco.Uri.parse(BUFFER));
+    onTestFinished(() => model.dispose());
+    open(model as never);
+    return model;
+  }
+  type Change = [
+    startLine: number,
+    startColumn: number,
+    endLine: number,
+    endColumn: number,
+    text: string,
+  ];
+  /** One edit of `changes`, a column of 0 being its line's end. */
+  function edit(model: ReturnType<typeof file>, ...changes: Change[]) {
+    const col = (line: number, column: number) => column || model.getLineMaxColumn(line);
+    model.pushStackElement();
+    model.pushEditOperations(
+      [],
+      changes.map(([sl, sc, el, ec, text]) => ({
+        range: {
+          startLineNumber: sl,
+          startColumn: col(sl, sc),
+          endLineNumber: el,
+          endColumn: col(el, ec),
+        },
+        text,
+      })),
+      () => null,
+    );
+    model.pushStackElement();
+  }
+  /** Where the store shows each of `count` comments: its lines, or null
+   *  while hidden. */
+  const where = (count: number) =>
+    Array.from({ length: count }, (_, i) => linesInStore(`c${i + 1}`));
+
+  const MAX = 0;
+  const rows: Array<{
+    name: string;
+    comments: Array<[number, number]>;
+    text?: string[];
+    changes: Change[];
+    after: Array<[number, number] | null>;
+  }> = [
+    // Lines taken out.
+    {
+      name: 'delete its last line',
+      comments: [[3, 5]],
+      changes: [[5, 1, 6, 1, '']],
+      after: [[3, 4]],
+    },
+    {
+      name: 'delete its first line from the end of the line above',
+      comments: [[3, 5]],
+      changes: [[2, MAX, 3, MAX, '']],
+      after: [[3, 4]],
+    },
+    {
+      name: 'Delete Line on the file’s last line, the comment’s',
+      comments: [[8, 8]],
+      changes: [[7, MAX, 8, MAX, '']],
+      after: [null],
+    },
+    {
+      name: 'delete its one line from the end of the line above',
+      comments: [[5, 5]],
+      changes: [[4, MAX, 5, MAX, '']],
+      after: [null],
+    },
+    {
+      name: 'delete its lines at the end of the file',
+      comments: [[7, 8]],
+      changes: [[6, MAX, 8, MAX, '']],
+      after: [null],
+    },
+    {
+      name: 'join the line above into its one line',
+      comments: [[4, 4]],
+      changes: [[3, MAX, 4, 1, '']],
+      after: [[3, 3]],
+    },
+    {
+      name: 'delete lines 4..6, through its end',
+      comments: [[3, 5]],
+      changes: [[4, 1, 7, 1, '']],
+      after: [[3, 3]],
+    },
+    {
+      name: 'delete lines 2..3, through its start',
+      comments: [[3, 5]],
+      changes: [[2, 1, 4, 1, '']],
+      after: [[2, 3]],
+    },
+    {
+      name: 'select exactly its lines and delete',
+      comments: [[3, 5]],
+      changes: [[3, 1, 5, MAX, '']],
+      after: [[3, 3]],
+    },
+    {
+      name: 'delete a line inside it',
+      comments: [[3, 5]],
+      changes: [[4, 1, 5, 1, '']],
+      after: [[3, 4]],
+    },
+    // Lines put in.
+    {
+      name: 'a line above it',
+      comments: [[3, 5]],
+      changes: [[2, 1, 2, 1, 'x\n']],
+      after: [[4, 6]],
+    },
+    {
+      name: 'a line below it',
+      comments: [[3, 5]],
+      changes: [[6, 1, 6, 1, 'x\n']],
+      after: [[3, 5]],
+    },
+    {
+      name: 'a line inside it',
+      comments: [[3, 5]],
+      changes: [[4, 1, 4, 1, 'x\n']],
+      after: [[3, 6]],
+    },
+    {
+      name: 'a line at the start of its first line: it moves down',
+      comments: [[3, 5]],
+      changes: [[3, 1, 3, 1, 'x\n']],
+      after: [[4, 6]],
+    },
+    {
+      name: 'a line at the start of its last line: in',
+      comments: [[3, 5]],
+      changes: [[5, 1, 5, 1, 'x\n']],
+      after: [[3, 6]],
+    },
+    {
+      name: 'a line after the end of its last line: out',
+      comments: [[3, 5]],
+      changes: [[5, MAX, 5, MAX, '\nx']],
+      after: [[3, 5]],
+    },
+    {
+      name: 'Enter in the middle of its last line keeps both halves',
+      comments: [[3, 5]],
+      changes: [[5, 2, 5, 2, '\n']],
+      after: [[3, 6]],
+    },
+    {
+      name: 'Enter in the middle of its first line keeps both halves',
+      comments: [[3, 5]],
+      changes: [[3, 2, 3, 2, '\n']],
+      after: [[3, 6]],
+    },
+    // On an empty line, its start and its end are one place.
+    ...(['\n', '\nx', 'x\n', 'x\ny'] as const).map((text) => ({
+      name: `${JSON.stringify(text)} on its one empty line: the line moves down with it`,
+      comments: [[5, 5]] as Array<[number, number]>,
+      text: ['l1', 'l2', 'l3', 'l4', '', 'l6', 'l7', 'l8'],
+      changes: [[5, 1, 5, 1, text]] as Change[],
+      after: [[6, 6]] as Array<[number, number]>,
+    })),
+    // Several changes in one edit (more cursors), either way round.
+    {
+      name: 'a line above it and Enter in its last line at once',
+      comments: [[3, 5]],
+      changes: [
+        [2, 1, 2, 1, 'x\n'],
+        [5, 2, 5, 2, '\n'],
+      ],
+      after: [[4, 7]],
+    },
+    {
+      name: 'Enter in its last line and a line above it at once',
+      comments: [[3, 5]],
+      changes: [
+        [5, 2, 5, 2, '\n'],
+        [2, 1, 2, 1, 'x\n'],
+      ],
+      after: [[4, 7]],
+    },
+    {
+      name: 'its first line cut short and a line typed at its end at once',
+      comments: [[3, 5]],
+      changes: [
+        [3, 2, 3, MAX, ''],
+        [5, MAX, 5, MAX, '\nx'],
+      ],
+      after: [[3, 5]],
+    },
+    // All of the text.
+    {
+      name: 'select all and Delete: what was on the first line stays there',
+      comments: [
+        [1, 2],
+        [3, 5],
+      ],
+      changes: [[1, 1, 8, MAX, '']],
+      after: [[1, 1], null],
+    },
+    {
+      name: 'select all and type',
+      comments: [
+        [1, 2],
+        [3, 5],
+      ],
+      changes: [[1, 1, 8, MAX, 'x']],
+      after: [[1, 1], null],
+    },
+  ];
+
+  it.each(rows)('$name', async ({ comments, text, changes, after }) => {
+    const model = file(comments, text);
+    edit(model, ...changes);
+    expect(where(comments.length)).toEqual(after);
+    expect(carried(model)).toEqual(after.filter((lines) => lines !== null));
+    await model.undo();
+    expect(where(comments.length)).toEqual(comments);
+    expect(carried(model)).toEqual(comments);
+    await model.redo();
+    expect(where(comments.length)).toEqual(after);
   });
 });

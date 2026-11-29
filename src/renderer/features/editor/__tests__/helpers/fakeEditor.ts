@@ -66,36 +66,38 @@ export interface FakeTextModel {
   getValue(): string;
 }
 
-/** A model of `lines` lines that tracks decorations by id and moves them
- *  with its edits as Monaco's does: whole lines put in or taken out, and the
- *  whole text swapped (which shoves every decoration onto the last line). */
+/** A model of `lines` lines, `line 1` to `line N`, whose edits put whole
+ *  lines in or take them out, or swap the whole text, with the change events
+ *  and version ids Monaco's give. */
 export class FakeLineModel implements FakeTextModel {
-  private next = 0;
-  private readonly ranges = new Map<string, FakeDecoration['range']>();
   private readonly contentListeners = new Set<Listener>();
   constructor(
     public lines: number,
     private readonly name = 'file:///w/a.ts',
   ) {}
   uri = { toString: () => this.name };
-  getValue = () => Array.from({ length: this.lines }, (_, i) => `line ${i + 1}`).join('\n');
+  private text = (line: number) => `line ${line}`;
+  getValue = () => Array.from({ length: this.lines }, (_, i) => this.text(i + 1)).join('\n');
   getLineCount = () => this.lines;
-  deltaDecorations(old: string[], added: FakeDecoration[]): string[] {
-    for (const id of old) this.ranges.delete(id);
-    return added.map((d) => {
-      const id = `d${++this.next}`;
-      const { startLineNumber, endLineNumber } = d.range;
-      this.ranges.set(id, { startLineNumber, endLineNumber });
-      return id;
-    });
+  getLineMaxColumn = (line: number) => this.text(line).length + 1;
+  /** Where line `line` begins in the text. */
+  private offsetOf(line: number): number {
+    let offset = 0;
+    for (let i = 1; i < line; i++) offset += this.text(i).length + 1;
+    return offset;
   }
-  getDecorationRange = (id: string) => this.ranges.get(id) ?? null;
+  getPositionAt(offset: number): { lineNumber: number; column: number } {
+    let lineNumber = 1;
+    while (lineNumber < this.lines && offset > this.text(lineNumber).length) {
+      offset -= this.text(lineNumber).length + 1;
+      lineNumber++;
+    }
+    return { lineNumber, column: Math.min(offset, this.text(lineNumber).length) + 1 };
+  }
   private disposed = false;
   isDisposed = () => this.disposed;
-  /** As Monaco's: a disposed model takes no decorations. */
   dispose(): void {
     this.disposed = true;
-    this.ranges.clear();
     this.contentListeners.clear();
   }
   onDidChangeContent = (listener: Listener) => {
@@ -107,10 +109,6 @@ export class FakeLineModel implements FakeTextModel {
   /** Listeners still on the model's content. */
   get listening(): number {
     return this.contentListeners.size;
-  }
-  /** Every tracking decoration now on the model, as `[start, end]` lines. */
-  tracked(): Array<[number, number]> {
-    return [...this.ranges.values()].map((r) => [r.startLineNumber, r.endLineNumber]);
   }
   /** As Monaco's: one more with every change of the text, an undo too. */
   getVersionId = () => this.changes;
@@ -130,34 +128,29 @@ export class FakeLineModel implements FakeTextModel {
     this.version = this.nextVersion++;
   }
   private insert(at: number, count: number): void {
+    const rangeOffset = this.offsetOf(at);
     this.lines += count;
-    for (const r of this.ranges.values()) {
-      if (r.startLineNumber >= at) r.startLineNumber += count;
-      if (r.endLineNumber >= at) r.endLineNumber += count;
-    }
     this.changed({
       changes: [
         {
           range: { startLineNumber: at, startColumn: 1, endLineNumber: at, endColumn: 1 },
-          rangeOffset: at * 8,
+          rangeOffset,
+          rangeLength: 0,
           text: '\n'.repeat(count),
         },
       ],
     });
   }
   private remove(from: number, to: number): void {
-    const count = to - from + 1;
-    this.lines -= count;
-    const land = (line: number) => (line > to ? line - count : Math.min(line, from));
-    for (const r of this.ranges.values()) {
-      r.startLineNumber = land(r.startLineNumber);
-      r.endLineNumber = land(r.endLineNumber);
-    }
+    const rangeOffset = this.offsetOf(from);
+    const rangeLength = this.offsetOf(to + 1) - rangeOffset;
+    this.lines -= to - from + 1;
     this.changed({
       changes: [
         {
           range: { startLineNumber: from, startColumn: 1, endLineNumber: to + 1, endColumn: 1 },
-          rangeOffset: from * 8,
+          rangeOffset,
+          rangeLength,
           text: '',
         },
       ],
@@ -173,8 +166,7 @@ export class FakeLineModel implements FakeTextModel {
     this.edited(() => this.insert(from, to - from + 1));
     this.remove(from, to);
   }
-  /** Take the last edit back: its lines return, a decoration it collapsed
-   *  stays collapsed. */
+  /** Take the last edit back: its lines return. */
   undo(): void {
     const last = this.undos.pop();
     if (!last) return;
@@ -186,7 +178,6 @@ export class FakeLineModel implements FakeTextModel {
     this.lines = lines;
     this.undos.length = 0;
     this.version = this.nextVersion++;
-    for (const r of this.ranges.values()) r.startLineNumber = r.endLineNumber = lines;
     this.changed({ isFlush: true, changes: [] });
   }
 }

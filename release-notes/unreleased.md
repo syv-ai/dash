@@ -68,3 +68,7 @@ Each change that users see adds its line here in the same change; at release the
 - **Terminal:** the "» N" overflow sits beside + at the strip's end, not after the last tab that fits. Nothing to do.
 - **Editor:** a save racing a file-watch reload no longer reverts the buffer to the old text. Nothing to do.
 - **Comments:** closing a file while its save is still being written, after undoing back to the text on disk, now shows its notes where the saved file has them. Nothing to do.
+- **Comments:** a note's lines are now the whole lines it was written on, and follow your edits as lines: a line put in at the start of its last line is in it, one put in after its end is not, and Enter in the middle of one of its lines keeps both halves in it. Nothing to do.
+- **Comments:** deleting part of a note's lines shrinks it to the lines left, instead of moving it onto a neighbouring line; deleting all of them hides it, at the end of the file too (before, it stayed on the line above). Undo brings it back. Nothing to do.
+- **Comments:** undo and redo put a note back on exactly the lines it had, also after Enter on an empty line or a paste over its lines. Nothing to do.
+- **Comments:** select all and Delete (or type over everything) now follows the notes like any other edit, instead of treating it as the file being reloaded: a note on the first line stays there, the others are hidden until you undo. Nothing to do.

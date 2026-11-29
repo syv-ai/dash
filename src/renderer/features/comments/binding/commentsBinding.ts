@@ -42,9 +42,6 @@ export interface NewComment {
   commit: string | null;
 }
 
-/** The comment as stored, without the editor's decoration. */
-const storedOf = ({ decorationId: _decorationId, ...stored }: LiveComment): DiffComment => stored;
-
 /**
  * A pane's notes and comments on its Monaco widget, outside React: their live lines (the
  * model's `rangeTracker`; the pane only draws them), row bands, the gutter drag, the
@@ -120,8 +117,8 @@ export function createCommentsBinding(page: Page) {
        *  files): shown once it lives on this file, then the ask is cleared. */
       const reveal = () => {
         const target = live.get().find((c) => c.id === pane.revealCommentId);
-        const at = target && modified.getModel()?.getDecorationRange(target.decorationId);
-        if (!at) return;
+        if (!target || !modified.getModel()) return;
+        const at = new monaco.Range(target.startLine, 1, target.endLine, 1);
         modified.revealRangeInCenter(at, monaco.editor.ScrollType.Smooth);
         modified.setSelection(at);
         modified.focus();
@@ -233,7 +230,7 @@ export function createCommentsBinding(page: Page) {
       bound = {
         add(lines, text, as) {
           if (!enabled() || !modified.getModel()) return null;
-          // Its decoration comes with the store's change (the model's tracker).
+          // Its live lines come with the store's change (the model's tracker).
           const created = useCommentsStore.getState().addComment({
             filePath: pane.filePath,
             startLine: lines.start,
@@ -249,8 +246,8 @@ export function createCommentsBinding(page: Page) {
           return created?.id ?? null;
         },
         rangeOf(comment) {
-          const at = modified.getModel()?.getDecorationRange(comment.decorationId);
-          return at ? { start: at.startLineNumber, end: at.endLineNumber } : null;
+          const at = live.get().find((c) => c.id === comment.id);
+          return at && modified.getModel() ? { start: at.startLine, end: at.endLine } : null;
         },
         promptContext(language) {
           const model = modified.getModel();
@@ -349,7 +346,7 @@ export function createCommentsBinding(page: Page) {
     beginEdit(comment: LiveComment): void {
       const range = bound?.rangeOf(comment);
       if (!range) return;
-      composer.set({ range, dragging: false, editing: storedOf(comment), text: comment.text });
+      composer.set({ range, dragging: false, editing: comment, text: comment.text });
     },
 
     /** Save what the composer holds: the edit, or a new comment as `as`.

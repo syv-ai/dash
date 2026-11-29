@@ -2,11 +2,9 @@ import type { DiffComment } from '@shared/types';
 
 export type { DiffComment } from '@shared/types';
 
-/** A DiffComment with the Monaco decoration id that tracks its line range
- *  on its file's model (`rangeTracker`). */
-export interface LiveComment extends DiffComment {
-  decorationId: string;
-}
+/** A DiffComment at its lines on its file's model now (`rangeTracker`):
+ *  where the buffer's unsaved edits moved it. */
+export type LiveComment = DiffComment;
 
 export interface LineRange {
   start: number;

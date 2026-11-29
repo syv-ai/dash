@@ -4,15 +4,41 @@ import type { DiffCommentLines } from '@shared/types';
 import { createSignal, type Signal } from '@renderer/features/editor';
 import { WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
-import {
-  commentsDeletedByEdit,
-  isFullModelReplace,
-  projectRanges,
-  type RangeReader,
-} from '../liveProjection';
+import { followEdits, type LineEdit } from '../lineTracking';
 import type { DiffComment, LiveComment } from '../types';
 
 type Model = monacoEditor.ITextModel;
+
+/** The versions of a buffer whose comments' lines a tracker keeps, for an
+ *  undo or redo back to one. */
+const REMEMBERED_VERSIONS = 200;
+
+/**
+ * An edit event's changes as lines (`followEdits`): the one place a change
+ * of the model is read. Each change's range is in the text before the event;
+ * where its text ends now is read off the model after it, the changes before
+ * it in the text moving it by what they put in and took out.
+ */
+function lineEdits(model: Model, e: monacoEditor.IModelContentChangedEvent): LineEdit[] {
+  return e.changes.map((change) => {
+    const { range, text, rangeOffset } = change;
+    const moved = e.changes.reduce(
+      (by, other) =>
+        other.rangeOffset < rangeOffset ? by + other.text.length - other.rangeLength : by,
+      0,
+    );
+    const end = model.getPositionAt(rangeOffset + moved + text.length);
+    return {
+      startLine: range.startLineNumber,
+      startColumn: range.startColumn,
+      endLine: range.endLineNumber,
+      endColumn: range.endColumn,
+      added: text.match(/\r\n|\r|\n/g)?.length ?? 0,
+      startsWithBreak: /^[\r\n]/.test(text),
+      tailEmpty: end.column === model.getLineMaxColumn(end.lineNumber),
+    };
+  });
+}
 
 /** No live comments: one array, so an empty file publishes nothing new. */
 export const NO_LIVE: LiveComment[] = [];
@@ -35,22 +61,24 @@ export interface RangeTracker {
 }
 
 /**
- * The comments on one text model, each on a decoration of its lines. The one
- * place a stored comment becomes a live one (`live`), and one per model
- * however many panes show it: two panes on a file read the same lines.
+ * The comments on one text model, each on its lines. The one place a stored
+ * comment becomes a live one (`live`), and one per model however many panes
+ * show it: two panes on a file read the same lines.
  *
- * The store says what exists and where; the decorations are kept on its
+ * The store says what exists and where; the live lines are kept on its
  * lines (clamped to the file), so a move from outside (an agent's, a revert
  * of unsaved edits) is followed in every scope. `of` names whose comments
  * they are now: one task's in an anchored scope, every task's that has the
  * file in the working tree's (D100). The ones of a task the store does not
  * hold (yet) are left out, and the rest stay tracked. What an edit of the
  * model does depends on the scope (D98):
- * - the working tree's comments move with the text (`followsEdits`). The
- *   store is told at once, with the buffer's version before and after: it
- *   keeps the moves beside the buffer until it is saved, hides a comment
- *   whose lines the edit deleted, and shows it again when an undo returns
- *   the buffer to the version before that edit;
+ * - the working tree's comments move with the text (`followsEdits`): each
+ *   is a set of whole lines, which an edit keeps, moves or takes
+ *   (`followEdits`), and an undo or redo puts back where they were at that
+ *   version (`remembered`). The store is told at once, with the buffer's
+ *   version before and after: it keeps the moves beside the buffer until
+ *   it is saved, hides a comment whose lines the edit deleted, and shows it
+ *   again when an undo returns the buffer to the version before that edit;
  * - a commit's and a PR's comments are anchored to content that does not
  *   change, also when the model shown is the working file (a PR's live
  *   view): an edit moves or deletes none of them.
@@ -68,6 +96,33 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
   let waiting: Array<() => void> = [];
   /** The tasks whose working comments are followed here. */
   let following: ReadonlySet<string> = new Set();
+
+  /** Where each comment was at a version of the buffer an edit left: its
+   *  lines, or null for one an edit here had hidden then. The oldest go
+   *  first; a load (`hydrate`) ends the undo history, and them. */
+  const remembered = new Map<number, ReadonlyMap<string, DiffCommentLines | null>>();
+  /** The comments an edit here hid, until the store shows them again. */
+  let hidden = new Set<string>();
+
+  const remember = (at: number, comments: readonly LiveComment[]) => {
+    const lines = new Map<string, DiffCommentLines | null>();
+    for (const id of hidden) lines.set(id, null);
+    for (const c of comments) lines.set(c.id, linesOf(c));
+    remembered.delete(at);
+    remembered.set(at, lines);
+    if (remembered.size > REMEMBERED_VERSIONS) {
+      remembered.delete(remembered.keys().next().value!);
+    }
+  };
+  /** A comment moved from outside an edit: an undo puts it back no more. */
+  const forget = (id: string) => {
+    for (const [at, lines] of remembered) {
+      if (!lines.has(id)) continue;
+      const rest = new Map(lines);
+      rest.delete(id);
+      remembered.set(at, rest);
+    }
+  };
 
   const publish = (next: LiveComment[]) => live.set(next.length > 0 ? next : NO_LIVE);
 
@@ -88,11 +143,6 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     return rows;
   };
 
-  const read: RangeReader = (decorationId) => {
-    const r = model.getDecorationRange(decorationId);
-    return r ? { startLine: r.startLineNumber, endLine: r.endLineNumber } : null;
-  };
-
   /** The stored lines as the file has them: a comment past its end sits on
    *  its last line. */
   const clamp = (c: DiffCommentLines): DiffCommentLines => {
@@ -101,55 +151,30 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     return { startLine, endLine: Math.min(Math.max(startLine, c.endLine), lineCount) };
   };
 
-  /** A decoration on the stored lines, in place of `replaces`. */
-  const track = (c: DiffCommentLines, replaces: string[] = []) => {
-    const { startLine, endLine } = clamp(c);
-    const [decorationId] = model.deltaDecorations(replaces, [
-      {
-        range: { startLineNumber: startLine, startColumn: 1, endLineNumber: endLine, endColumn: 1 },
-        options: { isWholeLine: true, stickiness: 1 },
-      },
-    ]);
-    return { startLine, endLine, decorationId: decorationId! };
-  };
-
-  const untrack = (comments: readonly LiveComment[]) => {
-    if (comments.length > 0) {
-      model.deltaDecorations(
-        comments.map((c) => c.decorationId),
-        [],
-      );
-    }
-  };
-
-  /** Decorations made again from the store, whatever the current ones say:
+  /** The live comments made again from the store, whatever they say now:
    *  the first time, and after a wholesale content swap. */
   const hydrate = (from: readonly DiffComment[]) => {
-    untrack(live.get());
-    publish(from.map((c) => ({ ...c, ...track(c) })));
+    remembered.clear();
+    hidden = new Set();
+    publish(from.map((c) => ({ ...c, ...clamp(c) })));
     hydrated = true;
   };
 
   /** What is live made equal to the store: its removals, additions and
-   *  edits, and each decoration on the store's lines. Compared as clamped,
-   *  so a comment past the end of a short file is not tracked again on
-   *  every change. */
+   *  edits, each on the store's lines. Compared as clamped, so a comment
+   *  past the end of a short file is not published again on every change. */
   const reconcile = (from: readonly DiffComment[]) => {
     const fresh = new Map(from.map((c) => [c.id, c]));
     const current = live.get();
-    const gone = current.filter((c) => !fresh.has(c.id));
-    untrack(gone);
-    let changed = gone.length > 0;
+    let changed = current.some((c) => !fresh.has(c.id));
     const next = current.flatMap((c) => {
       const now = fresh.get(c.id);
       if (!now) return [];
       fresh.delete(c.id);
       const want = clamp(now);
-      const at = read(c.decorationId);
-      const onLines = !!at && sameLines(at, want);
+      const onLines = sameLines(c, want);
       if (
         onLines &&
-        sameLines(c, want) &&
         now.text === c.text &&
         now.sent === c.sent &&
         now.author === c.author &&
@@ -160,14 +185,15 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
         return [c];
       }
       changed = true;
-      const { decorationId } = c;
-      return [{ ...now, ...(onLines ? { ...want, decorationId } : track(now, [decorationId])) }];
+      if (!onLines) forget(c.id);
+      return [{ ...now, ...want }];
     });
     // What reached the store from outside the editor (an agent's draft, a
     // reload after a submit), what a composer just added, and what an undo
     // brought back.
     for (const c of fresh.values()) {
-      next.push({ ...c, ...track(c) });
+      hidden.delete(c.id);
+      next.push({ ...c, ...clamp(c) });
       changed = true;
     }
     if (changed) publish(next);
@@ -189,36 +215,32 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     unfollowGone();
     const from = stored();
     if (!from) {
-      untrack(live.get());
       publish(NO_LIVE);
       hydrated = false;
     } else if (hydrated) reconcile(from);
     else hydrate(from);
   };
 
-  /** An edit of the working file: its comments go where their lines went. */
+  /** An edit of the working file: its comments go where their lines went,
+   *  or, on an undo or redo, back where they were at the version it
+   *  returns to. */
   const moveWithEdit = (e: monacoEditor.IModelContentChangedEvent, before: number) => {
     const was = live.get();
-    // Both the comments' ranges and the edit's are in the pre-edit lines.
-    const deleted = commentsDeletedByEdit(
-      was,
-      e.changes.map((ch) => ({
-        startLine: ch.range.startLineNumber,
-        startColumn: ch.range.startColumn,
-        endLine: ch.range.endLineNumber,
-        text: ch.text,
-      })),
-    );
-    untrack(was.filter((c) => deleted.includes(c.id)));
-    const kept = was.filter((c) => !deleted.includes(c.id));
-    const after = projectRanges(kept, read);
-    const moved = after.filter((c, i) => !sameLines(c, kept[i]!));
-    if (moved.length > 0 || deleted.length > 0) publish(after);
+    const back = remembered.get(version);
+    const edits = lineEdits(model, e);
+    const placed = was.map((c) => {
+      const lines = back?.has(c.id) ? back.get(c.id)! : followEdits(c, edits);
+      return lines && (sameLines(c, lines) ? c : { ...c, ...lines });
+    });
+    remember(before, was);
+    const after = placed.filter((c): c is LiveComment => c !== null);
+    const moved = after.filter((c) => !was.includes(c));
+    const gone = was.filter((_, i) => placed[i] === null).map((c) => c.id);
+    for (const id of gone) hidden.add(id);
+    if (moved.length > 0 || gone.length > 0) publish(after);
     // One an undo brings back comes through the store (`follow`), which has
     // the row.
-    useCommentsStore
-      .getState()
-      .moveRanges(buffer, { moved, hidden: deleted, before, now: version });
+    useCommentsStore.getState().moveRanges(buffer, { moved, hidden: gone, before, now: version });
   };
 
   const listener = model.onDidChangeContent((e) => {
@@ -227,11 +249,13 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     seen = model.getVersionId();
     const from = stored();
     if (from) {
-      // A wholesale swap (a file's load) shoves every decoration onto the
-      // last line, and ends the undo history: anchor again from the store.
-      if (isFullModelReplace(e, model.getValue())) hydrate(from);
+      // A file's load (`setValue`, the one way a model's whole text is
+      // swapped) ends the undo history and says nothing of where lines
+      // went: place them again from the store. Any edit, of all the text
+      // too (select all, then type or Delete), is followed.
+      if (e.isFlush) hydrate(from);
       else if (followsEdits) moveWithEdit(e, before);
-      // Anchored: the edit moved the decorations, the store's lines stand.
+      // Anchored: the store's lines stand, on the file as long as it is now.
       else reconcile(from);
     }
     const ready = waiting;
@@ -247,7 +271,7 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     follow,
     /** Each comment's lines on the model now. */
     lines(): Map<string, DiffCommentLines> {
-      return new Map(projectRanges(live.get(), read).map((c) => [c.id, linesOf(c)]));
+      return new Map(live.get().map((c) => [c.id, linesOf(c)]));
     },
     /** Run `fn` once the model's last edit has been seen here: at once,
      *  unless the edit is still being told to its listeners. */
@@ -258,8 +282,6 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     dispose(): void {
       unsubscribe();
       listener.dispose();
-      // A model disposed already took its decorations with it.
-      if (!model.isDisposed()) untrack(live.get());
       publish(NO_LIVE);
       for (const run of waiting.splice(0)) run();
     },

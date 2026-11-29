@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Database from 'better-sqlite3';
-import type { editor as monacoEditor } from 'monaco-editor';
+import type { IRange, editor as monacoEditor } from 'monaco-editor';
 import { isPrScope } from '@shared/prScope';
 import type { DiffComment, DiffCommentInput, DiffCommentMove } from '@shared/types';
 import {
@@ -62,13 +62,15 @@ import { diffCommentsRepo } from '@main/services/comments';
  * on Monaco's real text models, the real model registry, store and range
  * trackers, and main's own diff-comments handlers and repo on an in-memory
  * database, called through one queue answered in order (the files on disk
- * are the queue's too). Every line
- * of a file is a unique token, so "the same text" is checkable: each comment
- * remembers the first and last line it was written on. A file may have one
- * empty line, often a comment's last, whose token is '' (no step makes
- * another). After every step the
- * invariants below hold, or the run fails with its seed and the shortest
- * sequence that still breaks one.
+ * are the queue's too). Beside each text the run keeps a reference
+ * (`RefText`): which lines of the text it is, line by line, and each
+ * comment's lines, which it follows through every edit from what Monaco
+ * changed (a comment is a set of whole lines: a line keeps its place in it
+ * while any of it is left), and puts back on an undo or redo. Lines may be
+ * empty, several to a file, and edits cut anywhere: through a comment, in a
+ * line's middle, over several lines, at several places at once. After every
+ * step the invariants below hold, or the run fails with its seed and the
+ * shortest sequence that still breaks one.
  *
  * COMMENTS_MODEL_RUNS / COMMENTS_MODEL_STEPS raise the run for a local soak;
  * COMMENTS_MODEL_SEED replays one seed.
@@ -107,8 +109,8 @@ interface SeedComment {
 }
 interface Session {
   files: string[];
-  /** Each file's empty line, or 0 for none. */
-  empty: number[];
+  /** Each file's empty lines. */
+  empty: number[][];
   tasks: number;
   comments: SeedComment[];
 }
@@ -120,6 +122,8 @@ const OP_KINDS = [
   'typeAnywhere',
   'deleteComment',
   'deleteLines',
+  'editInLine',
+  'editAtOnce',
   'undo',
   'redo',
   'save',
@@ -145,6 +149,8 @@ const WEIGHTS: Record<OpKind, number> = {
   typeAnywhere: 2,
   deleteComment: 3,
   deleteLines: 2,
+  editInLine: 4,
+  editAtOnce: 2,
   undo: 4,
   redo: 2,
   save: 4,
@@ -196,11 +202,16 @@ function generate(seed: number, steps: number): { session: Session; ops: Op[] } 
       });
     }
   }
-  // Most often a comment's last line, the file's last line among them.
+  // Up to three, most often a comment's first or last line, the file's
+  // last line among them.
   const empty = files.map((_, file) => {
-    if (r() < 0.4) return 0;
-    const ends = comments.filter((c) => c.file === file && c.scope === 'live').map((c) => c.end);
-    return r() < 0.7 && ends.length ? pick(r(), ends) : int(r(), 1, LINES);
+    const edges = comments
+      .filter((c) => c.file === file && c.scope === 'live')
+      .flatMap((c) => [c.start, c.end]);
+    const lines = Array.from({ length: int(r(), 0, 3) }, () =>
+      r() < 0.7 && edges.length ? pick(r(), edges) : int(r(), 1, LINES),
+    );
+    return [...new Set(lines)];
   });
   const total = Object.values(WEIGHTS).reduce((a, b) => a + b, 0);
   const ops: Op[] = Array.from({ length: steps }, () => {
@@ -220,9 +231,6 @@ interface Expected {
   taskId: string;
   file: string;
   scope: string;
-  /** The tokens of the first and last line it was written on. */
-  first: string;
-  last: string;
   text: string;
   /** A save wrote its file without its lines, or the person removed it:
    *  it is gone for good. */
@@ -231,30 +239,105 @@ interface Expected {
   lines?: { startLine: number; endLine: number };
 }
 
-/** A line's token, whatever an agent appended to its text. */
-const token = (line: string) => line.split('~')[0]!;
-/** Where `c`'s first and last lines are in `lines`, or null once deleted. */
-function locate(lines: readonly string[], c: Expected) {
-  const tokens = lines.map(token);
-  const s = tokens.indexOf(c.first);
-  const e = tokens.indexOf(c.last);
-  return s < 0 || e < 0 ? null : { startLine: s + 1, endLine: e + 1 };
+/** A line of a text, as the reference has it: its text, and an id of its
+ *  own, new whenever an edit changes it. */
+interface RefLine {
+  text: string;
+  id: string;
+}
+/** A text as the reference has it: its lines, and each working comment's
+ *  lines by id (null once an edit took them all). */
+interface RefText {
+  lines: readonly RefLine[];
+  owned: ReadonlyMap<string, ReadonlySet<string> | null>;
+}
+const textOfRef = (ref: RefText) => ref.lines.map((l) => l.text).join('\n');
+
+/** Where comment `id` is in `ref`: from the first to the last of its lines,
+ *  or null for none. */
+function rangeIn(ref: RefText, id: string): { startLine: number; endLine: number } | null {
+  const owned = ref.owned.get(id);
+  if (!owned) return null;
+  let s = -1;
+  let e = -1;
+  ref.lines.forEach((l, i) => {
+    if (!owned.has(l.id)) return;
+    if (s < 0) s = i;
+    e = i;
+  });
+  return s < 0 ? null : { startLine: s + 1, endLine: e + 1 };
 }
 
+/** A line while an event's changes are made: the lines before the event it
+ *  is (none for one put in new; two or more where lines were joined; one
+ *  on both sides of a split). */
+type Carrying = RefLine & { was: ReadonlySet<string> };
+
 /**
- * KNOWN BUG, not fixed here: a comment of more than one line whose last line
- * gets new lines put in at its start (typing Enter or pasting lines at
- * column 1, or an undo putting deleted lines back there) keeps its last
- * line's number, so the line it was written on slides out of it. The
- * tracker's decoration ends at column 1 of the last line (`rangeTracker`'s
- * `track`) and never grows at its edges, so an insert there lands after it.
- * Seed 1 found it. Nor does an empty line in a comment follow lines put in
- * around it: Monaco cannot tell which side of an empty line's one place an
- * insert lands on. The runs avoid those edits and empty lines until they are
- * fixed, and the test below pins them.
+ * One change of Monaco's, on `lines` (the text before it, as the change's
+ * range has it): the line it begins on is still that line where some of it
+ * is left before the change, and the line it ends on where the change ended
+ * at its start or left some of it after; the lines between are gone. When
+ * none of either is left, the one line left is the first's: the first line
+ * of the text put in, unless that text has lines and one of its own before
+ * them.
  */
-const endsAt = (t: { startLine: number; endLine: number }, line: number) =>
-  t.startLine < line && t.endLine === line;
+function changeLines(
+  lines: Carrying[],
+  change: monacoEditor.IModelContentChange,
+  newId: () => string,
+) {
+  const { startLineNumber: sl, startColumn: sc, endLineNumber: el, endColumn: ec } = change.range;
+  const first = lines[sl - 1]!;
+  const last = lines[el - 1]!;
+  const before = first.text.slice(0, sc - 1);
+  const after = last.text.slice(ec - 1);
+  const parts = change.text.split('\n');
+  const k = parts.length - 1;
+  const was = parts.map(() => new Set<string>());
+  const firstLeft = sc > 1;
+  const lastLeft = ec === 1 || after !== '';
+  if (firstLeft) for (const id of first.was) was[0]!.add(id);
+  if (lastLeft) for (const id of last.was) was[k]!.add(id);
+  if (!firstLeft && !lastLeft) {
+    const at = k === 0 || change.text.startsWith('\n') ? 0 : k;
+    for (const id of first.was) was[at]!.add(id);
+  }
+  const made = parts.map((part, i) => ({
+    text: (i === 0 ? before : '') + part + (i === k ? after : ''),
+    id: newId(),
+    was: was[i]!,
+  }));
+  lines.splice(sl - 1, el - sl + 1, ...made);
+}
+
+/** `ref` after an edit event's changes, each in the text before any of
+ *  them: the last first, so the ones before it are where they say. Each
+ *  comment is then every line from the first to the last of the ones it
+ *  had. */
+function refAfter(
+  ref: RefText,
+  changes: readonly monacoEditor.IModelContentChange[],
+  newId: () => string,
+): RefText {
+  const lines: Carrying[] = ref.lines.map((l) => ({ ...l, was: new Set([l.id]) }));
+  for (const change of [...changes].sort((a, b) => b.rangeOffset - a.rangeOffset)) {
+    changeLines(lines, change, newId);
+  }
+  const owned = new Map<string, ReadonlySet<string> | null>();
+  for (const [id, had] of ref.owned) {
+    const kept = had
+      ? lines.flatMap((l, i) => ([...l.was].some((w) => had.has(w)) ? [i] : []))
+      : [];
+    owned.set(
+      id,
+      kept.length > 0
+        ? new Set(lines.slice(kept[0], kept[kept.length - 1]! + 1).map((l) => l.id))
+        : null,
+    );
+  }
+  return { lines: lines.map(({ text, id }) => ({ text, id })), owned };
+}
 
 class Violation extends Error {
   constructor(
@@ -283,7 +366,6 @@ interface Pane {
 async function run(
   session: Session,
   ops: readonly Op[],
-  knownBugsAvoided = true,
 ): Promise<{ log: string[]; failure?: Violation }> {
   const n = ++runs;
   const dir = `/w${n}`;
@@ -332,19 +414,22 @@ async function run(
     ).run(taskId, `r${n}`, taskId, dir);
   }
 
-  // The disk, and the rows main holds.
+  // The disk, its reference, and the rows main holds.
+  let ided = 0;
+  const newId = () => `#${++ided}`;
+  /** Each file's text on disk, as the reference has it. */
+  const diskRef = new Map<string, RefText>();
   for (const [f, file] of session.files.entries()) {
     const base = file.split('.')[0]!;
-    const lines = Array.from({ length: LINES }, (_, i) =>
-      // While the empty-line bug stands, the runs that avoid known bugs
-      // have no empty line.
-      i + 1 === session.empty[f] && !knownBugsAvoided ? '' : `${base}${i + 1}`,
-    );
-    main.disk.set(abs(file), { text: lines.join('\n'), mtimeMs: 1 });
+    const lines = Array.from({ length: LINES }, (_, i) => ({
+      text: session.empty[f]!.includes(i + 1) ? '' : `${base}${i + 1}`,
+      id: newId(),
+    }));
+    main.disk.set(abs(file), { text: lines.map((l) => l.text).join('\n'), mtimeMs: 1 });
+    diskRef.set(file, { lines, owned: new Map() });
   }
   const expected: Expected[] = session.comments.map((c, i) => {
     const file = session.files[c.file]!;
-    const lines = main.disk.get(abs(file))!.text.split('\n');
     const row = repo.upsertFromUser({
       id: `r${n}c${i + 1}`,
       taskId: taskIds[c.task]!,
@@ -363,13 +448,19 @@ async function run(
       taskId: row.taskId,
       file,
       scope: c.scope,
-      first: lines[c.start - 1]!,
-      last: lines[c.end - 1]!,
       text: row.text,
       deleted: false,
       ...(c.scope === 'live' ? {} : { lines: { startLine: c.start, endLine: c.end } }),
     };
   });
+
+  // Each working comment is the lines it was written on.
+  for (const [i, c] of session.comments.entries()) {
+    if (c.scope !== 'live') continue;
+    const ref = diskRef.get(session.files[c.file]!)!;
+    const ids = ref.lines.slice(c.start - 1, c.end).map((l) => l.id);
+    (ref.owned as Map<string, ReadonlySet<string>>).set(expected[i]!.id, new Set(ids));
+  }
 
   // The app as it boots: the comments module, and the working models'
   // trackers for the tasks whose folder holds them (here: every task, D100).
@@ -412,32 +503,67 @@ async function run(
     throw new Error('main is still being asked after 1000 rounds');
   };
 
-  const textOf = (file: string): string[] =>
-    (open.get(file)?.getValue() ?? main.disk.get(abs(file))!.text).split('\n');
+  /** Each open model's reference: now, and at each version it had (what
+   *  an undo or redo back to it puts back). */
+  const refs = new WeakMap<
+    monacoEditor.ITextModel,
+    { now: RefText; at: Map<number, RefText>; stop(): void }
+  >();
+  /** The reference fell out of step with a buffer's text. */
+  let outOfStep: string | null = null;
+  /** Follow `model`'s edits from the text on disk it was opened with (a
+   *  model kept from before its file closed too: its comments are where
+   *  main has them again). */
+  const follow = (file: string, model: monacoEditor.ITextModel) => {
+    refs.get(model)?.stop();
+    const ref = { now: diskRef.get(file)!, at: new Map<number, RefText>(), stop: () => {} };
+    ref.at.set(model.getAlternativeVersionId(), ref.now);
+    refs.set(model, ref);
+    ref.stop = () => listener.dispose();
+    const listener = model.onDidChangeContent((e) => {
+      const version = model.getAlternativeVersionId();
+      // A load from disk (a reload, a clean buffer taking an agent's
+      // write) ends the undo history.
+      if (e.isFlush) ref.at.clear();
+      const back = e.isUndoing || e.isRedoing ? ref.at.get(version) : undefined;
+      ref.now = e.isFlush ? diskRef.get(file)! : (back ?? refAfter(ref.now, e.changes, newId));
+      ref.at.set(version, ref.now);
+      if (textOfRef(ref.now) !== model.getValue()) outOfStep ??= `${file} at version ${version}`;
+    });
+  };
+  const refOf = (file: string) => {
+    const model = open.get(file);
+    return model ? refs.get(model)!.now : diskRef.get(file)!;
+  };
   const working = (file: string) =>
     expected.filter((c) => c.file === file && c.scope === 'live' && !c.deleted);
   const placed = (file: string) =>
     working(file).flatMap((c) => {
-      const at = locate(textOf(file), c);
+      const at = rangeIn(refOf(file), c.id);
       return at ? [{ c, ...at }] : [];
     });
   const openFiles = () => session.files.filter((f) => open.has(f));
 
-  /** Lines `a`..`b` of `file` can go in one edit without cutting a comment
-   *  in two: each lies outside them, wholly inside them, or around them.
-   *  (Cutting one in part has no right answer to check against.) */
-  const clean = (file: string, a: number, b: number) =>
-    placed(file).every(
-      ({ startLine: s, endLine: e }) =>
-        b < s ||
-        a > e ||
-        (a <= s && b >= e) ||
-        // Inside it; and, while the bug stands, not up to its last line
-        // (undoing that puts lines back at that line's start).
-        (a > s && b < e - (knownBugsAvoided ? 1 : 0)),
-    );
-
   // ── What the person, the editor, an agent and the disk do ──
+
+  /** One edit of `file`, as the person makes it: an undo step of its own,
+   *  of one change or several at once (more cursors). */
+  const edit = (file: string, changes: Array<{ range: IRange; text: string }>) => {
+    const model = open.get(file)!;
+    model.pushStackElement();
+    model.pushEditOperations([], changes, () => null);
+    model.pushStackElement();
+  };
+  const at = (sl: number, sc: number, el = sl, ec = sc): IRange => ({
+    startLineNumber: sl,
+    startColumn: sc,
+    endLineNumber: el,
+    endColumn: ec,
+  });
+  /** Text put in: a typed line, an empty one, Enter, or lines. */
+  const TEXTS = ['', 'x', '\n', '\n\n', 'x\n', '\nx', 'x\ny', 'x\n\n'];
+  const someText = (r: number) => pick(r, TEXTS).replace(/[xy]/g, () => `n${++typed}`);
+  const show = (text: string) => JSON.stringify(text);
 
   /** Type `count` new lines above line `before` of `file` (below the last
    *  line, past it), one of two ways: at the start of that line, or after
@@ -446,59 +572,54 @@ async function run(
   const type = (file: string, before: number, form: number, count: number) => {
     const model = open.get(file)!;
     const lines = Array.from({ length: count }, () => `n${++typed}`);
-    const atStart =
-      before === 1 ||
-      (form < 0.5 &&
-        before <= model.getLineCount() &&
-        !(knownBugsAvoided && placed(file).some((t) => endsAt(t, before))));
-    const at = atStart
-      ? { line: before, column: 1 }
-      : { line: before - 1, column: model.getLineMaxColumn(before - 1) };
+    const atStart = before === 1 || (form < 0.5 && before <= model.getLineCount());
+    const where = atStart ? at(before, 1) : at(before - 1, model.getLineMaxColumn(before - 1));
     const text = atStart
       ? lines.map((l) => `${l}\n`).join('')
       : lines.map((l) => `\n${l}`).join('');
-    const range = {
-      startLineNumber: at.line,
-      startColumn: at.column,
-      endLineNumber: at.line,
-      endColumn: at.column,
-    };
-    model.pushStackElement();
-    model.pushEditOperations([], [{ range, text }], () => null);
-    model.pushStackElement();
+    edit(file, [{ range: where, text }]);
     const how = atStart ? 'at its start' : 'after the line above';
     return `type ${count} line(s) above line ${before} of ${file} (${how})`;
   };
-  const remove = (file: string, a: number, b: number) => {
+  /** Delete lines `a`..`b` of `file` whole, one of two ways: from the start
+   *  of `a` to the start of the line after `b`, or from the end of the line
+   *  before `a` to the end of `b` (Delete Line on a file's last line). */
+  const remove = (file: string, a: number, b: number, form: number) => {
     const model = open.get(file)!;
-    model.pushStackElement();
-    model.pushEditOperations(
-      [],
-      [
-        {
-          range: { startLineNumber: a, startColumn: 1, endLineNumber: b + 1, endColumn: 1 },
-          text: '',
-        },
-      ],
-      () => null,
-    );
-    model.pushStackElement();
-    return `delete lines ${a}-${b} of ${file}`;
+    const last = model.getLineCount();
+    const max = (line: number) => model.getLineMaxColumn(line);
+    const fromEnd = a > 1 && (form >= 0.5 || b === last);
+    const range = fromEnd
+      ? at(a - 1, max(a - 1), b, max(b))
+      : b < last
+        ? at(a, 1, b + 1, 1)
+        : at(1, 1, last, max(last));
+    edit(file, [{ range, text: '' }]);
+    return `delete lines ${a}-${b} of ${file}${fromEnd ? ' (from the end of the line above)' : ''}`;
   };
 
   /** The editor saves `file`. */
-  const save = (file: string, { overwrite = false, fails = false } = {}) =>
+  const save = (file: string, { overwrite = false, fails = false } = {}) => {
+    const model = open.get(file)!;
+    /** The buffer as the save took it. */
+    let wrote: RefText | undefined;
     void workingFiles.save(
-      open.get(file)!,
-      (content, expected) => main.writeFile(abs(file), content, expected, fails),
+      model,
+      (content, expected) => {
+        wrote = refs.get(model)!.now;
+        return main.writeFile(abs(file), content, expected, fails);
+      },
       {
         ...(overwrite ? { overwrite: stampOf(main.disk.get(abs(file))!) } : {}),
-        // The reference: a comment whose lines the saved text lacks is gone.
-        written: (content) => {
-          for (const c of working(file)) if (!locate(content.split('\n'), c)) c.deleted = true;
+        // The reference: the disk has the buffer as it was written, and a
+        // comment whose lines it lacks is gone.
+        written: () => {
+          diskRef.set(file, wrote!);
+          for (const c of working(file)) if (!rangeIn(wrote!, c.id)) c.deleted = true;
         },
       },
     );
+  };
 
   /** The file as the editor reads it, once the saves under way have
    *  landed. (A read from before a save, answered after it, is the
@@ -512,6 +633,8 @@ async function run(
   const openFile = async (file: string) => {
     const disk = await readDisk(file);
     const model = workingFiles.load(abs(file), disk.text, disk.stamp);
+    if (model.getValue() !== textOfRef(diskRef.get(file)!)) outOfStep ??= `${file} as opened`;
+    follow(file, model);
     open.set(file, model);
     workingFiles.retainTabs(openFiles().map(abs));
     return model;
@@ -557,24 +680,68 @@ async function run(
         const file = anOpenFile();
         if (!file) return null;
         const last = open.get(file)!.getLineCount();
-        const options = placed(file).flatMap((t) => {
-          const wide = [t.startLine - (p2 < 0.3 ? 1 : 0), t.endLine + (p3 < 0.3 ? 1 : 0)] as const;
-          return [wide, [t.startLine, t.endLine] as const]
-            .filter(([a, b]) => a >= 1 && b < last && clean(file, a, b))
-            .slice(0, 1)
-            .map(([a, b]) => ({ id: t.c.id, a, b }));
-        });
-        if (!options.length) return null;
-        const { id, a, b } = pick(p1, options);
-        return `${remove(file, a, b)} [${id}'s lines]`;
+        const targets = placed(file);
+        if (!targets.length) return null;
+        const t = pick(p1, targets);
+        // Its lines, a line more or less at either end: a cut through it,
+        // or through it and a neighbour.
+        const by = (r: number) => (r < 0.2 ? -1 : r < 0.4 ? 1 : 0);
+        const a = Math.max(1, t.startLine + by(p2));
+        const b = Math.min(last, Math.max(a, t.endLine + by(p3)));
+        return `${remove(file, a, b, p3)} [${t.c.id}'s lines]`;
       }
       case 'deleteLines': {
         const file = anOpenFile();
         if (!file) return null;
         const last = open.get(file)!.getLineCount();
-        const a = int(p1, 1, last - 1);
-        const b = Math.min(a + int(p2, 0, 1), last - 1);
-        return clean(file, a, b) ? remove(file, a, b) : null;
+        const a = int(p1, 1, last);
+        const b = Math.min(a + int(p2, 0, 2), last);
+        return remove(file, a, b, p3);
+      }
+      case 'editInLine': {
+        // From anywhere on a line to anywhere on it or a line or two below,
+        // replaced by nothing, a word, or lines.
+        const file = anOpenFile();
+        if (!file) return null;
+        const model = open.get(file)!;
+        const last = model.getLineCount();
+        const more = prng(Math.floor(p3 * 2 ** 32));
+        const sl = int(p1, 1, last);
+        const el = Math.min(last, sl + (p2 < 0.6 ? 0 : int(more(), 1, 2)));
+        const sc = int(more(), 1, model.getLineMaxColumn(sl));
+        const ec = int(more(), el === sl ? sc : 1, model.getLineMaxColumn(el));
+        const text = someText(more());
+        if (text === '' && sl === el && sc === ec) return null;
+        edit(file, [{ range: at(sl, sc, el, ec), text }]);
+        return `replace ${sl}:${sc}-${el}:${ec} of ${file} with ${show(text)}`;
+      }
+      case 'editAtOnce': {
+        // Two cursors: text put in, or a line's end cut, on two lines (or
+        // two places on one), given in either order.
+        const file = anOpenFile();
+        if (!file) return null;
+        const model = open.get(file)!;
+        const last = model.getLineCount();
+        const more = prng(Math.floor(p3 * 2 ** 32));
+        const lines = [int(p1, 1, last), int(p2, 1, last)].sort((a, b) => a - b);
+        const columns = lines.map((l) => int(more(), 1, model.getLineMaxColumn(l)));
+        if (lines[0] === lines[1]) columns.sort((a, b) => a - b);
+        // Cursors in one place are one cursor.
+        if (lines[0] === lines[1] && columns[0] === columns[1]) return null;
+        const changes = lines.map((l, i) => {
+          const c = columns[i]!;
+          const cuts = lines[0] !== lines[1] && more() < 0.3;
+          return cuts
+            ? { range: at(l, c, l, model.getLineMaxColumn(l)), text: '' }
+            : { range: at(l, c), text: someText(more()) };
+        });
+        if (more() < 0.5) changes.reverse();
+        edit(file, changes);
+        const said = changes.map(
+          (ch) =>
+            `${ch.range.startLineNumber}:${ch.range.startColumn}-${ch.range.endColumn} ${show(ch.text)}`,
+        );
+        return `edit ${file} at once at ${said.join(' and ')}`;
       }
       case 'undo':
       case 'redo': {
@@ -684,8 +851,14 @@ async function run(
         const lines = disk.text.split('\n');
         // In place: an outside write moves no line, so no comment should move.
         const i = int(p1, 0, lines.length - 1);
-        lines[i] = `${token(lines[i]!)}~${++typed}`;
+        lines[i] = `${lines[i]}~${++typed}`;
         disk.text = lines.join('\n');
+        // In place: the line is the same line.
+        const ref = diskRef.get(file)!;
+        diskRef.set(file, {
+          ...ref,
+          lines: ref.lines.map((l, j) => (j === i ? { ...l, text: lines[i]! } : l)),
+        });
         // Written now; or within the clock's tick of the last write (the
         // size tells them apart); or moved in, with the older mtime it had.
         const when = p2 < 0.2 ? 'same tick' : p2 < 0.35 ? 'moved in' : 'now';
@@ -746,6 +919,7 @@ async function run(
   const seenRevision = new Map<string, number>();
   /** Checked after every step, whatever is in flight. */
   const alwaysHolds = () => {
+    holds('the reference keeps step with each buffer', !outOfStep, () => `${outOfStep}`);
     holds('main never refuses a rule', mainSays.length === 0, () => mainSays.join('; '));
     // No save wrote over the file an agent wrote: a clean buffer takes it.
     holds('a clean buffer takes the file an agent wrote', !kept, () => `${kept} kept its text`);
@@ -800,12 +974,12 @@ async function run(
         );
         continue;
       }
-      const onDisk = locate(main.disk.get(abs(c.file))!.text.split('\n'), c);
+      const onDisk = rangeIn(diskRef.get(c.file)!, c.id);
       holds(
         'main has each comment on the lines of its text on disk',
         !!onDisk && row!.startLine === onDisk.startLine && row!.endLine === onDisk.endLine,
         () =>
-          `${c.id} (${c.first}..${c.last}) at ${row!.startLine}-${row!.endLine} in main, ` +
+          `${c.id} at ${row!.startLine}-${row!.endLine} in main, ` +
           `${onDisk ? `${onDisk.startLine}-${onDisk.endLine}` : 'nowhere'} on disk`,
       );
     }
@@ -815,12 +989,12 @@ async function run(
       const shownRows = Object.values(byTask[taskId]!).flat();
       for (const c of expected.filter((e) => e.taskId === taskId && !e.deleted)) {
         const row = shownRows.find((r) => r.id === c.id);
-        const want = c.lines ?? locate(textOf(c.file), c);
+        const want = c.lines ?? rangeIn(refOf(c.file), c.id);
         holds(
           'the store shows each comment where its buffer has its text',
           want ? !!row && row.startLine === want.startLine && row.endLine === want.endLine : !row,
           () =>
-            `${c.id} (${c.first}..${c.last}) shown at ${row ? `${row.startLine}-${row.endLine}` : 'nowhere'}, ` +
+            `${c.id} shown at ${row ? `${row.startLine}-${row.endLine}` : 'nowhere'}, ` +
             `buffer has it at ${want ? `${want.startLine}-${want.endLine}` : 'nowhere (deleted, unsaved)'}`,
         );
         holds(
@@ -889,13 +1063,13 @@ async function run(
 
 /** The shortest ops that still break the same invariant: drop chunks, then
  *  single steps, while it does. */
-async function shrink(session: Session, ops: Op[], invariant: string, knownBugsAvoided: boolean) {
+async function shrink(session: Session, ops: Op[], invariant: string) {
   let best = ops;
-  let last = await run(session, best, knownBugsAvoided);
+  let last = await run(session, best);
   for (let size = Math.floor(best.length / 2); size >= 1; size = Math.floor(size / 2)) {
     for (let i = 1; i + size <= best.length; ) {
       const shorter = [...best.slice(0, i), ...best.slice(i + size)];
-      const result = await run(session, shorter, knownBugsAvoided);
+      const result = await run(session, shorter);
       if (result.failure?.invariant === invariant) {
         best = shorter;
         last = result;
@@ -905,14 +1079,16 @@ async function shrink(session: Session, ops: Op[], invariant: string, knownBugsA
   return last;
 }
 
-async function check(seed: number, steps: number, knownBugsAvoided = true): Promise<string | null> {
+async function check(seed: number, steps: number): Promise<string | null> {
   const { session, ops } = generate(seed, steps);
-  const { failure } = await run(session, ops, knownBugsAvoided);
+  const { failure } = await run(session, ops);
   if (!failure) return null;
-  const shortest = await shrink(session, ops, failure.invariant, knownBugsAvoided);
+  const shortest = await shrink(session, ops, failure.invariant);
   return [
     `seed ${seed} (COMMENTS_MODEL_SEED=${seed}) breaks "${failure.invariant}"`,
     `  ${session.files.join(' + ')}, ${session.tasks} task(s), ${session.comments.length} comment(s)`,
+    `  comments ${session.comments.map((c, i) => `c${i + 1} ${session.files[c.file]}:${c.start}-${c.end}${c.scope === 'live' ? '' : ' (PR)'}`).join(', ')}`,
+    `  empty lines ${session.files.map((f, i) => `${f}: [${session.empty[i]!.join(', ')}]`).join(', ')}`,
     ...shortest.log.map((l, i) => `  ${i + 1}. ${l}`),
     `  → ${shortest.failure?.message ?? failure.message}`,
   ].join('\n');
@@ -944,12 +1120,4 @@ describe('diff comment positions, over random sessions (D98–D100)', () => {
     },
     Math.max(60_000, (ONLY_SEED ? 1 : RUNS) * STEPS * MS_PER_STEP),
   );
-
-  // Some run breaks this invariant, and only this one: a harness that
-  // crashes fails here rather than passing as the known bugs.
-  it('KNOWN BUGS: lines put in at an empty line or the start of a comment’s last line move it off its lines', async () => {
-    let broken: string | null = null;
-    for (let seed = 1; !broken && seed <= RUNS; seed++) broken = await check(seed, STEPS, false);
-    expect(broken).toContain('breaks "the store shows each comment where its buffer has its text"');
-  });
 });
