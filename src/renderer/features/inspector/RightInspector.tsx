@@ -56,7 +56,7 @@ import { track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
-import { activePath, useEditorTabs, useShowOnScreen } from '@renderer/features/editor';
+import { activePath, useEditorTabs } from '@renderer/features/editor';
 import { type OpenOptions } from '@renderer/features/files';
 import {
   firstListedChange,
@@ -313,13 +313,6 @@ export function RightInspector({
     enterReviewRef.current(prAsked);
     if (railedRef.current) onShowRef.current({ terminal: false });
   }, [prAsked]);
-  // A file `dashctl show`n: the sidebar out of its rail (hidden expanded, it
-  // shows narrow first, as the rail's click does), the editor expanded, the
-  // list folded beside it.
-  useShowOnScreen(task.id, expanded && !railed, () => {
-    if (railedRef.current) onShowRef.current({ terminal: false });
-    onOpenEditor();
-  });
 
   // Leaving History drops the commit it showed (D2): for the PR's view in
   // review mode, the working tree otherwise.

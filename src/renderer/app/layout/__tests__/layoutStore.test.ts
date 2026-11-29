@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '@shared/types';
 import { runInit } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
-import { useEditors } from '@renderer/features/editor';
+import { useEditors, useEditorTabs } from '@renderer/features/editor';
+import { useSettings } from '@renderer/state/settings';
 import { viewRowMinPx } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
 import { RAIL_PX, type PanelImperativeHandle } from '@renderer/ui';
@@ -471,5 +472,46 @@ describe('motion', () => {
     settle();
     expect(inspector.collapsed).toBe(false);
     expect(left.collapsed).toBe(true);
+  });
+});
+
+describe('a shown file', () => {
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  };
+  const show = (taskId = task.id) =>
+    useEditorTabs.getState().show(taskId, 'a.md', { lines: null, rendered: true });
+  const shown = (taskId = task.id) => useEditorTabs.getState().shown[taskId];
+
+  beforeEach(() => {
+    useEditorTabs.setState({ shown: {}, treeCollapsed: false });
+    useSettings.setState({ changesPanelCollapsed: false });
+  });
+
+  it('opens its editor expanded, then folds the list beside it once on screen', async () => {
+    mount();
+    show();
+    await flush();
+    expect(state().expanded).toBe(true);
+    expect(useEditorTabs.getState().treeCollapsed).toBe(true);
+    expect(shown()?.onScreen).toBe(true);
+  });
+
+  it('behind a collapsed sidebar, it comes out of its rail first', async () => {
+    mount({ inspectorCollapsed: true });
+    useSettings.setState({ changesPanelCollapsed: true });
+    show();
+    await flush();
+    expect(state().expanded).toBe(true);
+    settle();
+    expect(inspector.collapsed).toBe(false);
+  });
+
+  it("waits for its task: another task's show moves nothing", async () => {
+    mount();
+    show('t2');
+    await flush();
+    expect(state().expanded).toBe(false);
+    expect(shown('t2')?.onScreen).toBe(false);
   });
 });

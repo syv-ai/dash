@@ -20,7 +20,13 @@ import {
   widthOnShow,
 } from '@renderer/features/inspector';
 import { leftSidebarMinPx, LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
-import { mayCloseEditor, useEditors } from '@renderer/features/editor';
+import {
+  mayCloseEditor,
+  pendingShow,
+  putShownOnScreen,
+  useEditors,
+  useEditorTabs,
+} from '@renderer/features/editor';
 import { anyOf, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { whenFramesSettle } from '@renderer/lib';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
@@ -673,7 +679,47 @@ export function createLayout() {
     },
   };
 
-  /** Watches the active task's editor: `expanded` and its planned motion. */
+  /** The task sidebar shows its rail: once it has closed and until it opens
+   *  (`AppShell`'s `taskRailed`). */
+  const inspectorRailed = () => useSettings.getState().changesPanelCollapsed && !get().motion;
+
+  /** The active task, its file `dashctl show`n and still to come on screen
+   *  (its nonce), and whether the task sidebar shows its editor expanded
+   *  (out of its rail). */
+  const selectShowing = () => {
+    const task = selectActiveTask(useProjects.getState());
+    return {
+      taskId: task?.id ?? null,
+      cwd: task?.path ?? null,
+      pending: task ? pendingShow(task.id) : null,
+      onScreen: get().expanded && !inspectorRailed(),
+    };
+  };
+
+  /**
+   * The active task's sidebar puts a shown file on screen: it comes out of
+   * its rail if collapsed (narrow first, as the rail's click shows it) and
+   * opens the editor expanded (the left sidebar folds to its rail, D259);
+   * once the editor shows expanded, the list column folds beside it
+   * (`putShownOnScreen`). Folding waits for both: the list panel it folds
+   * mounts with the split, and a collapsed sidebar hides it, so the file
+   * would never come on screen. A microtask later, past the store update
+   * (and any render) that brought it, as the show runs a planned motion.
+   */
+  const showingChanged = () =>
+    queueMicrotask(() => {
+      const { taskId, cwd, pending, onScreen } = selectShowing();
+      if (taskId === null || cwd === null || pending === null) return;
+      if (onScreen) {
+        putShownOnScreen(taskId, pending);
+        return;
+      }
+      if (inspectorRailed()) actions.showInspectorNarrow({ terminal: false });
+      useEditors.getState().open({ cwd, filePath: '' });
+    });
+
+  /** Watches the active task's editor: `expanded` and its planned motion;
+   *  and a shown file coming on screen. */
   const module = (next: LayoutDeps): StoreModule => ({
     name: 'layout',
     after: ['projects', 'editor'],
@@ -683,6 +729,14 @@ export function createLayout() {
         onSelect(anyOf(useProjects, useEditors), selectShown, shownChanged, {
           equals: shallowEqual,
         }),
+      );
+      add(
+        onSelect(
+          anyOf(useProjects, useEditorTabs, useSettings, useLayout),
+          selectShowing,
+          showingChanged,
+          { equals: shallowEqual, immediate: true },
+        ),
       );
       set({ expanded: selectExpanded(useProjects.getState(), useEditors.getState()) });
       add(() => {

@@ -8,7 +8,7 @@ export { onBuffer } from './buffers';
 export type { BufferListener } from './buffers';
 export { openFileAt } from './openFileAt';
 export { openFileLink } from './openFileLink';
-export { useShowOnScreen } from './showFile';
+export { pendingShow, putShownOnScreen } from './showFile';
 export { activePath } from './tabs/editorLayout';
 export type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 export type { CommitSummary, EditorView } from './types';
