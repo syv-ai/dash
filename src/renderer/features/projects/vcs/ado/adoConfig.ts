@@ -7,7 +7,7 @@
  * config.json from outside Dash shows on the next read.
  */
 import type { AzureDevOpsConfig } from '@shared/types';
-import { createResource, ipc, unwrap } from '@renderer/platform';
+import { createResource, ipc, unwrap, type ResourceState } from '@renderer/platform';
 
 export const adoConfig = createResource<string, AzureDevOpsConfig | null>({
   name: 'adoConfig',
@@ -28,6 +28,20 @@ export function adoDraft(config: AzureDevOpsConfig | null | undefined): AdoDraft
   return config
     ? { orgUrl: config.organizationUrl, project: config.project, pat: config.pat, configured: true }
     : { orgUrl: '', project: '', pat: '', configured: false };
+}
+
+/**
+ * The connection form for `projectId`, from its key's read of the config
+ * (`keepPrevious` off): the key its fields mount under, so they start again
+ * for another project and once more when the config lands, and the draft
+ * they start from (#135).
+ */
+export function adoForm(
+  projectId: string,
+  config: Pick<ResourceState<AzureDevOpsConfig | null>, 'status' | 'data'>,
+): { key: string; initial: AdoDraft } {
+  const settled = config.status === 'ready' || config.status === 'error';
+  return { key: `${projectId}\0${settled}`, initial: adoDraft(config.data) };
 }
 
 export async function saveAdoConfig(projectId: string, config: AzureDevOpsConfig): Promise<void> {

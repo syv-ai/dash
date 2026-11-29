@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
-import { adoConfig, adoDraft, removeAdoConfig, type AdoDraft } from './adoConfig';
+import { adoConfig, adoForm, removeAdoConfig, type AdoDraft } from './adoConfig';
 import { Button, SwitchField } from '@renderer/ui';
 
 interface AdoConnectionFormProps {
@@ -11,20 +11,12 @@ interface AdoConnectionFormProps {
 
 /**
  * The project's connection, its draft seeded once from that project's config
- * (`keepPrevious` off: another project's PAT must never be saved here). Keyed
- * by project and by whether the config has loaded, so the draft starts again
- * for another project and once more when the config lands.
+ * (`keepPrevious` off: another project's PAT must never be saved here), keyed
+ * as `adoForm` says.
  */
 export function AdoConnectionForm({ projectId }: AdoConnectionFormProps) {
-  const config = useResource(adoConfig, projectId);
-  const settled = config.status === 'ready' || config.status === 'error';
-  return (
-    <AdoConnectionFields
-      key={`${projectId}\0${settled}`}
-      projectId={projectId}
-      initial={adoDraft(config.data)}
-    />
-  );
+  const { key, initial } = adoForm(projectId, useResource(adoConfig, projectId));
+  return <AdoConnectionFields key={key} projectId={projectId} initial={initial} />;
 }
 
 function AdoConnectionFields({ projectId, initial }: { projectId: string; initial: AdoDraft }) {
