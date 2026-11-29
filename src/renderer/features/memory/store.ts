@@ -54,7 +54,7 @@ interface MemoryShown {
  * Shown, a project's memories are seen: its "new" badge clears as the pane
  * shows them and again on each new read while it does.
  */
-const memorySeen = createWatch<MemoryShown>({
+export const memorySeen = createWatch<MemoryShown>({
   key: ({ projectId, projectPath }) => `${projectId}\0${projectPath}`,
   start: ({ projectId, projectPath }) => {
     const mark = () => void useRuntime.getState().markMemorySeen(projectId);

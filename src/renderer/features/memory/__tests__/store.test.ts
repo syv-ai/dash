@@ -73,4 +73,22 @@ describe('memory store', () => {
     expect((store.projectMemory.get('/a').error as Error).message).toBe('denied');
     expect((store.projectMemory.get('/b').error as Error).message).toBe('Could not read memory');
   });
+
+  it('shown memories are marked seen as they show, and on a new read of their own path only', async () => {
+    const { useRuntime } = await import('@renderer/state/runtime');
+    const markMemorySeen = vi.fn();
+    useRuntime.setState({ markMemorySeen } as never);
+    const release = store.memorySeen.acquire({ projectId: 'p', projectPath: '/p' });
+    expect(markMemorySeen.mock.calls).toEqual([['p']]);
+
+    store.projectMemory.set('/q', memory('/q/mem'));
+    expect(markMemorySeen).toHaveBeenCalledTimes(1);
+    store.projectMemory.set('/p', memory('/p/mem', 1));
+    expect(markMemorySeen.mock.calls).toEqual([['p'], ['p']]);
+
+    release();
+    await settle();
+    store.projectMemory.set('/p', memory('/p/mem', 2));
+    expect(markMemorySeen).toHaveBeenCalledTimes(2);
+  });
 });
