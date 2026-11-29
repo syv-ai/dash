@@ -112,3 +112,6 @@ Each change that users see adds its line here in the same change; at release the
 - **Sidebars:** dragging a collapsed rail opens it at its minimum width; keep dragging to size it.
 - **Tabs:** swipe sideways to switch as before; pause briefly between two swipes.
 - **Review:** the PR header moves with the view when you switch tabs.
+- **Sidebars:** dragging a collapsed rail opens it at its minimum width, and dragging a sidebar shut no longer fades its content. Keep dragging to size it.
+- **Tabs:** a second sideways swipe started while the first is still gliding no longer switches again; pause briefly between swipes. Nothing to do.
+- **PR review:** the PR header moves with the view when you switch tabs. Nothing to do.
