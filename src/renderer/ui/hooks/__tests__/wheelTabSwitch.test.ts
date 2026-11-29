@@ -115,6 +115,14 @@ describe('the simple wheel form', () => {
     expect(run([...first, ...second]).steps).toEqual([1, 1]);
   });
 
+  it("a second swipe started inside the first one's tail does not step", () => {
+    const first = swipe(0);
+    // Begun while the first one's momentum still runs, the two streams interleave.
+    const second = swipe(first[30]!.t + 8);
+    const both = [...first, ...second].sort((a, b) => a.t - b.t);
+    expect(run(both).steps).toEqual([1]);
+  });
+
   it('a vertical scroll never steps', () => {
     expect(run(stream(20, 30, 0, 31)).steps).toEqual([]);
     // Started vertical, it stays a scroll however it drifts, and is never taken.
@@ -124,7 +132,7 @@ describe('the simple wheel form', () => {
     expect(taken.every((t) => !t)).toBe(true);
   });
 
-  it('a swipe over a sideways-scrolling child scrolls it instead', () => {
+  it('a swipe a nested scroller starts owning never steps, even once it runs out of room', () => {
     let room = 3;
     // The child runs out of room mid-gesture: the momentum doesn't switch.
     const nested = () => room-- > 0;
