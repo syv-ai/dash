@@ -289,9 +289,9 @@ const working = new Map<string, WorkingEntry>();
 
 /** What the editor's registry and the task list know of a working file. */
 export interface WorkingFiles {
-  /** The tasks whose folder holds the file at `uri`: two tasks working in
-   *  one folder both have it (`shared/folderSharing`), and so does a task
-   *  whose folder is above another's. */
+  /** The tasks whose folder holds the file at `uri` most closely: two tasks
+   *  working in one folder both have it (`shared/folderSharing`); a task
+   *  whose folder is above another's has only what is outside the other's. */
   ownersOf(uri: string): readonly FileOwner[];
   /** The file at `uri` has unsaved edits. */
   isDirty(uri: string): boolean;
