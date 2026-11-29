@@ -252,7 +252,7 @@ export function useWheelTabSwitch<T>(
     const el = ref.current;
     if (bound.current?.el === el) return;
     bound.current?.detach();
-    bound.current = el ? { el, detach: listen(el, onStepRef, probeRef) } : null;
+    bound.current = el ? { el, detach: listenWheelTabs(el, onStepRef, probeRef) } : null;
   });
   React.useEffect(
     () => () => {
@@ -263,7 +263,8 @@ export function useWheelTabSwitch<T>(
   );
 }
 
-function listen(
+/** @internal Test seam: wheelTabSwitch.test.ts drives nested surfaces through it. */
+export function listenWheelTabs(
   el: HTMLElement,
   onStepRef: { readonly current: (step: -1 | 1) => void },
   probeRef: { readonly current: ScrollProbe | undefined },

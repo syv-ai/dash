@@ -37,7 +37,8 @@
 // the completion lists' (New task's `/`, the reply's @mentions) in
 // suggestions.mjs; the PR badge's menu in menus.mjs; a swipe at each wheel
 // surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
-// a tree's focus and reveal in treeFocus.mjs.
+// a tree's focus and reveal in treeFocus.mjs; the three rails' toggle, click
+// and drag in rails.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -46,6 +47,7 @@ import { galleryConnectAdoChecks } from './connectAdo.mjs';
 import { comboboxChecks } from './combobox.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { launchFresh } from './instance.mjs';
+import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { treeFocusChecks } from './treeFocus.mjs';
@@ -383,6 +385,7 @@ async function run() {
   if (content) {
     await wheelChecks({ inPage, check, send: cdp.send });
     await treeFocusChecks({ inPage, check, send: cdp.send });
+    await railChecks({ inPage, check });
   }
   await viewRowChecks({ inPage, check });
 

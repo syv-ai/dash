@@ -390,6 +390,25 @@ describe('collapsed', () => {
     expect(inspector.pct).toBe(26);
   });
 
+  it('a click on the rail opens the panel at its last width', async () => {
+    mount();
+    inspector.pct = 31;
+    layout.actions.toggleInspector();
+    await settle();
+    layout.actions.showInspectorNarrow({ terminal: false });
+    await settle();
+    expect(inspector.collapsed).toBe(false);
+    expect(inspector.pct).toBeCloseTo(31, 5);
+    // Dragged shut (the library collapses it, then says so), the click
+    // brings back the same width.
+    inspector.collapsed = true;
+    layout.actions.inspectorCollapsed();
+    layout.actions.showInspectorNarrow({ terminal: false });
+    await settle();
+    expect(inspector.collapsed).toBe(false);
+    expect(inspector.pct).toBeCloseTo(31, 5);
+  });
+
   it('going narrow behind the rail keeps it collapsed and runs no motion of its own', async () => {
     mount();
     openFile();

@@ -1,5 +1,8 @@
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HeldFrame } from '@renderer/ui/components';
 import type { PanelImperativeHandle } from '@renderer/ui/primitives';
+import { tags } from '@renderer/ui/__tests__/helpers/markup';
 import { useEditorTabs } from '../editorTabsStore';
 import { createTreePanel } from '../treePanel';
 
@@ -82,6 +85,29 @@ describe('tree panel', () => {
     expect(tree.shown.get()).toMatchObject({ folded: true, held: { width: 300 } });
     vi.advanceTimersByTime(1000);
     expect(tree.shown.get().held).toBeNull();
+    stop();
+  });
+
+  it('toggling crosses the rail with the held frame', () => {
+    const tree = createTreePanel(RAIL, false);
+    const panel = fakePanel();
+    tree.panelRef.current = panel as unknown as PanelImperativeHandle;
+    const stop = tree.follow();
+    tree.resized({ inPixels: 300, asPercentage: 30 });
+    tree.cross(false);
+    // The toggle folds it; the panel says so as it reaches the rail.
+    useEditorTabs.setState({ treeCollapsed: true });
+    vi.advanceTimersByTime(16);
+    tree.cross(true);
+    const { held, folded } = tree.shown.get();
+    expect(held).toEqual({ width: 300, fade: 'out' });
+    // The frame's body, inside its clip.
+    const body = (h: typeof held) =>
+      tags(createElement(HeldFrame, { held: h, children: 'files' }))[1]!;
+    expect(body(held).attrs.style).toContain('--held-width:300px');
+    vi.advanceTimersByTime(1000);
+    expect(tree.shown.get()).toMatchObject({ held: null, folded });
+    expect(body(tree.shown.get().held).attrs.style).toBeUndefined();
     stop();
   });
 
