@@ -127,13 +127,18 @@ describe('assert-mechanical.mjs', () => {
 
   describe('imports that change shape', () => {
     const UI = 'src/renderer/ui';
+    // The shim: blocks may not re-export a file that moved into a feature.
+    const SHIM = `${UI}/blocks`;
     beforeEach(() => {
-      put(`${UI}/Thing.tsx`, 'export const Thing = 1;\n');
-      put(`${UI}/Other.tsx`, 'export const Other = 2;\n');
-      put(`${UI}/index.ts`, "export { Other } from './Other';\nexport { Thing } from './Thing';\n");
+      put(`${SHIM}/Thing.tsx`, 'export const Thing = 1;\n');
+      put(`${SHIM}/Other.tsx`, 'export const Other = 2;\n');
+      put(
+        `${SHIM}/index.ts`,
+        "export { Other } from './Other';\nexport { Thing } from './Thing';\n",
+      );
       put(
         `${FILES}/View.tsx`,
-        "import { Other, Thing } from '@renderer/ui';\nexport const v = [Thing, Other];\n",
+        "import { Other, Thing } from '@renderer/ui/blocks';\nexport const v = [Thing, Other];\n",
       );
       put(
         `${UI}/Pop.tsx`,
@@ -149,11 +154,11 @@ describe('assert-mechanical.mjs', () => {
         'scripts/refactor/maps/ui.json',
         JSON.stringify({
           moves: {
-            [`${UI}/Thing.tsx`]: `${FILES}/Thing.tsx`,
+            [`${SHIM}/Thing.tsx`]: `${FILES}/Thing.tsx`,
             [`${UI}/Pop.tsx`]: `${UI}/primitives/popover.tsx`,
           },
           barrels: [FILES],
-          shim: `${UI}/index.ts`,
+          shim: `${SHIM}/index.ts`,
           radix: true,
         }),
       );
@@ -164,9 +169,9 @@ describe('assert-mechanical.mjs', () => {
 
     it('passes a name split off a shim into its new home, and a Radix import on radix-ui', () => {
       expect(readFileSync(join(tree, `${FILES}/View.tsx`), 'utf8')).toBe(
-        "import { Other } from '@renderer/ui';\nimport { Thing } from './Thing';\nexport const v = [Thing, Other];\n",
+        "import { Other } from '@renderer/ui/blocks';\nimport { Thing } from './Thing';\nexport const v = [Thing, Other];\n",
       );
-      expect(readFileSync(join(tree, `${UI}/index.ts`), 'utf8')).toBe(
+      expect(readFileSync(join(tree, `${SHIM}/index.ts`), 'utf8')).toBe(
         "export { Other } from './Other';\n",
       );
       expect(readFileSync(join(tree, `${UI}/primitives/popover.tsx`), 'utf8')).toContain(
@@ -183,7 +188,7 @@ describe('assert-mechanical.mjs', () => {
         v,
         readFileSync(v, 'utf8').replace(
           "import { Thing } from './Thing';",
-          "import { Other as Thing } from '@renderer/ui';",
+          "import { Other as Thing } from '@renderer/ui/blocks';",
         ),
       );
       commit('retarget');

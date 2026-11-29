@@ -24,7 +24,7 @@ const notOk = (r: ReturnType<typeof allowed>) => {
 
 describe('classify', () => {
   it('places a file by its folder', () => {
-    expect(classify('src/renderer/ui/Button.tsx')).toBe('r-ui');
+    expect(classify('src/renderer/ui/primitives/button.tsx')).toBe('r-ui:primitives');
     expect(classify('src/main/services/git/index.ts')).toBe('main-service:git');
     expect(classify('src/renderer/state/settings/settingsStore.ts')).toBe('r-state:settings');
     expect(classify('src/renderer/features/editor/store.ts')).toBe('r-feature:editor');
@@ -57,12 +57,15 @@ describe('classify', () => {
 });
 
 describe('allowed', () => {
-  it('keeps ui off the stores, pointing at the injected notifier', () => {
+  it('keeps a ui block off the stores, pointing at its props', () => {
     const r = notOk(
-      allowed('src/renderer/ui/Toaster.tsx', 'src/renderer/state/settings/settingsStore.ts'),
+      allowed(
+        'src/renderer/ui/blocks/ToastView.tsx',
+        'src/renderer/state/settings/settingsStore.ts',
+      ),
     );
-    expect(r.rule).toBe('layer:r-ui');
-    expect(r.hint).toMatch(/injected notifier/);
+    expect(r.rule).toBe('layer:r-ui:blocks');
+    expect(r.hint).toMatch(/takes its data as props/);
   });
 
   it('keeps a service off the control API', () => {
@@ -171,8 +174,8 @@ describe('toDepcruiseRules', () => {
       expect(to.reachable).toBe(true);
       expect(new RegExp(from.path!).test(surface)).toBe(true);
       expect(new RegExp(to.path!).test('src/renderer/features/tasks/TaskModal.tsx')).toBe(true);
-      // ui's barrel is .tsx throughout and loads under Node: not a view of a feature.
-      expect(new RegExp(to.path!).test('src/renderer/ui/Button.tsx')).toBe(false);
+      // ui's layers are .tsx throughout and their indexes load under Node: not a view of a feature.
+      expect(new RegExp(to.path!).test('src/renderer/ui/primitives/button.tsx')).toBe(false);
     }
   });
 

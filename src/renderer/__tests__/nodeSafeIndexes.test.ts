@@ -13,7 +13,7 @@ const ROOT = resolve(__dirname, '../../..');
 const RENDERER = join(ROOT, 'src/renderer');
 const BROWSER_ONLY = /^(monaco-editor|@monaco-editor\/|@xterm\/(?!headless)|sonner)/;
 const NODE_SAFE_INDEX =
-  /^src\/renderer\/((features|state)\/[^/]+|ui(\/(primitives|components|blocks|hooks))?)\/index\.ts$/;
+  /^src\/renderer\/((features|state)\/[^/]+|ui\/(primitives|components|blocks|hooks))\/index\.ts$/;
 
 const sources = (readdirSync(RENDERER, { recursive: true }) as string[])
   .map((f) => relative(ROOT, join(RENDERER, f)))
@@ -57,8 +57,8 @@ describe('the Node-safe indexes', () => {
       expect.arrayContaining([
         'src/renderer/features/editor/index.ts',
         'src/renderer/state/ui/index.ts',
-        'src/renderer/ui/index.ts',
         'src/renderer/ui/primitives/index.ts',
+        'src/renderer/ui/blocks/index.ts',
       ]),
     );
   });

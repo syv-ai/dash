@@ -253,13 +253,6 @@ const LAYERS = [
     ],
     hint: 'A shared block composes components and primitives and takes its data as props: no store, platform or feature.',
   },
-  // Shim until U3 moves today's ui files into the layers above and deletes it.
-  {
-    name: 'r-ui',
-    path: [UI],
-    mayImport: [...UI_LAYERS, 'r-lib', idx('r-platform'), 'shared'],
-    hint: 'ui primitives take what they show through props, and reach app state through an injected notifier set at boot, never a store or a feature.',
-  },
   ...STATE_ORDER.map((s, i) => ({
     name: `r-state:${s}`,
     path: [`${R}state/${s}/`],
@@ -272,7 +265,6 @@ const LAYERS = [
     mayImport: [
       ...below(FEATURE_TIERS, f).map((g) => idx(`r-feature:${g}`)),
       ...stateLayers.map(idx),
-      idx('r-ui'),
       ...UI_LAYERS.map(idx),
       idx('r-platform'),
       idx('r-lib'),
@@ -284,7 +276,7 @@ const LAYERS = [
     name: 'r-app',
     path: [`${R}app/`, `${R}*`],
     mayImport: [
-      ...['r-lib', 'r-platform', 'r-ui', ...UI_LAYERS, ...stateLayers, ...featureLayers].map(idx),
+      ...['r-lib', 'r-platform', ...UI_LAYERS, ...stateLayers, ...featureLayers].map(idx),
       'shared',
     ],
     hint: 'The app shell imports every renderer module through its index.',

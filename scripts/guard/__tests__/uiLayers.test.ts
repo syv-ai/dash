@@ -52,8 +52,6 @@ const FILES: Record<string, string> = {
     "import { marked } from 'marked';",
     'export const ButtonTest = marked;',
   ].join('\n'),
-  // The shim: a file that wraps plumbing today, and a new one.
-  [`${R}/ui/NewMenu.tsx`]: "import { DropdownMenu } from 'radix-ui';\nexport { DropdownMenu };",
   [`${R}/ui/primitives/index.ts`]: "export { Button } from './button';",
   [`${R}/ui/hooks/useThing.ts`]: "export { Button as useThing } from '../primitives/button';",
   [`${R}/features/tasks/View.tsx`]: [
@@ -236,12 +234,6 @@ describe('the UI layers', () => {
       `${R}/ui/primitives/button.test.tsx`,
       'marked',
       [],
-    ],
-    [
-      'a new shim file never imports Radix',
-      `${R}/ui/NewMenu.tsx`,
-      'radix-ui',
-      ['plumbing-in-primitives'],
     ],
   ])('%s', (_, from, specifier, rules) => {
     expect(verdicts(from, specifier, null)).toEqual({ cruiser: rules });

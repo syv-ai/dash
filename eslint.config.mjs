@@ -111,8 +111,6 @@ export default tseslint.config(
           // …but a primitive is named as its registry entry (UI plan U-D4).
           'src/renderer/ui/primitives/**/*.tsx': 'KEBAB_CASE',
           'src/renderer/ui/{components,blocks}/**/!(use*).tsx': 'PASCAL_CASE',
-          // The shim's files until UI plan U3 empties it.
-          'src/renderer/ui/!(use*).tsx': 'PASCAL_CASE',
           // …but a co-located hook stays camelCase even when it needs JSX and
           // must therefore be .tsx (useWizardToasts.tsx).
           'src/renderer/app/**/use*.tsx': 'CAMEL_CASE',
@@ -136,13 +134,13 @@ export default tseslint.config(
   // Design-system lint (renderer only). Warnings, not errors, while the UI
   // overhaul migrates call sites; ui/ owns raw styling and is exempt.
   // The theme is discovered from src/renderer/index.css (the one stylesheet
-  // importing Tailwind); components are whatever is imported from a ui/ folder.
+  // importing Tailwind); components are whatever is imported from a ui layer's index.
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
     plugins: { shadcn },
     settings: {
       shadcn: {
-        componentImports: ['^@renderer/ui$', '(^|/)ui/[A-Z][A-Za-z]*$'],
+        componentImports: ['^@renderer/ui/(primitives|components|blocks)$'],
         note: 'Tokens and type scale live in src/renderer/index.css; primitives in src/renderer/ui/.',
       },
     },

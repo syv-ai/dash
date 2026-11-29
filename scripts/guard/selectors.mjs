@@ -65,16 +65,13 @@ const TESTS = ['src/renderer/**/__tests__/**'];
 // The UI layers (layers.cjs). Blocks compose and hold no effect (UI plan U-D8).
 export const PRIMITIVE_FILES = ['src/renderer/ui/primitives/**'];
 export const EFFECT_UI_FILES = ['src/renderer/ui/{primitives,components,hooks}/**'];
-// Today's ui files, in the layers.cjs shim until U3 moves them into the layers.
-const SHIM_UI_FILES = ['src/renderer/ui/*'];
 // Raw elements stay allowed across ui until U4 narrows `raw` to PRIMITIVE_FILES.
 const UI_FILES = ['src/renderer/ui/**'];
 
 export const SANCTIONED_EFFECT_FILES = [
   ...EFFECT_UI_FILES,
-  ...SHIM_UI_FILES,
-  // The one block that still holds an effect, sanctioned by name as the shim
-  // sanctioned it: Tree's reveal moves into ui/hooks/useReveal in B5a (D107).
+  // The one block that still holds an effect, sanctioned by name: Tree's
+  // reveal moves into ui/hooks/useReveal in B5a (D107).
   'src/renderer/ui/blocks/Tree.tsx',
   'src/renderer/platform/react.ts',
   'src/renderer/features/terminal/engine/useXtermHost.ts',
