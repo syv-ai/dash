@@ -200,6 +200,46 @@ describe('assert-mechanical.mjs', () => {
     });
   });
 
+  describe('a barrel whose names change', () => {
+    const UI = 'src/renderer/ui';
+    const barrel = (text: string) => {
+      put(`${UI}/index.ts`, text);
+      commit('barrel');
+      return node(ASSERT, 'base..HEAD');
+    };
+    beforeEach(() => {
+      put(`${UI}/a.ts`, 'export const x = 1;\n');
+      put(`${UI}/evil.ts`, 'export const x = 2;\nexport const y = 3;\n');
+      put(`${UI}/fx.ts`, "document.title = 'fx';\n");
+      put(`${UI}/index.ts`, "export * from './a';\n");
+      put(`${UI}/named/index.ts`, "export { x } from '../a';\n");
+      commit('ui');
+      git('tag', '-f', 'base');
+    });
+
+    it('fails a gained name that shadows a star export', () => {
+      const r = barrel("export * from './a';\nexport { x } from './evil';\n");
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${UI}/index.ts:1: not an import change: an \`export *\``);
+    });
+
+    it('fails a star export re-targeted beside a gained name', () => {
+      const r = barrel("export * from './evil';\nexport { y } from './evil';\n");
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${UI}/index.ts:1: not an import change`);
+    });
+
+    // A barrel may gain names, so it may load a module it did not; an
+    // `export {} from` gains the load alone. Allowed: no binding changes.
+    it('passes a barrel that gains a side-effect module', () => {
+      put(`${UI}/named/index.ts`, "export { x } from '../a';\nexport {} from '../fx';\n");
+      commit('fx');
+      const r = node(ASSERT, 'base..HEAD');
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+    });
+  });
+
   it('fails an added file that is not a barrel', () => {
     put('src/renderer/lib/d.ts', 'export const d = 4;\n');
     commit('add');

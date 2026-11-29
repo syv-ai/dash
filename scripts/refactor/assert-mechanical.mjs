@@ -11,7 +11,9 @@
 // import declarations themselves changed (split off a shim, re-routed, an old
 // `@radix-ui/react-*` namespace now `radix-ui`'s export), the rest of the file
 // must have the same tokens and each binding name the same export of the same
-// module, followed through barrels; a barrel may gain or lose names. Every added file
+// module, followed through barrels; a barrel may gain or lose names (and so
+// load a module it did not, `export {} from` included), but no file there may
+// hold an `export *`, whose names that check cannot follow. Every added file
 // is an index.ts or views.ts (a feature's two surfaces, D15) of `export … from` lines, nothing was deleted outright, and
 // the only other files touched are move maps (scripts/refactor/maps/).
 // It also checks that every vi.mock-family specifier in a test at <head>
@@ -134,13 +136,15 @@ function originOf(rev, from, spec, name, exists) {
 
 /**
  * A file's static imports and re-exports as bindings, `key → what it names`,
- * plus the ranges their declarations span. `rename` maps a <base> path to its
- * <head> path, so both sides read in <head>'s coordinates.
+ * plus the ranges their declarations span and the lines of its `export *`s.
+ * `rename` maps a <base> path to its <head> path, so both sides read in
+ * <head>'s coordinates.
  */
 function bindingsOf(rev, file, text, exists, rename = (f) => f) {
   const source = parse(file, text);
   const bindings = new Map();
   const ranges = [];
+  const stars = [];
   const add = (key, type, spec, name) => {
     const o = originOf(rev, file, spec, name, exists);
     const value = `${type ? 'type ' : ''}${o.local ? rename(o.mod) : o.mod}#${o.name}`;
@@ -182,7 +186,7 @@ function bindingsOf(rev, file, text, exists, rename = (f) => f) {
     } else if (ts.isExportDeclaration(d) && d.moduleSpecifier) {
       ranges.push([d.getStart(), d.getEnd()]);
       const spec = d.moduleSpecifier.text;
-      if (!d.exportClause) add(`export *:${spec}`, d.isTypeOnly, spec, '*');
+      if (!d.exportClause) stars.push(lineOf(text, d.getStart()));
       else if (ts.isNamedExports(d.exportClause)) {
         for (const e of d.exportClause.elements) {
           add(
@@ -195,7 +199,7 @@ function bindingsOf(rev, file, text, exists, rename = (f) => f) {
       }
     }
   }
-  return { bindings, ranges };
+  return { bindings, ranges, stars };
 }
 
 /**
@@ -204,6 +208,11 @@ function bindingsOf(rev, file, text, exists, rename = (f) => f) {
  * binding must name what it named. Declarations may split, merge, reorder or
  * re-route through a barrel. In a barrel only the names on both sides are
  * compared: one may gain names or lose them (type-check holds the importers).
+ * Gaining a name, or an `export {} from`, loads a module the barrel did not;
+ * allowed, as a barrel's job. An `export *` on either side fails: its names
+ * are not in the bindings, so a named export could shadow one, or the star
+ * re-target beside a gained name, unseen. Split the change so that file's
+ * tokens stay the same.
  */
 function importLevelDifference(
   base,
@@ -219,6 +228,12 @@ function importLevelDifference(
   const rename = (f) => renamed.get(f) ?? f;
   const before = bindingsOf(base, oldFile, oldText, inBase, rename);
   const after = bindingsOf(head, newFile, newText, inHead);
+  if (after.stars.length || before.stars.length) {
+    return {
+      line: after.stars[0] ?? 1,
+      text: 'an `export *`, whose names this check cannot follow',
+    };
+  }
   const outside = (ranges) => (t) => !ranges.some(([a, b]) => t.start >= a && t.start < b);
   const a = tokens(oldFile, oldText).filter(outside(before.ranges));
   const b = tokens(newFile, newText).filter(outside(after.ranges));
