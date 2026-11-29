@@ -146,7 +146,7 @@ function createRangeTracker(model: Model, of: () => Tracked | null, followsEdits
         now.sent === c.sent &&
         now.author === c.author &&
         now.kind === c.kind &&
-        now.updatedAt === c.updatedAt &&
+        now.revision === c.revision &&
         now.commit === c.commit
       ) {
         return [c];

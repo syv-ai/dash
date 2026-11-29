@@ -71,6 +71,7 @@ const draft = (id: string, over: Partial<DiffComment> = {}): DiffComment => ({
   author: 'user',
   kind: 'comment',
   createdAt: '',
+  revision: 1,
   updatedAt: '',
   ...over,
 });

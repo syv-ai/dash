@@ -25,6 +25,7 @@ const live = (id: string, startLine: number, endLine: number): LiveComment => ({
   author: 'user',
   kind: 'note',
   createdAt: '',
+  revision: 1,
   updatedAt: '',
   decorationId: `dec-${id}`,
 });

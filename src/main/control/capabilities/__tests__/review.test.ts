@@ -137,6 +137,7 @@ const row = (over: Partial<DiffComment> & { id: string }): DiffComment => ({
   commit: null,
   author: 'agent',
   kind: 'comment',
+  revision: 1,
   createdAt: '',
   updatedAt: 'v1',
   ...over,
@@ -146,8 +147,8 @@ const row = (over: Partial<DiffComment> & { id: string }): DiffComment => ({
 function put(c: DiffComment) {
   db.prepare(
     `INSERT INTO diff_editor_comments (id, task_id, file_path, start_line, end_line, text, sent,
-       view_scope, side, reply_to, commit_sha, author, kind, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
+       view_scope, side, reply_to, commit_sha, author, kind, revision, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
   ).run(
     c.id,
     c.taskId,
@@ -162,6 +163,7 @@ function put(c: DiffComment) {
     c.commit,
     c.author,
     c.kind,
+    c.revision,
     c.updatedAt,
   );
 }
@@ -643,22 +645,22 @@ describe('drafts_update moves (#235)', () => {
 });
 
 describe('versions (#234)', () => {
-  it('returns updatedAt, and refuses an update or delete of a draft changed since', async () => {
-    put(row({ id: 'd1', updatedAt: 'v2' }));
-    expect(await call('review.drafts_get', { id: 'd1' })).toMatchObject({ updatedAt: 'v2' });
+  it('returns the revision, and refuses an update or delete of a draft changed since', async () => {
+    put(row({ id: 'd1', revision: 2 }));
+    expect(await call('review.drafts_get', { id: 'd1' })).toMatchObject({ revision: 2 });
     expect(
-      await status(call('review.drafts_update', { id: 'd1', body: 'x', ifUnchangedSince: 'v1' })),
+      await status(call('review.drafts_update', { id: 'd1', body: 'x', ifUnchangedSince: 1 })),
     ).toBe(409);
-    expect(
-      await status(call('review.drafts_delete', { ids: ['d1'], ifUnchangedSince: 'v1' })),
-    ).toBe(409);
+    expect(await status(call('review.drafts_delete', { ids: ['d1'], ifUnchangedSince: 1 }))).toBe(
+      409,
+    );
     expect(comments.get('d1')!.text).toBe('x');
     const updated = (await call('review.drafts_update', {
       id: 'd1',
       body: 'mine',
-      ifUnchangedSince: 'v2',
-    })) as { updatedAt: string };
-    expect(updated.updatedAt).not.toBe('v2');
+      ifUnchangedSince: 2,
+    })) as { revision: number };
+    expect(updated.revision).toBe(3);
     expect(changed).toEqual(['me']);
   });
 
@@ -717,7 +719,7 @@ describe('drafts_delete (#238)', () => {
       { all: true },
       { ids: ['a'], all: true, number: 12 },
       { ids: ['a'], kind: 'note' },
-      { ids: ['a', 'b'], ifUnchangedSince: 'v1' },
+      { ids: ['a', 'b'], ifUnchangedSince: 1 },
     ]) {
       expect(await status(call('review.drafts_delete', input))).toBe(400);
     }

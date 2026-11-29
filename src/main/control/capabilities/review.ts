@@ -67,11 +67,21 @@ const COMMIT = z
   .describe(
     "The PR head commit the lines are in, in full; defaults to the PR's head now. Submit holds back a draft written on an older head",
   );
-const IF_UNCHANGED_SINCE = z
+/** A draft's version (D100): a count main keeps, one more with every write. */
+const IF_DRAFT_UNCHANGED_SINCE = z
+  .number()
+  .int()
+  .min(1)
+  .optional()
+  .describe(
+    'Refuse (409) unless the draft is still at this revision: the `revision` you last read. Guards against overwriting what the person changed since',
+  );
+/** A summary's version: its updatedAt. */
+const IF_SUMMARY_UNCHANGED_SINCE = z
   .string()
   .optional()
   .describe(
-    'Refuse (409) unless it is still this version: the updatedAt you last read. Guards against overwriting what the person changed since',
+    "Refuse (409) unless the summary is still at this version, the updatedAt you last read ('' for none)",
   );
 
 /** What an agent sees of a draft. `head` is its PR's head now, when known: a line
@@ -89,6 +99,7 @@ function view(c: DiffComment, head?: string | null) {
     body: c.text,
     author: c.author,
     ...(isReplyDraft(c) ? {} : { commit: c.commit, status: anchorStatus(c, head) }),
+    revision: c.revision,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
   };
@@ -237,12 +248,12 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
     return draft;
   };
 
-  /** Refuse a write to a draft that changed since the version the agent read. */
-  const assertUnchanged = (draft: DiffComment, since: string | undefined) => {
-    if (since !== undefined && draft.updatedAt !== since) {
+  /** Refuse a write to a draft that changed since the revision the agent read. */
+  const assertUnchanged = (draft: DiffComment, since: number | undefined) => {
+    if (since !== undefined && draft.revision !== since) {
       throw new ControlError(
         409,
-        `draft ${draft.id} changed since ${since} (it's at ${draft.updatedAt} now); read it again with drafts-get`,
+        `draft ${draft.id} changed since revision ${since} (it's at ${draft.revision} now); read it again with drafts-get`,
         view(draft),
       );
     }
@@ -462,7 +473,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         ),
         endLine: LINE.optional(),
         commit: COMMIT.optional(),
-        ifUnchangedSince: IF_UNCHANGED_SINCE,
+        ifUnchangedSince: IF_DRAFT_UNCHANGED_SINCE,
       }),
       ...ON_TASK,
       cli: { args: ['id'], stdin: 'body' },
@@ -522,7 +533,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         // The head lookup awaited: the person may have edited the draft meanwhile,
         // and this write is built on the version read before it.
         const now = draftOrThrow(taskId, input.id);
-        if (now.updatedAt !== draft.updatedAt) {
+        if (now.revision !== draft.revision) {
           throw new ControlError(
             409,
             `draft ${draft.id} changed while it was being updated; read it again with drafts-get`,
@@ -569,8 +580,8 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
         all: z.boolean().optional().describe('Every draft on the PR'),
         kind: KIND.optional().describe('With --all, only notes or only comments'),
         author: AUTHOR.optional().describe("With --all, only the person's or only an agent's"),
-        ifUnchangedSince: IF_UNCHANGED_SINCE.describe(
-          'With one id: refuse (409) unless the draft is still at this version, the updatedAt you last read',
+        ifUnchangedSince: IF_DRAFT_UNCHANGED_SINCE.describe(
+          'With one id: refuse (409) unless the draft is still at this revision, the `revision` you last read',
         ),
       }),
       ...ON_TASK,
@@ -648,9 +659,7 @@ export function registerReviewCapabilities(registry: Registry, deps: ReviewCapab
       input: z.object({
         ...PR_FIELDS,
         body: z.string().max(65_536).describe('The summary, in Markdown; empty clears it'),
-        ifUnchangedSince: IF_UNCHANGED_SINCE.describe(
-          "Refuse (409) unless the summary is still at this version, the updatedAt you last read ('' for none)",
-        ),
+        ifUnchangedSince: IF_SUMMARY_UNCHANGED_SINCE,
       }),
       ...ON_TASK,
       cli: { stdin: 'body' },

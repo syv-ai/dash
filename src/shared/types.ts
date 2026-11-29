@@ -1246,6 +1246,10 @@ export interface DiffComment {
   /** A note is local, for the agent; a comment is a PR review draft that
    *  Submit posts. Only PR scopes hold comments. */
   kind: DiffCommentKind;
+  /** Its version, which main counts (D100): 1 when main first has it, one
+   *  more with every write of it; 0 for one the editor has not sent yet. What
+   *  a guarded write names. */
+  revision: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -1253,7 +1257,8 @@ export interface DiffComment {
 export type DiffCommentKind = 'note' | 'comment';
 
 /** Payload for `diffComments:upsert` from the renderer. The handler stamps
- *  createdAt/updatedAt and reflects the row back as a full DiffComment. */
+ *  createdAt/updatedAt, counts the revision and reflects the row back as a
+ *  full DiffComment. */
 export interface DiffCommentInput {
   id: string;
   taskId: string;
@@ -1269,9 +1274,9 @@ export interface DiffCommentInput {
   kind?: DiffCommentKind;
   /** The PR head its lines are in; left out, it stays as it is. */
   commit?: string | null;
-  /** Refuse the write (a CONFLICT) unless the row is still at this updatedAt:
-   *  the version the person started editing. */
-  ifUnchangedSince?: string;
+  /** Refuse the write (a CONFLICT) unless the row is still at this revision:
+   *  the one the person started editing. */
+  ifUnchangedSince?: number;
 }
 
 /** A comment's lines in its file. */

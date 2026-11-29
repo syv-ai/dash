@@ -39,6 +39,7 @@ const cmt = (over: Partial<DiffComment> = {}): DiffComment => ({
   commit: null,
   author: 'user',
   kind: over.kind ?? 'note',
+  revision: over.revision ?? 1,
   createdAt: over.createdAt ?? '2026-01-01T00:00:00Z',
   updatedAt: over.updatedAt ?? '2026-01-01T00:00:00Z',
 });
@@ -297,18 +298,18 @@ describe('commentsStore', () => {
       Promise.resolve({ success: true, data: [cmt({ id: 'a' })] }),
     );
     api.diffCommentsUpsert = vi.fn((c: unknown) =>
-      Promise.resolve({ success: true, data: { ...(c as DiffComment), updatedAt: 'v-main' } }),
+      Promise.resolve({ success: true, data: { ...(c as DiffComment), revision: 7 } }),
     );
     const useCommentsStore = await freshStore();
     await useCommentsStore.getState().loadForTask('t1');
     useCommentsStore.getState().markSent(['a']);
     await vi.waitFor(() =>
-      expect(useCommentsStore.getState().byFile['a.ts']![0]!.updatedAt).toBe('v-main'),
+      expect(useCommentsStore.getState().byFile['a.ts']![0]!.revision).toBe(7),
     );
   });
 
   it("saves an edit only if the agent hasn't changed the draft since it began", async () => {
-    const theirs = cmt({ id: 'a', text: 'theirs', updatedAt: 'v2' });
+    const theirs = cmt({ id: 'a', text: 'theirs', revision: 2 });
     api.diffCommentsList = vi
       .fn()
       .mockResolvedValueOnce({ success: true, data: [cmt({ id: 'a' })] })
@@ -321,7 +322,7 @@ describe('commentsStore', () => {
     const from = useCommentsStore.getState().byFile['a.ts']![0]!;
     useCommentsStore.getState().updateText('a', 'mine', from);
     expect(api.diffCommentsUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({ text: 'mine', ifUnchangedSince: from.updatedAt }),
+      expect.objectContaining({ text: 'mine', ifUnchangedSince: from.revision }),
     );
     // Refused: the store shows the agent's version again.
     await vi.waitFor(() =>
@@ -330,7 +331,7 @@ describe('commentsStore', () => {
   });
 
   it('builds a change on the row as it is, and drops it if the agent changed the row first', async () => {
-    const theirs = cmt({ id: 'a', text: 'theirs', updatedAt: 'v2' });
+    const theirs = cmt({ id: 'a', text: 'theirs', revision: 2 });
     api.diffCommentsList = vi
       .fn()
       .mockResolvedValueOnce({ success: true, data: [cmt({ id: 'a', viewScope: 'pr:github:4' })] })
@@ -342,7 +343,7 @@ describe('commentsStore', () => {
     await useCommentsStore.getState().loadForTask('t1');
     useCommentsStore.getState().setKind('a', 'comment');
     expect(api.diffCommentsUpsert).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'comment', ifUnchangedSince: '2026-01-01T00:00:00Z' }),
+      expect.objectContaining({ kind: 'comment', ifUnchangedSince: 1 }),
     );
     await vi.waitFor(() =>
       expect(useCommentsStore.getState().byFile['a.ts']![0]!.text).toBe('theirs'),
@@ -361,13 +362,13 @@ describe('commentsStore', () => {
 
   it("doesn't take the person's own change during an edit for the agent's", async () => {
     api.diffCommentsList = vi.fn(() =>
-      Promise.resolve({ success: true, data: [cmt({ id: 'a', updatedAt: 'v1' })] }),
+      Promise.resolve({ success: true, data: [cmt({ id: 'a', revision: 1 })] }),
     );
     let version = 1;
     api.diffCommentsUpsert = vi.fn((c: unknown) =>
       Promise.resolve({
         success: true,
-        data: { ...(c as DiffComment), updatedAt: `v${++version}` },
+        data: { ...(c as DiffComment), revision: ++version },
       }),
     );
     const useCommentsStore = await freshStore();
@@ -378,7 +379,7 @@ describe('commentsStore', () => {
     useCommentsStore.getState().updateText('a', 'mine', from);
     await vi.waitFor(() =>
       expect(api.diffCommentsUpsert).toHaveBeenLastCalledWith(
-        expect.objectContaining({ text: 'mine', ifUnchangedSince: 'v2' }),
+        expect.objectContaining({ text: 'mine', ifUnchangedSince: 2 }),
       ),
     );
   });
@@ -533,11 +534,11 @@ describe('commentsStore: comments moved by unsaved edits', () => {
   });
 
   it('a change of a hidden comment is made to the row held for it: it stays hidden, nobody is told the agent deleted it, and the undo shows it as changed', async () => {
-    const c = at('c', 9, { updatedAt: 'v1' });
+    const c = at('c', 9, { revision: 1 });
     const { store, shown, edit, undo, save } = await loaded(at('a', 1), c);
     let saves = 1;
     api.diffCommentsUpsert = vi.fn((row: DiffComment) =>
-      Promise.resolve({ success: true, data: { ...row, updatedAt: `v${++saves}` } }),
+      Promise.resolve({ success: true, data: { ...row, revision: ++saves } }),
     ) as never;
     // The composer was open on c when its lines were deleted.
     edit({}, ['c']);
@@ -548,7 +549,7 @@ describe('commentsStore: comments moved by unsaved edits', () => {
     expect(api.diffCommentsUpsert.mock.calls[0]![0]).toMatchObject({
       id: 'c',
       text: 'reworded',
-      ifUnchangedSince: 'v1',
+      ifUnchangedSince: 1,
     });
     expect(shown()).toEqual([['a', 1]]);
     expect(toast.offer).not.toHaveBeenCalled();
@@ -561,7 +562,7 @@ describe('commentsStore: comments moved by unsaved edits', () => {
       text: 'reworded',
       kind: 'comment',
       sent: true,
-      updatedAt: 'v4',
+      revision: 4,
     });
     await save();
     expect(api.diffCommentsMove).not.toHaveBeenCalled();
@@ -700,14 +701,14 @@ describe('commentsStore: comments moved by unsaved edits', () => {
   });
 
   it("an agent's new text for a moved comment arrives with no conflict: the comment stays where typing has it", async () => {
-    const { store, edit } = await loaded(at('a', 10, { updatedAt: 'v1' }));
+    const { store, edit } = await loaded(at('a', 10, { revision: 1 }));
     edit({ a: 13 });
-    lists(at('a', 10, { text: 'the agent rewrote it', author: 'agent', updatedAt: 'v2' }));
+    lists(at('a', 10, { text: 'the agent rewrote it', author: 'agent', revision: 2 }));
     await store().reload();
     expect(store().byFile['a.ts']![0]).toMatchObject({
       startLine: 13,
       text: 'the agent rewrote it',
-      updatedAt: 'v2',
+      revision: 2,
     });
     expect(toast.info).not.toHaveBeenCalled();
     expect(toast.offer).not.toHaveBeenCalled();
@@ -850,12 +851,107 @@ describe('commentsStore: a write that waits its turn', () => {
   });
   afterEach(() => resetWindow());
 
+  const SAME_MS = '2026-11-29T10:00:00.000Z';
+  /** Main's rows: a revision one more with every write, all stamped with one
+   *  millisecond, and a guarded write refused unless the row is at the
+   *  revision it names. */
+  function main() {
+    const rows = new Map<string, DiffComment>();
+    const guards: Array<number | undefined> = [];
+    api.diffCommentsUpsert = vi.fn((input: DiffComment & { ifUnchangedSince?: number }) => {
+      const { ifUnchangedSince, ...row } = input;
+      const current = rows.get(row.id);
+      guards.push(ifUnchangedSince);
+      if (ifUnchangedSince !== undefined && current?.revision !== ifUnchangedSince) {
+        return Promise.resolve({
+          success: false,
+          code: 'CONFLICT',
+          error: 'changed',
+          data: current,
+        });
+      }
+      const saved = {
+        ...row,
+        author: 'user' as const,
+        createdAt: current?.createdAt ?? SAME_MS,
+        updatedAt: SAME_MS,
+        revision: (current?.revision ?? 0) + 1,
+      };
+      rows.set(row.id, saved);
+      return Promise.resolve({ success: true, data: saved });
+    }) as never;
+    return { rows, guards };
+  }
+
+  it('a new comment answered in the millisecond it was written in, then sent, promoted and reworded: every write goes through, each from the revision the last one got (D100)', async () => {
+    vi.useFakeTimers({ now: new Date(SAME_MS), toFake: ['Date'] });
+    try {
+      const { rows, guards } = main();
+      const toast = (await import('@renderer/platform')).toast as unknown as {
+        info: ReturnType<typeof vi.fn>;
+        offer: ReturnType<typeof vi.fn>;
+      };
+      toast.info.mockClear();
+      toast.offer.mockClear();
+      const useCommentsStore = await freshStore();
+      await useCommentsStore.getState().loadForTask('t1');
+      const store = useCommentsStore.getState;
+      const created = store().addComment({
+        filePath: 'a.ts',
+        startLine: 3,
+        endLine: 3,
+        text: 'x',
+        viewScope: 'pr:github:4',
+      })!;
+      expect(created.revision).toBe(0);
+      // Before main answers, and after: main stamps the row with the very
+      // time the editor did, which told the two versions apart no more.
+      store().markSent([created.id]);
+      await vi.waitFor(() => expect(rows.get(created.id)?.revision).toBe(2));
+      expect(rows.get(created.id)!.updatedAt).toBe(created.updatedAt);
+      store().setKind(created.id, 'comment');
+      store().updateText(created.id, 'reworded', created);
+      store().markUnsent(created.id);
+      await vi.waitFor(() => expect(rows.get(created.id)?.revision).toBe(5));
+      expect(guards).toEqual([undefined, 1, 2, 3, 4]);
+      expect(rows.get(created.id)).toMatchObject({
+        text: 'reworded',
+        kind: 'comment',
+        sent: false,
+      });
+      expect(store().byFile['a.ts']![0]).toMatchObject({ revision: 5, text: 'reworded' });
+      expect(toast.info).not.toHaveBeenCalled();
+      expect(toast.offer).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses a change made before the agent's when its turn comes after: the person's own writes are passed, the agent's is not", async () => {
+    const { rows, guards } = main();
+    api.diffCommentsList = vi.fn(() =>
+      Promise.resolve({ success: true, data: [...rows.values()] }),
+    );
+    rows.set('a', cmt({ id: 'a', viewScope: 'pr:github:4', revision: 3 }));
+    const useCommentsStore = await freshStore();
+    await useCommentsStore.getState().loadForTask('t1');
+    const store = useCommentsStore.getState;
+    const from = store().byFile['a.ts']![0]!;
+    store().markSent(['a']);
+    await vi.waitFor(() => expect(rows.get('a')!.revision).toBe(4));
+    // The agent rewrites it (5), and the store has not heard yet.
+    rows.set('a', { ...rows.get('a')!, text: 'theirs', author: 'agent', revision: 5 });
+    store().updateText('a', 'mine', from);
+    await vi.waitFor(() => expect(guards).toEqual([3, 4]));
+    expect(rows.get('a')).toMatchObject({ text: 'theirs', revision: 5 });
+  });
+
   it('is written as it was made, from the version it was made at, though the store holds another task by then', async () => {
     api.diffCommentsList = vi
       .fn()
       .mockResolvedValueOnce({
         success: true,
-        data: [cmt({ id: 'a', viewScope: 'pr:github:4', updatedAt: 'v1' })],
+        data: [cmt({ id: 'a', viewScope: 'pr:github:4', revision: 1 })],
       })
       .mockResolvedValue({ success: true, data: [] });
     const answers: Array<() => void> = [];
@@ -864,7 +960,7 @@ describe('commentsStore: a write that waits its turn', () => {
       (c: unknown) =>
         new Promise((resolve) =>
           answers.push(() =>
-            resolve({ success: true, data: { ...(c as DiffComment), updatedAt: `v${++version}` } }),
+            resolve({ success: true, data: { ...(c as DiffComment), revision: ++version } }),
           ),
         ),
     ) as never;
@@ -882,7 +978,7 @@ describe('commentsStore: a write that waits its turn', () => {
         taskId: 't1',
         kind: 'comment',
         sent: true,
-        ifUnchangedSince: 'v2',
+        ifUnchangedSince: 2,
       }),
     );
   });

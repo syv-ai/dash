@@ -144,34 +144,38 @@ function findById(byFile: ByFile, id: string): DiffComment | undefined {
 export const useCommentsStore = create<CommentsStore>((set, get) => {
   /**
    * How a write is checked against the row in main:
-   * - `{ since }`: an edit of the text, from the version editing began at;
+   * - `{ since }`: an edit of the text, from the revision editing began at;
    * - 'current': a change made in the editor (kind, sent, commit), from the
-   *   version the store held when it was made;
+   *   revision the store held when it was made;
    * - 'none': a new row, or the person putting their own text back.
    * A refused write means the agent got there first.
    */
-  type Guard = { since: string } | 'current' | 'none';
+  type Guard = { since: number } | 'current' | 'none';
   type UpsertResponse = Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsUpsert']>>;
-  // One row's writes go one after another, so each builds on the version the
+  // One row's writes go one after another, so each builds on the revision the
   // one before it got back.
   const queues = new Map<string, Promise<unknown>>();
 
-  // The versions the person's own writes moved each row through ('id@from' →
-  // to): a text edit begun before them is still built on what the person saw.
-  const ownVersions = new Map<string, string>();
-  const latestOwn = (id: string, version: string) => {
-    let v = version;
-    for (let next = ownVersions.get(`${id}@${v}`); next; next = ownVersions.get(`${id}@${v}`)) {
-      v = next;
-    }
-    return v;
+  // The revisions the person's own writes took each row through, unbroken
+  // (`from` … `at`): a change made at any of them is built on what the person
+  // saw, so it is written from the last. Two numbers a row and no chain to
+  // follow: main's revisions only grow (D100).
+  const own = new Map<string, { from: number; at: number }>();
+  const pastOwn = (id: string, revision: number) => {
+    const line = own.get(id);
+    return line && revision >= line.from && revision <= line.at ? line.at : revision;
+  };
+  const wrote = (id: string, since: number, to: number) => {
+    if (to <= since) return;
+    const line = own.get(id);
+    own.set(id, { from: line && line.at === since ? line.from : since, at: to });
   };
 
   /**
    * Write `row` with `patch` (what this write changes), then take main's
-   * word on what it decides: its version (updatedAt), and who owns it (an
+   * word on what it decides: its revision, and who owns it (an
    * agent's draft becomes the user's once they change its text). The row,
-   * the patch and the version are the caller's, from when the change was
+   * the patch and the revision are the caller's, from when the change was
    * made: a write that waits its turn never reads the store, which may hold
    * another task by then. Its lines are not part of it: main keeps an
    * existing row where it is (`saveMoves` moves it).
@@ -181,10 +185,10 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     patch: Partial<DiffCommentInput> = {},
     guard: Guard = 'current',
   ): Promise<UpsertResponse | undefined> => {
-    const from = guard === 'none' ? undefined : guard === 'current' ? row.updatedAt : guard.since;
+    const from = guard === 'none' ? undefined : guard === 'current' ? row.revision : guard.since;
     const write = async (): Promise<UpsertResponse | undefined> => {
       // Past the person's own writes queued before this one.
-      const since = from === undefined ? undefined : latestOwn(row.id, from);
+      const since = from === undefined ? undefined : pastOwn(row.id, from);
       let resp: UpsertResponse | undefined;
       try {
         resp = await ipc().diffCommentsUpsert({
@@ -208,10 +212,18 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       }
       const saved = resp?.success ? resp.data : undefined;
       if (saved) {
-        ownVersions.set(`${saved.id}@${since ?? row.updatedAt}`, saved.updatedAt);
+        wrote(saved.id, since ?? row.revision, saved.revision);
         // What this write set, as main has it now (a reload may have come in between).
         const now = find(saved.id);
-        if (now) put({ ...now, ...patch, updatedAt: saved.updatedAt, author: saved.author });
+        if (now) {
+          put({
+            ...now,
+            ...patch,
+            revision: Math.max(now.revision, saved.revision),
+            updatedAt: saved.updatedAt,
+            author: saved.author,
+          });
+        }
       }
       if (guard === 'current' && resp && !resp.success && resp.code === 'CONFLICT') {
         await get()
@@ -253,10 +265,12 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
             if (current) {
               get().updateText(mine.id, mine.text);
             } else {
-              // A new row: nothing of the deleted one's is left to save.
+              // A new row, not sent yet: nothing of the deleted one's is left
+              // to save.
+              const restored = { ...mine, revision: 0 };
               unsaved.delete(mine.id);
-              set((st) => ({ byFile: upsertInto(st.byFile, mine) }));
-              void persist(mine, {}, 'none');
+              set((st) => ({ byFile: upsertInto(st.byFile, restored) }));
+              void persist(restored, {}, 'none');
             }
           },
         },
@@ -494,6 +508,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         commit: input.commit ?? null,
         author: 'user',
         kind: input.kind ?? 'note',
+        revision: 0,
         createdAt: now,
         updatedAt: now,
       };
@@ -525,7 +540,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         void persist(existing, { text });
         return;
       }
-      void persist(next, {}, { since: from.updatedAt }).then((resp) => {
+      void persist(next, {}, { since: from.revision }).then((resp) => {
         if (resp && !resp.success && resp.code === 'CONFLICT') {
           void onConflict(next, (resp.data as DiffComment | null | undefined) ?? undefined);
         }

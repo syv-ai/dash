@@ -166,3 +166,41 @@ describe('runMigrations: is_git_repo follows the disk at each start', () => {
     expect([isGit('a'), isGit('b')]).toEqual([1, 1]);
   });
 });
+
+describe('runMigrations: a diff comment’s revision (D100)', () => {
+  type Col = { name: string; type: string; notnull: number; dflt_value: string | null };
+  const column = () =>
+    (db.prepare(`PRAGMA table_info(diff_editor_comments)`).all() as Col[]).find(
+      (c) => c.name === 'revision',
+    );
+
+  it('adds the column to a database from before it, with every row there is at 1, and leaves the count alone when run again', () => {
+    runMigrations({ hasGit: () => false });
+    db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+    db.prepare(
+      `INSERT INTO tasks (id, project_id, name, branch, path) VALUES ('t1', 'p1', 't', 'b', '/repo')`,
+    ).run();
+    // As an install from before the column.
+    db.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
+    expect(column()).toBeUndefined();
+    const insert = db.prepare(
+      `INSERT INTO diff_editor_comments (id, task_id, file_path, start_line, end_line, text, updated_at)
+       VALUES (?, 't1', 'a.ts', 1, 1, 'x', '2026-01-01T00:00:00.000Z')`,
+    );
+    insert.run('old1');
+    insert.run('old2');
+
+    runMigrations({ hasGit: () => false });
+    expect(column()).toMatchObject({ type: 'INTEGER', notnull: 1, dflt_value: '1' });
+    const revisions = () =>
+      db.prepare(`SELECT id, revision, updated_at FROM diff_editor_comments ORDER BY id`).all();
+    expect(revisions()).toEqual([
+      { id: 'old1', revision: 1, updated_at: '2026-01-01T00:00:00.000Z' },
+      { id: 'old2', revision: 1, updated_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+
+    db.exec(`UPDATE diff_editor_comments SET revision = 7 WHERE id = 'old1'`);
+    expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
+    expect(revisions()).toMatchObject([{ revision: 7 }, { revision: 1 }]);
+  });
+});

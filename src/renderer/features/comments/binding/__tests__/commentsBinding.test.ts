@@ -41,6 +41,7 @@ const comment = (id: string, startLine: number, over: Partial<DiffComment> = {})
   author: 'user',
   kind: 'note',
   createdAt: '',
+  revision: 1,
   updatedAt: '',
   ...over,
 });
@@ -482,14 +483,14 @@ describe('the composer', () => {
 
   it('an edit submitted after the comment’s lines were deleted is kept with the hidden comment: no one is told it was deleted, and an undo shows it reworded', async () => {
     const offer = vi.spyOn(toast, 'offer');
-    store({ 'a.ts': [comment('c1', 3, { updatedAt: 'v1' })] });
+    store({ 'a.ts': [comment('c1', 3, { revision: 4 })] });
     const pane = mount();
     pane.binding.beginEdit(pane.binding.live.get()[0]!);
     pane.model.deleteLines(2, 5);
     expect(pane.binding.live.get()).toEqual([]);
     pane.binding.submit('better', { kind: 'note', commit: null });
     expect(api.diffCommentsUpsert).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ id: 'c1', text: 'better', ifUnchangedSince: 'v1' }),
+      expect.objectContaining({ id: 'c1', text: 'better', ifUnchangedSince: 4 }),
     );
     expect(offer).not.toHaveBeenCalled();
     expect(pane.binding.live.get()).toEqual([]);

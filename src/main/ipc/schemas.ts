@@ -121,41 +121,52 @@ const storedRelPathSchema = z
   .min(1, 'must not be empty')
   .refine((p) => !p.includes('\0'), 'must not contain a null byte');
 
+const diffCommentLinesShape = {
+  startLine: z.number().int().min(1),
+  endLine: z.number().int().min(1),
+};
+const endsAfterStart = (lines: { startLine: number; endLine: number }) =>
+  lines.endLine >= lines.startLine;
+const ENDS_BEFORE_START = 'must not end before it starts';
+
 /** `diffComments:upsert` — `DiffCommentInput`. */
-export const diffCommentInputSchema = z.object({
-  id: z.string(),
-  taskId: z.string(),
-  filePath: storedRelPathSchema,
-  startLine: z.number(),
-  endLine: z.number(),
-  text: z.string(),
-  sent: z.boolean(),
-  viewScope: z.string(),
-  side: z.enum(['LEFT', 'RIGHT']).optional(),
-  replyTo: z.string().nullable().optional(),
-  kind: z.enum(['note', 'comment']).optional(),
-  commit: z.string().nullable().optional(),
-  ifUnchangedSince: z.string().optional(),
-});
+export const diffCommentInputSchema = z
+  .object({
+    id: z.string().min(1),
+    taskId: z.string().min(1),
+    filePath: storedRelPathSchema,
+    ...diffCommentLinesShape,
+    text: z.string(),
+    sent: z.boolean(),
+    viewScope: z.string(),
+    side: z.enum(['LEFT', 'RIGHT']).optional(),
+    replyTo: z.string().nullable().optional(),
+    kind: z.enum(['note', 'comment']).optional(),
+    commit: z.string().nullable().optional(),
+    ifUnchangedSince: z.number().int().min(0).optional(),
+  })
+  .refine(endsAfterStart, ENDS_BEFORE_START);
 
 const diffCommentLinesSchema = z
-  .object({
-    startLine: z.number().int().min(1),
-    endLine: z.number().int().min(1),
-  })
-  .refine((lines) => lines.endLine >= lines.startLine, 'must not end before it starts');
+  .object(diffCommentLinesShape)
+  .refine(endsAfterStart, ENDS_BEFORE_START);
 
-/** `diffComments:move` — one task's `DiffCommentMove[]`. */
+/** One `DiffCommentMove`: lines a file can have. */
+export const diffCommentMoveSchema = z.object({
+  id: z.string().min(1),
+  from: diffCommentLinesSchema,
+  to: diffCommentLinesSchema.nullable(),
+});
+
+const anyLinesSchema = z.object({ startLine: z.number(), endLine: z.number() });
+
+/** `diffComments:move` — one task's `DiffCommentMove[]`. Only the shape is
+ *  checked here: each move is checked on its own (`diffCommentMoveSchema`),
+ *  so one on lines no file has is skipped and the rest of the write stands. */
 export const diffCommentMovesSchema = z.object({
   taskId: z.string().min(1),
   moves: z
-    .array(
-      z.object({
-        id: z.string().min(1),
-        from: diffCommentLinesSchema,
-        to: diffCommentLinesSchema.nullable(),
-      }),
-    )
+    .array(z.object({ id: z.string(), from: anyLinesSchema, to: anyLinesSchema.nullable() }))
     .max(MAX_DIFF_COMMENT_MOVES),
 });
 

@@ -24,6 +24,7 @@ interface DiffCommentRow {
   commit_sha: string | null;
   author: string;
   kind: string;
+  revision: number;
   created_at: string;
   updated_at: string;
 }
@@ -43,6 +44,7 @@ function rowToComment(r: DiffCommentRow): DiffComment {
     commit: r.commit_sha,
     author: r.author === 'agent' ? 'agent' : 'user',
     kind: r.kind === 'comment' ? 'comment' : 'note',
+    revision: r.revision,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -59,7 +61,7 @@ export function computeOrphans(
 }
 
 const COLS =
-  'id, task_id, file_path, start_line, end_line, text, sent, view_scope, side, reply_to, commit_sha, author, kind, created_at, updated_at';
+  'id, task_id, file_path, start_line, end_line, text, sent, view_scope, side, reply_to, commit_sha, author, kind, revision, created_at, updated_at';
 
 /** A draft an agent writes through the control API. */
 export interface AgentDraft {
@@ -75,7 +77,7 @@ export interface AgentDraft {
   kind: DiffCommentKind;
 }
 
-/** A conditional write found the row changed, or gone, since the version it named. */
+/** A conditional write found the row changed, or gone, since the revision it named. */
 export class DraftConflictError extends Error {
   constructor(readonly current: DiffComment | undefined) {
     super(current ? 'the draft changed since it was read' : 'the draft was deleted');
@@ -92,13 +94,13 @@ export interface DiffCommentsRepo {
    *  becomes the user's only when its text changes (the sent flag and the
    *  kind keep an agent's draft the agent's), and keeps its lines: only
    *  `moveWithFile` moves it, and an agent its own PR drafts. With `ifUnchangedSince`, throws a
-   *  DraftConflictError unless the row is still at that version. */
+   *  DraftConflictError unless the row is still at that revision. */
   upsertFromUser(input: DiffCommentInput): DiffComment;
   /**
    * `taskId`'s comments that a saved file's edits moved, in one transaction
    * (D98): each goes to its new lines, or is deleted with the lines it was
-   * on. A move is not a change of the draft: `updatedAt`, its version,
-   * stays, so it never refuses an agent's next write. Only the editor moves
+   * on. A move is not a change of the draft: its revision stays, so it
+   * never refuses the next write of it. Only the editor moves
    * a working file's comments (D99); as an invariant, one that is not at
    * `from` is left where it is, and a PR's draft is never moved or deleted
    * by an edit: its lines are the PR's. Another task's row is not touched.
@@ -121,7 +123,9 @@ export interface DiffCommentsRepo {
 }
 
 /** The one owner of `diff_editor_comments` SQL. Statements are prepared once:
- *  better-sqlite3 caches query plans on them. */
+ *  better-sqlite3 caches query plans on them. A row's `revision` is its
+ *  version (D100): 1 when written, one more with every write of the draft
+ *  from the editor or an agent; `updated_at` is only when. */
 export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
   const s: Record<string, Statement> = {
     listByTask: db.prepare(
@@ -135,7 +139,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
     upsertFromUser: db.prepare(
       `INSERT INTO diff_editor_comments (${COLS})
         VALUES (@id, @taskId, @filePath, @startLine, @endLine, @text, @sent, @viewScope,
-                @side, @replyTo, @commit, 'user', COALESCE(@kind, 'note'), @now, @now)
+                @side, @replyTo, @commit, 'user', COALESCE(@kind, 'note'), 1, @now, @now)
         ON CONFLICT(id) DO UPDATE SET
           file_path  = excluded.file_path,
           commit_sha = COALESCE(@commit, diff_editor_comments.commit_sha),
@@ -145,12 +149,13 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
           kind       = COALESCE(@kind, diff_editor_comments.kind),
           author     = CASE WHEN diff_editor_comments.text = excluded.text
                             THEN diff_editor_comments.author ELSE 'user' END,
+          revision   = diff_editor_comments.revision + 1,
           updated_at = excluded.updated_at`,
     ),
     upsertFromAgent: db.prepare(
       `INSERT INTO diff_editor_comments (${COLS})
         VALUES (@id, @taskId, @filePath, @startLine, @endLine, @text, 0, @viewScope,
-                'RIGHT', @replyTo, @commit, 'agent', @kind, @now, @now)
+                'RIGHT', @replyTo, @commit, 'agent', @kind, 1, @now, @now)
         ON CONFLICT(id) DO UPDATE SET
           file_path  = excluded.file_path,
           view_scope = excluded.view_scope,
@@ -161,6 +166,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
                             THEN diff_editor_comments.author ELSE 'agent' END,
           end_line   = excluded.end_line,
           text       = excluded.text,
+          revision   = diff_editor_comments.revision + 1,
           updated_at = excluded.updated_at`,
     ),
     move: db.prepare(
@@ -174,12 +180,6 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
   const get = (id: string) => {
     const row = s.get!.get(id) as DiffCommentRow | undefined;
     return row ? rowToComment(row) : undefined;
-  };
-  /** The write's time, after the row's last one: `updatedAt` is its version,
-   *  so two writes in the same millisecond must still tell apart. */
-  const stamp = (id: string) => {
-    const last = Date.parse(get(id)?.updatedAt ?? '');
-    return new Date(Number.isNaN(last) ? Date.now() : Math.max(Date.now(), last + 1)).toISOString();
   };
   const mustGet = (id: string) => {
     const c = get(id);
@@ -213,7 +213,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
       // Checked and written in one synchronous step: nothing else writes between.
       if (ifUnchangedSince !== undefined) {
         const current = get(input.id);
-        if (current?.updatedAt !== ifUnchangedSince) throw new DraftConflictError(current);
+        if (current?.revision !== ifUnchangedSince) throw new DraftConflictError(current);
       }
       s.upsertFromUser!.run({
         ...input,
@@ -223,7 +223,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
         replyTo: input.replyTo ?? null,
         // Left out, the kind stays as it is.
         kind: input.kind === undefined ? null : kindFor(input.viewScope, input.kind),
-        now: stamp(input.id),
+        now: new Date().toISOString(),
       });
       return mustGet(input.id);
     },
@@ -231,7 +231,7 @@ export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
       s.upsertFromAgent!.run({
         ...draft,
         kind: kindFor(draft.viewScope, draft.kind),
-        now: stamp(draft.id),
+        now: new Date().toISOString(),
       });
       return mustGet(draft.id);
     },

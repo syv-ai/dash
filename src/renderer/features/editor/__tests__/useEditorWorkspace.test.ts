@@ -106,6 +106,7 @@ const comment = (over: Partial<DiffComment> = {}): DiffComment => ({
   author: 'user',
   kind: 'note',
   createdAt: '2026-01-01',
+  revision: 1,
   updatedAt: '2026-01-01',
   ...over,
 });

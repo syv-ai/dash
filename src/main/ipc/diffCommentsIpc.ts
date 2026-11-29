@@ -1,9 +1,40 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { errorResponse } from './validate';
-import { diffCommentInputSchema, diffCommentMovesSchema } from './schemas';
-import { DraftConflictError, diffCommentsRepo } from '@main/services/comments';
-import type { DiffComment, IpcResponse } from '@shared/types';
+import { diffCommentInputSchema, diffCommentMoveSchema, diffCommentMovesSchema } from './schemas';
+import {
+  DraftConflictError,
+  diffCommentsRepo,
+  type DiffCommentsRepo,
+} from '@main/services/comments';
+import type { DiffComment, DiffCommentMove, IpcResponse } from '@shared/types';
+
+/**
+ * `taskId`'s moves, each checked on its own (`diffCommentMoveSchema`): one
+ * that is not a move (lines no file has) is skipped and the rest are made,
+ * rather than the whole write refused. A skipped one's row is answered where
+ * it is, as for a move main refuses (`moveWithFile`).
+ */
+export function moveEach(
+  repo: Pick<DiffCommentsRepo, 'moveWithFile' | 'get'>,
+  taskId: string,
+  moves: readonly DiffCommentMove[],
+): DiffComment[] {
+  const valid: DiffCommentMove[] = [];
+  const skipped = new Set<string>();
+  for (const move of moves) {
+    const parsed = diffCommentMoveSchema.safeParse(move);
+    if (parsed.success) valid.push(parsed.data);
+    else skipped.add(move.id);
+  }
+  const moved = repo.moveWithFile(taskId, valid);
+  const answered = new Set(moved.map((row) => row.id));
+  const left = [...skipped].flatMap((id) => {
+    const row = answered.has(id) ? undefined : repo.get(id);
+    return row?.taskId === taskId ? [row] : [];
+  });
+  return [...moved, ...left];
+}
 
 export function registerDiffCommentsIpc(): void {
   handle('diffComments:list', [z.looseObject({ taskId: z.string() })], (_e, args) => {
@@ -24,7 +55,7 @@ export function registerDiffCommentsIpc(): void {
   });
 
   handle('diffComments:move', [diffCommentMovesSchema], (_e, { taskId, moves }) => {
-    return { success: true, data: diffCommentsRepo().moveWithFile(taskId, moves) };
+    return { success: true, data: moveEach(diffCommentsRepo(), taskId, moves) };
   });
 
   handle('diffComments:delete', [z.looseObject({ id: z.string() })], (_e, args) => {

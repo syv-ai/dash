@@ -146,10 +146,25 @@ describe('diffCommentsRepo', () => {
     expect(repo.upsertFromAgent({ ...draft, kind: 'comment' }).kind).toBe('comment');
   });
 
-  it('moves updatedAt on with every write, even within a millisecond', () => {
-    const stamps = [1, 2, 3].map((n) => repo.upsertFromUser(input({ text: `v${n}` })).updatedAt);
-    expect(new Set(stamps).size).toBe(3);
-    expect([...stamps].sort()).toEqual(stamps);
+  it('counts a revision: 1 for a new row, one more with every write, whoever writes and however fast', () => {
+    const revisions = [1, 2, 3].map((n) => repo.upsertFromUser(input({ text: `v${n}` })).revision);
+    expect(revisions).toEqual([1, 2, 3]);
+    const { taskId, filePath, startLine, endLine, viewScope } = input();
+    const draft = { id: 'c1', taskId, filePath, startLine, endLine, viewScope };
+    expect(
+      repo.upsertFromAgent({ ...draft, text: 'theirs', replyTo: null, commit: null, kind: 'note' })
+        .revision,
+    ).toBe(4);
+    expect(
+      repo.upsertFromAgent({
+        ...draft,
+        id: 'c2',
+        text: 'x',
+        replyTo: null,
+        commit: null,
+        kind: 'note',
+      }).revision,
+    ).toBe(1);
   });
 
   it('refuses a conditional write once the row has moved on, or is gone', () => {
@@ -157,7 +172,7 @@ describe('diffCommentsRepo', () => {
     const theirs = repo.upsertFromUser(input({ text: 'theirs' }));
     let conflict: unknown;
     try {
-      repo.upsertFromUser(input({ text: 'mine', ifUnchangedSince: read.updatedAt }));
+      repo.upsertFromUser(input({ text: 'mine', ifUnchangedSince: read.revision }));
     } catch (err) {
       conflict = err;
     }
@@ -165,10 +180,10 @@ describe('diffCommentsRepo', () => {
     expect((conflict as DraftConflictError).current?.text).toBe('theirs');
     expect(repo.get('c1')!.text).toBe('theirs');
     expect(
-      repo.upsertFromUser(input({ text: 'mine', ifUnchangedSince: theirs.updatedAt })).text,
+      repo.upsertFromUser(input({ text: 'mine', ifUnchangedSince: theirs.revision })).text,
     ).toBe('mine');
     repo.delete('c1');
-    expect(() => repo.upsertFromUser(input({ ifUnchangedSince: theirs.updatedAt }))).toThrow(
+    expect(() => repo.upsertFromUser(input({ ifUnchangedSince: theirs.revision }))).toThrow(
       'the draft was deleted',
     );
     expect(repo.get('c1')).toBeUndefined();
@@ -221,7 +236,7 @@ describe('diffCommentsRepo', () => {
       expect(now).toEqual([{ ...a, startLine: 6, endLine: 8 }]);
       expect(repo.listByTask('t1')).toEqual([{ ...a, startLine: 6, endLine: 8 }]);
       // Still the version an agent read: its guarded write goes through.
-      expect(repo.get('a')!.updatedAt).toBe(a.updatedAt);
+      expect(repo.get('a')!.revision).toBe(a.revision);
     });
 
     it('leaves a comment that is not where the move began where it is, and never deletes it', () => {

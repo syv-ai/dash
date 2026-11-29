@@ -151,6 +151,8 @@ export const diffEditorComments = sqliteTable(
     commitSha: text('commit_sha'),
     /** 'note' (local, for the agent) or 'comment' (a PR review draft). */
     kind: text('kind').notNull().default('note'),
+    /** Its version: 1 when written, one more with every write of it (D100). */
+    revision: integer('revision').notNull().default(1),
     createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
     updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
   },

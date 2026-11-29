@@ -527,5 +527,13 @@ export function runMigrations({ hasGit }: MigrationPorts): void {
     /* already exists */
   }
 
+  // A draft's version is a revision main counts, not its updated_at, which
+  // can repeat within a millisecond (D100). Every row there is starts at 1.
+  try {
+    rawDb.exec(`ALTER TABLE diff_editor_comments ADD COLUMN revision INTEGER NOT NULL DEFAULT 1`);
+  } catch {
+    /* already exists */
+  }
+
   rawDb.pragma('foreign_keys = ON');
 }

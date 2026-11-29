@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { parseWire } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
 import {
+  diffCommentInputSchema,
+  diffCommentMoveSchema,
   diffCommentMovesSchema,
   portsTuiToMainSchema,
   projectInputSchema,
@@ -95,25 +97,56 @@ describe('diffCommentMovesSchema', () => {
   const move = { id: 'c1', from: lines(3, 5), to: lines(6, 8) };
   const ok = (moves: unknown[], taskId = 't1') =>
     diffCommentMovesSchema.safeParse({ taskId, moves }).success;
+  /** Each move is checked on its own: main skips one that fails (`moveEach`). */
+  const isMove = (candidate: unknown) => diffCommentMoveSchema.safeParse(candidate).success;
 
   it('takes one task’s moves: to new lines, or to none', () => {
     expect(ok([move, { ...move, to: null }])).toBe(true);
+    expect([move, { ...move, to: null }].every(isMove)).toBe(true);
     expect(ok([])).toBe(true);
   });
 
-  it('refuses a move with no task or no id, lines that end before they start, and lines before the first', () => {
+  it('refuses a write with no task, and a move with no id, lines that end before they start, and lines before the first', () => {
     expect(ok([move], '')).toBe(false);
-    expect(ok([{ ...move, id: '' }])).toBe(false);
-    expect(ok([{ ...move, to: lines(8, 6) }])).toBe(false);
-    expect(ok([{ ...move, from: lines(5, 3) }])).toBe(false);
-    expect(ok([{ ...move, to: lines(0) }])).toBe(false);
-    expect(ok([{ ...move, to: lines(1.5) }])).toBe(false);
+    expect(ok([move, 'not a move'])).toBe(false);
+    expect(isMove({ ...move, id: '' })).toBe(false);
+    expect(isMove({ ...move, to: lines(8, 6) })).toBe(false);
+    expect(isMove({ ...move, from: lines(5, 3) })).toBe(false);
+    expect(isMove({ ...move, to: lines(0) })).toBe(false);
+    expect(isMove({ ...move, to: lines(1.5) })).toBe(false);
   });
 
   it('refuses more moves than one write takes', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...move, id: `c${i}` }));
     expect(ok(many(MAX_DIFF_COMMENT_MOVES))).toBe(true);
     expect(ok(many(MAX_DIFF_COMMENT_MOVES + 1))).toBe(false);
+  });
+});
+
+describe('diffCommentInputSchema', () => {
+  const input = {
+    id: 'c1',
+    taskId: 't1',
+    filePath: 'a.ts',
+    text: 'x',
+    sent: false,
+    viewScope: 'live',
+  };
+  const ok = (over: object) =>
+    diffCommentInputSchema.safeParse({ ...input, startLine: 3, endLine: 5, ...over }).success;
+
+  it('takes lines of a file, and a revision to guard the write with', () => {
+    expect(ok({})).toBe(true);
+    expect(ok({ startLine: 5 })).toBe(true);
+    expect(ok({ ifUnchangedSince: 0 })).toBe(true);
+  });
+
+  it('refuses lines before the first, lines that end before they start, part lines, and a version that is no revision', () => {
+    expect(ok({ startLine: 0 })).toBe(false);
+    expect(ok({ endLine: 2 })).toBe(false);
+    expect(ok({ endLine: 5.5 })).toBe(false);
+    expect(ok({ ifUnchangedSince: '2026-01-01T00:00:00Z' })).toBe(false);
+    expect(ok({ ifUnchangedSince: 1.5 })).toBe(false);
   });
 });
 
