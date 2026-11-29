@@ -1,3 +1,4 @@
+import { ipc } from '@renderer/platform';
 import type { CancellationToken, editor as monacoEditor } from 'monaco-editor';
 import type { LspRequestMethod } from '@shared/lsp';
 import { syncedDocument, type SyncedDocument } from './documentSync';
@@ -24,9 +25,9 @@ export async function lspRequest<R>(
   if (!doc || token.isCancellationRequested) return undefined;
   const version = model.getVersionId();
   const requestId = `r${++seq}`;
-  const sub = token.onCancellationRequested(() => window.electronAPI.lspCancel({ requestId }));
+  const sub = token.onCancellationRequested(() => ipc().lspCancel({ requestId }));
   try {
-    const resp = await window.electronAPI.lspRequest({
+    const resp = await ipc().lspRequest({
       uri: doc.uri,
       method,
       params: params(doc) as Record<string, unknown>,

@@ -1,3 +1,4 @@
+import { ipc } from '@renderer/platform';
 import { openFileAt } from './openFileAt';
 import { useSettings } from '@renderer/state/settings';
 import { linkRange, resolveLinkPath } from '@renderer/features/terminal';
@@ -17,6 +18,6 @@ export async function openFileLink(
     const abs = resolveLinkPath(cwd, filePath);
     if (abs && openFileAt(abs, linkRange(line, col))) return;
   }
-  const res = await window.electronAPI.openInEditor({ cwd, filePath, line, col });
+  const res = await ipc().openInEditor({ cwd, filePath, line, col });
   if (!res.success) console.warn('[FilePathLink] openInEditor failed:', res.error);
 }

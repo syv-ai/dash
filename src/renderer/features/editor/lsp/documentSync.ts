@@ -1,3 +1,4 @@
+import { ipc } from '@renderer/platform';
 import type { editor as monacoEditor, IDisposable } from 'monaco-editor';
 import { onWorkingModel } from '../models';
 import { useProjects } from '@renderer/state/projects';
@@ -51,7 +52,7 @@ function flush(doc: Doc): void {
   const version = doc.model.getVersionId();
   if (version <= doc.sentVersion) return;
   doc.sentVersion = version;
-  window.electronAPI.lspChange({ uri: doc.uri, version, text: doc.model.getValue() });
+  ipc().lspChange({ uri: doc.uri, version, text: doc.model.getValue() });
 }
 
 function opened(model: Model): void {
@@ -74,7 +75,7 @@ function opened(model: Model): void {
       doc.timer = setTimeout(() => flush(doc), CHANGE_DEBOUNCE_MS);
     }),
   };
-  doc.ready = window.electronAPI
+  doc.ready = ipc()
     .lspOpen({ worktree, uri, version, text: model.getValue() })
     .then((resp) => {
       if (docs.get(uri) !== doc) return null;
@@ -99,7 +100,7 @@ function closed(model: Model): void {
   if (doc.timer) clearTimeout(doc.timer);
   doc.sub.dispose();
   // Ordered after the open on the same IPC pipe; a no-op for an unserved file.
-  window.electronAPI.lspClose({ uri });
+  ipc().lspClose({ uri });
   for (const l of closeListeners) l(model);
 }
 

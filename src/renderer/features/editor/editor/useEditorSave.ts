@@ -9,7 +9,7 @@ import {
   queueSave,
   type DiskStamp,
 } from '../models';
-import { confirm } from '@renderer/platform';
+import { confirm, ipc } from '@renderer/platform';
 
 export interface StaleInfo {
   currentMtimeMs: number;
@@ -79,7 +79,7 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
         setSaveError(null);
         let written = false;
         try {
-          const resp = await window.electronAPI.editorWriteWorking({
+          const resp = await ipc().editorWriteWorking({
             cwd,
             filePath,
             content,

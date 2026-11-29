@@ -1,3 +1,4 @@
+import { ipc } from '@renderer/platform';
 import { toMarkerData } from 'monaco-languageserver-types';
 import { monaco } from '../monaco-workers';
 import { isServed, onDocumentClosed } from './documentSync';
@@ -9,7 +10,7 @@ const OWNER = 'lsp';
  *  for. A set computed on an older version than the model's is dropped (a
  *  newer one follows the edit); a closed document's markers are cleared. */
 export function startDiagnostics(): () => void {
-  const offDiagnostics = window.electronAPI.onLspDiagnostics((event) => {
+  const offDiagnostics = ipc().onLspDiagnostics((event) => {
     if (!isServed(event.uri)) return;
     const model = monaco.editor.getModel(monaco.Uri.parse(event.uri));
     if (!model || isStale(event.version, model.getVersionId())) return;

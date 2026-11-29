@@ -1,3 +1,4 @@
+import { ipc } from '@renderer/platform';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { monaco } from '../monaco-workers';
 import { acquireWorking, holdUntilRetained, isDirty, release } from '../models';
@@ -34,7 +35,7 @@ function relativePath(worktree: string, uri: string): string | null {
 async function load(worktree: string, uri: string, holder: string): Promise<Model | null> {
   const rel = relativePath(worktree, uri);
   if (!rel) return null;
-  const resp = await window.electronAPI.editorReadWorking({
+  const resp = await ipc().editorReadWorking({
     cwd: worktree,
     filePath: rel,
     ref: 'HEAD',

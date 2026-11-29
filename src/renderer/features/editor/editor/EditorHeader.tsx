@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   WrapText,
 } from 'lucide-react';
+import { writeClipboard } from '@renderer/platform';
 import type { EditorView } from '../types';
 import {
   Tooltip,
@@ -81,7 +82,7 @@ export function EditorHeader({
   const folder = dirname(filePath);
 
   function copyPath() {
-    void window.electronAPI.clipboardWriteText(filePath);
+    writeClipboard(filePath);
     flashCopied();
   }
 
