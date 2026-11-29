@@ -262,7 +262,9 @@ async function run() {
     const tab = [...document.querySelectorAll('[role=tab]')].find((t) => /^Files/.test(t.innerText.trim()));
     if (!tab) return false;
     if (tab.getAttribute('aria-selected') !== 'true') tab.click();
-    const row = document.querySelector('[role=treeitem][data-key^="files:f:"]');
+    // Any file row, in any section (`<section>:f:<path>`, files/model.ts): a
+    // changed file opens the editor just as an unchanged one does.
+    const row = document.querySelector('[role=treeitem][data-key*=":f:"]');
     row?.click();
     return Boolean(row);
   });
