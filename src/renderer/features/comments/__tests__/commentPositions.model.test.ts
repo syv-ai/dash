@@ -536,6 +536,15 @@ async function run(
     monacoEditor.ITextModel,
     { now: RefText; at: Map<number, RefText>; stop(): void }
   >();
+  /** Comment `id` was moved from outside the edits: no undo or redo of
+   *  `ref`'s model puts it back where it was. */
+  const forgetIn = (ref: { at: Map<number, RefText> }, id: string) => {
+    for (const [version, text] of ref.at) {
+      const owned = new Map(text.owned);
+      owned.delete(id);
+      ref.at.set(version, { ...text, owned });
+    }
+  };
   /** The reference fell out of step with a buffer's text. */
   let outOfStep: string | null = null;
   /** Follow `model`'s edits from the text on disk it was opened with (a
@@ -732,11 +741,7 @@ async function run(
       ),
     });
     ref.now = on(ref.now);
-    for (const [version, text] of ref.at) {
-      const owned = new Map(text.owned);
-      owned.delete(c.id);
-      ref.at.set(version, { ...text, owned });
-    }
+    forgetIn(ref, c.id);
     ref.at.set(model.getAlternativeVersionId(), ref.now);
     diskRef.set(c.file, on(disk));
     const saved = main.agentWrites(() => repo.upsertFromAgent({ ...row, startLine, endLine }));
@@ -860,9 +865,28 @@ async function run(
       case 'reload': {
         const file = anOpenFile();
         if (!file) return null;
+        const model = open.get(file)!;
         const disk = await readDisk(file);
+        // Over unsaved edits that left the file's text, the load swaps
+        // nothing (no flush) and the undo history stays; the edits are given
+        // up all the same: each comment is back where the file has it, and
+        // one that moved for it was moved from outside the edits.
+        const same = isDirty(model.uri.toString()) && model.getValue() === disk.text;
         workingFiles.load(abs(file), disk.text, disk.stamp, true);
-        return `reload ${file} from disk`;
+        if (same) {
+          const ref = refs.get(model)!;
+          const onDisk = diskRef.get(file)!;
+          for (const id of ref.now.owned.keys()) {
+            const was = rangeIn(ref.now, id);
+            const to = rangeIn(onDisk, id);
+            if (was && !(to && was.startLine === to.startLine && was.endLine === to.endLine)) {
+              forgetIn(ref, id);
+            }
+          }
+          ref.now = onDisk;
+          ref.at.set(model.getAlternativeVersionId(), onDisk);
+        }
+        return `reload ${file} from disk${same ? ' (the same text)' : ''}`;
       }
       case 'close': {
         const file = anOpenFile();
