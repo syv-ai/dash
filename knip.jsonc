@@ -40,10 +40,6 @@
     // Imported from CSS (`@import 'tailwindcss'` in src/renderer/index.css),
     // which knip doesn't read.
     "tailwindcss",
-    // Unused: the orchestrator removes them (D90), and these lines with them.
-    "electron-log",
-    "motion",
-    "@modelcontextprotocol/sdk",
   ],
   "ignoreBinaries": [
     // A system binary: processTree.test.ts measures a process with perl, as
