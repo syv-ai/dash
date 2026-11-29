@@ -104,7 +104,7 @@ describe('useProjectPrList', () => {
     expect(h.result.groups).toBeNull();
     await settle();
     expect(api.prListProject).toHaveBeenCalledWith({ projectId: 'p1' });
-    expect(h.result.listing).toEqual({ prs: [listed(4)], error: null });
+    expect(h.result.listing).toEqual({ prs: [listed(4)], error: null, unreachable: null });
     expect(h.result.groups).not.toBeNull();
     h.rerender({ id: 'p2' });
     await settle();
@@ -134,12 +134,12 @@ describe('useProjectPrList', () => {
     const { renderHook, useProjectPrList } = fresh();
     const h = renderHook(() => useProjectPrList('p1'));
     await settle();
-    expect(h.result.listing).toEqual({ prs: null, error: null });
+    expect(h.result.listing).toEqual({ prs: null, error: null, unreachable: null });
     expect(h.result.groups).toBeNull();
     await h.result.reload();
-    expect(h.result.listing).toEqual({ prs: [listed(4)], error: null });
+    expect(h.result.listing).toEqual({ prs: [listed(4)], error: null, unreachable: null });
     await h.result.reload();
-    expect(h.result.listing).toEqual({ prs: [listed(4)], error: 'offline' });
+    expect(h.result.listing).toEqual({ prs: [listed(4)], error: 'offline', unreachable: null });
   });
 
   it('a first listing that fails shows no PRs and the error', async () => {
@@ -147,7 +147,7 @@ describe('useProjectPrList', () => {
     const { renderHook, useProjectPrList } = fresh();
     const h = renderHook(() => useProjectPrList('p1'));
     await settle();
-    expect(h.result.listing).toEqual({ prs: [], error: 'offline' });
+    expect(h.result.listing).toEqual({ prs: [], error: 'offline', unreachable: null });
   });
 });
 
@@ -229,7 +229,7 @@ describe('the task readers', () => {
     expect(api.prForCheckout).toHaveBeenCalledTimes(1);
   });
 
-  it('useBranchPrs says a project has no Azure DevOps connection, where offline keeps the PRs', async () => {
+  it('useBranchPrs says a connection is missing or refused, where a failed lookup keeps the PRs', async () => {
     const notConfigured = {
       success: false,
       error: 'Azure DevOps not configured',
@@ -240,7 +240,8 @@ describe('the task readers', () => {
       .fn()
       .mockResolvedValueOnce(ok([pr(7)]))
       .mockResolvedValueOnce(offline)
-      .mockResolvedValueOnce(notConfigured);
+      .mockResolvedValueOnce(notConfigured)
+      .mockResolvedValueOnce({ success: false, error: 'rejected', code: 'UNAUTHORIZED' });
     const { renderHook, useBranchPrs, branchPrs } = fresh();
     const h = renderHook(() => useBranchPrs('t1'));
     await settle();
@@ -248,26 +249,21 @@ describe('the task readers', () => {
     expect(h.result).toEqual({ current: [pr(7)], all: [pr(7)] });
     await branchPrs.refresh('t1');
     expect(h.result).toEqual({ current: [], all: [], unreachable: 'not-configured' });
+    await branchPrs.refresh('t1');
+    expect(h.result).toEqual({ current: [], all: [], unreachable: 'reconnect' });
   });
 
-  it('a saved or removed connection asks the project’s tasks again', async () => {
-    api.prForCheckout = vi
+  it('useProjectPrList says a connection is missing or refused, not that the listing failed', async () => {
+    api.prListProject = vi
       .fn()
       .mockResolvedValueOnce({ success: false, error: 'x', code: 'NOT_CONFIGURED' })
-      .mockResolvedValue(ok([pr(7)]));
-    const { renderHook, useBranchPrs, forgeConnectionChanged } = fresh(
-      [proj('p1'), proj('p2')],
-      [task('t1', 'p1'), task('t2', 'p2')],
-    );
-    const h = renderHook(() => useBranchPrs('t1'));
-    renderHook(() => useBranchPrs('t2'));
+      .mockResolvedValueOnce({ success: false, error: 'x', code: 'UNAUTHORIZED' });
+    const { renderHook, useProjectPrList, projectPrList } = fresh();
+    const h = renderHook(() => useProjectPrList('p1'));
     await settle();
-    expect(h.result?.unreachable).toBe('not-configured');
-    forgeConnectionChanged('p1');
-    await settle();
-    expect(h.result).toEqual({ current: [pr(7)], all: [pr(7)] });
-    // t2 is another project's: asked once.
-    expect(api.prForCheckout).toHaveBeenCalledTimes(3);
+    expect(h.result.listing).toEqual({ prs: [], error: null, unreachable: 'not-configured' });
+    await projectPrList.refresh('p1');
+    expect(h.result.listing?.unreachable).toBe('reconnect');
   });
 
   it('useTaskPrs says undefined for the mode until main has, and refresh lists again', async () => {

@@ -1,4 +1,4 @@
-import type { Project, PullRequestInfo, Task } from '@shared/types';
+import type { ConnectionNeeded, Project, PullRequestInfo, Task } from '@shared/types';
 
 /** Where to look up a task's PRs; main picks the forge from the project. */
 export interface PrDetectionTarget {
@@ -28,8 +28,8 @@ export function prTargetOf(
 export interface BranchPrs {
   current: PullRequestInfo[];
   all: PullRequestInfo[];
-  /** Set, with no PRs, when the project's Azure DevOps connection is missing:
-   *  a standing fact, not a failed lookup (offline is the resource's error,
-   *  which keeps the PRs last found). */
-  unreachable?: 'not-configured';
+  /** Set, with no PRs, when the project's forge connection is missing or
+   *  refused: a standing fact, not a failed lookup (a failure is the
+   *  resource's error, which keeps the PRs last found). */
+  unreachable?: ConnectionNeeded;
 }

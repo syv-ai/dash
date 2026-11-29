@@ -6,7 +6,8 @@ import {
   settleReviewMode,
   type ReviewModeDeps,
 } from '../reviewMode';
-import { AdoNotConfiguredError, UnsupportedForgeError } from '../resolve';
+import { UnsupportedForgeError } from '../resolve';
+import { AdoNotConfiguredError, AdoUnauthorizedError } from '../forgeErrors';
 import { listRelevantPrs } from '../relevantPrs';
 
 const pr = (number: number, provider: RelevantPr['provider'] = 'github') =>
@@ -62,17 +63,27 @@ describe('settleReviewMode', () => {
     const { d, mode } = deps(gh(9), new Error('offline'));
     expect(await settleReviewMode('t', d)).toEqual({
       relevant: null,
-      unreachable: 'offline',
+      unreachable: 'failed',
       mode: gh(9),
     });
     expect(mode()).toEqual(gh(9));
   });
 
-  it('says why the forge cannot be asked: no connection, no forge, or offline', async () => {
+  it('says why the forge cannot be asked: no connection, a refused one, or a failure', async () => {
     const why = async (err: Error) => (await settleReviewMode('t', deps(null, err).d)).unreachable;
     expect(await why(new AdoNotConfiguredError())).toBe('not-configured');
-    expect(await why(new UnsupportedForgeError())).toBe('no-forge');
-    expect(await why(new Error('getaddrinfo ENOTFOUND dev.azure.com'))).toBe('offline');
+    expect(await why(new AdoUnauthorizedError('rejected'))).toBe('reconnect');
+    expect(await why(new Error('getaddrinfo ENOTFOUND dev.azure.com'))).toBe('failed');
+  });
+
+  it('lists none, ending the mode, on a forge Dash has no provider for', async () => {
+    const { d, mode } = deps(gh(9), new UnsupportedForgeError());
+    expect(await settleReviewMode('t', d)).toEqual({
+      relevant: { branch: null, from: [], into: [] },
+      unreachable: null,
+      mode: null,
+    });
+    expect(mode()).toBeNull();
   });
 });
 

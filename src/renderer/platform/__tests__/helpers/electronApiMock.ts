@@ -60,7 +60,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     prReviewLoad: vi.fn(() => ok(null)),
     prDetails: vi.fn(() => ok(null)),
     prListProject: vi.fn(() => ok([])),
-    prReviewRelevant: vi.fn(() => ok({ relevant: null, unreachable: 'offline', mode: null })),
+    prReviewRelevant: vi.fn(() => ok({ relevant: null, unreachable: 'failed', mode: null })),
     gitCurrentBranch: vi.fn(() => ok(null)),
     onPtyActivity: vi.fn((_cb: (d: Record<string, unknown>) => void) => () => {}),
     ptyGetAllActivity: vi.fn(() => ok({})),

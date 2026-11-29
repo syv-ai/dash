@@ -2,7 +2,7 @@ import type { AzureDevOpsConfig, PrProvider, Project } from '@shared/types';
 import { parseAdoRemote, providerForRemote } from '@shared/urls';
 import { githubProvider } from './github';
 import { adoProvider } from './ado';
-import { IpcError } from '@main/utils/errors';
+import { AdoNotConfiguredError } from './forgeErrors';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Lookups the resolver needs; the IPC layer passes the app's (DatabaseService, ConnectionConfigService). */
@@ -24,16 +24,6 @@ export class UnsupportedForgeError extends Error {
   constructor() {
     super("This project's remote isn't on GitHub or Azure DevOps");
     this.name = 'UnsupportedForgeError';
-  }
-}
-
-/** An Azure DevOps project with no connection saved (or one this build can't
- *  decrypt): its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
- *  offer to connect rather than show nothing. */
-export class AdoNotConfiguredError extends IpcError {
-  constructor() {
-    super('Azure DevOps not configured', 'NOT_CONFIGURED');
-    this.name = 'AdoNotConfiguredError';
   }
 }
 

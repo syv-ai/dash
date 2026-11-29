@@ -5,7 +5,15 @@
  * by itself or through its task.
  */
 import { useCallback, useMemo } from 'react';
-import type { PrDetails, PrRef, PrReview, RelevantPr, RelevantPrs, Task } from '@shared/types';
+import type {
+  ConnectionNeeded,
+  PrDetails,
+  PrRef,
+  PrReview,
+  RelevantPr,
+  RelevantPrs,
+  Task,
+} from '@shared/types';
 import { groupProjectPrs, type ProjectPrGroups } from '@shared/projectPrs';
 import { useResource } from '@renderer/platform';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
@@ -99,6 +107,8 @@ export interface ProjectPrListing {
   /** Why the latest listing failed, the PRs staying as listed before (none
    *  until one succeeds); null when it didn't. */
   error: string | null;
+  /** Set, with no PRs, when the project's forge connection is missing or refused. */
+  unreachable: ConnectionNeeded | null;
 }
 
 /**
@@ -116,10 +126,10 @@ export function useProjectPrList(projectId: string): {
   const state = useResource(projectPrList, hasGit ? projectId : null);
   const listing = useMemo<ProjectPrListing | undefined>(() => {
     if (state.status === 'idle' || state.status === 'loading') return undefined;
-    return {
-      prs: state.data === undefined ? [] : state.data,
-      error: state.status === 'error' ? errorText(state.error) : null,
-    };
+    const error = state.status === 'error' ? errorText(state.error) : null;
+    const data = state.data;
+    if (data && 'unreachable' in data) return { prs: [], error, unreachable: data.unreachable };
+    return { prs: data === undefined ? [] : data, error, unreachable: null };
   }, [state]);
   const groups = useMemo(
     () => (listing?.prs ? groupProjectPrs(listing.prs, tasks ?? []) : null),

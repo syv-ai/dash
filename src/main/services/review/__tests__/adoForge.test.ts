@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import type { PrCheck } from '@shared/types';
 import timeline from '@main/services/forge/__tests__/fixtures/ado-build-timeline.json';
+import { AdoRequestError } from '@main/services/forge';
 import { adoBranchPrFrom, adoRowFacts, makeAdoProvider, type AdoDeps } from '../ado';
+import { AdoUnauthorizedError } from '../forgeErrors';
 
 const repo = { organizationUrl: 'https://dev.azure.com/org', project: 'Proj', repository: 'repo' };
 const ctx = { cwd: '/repo', projectId: 'p1', remote: null, ado: { ...repo, pat: 'x' } };
@@ -81,6 +83,25 @@ describe('the ADO forge', () => {
       [7, 'open', 'failing'],
       [3, 'merged', null],
     ]);
+  });
+
+  it('says a refused PAT is UNAUTHORIZED on every listing, and leaves any other failure as it is', async () => {
+    const failing = (status: number) => {
+      const { d } = deps({});
+      d.request = async () => {
+        throw new AdoRequestError(`HTTP ${status}`, status);
+      };
+      return makeAdoProvider(d);
+    };
+    for (const status of [401, 403]) {
+      const forge = failing(status);
+      for (const read of [forge.prsFrom(ctx, 'feature/x'), forge.list(ctx), forge.listOpen(ctx)]) {
+        await expect(read).rejects.toThrow(AdoUnauthorizedError);
+      }
+    }
+    // A 5xx stays ADO's own error: the PR views read it as failed, not as reconnect.
+    await expect(failing(503).prsFrom(ctx, 'feature/x')).rejects.toThrow(AdoRequestError);
+    await expect(failing(503).list(ctx)).rejects.not.toThrow(AdoUnauthorizedError);
   });
 
   it('lists the open PRs to start a task on', async () => {

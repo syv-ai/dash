@@ -5,7 +5,7 @@ import { useProjectPrList, usePrDetails, prKey } from '@renderer/features/review
 import { cn } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { PrCard } from '@renderer/features/review/views';
+import { ConnectAdoAction, connectAdoWhy, PrCard } from '@renderer/features/review/views';
 import { Badge, Button, EmptyState, Notice, Skeleton, Tooltip } from '@renderer/ui/primitives';
 import { ActivityDot } from './ActivityDot';
 import { PR_GROUPS, prListView, prRowRoute, type PrRowRoute } from './projectPrRows';
@@ -43,6 +43,15 @@ export function ProjectPrs({
           illustration={GitPullRequestArrow}
           title="No pull requests to list"
           description={view.reason}
+        />
+      );
+    case 'connect':
+      return (
+        <EmptyState
+          illustration={GitPullRequestArrow}
+          title="No pull requests to list"
+          description={connectAdoWhy(view.unreachable)}
+          action={<ConnectAdoAction projectId={project.id} unreachable={view.unreachable} />}
         />
       );
     case 'failed':

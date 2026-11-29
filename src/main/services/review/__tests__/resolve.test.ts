@@ -3,10 +3,10 @@ import type { AzureDevOpsConfig, Project } from '@shared/types';
 import {
   prContextFor,
   prContextForProject,
-  AdoNotConfiguredError,
   UnsupportedForgeError,
   type PrContextDeps,
 } from '../resolve';
+import { AdoNotConfiguredError } from '../forgeErrors';
 
 const project = (gitRemote: string | null): Project => ({
   id: 'p1',

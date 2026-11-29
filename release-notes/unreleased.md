@@ -5,7 +5,7 @@ Each change that users see adds its line here in the same change; at release the
 
 - **Terminal:** a start that was cancelled now shows "The session didn't start" with a Start button, instead of the Detached card with Re-attach.
 - **Azure DevOps:** a project no longer falls back to a shared default connection (one saved before connections were per project, or saved with no project named); only the project's own connection counts. A project that relied on the default shows no connection; set it up again in Project settings.
-- **Azure DevOps:** a project with no Azure DevOps connection now says so where its PR would show (the task header and the task details' Pull requests), with a link to connect it, instead of showing no PR. Click "Connect Azure DevOps" and add a personal access token.
+- **Azure DevOps:** a project with no Azure DevOps connection, or one whose personal access token Azure DevOps refuses (expired, revoked, or without the Code scope), now says so where its PRs would show (the task header, the task details' Pull requests and the project's Pull requests tab), instead of showing no PR or "Could not list the pull requests". Click "Connect Azure DevOps" (or "Reconnect Azure DevOps") and add a token.
 - **Azure DevOps:** a failed save of a project's connection now shows its error in the form, instead of failing silently.
 - **Commit graph:** opening it for another project shows that project's graph loading, instead of the previous project's graph until the new one arrives.
 - **Updates:** the first launch after an update opens a What's-new dialog with the notes of every version since the last one you saw, instead of the "Dash updated" toast; reopen it from Settings › Updates ("What’s new" beside the version).

@@ -14,7 +14,15 @@
  * | `prDetails`      | project, number            | `pr:details` (forge only)|
  * | `prReviews`      | project, checkout, number  | `prReview:load` (fetches the PR's commits into the checkout) |
  */
-import type { PrDetails, PrRef, PrReview, RelevantPr, RelevantPrs } from '@shared/types';
+import type {
+  ConnectionNeeded,
+  IpcResponse,
+  PrDetails,
+  PrRef,
+  PrReview,
+  RelevantPr,
+  RelevantPrs,
+} from '@shared/types';
 import { useGit } from '@renderer/features/git';
 import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
 import type { Resource, Unsubscribe } from '@renderer/platform';
@@ -44,7 +52,17 @@ export interface PrTarget extends ProjectPr {
 export const BRANCH_PRS_FRESH_MS = 5 * 60_000;
 
 const NO_PRS: BranchPrs = { current: [], all: [] };
-const NOT_CONFIGURED: BranchPrs = { current: [], all: [], unreachable: 'not-configured' };
+
+/** What the person can do about a failed PR lookup: connect the project's
+ *  forge (`NOT_CONFIGURED`) or connect it again (`UNAUTHORIZED`). A standing
+ *  fact, so it is data, replacing what was listed; null for any other
+ *  failure (or none), which stays the resource's error and keeps it. */
+function connectionNeeded(reply: IpcResponse<unknown>): ConnectionNeeded | null {
+  if (reply.success) return null;
+  if (reply.code === 'NOT_CONFIGURED') return 'not-configured';
+  if (reply.code === 'UNAUTHORIZED') return 'reconnect';
+  return null;
+}
 
 async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
   const reply = await ipc().prForCheckout({
@@ -52,7 +70,8 @@ async function branchPrsAt(target: PrDetectionTarget): Promise<BranchPrs> {
     cwd: target.cwd,
     defaultBranch: target.defaultBranch,
   });
-  if (!reply.success && reply.code === 'NOT_CONFIGURED') return NOT_CONFIGURED;
+  const unreachable = connectionNeeded(reply);
+  if (unreachable) return { ...NO_PRS, unreachable };
   const all = unwrap(reply) ?? [];
   return { current: all.filter((p) => p.current), all };
 }
@@ -144,14 +163,22 @@ function noteListed(projectId: string, prs: readonly RelevantPr[]): void {
   }
 }
 
-/** Per project: its open PRs, newest first; null on a forge Dash has no provider for. */
-export const projectPrList: Resource<string, RelevantPr[] | null> = createResource({
+/** A project's open PRs as last listed: newest first; null on a forge Dash
+ *  has no provider for; `{ unreachable }` when its connection is missing or
+ *  refused (see `connectionNeeded`). */
+export type ProjectPrsListed = RelevantPr[] | null | { unreachable: ConnectionNeeded };
+
+/** Per project: its open PRs (`ProjectPrsListed`). */
+export const projectPrList: Resource<string, ProjectPrsListed> = createResource({
   name: 'projectPrList',
   key: (projectId) => projectId,
   // Listed again each time a view starts showing it, the last listing staying meanwhile.
   staleMs: 0,
   fetch: async (projectId, signal) => {
-    const prs = unwrap(await ipc().prListProject({ projectId })) ?? null;
+    const reply = await ipc().prListProject({ projectId });
+    const unreachable = connectionNeeded(reply);
+    if (unreachable) return { unreachable };
+    const prs = unwrap(reply) ?? null;
     if (prs && !signal.aborted) noteListed(projectId, prs);
     return prs;
   },
@@ -170,9 +197,9 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
     const asked = useReviewModes.getState().ask(taskId);
     const reply = unwrap(await ipc().prReviewRelevant({ taskId }));
     if (!reply) throw new Error('unknown error');
-    // No listing: offline, the last one stays; with no forge or no
-    // connection there are none to show.
-    const last = reply.unreachable === 'offline' ? taskRelevant.get(taskId).data : null;
+    // No listing: a failed ask keeps the last one; with no connection, or a
+    // refused one, there are none to show.
+    const last = reply.unreachable === 'failed' ? taskRelevant.get(taskId).data : null;
     const relevant = reply.relevant ?? last ?? null;
     if (signal.aborted) return relevant;
     useReviewModes.getState().settle(taskId, reply.mode, asked);
@@ -184,19 +211,6 @@ export const taskRelevant: Resource<string, RelevantPrs | null> = createResource
   },
 });
 
-/**
- * A project's forge connection was saved or removed: what Dash asked its
- * forge before is out of date (its tasks' branch and relevant PRs, its PR
- * list); the shown ones are asked again at once.
- */
-export function forgeConnectionChanged(projectId: string): void {
-  const ofProject = (taskId: string) =>
-    selectTaskById(useProjects.getState(), taskId)?.projectId === projectId;
-  branchPrs.invalidate(ofProject);
-  taskRelevant.invalidate(ofProject);
-  projectPrList.invalidate(projectId);
-}
-
 /** Per project PR and checkout: its review (threads, files, checks, base and head). */
 export const prReviews: Resource<PrTarget, PrReview> = createResource({
   name: 'prReviews',
@@ -207,6 +221,24 @@ export const prReviews: Resource<PrTarget, PrReview> = createResource({
     return review;
   },
 });
+
+/**
+ * A project's forge connection was saved or removed: everything Dash asked
+ * its forge is forgotten (its tasks' branch and relevant PRs, its PR list,
+ * its PRs' details and reviews), and what shows is asked again from nothing.
+ * Forgotten, not marked stale: a stale key keeps its data through a failed
+ * fetch, and a "Connect Azure DevOps" kept that way would outlive a
+ * connection whose first ask fails (a bad PAT, the network).
+ */
+export function forgeConnectionChanged(projectId: string): void {
+  const ofProject = (taskId: string) =>
+    selectTaskById(useProjects.getState(), taskId)?.projectId === projectId;
+  branchPrs.clear(ofProject);
+  taskRelevant.clear(ofProject);
+  projectPrList.clear(projectId);
+  prDetails.clear((pr) => pr.projectId === projectId);
+  prReviews.clear((pr) => pr.projectId === projectId);
+}
 
 /** A checkout to measure against a PR's head. `headSha` is the checkout's
  *  own HEAD: a commit, checkout, pull or reset is another key. */

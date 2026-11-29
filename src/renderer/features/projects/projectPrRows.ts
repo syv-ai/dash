@@ -1,7 +1,6 @@
 import type { ProjectPrGroups } from '@shared/projectPrs';
-import type { RelevantPr } from '@shared/types';
+import type { ConnectionNeeded } from '@shared/types';
 import type { ProjectPrListing } from '@renderer/features/review';
-import { plural } from '@renderer/features/review';
 
 /** The project page's groups of PRs, in order, as the page names them. */
 export const PR_GROUPS: readonly {
@@ -20,6 +19,8 @@ export type PrListView =
   | { kind: 'loading' }
   /** The project's forge isn't one Dash can ask. */
   | { kind: 'unsupported'; reason: string }
+  /** Its connection is missing or refused: the tab offers to connect. */
+  | { kind: 'connect'; unreachable: ConnectionNeeded }
   /** The listing failed and nothing was listed before. */
   | { kind: 'failed'; error: string }
   | { kind: 'empty' }
@@ -41,6 +42,7 @@ export function prListView(
   gitRemote: string | null,
 ): PrListView {
   if (!listing) return { kind: 'loading' };
+  if (listing.unreachable) return { kind: 'connect', unreachable: listing.unreachable };
   if (listing.prs === null) return { kind: 'unsupported', reason: unsupportedReason(gitRemote) };
   if (listing.prs.length === 0)
     return listing.error ? { kind: 'failed', error: listing.error } : { kind: 'empty' };

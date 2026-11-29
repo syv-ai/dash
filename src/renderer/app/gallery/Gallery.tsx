@@ -643,15 +643,17 @@ function Badges() {
         <PrBadge prs={[PR_PASSING]} variant="icon" />
       </Line>
       {/* Where the PR label and the details' PRs show, for an Azure DevOps
-          project with no connection (`BranchPrLabel`). */}
-      <Line>
-        <span data-gallery-connect-ado className="inline-flex">
-          <ConnectAdoButton projectId="gallery" />
-        </span>
-        <div className="w-80">
-          <ConnectAdoNote projectId="gallery" />
-        </div>
-      </Line>
+          project with no connection, and one whose PAT was refused (`BranchPrLabel`). */}
+      {(['not-configured', 'reconnect'] as const).map((unreachable) => (
+        <Line key={unreachable}>
+          <span data-gallery-connect-ado={unreachable} className="inline-flex">
+            <ConnectAdoButton projectId="gallery" unreachable={unreachable} />
+          </span>
+          <div className="w-80">
+            <ConnectAdoNote projectId="gallery" unreachable={unreachable} />
+          </div>
+        </Line>
+      ))}
       {/* The task details' PR rows. */}
       <div className="grid w-80" data-gallery-pr-rows>
         {PRS.map((pr) => (

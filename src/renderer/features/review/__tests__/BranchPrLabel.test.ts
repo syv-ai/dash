@@ -2,14 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { PullRequestInfo } from '@shared/types';
-import { BranchPrLabel } from '../ConnectAdo';
+import { BranchPrLabel } from '../BranchPrLabel';
 import type { BranchPrs } from '../prDetectionTargets';
 
 // Fix CI (in PrBadge) types into a task's terminal: xterm needs a DOM.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({ sessionRegistry: {} }));
 
-// The task header's PR label, as static markup: what a click opens (the
-// "Connect Azure DevOps" dialog) is checked over CDP.
+// The task header's PR label, as static markup; the offer's look and tooltip
+// are checked over CDP (scripts/smoke/connectAdo.mjs).
 const pr: PullRequestInfo = {
   number: 7,
   title: 'Seven',
@@ -22,9 +22,11 @@ const label = (prs: BranchPrs | undefined) =>
   renderToStaticMarkup(createElement(BranchPrLabel, { prs, projectId: 'p1', taskId: 't1' }));
 
 describe('BranchPrLabel', () => {
-  it('offers to connect Azure DevOps when the project has no connection', () => {
-    const html = label({ current: [], all: [], unreachable: 'not-configured' });
-    expect(html).toMatch(/<button[^>]*>Connect Azure DevOps<\/button>/);
+  it('offers to connect Azure DevOps on the PR button’s square, or to reconnect it', () => {
+    const connect = label({ current: [], all: [], unreachable: 'not-configured' });
+    expect(connect).toMatch(/<button[^>]*aria-label="Connect Azure DevOps"/);
+    const reconnect = label({ current: [], all: [], unreachable: 'reconnect' });
+    expect(reconnect).toMatch(/<button[^>]*aria-label="Reconnect Azure DevOps"/);
   });
 
   it('shows nothing for a branch with no PR, and the PR for one with', () => {

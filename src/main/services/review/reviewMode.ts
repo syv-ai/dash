@@ -1,5 +1,6 @@
 import type { PrRef, PrsUnreachable, RelevantPrs, TaskPrs } from '@shared/types';
-import { AdoNotConfiguredError, UnsupportedForgeError } from './resolve';
+import { IpcError } from '@main/utils/errors';
+import { UnsupportedForgeError } from './resolve';
 
 /** What review mode takes: where it is kept, and the task's relevant PRs. */
 export interface ReviewModeDeps {
@@ -27,25 +28,31 @@ function liveMode(taskId: string, relevant: RelevantPrs, deps: ReviewModeDeps): 
   return null;
 }
 
-/** Why `relevantPrs` rejected (see `PrsUnreachable`). */
+/** Why `relevantPrs` rejected (see `PrsUnreachable`), by the error's IPC code. */
 function unreachable(err: unknown): PrsUnreachable {
-  if (err instanceof AdoNotConfiguredError) return 'not-configured';
-  if (err instanceof UnsupportedForgeError) return 'no-forge';
-  return 'offline';
+  if (err instanceof IpcError && err.code === 'NOT_CONFIGURED') return 'not-configured';
+  if (err instanceof IpcError && err.code === 'UNAUTHORIZED') return 'reconnect';
+  return 'failed';
 }
+
+/** A project on no forge Dash has a provider for has no PRs, as `pr:forCheckout` says. */
+const NO_FORGE: RelevantPrs = { branch: null, from: [], into: [] };
 
 /**
  * The task's relevant PRs and the PR it is in review mode for, ending a mode
  * that no longer holds. When the forge can't be asked, `relevant` is null,
- * `unreachable` says why, and the mode stays as stored: offline says nothing
- * about the PR.
+ * `unreachable` says why, and the mode stays as stored: a failed ask says
+ * nothing about the PR.
  */
 export async function settleReviewMode(taskId: string, deps: ReviewModeDeps): Promise<TaskPrs> {
   let relevant: RelevantPrs;
   try {
     relevant = await deps.relevantPrs(taskId);
   } catch (err) {
-    return { relevant: null, unreachable: unreachable(err), mode: deps.storedMode(taskId) };
+    if (!(err instanceof UnsupportedForgeError)) {
+      return { relevant: null, unreachable: unreachable(err), mode: deps.storedMode(taskId) };
+    }
+    relevant = NO_FORGE;
   }
   return { relevant, unreachable: null, mode: liveMode(taskId, relevant, deps) };
 }

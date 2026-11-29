@@ -42,6 +42,7 @@ import {
   runGit,
 } from '@main/services/git';
 import { adoForkBranchUrl, adoForkHead, fetchAdoForkHead } from './adoFork';
+import { adoAuthFailure } from './forgeErrors';
 import { reviewVerdict } from '@shared/prVerdict';
 import type { ForgeDetails, ForgeReview, PrContext, ForgeProvider } from './types';
 
@@ -709,6 +710,14 @@ const repoContext = (ado: NonNullable<PrContext['ado']>): AdoRepoContext => ({
   repository: ado.repository,
 });
 
+/** A listing's request, with ADO refusing the PAT thrown as `AdoUnauthorizedError`:
+ *  what the PR views offer to reconnect on. Writes keep `AdoRequestError`
+ *  for `adoWriteError`'s scope fix. */
+const listingRead = <T>(read: Promise<T>): Promise<T> =>
+  read.catch((err: unknown) => {
+    throw adoAuthFailure(err);
+  });
+
 const repoPath = (ado: NonNullable<PrContext['ado']>) =>
   `${adoProjectSegment(ado)}/_apis/git/repositories/${encodeURIComponent(ado.repository)}`;
 
@@ -923,11 +932,13 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
 
     async prsFrom(ctx, branch) {
       const ado = adoOf(ctx);
-      const res = await deps.request(
-        ado,
-        `${repoPath(ado)}/pullrequests?searchCriteria.sourceRefName=${encodeURIComponent(
-          `refs/heads/${branch}`,
-        )}&searchCriteria.status=all&$top=10`,
+      const res = await listingRead(
+        deps.request(
+          ado,
+          `${repoPath(ado)}/pullrequests?searchCriteria.sourceRefName=${encodeURIComponent(
+            `refs/heads/${branch}`,
+          )}&searchCriteria.status=all&$top=10`,
+        ),
       );
       return Promise.all(
         list<RawPr>(res).map(async (pr) => {
@@ -946,7 +957,9 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
 
     async listOpen(ctx) {
       const ado = adoOf(ctx);
-      const res = await deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery()}`);
+      const res = await listingRead(
+        deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery()}`),
+      );
       return mapAdoPrList(list(res), repoContext(ado));
     },
 
@@ -973,7 +986,7 @@ export function makeAdoProvider(deps: AdoDeps = defaultDeps): ForgeProvider {
     async list(ctx, filter) {
       const ado = adoOf(ctx);
       const [res, me] = await Promise.all([
-        deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`),
+        listingRead(deps.request(ado, `${repoPath(ado)}/pullrequests?${adoPrListQuery(filter)}`)),
         deps.getMyId(ado).catch(() => ''),
       ]);
       const raw = list<RawPr>(res);

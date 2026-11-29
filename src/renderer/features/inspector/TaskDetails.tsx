@@ -193,9 +193,9 @@ export function TaskDetails({
         </DetailSection>
       )}
 
-      {branchPrs?.unreachable === 'not-configured' && (
+      {branchPrs?.unreachable && (
         <DetailSection title="Pull requests">
-          <ConnectAdoNote projectId={task.projectId} />
+          <ConnectAdoNote projectId={task.projectId} unreachable={branchPrs.unreachable} />
         </DetailSection>
       )}
 
