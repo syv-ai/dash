@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CommitGraphData, GraphCommit } from '@shared/types';
+import type { CommitDetail, CommitGraphData, GraphCommit } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { commitGraph, loadMoreCommits } from '../resources';
+import { commitDetail, commitGraph, loadMoreCommits } from '../resources';
 
-/* The commit graph's pages: load more against the first page it extends. */
+/* The commit graph's pages: load more against the first page it extends. A
+ * commit's detail: under its own selection. */
 
 function later<T>() {
   let resolve!: (v: T) => void;
@@ -23,15 +24,24 @@ const hashes = (data: CommitGraphData | undefined) => data?.commits.map((c) => c
 
 type GraphArgs = { cwd: string; skip?: number };
 let graphReplies: Array<{ args: GraphArgs; resolve: (d: CommitGraphData) => void }>;
+type DetailArgs = { cwd: string; hash: string };
+let detailReplies: Array<{ args: DetailArgs; resolve: (d: CommitDetail) => void }>;
 
 beforeEach(() => {
   graphReplies = [];
+  detailReplies = [];
   commitGraph.clear();
+  commitDetail.clear();
   vi.stubGlobal('window', {
     electronAPI: makeElectronApiMock({
       gitGetCommitGraph: vi.fn((args: GraphArgs) => {
         const reply = later<CommitGraphData>();
         graphReplies.push({ args, resolve: reply.resolve });
+        return reply.promise.then(ok);
+      }),
+      gitGetCommitDetail: vi.fn((args: DetailArgs) => {
+        const reply = later<CommitDetail>();
+        detailReplies.push({ args, resolve: reply.resolve });
         return reply.promise.then(ok);
       }),
     }),
@@ -62,5 +72,27 @@ describe('commitGraph', () => {
     graphReplies[1]!.resolve(page(['a2']));
     await more;
     expect(hashes(commitGraph.get('/a').data)).toEqual(['fresh']);
+  });
+});
+
+describe('commitDetail', () => {
+  const detailOf = (hash: string) => ({ hash, files: [] }) as unknown as CommitDetail;
+
+  it('changing the selected commit drops the older detail (#85)', async () => {
+    // The graph view reads the detail keyed by its selection: A, then B.
+    const a = { cwd: '/a', hash: 'aaa' };
+    const b = { cwd: '/a', hash: 'bbb' };
+    const releaseA = commitDetail.subscribe(a, () => {});
+    const releaseB = commitDetail.subscribe(b, () => {});
+    releaseA();
+
+    // B's detail lands, then A's slower one.
+    detailReplies.find((r) => r.args.hash === 'bbb')?.resolve(detailOf('bbb'));
+    await settle();
+    detailReplies.find((r) => r.args.hash === 'aaa')?.resolve(detailOf('aaa'));
+    await settle();
+
+    expect(commitDetail.get(b).data).toEqual(detailOf('bbb'));
+    releaseB();
   });
 });
