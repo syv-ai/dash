@@ -3,9 +3,8 @@
 // made by the app's own migrations and DatabaseService (seedDb.cjs), and a
 // Claude Code stub, so no run needs Claude Code or touches your own data.
 //
-//   pnpm smoke:fixture <dir>     build one in <dir> (new or empty) and print how to launch it
-//
-// `pnpm smoke --fresh` builds one in a temporary folder itself (instance.mjs).
+// instance.mjs builds one and runs a dev instance on it: in a temporary folder
+// for `pnpm smoke --fresh`, in <dir> for `pnpm smoke:fixture <dir>`.
 // The stub is a bash script: macOS and Linux.
 
 import { execFileSync } from 'node:child_process';
@@ -55,24 +54,35 @@ export function fixturePlan(root) {
   };
 }
 
-/** The env a dev instance needs to run on `plan`'s data (DASH_DEV_URL is the launcher's). */
-export function fixtureEnv(plan) {
+/**
+ * `env` without what would point a fixture's Electron at the caller's own Dash
+ * or Claude Code session (a Dash task's DASH_CONTROL_DIR, DASH_TOKEN, …), or
+ * run it as plain Node (ELECTRON_RUN_AS_NODE).
+ */
+const withoutCaller = (env) =>
+  Object.fromEntries(
+    Object.entries(env).filter(
+      ([name]) =>
+        !name.startsWith('DASH_') &&
+        name !== 'CLAUDE_CODE_PLUGIN_CACHE_DIR' &&
+        name !== 'CLAUDE_CODE_PROJECT_DIR_NAME' &&
+        name !== 'ELECTRON_RUN_AS_NODE',
+    ),
+  );
+
+/** The env a dev instance runs on `plan`'s data with: `base` (the caller's) less the caller's own, then the fixture's. */
+export function fixtureEnv(plan, devUrl, base = process.env) {
   return {
+    ...withoutCaller(base),
     DASH_USER_DATA_DIR: plan.userData,
     DASH_CLAUDE_BIN: plan.claudeBin,
+    DASH_DEV_URL: devUrl,
     // Claude Code's config root: Dash reads transcripts and jobs there, so not yours.
     CLAUDE_CONFIG_DIR: plan.claudeConfig,
   };
 }
 
 const shellQuote = (value) => `'${String(value).replaceAll("'", `'\\''`)}'`;
-
-/** `env` as `export NAME='value'` lines, for a shell. */
-export function exportLines(env) {
-  return Object.entries(env)
-    .map(([name, value]) => `export ${name}=${shellQuote(value)}`)
-    .join('\n');
-}
 
 /**
  * A `claude` that answers what Dash asks of it: `--version`, `agents --json`
@@ -134,6 +144,9 @@ function gitProject(dir) {
  * return its plan. Compiles main first: seedDb.cjs runs the compiled DatabaseService.
  */
 export function buildFixture(dir) {
+  if (process.platform === 'win32') {
+    throw new Error('smoke fixture: macOS and Linux only (the Claude Code stub is bash)');
+  }
   if (existsSync(dir) && readdirSync(dir).length > 0) {
     throw new Error(`${dir} is not empty: a fixture starts from an empty folder`);
   }
@@ -149,11 +162,10 @@ export function buildFixture(dir) {
     cwd: ROOT,
     stdio: 'inherit',
   });
-  const env = { ...process.env };
-  delete env.ELECTRON_RUN_AS_NODE; // seedDb runs as Electron's main process, for its `app`
+  // seedDb runs as Electron's main process, for its `app`.
   execFileSync(electronBin(), [join(ROOT, 'scripts/smoke/seedDb.cjs'), JSON.stringify(plan)], {
     cwd: ROOT,
-    env,
+    env: withoutCaller(process.env),
     stdio: 'inherit',
   });
   return plan;
@@ -161,21 +173,3 @@ export function buildFixture(dir) {
 
 /** The Electron binary (the `electron` package's export, from Node). */
 export const electronBin = () => createRequire(import.meta.url)('electron');
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dir = process.argv[2];
-  if (!dir) {
-    console.error('usage: pnpm smoke:fixture <dir>');
-    process.exit(2);
-  }
-  const plan = buildFixture(resolve(dir));
-  console.log(`
-Fixture ready in ${dirname(plan.userData)}. Launch a dev instance on it, beside your own Dash:
-
-${exportLines(fixtureEnv(plan))}
-pnpm exec vite --port 3210 --strictPort &
-DASH_DEV_URL=http://localhost:3210 pnpm exec electron dist/main/main/entry.js --dev --remote-debugging-port=9333 &
-pnpm smoke --port 9333
-
-Or skip all of this: pnpm smoke --fresh`);
-}

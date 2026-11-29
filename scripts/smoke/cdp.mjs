@@ -6,10 +6,12 @@
 //   node scripts/smoke/cdp.mjs [--fresh | --port <cdp port>]   (or DASH_CDP_PORT; default 9222)
 //                              [--shots <dir> [--gallery]]
 //
-// --fresh builds a fixture (fixture.mjs: two git projects, a task in each, a
-// Claude Code stub) in a temporary folder, compiles main, starts Vite and
-// Electron on free ports beside your own Dash, runs, and stops them. A passing
-// run removes the folder; a failing one keeps it, with vite.log and electron.log.
+// macOS/Linux (the fixture's Claude Code stub is bash). --fresh builds a
+// fixture (fixture.mjs: two git projects, a task in each, a Claude Code stub)
+// in a temporary folder, compiles main, starts Vite and Electron on free ports
+// beside your own Dash, runs, and stops them (instance.mjs). A passing run
+// removes the folder; a failing one, or Ctrl-C, keeps it, with vite.log and
+// electron.log.
 //
 // --shots: a PNG of each of SCREENS into <dir>, numbered by its place there;
 // with --gallery, one of each gallery section too. A screen this data cannot
@@ -18,9 +20,9 @@
 // the diff, unless a tracked file in the first task's folder is edited. A
 // screen whose UI does not open fails.
 //
-// Without --fresh, start the instance yourself: `pnpm smoke:fixture <dir>`
-// builds the same fixture in <dir> and prints the env and commands to launch
-// it on, to keep an instance up across runs.
+// Without --fresh, keep an instance up across runs: `pnpm smoke:fixture <dir>`
+// builds the same fixture in <dir> and runs Vite and Electron on it until
+// Ctrl-C, printing the CDP port to pass as --port.
 //
 // It drives the app by DOM clicks, not mouse events, so the window needs no
 // focus. Exit 0, or 1 with the list of failed checks. No dependencies: Node's
