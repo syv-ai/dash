@@ -18,7 +18,7 @@ import {
   LineStats,
 } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
-import { prStateIcon, prStatusText } from './prStatus';
+import { PrStateIcon } from './PrStateIcon';
 import { ThreadItems } from './ThreadsTab';
 import { ChecksRollupIcon } from './ChecksRollupIcon';
 import {
@@ -137,7 +137,6 @@ function Sheet({
     }
   }
 
-  const StateIcon = prStateIcon(review.state);
   const totals = diffTotals(review.files);
   const checks = checksSummary(review.checks);
 
@@ -156,12 +155,8 @@ function Sheet({
             </DetailItem>
             <DetailItem label="State">
               <span className="inline-flex items-center gap-1.5">
-                <StateIcon
-                  size={14}
-                  strokeWidth={1.8}
-                  className={prStatusText(review.state)}
-                  aria-hidden
-                />
+                {/* Its state is written beside it. */}
+                <PrStateIcon state={review.state} aria-hidden />
                 {PR_STATE_LABELS[review.state]}
               </span>
             </DetailItem>

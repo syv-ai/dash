@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { branchUrl } from '@shared/urls';
-import { cn } from '@renderer/lib';
 import { TextLink } from '@renderer/ui/primitives';
-import { prStateIcon, prStatusText } from './prStatus';
+import { PrStateIcon } from './PrStateIcon';
 import { mergeVerb, plural, providerName } from './labels';
 import type { PrHead } from './prList';
 
@@ -75,15 +74,11 @@ export function PrTitle({
   lead?: ReactNode;
   action?: ReactNode;
 }) {
-  const StateIcon = prStateIcon(review.state);
   return (
     <div className="flex items-start gap-1.5">
       {lead}
-      <span
-        className={cn('flex h-5 shrink-0 items-center', prStatusText(review.state))}
-        title={`${review.state} pull request`}
-      >
-        <StateIcon size={14} strokeWidth={1.8} aria-label={`${review.state} pull request`} />
+      <span className="flex h-5 shrink-0 items-center" title={`${review.state} pull request`}>
+        <PrStateIcon state={review.state} />
       </span>
       <h2 className="type-heading min-w-0 flex-1 wrap-break-word">
         <TextLink

@@ -2,9 +2,8 @@ import { type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { PrDetails, RelevantPr } from '@shared/types';
 import type { ReviewVerdict } from '@shared/prVerdict';
 import { usePrDetails } from './prHooks';
-import { cn } from '@renderer/lib';
 import { Badge, Card, Skeleton, TextLink } from '@renderer/ui/primitives';
-import { prStateIcon, prStatusText } from './prStatus';
+import { PrStateIcon } from './PrStateIcon';
 import { providerName } from './labels';
 import { prHead, yourStanding } from './prList';
 import { PrMergeLine } from './ReviewHeader';
@@ -64,7 +63,6 @@ export function PrCard({
   onReview: () => void;
 }) {
   const head = prHead(pr, details, remote);
-  const StateIcon = prStateIcon(head.state);
   const onClick = (e: MouseEvent) => {
     if (!fromOwnControl(e.target, e.currentTarget)) onReview();
   };
@@ -87,11 +85,8 @@ export function PrCard({
       <div className="grid gap-2.5 px-4 py-3.5">
         <div className="grid gap-1">
           <div className="flex items-start gap-2">
-            <span
-              className={cn('flex h-5 shrink-0 items-center', prStatusText(head.state))}
-              title={`${head.state} pull request`}
-            >
-              <StateIcon size={14} strokeWidth={1.8} aria-label={`${head.state} pull request`} />
+            <span className="flex h-5 shrink-0 items-center" title={`${head.state} pull request`}>
+              <PrStateIcon state={head.state} />
             </span>
             <h3 className="type-heading min-w-0 flex-1 wrap-break-word">{head.title}</h3>
             {actions && <div className="shrink-0">{actions}</div>}

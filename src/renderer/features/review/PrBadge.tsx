@@ -13,7 +13,8 @@ import {
 } from '@renderer/ui/primitives';
 import { IconButton, ListRow } from '@renderer/ui/components';
 import { openExternal } from '@renderer/platform';
-import { ciPulse, ciText, prStateIcon, prStatusText, prTone } from './prStatus';
+import { ciPulse, ciText, prStatusText, prTone } from './prStatus';
+import { PrStateIcon } from './PrStateIcon';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';
 import { ciLabel } from './labels';
@@ -76,12 +77,11 @@ function StateIcon({
   still?: boolean;
   className?: string;
 }) {
-  const Icon = prStateIcon(pr.state);
   return (
-    <Icon
+    <PrStateIcon
+      state={pr.state}
       size={size}
-      strokeWidth={size < 14 ? 2 : 1.8}
-      className={cn(!still && pulse(pr), className)}
+      className={cn('text-inherit', !still && pulse(pr), className)}
     />
   );
 }
