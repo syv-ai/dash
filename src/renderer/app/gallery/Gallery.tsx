@@ -43,6 +43,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
   EmptyState,
+  Form,
   HoverCard,
   Input,
   Kbd,
@@ -1305,10 +1306,12 @@ const failSearch = () =>
 function IssuePicker({
   search,
   placeholder,
+  label = 'Issues',
   initial = [],
 }: {
   search: (query: string) => Promise<GalleryIssue[]>;
   placeholder: string;
+  label?: string;
   initial?: GalleryIssue[];
 }) {
   const [selected, setSelected] = React.useState(initial);
@@ -1326,15 +1329,17 @@ function IssuePicker({
         </span>
       )}
       placeholder={placeholder}
+      label={label}
     />
   );
 }
 
 /** The issue picker: a search over a fixed list, one that fails, and one in a
- *  dialog. The smoke run's checks (scripts/smoke/combobox.mjs) find each by
- *  its placeholder. */
+ *  dialog's form (as in New task) that counts its submits. The smoke run's
+ *  checks (scripts/smoke/combobox.mjs) find each by its placeholder. */
 function Comboboxes() {
   const [open, setOpen] = React.useState(false);
+  const [submits, setSubmits] = React.useState(0);
   return (
     <Section title="Combobox">
       <IssuePicker
@@ -1342,7 +1347,7 @@ function Comboboxes() {
         placeholder="Search issues…"
         initial={ISSUES.slice(0, 1)}
       />
-      <IssuePicker search={failSearch} placeholder="Search work items…" />
+      <IssuePicker search={failSearch} placeholder="Search work items…" label="Work items" />
       <Line>
         <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
           Open picker dialog
@@ -1350,12 +1355,26 @@ function Comboboxes() {
       </Line>
       {open && (
         <Dialog size="md" onClose={() => setOpen(false)}>
-          <DialogHeader title="Picker in a dialog" />
-          <DialogBody>
-            <Field as="div" label="Issues" trailing="optional">
-              <IssuePicker search={searchIssues} placeholder="Search dialog issues…" />
-            </Field>
-          </DialogBody>
+          <Form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSubmits((n) => n + 1);
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <DialogHeader title="Picker in a dialog" />
+            <DialogBody>
+              <Field as="div" label="Issues" trailing="optional">
+                <IssuePicker search={searchIssues} placeholder="Search dialog issues…" />
+              </Field>
+            </DialogBody>
+            <DialogFooter>
+              <span className="type-caption tabular-nums" data-submits={submits}>
+                Submitted {submits}×
+              </span>
+              <Button type="submit">Create</Button>
+            </DialogFooter>
+          </Form>
         </Dialog>
       )}
     </Section>

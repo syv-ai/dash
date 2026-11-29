@@ -1,7 +1,15 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
 import { Combobox, SuggestionMenu, Expandable, Segmented } from '@renderer/ui/components';
-import { Badge, Button, Input, useModalClose, Notice, Textarea } from '@renderer/ui/primitives';
+import {
+  Badge,
+  Button,
+  Form,
+  Input,
+  useModalClose,
+  Notice,
+  Textarea,
+} from '@renderer/ui/primitives';
 import {
   Dialog,
   DialogBody,
@@ -389,7 +397,7 @@ function TaskModalBody({
     addDirsOk;
 
   return (
-    <form
+    <Form
       onSubmit={(e) => {
         void handleSubmit(e);
       }}
@@ -653,6 +661,7 @@ function TaskModalBody({
                     getLabel={(i) => `#${i.number}`}
                     renderItem={(issue) => <GithubIssueRow issue={issue} />}
                     placeholder="Search GitHub issues…"
+                    label="GitHub issues"
                   />
                 )}
                 {showAdo && (
@@ -664,6 +673,7 @@ function TaskModalBody({
                     getLabel={(i) => `#${i.id}`}
                     renderItem={(item) => <AdoWorkItemRow item={item} />}
                     placeholder="Search work items…"
+                    label="Azure DevOps work items"
                   />
                 )}
               </Field>
@@ -689,6 +699,6 @@ function TaskModalBody({
           {isCreating ? 'Creating…' : 'Create task'}
         </Button>
       </DialogFooter>
-    </form>
+    </Form>
   );
 }

@@ -48,6 +48,13 @@ export const menuLabel = 'type-subheading px-3 pt-2 pb-1';
 /** A hairline between menu groups. */
 export const menuSeparator = '-mx-1.5 my-1.5 h-px bg-line';
 
-/** Text fields: hover-tint fill, no border; focus = a subtle line ring on the well. */
-export const fieldBase =
-  'w-full min-w-0 rounded-md bg-hover px-2.5 text-sm text-ink outline-none transition-colors placeholder:text-ink-3 hover:bg-select focus-visible:bg-well focus-visible:ring-1 focus-visible:ring-line disabled:pointer-events-none disabled:opacity-40';
+/** A text field's surface: hover-tint fill, no border. */
+const fieldSurface =
+  'rounded-md bg-hover px-2.5 transition-colors duration-quick ease-settle hover:bg-select';
+
+/** Text fields: the field surface; focus = a subtle line ring on the well. */
+export const fieldBase = `w-full min-w-0 ${fieldSurface} text-sm text-ink outline-none placeholder:text-ink-3 focus-visible:bg-well focus-visible:ring-1 focus-visible:ring-line disabled:pointer-events-none disabled:opacity-40`;
+
+/** The field surface on a box around the text field (an icon beside it,
+ *  `CommandInput`'s `field`): its focus ring while the field inside has focus. */
+export const fieldSurfaceWithin = `${fieldSurface} focus-within:bg-well focus-within:ring-1 focus-within:ring-line`;

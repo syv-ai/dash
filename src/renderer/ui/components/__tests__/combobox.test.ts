@@ -24,6 +24,7 @@ const picker = (selected: Issue[] = []) =>
     getLabel: (i) => `#${i.number}`,
     renderItem: (i) => i.title,
     placeholder: 'Search issues…',
+    label: 'Issues',
   });
 
 const svgIcon = (t: Tag, name: string) => t.name === 'svg' && t.classes.has(`lucide-${name}`);
@@ -39,6 +40,15 @@ describe('Combobox', () => {
     });
     expect(tags(el).some((t) => svgIcon(t, 'search'))).toBe(true);
     expect(tags(el).some((t) => svgIcon(t, 'loader-circle'))).toBe(false);
+  });
+
+  it('names its field by its label', () => {
+    const el = picker();
+    const input = find(el, (t) => t.name === 'input');
+    const label = find(el, (t) => t.name === 'label');
+    expect(label.attrs.for).toBe(input.attrs.id);
+    expect(input.attrs['aria-labelledby']).toBe(label.attrs.id);
+    expect(renderToStaticMarkup(el)).toMatch(/<label[^>]*>Issues<\/label>/);
   });
 
   it('lists nothing while closed', () => {

@@ -2,7 +2,8 @@
 // tests cannot reach (no DOM there): cdp.mjs calls it with its page helpers.
 // The gallery's picker section holds "Search issues…" over five issues with
 // #412 picked, "Search work items…" whose search fails, and an "Open picker
-// dialog" button for "Search dialog issues…" inside a dialog. Each search
+// dialog" button for "Search dialog issues…" inside a dialog's form, which
+// counts its submits (data-submits). Each search
 // answers after 300ms; the picker waits 400ms after a keystroke.
 //
 // Keys, text and presses go through CDP's Input domain, so they are trusted
@@ -20,6 +21,8 @@ const SEARCH_MS = 1200;
 const STAY_MS = 800;
 /** Past the list's entry: what a person's next press would wait at least. */
 const SETTLE_MS = 500;
+const CMD = 4; // CDP's modifier bits
+const CTRL = 2;
 /** A row of the open list. */
 const ROW = '[data-radix-popper-content-wrapper] :is([role=menuitemcheckbox], [cmdk-item])';
 
@@ -45,6 +48,9 @@ function pickerState(placeholder) {
     chips: [...picker.querySelectorAll('button[title=Remove]')].map(text),
     spinning: !!field.parentElement.querySelector('svg.lucide-loader-circle'),
     focused: document.activeElement === field,
+    // What the field tells assistive tech: cmdk's own says "expanded" always.
+    expanded: field.getAttribute('aria-expanded'),
+    controls: field.hasAttribute('aria-controls'),
     dialog: !!field.closest('[role=dialog]'),
   };
 }
@@ -71,10 +77,15 @@ function centre(selector, name) {
  */
 export async function comboboxChecks({ send, inPage, until, check, origin }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  async function key(name) {
+  async function key(name, modifiers = 0) {
     const { text, ...k } = KEYS[name];
-    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+    await send('Input.dispatchKeyEvent', {
+      type: text ? 'keyDown' : 'rawKeyDown',
+      text,
+      modifiers,
+      ...k,
+    });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', modifiers, ...k });
   }
   const type = (text) => send('Input.insertText', { text });
   async function clickAt(point) {
@@ -229,12 +240,24 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
     return [!s.open && JSON.stringify(s.chips) === JSON.stringify(['#412', '#377']), s];
   });
 
-  await test('Esc closes the list and the field keeps the focus', async () => {
+  await test('Esc closes the list and the field keeps the focus; a click on it reopens it', async () => {
     await clickOn(field(ISSUES));
     await stateWhen(ISSUES, (s) => s.open);
     await key('Escape');
-    const s = await stateWhen(ISSUES, (s) => !s.open);
-    return [!s.open && s.focused, s];
+    const escaped = await stateWhen(ISSUES, (s) => !s.open);
+    await clickOn(field(ISSUES));
+    const clicked = await stateWhen(ISSUES, (s) => s.open);
+    await key('Escape');
+    await stateWhen(ISSUES, (s) => !s.open);
+    const ok =
+      !escaped.open &&
+      escaped.focused &&
+      escaped.expanded === 'false' &&
+      !escaped.controls &&
+      clicked.open &&
+      clicked.expanded === 'true' &&
+      clicked.controls;
+    return [ok, { escaped, clicked }];
   });
 
   await test("a chip's × removes it", async () => {
@@ -253,8 +276,9 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
       const box = input.getBoundingClientRect();
       return { x: input.closest('section').getBoundingClientRect().left + 4, y: box.top + box.height / 2 };
     }, field(ISSUES));
-    // A press as the list mounts can come before Radix listens for one outside.
-    await sleep(SETTLE_MS);
+    // Radix listens for a press outside from a setTimeout(0) after the list
+    // mounts: one task later, a press is seen.
+    await inPage(() => new Promise((resolve) => setTimeout(resolve, 0)));
     await clickAt(at);
     const s = await stateWhen(ISSUES, (s) => !s.open);
     return [opened.open && !s.open, s];
@@ -266,6 +290,78 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
     const s = await stateWhen(WORK, (s) => s.line && s.line !== 'Searching…');
     await key('Escape');
     return [s.open && s.line === 'Azure DevOps answered 401: sign in again.', s];
+  });
+
+  await test("in a form, Enter is the list's only once a row is made active, and ⌘Enter submits", async () => {
+    const IN = 'Search dialog issues…';
+    const submits = () => inPage(() => Number(document.querySelector('[data-submits]').dataset.submits));
+    const mod = (await inPage(() => navigator.platform.includes('Mac'))) ? CMD : CTRL;
+    await clickOn('button', 'Open picker dialog');
+    if (!(await until((sel) => !!document.querySelector(`[role=dialog] ${sel}`), field(IN))))
+      return [false, 'no dialog'];
+    const seen = {};
+    // Fresh focus, still searching: no rows, Enter is the form's.
+    await clickOn(field(IN));
+    seen.loading = await stateWhen(IN, (s) => s.open);
+    await key('Enter');
+    seen.afterLoading = await submits();
+    // The recent list's first row is active, but nobody chose it.
+    seen.recent = await stateWhen(IN, (s) => s.rows.length > 0);
+    await key('Enter');
+    seen.afterRecent = await submits();
+    // An arrow chooses a row: Enter ticks it, and doesn't submit.
+    await key('ArrowDown');
+    await key('Enter');
+    seen.ticked = await stateWhen(IN, (s) => s.chips.length === 1);
+    seen.afterTick = await submits();
+    // A typed query whose answer hasn't landed: the rows shown answer the
+    // last one, so a chosen row's Enter waits (no tick, no submit).
+    await type('theme');
+    await key('ArrowDown');
+    await key('Enter');
+    seen.stale = await state(IN);
+    seen.afterStale = await submits();
+    seen.themed = await stateWhen(IN, (s) => s.rows.length === 2);
+    // No rows: Enter is the form's, an arrow before it or not.
+    await type('zzz');
+    await stateWhen(IN, (s) => s.line === 'No results');
+    await key('ArrowDown');
+    await key('Enter');
+    seen.afterNone = await submits();
+    // Closed (Esc): the form's.
+    await clear();
+    await stateWhen(IN, (s) => s.rows.length > 0);
+    await key('Escape');
+    await stateWhen(IN, (s) => !s.open);
+    await key('Enter');
+    seen.afterEsc = await submits();
+    // ⌘Enter from a chosen row of the open list: the form's, no tick.
+    await clickOn(field(IN));
+    await stateWhen(IN, (s) => s.rows.length > 0);
+    await key('ArrowDown');
+    await key('Enter', mod);
+    seen.modEnter = await state(IN);
+    seen.afterMod = await submits();
+    await key('Escape');
+    await stateWhen(IN, (s) => !s.open);
+    await key('Escape');
+    const closed = await until(() => !document.querySelector('[role=dialog]'));
+    const ok =
+      seen.loading.line === 'Searching…' &&
+      seen.afterLoading === 1 &&
+      seen.recent.chips.length === 0 &&
+      seen.afterRecent === 2 &&
+      seen.ticked.open &&
+      seen.afterTick === 2 &&
+      JSON.stringify(seen.stale.chips) === JSON.stringify(seen.ticked.chips) &&
+      seen.afterStale === 2 &&
+      JSON.stringify(seen.themed.chips) === JSON.stringify(seen.ticked.chips) &&
+      seen.afterNone === 3 &&
+      seen.afterEsc === 4 &&
+      JSON.stringify(seen.modEnter.chips) === JSON.stringify(seen.ticked.chips) &&
+      seen.afterMod === 5 &&
+      closed;
+    return [ok, seen];
   });
 
   await test('in a dialog a pick keeps the list, Esc closes the list and leaves the dialog', async () => {

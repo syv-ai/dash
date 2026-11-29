@@ -55,9 +55,10 @@ export function Badge({ className, tone, size, weight, ...props }: BadgeProps) {
 export type BadgeButtonProps = React.ComponentProps<'button'> & VariantProps<typeof badgeVariants>;
 
 /** A badge that is pressed: a popover's trigger drawn as its badge (a PR's
- *  number and state). The same look as `Badge`, with a neutral tint on hover
- *  that says it can be pressed, and the focus ring. A colour of its own (a
- *  PR's state) goes on its content, not on the button. */
+ *  number and state), a pick that its press removes (a `Combobox` chip). The
+ *  same look as `Badge`, with a neutral tint on hover that says it can be
+ *  pressed, and the focus ring. A colour of its own (a PR's state) goes on its
+ *  content, not on the button. */
 export function BadgeButton({
   className,
   tone,
@@ -71,7 +72,9 @@ export function BadgeButton({
       type={type}
       className={cn(
         badgeVariants({ tone, size, weight }),
-        'transition-colors duration-quick ease-settle hover:bg-hover',
+        'transition-colors duration-quick ease-settle',
+        // `neutral` rests on the hover tint already: it deepens to the select one.
+        (tone ?? 'neutral') === 'neutral' ? 'hover:bg-select' : 'hover:bg-hover',
         focusRing,
         className,
       )}

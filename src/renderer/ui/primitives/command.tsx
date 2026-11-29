@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Loader2, Search } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { menuItem } from './styles';
+import { fieldSurfaceWithin, menuItem } from './styles';
 
 /**
  * shadcn Command over `cmdk`: the searchable, groupable list behind comboboxes
@@ -19,25 +19,58 @@ export function Command({ className, ...props }: React.ComponentProps<typeof Com
   );
 }
 
+/** cmdk's input says its list is always shown, and names the list and the
+ *  active row; these attributes are taken off while a floating list is closed. */
+const LIST_ATTRS = ['aria-controls', 'aria-activedescendant'] as const;
+
 /** The search line over a list (the palette's, a picker popover's), or with
  *  `field` a text field in a form whose list floats under it (`Combobox`): the
  *  text field's fill and focus ring. `loading` turns its search icon into a
- *  spinner. */
+ *  spinner. `expanded` says whether a floating list is shown (cmdk writes
+ *  `aria-expanded="true"` whatever it is); leave it out where the list always is. */
 export function CommandInput({
   className,
   field = false,
   loading = false,
+  expanded,
+  ref,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input> & { field?: boolean; loading?: boolean }) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  field?: boolean;
+  loading?: boolean;
+  expanded?: boolean;
+}) {
+  const input = React.useRef<HTMLInputElement | null>(null);
+  // Which list attributes cmdk wrote, kept while the list is closed.
+  const hidden = React.useRef<Partial<Record<(typeof LIST_ATTRS)[number], string>>>({});
+  const setRef = React.useCallback(
+    (node: HTMLInputElement | null) => {
+      input.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref],
+  );
+  // After cmdk's attributes are written, before paint.
+  React.useLayoutEffect(() => {
+    const el = input.current;
+    if (!el || expanded === undefined) return;
+    el.setAttribute('aria-expanded', String(expanded));
+    for (const name of LIST_ATTRS) {
+      if (!expanded) {
+        const value = el.getAttribute(name);
+        if (value !== null) hidden.current[name] = value;
+        el.removeAttribute(name);
+      } else if (!el.hasAttribute(name) && hidden.current[name] !== undefined) {
+        // React writes an attribute only when its value changes: put back what it wrote.
+        el.setAttribute(name, hidden.current[name]);
+      }
+    }
+  }, [expanded]);
   const Icon = loading ? Loader2 : Search;
   return (
     <div
-      className={cn(
-        'flex items-center gap-2',
-        field
-          ? 'h-7.5 rounded-md bg-hover px-2.5 transition-colors focus-within:bg-well focus-within:ring-1 focus-within:ring-line hover:bg-select'
-          : 'px-3',
-      )}
+      className={cn('flex items-center gap-2', field ? ['h-7.5', fieldSurfaceWithin] : 'px-3')}
       cmdk-input-wrapper=""
     >
       <Icon
@@ -46,6 +79,7 @@ export function CommandInput({
         className={cn('shrink-0 text-icon', loading && 'animate-spin')}
       />
       <CommandPrimitive.Input
+        ref={setRef}
         className={cn(
           'bg-transparent text-ink outline-none placeholder:text-ink-3 disabled:cursor-not-allowed disabled:opacity-40',
           field ? 'min-w-0 flex-1 text-sm' : 'flex h-10 w-full text-base',
