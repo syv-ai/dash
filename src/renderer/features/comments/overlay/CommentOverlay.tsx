@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { cn } from '@renderer/lib';
 import type { BoundEditor } from '@renderer/features/editor';
 import { useSignal } from '@renderer/features/editor';
 import type { CommentsBinding } from '../binding/commentsBinding';
@@ -8,7 +10,6 @@ import { DraftBubble } from '../DraftBubble';
 import type { ComposerKind } from '../CommentInputBar';
 import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX } from './viewzones';
 import { leadingIndentPx } from './indentOffset';
-import { BUBBLE_FADE } from '../bubbleFade';
 
 interface Props {
   /** The pane's comments on its Monaco widget: what is drawn is read from it. */
@@ -42,6 +43,8 @@ interface Props {
 const DEFAULT_BUBBLE_FRACTION = 0.4;
 const MIN_BUBBLE_PX = 320;
 const ICON_HEIGHT_PX = 16;
+/** A bubble's box in its zone, from the overlay's `--bubble-*`. */
+const BUBBLE_BOX = 'absolute top-(--bubble-top) left-(--bubble-left) w-(--bubble-width)';
 
 /** The pane's bubbles, gutter icons and composer, while a widget is bound. */
 export function CommentOverlay({ editor, ...props }: Props) {
@@ -133,8 +136,16 @@ function Bubbles({
     return editorX + tipX - bubbleLeft - 7;
   };
 
+  // Where the bubbles sit, read by the classes below (the icons' own top is per row).
+  const box = {
+    '--icon-left': `${iconLeft}px`,
+    '--bubble-top': `${VIEWZONE_TOP_PAD_PX}px`,
+    '--bubble-left': `${bubbleLeft}px`,
+    '--bubble-width': `${bubbleWidth}px`,
+  } as CSSProperties;
+
   return (
-    <>
+    <div className="contents" style={box}>
       {/* Gutter icons — absolute overlay in editorAreaEl. These track
           scroll via the viewzone-driven re-render; they can't be portaled
           into the viewzone because they belong on the anchor row itself,
@@ -147,12 +158,12 @@ function Bubbles({
         return (
           <div
             key={`icon-${key}`}
-            className="absolute"
-            style={{
-              top: anchorTop + (lineHeight - ICON_HEIGHT_PX) / 2,
-              left: iconLeft,
-              pointerEvents: 'auto',
-            }}
+            className="pointer-events-auto absolute top-(--icon-top) left-(--icon-left)"
+            style={
+              {
+                '--icon-top': `${anchorTop + (lineHeight - ICON_HEIGHT_PX) / 2}px`,
+              } as CSSProperties
+            }
           >
             <CommentIcon
               shade={iconShade}
@@ -183,30 +194,19 @@ function Bubbles({
           <div
             key={`bubble-${key}`}
             ref={vz.wrapperRef(key)}
-            className="absolute"
-            style={{
-              // top is imperatively driven by onDomNodeTop/onComputedHeight.
-              // Start off-screen so the (briefly position-unknown) wrapper
-              // can't flash in the wrong place on first mount.
-              top: -9999,
-              left: 0,
-              right: 0,
-              height: 0,
-              pointerEvents: 'none',
-            }}
+            // top is imperatively driven by onDomNodeTop/onComputedHeight.
+            // It starts off-screen (`zone-unplaced`) so the briefly
+            // position-unknown wrapper can't flash in the wrong place.
+            className="zone-unplaced pointer-events-none absolute inset-x-0 h-0"
           >
             <div
               ref={vz.innerRef(key)}
-              className="absolute"
-              style={{
-                top: VIEWZONE_TOP_PAD_PX,
-                left: bubbleLeft,
-                width: bubbleWidth,
-                pointerEvents: isCollapsed ? 'none' : 'auto',
-                // Driven by onComputedHeight; the CSS transition smooths the per-frame updates.
-                opacity: 0,
-                transition: BUBBLE_FADE,
-              }}
+              // Its opacity is driven by onComputedHeight; the transition smooths the per-frame updates.
+              className={cn(
+                BUBBLE_BOX,
+                'opacity-0 transition-opacity duration-calm ease-settle',
+                isCollapsed ? 'pointer-events-none' : 'pointer-events-auto',
+              )}
             >
               <BubbleStack
                 comments={comments}
@@ -228,13 +228,7 @@ function Bubbles({
             {editingComment && pendingRange && (
               <div
                 ref={vz.draftRef(key)}
-                className="absolute animate-fade-in"
-                style={{
-                  top: VIEWZONE_TOP_PAD_PX,
-                  left: bubbleLeft,
-                  width: bubbleWidth,
-                  pointerEvents: 'auto',
-                }}
+                className={cn(BUBBLE_BOX, 'pointer-events-auto animate-fade-in')}
               >
                 <DraftBubble
                   range={pendingRange}
@@ -269,26 +263,14 @@ function Bubbles({
           return (
             <div
               ref={vz.wrapperRef(k)}
-              className="absolute"
-              style={{
-                top: -9999,
-                left: 0,
-                right: 0,
-                height: 0,
-                pointerEvents: 'none',
-              }}
+              className="zone-unplaced pointer-events-none absolute inset-x-0 h-0"
             >
               <div
                 ref={vz.innerRef(k)}
-                className="absolute"
-                style={{
-                  top: VIEWZONE_TOP_PAD_PX,
-                  left: bubbleLeft,
-                  width: bubbleWidth,
-                  pointerEvents: 'auto',
-                  opacity: 0,
-                  transition: BUBBLE_FADE,
-                }}
+                className={cn(
+                  BUBBLE_BOX,
+                  'pointer-events-auto opacity-0 transition-opacity duration-calm ease-settle',
+                )}
               >
                 <DraftBubble
                   range={pendingRange}
@@ -304,6 +286,6 @@ function Bubbles({
             </div>
           );
         })()}
-    </>
+    </div>
   );
 }

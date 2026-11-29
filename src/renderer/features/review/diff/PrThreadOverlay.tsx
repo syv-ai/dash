@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useSignal, type BoundEditor } from '@renderer/features/editor';
 import { PrThreadCard } from './PrThreadCard';
 import type { ThreadZones } from './threadZones';
@@ -42,13 +43,16 @@ function Cards({ zones, context, area, editor }: Omit<Props, 'editor'> & { edito
   );
 
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none z-[5]">
+    <div
+      className="pointer-events-none absolute inset-0 z-5 overflow-hidden"
+      style={{ '--card-left': `${left}px`, '--card-width': `${width}px` } as CSSProperties}
+    >
       {threads.map((t) => (
         <div
           key={t.id}
           ref={zones.wrapperRef(t.id)}
-          className="absolute pointer-events-auto"
-          style={{ top: -9999, left, width }}
+          // Off-screen (`zone-unplaced`) until its zone places it.
+          className="zone-unplaced pointer-events-auto absolute left-(--card-left) w-(--card-width)"
         >
           <PrThreadCard thread={t} context={context} elevated defaultOpen={!t.resolved} />
         </div>

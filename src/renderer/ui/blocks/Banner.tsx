@@ -9,11 +9,16 @@ import { useTruncated } from '@renderer/ui/hooks';
  *  the `warn` role) or `fail` (something that didn't happen: the `state-fail`
  *  tint, as `Button`'s `destructive`). A PR's state tint (D133) comes in as
  *  `className` from its caller. */
-export type BannerTone = 'warn' | 'fail';
+/** `warn` and `fail` say caution and failure; `done`, `merged`, `fail` and
+ *  `quiet` (a draft) say a PR's state, its logged colour (D133). */
+export type BannerTone = 'warn' | 'fail' | 'done' | 'merged' | 'quiet';
 
 const TINT: Record<BannerTone, string> = {
   warn: 'bg-warn/10 text-warn',
   fail: 'bg-state-fail/12 text-state-fail',
+  done: 'bg-state-done/12 text-state-done',
+  merged: 'bg-pr-merged/12 text-pr-merged',
+  quiet: 'bg-ink-3/15 text-ink-2',
 };
 
 /** A way to answer the banner: a small text button after its label. */

@@ -25,6 +25,7 @@ import {
   Button,
   Collapsible,
   CollapsibleContent,
+  Kbd,
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
@@ -69,8 +70,8 @@ function TaskPrLine({ taskId }: { taskId: string }) {
   const prs = useBranchPrs(taskId);
   if (!prs || prs.all.length === 0) return null;
   return (
-    <div className="flex items-start gap-1.5 text-muted-foreground">
-      <span className="shrink-0 text-muted-fade-70 mt-0.5">PR:</span>
+    <div className="flex items-start gap-1.5 text-ink-2">
+      <span className="mt-0.5 shrink-0 text-ink-3">PR:</span>
       <PrBadge prs={prs.current} allPrs={prs.all} size="sm" taskId={taskId} />
     </div>
   );
@@ -116,24 +117,24 @@ export function ProjectOverview({
   const idleCount = tasks.filter((t) => taskActivity[t.id]?.state === 'idle').length;
 
   return (
-    <div className="h-full flex flex-col bg-background">
+    <div className="h-full flex flex-col bg-ground">
       {/* Fixed header */}
-      <div className="shrink-0 border-b border-border/40 px-14 pt-8 pb-6">
+      <div className="shrink-0 border-b border-line px-14 pt-8 pb-6">
         <div className="w-full">
           <div className="flex items-start justify-between">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3 mb-2">
-                <div className="w-9 h-9 rounded-lg bg-accent/60 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-lg bg-hover flex items-center justify-center shrink-0">
                   <FolderOpen size={16} className="text-icon" strokeWidth={1.8} />
                 </div>
                 <h1 className="type-title truncate">{project.name}</h1>
               </div>
 
               {/* Project metadata */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 ml-12 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 ml-12 text-xs text-ink-2">
                 {project.path && (
                   <Tooltip content={project.path}>
-                    <span className="truncate max-w-[300px]">{project.path}</span>
+                    <span className="truncate max-w-75">{project.path}</span>
                   </Tooltip>
                 )}
                 {project.gitRemote && (
@@ -168,7 +169,7 @@ export function ProjectOverview({
               <IconButton onClick={onDeleteProject} title="Delete project" variant="destructive">
                 <Trash2 size={15} strokeWidth={1.8} />
               </IconButton>
-              <div className="w-px h-5 bg-border/40 mx-1.5" />
+              <div className="w-px h-5 bg-line mx-1.5" />
               <Button variant="secondary" onClick={() => onNewTask()}>
                 <Plus size={14} strokeWidth={2} />
                 <span>New task</span>
@@ -178,31 +179,31 @@ export function ProjectOverview({
 
           {/* Stats row */}
           {tasks.length > 0 && (
-            <div className="flex items-center gap-4 mt-3 ml-12 text-xs text-muted-foreground">
+            <div className="flex items-center gap-4 mt-3 ml-12 text-xs text-ink-2">
               <span>
                 {tasks.length} task{tasks.length === 1 ? '' : 's'}
               </span>
               {busyCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-state-work" />
                   {busyCount} busy
                 </span>
               )}
               {waitingCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-state-needs" />
                   {waitingCount} waiting
                 </span>
               )}
               {errorCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-destructive" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-state-fail" />
                   {errorCount} error
                 </span>
               )}
               {idleCount > 0 && (
                 <span className="flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-state-done" />
                   {idleCount} idle
                 </span>
               )}
@@ -246,15 +247,13 @@ export function ProjectOverview({
             <div className="w-full">
               {tasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
-                  <p className="text-base text-muted-foreground mb-4">
+                  <p className="text-base text-ink-2 mb-4">
                     No tasks yet — create one to start a Claude session.
                   </p>
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent/40 text-xs text-muted-foreground">
-                    <kbd className="px-1.5 py-0.5 rounded-md bg-accent text-xs font-medium">
-                      Cmd
-                    </kbd>
+                  <div className="type-caption inline-flex items-center gap-1.5">
+                    <Kbd>Cmd</Kbd>
                     <span>+</span>
-                    <kbd className="px-1.5 py-0.5 rounded-md bg-accent text-xs font-medium">N</kbd>
+                    <Kbd>N</Kbd>
                   </div>
                 </div>
               ) : (
@@ -278,18 +277,18 @@ export function ProjectOverview({
                             onSelectTask(task.id);
                           }
                         }}
-                        className="relative flex flex-col p-4 rounded-xl border border-border bg-[hsl(var(--surface-2))] hover:bg-[hsl(var(--surface-3))] hover:border-foreground/20 transition-all text-left group overflow-hidden min-w-0 cursor-pointer"
+                        className="relative flex flex-col p-4 rounded-xl border border-line bg-raised hover:border-ink/20 transition-colors text-left group overflow-hidden min-w-0 cursor-pointer"
                       >
                         {/* Task name + status */}
                         <div className="flex items-start gap-2.5 mb-3 pr-6 min-w-0">
                           <div className="mt-1.5 shrink-0">
                             <ActivityDot info={activity} />
                           </div>
-                          <span className="text-base font-medium text-foreground flex-1 min-w-0 wrap-break-word">
+                          <span className="type-heading flex-1 min-w-0 wrap-break-word">
                             {task.name}
                           </span>
                           {!task.useWorktree && (
-                            <span className="mt-[3px] shrink-0">
+                            <span className="mt-0.75 shrink-0">
                               <MainRepoBadge task={task} />
                             </span>
                           )}
@@ -298,15 +297,15 @@ export function ProjectOverview({
                         {/* Details */}
                         <div className="flex flex-col gap-1.5 flex-1 text-xs w-full overflow-hidden">
                           {project.isGitRepo && (branchByTask[task.id] ?? task.branch) && (
-                            <div className="text-muted-foreground truncate">
-                              <span className="text-muted-fade-70">Branch: </span>
+                            <div className="text-ink-2 truncate">
+                              <span className="text-ink-3">Branch: </span>
                               {branchByTask[task.id] ?? task.branch}
                             </div>
                           )}
 
                           {task.useWorktree && task.path && (
-                            <div className="text-muted-foreground truncate">
-                              <span className="text-muted-fade-70">Worktree: </span>
+                            <div className="text-ink-2 truncate">
+                              <span className="text-ink-3">Worktree: </span>
                               <span className="text-xs">
                                 {task.path.split(/[\\/]/).slice(-2).join('/')}
                               </span>
@@ -324,8 +323,8 @@ export function ProjectOverview({
                                   ? 'Issue:'
                                   : 'Issues:';
                               return (
-                                <div className="flex items-start gap-1.5 text-muted-foreground">
-                                  <span className="shrink-0 text-muted-fade-70">{label}</span>
+                                <div className="flex items-start gap-1.5 text-ink-2">
+                                  <span className="shrink-0 text-ink-3">{label}</span>
                                   <LinkedItemLinks
                                     items={linkedItems}
                                     gitRemote={project.gitRemote ?? null}
@@ -341,8 +340,8 @@ export function ProjectOverview({
                         {/* Footer: Updated + tokens on the left; the action toolbar
                         fades in on hover, right-aligned on the same row.
                         opacity-0 still reserves layout, so nothing shifts. */}
-                        <div className="mt-3 pt-2.5 border-t border-border/50 flex items-center justify-between gap-2 min-w-0">
-                          <div className="flex items-center gap-2 min-w-0 text-xs text-muted-foreground">
+                        <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between gap-2 min-w-0">
+                          <div className="type-caption flex items-center gap-2 min-w-0">
                             <span className="shrink-0">
                               Updated {ago(task.updatedAt, Date.now())}
                             </span>
@@ -391,23 +390,23 @@ export function ProjectOverview({
                       {archivedTasks.map((task) => (
                         <div
                           key={task.id}
-                          className="flex flex-col p-4 rounded-xl border border-border/50 bg-[hsl(var(--surface-1))] text-left group"
+                          className="flex flex-col p-4 rounded-xl border border-line bg-well text-left group"
                         >
                           <div className="flex items-center gap-2.5 mb-2">
-                            <span className="text-base text-muted-foreground truncate flex-1">
+                            <span className="text-base text-ink-2 truncate flex-1">
                               {task.name}
                             </span>
                           </div>
 
                           {project.isGitRepo && task.branch && (
-                            <div className="flex items-center gap-1.5 text-xs text-muted-fade-70 mb-1.5">
-                              <span className="shrink-0 text-muted-fade-50">Branch:</span>
+                            <div className="type-caption flex items-center gap-1.5 mb-1.5">
+                              <span className="shrink-0">Branch:</span>
                               <span className="truncate">{task.branch}</span>
                             </div>
                           )}
 
-                          <div className="flex items-center justify-between mt-2 pt-2.5 border-t border-border/30">
-                            <span className="text-xs text-muted-fade-70">
+                          <div className="flex items-center justify-between mt-2 pt-2.5 border-t border-line">
+                            <span className="type-caption">
                               Archived {ago(task.archivedAt!, Date.now())}
                             </span>
                             <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">

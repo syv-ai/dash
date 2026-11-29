@@ -62,6 +62,21 @@ export function prStatusTint(state: PrState): string {
   }
 }
 
+/** The banner tone that says a PR's state (review mode's banner). */
+export function prBannerTone(state: PrState): 'merged' | 'fail' | 'quiet' | 'done' {
+  switch (state) {
+    case 'merged':
+      return 'merged';
+    case 'closed':
+      return 'fail';
+    case 'draft':
+      return 'quiet';
+    case 'open':
+    default:
+      return 'done';
+  }
+}
+
 /** A PR icon's breaths while its checks run, else nothing: a few, then it
  *  holds in the running colour (D59). */
 export function ciPulse(ci: CiState): string {

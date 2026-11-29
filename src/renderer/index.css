@@ -135,6 +135,12 @@
 
   /* `shadow-raised`: the menu/dialog/tooltip elevation (hairline + drop). */
   --shadow-raised: var(--elevation);
+  /* A comment bubble's soft lift over the code (`BubbleShell`), and its
+     tail's. */
+  --shadow-bubble:
+    0 6px 20px -8px hsl(0 0% 0% / 0.18), 0 1px 2px -1px hsl(0 0% 0% / 0.08),
+    inset 0 1px 0 hsl(0 0% 100% / 0.06);
+  --drop-shadow-bubble-tail: 0 3px 2px hsl(0 0% 0% / 0.12);
 
   /* `animate-breathe`: a StatusDot that wants a look and keeps wanting it
      (work, needs); pair with `motion-safe:`. */
@@ -215,6 +221,13 @@
 }
 @utility fade-* {
   opacity: calc(1 - (1 - --value(integer) * 0.01) * var(--text-fade-k));
+}
+
+/* A view zone's overlay before its zone places it (a comment's,
+   CommentOverlay; a PR thread's, PrThreadOverlay): off-screen, so it can't
+   flash in the wrong place on first mount. The zone then sets its top. */
+@utility zone-unplaced {
+  top: -9999px;
 }
 
 /* ── Type roles (D38): size, weight, ink and tracking in one class ──

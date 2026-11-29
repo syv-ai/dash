@@ -2,7 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { Anchor, Bot, MessageSquare, Pencil, Undo2, X } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
 import type { Shade } from './types';
-import { BUBBLE_FADE } from './bubbleFade';
+import { cn } from '@renderer/lib';
 import { BubbleShell } from './BubbleShell';
 import { Markdown, IconButton } from '@renderer/ui/components';
 import { BubbleHeader } from './BubbleHeader';
@@ -75,7 +75,6 @@ export function CommentBubble({
   // A sent comment fades back so it reads as "already pushed" without
   // disappearing (it stays editable/removable). A bubble mid-edit takes
   // precedence and fades fully out as the draft crossfades in.
-  const opacity = isFadingOut ? 0 : sent ? 0.4 : 1;
   // The bubble's double-click edits: an action's clicks stay with it.
   const act = (fn: () => void) => (e: MouseEvent) => {
     e.stopPropagation();
@@ -95,12 +94,11 @@ export function CommentBubble({
   return (
     // The whole card, its padding too, shows the actions on hover.
     <div
-      className="group/bubble"
-      style={{
-        opacity,
-        transition: BUBBLE_FADE,
-        pointerEvents: isFadingOut ? 'none' : 'auto',
-      }}
+      className={cn(
+        'group/bubble transition-opacity duration-calm ease-settle',
+        isFadingOut ? 'pointer-events-none opacity-0' : 'pointer-events-auto',
+        !isFadingOut && sent && 'opacity-40',
+      )}
     >
       <BubbleShell
         shade={shade}

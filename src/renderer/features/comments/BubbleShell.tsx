@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { cn, EASE, MOTION_MS } from '@renderer/lib';
+import type { CSSProperties, ReactNode } from 'react';
+import { cn } from '@renderer/lib';
 import type { Shade } from './types';
 
 interface Props {
@@ -33,45 +33,40 @@ export function BubbleShell({
   rule,
   children,
 }: Props) {
-  const shadeVar = shade === 2 ? '--shade-2' : '--shade-1';
-  const baseAlpha = isHighlighted ? 0.14 : 0.08;
-  const fill = `hsl(var(${shadeVar}) / ${baseAlpha})`;
+  const tone = isHighlighted ? 'hot' : 'rest';
   return (
     <div
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       onDoubleClick={onDoubleClick}
       className={cn(
-        'relative rounded-xl px-4 py-6 text-base leading-relaxed tracking-[-0.005em]',
+        'relative rounded-xl px-4 py-6 text-base leading-relaxed text-ink/92 shadow-bubble transition-colors duration-quick ease-settle',
+        FILL[shade][tone],
         rule && 'border-l-2 border-ink-3',
         rule === 'dashed' && 'border-dashed',
       )}
-      style={{
-        background: fill,
-        color: 'hsl(var(--foreground) / 0.92)',
-        boxShadow:
-          '0 6px 20px -8px hsl(0 0% 0% / 0.18), 0 1px 2px -1px hsl(0 0% 0% / 0.08), inset 0 1px 0 hsl(0 0% 100% / 0.06)',
-        transition: `background ${MOTION_MS.quick}ms ${EASE.settle}`,
-      }}
     >
       {children}
       {hasTail && (
         <span
           aria-hidden
-          className="absolute pointer-events-none"
-          style={{
-            bottom: -7,
-            left: tailLeftPx,
-            width: 0,
-            height: 0,
-            borderLeft: '7px solid transparent',
-            borderRight: '7px solid transparent',
-            borderTop: `7px solid ${fill}`,
-            filter: 'drop-shadow(0 3px 2px hsl(0 0% 0% / 0.12))',
-            transition: `border-top-color ${MOTION_MS.quick}ms ${EASE.settle}`,
-          }}
+          className={cn(
+            'pointer-events-none absolute -bottom-1.75 left-(--tail-left) size-0 border-x-7 border-t-7 border-x-transparent drop-shadow-bubble-tail transition-colors duration-quick ease-settle',
+            TAIL[shade][tone],
+          )}
+          style={{ '--tail-left': `${tailLeftPx}px` } as CSSProperties}
         />
       )}
     </div>
   );
 }
+
+/** The bubble's fill in its shade, stronger while hovered; its tail the same. */
+const FILL = {
+  1: { rest: 'bg-comment-shade-1/8', hot: 'bg-comment-shade-1/14' },
+  2: { rest: 'bg-comment-shade-2/8', hot: 'bg-comment-shade-2/14' },
+} as const;
+const TAIL = {
+  1: { rest: 'border-t-comment-shade-1/8', hot: 'border-t-comment-shade-1/14' },
+  2: { rest: 'border-t-comment-shade-2/8', hot: 'border-t-comment-shade-2/14' },
+} as const;

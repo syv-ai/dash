@@ -1,6 +1,6 @@
 import type { PrRef, PrState } from '@shared/types';
 import { Banner } from '@renderer/ui/blocks';
-import { prStateIcon, prStatusTint } from './prStatus';
+import { prBannerTone, prStateIcon } from './prStatus';
 
 /**
  * Review mode's band across the task sidebar: "Reviewing PR #n" in the PR's state
@@ -23,7 +23,7 @@ export function ReviewBanner({
       icon={<Icon size={14} strokeWidth={1.8} />}
       dismissLabel="Exit review"
       onDismiss={onExit}
-      className={state ? prStatusTint(state) : undefined}
+      tone={state ? prBannerTone(state) : null}
     >
       Reviewing PR <span className="tabular-nums">#{mode.number}</span>
     </Banner>

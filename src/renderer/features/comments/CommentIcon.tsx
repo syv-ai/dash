@@ -20,12 +20,12 @@ interface Props {
   title?: string;
 }
 
-/** The open icon's ink, held on hover: its shade's, or the button ink for a
- *  stack (no shade). */
+/** The open icon's ink, on its glyph and count: its shade's, or the button
+ *  ink for a stack (no shade). Shut, they take the ghost button's ink. */
 const SHADE_INK: Record<Shade | 0, string> = {
-  0: 'text-btn hover:text-btn',
-  1: 'text-comment-shade-1 hover:text-comment-shade-1',
-  2: 'text-comment-shade-2 hover:text-comment-shade-2',
+  0: 'text-btn',
+  1: 'text-comment-shade-1',
+  2: 'text-comment-shade-2',
 };
 
 /** Gutter trigger: muted when collapsed, its shade's colour when expanded. */
@@ -41,6 +41,7 @@ export function CommentIcon({
 }: Props) {
   const expanded = state === 'expanded';
   const showCount = typeof count === 'number' && count >= 2;
+  const ink = expanded ? SHADE_INK[shade ?? 0] : undefined;
   return (
     <Button
       variant="ghost"
@@ -52,18 +53,17 @@ export function CommentIcon({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       title={title}
-      className={cn(
-        'h-4 min-w-5 gap-0.5 px-0.75 hover:bg-btn/14',
-        expanded ? SHADE_INK[shade ?? 0] : 'text-icon hover:text-ink',
-      )}
+      className="h-4 min-w-5"
     >
       {kind === 'note' ? (
-        <Bot size={12} strokeWidth={2} />
+        <Bot size={12} strokeWidth={2} className={ink} />
       ) : (
-        <MessageSquare size={12} strokeWidth={2} />
+        <MessageSquare size={12} strokeWidth={2} className={ink} />
       )}
       {showCount && (
-        <span className="font-sans text-xs font-bold leading-none tabular-nums">{count}</span>
+        <span className={cn('font-sans text-xs font-bold leading-none tabular-nums', ink)}>
+          {count}
+        </span>
       )}
     </Button>
   );

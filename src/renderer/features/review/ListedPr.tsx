@@ -81,38 +81,41 @@ export function PrCard({
       aria-label={`Review #${pr.number} ${pr.title}`}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      className="grid shrink-0 cursor-pointer gap-2.5 px-4 py-3.5 transition-colors duration-quick ease-settle hover:bg-hover"
+      interactive
+      className="shrink-0"
     >
-      <div className="grid gap-1">
-        <div className="flex items-start gap-2">
-          <span
-            className={cn('flex h-5 shrink-0 items-center', prStatusText(head.state))}
-            title={`${head.state} pull request`}
-          >
-            <StateIcon size={14} strokeWidth={1.8} aria-label={`${head.state} pull request`} />
-          </span>
-          <h3 className="type-heading min-w-0 flex-1 wrap-break-word">{head.title}</h3>
-          {actions && <div className="shrink-0">{actions}</div>}
+      <div className="grid gap-2.5 px-4 py-3.5">
+        <div className="grid gap-1">
+          <div className="flex items-start gap-2">
+            <span
+              className={cn('flex h-5 shrink-0 items-center', prStatusText(head.state))}
+              title={`${head.state} pull request`}
+            >
+              <StateIcon size={14} strokeWidth={1.8} aria-label={`${head.state} pull request`} />
+            </span>
+            <h3 className="type-heading min-w-0 flex-1 wrap-break-word">{head.title}</h3>
+            {actions && <div className="shrink-0">{actions}</div>}
+          </div>
+          <div className="flex items-center gap-2 pl-5.5">
+            <span className="type-label tabular-nums">
+              <TextLink href={head.url} title={`Open on ${providerName(head.provider)}`}>
+                #{head.number}
+              </TextLink>
+            </span>
+            {pr.verdict && <Badge size="sm">{VERDICT_LABELS[pr.verdict]}</Badge>}
+          </div>
         </div>
-        <div className="flex items-center gap-2 pl-5.5">
-          <span className="type-label tabular-nums">
-            <TextLink href={head.url} title={`Open on ${providerName(head.provider)}`}>
-              #{head.number}
-            </TextLink>
-          </span>
-          {pr.verdict && <Badge size="sm">{VERDICT_LABELS[pr.verdict]}</Badge>}
-        </div>
+        <PrMergeLine review={head} remote={remote} yours={pr.viewer?.isAuthor ?? false} />
+        <p className="type-body text-ink-2">
+          {details ? (
+            yourStanding(details, Date.now())
+          ) : error ? (
+            <span className="type-caption">Couldn't read your part in it: {error}</span>
+          ) : (
+            <Skeleton className="inline-block h-4 w-44 align-middle" />
+          )}
+        </p>
       </div>
-      <PrMergeLine review={head} remote={remote} yours={pr.viewer?.isAuthor ?? false} />
-      <p className="type-body text-ink-2">
-        {details ? (
-          yourStanding(details, Date.now())
-        ) : error ? (
-          <span className="type-caption">Couldn't read your part in it: {error}</span>
-        ) : (
-          <Skeleton className="inline-block h-4 w-44 align-middle" />
-        )}
-      </p>
     </Card>
   );
 }

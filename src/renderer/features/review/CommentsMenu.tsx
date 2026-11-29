@@ -28,13 +28,8 @@ export function CommentsMenu({ taskId, unsent, onNavigate }: Props) {
           />
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="end"
-        sideOffset={8}
-        className="scrollbar-thin-hover max-h-130 w-115 overflow-y-auto"
-      >
-        <div className="py-2">
+      <PopoverContent side="top" align="end" sideOffset={8} className="w-115">
+        <div className="scrollbar-thin-hover max-h-130 overflow-y-auto py-2">
           <NotesTray
             taskId={taskId}
             onNavigate={(scope, path, id) => {

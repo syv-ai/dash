@@ -60,7 +60,7 @@ export function BubbleStack({
   onAnchor,
 }: Props) {
   return (
-    <div className="flex flex-col gap-[4px] pointer-events-auto">
+    <div className="flex flex-col gap-1 pointer-events-auto">
       {comments.map((c, i) => {
         const shade = shadeById.get(c.id) ?? 1;
         const isLast = i === comments.length - 1;
