@@ -16,8 +16,11 @@ export interface ConfirmOptions {
 
 export interface PendingConfirm extends ConfirmOptions {
   id: number;
-  /** The host's answer: true on confirm, false on cancel. */
+  /** The host's answer, as it is chosen: true on confirm, false on cancel.
+   *  The first answer holds. */
   settle: (confirmed: boolean) => void;
+  /** The host is done showing it (its exit has run): off the queue. */
+  close: () => void;
 }
 
 let pending: PendingConfirm | null = null;
@@ -30,7 +33,8 @@ function set(next: PendingConfirm | null): void {
 }
 
 /** Ask; resolves true on confirm, false on cancel. A newer ask cancels an
- *  unanswered one. */
+ *  unanswered one and takes the host from one still closing; an answered one
+ *  keeps its answer. */
 export function confirm(options: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {
     pending?.settle(false);
@@ -38,9 +42,9 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
     set({
       ...options,
       id,
-      settle: (confirmed) => {
+      settle: resolve,
+      close: () => {
         if (pending?.id === id) set(null);
-        resolve(confirmed);
       },
     });
   });

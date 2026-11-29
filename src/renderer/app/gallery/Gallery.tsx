@@ -1109,6 +1109,16 @@ function Dialogs() {
         <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
           Open dialog
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="secondary">
+              Dialog menu
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="bottom">
+            <DropdownMenuItem onSelect={() => setOpen(true)}>Open from menu</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button size="sm" variant="ghost" onClick={() => setLog([])}>
           Clear log
         </Button>
@@ -1141,7 +1151,14 @@ function DialogFixture({ note, onClose }: { note: (what: string) => void; onClos
   return (
     <>
       {moved.portal}
-      <Dialog size="md" onClose={onClose} canClose={() => !held}>
+      <Dialog
+        size="md"
+        onClose={onClose}
+        canClose={() => {
+          note('asked');
+          return !held;
+        }}
+      >
         <DialogHeader title="Dialog behaviours" />
         <DialogBody>
           <SwitchField label="Hold open" checked={held} onCheckedChange={setHeld} />
@@ -1206,14 +1223,9 @@ function DialogFixture({ note, onClose }: { note: (what: string) => void; onClos
           message="Unsaved edits are lost."
           confirmLabel="Discard"
           destructive
-          onConfirm={() => {
-            note('confirmed');
-            setAsking(false);
-          }}
-          onCancel={() => {
-            note('cancelled');
-            setAsking(false);
-          }}
+          onConfirm={() => note('confirmed')}
+          onCancel={() => note('cancelled')}
+          onClose={() => setAsking(false)}
         />
       )}
     </>

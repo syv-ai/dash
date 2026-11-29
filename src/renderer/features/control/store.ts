@@ -29,13 +29,19 @@ export function useControlInfo(): ControlInfo | null {
 /** The open access request, if any. */
 export const useAccessRequest = create<{ requestId: string | null }>(() => ({ requestId: null }));
 
-/** Answer the open request: Allow also turns the Settings switch on; Deny leaves it off. */
-export function answerAccessRequest(allowed: boolean): void {
-  const { requestId } = useAccessRequest.getState();
-  if (requestId === null) return;
+/** Answer request `id` as it is chosen: Allow also turns the Settings switch
+ *  on; Deny leaves it off. The prompt stays up for its exit (`endAccessRequest`). */
+export function answerAccessRequest(id: string, allowed: boolean): void {
+  if (useAccessRequest.getState().requestId !== id) return;
   if (allowed) useSettings.getState().setOrchestratorAccess(true);
-  ipc().answerOrchestratorAccess({ id: requestId, allowed });
-  useAccessRequest.setState({ requestId: null });
+  ipc().answerOrchestratorAccess({ id, allowed });
+}
+
+/** Close request `id`'s prompt (its exit has run, or main ended it); a newer one stays. */
+export function endAccessRequest(id: string): void {
+  useAccessRequest.setState(({ requestId }) => ({
+    requestId: requestId === id ? null : requestId,
+  }));
 }
 
 export const controlModule: StoreModule = {
@@ -47,12 +53,6 @@ export const controlModule: StoreModule = {
         useAccessRequest.setState({ requestId: id }),
       ),
     );
-    add(
-      bus.on('app:orchestratorAccessRequestEnded', ({ id }) =>
-        useAccessRequest.setState(({ requestId }) => ({
-          requestId: requestId === id ? null : requestId,
-        })),
-      ),
-    );
+    add(bus.on('app:orchestratorAccessRequestEnded', ({ id }) => endAccessRequest(id)));
   },
 };

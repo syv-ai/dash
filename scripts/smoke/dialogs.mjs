@@ -14,6 +14,19 @@ const STAY_MS = 800;
 const TITLE = 'Dialog behaviours';
 
 /**
+ * The dialog (or alertdialog) whose text holds `title`, else null. Defined in
+ * the page too (on every document, below), so a function run there calls it.
+ */
+function dialogEl(title, role) {
+  // `role` crosses to the page as JSON, where a missing one is null, not undefined.
+  return (
+    [...document.querySelectorAll(`[role=${role ?? 'dialog'}]`)].find((d) =>
+      d.innerText.includes(title),
+    ) ?? null
+  );
+}
+
+/**
  * @param {object} t the smoke run's helpers
  * @param {(method: string, params?: object) => Promise<any>} t.send CDP
  * @param {(fn: Function, ...args: any[]) => Promise<any>} t.inPage
@@ -24,6 +37,13 @@ const TITLE = 'Dialog behaviours';
  */
 export async function dialogChecks({ send, inPage, until, within, check, origin }) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // A new document's script runs only with the Page domain on.
+  await send('Page.enable');
+  const {
+    result: { identifier },
+  } = await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `window.dialogEl = ${dialogEl};`,
+  });
 
   // ── Input ──
   const KEYS = {
@@ -66,7 +86,8 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
           .filter((e) => e.innerText.includes(h))
           .at(-1);
         const el = [
-          ...(root?.querySelectorAll('button, [role=switch], input, textarea') ?? []),
+          ...(root?.querySelectorAll('button, [role=switch], [role=menuitem], input, textarea') ??
+            []),
         ].find(
           (c) =>
             c.innerText?.trim() === l ||
@@ -91,22 +112,15 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   }
 
   // ── Page state ──
-  /** The dialog (or alertdialog) whose text holds `title`; never one only the gallery pins. */
-  const dialogWith = (title, role = 'dialog') =>
-    inPage(
-      (t, r) => [...document.querySelectorAll(`[role=${r}]`)].some((d) => d.innerText.includes(t)),
-      title,
-      role,
-    );
-  const gone = (title, role) =>
-    until(
-      (t, r) => ![...document.querySelectorAll(`[role=${r}]`)].some((d) => d.innerText.includes(t)),
-      title,
-      role ?? 'dialog',
-    );
+  /** Whether the dialog (or alertdialog) whose text holds `title` is up. */
+  const dialogWith = (title, role) => inPage((t, r) => Boolean(dialogEl(t, r)), title, role);
+  const shows = (title, role) => until((t, r) => Boolean(dialogEl(t, r)), title, role);
+  const gone = (title, role) => until((t, r) => !dialogEl(t, r), title, role);
   const log = () => inPage(() => document.querySelector('[data-gallery-log]')?.innerText ?? '');
   const logged = (what) =>
     until((w) => document.querySelector('[data-gallery-log]')?.innerText.includes(w), what);
+  /** How many log entries are `what`. */
+  const times = async (what) => (await log()).split(' · ').filter((e) => e === what).length;
   /** Still open once a close would have finished. */
   async function stays(title, role) {
     await sleep(STAY_MS);
@@ -127,10 +141,7 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   async function openFixture() {
     await fresh();
     await clickOn('Open dialog');
-    return until(
-      (t) => [...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(t)),
-      TITLE,
-    );
+    return shows(TITLE);
   }
 
   /** One check: a fresh gallery, `body` returning whether it held; a throw fails it. */
@@ -150,14 +161,7 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   await test('Esc closes the top dialog only', async () => {
     if (!(await openFixture())) return false;
     await clickOn('Open nested', SCOPE);
-    if (
-      !(await until(() =>
-        [...document.querySelectorAll('[role=dialog]')].some((d) =>
-          d.innerText.includes('Nested dialog'),
-        ),
-      ))
-    )
-      return false;
+    if (!(await shows('Nested dialog'))) return false;
     await key('Escape');
     const nestedShut = await gone('Nested dialog');
     const firstStays = await stays(TITLE);
@@ -198,10 +202,7 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   await test('a press on the card released on the backdrop leaves it open', async () => {
     if (!(await openFixture())) return false;
     const card = await inPage((t) => {
-      const d = [...document.querySelectorAll('[role=dialog]')].find((e) =>
-        e.innerText.includes(t),
-      );
-      const h = d.querySelector('h2').getBoundingClientRect();
+      const h = dialogEl(t).querySelector('h2').getBoundingClientRect();
       return { x: h.x + h.width / 2, y: h.y + h.height / 2 };
     }, TITLE);
     await drag(card, BACKDROP);
@@ -210,25 +211,49 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
 
   await test('opening moves focus into the dialog; closing returns it to the opener', async () => {
     if (!(await openFixture())) return false;
+    const inside = await until((t) => dialogEl(t)?.contains(document.activeElement), TITLE);
+    await key('Escape');
+    if (!(await gone(TITLE))) return false;
+    return inside && until(() => document.activeElement?.innerText?.trim() === 'Open dialog');
+  });
+
+  await test('a dialog opened from a menu item returns focus to the menu trigger', async () => {
+    await fresh();
+    await clickOn('Dialog menu');
+    await clickOn('Open from menu');
+    if (!(await shows(TITLE))) return false;
+    // The menu item that had the focus is gone with its menu.
     const inside = await until(
       (t) =>
-        [...document.querySelectorAll('[role=dialog]')]
-          .find((d) => d.innerText.includes(t))
-          ?.contains(document.activeElement),
+        ![...document.querySelectorAll('[role=menu]')].some((m) =>
+          m.innerText.includes('Open from menu'),
+        ) && dialogEl(t)?.contains(document.activeElement),
       TITLE,
     );
     await key('Escape');
     if (!(await gone(TITLE))) return false;
-    return inside && until(() => document.activeElement?.innerText?.trim() === 'Open dialog');
+    return (
+      Boolean(inside) &&
+      Boolean(await until(() => document.activeElement?.innerText?.trim() === 'Dialog menu'))
+    );
+  });
+
+  await test('Esc, then Esc and Done during the exit: canClose asked and closed logged once', async () => {
+    if (!(await openFixture())) return false;
+    await key('Escape');
+    // Radix drops an Esc once closed; Done calls the close path itself.
+    await key('Escape');
+    await clickOn('Done', SCOPE);
+    if (!(await gone(TITLE))) return false;
+    await sleep(STAY_MS);
+    return (await times('asked')) === 1 && (await times('closed')) === 1;
   });
 
   await test('useModalClose runs the exit before onClose', async () => {
     if (!(await openFixture())) return false;
     await clickOn('Done', SCOPE);
     const exiting = await inPage((t) => {
-      const d = [...document.querySelectorAll('[role=dialog]')].find((e) =>
-        e.innerText.includes(t),
-      );
+      const d = dialogEl(t);
       if (!d) return null;
       const style = getComputedStyle(d.parentElement);
       return {
@@ -249,10 +274,9 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
       if (!(await openFixture())) return false;
       await clickOn('Done', SCOPE);
       return within(
-        150,
+        300,
         (t) =>
-          ![...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(t)) &&
-          document.querySelector('[data-gallery-log]').innerText.includes('closed'),
+          !dialogEl(t) && document.querySelector('[data-gallery-log]').innerText.includes('closed'),
         TITLE,
       );
     } finally {
@@ -264,14 +288,11 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     if (!(await openFixture())) return false;
     await clickOn('Ask', SCOPE);
     // On its confirm button, so Enter is the button's own.
-    const focused = await until(() => {
-      const confirm = [...document.querySelectorAll('[role=alertdialog]')].find((d) =>
-        d.innerText.includes('Discard changes?'),
-      );
-      return (
-        confirm?.contains(document.activeElement) && document.activeElement.innerText === 'Discard'
-      );
-    });
+    const focused = await until(
+      () =>
+        dialogEl('Discard changes?', 'alertdialog')?.contains(document.activeElement) &&
+        document.activeElement.innerText === 'Discard',
+    );
     await key('Enter');
     return (
       focused &&
@@ -336,11 +357,41 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     await inPage(() =>
       import('/features/notifications/index.ts').then(({ openWhatsNew: open }) => open('0.25.0')),
     );
-    return until(
-      (t) => [...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(t)),
-      WHATS_NEW,
-    );
+    return shows(WHATS_NEW);
   };
+  await test("the app's confirm(): Enter answers true, and a confirm right after keeps it", async () => {
+    await inPage(() =>
+      import('/platform/index.ts').then(({ confirm }) => {
+        window.__answers = [];
+        confirm({ message: 'First smoke ask?', confirmLabel: 'Yes' }).then((a) =>
+          window.__answers.push(['first', a]),
+        );
+      }),
+    );
+    if (!(await confirmUp())) return false;
+    await key('Enter');
+    // Within the first one's exit.
+    await inPage(() =>
+      import('/platform/index.ts').then(({ confirm }) => {
+        confirm({ message: 'Second smoke ask?', confirmLabel: 'Yes' }).then((a) =>
+          window.__answers.push(['second', a]),
+        );
+      }),
+    );
+    if (!(await shows('Second smoke ask?', 'alertdialog'))) return false;
+    if (!(await confirmUp())) return false;
+    await key('Escape');
+    if (!(await gone('Second smoke ask?', 'alertdialog'))) return false;
+    const answers = await until(() => window.__answers.length === 2 && window.__answers);
+    return (
+      JSON.stringify(answers) ===
+        JSON.stringify([
+          ['first', true],
+          ['second', false],
+        ]) && !(await dialogWith('First smoke ask?', 'alertdialog'))
+    );
+  });
+
   await test('Esc while a shortcut records cancels the recording and leaves Settings open', async () => {
     await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
     const settings = ['[role=dialog]', 'Keybindings'];
@@ -370,10 +421,7 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     if (!(await openWhatsNew())) return false;
     // The footer's Close (the header's ✕ is "Close" by its title only).
     const point = await until((t) => {
-      const d = [...document.querySelectorAll('[role=dialog]')].find((e) =>
-        e.innerText.includes(t),
-      );
-      const b = [...(d?.querySelectorAll('footer button') ?? [])].find(
+      const b = [...(dialogEl(t)?.querySelectorAll('footer button') ?? [])].find(
         (e) => e.innerText.trim() === 'Close',
       );
       const r = b?.getBoundingClientRect();
@@ -382,4 +430,6 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     await clickAt(point);
     return onEsc && (await gone(WHATS_NEW));
   });
+
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 }

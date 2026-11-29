@@ -149,6 +149,12 @@
      and rail as it opens or closes); a theme animation, so `motion-safe:`
      applies (`fadeIn` below). */
   --animate-fade-in: fadeIn var(--motion-calm) var(--ease-settle);
+  /* A dialog's card arriving, and the scrim and card backing out (held at
+     their last frame until the dialog unmounts). Theme animations, so they
+     take variants (`data-[state=closed]:animate-fade-out`). */
+  --animate-scale-in: scaleIn var(--motion-calm) var(--ease-settle);
+  --animate-fade-out: fadeOut var(--motion-calm) var(--ease-calm) forwards;
+  --animate-scale-out: scaleOut var(--motion-calm) var(--ease-calm) forwards;
   /* `animate-skeleton`: a placeholder's slow pulse while its content loads
      (`ui/Skeleton`). Four `slow` beats per breath on `ease-calm`, so it
      reads as waiting, not alarm; reduced motion zeroes the token and it
@@ -756,9 +762,6 @@
 .animate-save-flash {
   animation: save-flash 700ms var(--ease-settle);
 }
-.animate-scale-in {
-  animation: scaleIn var(--motion-calm) var(--ease-settle);
-}
 @keyframes popoverIn {
   from {
     opacity: 0;
@@ -790,12 +793,6 @@
     opacity: 0;
     transform: scale(0.98);
   }
-}
-.animate-fade-out {
-  animation: fadeOut var(--motion-calm) var(--ease-calm) forwards;
-}
-.animate-scale-out {
-  animation: scaleOut var(--motion-calm) var(--ease-calm) forwards;
 }
 
 @keyframes commitRowIn {

@@ -1,5 +1,5 @@
 import { ConfirmModal } from '@renderer/ui/blocks';
-import { answerAccessRequest, useAccessRequest } from './store';
+import { answerAccessRequest, endAccessRequest, useAccessRequest } from './store';
 
 /** Asks, when `dashctl` from outside Dash finds orchestrator access off,
  *  whether to turn it on. Allow sets the same Settings switch; Deny (or
@@ -10,12 +10,14 @@ export function OrchestratorAccessPrompt() {
 
   return (
     <ConfirmModal
+      key={requestId}
       title="Let an outside agent control Dash?"
       message="It could create and drive tasks, read what they show, and run their services. Turn it off again in Settings → Claude."
       confirmLabel="Allow"
       cancelLabel="Deny"
-      onConfirm={() => answerAccessRequest(true)}
-      onCancel={() => answerAccessRequest(false)}
+      onConfirm={() => answerAccessRequest(requestId, true)}
+      onCancel={() => answerAccessRequest(requestId, false)}
+      onClose={() => endAccessRequest(requestId)}
     />
   );
 }

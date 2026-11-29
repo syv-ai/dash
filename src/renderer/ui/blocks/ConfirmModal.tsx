@@ -14,7 +14,8 @@ import { DialogFooter, dialogSize } from './Dialog';
  *  primitive: over whatever asked (e.g. task settings), or on its own (an
  *  agent outside Dash asking for access). The confirm button has the focus,
  *  so Enter confirms; Cancel and Escape cancel; a click outside does nothing.
- *  The answer comes once its exit has run. `destructive` for a confirm that
+ *  The answer (`onConfirm` / `onCancel`) comes as it is chosen; `onClose`
+ *  once its exit has run, to unmount it. `destructive` for a confirm that
  *  throws work away (the button says so; no warning icon, colour is for
  *  agent state). */
 export function ConfirmModal({
@@ -25,6 +26,7 @@ export function ConfirmModal({
   destructive = false,
   onConfirm,
   onCancel,
+  onClose,
 }: {
   /** A short question above the message; omit when the message is one. */
   title?: string;
@@ -34,10 +36,11 @@ export function ConfirmModal({
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  onClose: () => void;
 }) {
   const confirmed = React.useRef(false);
   return (
-    <AlertDialog onClose={() => (confirmed.current ? onConfirm() : onCancel())}>
+    <AlertDialog onClosing={() => (confirmed.current ? onConfirm() : onCancel())} onClose={onClose}>
       <AlertDialogContent className={dialogSize('sm')}>
         <div className="grid gap-1.5 px-5 pt-5 pb-2">
           {/* The title names the alertdialog, or the message does when there is none. */}

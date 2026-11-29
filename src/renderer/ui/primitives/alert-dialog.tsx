@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
-import { cardClass, overlayClass, useDialogClose } from './dialog';
+import { cn } from '@renderer/lib';
+import { CARD_CLASS, overlayClass, useDialogClose } from './dialog';
 
 interface AlertDialogState {
   close: ReturnType<typeof useDialogClose>;
@@ -20,17 +21,20 @@ function useAlertDialog(): AlertDialogState {
  * A confirm that interrupts to ask, on Radix AlertDialog: it stacks over a
  * dialog, Esc and `AlertDialogCancel` cancel, an outside press does nothing,
  * and the action is focused on open, so Enter takes it. Every way out (the
- * action too) runs the dialog's exit and then `onClose`; the caller tells
- * which way from its action's `onClick`.
+ * action too) calls `onClosing` as it starts, then runs the dialog's exit and
+ * calls `onClose`; the caller tells which way from its action's `onClick`,
+ * which runs before `onClosing`.
  */
 export function AlertDialog({
+  onClosing,
   onClose,
   children,
 }: {
+  onClosing?: () => void;
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  const close = useDialogClose(onClose);
+  const close = useDialogClose({ onClose, onClosing });
   const action = React.useRef<HTMLButtonElement>(null);
   return (
     <AlertDialogPrimitive.Root {...close.root}>
@@ -52,14 +56,10 @@ export function AlertDialogContent({
   const { close, action } = useAlertDialog();
   return (
     <AlertDialogPrimitive.Portal forceMount>
-      <AlertDialogPrimitive.Overlay
-        forceMount
-        className={overlayClass(close.open)}
-        {...close.overlay}
-      >
+      <AlertDialogPrimitive.Overlay forceMount className={overlayClass()} {...close.overlay}>
         <AlertDialogPrimitive.Content
           forceMount
-          className={cardClass(close.open, className)}
+          className={cn(CARD_CLASS, className)}
           {...close.content}
           onOpenAutoFocus={(e) => {
             e.preventDefault();

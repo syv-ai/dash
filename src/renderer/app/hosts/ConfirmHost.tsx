@@ -2,8 +2,9 @@ import { useSyncExternalStore } from 'react';
 import { confirmQueue } from '@renderer/platform';
 import { ConfirmModal } from '@renderer/ui/blocks';
 
-/** Renders the pending confirm (`platform/confirm`), if any, and answers it.
- *  Mount one, after the app's other modals, so it shows over them. */
+/** Renders the pending confirm (`platform/confirm`), if any, answers it as
+ *  it is chosen and closes it once its exit has run. Mount one, after the
+ *  app's other modals, so it shows over them. */
 export function ConfirmHost() {
   const pending = useSyncExternalStore(confirmQueue.subscribe, confirmQueue.pending);
   if (!pending) return null;
@@ -16,6 +17,7 @@ export function ConfirmHost() {
       destructive={pending.destructive}
       onConfirm={() => pending.settle(true)}
       onCancel={() => pending.settle(false)}
+      onClose={pending.close}
     />
   );
 }

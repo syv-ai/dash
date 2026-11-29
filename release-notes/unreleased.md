@@ -73,6 +73,8 @@ Each change that users see adds its line here in the same change; at release the
 - **Comments:** undo and redo put a note back on exactly the lines it had, also after Enter on an empty line or a paste over its lines. Nothing to do.
 - **Comments:** select all and Delete (or type over everything) now follows the notes like any other edit, instead of treating it as the file being reloaded: a note on the first line stays on what is left of it, the others are hidden until you undo. Nothing to do.
 - **Confirm dialogs:** a click outside no longer cancels; use Cancel or Esc.
-- **Confirm dialogs:** a confirm opens with its confirm button focused (before: the confirm itself), so Enter confirms and Tab reaches Cancel; both buttons now fade it out as Esc does, and its answer lands once it has. Nothing to do.
-- **Dialogs:** opening one moves focus into it (an autofocus field, else the dialog itself) and Tab stays inside while it is open; closing returns focus to what opened it (before: focus stayed behind the dialog and was lost on close). Nothing to do.
+- **Confirm dialogs:** a confirm opens with its confirm button focused (before: the confirm itself), so Enter confirms and Tab reaches Cancel; both buttons now fade it out as Esc does; its answer counts as soon as you choose, even if another confirm opens while it fades. Nothing to do.
+- **Dialogs:** opening one moves focus into it (an autofocus field, else the dialog itself) and Tab stays inside while it is open; closing returns focus to what opened it, or to a menu's button when a menu item opened it (before: focus stayed behind the dialog and was lost on close). Nothing to do.
+- **Dialogs:** Esc first closes a tooltip that's open inside a dialog, then the dialog. Nothing to do.
+- **Toasts:** while a dialog is open, toasts are not announced to screen readers and ⌥T can't reach them; close the dialog first.
 - **Settings:** Esc while a shortcut records cancels the recording and leaves Settings open, as its hint says. Nothing to do.
