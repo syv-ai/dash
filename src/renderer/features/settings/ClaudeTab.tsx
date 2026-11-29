@@ -6,22 +6,13 @@ import { useControlInfo } from '@renderer/features/control';
 import { useResource, writeClipboard } from '@renderer/platform';
 import { claudeAttribution } from './resources';
 import { useSettings } from '@renderer/state/settings';
-import { DEFAULT_EFFORTS, EFFORT_LABELS, type DefaultEffort } from '@shared/effort';
 import {
-  EffortOption,
-  effortDescription,
+  DefaultEffortPicker,
   ModelPicker,
   PermissionModePicker,
 } from '@renderer/features/tasks/views';
-import {
-  Code,
-  Notice,
-  Select,
-  type SelectOption,
-  Textarea,
-  TextLink,
-} from '@renderer/ui/primitives';
-import { FormSection, SettingRow, EnvVarList, SwitchField } from '@renderer/ui/blocks';
+import { Code, Notice, Textarea, TextLink } from '@renderer/ui/primitives';
+import { EnvVarList, FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { IconButton, Segmented } from '@renderer/ui/components';
 import { useFlash } from '@renderer/ui/hooks';
 
@@ -86,11 +77,6 @@ export function ClaudeTab({
   );
 }
 
-const EFFORT_OPTIONS: SelectOption<DefaultEffort>[] = DEFAULT_EFFORTS.map((e) => ({
-  value: e,
-  label: e === 'auto' ? 'Auto' : EFFORT_LABELS[e],
-}));
-
 /** What a new task starts with: its model, permission mode and effort. Each
  *  task changes its own; a project's permission mode default comes first. */
 function NewTaskDefaults() {
@@ -109,27 +95,9 @@ function NewTaskDefaults() {
         body: "New task opens on these. A task changes its own in New task or later in Task settings (its … menu), and a project's own defaults (Project settings → New tasks) come before these.",
       }}
     >
-      <ModelPicker layout="row" value={model} onChange={setModel} />
-      <PermissionModePicker layout="row" value={mode} onChange={setMode} />
-      <SettingRow
-        label="Effort"
-        hint={
-          effort === 'auto'
-            ? 'Claude Code decides how much Claude reasons. Applies to tasks that keep Default in their own Effort; a session gets it when it starts or restarts.'
-            : `${effortDescription(effort)} Applies to tasks that keep Default in their own Effort; a session gets it when it starts or restarts. A model without a level runs at the highest it has below it.`
-        }
-        control={
-          <div className="w-56">
-            <Select<DefaultEffort>
-              aria-label="Effort"
-              value={effort}
-              onValueChange={setEffort}
-              options={EFFORT_OPTIONS}
-              renderOption={(opt) => <EffortOption label={opt.label} />}
-            />
-          </div>
-        }
-      />
+      <ModelPicker value={model} onChange={setModel} />
+      <PermissionModePicker value={mode} onChange={setMode} />
+      <DefaultEffortPicker value={effort} onChange={setEffort} />
     </FormSection>
   );
 }

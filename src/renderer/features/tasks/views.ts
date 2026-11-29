@@ -1,5 +1,5 @@
 export { DeleteTaskModal } from './DeleteTaskModal';
-export { EffortOption, effortDescription } from './EffortPicker';
+export { DefaultEffortPicker } from './EffortPicker';
 export { TaskHeader } from './header/TaskHeader';
 export { MainRepoBadge } from './MainRepoBadge';
 export { ModelPicker } from './ModelPicker';

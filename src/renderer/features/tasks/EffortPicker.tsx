@@ -1,8 +1,15 @@
 import React from 'react';
 import { Gauge } from 'lucide-react';
-import { EFFORT_LABELS, TASK_EFFORTS, defaultEffortFrom, type TaskEffort } from '@shared/effort';
-import { SettingRow } from '@renderer/ui/blocks';
-import { Select, type SelectOption } from '@renderer/ui/primitives';
+import {
+  DEFAULT_EFFORTS,
+  EFFORT_LABELS,
+  TASK_EFFORTS,
+  defaultEffortFrom,
+  type DefaultEffort,
+  type TaskEffort,
+} from '@shared/effort';
+import { OptionPicker, type PickerWidth } from '@renderer/ui/blocks';
+import type { SelectOption } from '@renderer/ui/primitives';
 import { useSettings } from '@renderer/state/settings';
 
 type Choice = TaskEffort | 'default';
@@ -17,30 +24,11 @@ const DESCRIPTIONS: Record<TaskEffort, string> = {
     'X-High with ultracode: Claude plans a multi-agent workflow for each substantive task. More tokens, slower (claude --effort ultracode).',
 };
 
-/** The default's label: what Settings → Claude gives a task that sets none. */
-export function defaultEffortLabel(def: TaskEffort | null): string {
-  return def ? `Default (${EFFORT_LABELS[def]})` : 'Default';
-}
+const FALLS_BACK = 'A model without a level runs at the highest it has below it.';
 
-/** What a level does, as the pickers' ⓘ say it. */
-export function effortDescription(effort: TaskEffort): string {
-  return DESCRIPTIONS[effort];
-}
-
-/** An option's look in an effort picker: the gauge, then its name. */
-export function EffortOption({ label }: { label: string }) {
-  return (
-    <span className="inline-flex items-center gap-2 align-middle">
-      <Gauge size={14} strokeWidth={1.8} className="text-icon" />
-      <span>{label}</span>
-    </span>
-  );
-}
-
-/** What the picker's ⓘ says for a choice. */
-export function effortHint(value: TaskEffort | null, def: TaskEffort | null): string {
-  if (value)
-    return `${DESCRIPTIONS[value]} A model without a level runs at the highest it has below it.`;
+/** What a task's picker's ⓘ says for a choice. */
+function effortHint(value: Choice, def: TaskEffort | null): string {
+  if (value !== 'default') return `${DESCRIPTIONS[value]} ${FALLS_BACK}`;
   return def
     ? `Settings → Claude's effort, ${EFFORT_LABELS[def]} now. Pick one to give this task its own.`
     : "Settings → Claude's effort, Auto now: Claude Code decides. Pick one to give this task its own.";
@@ -53,33 +41,64 @@ export function effortHint(value: TaskEffort | null, def: TaskEffort | null): st
 export function EffortPicker({
   value,
   onChange,
-  width = 'md',
+  width,
 }: {
   value: TaskEffort | null;
   onChange: (effort: TaskEffort | null) => void;
-  /** The select's width, as ModelPicker's. */
-  width?: 'sm' | 'md';
+  width?: PickerWidth;
 }) {
   const def = defaultEffortFrom(useSettings((s) => s.effortLevel));
   const options: SelectOption<Choice>[] = [
-    { value: 'default', label: defaultEffortLabel(def) },
+    { value: 'default', label: def ? `Default (${EFFORT_LABELS[def]})` : 'Default' },
     ...TASK_EFFORTS.map((e) => ({ value: e, label: EFFORT_LABELS[e] })),
   ];
   return (
-    <SettingRow
+    <OptionPicker<Choice>
       label="Effort"
-      hint={effortHint(value, def)}
-      control={
-        <div className={width === 'sm' ? 'w-48' : 'w-56'}>
-          <Select<Choice>
-            aria-label="Effort"
-            value={value ?? 'default'}
-            onValueChange={(v) => onChange(v === 'default' ? null : v)}
-            options={options}
-            renderOption={(opt) => <EffortOption label={opt.label} />}
-          />
-        </div>
-      }
+      icon={Gauge}
+      width={width}
+      value={value ?? 'default'}
+      options={options}
+      hintFor={(v) => effortHint(v, def)}
+      onChange={(v) => onChange(v === 'default' ? null : v)}
+    />
+  );
+}
+
+const DEFAULT_OPTIONS: SelectOption<DefaultEffort>[] = DEFAULT_EFFORTS.map((e) => ({
+  value: e,
+  label: e === 'auto' ? 'Auto' : EFFORT_LABELS[e],
+}));
+
+const APPLIES =
+  'Applies to tasks that keep Default in their own Effort; a session gets it when it starts or restarts.';
+
+/** What the default's ⓘ says for a level. */
+function defaultEffortHint(value: DefaultEffort): string {
+  return value === 'auto'
+    ? `Claude Code decides how much Claude reasons. ${APPLIES}`
+    : `${DESCRIPTIONS[value]} ${APPLIES} ${FALLS_BACK}`;
+}
+
+/**
+ * Settings → Claude's effort, the one a task on Default runs at: Claude Code's
+ * levels plus Ultracode, or Auto (Claude Code decides).
+ */
+export function DefaultEffortPicker({
+  value,
+  onChange,
+}: {
+  value: DefaultEffort;
+  onChange: (effort: DefaultEffort) => void;
+}) {
+  return (
+    <OptionPicker<DefaultEffort>
+      label="Effort"
+      icon={Gauge}
+      value={value}
+      options={DEFAULT_OPTIONS}
+      hintFor={defaultEffortHint}
+      onChange={onChange}
     />
   );
 }

@@ -93,14 +93,12 @@ export function TaskSettingsModal({
             }
           />
           <PermissionModePicker
-            layout="row"
             value={task.permissionMode}
             onChange={(to) => onSessionSettingChange({ setting: 'permissionMode', to })}
             helperText={sessionModeNote(task.permissionMode, sessionMode)}
             bypass={bypass}
           />
           <ModelPicker
-            layout="row"
             value={task.model}
             onChange={(to) => onSessionSettingChange({ setting: 'model', to })}
             helperText={sessionModelNote(task.model, liveModel)}

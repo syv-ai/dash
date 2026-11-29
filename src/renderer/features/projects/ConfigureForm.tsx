@@ -59,7 +59,6 @@ export function ConfigureForm({ value, onChange, showName = true }: ConfigureFor
           }
         />
         <PermissionModePicker
-          layout="row"
           value={value.permissionMode}
           onChange={(mode) => set('permissionMode', mode)}
         />

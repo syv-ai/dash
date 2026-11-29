@@ -23,6 +23,8 @@ export {
   sheetSurface,
 } from './FolderTab';
 export { LineStats, lineStatsWidth } from './LineStats';
+export { OptionPicker } from './OptionPicker';
+export type { PickerWidth } from './OptionPicker';
 export { PathInput } from './PathInput';
 export { PillTab, PillTabIndicator } from './PillTab';
 export { SwitchField } from './SwitchField';

@@ -31,15 +31,16 @@
 // built-in WebSocket and fetch.
 //
 // A step that adds a boot module or a bus channel adds it to the lists below.
-// The Select's keys, pointer and Esc checks are in select.mjs; Segmented's and
-// the tab strips' in tabs.mjs; the issue picker's in combobox.mjs; a disabled
-// IconButton's in buttons.mjs.
+// The Select's keys, pointer and Esc checks are in select.mjs; the option
+// pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
+// the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { galleryIconButtonChecks } from './buttons.mjs';
 import { comboboxChecks } from './combobox.mjs';
 import { launchFresh } from './instance.mjs';
+import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import {
   editorTabChecks,
@@ -411,6 +412,7 @@ async function run() {
   await galleryFolds();
   if (gallery) {
     await gallerySelectChecks({ inPage, check });
+    await galleryOptionPickerChecks({ inPage, check });
     await gallerySegmentedChecks({ inPage, check, send: cdp.send });
     await galleryTabChecks({ inPage, check, send: cdp.send });
     await galleryIconButtonChecks({ inPage, check });
@@ -427,6 +429,9 @@ async function run() {
   await comboboxChecks({ send: cdp.send, inPage, until, check, origin });
   await cdp.send('Page.navigate', { url: `${origin}/` });
   check(await appShown(), 'the app is back after the combobox checks');
+
+  await appOptionPickerChecks({ inPage, until, check });
+  check(await appShown(), 'the app is back after the option picker checks');
 }
 
 // ── The gallery's folds ─────────────────────────────────────────────────────

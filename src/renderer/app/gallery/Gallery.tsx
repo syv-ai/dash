@@ -4,6 +4,7 @@ import {
   Bot,
   Copy,
   FileText,
+  Flame,
   Folder,
   GitMerge,
   GitPullRequestArrow,
@@ -14,8 +15,10 @@ import {
   Plus,
   Search,
   Settings,
+  Shield,
   Sun,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import type { PullRequestInfo } from '@shared/types';
 import {
@@ -67,6 +70,7 @@ import {
   DetailList,
   DetailSection,
   LineStats,
+  OptionPicker,
   Dialog,
   DialogBody,
   DialogFooter,
@@ -172,6 +176,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
         <div className="grid grid-cols-3 gap-4">
           <Buttons pinned={pinned} />
           <Fields />
+          <OptionPickers />
           <Badges />
           <Meters />
           <Avatars />
@@ -481,6 +486,40 @@ function Fields() {
           { value: 'all', label: 'All' },
           { value: 'staged', label: 'Staged' },
         ]}
+      />
+    </Section>
+  );
+}
+
+const APPROVALS = {
+  careful: 'Asks before every tool use.',
+  quick: 'Asks before shell commands only.',
+  reckless: 'Never asks.',
+};
+
+/** An `OptionPicker` row: its ⓘ follows the pick; Reckless is off, with why. */
+function OptionPickers() {
+  const [approval, setApproval] = React.useState<keyof typeof APPROVALS>('careful');
+  return (
+    <Section title="OptionPicker">
+      <OptionPicker<keyof typeof APPROVALS>
+        label="Approval"
+        icon={Shield}
+        value={approval}
+        options={[
+          { value: 'careful', label: 'Careful' },
+          { value: 'quick', label: 'Quick', icon: Zap },
+          {
+            value: 'reckless',
+            label: 'Reckless',
+            icon: Flame,
+            disabled: true,
+            disabledReason: 'Off in this folder.',
+          },
+        ]}
+        hintFor={(v) => APPROVALS[v]}
+        note="Applies from the next session."
+        onChange={setApproval}
       />
     </Section>
   );

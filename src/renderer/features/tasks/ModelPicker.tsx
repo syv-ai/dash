@@ -1,8 +1,8 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 import type { TaskModel } from '@shared/types';
-import { Field, SettingRow } from '@renderer/ui/blocks';
-import { Select, type SelectOption } from '@renderer/ui/primitives';
+import { OptionPicker, type PickerWidth } from '@renderer/ui/blocks';
+import type { SelectOption } from '@renderer/ui/primitives';
 import { MODEL_LABELS } from './sessionSettingChange';
 
 const OPTIONS: SelectOption<TaskModel>[] = (
@@ -22,42 +22,23 @@ export function ModelPicker({
   onChange,
   /** A short line kept in view (e.g. the model the session is on now). */
   helperText,
-  layout = 'field',
-  width = 'md',
+  width,
 }: {
   value: TaskModel;
   onChange: (model: TaskModel) => void;
   helperText?: string;
-  /** `field`: label above (a form); `row`: one settings row, select at the end. */
-  layout?: 'field' | 'row';
-  /** `row` only, the select's width: `md` lines up with the settings dialogs'
-   *  fields; `sm` leaves the name room in a narrow column. */
-  width?: 'sm' | 'md';
+  width?: PickerWidth;
 }) {
-  const select = (
-    <Select<TaskModel>
-      aria-label="Model"
-      value={value}
-      onValueChange={onChange}
-      options={OPTIONS}
-      renderOption={(opt) => (
-        <span className="inline-flex items-center gap-2 align-middle">
-          <Sparkles size={14} strokeWidth={1.8} className="text-icon" />
-          <span>{opt.label}</span>
-        </span>
-      )}
-    />
-  );
-  return layout === 'row' ? (
-    <SettingRow
+  return (
+    <OptionPicker<TaskModel>
       label="Model"
-      hint={DESCRIPTIONS[value]}
+      icon={Sparkles}
+      width={width}
+      value={value}
+      options={OPTIONS}
+      hintFor={(v) => DESCRIPTIONS[v]}
       note={helperText}
-      control={<div className={width === 'sm' ? 'w-48' : 'w-56'}>{select}</div>}
+      onChange={onChange}
     />
-  ) : (
-    <Field label="Model" as="div" hint={DESCRIPTIONS[value]} note={helperText}>
-      {select}
-    </Field>
   );
 }

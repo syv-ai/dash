@@ -2,8 +2,8 @@ import React from 'react';
 import { Bot } from 'lucide-react';
 import type { AgentDefinition } from '@shared/slashCommands';
 import { useResource } from '@renderer/platform';
-import { SettingRow } from '@renderer/ui/blocks';
-import { Select, type SelectOption } from '@renderer/ui/primitives';
+import { OptionPicker } from '@renderer/ui/blocks';
+import type { SelectOption } from '@renderer/ui/primitives';
 import { customAgents } from './resources';
 
 const NONE = '';
@@ -39,28 +39,17 @@ export function AgentPicker({
     { value: NONE, label: 'None' },
     ...agents.map((a) => ({ value: a.name, label: a.name })),
   ];
-  const chosen = agents.find((a) => a.name === value);
+  const hint = agents.length > 0 ? HINT : `${HINT} This project has none yet.`;
   return (
-    <SettingRow
+    <OptionPicker<string>
       label="Agent"
-      hint={agents.length > 0 ? HINT : `${HINT} This project has none yet.`}
-      note={chosen?.description || undefined}
-      control={
-        <div className="w-48">
-          <Select<string>
-            aria-label="Agent"
-            value={value ?? NONE}
-            onValueChange={(v) => onChange(v === NONE ? null : v)}
-            options={options}
-            renderOption={(opt) => (
-              <span className="inline-flex min-w-0 items-center gap-2 align-middle">
-                <Bot size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
-                <span className="truncate">{opt.label}</span>
-              </span>
-            )}
-          />
-        </div>
-      }
+      icon={Bot}
+      width="sm"
+      value={value ?? NONE}
+      options={options}
+      hintFor={() => hint}
+      note={agents.find((a) => a.name === value)?.description || undefined}
+      onChange={(v) => onChange(v === NONE ? null : v)}
     />
   );
 }

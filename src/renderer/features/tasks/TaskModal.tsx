@@ -573,13 +573,12 @@ function TaskModalBody({
 
             <div className="grid gap-1">
               <PermissionModePicker
-                layout="row"
                 width="sm"
                 value={permissionMode}
                 onChange={setPermissionMode}
                 bypass={bypass}
               />
-              <ModelPicker layout="row" width="sm" value={model} onChange={setModel} />
+              <ModelPicker width="sm" value={model} onChange={setModel} />
               <EffortPicker width="sm" value={effort} onChange={setEffort} />
               <AgentPicker
                 projectPath={projectPath}
