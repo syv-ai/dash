@@ -5,7 +5,7 @@ import { createSignal, type Signal } from '@renderer/features/editor';
 import { WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
 import { followEdits, type LineEdit } from '../lineTracking';
-import type { DiffComment, LiveComment } from '../types';
+import type { DiffComment } from '../types';
 
 type Model = monacoEditor.ITextModel;
 
@@ -41,7 +41,7 @@ function lineEdits(model: Model, e: monacoEditor.IModelContentChangedEvent): Lin
 }
 
 /** No live comments: one array, so an empty file publishes nothing new. */
-export const NO_LIVE: LiveComment[] = [];
+export const NO_LIVE: DiffComment[] = [];
 
 /** Whose comments a model carries: a task's, on one file, in one view scope. */
 export interface Tracked {
@@ -53,7 +53,7 @@ export interface Tracked {
 
 /** A model's comments at their live lines, for one of the panes showing it. */
 export interface RangeTracker {
-  live: Pick<Signal<LiveComment[]>, 'get' | 'subscribe'>;
+  live: Pick<Signal<DiffComment[]>, 'get' | 'subscribe'>;
   /** The buffer these comments move with, while it has unsaved edits: one
    *  written now is on the buffer's lines, not yet the file's. */
   unsavedBuffer(): string | undefined;
@@ -84,7 +84,7 @@ export interface RangeTracker {
  *   view): an edit moves or deletes none of them.
  */
 function createRangeTracker(model: Model, of: () => readonly Tracked[], followsEdits: boolean) {
-  const live: Signal<LiveComment[]> = createSignal(NO_LIVE);
+  const live: Signal<DiffComment[]> = createSignal(NO_LIVE);
   const buffer = model.uri.toString();
   /** The store's comments were anchored on the model, and are kept equal since. */
   let hydrated = false;
@@ -97,17 +97,14 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
   /** The tasks whose working comments are followed here. */
   let following: ReadonlySet<string> = new Set();
 
-  /** Where each comment was at a version of the buffer an edit left: its
-   *  lines, or null for one an edit here had hidden then. The oldest go
-   *  first; a load (`hydrate`) ends the undo history, and them. */
-  const remembered = new Map<number, ReadonlyMap<string, DiffCommentLines | null>>();
-  /** The comments an edit here hid, until the store shows them again. */
-  let hidden = new Set<string>();
+  /** Where each live comment was at a version of the buffer an edit left.
+   *  One an edit had hidden then has none: a redo hides it again as the
+   *  edit did. The oldest go first; a load (`hydrate`) ends the undo
+   *  history, and them. */
+  const remembered = new Map<number, ReadonlyMap<string, DiffCommentLines>>();
 
-  const remember = (at: number, comments: readonly LiveComment[]) => {
-    const lines = new Map<string, DiffCommentLines | null>();
-    for (const id of hidden) lines.set(id, null);
-    for (const c of comments) lines.set(c.id, linesOf(c));
+  const remember = (at: number, comments: readonly DiffComment[]) => {
+    const lines = new Map(comments.map((c) => [c.id, linesOf(c)]));
     remembered.delete(at);
     remembered.set(at, lines);
     if (remembered.size > REMEMBERED_VERSIONS) {
@@ -124,7 +121,7 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     }
   };
 
-  const publish = (next: LiveComment[]) => live.set(next.length > 0 ? next : NO_LIVE);
+  const publish = (next: DiffComment[]) => live.set(next.length > 0 ? next : NO_LIVE);
 
   /** The store's comments on these lines, or null while it holds none of
    *  the tasks they are of. Reply drafts belong to their PR thread's card,
@@ -155,7 +152,6 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
    *  the first time, and after a wholesale content swap. */
   const hydrate = (from: readonly DiffComment[]) => {
     remembered.clear();
-    hidden = new Set();
     publish(from.map((c) => ({ ...c, ...clamp(c) })));
     hydrated = true;
   };
@@ -192,7 +188,6 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
     // reload after a submit), what a composer just added, and what an undo
     // brought back.
     for (const c of fresh.values()) {
-      hidden.delete(c.id);
       next.push({ ...c, ...clamp(c) });
       changed = true;
     }
@@ -233,10 +228,9 @@ function createRangeTracker(model: Model, of: () => readonly Tracked[], followsE
       return lines && (sameLines(c, lines) ? c : { ...c, ...lines });
     });
     remember(before, was);
-    const after = placed.filter((c): c is LiveComment => c !== null);
+    const after = placed.filter((c): c is DiffComment => c !== null);
     const moved = after.filter((c) => !was.includes(c));
     const gone = was.filter((_, i) => placed[i] === null).map((c) => c.id);
-    for (const id of gone) hidden.add(id);
     if (moved.length > 0 || gone.length > 0) publish(after);
     // One an undo brings back comes through the store (`follow`), which has
     // the row.
@@ -413,8 +407,8 @@ export function trackRanges(model: Model, tracked: Tracked): RangeTracker {
   if (own?.model === model) {
     const { live } = own.tracker;
     // One array for as long as the model's is the same.
-    let from: LiveComment[] = NO_LIVE;
-    let mine: LiveComment[] = NO_LIVE;
+    let from: DiffComment[] = NO_LIVE;
+    let mine: DiffComment[] = NO_LIVE;
     const get = () => {
       const all = live.get();
       if (all !== from) {

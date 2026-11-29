@@ -1,10 +1,4 @@
-import type { DiffComment } from '@shared/types';
-
 export type { DiffComment } from '@shared/types';
-
-/** A DiffComment at its lines on its file's model now (`rangeTracker`):
- *  where the buffer's unsaved edits moved it. */
-export type LiveComment = DiffComment;
 
 export interface LineRange {
   start: number;

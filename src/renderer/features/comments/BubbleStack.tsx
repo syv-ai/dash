@@ -1,10 +1,10 @@
-import type { LiveComment, Shade } from './types';
+import type { DiffComment, Shade } from './types';
 import { CommentBubble } from './CommentBubble';
 import { canDemote, canPromote, isMoved, isPrComment } from '@shared/diffComments';
 
 interface Props {
   /** ≥1; >1 means stacked. */
-  comments: LiveComment[];
+  comments: DiffComment[];
   /** Shade per comment id — passed through from the overlay's assignment pass. */
   shadeById: ReadonlyMap<string, Shade>;
   /** Hovered comment id, or null. Drives per-bubble highlight. */
@@ -14,7 +14,7 @@ interface Props {
   onBubbleHover(id: string | null): void;
   /** Dbl-click on a bubble → re-open the WIP popover prefilled with that
    *  comment's text. */
-  onEdit(comment: LiveComment): void;
+  onEdit(comment: DiffComment): void;
   onDelete(id: string): void;
   /** Click the in-bubble reopen control on a sent comment → mark it unsent. */
   onReopen(id: string): void;
@@ -32,12 +32,12 @@ interface Props {
   onAnchor?(id: string): void;
 }
 
-function metaLabel(c: LiveComment): string {
+function metaLabel(c: DiffComment): string {
   return c.startLine === c.endLine ? `L${c.startLine}` : `L${c.startLine}-${c.endLine}`;
 }
 
 /** A stacked card's place: 'L15', or 'L15 — 2 of 3' in a stack. */
-export function bubbleMeta(comments: readonly LiveComment[], i: number): string {
+export function bubbleMeta(comments: readonly DiffComment[], i: number): string {
   const c = comments[i]!;
   return comments.length >= 2 ? `${metaLabel(c)} — ${i + 1} of ${comments.length}` : metaLabel(c);
 }

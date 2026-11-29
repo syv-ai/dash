@@ -2,11 +2,11 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeCodeEditor, Ledger } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
 import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
-import type { LiveComment } from '../../types';
+import type { DiffComment } from '../../types';
 import { anchorGroups, createViewzones, draftKey } from '../viewzones';
 
 const live = (id: string, startLine: number, endLine = startLine) =>
-  ({ id, startLine, endLine }) as LiveComment;
+  ({ id, startLine, endLine }) as DiffComment;
 
 const element = () => ({ style: {} }) as unknown as HTMLElement;
 

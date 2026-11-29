@@ -8,7 +8,7 @@ import {
 } from '@renderer/features/editor';
 import { MOTION_MS } from '@renderer/lib';
 import { BUBBLE_FADE } from '../bubbleFade';
-import type { LineRange, LiveComment } from '../types';
+import type { LineRange, DiffComment } from '../types';
 
 // Vertical padding inside the viewzone — asymmetric so the bubble sits closer
 // to the code line above than to the anchor line below (the tail dangles into
@@ -28,16 +28,16 @@ export interface ViewzoneGroup {
    *  moved comment never replays its entrance). */
   key: string;
   anchorLine: number;
-  comments: LiveComment[];
+  comments: DiffComment[];
 }
 
-const older = (a: LiveComment, b: LiveComment) =>
+const older = (a: DiffComment, b: DiffComment) =>
   a.createdAt < b.createdAt || (a.createdAt === b.createdAt && a.id < b.id) ? a : b;
 
 /** One group per IDENTICAL (startLine, endLine), in line order: a partial
  *  overlap does not stack. */
-export function anchorGroups(live: readonly LiveComment[]): ViewzoneGroup[] {
-  const byLines = new Map<string, LiveComment[]>();
+export function anchorGroups(live: readonly DiffComment[]): ViewzoneGroup[] {
+  const byLines = new Map<string, DiffComment[]>();
   for (const c of live) {
     const lines = `${c.startLine}:${c.endLine}`;
     const list = byLines.get(lines);

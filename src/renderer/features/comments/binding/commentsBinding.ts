@@ -14,7 +14,7 @@ import { anchorGroups, createViewzones } from '../overlay/viewzones';
 import { commentIdsAtLine } from '../rowShades';
 import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
-import type { DiffComment, LineRange, LiveComment, Shade } from '../types';
+import type { DiffComment, LineRange, Shade } from '../types';
 import { bandDecorations } from './bands';
 import { NO_LIVE, trackRanges, type RangeTracker } from './rangeTracker';
 
@@ -50,7 +50,7 @@ export interface NewComment {
  */
 export function createCommentsBinding(page: Page) {
   /** The file's comments at their live lines. */
-  const live: Signal<LiveComment[]> = createSignal(NO_LIVE);
+  const live: Signal<DiffComment[]> = createSignal(NO_LIVE);
   /** One shade assignment for the bands and the bubbles. */
   const shades = createSignal(NO_SHADES);
   const composer = createSignal(CLOSED);
@@ -61,7 +61,7 @@ export function createCommentsBinding(page: Page) {
   /** What the bound widget offers; null while none is. */
   let bound: {
     add(range: LineRange, text: string, as: NewComment): string | null;
-    rangeOf(comment: LiveComment): LineRange | null;
+    rangeOf(comment: DiffComment): LineRange | null;
     promptContext(language: string): PromptContext;
   } | null = null;
 
@@ -343,7 +343,7 @@ export function createCommentsBinding(page: Page) {
     },
 
     /** Open the composer over an existing comment (a double-click on it). */
-    beginEdit(comment: LiveComment): void {
+    beginEdit(comment: DiffComment): void {
       const range = bound?.rangeOf(comment);
       if (!range) return;
       composer.set({ range, dragging: false, editing: comment, text: comment.text });
