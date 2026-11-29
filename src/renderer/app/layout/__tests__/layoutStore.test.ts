@@ -542,7 +542,7 @@ describe('a shown file', () => {
     show();
     await flush();
     expect(state().expanded).toBe(true);
-    settle();
+    await settle();
     expect(inspector.collapsed).toBe(false);
   });
 
