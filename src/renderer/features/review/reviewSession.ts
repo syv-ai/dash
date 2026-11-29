@@ -301,6 +301,9 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
   /** The review keys whose marks and summary came from main: apart from the
    *  ones present, which a mark or typing before a failed load also makes. */
   const loaded = { viewed: new Set<string>(), summaries: new Set<string>() };
+  /** Per review, how many marks the person made: stamps a read of the marks
+   *  asked before one (N2, D104), as review mode's `ask`/`settle` do. */
+  const marksMade = new Map<string, number>();
 
   const loadSummary = async (taskId: string, provider: PrProvider, number: number) => {
     const key = reviewKey(taskId, provider, number);
@@ -352,8 +355,12 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
 
     loadViewed: async (taskId, provider, number) => {
       const key = reviewKey(taskId, provider, number);
+      const asked = marksMade.get(key) ?? 0;
       try {
         const resp = await ipc().prReviewViewed({ taskId, provider, number });
+        // Asked before a mark made since, so it may lack it: ask again. The
+        // mark's write went first, and main answers in the order asked.
+        if ((marksMade.get(key) ?? 0) !== asked) return get().loadViewed(taskId, provider, number);
         if (resp.success && resp.data) {
           set({ viewed: { ...get().viewed, [key]: resp.data } });
           loaded.viewed.add(key);
@@ -374,6 +381,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       const marks = { ...get().viewed[key] };
       if (blob === null) delete marks[path];
       else marks[path] = blob;
+      marksMade.set(key, (marksMade.get(key) ?? 0) + 1);
       set({ viewed: { ...get().viewed, [key]: marks } });
       void ipc()
         .prReviewSetViewed({ taskId, provider, number, path, blob })

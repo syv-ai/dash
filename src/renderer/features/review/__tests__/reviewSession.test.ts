@@ -311,6 +311,48 @@ describe('reviewSession writes', () => {
   });
 });
 
+describe('reviewSession viewed marks and a read in flight', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  beforeEach(() => {
+    api = makeElectronApiMock();
+    installWindow(api);
+  });
+  afterEach(() => resetWindow());
+
+  it('a mark made while the marks are read is not taken back by the reply (N2)', async () => {
+    // Main's marks, each call answered in the order it was made.
+    const marks: Record<string, string> = { 'a.ts': 'b1' };
+    const calls: Array<() => void> = [];
+    api.prReviewViewed = vi.fn(
+      () => new Promise((r) => calls.push(() => r({ success: true, data: { ...marks } }))),
+    ) as never;
+    api.prReviewSetViewed = vi.fn(
+      ({ path, blob }: { path: string; blob: string | null }) =>
+        new Promise((r) =>
+          calls.push(() => {
+            if (blob === null) delete marks[path];
+            else marks[path] = blob;
+            r({ success: true });
+          }),
+        ),
+    ) as never;
+    const { usePrReviews, reviewKey } = await freshStore();
+    const key = reviewKey('t1', 'github', 4);
+    const loading = usePrReviews.getState().loadViewed('t1', 'github', 4);
+    usePrReviews.getState().setViewed('t1', 'github', 4, 'b.ts', 'b2');
+    // The read was asked first: it is answered without the mark.
+    calls.shift()!();
+    await Promise.resolve();
+    expect(usePrReviews.getState().viewed[key]).toEqual({ 'b.ts': 'b2' });
+    while (calls.length > 0) {
+      calls.shift()!();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    await loading;
+    expect(usePrReviews.getState().viewed[key]).toEqual({ 'a.ts': 'b1', 'b.ts': 'b2' });
+  });
+});
+
 describe('reviewSession summaries', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
