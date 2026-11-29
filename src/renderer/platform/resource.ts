@@ -186,6 +186,24 @@ export function createResource<K, T extends Loaded>(
     }
   }
 
+  /**
+   * `evict`, a microtask after a key's last subscriber lets go: React lets go
+   * and takes hold again in one commit (a StrictMode remount, a subscribe
+   * function that changed), so a key released now may be held again by then.
+   * Evicting at once would abort its fetch and hand the next subscribe a new
+   * entry, whose subscribe function is another, which React subscribes to
+   * again: with `keep: 0`, forever. Releases in one task share one pass.
+   */
+  let evictQueued = false;
+  function scheduleEvict(): void {
+    if (evictQueued) return;
+    evictQueued = true;
+    queueMicrotask(() => {
+      evictQueued = false;
+      evict();
+    });
+  }
+
   function write(entry: Entry<K, T>, next: Partial<ResourceState<T>>): void {
     const state = { ...entry.state, ...next };
     const keys = Object.keys(state) as Array<keyof ResourceState<T>>;
@@ -250,7 +268,7 @@ export function createResource<K, T extends Loaded>(
     held.listeners.add(mine);
     if (first) void ensure(held);
     return () => {
-      if (held.listeners.delete(mine) && held.listeners.size === 0) evict();
+      if (held.listeners.delete(mine) && held.listeners.size === 0) scheduleEvict();
     };
   }
 

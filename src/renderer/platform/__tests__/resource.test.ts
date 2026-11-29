@@ -277,6 +277,29 @@ describe('createResource', () => {
     expect(resource.get('b')).toBe(IDLE);
   });
 
+  it('with keep: 0, a key let go and taken again at once keeps its entry and its fetch', async () => {
+    const { resource, calls } = held({ keep: 0 });
+    // What useSyncExternalStore does: subscribe through subscriberFor, and in
+    // StrictMode let go and subscribe again in the same commit.
+    const subscribe = resource.subscriberFor('k');
+    let off = subscribe(() => {});
+    off();
+    off = resource.subscriberFor('k')(() => {});
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.signal.aborted).toBe(false);
+    calls[0]!.resolve('v');
+    await settled();
+    // The render after the data lands finds the same subscribe: React
+    // subscribes nothing again.
+    expect(resource.subscriberFor('k')).toBe(subscribe);
+    expect(resource.get('k').data).toBe('v');
+    // Let go for good, it goes once the release has settled.
+    off();
+    expect(resource.get('k').data).toBe('v');
+    await settled();
+    expect(resource.get('k')).toBe(IDLE);
+  });
+
   it('an ensure started by subscribe swallows AbortError and failures', async () => {
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);

@@ -29,7 +29,7 @@ export type LoadState =
       modifiedPresent: boolean;
     };
 
-interface FileKey {
+export interface FileKey {
   cwd: string;
   filePath: string;
   view: EditorView;
@@ -98,22 +98,21 @@ async function readFile({ cwd, filePath, view }: FileKey): Promise<Settled> {
 
 /**
  * One pane's file reads, latest wins. Each read has its own key (`read`), so
- * a file opened again is read again and nothing cached is shown. It keeps
- * one key it isn't showing (`keep: 1`): the one the render that switches
- * keys reads before it subscribes; with none kept, the old key's release
- * would evict it and its subscriber would never settle. A path that names a
- * folder (`IS_DIRECTORY`) is reported as its read lands.
+ * a file opened again is read again and nothing cached is shown, nor kept
+ * once the pane moves on. A path that names a folder (`IS_DIRECTORY`) is
+ * reported as its read lands, unless the pane has moved on since.
  */
-function createFileReads(isDirectory: (path: string) => void): Resource<FileKey, Settled> {
+export function createFileReads(isDirectory: (path: string) => void): Resource<FileKey, Settled> {
   return createResource<FileKey, Settled>({
     name: 'editor file',
     key: ({ cwd, filePath, view, read }) => JSON.stringify([cwd, filePath, view, read]),
-    fetch: async (key) => {
+    fetch: async (key, signal) => {
       const settled = await readFile(key);
-      if (settled.kind === 'error' && settled.code === 'IS_DIRECTORY') isDirectory(key.filePath);
+      const folder = settled.kind === 'error' && settled.code === 'IS_DIRECTORY';
+      if (folder && !signal.aborted) isDirectory(key.filePath);
       return settled;
     },
-    keep: 1,
+    keep: 0,
     // Every read is its own load (its own `loadId`), the same text or not.
     equal: () => false,
   });
