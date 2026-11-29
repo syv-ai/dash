@@ -180,7 +180,9 @@ export function ProjectsSection({
   });
 
   // A project just created: its row comes into view once, then the signal
-  // clears, so no later render (or remount) scrolls to it again.
+  // clears (only then: a sidebar shown later still reveals it), so no later
+  // render or remount scrolls to it again. Every listed project has a row;
+  // one that leaves the list clears the signal (`landProjects`).
   const reveal = useMemo<TreeReveal<ProjectTreeRow> | null>(
     () =>
       justCreatedProjectId

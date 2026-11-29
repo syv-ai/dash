@@ -395,12 +395,26 @@ describe('selection', () => {
 });
 
 describe('revealing a folder', () => {
-  it('opens every folder holding it, and itself', () => {
-    expect(revealKeys([{ id: 't', tree: buildTree([]) }], 'a/b/c')).toEqual([
-      't:a',
-      't:a/b',
-      't:a/b/c',
+  it('opens every folder holding it, and itself, in the sections that hold it', () => {
+    const sections = [
+      { id: 'staged', tree: buildTree([f('x.ts')]) },
+      { id: 'unstaged', tree: buildTree([f('a/b/c/y.ts')]) },
+    ];
+    expect(revealKeys(sections, 'a/b/c')).toEqual(['unstaged:a', 'unstaged:a/b', 'unstaged:a/b/c']);
+  });
+
+  it('opens through a lazy folder it may be in, read as it opens', () => {
+    const tree = buildTree([], { paths: [], dirs: [], ignored: { files: [], dirs: ['vendor'] } });
+    expect(revealKeys([{ id: 't', tree }], 'vendor/lib/x')).toEqual([
+      't:vendor',
+      't:vendor/lib',
+      't:vendor/lib/x',
     ]);
+  });
+
+  it('opens nothing where no section can show it (a changed-only tree waits for no row)', () => {
+    expect(revealKeys([{ id: 't', tree: buildTree([f('x.ts'), f('a/y.ts')]) }], 'a/b')).toEqual([]);
+    expect(revealKeys([{ id: 't', tree: buildTree([]) }], 'a')).toEqual([]);
   });
 
   it('finds the row standing for it, inside a folded chain too', () => {

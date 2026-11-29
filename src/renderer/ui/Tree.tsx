@@ -36,6 +36,13 @@ export interface TreeReveal<R> {
   onDone?: () => void;
 }
 
+/** The request still waiting for its row: `reveal`, unless it is the one
+ *  already revealed. Nothing latches: a null or new request cancels. */
+export const pendingReveal = <R,>(
+  reveal: TreeReveal<R> | null,
+  revealed: TreeReveal<R> | null,
+): TreeReveal<R> | null => (reveal && reveal !== revealed ? reveal : null);
+
 export interface TreeProps<R> {
   /** Every row on show, in order: the tree flattened (a closed branch's
    *  children left out), headings and gaps included. */
@@ -51,7 +58,8 @@ export interface TreeProps<R> {
   /** A row's height before it is measured. */
   estimateSize: (row: R) => number;
   /** Bring a row into view once it is there, once per request: a new
-   *  object asks again, one at mount included. */
+   *  object asks again, one at mount included; null cancels a waiting one.
+   *  Pass one only when its row can be in this tree. */
   reveal?: TreeReveal<R> | null;
   /** Layout only: size the scroller (`min-h-0 flex-1`). */
   className?: string;
@@ -101,19 +109,18 @@ export function Tree<R>({
     listRef.current?.scrollToIndex(index);
   };
 
-  // The latest request, as it comes in (derived in render); it waits for
-  // its row until it is the one revealed.
-  const [asked, setAsked] = useState<TreeReveal<R> | null>(null);
-  if (reveal && reveal !== asked) setAsked(reveal);
+  // The request still waiting for its row: the latest, until it is the one
+  // revealed. A null or new request cancels the one before (D103).
   const revealed = useRef<TreeReveal<R> | null>(null);
+  const pending = pendingReveal(reveal, revealed.current);
 
   useEffect(() => {
-    const index = asked && asked !== revealed.current ? rows.findIndex(asked.at) : -1;
-    if (asked && index >= 0) {
-      revealed.current = asked;
-      if (asked.focus) focusRow(index);
+    const index = pending ? rows.findIndex(pending.at) : -1;
+    if (pending && index >= 0) {
+      revealed.current = pending;
+      if (pending.focus) focusRow(index);
       else listRef.current?.scrollToIndex(index);
-      asked.onDone?.();
+      pending.onDone?.();
     }
     const key = pendingFocus.current;
     const el = key && elements.current.get(key);

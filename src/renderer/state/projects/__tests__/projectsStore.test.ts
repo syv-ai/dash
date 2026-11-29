@@ -188,6 +188,18 @@ describe('projectsStore loadProjects / loadTasks', () => {
     expect(useProjects.getState().activeProjectId).toBe('p2'); // kept
   });
 
+  it('a just-created project that leaves the list stops waiting for its row', async () => {
+    const useProjects = await freshStore();
+    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
+    await useProjects.getState().openCreatedProject('p2');
+    expect(useProjects.getState().justCreatedProjectId).toBe('p2');
+    await useProjects.getState().loadProjects();
+    expect(useProjects.getState().justCreatedProjectId).toBe('p2');
+    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1')] });
+    await useProjects.getState().loadProjects();
+    expect(useProjects.getState().justCreatedProjectId).toBeNull();
+  });
+
   it('loadProjects shortens Windows-style path names', async () => {
     const useProjects = await freshStore();
     api.getProjects.mockResolvedValue({

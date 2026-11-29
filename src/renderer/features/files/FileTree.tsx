@@ -85,8 +85,8 @@ export function FileTree({
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   // Lazy folders read when they open, once per `cwd` and `listingVersion`
   // (a change reads the open ones again, showing what they held until then;
-  // closed ones read when they next open). Keyed by cwd: a read for a folder
-  // the tree has left lands nowhere.
+  // closed ones read when they next open). Held per cwd: a switch to another
+  // checkout and back keeps what was read.
   const [dirs] = useState(() => createDirListings());
   const listings = useSyncExternalStore(dirs.subscribe, () => dirs.get(cwd));
 
@@ -112,19 +112,27 @@ export function FileTree({
   // A tab that names a folder asked to show it: open it and the folders
   // holding it (as the request comes in, once per request, not as the
   // sections change), then bring its row into view, focused, once it is
-  // there (inside a lazy folder, once that is read).
-  const [opened, setOpened] = useState<FileTreeProps['expand']>(null);
-  if (expand && expand !== opened) {
-    setOpened(expand);
-    setOpen((m) => {
-      const next = new Map(m);
-      for (const key of revealKeys(sections, expand.path)) next.set(key, true);
-      return next;
-    });
+  // there (inside a lazy folder, once that is read). Only where a section
+  // can show it: a tree that can't (changed only) waits for no row, so it
+  // never takes focus later (D103). A null request cancels.
+  const [asked, setAsked] = useState<{ expand: FileTreeProps['expand']; shows: boolean }>({
+    expand: null,
+    shows: false,
+  });
+  if (expand !== asked.expand) {
+    const keys = expand ? revealKeys(sections, expand.path) : [];
+    setAsked({ expand, shows: keys.length > 0 });
+    if (keys.length > 0) {
+      setOpen((m) => {
+        const next = new Map(m);
+        for (const key of keys) next.set(key, true);
+        return next;
+      });
+    }
   }
   const reveal = useMemo<TreeReveal<TreeRow> | null>(
-    () => expand && { at: standsFor(expand.path), focus: true },
-    [expand],
+    () => (asked.expand && asked.shows ? { at: standsFor(asked.expand.path), focus: true } : null),
+    [asked],
   );
 
   return (

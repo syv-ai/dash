@@ -30,8 +30,10 @@ export interface ProjectsState {
   isCreatingTask: boolean;
   /** Tasks whose archive is in flight: main waits for a session start in flight first (up to its deadline). */
   archivingTaskIds: Record<string, true>;
-  /** Id of a project just created via the wizard — the sidebar scrolls its row
-   *  into view once, then clears this. */
+  /** Id of a project just created via the wizard: the sidebar's tree reveals
+   *  its row and clears this once it is in view (`onDone`), whenever the
+   *  sidebar next shows it. A list that lands without it clears it too, so
+   *  it never waits on a row that can't come. */
   justCreatedProjectId: string | null;
 }
 
@@ -214,7 +216,15 @@ async function landProjects(seq: number): Promise<void> {
     const tasksByProject = Object.fromEntries(
       Object.entries(s.tasksByProject).filter(([id]) => ids.has(id)),
     );
-    return { projects: applyProjectOrder(projects), archivedProjects, tasksByProject };
+    // A project that left the list never gets its row: drop its reveal.
+    const justCreatedProjectId =
+      s.justCreatedProjectId && ids.has(s.justCreatedProjectId) ? s.justCreatedProjectId : null;
+    return {
+      projects: applyProjectOrder(projects),
+      archivedProjects,
+      tasksByProject,
+      justCreatedProjectId,
+    };
   });
   if (projects.length > 0) {
     const prev = useProjects.getState().activeProjectId;

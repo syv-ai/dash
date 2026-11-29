@@ -397,12 +397,21 @@ export function isSelected(row: TreeRow, selected: TreeSelection | null): boolea
   );
 }
 
-/** The folders to open so `path` shows: every one holding it, and itself. */
+/** The folders to open to show folder `path`, by `openKey`: in each section
+ *  whose tree holds it, or a lazy folder it may be in (read as it opens).
+ *  None: no section can show it, so nothing should wait for its row. */
 export function revealKeys(sections: readonly TreeSection[], path: string): string[] {
   const keys: string[] = [];
   const parts = path.split('/');
-  for (const { id } of sections) {
-    for (let i = 1; i <= parts.length; i++) keys.push(openKey(id, parts.slice(0, i).join('/')));
+  for (const { id, tree } of sections) {
+    const mine: string[] = [];
+    let node: TreeFolder | undefined = tree;
+    for (let i = 1; i <= parts.length && node; i++) {
+      // Past a lazy folder, its listing decides: open the rest as it reads.
+      if (!node.lazy) node = node.folders.get(parts[i - 1]!);
+      if (node) mine.push(openKey(id, parts.slice(0, i).join('/')));
+    }
+    if (mine.length === parts.length) keys.push(...mine);
   }
   return keys;
 }
