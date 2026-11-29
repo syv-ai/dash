@@ -115,7 +115,7 @@ export function DialogHeader({
       )}
     >
       <div className="grid min-w-0 flex-1 gap-0.5 pt-1">
-        <TitleLine id={titleId} title={title} hint={hint} />
+        <DialogTitleLine id={titleId} title={title} hint={hint} />
         {description && <p className="type-caption truncate">{description}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -127,7 +127,7 @@ export function DialogHeader({
 }
 
 /** A dialog or section title with its ⓘ. */
-export function TitleLine({
+export function DialogTitleLine({
   id,
   title,
   hint,

@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { DialogClose, TitleLine } from '@renderer/ui/blocks';
+import { DialogClose, DialogTitleLine } from '@renderer/ui/blocks';
 import { ListRow } from '@renderer/ui/components';
 import { type TooltipContent, useModalTitleId } from '@renderer/ui/primitives';
 
@@ -74,7 +74,7 @@ export function NavDialogLayout<T extends string>({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-start gap-3 pt-4 pr-3 pb-2 pl-8">
           <div className="min-w-0 flex-1 pt-1">
-            <TitleLine title={heading} hint={hint} />
+            <DialogTitleLine title={heading} hint={hint} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {actions}

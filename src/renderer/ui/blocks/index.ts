@@ -4,7 +4,14 @@ export type { BannerTone } from './Banner';
 export { ConfirmModal } from './ConfirmModal';
 export { ClipboardWriteProvider, DetailItem, DetailList, DetailSection } from './DetailList';
 export type { ClipboardWrite } from './DetailList';
-export { Dialog, DialogBody, DialogClose, DialogFooter, DialogHeader, TitleLine } from './Dialog';
+export {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogFooter,
+  DialogHeader,
+  DialogTitleLine,
+} from './Dialog';
 export { EnvVarList } from './EnvVarList';
 export { Field, FormSection, NoteLine, SettingRow } from './Field';
 export {
