@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import type { editor as monacoEditor } from 'monaco-editor';
 import type { DiffCommentKind } from '@shared/types';
 import type { LineRange } from '@renderer/features/files';
 import type { TextRange } from '@renderer/lib';
@@ -18,8 +17,6 @@ import type { EditorView } from './types';
  * outside React (`PaneBound`: extensions the pane's controller binds).
  */
 
-type Monaco = typeof import('monaco-editor');
-
 /** What the editor's groups lend their layers: the workspace's view and tabs. */
 export interface GroupSurface {
   /** The workspace's view (a pane may show another: a file outside the worktree). */
@@ -35,7 +32,8 @@ export interface GroupSurface {
   openPreview(path: string): void;
 }
 
-/** What a pane lends its layers: the file it shows and the editor showing it. */
+/** What a pane lends its layers: the file it shows. Its Monaco widget goes to
+ *  their extensions (`bindPane`), never to a hook. */
 export interface PaneSurface {
   /** The editor group the pane shows. */
   group: GroupIndex;
@@ -55,10 +53,6 @@ export interface PaneSurface {
   loadId: number;
   /** The loaded file's language id ('' until it loads). */
   language: string;
-  diffEditor: monacoEditor.IStandaloneDiffEditor | null;
-  /** The diff's modified side: where layers draw. */
-  modifiedEditor: monacoEditor.IStandaloneCodeEditor | null;
-  monaco: Monaco | null;
   /** The editor area: overlays are positioned in it. */
   area: HTMLDivElement | null;
   /** A comment to reveal once it lives on this file, then `onClearReveal`. */
@@ -68,15 +62,23 @@ export interface PaneSurface {
   onNavigateToComment(scope: string, filePath: string, commentId: string): void;
 }
 
+/** What a pane's render tells its layers' extensions: what its hooks are told. */
+export interface LayerContext<Groups = unknown> {
+  pane: PaneSurface;
+  /** What `useGroups` answered. */
+  groups: Groups;
+}
+
 /** What a layer does on a pane's Monaco widget, outside React: bound by the
- *  pane's controller, and told the pane's surface after each render. */
-export type LayerExtension = EditorExtension<PaneSurface>;
+ *  pane's controller, and told the pane's context after each render, once
+ *  what that render drew is in the page. */
+export type LayerExtension<Groups = unknown> = EditorExtension<LayerContext<Groups>>;
 
 /** What the layers hold on one pane, for the pane's life. */
-export interface PaneBound {
+export interface PaneBound<Groups = unknown> {
   /** Bound to the pane's widget after the editor's own, let go before them.
    *  What one finds out it publishes itself (a signal `usePane` reads). */
-  extensions: readonly LayerExtension[];
+  extensions: readonly LayerExtension<Groups>[];
 }
 
 /** The context menu's Add comment / Add note here. */
@@ -109,13 +111,16 @@ export interface PaneLayers {
  * render of the groups and of each pane: pass the same object for the
  * editor's life.
  */
-export interface EditorLayers<Groups = unknown> {
+export interface EditorLayers<
+  Groups = unknown,
+  Bound extends PaneBound<Groups> = PaneBound<Groups>,
+> {
   /** Once for the editor's groups: what its panes share. */
   useGroups(surface: GroupSurface): Groups;
   /** Once per pane, as it mounts: what the layers hold on it. */
-  bindPane(): PaneBound;
+  bindPane(): Bound;
   /** Once per pane, with what `useGroups` and its `bindPane` answered. */
-  usePane(pane: PaneSurface, groups: Groups, bound: PaneBound): PaneLayers;
+  usePane(pane: PaneSurface, groups: Groups, bound: Bound): PaneLayers;
 }
 
 const NOTHING: PaneLayers = {

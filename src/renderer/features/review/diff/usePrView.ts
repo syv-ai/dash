@@ -1,10 +1,10 @@
-import { useCallback, useMemo } from 'react';
-import type { DiffCommentKind, PrReview, PrReviewThread } from '@shared/types';
+import { useCallback } from 'react';
+import type { DiffCommentKind, PrReview } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
 import { usePrReview } from '../prHooks';
 import { kindPickKey, useReviewSession } from '../reviewSession';
 import type { EditorView } from '@renderer/features/editor';
-import { composerKind, isInlineThread } from './prViewPolicy';
+import { composerKind } from './prViewPolicy';
 import { usePrThreadContext, type PrThreadContext } from './usePrThreadContext';
 
 export interface PrView {
@@ -17,8 +17,6 @@ export interface PrView {
   setNewKind: ((kind: DiffCommentKind) => void) | null;
   /** The PR's draft scope, or null without a review or a task to own drafts. */
   draftScope: string | null;
-  /** The open file's threads on the PR's side, once the file has loaded. */
-  inlineThreads: PrReviewThread[];
   /** A note can be promoted to a PR comment here. */
   canPromote: boolean;
   /** What the thread cards under the lines work with; null until the review loads. */
@@ -26,8 +24,8 @@ export interface PrView {
 }
 
 /**
- * The PR view's wiring for the editor: its review and threads, and the
- * policy for what's written in it. Outside a PR view
+ * The PR view's wiring for the editor: its review, and the policy for what's
+ * written in it (its threads under the lines are `threadZones`'). Outside a PR view
  * it's inert: no review, notes only.
  */
 export function usePrView({
@@ -36,8 +34,6 @@ export function usePrView({
   activeTaskId,
   projectId,
   cwd,
-  filePath,
-  isFileLoaded,
 }: {
   view: EditorView;
   /** The view's comment scope. */
@@ -45,8 +41,6 @@ export function usePrView({
   activeTaskId: string | null;
   projectId: string | null;
   cwd: string;
-  filePath: string;
-  isFileLoaded: boolean;
 }): PrView {
   const isPrView = view.kind === 'pr';
   const commentsDisabled = useCommentsStore((s) => s.disabled);
@@ -54,14 +48,6 @@ export function usePrView({
   const review = usePrReview(pr && projectId ? { projectId, cwd, number: pr.number } : null);
   const key = pr && projectId ? kindPickKey(projectId, pr) : null;
   const picked = useReviewSession((s) => (key ? s.kindPicks[key] : undefined));
-
-  const inlineThreads = useMemo(
-    () =>
-      review && isFileLoaded
-        ? review.threads.filter((t) => t.path === filePath && isInlineThread(t))
-        : [],
-    [review, filePath, isFileLoaded],
-  );
 
   // PR drafts need a task to own them.
   const draftScope = review && !commentsDisabled ? scope : null;
@@ -91,7 +77,6 @@ export function usePrView({
     }),
     setNewKind: isPrView ? setNewKind : null,
     draftScope,
-    inlineThreads,
     canPromote: isPrView && !commentsDisabled,
     threadContext,
   };

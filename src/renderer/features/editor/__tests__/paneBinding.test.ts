@@ -146,7 +146,7 @@ function mountPane(initial: PaneProps, layers: readonly LayerExtension[] = []) {
         onRevealed: () => {},
         blame: props.blame ?? false,
         blameable: ready,
-        surface: { filePath, isFileLoaded: ready } as PaneSurface,
+        layer: { pane: { filePath, isFileLoaded: ready } as PaneSurface, groups: null },
       });
     }
   };
@@ -418,13 +418,13 @@ describe('blame', () => {
 });
 
 describe('a layer’s extension', () => {
-  it('is bound with the pane’s own, hears the pane’s surface, and is let go while the models it drew on still live', () => {
+  it('is bound with the pane’s own, hears what the pane’s render told its hooks, and is let go while the models it drew on still live', () => {
     const log: string[] = [];
     const layer: LayerExtension = {
-      attach(editor, surface) {
-        log.push(`attach ${surface.filePath} on ${editor.modified.getModel()?.uri.toString()}`);
+      attach(editor, { pane }) {
+        log.push(`attach ${pane.filePath} on ${editor.modified.getModel()?.uri.toString()}`);
         return {
-          update: (next, prev) => void log.push(`${prev.filePath}→${next.filePath}`),
+          update: (next, prev) => void log.push(`${prev.pane.filePath}→${next.pane.filePath}`),
           dispose: () => void log.push(`dispose, ${liveModels().length} models live`),
         };
       },

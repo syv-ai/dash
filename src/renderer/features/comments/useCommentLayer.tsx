@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { editor as monacoEditor } from 'monaco-editor';
+import { useMemo, type ReactNode } from 'react';
 import type { DiffComment, DiffCommentKind } from '@shared/types';
-import type { Compose, PaneSurface, RailMarkSource } from '@renderer/features/editor';
+import {
+  useSignal,
+  type Compose,
+  type PaneSurface,
+  type RailMarkSource,
+} from '@renderer/features/editor';
+import type { CommentsBinding } from './binding/commentsBinding';
 import { commentMarks } from './commentMarks';
 import { commentScope, scopeLabel } from './commentScope';
 import { useCommentsStore } from './commentsStore';
 import { CommentOverlay } from './overlay/CommentOverlay';
-import type { LiveComment } from './types';
-import { useCommentBands } from './useCommentBands';
-import { useCommentDraft } from './useCommentDraft';
-import { useCommentPrompt } from './useCommentPrompt';
-import { useCommentShades } from './useCommentShades';
-import { useFileComments } from './useFileComments';
-import { useGutterSelection } from './useGutterSelection';
+import { commentsPrompt, sendPrompt } from './sendComments';
 
 const NO_COMMENTS: Record<string, DiffComment[]> = {};
 
@@ -52,35 +51,22 @@ export interface CommentLayer {
 }
 
 /**
- * The notes and comments on the file a pane shows: their decorations on its
- * lines, the gutter's drag to write one, the composer, the bubbles, the jump
- * to one, and sending one to the agent. The pane lends its editor
- * (`PaneSurface`); what comes back fills its slots.
+ * The notes and comments on the file a pane shows, for its slots: what the
+ * pane's comments binding found on its Monaco widget (their live lines, the
+ * composer), drawn as the bubbles and the composer, with the view's policy
+ * for what a new one is and the send of one to the agent.
  */
-export function useCommentLayer(pane: PaneSurface, policy: CommentPolicy): CommentLayer {
-  const {
-    activeTaskId,
-    filePath,
-    view,
-    isFileLoaded,
-    loadId,
-    language,
-    diffEditor,
-    modifiedEditor,
-    monaco,
-    area,
-    revealCommentId,
-    onClearReveal,
-  } = pane;
+export function useCommentLayer(
+  pane: PaneSurface,
+  policy: CommentPolicy,
+  binding: CommentsBinding,
+): CommentLayer {
+  const { activeTaskId, view, language, area } = pane;
   // The store holds the active task's comments: they belong here only while
   // this is that task's folder (activeTaskId is null otherwise).
   const enabled = useCommentsStore((s) => !s.disabled && s.taskId === activeTaskId);
   const storedByFile = useCommentsStore((s) => s.byFile);
   const byFile = enabled ? storedByFile : NO_COMMENTS;
-  // Lifted out of CommentOverlay so the band-rendering effect can also
-  // intensify the rows owned by the hovered comment (bidirectional
-  // hover-highlight).
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   // Comments anchor to the view's content state: 'live' (working/branch share
   // the working file) vs 'commit:<hash>'. The editor shows only this scope's
@@ -95,133 +81,17 @@ export function useCommentLayer(pane: PaneSurface, policy: CommentPolicy): Comme
     return n;
   }, [byFile, scope]);
 
-  const { pendingRange, setPendingRange, dragging } = useGutterSelection(
-    modifiedEditor,
-    monaco,
-    enabled,
-  );
-  // A fresh load is on screen: the previous file's composer goes (state
-  // adjusted as the load changes, in the render that sees it).
-  const [shownLoad, setShownLoad] = useState({ loadId, diffEditor });
-  if (shownLoad.loadId !== loadId || shownLoad.diffEditor !== diffEditor) {
-    setShownLoad({ loadId, diffEditor });
-    if (loadId !== 0) setPendingRange(null);
-  }
-
-  // Owns Monaco decoration lifecycle for the current filePath. Hydration
-  // and snapshot are both scoped via closure inside the hook, which kills
-  // the previous file-ref-races (the source of the phantom-comment bug).
-  const binding = useFileComments({
-    enabled,
-    filePath,
-    isFileLoaded,
-    editor: diffEditor,
-    monaco,
-    scope,
-    newKind: policy.newKind,
-    commit: policy.commit,
-  });
-  const liveComments = binding.liveComments;
-  const shadeById = useCommentShades(liveComments);
-
-  // Scroll to a live comment + select + focus. Returns true on a successful
-  // jump so callers can clear handoff tokens conditionally.
-  const revealLive = useCallback(
-    (c: LiveComment): boolean => {
-      if (!modifiedEditor || !monaco) return false;
-      const model = modifiedEditor.getModel();
-      if (!model) return false;
-      const range = model.getDecorationRange(c.decorationId);
-      if (!range) return false;
-      modifiedEditor.revealRangeInCenter(range, monaco.editor.ScrollType.Smooth);
-      modifiedEditor.setSelection(range);
-      modifiedEditor.focus();
-      return true;
-    },
-    [modifiedEditor, monaco],
-  );
-
-  // Cross-file navigation from CommentsMenu: when the user clicks a comment
-  // that lives in a different file, the parent flips selectedPath + sets
-  // revealCommentId. This effect waits for the target id to show up in the
-  // current file's hydrated `comments`, then reveals and clears the token.
-  useEffect(() => {
-    if (!revealCommentId) return;
-    const target = liveComments.find((c) => c.id === revealCommentId);
-    if (!target) return;
-    if (revealLive(target)) onClearReveal();
-  }, [revealCommentId, liveComments, revealLive, onClearReveal]);
-
-  // Selection highlight
-  const selectionDecorations = useRef<monacoEditor.IEditorDecorationsCollection | null>(null);
-  useEffect(() => {
-    if (!modifiedEditor || !monaco) return;
-    if (!selectionDecorations.current) {
-      selectionDecorations.current = modifiedEditor.createDecorationsCollection();
-    }
-    if (!pendingRange) {
-      selectionDecorations.current.clear();
-      return;
-    }
-    selectionDecorations.current.set([
-      {
-        range: new monaco.Range(pendingRange.start, 1, pendingRange.end, 1),
-        options: {
-          isWholeLine: true,
-          className: 'monaco-select-line',
-          // Tints the line-number gutter for the selected range so the user
-          // gets feedback that's distinct from a text selection.
-          marginClassName: 'monaco-select-line-margin',
-        },
-      },
-    ]);
-  }, [pendingRange, modifiedEditor, monaco]);
-
-  // Shade-aware band rendering (per-row decoration collection for the open
-  // file). Owns its own decorations ref inside the hook.
-  useCommentBands({
-    modifiedEditor,
-    monaco,
-    liveComments,
-    shadeById,
-    disabled: !enabled,
-    hoveredCommentId: hoveredId,
-  });
-
-  // In-progress comment (fresh-create vs dbl-click-to-edit) state.
-  const draft = useCommentDraft({ modifiedEditor, setPendingRange, binding });
-
-  // When a fresh comment draft opens, scroll its anchor line into the centre so
-  // there's room above for the bubble (which renders above the line). Without
-  // this, a draft placed on the last line(s) of a file is clipped at the editor's
-  // bottom with no way to scroll to it (scrollBeyondLastLine is off). Deferred a
-  // frame so the bubble's view-zone exists and the reveal accounts for it.
-  useEffect(() => {
-    if (dragging || !pendingRange || draft.editingId || !modifiedEditor || !monaco) return;
-    const raf = requestAnimationFrame(() => {
-      modifiedEditor.revealLineInCenter(pendingRange.start, monaco.editor.ScrollType.Smooth);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [pendingRange, dragging, draft.editingId, modifiedEditor, monaco]);
-
-  // One comment to the agent, with its live range and code ("Send now").
-  const sendComment = useCommentPrompt({
-    activeTaskId,
-    filePath,
-    modifiedEditor,
-    monaco,
-    liveComments,
-    language,
-    scope,
-  });
-
-  const editingKind = draft.editingId
-    ? liveComments.find((c) => c.id === draft.editingId)?.kind
+  // Read here, not only in the overlay: the pane renders with them, and its
+  // binding puts the view zones under what that render drew.
+  const liveComments = useSignal(binding.live);
+  const composer = useSignal(binding.composer);
+  const editingKind = composer.editing
+    ? liveComments.find((c) => c.id === composer.editing?.id)?.kind
     : undefined;
 
   // The context menu's Add comment / Add note here: the composer on those
   // lines, its kind preset (in a PR view the pick sticks, as the switch's does).
-  const { setNewKind, canComment, commit } = policy;
+  const { newKind, setNewKind, canComment, commit } = policy;
   const compose = useMemo<Compose | undefined>(
     () =>
       enabled
@@ -229,16 +99,16 @@ export function useCommentLayer(pane: PaneSurface, policy: CommentPolicy): Comme
             canComment,
             onCompose: (lines, kind) => {
               setNewKind?.(kind);
-              setPendingRange(lines);
+              binding.compose(lines);
             },
           }
         : undefined,
-    [enabled, setNewKind, canComment, setPendingRange],
+    [enabled, setNewKind, canComment, binding],
   );
 
   const marks = useMemo(() => commentMarks(liveComments), [liveComments]);
   const store = useCommentsStore.getState;
-  const shownRange = dragging ? null : pendingRange;
+  const submit = (text: string) => binding.submit(text, { kind: newKind, commit });
 
   return {
     enabled,
@@ -249,36 +119,28 @@ export function useCommentLayer(pane: PaneSurface, policy: CommentPolicy): Comme
     marks,
     overlay: (
       <CommentOverlay
-        liveComments={liveComments}
-        shadeById={shadeById}
-        scopeLabel={tag}
-        modifiedEditor={modifiedEditor}
-        monaco={monaco}
+        binding={binding}
         area={area}
-        hoveredId={hoveredId}
-        onHoveredIdChange={setHoveredId}
-        onEditComment={draft.beginEdit}
-        onDeleteComment={binding.remove}
+        scopeLabel={tag}
+        onDeleteComment={(id) => store().remove(id)}
         onReopenComment={(id) => store().markUnsent(id)}
         onPromoteComment={policy.canPromote ? (id) => store().setKind(id, 'comment') : undefined}
         onDemoteComment={(id) => store().setKind(id, 'note')}
         draftSubmitLabel={policy.submitLabel(editingKind)}
-        draftKind={{ value: policy.newKind, onChange: setNewKind }}
+        draftKind={{ value: newKind, onChange: setNewKind }}
         onSendNowDraft={
           activeTaskId
             ? (text) => {
-                const id = draft.submit(text, shownRange);
-                if (id) sendComment(id);
+                // One comment to the agent, with its live range and code.
+                const id = submit(text);
+                const prompt = id && commentsPrompt([id], binding.promptContext(language));
+                if (id && prompt) void sendPrompt(activeTaskId, prompt, [id]);
               }
             : undefined
         }
         prHead={commit}
         onAnchorComment={(id) => commit && store().setCommit(id, commit)}
-        pendingRange={shownRange}
-        pendingText={draft.pendingText}
-        editingId={draft.editingId}
-        onSubmitDraft={(text) => draft.submit(text, shownRange)}
-        onCancelDraft={draft.cancel}
+        onSubmitDraft={submit}
       />
     ),
   };

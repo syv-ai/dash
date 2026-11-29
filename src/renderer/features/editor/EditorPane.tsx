@@ -217,9 +217,6 @@ export function EditorPane({
     isFileLoaded,
     loadId: attachedLoadId,
     language: state.kind === 'loaded' ? state.language : '',
-    diffEditor: editor?.diff ?? null,
-    modifiedEditor: editor?.modified ?? null,
-    monaco: editor?.monaco ?? null,
     area: editorAreaEl,
     revealCommentId,
     onClearReveal,
@@ -259,7 +256,7 @@ export function EditorPane({
     // body plus a band + info card on the right overview-ruler strip.
     blame: git && blameEnabled,
     blameable: isFileLoaded && state.kind === 'loaded' && !state.isBinary && !state.isLargeFile,
-    surface,
+    layer: { pane: surface, groups: groupLayers },
   });
 
   return (

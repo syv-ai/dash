@@ -51,12 +51,57 @@ class Emitter {
 
 export interface FakeDecoration {
   range: { startLineNumber: number; endLineNumber: number };
-  options: { className?: string; isWholeLine?: boolean; marginClassName?: string };
+  options: {
+    className?: string;
+    isWholeLine?: boolean;
+    marginClassName?: string;
+    lineNumberClassName?: string;
+    linesDecorationsClassName?: string;
+    stickiness?: number;
+  };
 }
 
 export interface FakeTextModel {
   uri: { toString(): string };
   getValue(): string;
+}
+
+/** A model of `lines` lines that tracks decorations by id, as Monaco's does
+ *  (without moving them: a test moves one with `moveDecoration`). */
+export class FakeLineModel implements FakeTextModel {
+  private next = 0;
+  private readonly ranges = new Map<string, FakeDecoration['range']>();
+  constructor(
+    public lines: number,
+    private readonly name = 'file:///w/a.ts',
+  ) {}
+  uri = { toString: () => this.name };
+  getValue = () => Array.from({ length: this.lines }, (_, i) => `line ${i + 1}`).join('\n');
+  getLineCount = () => this.lines;
+  deltaDecorations(old: string[], added: FakeDecoration[]): string[] {
+    for (const id of old) this.ranges.delete(id);
+    return added.map((d) => {
+      const id = `d${++this.next}`;
+      this.ranges.set(id, d.range);
+      return id;
+    });
+  }
+  getDecorationRange = (id: string) => this.ranges.get(id) ?? null;
+  /** Every tracking decoration now on the model, as `[start, end]` lines. */
+  tracked(): Array<[number, number]> {
+    return [...this.ranges.values()].map((r) => [r.startLineNumber, r.endLineNumber]);
+  }
+  moveDecoration(id: string, startLineNumber: number, endLineNumber: number): void {
+    this.ranges.set(id, { startLineNumber, endLineNumber });
+  }
+}
+
+/** A view zone as the fake widget holds it. */
+export interface FakeZone {
+  afterLineNumber: number;
+  heightInPx?: number;
+  onDomNodeTop?: (top: number) => void;
+  onComputedHeight?: (height: number) => void;
 }
 
 const LINE_HEIGHT = 18;
@@ -72,6 +117,9 @@ export class FakeCodeEditor {
   readonly actions: Array<{ id: string; run(): void }> = [];
   height = 400;
   scrollHeight = 1800;
+  private zoneIds = 0;
+  /** The view zones now on the editor, by id. */
+  readonly zones = new Map<string, FakeZone>();
 
   constructor(ledger: Ledger) {
     this.events = new Emitter(ledger);
@@ -97,6 +145,7 @@ export class FakeCodeEditor {
   onMouseLeave = (l: Listener) => this.events.on('mouseLeave', l);
   onMouseDown = (l: Listener) => this.events.on('mouseDown', l);
   onDidLayoutChange = (l: Listener) => this.events.on('layoutChange', l);
+  onDidScrollChange = (l: Listener) => this.events.on('scrollChange', l);
   onDidContentSizeChange = (l: Listener) => this.events.on('contentSizeChange', l);
   onDidChangeModel = (l: Listener) => this.events.on('changeModel', l);
   onDidChangeModelContent = (l: Listener) => this.events.on('changeModelContent', l);
@@ -111,6 +160,17 @@ export class FakeCodeEditor {
       this.collections.add(mine);
     };
     return { set: (next: FakeDecoration[]) => swap([...next]), clear: () => swap([]) };
+  }
+  changeViewZones(change: (accessor: unknown) => void): void {
+    change({
+      addZone: (zone: FakeZone) => {
+        const id = `z${++this.zoneIds}`;
+        this.zones.set(id, zone);
+        return id;
+      },
+      removeZone: (id: string) => void this.zones.delete(id),
+      layoutZone: () => {},
+    });
   }
   getOption = () => LINE_HEIGHT;
   getDomNode = () => null;
@@ -131,6 +191,9 @@ export class FakeCodeEditor {
   revealLinesInCenter(start: number, end: number) {
     this.calls.push(['revealLinesInCenter', start, end]);
   }
+  revealLineInCenter(line: number) {
+    this.calls.push(['revealLineInCenter', line]);
+  }
   revealRangeInCenter(range: unknown) {
     this.calls.push(['revealRangeInCenter', range]);
   }
@@ -139,7 +202,9 @@ export class FakeCodeEditor {
   }
   addAction(action: { id: string; run(): void }) {
     this.actions.push(action);
-    return { dispose: () => {} };
+    return {
+      dispose: () => void this.actions.splice(this.actions.indexOf(action), 1),
+    };
   }
 }
 
@@ -202,8 +267,8 @@ class FakeRange {
 /** The part of the `monaco` namespace the editor's bindings read. */
 export const fakeMonaco = {
   Range: FakeRange,
-  KeyMod: { CtrlCmd: 2048 },
-  KeyCode: { KeyS: 49 },
+  KeyMod: { CtrlCmd: 2048, Shift: 1024, Alt: 512 },
+  KeyCode: { KeyS: 49, F9: 67 },
   editor: {
     ScrollType: { Smooth: 0, Immediate: 1 },
     EditorOption: { lineHeight: 75 },

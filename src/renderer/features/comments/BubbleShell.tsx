@@ -2,10 +2,6 @@ import type { ReactNode } from 'react';
 import { cn, EASE, MOTION_MS } from '@renderer/lib';
 import type { Shade } from './types';
 
-/** A bubble's fade (in as it opens, out as it folds), inside the editor's
- *  view zone that grows over `MOTION_MS.slow` (`useViewzones`). */
-export const BUBBLE_FADE = `opacity ${MOTION_MS.calm}ms ${EASE.settle}`;
-
 interface Props {
   shade: Shade;
   /** Only the bottom-most bubble in a stack shows a tail. */

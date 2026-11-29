@@ -15,8 +15,13 @@ export type {
   Compose,
   EditorLayers,
   GroupSurface,
+  LayerContext,
   LayerExtension,
   PaneBound,
   PaneLayers,
   PaneSurface,
 } from './paneLayers';
+export { EditorController, onPart } from './binding/EditorController';
+export type { Attachment, BoundEditor, EditorExtension } from './binding/EditorController';
+export { createSignal, useSignal } from './binding/signal';
+export type { Signal } from './binding/signal';

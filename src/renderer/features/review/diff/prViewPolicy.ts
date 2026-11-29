@@ -1,8 +1,13 @@
-import type { DiffCommentKind, PrReviewThread } from '@shared/types';
+import type { DiffCommentKind, PrReview, PrReviewThread } from '@shared/types';
 
 /** True when a thread can be drawn on the PR side of its file. */
 export function isInlineThread(t: PrReviewThread): boolean {
   return t.line !== null && t.side === 'RIGHT';
+}
+
+/** A file's threads on the PR's side: the ones drawn under its lines. */
+export function inlineThreads(review: PrReview, filePath: string): PrReviewThread[] {
+  return review.threads.filter((t) => t.path === filePath && isInlineThread(t));
 }
 
 /** What a new note or comment starts as: a comment on someone else's PR (it's

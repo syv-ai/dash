@@ -1,44 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { editor as monacoEditor } from 'monaco-editor';
-import type { LineRange, LiveComment, Shade } from '../types';
-import { commentIdsAtLine } from '../rowShades';
+import type { BoundEditor } from '@renderer/features/editor';
+import { useSignal } from '@renderer/features/editor';
+import type { CommentsBinding } from '../binding/commentsBinding';
+import type { LiveComment, Shade } from '../types';
 import { BubbleStack, bubbleMeta } from '../BubbleStack';
 import { CommentIcon } from '../CommentIcon';
 import { DraftBubble } from '../DraftBubble';
 import type { ComposerKind } from '../CommentInputBar';
-import { useViewzones, VIEWZONE_TOP_PAD_PX, type ViewzoneGroup } from './useViewzones';
+import { anchorGroups, draftKey as draftKeyOf, VIEWZONE_TOP_PAD_PX } from './viewzones';
 import { leadingIndentPx } from './indentOffset';
-import { BUBBLE_FADE } from '../BubbleShell';
+import { BUBBLE_FADE } from '../bubbleFade';
 
 interface Props {
-  liveComments: LiveComment[];
-  /** Shared shade assignment (from useCommentShades) — same map the band
-   *  decorations use, so bubbles and bands never disagree on colour. */
-  shadeById: ReadonlyMap<string, Shade>;
-  modifiedEditor: monacoEditor.ICodeEditor | null;
-  monaco: typeof import('monaco-editor') | null;
+  /** The pane's comments on its Monaco widget: what is drawn is read from it. */
+  binding: CommentsBinding;
   area: HTMLDivElement | null;
-  /** Hovered comment id, lifted to EditorPane so the band-rendering effect
-   *  can intensify the rows owned by the hovered comment. */
-  hoveredId: string | null;
-  onHoveredIdChange(id: string | null): void;
-  /** Dbl-click on a bubble → request EditorPane to open the draft pre-
-   *  filled with that comment's text. */
-  onEditComment(comment: LiveComment): void;
   /** Click the × on a bubble → permanently delete that comment. */
   onDeleteComment(id: string): void;
   /** Click the reopen control on a sent bubble → mark that comment unsent. */
   onReopenComment(id: string): void;
-  /** When non-null, the overlay renders a DraftBubble at the range's
-   *  start line — for both fresh creation and editing. */
-  pendingRange: LineRange | null;
-  /** Prefilled text for the draft (empty for new comments). */
-  pendingText: string;
-  /** When set, the persisted bubble for this id is hidden (the draft is
-   *  taking its place). */
-  editingId: string | null;
   onSubmitDraft(text: string): void;
-  onCancelDraft(): void;
   /** Origin tag for every bubble (e.g. 'Commit abc1234') when the open view
    *  isn't the plain working tree; undefined otherwise. */
   scopeLabel?: string;
@@ -64,27 +44,23 @@ const DEFAULT_BUBBLE_FRACTION = 0.4;
 const MIN_BUBBLE_PX = 320;
 const ICON_HEIGHT_PX = 16;
 
-/** Renders one bubble-stack + one icon per anchor group. Groups are formed
- *  by IDENTICAL (startLine, endLine) — partial overlap does NOT stack;
- *  only same-anchor comments share a trigger. The Monaco view-zone lifecycle
- *  (reserve space, measure, animate, position) lives in useViewzones; this
- *  component is rendering + geometry only. */
-export function CommentOverlay({
-  liveComments,
-  shadeById,
-  modifiedEditor,
-  monaco,
+/** The pane's bubbles, gutter icons and composer, while a widget is bound. */
+export function CommentOverlay({ binding, ...props }: Props) {
+  const editor = useSignal(binding.editor);
+  return editor ? <Bubbles binding={binding} editor={editor} {...props} /> : null;
+}
+
+/** Renders one bubble-stack + one icon per anchor group (`anchorGroups`:
+ *  only same-anchor comments share a trigger). The Monaco view-zone
+ *  lifecycle (reserve space, measure, animate, position) is `viewzones`';
+ *  this component is rendering + geometry only. */
+function Bubbles({
+  binding,
+  editor,
   area,
-  hoveredId,
-  onHoveredIdChange,
-  onEditComment,
   onDeleteComment,
   onReopenComment,
-  pendingRange,
-  pendingText,
-  editingId,
   onSubmitDraft,
-  onCancelDraft,
   scopeLabel,
   bubbleWidthFraction = DEFAULT_BUBBLE_FRACTION,
   onPromoteComment,
@@ -94,69 +70,32 @@ export function CommentOverlay({
   draftSubmitLabel,
   draftKind,
   onSendNowDraft,
-}: Props) {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-
-  // liveComments already carry live ranges (useFileComments re-projects on
-  // edits), and shadeById is the shared single shade assignment. The comment
-  // being edited stays in the list — the persisted bubble renders with opacity
-  // 0 while the DraftBubble crossfades in beside it, both sharing the same
+}: Props & { editor: BoundEditor }) {
+  const { modified: modifiedEditor, monaco } = editor;
+  const vz = binding.zones;
+  // The comment being edited stays in the list: its bubble renders with
+  // opacity 0 while the DraftBubble crossfades in beside it, both in the same
   // viewzone wrapper, so the read-only → editable transition morphs in place.
-  const groups = useMemo<ViewzoneGroup[]>(() => {
-    const byKey = new Map<string, LiveComment[]>();
-    for (const c of liveComments) {
-      const k = `${c.startLine}:${c.endLine}`;
-      const list = byKey.get(k);
-      if (list) list.push(c);
-      else byKey.set(k, [c]);
-    }
-    return Array.from(byKey.entries())
-      .map(([key, comments]) => ({ key, anchorLine: comments[0]!.startLine, comments }))
-      .sort((a, b) => a.anchorLine - b.anchorLine);
-  }, [liveComments]);
+  const liveComments = useSignal(binding.live);
+  const shadeById = useSignal(binding.shades);
+  const hoveredId = useSignal(binding.hovered);
+  const composer = useSignal(binding.composer);
+  const collapsed = useSignal(vz.collapsed);
+  // Drawn from the editor's geometry: read again as it scrolls and lays out.
+  useSignal(vz.layout);
+  const onHoveredIdChange = binding.hovered.set;
+  const onEditComment = binding.beginEdit;
+  const onCancelDraft = binding.cancel;
+  const toggleGroup = vz.toggle;
 
-  // When editing an existing comment (editingId set), the draft reuses the
-  // persisted group's zone key — so the draft target reuses the persisted
-  // viewzone instead of triggering a remove+add (no flash). For fresh drafts
-  // (gutter click, no editingId), a distinct `draft:` key creates a new zone.
-  const draftKey = pendingRange
-    ? editingId
-      ? `${pendingRange.start}:${pendingRange.end}`
-      : `draft:${pendingRange.start}:${pendingRange.end}`
-    : null;
+  const groups = anchorGroups(liveComments);
+  // The box waits for the gutter drag to end, so it doesn't take the focus.
+  const pendingRange = composer.dragging ? null : composer.range;
+  const pendingText = composer.text;
+  const editingId = composer.editing?.id ?? null;
+  const draftKey = draftKeyOf(pendingRange, editingId);
 
-  // Owns the view-zone lifecycle + imperative bubble positioning + animation.
-  const vz = useViewzones({ modifiedEditor, groups, collapsed, pendingRange, draftKey, editingId });
-
-  // Row-hover with ambiguity negation. The bubble's own mouseenter/leave
-  // (always unambiguous) sets the id directly; row-hover only sets it when
-  // exactly one comment claims the line, and clears it otherwise so a
-  // previous single-owner highlight doesn't bleed onto an overlap row.
-  useEffect(() => {
-    if (!modifiedEditor) return;
-    const move = modifiedEditor.onMouseMove((e) => {
-      const line = e.target?.position?.lineNumber;
-      if (!line) return;
-      const ids = commentIdsAtLine(liveComments, line);
-      onHoveredIdChange(ids.length === 1 ? ids[0]! : null);
-    });
-    const leave = modifiedEditor.onMouseLeave(() => onHoveredIdChange(null));
-    return () => {
-      move.dispose();
-      leave.dispose();
-    };
-  }, [modifiedEditor, liveComments, onHoveredIdChange]);
-
-  const toggleGroup = useCallback((key: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-
-  if (!area || !modifiedEditor || !monaco) return null;
+  if (!area) return null;
   if (groups.length === 0 && !pendingRange) return null;
   const layout = modifiedEditor.getLayoutInfo();
   const scrollTop = modifiedEditor.getScrollTop();
@@ -165,7 +104,7 @@ export function CommentOverlay({
   // The overlay is drawn in the diff area, but layout offsets are relative to
   // the modified editor. Inline they coincide; side by side the modified
   // editor starts after the original column, so shift everything by its x.
-  // Re-read on every render, which useViewzones triggers on layout changes.
+  // Re-read on every render, which the zones' `layout` triggers.
   const editorX =
     (modifiedEditor.getDomNode()?.getBoundingClientRect().left ?? 0) -
     area.getBoundingClientRect().left;
@@ -242,7 +181,7 @@ export function CommentOverlay({
       {/* Bubbles — rendered as React absolute overlays in editorAreaEl,
           OUTSIDE Monaco's DOM tree. Position + opacity are imperatively
           driven by the zone's onDomNodeTop / onComputedHeight callbacks via
-          useViewzones — see VSCode's editor/contrib/zoneWidget for the same
+          `viewzones` — see VSCode's editor/contrib/zoneWidget for the same
           overlay-tracks-viewzone pattern. */}
       {groups.map(({ key, anchorLine, comments }) => {
         const tailLeftPx = tailLeftForAnchor(anchorLine);
@@ -257,7 +196,7 @@ export function CommentOverlay({
         return (
           <div
             key={`bubble-${key}`}
-            ref={(el) => vz.registerWrapper(key, el)}
+            ref={vz.wrapperRef(key)}
             className="absolute"
             style={{
               // top is imperatively driven by onDomNodeTop/onComputedHeight.
@@ -271,7 +210,7 @@ export function CommentOverlay({
             }}
           >
             <div
-              ref={(el) => vz.registerInner(key, el)}
+              ref={vz.innerRef(key)}
               className="absolute"
               style={{
                 top: VIEWZONE_TOP_PAD_PX,
@@ -304,7 +243,7 @@ export function CommentOverlay({
             </div>
             {editingComment && pendingRange && (
               <div
-                ref={(el) => vz.attachDraftMeasure(`${key}@draft`, el)}
+                ref={vz.draftRef(key)}
                 className="absolute animate-fade-in"
                 style={{
                   top: VIEWZONE_TOP_PAD_PX,
@@ -345,7 +284,7 @@ export function CommentOverlay({
           const k = draftKey;
           return (
             <div
-              ref={(el) => vz.registerWrapper(k, el)}
+              ref={vz.wrapperRef(k)}
               className="absolute"
               style={{
                 top: -9999,
@@ -356,7 +295,7 @@ export function CommentOverlay({
               }}
             >
               <div
-                ref={(el) => vz.registerInner(k, el)}
+                ref={vz.innerRef(k)}
                 className="absolute"
                 style={{
                   top: VIEWZONE_TOP_PAD_PX,

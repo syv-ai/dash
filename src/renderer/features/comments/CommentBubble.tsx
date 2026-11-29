@@ -2,7 +2,8 @@ import type { MouseEvent, ReactNode } from 'react';
 import { Anchor, Bot, MessageSquare, Pencil, Undo2, X } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
 import type { Shade } from './types';
-import { BUBBLE_FADE, BubbleShell } from './BubbleShell';
+import { BUBBLE_FADE } from './bubbleFade';
+import { BubbleShell } from './BubbleShell';
 import { Markdown, IconButton } from '@renderer/ui';
 import { BubbleHeader } from './BubbleHeader';
 
