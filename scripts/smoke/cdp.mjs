@@ -651,6 +651,10 @@ const press = (init) =>
   );
 const ESCAPE = { key: 'Escape', code: 'Escape' };
 const TOGGLE_SIDEBAR = { key: 'b', code: 'KeyB', metaKey: true };
+// The left sidebar's own button: there only while it shows (collapsed, it is a rail).
+const FIND_TASK = 'button[aria-label="Find a task"]';
+const HIDE_TASK_SIDEBAR = '[aria-label="Hide task sidebar"]';
+const SHOW_TASK_SIDEBAR = '[aria-label="Show task sidebar"]';
 const click = (selector) =>
   inPage((s) => {
     const el = document.querySelector(s);
@@ -689,14 +693,20 @@ async function screens() {
   await press(ESCAPE); // an editor left open
   await shoot('sidebar-expanded');
 
+  // Each toggle waits for the state it asks for, so every screen after starts
+  // from a known layout.
   await press(TOGGLE_SIDEBAR);
+  check(await until((s) => !document.querySelector(s), FIND_TASK), 'the sidebar collapses on ⌘B');
   await shoot('sidebar-collapsed');
   await press(TOGGLE_SIDEBAR);
+  check(await until((s) => !!document.querySelector(s), FIND_TASK), 'the sidebar shows on ⌘B');
   await appShown();
 
-  if (await click('[aria-label="Hide task sidebar"]')) {
+  if (await click(HIDE_TASK_SIDEBAR)) {
+    check(await until((s) => !!document.querySelector(s), SHOW_TASK_SIDEBAR), 'the task sidebar hides');
     await shoot('task-terminal');
-    await click('[aria-label="Show task sidebar"]');
+    await click(SHOW_TASK_SIDEBAR);
+    check(await until((s) => !!document.querySelector(s), HIDE_TASK_SIDEBAR), 'the task sidebar shows');
   } else missed('task-terminal', 'no "Hide task sidebar"');
 
   // A changed file's row (`<section>:f:<path>` outside the all-files tree) opens its diff.
@@ -752,7 +762,7 @@ async function screens() {
   await press(ESCAPE);
   check(await noDialog(), 'no dialog is left open after New task');
 
-  await click('[aria-label="Find a task"]');
+  await click(FIND_TASK);
   if (await until(() => !!document.querySelector('[cmdk-root]'))) await shoot('command-palette');
   else missed('command-palette', 'the finder did not open');
   await press(ESCAPE);

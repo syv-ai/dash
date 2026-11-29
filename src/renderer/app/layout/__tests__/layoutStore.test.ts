@@ -505,13 +505,29 @@ describe('motion', () => {
     expect(inspector.collapsed).toBe(true);
   });
 
-  it('a new motion cancels the one running', async () => {
+  it('a new motion supersedes one not yet moved: its move lands at once, then the new one eases', async () => {
     mount();
-    layout.actions.toggleInspector();
+    // ⌘B, then ⌘⌥B before the first has eased.
     layout.actions.toggleSidebar();
-    await settle();
-    expect(inspector.collapsed).toBe(false);
+    layout.actions.toggleInspector();
     expect(left.collapsed).toBe(true);
+    expect(state().motion).toMatchObject({ to: 'hidden', phase: 'held' });
+    expect(inspector.collapsed).toBe(false);
+    await settle();
+    expect(left.collapsed).toBe(true);
+    expect(inspector.collapsed).toBe(true);
+  });
+
+  it('a motion already moved is not moved again when superseded', async () => {
+    mount();
+    layout.actions.toggleSidebar();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(state().motionPhase).toBe('easing');
+    expect(left.collapsed).toBe(true);
+    layout.actions.toggleInspector();
+    await settle();
+    expect(left.collapsed).toBe(true);
+    expect(inspector.collapsed).toBe(true);
   });
 });
 

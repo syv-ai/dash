@@ -32,7 +32,9 @@ export interface MotionPlan {
 }
 
 export interface PlannedMotion {
-  /** Runs `plan`, cancelling the one running; returns its cancel. */
+  /** Runs `plan`, superseding the one running; returns its cancel. A plan
+   *  superseded before its move lands it at once, without the ease, so a
+   *  quick second toggle never loses the first. Its own cancel drops it. */
   run(plan: MotionPlan): () => void;
   /** Ends any motion at once, its content let go (nothing to move with). */
   stop(): void;
@@ -45,8 +47,8 @@ export interface PlannedMotion {
  * The shell's planned motion (D258, D262, D264, D266), one for every way its
  * sidebars move, so they can't drift: the content takes its held layout first
  * (`held`: it paints, clipped by the panel), then, once frames settle, every
- * panel eases (`easing`), and the content lets go after. A new motion cancels
- * the one running.
+ * panel eases (`easing`), and the content lets go after. A new motion
+ * supersedes the one running: one not yet moved moves at once, unheld.
  */
 export function createPlannedMotion({
   onState,
@@ -58,23 +60,28 @@ export function createPlannedMotion({
   animate: (panels: { changes?: boolean; sidebar?: boolean }) => void;
 }): PlannedMotion {
   let running = false;
-  let cancelRunning = () => {};
+  // Ends the running plan. `land`: a new one supersedes it, so a move it still
+  // owes lands at once, unheld and without the ease; otherwise it is dropped.
+  let endRunning: (land: boolean) => void = () => {};
 
   return {
     easeNow: () => panelEaseMs(running ? EXPAND_EASE_MS : undefined),
     stop() {
-      cancelRunning();
-      cancelRunning = () => {};
+      endRunning(false);
+      endRunning = () => {};
       running = false;
       onState(null);
     },
     run(plan) {
-      cancelRunning();
+      endRunning(true);
       running = true;
       onState({ phase: 'held', hold: plan.hold });
       let timer: ReturnType<typeof setTimeout> | undefined;
       let cancelSettle = () => {};
+      // Its move hasn't run, and it hasn't been cancelled.
+      let owed = true;
       const ease = () => {
+        owed = false;
         animate(plan.movesLeft ? { changes: true, sidebar: true } : { changes: true });
         const leftBefore = plan.movesLeft ? measureLeft() : null;
         const width = plan.move();
@@ -84,7 +91,7 @@ export function createPlannedMotion({
         onState({ phase: 'easing', hold, left });
         timer = setTimeout(() => {
           running = false;
-          cancelRunning = () => {};
+          endRunning = () => {};
           animate({ changes: false, sidebar: false });
           onState(null);
           plan.done?.();
@@ -100,11 +107,18 @@ export function createPlannedMotion({
       if (plan.ready) cancelReady = plan.ready(settleThenEase);
       else settleThenEase();
       const cancel = () => {
+        owed = false;
         cancelReady();
         cancelSettle();
         clearTimeout(timer);
       };
-      cancelRunning = cancel;
+      endRunning = (land) => {
+        const lands = land && owed;
+        cancel();
+        if (!lands) return;
+        plan.move();
+        plan.done?.();
+      };
       return cancel;
     },
   };

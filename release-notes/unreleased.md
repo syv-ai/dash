@@ -81,3 +81,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Settings:** Esc while a shortcut records cancels the recording and leaves Settings open, as its hint says. Nothing to do.
 - **dashctl:** when a second outside agent asks for access while the prompt still asks for the first, the first is denied at once (its `dashctl` reports it instead of waiting out the 90 s timeout) and the prompt asks for the second. Ask again from the first if you want it allowed.
 - **Editor:** Reload from disk always clears undo, so an undo can't bring back the edits you gave up. Nothing to do.
+- **Layout:** toggling the sidebar and the task sidebar in quick succession no longer drops the first toggle. Nothing to do.
