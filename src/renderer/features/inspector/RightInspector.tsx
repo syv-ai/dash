@@ -32,7 +32,6 @@ import {
   ViewPanel,
   ViewTabs,
   type ViewTabsOption,
-  MountSignal,
   MovableSlot,
   useMovable,
   HeldFrame,
@@ -130,9 +129,6 @@ interface RightInspectorProps {
   /** Mid-ease (see `SidebarMotion`): the expanded layout holds, going narrow
    *  included. */
   motion: SidebarMotion | null;
-  /** The editor has mounted (true, its lazy chunk loaded and committed) or
-   *  unmounted (false). */
-  onEditorMounted?: (mounted: boolean) => void;
   terminalTheme: XtermTheme;
   isDark: boolean;
   onViewDiff: (filePath: string, staged: boolean) => void;
@@ -180,7 +176,6 @@ export function RightInspector({
   diff,
   expanded: expandedProp,
   motion,
-  onEditorMounted,
   terminalTheme,
   isDark,
   onViewDiff,
@@ -876,7 +871,6 @@ export function RightInspector({
                                 </IconButton>
                               }
                             />
-                            <MountSignal onMount={onEditorMounted} />
                           </Suspense>
                         </EditorSheet>
                       </div>

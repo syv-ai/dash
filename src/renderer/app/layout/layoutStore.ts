@@ -71,9 +71,6 @@ const SHELL_SLACK_PX = 8;
 /** The split's list column at its widest share (%), as `RightInspector`
  *  bounds it in normal mode (review mode's 60 is looser). */
 const LIST_MAX_PCT = 50;
-/** How long expanding waits for an editor opening for the first time to
- *  mount before it eases anyway (it then fades in when it arrives). */
-const EDITOR_MOUNT_WAIT_MS = 300;
 /** The most a show opening the terminal waits for its held layout to lay
  *  out before it opens the drawer. */
 const SHOW_LAYOUT_WAIT_MS = 250;
@@ -84,7 +81,15 @@ export interface LayoutDeps {
   focusTask(taskId: string): void;
   /** Open the terminal drawer to the size it had (`expandShellDrawer`). */
   expandShellDrawer(drawer: PanelImperativeHandle): void;
+  /** Load the editor's chunk (once; later calls resolve at once). */
+  loadEditor(): Promise<unknown>;
 }
+
+const NO_DEPS: LayoutDeps = {
+  focusTask: () => {},
+  expandShellDrawer: () => {},
+  loadEditor: () => Promise.resolve(),
+};
 
 export interface LayoutState {
   /** The active task's editor shows expanded beside the list. */
@@ -148,7 +153,7 @@ export function createLayout() {
   const useLayout = create<LayoutState>(() => INITIAL);
   const set = useLayout.setState;
   const get = useLayout.getState;
-  let deps: LayoutDeps = { focusTask: () => {}, expandShellDrawer: () => {} };
+  let deps: LayoutDeps = NO_DEPS;
 
   // The panels' handles and the frames' bodies, filled in as they mount.
   const sidebarPanel: Slot<PanelImperativeHandle> = { current: null };
@@ -172,8 +177,6 @@ export function createLayout() {
   let shownPct: number | null = null;
   // The editor closing (`closeEditor`) closes once it has gone narrow.
   let pendingClose: string | null = null;
-  let editorIsMounted = false;
-  let onEditorMounted: (() => void) | null = null;
   // A change of `expanded` that came before the task sidebar's panel
   // mounted (a task selected from the project page): planned once it has.
   let planOnMount = false;
@@ -289,9 +292,9 @@ export function createLayout() {
   // `ease-calm`, for every panel and the editor's fade) then starts, and the
   // editor fades in over it (out, going narrow). Going narrow, the split
   // holds until the ease ends, the narrow column taking the list's width. An
-  // editor opening for the first time is waited for (up to
-  // EDITOR_MOUNT_WAIT_MS), so Monaco's start-up lands before the ease, not
-  // in it.
+  // editor opening for the first time is waited for (its chunk, then the
+  // frames its mount takes), so Monaco's start-up lands before the ease,
+  // not in it.
   //
   // Planned as the editor's state changes, before React renders it: the
   // held layout lands in the same render as the change (the editor never
@@ -385,23 +388,19 @@ export function createLayout() {
     const heldPx = Math.round(Math.max(panel.getSize().inPixels, (groupPx * targetWidth) / 100));
     cancelExpandPlan = runMotion({
       hold: { width: heldPx, to: expanded ? 'expanded' : 'narrow', listPct },
-      // An editor opening for the first time is waited for, so Monaco's
-      // start-up lands before the ease, not in it.
-      ready:
-        expanded && !editorIsMounted
-          ? (go) => {
-              const timer = setTimeout(() => onEditorMounted?.(), EDITOR_MOUNT_WAIT_MS);
-              onEditorMounted = () => {
-                onEditorMounted = null;
-                clearTimeout(timer);
-                go();
-              };
-              return () => {
-                onEditorMounted = null;
-                clearTimeout(timer);
-              };
-            }
-          : undefined,
+      // An editor opening for the first time is waited for (its chunk), so
+      // Monaco's start-up lands before the ease, not in it.
+      ready: expanded
+        ? (go) => {
+            let off = false;
+            // A chunk that fails to load eases anyway (its boundary says so).
+            const run = () => !off && go();
+            void deps.loadEditor().then(run, run);
+            return () => {
+              off = true;
+            };
+          }
+        : undefined,
       movesLeft: collapseLeft || restoreLeft,
       // Room is freed before it is taken, so the centre's minimum never
       // clamps a panel mid-plan. A panel unmounted meanwhile is left be.
@@ -611,12 +610,6 @@ export function createLayout() {
       }
     },
 
-    /** The task sidebar's editor mounted (its lazy chunk loaded) or not. */
-    editorMounted(mounted: boolean) {
-      editorIsMounted = mounted;
-      if (mounted) onEditorMounted?.();
-    },
-
     // The panels' own collapse and expand (a click, a drag, `collapse()`).
     sidebarCollapsed() {
       useSettings.getState().setSidebarCollapsed(true);
@@ -744,7 +737,7 @@ export function createLayout() {
       add(() => {
         cancelExpandPlan();
         motion.stop();
-        deps = { focusTask: () => {}, expandShellDrawer: () => {} };
+        deps = NO_DEPS;
       });
     },
   });

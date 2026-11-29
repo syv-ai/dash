@@ -454,7 +454,6 @@ export function App() {
                     diff={inlineEditor?.target ?? null}
                     expanded={expanded}
                     motion={sidebarMotion}
-                    onEditorMounted={actions.editorMounted}
                     terminalTheme={resolvedTerminalTheme}
                     isDark={isDark}
                     onViewDiff={handleViewDiff}

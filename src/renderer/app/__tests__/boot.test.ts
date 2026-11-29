@@ -31,6 +31,7 @@ vi.mock('@renderer/platform/toast', () => ({
 vi.mock('@renderer/features/ports/views', () => ({ WizardScreen: () => null }));
 // The layout's drawer opener (the terminal's views, xterm).
 vi.mock('@renderer/features/terminal/views', () => ({ expandShellDrawer: vi.fn() }));
+vi.mock('@renderer/features/editor/views', () => ({ loadEditorGroups: vi.fn() }));
 vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
   playPeonSound: vi.fn(),

@@ -91,7 +91,6 @@ export { LIST_ROW_PX, ListRow } from './ListRow';
 export { Markdown } from './Markdown';
 export { Meter } from './Meter';
 export { Modal, useModalClose } from './Modal';
-export { MountSignal } from './MountSignal';
 export { MovableSlot, useMovable } from './Movable';
 export { Notice } from './Notice';
 export { Overlay } from './Overlay';
