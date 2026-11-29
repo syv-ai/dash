@@ -33,7 +33,7 @@ import {
 import { IdeIcon } from '@renderer/features/ide/views';
 import { openInIde, usePreferredIde } from '@renderer/features/ide';
 import { absolutePath } from './fileRef';
-import { copyText, revealLabel } from '@renderer/platform';
+import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import type { OpenOptions } from './openOptions';
 import type { DiffCommentKind, FileChangeStatus } from '@shared/types';
 import {
@@ -419,7 +419,7 @@ function FileMenu({
         {
           label: revealLabel(),
           icon: FolderOpen,
-          onSelect: () => window.electronAPI.showItemInFolder(abs),
+          onSelect: () => revealInFolder(abs),
         },
         openInIdeItem,
       ]}
@@ -457,7 +457,7 @@ function FolderMenu({
         {
           label: revealLabel(),
           icon: FolderOpen,
-          onSelect: () => window.electronAPI.showItemInFolder(abs),
+          onSelect: () => revealInFolder(abs),
         },
         openInIdeItem,
       ]}
