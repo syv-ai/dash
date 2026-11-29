@@ -57,20 +57,29 @@ import { diffCommentsRepo } from '@main/services/comments';
  * the disk do to one or two files that one or two tasks share: typing lines
  * around and inside comments, deleting them, undo and redo, saves that land
  * or fail, reloads from disk, closing and reopening, a second pane, a task
- * switch, an agent moving or editing a PR draft or writing the file, a note
- * edited from a read the agent overtook, a comment removed mid-edit. It runs
- * on Monaco's real text models, the real model registry, store and range
- * trackers, and main's own diff-comments handlers and repo on an in-memory
- * database, called through one queue answered in order (the files on disk
- * are the queue's too). Beside each text the run keeps a reference
- * (`RefText`): which lines of the text it is, line by line, and each
- * comment's lines, which it follows through every edit from what Monaco
- * changed (a comment is a set of whole lines: a line keeps its place in it
- * while any of it is left), and puts back on an undo or redo. Lines may be
- * empty, several to a file, and edits cut anywhere: through a comment, in a
- * line's middle, over several lines, at several places at once. After every
- * step the invariants below hold, or the run fails with its seed and the
- * shortest sequence that still breaks one.
+ * switch, an agent moving or editing a PR draft, moving a note on a buffer
+ * with unsaved edits or writing the file, a note edited from a read the
+ * agent overtook, a comment removed mid-edit. It runs on Monaco's real text
+ * models, the real model registry, store and range trackers, and main's own
+ * diff-comments handlers and repo on an in-memory database, called through
+ * one queue answered in order (the files on disk are the queue's too).
+ * Beside each text the run keeps a reference (`RefText`): which lines of the
+ * text it is, line by line, and each comment's lines, which it follows
+ * through every edit from what Monaco changed (a comment is a set of whole
+ * lines: a line keeps its place in it while any of it is left), and puts
+ * back on an undo or redo. Lines may be empty, several to a file, and edits
+ * cut anywhere: through a comment, in a line's middle, over several lines,
+ * at several places at once. After every step the invariants below hold, or
+ * the run fails with its seed and the shortest sequence that still breaks
+ * one.
+ *
+ * The reference states the same rules as the tracker (`followEdits`' table)
+ * by another mechanism: it follows lines by identity, not by number. So it
+ * catches a slip in carrying the rules out, not a wrong rule: one stated
+ * wrong here is wrong there too. It also takes the tracker's word that a
+ * flush (`isFlush`) is only ever a load, which drops what an edit did and
+ * places the comments from the file again: a flush from anything else is
+ * not checked here.
  *
  * COMMENTS_MODEL_RUNS / COMMENTS_MODEL_STEPS raise the run for a local soak;
  * COMMENTS_MODEL_SEED replays one seed.
@@ -161,7 +170,7 @@ const WEIGHTS: Record<OpKind, number> = {
   openPane: 1,
   closePane: 1,
   switchTask: 1,
-  agentMovesDraft: 1,
+  agentMovesDraft: 2,
   agentEditsDraft: 1,
   agentWritesFile: 1,
   editNote: 2,
@@ -337,6 +346,24 @@ function refAfter(
     );
   }
   return { lines: lines.map(({ text, id }) => ({ text, id })), owned };
+}
+
+/** The text an undo or redo returns to, `back`, with each comment it has no
+ *  word of (one moved from outside since: an undo puts it back no more) on
+ *  the lines the change took it to, `followed`, or, back at the saved text,
+ *  on the lines the file has it on, `saved`: each the same text, line by
+ *  line. */
+function backTo(back: RefText, followed: RefText, saved?: RefText): RefText {
+  const owned = new Map(back.owned);
+  for (const id of followed.owned.keys()) {
+    if (owned.has(id)) continue;
+    const at = rangeIn(saved ?? followed, id);
+    owned.set(
+      id,
+      at ? new Set(back.lines.slice(at.startLine - 1, at.endLine).map((l) => l.id)) : null,
+    );
+  }
+  return { lines: back.lines, owned };
 }
 
 class Violation extends Error {
@@ -526,7 +553,16 @@ async function run(
       // write) ends the undo history.
       if (e.isFlush) ref.at.clear();
       const back = e.isUndoing || e.isRedoing ? ref.at.get(version) : undefined;
-      ref.now = e.isFlush ? diskRef.get(file)! : (back ?? refAfter(ref.now, e.changes, newId));
+      ref.now = e.isFlush
+        ? diskRef.get(file)!
+        : back
+          ? backTo(
+              back,
+              refAfter(ref.now, e.changes, newId),
+              // The registry heard of the edit first.
+              isDirty(model.uri.toString()) ? undefined : diskRef.get(file),
+            )
+          : refAfter(ref.now, e.changes, newId);
       ref.at.set(version, ref.now);
       if (textOfRef(ref.now) !== model.getValue()) outOfStep ??= `${file} at version ${version}`;
     });
@@ -648,6 +684,66 @@ async function run(
       scope: pane.view,
     }),
   });
+
+  /**
+   * An agent moves a working note on a buffer with unsaved edits (dashctl
+   * writes any row), and main's answer lands before the next step. Only one
+   * the buffer, the file and main all have on the same lines (the editor's
+   * unsaved move of a note stands over main's, `Unsaved`), to lines the
+   * buffer and the file both have there (else main's lines name other text
+   * than the buffer's). The note is then on those lines, and an undo or redo
+   * moves it from there, as any edit does; one back to the saved text puts
+   * it where the file has it.
+   */
+  const agentMovesNote = async (p0: number, p1: number, p2: number) => {
+    if (main.pending() > 0) return null;
+    const notes = expected.filter((c) => {
+      const model = open.get(c.file);
+      if (c.lines || c.deleted || !model || !isDirty(model.uri.toString())) return false;
+      const buffer = rangeIn(refOf(c.file), c.id);
+      const disk = rangeIn(diskRef.get(c.file)!, c.id);
+      const row = repo.get(c.id);
+      return (
+        !!buffer &&
+        !!disk &&
+        !!row &&
+        buffer.startLine === disk.startLine &&
+        buffer.endLine === disk.endLine &&
+        row.startLine === disk.startLine &&
+        row.endLine === disk.endLine
+      );
+    });
+    if (!notes.length) return null;
+    const c = pick(p0, notes);
+    const model = open.get(c.file)!;
+    const ref = refs.get(model)!;
+    const row = repo.get(c.id)!;
+    const disk = diskRef.get(c.file)!;
+    const last = Math.min(ref.now.lines.length, disk.lines.length);
+    const startLine = Math.min(last, Math.max(1, row.startLine + int(p1, -3, 3)));
+    const endLine = Math.min(last, startLine + int(p2, 0, 1));
+    const both = (i: number) => ref.now.lines[i - 1]!.id === disk.lines[i - 1]!.id;
+    for (let i = startLine; i <= endLine; i++) if (!both(i)) return null;
+    const on = (text: RefText): RefText => ({
+      ...text,
+      owned: new Map(text.owned).set(
+        c.id,
+        new Set(text.lines.slice(startLine - 1, endLine).map((l) => l.id)),
+      ),
+    });
+    ref.now = on(ref.now);
+    for (const [version, text] of ref.at) {
+      const owned = new Map(text.owned);
+      owned.delete(c.id);
+      ref.at.set(version, { ...text, owned });
+    }
+    ref.at.set(model.getAlternativeVersionId(), ref.now);
+    diskRef.set(c.file, on(disk));
+    const saved = main.agentWrites(() => repo.upsertFromAgent({ ...row, startLine, endLine }));
+    agentWrote.push({ id: c.id, revision: saved.revision });
+    await settle();
+    return `an agent moves note ${c.id} to ${startLine}-${endLine} (buffer dirty)`;
+  };
 
   const apply = async (op: Op): Promise<string | null> => {
     const [p0 = 0, p1 = 0, p2 = 0, p3 = 0] = op.picks;
@@ -826,6 +922,9 @@ async function run(
       }
       case 'agentMovesDraft':
       case 'agentEditsDraft': {
+        const note =
+          op.kind === 'agentMovesDraft' && p3 < 0.5 && (await agentMovesNote(p0, p1, p2));
+        if (note) return note;
         const drafts = expected.filter((c) => c.lines && !c.deleted);
         if (!drafts.length) return null;
         const c = pick(p0, drafts);

@@ -345,6 +345,24 @@ describe('a pane’s comments on its widget', () => {
     expect(pane.binding.live.get().map((c) => [c.id, c.startLine])).toEqual([['c1', 3]]);
   });
 
+  it('a note moved from outside after an edit is moved by the undo from where it was moved to, not put back', async () => {
+    store({ 'a.ts': [comment('c1', 5)] });
+    const model = open();
+    // Below the note: it stays, and the version before is remembered with it there.
+    model.insertLines(10, 2);
+    // An agent moves it (dashctl), and the store reads main's rows again.
+    api.diffCommentsList = vi.fn(() =>
+      Promise.resolve({ success: true, data: [comment('c1', 20, { revision: 2 })] }),
+    ) as never;
+    await useCommentsStore.getState().reload('t1');
+    expect(carried(model)).toEqual([[20, 20]]);
+
+    // The undo takes the two lines above it out again.
+    model.undo();
+    expect(carried(model)).toEqual([[18, 18]]);
+    expect(linesInStore('c1')).toEqual([18, 18]);
+  });
+
   it('the save writes what typing and deleting did in one move, and nothing before it', async () => {
     store({ 'a.ts': [comment('c1', 3), comment('c2', 9), comment('c3', 20)] });
     const pane = mount();
@@ -1237,6 +1255,22 @@ describe('a working comment’s lines through an edit and its undo', () => {
       after: [[1, 1], null],
     },
   ];
+
+  it('an undo past the versions remembered (200) moves the comment as the undo’s edit does, not back where it was', async () => {
+    const model = file([[4, 4]]);
+    // The line above joined into its line: an undo right after would put
+    // it back on line 4 alone.
+    edit(model, [3, MAX, 4, 1, '']);
+    for (let i = 0; i < 250; i++) edit(model, [1, 1, 1, 1, 'x\n']);
+    expect(where(1)).toEqual([[253, 253]]);
+    for (let i = 0; i < 250; i++) await model.undo();
+    expect(where(1)).toEqual([[3, 3]]);
+    // Too far back to be remembered: the undo splits its line, and it keeps
+    // both halves.
+    await model.undo();
+    expect(where(1)).toEqual([[3, 4]]);
+    expect(carried(model)).toEqual([[3, 4]]);
+  });
 
   it.each(rows)('$name', async ({ comments, text, changes, after }) => {
     const model = file(comments, text);
