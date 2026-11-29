@@ -4,6 +4,8 @@ export { useEditors } from './editorsStore';
 export type { DiffFileTarget } from './editorsStore';
 export { useEditorTabs } from './editorTabsStore';
 export { editorModule } from './module';
+export { onBuffer } from './buffers';
+export type { BufferListener } from './buffers';
 export { openFileAt } from './openFileAt';
 export { openFileLink } from './openFileLink';
 export { useShowOnScreen } from './showFile';

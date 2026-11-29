@@ -1,4 +1,5 @@
 import type { editor as monacoEditor, IDisposable } from 'monaco-editor';
+import { tellBuffer } from './buffers';
 import { monaco } from './monaco-workers';
 
 /*
@@ -90,6 +91,14 @@ function updateDirty(e: Entry): void {
   notify();
 }
 
+/** The model matches the disk as of `versionId`. */
+function settle(e: Entry, stamp: DiskStamp, versionId: number): void {
+  if (!e.saved) return;
+  e.saved.versionId = versionId;
+  e.saved.stamp = stamp;
+  updateDirty(e);
+}
+
 // ── Working-model lifecycle hook (language servers, 5b) ──────
 
 export interface WorkingModelListener {
@@ -135,8 +144,11 @@ export function acquireWorking(
     existing.holders.add(holder);
     setLanguage(existing.model, language);
     if (force || !existing.saved.dirty) {
+      const hadEdits = existing.saved.dirty;
       if (existing.model.getValue() !== text) existing.model.setValue(text);
-      markSaved(existing.model, stamp);
+      settle(existing, stamp, existing.model.getAlternativeVersionId());
+      // The disk's text over unsaved edits (a reload from disk).
+      if (hadEdits) tellBuffer('discarded', uri);
     }
     return existing.model;
   }
@@ -146,7 +158,12 @@ export function acquireWorking(
     holders: new Set([holder]),
     saved: { versionId: model.getAlternativeVersionId(), stamp, dirty: false },
   };
-  entry.sub = model.onDidChangeContent(() => updateDirty(entry));
+  entry.sub = model.onDidChangeContent(() => {
+    const wasDirty = entry.saved!.dirty;
+    updateDirty(entry);
+    // Undone back to what is on disk.
+    if (wasDirty && !entry.saved!.dirty) tellBuffer('discarded', uri);
+  });
   entries.set(uri, entry);
   for (const l of workingListeners) l.opened(model);
   return model;
@@ -227,24 +244,28 @@ function scheduleDispose(uri: string): void {
     const wasDirty = e.saved?.dirty ?? false;
     if (e.saved) for (const l of workingListeners) l.closed(e.model);
     e.model.dispose();
-    if (wasDirty) notify();
+    if (wasDirty) {
+      notify();
+      // Closed with its unsaved edits.
+      tellBuffer('discarded', uri);
+    }
   }, 0);
 }
 
 // ── Save state ───────────────────────────────────────────────
 
-/** The model now matches the disk (just loaded or written): at `versionId`,
- *  the version written, when edits may have landed since. */
+/** The model was written to disk: at `versionId`, the version written, when
+ *  edits may have landed since. */
 export function markSaved(
   model: Model,
   stamp: DiskStamp,
   versionId = model.getAlternativeVersionId(),
 ): void {
-  const e = entries.get(model.uri.toString());
+  const uri = model.uri.toString();
+  const e = entries.get(uri);
   if (!e?.saved) return;
-  e.saved.versionId = versionId;
-  e.saved.stamp = stamp;
-  updateDirty(e);
+  settle(e, stamp, versionId);
+  tellBuffer('saved', uri);
 }
 
 /** The disk stamp a save of `model` checks against. */

@@ -84,6 +84,7 @@ type FakeModel = InstanceType<typeof fake.FakeModel>;
 vi.mock('../monaco-workers', () => ({ monaco: fake.monaco }));
 
 let m: typeof import('../models');
+let buffers: typeof import('../buffers');
 const stamp = (mtimeMs = 1, sizeBytes = 1) => ({ mtimeMs, sizeBytes });
 const tick = () => vi.advanceTimersByTimeAsync(0);
 
@@ -93,6 +94,7 @@ beforeEach(async () => {
   fake.monaco.editor.createModel.mockClear();
   vi.resetModules();
   m = await import('../models');
+  buffers = await import('../buffers');
 });
 afterEach(() => vi.useRealTimers());
 
@@ -358,5 +360,46 @@ describe('models: the working-model feed (language servers)', () => {
     off();
     working('p', '/w/c.ts');
     expect(listener.opened).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("models: the buffer feed (what rides on a file's unsaved edits)", () => {
+  const A = 'file:///w/a.ts';
+  const follow = () => {
+    const listener = { saved: vi.fn(), discarded: vi.fn() };
+    return { listener, off: buffers.onBuffer(listener) };
+  };
+
+  it('a save says saved; a clean load of the file says nothing', () => {
+    const { listener } = follow();
+    const model = working('p');
+    model.edit('mine');
+    m.markSaved(model as never, stamp(2, 2));
+    expect(listener.saved.mock.calls).toEqual([[A]]);
+    working('p2', '/w/a.ts', 'written by an agent');
+    expect(listener.discarded).not.toHaveBeenCalled();
+  });
+
+  it('unsaved edits given up say discarded: a reload from disk, an undo back to the save, a close', async () => {
+    const { listener, off } = follow();
+    const model = working('p');
+    model.edit('mine');
+    working('p', '/w/a.ts', 'disk', true);
+    expect(listener.discarded.mock.calls).toEqual([[A]]);
+
+    model.edit('again');
+    model.undo('disk');
+    expect(listener.discarded).toHaveBeenCalledTimes(2);
+
+    model.edit('closing');
+    m.release('p', model as never);
+    await tick();
+    expect(listener.discarded).toHaveBeenCalledTimes(3);
+    expect(listener.saved).not.toHaveBeenCalled();
+
+    off();
+    working('p').edit('x');
+    working('p', '/w/a.ts', 'disk', true);
+    expect(listener.discarded).toHaveBeenCalledTimes(3);
   });
 });
