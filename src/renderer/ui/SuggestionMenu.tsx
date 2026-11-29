@@ -1,7 +1,7 @@
 import * as React from 'react';
-import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { cn } from '@renderer/lib';
-import { menuItem, menuLabel, menuSurface } from './styles';
+import { Popover, PopoverAnchor, PopoverContent } from './Popover';
+import { menuItem, menuLabel } from './styles';
 
 export interface Suggestion {
   value: string;
@@ -14,7 +14,7 @@ export interface Suggestion {
  * Suggestions under a text field while the person types (an @mention, a
  * completion): a menu-surface list anchored to `children`, which keeps focus.
  * The field owns the keys and the highlighted row (`active`, moved with
- * `nextSuggestion`); a click picks too. Radix Popover, never focused itself.
+ * `nextSuggestion`); a click picks too. A `Popover`, never focused itself.
  */
 export function SuggestionMenu({
   open,
@@ -40,45 +40,42 @@ export function SuggestionMenu({
 }) {
   const id = React.useId();
   return (
-    <PopoverPrimitive.Root open={open && items.length > 0}>
-      <PopoverPrimitive.Anchor asChild>
+    <Popover open={open && items.length > 0}>
+      <PopoverAnchor asChild>
         <div className="min-w-0">{children}</div>
-      </PopoverPrimitive.Anchor>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          side="bottom"
-          align="start"
-          sideOffset={4}
-          // The field keeps focus and the keys.
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          onCloseAutoFocus={(e) => e.preventDefault()}
-          onPointerDownOutside={onDismiss}
-          onEscapeKeyDown={onDismiss}
-          className={cn(menuSurface, 'min-w-48 max-w-72')}
-        >
-          {label && <div className={menuLabel}>{label}</div>}
-          <div role="listbox" id={id} aria-label={label}>
-            {items.map((item, i) => (
-              <div
-                key={item.value}
-                role="option"
-                aria-selected={i === active}
-                // Down, not click: a click would blur the field first.
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  onPick(item.value);
-                }}
-                onPointerMove={() => i !== active && onActiveChange(i)}
-                className={cn(menuItem, i === active && 'bg-hover')}
-              >
-                {item.leading}
-                <span className="min-w-0 truncate">{item.label}</span>
-              </div>
-            ))}
-          </div>
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+      </PopoverAnchor>
+      <PopoverContent
+        side="bottom"
+        sideOffset={4}
+        // The field keeps focus and the keys.
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onPointerDownOutside={onDismiss}
+        onEscapeKeyDown={onDismiss}
+        className="min-w-48 max-w-72 p-1.5"
+      >
+        {label && <div className={menuLabel}>{label}</div>}
+        <div role="listbox" id={id} aria-label={label}>
+          {items.map((item, i) => (
+            <div
+              key={item.value}
+              role="option"
+              aria-selected={i === active}
+              // Down, not click: a click would blur the field first.
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onPick(item.value);
+              }}
+              onPointerMove={() => i !== active && onActiveChange(i)}
+              className={cn(menuItem, i === active && 'bg-hover')}
+            >
+              {item.leading}
+              <span className="min-w-0 truncate">{item.label}</span>
+            </div>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
