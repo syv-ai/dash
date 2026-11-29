@@ -1,10 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { Loader2 } from 'lucide-react';
 import type { LoadState } from './useFileLoad';
 import { DiffEditorHost } from './DiffEditorHost';
 import type { EditorTheme } from '../binding/extensions/appearance';
-import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
+import { useSettleIn } from '@renderer/ui';
 
 /** The opacity a newly shown file settles in from. */
 const FILE_SETTLE_FROM = 0.4;
@@ -23,10 +23,10 @@ interface Props {
   /** Caller passes a ref-callback so it can render comment widgets and the
    *  inline-input popover into the editor area. */
   areaRef: (el: HTMLDivElement | null) => void;
-  /** Bumped each time the user opens a new file, once it has loaded: the
-   *  Monaco wrapper settles in place with the content swap. Monaco itself
+  /** The load a newly opened file fades in on (`useFileFade`): each new one
+   *  settles the Monaco wrapper in place with the content swap. Monaco itself
    *  stays mounted to preserve the no-flash behavior. */
-  fileFadeNonce: number;
+  fadeLoadId: number | null;
   /** Extra children rendered inside the editor area (after Monaco). Used for
    *  the loading pill, save button, comment widgets, etc. */
   children?: React.ReactNode;
@@ -39,22 +39,14 @@ export function EditorViewport({
   theme,
   onMount,
   areaRef,
-  fileFadeNonce,
+  fadeLoadId,
   children,
 }: Props) {
   // The new file settles in place (U6): its opacity eases up from
   // FILE_SETTLE_FROM, never from clear (a blink) and never with a move (a
   // page of code sliding is dizzying). On the wrapper, so Monaco's DOM stays.
   const monacoWrapRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const el = monacoWrapRef.current;
-    if (fileFadeNonce === 0 || !el || reducedMotion()) return;
-    el.getAnimations().forEach((a) => a.cancel());
-    el.animate([{ opacity: FILE_SETTLE_FROM }, { opacity: 1 }], {
-      duration: MOTION_MS.calm,
-      easing: EASE.settle,
-    });
-  }, [fileFadeNonce]);
+  useSettleIn(monacoWrapRef, fadeLoadId, FILE_SETTLE_FROM);
 
   return (
     <div ref={areaRef} className="flex-1 relative overflow-hidden">

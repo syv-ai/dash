@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { PreviewImage } from '@shared/types';
 import { useTreeVersion, isOutsideWorktree } from '@renderer/features/files';
+import { createResource, ipc, useResource } from '@renderer/platform';
 import { previewImageSources, type PreviewKind } from './previewDocument';
 import { resolveImageSrc, type ImageShown } from './previewImages';
 
@@ -11,13 +12,41 @@ const REFUSED: Record<Extract<PreviewImage, { refused: unknown }>['refused'], st
   missing: 'Not found',
 };
 
+interface ImagesKey {
+  cwd: string;
+  /** The files, sorted and distinct. */
+  paths: readonly string[];
+  /** The tree's version under `cwd`: a change there reads them again. */
+  treeVersion: number;
+}
+
+interface ImagesRead {
+  cwd: string;
+  images: ReadonlyMap<string, PreviewImage>;
+}
+
+/** A preview's local images, read through main in one call per set, so main
+ *  holds the document to its cap. A failed read shows each as missing. */
+const previewImages = createResource<ImagesKey, ImagesRead>({
+  name: 'preview images',
+  key: ({ cwd, paths, treeVersion }) => JSON.stringify([cwd, treeVersion, paths]),
+  fetch: async ({ cwd, paths }) => {
+    const resp = await ipc().editorReadImages({ cwd, paths: [...paths] });
+    const images: PreviewImage[] = resp.success
+      ? resp.data!
+      : paths.map(() => ({ refused: 'missing' }));
+    return { cwd, images: new Map(paths.map((p, i) => [p, images[i]!])) };
+  },
+  // Data URIs are big: hold the last set beside the one shown, no more.
+  keep: 1,
+});
+
 /**
  * What the preview of `text` (the file `filePath` in `cwd`) shows for each
- * `<img src>`: its local files read through main in one call per set, so
- * main holds the document to its cap, and read again when a file under
- * `cwd` changes (the tree's watch; an outside document's folder isn't
- * watched). A read in flight keeps the last one's images, so typing doesn't
- * flash them.
+ * `<img src>`: its local files read through main, and read again when a file
+ * under `cwd` changes (the tree's watch; an outside document's folder isn't
+ * watched). A read in flight keeps the last one's images (`keepPrevious`),
+ * so typing doesn't flash them.
  */
 export function usePreviewImages(
   cwd: string,
@@ -25,37 +54,23 @@ export function usePreviewImages(
   kind: PreviewKind,
   text: string,
 ): (src: string) => ImageShown | null {
-  const resolved = useMemo(() => {
+  const { bySrc, paths } = useMemo(() => {
     const bySrc = new Map(
       previewImageSources(kind, text).map((src) => [src, resolveImageSrc(filePath, src)]),
     );
     const paths = [
       ...new Set([...bySrc.values()].flatMap((r) => (r.kind === 'file' ? [r.path] : []))),
     ].sort();
-    return { bySrc, paths, key: paths.join('\0') };
+    return { bySrc, paths };
   }, [kind, text, filePath]);
-  const { bySrc, paths, key } = resolved;
 
   const watching = paths.length > 0 && !isOutsideWorktree(filePath);
   const treeVersion = useTreeVersion(cwd, watching);
-  const [read, setRead] = useState<{ cwd: string; images: ReadonlyMap<string, PreviewImage> }>(
-    () => ({ cwd, images: new Map() }),
+  const { data: read } = useResource(
+    previewImages,
+    paths.length > 0 ? { cwd, paths, treeVersion } : null,
+    { keepPrevious: true },
   );
-  useEffect(() => {
-    if (!key) return;
-    const wanted = key.split('\0');
-    let cancelled = false;
-    void window.electronAPI.editorReadImages({ cwd, paths: wanted }).then((resp) => {
-      if (cancelled) return;
-      const images: PreviewImage[] = resp.success
-        ? resp.data!
-        : wanted.map(() => ({ refused: 'missing' }));
-      setRead({ cwd, images: new Map(wanted.map((p, i) => [p, images[i]!])) });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [cwd, key, treeVersion]);
 
   return useCallback(
     (src: string): ImageShown | null => {
@@ -63,7 +78,8 @@ export function usePreviewImages(
       if (!ref || ref.kind === 'data') return null;
       if (ref.kind === 'remote') return ref;
       if (ref.kind === 'refused') return { kind: 'missing', reason: REFUSED.outside };
-      const image = read.cwd === cwd ? read.images.get(ref.path) : undefined;
+      // Kept from another set while this one reads: only a read of this folder counts.
+      const image = read?.cwd === cwd ? read.images.get(ref.path) : undefined;
       if (!image) return { kind: 'pending' };
       return 'dataUri' in image
         ? { kind: 'data', uri: image.dataUri }

@@ -195,9 +195,9 @@ export function EditorPane({
   const changed =
     displayed.kind === 'loaded' && displayed.originalContent !== displayed.modifiedContent;
 
-  // Fade-on-file-change: bumps only after the new file's content has actually
-  // loaded (not on the click), so the fade-in coincides with the visual swap.
-  const fileFadeNonce = useFileFade(filePath, state.kind === 'loaded');
+  // Fade-on-file-change: the new file's first load, once its content has
+  // actually landed (not on the click), so the fade-in coincides with the swap.
+  const fadeLoadId = useFileFade(state);
 
   // Loaded and on screen: decorations go on the models the widget shows.
   // (and of this file: the render that switches files still holds the last one's load).
@@ -322,7 +322,7 @@ export function EditorPane({
             theme={theme}
             onMount={bind}
             areaRef={setEditorAreaEl}
-            fileFadeNonce={fileFadeNonce}
+            fadeLoadId={fadeLoadId}
           >
             {editable && (dirty || saving || savedPill) && (
               <Button

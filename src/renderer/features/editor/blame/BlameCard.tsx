@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { IconButton, TextLink } from '@renderer/ui';
+import { IconButton, TextLink, useOnResize } from '@renderer/ui';
 import type { BlameExtension } from '../binding/extensions/blame';
 import { useSignal } from '../binding/signal';
 
@@ -22,17 +21,19 @@ interface Props {
  */
 export function BlameCard({ blame, area, onHide, onOpenCommit }: Props) {
   const { mark, visible, slide, host } = useSignal(blame.shown);
-  const cardRef = useRef<HTMLDivElement | null>(null);
 
   // Keep the card fully visible: clamp its top so it never spills past the
-  // editor area's bottom (commits on the last lines of a file). Runs before paint
-  // so the clamp is never seen unapplied.
-  useLayoutEffect(() => {
-    const el = cardRef.current;
-    if (!el || !mark || !area) return;
-    const maxTop = area.clientHeight - el.offsetHeight - 4;
-    el.style.top = `${Math.max(4, Math.min(mark.top, maxTop))}px`;
-  }, [mark, area]);
+  // editor area's bottom (commits on the last lines of a file). Measured as
+  // the card mounts, as it moves to another mark and as its size changes,
+  // before the paint, so the clamp is never seen unapplied.
+  const clampRef = useOnResize<HTMLDivElement>(
+    ({ height }, el) => {
+      if (!mark || !area) return;
+      const maxTop = area.clientHeight - height - 4;
+      el.style.top = `${Math.max(4, Math.min(mark.top, maxTop))}px`;
+    },
+    { box: 'border', remeasureOn: mark },
+  );
 
   if (!mark) return null;
   const { label } = mark;
@@ -50,7 +51,7 @@ export function BlameCard({ blame, area, onHide, onOpenCommit }: Props) {
     <>
       {host ? createPortal(band, host) : band}
       <div
-        ref={cardRef}
+        ref={clampRef}
         className="monaco-blame-ruler-label"
         data-visible={visible}
         data-slide={slide}

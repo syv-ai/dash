@@ -1,24 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import type { LoadState } from './useFileLoad';
 
-/** Returns a nonce that bumps once the new file's content has actually loaded
- *  (not on the click), so the viewport fade coincides with the visual swap
- *  rather than fading the OLD content in. */
-export function useFileFade(filePath: string, isLoaded: boolean): number {
-  const pending = useRef(false);
-  const [nonce, setNonce] = useState(0);
+interface Faded {
+  /** The file the last fade was for; null after a state that unmounts the
+   *  code (nothing selected, an error), so the next file fades again. */
+  path: string | null;
+  /** The load it faded in on. */
+  loadId: number | null;
+}
 
-  // Mark a fade as pending whenever the user switches files. We don't run it
-  // here — we wait for the new content to actually load (below).
-  useEffect(() => {
-    pending.current = true;
-  }, [filePath]);
-
-  // Fire the fade once `loaded` arrives for the pending file change.
-  useEffect(() => {
-    if (!isLoaded || !pending.current) return;
-    pending.current = false;
-    setNonce((n) => n + 1);
-  }, [isLoaded]);
-
-  return nonce;
+/**
+ * The load a newly shown file fades in on: the first load of each file
+ * switched to, once its content has landed (not on the click), so the fade
+ * coincides with the swap rather than fading the old content in. A reload of
+ * the same file keeps it. Null before the first. Derived while rendering.
+ */
+export function useFileFade(state: LoadState): number | null {
+  const [faded, setFaded] = useState<Faded>({ path: null, loadId: null });
+  let next = faded;
+  if (state.kind === 'loaded' && state.filePath !== faded.path) {
+    next = { path: state.filePath, loadId: state.loadId };
+  } else if ((state.kind === 'empty' || state.kind === 'error') && faded.path !== null) {
+    next = { path: null, loadId: faded.loadId };
+  }
+  if (next !== faded) setFaded(next);
+  return next.loadId;
 }

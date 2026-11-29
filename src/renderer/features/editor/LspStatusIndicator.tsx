@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
 import type { LspServerState, LspServerStatus } from '@shared/lsp';
-import { refreshLspStatus } from './lspStatusStore';
+import { useLspStatusShown } from './lspStatusStore';
 import { useLspHealth } from './lsp/healthWatch';
 import { Dot, type DotTone, Tooltip } from '@renderer/ui';
 
@@ -28,9 +27,7 @@ function describe(s: LspServerStatus): string {
 export function LspStatusIndicator({ worktree }: { worktree: string }) {
   const servers = useLspHealth((s) => s.unhealthy[worktree] ?? NONE);
 
-  useEffect(() => {
-    void refreshLspStatus(worktree);
-  }, [worktree]);
+  useLspStatusShown(worktree);
 
   if (servers.length === 0) return null;
   return (

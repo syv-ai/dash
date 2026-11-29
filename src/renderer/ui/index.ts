@@ -76,6 +76,7 @@ export { firstFitting, useFittedDensity } from './hooks/useFittedDensity';
 export { useFlash } from './hooks/useFlash';
 export { useLatest } from './hooks/useLatest';
 export { type Size, useMeasure, useOnResize } from './hooks/useMeasure';
+export { useSettleIn } from './hooks/useSettleIn';
 export { useTruncated } from './hooks/useTruncated';
 export { type ScrollProbe, stepTab, useWheelTabSwitch } from './hooks/useWheelTabSwitch';
 export { HoverCard, type HoverCardTrigger } from './HoverCard';

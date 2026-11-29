@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Pin, X } from 'lucide-react';
 import {
   FolderTab,
@@ -40,6 +40,13 @@ function basename(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** The active tab's ref: kept in sight in a strip that scrolls. A tab gets it
+ *  as it becomes active (React attaches a ref that appears), so this runs
+ *  once per change of tab, as it mounts or turns active. */
+function scrollIntoSight(el: HTMLElement | null): void {
+  el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 /** A group's open files as folder tabs over its sheet (the active one opens
  *  into it), with a dirty dot on unsaved ones and the preview tab in italics;
  *  right-click for keep/close commands. The strip overlaps the sheet by 1px so the
@@ -62,13 +69,6 @@ export function EditorTabStrip({
   useSyncExternalStore(subscribeDirty, dirtyVersion);
   const closeBinding = useSettings((s) => s.keybindings.closeEditorTab);
   const trackRef = useRef<HTMLDivElement>(null);
-
-  // Keep the active tab in sight in a strip that scrolls.
-  useEffect(() => {
-    trackRef.current
-      ?.querySelector<HTMLElement>('[aria-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [active]);
 
   useWheelTabSwitch(trackRef, (step) => {
     const next = active === null ? undefined : stepTab(tabs, active, step);
@@ -103,6 +103,7 @@ export function EditorTabStrip({
             <ContextMenu key={path}>
               <ContextMenuTrigger asChild>
                 <FolderTab
+                  ref={isActive ? scrollIntoSight : undefined}
                   title={isPreview ? `${title} (preview)` : title}
                   active={isActive}
                   indicated

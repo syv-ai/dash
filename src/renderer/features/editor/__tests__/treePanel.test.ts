@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PanelImperativeHandle } from '@renderer/ui';
+import { useEditorTabs } from '../editorTabsStore';
+import { createTreePanel } from '../treePanel';
+
+/*
+ * The file tree column's panel against a fake handle: the remembered fold
+ * eases it while followed, and its crossing holds its content.
+ */
+
+const RAIL = 40;
+
+function fakePanel(collapsed = false) {
+  const panel = {
+    collapsed,
+    isCollapsed: () => panel.collapsed,
+    collapse: vi.fn(() => void (panel.collapsed = true)),
+    expand: vi.fn(() => void (panel.collapsed = false)),
+    getSize: () => ({
+      asPercentage: panel.collapsed ? 4 : 30,
+      inPixels: panel.collapsed ? 40 : 300,
+    }),
+  };
+  return panel;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), localStorage: undefined });
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
+    setTimeout(() => cb(Date.now()), 16),
+  );
+  vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+  useEditorTabs.setState({ treeCollapsed: false });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('tree panel', () => {
+  it('the flag eases the panel there while followed, animating for the ease', () => {
+    const tree = createTreePanel(RAIL, false);
+    const panel = fakePanel();
+    tree.panelRef.current = panel as unknown as PanelImperativeHandle;
+    const stop = tree.follow();
+    useEditorTabs.setState({ treeCollapsed: true });
+    expect(tree.shown.get().animate).toBe(true);
+    vi.advanceTimersByTime(16);
+    expect(panel.collapse).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1000);
+    expect(tree.shown.get().animate).toBe(false);
+    stop();
+  });
+
+  it('stopped, the flag moves nothing and no timer is left', () => {
+    const tree = createTreePanel(RAIL, false);
+    const panel = fakePanel();
+    tree.panelRef.current = panel as unknown as PanelImperativeHandle;
+    const stop = tree.follow();
+    useEditorTabs.setState({ treeCollapsed: true });
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+    useEditorTabs.setState({ treeCollapsed: false });
+    vi.advanceTimersByTime(1000);
+    expect(panel.collapse).not.toHaveBeenCalled();
+    expect(panel.expand).not.toHaveBeenCalled();
+  });
+
+  it('a crossing after the first holds the content at its open width for the ease', () => {
+    const tree = createTreePanel(RAIL, false);
+    const panel = fakePanel();
+    tree.panelRef.current = panel as unknown as PanelImperativeHandle;
+    const stop = tree.follow();
+    tree.resized({ inPixels: 300, asPercentage: 30 });
+    // The mount's own crossing holds nothing.
+    tree.cross(false);
+    expect(tree.shown.get().held).toBeNull();
+    panel.collapsed = true;
+    tree.cross(true);
+    expect(tree.shown.get()).toMatchObject({ folded: true, held: { width: 300 } });
+    vi.advanceTimersByTime(1000);
+    expect(tree.shown.get().held).toBeNull();
+    stop();
+  });
+});
