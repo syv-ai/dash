@@ -208,5 +208,3 @@ export function createTrackedZones(page: Pick<Page, 'observe' | 'spacer'>) {
     },
   };
 }
-
-export type TrackedZones = ReturnType<typeof createTrackedZones>;

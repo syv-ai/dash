@@ -31,5 +31,3 @@ export function fakePage() {
     pointerListeners: () => [...pointer.values()].reduce((n, set) => n + set.size, 0),
   };
 }
-
-export type FakePage = ReturnType<typeof fakePage>;

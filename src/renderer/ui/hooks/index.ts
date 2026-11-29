@@ -6,7 +6,7 @@ export { useDraft } from './useDraft';
 export { firstFitting, useFittedDensity } from './useFittedDensity';
 export { useFlash } from './useFlash';
 export { useLatest } from './useLatest';
-export { type Size, useMeasure, useOnResize } from './useMeasure';
+export { useMeasure, useOnResize } from './useMeasure';
 export { usePresence } from './usePresence';
 export { useSettleIn } from './useSettleIn';
 export {

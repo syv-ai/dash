@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { selectEditor, useEditors } from '../editorsStore';
+import { useEditors } from '../editorsStore';
 
 const editors = () => useEditors.getState();
-const editor = (cwd: string) => selectEditor(cwd)(useEditors.getState());
+const editor = (cwd: string) => useEditors.getState().byCwd[cwd] ?? null;
 
 beforeEach(() => useEditors.setState({ byCwd: {} }));
 
@@ -15,7 +15,6 @@ describe('editorsStore', () => {
     expect(editor('/wt/a')).toEqual({ target: a, hidden: false });
     expect(editor('/wt/b')).toEqual({ target: b, hidden: false });
     expect(editor('/wt/c')).toBeNull();
-    expect(selectEditor(null)(editors())).toBeNull();
   });
 
   it('hides an open editor and shows it again on the next open', () => {

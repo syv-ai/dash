@@ -243,22 +243,17 @@ describe('the task readers', () => {
   });
 
   // R2, through the readers.
-  it("usePrReview and useModeReview read the task's own project and checkout", async () => {
+  it("usePrReview reads the task's own project and checkout", async () => {
     api.prReviewLoad = vi.fn(({ projectId }: { projectId: string }) =>
       Promise.resolve(ok(review(12, { title: projectId }))),
     ) as unknown as typeof api.prReviewLoad;
-    const { renderHook, usePrReview, useModeReview, useReviewModes, reloadPrReview } = fresh();
+    const { renderHook, usePrReview, reloadPrReview } = fresh();
     await reloadPrReview({ projectId: 'pX', cwd: '/wt/tX', number: 12 });
     const h = renderHook(() => usePrReview({ projectId: 'pY', cwd: '/wt/tY', number: 12 }));
     // X's #12 is loaded; Y's reader shows nothing until Y's own lands.
     expect(h.result).toBeNull();
     await settle();
     expect(h.result?.title).toBe('pY');
-    const tY = { id: 'tY', projectId: 'pY', path: '/wt/tY' };
-    const viaMode = renderHook(() => useModeReview(tY));
-    expect(viaMode.result).toBeNull();
-    useReviewModes.getState().setMode('tY', { provider: 'github', number: 12 });
-    expect(viaMode.result?.title).toBe('pY');
   });
 
   it('useReviewData names a failed fetch, keeping the review, and clears it on the next good one', async () => {

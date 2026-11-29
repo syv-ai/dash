@@ -284,5 +284,3 @@ export function createViewzones(page: Pick<Page, 'observe' | 'spacer'>) {
     draftRef: (key: string) => zones.ref(DRAFT, key, sync),
   };
 }
-
-export type Viewzones = ReturnType<typeof createViewzones>;

@@ -56,17 +56,6 @@ export function useTaskPrs(task: Pick<Task, 'id'>): TaskPrsView {
   return { relevant, mode, refresh: () => void taskRelevant.refresh(taskId) };
 }
 
-/** The review of the PR the task is in review mode for; null in normal mode or until it has loaded. */
-export function useModeReview(task: Pick<Task, 'id' | 'projectId' | 'path'>): PrReview | null {
-  const mode = useReviewModes((s) => s.modes[task.id]);
-  const number = mode?.number;
-  const target = useMemo(
-    () => (number === undefined ? null : { projectId: task.projectId, cwd: task.path, number }),
-    [task.projectId, task.path, number],
-  );
-  return usePrReview(target);
-}
-
 const NO_MARKS: Record<string, string> = {};
 
 export interface ReviewData {

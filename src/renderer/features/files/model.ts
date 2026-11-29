@@ -11,9 +11,7 @@ import type {
   RepoListing,
 } from '@shared/types';
 import { treeOrder, folderOrder } from './treeOrder';
-import { treeKey as navKey, type TreeKeyAction, type TreeNode } from '@renderer/lib';
-
-export type { TreeKeyAction };
+import type { TreeNode } from '@renderer/lib';
 
 export interface TreeFile {
   name: string;
@@ -551,11 +549,4 @@ export function treeNode(row: TreeRow): TreeNode {
     case 'file':
       return { key: row.key, depth: row.depth, focusable: true };
   }
-}
-
-/** What a key does on the focused file-tree row: `ui/treeNav`'s `treeKey`
- *  over these rows (headers and notes skipped; Right opens a folder, Left
- *  closes it or steps out to its folder). */
-export function treeKey(rows: readonly TreeRow[], index: number, key: string): TreeKeyAction {
-  return navKey(rows.map(treeNode), index, key);
 }

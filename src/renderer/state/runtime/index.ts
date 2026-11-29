@@ -9,9 +9,7 @@ export {
   formatProjection,
   formatRate,
   formatRateFigure,
-  limitPaces,
   paceOutlook,
   pressingPace,
-  recordLimits,
 } from './pace';
-export type { LimitHistories, LimitKey, LimitPaces, Pace, PaceOutlook, PressingPace } from './pace';
+export type { LimitKey, LimitPaces, Pace, PaceOutlook, PressingPace } from './pace';

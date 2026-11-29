@@ -13,9 +13,9 @@ export {
   onRelevantData,
   prKey,
   reloadPrReview,
-  taskRelevant,
 } from './prStore';
-export type { BranchPrs } from './prStore';
+/** @internal Test seam: the inspector's sidebar test reads the relevant PRs it holds. */
+export { taskRelevant } from './prStore';
 export { modeOf, useReviewModes } from './reviewMode';
 export type { ReviewSurface } from './reviewMode';
 export { useReviewCheckout } from './liveCheckout';
@@ -24,7 +24,7 @@ export { useReviewTally } from './useReviewTally';
 export { branchPr } from './branchPr';
 export type { BranchPr } from './branchPr';
 export { firstOpenThread, threadRange } from './outline';
-export { threadLocation, unresolvedThreads } from './threads';
+export { unresolvedThreads } from './threads';
 export { buildReviewPrompt } from './reviewPrompt';
 export type { ReviewLanding } from './landing';
 export { prStatusText, prStatusTint } from './prStatus';

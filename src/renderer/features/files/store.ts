@@ -20,7 +20,7 @@ export const treeWatch = createWatch<string>({
 
 const useVersions = create<{ byCwd: Readonly<Record<string, number>> }>(() => ({ byCwd: {} }));
 
-/** How many changes main has reported under `cwd` while it was watched. */
+/** @internal Test seam: how many changes main has reported under `cwd` while it was watched. */
 export const treeVersion = (cwd: string): number => useVersions.getState().byCwd[cwd] ?? 0;
 
 /**

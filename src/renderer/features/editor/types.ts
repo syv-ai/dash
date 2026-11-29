@@ -1,4 +1,4 @@
-import type { FileChange, PrProvider } from '@shared/types';
+import type { PrProvider } from '@shared/types';
 
 /** Which slice of history the user is reviewing. */
 export type EditorView =
@@ -43,6 +43,3 @@ export interface CommitSummary {
   additions: number;
   deletions: number;
 }
-
-/** A file in the current view's tree. Reuses the project's FileChange shape. */
-export type EditorFile = FileChange;

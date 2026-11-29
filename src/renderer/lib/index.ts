@@ -7,7 +7,6 @@ export { EASE, MOTION_MS, reducedMotion } from './motion';
 export { IS_MAC, pressKind } from './mousePress';
 export { whenFramesSettle } from './framesSettled';
 export { replaceEqualDeep } from './replaceEqualDeep';
-export { stateCell } from './stateCell';
 export { tildePath } from './displayPath';
 export {
   TTR_MEANING,
@@ -21,7 +20,7 @@ export {
 export { bindingFromEvent, formatBinding, getBindingKeys, matchesBinding } from './keys';
 export type { KeyBinding } from './keys';
 export { tabStopKey, treeKey } from './treeNav';
-export type { TreeKeyAction, TreeNode } from './treeNav';
+export type { TreeNode } from './treeNav';
 export type { TextRange } from './textRange';
 export { hslChannelsToHex } from './color';
 export { heldAcrossRail } from './railCrossing';

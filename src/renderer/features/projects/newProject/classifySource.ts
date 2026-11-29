@@ -22,8 +22,6 @@ export type Source =
   | { kind: RemoteKind; url: string; name: string }
   | { kind: 'invalid'; reason: string };
 
-export type SourceKind = Source['kind'];
-
 /** A path is absolute or from the home folder; anything else is a URL or junk. */
 export function isPathInput(raw: string): boolean {
   const s = raw.trim();

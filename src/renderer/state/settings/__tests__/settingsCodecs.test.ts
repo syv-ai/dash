@@ -7,7 +7,6 @@ import {
   strEnum,
   json,
   stringSet,
-  nullableInt,
   strOrUndefined,
 } from '../settingsCodecs';
 
@@ -79,17 +78,6 @@ describe('stringSet codec', () => {
   it('drops non-string members', () => expect([...c.decode('["a",1,null]')]).toEqual(['a']));
   it('encodes a Set as a JSON array', () =>
     expect(c.encode(new Set(['a', 'b']))).toBe('["a","b"]'));
-});
-
-describe('nullableInt codec', () => {
-  const c = nullableInt(3);
-  it('absent decodes to null', () => expect(c.decode(null)).toBeNull());
-  it("'null' sentinel decodes to null", () => expect(c.decode('null')).toBeNull());
-  it('numeric string decodes to a number', () => expect(c.decode('5')).toBe(5));
-  it('keeps a stored 0 (not coerced to the fallback)', () => expect(c.decode('0')).toBe(0));
-  it('invalid decodes to the fallback', () => expect(c.decode('abc')).toBe(3));
-  it('encodes a number', () => expect(c.encode(5)).toBe('5'));
-  it('encodes null as the sentinel', () => expect(c.encode(null)).toBe('null'));
 });
 
 describe('strOrUndefined codec', () => {

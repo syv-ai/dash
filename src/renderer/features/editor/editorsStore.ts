@@ -64,8 +64,3 @@ export const useEditors = create<EditorsState>((set, get) => {
     },
   };
 });
-
-/** `cwd`'s open editor, or null when it is closed. */
-export function selectEditor(cwd: string | null | undefined) {
-  return (s: EditorsState): OpenEditor | null => (cwd ? (s.byCwd[cwd] ?? null) : null);
-}

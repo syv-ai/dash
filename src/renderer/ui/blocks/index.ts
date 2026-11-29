@@ -1,11 +1,9 @@
 // Shared blocks: compose components and primitives, take their data as props (UI plan U2c fills it).
 export { Banner } from './Banner';
-export type { BannerTone } from './Banner';
 export { ConfirmModal } from './ConfirmModal';
 export { DeleteDialog } from './DeleteDialog';
 export type { DeleteOption } from './DeleteDialog';
 export { ClipboardWriteProvider, DetailItem, DetailList, DetailSection } from './DetailList';
-export type { ClipboardWrite } from './DetailList';
 export {
   Dialog,
   DialogBody,

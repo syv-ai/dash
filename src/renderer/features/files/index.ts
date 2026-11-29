@@ -1,4 +1,6 @@
-export { buildTree, commentBadge, flattenTree, subtreeChanges } from './model';
+export { buildTree, commentBadge, subtreeChanges } from './model';
+/** @internal Test seam: git's change-sections test flattens the tree it builds. */
+export { flattenTree } from './model';
 export type {
   FileBadges,
   FolderTally,

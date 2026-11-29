@@ -33,19 +33,6 @@ export function strEnum<T extends string>(allowed: readonly T[], def: T): Codec<
   };
 }
 
-/** number | null, where `null` (and the legacy `'null'` string) means "unset"; a
- *  non-numeric stored value falls back to `fallback`, a stored `0` stays 0. */
-export function nullableInt(fallback: number): Codec<number | null> {
-  return {
-    decode: (raw) => {
-      if (raw === null || raw === 'null') return null;
-      const n = parseInt(raw, 10);
-      return Number.isNaN(n) ? fallback : n;
-    },
-    encode: (v) => String(v),
-  };
-}
-
 /** string | undefined: an absent key decodes to undefined; any stored string is kept verbatim. */
 export function strOrUndefined(): Codec<string | undefined> {
   return {

@@ -5,15 +5,3 @@ export function tildePath(path: string, home: string): string {
   if (path === h) return '~';
   return path.startsWith(`${h}/`) ? `~${path.slice(h.length)}` : path;
 }
-
-/**
- * A path split for middle truncation: the head may be cut short (an ellipsis
- * at its end), the tail, its last segment, always shows. `/a/b/c` →
- * [`/a/b/`, `c`].
- */
-export function splitForMiddleTruncation(path: string): [head: string, tail: string] {
-  const trimmed = path.replace(/\/+$/, '');
-  const cut = trimmed.lastIndexOf('/');
-  if (cut <= 0) return ['', trimmed || path];
-  return [trimmed.slice(0, cut + 1), trimmed.slice(cut + 1)];
-}

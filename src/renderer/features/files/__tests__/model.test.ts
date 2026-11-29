@@ -12,7 +12,7 @@ import {
   rowColumns,
   subtreeChanges,
   treeColumns,
-  treeKey,
+  treeNode,
   withViewed,
   SMART_COLLAPSE_THRESHOLD,
   type TreeRow,
@@ -20,6 +20,7 @@ import {
   type TreeState,
 } from '../model';
 import type { FileChange, FileChangeStatus } from '@shared/types';
+import { treeKey as navKey } from '@renderer/lib';
 
 function f(
   path: string,
@@ -567,6 +568,12 @@ describe('withViewed', () => {
     expect(badges.get('a.ts')).toEqual({ comments: 1, threads: 2 }); // untouched
   });
 });
+
+// What a key does on the focused file-tree row: lib's treeKey over these rows,
+// as FileTree hands them to the Tree block (headers and notes skipped; Right
+// opens a folder, Left closes it or steps out to its folder).
+const treeKey = (rows: readonly TreeRow[], index: number, key: string) =>
+  navKey(rows.map(treeNode), index, key);
 
 describe('treeKey', () => {
   const sections: TreeSection[] = [
