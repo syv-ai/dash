@@ -92,3 +92,4 @@ Each change that users see adds its line here in the same change; at release the
 - **PR review:** Esc on an open @mention list closes the list and keeps what you've written, instead of discarding the draft. The list opens again once the caret leaves that mention and comes back. Nothing to do.
 - **New task and PR review:** a new `@` or `/` starts at the top of its list, and the highlight stays on a row as the list narrows. Nothing to do.
 - **Links:** a link that isn't a web or mail link (`file:`, `smb:`, another app's own scheme such as `cursor://`) no longer opens from Dash, a link printed in the terminal included; `http:`, `https:` and `mailto:` links open as before. Nothing to do.
+- **Delete dialogs:** while a task or project delete runs, Esc and a click outside no longer close its dialog, and its checkboxes are locked until it is done. Nothing to do.

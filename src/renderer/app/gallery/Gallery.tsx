@@ -20,7 +20,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import type { PullRequestInfo } from '@shared/types';
+import type { PullRequestInfo, Task } from '@shared/types';
 import {
   Avatar,
   Badge,
@@ -107,8 +107,8 @@ import { ToastHost } from '../hosts/ToastHost';
 import { ConfirmHost } from '../hosts/ConfirmHost';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
-import { MainRepoBadge } from '@renderer/features/tasks/views';
 import { CommentInputBar } from '@renderer/features/comments/views';
+import { DeleteTaskModal, MainRepoBadge } from '@renderer/features/tasks/views';
 import { usageColor } from '@renderer/features/usage';
 import { confirm, toast } from '@renderer/platform';
 
@@ -129,6 +129,46 @@ const PR_MERGED: PullRequestInfo = { ...PR_PASSING, number: 377, title: 'Theme',
 const PRS = [PR_PASSING, PR_FAILING, PR_MERGED];
 
 const noop = () => {};
+
+/** A worktree task to delete: its branch is not Dash's, so no remote is asked for. */
+const DELETE_TASK: Task = {
+  id: 'gallery-delete',
+  projectId: 'gallery',
+  name: 'Theme the scrollbars',
+  branch: 'theme-scrollbars',
+  path: '/repos/dash/.claude/worktrees/theme-scrollbars',
+  status: 'idle',
+  useWorktree: true,
+  permissionMode: 'default',
+  model: 'default',
+  branchCreatedByDash: false,
+  linkedItems: null,
+  contextPrompt: null,
+  previousPath: null,
+  jobId: null,
+  sessionId: null,
+  sessionStoppedAt: null,
+  archivedAt: null,
+  dashAccess: false,
+  extraArgs: null,
+  addDirs: [],
+  effort: null,
+  agent: null,
+  env: {},
+  denyInsteadOfPrompting: false,
+  parentTaskId: null,
+  favorite: false,
+  protected: false,
+  sortOrder: 0,
+  totalTokens: 0,
+  totalCostUsd: 0,
+  tokensBackfilledAt: null,
+  createdAt: '2026-11-29T00:00:00Z',
+  updatedAt: '2026-11-29T00:00:00Z',
+};
+
+/** How long the gallery's delete runs: long enough to press keys while it does. */
+const DELETE_MS = 1500;
 
 /** The theme the URL asks for (`&theme=light`); dark otherwise. */
 export function galleryTheme(): Theme {
@@ -1186,6 +1226,7 @@ function Menus({ pinned }: { pinned: boolean }) {
  */
 function Dialogs() {
   const [open, setOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const [log, setLog] = React.useState<string[]>([]);
   const [effort, setEffort] = React.useState('high');
   const note = React.useCallback((what: string) => setLog((was) => [...was, what]), []);
@@ -1236,6 +1277,9 @@ function Dialogs() {
             { value: 'high', label: 'High' },
           ]}
         />
+        <Button size="sm" variant="secondary" onClick={() => setDeleting(true)}>
+          Delete task
+        </Button>
         <Button size="sm" variant="ghost" onClick={() => setLog([])}>
           Clear log
         </Button>
@@ -1243,6 +1287,21 @@ function Dialogs() {
       <p className="type-caption" data-gallery-log>
         {log.join(' · ') || 'Nothing yet'}
       </p>
+      {deleting && (
+        <DeleteTaskModal
+          task={DELETE_TASK}
+          onClose={() => {
+            note('delete closed');
+            setDeleting(false);
+          }}
+          // As the app's: the delete runs, then the dialog goes.
+          onConfirm={async (options) => {
+            await new Promise((resolve) => setTimeout(resolve, DELETE_MS));
+            note(`deleted ${JSON.stringify(options)}`);
+            setDeleting(false);
+          }}
+        />
+      )}
       {open && (
         <DialogFixture
           note={note}

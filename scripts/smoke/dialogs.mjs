@@ -462,6 +462,96 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     );
   });
 
+  // ── The delete dialog: the gallery's "Delete task" (DeleteTaskModal on a
+  // worktree task whose branch is not Dash's, so two options; its delete
+  // takes DELETE_MS, then logs the options and closes, as the app's does). ──
+  const DELETE = 'Delete task?';
+  const DELETE_MS = 1500;
+  /** The delete dialog's options and buttons, or null when it is not up. */
+  const deleteState = () =>
+    inPage((t) => {
+      const d = dialogEl(t);
+      if (!d) return null;
+      const button = (name) => {
+        const b = [...d.querySelectorAll('button')].find(
+          (e) => (e.getAttribute('aria-label') ?? e.innerText.trim()) === name,
+        );
+        // The ✕ is an IconButton: aria-disabled, so its tooltip still shows.
+        return b ? { disabled: b.disabled || b.getAttribute('aria-disabled') === 'true' } : null;
+      };
+      const confirm = d.querySelector('footer button:last-child');
+      return {
+        options: [...d.querySelectorAll('[role=checkbox]')].map((c) => ({
+          label: c.closest('label')?.innerText.trim(),
+          checked: c.getAttribute('aria-checked'),
+          disabled: c.disabled,
+        })),
+        confirm: { text: confirm?.innerText.trim(), disabled: confirm?.disabled },
+        cancel: button('Cancel'),
+        close: button('Close'),
+      };
+    }, DELETE);
+  async function openDelete() {
+    await fresh();
+    await clickOn('Delete task');
+    return shows(DELETE);
+  }
+
+  await test('each delete option is a checkbox with its note, on by default', async () => {
+    if (!(await openDelete())) return false;
+    const { options } = await deleteState();
+    await key('Escape');
+    return (
+      (await gone(DELETE)) &&
+      JSON.stringify(options) ===
+        JSON.stringify([
+          {
+            label: 'Delete the worktree folder .claude/worktrees/theme-scrollbars',
+            checked: 'true',
+            disabled: false,
+          },
+          { label: 'Delete the local branch theme-scrollbars', checked: 'true', disabled: false },
+        ])
+    );
+  });
+
+  await test('Esc closes the delete dialog and gives the focus back to its opener', async () => {
+    if (!(await openDelete())) return false;
+    await key('Escape');
+    return (await gone(DELETE)) && Boolean(await hasFocus('Delete task'));
+  });
+
+  await test('a delete in flight holds its dialog, then deletes with the options chosen', async () => {
+    if (!(await openDelete())) return false;
+    await clickOn('Delete the local branch theme-scrollbars', ['[role=dialog]', DELETE]);
+    await clickOn('Delete', ['[role=dialog]', DELETE]);
+    const running = await until(
+      (t) => dialogEl(t)?.querySelector('footer button:last-child')?.innerText.includes('Deleting'),
+      DELETE,
+    );
+    const busy = await deleteState();
+    await key('Escape');
+    const held = await stays(DELETE);
+    const off = { disabled: true };
+    return (
+      running &&
+      held &&
+      JSON.stringify([busy.confirm, busy.cancel, busy.close]) ===
+        JSON.stringify([{ text: 'Deleting…', disabled: true }, off, off]) &&
+      busy.options.every((o) => o.disabled) &&
+      Boolean(
+        await within(
+          DELETE_MS + 2000,
+          () => !dialogEl('Delete task?') && document.querySelector('[data-gallery-log]').innerText,
+        ),
+      ) &&
+      (await log()).includes(
+        'deleted {"deleteWorktreeDir":true,"deleteLocalBranch":false,"deleteRemoteBranch":false}',
+      ) &&
+      !(await log()).includes('delete closed')
+    );
+  });
+
   // What's new, in the app: the dev server serves the renderer from its root.
   await send('Page.navigate', { url: `${origin}/` });
   await until(

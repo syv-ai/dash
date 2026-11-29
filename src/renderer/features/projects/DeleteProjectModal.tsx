@@ -1,11 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useResource } from '@renderer/platform';
 import { remoteBranchTasks } from './resources';
-import { Trash2, Loader2 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
-import { Button, useModalClose } from '@renderer/ui/primitives';
-import { CheckboxField } from '@renderer/ui/components';
-import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
+import { DeleteDialog, type DeleteOption } from '@renderer/ui/blocks';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 
 const PROTECTED_BRANCHES = new Set([
@@ -30,26 +27,18 @@ interface DeleteProjectModalProps {
   onConfirm: (options: DeleteProjectOptions) => Promise<void>;
 }
 
-export function DeleteProjectModal(props: DeleteProjectModalProps) {
-  return (
-    <Dialog size="sm" onClose={props.onClose}>
-      <DeleteProjectBody project={props.project} tasks={props.tasks} onConfirm={props.onConfirm} />
-    </Dialog>
-  );
-}
+const count = (n: number, one: string, many: string) => `(${n} ${n === 1 ? one : many})`;
 
-interface DeleteProjectBodyProps {
-  project: Project;
-  tasks: Task[];
-  onConfirm: (options: DeleteProjectOptions) => Promise<void>;
-}
-
-function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps) {
-  const close = useModalClose();
+export function DeleteProjectModal({
+  project,
+  tasks,
+  onClose,
+  onConfirm,
+}: DeleteProjectModalProps) {
   const [deleteWorktreeDirs, setDeleteWorktreeDirs] = useState(true);
   const [deleteLocalBranches, setDeleteLocalBranches] = useState(true);
   const [deleteRemoteBranches, setDeleteRemoteBranches] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const worktreeTasks = useMemo(() => tasks.filter((t) => t.useWorktree), [tasks]);
 
@@ -75,84 +64,47 @@ function DeleteProjectBody({ project, tasks, onConfirm }: DeleteProjectBodyProps
     [candidateRemoteTasks, remoteBranchTaskIds],
   );
 
-  const hasCleanupOptions =
-    worktreeTasks.length > 0 || branchTasks.length > 0 || remoteTasks.length > 0;
-
-  async function handleConfirm() {
-    setIsDeleting(true);
+  async function confirm() {
+    setBusy(true);
     try {
       await onConfirm({ deleteWorktreeDirs, deleteLocalBranches, deleteRemoteBranches });
     } finally {
-      setIsDeleting(false);
+      setBusy(false);
     }
   }
 
-  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const options: DeleteOption[] = [];
+  if (worktreeTasks.length > 0)
+    options.push({
+      label: 'Delete worktree folders',
+      note: count(worktreeTasks.length, 'worktree', 'worktrees'),
+      checked: deleteWorktreeDirs,
+      onCheckedChange: setDeleteWorktreeDirs,
+    });
+  if (branchTasks.length > 0)
+    options.push({
+      label: 'Delete local branches',
+      note: count(branchTasks.length, 'branch', 'branches'),
+      checked: deleteLocalBranches,
+      onCheckedChange: setDeleteLocalBranches,
+    });
+  if (remoteTasks.length > 0)
+    options.push({
+      label: 'Delete remote branches',
+      note: count(remoteTasks.length, 'branch', 'branches'),
+      checked: deleteRemoteBranches,
+      onCheckedChange: setDeleteRemoteBranches,
+    });
+
   return (
-    <>
-      <DialogHeader title="Delete project?" description={project.name} closeDisabled={isDeleting} />
-      <DialogBody>
-        <p className="type-body">The project and all its tasks are removed from Dash.</p>
-        {hasCleanupOptions && (
-          <div className="grid gap-2.5">
-            {worktreeTasks.length > 0 && (
-              <CheckboxField
-                checked={deleteWorktreeDirs}
-                onCheckedChange={setDeleteWorktreeDirs}
-                label={
-                  <>
-                    Delete worktree folders{' '}
-                    <span className="text-ink-3">
-                      ({count(worktreeTasks.length, 'worktree', 'worktrees')})
-                    </span>
-                  </>
-                }
-              />
-            )}
-            {branchTasks.length > 0 && (
-              <CheckboxField
-                checked={deleteLocalBranches}
-                onCheckedChange={setDeleteLocalBranches}
-                label={
-                  <>
-                    Delete local branches{' '}
-                    <span className="text-ink-3">
-                      ({count(branchTasks.length, 'branch', 'branches')})
-                    </span>
-                  </>
-                }
-              />
-            )}
-            {remoteTasks.length > 0 && (
-              <CheckboxField
-                checked={deleteRemoteBranches}
-                onCheckedChange={setDeleteRemoteBranches}
-                label={
-                  <>
-                    Delete remote branches{' '}
-                    <span className="text-ink-3">
-                      ({count(remoteTasks.length, 'branch', 'branches')})
-                    </span>
-                  </>
-                }
-              />
-            )}
-          </div>
-        )}
-      </DialogBody>
-      <DialogFooter>
-        <Button variant="ghost" onClick={close} disabled={isDeleting}>
-          Cancel
-        </Button>
-        <Button variant="destructive" onClick={() => void handleConfirm()} disabled={isDeleting}>
-          {isDeleting ? (
-            <Loader2 size={14} strokeWidth={1.8} className="animate-spin" />
-          ) : (
-            <Trash2 size={14} strokeWidth={1.8} />
-          )}
-          {isDeleting ? 'Deleting…' : 'Delete'}
-        </Button>
-      </DialogFooter>
-    </>
+    <DeleteDialog
+      title="Delete project?"
+      subject={project.name}
+      losses="The project and all its tasks are removed from Dash."
+      options={options}
+      busy={busy}
+      onConfirm={() => void confirm()}
+      onClose={onClose}
+    />
   );
 }
