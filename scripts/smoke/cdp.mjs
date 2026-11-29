@@ -34,7 +34,8 @@
 // The Select's keys, pointer and Esc checks are in select.mjs; the option
 // pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
 // the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs;
-// New task's `/` list in suggestions.mjs.
+// the completion lists' (New task's `/`, the reply's @mentions) in
+// suggestions.mjs.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -434,7 +435,7 @@ async function run() {
 
   await appOptionPickerChecks({ inPage, until, check });
   check(await appShown(), 'the app is back after the option picker checks');
-  await suggestionChecks({ send: cdp.send, inPage, until, check });
+  await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
   check(await appShown(), 'the app is back after the suggestion checks');
 }
 

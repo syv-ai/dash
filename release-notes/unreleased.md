@@ -89,5 +89,5 @@ Each change that users see adds its line here in the same change; at release the
 - **New task:** ⌘Enter (Ctrl+Enter on Windows and Linux) creates the task from any field, the issue search and the context prompt included. Nothing to do.
 - **New task:** picking an issue or work item with a click keeps the focus in its search field, so you can type the next search at once; Esc then leaves the focus there. A ticked row no longer stays tinted (its box shows it); the tint follows the pointer and the arrow keys. Nothing to do.
 - **PR badge:** a row in a branch's PR list (click the PR badge) now shows the focus ring when you reach it with Tab, like every other control. Nothing to do.
-- **PR review:** Esc on an open @mention list closes the list and keeps your reply, instead of discarding the draft. Nothing to do.
-- **Suggestions:** a new `@` or `/` starts at the top of its list, even where the last one sat, and the highlight stays on a row as the list narrows. Nothing to do.
+- **PR review:** Esc on an open @mention list closes the list and keeps what you've written, instead of discarding the draft. The list opens again once the caret leaves that mention and comes back. Nothing to do.
+- **New task and PR review:** a new `@` or `/` starts at the top of its list, and the highlight stays on a row as the list narrows. Nothing to do.

@@ -51,6 +51,7 @@ import {
   Input,
   Kbd,
   Meter,
+  Modal,
   Skeleton,
   Popover,
   PopoverContent,
@@ -107,6 +108,7 @@ import { ConfirmHost } from '../hosts/ConfirmHost';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { MainRepoBadge } from '@renderer/features/tasks/views';
+import { CommentInputBar } from '@renderer/features/comments/views';
 import { usageColor } from '@renderer/features/usage';
 import { confirm, toast } from '@renderer/platform';
 
@@ -195,6 +197,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Banners />
           <Dialogs />
           <Comboboxes />
+          <Mentions />
         </div>
       </div>
       <ToastHost />
@@ -1452,6 +1455,41 @@ function Comboboxes() {
             </DialogFooter>
           </Form>
         </Dialog>
+      )}
+    </Section>
+  );
+}
+
+/** The reply composer's @mentions inside a modal, as in a PR review, counting
+ *  its cancels (data-cancels): Esc on an open list closes only the list. The
+ *  smoke run's checks (scripts/smoke/suggestions.mjs) drive it. */
+function Mentions() {
+  const [open, setOpen] = React.useState(false);
+  const [cancels, setCancels] = React.useState(0);
+  return (
+    <Section title="SuggestionMenu">
+      <Line>
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+          Open reply dialog
+        </Button>
+        <span className="type-caption tabular-nums" data-cancels={cancels}>
+          Cancelled {cancels}×
+        </span>
+      </Line>
+      {open && (
+        <Modal onClose={() => setOpen(false)} size="w-120" aria-label="Reply with mentions">
+          <div className="grid gap-2 p-4">
+            <CommentInputBar
+              lineRange={null}
+              initialText=""
+              placeholder="Reply…"
+              submitLabel="Reply"
+              onSubmit={noop}
+              onCancel={() => setCancels((n) => n + 1)}
+              mentions={['alice', 'alfred', 'bob']}
+            />
+          </div>
+        </Modal>
       )}
     </Section>
   );
