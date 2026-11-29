@@ -9,12 +9,11 @@ const FADE = {
 } as const;
 
 /**
- * A panel's content, held at a width while the panel eases (`held`): it
- * paints at that width, clipped here, so it never re-lays out mid-ease, and
- * fades as it crosses to or from the rail (`lib/railCrossing`). `railed`: the
- * panel shows its rail now, which fades in as it comes. The content stays
- * mounted throughout. `overflow-clip`, not hidden: a clip can't be scrolled,
- * so content taking focus mid-motion can't slide the held layout.
+ * A panel's content, held at a width while the panel eases (`held`): painted
+ * at that width and clipped, so it never re-lays out mid-ease, and fading as
+ * it crosses the rail (`lib/railCrossing`); `railed`: the rail shows, fading
+ * in. `overflow-clip`, not hidden: a clip can't be scrolled, so content
+ * taking focus mid-motion can't slide the held layout.
  */
 export function HeldFrame({
   held,

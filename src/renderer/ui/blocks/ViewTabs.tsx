@@ -30,24 +30,17 @@ export const fitViewTabs = (available: number, needs: readonly number[]): ViewTa
  */
 export type ViewTabsVariant = 'folder' | 'pill';
 
-/**
- * Each look's count badge: a folder's on the badge's fill, a pill's bare and
- * unpadded, as on the selected pill's tint a fill would sit on a fill. The
- * looks' other parts are in `ViewTabs` below: where the tabs sit in the row
- * (a folder's on its foot, inset clear of the sheet's corner; a pill's
- * centred) and the selected tab's sliding surface (`FolderTabIndicator`,
- * `PillTabIndicator`).
- */
 /** The room before a folder row's first tab, clear of the sheet's 12px
  *  corner: the row's and its measuring copy's, so the fit measures the row. */
 const FOLDER_INSET = 'pl-3';
 
+/** A pill's count is bare and unpadded: on the selected pill's tint, a fill
+ *  would sit on a fill. */
 const COUNT: Record<ViewTabsVariant, { tone: 'neutral' | 'bare'; className?: string }> = {
   folder: { tone: 'neutral' },
   pill: { tone: 'bare', className: 'px-0' },
 };
 
-/** One tab in the variant's look. */
 function ViewTab({ variant, className, ...props }: TabProps & { variant: ViewTabsVariant }) {
   return variant === 'folder' ? (
     <FolderTab className={cn('max-w-none pr-3', className)} {...props} />
@@ -80,21 +73,12 @@ function countBadge<T>(opt: ViewTabsOption<T>, counted: boolean, variant: ViewTa
 }
 
 /**
- * A view switch: the sidebars' (Files | History | Agent; Tasks | Projects),
- * on `Tabs`: one Tab stop, the arrow keys move focus along the views and
- * Enter or Space switches (a press switches at once). One behaviour in two
- * looks (`variant`). None is selected while `value` names no option; a
- * double click on the selected one is `onReselect`.
- *
- * The selected surface slides from tab to tab (`TabIndicator`), and the
- * view under it slides in from the side of travel when it's wrapped in a
- * `ViewPanel`. A sideways scroll over the tabs (or the panel) steps to the
- * next or previous view, one per gesture (`useWheelTabSwitch`).
- *
- * Its labels always read in full. It takes its full width (counts included)
- * when the row has room and shrinks first when it hasn't, dropping the
- * counts; it never goes below its labels' width (and the folder's inset),
- * which it reports through `onMinWidth` so the host can keep that much room.
+ * A view switch (Files | History | Agent; Tasks | Projects) on `Tabs`: one
+ * Tab stop, the arrow keys move focus and Enter or Space switches (a press
+ * switches at once). None is selected while `value` names no option. Its
+ * labels always read in full: it shrinks first in its row, dropping the
+ * counts, never below its labels' width, which it reports through
+ * `onMinWidth` so the host can keep that much room.
  */
 export function ViewTabs<T extends string>({
   variant,
@@ -219,12 +203,10 @@ export function ViewTabs<T extends string>({
 }
 
 /**
- * The view a `ViewTabs` shows: when `value` changes to another of `order`
- * (the tabs' values, in their order), it slides in a short way from the side
- * of travel and fades in (`useSlideIn`); its content stays mounted. A host
- * whose views sit in a clipping box (a sheet) clips the slide. A sideways
- * scroll over it steps to the next or previous view, as over the tabs
- * (`useWheelTabSwitch`: content that can scroll that way keeps the gesture).
+ * The view a `ViewTabs` shows (`order`: the tabs' values, in their order): on
+ * a switch it slides in a short way from the side of travel (`useSlideIn`),
+ * its content mounted; a host in a clipping box (a sheet) clips the slide. A
+ * sideways scroll over it steps views, as over the tabs.
  */
 export function ViewPanel<T extends string>({
   value,

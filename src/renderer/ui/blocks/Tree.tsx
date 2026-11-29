@@ -66,13 +66,11 @@ export interface TreeProps<R> {
 
 /**
  * The app's one tree: the file trees and the left sidebar's projects and
- * tasks. Rows come in flat (the caller flattens its own model, `TreeNode`
- * for the keys) and are windowed, so a repo-sized tree stays light. Rows
- * move calmly as they change (`VirtualList`, T14): a branch's
- * rows uncover as it opens, rows slide to a new place, removed rows cover. The tree
- * owns focus (one tab stop, moved by the arrow keys; `lib/treeNav`) and the
- * selection's tint; the caller owns the rows, which branches are open, and
- * every row's look, through `TreeRow` and its slots.
+ * tasks. Rows come in flat (the caller flattens its own model) and windowed,
+ * so a repo-sized tree stays light, and move calmly as they change
+ * (`VirtualList`, T14). The tree owns focus (one tab stop, moved by the arrow
+ * keys; `lib/treeNav`) and the selection's tint; the caller owns the rows,
+ * which branches are open, and every row's look (`TreeRow`).
  */
 export function Tree<R>({
   rows,
@@ -158,9 +156,8 @@ export type TreeRowProps = Omit<ListRowProps, 'as' | 'indent' | 'selected' | 're
 /**
  * A tree's row: `ListRow` with the tree's semantics (treeitem, level,
  * expanded, the roving tab stop), its depth's indent, a branch's chevron
- * (unless `leading` takes the slot) and Enter / Space. Everything a tree
- * varies is a `ListRow` prop or slot: `trailing`, `description`, `dimmed`,
- * `changed`, `dragging`, `indentStep`, drag handlers.
+ * (unless `leading` takes the slot) and Enter / Space; the rest is
+ * `ListRow`'s props and slots.
  */
 export function TreeRow({
   ctx,

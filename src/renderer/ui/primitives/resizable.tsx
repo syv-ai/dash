@@ -31,14 +31,12 @@ export function panelEaseMs(ms: number = PANEL_EASE_MS): number {
 }
 
 /*
- * Resizable split views, shadcn-style, over react-resizable-panels v4.
- *
- * Sizes follow the library: a number is pixels, a string is a percentage
- * ("22%" or "22"). Double-clicking a handle resets its panel to `defaultSize`.
+ * Over react-resizable-panels v4, whose sizes it keeps: a number is pixels, a
+ * string a percentage ("22%" or "22"). Double-clicking a handle resets its
+ * panel to `defaultSize`.
  */
 
 type Persisted = {
-  /** Persist the layout under this id, in `storage`. */
   autoSaveId: string;
   /** Where the layout persists (the caller's: platform storage, by raw name). */
   storage: LayoutStorage;
@@ -144,12 +142,10 @@ export function ResizablePanel({
 }
 
 /**
- * Gives focus back once the pointer that put it on a handle lets go. The
- * library focuses a handle on pointerdown (so arrow keys can follow a drag)
- * and blurs it after a drag but not after a plain press, which left it
- * holding focus (and its hairline) until something else was clicked. Either
- * way, focus goes back to what the user was in. Keyboard
- * focus (Tab, F6) is `:focus-visible` and stays.
+ * Gives focus back to what the user was in once the pointer that put it on a
+ * handle lets go: the library focuses a handle on pointerdown and blurs it
+ * after a drag but not after a plain press, which left its hairline on.
+ * Keyboard focus (Tab, F6) is `:focus-visible` and stays.
  */
 function returnPointerFocus(e: FocusEvent<HTMLDivElement>): void {
   const handle = e.currentTarget;

@@ -114,7 +114,6 @@ function pixels(e: WheelEvent, page: number): { dx: number; dy: number } {
   return { dx: e.deltaX * scale, dy: e.deltaY * scale };
 }
 
-/** Whether `el` scrolls sideways itself (it overflows its scroll box). */
 function scrollsSideways(el: Element): boolean {
   if (el.scrollWidth <= el.clientWidth + 1) return false;
   const { overflowX } = getComputedStyle(el);
@@ -137,18 +136,12 @@ export type ScrollProbe = (el: Element, dx: number) => boolean;
 const SURFACE = 'data-wheel-tabs';
 
 /**
- * Switches tabs on a sideways scroll over `ref`'s element: a tab strip, or
- * the view under it. Once per gesture, `onChange` gets the tab after
- * `current` in `order` (or before it); nothing past either end, or while
- * `current` is null.
- * A gesture that starts over a nested scroller that can still move that way
- * (natively, or by `probe`) is left to it (see `wheelTabStep`); a strip
- * that overflows and scrolls sideways itself keeps the wheel for its scroll
- * and never switches.
- *
- * It listens in the capture phase: Monaco and xterm stop the wheel events
- * they see from bubbling, so a view's content would otherwise never let one
- * through; and a gesture the tabs own stops there, so nothing under it
+ * Switches tabs on a sideways scroll over `ref`'s element (a tab strip or the
+ * view under it), one per gesture, never past either end. A nested scroller
+ * that can still move that way (natively, or by `probe`) keeps the gesture;
+ * a strip that scrolls sideways itself never switches. It listens in the
+ * capture phase: Monaco and xterm stop the wheel events they see from
+ * bubbling, and a gesture the tabs own stops there, so nothing under it
  * scrolls (or, in a terminal, turns into arrow keys).
  */
 export function useWheelTabSwitch<T>(

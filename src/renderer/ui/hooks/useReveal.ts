@@ -7,7 +7,6 @@ export interface Reveal<R> {
   at: (row: R) => boolean;
   /** Focus it too; otherwise focus stays where it is. */
   focus?: boolean;
-  /** It was brought into view. */
   onDone?: () => void;
 }
 
@@ -54,8 +53,7 @@ export function useReveal<R>({
     el?.focus();
   };
 
-  // The request waits on its row: every render looks again until it is
-  // there, and a null or new request cancels the one before.
+  // The request waits on its row: every render looks again until it is there.
   React.useEffect(() => {
     const index = pending ? rows.findIndex(pending.at) : -1;
     if (!pending || index < 0) return;
