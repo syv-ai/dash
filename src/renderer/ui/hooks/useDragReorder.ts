@@ -13,15 +13,9 @@ interface UseDragReorderReturn<T extends { id: string }> {
 }
 
 /**
- * Reusable drag-to-reorder hook. Manages drag state and produces
- * handlers for each draggable item.
- *
- * @param onReorder  Called on every dragOver to show the preview reorder.
- * @param onCommit   Called on successful drop to persist the new order.
- *                   Receives (groupId, reorderedItems). groupId is undefined
- *                   for ungrouped lists (e.g. rotation).
- * @param getItems   Returns the current items for a given groupId (used in
- *                   onDragEnd to read the final state after preview reorders).
+ * Drag to reorder: `onReorder` previews the order on every dragOver,
+ * `onCommit` persists it on a drop, and `getItems` reads the final order
+ * after the previews. `groupId` is undefined for an ungrouped list.
  */
 export function useDragReorder<T extends { id: string }>({
   onReorder,

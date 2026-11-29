@@ -3,10 +3,8 @@ import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
 import { useLatest } from './useLatest';
 
 /**
- * Settles `ref`'s element in place each time `key` changes (and at mount with
- * a key): its opacity eases up from `from`, calm and eased out, never from
- * clear (a blink) and never with a move. It only animates the element, so
- * whatever it holds stays mounted. A null key shows at once. Before the
+ * Settles `ref`'s element in place each time `key` changes: its opacity eases
+ * up from `from`, never from clear (a blink) and never with a move. Before the
  * paint, so the new content never shows a frame at full opacity first.
  */
 export function useSettleIn(

@@ -114,9 +114,8 @@ export function suggestionKey(
 
 /**
  * Completion for a controlled textarea (an @mention, a /command): what the
- * menu lists, the highlighted row, and the key handling (↑↓ move, ↵ or ⇥ pick,
- * Esc closes and keeps the text) the field runs before its own. Without a
- * source it is inert. Pairs with `SuggestionMenu`.
+ * menu lists, the highlighted row, and the key handling the field runs before
+ * its own. Without a source it is inert. Pairs with `SuggestionMenu`.
  */
 export function useSuggestionField<T>({
   field,
