@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Loader2, Plug, TriangleAlert } from 'lucide-react';
 import type { PortsShow, PortsTuiToMain } from '@shared/portsTuiProtocol';
 import { Button, toastBody } from '@renderer/ui/primitives';
+import { ToastRow } from '@renderer/ui/blocks';
 
 /**
  * Renders the ports wizard as a persistent toast. Main drives the flow (a state
@@ -19,14 +20,19 @@ function Card({ children }: { children: React.ReactNode }) {
   return <div className={toastBody}>{children}</div>;
 }
 
-/** An icon beside a status line, laid out like a `ToastView` row. */
+/** An icon beside a status line, as a toast's row. */
 function Status({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <span className="flex h-5 shrink-0 items-center">{icon}</span>
+    <ToastRow icon={icon}>
       <div className="type-body min-w-0 flex-1 leading-5">{children}</div>
-    </div>
+    </ToastRow>
   );
+}
+
+/** A screen's buttons under its status, at its end; one set apart at the start
+ *  takes `mr-auto`. */
+function Actions({ children }: { children: React.ReactNode }) {
+  return <div className="mt-2.5 flex items-center justify-end gap-1.5">{children}</div>;
 }
 
 const spinner = (
@@ -47,7 +53,7 @@ function CancelFooter({ send, onCancelTask }: { send: Send; onCancelTask: () => 
   const [confirming, setConfirming] = useState(false);
   if (confirming) {
     return (
-      <div className="mt-2.5 flex items-center justify-end gap-1.5">
+      <Actions>
         <span className="type-body mr-auto">Remove the port-setup task?</span>
         <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
           Keep
@@ -55,18 +61,18 @@ function CancelFooter({ send, onCancelTask }: { send: Send; onCancelTask: () => 
         <Button variant="destructive" size="sm" onClick={onCancelTask}>
           Remove task
         </Button>
-      </div>
+      </Actions>
     );
   }
   return (
-    <div className="mt-2.5 flex items-center justify-end gap-1.5">
+    <Actions>
       <Button variant="ghost" size="sm" onClick={() => send({ type: 'exit', reason: 'user' })}>
         Dismiss
       </Button>
       <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
         Cancel setup task
       </Button>
-    </div>
+    </Actions>
   );
 }
 
@@ -104,7 +110,7 @@ function renderScreen(
               configures them, so Dash can run them from the UI, collision-free.
             </div>
           </Status>
-          <div className="mt-2.5 flex items-center gap-1.5">
+          <Actions>
             {/* The permanent, project-wide dismiss is the least-likely choice, so
                 it sits left and quiet, apart from the two likely actions. */}
             <Button
@@ -129,7 +135,7 @@ function renderScreen(
             >
               Set it up
             </Button>
-          </div>
+          </Actions>
         </Card>
       );
 
@@ -176,7 +182,7 @@ function renderScreen(
               apply the new env vars once it&apos;s done.
             </div>
           </Status>
-          <div className="mt-2.5 flex items-center gap-1.5 justify-end">
+          <Actions>
             <Button
               variant="ghost"
               size="sm"
@@ -191,7 +197,7 @@ function renderScreen(
             >
               Restart
             </Button>
-          </div>
+          </Actions>
         </Card>
       );
 

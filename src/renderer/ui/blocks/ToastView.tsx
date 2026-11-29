@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
@@ -65,12 +66,11 @@ export function ToastView({
   const alwaysDismiss = kind === 'offer' || kind === 'error';
   const [textRef, clamped] = useClamped<HTMLDivElement>(`${title}\n${description ?? ''}`);
   return (
-    <div
+    <ToastRow
       data-toast-id={id}
       role={kind === 'error' ? 'alert' : undefined}
-      className={cn(toastBody, 'flex items-start gap-2.5')}
-    >
-      <span className="flex h-5 shrink-0 items-center">
+      className={toastBody}
+      icon={
         <Icon
           size={14}
           strokeWidth={1.8}
@@ -80,7 +80,8 @@ export function ToastView({
             kind === 'progress' && 'motion-safe:animate-spin',
           )}
         />
-      </span>
+      }
+    >
       {/* Text past three lines is cut; the tooltip then carries all of it. */}
       <Tooltip content={clamped ? { title, body: description } : ''} delay={400}>
         <div ref={textRef} className="min-w-0 flex-1">
@@ -118,6 +119,22 @@ export function ToastView({
           )}
         </div>
       )}
+    </ToastRow>
+  );
+}
+
+/** A toast's icon beside what it says, the icon centred on the first line
+ *  (`ToastView`, the ports wizard's screens). */
+export function ToastRow({
+  icon,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<'div'> & { icon: React.ReactNode }) {
+  return (
+    <div className={cn('flex items-start gap-2.5', className)} {...props}>
+      <span className="flex h-5 shrink-0 items-center">{icon}</span>
+      {children}
     </div>
   );
 }

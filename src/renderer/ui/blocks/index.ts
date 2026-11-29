@@ -34,4 +34,4 @@ export { BranchChevron, Tree, TreeHeading, TreeRow, ownNode } from './Tree';
 export type { TreeReveal, TreeRowContext } from './Tree';
 export { ViewPanel, ViewPanelBody, ViewTabs } from './ViewTabs';
 export type { ViewTabsOption } from './ViewTabs';
-export { ToastView } from './ToastView';
+export { ToastRow, ToastView } from './ToastView';
