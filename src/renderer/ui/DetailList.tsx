@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useFlash } from '@renderer/ui/hooks';
 import { DisclosureChevron, focusRing } from '@renderer/ui/primitives';
-import { IconButton } from './IconButton';
+import { IconButton } from '@renderer/ui/components';
 import { cn } from '@renderer/lib';
 
 /**

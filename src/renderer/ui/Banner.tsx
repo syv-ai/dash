@@ -2,7 +2,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { Button, Tooltip } from '@renderer/ui/primitives';
-import { IconButton } from './IconButton';
+import { IconButton } from '@renderer/ui/components';
 import { useTruncated } from '@renderer/ui/hooks';
 
 /** A banner's colour, neutral without: `warn` (a caution the person answers,

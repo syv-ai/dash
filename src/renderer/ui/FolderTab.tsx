@@ -2,8 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 import { focusRing } from '@renderer/ui/primitives';
-import { Tab, type TabProps } from './Tab';
-import { TabIndicator } from './TabIndicator';
+import { Tab, type TabProps, TabIndicator } from '@renderer/ui/components';
 
 /**
  * The sheet's surface: the terminal palette's background when the host sets

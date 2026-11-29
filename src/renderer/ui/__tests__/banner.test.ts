@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { BannerControls, nodeText } from '../Banner';
 import { Button } from '@renderer/ui/primitives';
-import { IconButton } from '../IconButton';
+import { IconButton } from '@renderer/ui/components';
 
 type Props = { children?: React.ReactNode; [key: string]: unknown };
 

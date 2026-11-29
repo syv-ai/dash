@@ -1,4 +1,4 @@
-import { CharColumn } from './CharColumn';
+import { CharColumn } from '@renderer/ui/components';
 
 /** The characters each side of a column of line counts needs ("+128" is 4),
  *  so rows line up. 0: no row has that side. */

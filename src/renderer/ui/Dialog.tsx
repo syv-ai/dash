@@ -1,9 +1,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { IconButton } from './IconButton';
-import { InfoTip } from './InfoTip';
-import { ListRow } from './ListRow';
+import { IconButton, InfoTip, ListRow } from '@renderer/ui/components';
 import { Modal, useModalClose, useModalTitleId } from '@renderer/ui/primitives';
 import type { TooltipContent } from '@renderer/ui/primitives';
 

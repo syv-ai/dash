@@ -8,10 +8,11 @@ import {
   pillVariants,
   segmentTip,
   type SegmentOption,
-} from './Segmented';
-import { Tab, type TabProps } from './Tab';
-import { TabIndicator } from './TabIndicator';
-import { useSlideIn } from './tabMotion';
+  Tab,
+  type TabProps,
+  TabIndicator,
+  useSlideIn,
+} from '@renderer/ui/components';
 import { firstFitting, useFittedDensity, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
 
 /** How the row gives way as it narrows: it drops the counts (they move into

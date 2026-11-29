@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { IconButton } from './IconButton';
+import { IconButton } from '@renderer/ui/components';
 import { Input } from '@renderer/ui/primitives';
 
 /** A name a shell takes: letters, digits and `_`, not starting with a digit. */

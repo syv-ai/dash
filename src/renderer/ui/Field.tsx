@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { InfoTip } from './InfoTip';
+import { InfoTip } from '@renderer/ui/components';
 import type { TooltipContent } from '@renderer/ui/primitives';
 
 /**
