@@ -3,7 +3,7 @@
  * `resource.ts`, `watch.ts` and `clock.ts`, where Node tests reach them. One
  * of the few files where a React effect is allowed (D10).
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
 import { attachToastHost, type ToastHost } from './toast';
 import {
@@ -92,8 +92,11 @@ export function useStartupWindow(windowMs: number): boolean {
  * Attach `draw` as the toast queue's host while mounted (`attachToastHost`).
  * Call it in the component that renders the toaster: a child's effects run
  * first, so the toaster has subscribed before the toasts raised earlier
- * reach `draw`.
+ * reach `draw`. Attached once: each toast goes to the latest `draw`, so a
+ * caller need not keep it stable.
  */
 export function useToastHost(draw: ToastHost): void {
-  useEffect(() => attachToastHost(draw), [draw]);
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+  useEffect(() => attachToastHost((command) => drawRef.current(command)), []);
 }
