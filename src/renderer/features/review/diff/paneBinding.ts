@@ -1,5 +1,6 @@
-import { bindComments, pageZones, type CommentsBinding } from '@renderer/features/comments/browser';
+import { createCommentsBinding, type CommentsBinding } from '@renderer/features/comments/browser';
 import { onPart, type LayerExtension, type PaneBound } from '@renderer/features/editor';
+import { browserPage } from '@renderer/features/editor/browser';
 import { createThreadZones, type ThreadZones } from './threadZones';
 import type { ReviewNav } from './useReviewNavigation';
 
@@ -44,8 +45,8 @@ export const reviewKeys: LayerExtension<GroupLayers> = {
 
 /** Once per pane: the editor's layers in a task, bound to its widget. */
 export function bindReviewPane(): ReviewPaneBound {
-  const comments = bindComments();
-  const threads = createThreadZones(pageZones);
+  const comments = createCommentsBinding(browserPage);
+  const threads = createThreadZones(browserPage);
   return {
     comments,
     threads,

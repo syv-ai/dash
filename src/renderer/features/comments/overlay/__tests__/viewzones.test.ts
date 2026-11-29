@@ -1,32 +1,20 @@
 import type { editor as monacoEditor } from 'monaco-editor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeCodeEditor, Ledger } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
+import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
 import type { LiveComment } from '../../types';
-import { anchorGroups, createViewzones, draftKey, type ZoneDeps } from '../viewzones';
+import { anchorGroups, createViewzones, draftKey } from '../viewzones';
 
 const live = (id: string, startLine: number, endLine = startLine) =>
   ({ id, startLine, endLine }) as LiveComment;
-
-/** A page whose elements are sized when the test says. */
-function page() {
-  const observers = new Map<object, (px: number) => void>();
-  const deps: ZoneDeps = {
-    observe(el, onHeight) {
-      observers.set(el, onHeight);
-      return () => void observers.delete(el);
-    },
-    spacer: () => ({}) as HTMLElement,
-  };
-  return { deps, resize: (el: object, px: number) => observers.get(el)?.(px), observers };
-}
 
 const element = () => ({ style: {} }) as unknown as HTMLElement;
 
 function mount() {
   const ledger = new Ledger();
   const editor = new FakeCodeEditor(ledger);
-  const p = page();
-  const zones = createViewzones(p.deps);
+  const p = fakePage();
+  const zones = createViewzones(p.page);
   zones.attach(editor as unknown as monacoEditor.ICodeEditor);
   const heights = () => [...editor.zones.values()].map((z) => [z.afterLineNumber, z.heightInPx]);
   return { ledger, editor, zones, heights, ...p };
@@ -105,6 +93,17 @@ describe('the comment view zones', () => {
     // The persisted zone starts where the draft's stood, then snaps to its own.
     expect(z.editor.zones.size).toBe(1);
     expect(z.heights()).toEqual([[3, 96 + 24]]);
+  });
+
+  it('a render that draws the same bubbles changes no zone', () => {
+    const z = mount();
+    const wants = { groups: anchorGroups([live('c1', 3)]), pendingRange: null, editingId: null };
+    z.zones.show(wants);
+    runFrames(480);
+    const changes = z.editor.zoneChanges;
+    z.zones.show({ ...wants, groups: anchorGroups([live('c1', 3)]) });
+    expect(z.editor.zoneChanges).toBe(changes);
+    expect(frames).toEqual([]);
   });
 
   it('folds a group to nothing and opens it again', () => {

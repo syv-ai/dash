@@ -106,7 +106,12 @@ function usePaneLayers(
     overlays: (
       <>
         {isPrView && pr.threadContext && (
-          <PrThreadOverlay zones={bound.threads} context={pr.threadContext} area={pane.area} />
+          <PrThreadOverlay
+            zones={bound.threads}
+            context={pr.threadContext}
+            editor={pane.editor}
+            area={pane.area}
+          />
         )}
         {comments.overlay}
       </>

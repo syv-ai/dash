@@ -120,6 +120,8 @@ export class FakeCodeEditor {
   private zoneIds = 0;
   /** The view zones now on the editor, by id. */
   readonly zones = new Map<string, FakeZone>();
+  /** How many times the zones were changed (`changeViewZones`). */
+  zoneChanges = 0;
 
   constructor(ledger: Ledger) {
     this.events = new Emitter(ledger);
@@ -162,6 +164,7 @@ export class FakeCodeEditor {
     return { set: (next: FakeDecoration[]) => swap([...next]), clear: () => swap([]) };
   }
   changeViewZones(change: (accessor: unknown) => void): void {
+    this.zoneChanges++;
     change({
       addZone: (zone: FakeZone) => {
         const id = `z${++this.zoneIds}`;

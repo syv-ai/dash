@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { DiffCommentKind } from '@shared/types';
 import type { LineRange } from '@renderer/features/files';
 import type { TextRange } from '@renderer/lib';
-import type { EditorExtension } from './binding/EditorController';
+import type { BoundEditor, EditorExtension } from './binding/EditorController';
 import type { RailMarkSource } from './editor/railMarks';
 import type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 import type { EditorView } from './types';
@@ -32,8 +32,9 @@ export interface GroupSurface {
   openPreview(path: string): void;
 }
 
-/** What a pane lends its layers: the file it shows. Its Monaco widget goes to
- *  their extensions (`bindPane`), never to a hook. */
+/** What a pane lends its layers: the file it shows. What they do on its
+ *  Monaco widget is their extensions' (`bindPane`); a hook only reads the
+ *  widget's geometry (`editor`), for what it draws over the code. */
 export interface PaneSurface {
   /** The editor group the pane shows. */
   group: GroupIndex;
@@ -53,6 +54,8 @@ export interface PaneSurface {
   loadId: number;
   /** The loaded file's language id ('' until it loads). */
   language: string;
+  /** The pane's widget, bound by its controller; null while none is. */
+  editor: BoundEditor | null;
   /** The editor area: overlays are positioned in it. */
   area: HTMLDivElement | null;
   /** A comment to reveal once it lives on this file, then `onClearReveal`. */

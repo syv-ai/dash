@@ -217,6 +217,7 @@ export function EditorPane({
     isFileLoaded,
     loadId: attachedLoadId,
     language: state.kind === 'loaded' ? state.language : '',
+    editor,
     area: editorAreaEl,
     revealCommentId,
     onClearReveal,

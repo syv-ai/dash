@@ -6,8 +6,8 @@ import {
   FakeLineModel,
   fakeMonaco,
 } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
+import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
 import { useCommentsStore } from '../../commentsStore';
-import type { ZoneDeps } from '../../overlay/viewzones';
 import { createCommentsBinding } from '../commentsBinding';
 
 /*
@@ -39,24 +39,12 @@ const comment = (id: string, startLine: number, over: Partial<DiffComment> = {})
 const store = (byFile: Record<string, DiffComment[]>) =>
   useCommentsStore.setState({ taskId: 't1', disabled: false, isReady: true, byFile });
 
-/** The page the view zones measure in: sizes come when a test says. */
-function page(): ZoneDeps & { resize(el: object, px: number): void } {
-  const observers = new Map<object, (px: number) => void>();
-  return {
-    observe(el, onHeight) {
-      observers.set(el, onHeight);
-      return () => void observers.delete(el);
-    },
-    spacer: () => ({}) as HTMLElement,
-    resize: (el, px) => observers.get(el)?.(px),
-  };
-}
-
 function mount(over: Partial<PaneSurface> = {}) {
   const widget = new FakeDiffEditor();
   const model = new FakeLineModel(40);
   widget.setModel({ original: new FakeLineModel(40, 'file:///w/a.ts@base'), modified: model });
-  const binding = createCommentsBinding(page());
+  const page = fakePage();
+  const binding = createCommentsBinding(page.page);
   const controller = new EditorController<PaneSurface>([binding.extension]);
   let pane = {
     filePath: 'a.ts',
@@ -73,6 +61,7 @@ function mount(over: Partial<PaneSurface> = {}) {
   return {
     widget,
     model,
+    page,
     binding,
     controller,
     update: (next: Partial<PaneSurface>) => controller.update((pane = { ...pane, ...next })),
@@ -315,7 +304,6 @@ describe('a pane taken down', () => {
     expect(pane.model.tracked()).toEqual([]);
     expect(pane.widget.modified.decorations()).toEqual([]);
     expect(pane.widget.modified.zones.size).toBe(0);
-    expect(pane.binding.editor.get()).toBeNull();
     // The store no longer reaches the widget.
     store({ 'a.ts': [comment('c9', 2)] });
     expect(pane.model.tracked()).toEqual([]);

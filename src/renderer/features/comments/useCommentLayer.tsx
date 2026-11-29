@@ -61,7 +61,7 @@ export function useCommentLayer(
   policy: CommentPolicy,
   binding: CommentsBinding,
 ): CommentLayer {
-  const { activeTaskId, view, language, area } = pane;
+  const { activeTaskId, view, language, area, editor } = pane;
   // The store holds the active task's comments: they belong here only while
   // this is that task's folder (activeTaskId is null otherwise).
   const enabled = useCommentsStore((s) => !s.disabled && s.taskId === activeTaskId);
@@ -120,6 +120,7 @@ export function useCommentLayer(
     overlay: (
       <CommentOverlay
         binding={binding}
+        editor={editor}
         area={area}
         scopeLabel={tag}
         onDeleteComment={(id) => store().remove(id)}

@@ -11,6 +11,8 @@ interface Props {
    *  ones it reserved room for. */
   zones: ThreadZones;
   context: PrThreadContext;
+  /** The pane's widget, for its geometry; null while none is bound. */
+  editor: BoundEditor | null;
   area: HTMLDivElement | null;
 }
 
@@ -19,12 +21,11 @@ interface Props {
  * overlay in the editor area, which `threadZones` moves onto the room it
  * reserved under the thread's line.
  */
-export function PrThreadOverlay({ zones, ...props }: Props) {
-  const editor = useSignal(zones.editor);
-  return editor ? <Cards zones={zones} editor={editor} {...props} /> : null;
+export function PrThreadOverlay({ editor, ...props }: Props) {
+  return editor ? <Cards editor={editor} {...props} /> : null;
 }
 
-function Cards({ zones, context, area, editor }: Props & { editor: BoundEditor }) {
+function Cards({ zones, context, area, editor }: Omit<Props, 'editor'> & { editor: BoundEditor }) {
   const threads = useSignal(zones.threads);
   // Drawn from the editor's geometry: read again as it lays out.
   useSignal(zones.layout);

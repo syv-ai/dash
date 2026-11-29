@@ -13,6 +13,8 @@ import { BUBBLE_FADE } from '../bubbleFade';
 interface Props {
   /** The pane's comments on its Monaco widget: what is drawn is read from it. */
   binding: CommentsBinding;
+  /** The pane's widget, for its geometry; null while none is bound. */
+  editor: BoundEditor | null;
   area: HTMLDivElement | null;
   /** Click the × on a bubble → permanently delete that comment. */
   onDeleteComment(id: string): void;
@@ -45,9 +47,8 @@ const MIN_BUBBLE_PX = 320;
 const ICON_HEIGHT_PX = 16;
 
 /** The pane's bubbles, gutter icons and composer, while a widget is bound. */
-export function CommentOverlay({ binding, ...props }: Props) {
-  const editor = useSignal(binding.editor);
-  return editor ? <Bubbles binding={binding} editor={editor} {...props} /> : null;
+export function CommentOverlay({ editor, ...props }: Props) {
+  return editor ? <Bubbles editor={editor} {...props} /> : null;
 }
 
 /** Renders one bubble-stack + one icon per anchor group (`anchorGroups`:
@@ -70,7 +71,7 @@ function Bubbles({
   draftSubmitLabel,
   draftKind,
   onSendNowDraft,
-}: Props & { editor: BoundEditor }) {
+}: Omit<Props, 'editor'> & { editor: BoundEditor }) {
   const { modified: modifiedEditor, monaco } = editor;
   const vz = binding.zones;
   // The comment being edited stays in the list: its bubble renders with

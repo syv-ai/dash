@@ -25,3 +25,5 @@ export { EditorController, onPart } from './binding/EditorController';
 export type { Attachment, BoundEditor, EditorExtension } from './binding/EditorController';
 export { createSignal, useSignal } from './binding/signal';
 export type { Signal } from './binding/signal';
+export { createTrackedZones } from './binding/trackedZones';
+export type { Page, TrackedZones, ZoneBox, ZoneTarget } from './binding/trackedZones';

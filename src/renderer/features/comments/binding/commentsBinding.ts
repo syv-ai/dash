@@ -3,15 +3,15 @@ import { isReplyDraft } from '@shared/diffComments';
 import type { DiffCommentKind } from '@shared/types';
 import {
   createSignal,
-  type BoundEditor,
   type EditorExtension,
+  type Page,
   type PaneSurface,
   type Signal,
 } from '@renderer/features/editor';
 import { IS_MAC, pressKind } from '@renderer/lib';
 import { commentScope } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
-import { anchorGroups, createViewzones, type ZoneDeps } from '../overlay/viewzones';
+import { anchorGroups, createViewzones } from '../overlay/viewzones';
 import { commentIdsAtLine } from '../rowShades';
 import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
@@ -55,9 +55,7 @@ const storedOf = ({ decorationId: _decorationId, ...stored }: LiveComment): Diff
  * itself; the pane's render tells it the file and view (`PaneSurface`).
  * What React draws it reads from the signals here.
  */
-export function createCommentsBinding(zoneDeps: ZoneDeps) {
-  /** The widget bound now: the overlay reads its geometry. */
-  const editor = createSignal<BoundEditor | null>(null);
+export function createCommentsBinding(page: Page) {
   /** The file's comments at their live lines. */
   const live: Signal<LiveComment[]> = createSignal(NO_LIVE);
   /** One shade assignment for the bands and the bubbles. */
@@ -65,7 +63,7 @@ export function createCommentsBinding(zoneDeps: ZoneDeps) {
   const composer = createSignal(CLOSED);
   /** The comment whose rows or bubble the pointer is on. */
   const hovered = createSignal<string | null>(null);
-  const zones = createViewzones(zoneDeps);
+  const zones = createViewzones(page);
 
   /** What the bound widget offers; null while none is. */
   let bound: {
@@ -182,9 +180,6 @@ export function createCommentsBinding(zoneDeps: ZoneDeps) {
         if (dragFrom !== null) composer.set({ ...composer.get(), dragging: false });
         dragFrom = null;
       };
-      const page = typeof window === 'undefined' ? null : window;
-      page?.addEventListener('mousemove', onMove);
-      page?.addEventListener('mouseup', onUp);
 
       const subscriptions: Array<() => void> = [
         useCommentsStore.subscribe(show),
@@ -195,8 +190,8 @@ export function createCommentsBinding(zoneDeps: ZoneDeps) {
         }),
         hovered.subscribe(paintBands),
         composer.subscribe(paintComposer),
-        () => page?.removeEventListener('mousemove', onMove),
-        () => page?.removeEventListener('mouseup', onUp),
+        page.onPointer('mousemove', onMove),
+        page.onPointer('mouseup', onUp),
       ];
       const listeners: IDisposable[] = [
         modified.onMouseDown((e) => {
@@ -276,7 +271,6 @@ export function createCommentsBinding(zoneDeps: ZoneDeps) {
       // Another widget: the composer of the one before goes.
       composer.set(CLOSED);
       zones.attach(modified);
-      editor.set(widget);
       show();
       reveal();
       showZones();
@@ -306,7 +300,6 @@ export function createCommentsBinding(zoneDeps: ZoneDeps) {
           bands.clear();
           shades.set(NO_SHADES);
           hovered.set(null);
-          editor.set(null);
         },
       };
     },
@@ -314,7 +307,6 @@ export function createCommentsBinding(zoneDeps: ZoneDeps) {
 
   return {
     extension,
-    editor,
     live,
     shades,
     composer,

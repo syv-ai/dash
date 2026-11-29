@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrReview, PrReviewThread } from '@shared/types';
-import type { ZoneDeps } from '@renderer/features/comments/browser';
 import {
   EditorController,
   type EditorView,
@@ -8,6 +7,7 @@ import {
   type PaneSurface,
 } from '@renderer/features/editor';
 import { FakeDiffEditor, fakeMonaco } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
+import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
 
 /*
  * What review binds to a pane's Monaco widget, on a recording one: the PR's
@@ -34,7 +34,8 @@ const cache = vi.hoisted(() => {
   };
 });
 vi.mock('../../prStore', () => ({ prReviews: cache.prReviews }));
-vi.mock('@renderer/features/comments/browser', () => ({ bindComments: vi.fn(), pageZones: {} }));
+vi.mock('@renderer/features/comments/browser', () => ({ createCommentsBinding: vi.fn() }));
+vi.mock('@renderer/features/editor/browser', () => ({ browserPage: {} }));
 
 import { reviewKeys, type GroupLayers } from '../paneBinding';
 import { createThreadZones } from '../threadZones';
@@ -58,22 +59,10 @@ const load = (threads: PrReviewThread[]) => {
   for (const listener of [...cache.listeners]) listener();
 };
 
-function page() {
-  const observers = new Map<object, (px: number) => void>();
-  const deps: ZoneDeps = {
-    observe(el, onHeight) {
-      observers.set(el, onHeight);
-      return () => void observers.delete(el);
-    },
-    spacer: () => ({}) as HTMLElement,
-  };
-  return { deps, observers, resize: (el: object, px: number) => observers.get(el)?.(px) };
-}
-
 function mount(over: Partial<PaneSurface> = {}) {
   const widget = new FakeDiffEditor();
-  const p = page();
-  const zones = createThreadZones(p.deps);
+  const p = fakePage();
+  const zones = createThreadZones(p.page);
   const controller = new EditorController<PaneSurface>([zones.extension]);
   let pane = {
     filePath: 'a.ts',
@@ -85,10 +74,18 @@ function mount(over: Partial<PaneSurface> = {}) {
   } as PaneSurface;
   controller.bind(widget.asMonaco, fakeMonaco);
   controller.update(pane);
+  // The pane draws the threads: it renders again as they change, while mounted.
+  const rendering = zones.threads.subscribe(() => controller.update((pane = { ...pane })));
   return {
     widget,
     zones,
     controller,
+    /** Stop rendering with the threads. */
+    rendering,
+    unmount: () => {
+      rendering();
+      controller.dispose();
+    },
     ...p,
     update: (next: Partial<PaneSurface>) => controller.update((pane = { ...pane, ...next })),
     reserved: () =>
@@ -119,6 +116,21 @@ describe('a PR’s threads under a pane’s lines', () => {
       [9, 44 + 16],
     ]);
     expect(pane.zones.threads.get().map((t) => t.id)).toEqual(['t1', 't2']);
+  });
+
+  it('reserves a thread’s room once the render that draws its card is in the page', () => {
+    const pane = mount();
+    pane.rendering();
+    load([thread('t1', 3)]);
+    // Published for the pane to draw, no room yet.
+    expect(pane.zones.threads.get().map((t) => t.id)).toEqual(['t1']);
+    expect(pane.reserved()).toEqual([]);
+    pane.update({});
+    expect(pane.reserved()).toEqual([[3, 120 + 16]]);
+    // A render that draws the same threads changes no zone.
+    const changes = pane.widget.modified.zoneChanges;
+    pane.update({});
+    expect(pane.widget.modified.zoneChanges).toBe(changes);
   });
 
   it('a thread’s zone follows its card’s measured height, and keeps it across a refetch', () => {
@@ -169,11 +181,10 @@ describe('a PR’s threads under a pane’s lines', () => {
   it('dispose leaves no listener or zone', () => {
     const pane = mount();
     load([thread('t1', 3)]);
-    pane.controller.dispose();
+    pane.unmount();
     expect(pane.widget.ledger.live).toBe(0);
     expect(pane.reserved()).toEqual([]);
     expect(cache.listeners.size).toBe(0);
-    expect(pane.zones.editor.get()).toBeNull();
   });
 });
 
