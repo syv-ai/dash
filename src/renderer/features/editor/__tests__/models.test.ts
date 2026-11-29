@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { textModelMonaco } from './helpers/textModels';
 
 /*
  * The editor's model registry (models.ts): who holds a model, when it is
@@ -77,11 +78,18 @@ const { fake } = vi.hoisted(() => {
       }),
     },
   };
-  return { fake: { FakeModel, monaco } };
+  /** Monaco's own text models instead, for a test that sets it before
+   *  importing `models` (undo history is theirs, not the fake's). */
+  const real: { monaco: unknown } = { monaco: null };
+  return { fake: { FakeModel, monaco, real } };
 });
 type FakeModel = InstanceType<typeof fake.FakeModel>;
 
-vi.mock('../monaco-workers', () => ({ monaco: fake.monaco }));
+vi.mock('../monaco-workers', () => ({
+  get monaco() {
+    return fake.real.monaco ?? fake.monaco;
+  },
+}));
 
 let m: typeof import('../models');
 let buffers: typeof import('../buffers');
@@ -107,6 +115,7 @@ const pendingWrite = () => {
 
 beforeEach(async () => {
   vi.useFakeTimers();
+  fake.real.monaco = null;
   fake.FakeModel.all = [];
   fake.monaco.editor.createModel.mockClear();
   vi.resetModules();
@@ -278,6 +287,28 @@ describe('models: what an acquire does to an open model', () => {
     working('p2', '/w/a.ts', 'v2', true);
     expect(model.getValue()).toBe('v2');
     expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(false);
+  });
+
+  it('force over edits that came back to the disk text ends the undo history: no undo brings them back', async () => {
+    fake.real.monaco = textModelMonaco();
+    vi.resetModules();
+    const real = await import('../models');
+    const model = real.acquireWorking('p', '/w/a.ts', 'disk', 'typescript', stamp());
+    const type = (text: string) => {
+      model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+      model.pushStackElement();
+    };
+    type('mine');
+    type('disk');
+    expect(real.isDirty(model.uri.toString())).toBe(true);
+
+    real.acquireWorking('p', '/w/a.ts', 'disk', 'typescript', stamp(2, 4), true);
+    expect(real.isDirty(model.uri.toString())).toBe(false);
+    expect(real.diskStamp(model)).toEqual(stamp(2, 4));
+    expect(model.canUndo()).toBe(false);
+    await model.undo();
+    expect(model.getValue()).toBe('disk');
+    expect(real.isDirty(model.uri.toString())).toBe(false);
   });
 
   it('a read from before a save that lands after it keeps the saved text and stamp; a newer read is taken', async () => {

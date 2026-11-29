@@ -140,11 +140,12 @@ const sameStamp = (a: DiskStamp, b: DiskStamp) =>
   a.mtimeMs === b.mtimeMs && a.sizeBytes === b.sizeBytes;
 
 /** The working file at `absPath`, held by `holder`. Unsaved edits win over
- *  the freshly read `text`, unless `force` (reload from disk); so does the
- *  model's version when `text` is the file as a save of it found it (a read
- *  made before the save, answered after). Judged by the stamps the saves
- *  wrote over, not by which is older: a file moved in keeps its older mtime
- *  (`mv`, `cp -p`, an unzip), and a coarse clock gives two writes one. */
+ *  the freshly read `text`, unless `force` (reload from disk: it always loads
+ *  `text`, ending the undo history); so does the model's version when `text`
+ *  is the file as a save of it found it (a read made before the save,
+ *  answered after). Judged by the stamps the saves wrote over, not by which
+ *  is older: a file moved in keeps its older mtime (`mv`, `cp -p`, an
+ *  unzip), and a coarse clock gives two writes one. */
 export function acquireWorking(
   holder: string,
   absPath: string,
@@ -163,7 +164,10 @@ export function acquireWorking(
     if (force || (!saved.dirty && !writtenOver)) {
       const hadEdits = saved.dirty;
       saved.writtenOver = [];
-      if (existing.model.getValue() !== text) existing.model.setValue(text);
+      // A reload from disk loads even the text the buffer has: `setValue`
+      // ends the undo history (a flush), so no undo brings back the edits
+      // given up, though they had come back round to the file's text.
+      if (force || existing.model.getValue() !== text) existing.model.setValue(text);
       settle(existing, stamp, existing.model.getAlternativeVersionId());
       // The disk's text over unsaved edits (a reload from disk).
       if (hadEdits) tellBuffer('discarded', uri);

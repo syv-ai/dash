@@ -865,28 +865,11 @@ async function run(
       case 'reload': {
         const file = anOpenFile();
         if (!file) return null;
-        const model = open.get(file)!;
         const disk = await readDisk(file);
-        // Over unsaved edits that left the file's text, the load swaps
-        // nothing (no flush) and the undo history stays; the edits are given
-        // up all the same: each comment is back where the file has it, and
-        // one that moved for it was moved from outside the edits.
-        const same = isDirty(model.uri.toString()) && model.getValue() === disk.text;
+        // A load even of the text the buffer has (edits that came back to
+        // it): a flush, which ends the undo history.
         workingFiles.load(abs(file), disk.text, disk.stamp, true);
-        if (same) {
-          const ref = refs.get(model)!;
-          const onDisk = diskRef.get(file)!;
-          for (const id of ref.now.owned.keys()) {
-            const was = rangeIn(ref.now, id);
-            const to = rangeIn(onDisk, id);
-            if (was && !(to && was.startLine === to.startLine && was.endLine === to.endLine)) {
-              forgetIn(ref, id);
-            }
-          }
-          ref.now = onDisk;
-          ref.at.set(model.getAlternativeVersionId(), onDisk);
-        }
-        return `reload ${file} from disk${same ? ' (the same text)' : ''}`;
+        return `reload ${file} from disk`;
       }
       case 'close': {
         const file = anOpenFile();
