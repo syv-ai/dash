@@ -136,4 +136,35 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
     document.activeElement?.getAttribute('aria-label')?.startsWith('Fix CI'),
   );
   check(tabbed && onFixCi, 'pr rows: Tab from the failing PR reaches its Fix CI');
+
+  // Fix CI deletes and discards nothing, so it isn't red (D119): hovered (the
+  // only state a red icon button shows it in), its ink is not the failing
+  // label's beside it.
+  await send('DOM.getDocument');
+  const { result: handle } = await send('Runtime.evaluate', {
+    expression: 'document.activeElement',
+  });
+  const { nodeId } = await send('DOM.requestNode', { objectId: handle.result.objectId }).then(
+    (r) => r.result,
+  );
+  await send('CSS.enable');
+  await send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
+  await sleep(250); // past its colour transition
+  const fixCi = await inPage(() => {
+    const button = document.activeElement;
+    const row = button.closest('[data-gallery-pr-rows] > *');
+    // The innermost span saying it: the state label.
+    const label = [...row.querySelectorAll('span')]
+      .filter((s) => /failing/.test(s.innerText))
+      .at(-1);
+    return {
+      ink: getComputedStyle(button).color,
+      failing: label && getComputedStyle(label).color,
+    };
+  });
+  await send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+  check(
+    fixCi.failing && fixCi.ink !== fixCi.failing,
+    `pr rows: Fix CI is a neutral button, not red on hover (${said(fixCi)})`,
+  );
 }
