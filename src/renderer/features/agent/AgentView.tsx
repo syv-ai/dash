@@ -147,7 +147,7 @@ export function AgentView({
       >
         {pane === 'scratchpad' ? (
           <>
-            {scratchpad && <PaneScope {...scratchpadScope(task, scratchpad, HOME)} />}
+            {scratchpad && <PaneScope {...scratchpadScope(task, scratchpad, homeDir())} />}
             <ScratchpadPane
               scratchpad={scratchpad}
               activePath={activePath}
@@ -188,7 +188,8 @@ export function AgentView({
   );
 }
 
-const HOME = ipc().getHomeDir();
+/** Read when rendered, not at import: the gallery installs its bridge stub after imports. */
+const homeDir = () => ipc().getHomeDir();
 
 /** The panes, in order: the tabs' and the panel's slide. */
 const AGENT_PANES: readonly AgentPane[] = ['scratchpad', 'memory'];
@@ -263,7 +264,7 @@ function ScratchpadPane({
       <EmptyState
         illustration={FolderOpen}
         title="The scratchpad is empty"
-        description={`Files Claude saves to ${tildePath(scratchpad.dir, HOME)} show here.`}
+        description={`Files Claude saves to ${tildePath(scratchpad.dir, homeDir())} show here.`}
       />
     );
   }
