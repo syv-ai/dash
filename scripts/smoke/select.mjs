@@ -93,7 +93,10 @@ export async function gallerySelectChecks({ inPage, check }) {
   `);
   const checked = look.marked.filter(([, state, mark]) => state === 'checked' || mark);
   check(
-    checked.length === 1 && checked[0][0] === 'Sonnet' && checked[0][1] === 'checked' && checked[0][2],
+    checked.length === 1 &&
+      checked[0][0] === 'Sonnet' &&
+      checked[0][1] === 'checked' &&
+      checked[0][2],
     `select: only the selected row is checked and shows the tick (${JSON.stringify(look.marked)})`,
   );
   const [tLeft, tBottom, tWidth] = look.t;
@@ -102,7 +105,10 @@ export async function gallerySelectChecks({ inPage, check }) {
     Math.abs(lLeft - tLeft) <= 1 && lWidth >= tWidth - 1 && lTop >= tBottom && lTop <= tBottom + 8,
     `select: the list opens below the trigger, at its left and at least its width (trigger ${look.t}, list ${look.l})`,
   );
-  check(look.typed === 'Haiku', `select: typing a letter in the open list moves to its row (${look.typed})`);
+  check(
+    look.typed === 'Haiku',
+    `select: typing a letter in the open list moves to its row (${look.typed})`,
+  );
 
   const pointer = await run(`
     const label = 'Model';

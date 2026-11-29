@@ -115,7 +115,10 @@ async function picks({ inPage, check }, where, labels, { hintFollows = labels } 
   for (const label of labels) {
     const r = await run(inPage, `return pickAndRead(${JSON.stringify(label)});`);
     const picked = r.after.closed && r.after.shows !== r.before.shows && r.after.focus;
-    check(picked, `option picker: ${where}'s ${label} picks and gives focus back (${JSON.stringify(r)})`);
+    check(
+      picked,
+      `option picker: ${where}'s ${label} picks and gives focus back (${JSON.stringify(r)})`,
+    );
     if (hintFollows.includes(label))
       check(
         r.before.hint && r.after.hint && r.before.hint !== r.after.hint,
@@ -165,10 +168,21 @@ export async function galleryOptionPickerChecks({ inPage, check }) {
  */
 export async function appOptionPickerChecks({ inPage, until, check }) {
   const dialogWith = (title) =>
-    until((t) => [...document.querySelectorAll('[role=dialog]')].at(-1)?.innerText.includes(t), title);
+    until(
+      (t) => [...document.querySelectorAll('[role=dialog]')].at(-1)?.innerText.includes(t),
+      title,
+    );
   const closeTop = async (title) => {
-    await inPage(() => [...document.querySelectorAll('[role=dialog]')].at(-1)?.querySelector('[aria-label=Close]')?.click());
-    return until((t) => ![...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(t)), title);
+    await inPage(() =>
+      [...document.querySelectorAll('[role=dialog]')]
+        .at(-1)
+        ?.querySelector('[aria-label=Close]')
+        ?.click(),
+    );
+    return until(
+      (t) => ![...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(t)),
+      title,
+    );
   };
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
@@ -198,8 +212,14 @@ export async function appOptionPickerChecks({ inPage, until, check }) {
     await until(() => document.querySelector('[role=dialog] [aria-label=Agent]'));
     // Agent's ⓘ says what an agent is, whichever is picked; the fixture has none to pick.
     await picks({ inPage, check }, 'New task', ['Permission mode', 'Model', 'Effort']);
-    const agent = await run(inPage, `return { shows: text(trigger('Agent')), hint: await hint('Agent') };`);
-    check(agent.shows === 'None' && agent.hint.includes('custom agents'), `option picker: New task's Agent shows None and its ⓘ (${JSON.stringify(agent)})`);
+    const agent = await run(
+      inPage,
+      `return { shows: text(trigger('Agent')), hint: await hint('Agent') };`,
+    );
+    check(
+      agent.shows === 'None' && agent.hint.includes('custom agents'),
+      `option picker: New task's Agent shows None and its ⓘ (${JSON.stringify(agent)})`,
+    );
     const off = await run(inPage, `return offReason('Permission mode', 'Yolo');`);
     check(
       off.disabled && off.tip && off.closed,

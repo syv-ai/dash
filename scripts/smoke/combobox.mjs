@@ -36,7 +36,8 @@ function pickerState(placeholder) {
   const text = (el) => el.innerText.replace(/\s+/g, ' ').trim();
   // The picker: the widest box around the field that holds no other field.
   let picker = field;
-  while (picker.parentElement?.querySelectorAll('input').length === 1) picker = picker.parentElement;
+  while (picker.parentElement?.querySelectorAll('input').length === 1)
+    picker = picker.parentElement;
   return {
     open: !!list,
     rows: rows.map(text),
@@ -90,7 +91,13 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
   const type = (text) => send('Input.insertText', { text });
   async function clickAt(point) {
     for (const type of ['mousePressed', 'mouseReleased'])
-      await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', buttons: 1, clickCount: 1 });
+      await send('Input.dispatchMouseEvent', {
+        type,
+        ...point,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      });
   }
   async function clickOn(selector, name) {
     const point = await until(centre, selector, name);
@@ -177,9 +184,9 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
   await test('a click on a row picks it and keeps the list open; a second unpicks it', async () => {
     await clear();
     await sleep(SEARCH_MS);
-    await clickOn(ROW,'#398');
+    await clickOn(ROW, '#398');
     const picked = await stateWhen(ISSUES, (s) => s.chips.length === 2);
-    await clickOn(ROW,'#398');
+    await clickOn(ROW, '#398');
     const unpicked = await stateWhen(ISSUES, (s) => s.chips.length === 1);
     const ok =
       picked.open &&
@@ -274,7 +281,10 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
     const at = await inPage((sel) => {
       const input = document.querySelector(sel);
       const box = input.getBoundingClientRect();
-      return { x: input.closest('section').getBoundingClientRect().left + 4, y: box.top + box.height / 2 };
+      return {
+        x: input.closest('section').getBoundingClientRect().left + 4,
+        y: box.top + box.height / 2,
+      };
     }, field(ISSUES));
     // Radix listens for a press outside from a setTimeout(0) after the list
     // mounts: one task later, a press is seen.
@@ -294,7 +304,8 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
 
   await test("in a form, Enter is the list's only once a row is made active, and ⌘Enter submits", async () => {
     const IN = 'Search dialog issues…';
-    const submits = () => inPage(() => Number(document.querySelector('[data-submits]').dataset.submits));
+    const submits = () =>
+      inPage(() => Number(document.querySelector('[data-submits]').dataset.submits));
     const mod = (await inPage(() => navigator.platform.includes('Mac'))) ? CMD : CTRL;
     await clickOn('button', 'Open picker dialog');
     if (!(await until((sel) => !!document.querySelector(`[role=dialog] ${sel}`), field(IN))))
@@ -371,7 +382,7 @@ export async function comboboxChecks({ send, inPage, until, check, origin }) {
       return [false, 'no dialog'];
     await clickOn(field(IN));
     await stateWhen(IN, (s) => s.rows.length > 0);
-    await clickOn(ROW,'#351');
+    await clickOn(ROW, '#351');
     const picked = await stateWhen(IN, (s) => s.chips.length === 1);
     await key('Escape');
     await sleep(STAY_MS);

@@ -636,7 +636,10 @@ export async function terminalTabChecks({ inPage, check, send }) {
     return { strip: true, start, strays, chip: !!chip(), all: [...new Set([...strip.querySelectorAll('[data-tab-id]')].map((t) => t.dataset.tabId))] };
   `);
   if (!check(setup.strip, 'terminal tabs: the drawer shows its strip')) return;
-  check(setup.strays === 0, `terminal tabs: the tablist holds only tabs (${setup.strays} other controls)`);
+  check(
+    setup.strays === 0,
+    `terminal tabs: the tablist holds only tabs (${setup.strays} other controls)`,
+  );
   if (check(setup.chip, `terminal tabs: a narrow strip overflows (${setup.all.length} tabs)`)) {
     const picked = await run(`
       const label = ${JSON.stringify(label)};

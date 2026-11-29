@@ -165,8 +165,7 @@ export async function launchFresh({ dir } = {}) {
     let stopped = null;
     child.stop = () => (stopped ??= stopChild(child));
     child.once('exit', (code, signal) => {
-      if (!stopped)
-        early.push({ name: child.name, how: signal ?? `code ${code}`, log: child.log });
+      if (!stopped) early.push({ name: child.name, how: signal ?? `code ${code}`, log: child.log });
     });
     children.push(child);
     return child;
