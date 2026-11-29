@@ -5,7 +5,7 @@
 
 /** Keyboard focus: a 2px focus-blue outline, offset 1. */
 export const focusRing =
-  'outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus';
+  'outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus';
 
 /** A toggle that is on, or the current item in a rail: the select tint and
  *  ink, held on hover (`IconButton`'s and `RailItem`'s `pressed`). */
