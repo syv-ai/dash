@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
 import { useLatest } from '@renderer/ui/hooks';
-import { handOver, LAYER_ATTR, openerOf } from './layer';
+import { escapeAbove, handOver, LAYER_ATTR, openerOf, openLayer } from './layer';
 
 // Lets nested close buttons (Settings's sidebar X, Skills's header X) run the
 // exit instead of calling the parent's onClose directly, which would unmount
@@ -38,7 +38,8 @@ const OWNS_ESCAPE = '[data-diff-comment-input], [data-owns-escape="true"]';
  * exit (`open` false: `data-state="closed"` and the exit classes), and calls
  * `onClose` when the overlay's exit ends, or at once under reduced motion (a 0s
  * animation's end isn't guaranteed). A close asked for while one runs is
- * ignored, and an unmount mid-exit calls nothing.
+ * ignored, and an unmount mid-exit calls nothing. Esc is the top layer's
+ * from the commit that mounts it, a render before Radix's (`escapeAbove`).
  *
  * Focus goes back to the opener: what had it as the dialog opened, or, when
  * that sat in a menu, a popover or a closing dialog, that layer's opener
@@ -66,22 +67,6 @@ export function useDialogClose({
   // Read while rendering, before an autofocus field inside takes the focus.
   const [opened] = React.useState(() => document.activeElement);
   const content = React.useRef<HTMLDivElement | null>(null);
-  // Radix composes this with a ref of its own made each render, so React
-  // detaches and reattaches it on every render: only a card gone from the
-  // page once the commit is done has unmounted.
-  const contentRef = React.useCallback(
-    (el: HTMLDivElement | null) => {
-      content.current = el;
-      if (!el) return;
-      return () => {
-        content.current = null;
-        queueMicrotask(() => {
-          if (!el.isConnected) handOver(el, opened);
-        });
-      };
-    },
-    [opened],
-  );
   React.useEffect(() => () => window.clearTimeout(exitTimer.current), []);
   const finish = React.useCallback(() => {
     if (phase.current === 'closed') return;
@@ -100,6 +85,24 @@ export function useDialogClose({
     setOpen(false);
     exitTimer.current = window.setTimeout(finish, EXIT_FALLBACK_MS);
   }, [latest, finish, opened]);
+  // Radix composes this with a ref of its own made each render, so React
+  // detaches and reattaches it on every render: only a card gone from the
+  // page once the commit is done has unmounted. The first attach opens the
+  // layer, in the commit that mounts the card.
+  const contentRef = React.useCallback(
+    (el: HTMLDivElement | null) => {
+      content.current = el;
+      if (!el) return;
+      openLayer(el, requestClose);
+      return () => {
+        content.current = null;
+        queueMicrotask(() => {
+          if (!el.isConnected) handOver(el, opened);
+        });
+      };
+    },
+    [opened, requestClose],
+  );
   return {
     open,
     requestClose,
@@ -124,6 +127,8 @@ export function useDialogClose({
         if (target?.closest(OWNS_ESCAPE)) return e.preventDefault();
         // The dialog's Esc goes no further: not to a terminal inside it, nor the keymap.
         e.stopPropagation();
+        // A layer just opened over this one, which Radix doesn't know yet, takes it.
+        if (content.current && escapeAbove(content.current)) e.preventDefault();
       },
       onCloseAutoFocus: (e: Event) => {
         e.preventDefault();

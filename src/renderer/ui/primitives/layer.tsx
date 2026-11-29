@@ -8,12 +8,48 @@ import * as React from 'react';
  * layer's surface (marked `data-layer`): a menu, popover or select list from
  * the moment it opens, a dialog from the moment its close starts (or it
  * unmounts unclosed).
+ *
+ * And which layer is on top, for Esc. Radix gives Esc to its topmost layer,
+ * but learns a layer opened only a render after the commit that mounts it,
+ * while the focus is in the new layer already: until that render the layer
+ * under it hears the Esc (Esc on a confirm just up closed the dialog behind
+ * it). So a dialog that hears Esc asks `escapeAbove` first; the open layers
+ * are kept here from the commit each mounts in.
  */
 
 const openers = new WeakMap<Element, Element | null>();
 
 /** Every surface that can hand focus over carries it. */
 export const LAYER_ATTR = { 'data-layer': '' } as const;
+
+/** The open layers' surfaces, bottom to top (a Set keeps the order it was given). */
+const open = new Set<Element>();
+/** What Esc does on a layer that takes it through Dash: a dialog's close. */
+const escapes = new WeakMap<Element, () => void>();
+
+/** The topmost open layer, dropping those gone from the page. */
+function topLayer(): Element | undefined {
+  for (const layer of open) if (!layer.isConnected) open.delete(layer);
+  return [...open].at(-1);
+}
+
+/** `surface` is open, over every layer open before it; Esc on it calls
+ *  `onEscape`, when given. Once per surface: again leaves its place as it is. */
+export function openLayer(surface: Element, onEscape?: () => void): void {
+  topLayer();
+  open.add(surface);
+  if (onEscape) escapes.set(surface, onEscape);
+}
+
+/** Whether a layer opened over `layer`, Radix not knowing it yet: then the Esc
+ *  `layer` heard is that one's, and it gets it (a dialog closes; a menu,
+ *  popover or select list, whose Esc is Radix's own, lets it go). */
+export function escapeAbove(layer: Element): boolean {
+  const top = topLayer();
+  if (!top || top === layer) return false;
+  escapes.get(top)?.();
+  return true;
+}
 
 /** `el`, or the opener of the layer it sits in once that layer hands over. */
 export function openerOf(el: Element | null): Element | null {
@@ -80,8 +116,8 @@ export function useLayerTrigger<T extends Element>(ref: React.Ref<T> | undefined
  * A menu's, popover's or select's content props: the layer mark, and a ref
  * (passed on to `ref`) that records the opener as the surface mounts: the
  * trigger (`own`, else the `LayerRoot`'s) when there is one, else what has the
- * focus. React sets it in its commit, before Radix's focus scope moves the
- * focus in from an effect. (Not in `onOpenAutoFocus`: Radix keeps that private
+ * focus, and puts the layer on top (`openLayer`). React sets it in its commit,
+ * before Radix's focus scope moves the focus in from an effect. (Not in `onOpenAutoFocus`: Radix keeps that private
  * on menu contents, and a submenu's overrides any caller's.) Once per surface:
  * a ref that changes identity re-runs on the same element, by then focused.
  */
@@ -93,7 +129,10 @@ export function useLayerContent<T extends Element>(
   const trigger = own ?? root;
   const record = React.useCallback(
     (el: T | null) => {
-      if (el && !openers.has(el)) handOver(el, trigger?.current ?? document.activeElement);
+      if (el && !openers.has(el)) {
+        handOver(el, trigger?.current ?? document.activeElement);
+        openLayer(el);
+      }
       return chain(ref, el);
     },
     [trigger, ref],

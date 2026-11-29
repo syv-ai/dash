@@ -372,6 +372,51 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     );
   });
 
+  /**
+   * Esc, in the page, on what takes the focus as it lands in the layer whose
+   * text holds `text`. Radix's Esc reaches a new layer only a render after it
+   * opens, and the focus is in it before then: CDP's keys can't be timed into
+   * that gap, an Esc sent as the focus arrives always is. `sentEsc` tells
+   * whether it went.
+   */
+  const escOnArrival = (text) =>
+    inPage((t) => {
+      window.__escSent = false;
+      document.addEventListener(
+        'focusin',
+        function onArrival(e) {
+          if (!e.target.closest('[data-layer]')?.innerText.includes(t)) return;
+          document.removeEventListener('focusin', onArrival, true);
+          window.__escSent = true;
+          e.target.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+          );
+        },
+        true,
+      );
+    }, text);
+  const sentEsc = () => inPage(() => window.__escSent);
+
+  await test('Esc as a confirm takes the focus cancels the confirm, not the dialog under it', async () => {
+    if (!(await openFixture())) return false;
+    await escOnArrival('Discard changes?');
+    await clickOn('Ask', SCOPE);
+    return (
+      Boolean(await logged('cancelled')) &&
+      (await gone('Discard changes?', 'alertdialog')) &&
+      (await stays(TITLE)) &&
+      (await sentEsc()) &&
+      !(await log()).includes('asked')
+    );
+  });
+
+  await test('Esc as a popover in a dialog takes the focus leaves the dialog open', async () => {
+    if (!(await openFixture())) return false;
+    await escOnArrival('A popover in a dialog');
+    await clickOn('Open popover', SCOPE);
+    return (await stays(TITLE)) && (await sentEsc()) && !(await log()).includes('asked');
+  });
+
   await test('Esc in a field that owns it leaves the dialog open', async () => {
     if (!(await openFixture())) return false;
     await clickOn('Owns Esc', SCOPE);
