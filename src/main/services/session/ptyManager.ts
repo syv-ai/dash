@@ -1288,7 +1288,7 @@ export function resizePty(id: string, cols: number, rows: number): void {
   }
 }
 
-// Grace window for a SIGTERM'd child to flush and exit before we force SIGKILL.
+// Grace window for a hung-up child to flush and exit before we force SIGKILL.
 const GRACEFUL_KILL_TIMEOUT_MS = 3000;
 
 type KillableProc = {
@@ -1306,16 +1306,19 @@ type KillableProc = {
  * graceful step to escalate from.
  */
 export function ptySignal(
-  signal: 'SIGTERM' | 'SIGKILL',
+  signal: 'SIGHUP' | 'SIGKILL',
   platform: NodeJS.Platform = process.platform,
 ): string | undefined {
   return platform === 'win32' ? undefined : signal;
 }
 
 /**
- * SIGTERM, then SIGKILL past the grace window; resolves once the process is
- * gone. Shells get the window for their exit hooks; an agent PTY is only an
- * attach client, so the session's transcript never depends on it.
+ * SIGHUP, then SIGKILL past the grace window; resolves once the process is
+ * gone. SIGHUP is the hangup a terminal sends when it closes (and node-pty's
+ * default): an interactive shell ignores SIGTERM, so it would sit out the
+ * whole window and die without its exit hooks. Shells get the window for
+ * those hooks; an agent PTY is only an attach client, so the session's
+ * transcript never depends on it.
  */
 export function gracefulKillProc(
   proc: KillableProc,
@@ -1355,7 +1358,7 @@ export function gracefulKillProc(
       finish();
     }, timeoutMs);
     try {
-      proc.kill(ptySignal('SIGTERM', platform));
+      proc.kill(ptySignal('SIGHUP', platform));
     } catch {
       // already dead — nothing to wait for
       finish();

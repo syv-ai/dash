@@ -82,3 +82,4 @@ Each change that users see adds its line here in the same change; at release the
 - **dashctl:** when a second outside agent asks for access while the prompt still asks for the first, the first is denied at once (its `dashctl` reports it instead of waiting out the 90 s timeout) and the prompt asks for the second. Ask again from the first if you want it allowed.
 - **Editor:** Reload from disk always clears undo, so an undo can't bring back the edits you gave up. Nothing to do.
 - **Layout:** toggling the sidebar and the task sidebar in quick succession no longer drops the first toggle. Nothing to do.
+- **Terminal:** quitting Dash or closing a terminal tab with a shell open no longer waits 3 s for the shell and then kills it: Dash now hangs the shell up, as closing a terminal does, so it exits at once and saves its history. Nothing to do.
