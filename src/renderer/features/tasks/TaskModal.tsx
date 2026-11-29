@@ -36,7 +36,7 @@ import { PermissionModePicker } from './PermissionModePicker';
 import { useSettings } from '@renderer/state/settings';
 import { ModelPicker } from './ModelPicker';
 import { getTaskCreatability } from './taskModalCreatability';
-import { isDirectCheckout } from './directCheckout';
+import { isDirectCheckout, taskCheckout } from './checkout';
 import { useControlInfo } from '@renderer/features/control';
 import { initGitRepo } from '@renderer/features/git';
 import { queryAdoWorkItems, queryGithubIssues } from './actions';
@@ -304,30 +304,20 @@ function TaskModalBody({
     const behind = selectedBranch?.upstream?.behind ?? 0;
     const wantRemote = updateFromRemote && behind > 0 && directCheckout;
 
-    // No git, or no commits yet (worktrees need a base commit): the project dir.
-    let options: CreateTaskOptions = { ...base, kind: 'in-place-no-git' };
-    if (!repoHasNoCommits && useWorktree) {
-      if (!selectedBranch) return; // Submit was gated by the disabled check; defensive.
-      options = createNewBranch
-        ? { ...base, kind: 'worktree-new-branch', baseRef: selectedBranch.ref, pushRemote }
-        : {
-            ...base,
-            kind: 'worktree-existing',
-            branch: selectedBranch.name,
-            updateFromRemote: wantRemote,
-          };
-    } else if (!repoHasNoCommits && gitReady && selectedBranch) {
-      options = {
-        ...base,
-        kind: 'in-place-checkout',
-        branch: selectedBranch.name,
-        updateFromRemote: wantRemote,
-      };
-    }
+    const checkout = taskCheckout({
+      repoHasNoCommits,
+      useWorktree,
+      createNewBranch,
+      gitReady,
+      branch: selectedBranch,
+      updateFromRemote: wantRemote,
+      pushRemote,
+    });
+    if (!checkout) return;
 
     setIsCreating(true);
     try {
-      const ok = await onCreate(options);
+      const ok = await onCreate({ ...base, ...checkout });
       if (ok) close();
     } finally {
       setIsCreating(false);
