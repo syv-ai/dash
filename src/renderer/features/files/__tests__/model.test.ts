@@ -20,7 +20,7 @@ import {
   type TreeState,
 } from '../model';
 import type { FileChange, FileChangeStatus } from '@shared/types';
-import { treeKey as navKey } from '@renderer/lib';
+import { treeKey } from '@renderer/lib';
 
 function f(
   path: string,
@@ -569,13 +569,14 @@ describe('withViewed', () => {
   });
 });
 
-// What a key does on the focused file-tree row: lib's treeKey over these rows,
-// as FileTree hands them to the Tree block (headers and notes skipped; Right
-// opens a folder, Left closes it or steps out to its folder).
-const treeKey = (rows: readonly TreeRow[], index: number, key: string) =>
-  navKey(rows.map(treeNode), index, key);
+// What a key does on the focused file-tree row: the Tree block's key handling
+// (lib's treeKey) over treeNode's view of these rows, as FileTree hands them
+// over (headers and notes skipped; Right opens a folder, Left closes it or
+// steps out to its folder).
+const keyOn = (rows: readonly TreeRow[], index: number, key: string) =>
+  treeKey(rows.map(treeNode), index, key);
 
-describe('treeKey', () => {
+describe("treeNode under the Tree block's key handling", () => {
   const sections: TreeSection[] = [
     { id: 's', label: 'S', tree: buildTree([f('a/x.ts', 'modified', true), f('b.ts')]) },
   ];
@@ -583,27 +584,27 @@ describe('treeKey', () => {
   const rows = flattenTree(sections, state());
 
   it('walks the rows, skipping headers', () => {
-    expect(treeKey(rows, 1, 'ArrowDown')).toEqual({ focus: 2 });
-    expect(treeKey(rows, 1, 'ArrowUp')).toBeNull();
-    expect(treeKey(rows, 3, 'ArrowDown')).toBeNull();
-    expect(treeKey(rows, 3, 'Home')).toEqual({ focus: 1 });
-    expect(treeKey(rows, 1, 'End')).toEqual({ focus: 3 });
+    expect(keyOn(rows, 1, 'ArrowDown')).toEqual({ focus: 2 });
+    expect(keyOn(rows, 1, 'ArrowUp')).toBeNull();
+    expect(keyOn(rows, 3, 'ArrowDown')).toBeNull();
+    expect(keyOn(rows, 3, 'Home')).toEqual({ focus: 1 });
+    expect(keyOn(rows, 1, 'End')).toEqual({ focus: 3 });
   });
 
   it('closes an open folder on Left, and steps out to it from inside', () => {
-    expect(treeKey(rows, 1, 'ArrowLeft')).toEqual({ toggle: 1 });
-    expect(treeKey(rows, 2, 'ArrowLeft')).toEqual({ focus: 1 });
-    expect(treeKey(rows, 3, 'ArrowLeft')).toBeNull();
+    expect(keyOn(rows, 1, 'ArrowLeft')).toEqual({ toggle: 1 });
+    expect(keyOn(rows, 2, 'ArrowLeft')).toEqual({ focus: 1 });
+    expect(keyOn(rows, 3, 'ArrowLeft')).toBeNull();
   });
 
   it('steps into an open folder on Right, opens a closed one', () => {
-    expect(treeKey(rows, 1, 'ArrowRight')).toEqual({ focus: 2 });
+    expect(keyOn(rows, 1, 'ArrowRight')).toEqual({ focus: 2 });
     const closed = flattenTree(sections, state({ open: new Map([['s:a', false]]) }));
-    expect(treeKey(closed, 1, 'ArrowRight')).toEqual({ toggle: 1 });
-    expect(treeKey(rows, 2, 'ArrowRight')).toBeNull();
+    expect(keyOn(closed, 1, 'ArrowRight')).toEqual({ toggle: 1 });
+    expect(keyOn(rows, 2, 'ArrowRight')).toBeNull();
   });
 
   it('leaves other keys to the row', () => {
-    expect(treeKey(rows, 2, 'Enter')).toBeNull();
+    expect(keyOn(rows, 2, 'Enter')).toBeNull();
   });
 });

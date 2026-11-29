@@ -6,7 +6,8 @@
 // vitest's include. The path aliases come from the tsconfigs. A test seam (an
 // export only tests use, on purpose) carries `@internal` in its JSDoc, which
 // the production run skips. `--no-config-hints` on the full run: it would ask
-// to drop typescript7 below, which only the production run needs ignored.
+// to drop typescript7 below, which only the production run needs ignored. The
+// production run treats hints as errors, so a stale ignore fails the check.
 {
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
@@ -39,10 +40,7 @@
     // Imported from CSS (`@import 'tailwindcss'` in src/renderer/index.css),
     // which knip doesn't read.
     "tailwindcss",
-    // electron-builder's own package, which scripts/afterPack.cjs reads `Arch`
-    // from inside electron-builder's hook.
-    "builder-util",
-    // Unused: the orchestrator removes them (D106), and these lines with them.
+    // Unused: the orchestrator removes them (D90), and these lines with them.
     "electron-log",
     "motion",
     "@modelcontextprotocol/sdk",

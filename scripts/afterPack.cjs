@@ -5,7 +5,7 @@
 // `asarUnpack` put the binary.
 const fs = require('fs');
 const path = require('path');
-const { Arch } = require('builder-util');
+const { Arch } = require('electron-builder');
 
 exports.default = async function afterPack(context) {
   const platform = context.electronPlatformName === 'mas' ? 'darwin' : context.electronPlatformName;

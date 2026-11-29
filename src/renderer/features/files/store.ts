@@ -20,9 +20,6 @@ export const treeWatch = createWatch<string>({
 
 const useVersions = create<{ byCwd: Readonly<Record<string, number>> }>(() => ({ byCwd: {} }));
 
-/** @internal Test seam: how many changes main has reported under `cwd` while it was watched. */
-export const treeVersion = (cwd: string): number => useVersions.getState().byCwd[cwd] ?? 0;
-
 /**
  * A count that moves each time a file or folder under `cwd` comes, goes or is
  * renamed, while `enabled` holds main's watch on it: a listing keyed on it

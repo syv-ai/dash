@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
- * The all-files tree's watch on main, ref-counted per folder, and the version
- * that moves when main says the folder's files came, went or were renamed.
+ * The all-files tree's watch on main, ref-counted per folder (the version it
+ * moves is in store.version.test.ts).
  */
 
 type Store = typeof import('../store');
@@ -53,15 +53,6 @@ describe('files store: the tree watch', () => {
     await settle();
     expect(api.editorWatchTree).toHaveBeenCalledTimes(1);
     expect(api.editorUnwatchTree).not.toHaveBeenCalled();
-  });
-
-  it('a tree change moves the version of its folder only', () => {
-    expect(store.treeVersion('/r')).toBe(0);
-    platform.bus.emit('editor:treeChanged', { cwd: '/r' });
-    platform.bus.emit('editor:treeChanged', { cwd: '/r' });
-    platform.bus.emit('editor:treeChanged', { cwd: '/other' });
-    expect(store.treeVersion('/r')).toBe(2);
-    expect(store.treeVersion('/other')).toBe(1);
   });
 
   it('teardown drops the subscription', () => {

@@ -23,7 +23,7 @@ export function checkJobState(raw: unknown): DriftFinding[] {
   return parseClaudeVersion(v) ? [] : [{ kind: 'unparseable-output', path: 'cliVersion' }];
 }
 
-/** The registry fields Dash reads (claudeSessionRegistry.parseSessionEntry). */
+/** The registry fields Dash reads (claudeSessionRegistry.sessionEntryFrom, through readLiveSessions). */
 const sessionEntrySchema = z.looseObject({
   pid: z.number().int().positive(),
   sessionId: opt(z.string()),

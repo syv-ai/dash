@@ -2,12 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  messageAddresses,
-  parseSessionEntry,
-  readLiveSessions,
-  sessionRef,
-} from '../claudeSessionRegistry';
+import { messageAddresses, readLiveSessions, sessionRef } from '../claudeSessionRegistry';
 
 let dir: string;
 let sessionsDir: string;
@@ -45,34 +40,6 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe('parseSessionEntry', () => {
-  it('reads the fields Dash uses', () => {
-    expect(parseSessionEntry(JSON.stringify(entry()))).toEqual({
-      pid: process.pid,
-      sessionId: 'sess-1',
-      jobId: 'job-1',
-      name: 'fix/login',
-      messagingSocketPath: sock,
-      status: 'idle',
-      updatedAt: 1,
-    });
-  });
-
-  it('returns null for malformed or partial files', () => {
-    expect(parseSessionEntry('{"pid": 1, "jobId"')).toBeNull();
-    expect(parseSessionEntry('[]')).toBeNull();
-    expect(parseSessionEntry(JSON.stringify({ jobId: 'job-1' }))).toBeNull();
-    expect(parseSessionEntry(JSON.stringify(entry({ pid: 'x' })))).toBeNull();
-  });
-
-  it('keeps an entry with no job id or socket, as null fields', () => {
-    const parsed = parseSessionEntry(
-      JSON.stringify(entry({ jobId: undefined, messagingSocketPath: 5, status: undefined })),
-    );
-    expect(parsed).toMatchObject({ jobId: null, messagingSocketPath: null, status: null });
-  });
-});
-
 describe('readLiveSessions', () => {
   it('maps each live session by its job id', () => {
     write(`${process.pid}.json`, entry());
@@ -85,12 +52,24 @@ describe('readLiveSessions', () => {
     });
   });
 
-  it('skips entries whose process is gone, malformed files and the .key files', () => {
+  it('skips entries whose process is gone, malformed or partial files (no numeric pid, no job id) and the .key files', () => {
     write('999999.json', entry({ pid: 999_999, jobId: 'job-dead' }));
     write('1.json', '{"pid":');
+    write('2.json', '[]');
+    write('3.json', { jobId: 'job-no-pid' });
+    write('4.json', entry({ pid: 'x', jobId: 'job-bad-pid' }));
+    write('5.json', entry({ jobId: undefined }));
     write(`${process.pid}.abc.key`, 'secret');
     write(`${process.pid}.json`, entry());
     expect([...readLiveSessions(dir).keys()]).toEqual(['job-1']);
+  });
+
+  it('reads a socket that is no string, and a missing status, as null', () => {
+    write(`${process.pid}.json`, entry({ messagingSocketPath: 5, status: undefined }));
+    expect(readLiveSessions(dir).get('job-1')).toMatchObject({
+      messagingSocketPath: null,
+      status: null,
+    });
   });
 
   it('reports no socket when the socket file is gone', () => {

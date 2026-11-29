@@ -27,6 +27,8 @@ describe('foreignSessionsFor', () => {
       row({ id: 'cccccccc', cwd: '/repo/sub' }),
       row({ cwd: '/repo', kind: 'interactive' }),
       row({ id: 'dddddddd', cwd: '/elsewhere' }),
+      // A sibling folder that only shares the project's prefix is outside it.
+      row({ id: 'eeeeeeee', cwd: '/repo-other/x' }),
     ];
     expect(foreignSessionsFor(project, rows, owned).map((r) => r.id)).toEqual([
       'bbbbbbbb',

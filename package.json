@@ -24,7 +24,7 @@
     "lint:boundaries": "depcruise src --config .dependency-cruiser.cjs --ignore-known",
     "lint:ratchet": "node scripts/guard/ratchet.mjs lint",
     "lint:baselines": "node scripts/guard/ratchet.mjs baselines",
-    "lint:dead": "knip --no-config-hints && knip --production",
+    "lint:dead": "knip --no-config-hints && knip --production --treat-config-hints-as-errors",
     "fix": "node scripts/hooks/fix.mjs",
     "smoke": "node scripts/smoke/cdp.mjs",
     "smoke:fixture": "node scripts/smoke/instance.mjs",

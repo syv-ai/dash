@@ -32,7 +32,7 @@ interface Tally {
   head: Buffer;
   edge: Buffer;
   /** Counted messages in line order, a requestId's at its last line: what
-   *  deduplicateByRequestId keeps of this file alone. */
+   *  a full read's last-entry-per-requestId dedupe keeps of this file alone. */
   counted: Map<string, Counted>;
   /** Unique keys for the messages without a requestId. */
   lines: number;
@@ -232,10 +232,10 @@ function* messagesOf(tally: Tally): Generator<Counted> {
 }
 
 /**
- * The totals over the files in read order, as a full read computes them:
- * deduplicateByRequestId keeps each requestId's last message across all
- * files, and the cost is summed in that order (float addition isn't
- * associative, so the order is part of the result).
+ * The totals over the files in read order, as a full read computes them: a
+ * full read's last-entry-per-requestId dedupe keeps each requestId's last
+ * message across all files, and the cost is summed in that order (float
+ * addition isn't associative, so the order is part of the result).
  */
 export function sum(tallies: Tally[]): TaskTokenStats {
   const lastFile = new Map<string, number>();
