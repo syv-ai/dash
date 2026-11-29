@@ -855,6 +855,20 @@ describe('commentsStore: comments moved by unsaved edits', () => {
     expect(api.diffCommentsMove).not.toHaveBeenCalled();
   });
 
+  it('a save that lands after its buffer closed and opened again leaves the comments where the new buffer has them', async () => {
+    const { store, shown, edit } = await loaded(at('a', 10));
+    edit({ a: 12 });
+    store().stageMoves(BUFFER);
+    await store().dropMoves(BUFFER);
+    // Opened again on the file as it was, and typed in.
+    edit({ a: 11 });
+    await store().saveMoves(BUFFER);
+    expect(api.diffCommentsMove).toHaveBeenCalledExactlyOnceWith(
+      written({ id: 'a', from: lines(10), to: lines(12) }),
+    );
+    expect(shown()).toEqual([['a', 11]]);
+  });
+
   it('a save that wrote nothing leaves the moves unsaved, and one whose buffer closed meanwhile where the file has them', async () => {
     const { store, shown, edit, save } = await loaded(at('a', 10), at('c', 30));
     edit({ a: 12 }, ['c']);

@@ -337,7 +337,8 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
      *  the save began. */
     staged?: DiffCommentLines | null;
     /** The buffer closed while that save was under way: where the save puts
-     *  the comment is where it is from then on. */
+     *  the comment is where it is from then on, unless an edit of the buffer
+     *  opened again has placed it by then. */
     closed?: true;
   }
   const unsaved = new Map<string, Unsaved>();
@@ -726,7 +727,14 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         /** What is unsaved of the shown row `id`, from now on if nothing was. */
         const entry = (id: string): Unsaved | undefined => {
           const known = unsaved.get(id);
-          if (known) return known.buffer === buffer ? known : undefined;
+          if (known) {
+            if (known.buffer !== buffer) return undefined;
+            // A buffer opened again after one closed with a save under way:
+            // this one says where the comment is now, and the save only
+            // where the file has it.
+            known.closed = undefined;
+            return known;
+          }
           const row = findById(get().byTask, id);
           if (!row) return undefined;
           const fresh: Unsaved = {
