@@ -9,9 +9,10 @@ export interface ReleaseNote {
   text: string;
 }
 
-/** `release-notes/<version>.md` at the repo root, bundled into the renderer. */
+/** `release-notes/<version>.md` at the repo root, bundled into the renderer;
+ *  only version-named files, so `unreleased.md` stays out of the app. */
 export const bundledNotes: ReleaseNote[] = Object.entries(
-  import.meta.glob<string>('../../../../release-notes/*.md', {
+  import.meta.glob<string>('../../../../release-notes/[0-9]*.md', {
     query: '?raw',
     import: 'default',
     eager: true,

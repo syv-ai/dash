@@ -1,0 +1,50 @@
+# Unreleased
+
+User-visible changes since the last release, one line each: `- **Area:** what changed, and what the user does now.`
+Each change that users see adds its line here in the same commit; at release they become `release-notes/<version>.md`.
+
+- **Terminal:** a start that was cancelled now shows "The session didn't start" with a Start button, instead of the Detached card with Re-attach.
+- **Azure DevOps:** a project no longer falls back to a shared default connection (one saved before connections were per project, or saved with no project named); only the project's own connection counts. A project that relied on the default shows no connection; set it up again in Project settings.
+- **Azure DevOps:** a failed save of a project's connection now shows its error in the form, instead of failing silently.
+- **Commit graph:** opening it for another project shows that project's graph loading, instead of the previous project's graph until the new one arrives.
+- **Updates:** the first launch after an update opens a What's-new dialog with the notes of every version since the last one you saw, instead of the "Dash updated" toast; reopen it from Settings › Updates ("What’s new" beside the version).
+- **Review mode:** a failed save of the mode shows one toast per task: a later failure replaces it, the mode changing (by you, or by main as a PR merges) closes it, it names the task when that task isn't the one shown, and its Retry does nothing once the mode has moved. Retry, or change the mode again.
+- **Review mode:** a save that fails before Dash learned the task's saved mode leaves the task out of review mode and asks main again, instead of assuming normal mode. Enter it again if main holds none.
+- **Review mode:** jumping to a PR's note opens its file only once the PR's view shows; if the PR fails to load, nothing opens. Jump again once it loads.
+- **Worktrees:** Dash no longer offers to move worktrees from the pre-0.16 location (`<folder above the repo>/worktrees/`) to `<repo>/.claude/worktrees/`. Such a task stays where it is and keeps working. To move it, finish or archive the task and start a new one; don't `git worktree move` it by hand, as Dash would lose track of it. A task whose old folder is no longer a git worktree: delete it in Dash, then delete the leftover folder.
+- **Terminal:** shell tabs saved before drawer tabs moved into Dash's database (a very old install) are not read any more. Open them again with + ("New terminal or wizard") in the terminal drawer.
+- **Settings:** settings saved by an old install are not converted any more. Set them again in Settings: Theme (an install from before the System default now follows the system; pick Dark), Effort (the old Ultracode switch: pick Ultracode), New task's permission mode (the old Yolo switch: pick Yolo) and Open in IDE (an old "code" choice: pick VS Code).
+- **Cleanup:** Dash no longer removes what RTK and the pre-0.17 worktree pool left behind. If you used them, remove by hand: `rm ~/.local/bin/rtk` (only if it links into Dash's folder), `<Dash data folder>/bin/rtk` and `<Dash data folder>/rtk-config.json`; in each project, `git worktree remove --force` every `_reserve-*` folder under `.claude/worktrees/` or `../worktrees/`, then `git worktree prune` and `git branch -D` each `_reserve/*` branch.
+- **Ports setup:** a project whose ports setup you dismissed on an old install (before dismissals moved into Dash's database) may offer it again; dismiss it again.
+- **Task sidebar:** the Files list column's width saved before each mode kept its own width is not read any more; the column opens at its default (30 %). Drag it to the width you want once.
+- **PR review:** a draft summary and the Viewed ticks load when the task enters review mode for a PR, not when a view showing them opens; nothing to do.
+- **Comments:** a note or comment you are writing stays open, with its text, when its file is loaded again (an agent wrote it). It closes when you switch file or view, or when its lines are no longer in the file; nothing to do.
+- **Comments:** a note's lines follow every edit of its file, whichever view shows it (a PR's live view too) and also when none does (a rename across files into a background tab), and its new position is saved with the file: when you save the file, not as you type or when the file leaves the screen. Discard the edits (reload from disk, close without saving, undo back to the saved text) and the note is back where it was. Two panes on one file no longer write over each other's lines; nothing to do.
+- **Comments:** deleting the lines a note is on hides the note instead of deleting it; undo brings it back, also after you switched tab, view or task, and with any change you made to it meanwhile (an edit you were writing when its lines went is kept, not reported as deleted by the agent). Saving the file deletes it for good. (Undo it before you save if you want it kept.)
+- **Comments:** the "agent changed this draft first" toast no longer appears for typing near a comment, and typing never makes an agent's edit of a draft fail; nothing to do.
+- **Comments:** a note written on a file with unsaved edits stays on the text it was written on when you undo back to the saved text; if you reload the file from disk or close it without saving, it stays on its line number (move it if that is no longer the right line).
+- **PR review:** a PR's notes and comments stay on their PR lines when you edit the file (also in the PR's live view), and are never deleted by an edit; nothing to do.
+- **Comments:** a comment that typing moves keeps its bubble in place on its line instead of fading in again, and a folded one stays folded; nothing to do.
+- **Comments:** tasks that work in one folder share its files, and an edit of a file now moves the notes of each of them, whichever task you are in; undo brings back a note the edit hid in another task too, and saving the file saves every task's positions. Before, the other task's notes stayed on their old line numbers (and a save could delete one an undo had brought back); nothing to do.
+- **Comments:** a save that finishes after you closed the file's tab still saves where its notes moved to; nothing to do.
+- **dashctl:** `review drafts-list`/`drafts-get` now return a `revision` for each draft (a count that grows with every change), and `drafts-update`/`drafts-delete --if-unchanged-since` take that revision, not the draft's `updatedAt` (a timestamp is refused as not a number). `summary-set --if-unchanged-since` still takes the summary's `updatedAt`. A running task's `dash` skill is rewritten at its next session start; scripts of your own that pass `updatedAt` for a draft need the revision instead.
+- **Task sidebar:** Details' "Last active" ages on the app's shared clock, so it stops ticking while Dash's window is hidden and catches up as it shows again; nothing to do.
+- **Editor:** switching to another file and back before the other one has loaded no longer fades the file you came back to in again (nothing on screen changed); the fade of a new file now starts in the frame its code appears. Nothing to do.
+- **Editor:** git blame's commit card stays inside the editor also when its own height changes on the last lines of a file (a longer subject wrapping); nothing to do.
+- **Editor:** a file shown with `dashctl show` while the editor was closed now always gets the file list folded (before, the list could mount open). Nothing to do.
+- **Editor:** git blame's card stays inside the editor when the editor area changes size. Nothing to do.
+- **Editor:** opening a file the first time eases the sidebar open sooner: it waits for the editor's code to load instead of up to 300 ms. Nothing to do.
+- **PR review:** returning to a task in review mode shows the PR's head read-only until its checkout is measured again, instead of live from an old measure. Nothing to do.
+- **PR review:** a main-checkout task no longer counts unsaved edits inside other tasks' worktrees as its own uncommitted changes. Nothing to do.
+- **Files:** switching tasks and back keeps a tree's open ignored or symlinked folders; coming back after a while re-reads them while still showing what was there. Nothing to do.
+- **Files:** a request to show a folder no longer makes a changed-only tree take focus later (e.g. from the editor). Nothing to do.
+- **History:** the commit detail panel opens and closes at once under reduced motion; with motion on, its fade runs on the slow panel token (480 ms). Nothing to do.
+- **Git:** switching tasks, the Changes list, commit bar, header branch, task details and rail never show the other task's files, counts or branch; a first visit shows "Loading…" until the task's own status is in; coming back shows its own last changes at once while they are re-read. Nothing to do.
+- **Git:** while a returning task's changes are re-read, a file's Discard is disabled for a moment ("Discard changes (once the status is read again)"). Nothing to do.
+- **Git:** stage, unstage, discard, .gitignore and push always act in the checkout whose list they were clicked in, so a same-named file in another task can't be discarded by mistake. Nothing to do.
+- **Git:** pointing a branch at a different upstream now updates the sync text; Stage all / Unstage all keys do nothing in a plain folder's task; when changes can't be read, Files says "Couldn't read the changes" with the reason. Nothing to do.
+- **Markdown:** a done task-list item shows the neutral ticked box, not the green check (colour means agent state only). Nothing to do.
+- **New task:** a picked issue or work item shows the neutral ticked box, not the green check. Nothing to do.
+- **App:** Radix (menus, popovers, tooltips) moves to newer minor versions; a tooltip on a button that also has its own description now reads both to screen readers. Nothing to do.
+- **Hover cards:** Esc closes them; selecting text in a card keeps it open until you click elsewhere. Nothing to do.
+- **History:** focusing a PR row with the keyboard shows its description card, as commit rows do. Nothing to do.

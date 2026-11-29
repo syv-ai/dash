@@ -72,6 +72,12 @@ describe('releaseUrl', () => {
 });
 
 describe('the bundled notes', () => {
+  it('are only the version-named files, never unreleased.md', () => {
+    expect(bundledNotes.map((n) => n.version).filter((v) => !/^\d+\.\d+\.\d+$/.test(v))).toEqual(
+      [],
+    );
+  });
+
   it('hold no TODO', () => {
     expect(bundledNotes.filter((n) => n.text.includes('TODO')).map((n) => n.version)).toEqual([]);
   });
