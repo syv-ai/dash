@@ -343,6 +343,41 @@ describe('models: dirty flags', () => {
   });
 });
 
+describe('models: saveWorking', () => {
+  it('writes the text as the save begins against the last stamp; edits typed meanwhile stay dirty', async () => {
+    const model = working('p');
+    model.edit('mine');
+    let land!: (stamp: { mtimeMs: number; sizeBytes: number }) => void;
+    const write = vi.fn(
+      (_content: string, _stamp: { mtimeMs: number; sizeBytes: number }) =>
+        new Promise<{ mtimeMs: number; sizeBytes: number } | null>((done) => (land = done)),
+    );
+    const saved = m.saveWorking(model as never, write);
+    await vi.waitFor(() => expect(write).toHaveBeenCalledWith('mine', stamp()));
+    model.edit('more');
+    land(stamp(2, 2));
+    expect(await saved).toBe('mine');
+    expect(m.isDirty(model.uri.toString())).toBe(true);
+    expect(m.diskStamp(model as never)).toEqual(stamp(2, 2));
+  });
+
+  it('writes nothing of a clean file; one that wrote nothing says saveFailed and stays dirty, at the old stamp', async () => {
+    const saveFailed = vi.fn();
+    buffers.onBuffer({ saving: vi.fn(), saved: vi.fn(), saveFailed, discarded: vi.fn() });
+    const model = working('p');
+    const write = vi.fn(async () => null);
+    expect(await m.saveWorking(model as never, write)).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+
+    model.edit('mine');
+    expect(await m.saveWorking(model as never, write, stamp(5, 5))).toBeNull();
+    expect(write).toHaveBeenCalledWith('mine', stamp(5, 5));
+    expect(saveFailed).toHaveBeenCalledTimes(1);
+    expect(m.isDirty(model.uri.toString())).toBe(true);
+    expect(m.diskStamp(model as never)).toEqual(stamp());
+  });
+});
+
 describe('models: the working-model feed (language servers)', () => {
   it('reports open and close of working files, and already-open ones on subscribe', async () => {
     const early = working('p', '/w/a.ts');

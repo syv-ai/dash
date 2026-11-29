@@ -310,6 +310,39 @@ export function failSave(model: Model): void {
   tellBuffer('saveFailed', model.uri.toString());
 }
 
+/**
+ * Save `model`'s file: after any save of it under way, only while it is
+ * dirty, the text as the save begins, guarded by the disk stamp of its last
+ * load or save (or `expected`, what the stale prompt's Overwrite learned).
+ * `write` puts the text on disk and answers its new stamp, or null when it
+ * wrote nothing. Edits typed during the write stay dirty. Answers the text
+ * written, or null.
+ */
+export async function saveWorking(
+  model: Model,
+  write: (content: string, stamp: DiskStamp) => Promise<DiskStamp | null>,
+  expected?: DiskStamp,
+): Promise<string | null> {
+  let written: string | null = null;
+  await queueSave(model, async () => {
+    if (!isDirty(model.uri.toString())) return;
+    const stamp = expected ?? diskStamp(model);
+    if (!stamp) return;
+    const versionId = beginSave(model);
+    const content = model.getValue();
+    try {
+      const next = await write(content, stamp);
+      if (!next) return;
+      // Also for a model closed since: what rode on its edits was saved.
+      markSaved(model, next, versionId);
+      written = content;
+    } finally {
+      if (written === null) failSave(model);
+    }
+  });
+  return written;
+}
+
 /** The disk stamp a save of `model` checks against. */
 export function diskStamp(model: Model): DiskStamp | null {
   return entries.get(model.uri.toString())?.saved?.stamp ?? null;
