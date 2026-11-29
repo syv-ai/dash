@@ -1,6 +1,7 @@
 // The smoke run: drives a dev instance over CDP and checks what type-check,
 // lint and the Node tests cannot see: a view that no longer renders, a boot
-// module that did not start, a bus handler that doubled.
+// module that did not start, a bus handler that doubled; and how dialogs
+// take keys, presses and focus (dialogs.mjs).
 //
 //   pnpm smoke --fresh                                  a fresh fixture and instance of its own (start here)
 //   node scripts/smoke/cdp.mjs [--fresh | --port <cdp port>]   (or DASH_CDP_PORT; default 9222)
@@ -43,6 +44,7 @@ import {
   taskSidebarTabChecks,
   terminalTabChecks,
 } from './tabs.mjs';
+import { dialogChecks } from './dialogs.mjs';
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
 const BOOT = [
@@ -411,6 +413,9 @@ async function run() {
   await sleep(500);
   check(await appShown(), 'the app is back after the gallery');
   await checkBus('after the gallery');
+
+  await dialogChecks({ send: cdp.send, inPage, until, within, check, origin });
+  check(await appShown(), 'the app is back after the dialog checks');
 }
 
 // ── The gallery's folds ─────────────────────────────────────────────────────
@@ -634,9 +639,16 @@ const skip = (name, why) => console.log(`skip  ${name}: ${why}`);
 /** A screen whose UI should have opened and did not. */
 const missed = (name, why) => check(false, `shot ${name}: ${why}`);
 
-/** A keydown on the window, where the app's keymap listens. */
+/** A keydown on the focused element, so it passes the document (a dialog's
+ *  Esc) on its way to the window (the app's keymap). */
 const press = (init) =>
-  inPage((i) => window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...i })), init);
+  inPage(
+    (i) =>
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, ...i }),
+      ),
+    init,
+  );
 const ESCAPE = { key: 'Escape', code: 'Escape' };
 const TOGGLE_SIDEBAR = { key: 'b', code: 'KeyB', metaKey: true };
 const click = (selector) =>

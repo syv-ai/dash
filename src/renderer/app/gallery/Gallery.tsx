@@ -57,6 +57,7 @@ import {
   Tabs,
   Textarea,
   Tooltip,
+  useModalClose,
 } from '@renderer/ui/primitives';
 import {
   ConfirmModal,
@@ -183,9 +184,10 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <TypeRoles />
           <Toasts />
           <Banners />
+          <Dialogs />
         </div>
 
-        {pinned && <Dialogs />}
+        {pinned && <PinnedDialogs />}
       </div>
       <ToastHost />
     </div>
@@ -1091,9 +1093,143 @@ function Menus({ pinned }: { pinned: boolean }) {
   );
 }
 
+/**
+ * A live dialog with one of each thing its behaviours concern: a popover, a
+ * field that owns Esc, a hold on closing, a dialog and a confirm over it, a
+ * toast, a `Movable` whose portal sits outside the dialog. The smoke run's
+ * dialog checks (scripts/smoke/dialogs.mjs) drive it by these labels and read
+ * what happened from the log line.
+ */
+function Dialogs() {
+  const [open, setOpen] = React.useState(false);
+  const [log, setLog] = React.useState<string[]>([]);
+  const note = React.useCallback((what: string) => setLog((was) => [...was, what]), []);
+  return (
+    <Section title="Dialog">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+          Open dialog
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setLog([])}>
+          Clear log
+        </Button>
+      </div>
+      <p className="type-caption" data-gallery-log>
+        {log.join(' · ') || 'Nothing yet'}
+      </p>
+      {open && (
+        <DialogFixture
+          note={note}
+          onClose={() => {
+            note('closed');
+            setOpen(false);
+          }}
+        />
+      )}
+    </Section>
+  );
+}
+
+function DialogFixture({ note, onClose }: { note: (what: string) => void; onClose: () => void }) {
+  const [held, setHeld] = React.useState(false);
+  const [nested, setNested] = React.useState(false);
+  const [asking, setAsking] = React.useState(false);
+  const moved = useMovable(
+    <Button size="sm" variant="secondary" onClick={() => note('movable')}>
+      Moved button
+    </Button>,
+  );
+  return (
+    <>
+      {moved.portal}
+      <Dialog size="md" onClose={onClose} canClose={() => !held}>
+        <DialogHeader title="Dialog behaviours" />
+        <DialogBody>
+          <SwitchField label="Hold open" checked={held} onCheckedChange={setHeld} />
+          <Field label="Owns Esc">
+            <Input data-owns-escape="true" aria-label="Owns Esc" />
+          </Field>
+          <Field label="Comment">
+            <Textarea data-diff-comment-input="true" aria-label="Comment" rows={2} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button size="sm" variant="secondary">
+                  Open popover
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent>
+                <p className="type-body p-3">A popover in a dialog</p>
+              </PopoverContent>
+            </Popover>
+            <Button size="sm" variant="secondary" onClick={() => setNested(true)}>
+              Open nested
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setAsking(true)}>
+              Ask
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                toast.error('Fixture failed', {
+                  action: { label: 'Copy', onClick: () => note('copied') },
+                })
+              }
+            >
+              Toast
+            </Button>
+            <MovableSlot host={moved.host} />
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <FixtureDone />
+        </DialogFooter>
+      </Dialog>
+      {nested && (
+        <Dialog
+          size="sm"
+          onClose={() => {
+            note('nested closed');
+            setNested(false);
+          }}
+        >
+          <DialogHeader title="Nested dialog" />
+          <DialogBody>
+            <p className="type-body">Over the first.</p>
+          </DialogBody>
+        </Dialog>
+      )}
+      {asking && (
+        <ConfirmModal
+          title="Discard changes?"
+          message="Unsaved edits are lost."
+          confirmLabel="Discard"
+          destructive
+          onConfirm={() => {
+            note('confirmed');
+            setAsking(false);
+          }}
+          onCancel={() => {
+            note('cancelled');
+            setAsking(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Done, through the dialog's animated close. */
+function FixtureDone() {
+  const close = useModalClose();
+  return <Button onClick={close}>Done</Button>;
+}
+
 /** Each dialog sits in a transformed box, which becomes the containing block
  *  for the Modal's fixed backdrop, so they render side by side in the page. */
-function Dialogs() {
+function PinnedDialogs() {
   return (
     <div className="grid grid-cols-2 gap-4">
       <div className="relative h-72 transform-gpu overflow-hidden rounded-xl bg-well">
