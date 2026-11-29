@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import {
+  Badge,
   CharColumn,
   ContextMenu,
   ContextMenuContent,
@@ -20,7 +21,6 @@ import {
   ContextMenuTrigger,
   type ContextMenuAction,
   Button,
-  CountBadge,
   HoverSwapSlot,
   IconButton,
   LineStats,
@@ -297,7 +297,9 @@ function ThreadBadge({ count }: { count: number }) {
   return (
     <Tooltip content={label}>
       <span aria-label={label} className="flex">
-        <CountBadge count={count} tone="outline" />
+        <Badge size="sm" tone="outline">
+          {count}
+        </Badge>
       </span>
     </Tooltip>
   );

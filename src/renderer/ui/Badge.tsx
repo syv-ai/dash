@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { prStatusTint } from './prStatusColors';
 import { focusRing } from './styles';
 
 /**
@@ -12,7 +11,8 @@ import { focusRing } from './styles';
  * caution role (a risky setting, never agent state); `outline` is a
  * hairline ring, the quiet sibling of `neutral` where two counts sit side by
  * side. Padding leaves the text room either side (sm 6px, md 8px).
- * `CountBadge`, `TokenBadge`, `MainRepoBadge` and `PrBadge` build on it.
+ * A count is a `sm` badge (`outline` for a second count beside a filled one).
+ * `TokenBadge`, `MainRepoBadge` and `PrBadge` build on it.
  */
 export const badgeVariants = cva(
   'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm tabular-nums [&_svg]:shrink-0',
@@ -27,7 +27,7 @@ export const badgeVariants = cva(
         work: 'bg-state-work/12 text-state-work',
         done: 'bg-state-done/12 text-state-done',
         link: 'bg-link/12 text-link',
-        merged: prStatusTint('merged'),
+        merged: 'bg-pr-merged/12 text-pr-merged',
         changed: 'text-changed',
         warn: 'bg-warn/12 text-warn',
       },

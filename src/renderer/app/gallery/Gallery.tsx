@@ -31,7 +31,6 @@ import {
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
-  CountBadge,
   Banner,
   Overlay,
   DropdownMenu,
@@ -394,8 +393,8 @@ function Badges() {
       </Line>
       <Line>
         <Badge size="sm">sm</Badge>
-        <CountBadge count={3} />
-        <CountBadge count={128} />
+        <Badge size="sm">3</Badge>
+        <Badge size="sm">128</Badge>
         <TokenBadge totalTokens={184_000} totalCostUsd={1.42} />
         <TokenBadge totalTokens={9_200} totalCostUsd={0.08} size="sm" />
         <MainRepoBadge

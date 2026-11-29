@@ -5,8 +5,8 @@ import type { FileChange } from '@shared/types';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import {
+  Badge,
   ListRow,
-  CountBadge,
   EmptyState,
   Markdown,
   HoverCard,
@@ -205,7 +205,7 @@ function CommitRow({
           trailing={
             (commentCount > 0 || unpushed || selected) && (
               <>
-                {commentCount > 0 && <CountBadge count={commentCount} />}
+                {commentCount > 0 && <Badge size="sm">{commentCount}</Badge>}
                 {unpushed && (
                   <ArrowUp
                     size={14}
@@ -254,7 +254,7 @@ function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
               <LineStats add={pr.additions ?? 0} del={pr.deletions ?? 0} width={statsWidth} />
             </span>
           }
-          trailing={(pr.threads ?? 0) > 0 && <CountBadge count={pr.threads!} />}
+          trailing={(pr.threads ?? 0) > 0 && <Badge size="sm">{pr.threads}</Badge>}
           onClick={pr.onOpen}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { CountBadge } from './CountBadge';
+import { Badge } from './Badge';
 import { FolderTab, folderIndicator } from './FolderTab';
 import { pillIndicator, pillVariants, segmentTip } from './Segmented';
 import { Tab, type TabProps } from './Tab';
@@ -94,7 +94,9 @@ const countTone: Record<ViewTabsVariant, 'neutral' | 'bare'> = { folder: 'neutra
  *  still take `Tab`'s gap and push the label off centre. */
 function countBadge<T>(opt: ViewTabsOption<T>, counted: boolean, variant: ViewTabsVariant) {
   return counted && opt.count != null ? (
-    <CountBadge count={opt.count} tone={countTone[variant]} />
+    <Badge size="sm" tone={countTone[variant]} className={cn(variant === 'pill' && 'px-0')}>
+      {opt.count}
+    </Badge>
   ) : undefined;
 }
 

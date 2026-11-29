@@ -4,7 +4,7 @@ import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { plural } from '@renderer/features/review';
-import { CountBadge, IconButton, Rail, RailItem } from '@renderer/ui';
+import { Badge, IconButton, Rail, RailItem } from '@renderer/ui';
 import { LevelReading, levelCells } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
 import { getBindingKeys } from '@renderer/lib';
@@ -123,7 +123,9 @@ export function TaskRail({
           <span className="type-body flex items-center gap-0.5 tabular-nums">
             {prs.count}
             {prs.own && prs.own.threads > 0 && (
-              <CountBadge count={prs.own.threads} tone="outline" />
+              <Badge size="sm" tone="outline">
+                {prs.own.threads}
+              </Badge>
             )}
           </span>
         </RailItem>

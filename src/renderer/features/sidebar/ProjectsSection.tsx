@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
 import { Plus, Trash2, ArchiveRestore, MoreHorizontal, FolderPlus } from 'lucide-react';
 import {
+  Badge,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -25,7 +26,6 @@ import {
   EmptyState,
   Button,
   Tooltip,
-  CountBadge,
 } from '@renderer/ui';
 import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
@@ -537,7 +537,7 @@ function NewMemoryCount({ count, onOpen }: { count: number; onOpen: () => void }
           onOpen();
         }}
       >
-        <CountBadge count={count} />
+        <Badge size="sm">{count}</Badge>
       </Button>
     </Tooltip>
   );

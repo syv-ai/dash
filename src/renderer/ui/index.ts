@@ -30,7 +30,6 @@ export {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from './ContextMenu';
-export { CountBadge } from './CountBadge';
 export { ClipboardWriteProvider, DetailItem, DetailList, DetailSection } from './DetailList';
 export type { ClipboardWrite } from './DetailList';
 export {

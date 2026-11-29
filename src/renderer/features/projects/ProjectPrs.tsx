@@ -6,7 +6,7 @@ import { cn } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { PrCard } from '@renderer/features/review/views';
-import { Button, CountBadge, EmptyState, Notice, Skeleton, Tooltip } from '@renderer/ui';
+import { Badge, Button, EmptyState, Notice, Skeleton, Tooltip } from '@renderer/ui';
 import { ActivityDot } from './ActivityDot';
 import { PR_GROUPS, prListView, prRowRoute, type PrRowRoute } from './projectPrRows';
 
@@ -82,7 +82,7 @@ export function ProjectPrs({
         <section key={g.key} aria-label={g.title} className="grid gap-1">
           <h2 className="type-heading flex items-center gap-2 px-2.5 pb-1">
             {g.title}
-            <CountBadge count={view.groups[g.key].length} />
+            <Badge size="sm">{view.groups[g.key].length}</Badge>
           </h2>
           {view.groups[g.key].length === 0 ? (
             <p className="type-caption px-2.5">{g.empty}</p>

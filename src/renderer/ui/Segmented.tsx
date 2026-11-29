@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { CountBadge } from './CountBadge';
+import { Badge } from './Badge';
 import { focusRing } from './styles';
 import { Tooltip, type TooltipContent } from './Tooltip';
 import { firstFitting, useFittedDensity } from './hooks/useFittedDensity';
@@ -91,7 +91,7 @@ function SegmentBody<T>({ opt, density }: { opt: Option<T>; density: SegmentDens
       <span className="truncate">{opt.label}</span>
       {opt.count != null &&
         (density === 'full' ? (
-          <CountBadge count={opt.count} />
+          <Badge size="sm">{opt.count}</Badge>
         ) : (
           <span className="sr-only">{opt.count}</span>
         ))}
