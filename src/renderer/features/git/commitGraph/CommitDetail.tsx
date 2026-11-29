@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
 import { X, GitCommit, User, Clock, FileText } from 'lucide-react';
 import type { CommitDetail as CommitDetailType } from '@shared/types';
 import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import { useCommitLinks } from '../useCommitLinks';
 import { fullDate } from '@shared/time';
 import { LineStats, IconButton } from '@renderer/ui';
-import { EASE, MOTION_MS } from '@renderer/lib';
+import { cn, EASE, MOTION_MS } from '@renderer/lib';
 
 interface CommitDetailProps {
   detail: CommitDetailType | null;
@@ -25,21 +24,16 @@ export function CommitDetailPanel({
   onClose,
   onClosed,
 }: CommitDetailProps) {
-  // Trigger enter transition after mount
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    requestAnimationFrame(() => setMounted(true));
-  }, []);
-
-  const visible = mounted && open;
   const links = useCommitLinks(cwd, detail?.commit.hash ?? '', !!detail);
 
   return (
     <div
-      className="shrink-0 border-l border-border/60 flex flex-col overflow-hidden"
+      // It opens from nothing as it mounts (`starting:`), and folds back to it.
+      className={cn(
+        'shrink-0 border-l border-border/60 flex flex-col overflow-hidden starting:w-0 starting:opacity-0',
+        open ? 'w-85 opacity-100' : 'w-0 opacity-0',
+      )}
       style={{
-        width: visible ? 340 : 0,
-        opacity: visible ? 1 : 0,
         transition: `width ${MOTION_MS.slow}ms ${EASE.settle}, opacity ${MOTION_MS.calm}ms ${EASE.settle}`,
       }}
       onTransitionEnd={(e) => {
@@ -47,7 +41,7 @@ export function CommitDetailPanel({
       }}
     >
       {/* Inner wrapper with fixed width so content clips instead of reflowing */}
-      <div className="flex flex-col flex-1 min-w-[340px] min-h-0">
+      <div className="flex flex-col flex-1 min-w-85 min-h-0">
         {/* Header */}
         <div className="flex items-center justify-between px-4 h-10 border-b border-border/60 shrink-0">
           <span className="type-subheading">Details</span>

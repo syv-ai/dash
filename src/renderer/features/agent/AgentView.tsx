@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   AtSign,
   Brain,
@@ -14,13 +14,13 @@ import { MEMORY_INDEX_FILE } from '@shared/types';
 import type { MemoryEntry, Task } from '@shared/types';
 import type { TaskScratchpad } from '@shared/agent';
 import { useProjects } from '@renderer/state/projects';
-import { useRuntime } from '@renderer/state/runtime';
 import { FilesTopRow, FileTree } from '@renderer/features/files/views';
 import { buildTree, type TreeSection } from '@renderer/features/files';
 import { copyText, ipc, revealInFolder, revealLabel, confirm } from '@renderer/platform';
 import {
   deleteMemory,
   revealMemoryFolder,
+  useMemoryShown,
   useProjectMemory,
   MEMORY_ISSUE_LABELS,
   MEMORY_TYPE_LABELS,
@@ -316,10 +316,7 @@ function MemoryPane({
   const instructions = useMemo(() => instructionFiles(repoPaths), [repoPaths]);
   // Shown, the memories are seen: the project row's "new" badge clears, and
   // stays clear while the pane follows the folder.
-  const markMemorySeen = useRuntime((s) => s.markMemorySeen);
-  useEffect(() => {
-    void markMemorySeen(projectId);
-  }, [markMemorySeen, projectId, entries]);
+  useMemoryShown(projectId, projectPath);
 
   const pathOf = (file: string) => `${dir}/${file}`;
   const remove = async (entry: MemoryEntry) => {

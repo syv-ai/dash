@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
@@ -66,9 +66,15 @@ function usePathInput(): [string, (value: string) => void, PathFacts | null] {
   const facts = useResource(pathFacts, isPathInput(probed) ? probed : null, {
     keepPrevious: true,
   }).data;
-  // The pause, synced to the input: a keystroke or closing the dialog cancels the last.
-  useEffect(() => clock.after(INSPECT_DEBOUNCE_MS, () => setProbed(input.trim())), [input]);
-  return [input, setInput, facts ?? null];
+  // The pause, started by each edit: the next one cancels the last. One
+  // landing after the dialog closed sets nothing anyone reads.
+  const pause = useRef<() => void>(undefined);
+  const edit = (value: string) => {
+    setInput(value);
+    pause.current?.();
+    pause.current = clock.after(INSPECT_DEBOUNCE_MS, () => setProbed(value.trim()));
+  };
+  return [input, edit, facts ?? null];
 }
 
 /** A value the user may edit, falling back to `fallback` whenever `key` changes. */

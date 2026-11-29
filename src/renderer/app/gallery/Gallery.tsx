@@ -101,23 +101,29 @@ const PRS = [PR_PASSING, PR_FAILING, PR_MERGED];
 
 const noop = () => {};
 
-function initialTheme(): Theme {
+/** The theme the URL asks for (`&theme=light`); dark otherwise. */
+export function galleryTheme(): Theme {
   return new URLSearchParams(window.location.search).get('theme') === 'light' ? 'light' : 'dark';
+}
+
+/** Put the page in `theme`, over what the settings' theme sync set. */
+export function showTheme(theme: Theme): void {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
 }
 
 /**
  * Dev-only page (`?gallery`, optional `&theme=light`) showing every primitive
  * in `ui/` and its states, for review in both themes. Menus,
  * popovers, the tooltip and the dialogs are pinned open; flip "Pin open" off
- * to use them normally.
+ * to use them normally. It opens in `initialTheme`, shown before it mounts.
  */
-export function Gallery() {
-  const [theme, setTheme] = React.useState<Theme>(initialTheme);
+export function Gallery({ initialTheme }: { initialTheme: Theme }) {
+  const [theme, setTheme] = React.useState(initialTheme);
   const [pinned, setPinned] = React.useState(true);
-
-  React.useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  }, [theme]);
+  const pick = (next: Theme) => {
+    showTheme(next);
+    setTheme(next);
+  };
 
   return (
     <div className="scrollbar-thin-hover h-screen overflow-y-auto bg-ground text-ink">
@@ -128,7 +134,7 @@ export function Gallery() {
           <Switch checked={pinned} onCheckedChange={setPinned} aria-label="Pin overlays open" />
           <Segmented<Theme>
             value={theme}
-            onChange={setTheme}
+            onChange={pick}
             fullWidth={false}
             size="sm"
             aria-label="Theme"

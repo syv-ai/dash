@@ -5,7 +5,16 @@
  * from the Agent tab.
  */
 import type { ProjectMemory } from '@shared/types';
-import { bus, createResource, ipc, useResource, type StoreModule } from '@renderer/platform';
+import {
+  bus,
+  createResource,
+  createWatch,
+  ipc,
+  useResource,
+  useWatch,
+  type StoreModule,
+} from '@renderer/platform';
+import { useRuntime } from '@renderer/state/runtime';
 
 export const projectMemory = createResource<string, ProjectMemory>({
   name: 'memory.project',
@@ -33,6 +42,32 @@ export function useProjectMemory(
         : String(state.error)
       : null;
   return { memory: state.data ?? null, error };
+}
+
+/** A project's memory on show, by id and path (`useMemoryShown`). */
+interface MemoryShown {
+  projectId: string;
+  projectPath: string;
+}
+
+/**
+ * Shown, a project's memories are seen: its "new" badge clears as the pane
+ * shows them and again on each new read while it does.
+ */
+const memorySeen = createWatch<MemoryShown>({
+  key: ({ projectId, projectPath }) => `${projectId}\0${projectPath}`,
+  start: ({ projectId, projectPath }) => {
+    const mark = () => void useRuntime.getState().markMemorySeen(projectId);
+    mark();
+    return projectMemory.watch((path, state, before) => {
+      if (path === projectPath && state.data !== before.data) mark();
+    });
+  },
+});
+
+/** Mark a project's memories seen while mounted, as they are read. */
+export function useMemoryShown(projectId: string, projectPath: string): void {
+  useWatch(memorySeen, { projectId, projectPath });
 }
 
 export const memoryModule: StoreModule = {

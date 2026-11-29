@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { GitCommitHorizontal, Upload, X } from 'lucide-react';
 import {
   Popover,
@@ -31,12 +31,6 @@ export function CommitPopover({ run }: { run: CommitRun }) {
   const [pushing, setPushing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const id = setTimeout(() => textareaRef.current?.focus(), 30);
-    return () => clearTimeout(id);
-  }, [open]);
 
   const staged = gitStatus?.files.filter((f) => f.staged) ?? [];
   const adds = staged.reduce((n, f) => n + (f.additions ?? 0), 0);
@@ -103,6 +97,11 @@ export function CommitPopover({ run }: { run: CommitRun }) {
         align="end"
         sideOffset={12}
         onInteractOutside={(e) => e.preventDefault()}
+        // Opened, it focuses the message, not its first control.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          textareaRef.current?.focus({ preventScroll: true });
+        }}
         className="h-110 w-100"
       >
         <div className="flex h-full flex-col gap-2.5 p-3.5">

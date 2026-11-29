@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowUp, ChevronDown, ChevronRight, GitPullRequestArrow, History } from 'lucide-react';
 import { age } from '@shared/time';
 import type { FileChange } from '@shared/types';
@@ -89,19 +89,8 @@ export function HistoryList({
   // The +/− cell fits the list's widest pair, the PR's included.
   const statsWidth = useMemo(() => lineStatsWidth(pr ? [pr, ...commits] : commits), [pr, commits]);
 
-  // Keep the selected row in sight when the view changes elsewhere.
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    listRef.current
-      ?.querySelector<HTMLElement>('[data-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest' });
-  }, [view]);
-
   return (
-    <div
-      ref={listRef}
-      className="scrollbar-thin-hover @container flex h-full min-h-0 flex-col gap-px overflow-y-auto pb-2"
-    >
+    <div className="scrollbar-thin-hover @container flex h-full min-h-0 flex-col gap-px overflow-y-auto pb-2">
       {pr && <PrRow pr={pr} statsWidth={statsWidth} />}
       {loading && commits.length === 0 && <EmptyState title="Loading…" />}
       {!loading && commits.length === 0 && (
@@ -149,6 +138,13 @@ export function HistoryList({
   );
 }
 
+/** The selected commit's ref: kept in sight when the view changes elsewhere.
+ *  A row gets it as it is selected (React attaches a ref that appears), so
+ *  this runs once per change of commit, as the row mounts or turns selected. */
+function scrollIntoSight(el: HTMLElement | null): void {
+  el?.scrollIntoView({ block: 'nearest' });
+}
+
 /** A commit row's fixed columns, so they line up from row to row; the
  *  subject takes what is left and truncates first. The author shows only
  *  where the list is wide enough (its hover card names it anyway). The
@@ -194,6 +190,7 @@ function CommitRow({
       cwd={cwd}
       trigger={(hover) => (
         <ListRow
+          ref={selected ? scrollIntoSight : undefined}
           size="sm"
           selected={selected}
           aria-expanded={selected ? unfolded : undefined}

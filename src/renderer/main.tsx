@@ -53,15 +53,18 @@ const root = ReactDOM.createRoot(document.getElementById('root')!, {
 });
 
 if (gallery) {
-  void import('./app/gallery/Gallery').then(({ Gallery }) =>
+  void import('./app/gallery/Gallery').then(({ Gallery, galleryTheme, showTheme }) => {
+    // Over the theme the settings module set at boot.
+    const theme = galleryTheme();
+    showTheme(theme);
     root.render(
       <React.StrictMode>
         <ClipboardWriteProvider value={writeClipboard}>
-          <Gallery />
+          <Gallery initialTheme={theme} />
         </ClipboardWriteProvider>
       </React.StrictMode>,
-    ),
-  );
+    );
+  });
 } else {
   root.render(
     <React.StrictMode>

@@ -101,21 +101,19 @@ export function Tree<R>({
     listRef.current?.scrollToIndex(index);
   };
 
-  // The request as it comes in, derived in render; it waits for its row.
+  // The latest request, as it comes in (derived in render); it waits for
+  // its row until it is the one revealed.
   const [asked, setAsked] = useState<TreeReveal<R> | null>(null);
-  const [revealing, setRevealing] = useState<TreeReveal<R> | null>(null);
-  if (reveal && reveal !== asked) {
-    setAsked(reveal);
-    setRevealing(reveal);
-  }
+  if (reveal && reveal !== asked) setAsked(reveal);
+  const revealed = useRef<TreeReveal<R> | null>(null);
 
   useEffect(() => {
-    const index = revealing ? rows.findIndex(revealing.at) : -1;
-    if (revealing && index >= 0) {
-      setRevealing(null);
-      if (revealing.focus) focusRow(index);
+    const index = asked && asked !== revealed.current ? rows.findIndex(asked.at) : -1;
+    if (asked && index >= 0) {
+      revealed.current = asked;
+      if (asked.focus) focusRow(index);
       else listRef.current?.scrollToIndex(index);
-      revealing.onDone?.();
+      asked.onDone?.();
     }
     const key = pendingFocus.current;
     const el = key && elements.current.get(key);
