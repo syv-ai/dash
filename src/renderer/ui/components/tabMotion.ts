@@ -9,6 +9,8 @@ import { useLatest } from '@renderer/ui/hooks';
  * (U6), the view longer, so it settles in after the indicator. The editor's
  * code never slides (U6): a page of code moving sideways is dizzying, so its
  * file settles in place (`EditorViewport`) while only the indicator glides.
+ * The indicator animates `width`, a layout property, which a box that small
+ * can afford.
  */
 
 /** The indicator's glide. */

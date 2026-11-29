@@ -27,8 +27,8 @@ export function lineStatsWidth(
 /**
  * Lines added and deleted, "+12 −3", in the app's one green/red pair. A zero
  * side is left out; both zero renders nothing. With `columns`, the two are
- * separate columns as wide as the list's widest, so the digits line up down
- * each column. With `width` instead, the pair sits in one cell that wide
+ * separate columns as wide as the list's widest, a zero side leaving its
+ * column blank, so the digits line up down each column. With `width` instead, the pair sits in one cell that wide
  * (from `lineStatsWidth`), so whatever follows lines up down the list.
  */
 export function LineStats({

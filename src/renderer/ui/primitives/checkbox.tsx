@@ -6,7 +6,7 @@ import { focusRing } from './styles';
 /**
  * The app's one checkbox, on Radix Checkbox: a dash when partly checked (a
  * folder only some of whose files are). Its click doesn't reach the row around
- * it. A click always asks for a boolean: from mixed it asks for checked.
+ * it; inside a `Label` the label's text toggles it too. A click always asks for a boolean: from mixed it asks for checked.
  */
 export function Checkbox({
   checked,

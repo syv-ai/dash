@@ -33,8 +33,9 @@ const SEARCH_DELAY_MS = 400;
  * Several picks from a search (issues, work items), the picks as badges above
  * the field. Enter takes a row only once the person has made one active (an
  * arrow, or the answer to what they typed); otherwise it is the form's, as in
- * any field. The field keeps the focus throughout. On cmdk's `Command`, its
- * filtering off: the search filters.
+ * any field. A pick ticks or unticks a row and leaves the list open. The field
+ * keeps the focus throughout; Esc closes the list, not the dialog around it.
+ * On cmdk's `Command`, its filtering off: the search filters.
  */
 export function Combobox<T>({
   search,

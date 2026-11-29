@@ -13,6 +13,7 @@ interface IconButtonProps extends Omit<React.ComponentProps<'button'>, 'title'> 
    *  and should read at once (the task card's sleep button); `warn`: an
    *  indicator calling for caution (the health icon past its threshold). */
   variant?: 'default' | 'destructive' | 'muted' | 'ink' | 'warn';
+  /** `md` matches `Button size="icon"` (30px); `sm`, 24px, for dense rows. */
   size?: 'sm' | 'md';
   /**
    * Greyed out and inert, its tooltip still shown (a disabled `<button>` gets

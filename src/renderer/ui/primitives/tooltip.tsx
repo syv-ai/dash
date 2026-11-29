@@ -59,9 +59,10 @@ interface TooltipProps {
 }
 
 /**
- * Hover label for a control, on Radix Tooltip. Opens on hover after `delay`,
- * and on keyboard focus — not on programmatic focus, so a dialog that
- * autofocuses a button doesn't pop its tooltip. Empty content keeps it shut;
+ * Hover label for a control, on Radix Tooltip. Plain text wraps at a readable
+ * width and honours `\n`. Opens on hover after `delay`, and on keyboard focus
+ * — not on programmatic focus, so a dialog that autofocuses a button doesn't
+ * pop its tooltip. Empty content keeps it shut;
  * the trigger stays wrapped either way, so content that comes and goes (a
  * count moving into the tip) never remounts, or unfocuses, the child.
  *

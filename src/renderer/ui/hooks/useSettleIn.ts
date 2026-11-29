@@ -3,9 +3,10 @@ import { EASE, MOTION_MS, reducedMotion } from '@renderer/lib';
 import { useLatest } from './useLatest';
 
 /**
- * Settles `ref`'s element in place each time `key` changes: its opacity eases
- * up from `from`, never from clear (a blink) and never with a move. Before the
- * paint, so the new content never shows a frame at full opacity first.
+ * Settles `ref`'s element in place each time `key` changes (and at mount with
+ * a key): its opacity eases up from `from`, never from clear (a blink) and
+ * never with a move. A null key shows at once. Before the paint, so the new
+ * content never shows a frame at full opacity first.
  */
 export function useSettleIn(
   ref: React.RefObject<HTMLElement | null>,

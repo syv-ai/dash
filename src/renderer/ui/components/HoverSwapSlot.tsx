@@ -24,7 +24,8 @@ interface HoverSwapSlotProps {
  *  actions. `reserve`d, the hidden layer keeps its room unseen: visibility,
  *  unlike display, transitions, so the actions fade in without
  *  `@starting-style` and (the transition only on the shown side) vanish at
- *  once as `rest` returns. */
+ *  once as `rest` returns. `invisible`, unlike `opacity-0`, also takes the
+ *  hidden layer out of the Tab order and the accessibility tree. */
 const LAYERS = {
   default: {
     slot: 'flex items-center justify-end',
