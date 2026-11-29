@@ -272,8 +272,8 @@ function scheduleDispose(uri: string): void {
 // ── Save state ───────────────────────────────────────────────
 
 /** The save of each working file under way, by uri: the last one queued. */
-const saves = new Map<string, Promise<void>>();
-/** The working files being written: from `beginSave` to its end. */
+const saves = new Map<string, Promise<unknown>>();
+/** The working files being written: from `beginSave` to its end (`saveWorking`). */
 const writing = new Set<string>();
 
 /**
@@ -283,7 +283,7 @@ const writing = new Set<string>();
  * buffer hears each save begin and end before the next begins (`beginSave` …
  * `markSaved`/`failSave`).
  */
-function queueSave(model: Model, save: () => Promise<void>): Promise<void> {
+function queueSave<T>(model: Model, save: () => Promise<T>): Promise<T> {
   const uri = model.uri.toString();
   const prev = saves.get(uri);
   const queued = prev ? prev.then(save, save) : save();
@@ -299,7 +299,6 @@ function queueSave(model: Model, save: () => Promise<void>): Promise<void> {
 /** A save of `model` begins. Returns the version being written: what
  *  `markSaved` takes once it is on disk. */
 function beginSave(model: Model): number {
-  writing.add(model.uri.toString());
   tellBuffer('saving', model.uri.toString());
   return model.getAlternativeVersionId();
 }
@@ -309,7 +308,6 @@ function beginSave(model: Model): number {
  *  model closed meanwhile has nothing left to settle. */
 function markSaved(model: Model, over: DiskStamp, stamp: DiskStamp, versionId: number): void {
   const uri = model.uri.toString();
-  writing.delete(uri);
   const e = entries.get(uri);
   if (e?.saved && e.model === model) {
     e.saved.writtenOver.push(over);
@@ -324,7 +322,6 @@ function markSaved(model: Model, over: DiskStamp, stamp: DiskStamp, versionId: n
 /** The save of `model` that began wrote nothing (refused, failed, the disk
  *  moved on). */
 function failSave(model: Model): void {
-  writing.delete(model.uri.toString());
   tellBuffer('saveFailed', model.uri.toString());
 }
 
@@ -341,24 +338,26 @@ export async function saveWorking(
   write: (content: string, stamp: DiskStamp) => Promise<DiskStamp | null>,
   expected?: DiskStamp,
 ): Promise<string | null> {
-  let written: string | null = null;
-  await queueSave(model, async () => {
-    if (!isDirty(model.uri.toString())) return;
+  const uri = model.uri.toString();
+  return queueSave(model, async () => {
+    if (!isDirty(uri)) return null;
     const stamp = expected ?? diskStamp(model);
-    if (!stamp) return;
+    if (!stamp) return null;
+    writing.add(uri);
     const versionId = beginSave(model);
     const content = model.getValue();
+    let next: DiskStamp | null = null;
     try {
-      const next = await write(content, stamp);
-      if (!next) return;
-      // Also for a model closed since: what rode on its edits was saved.
-      markSaved(model, stamp, next, versionId);
-      written = content;
+      next = await write(content, stamp);
     } finally {
-      if (written === null) failSave(model);
+      writing.delete(uri);
+      if (!next) failSave(model);
     }
+    if (!next) return null;
+    // Also for a model closed since: what rode on its edits was saved.
+    markSaved(model, stamp, next, versionId);
+    return content;
   });
-  return written;
 }
 
 /** The disk stamp a save of `model` checks against. */
