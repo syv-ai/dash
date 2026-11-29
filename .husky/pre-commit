@@ -3,4 +3,9 @@
 export npm_config_verify_deps_before_run=false
 export pnpm_config_verify_deps_before_run=false
 
-pnpm exec lint-staged
+# Checks only (scripts/hooks/preCommit.mjs); `pnpm fix` fixes. Every worktree
+# runs this file from the main checkout (core.hooksPath is absolute), so a
+# branch cut before the script existed runs the main checkout's copy.
+hook=scripts/hooks/preCommit.mjs
+[ -f "$hook" ] || hook="$(dirname "$0")/../scripts/hooks/preCommit.mjs"
+pnpm exec node "$hook"

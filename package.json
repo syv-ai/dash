@@ -24,6 +24,7 @@
     "lint:boundaries": "depcruise src --config .dependency-cruiser.cjs --ignore-known",
     "lint:ratchet": "node scripts/guard/ratchet.mjs lint",
     "lint:baselines": "node scripts/guard/ratchet.mjs baselines",
+    "fix": "node scripts/hooks/fix.mjs",
     "smoke": "node scripts/smoke/cdp.mjs",
     "smoke:fixture": "node scripts/smoke/instance.mjs",
     "verify": "pnpm type-check && pnpm lint && pnpm test --coverage",
