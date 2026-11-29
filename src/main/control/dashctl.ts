@@ -32,9 +32,19 @@ export function dashctlScript(controlDir: string): string {
 set -eu
 dir=\${DASH_CONTROL_DIR:-${shellQuote(controlDir)}}
 
+# A task's session asks the Dash that started it (DASH_CONTROL_DIR, set with
+# its token), which may not be the one the person has open.
+not_running() {
+  if [ -n "\${DASH_CALLER:-}" ]; then
+    echo "dashctl: the Dash that started this session isn't running (its folder: $dir). Restart the session from the Dash you're using: run \\\`dashctl tasks restart \${DASH_CALLER#task:}\\\` outside the task." >&2
+  else
+    echo "dashctl: Dash is not running. Open Dash and try again." >&2
+  fi
+}
+
 port=$(tr -d '[:space:]' 2>/dev/null < "$dir/control-port" || true)
 case "$port" in
-  '' | *[!0-9]*) echo "dashctl: Dash is not running. Open Dash and try again." >&2; exit 1 ;;
+  '' | *[!0-9]*) not_running; exit 1 ;;
 esac
 if [ -n "\${DASH_CALLER+set}\${DASH_TOKEN+set}" ]; then
   # A task's session. Never fall back to the orchestrator's wider token.
@@ -144,7 +154,7 @@ ask() {
   wait "$curl_pid" || curl_status=$?
   pids=
   case "$status" in
-    5) echo "dashctl: Dash is not running. Open Dash and try again." >&2; return 1 ;;
+    5) not_running; return 1 ;;
     4)
       if [ "$curl_status" = 0 ]; then cat "$out"; echo; return 0; fi
       echo "dashctl: the answer was cut off: Dash stopped. Nothing it printed is shown." >&2

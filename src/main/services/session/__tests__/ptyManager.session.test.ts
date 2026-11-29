@@ -266,6 +266,20 @@ describe('stopping or restarting the session under an open pane', () => {
     expect(ptySpawn.mock.calls.at(-1)![1]).toEqual(['attach', 'job-new']);
   });
 
+  it("re-dispatches on a restart with this Dash's settings file; a start only attaches to the listed job", async () => {
+    // job-1 is listed in t1's folder: it keeps the --settings it was dispatched
+    // with, another Dash's file if that Dash dispatched it.
+    await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });
+    expect(sup.dispatch).not.toHaveBeenCalled();
+    await restartAndStartTaskSession('t1');
+    expect(jobsOf(sup.remove)).toContain('job-1');
+    expect(sup.dispatch).toHaveBeenCalledTimes(1);
+    // What writeTaskSettings (mocked) returned: <this userData>/task-settings/<id>.json.
+    expect(sup.dispatch.mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({ settingsPath: '/u/task-settings/t1.json' }),
+    );
+  });
+
   it('starts fresh after a restart with no transcript, never another conversation in the folder', async () => {
     latestSession.value = 'someone-elses';
     await startDirectPty({ id: 't1', cols: 80, rows: 24, sender: fakeOwner() as never });

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { execFile, execFileSync, spawn, spawnSync } from 'child_process';
+import { execFile, execFileSync, spawn } from 'child_process';
+import * as http from 'http';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -84,25 +85,69 @@ describe('dashSessionAccess', () => {
   });
 });
 
-describe('the dashctl script, finding Dash', () => {
-  it('reads the port from DASH_CONTROL_DIR over the folder it was written for', () => {
-    // Written by one Dash (its folder holds no port), told to use another's.
-    writeDashctl(userData);
-    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'dash other-'));
+describe('the dashctl script, finding Dash', { timeout: 20_000 }, () => {
+  let other: string;
+  beforeEach(() => {
+    other = fs.mkdtempSync(path.join(os.tmpdir(), 'dash other-'));
+  });
+  afterEach(() => fs.rmSync(other, { recursive: true, force: true }));
+
+  const run = (dashctl: string, env: Record<string, string | undefined>) =>
+    new Promise<{ code: number; stdout: string; stderr: string }>((resolve) =>
+      execFile(
+        dashctl,
+        ['tasks', 'list'],
+        { env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env } },
+        (err, stdout, stderr) => resolve({ code: err ? Number(err.code) : 0, stdout, stderr }),
+      ),
+    );
+
+  it("asks the Dash the session's token is from, whichever Dash's dashctl is first on PATH", async () => {
+    // Another Dash (closed: no port) wrote the dashctl the session finds first;
+    // this one gave the session its access and listens.
+    const firstOnPath = writeDashctl(other);
+    initTokens(userData);
+    const access = dashSessionAccess({ id: 't1', dashAccess: true })!;
+    const asked: http.IncomingHttpHeaders[] = [];
+    const listener = http.createServer((req, res) => {
+      asked.push(req.headers);
+      req.resume().on('end', () => res.writeHead(200).end('asked'));
+    });
+    await new Promise<void>((r) => listener.listen(0, '127.0.0.1', r));
     try {
-      fs.mkdirSync(controlPaths(other).dir);
-      fs.writeFileSync(controlPaths(other).port, '1\n');
-      const traced = (env: Record<string, string>) =>
-        spawnSync('sh', ['-x', controlPaths(userData).dashctl, 'tasks', 'list'], {
-          encoding: 'utf8',
-          env: { PATH: '/usr/bin:/bin', ...env },
-        }).stderr;
-      expect(traced({})).toMatch(/^\+ port=$/m);
-      // Nothing listens on port 1: the run ends there, having read the other folder's.
-      expect(traced({ DASH_CONTROL_DIR: controlPaths(other).dir })).toMatch(/^\+ port=1$/m);
+      fs.writeFileSync(
+        controlPaths(userData).port,
+        String((listener.address() as { port: number }).port),
+      );
+      expect(await run(firstOnPath, access.env)).toEqual({
+        code: 0,
+        stdout: 'asked\n',
+        stderr: '',
+      });
+      expect(asked).toHaveLength(1);
+      expect(asked[0]).toMatchObject({
+        'x-dash-caller': 'task:t1',
+        authorization: `Bearer ${access.env.DASH_TOKEN}`,
+      });
     } finally {
-      fs.rmSync(other, { recursive: true, force: true });
+      await new Promise((r) => listener.close(r));
     }
+  });
+
+  it("says the session's own Dash isn't running, with the restart that moves it; the orchestrator just hears Dash isn't", async () => {
+    const dashctl = writeDashctl(userData);
+    const task = { DASH_CALLER: 'task:t1', DASH_TOKEN: 'x' };
+    const notRunning = `dashctl: the Dash that started this session isn't running (its folder: ${controlPaths(userData).dir}). Restart the session from the Dash you're using: run \`dashctl tasks restart t1\` outside the task.\n`;
+    // No port file, then a port nothing listens on (1).
+    expect(await run(dashctl, task)).toEqual({ code: 1, stdout: '', stderr: notRunning });
+    fs.writeFileSync(controlPaths(userData).port, '1\n');
+    expect(await run(dashctl, task)).toEqual({ code: 1, stdout: '', stderr: notRunning });
+    fs.rmSync(controlPaths(userData).port);
+    expect(await run(dashctl, {})).toEqual({
+      code: 1,
+      stdout: '',
+      stderr: 'dashctl: Dash is not running. Open Dash and try again.\n',
+    });
   });
 });
 
@@ -213,7 +258,7 @@ describe('the dashctl script, against a running Dash', { timeout: 20_000 }, () =
         ),
       );
       expect(res.code).toBe(1);
-      expect(res.stderr).toMatch(/^dashctl: this session's token isn't from the Dash running here/);
+      expect(res.stderr).toMatch(/^dashctl: Dash refused this session's token/);
       expect(res.stderr).toContain(`run \`dashctl tasks restart ${taskId}\` outside the task`);
     } finally {
       fs.rmSync(other, { recursive: true, force: true });

@@ -177,6 +177,30 @@ describe('ControlServer', () => {
     expect((await call({ name: 'echo.say', input: { text: 'hi' } }, badCaller)).status).toBe(401);
   });
 
+  it("explains a task's refused token to dashctl alone; every other refusal stays JSON", async () => {
+    const cli = (headers: Record<string, string>) =>
+      fetch(`http://127.0.0.1:${port}/v1/cli`, {
+        method: 'POST',
+        headers,
+        body: new URLSearchParams([
+          ['cwd', '/tmp'],
+          ['argv', 'tasks'],
+        ]),
+      });
+    const badTask = { ...authHeaders(asTask), Authorization: 'Bearer nope' };
+    const task = await cli(badTask);
+    expect(task.status).toBe(401);
+    expect(await task.text()).toMatch(
+      new RegExp(`^dashctl: Dash refused this session's token .*dashctl tasks restart ${taskId}`),
+    );
+    const orchestrator = await cli({ ...authHeaders(), Authorization: 'Bearer nope' });
+    expect(orchestrator.status).toBe(401);
+    expect(await orchestrator.json()).toEqual({ error: 'unauthorized' });
+    const viaCall = await call({ name: 'echo.say', input: { text: 'hi' } }, badTask);
+    expect(viaCall.status).toBe(401);
+    expect(await viaCall.json()).toEqual({ error: 'unauthorized' });
+  });
+
   it('refuses the orchestrator while orchestrator access is off', async () => {
     orchestratorAllowed = false;
     const res = await call({ name: 'echo.say', input: { text: 'hi' } });

@@ -9,13 +9,13 @@ import { ORCHESTRATOR_ACCESS_OFF } from './scope';
 
 /**
  * A task's token is an HMAC of its Dash's own secret, so one this Dash refuses
- * came from another Dash (each data dir has its own: the installed app, a dev
- * build), which dispatched the session with its settings file. A wake keeps
- * that file; only a restart from here re-dispatches with this Dash's, and the
- * session's agent can't ask for one, so the person does, from outside the task.
+ * most likely came from another Dash (each data dir has its own: the installed
+ * app, a dev build), which dispatched the session with its settings file. A wake
+ * keeps that file; only a restart from here re-dispatches with this Dash's, and
+ * the session's agent can't ask for one, so the person does, from outside the task.
  */
-const foreignTaskToken = (taskId: string) =>
-  `dashctl: this session's token isn't from the Dash running here: another Dash started this session. Restart it from this Dash, which keeps the conversation: run \`dashctl tasks restart ${taskId}\` outside the task.`;
+const refusedTaskToken = (taskId: string) =>
+  `dashctl: Dash refused this session's token (most likely another Dash, the installed app or a dev build, started the session). Restart it from this Dash, which keeps the conversation: run \`dashctl tasks restart ${taskId}\` outside the task.`;
 
 /** Maximum JSON body size for a control call (64KB), as for hook payloads. */
 const MAX_BODY_BYTES = 65_536;
@@ -112,10 +112,11 @@ export class ControlServer {
         : sendText(res, 403, `dashctl: ${ORCHESTRATOR_ACCESS_OFF}`);
     }
 
-    const caller = this.authenticate(req);
-    if (!caller) {
-      const taskId = pathname === '/v1/cli' ? claimedTaskId(req) : null;
-      if (taskId) return sendText(res, 401, foreignTaskToken(taskId));
+    const { claimed: caller, verified } = this.authenticate(req);
+    if (!caller || !verified) {
+      if (pathname === '/v1/cli' && caller?.kind === 'task') {
+        return sendText(res, 401, refusedTaskToken(caller.taskId));
+      }
       return sendJson(res, 401, { error: 'unauthorized' });
     }
     if (caller.kind === 'orchestrator' && !this.opts.isOrchestratorAllowed()) {
@@ -179,13 +180,17 @@ export class ControlServer {
     sendJson(res, 404, { error: 'not found' });
   }
 
-  private authenticate(req: http.IncomingMessage): Caller | null {
-    const auth = req.headers.authorization;
-    if (typeof auth !== 'string' || !auth.startsWith('Bearer ')) return null;
+  /** The caller a request names (`X-Dash-Caller`), and whether its bearer token proves it. */
+  private authenticate(req: http.IncomingMessage): { claimed: Caller | null; verified: boolean } {
     const rawCaller = req.headers['x-dash-caller'];
-    const caller = parseCaller(typeof rawCaller === 'string' ? rawCaller : undefined);
-    if (!caller) return null;
-    return verify(auth.slice('Bearer '.length).trim(), caller) ? caller : null;
+    const claimed = parseCaller(typeof rawCaller === 'string' ? rawCaller : undefined);
+    const auth = req.headers.authorization;
+    const verified =
+      claimed !== null &&
+      typeof auth === 'string' &&
+      auth.startsWith('Bearer ') &&
+      verify(auth.slice('Bearer '.length).trim(), claimed);
+    return { claimed, verified };
   }
 
   private async respond(
@@ -226,13 +231,6 @@ export class ControlServer {
       // Best effort — a stale file is overwritten on the next start.
     }
   }
-}
-
-/** The task a request names as its caller (`X-Dash-Caller: task:…`), verified or not. */
-function claimedTaskId(req: http.IncomingMessage): string | null {
-  const raw = req.headers['x-dash-caller'];
-  const caller = parseCaller(typeof raw === 'string' ? raw : undefined);
-  return caller?.kind === 'task' ? caller.taskId : null;
 }
 
 /** Nothing is sent before the first line, so a refusal until then keeps its
