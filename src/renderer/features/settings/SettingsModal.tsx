@@ -127,9 +127,6 @@ const isTab = (v: string | undefined): v is SettingsTab => !!v && v in SECTIONS;
  *  function, so it runs once, as the section mounts. */
 const scrollToStart = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start' });
 
-/** The ref a section takes by its name: `scrollToStart` for the one the dialog opened on. */
-type LandOn = (name: string) => ((el: HTMLElement | null) => void) | undefined;
-
 interface SettingsModalProps {
   initialTab?: string;
   availableIDEs: Array<{ id: string; label: string }>;
@@ -158,7 +155,6 @@ export function SettingsModal({
     setTab(to);
     setLanding(undefined);
   };
-  const landOn = (name: string) => (name === landing ? scrollToStart : undefined);
   const claudeInfo = useResource(claudeCli, 'cli').data ?? null;
   const appVersion = useResource(dashVersion, 'app').data ?? '';
 
@@ -196,7 +192,7 @@ export function SettingsModal({
         )}
         {tab === 'keybindings' && <KeybindingsTab />}
         {tab === 'usage' && <UsageTab latestRateLimits={latestRateLimits} />}
-        {tab === 'performance' && <PerformanceTab landOn={landOn} />}
+        {tab === 'performance' && <PerformanceTab landing={landing} />}
         {tab === 'updates' && (
           <UpdatesTab appVersion={appVersion} onShowWhatsNew={onShowWhatsNew} />
         )}
@@ -341,7 +337,8 @@ function NotificationsTab() {
 /** What Dash and its sessions cost the machine, and what keeps it down:
  *  Memory (the health icon, the warning, their threshold; SystemHealthService),
  *  Sessions (auto-sleep) and Terminals (how many stay ready). */
-function PerformanceTab({ landOn }: { landOn: LandOn }) {
+function PerformanceTab({ landing }: { landing: string | undefined }) {
+  const landOn = (name: string) => (name === landing ? scrollToStart : undefined);
   const icon = useSettings((s) => s.systemHealthIcon);
   const setIcon = useSettings((s) => s.setSystemHealthIcon);
   const warning = useSettings((s) => s.memoryWarning);
