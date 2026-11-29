@@ -124,6 +124,10 @@ function KeyRecorder({
     ref.current?.blur();
   };
 
+  // While recording, every key is the recorder's: it listens on window in the
+  // capture phase, the first stop of any keydown, and stops it there, so Esc
+  // cancels the recording and never reaches the Settings dialog's Esc
+  // (Radix listens on document) nor the keymap.
   useDomEvent(
     recording ? window : null,
     'keydown',
@@ -148,8 +152,6 @@ function KeyRecorder({
       variant={recording ? 'secondary' : 'ghost'}
       size="sm"
       aria-label={`${binding.label}: change shortcut`}
-      // Esc while recording cancels it, not the Settings dialog around it.
-      data-owns-escape={recording}
       onClick={() => setRecording(true)}
     >
       {recording ? (
