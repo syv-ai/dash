@@ -29,6 +29,7 @@ export function HeldFrame({
   return (
     <div className={cn('h-full overflow-clip', railed && 'motion-safe:animate-fade-in')}>
       <div
+        data-slot="held-frame"
         ref={bodyRef}
         className={cn('h-full', held && 'w-(--held-width)', held?.fade && FADE[held.fade])}
         style={held ? ({ '--held-width': `${held.width}px` } as CSSProperties) : undefined}

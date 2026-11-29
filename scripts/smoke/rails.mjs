@@ -17,9 +17,10 @@ const PAGE_HELPERS = `
   const panel = (id) => document.getElementById(id);
   const width = (id) => Math.round(panel(id)?.getBoundingClientRect().width ?? -1);
   const railed = (id) => Math.abs(width(id) - RAIL_PX) <= 1;
-  // HeldFrame's body: inside the library's box and the frame's clip.
+  // The panel's own HeldFrame: the first in it (the list column's sits
+  // further in the task sidebar's).
   const heldWidth = (id) => {
-    const style = panel(id)?.firstElementChild?.firstElementChild?.firstElementChild?.getAttribute('style') ?? '';
+    const style = panel(id)?.querySelector('[data-slot="held-frame"]')?.getAttribute('style') ?? '';
     const m = /--held-width:\\s*(\\d+)px/.exec(style);
     return m ? Number(m[1]) : null;
   };
@@ -97,11 +98,18 @@ export async function railChecks({ inPage, check }) {
     );
 
   // Narrow, the left sidebar shown: the walk may come with the editor open.
-  await run(closeEditor);
-  for (const rail of RAILS) {
+  await run(restoreLayout);
+  try {
+    for (const rail of RAILS) await checkRail(rail);
+  } finally {
+    // Whatever failed above, the walk after gets the layout it had.
+    await run(restoreLayout);
+  }
+
+  async function checkRail(rail) {
     // The list column is there while the editor shows beside it (expanded,
     // which folds the left sidebar): last, the other two checked narrow.
-    if (rail.id === 'list' && !(await openFile())) continue;
+    if (rail.id === 'list' && !(await openFile())) return;
     const seen = await run(`
       const id = ${JSON.stringify(rail.id)};
       if (!panel(id)) return { panel: false };
@@ -117,10 +125,11 @@ export async function railChecks({ inPage, check }) {
       const dragOpen = width(id);
       // Back to the width it had, so the shots after see the layout the walk had.
       await drag(id, ${rail.out} * (open - dragOpen));
-      return { panel: true, open, shutHolds, shut, openHolds, back, dragShut, dragOpen };
+      const end = width(id);
+      return { panel: true, open, shutHolds, shut, openHolds, back, dragShut, dragOpen, end };
     `);
     const said = JSON.stringify(seen);
-    if (!check(seen.panel, `rails (${rail.name}): its panel is there (${said})`)) continue;
+    if (!check(seen.panel, `rails (${rail.name}): its panel is there (${said})`)) return;
     check(
       seen.shut && seen.shutHolds.some((w) => Math.abs(w - seen.open) <= 1),
       `rails (${rail.name}): toggling crosses the rail with the held frame (${said})`,
@@ -133,18 +142,25 @@ export async function railChecks({ inPage, check }) {
       Math.abs(seen.dragShut - 56) <= 1 && seen.dragOpen > 56 + 100,
       `rails (${rail.name}): a drag shuts the panel, and a drag from the rail opens the panel (${said})`,
     );
+    check(
+      Math.abs(seen.end - seen.open) <= 2,
+      `rails (${rail.name}): a drag takes the panel back to its width (${said})`,
+    );
   }
-  await run(closeEditor);
 }
 
-/** In the page: the editor closed as Esc closes it (the walk may leave it
- *  expanded on a folder's tab, which has no Monaco to press Esc in), and
- *  the left sidebar shown. */
-const closeEditor = `
+/** In the page: the file tree unfolded, the editor closed as Esc closes it
+ *  (the walk may leave it expanded on a folder's tab, which has no Monaco to
+ *  press Esc in), and the task sidebar and the left sidebar off their rails. */
+const restoreLayout = `
   const { layout } = await import('/app/layout/layoutStore.ts');
+  const { useEditorTabs } = await import('/features/editor/index.ts');
   const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
+  useEditorTabs.getState().setTreeCollapsed(false);
   const cwd = selectActiveTask(useProjects.getState())?.path;
   if (cwd) layout.actions.closeEditor(cwd);
+  await wait(1500);
+  if (railed('changes')) layout.actions.showInspectorNarrow({ terminal: false });
   await wait(1500);
   if (railed('sidebar')) layout.actions.toggleSidebar();
   await wait(1500);
