@@ -11,7 +11,15 @@ import type {
   TokenStatsUpdate,
 } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import { playPeonSound, track, toast, confirm, ipc } from '@renderer/platform';
+import {
+  playPeonSound,
+  track,
+  toast,
+  confirm,
+  ipc,
+  storage,
+  type StorageKey,
+} from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { notifyContextInjected } from './taskToasts';
 
@@ -37,18 +45,30 @@ export interface ProjectsState {
   justCreatedProjectId: string | null;
 }
 
-const ls = () => (typeof window !== 'undefined' ? window.localStorage : undefined);
+/** An id by its raw name; none when nothing is stored. */
+const idKey = (name: string): StorageKey<string | null> => ({
+  name,
+  decode: (raw) => raw,
+  encode: (id) => id ?? '',
+});
+/** The selection a restart comes back to. */
+export const ACTIVE_PROJECT_ID = idKey('activeProjectId');
+export const ACTIVE_TASK_ID = idKey('activeTaskId');
 
-function persistKey(key: string, value: string | null) {
-  const store = ls();
-  if (!store) return;
-  if (value) store.setItem(key, value);
-  else store.removeItem(key);
+function persistActive(key: StorageKey<string | null>, id: string | null) {
+  if (id) storage.set(key, id);
+  else storage.remove(key);
 }
 
-export function storedActive(key: string): string | null {
-  return ls()?.getItem(key) ?? null;
-}
+/** The sidebar's project order, by id; none when nothing is stored or it is not a list. */
+const PROJECT_ORDER: StorageKey<string[]> = {
+  name: 'projectOrder',
+  decode: (raw) => {
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  },
+  encode: (ids) => JSON.stringify(ids),
+};
 
 export interface ProjectsActions {
   setProjects: (projects: Project[]) => void;
@@ -173,23 +193,15 @@ function releaseTaskFolder(task: Task) {
 
 /** Sort projects by the saved projectOrder, pruning stale ids from storage. */
 function applyProjectOrder(projectList: Project[]): Project[] {
-  const store = ls();
-  try {
-    const saved = store?.getItem('projectOrder');
-    if (!saved) return projectList;
-    const order: string[] = JSON.parse(saved);
-    const validIds = new Set(projectList.map((p) => p.id));
-    const cleanOrder = order.filter((id) => validIds.has(id));
-    if (cleanOrder.length !== order.length) {
-      store?.setItem('projectOrder', JSON.stringify(cleanOrder));
-    }
-    const orderMap = new Map(cleanOrder.map((id, i) => [id, i]));
-    return [...projectList].sort(
-      (a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity),
-    );
-  } catch {
-    return projectList;
-  }
+  const order = storage.get(PROJECT_ORDER);
+  if (order.length === 0) return projectList;
+  const validIds = new Set(projectList.map((p) => p.id));
+  const cleanOrder = order.filter((id) => validIds.has(id));
+  if (cleanOrder.length !== order.length) storage.set(PROJECT_ORDER, cleanOrder);
+  const orderMap = new Map(cleanOrder.map((id, i) => [id, i]));
+  return [...projectList].sort(
+    (a, b) => (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity),
+  );
 }
 
 export type ProjectsStore = ProjectsState & ProjectsActions;
@@ -254,12 +266,12 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     set((s) => ({ tasksByProject: { ...s.tasksByProject, [projectId]: tasks } })),
   setActiveProject: (id) => {
     const prev = get().activeProjectId;
-    persistKey('activeProjectId', id);
+    persistActive(ACTIVE_PROJECT_ID, id);
     set({ activeProjectId: id });
     if (id && prev && id !== prev) track('project_switched');
   },
   setActiveTask: (id) => {
-    persistKey('activeTaskId', id);
+    persistActive(ACTIVE_TASK_ID, id);
     set({ activeTaskId: id });
   },
   selectTask: (projectId, taskId) => {
@@ -313,7 +325,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   reorderProjects: (reordered) => {
     set({ projects: reordered });
-    ls()?.setItem('projectOrder', JSON.stringify(reordered.map((p) => p.id)));
+    storage.set(
+      PROJECT_ORDER,
+      reordered.map((p) => p.id),
+    );
   },
   reorderTasks: (projectId, reordered) =>
     set((s) => {

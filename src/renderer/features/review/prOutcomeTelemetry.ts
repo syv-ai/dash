@@ -2,26 +2,19 @@ import { useGit } from '@renderer/features/git';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { onBranchPrs } from './prStore';
 import { prOutcomes, type SeenBranchPrs } from './prOutcomes';
-import { track } from '@renderer/platform';
+import { storage, track, type StorageKey } from '@renderer/platform';
 
-const SEEN_KEY = 'prOutcomesSeen';
-
-function readSeen(): SeenBranchPrs {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? '{}');
+/** The PRs seen per task branch (`<task id>@<branch>`), so a launch tells a
+ *  new PR from one it already counted. Nothing stored, or not an object: none
+ *  seen, and the next launch looks at every branch afresh, saying nothing. */
+export const PR_OUTCOMES_SEEN: StorageKey<SeenBranchPrs> = {
+  name: 'prOutcomesSeen',
+  decode: (raw) => {
+    const parsed: unknown = JSON.parse(raw ?? '{}');
     return parsed && typeof parsed === 'object' ? (parsed as SeenBranchPrs) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeSeen(seen: SeenBranchPrs): void {
-  try {
-    window.localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
-  } catch {
-    // Best effort: without it the next launch looks at every branch afresh, and says nothing.
-  }
-}
+  },
+  encode: (seen) => JSON.stringify(seen),
+};
 
 /**
  * Task outcomes from the PR polling Dash already does (docs/telemetry.md):
@@ -29,7 +22,7 @@ function writeSeen(seen: SeenBranchPrs): void {
  * merged. The provider only. Runs until the returned stop.
  */
 export function installPrOutcomeTelemetry(): () => void {
-  let seen = readSeen();
+  let seen = storage.get(PR_OUTCOMES_SEEN);
   return onBranchPrs((taskId, prs) => {
     const task = selectTaskById(useProjects.getState(), taskId);
     const branch = task && (useGit.getState().branchByTask[taskId] ?? task.branch);
@@ -37,7 +30,7 @@ export function installPrOutcomeTelemetry(): () => void {
     const listed = { [`${taskId}@${branch}`]: prs.all };
     const { opened, merged, next } = prOutcomes(seen, listed);
     seen = next;
-    writeSeen(seen);
+    storage.set(PR_OUTCOMES_SEEN, seen);
     for (const pr of opened) track('pr_opened', { provider: pr.provider });
     for (const pr of merged) track('branch_merged', { provider: pr.provider });
   });

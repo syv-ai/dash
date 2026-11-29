@@ -42,7 +42,7 @@ function dropped(what: string, error: unknown): void {
   console.warn(`[storage] could not ${what}; carrying on without it`, error);
 }
 
-/** `localStorage` by raw name, never throwing: for zustand's `persist` and one-off migrations. */
+/** `localStorage` by raw name, never throwing: for an adapter that takes Web Storage. */
 const raw: StorageLike = {
   getItem(name) {
     try {
@@ -83,8 +83,10 @@ export const storage = {
   remove(key: StorageKey<unknown>): void {
     raw.removeItem(key.name);
   },
-  /** For `zustand/middleware`'s `persist` (`createJSONStorage(() => storage.zustand)`). */
-  zustand: raw,
+  /** By raw name, for a library that takes Web Storage: zustand's `persist`
+   *  (`createJSONStorage(() => storage.byName)`), react-resizable-panels'
+   *  `useDefaultLayout`. */
+  byName: raw,
 };
 
 /** One field of a fanned-out state: the storage name it lives under and its codec. */

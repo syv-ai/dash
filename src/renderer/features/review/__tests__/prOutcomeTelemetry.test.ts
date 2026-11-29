@@ -46,11 +46,12 @@ async function start() {
 }
 
 let api: ReturnType<typeof makeElectronApiMock>;
+let storage: ReturnType<typeof installWindow>;
 beforeEach(() => {
   track.mockClear();
   api = makeElectronApiMock();
   api.gitCurrentBranch = vi.fn(() => Promise.resolve(ok('feature')));
-  installWindow(api);
+  storage = installWindow(api);
 });
 afterEach(() => resetWindow());
 
@@ -96,5 +97,14 @@ describe('PR outcome telemetry, from the PR cache', () => {
     await second.branchPrs.refresh('t1');
     expect(track.mock.calls).toEqual([['pr_opened', { provider: 'github' }]]);
     second.stop();
+  });
+
+  it('reads what an earlier build stored under prOutcomesSeen', async () => {
+    storage.setItem('prOutcomesSeen', JSON.stringify({ 't1@feature': { 1: 'open' } }));
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(2), pr(1)])));
+    const { branchPrs, stop } = await start();
+    await branchPrs.refresh('t1');
+    expect(track.mock.calls).toEqual([['pr_opened', { provider: 'github' }]]);
+    stop();
   });
 });

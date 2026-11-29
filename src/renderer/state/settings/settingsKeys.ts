@@ -96,7 +96,7 @@ export interface SettingsState {
   autoSleepAfter: AutoSleepAfter;
 }
 
-/** One entry per managed setting: the store field, its existing localStorage
+/** One entry per managed setting: the store field, its existing storage
  *  key, and the codec reproducing the legacy on-disk encoding. */
 export interface RegistryEntry<K extends keyof SettingsState = keyof SettingsState> {
   field: K;

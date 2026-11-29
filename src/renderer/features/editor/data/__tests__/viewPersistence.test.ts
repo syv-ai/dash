@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { parseStoredView } from '../viewPersistence';
+import { afterEach, describe, it, expect } from 'vitest';
+import {
+  installWindow,
+  makeElectronApiMock,
+  resetWindow,
+} from '@renderer/platform/__tests__/helpers/electronApiMock';
+import { parseStoredView, readStoredView, writeStoredView } from '../viewPersistence';
 import type { EditorView } from '../../types';
 
 describe('parseStoredView', () => {
@@ -54,5 +59,21 @@ describe('parseStoredView', () => {
     expect(parseStoredView('42')).toBeNull();
     expect(parseStoredView('"working"')).toBeNull();
     expect(parseStoredView('null')).toBeNull();
+  });
+});
+
+describe('the stored view', () => {
+  afterEach(() => resetWindow());
+
+  it('reads and writes its raw name, per cwd', () => {
+    const storage = installWindow(makeElectronApiMock());
+    storage.setItem('diffEditor.view:/wt', JSON.stringify({ kind: 'commit', hash: 'abc1234' }));
+    expect(readStoredView('/wt')).toEqual({ kind: 'commit', hash: 'abc1234' });
+    expect(readStoredView('/other')).toBeNull();
+    writeStoredView('/other', { kind: 'working', ref: 'index' });
+    expect(JSON.parse(storage.getItem('diffEditor.view:/other')!)).toEqual({
+      kind: 'working',
+      ref: 'index',
+    });
   });
 });

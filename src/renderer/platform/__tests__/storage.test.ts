@@ -85,14 +85,14 @@ describe('storage', () => {
     storage.remove(count);
   });
 
-  it('storage.zustand is the same safe store, by raw name', () => {
+  it('storage.byName is the same safe store, by raw name', () => {
     const mem = createMemoryStorage();
     installLocalStorage(mem);
-    storage.zustand.setItem('blob', '{"a":1}');
+    storage.byName.setItem('blob', '{"a":1}');
     expect(mem.getItem('blob')).toBe('{"a":1}');
-    expect(storage.zustand.getItem('blob')).toBe('{"a":1}');
-    storage.zustand.removeItem('blob');
-    expect(storage.zustand.getItem('blob')).toBeNull();
+    expect(storage.byName.getItem('blob')).toBe('{"a":1}');
+    storage.byName.removeItem('blob');
+    expect(storage.byName.getItem('blob')).toBeNull();
   });
 });
 

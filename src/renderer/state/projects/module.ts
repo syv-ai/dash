@@ -1,6 +1,12 @@
-import { bus, ipc, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
+import { bus, ipc, onSelect, shallowEqual, storage, type StoreModule } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import { selectActiveProject, selectTaskById, storedActive, useProjects } from './projectsStore';
+import {
+  ACTIVE_PROJECT_ID,
+  ACTIVE_TASK_ID,
+  selectActiveProject,
+  selectTaskById,
+  useProjects,
+} from './projectsStore';
 import { prunedRotationOrder, shouldDeselectActiveTask, withoutUnseen } from './taskRules';
 
 /**
@@ -98,8 +104,8 @@ export const projectsModule: StoreModule = {
   after: ['runtime'],
   init({ add }) {
     useProjects.setState({
-      activeProjectId: storedActive('activeProjectId'),
-      activeTaskId: storedActive('activeTaskId'),
+      activeProjectId: storage.get(ACTIVE_PROJECT_ID),
+      activeTaskId: storage.get(ACTIVE_TASK_ID),
     });
 
     // Main changed a project's tasks (possibly through the control API).

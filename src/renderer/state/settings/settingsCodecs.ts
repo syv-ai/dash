@@ -1,4 +1,4 @@
-/** A codec maps a typed setting value to/from its localStorage string form.
+/** A codec maps a typed setting value to/from its stored string form.
  *  `decode` receives null when the key is absent and must return a default. */
 export interface Codec<T> {
   decode: (raw: string | null) => T;

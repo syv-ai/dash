@@ -166,8 +166,6 @@ export const DEFAULT_KEYBINDINGS: KeyBindingMap = {
   },
 };
 
-const STORAGE_KEY = 'keybindings';
-
 /** Merge a stored (possibly partial/older) keybindings JSON string onto the
  *  defaults so newly-added bindings always appear. null/invalid → defaults. */
 export function parseKeybindings(raw: string | null): KeyBindingMap {
@@ -184,14 +182,6 @@ export function parseKeybindings(raw: string | null): KeyBindingMap {
     }
   }
   return { ...DEFAULT_KEYBINDINGS };
-}
-
-export function loadKeybindings(): KeyBindingMap {
-  return parseKeybindings(localStorage.getItem(STORAGE_KEY));
-}
-
-export function saveKeybindings(bindings: KeyBindingMap): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(bindings));
 }
 
 /** Group bindings by category, preserving definition order */

@@ -1,3 +1,4 @@
+import { storage, type StorageKey } from '@renderer/platform';
 import type { EditorView } from '../types';
 
 // Per-repo last-open view, so reopening the editor lands back where the user
@@ -6,7 +7,11 @@ import type { EditorView } from '../types';
 // of review mode there is none. Views of a retired kind (`branch`) read as
 // none, so the working tree. Keyed by cwd because each task worktree has its
 // own history. Renderer-only, like the other diff-editor UI prefs.
-const keyFor = (cwd: string) => `diffEditor.view:${cwd}`;
+const viewKey = (cwd: string): StorageKey<EditorView | null> => ({
+  name: `diffEditor.view:${cwd}`,
+  decode: parseStoredView,
+  encode: (view) => JSON.stringify(view),
+});
 
 /** Validate an unknown value into an EditorView, or null if it doesn't match
  *  the discriminated-union shape. Pure so it can be unit-tested directly. */
@@ -33,17 +38,9 @@ export function parseStoredView(raw: string | null): EditorView | null {
 }
 
 export function readStoredView(cwd: string): EditorView | null {
-  try {
-    return parseStoredView(localStorage.getItem(keyFor(cwd)));
-  } catch {
-    return null;
-  }
+  return storage.get(viewKey(cwd));
 }
 
 export function writeStoredView(cwd: string, view: EditorView): void {
-  try {
-    localStorage.setItem(keyFor(cwd), JSON.stringify(view));
-  } catch {
-    // Storage full / unavailable — persistence is best-effort.
-  }
+  storage.set(viewKey(cwd), view);
 }

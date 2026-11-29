@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import { selectLayout, useEditorTabs } from '../editorTabsStore';
+import { restoreTreeCollapsed, selectLayout, useEditorTabs } from '../editorTabsStore';
 
 type Storage = ReturnType<typeof installWindow>;
 let storage: Storage;
@@ -37,6 +37,30 @@ describe('editorTabsStore', () => {
     s.load('/tmp/memory', false);
     s.open('/tmp/memory', 'MEMORY.md');
     expect(storage.getItem('dash:editor-tabs:/tmp/memory')).toBeNull();
+  });
+
+  it('restores a layout stored under its raw name by an earlier build', () => {
+    const layout = {
+      groups: [{ tabs: ['src/a.ts', 'src/b.ts'], active: 'src/b.ts', preview: null }],
+      focused: 0,
+    };
+    storage.setItem('dash:editor-tabs:task-3', JSON.stringify(layout));
+    useEditorTabs.getState().load('task-3', true);
+    expect(layoutOf('task-3')).toEqual(layout);
+  });
+
+  it('a stored layout that does not parse loads empty', () => {
+    storage.setItem('dash:editor-tabs:task-4', '{nope');
+    useEditorTabs.getState().load('task-4', true);
+    expect(layoutOf('task-4').groups.flatMap((g) => g.tabs)).toEqual([]);
+  });
+
+  it('the tree fold reads and writes its raw name', () => {
+    storage.setItem('dash:editor-tree-collapsed', '1');
+    restoreTreeCollapsed();
+    expect(useEditorTabs.getState().treeCollapsed).toBe(true);
+    useEditorTabs.getState().setTreeCollapsed(false);
+    expect(storage.getItem('dash:editor-tree-collapsed')).toBe('0');
   });
 
   it('opens at a range and asks the focused group to reveal it, once', () => {

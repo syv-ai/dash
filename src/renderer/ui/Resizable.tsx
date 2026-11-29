@@ -20,6 +20,7 @@ import {
 } from 'react-resizable-panels';
 import { flushSync } from 'react-dom';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
+import { storage } from '@renderer/platform';
 import { heldAcrossRail, RAIL_DRAG_SLOP_PX, railDragEnd, type Held } from './railCrossing';
 
 export type { PanelImperativeHandle, PanelSize };
@@ -47,7 +48,7 @@ export function panelEaseMs(ms: number = PANEL_EASE_MS): number {
  */
 
 interface ResizablePanelGroupProps extends GroupProps {
-  /** Persist the layout in localStorage under this id. */
+  /** Persist the layout under this id (platform storage, by raw name). */
   autoSaveId?: string;
   /** With `autoSaveId`, when panels mount conditionally: the ids rendered now,
    *  so each combination keeps its own saved layout. */
@@ -68,7 +69,7 @@ function PersistedPanelGroup({
   onLayoutChanged,
   ...props
 }: GroupProps & { autoSaveId: string; panelIds?: string[] }) {
-  const saved = useDefaultLayout({ id: autoSaveId, panelIds, storage: localStorage });
+  const saved = useDefaultLayout({ id: autoSaveId, panelIds, storage: storage.byName });
   return (
     <PanelGroupBase
       defaultLayout={saved.defaultLayout}
