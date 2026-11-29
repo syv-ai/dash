@@ -23,6 +23,10 @@ export const linesOf = ({ startLine, endLine }: DiffCommentLines): DiffCommentLi
 export const sameLines = (a: DiffCommentLines, b: DiffCommentLines): boolean =>
   a.startLine === b.startLine && a.endLine === b.endLine;
 
+/** The most moves one `diffComments:move` takes: the editor sends a file's
+ *  in writes of at most this many, and main refuses more. */
+export const MAX_DIFF_COMMENT_MOVES = 1000;
+
 /** A draft reply to a PR thread, rather than a comment on lines. */
 export const isReplyDraft = (c: Pick<DiffComment, 'replyTo'>): boolean => c.replyTo != null;
 

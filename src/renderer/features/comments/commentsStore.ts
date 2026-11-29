@@ -6,7 +6,7 @@ import type {
   DiffCommentLines,
   DiffCommentMove,
 } from '@shared/types';
-import { clearedBySent, linesOf, sameLines } from '@shared/diffComments';
+import { clearedBySent, linesOf, MAX_DIFF_COMMENT_MOVES, sameLines } from '@shared/diffComments';
 import { ipc, toast } from '@renderer/platform';
 
 interface AddInput {
@@ -381,8 +381,13 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
         byTask.set(u.saved.taskId, moves);
         moves.push({ id, from: linesOf(u.saved), to: u.disk });
       }
-      // One task's, but for a folder two tasks share.
-      for (const [taskId, moves] of byTask) await send(taskId, moves);
+      // One task's, but for a folder two tasks share; one write, but for
+      // more moves than a write takes.
+      for (const [taskId, moves] of byTask) {
+        for (let i = 0; i < moves.length; i += MAX_DIFF_COMMENT_MOVES) {
+          await send(taskId, moves.slice(i, i + MAX_DIFF_COMMENT_MOVES));
+        }
+      }
     };
     const send = async (taskId: string, moves: DiffCommentMove[]) => {
       let resp: Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsMove']>> | undefined;

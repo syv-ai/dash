@@ -3,7 +3,7 @@ import type { DiffComment } from '@shared/types';
 export type { DiffComment } from '@shared/types';
 
 /** A DiffComment with the Monaco decoration id that tracks its line range
- *  on its file's model, while a pane shows it (`rangeTracker`). */
+ *  on its file's model (`rangeTracker`). */
 export interface LiveComment extends DiffComment {
   decorationId: string;
 }

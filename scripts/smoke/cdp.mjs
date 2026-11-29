@@ -32,6 +32,7 @@ const BOOT = [
   'terminal',
   'git',
   'comments',
+  'commentRanges',
   'review',
   'editor',
   'editorWorkspace',

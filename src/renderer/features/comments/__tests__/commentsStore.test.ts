@@ -793,6 +793,21 @@ describe('commentsStore: comments moved by unsaved edits', () => {
     });
   });
 
+  it('more moves than one write takes go in several, one after another', async () => {
+    const { MAX_DIFF_COMMENT_MOVES } = await import('@shared/diffComments');
+    const count = MAX_DIFF_COMMENT_MOVES + 3;
+    const rows = Array.from({ length: count }, (_, i) => at(`c${i}`, i + 1));
+    const { edit, save } = await loaded(...rows);
+    edit(Object.fromEntries(rows.map((row) => [row.id, row.startLine + 1])));
+    await save();
+    const sizes = (api.diffCommentsMove.mock.calls as unknown as Array<[Moves]>).map(
+      ([args]) => args.moves.length,
+    );
+    expect(sizes).toEqual([MAX_DIFF_COMMENT_MOVES, 3]);
+    await save();
+    expect(api.diffCommentsMove).toHaveBeenCalledTimes(2);
+  });
+
   it("a buffer left unsaved on another task keeps its comments' lines, and its save writes them from there", async () => {
     const { store, shown, edit, save } = await loaded(at('a', 10));
     edit({ a: 14 });

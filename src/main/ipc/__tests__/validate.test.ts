@@ -3,12 +3,12 @@ import { z } from 'zod';
 import { parseWire } from '../validate';
 import { IpcError, errorResponse } from '@main/utils/errors';
 import {
-  MAX_DIFF_COMMENT_MOVES,
   diffCommentMovesSchema,
   portsTuiToMainSchema,
   projectInputSchema,
   taskInputSchema,
 } from '../schemas';
+import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
 import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
 import { permissionModeSchema } from '@shared/schemas/task';
 

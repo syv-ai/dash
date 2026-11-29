@@ -5,6 +5,7 @@ import {
   taskEffortSchema,
   taskModelSchema,
 } from '@shared/schemas/task';
+import { MAX_DIFF_COMMENT_MOVES } from '@shared/diffComments';
 import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
 
 /**
@@ -143,9 +144,6 @@ const diffCommentLinesSchema = z
     endLine: z.number().int().min(1),
   })
   .refine((lines) => lines.endLine >= lines.startLine, 'must not end before it starts');
-
-/** One write's moves: more comments than any one file carries. */
-export const MAX_DIFF_COMMENT_MOVES = 2000;
 
 /** `diffComments:move` — one task's `DiffCommentMove[]`. */
 export const diffCommentMovesSchema = z.object({
