@@ -58,3 +58,5 @@ Each change that users see adds its line here in the same change; at release the
 - **Projects:** a project's "Archived (n)" tasks fold open and shut with the calm motion instead of appearing at once. Nothing to do.
 - **Commit:** a pre-commit hook's output folds open and shut with the calm motion, under the standard chevron. Nothing to do.
 - **Dropdowns:** a dropdown (a setting, a new task's permission mode, model or effort) opened from the keyboard now starts its list on the option you have, not the first; typing a letter in the open list still jumps to its option. Nothing to do.
+- **Task sidebar:** the open folder under the selected view (Files, History, Agent) shows again after you close the editor; before, it could stay hidden until you switched view. Nothing to do.
+- **Tabs:** switching again while the tab indicator is still sliding carries it on from where it is, instead of jumping back towards the tab it was leaving. Nothing to do.

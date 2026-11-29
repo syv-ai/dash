@@ -76,7 +76,7 @@ export function TabIndicator({ active, className }: { active: unknown; className
   const ref = React.useRef<HTMLDivElement>(null);
   const shown = React.useRef<{ active: unknown; box: Box | null }>({ active, box: null });
 
-  const place = React.useCallback((next: unknown) => {
+  const place = React.useCallback((next: unknown, retry = true) => {
     const el = ref.current;
     if (!el) return;
     const host = el.offsetParent;
@@ -85,17 +85,24 @@ export function TabIndicator({ active, className }: { active: unknown; className
     if (!(host instanceof HTMLElement) || !tab) {
       el.style.visibility = 'hidden';
       shown.current = { active: next, box: null };
+      // Out of the document: a `MovableSlot` moving the strip takes it out
+      // and puts it back within one task, which neither renders it again nor
+      // fires a `ResizeObserver`, so look once more next frame. A longer
+      // absence ends in a resize, which `follow` hears.
+      if (retry && !el.isConnected) requestAnimationFrame(() => place(next, false));
       return;
     }
     const box = boxIn(host, tab);
     if (was.active === next && same(was.box, box)) return;
+    // Where it shows, read before it moves: a running slide ends on the box
+    // it lays out at, so once that changes the slide shows somewhere else.
+    const running = el.getAnimations();
+    const from = running.length > 0 ? midway(el) : was.box && at(was.box);
     Object.assign(el.style, at(box), { visibility: 'visible' });
     shown.current = { active: next, box };
-    if (was.active === next || !was.box || reducedMotion()) return;
+    if (was.active === next || !from || reducedMotion()) return;
     // From where it shows (mid-slide, where that slide has got to); the end
     // is wherever it lays out, so a resize mid-slide lands right.
-    const running = el.getAnimations();
-    const from = running.length > 0 ? midway(el) : at(was.box);
     running.forEach((a) => a.cancel());
     el.animate([{ ...from, offset: 0 }], { duration: TAB_SLIDE_MS, easing: EASE.settle });
   }, []);

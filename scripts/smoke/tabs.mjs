@@ -223,6 +223,14 @@ export async function galleryTabChecks({ inPage, check, send }) {
       Math.abs(slide.to - slide.target) <= 1,
     `tabs: the indicator slides on the calm token (${calm}ms) to the new tab (${JSON.stringify(slide)})`,
   );
+  check(
+    slide.after >= Math.min(slide.before, slide.history) - 2 &&
+      slide.after <= Math.max(slide.before, slide.history) + 2 &&
+      Math.abs(slide.settled - slide.history) <= 1 &&
+      slide.running === 0,
+    `tabs: an interrupted slide resumes from midway (${slide.before} → ${slide.after} → ${slide.settled})`,
+  );
+
   await send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
   });
@@ -307,7 +315,7 @@ export async function galleryTabChecks({ inPage, check, send }) {
 
 /**
  * The task sidebar's view tabs, with a file open (expanded): Esc closes the
- * editor (narrow), then a single click on the active view does nothing, a
+ * editor (narrow), the open folder shows on Files, then a single click on the active view does nothing, a
  * double click toggles narrow ⇄ expanded, and a sideways swipe steps views.
  */
 export async function taskSidebarTabChecks({ inPage, check }) {
@@ -320,6 +328,8 @@ export async function taskSidebarTabChecks({ inPage, check }) {
     for (let i = 0; i < 40 && document.querySelector('.monaco-editor'); i++) await wait(100);
     await wait(1500);
     const narrow = width();
+    const ind = indicator(label);
+    const shown = { ind: box(ind), tab: box(tab(label, 'Files')), visible: getComputedStyle(ind).visibility };
     press(tab(label, 'Files'));
     await wait(1200);
     const clicked = width();
@@ -333,8 +343,12 @@ export async function taskSidebarTabChecks({ inPage, check }) {
     const swiped = selected(label);
     await swipe(group(label), -60);
     await wait(800);
-    return { narrow, clicked, expanded, back, swiped, after: selected(label) };
+    return { narrow, shown, clicked, expanded, back, swiped, after: selected(label) };
   `,
+  );
+  check(
+    r.shown.visible === 'visible' && r.shown.ind.every((n, i) => Math.abs(n - r.shown.tab[i]) <= 1),
+    `task sidebar: narrow after the editor closes, the open folder shows on Files (${JSON.stringify(r.shown)})`,
   );
   check(
     r.clicked === r.narrow,
