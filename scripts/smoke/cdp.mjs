@@ -715,19 +715,19 @@ async function screens() {
     } else missed('confirm-over-dialog', 'the confirm did not show');
     await click('[role=dialog] [aria-label=Close]');
   } else missed('settings', 'the dialog did not open');
-  await noDialog();
+  check(await noDialog(), 'no dialog is left open after Settings');
 
   await click('[aria-label="New task"]');
   if (await dialogShown('New task')) await shoot('new-task');
   else missed('new-task', 'the dialog did not open');
   await press(ESCAPE);
-  await noDialog();
+  check(await noDialog(), 'no dialog is left open after New task');
 
   await click('[aria-label="Find a task"]');
   if (await until(() => !!document.querySelector('[cmdk-root]'))) await shoot('command-palette');
   else missed('command-palette', 'the finder did not open');
   await press(ESCAPE);
-  await noDialog();
+  check(await noDialog(), 'no dialog is left open after the task finder');
 }
 
 /**
