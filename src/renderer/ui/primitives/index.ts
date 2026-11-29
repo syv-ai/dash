@@ -63,7 +63,6 @@ export {
   ResizablePanel,
   ResizablePanelGroup,
   panelEaseMs,
-  useRailDrag,
 } from './resizable';
 export type { PanelImperativeHandle, PanelSize } from './resizable';
 export { Select, SelectTrigger } from './select';

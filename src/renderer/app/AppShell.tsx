@@ -294,7 +294,6 @@ export function App() {
           maxSize="28%"
           collapsible
           collapsedSize={RAIL_PX}
-          dragOpen
           onCollapse={actions.sidebarCollapsed}
           onExpand={actions.sidebarExpanded}
         >
@@ -414,7 +413,6 @@ export function App() {
               maxSize={`${INSPECTOR_MAX_PCT}%`}
               collapsible
               collapsedSize={RAIL_PX}
-              dragOpen
               onCollapse={actions.inspectorCollapsed}
               onExpand={actions.inspectorExpanded}
             >

@@ -25,10 +25,8 @@ export interface TreePanel {
   readonly id: number;
   readonly panelRef: { current: PanelImperativeHandle | null };
   readonly shown: Signal<TreePanelShown>;
-  /** The panel crossed to (`folded`) or from its rail; `dragged`: into the
-   *  rail, its content already faded out by the panel (`dragOpen`), so its
-   *  rail comes at once. */
-  cross(folded: boolean, dragged?: boolean): void;
+  /** The panel crossed to (`folded`) or from its rail. */
+  cross(folded: boolean): void;
   resized(size: { inPixels: number; asPercentage: number }): void;
   /** Ease the panel to the flag as it changes, until the returned stop. */
   follow(): Unsubscribe;
@@ -90,14 +88,14 @@ export function createTreePanel(collapsedSize: number, folded: boolean): TreePan
     toJSON: () => id,
     panelRef,
     shown,
-    cross(next, dragged = false) {
+    cross(next) {
       // Folded as the panel is: the flag leads the panel by a frame or two
       // (the toggle, the rail's click), and content unhidden on the flag
       // showed squeezed into the rail's width before its hold landed. This
       // turns over with the hold, in one render.
       const was = extent.folded;
       extent.folded = next;
-      if (was === null || dragged || panelEaseMs() === 0) {
+      if (was === null || panelEaseMs() === 0) {
         patch({ folded: next });
         return;
       }

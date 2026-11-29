@@ -583,13 +583,12 @@ export function createLayout() {
     },
     /** The panel comes back at the width it collapsed from, unless it went
      *  narrow or expanded meanwhile, or the layout was saved expanded (Dash
-     *  quit with the editor shown). Dragged out of its rail, it keeps the
-     *  width the drag left it. */
-    inspectorExpanded({ dragged }: { dragged: boolean }) {
+     *  quit with the editor shown). */
+    inspectorExpanded() {
       useSettings.getState().setChangesPanelCollapsed(false);
       clearAnimating('changesAnimating', motion.easeNow());
       const panel = inspector;
-      if (!panel || dragged) return;
+      if (!panel) return;
       const width = widthOnShow({
         expandedAtCollapse,
         expanded: get().expanded,

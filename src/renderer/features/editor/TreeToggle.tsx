@@ -36,12 +36,10 @@ export function useTreePanel(collapsedSize: number) {
     animate,
     collapsible: true,
     collapsedSize,
-    // Its handle drags it out of the rail too (X2).
-    dragOpen: true,
     ...(startCollapsed ? { defaultSize: collapsedSize } : {}),
     onResize: (size: PanelSize) => tree.resized(size),
-    onCollapse: ({ dragged }: { dragged: boolean }) => {
-      tree.cross(true, dragged);
+    onCollapse: () => {
+      tree.cross(true);
       set(true);
     },
     onExpand: () => {
