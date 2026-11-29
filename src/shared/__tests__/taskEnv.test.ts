@@ -83,7 +83,10 @@ describe('parseEnvAssignments', () => {
 describe('launchOptionsProblem env', () => {
   it("names a key a person can't set under Environment", () => {
     expect(launchOptionsProblem({ env: { DASH_CALLER: 'x' } })).toBe(
-      "Environment: DASH_CALLER is Dash's own (dashctl's caller and token).",
+      "Environment: DASH_CALLER is Dash's own (dashctl's caller, token and folder).",
+    );
+    expect(launchOptionsProblem({ env: { DASH_CONTROL_DIR: '/elsewhere' } })).toMatch(
+      /^Environment: DASH_CONTROL_DIR is Dash's own/,
     );
     expect(launchOptionsProblem({ env: { NODE_OPTIONS: '--x' } })).toBeNull();
   });

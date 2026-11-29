@@ -7,6 +7,16 @@ import { runCli, type BuildInfo, type CliDeps } from './cli';
 import { verify } from './tokens';
 import { ORCHESTRATOR_ACCESS_OFF } from './scope';
 
+/**
+ * A task's token is an HMAC of its Dash's own secret, so one this Dash refuses
+ * came from another Dash (each data dir has its own: the installed app, a dev
+ * build), which dispatched the session with its settings file. A wake keeps
+ * that file; only a restart from here re-dispatches with this Dash's, and the
+ * session's agent can't ask for one, so the person does, from outside the task.
+ */
+const foreignTaskToken = (taskId: string) =>
+  `dashctl: this session's token isn't from the Dash running here: another Dash started this session. Restart it from this Dash, which keeps the conversation: run \`dashctl tasks restart ${taskId}\` outside the task.`;
+
 /** Maximum JSON body size for a control call (64KB), as for hook payloads. */
 const MAX_BODY_BYTES = 65_536;
 /** A `dashctl` run's form body: a 64KB comment grows when percent-encoded. */
@@ -103,7 +113,11 @@ export class ControlServer {
     }
 
     const caller = this.authenticate(req);
-    if (!caller) return sendJson(res, 401, { error: 'unauthorized' });
+    if (!caller) {
+      const taskId = pathname === '/v1/cli' ? claimedTaskId(req) : null;
+      if (taskId) return sendText(res, 401, foreignTaskToken(taskId));
+      return sendJson(res, 401, { error: 'unauthorized' });
+    }
     if (caller.kind === 'orchestrator' && !this.opts.isOrchestratorAllowed()) {
       return sendJson(res, 403, { error: ORCHESTRATOR_ACCESS_OFF });
     }
@@ -212,6 +226,13 @@ export class ControlServer {
       // Best effort — a stale file is overwritten on the next start.
     }
   }
+}
+
+/** The task a request names as its caller (`X-Dash-Caller: task:…`), verified or not. */
+function claimedTaskId(req: http.IncomingMessage): string | null {
+  const raw = req.headers['x-dash-caller'];
+  const caller = parseCaller(typeof raw === 'string' ? raw : undefined);
+  return caller?.kind === 'task' ? caller.taskId : null;
 }
 
 /** Nothing is sent before the first line, so a refusal until then keeps its

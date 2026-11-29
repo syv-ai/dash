@@ -57,7 +57,7 @@ const GLOBAL_RULES: KeyRule[] = [
     test: (k) => RESERVED_ENV_KEYS.has(k),
     reason: 'is set by Dash for every session.',
   },
-  { test: prefix('DASH_'), reason: "is Dash's own (dashctl's caller and token)." },
+  { test: prefix('DASH_'), reason: "is Dash's own (dashctl's caller, token and folder)." },
   {
     test: prefix('ANTHROPIC_'),
     reason: "configures Claude Code's API access and sign-in; set it in Settings → Claude.",

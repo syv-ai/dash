@@ -8,7 +8,11 @@ import type { SessionAccess } from './capabilities/appDeps';
  * All of it goes in the task's `--settings` file, the one channel that reaches a
  * session the supervisor pre-spawned:
  *
- * - `env`: the caller and its token, derived (not stored) so it survives restarts.
+ * - `env`: the caller and its token, derived (not stored) so it survives restarts,
+ *   and this Dash's control folder. A session another Dash started before may
+ *   still have that Dash's dashctl first on PATH; its script then reads this
+ *   folder (DASH_CONTROL_DIR wins over the one it was written with), so it asks
+ *   the Dash whose token the session holds.
  * - a SessionStart hook that appends dashctl's folder to `PATH` through
  *   `CLAUDE_ENV_FILE` (once per file, as it runs again on resume). The settings
  *   `env` block can't: its values are literal, so it could only replace `PATH`.
@@ -31,7 +35,11 @@ export function dashSessionAccess(task: { id: string; dashAccess: boolean }): Se
   const caller: Caller = { kind: 'task', taskId: task.id };
   const exportPath = `export PATH="$PATH":${shellQuote(paths.cliBinDir)}`;
   return {
-    env: { DASH_CALLER: callerString(caller), DASH_TOKEN: tokenFor(caller) },
+    env: {
+      DASH_CALLER: callerString(caller),
+      DASH_TOKEN: tokenFor(caller),
+      DASH_CONTROL_DIR: paths.dir,
+    },
     allow: ['dashctl', `"${paths.dashctl}"`].flatMap((cmd) =>
       readOnlyCapabilities.map((name) => `Bash(${cmd} ${commandName(name)}:*)`),
     ),

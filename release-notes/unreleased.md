@@ -106,3 +106,5 @@ Each change that users see adds its line here in the same change; at release the
 - **Markdown:** a code block sits on the hover tint, a quote reads in the second text tier, a "Suggested change" label as a caption, and a table in the text's own size. Nothing to do.
 - **Look:** an element with a border and no colour of its own takes the app's hairline (it was a solid grey), and the blame card in the editor firms to it on hover. Nothing to do.
 - **Pull requests:** a PR card in a project's list keeps its surface on hover and fades the hover tint in over it (in dark it darkened), and shows the focus ring; a coloured badge you can press deepens its own colour on hover instead of greying. Nothing to do.
+- **Agent access:** an agent in a task now always reaches the Dash that started its session, even when another Dash (the installed app or a dev build) ran the task before. Nothing to do.
+- **Agent access:** dashctl in a session another Dash started now says so, instead of `{"error":"unauthorized"}`. Restart the session from the Dash you are using (`dashctl tasks restart <task>` in a terminal, or a session setting change); it keeps the conversation.
