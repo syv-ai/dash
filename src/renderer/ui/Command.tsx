@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Search } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { menuItem, menuSeparator } from './styles';
+import { menuItem } from './styles';
 
 /**
  * shadcn Command over `cmdk`: the searchable, groupable list behind comboboxes
@@ -75,13 +75,6 @@ export function CommandGroup({
       {...props}
     />
   );
-}
-
-export function CommandSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
-  return <CommandPrimitive.Separator className={cn(menuSeparator, className)} {...props} />;
 }
 
 /** cmdk marks the active row with data-selected (Radix menus use data-highlighted).

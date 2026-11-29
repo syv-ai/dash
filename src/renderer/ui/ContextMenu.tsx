@@ -8,7 +8,6 @@ import {
   menuItem,
   menuItemDestructive,
   radixMenuItemStates,
-  menuLabel,
   menuSeparator,
   menuSurface,
 } from './styles';
@@ -23,7 +22,6 @@ import {
  * Compose rows by hand, or declare them with `ContextMenuItems`.
  */
 export const ContextMenu = ContextMenuPrimitive.Root;
-export const ContextMenuGroup = ContextMenuPrimitive.Group;
 
 /** The context-menu key, or Shift+F10 (the platforms' keyboard "right-click"). */
 function isMenuKey(e: KeyboardEvent): boolean {
@@ -108,13 +106,6 @@ export function ContextMenuItem({
       {...props}
     />
   );
-}
-
-export function ContextMenuLabel({
-  className,
-  ...props
-}: React.ComponentProps<typeof ContextMenuPrimitive.Label>) {
-  return <ContextMenuPrimitive.Label className={cn(menuLabel, className)} {...props} />;
 }
 
 export function ContextMenuSeparator({
