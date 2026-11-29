@@ -12,7 +12,7 @@ import type {
   Task,
   UsageLimitHit,
 } from '@shared/types';
-import { onSelect, playNotificationSound, playPeonSound, toast } from '@renderer/platform';
+import { onSelect, playNotificationSound, playPeonSound, toast, ipc } from '@renderer/platform';
 import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from './pace';
 import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
 import { replaceEqualDeep } from '@renderer/lib';
@@ -118,23 +118,23 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
   claudeUpdate: null,
 
   refreshSessions: async () => {
-    const resp = await window.electronAPI.sessionList({ refresh: true });
+    const resp = await ipc().sessionList({ refresh: true });
     const rows = resp.success ? resp.data : undefined;
     if (rows) set((s) => ({ supervisorSessions: replaceEqualDeep(s.supervisorSessions, rows) }));
   },
 
   stopSession: async (jobId) => {
-    const resp = await window.electronAPI.sessionStop(jobId);
+    const resp = await ipc().sessionStop(jobId);
     if (!resp.success) toast.error(resp.error ?? 'Could not stop the session');
   },
 
   removeSession: async (jobId) => {
-    const resp = await window.electronAPI.sessionRemove(jobId);
+    const resp = await ipc().sessionRemove(jobId);
     if (!resp.success) toast.error(resp.error ?? 'Could not remove the session');
   },
 
   adoptSession: async (projectId, jobId) => {
-    const resp = await window.electronAPI.sessionAdopt({ projectId, jobId });
+    const resp = await ipc().sessionAdopt({ projectId, jobId });
     if (!resp.success || !resp.data) {
       toast.error(resp.error ?? 'Could not adopt the session');
       return null;
@@ -144,7 +144,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
   },
 
   checkForUpdates: async () => {
-    const resp = await window.electronAPI.autoUpdateCheck();
+    const resp = await ipc().autoUpdateCheck();
     if (!resp.success) {
       toast.error(resp.error ?? 'Could not check for updates');
       return;
@@ -152,32 +152,32 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     // The check may have been a no-op (already downloading, or inside the
     // cooldown) without emitting anything, so reconcile from the source of
     // truth — otherwise the card can sit on "Checking…" forever.
-    const status = await window.electronAPI.autoUpdateGetStatus();
+    const status = await ipc().autoUpdateGetStatus();
     if (status.success && status.data) set({ updateStatus: status.data });
   },
 
   installUpdate: async () => {
-    const resp = await window.electronAPI.autoUpdateQuitAndInstall();
+    const resp = await ipc().autoUpdateQuitAndInstall();
     if (!resp.success) toast.error(resp.error ?? 'Could not install the update');
   },
 
   restartClaudeSessions: async (mode) => {
-    const resp = await window.electronAPI.claudeUpdateRestart(mode);
+    const resp = await ipc().claudeUpdateRestart(mode);
     if (!resp.success) toast.error(resp.error ?? 'Could not restart the sessions');
   },
 
   cancelClaudeRestart: async () => {
-    const resp = await window.electronAPI.claudeUpdateCancel();
+    const resp = await ipc().claudeUpdateCancel();
     if (!resp.success) toast.error(resp.error ?? 'Could not cancel the restart');
   },
 
   refreshTokenRollups: async () => {
     const { projects } = useProjects.getState();
-    const global = await window.electronAPI.getGlobalTokenStats();
+    const global = await ipc().getGlobalTokenStats();
     if (global.success && global.data) set({ globalTokenStats: global.data });
     const entries = await Promise.all(
       projects.map(async (p) => {
-        const r = await window.electronAPI.getProjectTokenStats(p.id);
+        const r = await ipc().getProjectTokenStats(p.id);
         return [
           p.id,
           r.success && r.data ? r.data : { totalTokens: 0, totalCostUsd: 0, taskCount: 0 },
@@ -188,13 +188,13 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
   },
 
   refreshNewMemoryCounts: async () => {
-    const resp = await window.electronAPI.memoryNewCounts();
+    const resp = await ipc().memoryNewCounts();
     if (resp.success && resp.data) set({ newMemoryCounts: resp.data });
   },
 
   markMemorySeen: async (projectId) => {
     set((s) => ({ newMemoryCounts: { ...s.newMemoryCounts, [projectId]: 0 } }));
-    const resp = await window.electronAPI.memoryMarkSeen({ projectId });
+    const resp = await ipc().memoryMarkSeen({ projectId });
     if (!resp.success) console.warn('[memoryMarkSeen] failed:', resp.error);
   },
 
@@ -208,7 +208,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
         return r;
       };
 
-      const unsub = window.electronAPI.onPtyActivity((newActivity) => {
+      const unsub = ipc().onPtyActivity((newActivity) => {
         const sound = useSettings.getState().notificationSound;
         const { finished, started } = observe(newActivity);
         // Peon mode: an idle → busy transition (the user submitted a prompt).
@@ -225,13 +225,15 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
       });
       add(unsub);
 
-      void window.electronAPI.ptyGetAllActivity().then((resp) => {
-        if (resp.success && resp.data) {
-          observe(resp.data);
-          const data = resp.data;
-          set((s) => ({ taskActivity: replaceEqualDeep(s.taskActivity, data) }));
-        }
-      });
+      void ipc()
+        .ptyGetAllActivity()
+        .then((resp) => {
+          if (resp.success && resp.data) {
+            observe(resp.data);
+            const data = resp.data;
+            set((s) => ({ taskActivity: replaceEqualDeep(s.taskActivity, data) }));
+          }
+        });
     }
 
     // ── Status line (context, cost, limits, model) ─────────
@@ -257,8 +259,8 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
           return { statusLine, contextUsage, rateLimits, shownLimits, limitHistories, paces };
         });
       };
-      add(window.electronAPI.onPtyStatusLine(receive));
-      window.electronAPI
+      add(ipc().onPtyStatusLine(receive));
+      ipc()
         .ptyGetAllStatusLine()
         .then((resp) => {
           if (resp.success && resp.data) receive(resp.data);
@@ -276,8 +278,8 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
             withLimitHit(s.rateLimits, usageLimit, Date.now()),
           ),
         }));
-      add(window.electronAPI.onUsageLimit(receive));
-      window.electronAPI
+      add(ipc().onUsageLimit(receive));
+      ipc()
         .ptyGetUsageLimit()
         .then((resp) => {
           if (resp.success && resp.data !== undefined) receive(resp.data);
@@ -289,15 +291,17 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     {
       const receive = (rows: SupervisorSession[]) =>
         set((s) => ({ supervisorSessions: replaceEqualDeep(s.supervisorSessions, rows) }));
-      add(window.electronAPI.onSessionList(receive));
-      void window.electronAPI.sessionList().then((resp) => {
-        if (resp.success && resp.data) receive(resp.data);
-      });
+      add(ipc().onSessionList(receive));
+      void ipc()
+        .sessionList()
+        .then((resp) => {
+          if (resp.success && resp.data) receive(resp.data);
+        });
     }
 
     // ── Remote control ─────────────────────────────────────
     {
-      const unsub = window.electronAPI.onRemoteControlStateChanged(({ ptyId, state }) => {
+      const unsub = ipc().onRemoteControlStateChanged(({ ptyId, state }) => {
         set((s) => {
           if (!state) {
             const next = { ...s.remoteControlStates };
@@ -309,9 +313,11 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
       });
       add(unsub);
 
-      void window.electronAPI.ptyRemoteControlGetAllStates().then((resp) => {
-        if (resp.success && resp.data) set({ remoteControlStates: resp.data });
-      });
+      void ipc()
+        .ptyRemoteControlGetAllStates()
+        .then((resp) => {
+          if (resp.success && resp.data) set({ remoteControlStates: resp.data });
+        });
     }
 
     // ── Token rollups: now, and again whenever the project list changes ─
@@ -328,7 +334,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── Token stats: write per-task rollups back into projectsStore ─
     {
-      const unsub = window.electronAPI.onTokenStatsUpdated((update) => {
+      const unsub = ipc().onTokenStatsUpdated((update) => {
         useProjects.getState().applyTokenStats(update);
         void get().refreshTokenRollups();
       });
@@ -337,7 +343,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── New-memory badges (main watches every project's memory folder) ─
     {
-      const unsub = window.electronAPI.onMemoryNewCount(({ projectId, count }) =>
+      const unsub = ipc().onMemoryNewCount(({ projectId, count }) =>
         set((s) => ({ newMemoryCounts: { ...s.newMemoryCounts, [projectId]: count } })),
       );
       add(unsub);
@@ -348,20 +354,24 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── Auto-update ────────────────────────────────────────
     {
-      const unsub = window.electronAPI.onAutoUpdateStatus((next) => set({ updateStatus: next }));
+      const unsub = ipc().onAutoUpdateStatus((next) => set({ updateStatus: next }));
       add(unsub);
-      void window.electronAPI.autoUpdateGetStatus().then((resp) => {
-        if (resp.success && resp.data) set({ updateStatus: resp.data });
-      });
+      void ipc()
+        .autoUpdateGetStatus()
+        .then((resp) => {
+          if (resp.success && resp.data) set({ updateStatus: resp.data });
+        });
     }
 
     // ── Claude Code update (live sessions on an older CLI) ─
     {
-      const unsub = window.electronAPI.onClaudeUpdateState((next) => set({ claudeUpdate: next }));
+      const unsub = ipc().onClaudeUpdateState((next) => set({ claudeUpdate: next }));
       add(unsub);
-      void window.electronAPI.claudeUpdateGetState().then((resp) => {
-        if (resp.success && resp.data) set({ claudeUpdate: resp.data });
-      });
+      void ipc()
+        .claudeUpdateGetState()
+        .then((resp) => {
+          if (resp.success && resp.data) set({ claudeUpdate: resp.data });
+        });
     }
 
     // ── Claude CLI floor ───────────────────────────────────

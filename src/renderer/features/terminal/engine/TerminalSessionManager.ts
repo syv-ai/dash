@@ -198,7 +198,7 @@ export class TerminalSessionManager {
       cursorBlink: !this.pinnedTui,
       linkHandler: {
         activate: (_event, uri) => {
-          void window.electronAPI.openExternal(uri);
+          void ipc().openExternal(uri);
         },
       },
     });
@@ -211,7 +211,7 @@ export class TerminalSessionManager {
     this.terminal.loadAddon(new ClipboardAddon(new Utf8Base64()));
     this.terminal.loadAddon(
       new WebLinksAddon((_event, uri) => {
-        void window.electronAPI.openExternal(uri);
+        void ipc().openExternal(uri);
       }),
     );
 
@@ -275,7 +275,7 @@ export class TerminalSessionManager {
         const seq = macShellKeySequence(e);
         if (seq) {
           e.preventDefault();
-          window.electronAPI.ptyInput({ id: this.id, data: seq });
+          ipc().ptyInput({ id: this.id, data: seq });
           return false;
         }
       }
@@ -298,7 +298,7 @@ export class TerminalSessionManager {
         const sel = this.terminal.getSelection() || (isExplicitCopy ? this.lastSelection : '');
         if (sel) {
           e.preventDefault();
-          window.electronAPI.clipboardWriteText(sel);
+          ipc().clipboardWriteText(sel);
           return false;
         }
       }
@@ -350,24 +350,24 @@ export class TerminalSessionManager {
       // Shift+Enter → Ctrl+J (multiline input for Claude Code)
       if (e.key === 'Enter' && e.shiftKey) {
         e.preventDefault();
-        window.electronAPI.ptyInput({ id: this.id, data: '\x0A' });
+        ipc().ptyInput({ id: this.id, data: '\x0A' });
         return false;
       }
 
       // Cmd+Left → Home (Ctrl+A), Cmd+Right → End (Ctrl+E), Cmd+Backspace → Kill line (Ctrl+U)
       if (e.metaKey && e.key === 'ArrowLeft') {
         e.preventDefault();
-        window.electronAPI.ptyInput({ id: this.id, data: '\x01' });
+        ipc().ptyInput({ id: this.id, data: '\x01' });
         return false;
       }
       if (e.metaKey && e.key === 'ArrowRight') {
         e.preventDefault();
-        window.electronAPI.ptyInput({ id: this.id, data: '\x05' });
+        ipc().ptyInput({ id: this.id, data: '\x05' });
         return false;
       }
       if (e.metaKey && e.key === 'Backspace') {
         e.preventDefault();
-        window.electronAPI.ptyInput({ id: this.id, data: '\x15' });
+        ipc().ptyInput({ id: this.id, data: '\x15' });
         return false;
       }
 
@@ -376,7 +376,7 @@ export class TerminalSessionManager {
 
     // Send input to PTY
     this.terminal.onData((data) => {
-      window.electronAPI.ptyInput({ id: this.id, data });
+      ipc().ptyInput({ id: this.id, data });
     });
   }
 
@@ -519,7 +519,7 @@ export class TerminalSessionManager {
         this.terminal.element.style.backgroundColor = bg;
       }
       // Windows: pad right so fit addon leaves room for the scrollbar.
-      if (this.terminal.element && window.electronAPI.getPlatform() === 'win32') {
+      if (this.terminal.element && ipc().getPlatform() === 'win32') {
         this.terminal.element.style.paddingRight = '24px';
       }
       // Load GPU addon after terminal is in DOM
@@ -691,7 +691,7 @@ export class TerminalSessionManager {
     if (this.unsubData) this.unsubData();
     if (this.unsubExit) this.unsubExit();
 
-    window.electronAPI.ptyKill(this.id);
+    ipc().ptyKill(this.id);
     this.stopCanvasRepaint();
     this.gpu?.dispose(); // frees the WebGL context now, not at GC
     this.terminal.dispose();
@@ -881,7 +881,7 @@ export class TerminalSessionManager {
   }
 
   writeInput(data: string) {
-    window.electronAPI.ptyInput({ id: this.id, data });
+    ipc().ptyInput({ id: this.id, data });
   }
 
   /**
@@ -891,7 +891,7 @@ export class TerminalSessionManager {
    * next key literally", so shells get nothing.
    */
   private async pasteFromClipboard(): Promise<void> {
-    const api = window.electronAPI;
+    const api = ipc();
     const text = await api.clipboardReadText();
     if (text) {
       api.ptyInput({ id: this.id, data: text });
@@ -1065,9 +1065,9 @@ export class TerminalSessionManager {
       const dims = this.proposeDims();
       if (dims) {
         const cols = this.ptyCols(dims.cols);
-        window.electronAPI.ptyResize({ id: this.id, cols, rows: dims.rows + 1 });
+        ipc().ptyResize({ id: this.id, cols, rows: dims.rows + 1 });
         setTimeout(() => {
-          window.electronAPI.ptyResize({ id: this.id, cols, rows: dims.rows });
+          ipc().ptyResize({ id: this.id, cols, rows: dims.rows });
         }, 50);
       }
     }
@@ -1143,7 +1143,7 @@ export class TerminalSessionManager {
     if (cols === this.lastPtyCols && dims.rows === this.lastPtyRows) return;
     this.lastPtyCols = cols;
     this.lastPtyRows = dims.rows;
-    window.electronAPI.ptyResize({ id: this.id, cols, rows: dims.rows });
+    ipc().ptyResize({ id: this.id, cols, rows: dims.rows });
   }
 
   /** Whether a box `height` px tall (visible) fits a different grid than
@@ -1176,7 +1176,7 @@ export class TerminalSessionManager {
     // pane is started by task id and main resolves the job.
     const foreignJobId = foreignSessionJobId(this.id);
     const startDirect = () =>
-      window.electronAPI.ptyStartDirect({
+      ipc().ptyStartDirect({
         id: this.id,
         cwd: this.cwd,
         cols,
@@ -1185,7 +1185,7 @@ export class TerminalSessionManager {
         isDark: this.isDark,
       });
     let resp = foreignJobId
-      ? await window.electronAPI.sessionAttach({
+      ? await ipc().sessionAttach({
           jobId: foreignJobId,
           cwd: this.cwd,
           cols,
@@ -1285,7 +1285,7 @@ export class TerminalSessionManager {
             'Accept its prompt and the task session starts.',
           ),
     );
-    const resp = await window.electronAPI.ptyTrustWorkspace({
+    const resp = await ipc().ptyTrustWorkspace({
       id: this.id,
       cols,
       rows,
@@ -1320,7 +1320,7 @@ export class TerminalSessionManager {
     let firedDataReady = false;
 
     // Listen for PTY data
-    this.unsubData = window.electronAPI.onPtyData(this.id, (data) => {
+    this.unsubData = ipc().onPtyData(this.id, (data) => {
       if (this.lifecycle.disposed) return;
 
       // Buffer data during snapshot restore to prevent interleaving
@@ -1356,11 +1356,11 @@ export class TerminalSessionManager {
 
     // Listen for PTY exit → detached card (agent panes), shell fallback
     // (shell tabs) or a message (main-spawned tabs).
-    this.unsubExit = window.electronAPI.onPtyExit(this.id, (info) => {
+    this.unsubExit = ipc().onPtyExit(this.id, (info) => {
       if (this.lifecycle.disposed) return;
 
       // Ensure PTY is cleaned up in main process
-      window.electronAPI.ptyKill(this.id);
+      ipc().ptyKill(this.id);
 
       const fallback = ptyExitFallback(this.id, this.isTui, this.shellOnly, info.reattach);
       if (fallback.action === 'reattach') {
@@ -1389,7 +1389,7 @@ export class TerminalSessionManager {
       // Show xterm's real cursor for the shell fallback
       this.terminal.write('\x1b[?25h');
 
-      void window.electronAPI
+      void ipc()
         .ptyStart({ id: this.id, cwd: this.cwd, ...this.spawnSize() })
         .then(() => {
           this.connectPtyListeners();
@@ -1399,7 +1399,7 @@ export class TerminalSessionManager {
 
   private async restoreSnapshot(): Promise<boolean> {
     try {
-      const resp = await window.electronAPI.ptyGetSnapshot(this.id);
+      const resp = await ipc().ptyGetSnapshot(this.id);
       if (resp.success && resp.data && resp.data.data) {
         this.terminal.write(resp.data.data);
         return true;

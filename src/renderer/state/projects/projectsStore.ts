@@ -11,7 +11,7 @@ import type {
   TokenStatsUpdate,
 } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import { playPeonSound, track, toast, confirm } from '@renderer/platform';
+import { playPeonSound, track, toast, confirm, ipc } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import { notifyContextInjected } from './taskToasts';
 
@@ -142,7 +142,7 @@ let latestProjectsLoad: Promise<void> = Promise.resolve();
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
   releaseTaskTerminals(taskId, true);
-  void window.electronAPI.ptyClearSnapshot(taskId);
+  void ipc().ptyClearSnapshot(taskId);
   if (useProjects.getState().activeTaskId === taskId) useProjects.getState().setActiveTask(null);
   releaseTaskFolder(task);
 }
@@ -188,7 +188,7 @@ export type ProjectsStore = ProjectsState & ProjectsActions;
 
 /** Fetch the project list and apply it, unless a later loadProjects call began meanwhile. */
 async function landProjects(seq: number): Promise<void> {
-  const resp = await window.electronAPI.getProjects();
+  const resp = await ipc().getProjects();
   if (seq !== projectsLoadSeq) return;
   if (!resp.success || !resp.data) return;
   // On Windows, older projects may have been saved with the full path as the
@@ -278,7 +278,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   loadTasks: async (projectId) => {
     const seq = (taskLoadSeq.get(projectId) ?? 0) + 1;
     taskLoadSeq.set(projectId, seq);
-    const resp = await window.electronAPI.getTasks(projectId);
+    const resp = await ipc().getTasks(projectId);
     // A stale list would read a task created since as deleted.
     if (taskLoadSeq.get(projectId) !== seq) return;
     if (resp.success && resp.data) {
@@ -306,7 +306,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       return { tasksByProject: { ...s.tasksByProject, [projectId]: [...reordered, ...archived] } };
     }),
   commitTaskReorder: async (projectId, reordered) => {
-    const resp = await window.electronAPI.reorderTasks(
+    const resp = await ipc().reorderTasks(
       projectId,
       reordered.map((t) => t.id),
     );
@@ -354,7 +354,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     try {
       const task = selectTaskById(get(), id);
       if (task?.protected && !(await confirm(protectedArchiveConfirm(task.name)))) return;
-      await window.electronAPI.archiveTask(id);
+      await ipc().archiveTask(id);
     } finally {
       set((s) => {
         const archiving = { ...s.archivingTaskIds };
@@ -364,19 +364,19 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     }
   },
   restoreTask: async (id) => {
-    await window.electronAPI.restoreTask(id);
+    await ipc().restoreTask(id);
   },
   closeTask: async (id, reason = 'manual') => {
     releaseTaskTerminals(id, false);
-    void window.electronAPI.ptyClearSnapshot(id);
+    void ipc().ptyClearSnapshot(id);
     if (useProjects.getState().activeTaskId === id) useProjects.getState().setActiveTask(null);
     // "Put to sleep" = `claude stop` under the supervisor. A bare ptyKill only
     // detaches the attach client and leaves the session running.
-    const resp = await window.electronAPI.ptyStopSession(id, reason);
+    const resp = await ipc().ptyStopSession(id, reason);
     if (!resp.success) toast.error(resp.error || 'Failed to put task to sleep');
   },
   updateTask: async (taskItem, patch) => {
-    const resp = await window.electronAPI.saveTask({
+    const resp = await ipc().saveTask({
       id: taskItem.id,
       projectId: taskItem.projectId,
       name: patch.name ?? taskItem.name,
@@ -398,7 +398,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   deleteTask: async (taskItem, options) => {
     // Main removes the worktree (as the dialog asked; branches only when Dash
     // created them), the supervisor session and the row.
-    const resp = await window.electronAPI.deleteTask(taskItem.id, options);
+    const resp = await ipc().deleteTask(taskItem.id, options);
     if (!resp.success) {
       toast.error(resp.error || 'Failed to delete task');
       return;
@@ -411,10 +411,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     // them for the pane cleanup.
     let projectTasks = useProjects.getState().tasksByProject[project.id];
     if (!projectTasks) {
-      const resp = await window.electronAPI.getTasks(project.id);
+      const resp = await ipc().getTasks(project.id);
       projectTasks = resp.success && resp.data ? resp.data : [];
     }
-    const resp = await window.electronAPI.deleteProject(project.id, {
+    const resp = await ipc().deleteProject(project.id, {
       deleteWorktreeDir: options.deleteWorktreeDirs,
       deleteLocalBranch: options.deleteLocalBranches,
       deleteRemoteBranch: options.deleteRemoteBranches,
@@ -437,7 +437,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   archiveProject: async (id) => {
     const projectTasks = useProjects.getState().tasksByProject[id] ?? [];
-    const resp = await window.electronAPI.archiveProject(id);
+    const resp = await ipc().archiveProject(id);
     if (!resp.success) {
       toast.error(resp.error || 'Failed to archive project');
       return;
@@ -452,7 +452,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     }
   },
   restoreProject: async (id) => {
-    const resp = await window.electronAPI.restoreProject(id);
+    const resp = await ipc().restoreProject(id);
     if (!resp.success) {
       toast.error(resp.error || 'Failed to restore project');
       return;
@@ -467,7 +467,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     try {
       // Main does the work (worktree, row, ports, first prompt, reserve refill,
       // branch comments); what's left here is UI.
-      const resp = await window.electronAPI.createTask({ ...options, projectId: targetProjectId });
+      const resp = await ipc().createTask({ ...options, projectId: targetProjectId });
       if (!resp.success || !resp.data) {
         toast.error(resp.error || 'Failed to create task');
         return false;
@@ -489,7 +489,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     }
   },
   setDashAccess: async (taskItem, enabled) => {
-    const resp = await window.electronAPI.setTaskDashAccess({ taskId: taskItem.id, enabled });
+    const resp = await ipc().setTaskDashAccess({ taskId: taskItem.id, enabled });
     if (!resp.success || !resp.data) {
       toast.error(resp.error || 'Failed to change Dash access');
       return null;
@@ -497,7 +497,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     return resp.data;
   },
   setLaunchOptions: async (taskItem, patch) => {
-    const resp = await window.electronAPI.setTaskLaunchOptions({ taskId: taskItem.id, ...patch });
+    const resp = await ipc().setTaskLaunchOptions({ taskId: taskItem.id, ...patch });
     if (!resp.success || !resp.data) {
       toast.error(resp.error || 'Failed to save the task settings');
       return null;
@@ -505,7 +505,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     return resp.data;
   },
   setProtected: async (taskItem, value) => {
-    const resp = await window.electronAPI.setTaskProtected({
+    const resp = await ipc().setTaskProtected({
       taskId: taskItem.id,
       protected: value,
     });
@@ -524,7 +524,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
         return { tasksByProject: { ...s.tasksByProject, [taskItem.projectId]: next } };
       });
     show(favorite);
-    const resp = await window.electronAPI.setTaskFavorite({ taskId: taskItem.id, favorite });
+    const resp = await ipc().setTaskFavorite({ taskId: taskItem.id, favorite });
     if (!resp.success) {
       show(!favorite);
       toast.error(resp.error || 'Failed to change the favourite');

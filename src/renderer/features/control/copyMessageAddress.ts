@@ -1,4 +1,4 @@
-import { toast } from '@renderer/platform';
+import { toast, ipc } from '@renderer/platform';
 
 /**
  * Copy where another Claude Code session's SendMessage reaches this task:
@@ -6,7 +6,7 @@ import { toast } from '@renderer/platform';
  * task's session runs, and change when it restarts.
  */
 export async function copyTaskMessageAddress(taskId: string): Promise<void> {
-  const resp = await window.electronAPI.getTaskMessageAddresses(taskId);
+  const resp = await ipc().getTaskMessageAddresses(taskId);
   if (!resp.success) {
     toast.error('Could not read the message address', { description: resp.error });
     return;
@@ -18,6 +18,6 @@ export async function copyTaskMessageAddress(taskId: string): Promise<void> {
     return;
   }
   const text = `${resp.data.ref}\n${resp.data.uds}`;
-  window.electronAPI.clipboardWriteText(text);
+  ipc().clipboardWriteText(text);
   toast.copied('message address', text);
 }

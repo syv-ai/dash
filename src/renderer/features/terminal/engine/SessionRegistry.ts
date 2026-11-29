@@ -4,6 +4,7 @@ import type { PermissionMode } from '@shared/types';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
 import { taskShellId } from './shellIds';
+import { ipc } from '@renderer/platform';
 
 interface AttachOptions {
   id: string;
@@ -143,7 +144,7 @@ class SessionRegistryImpl {
    * tear down their state machine mid-flow.
    */
   async restartAllForTask(taskId: string): Promise<void> {
-    const resp = await window.electronAPI.ptyListForTask(taskId, {
+    const resp = await ipc().ptyListForTask(taskId, {
       kinds: ['agent', 'shell'],
     });
     if (!resp.success || !resp.data) return;
@@ -163,7 +164,7 @@ class SessionRegistryImpl {
   async restartAgent(taskId: string): Promise<void> {
     const session = this.sessions.get(taskId);
     if (session) await session.restart();
-    else await window.electronAPI.ptyRestartSession(taskId);
+    else await ipc().ptyRestartSession(taskId);
   }
 
   setAllThemes(isDark: boolean): void {
