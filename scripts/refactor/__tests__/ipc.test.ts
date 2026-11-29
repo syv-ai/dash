@@ -68,7 +68,25 @@ describe('ipc.mjs', () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('writes window.electronAPI');
   });
+
+  it('refuses a file that binds ipc by destructuring', () => {
+    put(
+      STORE,
+      'const { ipc } = { ipc: 1 };\nexport const f = () => [ipc, window.electronAPI.x()];\n',
+    );
+    const r = node(IPC, STORE);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('already binds `ipc`');
+  });
 });
+
+/** Ways a file binds its own `ipc`, each shadowing the platform import. */
+const OWN_IPC = {
+  'a local const': 'const ipc = 1;',
+  'a destructured const': 'const { ipc } = { ipc: 1 };',
+  'a renamed destructured const': 'const { a: ipc } = { a: 1 };',
+  'an array pattern': 'const [ipc] = [1];',
+};
 
 describe('assert-mechanical.mjs --ipc', () => {
   it('passes the codemod’s output', () => {
@@ -97,16 +115,19 @@ describe('assert-mechanical.mjs --ipc', () => {
     expect(r.stderr).toContain(`${STORE}: imports changed`);
   });
 
-  it('fails a rewrite under a local ipc, which shadows the import', () => {
-    const body = (call: string) =>
-      `export function load() {\n  const ipc = 1;\n  return [ipc, ${call}.getProjects()];\n}\n`;
-    put(STORE, body('window.electronAPI'));
-    commit('own ipc');
-    git('tag', '-f', 'base');
-    put(STORE, `import { ipc } from '@renderer/platform';\n${body('ipc()')}`);
-    commit('sweep');
-    const r = node(ASSERT, '--ipc', 'base..HEAD');
-    expect(r.status).toBe(1);
-    expect(r.stderr).toContain(`${STORE}: declares its own \`ipc\``);
-  });
+  it.each(Object.entries(OWN_IPC))(
+    'fails a rewrite under %s, which shadows the import',
+    (_, own) => {
+      const body = (call: string) =>
+        `export function load() {\n  ${own}\n  return [ipc, ${call}.getProjects()];\n}\n`;
+      put(STORE, body('window.electronAPI'));
+      commit('own ipc');
+      git('tag', '-f', 'base');
+      put(STORE, `import { ipc } from '@renderer/platform';\n${body('ipc()')}`);
+      commit('sweep');
+      const r = node(ASSERT, '--ipc', 'base..HEAD');
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`${STORE}: declares its own \`ipc\``);
+    },
+  );
 });

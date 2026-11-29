@@ -147,6 +147,7 @@ export function bindsIpcElsewhere(source, platform) {
       (ts.isVariableDeclaration(node) ||
         ts.isFunctionDeclaration(node) ||
         ts.isParameter(node) ||
+        ts.isBindingElement(node) ||
         ts.isClassDeclaration(node) ||
         ts.isImportSpecifier(node) ||
         ts.isImportClause(node) ||
