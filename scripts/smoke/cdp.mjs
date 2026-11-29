@@ -2,26 +2,25 @@
 // lint and the Node tests cannot see: a view that no longer renders, a boot
 // module that did not start, a bus handler that doubled.
 //
-//   node scripts/smoke/cdp.mjs [--port <cdp port>]      (or DASH_CDP_PORT; default 9222)
+//   pnpm smoke --fresh                                  a fresh fixture and instance of its own (start here)
+//   node scripts/smoke/cdp.mjs [--fresh | --port <cdp port>]   (or DASH_CDP_PORT; default 9222)
 //                              [--shots <dir> [--gallery]]
+//
+// --fresh builds a fixture (fixture.mjs: two git projects, a task in each, a
+// Claude Code stub) in a temporary folder, compiles main, starts Vite and
+// Electron on free ports beside your own Dash, runs, and stops them. A passing
+// run removes the folder; a failing one keeps it, with vite.log and electron.log.
 //
 // --shots: a PNG of each of SCREENS into <dir>, numbered by its place there;
 // with --gallery, one of each gallery section too. A screen this data cannot
 // reach is skipped and named: review, when the first task is in no PR's review
-// mode (shot before the walk leaves it); the diff, unless a tracked file in
-// the first task's folder is edited. A screen whose UI does not open fails.
+// mode (shot before the walk leaves it; the fixture has no forge, so always);
+// the diff, unless a tracked file in the first task's folder is edited. A
+// screen whose UI does not open fails.
 //
-// Start the instance first, beside your own Dash, with its own data and ports:
-//
-//   pnpm build:main
-//   pnpm exec vite --port 3210 --strictPort &
-//   DASH_USER_DATA_DIR=<a folder with a project and two tasks> DASH_DEV_URL=http://localhost:3210 \
-//     pnpm exec electron dist/main/main/entry.js --dev --remote-debugging-port=9333 &
-//   node scripts/smoke/cdp.mjs --port 9333
-//
-// The data folder needs one project with a task whose folder holds a file,
-// and a second task (any project) to switch to. Set DASH_CLAUDE_BIN to a stub
-// to run without Claude Code.
+// Without --fresh, start the instance yourself: `pnpm smoke:fixture <dir>`
+// builds the same fixture in <dir> and prints the env and commands to launch
+// it on, to keep an instance up across runs.
 //
 // It drives the app by DOM clicks, not mouse events, so the window needs no
 // focus. Exit 0, or 1 with the list of failed checks. No dependencies: Node's
@@ -31,6 +30,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { launchFresh } from './instance.mjs';
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
 const BOOT = [
@@ -123,7 +123,11 @@ function valueOf(flag) {
   }
   return value;
 }
-const port = valueOf('--port') ?? process.env.DASH_CDP_PORT ?? '9222';
+const fresh = args.includes('--fresh');
+if (fresh && valueOf('--port')) {
+  console.error('smoke: --fresh starts its own instance; drop --port');
+  process.exit(2);
+}
 const shotsDir = valueOf('--shots');
 const galleryShots = args.includes('--gallery');
 if (galleryShots && !shotsDir) {
@@ -163,7 +167,12 @@ async function connect() {
   return { send, close: () => socket.close(), url: page.url };
 }
 
-const cdp = await connect();
+const instance = fresh ? await launchFresh() : null;
+const port = instance?.port ?? valueOf('--port') ?? process.env.DASH_CDP_PORT ?? '9222';
+const cdp = await connect().catch(async (error) => {
+  await instance?.stop({ keep: true });
+  throw error;
+});
 // Timers and rAF run as if the window were in front, wherever it is.
 await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 await cdp.send('Page.setWebLifecycleState', { state: 'active' });
@@ -597,6 +606,7 @@ try {
   check(false, `the run threw: ${error.message}`);
 } finally {
   cdp.close();
+  await instance?.stop({ keep: failures.length > 0 });
 }
 
 if (failures.length > 0) {
