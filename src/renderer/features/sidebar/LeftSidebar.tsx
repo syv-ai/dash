@@ -2,6 +2,7 @@ import { Plus, Search, Settings } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
 import { SystemHealthButton } from '@renderer/features/systemHealth/views';
+import { ipc } from '@renderer/platform';
 import { IconButton, ViewPanel, ViewTabs } from '@renderer/ui';
 import { ProjectsSection } from './ProjectsSection';
 import { SessionRail } from './SessionRail';
@@ -41,7 +42,7 @@ interface LeftSidebarProps {
   onTabsMinWidth?: (px: number) => void;
 }
 
-const isMac = window.electronAPI.getPlatform() === 'darwin';
+const isMac = ipc().getPlatform() === 'darwin';
 
 /**
  * The app sidebar: Projects | Tasks view tabs (`ViewTabs`' pills; counting

@@ -6,7 +6,7 @@
   },
   "lint": {
     "effect": 67,
-    "ipc": 32,
+    "ipc": 31,
     "raw": 0,
     "bus-emit": 0
   }
