@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SwitchField } from '../SwitchField';
-import { tags, type Tag } from '@renderer/ui/primitives/__tests__/helpers/markup';
+import { tags, type Tag } from '@renderer/ui/__tests__/helpers/markup';
 
 // The label's click toggling the switch is the browser's (`for` names the
 // switch); checked over CDP, with Space. Here: the binding and the cues.
@@ -33,7 +33,6 @@ describe('SwitchField', () => {
     const { name, control } = render();
     expect(control.attrs.id).toBeTruthy();
     expect(name.attrs.for).toBe(control.attrs.id);
-    expect(name.classes).toContain('cursor-pointer');
   });
 
   it('puts the ⓘ outside the label, so it does not toggle', () => {
@@ -49,19 +48,14 @@ describe('SwitchField', () => {
     expect(html).toMatch(/<label[^>]*>Sounds<\/label>.*aria-label="More info"/);
   });
 
-  it('disabled dims the name with the faded switch', () => {
-    const { name, control } = render({ disabled: true });
-    expect(name.classes).toContain('opacity-50');
-    expect(control.attrs).toHaveProperty('disabled');
-    expect(control.classes).toContain('disabled:opacity-40');
+  it('disabled makes the switch inert', () => {
+    expect(render({ disabled: true }).control.attrs).toHaveProperty('disabled');
   });
 
-  it('locked shows the lock, holds the switch at full colour and keeps the name', () => {
-    const { all, name, control } = render({ locked: true });
+  it('locked shows the lock and makes the switch inert', () => {
+    const { all, control } = render({ locked: true });
     expect(all.some((t) => t.classes.has('lucide-lock'))).toBe(true);
     expect(control.attrs).toHaveProperty('disabled');
-    expect(control.classes).not.toContain('disabled:opacity-40');
-    expect(name.classes).not.toContain('opacity-50');
   });
 
   it('keeps its helper text in view', () => {

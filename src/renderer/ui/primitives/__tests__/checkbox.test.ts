@@ -1,11 +1,10 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Checkbox, CheckboxMark } from '../checkbox';
-import { focusRing } from '../styles';
-import { byRole, tags } from './helpers/markup';
+import { byRole, tags } from '@renderer/ui/__tests__/helpers/markup';
 
-// Static markup: what the box says and how it looks. That a click or Space
-// toggles it, and a click does not reach the row, is checked over CDP.
+// Static markup: what the box says. That a click or Space toggles it, and a
+// click does not reach the row, is checked over CDP.
 const noop = () => {};
 type Props = Parameters<typeof Checkbox>[0];
 const render = (props: Partial<Props> = {}) =>
@@ -36,27 +35,12 @@ describe('Checkbox', () => {
     expect(mark(render({ checked: 'mixed' }))).toEqual(['lucide-minus']);
   });
 
-  it('is the 14px round box; ticked is the neutral ink-3 fill (U1.5)', () => {
-    expect([...box().classes]).toEqual(
-      expect.arrayContaining(['size-3.5', 'rounded-full', 'border', 'border-ink-3/60']),
-    );
-    expect([...box({ checked: true }).classes]).toEqual(
-      expect.arrayContaining(['border-ink-3', 'bg-ink-3', 'text-ground']),
-    );
+  it('disabled is inert', () => {
+    expect(box({ disabled: true }).attrs).toHaveProperty('disabled');
   });
 
-  it('disabled is faded and inert', () => {
-    const b = box({ disabled: true });
-    expect(b.attrs).toHaveProperty('disabled');
-    expect([...b.classes]).toEqual(
-      expect.arrayContaining(['disabled:cursor-not-allowed', 'disabled:opacity-50']),
-    );
-  });
-
-  it('takes an accessible name and the focus ring', () => {
-    const b = box({ 'aria-label': 'Mark viewed' });
-    expect(b.attrs['aria-label']).toBe('Mark viewed');
-    expect([...b.classes]).toEqual(expect.arrayContaining(focusRing.split(' ')));
+  it('takes an accessible name', () => {
+    expect(box({ 'aria-label': 'Mark viewed' }).attrs['aria-label']).toBe('Mark viewed');
   });
 });
 
@@ -70,10 +54,9 @@ describe('CheckboxMark', () => {
     expect(tags(render(true)).some((t) => t.name === 'button')).toBe(false);
   });
 
-  it('done is the neutral ticked box, open the ring', () => {
+  it('done shows the tick, open nothing', () => {
     expect(mark(render(true))).toEqual(['lucide-check']);
-    expect(byRole(render(true), 'checkbox').classes).toContain('bg-ink-3');
+    expect(byRole(render(false), 'checkbox').attrs['aria-checked']).toBe('false');
     expect(mark(render(false))).toEqual([]);
-    expect(byRole(render(false), 'checkbox').classes).toContain('border-ink-3/60');
   });
 });

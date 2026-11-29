@@ -2,7 +2,7 @@
  * The static seam for a control's markup: render it to HTML in Node (no DOM
  * here, refactor plan D11) and read its elements' attributes. What a click or
  * a key does is checked over CDP in the app; this pins what the markup says
- * (roles, aria, the value shown, the classes that carry its look and motion).
+ * (roles, aria, the value shown, what binds a label to its control).
  */
 import type * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

@@ -223,6 +223,12 @@ const LAYERS = [
   // The UI layers (D89; UI plan U1): hooks under primitives under components
   // under blocks, each imported through its index.
   {
+    name: 'r-ui:tests',
+    path: [`${UI}__tests__/`],
+    mayImport: [],
+    hint: 'ui/__tests__ holds test helpers the ui layers share (the markup seam): npm only.',
+  },
+  {
     name: 'r-ui:hooks',
     path: [`${UI}hooks/`],
     mayImport: ['r-lib'],

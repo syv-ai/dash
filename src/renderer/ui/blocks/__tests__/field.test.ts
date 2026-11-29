@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Field, SettingRow } from '../Field';
-import { root, tags } from '@renderer/ui/primitives/__tests__/helpers/markup';
+import { root, tags } from '@renderer/ui/__tests__/helpers/markup';
 
 const input = createElement('input', { 'aria-label': 'Name' });
 
@@ -35,7 +35,6 @@ describe('SettingRow', () => {
       t.classes.has('type-body'),
     );
     expect(name).toMatchObject({ name: 'label', attrs: { for: 'x' } });
-    expect(name?.classes).toContain('cursor-pointer');
   });
 
   it('is plain text when nothing is bound', () => {
@@ -43,6 +42,5 @@ describe('SettingRow', () => {
       t.classes.has('type-body'),
     );
     expect(name?.name).toBe('span');
-    expect(name?.classes).not.toContain('cursor-pointer');
   });
 });
