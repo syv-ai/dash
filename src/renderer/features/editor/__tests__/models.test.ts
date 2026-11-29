@@ -468,6 +468,26 @@ describe("models: the buffer feed (what rides on a file's unsaved edits)", () =>
     expect(listener.saveFailed.mock.calls).toEqual([[A]]);
   });
 
+  it('a file closed while its save is written says discarded, also when undone back to the text on disk', async () => {
+    const { listener } = follow();
+    const model = working('p');
+    model.edit('mine');
+    const written = m.beginSave(model as never);
+    model.undo('disk');
+    expect(listener.discarded.mock.calls).toEqual([[A]]);
+    m.release('p', model as never);
+    await tick();
+    expect(listener.discarded.mock.calls).toEqual([[A], [A]]);
+    m.markSaved(model as never, stamp(2, 2), written);
+    expect(listener.saved.mock.calls).toEqual([[A]]);
+
+    // Once written, a clean close says nothing.
+    const again = working('p', '/w/a.ts', 'mine');
+    m.release('p', again as never);
+    await tick();
+    expect(listener.discarded).toHaveBeenCalledTimes(2);
+  });
+
   it('one save of a file at a time: one that fails while the next is asked for ends before the next begins, so the next ends as its own', async () => {
     const heard: string[] = [];
     buffers.onBuffer({

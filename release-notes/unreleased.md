@@ -67,3 +67,4 @@ Each change that users see adds its line here in the same change; at release the
 - **Tabs:** Delete (or the Mac's delete key) closes the focused terminal or editor tab, and focus moves to the tab beside it; a tab's × no longer takes a Tab stop of its own. Nothing to do.
 - **Terminal:** the "» N" overflow sits beside + at the strip's end, not after the last tab that fits. Nothing to do.
 - **Editor:** a save racing a file-watch reload no longer reverts the buffer to the old text. Nothing to do.
+- **Comments:** closing a file while its save is still being written, after undoing back to the text on disk, now shows its notes where the saved file has them. Nothing to do.

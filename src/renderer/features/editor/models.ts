@@ -263,10 +263,10 @@ function scheduleDispose(uri: string): void {
     const wasDirty = e.saved?.dirty ?? false;
     if (e.saved) for (const l of workingListeners) l.closed(e.model);
     e.model.dispose();
-    if (wasDirty) {
-      notify();
-      tellBuffer('discarded', uri);
-    }
+    if (wasDirty) notify();
+    // Closed with unsaved edits; or, clean only as of the last save, while
+    // the save under way writes edits it no longer has (undone since).
+    if (wasDirty || writing.has(uri)) tellBuffer('discarded', uri);
   }, 0);
 }
 
@@ -274,6 +274,8 @@ function scheduleDispose(uri: string): void {
 
 /** The save of each working file under way, by uri: the last one queued. */
 const saves = new Map<string, Promise<void>>();
+/** The working files being written: from `beginSave` to its end. */
+const writing = new Set<string>();
 
 /**
  * Run `save` of `model`'s file once the one before it has ended: one save of a
@@ -298,6 +300,7 @@ export function queueSave(model: Model, save: () => Promise<void>): Promise<void
 /** A save of `model` begins. Returns the version being written: what
  *  `markSaved` takes once it is on disk. */
 export function beginSave(model: Model): number {
+  writing.add(model.uri.toString());
   tellBuffer('saving', model.uri.toString());
   return model.getAlternativeVersionId();
 }
@@ -307,6 +310,7 @@ export function beginSave(model: Model): number {
  *  settle. */
 export function markSaved(model: Model, stamp: DiskStamp, versionId?: number): void {
   const uri = model.uri.toString();
+  writing.delete(uri);
   const e = entries.get(uri);
   if (e?.saved && e.model === model) {
     settle(e, stamp, versionId ?? model.getAlternativeVersionId());
@@ -320,6 +324,7 @@ export function markSaved(model: Model, stamp: DiskStamp, versionId?: number): v
 /** The save of `model` that began wrote nothing (refused, failed, the disk
  *  moved on). */
 export function failSave(model: Model): void {
+  writing.delete(model.uri.toString());
   tellBuffer('saveFailed', model.uri.toString());
 }
 
