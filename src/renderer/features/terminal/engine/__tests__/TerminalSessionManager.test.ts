@@ -591,7 +591,7 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     click('https://bank.com', 'https://evil.example/login');
     await flush();
     const ask = confirmQueue.pending()!;
-    expect(ask).toMatchObject({ title: 'Open a page on evil.example?', focusCancel: true });
+    expect(ask).toMatchObject({ title: 'Open a page on\nevil.example?', focusCancel: true });
     expect(ask.message).toContain('https://evil.example/login');
     expect(api.openExternal).not.toHaveBeenCalled();
     ask.settle(false);

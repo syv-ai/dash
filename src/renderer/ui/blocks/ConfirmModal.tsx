@@ -44,19 +44,26 @@ export function ConfirmModal({
     <AlertDialog
       onClosing={() => (confirmed.current ? onConfirm() : onCancel())}
       onClose={onClose}
-      focus={focusCancel ? 'cancel' : 'action'}
+      focusCancel={focusCancel}
     >
       <AlertDialogContent>
-        <div className="grid gap-1.5 px-5 pt-5 pb-2">
+        {/* Whatever it is asked to show (a printed link, a path) breaks
+            anywhere, keeps its line breaks and scrolls, so the footer always
+            stays in view. */}
+        <div className="grid min-h-0 gap-1.5 overflow-y-auto px-5 pt-5 pb-2">
           {/* The title names the alertdialog, or the message does when there is none. */}
           {title ? (
             <>
-              <AlertDialogTitle className="type-title">{title}</AlertDialogTitle>
-              <AlertDialogDescription className="type-body">{message}</AlertDialogDescription>
+              <AlertDialogTitle className="type-title wrap-anywhere whitespace-pre-line">
+                {title}
+              </AlertDialogTitle>
+              <AlertDialogDescription className="type-body wrap-anywhere whitespace-pre-line">
+                {message}
+              </AlertDialogDescription>
             </>
           ) : (
             <AlertDialogTitle asChild>
-              <p className="type-body">{message}</p>
+              <p className="type-body wrap-anywhere whitespace-pre-line">{message}</p>
             </AlertDialogTitle>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Terminal } from '@xterm/headless';
 import type { IBuffer } from '@xterm/xterm';
 import { linkConfirm, linkText, linkTextIsTarget } from '../oscLink';
 
@@ -41,14 +42,14 @@ describe('linkTextIsTarget: an OSC 8 link opens without asking', () => {
 describe('linkConfirm: what the ask shows', () => {
   it('leads with the host the URL really goes to, past a user name', () => {
     const ask = linkConfirm('https://bank.com', 'https://bank.com@evil.com/login');
-    expect(ask.title).toBe('Open a page on evil.com?');
+    expect(ask.title).toBe('Open a page on\nevil.com?');
     expect(ask.message).toContain('https://bank.com@evil.com/login');
   });
 
   it('names an IDN host in punycode, as the URL parser gives it', () => {
     // The target's first letter is Cyrillic а (U+0430), not Latin a.
     expect(linkConfirm('apple.com', 'https://аpple.com/').title).toBe(
-      'Open a page on xn--pple-43d.com?',
+      'Open a page on\nxn--pple-43d.com?',
     );
   });
 
@@ -84,6 +85,30 @@ function buffer(lines: { text: string; ids: string; wrapped?: boolean }[]): IBuf
   } as unknown as IBuffer;
 }
 
+describe('linkConfirm: hostile sizes', () => {
+  it('puts a 253-character host on a line of its own, whole, with its registrable domain', () => {
+    // Labels of 63, 63, 63 and 61 characters and three dots: DNS's longest name.
+    const host = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), `${'d'.repeat(53)}.evil.co`].join(
+      '.',
+    );
+    expect(host).toHaveLength(253);
+    const ask = linkConfirm('docs', `https://${host}/`);
+    expect(ask.title).toBe(`Open a page on\n${host}?`);
+    expect(ask.title.split('\n')[1]).toMatch(/\.evil\.co\?$/);
+  });
+
+  it('cuts a long text to 200 characters and an ellipsis', () => {
+    const ask = linkConfirm('x'.repeat(5000), 'https://example.com/');
+    expect(ask.message).toContain(`“${'x'.repeat(200)}…”`);
+    expect(ask.message).not.toContain('x'.repeat(201));
+  });
+
+  it('strips line and paragraph separators and format characters from the text', () => {
+    const [lsep, zwsp] = [String.fromCharCode(0x2028), String.fromCharCode(0x200b)];
+    expect(linkConfirm(`a${lsep}b${zwsp}c`, 'https://e.com/').message).toContain('“abc”');
+  });
+});
+
 describe('linkText', () => {
   it("reads the cells of the link a range is on, and no other link's", () => {
     const b = buffer([{ text: 'see the docs or that', ids: '00001111111100022220' }]);
@@ -106,5 +131,23 @@ describe('linkText', () => {
 
   it('is empty when the line is gone', () => {
     expect(linkText(buffer([]), { start: { x: 1, y: 1 }, end: { x: 4, y: 1 } })).toBe('');
+  });
+});
+
+describe('linkText on a real xterm buffer', () => {
+  // A tripwire: linkText reads xterm's internal link id off a cell
+  // (`extended.urlId`), which xterm's public types don't carry. If an xterm
+  // update moves it, this fails rather than every wrapped link asking.
+  it('rebuilds an OSC 8 link the terminal wrapped over three lines', async () => {
+    const term = new Terminal({ cols: 10, rows: 5, allowProposedApi: true });
+    const uri = 'https://example.com/docs';
+    await new Promise<void>((done) =>
+      term.write(`\x1b]8;;${uri}\x07${uri}\x1b]8;;\x07 ok`, () => done()),
+    );
+    const buffer = term.buffer.active as unknown as IBuffer;
+    expect(buffer.getLine(1)?.isWrapped).toBe(true);
+    // The middle line's part, as xterm's link provider reports it.
+    expect(linkText(buffer, { start: { x: 1, y: 2 }, end: { x: 10, y: 2 } })).toBe(uri);
+    term.dispose();
   });
 });

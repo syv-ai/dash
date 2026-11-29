@@ -33,24 +33,25 @@ export function linkTextIsTarget(text: string, uri: string): boolean {
   return read !== null && read.href === target.href;
 }
 
-/** Bidi overrides and control characters, which can make text read as
- *  something it isn't. */
-// Escaped in a string, so no tool writes the invisible characters into this file.
-const UNSAFE = new RegExp(
-  // eslint-disable-next-line no-control-regex -- matching them is the point
-  '[\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]',
-  'g',
-);
+/** Control and format characters (bidi marks and overrides among them) and
+ *  line and paragraph separators: they can make a text read as something it
+ *  isn't. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+/** How much of a link's text the confirm shows. */
+const SHOWN_MAX = 200;
 
-/** What the confirm shows: the host first (punycode for IDN, WHATWG), then
- *  the whole URL; the text with nothing that could disguise it. */
+/** What the confirm shows: the host the URL really goes to on a line of its
+ *  own (punycode for IDN, WHATWG), so its end, the registrable domain, stays
+ *  in view however long it is; then the link's text, stripped of what could
+ *  disguise it and cut to SHOWN_MAX, and the whole URL. */
 export function linkConfirm(text: string, uri: string): { title: string; message: string } {
   const url = parse(uri);
-  const host = (url?.hostname ?? uri).replace(UNSAFE, '');
-  const shown = text.trim().replace(UNSAFE, '');
+  const chars = [...text.trim().replace(UNSEEN, '')];
+  const shown =
+    chars.length > SHOWN_MAX ? `${chars.slice(0, SHOWN_MAX).join('')}…` : chars.join('');
   return {
-    title: `Open a page on ${host}?`,
-    message: `The link reads “${shown}”, but it goes to ${(url?.href ?? uri).replace(UNSAFE, '')}`,
+    title: `Open a page on\n${url?.hostname ?? uri}?`,
+    message: `The link reads “${shown}”, but it goes to ${url?.href ?? uri}`,
   };
 }
 
