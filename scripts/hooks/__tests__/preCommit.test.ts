@@ -17,12 +17,31 @@ describe('splitZ', () => {
 });
 
 describe('planChecks', () => {
-  const staged = ['src/a.ts', 'src/b.tsx', 'package.json', 'README.md', 'src/x.css', 'logo.svg'];
+  const staged = [
+    'src/a.ts',
+    'src/b.tsx',
+    'package.json',
+    'README.md',
+    'src/x.css',
+    'scripts/c.mjs',
+    'scripts/d.cjs',
+    'e.config.js',
+    'logo.svg',
+  ];
 
-  it('checks fully staged files at their paths: prettier on ts/tsx/json/md/css, eslint on ts/tsx', () => {
+  it('checks fully staged files at their paths: prettier on ts/tsx/js/mjs/cjs/json/md/css, eslint on ts/tsx', () => {
     expect(planChecks(staged, [])).toEqual({
       prettier: {
-        paths: ['src/a.ts', 'src/b.tsx', 'package.json', 'README.md', 'src/x.css'],
+        paths: [
+          'src/a.ts',
+          'src/b.tsx',
+          'package.json',
+          'README.md',
+          'src/x.css',
+          'scripts/c.mjs',
+          'scripts/d.cjs',
+          'e.config.js',
+        ],
         stdin: [],
       },
       eslint: { paths: ['src/a.ts', 'src/b.tsx'], stdin: [] },
@@ -32,7 +51,14 @@ describe('planChecks', () => {
   it('checks a partially staged file from the index; an unstaged-only file not at all', () => {
     expect(planChecks(staged, ['src/a.ts', 'README.md', 'src/unstaged-only.ts'])).toEqual({
       prettier: {
-        paths: ['src/b.tsx', 'package.json', 'src/x.css'],
+        paths: [
+          'src/b.tsx',
+          'package.json',
+          'src/x.css',
+          'scripts/c.mjs',
+          'scripts/d.cjs',
+          'e.config.js',
+        ],
         stdin: ['src/a.ts', 'README.md'],
       },
       eslint: { paths: ['src/b.tsx'], stdin: ['src/a.ts'] },

@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 /** The files prettier formats. */
-export const PRETTIER = /\.(ts|tsx|json|md|css)$/;
+export const PRETTIER = /\.(ts|tsx|js|mjs|cjs|json|md|css)$/;
 /** The files eslint lints. */
 export const ESLINT = /\.(ts|tsx)$/;
 
