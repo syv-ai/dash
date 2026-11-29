@@ -666,12 +666,29 @@ const TOGGLE_SIDEBAR = { key: 'b', code: 'KeyB', metaKey: true };
 const FIND_TASK = 'button[aria-label="Find a task"]';
 const HIDE_TASK_SIDEBAR = '[aria-label="Hide task sidebar"]';
 const SHOW_TASK_SIDEBAR = '[aria-label="Show task sidebar"]';
+/** A DOM click on `selector`; whether it was there. */
 const click = (selector) =>
   inPage((s) => {
     const el = document.querySelector(s);
     el?.click();
     return Boolean(el);
   }, selector);
+/** A click the walk needs: a missing `selector` fails, so the screen after it says why. */
+const clickNeeded = async (selector) => {
+  if (!(await click(selector))) check(false, `the walk finds ${selector} to click`);
+};
+/**
+ * Close the editor with Esc from inside it, as a person would. `press` goes to
+ * the focused element, which after a page load is the terminal (the app
+ * focuses it), and the terminal keeps Esc for the agent (keymap.ts skips text
+ * fields): an Esc there leaves the editor open and the left sidebar collapsed.
+ */
+async function closeEditor() {
+  if (!(await inPage(() => !!document.querySelector('.monaco-editor')))) return;
+  await inPage(() => document.querySelector('.monaco-editor textarea')?.focus());
+  await press(ESCAPE);
+  check(await until(() => !document.querySelector('.monaco-editor')), 'Esc in the editor closes it');
+}
 const dialogShown = (label) =>
   until(
     (l) => [...document.querySelectorAll('[role=dialog]')].some((d) => d.innerText.includes(l)),
@@ -701,7 +718,7 @@ async function screens() {
   await appShown();
   await select(task);
   await until(() => document.querySelector('.xterm .xterm-screen')?.clientHeight);
-  await press(ESCAPE); // an editor left open
+  await closeEditor(); // one left open
   await shoot('sidebar-expanded');
 
   // Each toggle waits for the state it asks for, so every screen after starts
@@ -716,7 +733,7 @@ async function screens() {
   if (await click(HIDE_TASK_SIDEBAR)) {
     check(await until((s) => !!document.querySelector(s), SHOW_TASK_SIDEBAR), 'the task sidebar hides');
     await shoot('task-terminal');
-    await click(SHOW_TASK_SIDEBAR);
+    await clickNeeded(SHOW_TASK_SIDEBAR);
     check(await until((s) => !!document.querySelector(s), HIDE_TASK_SIDEBAR), 'the task sidebar shows');
   } else missed('task-terminal', 'no "Hide task sidebar"');
 
@@ -736,11 +753,10 @@ async function screens() {
   else if (await until(() => !!document.querySelector('.monaco-diff-editor .view-lines'))) {
     await shoot('editor-diff', undefined, EDITOR_SETTLE_MS);
   } else missed('editor-diff', 'the diff editor did not show');
-  await press(ESCAPE);
-  await until(() => !document.querySelector('.monaco-editor'));
+  await closeEditor();
   await shoot('files-narrow');
 
-  await click('[aria-label=Settings]');
+  await clickNeeded('[aria-label=Settings]');
   if (await dialogShown('Settings')) {
     await shoot('settings');
     // The dev server serves the renderer from its root (vite.config.ts), so this is the
@@ -763,17 +779,17 @@ async function screens() {
           ?.click(),
       );
     } else missed('confirm-over-dialog', 'the confirm did not show');
-    await click('[role=dialog] [aria-label=Close]');
+    await clickNeeded('[role=dialog] [aria-label=Close]');
   } else missed('settings', 'the dialog did not open');
   check(await noDialog(), 'no dialog is left open after Settings');
 
-  await click('[aria-label="New task"]');
+  await clickNeeded('[aria-label="New task"]');
   if (await dialogShown('New task')) await shoot('new-task');
   else missed('new-task', 'the dialog did not open');
   await press(ESCAPE);
   check(await noDialog(), 'no dialog is left open after New task');
 
-  await click(FIND_TASK);
+  await clickNeeded(FIND_TASK);
   if (await until(() => !!document.querySelector('[cmdk-root]'))) await shoot('command-palette');
   else missed('command-palette', 'the finder did not open');
   await press(ESCAPE);
