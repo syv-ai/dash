@@ -143,8 +143,9 @@ export function ResizablePanel({
 
 /**
  * Gives focus back to what the user was in once the pointer that put it on a
- * handle lets go: the library focuses a handle on pointerdown and blurs it
- * after a drag but not after a plain press, which left its hairline on.
+ * handle lets go: the library focuses a handle on pointerdown (so arrow keys
+ * can follow a drag) and blurs it after a drag but not after a plain press,
+ * which left its hairline on.
  * Keyboard focus (Tab, F6) is `:focus-visible` and stays.
  */
 function returnPointerFocus(e: FocusEvent<HTMLDivElement>): void {
