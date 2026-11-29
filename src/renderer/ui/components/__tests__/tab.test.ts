@@ -23,9 +23,10 @@ describe('Tab', () => {
     ]);
   });
 
-  it('names no tab panel (views keep their own) and is no button', () => {
-    const t = find(strip('a', tab({ value: 'a' })), (x) => x.attrs.role === 'tab');
+  it('names no tab panel (views keep their own), has no id (a path is none) and is no button', () => {
+    const t = find(strip('a', tab({ value: 'src/a b.ts' })), (x) => x.attrs.role === 'tab');
     expect(t.attrs).not.toHaveProperty('aria-controls');
+    expect(t.attrs).not.toHaveProperty('id');
     expect(t.attrs).not.toHaveProperty('type');
   });
 
@@ -40,8 +41,15 @@ describe('Tab', () => {
     expect(tags(el).some((t) => t.attrs.role === 'tab')).toBe(false);
   });
 
-  it('a closable tab holds its × as a button named by closeLabel', () => {
+  it("a closable tab closes with Delete; its × is the pointer's, out of the Tab order and the tree", () => {
     const el = strip('a', tab({ value: 'a', onClose: () => {}, closeLabel: 'Close a' }));
-    expect(find(el, (t) => t.attrs['aria-label'] === 'Close a').name).toBe('button');
+    expect(find(el, (t) => t.attrs.role === 'tab').attrs['aria-keyshortcuts']).toBe('Delete');
+    const x = find(el, (t) => t.attrs['aria-label'] === 'Close a');
+    expect(x).toMatchObject({ name: 'button', attrs: { tabindex: '-1', 'aria-hidden': 'true' } });
+  });
+
+  it('an unclosable tab names no shortcut', () => {
+    const t = find(strip('a', tab({ value: 'a' })), (x) => x.attrs.role === 'tab');
+    expect(t.attrs).not.toHaveProperty('aria-keyshortcuts');
   });
 });

@@ -57,10 +57,19 @@ export function useTabSelected(value: string): boolean {
  * be a `div` with a close × inside it. Radix gives it `role="tab"`,
  * `aria-selected`, its roving `tabIndex`, and selects it on a press (the
  * primary button, on mousedown) or Enter/Space. No `aria-controls`: there is
- * no tab panel to name.
+ * no tab panel to name; and no `id`, which nothing references and which Radix
+ * builds from the value (an editor tab's is a path, no valid id).
  */
 export function TabsTrigger(
   props: Omit<React.ComponentProps<typeof TabsPrimitive.Trigger>, 'asChild'>,
 ) {
-  return <TabsPrimitive.Trigger asChild aria-controls={undefined} type={undefined} {...props} />;
+  return (
+    <TabsPrimitive.Trigger
+      asChild
+      id={undefined}
+      aria-controls={undefined}
+      type={undefined}
+      {...props}
+    />
+  );
 }

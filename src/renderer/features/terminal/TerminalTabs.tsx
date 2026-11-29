@@ -37,27 +37,36 @@ import { IconButton, DrawerBar, useSlideIn } from '@renderer/ui/components';
 import { useOnResize, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
 import { PillTab, PillTabIndicator } from '@renderer/ui/blocks';
 
-/** Px reserved for the `» N` overflow chip when tabs don't all fit. */
-const OVERFLOW_TRIGGER_PX = 32;
+/** Px reserved for the `» N` overflow chip (its gap included) until it has
+ *  been measured. */
+const OVERFLOW_CHIP_ESTIMATE_PX = 40;
 /** Fallback width for a tab whose real width hasn't been measured yet. */
 const TAB_WIDTH_ESTIMATE_PX = 56;
 /** The strip's gap after each tab (`gap-0.5`); offsetWidth leaves it out. */
 const TAB_GAP_PX = 2;
 
-/** Split the tab strip into a visible prefix that fits `trackWidth` and the
+/** The room the track's tabs share with the `» N` overflow chip: the track's
+ *  width, plus the chip's slot while it shows (the track gives that up to it,
+ *  so the room stays the same as the chip comes and goes); and that slot. */
+interface Fit {
+  room: number;
+  chip: number;
+}
+
+/** Split the tab strip into a visible prefix that fits the room and the
  *  `» N` overflow; the active tab is always visible. */
 function computeTabLayout(
   tabs: Tab[],
   activeTabId: string | null,
-  trackWidth: number,
+  { room, chip }: Fit,
   widths: Map<string, number>,
 ): { visibleTabs: Tab[]; overflowTabs: Tab[] } {
   const widthOf = (t: Tab) => (widths.get(t.id) ?? TAB_WIDTH_ESTIMATE_PX) + TAB_GAP_PX;
-  if (trackWidth <= 0) return { visibleTabs: tabs, overflowTabs: [] };
+  if (room <= 0) return { visibleTabs: tabs, overflowTabs: [] };
   const total = tabs.reduce((sum, t) => sum + widthOf(t), 0);
-  if (total <= trackWidth) return { visibleTabs: tabs, overflowTabs: [] };
+  if (total <= room) return { visibleTabs: tabs, overflowTabs: [] };
 
-  const budget = trackWidth - OVERFLOW_TRIGGER_PX;
+  const budget = room - chip;
   const active = tabs.find((t) => t.id === activeTabId);
   const fitted = new Set<string>();
   let used = 0;
@@ -122,7 +131,8 @@ export function TerminalTabs({
   // A hidden row lays out every tab off-screen so even tabs in the dropdown
   // have a real measured width (an estimate would over- or under-fill the bar).
   const tabWidthsRef = useRef<Map<string, number>>(new Map());
-  const [trackWidth, setTrackWidth] = useState(0);
+  const [fit, setFit] = useState<Fit>({ room: 0, chip: OVERFLOW_CHIP_ESTIMATE_PX });
+  const overflowRef = useRef<HTMLButtonElement>(null);
   const [, setWidthsVersion] = useState(0);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
@@ -177,7 +187,15 @@ export function TerminalTabs({
   }
 
   // The track only exists expanded, so its ref attaches as the drawer expands.
-  const trackRef = useOnResize<HTMLDivElement>((_, track) => setTrackWidth(track.clientWidth));
+  // The chip coming, going or changing width resizes the track, so this hears it.
+  const trackRef = useOnResize<HTMLDivElement>((_, track) => {
+    const chip = overflowRef.current;
+    const slot = chip ? chip.offsetWidth + TAB_GAP_PX : 0;
+    setFit((was) => {
+      const next = { room: track.clientWidth + slot, chip: chip ? slot : was.chip };
+      return next.room === was.room && next.chip === was.chip ? was : next;
+    });
+  });
 
   // Bump the version only when a width actually changed, so this can't loop.
   const measureRef = useOnResize<HTMLDivElement>(
@@ -242,7 +260,7 @@ export function TerminalTabs({
   const { visibleTabs, overflowTabs } = computeTabLayout(
     stripTabs,
     activeTabId,
-    trackWidth,
+    fit,
     tabWidthsRef.current,
   );
 
@@ -272,59 +290,63 @@ export function TerminalTabs({
           onExpand={onExpand}
         />
       ) : (
-        <Tabs
-          ref={stripRef}
-          value={activeTabId}
-          onValueChange={handleSelectTab}
-          aria-label="Terminals"
-          className="relative flex items-center gap-0.5 h-9 shrink-0 pl-1.5"
-        >
+        // The strip: the indicator's host and the wheel's target. The tablist
+        // holds only tabs (`aria-required-children`); the overflow, + and
+        // Collapse are its siblings.
+        <div ref={stripRef} className="relative flex h-9 shrink-0 items-center gap-0.5 pl-1.5">
           <PillTabIndicator active={activeTabId} tone={activeTone} />
-          <div
-            ref={measureRef}
-            aria-hidden
-            className="absolute left-0 top-0 flex items-center gap-0.5 h-full opacity-0 pointer-events-none"
+          <Tabs
+            value={activeTabId}
+            onValueChange={handleSelectTab}
+            aria-label="Terminals"
+            className="flex h-full min-w-0 flex-1 items-center gap-0.5"
           >
-            {stripTabs.map((t) => renderTab(t, true))}
-          </div>
-          {/* The overflow keeps the trailing +/collapse controls reachable
-              when the panel is narrow. */}
-          <div
-            ref={trackRef}
-            className="flex items-center gap-0.5 h-full flex-1 min-w-0 overflow-hidden"
-          >
-            {visibleTabs.map((t) => renderTab(t))}
-            {overflowTabs.length > 0 && (
-              <DropdownMenu>
-                <Tooltip
-                  content={`${overflowTabs.length} more terminal${overflowTabs.length > 1 ? 's' : ''}`}
-                >
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 gap-0.5 px-2"
-                      aria-label={`${overflowTabs.length} more terminals`}
-                    >
-                      <ChevronsRight size={12} strokeWidth={2} />
-                      <span className="tabular-nums">{overflowTabs.length}</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                </Tooltip>
-                <DropdownMenuContent align="end" sideOffset={6}>
-                  {overflowTabs.map((t) => (
-                    <DropdownMenuItem key={t.id} onSelect={() => handleSelectTab(t.id)}>
-                      <span className="flex-1 text-base">{t.label}</span>
-                      {liveIds.includes(t.id) && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-state-done" />
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-          </div>
-          {tabs.filter((t) => t.kind === 'tui').map((t) => renderTab(t))}
+            <div
+              ref={measureRef}
+              aria-hidden
+              className="absolute left-0 top-0 flex items-center gap-0.5 h-full opacity-0 pointer-events-none"
+            >
+              {stripTabs.map((t) => renderTab(t, true))}
+            </div>
+            <div
+              ref={trackRef}
+              className="flex items-center gap-0.5 h-full flex-1 min-w-0 overflow-hidden"
+            >
+              {visibleTabs.map((t) => renderTab(t))}
+            </div>
+            {tabs.filter((t) => t.kind === 'tui').map((t) => renderTab(t))}{' '}
+          </Tabs>
+          {/* The overflow keeps every tab and the trailing +/collapse controls
+              reachable when the panel is narrow. */}
+          {overflowTabs.length > 0 && (
+            <DropdownMenu>
+              <Tooltip
+                content={`${overflowTabs.length} more terminal${overflowTabs.length > 1 ? 's' : ''}`}
+              >
+                <DropdownMenuTrigger asChild ref={overflowRef}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 gap-0.5 px-2"
+                    aria-label={`${overflowTabs.length} more terminals`}
+                  >
+                    <ChevronsRight size={12} strokeWidth={2} />
+                    <span className="tabular-nums">{overflowTabs.length}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+              </Tooltip>
+              <DropdownMenuContent align="end" sideOffset={6}>
+                {overflowTabs.map((t) => (
+                  <DropdownMenuItem key={t.id} onSelect={() => handleSelectTab(t.id)}>
+                    <span className="flex-1 text-base">{t.label}</span>
+                    {liveIds.includes(t.id) && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-state-done" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <DropdownMenu
             onOpenChange={(open) => {
               if (open) void refreshWizardDone();
@@ -357,7 +379,7 @@ export function TerminalTabs({
           <IconButton title="Collapse" size="sm" onClick={onCollapse} className="mr-1">
             <ChevronDown size={14} strokeWidth={1.8} />
           </IconButton>
-        </Tabs>
+        </div>
       )}
       {/* Always in the DOM, to avoid a re-attach on expand. A TUI's pinned
           80-col frame is centred, so it reads as a dialog. */}

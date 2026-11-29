@@ -83,6 +83,7 @@ import {
   Overlay,
   IconButton,
   ListRow,
+  MovableSlot,
   ProgressRing,
   ScrollRail,
   type RailSpanTone,
@@ -90,6 +91,7 @@ import {
   Segmented,
   StatusDot,
   type AgentState,
+  useMovable,
 } from '@renderer/ui/components';
 import { prStatusTint } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
@@ -175,6 +177,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Rows />
           <Disclosures />
           <PillTabs />
+          <MovedStrip />
           <Switches />
           <Menus pinned={pinned} />
           <TypeRoles />
@@ -895,6 +898,34 @@ function PillTabs() {
           Ports setup
         </PillTab>
       </Strip>
+    </Section>
+  );
+}
+
+/** A pill strip that moves between two `MovableSlot`s of one width (no resize
+ *  to hear), rendered again in the same commit: its indicator places while the
+ *  strip is out of the document, so it must look again next frame.
+ *  `scripts/smoke/tabs.mjs` drives it. */
+function MovedStrip() {
+  const [left, setLeft] = React.useState(true);
+  // Before the slots, so its layout effects run while the strip is out.
+  const moved = useMovable(
+    <Strip label="Moved strip" value="dev">
+      <PillTabIndicator active="dev" />
+      <PillTab value="dev">dev</PillTab>
+      <PillTab value="api">api</PillTab>
+    </Strip>,
+  );
+  return (
+    <Section title="MovableSlot">
+      {moved.portal}
+      <div className="flex items-center gap-4">
+        <div className="w-40">{left && <MovableSlot host={moved.host} />}</div>
+        <div className="w-40">{!left && <MovableSlot host={moved.host} />}</div>
+        <Button variant="secondary" size="sm" onClick={() => setLeft((l) => !l)}>
+          Move strip
+        </Button>
+      </div>
     </Section>
   );
 }

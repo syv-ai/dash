@@ -36,7 +36,13 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { launchFresh } from './instance.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
-import { gallerySegmentedChecks, galleryTabChecks, taskSidebarTabChecks } from './tabs.mjs';
+import {
+  editorTabChecks,
+  gallerySegmentedChecks,
+  galleryTabChecks,
+  taskSidebarTabChecks,
+  terminalTabChecks,
+} from './tabs.mjs';
 
 /** The boot modules, in order (app/boot.ts BOOT_ORDER). */
 const BOOT = [
@@ -350,7 +356,11 @@ async function run() {
           ?.innerText.trim().length,
     ));
   check(content, 'opening a file shows a Monaco editor with content');
-  if (content) await taskSidebarTabChecks({ inPage, check });
+  if (content) {
+    await taskSidebarTabChecks({ inPage, check });
+    await editorTabChecks({ inPage, check, send: cdp.send });
+  }
+  await terminalTabChecks({ inPage, check, send: cdp.send });
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
   const opened = await until(() =>

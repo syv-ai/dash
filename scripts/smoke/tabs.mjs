@@ -4,7 +4,10 @@
 // 320px (Changed 4, All files, Staged 12, Stash: off, "Nothing stashed") and a
 // "Rail filter" copy at 56px, and the views Files 3, History, Agent as
 // "Folder views" and "Pill views" (one value), counting reselects in
-// [data-gallery-reselected]; its "PillTab" section holds closable tabs.
+// [data-gallery-reselected]; its "PillTab" section holds closable tabs, and
+// its "MovableSlot" section a strip that a "Move strip" button moves between
+// two slots. The app's own strips (editor, terminals) are checked on the
+// fixture's first task.
 //
 // A press is the pointer and mouse events a real one fires, in order, so a
 // control that acts on press and one that acts on click both see it.
@@ -13,6 +16,11 @@
 const PAGE_HELPERS = `
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  // Poll ok() for up to 4s; its last answer.
+  const until = async (ok) => {
+    for (let i = 0; i < 40 && !ok(); i++) await wait(100);
+    return ok();
+  };
   const group = (label) => document.querySelector('[aria-label="' + label + '"]');
   const radios = (label) => [...group(label).querySelectorAll('[role=radio]')];
   const tabs = (label) => [...group(label).querySelectorAll('[role=tab]')];
@@ -37,6 +45,15 @@ const PAGE_HELPERS = `
     el.dispatchEvent(new MouseEvent('mouseup', o));
     el.dispatchEvent(new MouseEvent(button === 0 ? 'click' : 'auxclick', o));
   };
+  const rightClick = (el) => {
+    const b = el.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, composed: true, button: 2, clientX: b.left + 4, clientY: b.top + 4, pointerType: 'mouse', isPrimary: true, view: window };
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 2 }));
+    el.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 2 }));
+    el.dispatchEvent(new PointerEvent('pointerup', o));
+    el.dispatchEvent(new MouseEvent('mouseup', o));
+    el.dispatchEvent(new MouseEvent('contextmenu', o));
+  };
   const doubleClick = (el) => {
     press(el, { detail: 1 });
     press(el, { detail: 2 });
@@ -47,6 +64,11 @@ const PAGE_HELPERS = `
     el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: dx, deltaMode: 0 }));
     await wait(400);
   };
+  // The Files row's "All files" switch, set to on.
+  const allFiles = (on) => {
+    const s = [...document.querySelectorAll('[role=switch]')].find((el) => el.closest('label')?.textContent.includes('All files'));
+    if (s && (s.getAttribute('aria-checked') === 'true') !== on) s.click();
+  };
   const reselected = () => Number(document.querySelector('[data-gallery-reselected]').dataset.galleryReselected);
   const box = (el) => {
     const b = el.getBoundingClientRect();
@@ -55,6 +77,11 @@ const PAGE_HELPERS = `
   // A strip's sliding surface: its first child (TabIndicator).
   const indicator = (label) => group(label).firstElementChild;
   const near = (a, b, px = 1) => a.every((n, i) => Math.abs(n - b[i]) <= px);
+  // Whether a strip's surface shows on tab t: visible, on its box.
+  const covers = (ind, t) => {
+    const at = { ind: box(ind), tab: t ? box(t) : null, shown: getComputedStyle(ind).visibility };
+    return { ...at, ok: at.shown === 'visible' && !!at.tab && near(at.ind, at.tab) };
+  };
 `;
 
 /** Run `body` (an async function's body, with the helpers in scope) in the page. */
@@ -66,6 +93,7 @@ const KEYS = {
   ArrowRight: { code: 'ArrowRight', keyCode: 39 },
   Enter: { code: 'Enter', keyCode: 13, text: '\r' },
   ' ': { code: 'Space', keyCode: 32, text: ' ' },
+  Delete: { code: 'Delete', keyCode: 46 },
 };
 
 /** A real key press on the focused element (CDP input, so Tab moves focus and
@@ -77,6 +105,14 @@ async function key(send, name, { shift = false } = {}) {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
   await new Promise((r) => setTimeout(r, 80));
 }
+
+/** `(...names)`: press those keys in turn, then report `focused()`. */
+const pressing =
+  (send, focused) =>
+  async (...names) => {
+    for (const name of names) await key(send, name);
+    return focused();
+  };
 
 /** The gallery's Segmented rows: clicks, a disabled option, the density at each width. */
 export async function gallerySegmentedChecks({ inPage, check, send }) {
@@ -190,24 +226,17 @@ export async function gallerySegmentedChecks({ inPage, check, send }) {
       const el = document.activeElement;
       return { group: el?.closest('[role=radiogroup]')?.getAttribute('aria-label') ?? null, name: nameOf(el, FILTERS), checked: checked('Changes filter') };
     `);
+  const after = pressing(send, focused);
   await run(
     `press(radio('Changes filter', 'Changed')); radio('Changes filter', 'Changed').focus();`,
   );
-  await key(send, 'Tab');
-  const tabbedOut = await focused();
+  const tabbedOut = await after('Tab');
   await key(send, 'Tab', { shift: true });
   const tabbedIn = await focused();
-  await key(send, 'ArrowRight');
-  const right = await focused();
-  await key(send, 'ArrowLeft');
-  await key(send, 'ArrowLeft');
-  const wrapped = await focused();
-  await key(send, 'ArrowLeft');
-  await key(send, ' ');
-  const spaced = await focused();
-  await key(send, 'ArrowRight');
-  await key(send, ' ');
-  const offSpaced = await focused();
+  const right = await after('ArrowRight');
+  const wrapped = await after('ArrowLeft', 'ArrowLeft');
+  const spaced = await after('ArrowLeft', ' ');
+  const offSpaced = await after('ArrowRight', ' ');
   await run(`press(radio('Changes filter', 'Changed')); document.activeElement.blur();`);
   check(
     tabbedOut.group === 'Rail filter' &&
@@ -244,9 +273,7 @@ export async function galleryTabChecks({ inPage, check, send }) {
       pill: selected('Pill views'),
       reselects: reselected() - before,
     };
-    for (const label of ['Folder views', 'Pill views']) {
-      out[label] = { ind: box(indicator(label)), tab: box(tab(label, 'History')), shown: getComputedStyle(indicator(label)).visibility };
-    }
+    for (const label of ['Folder views', 'Pill views']) out[label] = covers(indicator(label), tab(label, 'History'));
     return out;
   `);
   check(
@@ -255,10 +282,7 @@ export async function galleryTabChecks({ inPage, check, send }) {
   );
   for (const label of ['Folder views', 'Pill views']) {
     const b = basics[label];
-    check(
-      b.shown === 'visible' && b.ind.every((n, i) => Math.abs(n - b.tab[i]) <= 1),
-      `tabs: ${label}: the indicator box equals the active tab's (${b.ind} vs ${b.tab})`,
-    );
+    check(b.ok, `tabs: ${label}: the indicator box equals the active tab's (${b.ind} vs ${b.tab})`);
   }
 
   const calm = await inPage(() =>
@@ -311,10 +335,10 @@ export async function galleryTabChecks({ inPage, check, send }) {
       const label = 'Folder views';
       press(tab(label, 'Agent'));
       await frame();
-      return { running: indicator(label).getAnimations().length, ind: box(indicator(label)), tab: box(tab(label, 'Agent')) };
+      return { running: indicator(label).getAnimations().length, ...covers(indicator(label), tab(label, 'Agent')) };
     `);
     check(
-      jump.running === 0 && jump.ind.every((n, i) => Math.abs(n - jump.tab[i]) <= 1),
+      jump.running === 0 && jump.ok,
       `tabs: under reduced motion the indicator jumps (${JSON.stringify(jump)})`,
     );
   } finally {
@@ -370,24 +394,17 @@ export async function galleryTabChecks({ inPage, check, send }) {
       const el = document.activeElement;
       return { strip: el?.closest('[role=tablist]')?.getAttribute('aria-label') ?? null, name: nameOf(el, VIEWS), selected: selected('Folder views') };
     `);
+  const after = pressing(send, focusedTab);
   await run(
     `press(tab('Folder views', 'Files')); await wait(400); tab('Folder views', 'Files').focus();`,
   );
-  await key(send, 'Tab');
-  const tabbedOut = await focusedTab();
+  const tabbedOut = await after('Tab');
   await key(send, 'Tab', { shift: true });
   const tabbedIn = await focusedTab();
-  await key(send, 'ArrowRight');
-  const right = await focusedTab();
-  await key(send, 'ArrowRight');
-  await key(send, 'ArrowRight');
-  const wrapped = await focusedTab();
-  await key(send, 'ArrowLeft');
-  await key(send, 'Enter');
-  const entered = await focusedTab();
-  await key(send, 'ArrowLeft');
-  await key(send, ' ');
-  const spaced = await focusedTab();
+  const right = await after('ArrowRight');
+  const wrapped = await after('ArrowRight', 'ArrowRight');
+  const entered = await after('ArrowLeft', 'Enter');
+  const spaced = await after('ArrowLeft', ' ');
   await run(`press(tab('Folder views', 'Files')); await wait(400); document.activeElement.blur();`);
   check(
     tabbedOut.strip === 'Pill views' &&
@@ -426,6 +443,28 @@ export async function galleryTabChecks({ inPage, check, send }) {
       close.active === 'App.tsx',
     `tabs: a middle click closes a closable tab, and its × closes it without selecting it (${JSON.stringify(close)})`,
   );
+
+  // Moved and rendered again in one commit: the surface placed while the
+  // strip was out, and no resize follows (both slots are one width).
+  const moved = await run(`
+    const label = 'Moved strip';
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Move strip');
+    const before = covers(indicator(label), tab(label, 'dev'));
+    // React commits a click's update in a microtask: past it, then one frame.
+    const moveAndLook = async () => {
+      button.click();
+      await wait(0);
+      await frame();
+      return covers(indicator(label), tab(label, 'dev'));
+    };
+    const after = await moveAndLook();
+    const back = await moveAndLook();
+    return { before, after, back };
+  `);
+  check(
+    moved.before.ok && moved.after.ok && moved.back.ok,
+    `tabs: a strip moved between MovableSlots shows its indicator the next frame (${JSON.stringify(moved)})`,
+  );
 }
 
 /**
@@ -443,8 +482,7 @@ export async function taskSidebarTabChecks({ inPage, check }) {
     for (let i = 0; i < 40 && document.querySelector('.monaco-editor'); i++) await wait(100);
     await wait(1500);
     const narrow = width();
-    const ind = indicator(label);
-    const shown = { ind: box(ind), tab: box(tab(label, 'Files')), visible: getComputedStyle(ind).visibility };
+    const shown = covers(indicator(label), tab(label, 'Files'));
     press(tab(label, 'Files'));
     await wait(1200);
     const clicked = width();
@@ -462,7 +500,7 @@ export async function taskSidebarTabChecks({ inPage, check }) {
   `,
   );
   check(
-    r.shown.visible === 'visible' && r.shown.ind.every((n, i) => Math.abs(n - r.shown.tab[i]) <= 1),
+    r.shown.ok,
     `task sidebar: narrow after the editor closes, the open folder shows on Files (${JSON.stringify(r.shown)})`,
   );
   check(
@@ -476,5 +514,190 @@ export async function taskSidebarTabChecks({ inPage, check }) {
   check(
     r.swiped === 'History' && r.after === 'Files',
     `task sidebar: a sideways swipe over the tabs steps views (${JSON.stringify(r)})`,
+  );
+}
+
+/**
+ * The editor's tab strip, from narrow Files with no file open: a click on a
+ * file previews it and a double click on its tab keeps it open; a right click
+ * on a tab that isn't the active one opens its menu and leaves the selection;
+ * Delete closes the focused tab and keeps focus in the strip.
+ */
+export async function editorTabChecks({ inPage, check, send }) {
+  const run = (body) => inPageWith(inPage, body);
+  const r = await run(`
+    const label = 'Open files';
+    // Every file, not only the changed one.
+    allFiles(true);
+    await until(() => document.querySelector('[role=treeitem][data-key$=":f:README.md"]'));
+    const text = /\\.(ts|md)$/;
+    const rows = [...document.querySelectorAll('[role=treeitem][data-key*=":f:"]')].filter((row) => text.test(row.dataset.key));
+    const paths = [...new Set(rows.map((row) => row.dataset.key.replace(/^.*:f:/, '')))].slice(0, 2);
+    if (paths.length < 2) return { paths };
+    const rowOf = (path) => document.querySelector('[role=treeitem][data-key$=":f:' + path + '"]');
+    const names = paths.map((p) => p.slice(p.lastIndexOf('/') + 1));
+    const editorTab = (name) => group(label) && tab(label, name);
+    // From no tabs: one an earlier check left open is no preview.
+    rowOf(paths[0]).click();
+    await until(() => group(label));
+    for (const t of tabs(label)) {
+      press(t.querySelector('[aria-label^="Close"]'));
+      await wait(300);
+    }
+    await until(() => !group(label) || tabs(label).length === 0);
+    rowOf(paths[0]).click();
+    await until(() => editorTab(names[0]));
+    const previewed = editorTab(names[0])?.title ?? null;
+    doubleClick(editorTab(names[0]));
+    await wait(200);
+    const kept = editorTab(names[0])?.title ?? null;
+    rowOf(paths[1]).click();
+    await until(() => selected(label, names) === names[1]);
+    const both = tabs(label).map((t) => nameOf(t, names));
+    rightClick(editorTab(names[0]));
+    await until(() => document.querySelector('[role=menu]'));
+    const menu = document.querySelector('[role=menu]')?.textContent ?? null;
+    const afterMenu = selected(label, names);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }));
+    await until(() => !document.querySelector('[role=menu]'));
+    editorTab(names[1]).focus();
+    return { paths, names, previewed, kept, both, menu, afterMenu, menuClosed: !document.querySelector('[role=menu]') };
+  `);
+  if (!check(r.paths.length === 2, `editor tabs: two text files to open (${r.paths})`)) return;
+  check(
+    r.previewed?.endsWith('(preview)') && r.kept === r.paths[0],
+    `editor tabs: a click previews a file and a double click on its tab keeps it open (${r.previewed} → ${r.kept})`,
+  );
+  check(
+    r.both.join() === r.names.join() &&
+      r.menu?.includes('Keep open') &&
+      r.afterMenu === r.names[1] &&
+      r.menuClosed,
+    `editor tabs: a right click on an inactive tab opens its menu without selecting it (${JSON.stringify(r)})`,
+  );
+
+  await key(send, 'Delete');
+  const closed = await run(`
+    const label = 'Open files';
+    const names = ${JSON.stringify(r.names)};
+    await wait(300);
+    const left = group(label) ? tabs(label).map((t) => nameOf(t, names)) : [];
+    const focus = nameOf(document.activeElement?.closest('[role=tablist][aria-label="' + label + '"] [role=tab]'), names);
+    return { left, focus };
+  `);
+  await key(send, 'Delete');
+  const none = await run(`
+    await wait(300);
+    allFiles(false);
+    return group('Open files') ? tabs('Open files').length : 0;
+  `);
+  check(
+    closed.left.join() === r.names[0] && closed.focus === r.names[0] && none === 0,
+    `editor tabs: Delete closes the focused tab and focus moves to its neighbour (${JSON.stringify({ ...closed, none })})`,
+  );
+}
+
+/**
+ * The terminal drawer's strip, held narrow with shells added until some
+ * overflow: the tablist holds only tabs; picking from the overflow selects
+ * that tab (shown in the strip, under the indicator); the arrows walk the
+ * tabs; Delete closes the shells again.
+ */
+export async function terminalTabChecks({ inPage, check, send }) {
+  const run = (body) => inPageWith(inPage, body);
+  const label = 'Terminals';
+  const setup = await run(`
+    const label = ${JSON.stringify(label)};
+    // Collapsed: its bar expands it.
+    if (!group(label)) [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Terminal')?.click();
+    if (!(await until(() => group(label)))) return { strip: false };
+    const strip = group(label).parentElement;
+    const ids = () => tabs(label).map((t) => t.dataset.tabId);
+    const start = ids();
+    strip.style.width = '280px';
+    const chip = () => strip.querySelector('[aria-label$="more terminals"]');
+    for (let i = 0; i < 8 && !chip(); i++) {
+      const n = ids().length;
+      press(strip.querySelector('[aria-label="New terminal or wizard"]'));
+      await until(() => document.querySelector('[role=menu]'));
+      [...document.querySelectorAll('[role=menuitem]')].find((m) => m.textContent.trim() === 'Terminal')?.click();
+      await until(() => ids().length > n || chip());
+      await wait(300);
+    }
+    // Interactive elements in the tablist that aren't (inside) a tab.
+    // (Not the measuring copies', out of sight and out of the tree.)
+    const strays = [...group(label).querySelectorAll('button, [role=button], [aria-haspopup]')].filter((b) => !b.closest('[role=tab], [aria-hidden]')).length;
+    return { strip: true, start, strays, chip: !!chip(), all: [...new Set([...strip.querySelectorAll('[data-tab-id]')].map((t) => t.dataset.tabId))] };
+  `);
+  if (!check(setup.strip, 'terminal tabs: the drawer shows its strip')) return;
+  check(setup.strays === 0, `terminal tabs: the tablist holds only tabs (${setup.strays} other controls)`);
+  if (check(setup.chip, `terminal tabs: a narrow strip overflows (${setup.all.length} tabs)`)) {
+    const picked = await run(`
+      const label = ${JSON.stringify(label)};
+      const strip = group(label).parentElement;
+      press(strip.querySelector('[aria-label$="more terminals"]'));
+      await until(() => document.querySelector('[role=menuitem]'));
+      const item = document.querySelector('[role=menuitem]');
+      const name = item?.textContent.trim() ?? null;
+      item?.click();
+      await wait(800);
+      const now = tabs(label).find((t) => t.getAttribute('aria-selected') === 'true');
+      return { name, selected: now?.innerText.trim() ?? null, ...covers(strip.firstElementChild, now) };
+    `);
+    check(
+      picked.name && picked.selected === picked.name && picked.ok,
+      `terminal tabs: picking from the overflow selects that tab, in the strip under the indicator (${JSON.stringify(picked)})`,
+    );
+  }
+
+  const focused = () =>
+    run(`
+      const all = tabs(${JSON.stringify(label)});
+      return { at: all.indexOf(document.activeElement), selected: all.findIndex((t) => t.getAttribute('aria-selected') === 'true'), count: all.length };
+    `);
+  const after = pressing(send, focused);
+  await run(
+    `tabs(${JSON.stringify(label)}).find((t) => t.getAttribute('aria-selected') === 'true').focus();`,
+  );
+  const from = await focused();
+  const right = await after('ArrowRight');
+  const left = await after('ArrowLeft');
+  check(
+    from.at === from.selected &&
+      right.at === (from.at + 1) % from.count &&
+      right.selected === from.selected &&
+      left.at === from.at,
+    `terminal tabs: the arrows walk the tabs without selecting (${JSON.stringify({ from, right, left })})`,
+  );
+
+  // At its own width again, all in the strip; close the added shells with
+  // Delete, each focused in turn (none closes unless it has focus).
+  await run(`group(${JSON.stringify(label)}).parentElement.style.width = ''; await wait(300);`);
+  const added = setup.all.filter((id) => !setup.start.includes(id));
+  let kept = true;
+  for (const id of added) {
+    const on = await run(`
+      const t = group(${JSON.stringify(label)}).querySelector('[role=tab][data-tab-id="${id}"]');
+      t?.focus();
+      return !!t && document.activeElement === t;
+    `);
+    if (!on) {
+      kept = false;
+      continue;
+    }
+    await key(send, 'Delete');
+    const focus = await run(`
+      await wait(400);
+      return document.activeElement?.closest('[role=tablist]')?.getAttribute('aria-label') ?? null;
+    `);
+    kept &&= focus === label;
+  }
+  const end = await run(`
+    const strip = group(${JSON.stringify(label)}).parentElement;
+    return { ids: [...new Set([...strip.querySelectorAll('[data-tab-id]')].map((t) => t.dataset.tabId))], chip: !!strip.querySelector('[aria-label$="more terminals"]') };
+  `);
+  check(
+    end.ids.join() === setup.start.join() && !end.chip && kept,
+    `terminal tabs: Delete closes each focused shell and focus stays in the strip (${JSON.stringify({ end, start: setup.start, kept })})`,
   );
 }

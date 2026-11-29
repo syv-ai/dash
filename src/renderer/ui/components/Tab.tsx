@@ -6,9 +6,11 @@ import { TabsTrigger, useTabSelected } from '@renderer/ui/primitives';
 export type TabProps = React.ComponentProps<'div'> & {
   /** Its value in the strip's `Tabs`. */
   value: string;
-  /** Closeable: a × on hover, and a middle-click closes too. */
+  /** Closeable: a × on hover, a middle-click, and Delete (or Backspace, the
+   *  Mac's delete key) while it has focus. */
   onClose?: () => void;
-  /** The ×'s accessible name, e.g. "Close terminal 2". */
+  /** The ×'s name, e.g. "Close terminal 2" (the × is the pointer's; the
+   *  keyboard closes with Delete). */
   closeLabel?: string;
   /** A mark beside the label (a live or dirty dot); the × covers it on hover. */
   indicator?: React.ReactNode;
@@ -26,6 +28,16 @@ export function useTabActive({ value, measuring }: Pick<TabProps, 'value' | 'mea
 /** A label layer: both share the one grid cell. */
 const stacked = 'col-start-1 row-start-1 truncate';
 
+/** Close `tab` from the keyboard: focus goes to its neighbour first (the next
+ *  tab, else the previous), so it stays in the strip once `tab` is gone. */
+function closeFromKeyboard(tab: HTMLElement, onClose: () => void) {
+  const strip = tab.closest('[role=tablist]');
+  const all = [...(strip?.querySelectorAll<HTMLElement>('[role=tab]') ?? [])];
+  const at = all.indexOf(tab);
+  (all[at + 1] ?? all[at - 1])?.focus();
+  onClose();
+}
+
 /**
  * What every tab shape shares, unstyled: a `TabsTrigger` of its strip's
  * `Tabs` (the tab role, selection, the keys), middle-click to close, the
@@ -40,12 +52,21 @@ export function Tab({
   indicator,
   children,
   onAuxClick,
+  onKeyDown,
   ...props
 }: TabProps) {
   const active = useTabActive({ value, measuring });
   const tab = (
     <div
+      aria-keyshortcuts={onClose ? 'Delete' : undefined}
       {...props}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        if (onClose && !e.defaultPrevented && (e.key === 'Delete' || e.key === 'Backspace')) {
+          e.preventDefault();
+          closeFromKeyboard(e.currentTarget, onClose);
+        }
+      }}
       onAuxClick={(e) => {
         onAuxClick?.(e);
         if (e.button === 1 && onClose) {
@@ -74,8 +95,12 @@ export function Tab({
         )}
       </span>
       {onClose && (
+        // The pointer's: no Tab stop, and hidden from assistive tech, which
+        // closes the tab with Delete (`aria-keyshortcuts`).
         <button
           type="button"
+          tabIndex={-1}
+          aria-hidden
           aria-label={closeLabel ?? 'Close'}
           className="absolute top-1/2 right-1 hidden size-3.5 -translate-y-1/2 items-center justify-center rounded-sm text-icon transition-colors group-hover/tab:flex hover:bg-hover hover:text-ink"
           // The tab selects on mousedown: closing it doesn't select it first.

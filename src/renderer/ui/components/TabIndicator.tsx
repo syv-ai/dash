@@ -85,10 +85,10 @@ export function TabIndicator({ active, className }: { active: unknown; className
     if (!(host instanceof HTMLElement) || !tab) {
       el.style.visibility = 'hidden';
       shown.current = { active: next, box: null };
-      // Out of the document: a `MovableSlot` moving the strip takes it out
-      // and puts it back within one task, which neither renders it again nor
-      // fires a `ResizeObserver`, so look once more next frame. A longer
-      // absence ends in a resize, which `follow` hears.
+      // Out of the document: a strip re-parented within one task (e.g.
+      // `MovableSlot`) is taken out and put back, which neither renders it
+      // again nor fires a `ResizeObserver`, so look once more next frame. A
+      // longer absence ends in a resize, which `follow` hears.
       if (retry && !el.isConnected) requestAnimationFrame(() => place(next, false));
       return;
     }
