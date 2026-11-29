@@ -105,17 +105,17 @@ export function ToastView({
             </Button>
           )}
           {kind !== 'progress' && (
-            <IconButton
-              size="sm"
-              title="Dismiss"
-              onClick={onDismiss}
+            <span
               className={cn(
+                'inline-flex',
                 !alwaysDismiss &&
                   'opacity-0 group-hover/toast:opacity-100 group-focus-within/toast:opacity-100',
               )}
             >
-              <X size={14} strokeWidth={1.8} />
-            </IconButton>
+              <IconButton size="sm" title="Dismiss" onClick={onDismiss}>
+                <X size={14} strokeWidth={1.8} />
+              </IconButton>
+            </span>
           )}
         </div>
       )}

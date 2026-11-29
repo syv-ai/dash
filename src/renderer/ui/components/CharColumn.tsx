@@ -22,11 +22,11 @@ export function CharColumn({
     <span
       {...props}
       className={cn(
-        'shrink-0 tabular-nums',
+        'w-(--chars) shrink-0 tabular-nums',
         align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left',
         className,
       )}
-      style={{ width: `${chars}ch` }}
+      style={{ '--chars': `${chars}ch` } as React.CSSProperties}
     >
       {children}
     </span>

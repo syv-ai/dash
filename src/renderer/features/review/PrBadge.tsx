@@ -62,10 +62,27 @@ function pulse(pr: PullRequestInfo): string {
   return pr.state === 'open' && pr.ci ? ciPulse(pr.ci) : '';
 }
 
-/** The PR's state icon; pulses while its checks run unless `still`. */
-function StateIcon({ pr, size, still }: { pr: PullRequestInfo; size: number; still?: boolean }) {
+/** The PR's state icon; pulses while its checks run unless `still`. It takes
+ *  its holder's ink, or `className`'s. */
+function StateIcon({
+  pr,
+  size,
+  still,
+  className,
+}: {
+  pr: PullRequestInfo;
+  size: number;
+  still?: boolean;
+  className?: string;
+}) {
   const Icon = prStateIcon(pr.state);
-  return <Icon size={size} strokeWidth={size < 14 ? 2 : 1.8} className={still ? '' : pulse(pr)} />;
+  return (
+    <Icon
+      size={size}
+      strokeWidth={size < 14 ? 2 : 1.8}
+      className={cn(!still && pulse(pr), className)}
+    />
+  );
 }
 
 /** Whether "Fix CI" applies: an open PR whose checks fail, in a task. */
@@ -99,8 +116,9 @@ function FixCiButton({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
 /** A PR's state icon in its state's colour (D133). */
 function PrMark({ pr }: { pr: PullRequestInfo }) {
   return (
-    <span className={cn(badgeVariants({ tone: 'bare', size: 'icon' }), iconColor(pr))}>
-      <StateIcon pr={pr} size={11} />
+    <span className={badgeVariants({ tone: 'bare', size: 'icon' })}>
+      {/* Its colour on the icon itself, so it holds in a menu row too. */}
+      <StateIcon pr={pr} size={11} className={iconColor(pr)} />
     </span>
   );
 }
@@ -115,7 +133,7 @@ function PrStateLabel({ pr }: { pr: PullRequestInfo }) {
 function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
     <>
-      <DropdownMenuItem tinted onSelect={() => openExternal(pr.url)}>
+      <DropdownMenuItem onSelect={() => openExternal(pr.url)}>
         <PrMark pr={pr} />
         <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
         <span className={cn('min-w-0 flex-1 truncate', !pr.current && 'text-ink-2')}>

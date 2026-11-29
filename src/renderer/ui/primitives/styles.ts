@@ -29,9 +29,11 @@ export const toastSurface = `group/toast overflow-hidden rounded-xl bg-raised te
 /** A toast's content padding (`ToastView`, the ports wizard). */
 export const toastBody = 'px-3 py-2.5';
 
-/** A row in a floating menu; its icons rest in the icon token. */
+/** A row in a floating menu; its icons rest in the icon token. That is a
+ *  zero-specificity default (`:where`), so an icon that colours itself (a PR's
+ *  state, D133; a checkbox's tick) keeps its own. */
 export const menuItem =
-  'relative flex h-8 cursor-default select-none items-center gap-2 rounded-md px-3 text-sm text-ink outline-none transition-colors [&_svg]:shrink-0 [&_svg]:text-icon';
+  'relative flex h-8 cursor-default select-none items-center gap-2 rounded-md px-3 text-sm text-ink outline-none transition-colors [&_svg]:shrink-0 [:where(&)_svg]:text-icon';
 
 /** Radix menu row states: present-or-absent `data-highlighted` / `data-disabled`.
  *  (cmdk writes `data-disabled="false"`, so Command spells its own.) */

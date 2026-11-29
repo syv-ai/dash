@@ -154,7 +154,11 @@ export function TimelineChart({
   }
 
   return (
-    <div ref={boxRef} className={cn('relative w-full', className)} style={{ height }}>
+    <div
+      ref={boxRef}
+      className={cn('relative h-(--chart-h) w-full', className)}
+      style={{ '--chart-h': `${height}px` } as React.CSSProperties}
+    >
       {width > 0 && (
         <svg
           role="img"
@@ -176,7 +180,7 @@ export function TimelineChart({
                 y2={yAt(frame, 0)}
               >
                 {stops.map((s) => (
-                  <stop key={s.offset} offset={s.offset} style={{ stopColor: s.color }} />
+                  <stop key={s.offset} offset={s.offset} stopColor={s.color} />
                 ))}
               </linearGradient>
             </defs>
@@ -233,14 +237,14 @@ export function TimelineChart({
           {last && (
             <g
               transform={`translate(${xAt(frame, last.at)} ${yAt(frame, last.value)})`}
-              style={{ color: endColor }}
+              color={endColor}
             >
               <circle
                 ref={beatRef}
                 r={4}
                 fill="currentColor"
                 opacity={0}
-                style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+                className="origin-center transform-fill"
               />
               <circle r={4} fill="currentColor" stroke={ring} strokeWidth={2} />
             </g>
@@ -259,8 +263,8 @@ export function TimelineChart({
       )}
       {threshold && width > 0 && (
         <span
-          className="type-caption pointer-events-none absolute left-1.5 -translate-y-full tabular-nums"
-          style={{ top: yAt(frame, threshold.value) - 1 }}
+          className="type-caption pointer-events-none absolute top-(--label-y) left-1.5 -translate-y-full tabular-nums"
+          style={{ '--label-y': `${yAt(frame, threshold.value) - 1}px` } as React.CSSProperties}
         >
           {threshold.label}
         </span>

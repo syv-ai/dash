@@ -39,7 +39,7 @@ const listRowVariants = cva(
       // and not at all under reduced motion. Tailwind v4's scale-* sets
       // `scale`, not `transform`, so that is the property listed.
       pressable: {
-        true: 'transition-[color,background-color,scale] duration-quick motion-safe:active:not-has-[button:active]:scale-98',
+        true: 'transition-press duration-quick motion-safe:active:not-has-[button:active]:scale-98',
         false: '',
       },
     },
@@ -170,9 +170,14 @@ export function ListRow({
           twoLine: !!description,
         }),
         className,
+        !!indent && 'pl-(--indent)',
       )}
-      // px-2.5 is 10px; a tree row adds its depth to the left of it.
-      style={indent ? { ...style, paddingLeft: 10 + indent * indentStep } : style}
+      // px-2.5 is 10px; a tree row adds its depth to the left of it (`pl-(--indent)`).
+      style={
+        indent
+          ? ({ ...style, '--indent': `${10 + indent * indentStep}px` } as React.CSSProperties)
+          : style
+      }
       {...(props as React.HTMLAttributes<HTMLElement>)}
     >
       {!leadInLabel && lead}

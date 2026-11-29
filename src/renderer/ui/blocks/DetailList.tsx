@@ -120,7 +120,7 @@ export function DetailList({
     <dl
       data-numeric={numeric || undefined}
       className={cn(
-        'group/details grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm',
+        'group/details grid grid-cols-detail gap-x-3 gap-y-0.5 text-sm',
         numeric && 'tabular-nums',
       )}
     >

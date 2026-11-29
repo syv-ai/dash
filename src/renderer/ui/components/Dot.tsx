@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 
@@ -45,8 +46,8 @@ export function Dot({
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className={cn(dotVariants({ tone, size, pulse }), className)}
-      style={color ? { backgroundColor: color } : undefined}
+      className={cn(dotVariants({ tone, size, pulse }), color && 'bg-(--dot)', className)}
+      style={color ? ({ '--dot': color } as CSSProperties) : undefined}
     />
   );
 }

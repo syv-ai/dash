@@ -223,6 +223,40 @@
   opacity: calc(1 - (1 - --value(integer) * 0.01) * var(--text-fade-k));
 }
 
+/* Transitions over a property list Tailwind has no name for; each takes the
+   duration and curve classes beside it, like Tailwind's own. */
+@utility transition-folder {
+  /* A folder tab lifting on hover and changing tint (FolderTab). */
+  transition-property: translate, background-color, color;
+  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
+}
+@utility transition-press {
+  /* A pressable row: its tints, and the scale it shrinks to while held (ListRow). */
+  transition-property: color, background-color, scale;
+  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
+}
+@utility transition-dash {
+  /* A ring's fill running round, and its colour (ProgressRing). */
+  transition-property: stroke-dashoffset, stroke;
+  transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
+}
+/* A key column and its values (DetailList); a field whose control takes the
+   room under its label (Field's `fill`). */
+@utility grid-cols-detail {
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+}
+@utility grid-rows-fill {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+/* A virtual list's row at its place (`--row-y`, VirtualList); on transform,
+   which the list's slides animate. */
+@utility translate-row {
+  transform: translateY(var(--row-y, 0));
+}
+
 /* A view zone's overlay before its zone places it (a comment's,
    CommentOverlay; a PR thread's, PrThreadOverlay): off-screen, so it can't
    flash in the wrong place on first mount. The zone then sets its top. */
@@ -343,6 +377,9 @@
     --shade: 225 20% 20% / 0.3;
     --elevation: 0 0 0 1px hsl(225 20% 20% / 0.1), 0 18px 48px hsl(225 20% 20% / 0.14);
     --text-fade-k: 0.7;
+    /* A dialog's cap: within the window, whatever its size (ui/blocks/Dialog). */
+    --dialog-max-w: 94vw;
+    --dialog-max-h: 86vh;
 
     /* Aliases. Opaque on purpose: call sites add their own alpha. */
     --background: var(--ground);

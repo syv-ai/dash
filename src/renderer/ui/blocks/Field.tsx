@@ -108,7 +108,7 @@ export function Field({
     <Comp
       className={cn(
         'grid min-w-0 content-start gap-1.5 py-1',
-        fill && 'flex-1 grid-rows-[auto_minmax(0,1fr)] content-stretch pb-0',
+        fill && 'flex-1 grid-rows-fill content-stretch pb-0',
         className,
       )}
     >

@@ -36,7 +36,7 @@ export function PathInput({
         spellCheck={false}
         autoCorrect="off"
         autoCapitalize="off"
-        className="pr-9"
+        trailing
         {...props}
       />
       <IconButton

@@ -53,15 +53,11 @@ export function DropdownMenuContent({
 
 export function DropdownMenuItem({
   variant = 'default',
-  tinted = false,
   className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
   /** `destructive`: a row that deletes, in the fail colour. */
   variant?: 'default' | 'destructive';
-  /** Its icons take the ink of what holds them, not the icon token, so a
-   *  PR's state icon keeps its colour (D133). */
-  tinted?: boolean;
 }) {
   return (
     <DropdownMenuPrimitive.Item
@@ -69,7 +65,6 @@ export function DropdownMenuItem({
         menuItem,
         radixMenuItemStates,
         variant === 'destructive' && menuItemDestructive,
-        tinted && '[&_svg]:text-current',
         className,
       )}
       {...props}

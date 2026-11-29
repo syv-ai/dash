@@ -37,8 +37,9 @@ export function Checkbox({
         focusRing,
       )}
     >
+      {/* The box's ink, also in a menu row (whose icons default to `icon`). */}
       <CheckboxPrimitive.Indicator asChild>
-        <Icon size={10} strokeWidth={3} />
+        <Icon size={10} strokeWidth={3} className="text-current" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );
@@ -61,7 +62,7 @@ export function CheckboxMark({ checked, className }: { checked: boolean; classNa
       aria-readonly
       className={cn(boxClass(checked), className)}
     >
-      {checked && <Check size={10} strokeWidth={3} />}
+      {checked && <Check size={10} strokeWidth={3} className="text-current" />}
     </span>
   );
 }

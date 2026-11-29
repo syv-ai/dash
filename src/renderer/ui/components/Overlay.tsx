@@ -34,12 +34,16 @@ export function Overlay({
     <div
       className={cn(
         'absolute inset-0 z-10 flex animate-fade-in items-center justify-center transition-opacity duration-calm ease-settle',
-        tone === 'veil' ? 'bg-btn/5' : !background && 'bg-ground',
+        tone === 'veil' ? 'bg-btn/5' : background ? 'bg-(--overlay)' : 'bg-ground',
         (passThrough || tone === 'veil' || !open) && 'pointer-events-none',
         !open && 'opacity-0',
         className,
       )}
-      style={background && tone === 'solid' ? { background } : undefined}
+      style={
+        background && tone === 'solid'
+          ? ({ '--overlay': background } as React.CSSProperties)
+          : undefined
+      }
     >
       {children}
     </div>

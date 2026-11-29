@@ -176,10 +176,20 @@ export function ViewTabs<T extends string>({
         if (picked) onChange(picked.value);
       }}
       aria-label={ariaLabel}
-      className={cn('relative flex gap-0.5', LOOK[variant].align, LOOK[variant].inset, className)}
       // Shrinks ahead of the row's other items (by far the largest factor),
       // from its full width down to its labels'.
-      style={{ flexBasis: fullNeed, flexShrink: 1000, flexGrow: 0, minWidth: minNeed }}
+      className={cn(
+        'relative flex shrink-1000 grow-0 basis-(--full-need) gap-0.5 min-w-(--min-need)',
+        LOOK[variant].align,
+        LOOK[variant].inset,
+        className,
+      )}
+      style={
+        {
+          '--full-need': fullNeed == null ? 'auto' : `${fullNeed}px`,
+          '--min-need': minNeed == null ? 'auto' : `${minNeed}px`,
+        } as React.CSSProperties
+      }
     >
       <TabIndicator active={value} className={LOOK[variant].indicator} />
       {options.map((opt) => {

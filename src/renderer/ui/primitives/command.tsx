@@ -133,9 +133,8 @@ export function CommandGroup({
 
 /** cmdk marks the active row with data-selected (Radix menus use data-highlighted).
  *  With a `description` the row takes a second, caption line under its label.
- *  An `entry` row lays out several lines of its own (a PR in the PR list):
- *  taller, roomier, top-aligned, and its icons keep the colour they set (a PR
- *  state icon's, D133), so a resting icon in it takes `text-icon` itself. */
+ *  An `entry` row lays out several lines of its own (an issue in the picker):
+ *  taller, roomier, top-aligned. */
 export function CommandItem({
   className,
   description,
@@ -152,7 +151,7 @@ export function CommandItem({
         menuItem,
         'data-[selected=true]:bg-select data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40',
         description && 'h-auto flex-col items-stretch gap-0 py-1.5',
-        entry && 'h-auto items-start gap-2.5 py-2 [&_svg]:text-current',
+        entry && 'h-auto items-start gap-2.5 py-2',
         className,
       )}
       {...props}

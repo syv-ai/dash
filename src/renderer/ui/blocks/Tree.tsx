@@ -250,9 +250,9 @@ export function BranchChevron({ open }: { open: boolean }) {
     <ChevronRight
       size={14}
       strokeWidth={1.8}
-      // Tailwind v4's rotate-* sets `rotate`, not `transform`.
+      // Tailwind v4's rotate-* sets `rotate`, which transition-transform lists.
       className={cn(
-        'transition-[rotate] duration-calm ease-calm motion-reduce:transition-none',
+        'transition-transform duration-calm ease-calm motion-reduce:transition-none',
         open && 'rotate-90',
       )}
     />

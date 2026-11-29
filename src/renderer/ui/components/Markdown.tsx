@@ -56,10 +56,8 @@ function block(t: Token, key: number): ReactNode {
       const c = t as Tokens.Code;
       return (
         <div key={key}>
-          {c.lang === 'suggestion' && (
-            <div className="text-xs text-muted-fade-70">Suggested change</div>
-          )}
-          <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-foreground/6 px-2 py-1.5 font-mono text-xs leading-snug">
+          {c.lang === 'suggestion' && <div className="type-caption">Suggested change</div>}
+          <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-hover px-2 py-1.5 font-mono text-xs leading-snug">
             {c.text}
           </pre>
         </div>
@@ -67,10 +65,7 @@ function block(t: Token, key: number): ReactNode {
     }
     case 'blockquote':
       return (
-        <blockquote
-          key={key}
-          className="border-l-2 border-edge/25 pl-2 text-fg-fade-70 [&>*+*]:mt-1.5"
-        >
+        <blockquote key={key} className="border-l-2 border-edge/25 pl-2 text-ink-2 [&>*+*]:mt-1.5">
           {blocks((t as Tokens.Blockquote).tokens)}
         </blockquote>
       );
@@ -78,7 +73,9 @@ function block(t: Token, key: number): ReactNode {
       const l = t as Tokens.List;
       const items = l.items.map((item, i) => (
         <li key={i} className={item.task ? 'list-none -ml-4' : ''}>
-          {item.task && <CheckboxMark checked={!!item.checked} className="mr-1.5 align-[-2px]" />}
+          {item.task && (
+            <CheckboxMark checked={!!item.checked} className="relative top-0.5 mr-1.5" />
+          )}
           {item.tokens.map((c, j) =>
             c.type === 'checkbox' ? null : c.type === 'text' ? (
               <span key={j}>{inline((c as Tokens.Text).tokens ?? [c])}</span>
@@ -112,7 +109,7 @@ function block(t: Token, key: number): ReactNode {
         );
       };
       return (
-        <table key={key} className="w-full table-fixed border-collapse text-[0.95em]">
+        <table key={key} className="w-full table-fixed border-collapse">
           <thead>
             <tr>{tb.header.map((c, i) => cell(c, i, true))}</tr>
           </thead>

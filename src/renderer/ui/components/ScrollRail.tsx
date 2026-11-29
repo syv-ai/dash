@@ -4,6 +4,10 @@ import { cn } from '@renderer/lib';
 import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 import { RAIL_HIT_MIN_PX, RAIL_WIDTH_PX, railBar } from './railBar';
 
+/** A bar's place on the rail, for `top-(--at) h-(--size)`. */
+const barBox = (at: number, size: number) =>
+  ({ '--at': `${at}px`, '--size': `${size}px` }) as React.CSSProperties;
+
 /** How a mark is drawn: a bar in strong or faint ink, a solid bar in full
  *  ink, or a hollow box — shape and ink, not colour, tell kinds apart. */
 export type RailTick = 'strong' | 'faint' | 'solid' | 'hollow';
@@ -88,8 +92,8 @@ function Bar({
         variant="bare"
         aria-label={label}
         onClick={onSelect}
-        className={cn('pointer-events-auto absolute cursor-pointer', lane)}
-        style={{ top: hit.top, height: hit.height }}
+        className={cn('pointer-events-auto absolute top-(--at) h-(--size) cursor-pointer', lane)}
+        style={barBox(hit.top, hit.height)}
       >
         {children(bar.top - hit.top, bar.height)}
       </Button>
@@ -124,8 +128,8 @@ export function ScrollRail({
     <div
       role="group"
       aria-label={ariaLabel}
-      className="pointer-events-none absolute top-0 right-0 z-10"
-      style={{ width: RAIL_WIDTH_PX, height }}
+      className="pointer-events-none absolute top-0 right-0 z-10 h-(--rail-h) w-(--rail-w)"
+      style={{ '--rail-w': `${RAIL_WIDTH_PX}px`, '--rail-h': `${height}px` } as React.CSSProperties}
     >
       {spans.map((s) => (
         <Bar
@@ -138,7 +142,10 @@ export function ScrollRail({
           lane="left-0 w-1.5"
         >
           {(top, drawn) => (
-            <span className={spanVariants({ tone: s.tone })} style={{ top, height: drawn }} />
+            <span
+              className={cn(spanVariants({ tone: s.tone }), 'top-(--at) h-(--size)')}
+              style={barBox(top, drawn)}
+            />
           )}
         </Bar>
       ))}
@@ -154,7 +161,10 @@ export function ScrollRail({
           lane="right-0 w-1.5"
         >
           {(top, drawn) => (
-            <span className={tickVariants({ tick: m.tick })} style={{ top, height: drawn }} />
+            <span
+              className={cn(tickVariants({ tick: m.tick }), 'top-(--at) h-(--size)')}
+              style={barBox(top, drawn)}
+            />
           )}
         </Bar>
       ))}

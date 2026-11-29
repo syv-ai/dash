@@ -194,8 +194,16 @@ export function Segmented<T extends string | number | null>({
         if (picked) onChange(picked.value);
       }}
       aria-label={ariaLabel}
-      className={cn('relative gap-0.5', fullWidth ? 'flex w-full' : 'inline-flex max-w-full')}
-      style={fullWidth || fullNeed == null ? undefined : { width: fullNeed }}
+      className={cn(
+        'relative gap-0.5',
+        fullWidth ? 'flex w-full' : 'inline-flex max-w-full',
+        !fullWidth && fullNeed != null && 'w-(--full-need)',
+      )}
+      style={
+        fullWidth || fullNeed == null
+          ? undefined
+          : ({ '--full-need': `${fullNeed}px` } as React.CSSProperties)
+      }
     >
       {options.map((opt, i) => {
         const tip = segmentTip(opt, density === 'full');
