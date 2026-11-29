@@ -90,7 +90,7 @@ async function start(tasks: Task[] = [task('t1'), task('t2')]) {
     activeProjectId: 'p1',
     activeTaskId: 't1',
   });
-  const { useGit } = await import('@renderer/features/git');
+  const { gitStatus, useGit } = await import('@renderer/features/git');
   const store = await import('../prStore');
   const { useReviewModes } = await import('../reviewMode');
   const { installPrSync, PR_POLL_MS } = await import('../prSync');
@@ -100,7 +100,7 @@ async function start(tasks: Task[] = [task('t1'), task('t2')]) {
   for (const fn of [api.prForCheckout, api.prReviewRelevant, api.prReviewLoad]) {
     vi.mocked(fn).mockClear();
   }
-  return { useProjects, useGit, useReviewModes, PR_POLL_MS, ...store };
+  return { gitStatus, useProjects, useGit, useReviewModes, PR_POLL_MS, ...store };
 }
 
 /** The first argument of each call to a bridge method. */
@@ -339,10 +339,9 @@ describe('what refetches on a change', () => {
     api.prForCheckout = vi.fn(
       () => new Promise((resolve) => answers.push(resolve)),
     ) as unknown as typeof api.prForCheckout;
-    const { useGit } = await start();
+    const { gitStatus } = await start();
     answers.length = 0;
-    const at = (over: Partial<GitStatus>) =>
-      useGit.setState({ gitStatus: status(over), gitStatusCwd: '/wt/t1' });
+    const at = (over: Partial<GitStatus>) => gitStatus.set('/wt/t1', status(over));
     at({});
     // A file edit is not a HEAD move.
     at({ files: [{ path: 'a' }] as GitStatus['files'] });
@@ -358,7 +357,7 @@ describe('what refetches on a change', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
     // Another folder's status (the task just switched from) moves nothing.
-    useGit.setState({ gitStatus: status({ headSha: 'z' }), gitStatusCwd: '/wt/t2' });
+    gitStatus.set('/wt/t2', status({ headSha: 'z' }));
     expect(lookups()).toEqual(['/wt/t1', '/wt/t1']);
   });
 
@@ -367,10 +366,9 @@ describe('what refetches on a change', () => {
     api.prForCheckout = vi.fn(
       () => new Promise((resolve) => answers.push(resolve)),
     ) as unknown as typeof api.prForCheckout;
-    const { useGit } = await start();
+    const { gitStatus } = await start();
     answers.length = 0;
-    const at = (headSha: string) =>
-      useGit.setState({ gitStatus: status({ headSha }), gitStatusCwd: '/wt/t1' });
+    const at = (headSha: string) => gitStatus.set('/wt/t1', status({ headSha }));
     at('a');
     at('b');
     at('c');

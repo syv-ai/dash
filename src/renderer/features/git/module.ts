@@ -1,7 +1,7 @@
 import { onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { listenToCommitEvents } from './commitRun';
-import { headMoved, useGit } from './gitStore';
+import { gitStatus, headMoved, useGit } from './gitStore';
 import { lastCommit, upstreamCommits } from './resources';
 
 /**
@@ -30,21 +30,14 @@ export const gitModule: StoreModule = {
     );
     add(() => useGit.getState().stopWatch());
     add(listenToCommitEvents());
-    // A commit made, amended, pulled or pushed: the newest commit and the
-    // unpushed ones are other ones now. A file edit leaves them be.
+    // A commit made, amended, pulled or pushed: the checkout's newest commit
+    // and unpushed ones are other ones now. A file edit leaves them be.
     add(
-      onSelect(
-        useGit,
-        (s) => [s.gitStatusCwd, s.gitStatus] as const,
-        ([cwd, status], prev) => {
-          const [prevCwd, prevStatus] = prev ?? [];
-          if (!cwd || !status || !prevStatus || prevCwd !== cwd) return;
-          if (!headMoved(prevStatus, status)) return;
-          upstreamCommits.invalidate(cwd);
-          lastCommit.invalidate(cwd);
-        },
-        { equals: shallowEqual },
-      ),
+      gitStatus.watch((cwd, { data: now }, { data: was }) => {
+        if (!now || !was || now === was || !headMoved(was, now)) return;
+        upstreamCommits.invalidate(cwd);
+        lastCommit.invalidate(cwd);
+      }),
     );
   },
 };

@@ -41,7 +41,8 @@ import {
 import type { CommitRun } from './commitRun';
 import type { CommitRunState } from './commitRunReducer';
 import type { FileChange, RepoListing } from '@shared/types';
-import { useGit } from './gitStore';
+import { useGitStatus } from './gitStore';
+import { addToGitignore, discardFiles, stageFiles, unstageFiles } from './actions';
 import { toast } from '@renderer/platform';
 
 /** The repo at the editor's view, for all files. */
@@ -61,8 +62,8 @@ export interface RepoView {
 }
 
 interface WorkingFilesProps {
+  /** The task's checkout: the status shown is its own, and every row acts in it. */
   cwd: string;
-  loading: boolean;
   scope: FilesScope;
   onScope: (scope: FilesScope) => void;
   /** The commit in flight (or just finished): shown in place of the changes. */
@@ -96,7 +97,6 @@ const NO_FILES: readonly FileChange[] = [];
  */
 export function WorkingFiles({
   cwd,
-  loading,
   scope,
   onScope,
   run,
@@ -108,7 +108,8 @@ export function WorkingFiles({
   repo,
   syncLinks,
 }: WorkingFilesProps) {
-  const gitStatus = useGit((s) => s.gitStatus);
+  const read = useGitStatus(repo.git ? cwd : null);
+  const gitStatus = read.data ?? null;
   const changedOnly = scope === 'changed';
   const working = repo.git && view.kind === 'working';
   const files = gitStatus?.files ?? NO_FILES;
@@ -137,7 +138,7 @@ export function WorkingFiles({
     );
   }
   if (!gitStatus) {
-    return <EmptyState title={loading ? 'Loading…' : 'No task selected'} />;
+    return <EmptyState title={read.status === 'loading' ? 'Loading…' : 'No task selected'} />;
   }
   const showingRun = changedOnly && isShowingRun(run.state);
   const outOfSync = isOutOfSync(gitStatus);
@@ -270,8 +271,8 @@ function ChangedFiles({
         canOpenToSide={canOpenToSide}
         badges={badges}
         onOpenComment={onOpenComment}
-        actions={(row) => changeActions(row, files)}
-        spaceAction={(row) => stageToggle(row, files)}
+        actions={(row) => changeActions(row, files, cwd)}
+        spaceAction={(row) => stageToggle(row, files, cwd)}
         gapAbove={!tally}
       />
     </>
@@ -328,26 +329,32 @@ function AllFiles({
         canOpenToSide={canOpenToSide}
         badgeCounts={badges}
         onOpenComment={repo.openComment}
-        actions={working ? (row) => changeActions(row, files) : undefined}
-        spaceAction={working ? (row) => stageToggle(row, files) : undefined}
+        actions={working ? (row) => changeActions(row, files, cwd) : undefined}
+        spaceAction={working ? (row) => stageToggle(row, files, cwd) : undefined}
         tally={tally}
       />
     </div>
   );
 }
 
-const runStage = ({ stage, paths }: StageAction) => {
-  const git = useGit.getState();
-  void (stage ? git.stageFiles(paths) : git.unstageFiles(paths));
-};
+const runStage = (cwd: string, { stage, paths }: StageAction) =>
+  void (stage ? stageFiles(cwd, paths) : unstageFiles(cwd, paths));
 
-/** Space on a changed row: stage or unstage it. */
-const stageToggle = (row: ItemRow, files: readonly FileChange[]) => {
+/** Space on a changed row: stage or unstage it, in the checkout it was read from. */
+const stageToggle = (row: ItemRow, files: readonly FileChange[], cwd: string) => {
   const action = stageAction(row, files);
-  return action && (() => runStage(action));
+  return action && (() => runStage(cwd, action));
 };
 
-function StageButton({ action, folder }: { action: StageAction; folder: boolean }) {
+function StageButton({
+  action,
+  folder,
+  cwd,
+}: {
+  action: StageAction;
+  folder: boolean;
+  cwd: string;
+}) {
   const Icon = action.stage ? Plus : Minus;
   return (
     <IconButton
@@ -355,7 +362,7 @@ function StageButton({ action, folder }: { action: StageAction; folder: boolean 
       size="sm"
       onClick={(e) => {
         e.stopPropagation();
-        runStage(action);
+        runStage(cwd, action);
       }}
     >
       <Icon size={14} strokeWidth={1.8} />
@@ -365,12 +372,15 @@ function StageButton({ action, folder }: { action: StageAction; folder: boolean 
 
 /** A change's hover actions: stage or unstage it, .gitignore an untracked
  *  file or folder, discard unstaged changes (a folder's after a confirm).
- *  None (null) leaves the tree's default actions in place, so this is called
- *  as a function: an element that renders nothing would still count as
- *  actions and hide the default. */
-function changeActions(row: ItemRow, files: readonly FileChange[]): ReactNode {
+ *  Each acts in `cwd`, the checkout `files` were read from. None (null)
+ *  leaves the tree's default actions in place, so this is called as a
+ *  function: an element that renders nothing would still count as actions
+ *  and hide the default. */
+function changeActions(row: ItemRow, files: readonly FileChange[], cwd: string): ReactNode {
   const stage = stageAction(row, files);
-  const stageButton = stage && <StageButton action={stage} folder={row.kind === 'folder'} />;
+  const stageButton = stage && (
+    <StageButton action={stage} folder={row.kind === 'folder'} cwd={cwd} />
+  );
   if (row.kind === 'file') {
     const change = row.file.change;
     if (!change) return null;
@@ -379,7 +389,7 @@ function changeActions(row: ItemRow, files: readonly FileChange[]): ReactNode {
     return (
       <>
         {stageButton}
-        {canIgnore && <IgnoreAction path={change.path} folder={false} />}
+        {canIgnore && <IgnoreAction cwd={cwd} path={change.path} folder={false} />}
         {canDiscard && (
           <IconButton
             title="Discard changes"
@@ -387,7 +397,7 @@ function changeActions(row: ItemRow, files: readonly FileChange[]): ReactNode {
             variant="destructive"
             onClick={(e) => {
               e.stopPropagation();
-              void useGit.getState().discardFiles([change.path]);
+              void discardFiles(cwd, [change.path]);
             }}
           >
             <Undo2 size={14} strokeWidth={1.8} />
@@ -401,22 +411,27 @@ function changeActions(row: ItemRow, files: readonly FileChange[]): ReactNode {
   return (
     <>
       {stageButton}
-      {canIgnore && <IgnoreAction path={`${row.folder.path}/`} folder />}
+      {canIgnore && <IgnoreAction cwd={cwd} path={`${row.folder.path}/`} folder />}
       {discardable.length > 0 && (
-        <DiscardFolderAction name={row.name} folderPath={row.folder.path} paths={discardable} />
+        <DiscardFolderAction
+          cwd={cwd}
+          name={row.name}
+          folderPath={row.folder.path}
+          paths={discardable}
+        />
       )}
     </>
   );
 }
 
-function IgnoreAction({ path, folder }: { path: string; folder: boolean }) {
+function IgnoreAction({ cwd, path, folder }: { cwd: string; path: string; folder: boolean }) {
   return (
     <IconButton
       title={folder ? 'Add folder to .gitignore' : 'Add to .gitignore'}
       size="sm"
       onClick={(e) => {
         e.stopPropagation();
-        void useGit.getState().addToGitignore(path);
+        void addToGitignore(cwd, path);
       }}
     >
       <EyeOff size={14} strokeWidth={1.8} />
@@ -426,10 +441,12 @@ function IgnoreAction({ path, folder }: { path: string; folder: boolean }) {
 
 /** Discard a folder's unstaged changes, after a confirm listing them. */
 function DiscardFolderAction({
+  cwd,
   name,
   folderPath,
   paths,
 }: {
+  cwd: string;
   name: string;
   folderPath: string;
   paths: string[];
@@ -454,7 +471,7 @@ function DiscardFolderAction({
           paths={paths}
           onClose={() => setOpen(false)}
           onConfirm={async () => {
-            await useGit.getState().discardFiles(paths);
+            await discardFiles(cwd, paths);
             setOpen(false);
           }}
         />

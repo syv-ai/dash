@@ -8,7 +8,7 @@
  */
 import { create } from 'zustand';
 import type { Task } from '@shared/types';
-import { useGit } from '@renderer/features/git';
+import { gitStatus, useGit } from '@renderer/features/git';
 import type { Teardown, Unsubscribe } from '@renderer/platform';
 import {
   activeTaskFolders,
@@ -114,8 +114,7 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
       ? (prReviews.get({ projectId: task.projectId, cwd: task.path, number: mode.number }).data ??
         null)
       : null;
-    const git = useGit.getState();
-    const status = git.gitStatusCwd === task.path ? git.gitStatus : null;
+    const status = gitStatus.get(task.path).data ?? null;
     const head = review?.head ?? null;
     const target = head ? { cwd: task.path, head, headSha: status?.headSha ?? null } : null;
     hold(target);
@@ -129,7 +128,7 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
     const branch = status
       ? status.branch
       : hasGit
-        ? (git.branchByTask[task.id] ?? task.branch)
+        ? (useGit.getState().branchByTask[task.id] ?? task.branch)
         : '';
     // Unknown (null) until the task's own status is in.
     const uncommitted = unsavedIn(task.id) || (status ? status.files.length > 0 : null);
@@ -175,6 +174,7 @@ export function installLiveCheckout(edits: UnsavedEdits): Teardown {
     useProjects.subscribe(update),
     useReviewModes.subscribe(update),
     useGit.subscribe(update),
+    gitStatus.watch(update),
     prReviews.watch(update),
     edits.subscribe(update),
   ];

@@ -1,7 +1,7 @@
 import type { DiffComment } from '@shared/types';
 import { commentCountsByScope, commentScope, useCommentsStore } from '@renderer/features/comments';
 import { connectWorkspaceHost } from '@renderer/features/editor/browser';
-import { useGit } from '@renderer/features/git';
+import { gitStatus } from '@renderer/features/git';
 import {
   heldPrReview,
   onPrReviewData,
@@ -27,11 +27,8 @@ export const workspaceHostModule: StoreModule = {
   init({ add }) {
     add(
       connectWorkspaceHost({
-        // Right after a task switch the status held is still the last task's.
-        gitStatus: (cwd) => {
-          const git = useGit.getState();
-          return git.gitStatusCwd === cwd ? git.gitStatus : null;
-        },
+        // The checkout's own status, or none until it is in.
+        gitStatus: (cwd) => gitStatus.get(cwd).data ?? null,
         commentsByFile: (taskId) => {
           const comments = useCommentsStore.getState();
           return comments.taskId === taskId ? comments.byFile : NO_COMMENTS;
@@ -46,9 +43,8 @@ export const workspaceHostModule: StoreModule = {
         viewDropped: (taskId) => useReviewModes.getState().reconcile(taskId),
         subscribe: (listener) => {
           const stops = [
-            useGit.subscribe((s, prev) => {
-              if (s.gitStatus !== prev.gitStatus || s.gitStatusCwd !== prev.gitStatusCwd)
-                listener();
+            gitStatus.watch((_cwd, now, was) => {
+              if (now.data !== was.data) listener();
             }),
             useCommentsStore.subscribe(listener),
             onPrReviewData(listener),

@@ -6,7 +6,6 @@
  */
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { bus, clock, ipc, type Unsubscribe } from '@renderer/platform';
 import {
   commitRunReducer,
@@ -14,7 +13,7 @@ import {
   type CommitRunEvent,
   type CommitRunState,
 } from './commitRunReducer';
-import { useGit } from './gitStore';
+import { gitStatus } from './gitStore';
 
 /** How long a successful run shows before the file list returns. */
 const SUCCESS_LINGER_MS = 600;
@@ -72,9 +71,8 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
 
   /** After success: the checkout's status is read again, and the success shows a moment. */
   const finished = (cwd: string, success: CommitRunState): void => {
-    if (selectActiveTask(useProjects.getState())?.path === cwd) {
-      void useGit.getState().refreshGitStatus(cwd);
-    }
+    // Ordered with the checkout's poll: a read begun before the commit can't land over this one.
+    void gitStatus.refresh(cwd);
     clock.after(SUCCESS_LINGER_MS, () => {
       if (get().stateOf(cwd) === success) put(cwd, { state: IDLE });
     });

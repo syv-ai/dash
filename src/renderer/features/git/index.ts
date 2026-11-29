@@ -1,5 +1,5 @@
 export { viewOfSection } from './changeSections';
-export { headMoved, useGit, useTaskBranch } from './gitStore';
+export { gitStatus, headMoved, useGit, useGitStatus, useTaskBranch } from './gitStore';
 export { useCommitLinks } from './useCommitLinks';
 export { useCommitRun } from './commitRun';
 export { useLastCommit } from './useLastCommit';
@@ -8,4 +8,4 @@ export { upstreamCommits } from './resources';
 export { defaultFilesScope, loadFilesScope, saveFilesScope } from './filesScope';
 export type { FilesScope } from './filesScope';
 export { gitModule } from './module';
-export { initGitRepo } from './actions';
+export { initGitRepo, stageAll, unstageAll } from './actions';

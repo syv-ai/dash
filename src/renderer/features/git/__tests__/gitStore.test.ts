@@ -4,10 +4,10 @@ import {
   installWindow,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { Project, Task, GitStatus } from '@shared/types';
+import type { Task, GitStatus } from '@shared/types';
 
-// gitStore imports projectsStore (for the active task) → renderer-only modules that don't load
-// under the node env. Stub them exactly like the other store tests.
+// gitStore imports projectsStore (for the tasks at a folder) → renderer-only modules that don't
+// load under the node env. Stub them exactly like the other store tests.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
@@ -44,27 +44,50 @@ const status = (over: Partial<GitStatus> = {}): GitStatus => ({
   files: [],
   ...over,
 });
+const files = (...list: Array<Partial<GitStatus['files'][number]>>) => list as GitStatus['files'];
 
 async function freshStores() {
   vi.resetModules();
   const git = await import('../gitStore');
+  const actions = await import('../actions');
   const projects = await import('@renderer/state/projects');
   const { bus } = await import('@renderer/platform');
-  return { useGit: git.useGit, useProjects: projects.useProjects, bus };
+  return {
+    useGit: git.useGit,
+    gitStatus: git.gitStatus,
+    actions,
+    useProjects: projects.useProjects,
+    bus,
+  };
 }
 
-function seedActiveTask(
+function seedTasks(
   useProjects: { setState: (partial: Record<string, unknown>) => void },
-  t: Task,
+  active: Task,
+  others: Task[] = [],
 ) {
   useProjects.setState({
-    tasksByProject: { [t.projectId]: [t] },
-    activeProjectId: t.projectId,
-    activeTaskId: t.id,
+    tasksByProject: { [active.projectId]: [active, ...others] },
+    activeProjectId: active.projectId,
+    activeTaskId: active.id,
   });
 }
 
-describe('gitStore.refreshGitStatus', () => {
+type Held = { cwd: string; answer: (data: GitStatus) => void };
+/** `gitGetStatus`'s replies held until the test answers them, in call order. */
+function holdStatusReplies(api: ReturnType<typeof makeElectronApiMock>): Held[] {
+  const held: Held[] = [];
+  api.gitGetStatus = vi.fn(
+    (cwd: string) =>
+      new Promise((resolve) =>
+        held.push({ cwd, answer: (data) => resolve({ success: true, data }) }),
+      ),
+  ) as unknown as typeof api.gitGetStatus;
+  return held;
+}
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+describe('gitStatus (a resource keyed by checkout)', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
     api = makeElectronApiMock();
@@ -72,17 +95,15 @@ describe('gitStore.refreshGitStatus', () => {
   });
   afterEach(() => resetWindow());
 
-  it('loads status from gitGetStatus and toggles gitLoading', async () => {
+  it("reads a checkout's status from gitGetStatus", async () => {
     const st = status({ branch: 'feature', ahead: 2 });
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: st }));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
+    const { gitStatus } = await freshStores();
 
-    await useGit.getState().refreshGitStatus('/wt/t1');
+    await gitStatus.refresh('/wt/t1');
 
     expect(api.gitGetStatus).toHaveBeenCalledWith('/wt/t1');
-    expect(useGit.getState().gitStatus).toEqual(st);
-    expect(useGit.getState().gitLoading).toBe(false);
+    expect(gitStatus.get('/wt/t1')).toMatchObject({ data: st, status: 'ready' });
   });
 
   it('keeps the same status object when a poll returns an unchanged status', async () => {
@@ -96,59 +117,84 @@ describe('gitStore.refreshGitStatus', () => {
     api.gitGetStatus = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ files: [{ ...file }] }) }),
     );
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
+    const { gitStatus } = await freshStores();
 
-    await useGit.getState().refreshGitStatus('/wt/t1');
-    const first = useGit.getState().gitStatus;
-    await useGit.getState().refreshGitStatus('/wt/t1');
-    expect(useGit.getState().gitStatus).toBe(first);
+    await gitStatus.refresh('/wt/t1');
+    const first = gitStatus.get('/wt/t1').data;
+    await gitStatus.refresh('/wt/t1');
+    expect(gitStatus.get('/wt/t1').data).toBe(first);
 
     api.gitGetStatus = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ files: [{ ...file, additions: 2 }] }) }),
     );
-    await useGit.getState().refreshGitStatus('/wt/t1');
-    expect(useGit.getState().gitStatus).not.toBe(first);
-    expect(useGit.getState().gitStatus?.files[0]?.additions).toBe(2);
+    await gitStatus.refresh('/wt/t1');
+    expect(gitStatus.get('/wt/t1').data).not.toBe(first);
+    expect(gitStatus.get('/wt/t1').data?.files[0]?.additions).toBe(2);
   });
 
-  it('only shows loading for the first status, not for later polls', async () => {
+  it('only says loading for the first status, not for later polls', async () => {
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
-    await useGit.getState().refreshGitStatus('/wt/t1');
+    const { gitStatus } = await freshStores();
+    await gitStatus.refresh('/wt/t1');
 
-    const seen: boolean[] = [];
-    const off = useGit.subscribe((s) => seen.push(s.gitLoading));
-    await useGit.getState().refreshGitStatus('/wt/t1');
+    const seen: string[] = [];
+    const off = gitStatus.watch((_cwd, s) => seen.push(s.status));
+    await gitStatus.refresh('/wt/t1');
     off();
-    expect(seen).not.toContain(true);
+    expect(seen).not.toContain('loading');
   });
 
-  it('leaves prior status intact and resets loading when the call throws', async () => {
+  it('keeps the last good status when a read fails', async () => {
+    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
+    const { gitStatus } = await freshStores();
+    await gitStatus.refresh('/wt/t1');
     api.gitGetStatus = vi.fn(() => Promise.reject(new Error('boom')));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
-    await useGit.getState().refreshGitStatus('/wt/t1');
-    expect(useGit.getState().gitStatus).toBeNull();
-    expect(useGit.getState().gitLoading).toBe(false);
+    await gitStatus.refresh('/wt/t1').catch(() => {});
+    expect(gitStatus.get('/wt/t1')).toMatchObject({ data: status(), status: 'error' });
   });
 
-  it("drops a reply that lands after its checkout stopped being the active task's", async () => {
-    let reply!: (r: { success: true; data: GitStatus }) => void;
-    api.gitGetStatus = vi.fn(() => new Promise((r) => (reply = r)));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
-    const late = useGit.getState().refreshGitStatus('/wt/t1');
-    seedActiveTask(useProjects, task('t2', 'p1'));
-    useGit.setState({ gitStatus: status({ headSha: 'b1' }), gitStatusCwd: '/wt/t2' });
-    reply({ success: true, data: status() });
-    await late;
-    expect(useGit.getState()).toMatchObject({
-      gitStatusCwd: '/wt/t2',
-      gitStatus: { headSha: 'b1' },
-    });
-    expect(useGit.getState().branchByTask).toEqual({});
+  it("the previous task's status is never the new task's", async () => {
+    const held = holdStatusReplies(api);
+    const { useGit, gitStatus } = await freshStores();
+    useGit.getState().watchActiveTask(task('a', 'p1'));
+    held.shift()!.answer(status({ files: files({ path: 'a-only.ts' }) }));
+    await settle();
+    expect(gitStatus.get('/wt/a').data?.files[0]?.path).toBe('a-only.ts');
+
+    useGit.getState().watchActiveTask(task('b', 'p1'));
+    // B's read is out: until it lands B has no status, not A's.
+    expect(gitStatus.get('/wt/b').data).toBeUndefined();
+  });
+
+  it("A's status landing after the switch to B leaves B's alone", async () => {
+    const held = holdStatusReplies(api);
+    const { useGit, gitStatus } = await freshStores();
+    useGit.getState().watchActiveTask(task('a', 'p1'));
+    useGit.getState().watchActiveTask(task('b', 'p1'));
+    const [forA, forB] = [held.shift()!, held.shift()!];
+    forB.answer(status({ headSha: 'b1' }));
+    forA.answer(status({ headSha: 'a1' }));
+    await settle();
+    expect(gitStatus.get('/wt/b').data?.headSha).toBe('b1');
+    expect(gitStatus.get('/wt/a').data?.headSha).toBe('a1');
+  });
+
+  it('coming back to a task shows nothing until its status is read again', async () => {
+    const held = holdStatusReplies(api);
+    const { useGit, gitStatus } = await freshStores();
+    useGit.getState().watchActiveTask(task('a', 'p1'));
+    held.shift()!.answer(status({ headSha: 'a1' }));
+    useGit.getState().watchActiveTask(task('b', 'p1'));
+    held.shift()!.answer(status({ headSha: 'b1' }));
+    await settle();
+
+    // HEAD moved in A while away: what was held of it is no status to act on.
+    useGit.getState().watchActiveTask(task('a', 'p1'));
+    expect(gitStatus.get('/wt/a').data).toBeUndefined();
+    held.shift()!.answer(status({ headSha: 'a2' }));
+    await settle();
+    expect(gitStatus.get('/wt/a').data?.headSha).toBe('a2');
+    expect(api.gitGetStatus).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -169,7 +215,7 @@ describe('gitStore setters', () => {
   });
 });
 
-describe('gitStore git operations (resolve the active task, then refresh)', () => {
+describe('git actions (in the checkout they were asked from, then read it again)', () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
     api = makeElectronApiMock();
@@ -177,65 +223,83 @@ describe('gitStore git operations (resolve the active task, then refresh)', () =
   });
   afterEach(() => resetWindow());
 
-  it('stageAll stages the active task path and refreshes', async () => {
-    api.gitStageAll = vi.fn(() => Promise.resolve({ success: true }));
+  it('stageAll stages the given checkout and reads its status again', async () => {
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
+    const { actions } = await freshStores();
 
-    await useGit.getState().stageAll();
+    await actions.stageAll('/wt/t1');
 
     expect(api.gitStageAll).toHaveBeenCalledWith('/wt/t1');
     expect(api.gitGetStatus).toHaveBeenCalledWith('/wt/t1');
   });
 
   it('stageFiles / unstageFiles / discardFiles pass cwd + filePaths', async () => {
-    api.gitStageFiles = vi.fn(() => Promise.resolve({ success: true }));
-    api.gitUnstageFiles = vi.fn(() => Promise.resolve({ success: true }));
-    api.gitDiscardFiles = vi.fn(() => Promise.resolve({ success: true }));
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
+    const { actions } = await freshStores();
 
-    await useGit.getState().stageFiles(['a.ts']);
-    await useGit.getState().unstageFiles(['b.ts']);
-    await useGit.getState().discardFiles(['c.ts']);
+    await actions.stageFiles('/wt/t1', ['a.ts']);
+    await actions.unstageFiles('/wt/t1', ['b.ts']);
+    await actions.discardFiles('/wt/t1', ['c.ts']);
 
     expect(api.gitStageFiles).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['a.ts'] });
     expect(api.gitUnstageFiles).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['b.ts'] });
     expect(api.gitDiscardFiles).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['c.ts'] });
   });
 
-  it('no-ops when there is no active task', async () => {
-    api.gitStageAll = vi.fn();
-    const { useGit } = await freshStores();
-    await useGit.getState().stageAll();
-    expect(api.gitStageAll).not.toHaveBeenCalled();
+  it("a row action after a switch to B, before B's status, acts in A, never in B", async () => {
+    const held = holdStatusReplies(api);
+    const { useGit, actions, useProjects } = await freshStores();
+    const [a, b] = [task('a', 'p1'), task('b', 'p1')];
+    seedTasks(useProjects, a, [b]);
+    useGit.getState().watchActiveTask(a);
+    held.shift()!.answer(status({ files: files({ path: 'same.ts' }) }));
+    await settle();
+    // A's rows are on screen, and the action is the row's: in A's checkout.
+    const rowCwd = '/wt/a';
+    seedTasks(useProjects, b, [a]);
+    useGit.getState().watchActiveTask(b);
+
+    const staged = actions.stageFiles(rowCwd, ['same.ts']);
+    const discarded = actions.discardFiles(rowCwd, ['same.ts']);
+    await settle();
+    for (const reply of held.splice(0)) reply.answer(status());
+    await Promise.all([staged, discarded]);
+
+    expect(api.gitStageFiles).toHaveBeenCalledWith({ cwd: '/wt/a', filePaths: ['same.ts'] });
+    expect(api.gitDiscardFiles).toHaveBeenCalledWith({ cwd: '/wt/a', filePaths: ['same.ts'] });
+    const cwds = [...api.gitStageFiles.mock.calls, ...api.gitDiscardFiles.mock.calls].map(
+      (call) => (call as unknown as [{ cwd: string }])[0].cwd,
+    );
+    expect(cwds).not.toContain('/wt/b');
   });
 
-  it('commit throws on failure and refreshes on success', async () => {
-    api.gitCommit = vi.fn(() => Promise.resolve({ success: false, error: 'nope' }));
-    api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
+  it("a poll that began before an action's read never lands over it", async () => {
+    const held = holdStatusReplies(api);
+    const { useGit, gitStatus, actions, bus } = await freshStores();
+    const unstaged = status({ files: files({ path: 'x.ts', staged: false }) });
+    const staged = status({ files: files({ path: 'x.ts', staged: true }) });
+    useGit.getState().watchActiveTask(task('a', 'p1'));
+    held.shift()!.answer(unstaged);
+    await settle();
 
-    await expect(useGit.getState().commit('msg')).rejects.toThrow('nope');
+    // The watch hears an edit and reads; the user stages meanwhile.
+    bus.emit('git:fileChanged', 'a');
+    const action = actions.stageFiles('/wt/a', ['x.ts']);
+    await settle();
+    const [forPoll, forAction] = [held.shift()!, held.shift()!];
+    forAction.answer(staged);
+    await action;
+    // The watch's read began before the stage, and answers last.
+    forPoll.answer(unstaged);
+    await settle();
 
-    api.gitCommit = vi.fn(() => Promise.resolve({ success: true }));
-    await useGit.getState().commit('msg', { allowEmpty: true });
-    expect(api.gitCommit).toHaveBeenCalledWith({
-      cwd: '/wt/t1',
-      message: 'msg',
-      allowEmpty: true,
-    });
-    expect(api.gitGetStatus).toHaveBeenCalled();
+    expect(gitStatus.get('/wt/a').data?.files[0]?.staged).toBe(true);
   });
 
   it('push throws on failure', async () => {
     api.gitPush = vi.fn(() => Promise.resolve({ success: false, error: 'rejected' }));
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
-    await expect(useGit.getState().push()).rejects.toThrow('rejected');
+    const { actions } = await freshStores();
+    await expect(actions.push('/wt/t1')).rejects.toThrow('rejected');
   });
 });
 
@@ -245,8 +309,6 @@ describe('gitStore.watchActiveTask', () => {
     vi.useFakeTimers();
     api = makeElectronApiMock();
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
-    api.gitWatch = vi.fn(() => Promise.resolve({ success: true }));
-    api.gitUnwatch = vi.fn(() => Promise.resolve({ success: true }));
     installWindow(api);
     // A focused, visible window, so the poll runs (see platform/clock).
     const events = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
@@ -266,13 +328,14 @@ describe('gitStore.watchActiveTask', () => {
     expect(api.gitWatch).toHaveBeenCalledWith({ id: 't1', cwd: '/wt/t1' });
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1); // immediate refresh
 
-    vi.advanceTimersByTime(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(api.gitGetStatus).toHaveBeenCalledTimes(2); // one poll tick
   });
 
   it('refreshes when the watched task reports a file change', async () => {
     const { useGit, bus } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
+    await vi.advanceTimersByTimeAsync(0);
     api.gitGetStatus.mockClear();
 
     bus.emit('git:fileChanged', 'other'); // different task → ignored
@@ -284,6 +347,7 @@ describe('gitStore.watchActiveTask', () => {
   it('refreshes when the all-files tree sees a file come or go under the task', async () => {
     const { useGit, bus } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
+    await vi.advanceTimersByTimeAsync(0);
     api.gitGetStatus.mockClear();
 
     bus.emit('editor:treeChanged', { cwd: '/wt/other' }); // another folder → ignored
@@ -292,15 +356,28 @@ describe('gitStore.watchActiveTask', () => {
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1);
   });
 
-  it('null task clears status and stops watching the previous task', async () => {
+  it('events heard during a read read once more after it, not once each', async () => {
+    const held = holdStatusReplies(api);
+    const { useGit, bus } = await freshStores();
+    useGit.getState().watchActiveTask(task('t1', 'p1'));
+    expect(held).toHaveLength(1);
+
+    bus.emit('git:fileChanged', 't1');
+    bus.emit('git:fileChanged', 't1');
+    expect(held).toHaveLength(1); // the read in flight stands
+    held.shift()!.answer(status());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held).toHaveLength(1); // one read after it
+  });
+
+  it('null task stops watching the previous task', async () => {
     const { useGit } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
     useGit.getState().watchActiveTask(null);
 
     expect(api.gitUnwatch).toHaveBeenCalledWith('t1');
-    expect(useGit.getState().gitStatus).toBeNull();
     api.gitGetStatus.mockClear();
-    vi.advanceTimersByTime(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(api.gitGetStatus).not.toHaveBeenCalled(); // poll stopped
   });
 
@@ -313,17 +390,6 @@ describe('gitStore.watchActiveTask', () => {
 });
 
 describe('gitStore: whether HEAD moved', () => {
-  let api: ReturnType<typeof makeElectronApiMock>;
-  beforeEach(() => {
-    vi.useFakeTimers();
-    api = makeElectronApiMock();
-    installWindow(api);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    resetWindow();
-  });
-
   it('says HEAD moved on a branch, commit, pull or push, not on file edits', async () => {
     const { headMoved } = await import('../gitStore');
     expect(headMoved(status(), status())).toBe(false);
@@ -379,15 +445,34 @@ describe('gitStore branchByTask (the live branch, not the one recorded at creati
     expect(useGit.getState().branchByTask.t1).toBe('renamed');
   });
 
-  it("refreshGitStatus records the active task's branch from its status", async () => {
+  it('a status records the branch of the tasks at its checkout, and only theirs', async () => {
     api.gitGetStatus = vi.fn(() =>
       Promise.resolve({ success: true, data: status({ branch: 'switched' }) }),
     );
-    const { useGit, useProjects } = await freshStores();
-    seedActiveTask(useProjects, task('t1', 'p1'));
-    await useGit.getState().refreshGitStatus('/wt/t1');
-    // A status for another checkout says nothing about the active task.
-    await useGit.getState().refreshGitStatus('/elsewhere');
+    const { useGit, gitStatus, useProjects } = await freshStores();
+    seedTasks(useProjects, task('t1', 'p1'));
+    await gitStatus.refresh('/wt/t1');
+    await gitStatus.refresh('/elsewhere');
     expect(useGit.getState().branchByTask).toEqual({ t1: 'switched' });
+  });
+
+  it('an older branch read never lands over a newer one', async () => {
+    let oldBranch!: (r: { success: true; data: string }) => void;
+    api.gitCurrentBranch = vi.fn(
+      () => new Promise((r) => (oldBranch = r)),
+    ) as unknown as typeof api.gitCurrentBranch;
+    api.gitGetStatus = vi.fn(() =>
+      Promise.resolve({ success: true, data: status({ branch: 'new' }) }),
+    );
+    const { useGit, gitStatus, useProjects } = await freshStores();
+    seedTasks(useProjects, task('t1', 'p1'));
+
+    const older = useGit.getState().readBranch('t1', '/wt/t1');
+    await gitStatus.refresh('/wt/t1');
+    expect(useGit.getState().branchByTask.t1).toBe('new');
+    oldBranch({ success: true, data: 'old' });
+    await older;
+
+    expect(useGit.getState().branchByTask.t1).toBe('new');
   });
 });

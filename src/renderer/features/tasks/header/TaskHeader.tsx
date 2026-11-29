@@ -2,7 +2,7 @@ import { ChevronRight, GitGraph, Globe, MoreHorizontal, PanelLeft, PanelRight } 
 import type { ReactNode } from 'react';
 import type { Project, Task } from '@shared/types';
 import { branchUrl } from '@shared/urls';
-import { useGit } from '@renderer/features/git';
+import { useGitStatus } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { usePreferredIde } from '@renderer/features/ide';
@@ -68,7 +68,7 @@ export function TaskHeader({
   onArchiveTask,
   onDeleteTask,
 }: TaskHeaderProps) {
-  const gitStatus = useGit((s) => s.gitStatus);
+  const gitStatus = useGitStatus(project.isGitRepo ? task.path : null).data;
   const branchPrs = useBranchPrs(task.id);
   const remoteControlOn = useRuntime((s) => !!s.remoteControlStates[task.id]);
   const keybindings = useSettings((s) => s.keybindings);

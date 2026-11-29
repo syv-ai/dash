@@ -4,7 +4,7 @@ import { ipc, onSelect, type StoreModule } from '@renderer/platform';
 import { selectActiveProjectTasks, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
-import { useGit } from '@renderer/features/git';
+import { stageAll, unstageAll, useGit } from '@renderer/features/git';
 import { newTaskProjectId } from '@renderer/features/sidebar';
 import { cycledTaskId, rotationTasksOf } from './appTaskRules';
 import type { LayoutActions } from './layout/layoutStore';
@@ -341,8 +341,15 @@ export function keyContext(
       const next = cycledTaskId(activeTasks(), projects().activeTaskId, direction);
       if (next) projects().setActiveTask(next);
     },
-    stageAll: () => void repo().stageAll(),
-    unstageAll: () => void repo().unstageAll(),
+    // The keys act in the task open now.
+    stageAll: () => {
+      const task = selectActiveTask(projects());
+      if (task) void stageAll(task.path);
+    },
+    unstageAll: () => {
+      const task = selectActiveTask(projects());
+      if (task) void unstageAll(task.path);
+    },
     toggleCommitGraph: () => repo().setShowCommitGraph((v) => !v),
     toggleSettings: () => ui().setShowSettings((v) => !v),
     openFolder: () => ui().setShowAddProjectModal(true),

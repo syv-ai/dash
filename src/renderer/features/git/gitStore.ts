@@ -1,15 +1,25 @@
 import { create } from 'zustand';
-import type { GitStatus, Project, Task } from '@shared/types';
-import { useProjects, selectActiveTask, selectProjectHasGit } from '@renderer/state/projects';
-import { bus, clock, ipc } from '@renderer/platform';
+import type { GitStatus, Task } from '@shared/types';
+import { useProjects, selectProjectHasGit } from '@renderer/state/projects';
+import {
+  bus,
+  clock,
+  createGeneration,
+  createResource,
+  ipc,
+  unwrap,
+  useResource,
+  type Generation,
+  type Resource,
+  type ShownState,
+  type Token,
+} from '@renderer/platform';
 
 const GIT_POLL_INTERVAL = 5000;
 
 type Updater<T> = T | ((prev: T) => T);
 const apply = <T>(v: Updater<T>, prev: T): T =>
   typeof v === 'function' ? (v as (p: T) => T)(prev) : v;
-
-const activeTask = (): Task | null => selectActiveTask(useProjects.getState());
 
 /** The branch checked out at `cwd` (null: detached), or undefined when it can't be read. */
 async function currentBranch(cwd: string): Promise<string | null | undefined> {
@@ -22,11 +32,6 @@ async function currentBranch(cwd: string): Promise<string | null | undefined> {
 }
 
 export interface GitState {
-  gitStatus: GitStatus | null;
-  /** The folder `gitStatus` was read from: right after a task switch it is
-   *  still the previous task's until the new one's read lands. */
-  gitStatusCwd: string | null;
-  gitLoading: boolean;
   /**
    * Each task's checked-out branch as last read (null: detached HEAD). Unlike
    * `task.branch`, the branch Dash created it on, this follows a session that
@@ -44,18 +49,7 @@ export interface GitActions {
   /** Open the commit-graph modal scrolled to a specific commit. */
   openCommitGraphAtCommit: (hash: string) => void;
   setCommitGraphFocusHash: (hash: string | null) => void;
-  /** Read `cwd`'s status; a reply that lands once `cwd` is no longer the active task's is dropped. */
-  refreshGitStatus: (cwd: string) => Promise<void>;
-  // Mutating ops — resolve the active task themselves, then refresh its status.
-  stageFiles: (filePaths: string[]) => Promise<void>;
-  unstageFiles: (filePaths: string[]) => Promise<void>;
-  stageAll: () => Promise<void>;
-  unstageAll: () => Promise<void>;
-  discardFiles: (filePaths: string[]) => Promise<void>;
-  addToGitignore: (filePath: string) => Promise<void>;
-  commit: (message: string, options?: { allowEmpty?: boolean }) => Promise<void>;
-  push: () => Promise<void>;
-  // Live wiring — driven by App's thin effects on active-task/project change.
+  // Live wiring — driven by the git module on active-task/project change.
   watchActiveTask: (task: Task | null) => void;
   stopWatch: () => void;
   /** Read the branch checked out in a task's folder into `branchByTask`; a failed read keeps the last. */
@@ -105,13 +99,86 @@ export function headMoved(a: GitStatus, b: GitStatus): boolean {
   );
 }
 
+/**
+ * The order of each checkout's branch reads (a status's, `readBranch`'s): a
+ * read lands only while no later one has begun, so an older branch never
+ * replaces a newer one, whichever reply comes last (N3).
+ */
+const branchReads = new Map<string, Generation>();
+function beginBranchRead(cwd: string): Token {
+  let reads = branchReads.get(cwd);
+  if (!reads) branchReads.set(cwd, (reads = createGeneration()));
+  return reads.begin();
+}
+
+/** Write `branch` for every task whose folder is `cwd` (tasks may share one). */
+function recordBranch(cwd: string, branch: string | null): void {
+  const ids = Object.values(useProjects.getState().tasksByProject)
+    .flat()
+    .filter((t) => t.path === cwd)
+    .map((t) => t.id);
+  const known = useGit.getState().branchByTask;
+  if (ids.every((id) => known[id] === branch)) return;
+  useGit.setState({
+    branchByTask: { ...known, ...Object.fromEntries(ids.map((id) => [id, branch])) },
+  });
+}
+
+/**
+ * A checkout's git status, keyed by its folder: a reader gets its own
+ * checkout's status or none, never another's, and per folder the latest read
+ * begun wins (a poll begun before an action's refresh never lands over it).
+ * Unchanged, a read keeps the object (`sameGitStatus`), so a big worktree's
+ * rows don't re-render; a failed one keeps the last good status, stale.
+ */
+export const gitStatus: Resource<string, GitStatus> = createResource({
+  name: 'gitStatus',
+  key: (cwd: string) => cwd,
+  equal: sameGitStatus,
+  fetch: async (cwd: string) => {
+    // The status names the branch: one of the checkout's branch reads.
+    const branchRead = beginBranchRead(cwd);
+    const status = unwrap(await ipc().gitGetStatus(cwd));
+    // A reply without one (not a repo after all) keeps the last, like a failure.
+    if (!status) throw new Error(`No git status for ${cwd}`);
+    if (branchRead.current) recordBranch(cwd, status.branch || null);
+    return status;
+  },
+});
+
+/**
+ * `cwd`'s status for its readers: nothing until its own is in, never another
+ * checkout's (no `keepPrevious`: rows act on what they show). A null `cwd`
+ * (a plain folder) reads nothing.
+ */
+export const useGitStatus = (cwd: string | null): ShownState<GitStatus> =>
+  useResource(gitStatus, cwd);
+
+/**
+ * Read `cwd` again for what the watch heard (a file event, the poll). A read
+ * in flight (the watch's first, an action's) is joined, and one more follows
+ * it: what was heard may have come after it began, and a stream of events
+ * superseding each read in turn would let none land.
+ */
+const readAfter = new Set<string>();
+function readAgain(cwd: string): void {
+  if (readAfter.has(cwd)) return;
+  if (!gitStatus.fetching(cwd)) {
+    void gitStatus.refresh(cwd);
+    return;
+  }
+  readAfter.add(cwd);
+  // Its failure is the status's to carry; the read after it runs either way.
+  const after = () => {
+    if (readAfter.delete(cwd)) readAgain(cwd);
+  };
+  gitStatus.ensure(cwd).then(after, after);
+}
+
 // Non-reactive singleton resource (only ever one active task watched).
 let watchTeardown: (() => void) | null = null;
 
 export const useGit = create<GitStore>((set, get) => ({
-  gitStatus: null,
-  gitStatusCwd: null,
-  gitLoading: false,
   branchByTask: {},
   showCommitGraph: false,
   commitGraphFocusHash: null,
@@ -120,128 +187,36 @@ export const useGit = create<GitStore>((set, get) => ({
   openCommitGraphAtCommit: (hash) => set({ commitGraphFocusHash: hash, showCommitGraph: true }),
   setCommitGraphFocusHash: (hash) => set({ commitGraphFocusHash: hash }),
 
-  refreshGitStatus: async (cwd) => {
-    // Only the first load shows "Loading..."; background polls don't toggle it,
-    // which would re-render every subscriber twice per poll.
-    const firstLoad = get().gitStatus === null;
-    if (firstLoad) set({ gitLoading: true });
-    try {
-      const resp = await ipc().gitGetStatus(cwd);
-      // A late reply for the previous task's checkout would stand between its
-      // own statuses and hide a HEAD move from what reads them in order.
-      const t = activeTask();
-      if (t?.path !== cwd) return;
-      if (resp.success && resp.data) {
-        const branch = resp.data.branch || null;
-        const prev = get().gitStatusCwd === cwd ? get().gitStatus : null;
-        set({
-          // Keep the old object when nothing changed, so a poll of a big
-          // worktree doesn't re-render every file row.
-          gitStatus: prev && sameGitStatus(prev, resp.data) ? prev : resp.data,
-          gitStatusCwd: cwd,
-          ...(get().branchByTask[t.id] !== branch
-            ? { branchByTask: { ...get().branchByTask, [t.id]: branch } }
-            : {}),
-        });
-      }
-    } catch {
-      // Ignore — keep the last good status.
-    } finally {
-      if (firstLoad) set({ gitLoading: false });
-    }
-  },
-
-  stageFiles: async (filePaths) => {
-    const t = activeTask();
-    if (!t || filePaths.length === 0) return;
-    await ipc().gitStageFiles({ cwd: t.path, filePaths });
-    await get().refreshGitStatus(t.path);
-  },
-
-  unstageFiles: async (filePaths) => {
-    const t = activeTask();
-    if (!t || filePaths.length === 0) return;
-    await ipc().gitUnstageFiles({ cwd: t.path, filePaths });
-    await get().refreshGitStatus(t.path);
-  },
-
-  stageAll: async () => {
-    const t = activeTask();
-    if (!t) return;
-    await ipc().gitStageAll(t.path);
-    await get().refreshGitStatus(t.path);
-  },
-
-  unstageAll: async () => {
-    const t = activeTask();
-    if (!t) return;
-    await ipc().gitUnstageAll(t.path);
-    await get().refreshGitStatus(t.path);
-  },
-
-  discardFiles: async (filePaths) => {
-    const t = activeTask();
-    if (!t || filePaths.length === 0) return;
-    await ipc().gitDiscardFiles({ cwd: t.path, filePaths });
-    await get().refreshGitStatus(t.path);
-  },
-
-  addToGitignore: async (filePath) => {
-    const t = activeTask();
-    if (!t) return;
-    const res = await ipc().gitignoreAdd({ cwd: t.path, filePath });
-    if (!res.success) console.error('[gitignore] add failed', res.error);
-    await get().refreshGitStatus(t.path);
-  },
-
-  commit: async (message, options = {}) => {
-    const t = activeTask();
-    if (!t) return;
-    const res = await ipc().gitCommit({
-      cwd: t.path,
-      message,
-      allowEmpty: options.allowEmpty,
-    });
-    if (!res.success) throw new Error(res.error || 'Commit failed');
-    await get().refreshGitStatus(t.path);
-  },
-
-  push: async () => {
-    const t = activeTask();
-    if (!t) return;
-    const res = await ipc().gitPush(t.path);
-    if (!res.success) throw new Error(res.error || 'Push failed');
-    await get().refreshGitStatus(t.path);
-  },
-
   watchActiveTask: (task) => {
     watchTeardown?.();
     watchTeardown = null;
-    if (!task) {
-      set({ gitStatus: null, gitStatusCwd: null });
-      return;
-    }
+    if (!task) return;
     const { id, path: cwd } = task;
-    void get().refreshGitStatus(cwd);
+    // A status kept from the last visit is this task's but old (HEAD may have
+    // moved meanwhile): it shows nothing to act on until it is read again.
+    // `clear` reads a key someone holds already; else read it here.
+    gitStatus.clear(cwd);
+    if (!gitStatus.fetching(cwd)) void gitStatus.refresh(cwd);
     void ipc().gitWatch({ id, cwd });
     const offGit = bus.on('git:fileChanged', (changedId) => {
-      if (changedId === id) void get().refreshGitStatus(cwd);
+      if (changedId === id) readAgain(cwd);
     });
     // While the all-files tree watches the task's files, a file made, deleted
     // or moved updates its status too, not only at the next poll.
     const offTree = bus.on('editor:treeChanged', (e) => {
-      if (e.cwd === cwd) void get().refreshGitStatus(cwd);
+      if (e.cwd === cwd) readAgain(cwd);
     });
     // The poll catches what no watcher sees (an edit to a file already
     // changed); it rests while Dash is in the background, and on coming back
     // reads at once only if a poll was missed meanwhile (else the next one is
     // at most a period away). Git's own events still refresh it meanwhile.
-    const stopPoll = clock.every(GIT_POLL_INTERVAL, () => void get().refreshGitStatus(cwd), {
+    const stopPoll = clock.every(GIT_POLL_INTERVAL, () => readAgain(cwd), {
       pauseWhen: 'unfocused',
     });
     watchTeardown = () => {
       offGit();
       offTree();
+      readAfter.delete(cwd);
       void ipc().gitUnwatch(id);
       stopPoll();
     };
@@ -253,8 +228,9 @@ export const useGit = create<GitStore>((set, get) => ({
   },
 
   readBranch: async (taskId, cwd) => {
+    const read = beginBranchRead(cwd);
     const branch = await currentBranch(cwd);
-    if (branch === undefined || get().branchByTask[taskId] === branch) return;
+    if (!read.current || branch === undefined || get().branchByTask[taskId] === branch) return;
     set((s) => ({ branchByTask: { ...s.branchByTask, [taskId]: branch } }));
   },
 }));

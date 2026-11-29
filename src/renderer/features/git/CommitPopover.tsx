@@ -13,17 +13,17 @@ import {
   Tooltip,
   LineStats,
 } from '@renderer/ui';
-import { useGit } from './gitStore';
+import { useGitStatus } from './gitStore';
+import { push as pushBranch } from './actions';
 import type { CommitRun } from './commitRun';
 
 /**
  * The labelled Commit button and its message popover: commit the staged
  * files (⌘↵), or push what is already committed. The run itself is shown by
- * the changes panel, through `run`.
+ * the changes panel, through `run`. Both act in `cwd`, whose status it counts.
  */
-export function CommitPopover({ run }: { run: CommitRun }) {
-  const gitStatus = useGit((s) => s.gitStatus);
-  const onPush = useGit((s) => s.push);
+export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
+  const gitStatus = useGitStatus(cwd).data;
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [allowEmpty, setAllowEmpty] = useState(false);
@@ -63,7 +63,7 @@ export function CommitPopover({ run }: { run: CommitRun }) {
     setPushing(true);
     setError(null);
     try {
-      await onPush();
+      await pushBranch(cwd);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

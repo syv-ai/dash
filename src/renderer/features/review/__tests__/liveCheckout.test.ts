@@ -59,8 +59,8 @@ async function start() {
     activeProjectId: 'p1',
     activeTaskId: 't1',
   });
-  const { useGit } = await import('@renderer/features/git');
-  useGit.setState({ gitStatus: status(), gitStatusCwd: '/wt/t1' });
+  const { gitStatus, useGit } = await import('@renderer/features/git');
+  gitStatus.set('/wt/t1', status());
   const { prReviews, prCheckouts } = await import('../prStore');
   const { useReviewModes } = await import('../reviewMode');
   const { installLiveCheckout, useLiveCheckout } = await import('../liveCheckout');
@@ -85,11 +85,13 @@ async function start() {
   const live = () => useLiveCheckout.getState().checkout.live;
   /** Open `id`, its own status in (`headSha`: where its HEAD is). */
   const open = (id: string, headSha = 'h1') => {
+    // As the git module does on a switch: the task opened drops what was held of it.
+    gitStatus.clear(`/wt/${id}`);
     useProjects.setState({ activeTaskId: id });
-    useGit.setState({ gitStatus: status({ headSha }), gitStatusCwd: `/wt/${id}` });
+    gitStatus.set(`/wt/${id}`, status({ headSha }));
   };
   const setTasks = (...tasks: Task[]) => useProjects.setState({ tasksByProject: { p1: tasks } });
-  return { useGit, useReviewModes, useLiveCheckout, enter, live, open, setTasks };
+  return { gitStatus, useGit, useReviewModes, useLiveCheckout, enter, live, open, setTasks };
 }
 
 beforeEach(() => {
@@ -130,8 +132,8 @@ describe('the review checkout, derived in the store', () => {
   });
 
   it('a dirty tree starts read-only (D124)', async () => {
-    const { enter, live, useGit } = await start();
-    useGit.setState({ gitStatus: status({ files: [{ path: 'a' }] as GitStatus['files'] }) });
+    const { enter, live, gitStatus } = await start();
+    gitStatus.set('/wt/t1', status({ files: [{ path: 'a' }] as GitStatus['files'] }));
     await enter();
     expect(live()).toBe(false);
   });
@@ -172,11 +174,11 @@ describe('the review checkout, derived in the store', () => {
   });
 
   it('HEAD moving measures the checkout again; the last measure stands until then', async () => {
-    const { enter, live, useGit } = await start();
+    const { enter, live, gitStatus } = await start();
     await enter();
     await vi.waitFor(() => expect(live()).toBe(true));
     const land = pendingMeasure();
-    useGit.setState({ gitStatus: status({ headSha: 'h2' }) });
+    gitStatus.set('/wt/t1', status({ headSha: 'h2' }));
     expect(api.prReviewCheckout).toHaveBeenCalledWith({ cwd: '/wt/t1', head: 'h1' });
     expect(live()).toBe(true);
     land();
@@ -185,7 +187,7 @@ describe('the review checkout, derived in the store', () => {
   });
 
   it("a main-checkout task's edits leave out the worktrees under it (D100)", async () => {
-    const { enter, live, setTasks, useGit, useLiveCheckout } = await start();
+    const { enter, live, setTasks, useLiveCheckout } = await start();
     // t1 is the main checkout; t2's worktree sits inside it.
     setTasks(task, taskAt('t2', '/wt/t1/.claude/worktrees/t2'));
     edit('/wt/t1/.claude/worktrees/t2/b.ts', true);

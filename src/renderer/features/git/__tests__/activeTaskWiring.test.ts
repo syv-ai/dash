@@ -31,7 +31,10 @@ const s = await vi.hoisted(async () => {
     activeProjectId: null as string | null,
     activeTaskId: null as string | null,
   }));
-  const gitStore = createStore(() => ({ gitStatus: null as null | { branch: string }, ...git }));
+  const gitStore = createStore(() => ({
+    branchByTask: {} as Record<string, string | null>,
+    ...git,
+  }));
   const runtimeStore = createStore(() => ({ ...runtime }));
   return {
     log,
@@ -55,7 +58,10 @@ vi.mock('@renderer/state/projects/projectsStore', () => {
     st.projects.find((p) => p.id === id)?.isGitRepo ?? true;
   return { useProjects: s.useProjects, selectActiveProject, selectActiveTask, selectProjectHasGit };
 });
-vi.mock('@renderer/features/git/gitStore', () => ({ useGit: s.useGit }));
+vi.mock('@renderer/features/git/gitStore', () => ({
+  useGit: s.useGit,
+  gitStatus: { watch: () => () => {} },
+}));
 vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
 
 const { gitModule } = await import('../module');
@@ -83,7 +89,7 @@ beforeEach(() => {
     activeProjectId: 'p1',
     activeTaskId: 't1',
   });
-  s.useGit.setState({ gitStatus: { branch: 'main' } });
+  s.useGit.setState({ branchByTask: {} });
 });
 afterEach(() => stops.splice(0).forEach((stop) => stop()));
 vi.stubGlobal('window', { electronAPI: { on: () => () => {} } });
@@ -104,7 +110,7 @@ describe('the active task’s git wiring', () => {
   it('a branch change re-wires nothing', () => {
     boot();
     s.log.length = 0;
-    s.useGit.setState({ gitStatus: { branch: 'feat' } });
+    s.useGit.setState({ branchByTask: { t1: 'feat' } });
     expect(s.log).toEqual([]);
   });
 

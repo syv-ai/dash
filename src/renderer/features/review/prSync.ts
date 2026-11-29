@@ -26,7 +26,7 @@
  *   review at once, once per head seen (D96).
  */
 import type { PullRequestInfo, Task } from '@shared/types';
-import { headMoved, useGit } from '@renderer/features/git';
+import { gitStatus, headMoved, useGit } from '@renderer/features/git';
 import { clock, type Teardown } from '@renderer/platform';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import {
@@ -162,9 +162,12 @@ export function installPrSync(): Teardown {
       // task was created on is no change.
       const branch = (of: typeof state) => of.branchByTask[task.id] ?? task.branch;
       if (branch(state) !== branch(prev)) void taskRelevant.refresh(task.id);
-      const [was, now] = [prev.gitStatus, state.gitStatus];
-      const sameFolder = state.gitStatusCwd === task.path && prev.gitStatusCwd === task.path;
-      if (was && now && was !== now && sameFolder && headMoved(was, now)) redetect(task.id);
+    }),
+    // Its own checkout's statuses, one after the next: HEAD moving there.
+    gitStatus.watch((cwd, { data: now }, { data: was }) => {
+      const task = activeTask();
+      if (task?.path !== cwd) return;
+      if (was && now && was !== now && headMoved(was, now)) redetect(task.id);
     }),
   );
 

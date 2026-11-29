@@ -17,6 +17,7 @@ import {
   useUnpushedCommits,
   upstreamCommits,
   useGit,
+  useGitStatus,
   defaultFilesScope,
   loadFilesScope,
   saveFilesScope,
@@ -189,8 +190,6 @@ export function RightInspector({
   railed,
   onShow,
 }: RightInspectorProps) {
-  const gitStatus = useGit((s) => s.gitStatus);
-  const gitLoading = useGit((s) => s.gitLoading);
   const keybindings = useSettings((s) => s.keybindings);
   const shellDrawerCollapsed = useSettings((s) => s.shellDrawerCollapsed);
   const setShellDrawerCollapsed = useSettings((s) => s.setShellDrawerCollapsed);
@@ -223,13 +222,13 @@ export function RightInspector({
   // Files' scope: the user's pick for this task, else the changes when its
   // status first loads with any, else all files. Taken once, so the tree
   // doesn't swap under the user as changes come and go.
-  const statusIsOwn = useGit((s) => s.gitStatusCwd === task.path);
-  const ownCount = gitStatus && statusIsOwn ? gitStatus.files.length : null;
-  const [pickedScope, setPickedScope] = useState(() => loadFilesScope(task.id));
-  const [firstScope, setFirstScope] = useState<FilesScope | null>(null);
-  if (firstScope === null && ownCount !== null) setFirstScope(defaultFilesScope(ownCount));
   // A plain folder (no git) has no changes: Files lists all its files.
   const hasGit = useProjects((s) => selectProjectHasGit(s, task.projectId));
+  // The task's own status: none until it is in, never the last task's.
+  const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
+  const [pickedScope, setPickedScope] = useState(() => loadFilesScope(task.id));
+  const [firstScope, setFirstScope] = useState<FilesScope | null>(null);
+  if (firstScope === null && gitStatus) setFirstScope(defaultFilesScope(gitStatus.files.length));
   const scope: FilesScope = hasGit ? (pickedScope ?? firstScope ?? 'changed') : 'all';
   const pickScope = (next: FilesScope) => {
     setPickedScope(next);
@@ -265,7 +264,6 @@ export function RightInspector({
   const { mode } = review;
   const reviewing = mode !== null;
   const tally = useReviewTally(task.id, review.review);
-
 
   // Leaving History drops the commit it showed (D2): for the PR's view in
   // review mode, the working tree otherwise.
@@ -419,7 +417,7 @@ export function RightInspector({
   const commitBar = !reviewing &&
     segment === 'files' &&
     scope === 'changed' &&
-    files.length > 0 && <CommitBar run={run} />;
+    files.length > 0 && <CommitBar cwd={task.path} run={run} />;
 
   // The list column's width while split: its mode's own (`loadListWidth`),
   // taken as it splits and as the mode changes; kept only when the user
@@ -623,7 +621,6 @@ export function RightInspector({
   const filesView = (
     <WorkingFiles
       cwd={task.path}
-      loading={gitLoading}
       scope={scope}
       onScope={pickScope}
       run={run}
@@ -743,7 +740,7 @@ export function RightInspector({
     <TaskRail
       contextUsage={contextUsage}
       rateLimits={rateLimits}
-      status={statusIsOwn ? gitStatus : null}
+      status={gitStatus}
       prs={railPrs}
       onShow={onRailShow}
     />

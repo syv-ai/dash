@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { ContextUsage, EditorCommitListItem, GitStatus, Task } from '@shared/types';
 import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '@shared/urls';
 import { age } from '@shared/time';
-import { useGit, useCommitLinks, useLastCommit } from '@renderer/features/git';
+import { useGitStatus, useCommitLinks, useLastCommit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { selectProjectHasGit, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
@@ -110,7 +110,7 @@ export function TaskDetails({
   const showCost = useSettings((s) => s.showTaskCost);
   const activity = useRuntime((s) => s.taskActivity[task.id]?.state ?? null);
   const livePermissionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode ?? null);
-  const gitStatus = useGit((s) => s.gitStatus);
+  const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
   const prs = useBranchPrs(task.id)?.all;
   const lastCommit = useLastCommit(task.path, hasGit);
   const { ms: lastActiveMs, now } = useLastActive(task.id, activity);

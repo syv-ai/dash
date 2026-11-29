@@ -85,7 +85,7 @@ export const branchPrs: Resource<string, BranchPrs> = createResource({
     if (!target) return Promise.resolve(NO_PRS);
     // The lookup is of the checkout's live branch: have git read which that
     // is too, so a task shown but not open names the branch its PRs are from.
-    // The active task's git status reads it already (`refreshGitStatus`).
+    // The active task's git status reads it already (`gitStatus`).
     if (selectActiveTask(useProjects.getState())?.id !== taskId) {
       void useGit.getState().readBranch(taskId, target.cwd);
     }

@@ -53,28 +53,25 @@ async function boot() {
   stops.push(platform.runInit(gitModule.init));
   stops.push(resources.upstreamCommits.subscribe('/wt/a', () => {}));
   stops.push(resources.lastCommit.subscribe('/wt/a', () => {}));
-  git.useGit.setState({ gitStatus: status(), gitStatusCwd: '/wt/a' });
+  git.gitStatus.set('/wt/a', status());
   await settle();
   api.gitGetUpstreamCommits.mockClear();
   api.editorListCommits.mockClear();
-  return git.useGit;
+  return git.gitStatus;
 }
 
 describe('gitModule', () => {
   it('a HEAD move reads the unpushed commits and the last commit again', async () => {
-    const useGit = await boot();
-    useGit.setState({ gitStatus: status({ headSha: 'b2', ahead: 1 }), gitStatusCwd: '/wt/a' });
+    const gitStatus = await boot();
+    gitStatus.set('/wt/a', status({ headSha: 'b2', ahead: 1 }));
     expect(api.gitGetUpstreamCommits).toHaveBeenCalledWith('/wt/a');
     expect(api.editorListCommits).toHaveBeenCalledWith({ cwd: '/wt/a', limit: 1 });
   });
 
   it('a file edit reads neither again', async () => {
-    const useGit = await boot();
+    const gitStatus = await boot();
     const edit = { path: 'a.ts', status: 'modified', staged: false, additions: 1, deletions: 0 };
-    useGit.setState({
-      gitStatus: status({ files: [edit as GitStatus['files'][number]] }),
-      gitStatusCwd: '/wt/a',
-    });
+    gitStatus.set('/wt/a', status({ files: [edit as GitStatus['files'][number]] }));
     expect(api.gitGetUpstreamCommits).not.toHaveBeenCalled();
     expect(api.editorListCommits).not.toHaveBeenCalled();
   });
