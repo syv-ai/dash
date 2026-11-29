@@ -284,7 +284,7 @@ const writing = new Set<string>();
  * buffer hears each save begin and end before the next begins (`beginSave` …
  * `markSaved`/`failSave`).
  */
-export function queueSave(model: Model, save: () => Promise<void>): Promise<void> {
+function queueSave(model: Model, save: () => Promise<void>): Promise<void> {
   const uri = model.uri.toString();
   const prev = saves.get(uri);
   const queued = prev ? prev.then(save, save) : save();
@@ -299,7 +299,7 @@ export function queueSave(model: Model, save: () => Promise<void>): Promise<void
 
 /** A save of `model` begins. Returns the version being written: what
  *  `markSaved` takes once it is on disk. */
-export function beginSave(model: Model): number {
+function beginSave(model: Model): number {
   writing.add(model.uri.toString());
   tellBuffer('saving', model.uri.toString());
   return model.getAlternativeVersionId();
@@ -308,12 +308,12 @@ export function beginSave(model: Model): number {
 /** The model was written to disk: at `versionId`, the version written, when
  *  edits may have landed since. A model closed meanwhile has nothing left to
  *  settle. */
-export function markSaved(model: Model, stamp: DiskStamp, versionId?: number): void {
+function markSaved(model: Model, stamp: DiskStamp, versionId: number): void {
   const uri = model.uri.toString();
   writing.delete(uri);
   const e = entries.get(uri);
   if (e?.saved && e.model === model) {
-    settle(e, stamp, versionId ?? model.getAlternativeVersionId());
+    settle(e, stamp, versionId);
   }
   // Said of a file closed since the save began, too: it was written all the
   // same, and its close (`discarded`) must not be the last word on what
@@ -323,7 +323,7 @@ export function markSaved(model: Model, stamp: DiskStamp, versionId?: number): v
 
 /** The save of `model` that began wrote nothing (refused, failed, the disk
  *  moved on). */
-export function failSave(model: Model): void {
+function failSave(model: Model): void {
   writing.delete(model.uri.toString());
   tellBuffer('saveFailed', model.uri.toString());
 }

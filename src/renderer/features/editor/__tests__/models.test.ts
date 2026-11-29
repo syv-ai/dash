@@ -87,6 +87,23 @@ let m: typeof import('../models');
 let buffers: typeof import('../buffers');
 const stamp = (mtimeMs = 1, sizeBytes = 1) => ({ mtimeMs, sizeBytes });
 const tick = () => vi.advanceTimersByTimeAsync(0);
+type Stamp = ReturnType<typeof stamp>;
+/** A write of the file that lands with its new stamp, or writes nothing
+ *  (null), when the test says. */
+const pendingWrite = () => {
+  let answer: ((next: Stamp | null) => void) | undefined;
+  const write = vi.fn(
+    (_content: string, _stamp: Stamp) => new Promise<Stamp | null>((done) => (answer = done)),
+  );
+  return {
+    write,
+    /** Once the write is under way. */
+    async land(next: Stamp | null) {
+      await vi.waitFor(() => expect(answer).toBeDefined());
+      answer!(next);
+    },
+  };
+};
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -317,24 +334,12 @@ describe('models: dirty flags', () => {
     expect(m.dirtyVersion()).toBe(2);
   });
 
-  it('markSaved at the written version: edits made since stay dirty', () => {
-    const model = working('p');
-    model.edit('saving');
-    const written = model.getAlternativeVersionId();
-    model.edit('typed after');
-    m.markSaved(model as never, stamp(2, 2), written);
-    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(true);
-    expect(m.diskStamp(model as never)).toEqual(stamp(2, 2));
-    m.markSaved(model as never, stamp(3, 3));
-    expect(m.isDirty(m.workingUri('/w/a.ts'))).toBe(false);
-  });
-
-  it('anyDirtyUnder looks inside the folder only', () => {
+  it('anyDirtyUnder looks inside the folder only', async () => {
     working('p', '/w/sub/a.ts').edit('x');
     working('p', '/w/subway.ts').edit('x');
     expect(m.anyDirtyUnder('/w/sub/')).toBe(true);
     expect(m.anyDirtyUnder('/w/other')).toBe(false);
-    m.markSaved(fake.FakeModel.all[0] as never, stamp());
+    await m.saveWorking(fake.FakeModel.all[0] as never, async () => stamp(2, 2));
     expect(m.anyDirtyUnder('/w/sub')).toBe(false);
   });
 
@@ -365,18 +370,17 @@ describe('models: saveWorking', () => {
   it('writes the text as the save begins against the last stamp; edits typed meanwhile stay dirty', async () => {
     const model = working('p');
     model.edit('mine');
-    let land!: (stamp: { mtimeMs: number; sizeBytes: number }) => void;
-    const write = vi.fn(
-      (_content: string, _stamp: { mtimeMs: number; sizeBytes: number }) =>
-        new Promise<{ mtimeMs: number; sizeBytes: number } | null>((done) => (land = done)),
-    );
+    const { write, land } = pendingWrite();
     const saved = m.saveWorking(model as never, write);
-    await vi.waitFor(() => expect(write).toHaveBeenCalledWith('mine', stamp()));
+    expect(write).toHaveBeenCalledWith('mine', stamp());
     model.edit('more');
-    land(stamp(2, 2));
+    await land(stamp(2, 2));
     expect(await saved).toBe('mine');
     expect(m.isDirty(model.uri.toString())).toBe(true);
     expect(m.diskStamp(model as never)).toEqual(stamp(2, 2));
+    // The next save writes the rest.
+    expect(await m.saveWorking(model as never, async () => stamp(3, 3))).toBe('more');
+    expect(m.isDirty(model.uri.toString())).toBe(false);
   });
 
   it('writes nothing of a clean file; one that wrote nothing says saveFailed and stays dirty, at the old stamp', async () => {
@@ -432,14 +436,16 @@ describe("models: the buffer feed (what rides on a file's unsaved edits)", () =>
     return { listener, off: buffers.onBuffer(listener) };
   };
 
-  it('a save says saving as it begins and saved once written; a clean load of the file says nothing', () => {
+  it('a save says saving as it begins and saved once written; a clean load of the file says nothing', async () => {
     const { listener } = follow();
     const model = working('p');
     model.edit('mine');
-    const written = m.beginSave(model as never);
+    const { write, land } = pendingWrite();
+    const saved = m.saveWorking(model as never, write);
     expect(listener.saving.mock.calls).toEqual([[A]]);
     expect(listener.saved).not.toHaveBeenCalled();
-    m.markSaved(model as never, stamp(2, 2), written);
+    await land(stamp(2, 2));
+    await saved;
     expect(listener.saved.mock.calls).toEqual([[A]]);
     working('p2', '/w/a.ts', 'written by an agent');
     expect(listener.discarded).not.toHaveBeenCalled();
@@ -449,22 +455,22 @@ describe("models: the buffer feed (what rides on a file's unsaved edits)", () =>
     const { listener } = follow();
     const model = working('p');
     model.edit('mine');
-    const written = m.beginSave(model as never);
+    const { write, land } = pendingWrite();
+    const saved = m.saveWorking(model as never, write);
     m.release('p', model as never);
     await tick();
     expect(listener.discarded.mock.calls).toEqual([[A]]);
     expect(listener.saved).not.toHaveBeenCalled();
-    m.markSaved(model as never, stamp(2, 2), written);
-    expect(listener.saved.mock.calls).toEqual([[A]]);
 
     // The file open again, as the disk has it: the old model's save is not its own.
     const again = working('p', '/w/a.ts', 'disk');
     again.edit('more');
-    m.markSaved(model as never, stamp(3, 3), written);
+    await land(stamp(2, 2));
+    await saved;
+    expect(listener.saved.mock.calls).toEqual([[A]]);
     expect(m.isDirty(A)).toBe(true);
 
-    m.beginSave(again as never);
-    m.failSave(again as never);
+    await m.saveWorking(again as never, async () => null);
     expect(listener.saveFailed.mock.calls).toEqual([[A]]);
   });
 
@@ -472,13 +478,15 @@ describe("models: the buffer feed (what rides on a file's unsaved edits)", () =>
     const { listener } = follow();
     const model = working('p');
     model.edit('mine');
-    const written = m.beginSave(model as never);
+    const { write, land } = pendingWrite();
+    const saved = m.saveWorking(model as never, write);
     model.undo('disk');
     expect(listener.discarded.mock.calls).toEqual([[A]]);
     m.release('p', model as never);
     await tick();
     expect(listener.discarded.mock.calls).toEqual([[A], [A]]);
-    m.markSaved(model as never, stamp(2, 2), written);
+    await land(stamp(2, 2));
+    await saved;
     expect(listener.saved.mock.calls).toEqual([[A]]);
 
     // Once written, a clean close says nothing.
@@ -498,30 +506,20 @@ describe("models: the buffer feed (what rides on a file's unsaved edits)", () =>
     });
     const model = working('p');
     model.edit('first');
-    let fail!: () => void;
-    const first = m.queueSave(model as never, async () => {
-      m.beginSave(model as never);
-      await new Promise<void>((done) => (fail = done));
-      m.failSave(model as never);
-    });
+    const one = pendingWrite();
+    const first = m.saveWorking(model as never, one.write);
     model.edit('second');
-    const read: string[] = [];
-    let land: (() => void) | undefined;
-    const second = m.queueSave(model as never, async () => {
-      read.push(model.getValue());
-      const written = m.beginSave(model as never);
-      await new Promise<void>((done) => (land = done));
-      m.markSaved(model as never, stamp(2, 2), written);
-    });
-    fail();
+    const two = pendingWrite();
+    const second = m.saveWorking(model as never, two.write);
+    await one.land(null);
     await first;
-    await vi.waitFor(() => expect(land).toBeDefined());
-    land!();
+    await two.land(stamp(2, 2));
     await second;
     // What rides on the buffer stages once per save: the failure takes back
     // only the first's.
     expect(heard).toEqual(['saving', 'saveFailed', 'saving', 'saved']);
-    expect(read).toEqual(['second']);
+    // The second read the buffer as it began, against the stamp the first left.
+    expect(two.write.mock.calls).toEqual([['second', stamp()]]);
     expect(m.isDirty(model.uri.toString())).toBe(false);
   });
 
