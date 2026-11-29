@@ -369,9 +369,11 @@ function classify(file) {
 const normalise = (entry) => (typeof entry === 'string' ? { layer: entry } : entry);
 const isRenderer = (name) => name.startsWith('r-') || name === 'types';
 const TESTS = '(^|/)__tests__/';
+// A test file, in __tests__/ or colocated: what isTest() tells, for a rule's pathNot.
+const TEST_FILES = [TESTS, '\\.test\\.[cm]?[jt]sx?$'];
 // Layer rules judge imports of code; an asset (`sounds/*.wav`) is no module.
 const CODE = `^src/.+\\.${EXT}`;
-const isTest = (file) => /(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/.test(file);
+const isTest = (file) => TEST_FILES.some((re) => new RegExp(re).test(file));
 
 /**
  * Whether `fromFile` may import `toFile` (repo-relative paths). `typeOnly`: the
@@ -446,10 +448,6 @@ const TYPE_DEPS = ['type-only', 'pre-compilation-only', 'type-import'];
 // its one barrel is .tsx throughout, and loads under Node.
 const FEATURE_VIEW = '^src/renderer/(?:features|app)/.+\\.tsx$';
 const INDEX_TS = '^src/renderer/.+/index\\.ts$';
-// `ui/index.ts` until U3 deletes the shim.
-const NODE_SAFE_INDEX =
-  '^src/renderer/((features|state)/[^/]+|ui(/(primitives|components|blocks|hooks))?)/index\\.ts$';
-const BROWSER_ONLY_NPM = 'node_modules/.*(monaco-editor|@xterm/|sonner)';
 // What only a primitive wraps, and the packages a primitive may import at all.
 // `@radix-ui/` leaves both when U7a drops the old packages. No `.d.ts`
 // exemption: the resolver takes a package's types first (`cmdk`, `marked` and
@@ -458,10 +456,23 @@ const UI_PLUMBING_NPM = 'node_modules/(@radix-ui/|radix-ui/|cmdk/|sonner/|react-
 const PRIMITIVE_NPM =
   'node_modules/(react|react-dom|radix-ui|@radix-ui/[^/]+|cmdk|sonner|react-resizable-panels|class-variance-authority|lucide-react)/';
 const PRIMITIVES = '^src/renderer/ui/primitives/';
-// Today's ui files, in the r-ui shim: U2 moves the ones that wrap plumbing into
-// ui/primitives, and U3 deletes the shim with this exemption. Not known
-// violations: the baselines check lets that list only shrink (baselines.mjs).
-const UI_SHIM_FILES = '^src/renderer/ui/[^/]+$';
+// The shim's files that wrap plumbing today, named so a new one is flagged: U2
+// moves them into ui/primitives, and U3 deletes the shim with this exemption.
+// Not known violations: the baselines check lets that list only shrink
+// (baselines.mjs).
+const UI_SHIM_PLUMBING = `^src/renderer/ui/(${[
+  'Button',
+  'Command',
+  'ContextMenu',
+  'DropdownMenu',
+  'Popover',
+  'Resizable',
+  'Select',
+  'Slider',
+  'SuggestionMenu',
+  'Toaster',
+  'Tooltip',
+].join('|')})\\.tsx$`;
 
 function toDepcruiseRules() {
   const rules = [
@@ -476,7 +487,7 @@ function toDepcruiseRules() {
       name: 'not-to-test',
       severity: 'error',
       comment: 'Production code never imports a test file.',
-      from: { pathNot: ['(^|/)__tests__/', '\\.test\\.[cm]?[jt]sx?$'] },
+      from: { pathNot: TEST_FILES },
       to: { path: TESTS },
     },
     {
@@ -513,17 +524,10 @@ function toDepcruiseRules() {
       from: { path: INDEX_TS, pathNot: '^src/renderer/ui/' },
       to: { path: FEATURE_VIEW, reachable: true },
     },
-    // Nor Monaco or xterm, which need a browser: a .ts file that imports
-    // either is as unsafe under Node as a view. Their declarations (.d.ts,
-    // what an `import type` resolves to) load nothing.
-    {
-      name: 'index-is-node-safe',
-      severity: 'error',
-      comment:
-        "A feature's, a store's or ui's index.ts reaches no Monaco, xterm or sonner module: export what holds one from the module's browser.ts.",
-      from: { path: NODE_SAFE_INDEX },
-      to: { path: BROWSER_ONLY_NPM, pathNot: '\\.d\\.ts$', reachable: true },
-    },
+    // Nor Monaco, xterm or sonner, which need a browser: no rule here, as the
+    // resolver takes their types first and a static edge to a .d.ts cannot
+    // tell a load. src/renderer/__tests__/nodeSafeIndexes.test.ts imports each
+    // such index under Node with them mocked to throw.
     // The other two surfaces of a feature: views.ts is its components and
     // nothing else, so a helper is never reached through a barrel of views;
     // browser.ts is its browser-only code that is no component (what holds
@@ -551,14 +555,14 @@ function toDepcruiseRules() {
       severity: 'error',
       comment:
         'Radix, cmdk, sonner and react-resizable-panels are imported only by ui/primitives: use the primitive that wraps it.',
-      from: { path: '^src/', pathNot: [PRIMITIVES, UI_SHIM_FILES, TESTS] },
+      from: { path: '^src/', pathNot: [PRIMITIVES, UI_SHIM_PLUMBING, ...TEST_FILES] },
       to: { path: UI_PLUMBING_NPM },
     },
     {
       name: 'primitive-npm',
       severity: 'error',
       comment: 'A primitive imports only the listed packages: add one to PRIMITIVE_NPM on purpose.',
-      from: { path: PRIMITIVES, pathNot: TESTS },
+      from: { path: PRIMITIVES, pathNot: TEST_FILES },
       to: { path: 'node_modules/', pathNot: PRIMITIVE_NPM },
     },
     // A cycle whose every edge survives compilation breaks module load order.
@@ -608,8 +612,8 @@ function toDepcruiseRules() {
         name: `sealed:${layer.name}`,
         severity: 'error',
         comment: layer.hint,
-        from: { path: component, pathNot: TESTS },
-        to: { path: component, pathNot: TESTS },
+        from: { path: component, pathNot: TEST_FILES },
+        to: { path: component, pathNot: TEST_FILES },
       });
     }
     const indexed = grants.filter((g) => g.index);

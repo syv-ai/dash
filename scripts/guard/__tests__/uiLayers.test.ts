@@ -25,17 +25,36 @@ const FILES: Record<string, string> = {
     "import { Slot } from 'radix-ui';",
     'export const Alpha = [Beta, help, Gamma, Slot];',
   ].join('\n'),
+  [`${R}/ui/components/Alpha.test.tsx`]: [
+    "import { Beta } from './Beta';",
+    "import { Slot } from 'radix-ui';",
+    'export const AlphaTest = [Beta, Slot];',
+  ].join('\n'),
   [`${R}/ui/components/Beta.tsx`]: 'export const Beta = 1;',
+  [`${R}/ui/components/index.ts`]: "export { Beta } from './Beta';",
   [`${R}/ui/components/IconButton.tsx`]: 'export const IconButton = 1;',
   [`${R}/ui/components/alphaHelper.ts`]: 'export const help = 1;',
   [`${R}/ui/blocks/Gamma.tsx`]: 'export const Gamma = 1;',
+  [`${R}/ui/blocks/Delta.tsx`]: [
+    "import { Beta } from '../components';",
+    "import { Button } from '../primitives';",
+    'export const Delta = [Beta, Button];',
+  ].join('\n'),
   [`${R}/ui/primitives/button.tsx`]: [
     "import { useState } from 'react';",
     "import { marked } from 'marked';",
     "import { Beta } from '../components/Beta';",
     "import { shared } from '../../../shared/types';",
-    'export const Button = [useState, marked, Beta, shared];',
+    "import { Slot } from 'radix-ui';",
+    'export const Button = [useState, marked, Beta, shared, Slot];',
   ].join('\n'),
+  [`${R}/ui/primitives/button.test.tsx`]: [
+    "import { marked } from 'marked';",
+    'export const ButtonTest = marked;',
+  ].join('\n'),
+  // The shim: a file that wraps plumbing today, and a new one.
+  [`${R}/ui/Popover.tsx`]: "import { Popover } from 'radix-ui';\nexport { Popover };",
+  [`${R}/ui/NewMenu.tsx`]: "import { DropdownMenu } from 'radix-ui';\nexport { DropdownMenu };",
   [`${R}/ui/primitives/index.ts`]: "export { Button } from './button';",
   [`${R}/ui/hooks/useThing.ts`]: "export { Button as useThing } from '../primitives/button';",
   [`${R}/features/tasks/View.tsx`]: [
@@ -161,6 +180,27 @@ describe('the UI layers', () => {
       [],
     ],
     [
+      'a block imports the components index',
+      `${R}/ui/blocks/Delta.tsx`,
+      '../components',
+      `${R}/ui/components/index.ts`,
+      [],
+    ],
+    [
+      'a block imports the primitives index',
+      `${R}/ui/blocks/Delta.tsx`,
+      '../primitives',
+      `${R}/ui/primitives/index.ts`,
+      [],
+    ],
+    [
+      'a colocated component test imports a component',
+      `${R}/ui/components/Alpha.test.tsx`,
+      './Beta',
+      `${R}/ui/components/Beta.tsx`,
+      [],
+    ],
+    [
       'a hook never imports a primitive',
       `${R}/ui/hooks/useThing.ts`,
       '../primitives/button',
@@ -185,6 +225,26 @@ describe('the UI layers', () => {
       ['primitive-npm'],
     ],
     ['a primitive imports react', `${R}/ui/primitives/button.tsx`, 'react', []],
+    ['a primitive imports Radix', `${R}/ui/primitives/button.tsx`, 'radix-ui', []],
+    [
+      'a colocated component test imports Radix',
+      `${R}/ui/components/Alpha.test.tsx`,
+      'radix-ui',
+      [],
+    ],
+    [
+      'a colocated primitive test imports any package',
+      `${R}/ui/primitives/button.test.tsx`,
+      'marked',
+      [],
+    ],
+    ['a shim file that wraps Radix today imports it', `${R}/ui/Popover.tsx`, 'radix-ui', []],
+    [
+      'a new shim file never imports Radix',
+      `${R}/ui/NewMenu.tsx`,
+      'radix-ui',
+      ['plumbing-in-primitives'],
+    ],
   ])('%s', (_, from, specifier, rules) => {
     expect(verdicts(from, specifier, null)).toEqual({ cruiser: rules });
   });
