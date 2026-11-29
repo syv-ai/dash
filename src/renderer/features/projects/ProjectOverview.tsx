@@ -386,7 +386,7 @@ export function ProjectOverview({
                     <span className="type-label">Archived ({archivedTasks.length})</span>
                   </DisclosureButton>
 
-                  <CollapsibleContent>
+                  <CollapsibleContent lazy>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                       {archivedTasks.map((task) => (
                         <div

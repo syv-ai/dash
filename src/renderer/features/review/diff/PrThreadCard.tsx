@@ -147,7 +147,7 @@ export function PrThreadCard({
             <Bot size={14} strokeWidth={1.8} />
           </IconButton>
         </header>
-        <CollapsibleContent>
+        <CollapsibleContent lazy>
           <div className="grid gap-4 border-t border-line px-4 pt-3.5 pb-3">
             {thread.comments.map((c) => (
               <PostedComment key={c.id} comment={c} context={context} />
