@@ -2,23 +2,20 @@ import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
 import {
   SearchableMultiSelect,
-  Badge,
-  Button,
+  SuggestionMenu,
+  Expandable,
+  Segmented,
+} from '@renderer/ui/components';
+import { Badge, Button, Input, useModalClose, Notice, Textarea } from '@renderer/ui/primitives';
+import {
   Dialog,
   DialogBody,
   DialogFooter,
   DialogHeader,
   Field,
   SettingRow,
-  Input,
-  useModalClose,
-  Notice,
-  SuggestionMenu,
-  Textarea,
-  Expandable,
-  Segmented,
   SwitchField,
-} from '@renderer/ui';
+} from '@renderer/ui/blocks';
 import type {
   BranchInfo,
   CreateTaskOptions,

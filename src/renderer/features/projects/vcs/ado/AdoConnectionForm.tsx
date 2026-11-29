@@ -3,7 +3,8 @@ import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
 import { adoConfig, adoForm, removeAdoConfig, type AdoDraft } from './adoConfig';
-import { Button, SwitchField } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
+import { SwitchField } from '@renderer/ui/blocks';
 
 interface AdoConnectionFormProps {
   projectId: string;

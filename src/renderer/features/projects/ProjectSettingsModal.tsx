@@ -2,15 +2,8 @@ import React, { useState } from 'react';
 import { AdoConnectionForm } from './vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-  FormSection,
-  useModalClose,
-} from '@renderer/ui';
+import { Button, useModalClose } from '@renderer/ui/primitives';
+import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
 import { ConfigureForm } from './ConfigureForm';
 import {
   configToValues,

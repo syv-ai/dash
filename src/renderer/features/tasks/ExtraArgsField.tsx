@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { extraArgsMessages, validateExtraArgs } from '@shared/extraArgs';
-import { Field, NoteLine, Input } from '@renderer/ui';
+import { Field, NoteLine } from '@renderer/ui/blocks';
+import { Input } from '@renderer/ui/primitives';
 
 const HINT =
   "Your own claude flags for this task's session, after Dash's (e.g. --chrome). Quote like a shell; nothing is expanded. Flags Dash sets itself, like permissions and model, are refused and point to their picker.";

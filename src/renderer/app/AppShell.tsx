@@ -5,9 +5,8 @@ import {
   ResizableHandle,
   panelEaseMs,
   EXPAND_EASE_MS,
-  RAIL_PX,
-  HeldFrame,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { RAIL_PX, HeldFrame } from '@renderer/ui/components';
 import { ConfirmHost } from './hosts/ConfirmHost';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ToastHost } from './hosts/ToastHost';

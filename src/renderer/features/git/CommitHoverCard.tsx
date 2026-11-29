@@ -1,7 +1,8 @@
 import { useState, type ReactElement } from 'react';
 import { age } from '@shared/time';
 import type { CommitSummary } from '@renderer/features/editor';
-import { HoverCard, type HoverCardTrigger, LineStats, TextLink } from '@renderer/ui';
+import { HoverCard, type HoverCardTrigger, TextLink } from '@renderer/ui/primitives';
+import { LineStats } from '@renderer/ui/blocks';
 import { useCommitLinks } from './useCommitLinks';
 
 /**

@@ -6,11 +6,11 @@ import {
   DialogHeader,
   FormSection,
   SettingRow,
-  Input,
   SwitchField,
-  Expandable,
-  useDraft,
-} from '@renderer/ui';
+} from '@renderer/ui/blocks';
+import { Input } from '@renderer/ui/primitives';
+import { Expandable } from '@renderer/ui/components';
+import { useDraft } from '@renderer/ui/hooks';
 import { PermissionModePicker } from './PermissionModePicker';
 import { ModelPicker } from './ModelPicker';
 import { ExtraArgsField } from './ExtraArgsField';

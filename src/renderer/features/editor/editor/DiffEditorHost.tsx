@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
-import { useLatest } from '@renderer/ui';
+import { useLatest } from '@renderer/ui/hooks';
 import { applyTheme, type EditorTheme } from '../binding/extensions/appearance';
 import { monaco } from '../monaco-workers';
 

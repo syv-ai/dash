@@ -1,7 +1,8 @@
 import { useState, useRef, useCallback, useMemo } from 'react';
 import type { SearchAddon, ISearchOptions } from '@xterm/addon-search';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
-import { Button, IconButton, Input, Tooltip } from '@renderer/ui';
+import { Button, Input, Tooltip } from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
 import { useTerminalSearch } from './engine/useXtermHost';
 
 interface TerminalSearchProps {

@@ -6,22 +6,18 @@ import { useReviewSession } from './reviewSession';
 import { useTaskReview } from './diff/useTaskReview';
 import { usePrThreadContext } from './diff/usePrThreadContext';
 import { MovedBadge } from '@renderer/features/comments/views';
+import { useFlash } from '@renderer/ui/hooks';
+import { Button, TextLink, useModalClose, Select, Textarea } from '@renderer/ui/primitives';
 import {
-  useFlash,
-  Button,
   DetailItem,
   DetailList,
   Dialog,
   DialogFooter,
   DialogHeader,
   Field,
-  IconButton,
   LineStats,
-  TextLink,
-  useModalClose,
-  Select,
-  Textarea,
-} from '@renderer/ui';
+} from '@renderer/ui/blocks';
+import { IconButton } from '@renderer/ui/components';
 import { prStateIcon, prStatusText } from './prStatus';
 import { ThreadItems } from './ThreadsTab';
 import { ChecksRollupIcon } from './ChecksRollupIcon';

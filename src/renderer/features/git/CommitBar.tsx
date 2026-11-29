@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { Button, Tooltip } from '@renderer/ui';
+import { Button, Tooltip } from '@renderer/ui/primitives';
 import { useGitStatus } from './gitStore';
 import { stageAll, unstageAll } from './actions';
 import { useSettings } from '@renderer/state/settings';

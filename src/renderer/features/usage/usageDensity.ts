@@ -1,4 +1,4 @@
-import { firstFitting } from '@renderer/ui';
+import { firstFitting } from '@renderer/ui/hooks';
 
 /**
  * How the usage row gives way as it narrows, in order: it drops the pace,

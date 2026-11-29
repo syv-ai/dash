@@ -6,11 +6,9 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
   EmptyState,
-  folderSheet,
-  stepTab,
-  useWheelTabSwitch,
-  type ScrollProbe,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { folderSheet } from '@renderer/ui/blocks';
+import { stepTab, useWheelTabSwitch, type ScrollProbe } from '@renderer/ui/hooks';
 import { cn, matchesBinding } from '@renderer/lib';
 import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';

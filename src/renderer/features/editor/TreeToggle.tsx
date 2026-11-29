@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useWatch } from '@renderer/platform';
-import { IconButton, type PanelSize } from '@renderer/ui';
+import { IconButton } from '@renderer/ui/components';
+import { type PanelSize } from '@renderer/ui/primitives';
 import { useSignal } from './binding/signal';
 import { useEditorTabs } from './editorTabsStore';
 import { createTreePanel, treePanelFollows } from './treePanel';

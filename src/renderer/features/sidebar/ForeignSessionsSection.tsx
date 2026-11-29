@@ -4,17 +4,14 @@ import type { Project, SupervisorSession } from '@shared/types';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects } from '@renderer/state/projects';
 import { age } from '@shared/time';
+import { IconButton, ListRow, StatusDot, type AgentState } from '@renderer/ui/components';
 import {
-  IconButton,
-  ListRow,
-  StatusDot,
-  type AgentState,
   Tooltip,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
 import { SessionAttachModal } from '@renderer/features/tasks/views';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { Disclosure } from './Disclosure';

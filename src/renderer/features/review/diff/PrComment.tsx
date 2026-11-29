@@ -6,7 +6,8 @@ import type { DiffComment, PrReactionContent, PrReviewComment } from '@shared/ty
 import { isPendingComment, type ReplyPoster } from '../reviewSession';
 import { DraftActions, DraftEditor } from '../DraftActions';
 import { commentRole, commentRoleTip, providerName } from '../labels';
-import { Avatar, Badge, IconButton, Markdown, TextLink, Tooltip } from '@renderer/ui';
+import { Avatar, Badge, TextLink, Tooltip } from '@renderer/ui/primitives';
+import { IconButton, Markdown } from '@renderer/ui/components';
 import { DraftBadge, MovedBadge } from '@renderer/features/comments/views';
 import { PostReplyButtons } from './PostReplyButtons';
 import { AddReaction, ReactionChips } from './Reactions';

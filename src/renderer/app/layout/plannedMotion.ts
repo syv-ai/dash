@@ -1,12 +1,6 @@
-import {
-  EXPAND_EASE_MS,
-  panelEaseMs,
-  heldAcrossRail,
-  type Held,
-  type PanelExtent,
-} from '@renderer/ui';
+import { EXPAND_EASE_MS, panelEaseMs } from '@renderer/ui/primitives';
+import { heldAcrossRail, type Held, type PanelExtent, whenFramesSettle } from '@renderer/lib';
 import type { SidebarMotion } from '@renderer/features/inspector';
-import { whenFramesSettle } from '@renderer/lib';
 
 /** The most a planned motion's ease waits for its held layout's long frames. */
 const SETTLE_CAP_MS = 250;

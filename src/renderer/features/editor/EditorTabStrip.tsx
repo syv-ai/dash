@@ -1,16 +1,13 @@
 import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Pin, X } from 'lucide-react';
+import { FolderTab, FolderTabIndicator, folderStripSlot } from '@renderer/ui/blocks';
+import { stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
 import {
-  FolderTab,
-  FolderTabIndicator,
-  folderStripSlot,
-  stepTab,
-  useWheelTabSwitch,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
 import { cn, formatBinding } from '@renderer/lib';
 import { useSettings } from '@renderer/state/settings';
 import { dirtyVersion, isDirty, subscribeDirty, workingUri } from './models';

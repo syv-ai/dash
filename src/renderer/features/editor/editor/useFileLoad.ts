@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { IpcErrorCode } from '@shared/types';
 import { createResource, ipc, useResource, type Resource } from '@renderer/platform';
-import { useLatest } from '@renderer/ui';
+import { useLatest } from '@renderer/ui/hooks';
 import { frozenCommit, type EditorView } from '../types';
 
 export type LoadState =

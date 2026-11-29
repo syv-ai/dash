@@ -1,15 +1,8 @@
 import React from 'react';
 import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-  FormSection,
-  useModalClose,
-} from '@renderer/ui';
+import { Button, useModalClose } from '@renderer/ui/primitives';
+import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
 
 interface AdoSetupModalProps {
   projectId: string;

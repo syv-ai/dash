@@ -1,5 +1,5 @@
 import type { Task, ActivityInfo } from '@shared/types';
-import type { AgentState } from '@renderer/ui';
+import type { AgentState } from '@renderer/ui/components';
 
 export type ProjectActivity = 'busy' | 'idle' | 'waiting' | 'error' | null;
 

@@ -1,16 +1,9 @@
 import React, { useState } from 'react';
 import { Trash2, Loader2, Shield } from 'lucide-react';
 import type { Task } from '@shared/types';
-import {
-  Button,
-  CheckboxField,
-  Notice,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-  useModalClose,
-} from '@renderer/ui';
+import { Button, Notice, useModalClose } from '@renderer/ui/primitives';
+import { CheckboxField } from '@renderer/ui/components';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
 import { useResource } from '@renderer/platform';
 import { remoteBranch } from './resources';
 

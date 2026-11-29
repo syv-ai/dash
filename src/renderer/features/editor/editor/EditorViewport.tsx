@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import type { LoadState } from './useFileLoad';
 import { DiffEditorHost } from './DiffEditorHost';
 import type { EditorTheme } from '../binding/extensions/appearance';
-import { useSettleIn } from '@renderer/ui';
+import { useSettleIn } from '@renderer/ui/hooks';
 
 /** The opacity a newly shown file settles in from. */
 const FILE_SETTLE_FROM = 0.4;

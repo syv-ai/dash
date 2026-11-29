@@ -6,7 +6,8 @@ import { useEditors, useEditorTabs } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { viewRowMinPx } from '@renderer/features/inspector';
 import { LEFT_SIDEBAR_MIN_PX } from '@renderer/features/sidebar';
-import { RAIL_PX, type PanelImperativeHandle } from '@renderer/ui';
+import { RAIL_PX } from '@renderer/ui/components';
+import { type PanelImperativeHandle } from '@renderer/ui/primitives';
 import {
   createLayout,
   INSPECTOR_MAX_PCT,

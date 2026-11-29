@@ -6,7 +6,7 @@ import { cn } from '@renderer/lib';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { PrCard } from '@renderer/features/review/views';
-import { Badge, Button, EmptyState, Notice, Skeleton, Tooltip } from '@renderer/ui';
+import { Badge, Button, EmptyState, Notice, Skeleton, Tooltip } from '@renderer/ui/primitives';
 import { ActivityDot } from './ActivityDot';
 import { PR_GROUPS, prListView, prRowRoute, type PrRowRoute } from './projectPrRows';
 

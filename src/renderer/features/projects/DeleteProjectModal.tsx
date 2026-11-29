@@ -3,15 +3,9 @@ import { useResource } from '@renderer/platform';
 import { remoteBranchTasks } from './resources';
 import { Trash2, Loader2 } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
-import {
-  Button,
-  CheckboxField,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-  useModalClose,
-} from '@renderer/ui';
+import { Button, useModalClose } from '@renderer/ui/primitives';
+import { CheckboxField } from '@renderer/ui/components';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 
 const PROTECTED_BRANCHES = new Set([

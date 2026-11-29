@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useWatch } from '@renderer/platform';
-import { LIST_ROW_PX, Tree, TreeHeading, type TreeReveal } from '@renderer/ui';
+import { LIST_ROW_PX } from '@renderer/ui/components';
+import { Tree, TreeHeading, type TreeReveal } from '@renderer/ui/blocks';
 import type { OpenOptions } from './openOptions';
 import {
   flattenTree,

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { SmilePlus, ThumbsUp } from 'lucide-react';
 import { REACTIONS } from '@shared/prReactions';
 import type { PrReactionContent, PrReviewComment } from '@shared/types';
-import { Button, IconButton, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@renderer/ui';
+import { Button, Popover, PopoverContent, PopoverTrigger, Tooltip } from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
 import { ReactionChip } from './ReactionChip';
 
 /**

@@ -14,22 +14,22 @@ import {
 import { cn } from '@renderer/lib';
 import {
   Badge,
-  CharColumn,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItems,
   ContextMenuTrigger,
   type ContextMenuAction,
   Button,
+  Tooltip,
+} from '@renderer/ui/primitives';
+import {
+  CharColumn,
   HoverSwapSlot,
   IconButton,
-  LineStats,
   ListRow,
   type LIST_ROW_PX,
-  Tooltip,
-  TreeRow,
-  type TreeRowContext,
-} from '@renderer/ui';
+} from '@renderer/ui/components';
+import { LineStats, TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
 import { IdeIcon } from '@renderer/features/ide/views';
 import { openInIde, usePreferredIde } from '@renderer/features/ide';
 import { absolutePath } from './fileRef';

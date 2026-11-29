@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { useResource } from '@renderer/platform';
-import { Button } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
 import { reducedMotion } from '@renderer/lib';
 import { GraphSvg } from './GraphSvg';
 import { CommitRow } from './CommitRow';

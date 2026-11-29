@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { useMemo } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { IconButton, LineStats } from '@renderer/ui';
+import { IconButton } from '@renderer/ui/components';
+import { LineStats } from '@renderer/ui/blocks';
 import type { OpenOptions } from './openOptions';
 import type { FileChange, RepoListing } from '@shared/types';
 import { FilesTopRow } from './FilesTopRow';

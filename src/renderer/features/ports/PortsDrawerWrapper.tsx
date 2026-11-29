@@ -5,7 +5,7 @@ import {
   ResizableHandle,
   panelEaseMs,
   type PanelImperativeHandle,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
 import { storage } from '@renderer/platform';
 import { PortsDrawer } from './PortsDrawer';
 import { usePortsState } from './usePortsState';

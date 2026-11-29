@@ -19,21 +19,16 @@ import { useProjects } from '@renderer/state/projects';
 import { healthLive, sleepIdleTasks, useSystemHealthStore } from './systemHealthStore';
 import { useWatch } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
+import { Button, Popover, PopoverContent, PopoverTrigger, TextLink } from '@renderer/ui/primitives';
+import { DetailItem, DetailList } from '@renderer/ui/blocks';
 import {
-  Button,
-  DetailItem,
-  DetailList,
   Dot,
   IconButton,
   InfoTip,
   ListRow,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  TextLink,
   TimelineChart,
   type TimelinePoint,
-} from '@renderer/ui';
+} from '@renderer/ui/components';
 
 /** The heaviest tasks the popover lists. */
 const TOP_TASKS = 5;

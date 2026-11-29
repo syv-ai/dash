@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Bot, MessageSquare } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
-import { Badge } from '@renderer/ui';
+import { Badge } from '@renderer/ui/primitives';
 import { DraftBadge, MovedBadge } from './DraftBadges';
 
 /** The kind's icon and name, the same in every list (D10). */

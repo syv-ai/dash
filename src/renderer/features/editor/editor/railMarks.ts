@@ -1,4 +1,4 @@
-import { railBar } from '@renderer/ui';
+import { railBar } from '@renderer/ui/components';
 
 /*
  * The review rail's marks, as data: one per PR thread on a line, comment draft

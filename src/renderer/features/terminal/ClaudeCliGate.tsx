@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { ClaudeCliInfo } from '@shared/types';
 import { recheckClaudeCli } from '@renderer/state/runtime';
-import { Button } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
 
 /**
  * Replaces the task terminal when the Claude Code CLI is missing or older

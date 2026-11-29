@@ -2,7 +2,6 @@ import { Wrench } from 'lucide-react';
 import {
   BadgeButton,
   Button,
-  IconButton,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -10,7 +9,8 @@ import {
   badgeVariants,
   menuItem,
   menuLabel,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
 import { ciPulse, ciText, prStateIcon, prStatusText, prStatusTint } from './prStatus';
 import { cn } from '@renderer/lib';
 import { fixCi } from './fixCi';

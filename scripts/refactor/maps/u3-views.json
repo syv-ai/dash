@@ -1,0 +1,5 @@
+{
+  "moves": {},
+  "barrels": ["src/renderer/lib"],
+  "splitBarrels": ["src/renderer/ui/index.ts"]
+}

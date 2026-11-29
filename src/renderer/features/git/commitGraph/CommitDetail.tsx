@@ -3,7 +3,8 @@ import type { CommitDetail as CommitDetailType } from '@shared/types';
 import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import { useCommitLinks } from '../useCommitLinks';
 import { fullDate } from '@shared/time';
-import { LineStats, IconButton } from '@renderer/ui';
+import { LineStats } from '@renderer/ui/blocks';
+import { IconButton } from '@renderer/ui/components';
 import { cn } from '@renderer/lib';
 
 interface CommitDetailProps {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@renderer/lib';
-import { folderStripBand, useFittedDensity } from '@renderer/ui';
+import { folderStripBand } from '@renderer/ui/blocks';
+import { useFittedDensity } from '@renderer/ui/hooks';
 import { fitViewRow, type ExtraFit, type ViewRowExtraPx, type ViewRowFit } from './viewRowFit';
 
 /** A control between the tabs and the row's end; `key` names it. */

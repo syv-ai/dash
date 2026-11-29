@@ -1,5 +1,5 @@
 import type { CiState } from '@shared/types';
-import { Tooltip } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui/primitives';
 import { CheckStateIcon } from './CheckStateIcon';
 import { checkLook } from './prStatus';
 import { ciLabel } from './labels';

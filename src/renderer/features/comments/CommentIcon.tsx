@@ -1,7 +1,7 @@
 import { Bot, MessageSquare } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
 import { cn } from '@renderer/lib';
-import { Button } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
 import type { Shade } from './types';
 
 interface Props {

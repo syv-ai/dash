@@ -1,7 +1,7 @@
 import { CheckCheck, Loader2, Send } from 'lucide-react';
 import type { DiffComment, PrWriteError } from '@shared/types';
 import { useReviewSession, type ReplyPoster } from '../reviewSession';
-import { Button } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
 import { toast } from '@renderer/platform';
 
 const why = (e: PrWriteError): string =>

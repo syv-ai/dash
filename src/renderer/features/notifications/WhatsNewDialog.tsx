@@ -1,13 +1,6 @@
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-  DialogHeader,
-  Markdown,
-  TextLink,
-  useModalClose,
-} from '@renderer/ui';
+import { Button, TextLink, useModalClose } from '@renderer/ui/primitives';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
+import { Markdown } from '@renderer/ui/components';
 import { normalizeVersion, releaseUrl, type ReleaseNote } from './releaseNotes';
 import { closeWhatsNew, useWhatsNew } from './whatsNew';
 

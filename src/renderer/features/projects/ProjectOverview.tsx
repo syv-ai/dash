@@ -19,15 +19,9 @@ import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';
 import { LinkedItemLinks, MainRepoBadge, TaskActions } from '@renderer/features/tasks/views';
 import { ago } from '@shared/time';
-import {
-  ViewPanel,
-  ViewTabs,
-  IconButton,
-  TextLink,
-  Tooltip,
-  Button,
-  DisclosureButton,
-} from '@renderer/ui';
+import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
+import { IconButton, DisclosureButton } from '@renderer/ui/components';
+import { TextLink, Tooltip, Button } from '@renderer/ui/primitives';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { openInIde } from '@renderer/features/ide';

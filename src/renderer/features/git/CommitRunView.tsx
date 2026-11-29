@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { ChevronRight, Check, X, ArrowLeft, RotateCw, Minus } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { Button, ListRow } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
+import { ListRow } from '@renderer/ui/components';
 import type { CommitRunState, HookRecord, HookStatus } from './commitRunReducer';
 
 interface CommitRunViewProps {

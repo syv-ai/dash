@@ -6,7 +6,7 @@ import type { TaskBranchInfo } from './types';
 import { getLaneColor } from './graphColors';
 import { ROW_HEIGHT } from './graphLayout';
 import { ago } from '@shared/time';
-import { Tooltip } from '@renderer/ui';
+import { Tooltip } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
 
 interface CommitRowProps {

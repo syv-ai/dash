@@ -4,7 +4,7 @@ import type { DiffCommentKind } from '@shared/types';
 import type { Shade } from './types';
 import { BUBBLE_FADE } from './bubbleFade';
 import { BubbleShell } from './BubbleShell';
-import { Markdown, IconButton } from '@renderer/ui';
+import { Markdown, IconButton } from '@renderer/ui/components';
 import { BubbleHeader } from './BubbleHeader';
 
 interface Props {

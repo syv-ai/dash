@@ -1,4 +1,4 @@
-import { Badge } from '@renderer/ui';
+import { Badge } from '@renderer/ui/primitives';
 
 /** "Draft": what marks a comment that is only here. */
 export function DraftBadge() {

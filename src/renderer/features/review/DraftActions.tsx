@@ -4,7 +4,7 @@ import { canDemote } from '@shared/diffComments';
 import type { DiffComment } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
 import { CommentInputBar } from '@renderer/features/comments/views';
-import { IconButton } from '@renderer/ui';
+import { IconButton } from '@renderer/ui/components';
 import { rowAction } from './rowAction';
 
 /** A draft comment's actions — edit, make it a note (line comments only),

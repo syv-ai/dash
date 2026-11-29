@@ -3,7 +3,7 @@ import { ExternalLink, Play, Square, ScrollText, Loader2 } from 'lucide-react';
 import type { TaskPort, PortLiveness } from '@shared/types';
 import { cn } from '@renderer/lib';
 import { writeClipboard } from '@renderer/platform';
-import { IconButton, ListRow } from '@renderer/ui';
+import { IconButton, ListRow } from '@renderer/ui/components';
 import { openPortInBrowser, showServiceLogs, startService, stopService } from './store';
 
 interface PortsPanelProps {

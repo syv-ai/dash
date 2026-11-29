@@ -15,19 +15,15 @@ import {
 } from '@renderer/features/tasks/views';
 import {
   Code,
-  FormSection,
-  SettingRow,
-  EnvVarList,
-  IconButton,
-  useFlash,
   Notice,
-  Segmented,
   Select,
   type SelectOption,
   Textarea,
-  SwitchField,
   TextLink,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { FormSection, SettingRow, EnvVarList, SwitchField } from '@renderer/ui/blocks';
+import { IconButton, Segmented } from '@renderer/ui/components';
+import { useFlash } from '@renderer/ui/hooks';
 
 const DASH_DEFAULT_ATTRIBUTION =
   '\n\nCo-Authored-By: Claude <noreply@anthropic.com> via Dash <dash@syv.ai>';

@@ -6,13 +6,12 @@ import {
   PopoverContent,
   PopoverArrow,
   Button,
-  IconButton,
-  CheckboxField,
   Textarea,
   Kbd,
   Tooltip,
-  LineStats,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { IconButton, CheckboxField } from '@renderer/ui/components';
+import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
 import type { CommitRun } from './commitRun';

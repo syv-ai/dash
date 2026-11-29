@@ -1,5 +1,5 @@
 import type { ActivityError, ActivityInfo, ActivityState, Project, Task } from '@shared/types';
-import type { AgentState } from '@renderer/ui';
+import type { AgentState } from '@renderer/ui/components';
 
 /** One shared entry per state, for the tasks whose list row shows no more than it. */
 const BARE: Record<ActivityState, ActivityInfo> = {

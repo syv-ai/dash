@@ -6,7 +6,8 @@ import { useAgentPaneHost } from './engine/useXtermHost';
 import type { PermissionMode } from '@shared/types';
 import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
-import { Button, Overlay } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
+import { Overlay } from '@renderer/ui/components';
 
 /** The card over an agent pane with no session: its client exited, or its start was cancelled. */
 const DETACHED_CARD = {

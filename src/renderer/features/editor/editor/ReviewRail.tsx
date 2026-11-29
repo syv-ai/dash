@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Bot, CircleCheck, MessageSquare, type LucideIcon } from 'lucide-react';
-import { ScrollRail, type RailTick } from '@renderer/ui';
-import type { RichTooltip } from '@renderer/ui';
+import { ScrollRail, type RailTick } from '@renderer/ui/components';
+import type { RichTooltip } from '@renderer/ui/primitives';
 import type { BoundEditor } from '../binding/EditorController';
 import type { RailExtension } from '../binding/extensions/rail';
 import { useSignal } from '../binding/signal';

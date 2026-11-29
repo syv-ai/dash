@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2, Undo2 } from 'lucide-react';
-import { Button } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
 
 interface DiscardFolderConfirmProps {
   folderName: string;

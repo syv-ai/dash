@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { IconButton, TextLink } from '@renderer/ui';
+import { IconButton } from '@renderer/ui/components';
+import { TextLink } from '@renderer/ui/primitives';
 import type { BlameExtension } from '../binding/extensions/blame';
 import { useSignal } from '../binding/signal';
 import { useCardClamp } from './useCardClamp';

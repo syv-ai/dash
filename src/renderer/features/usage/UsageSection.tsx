@@ -19,16 +19,9 @@ import {
 import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-import {
-  LEVEL_FIGURE,
-  LevelText,
-  type LevelSize,
-  ProgressRing,
-  Skeleton,
-  Tooltip,
-  type RichTooltip,
-  useFittedDensity,
-} from '@renderer/ui';
+import { LEVEL_FIGURE, LevelText, type LevelSize, ProgressRing } from '@renderer/ui/components';
+import { Skeleton, Tooltip, type RichTooltip } from '@renderer/ui/primitives';
+import { useFittedDensity } from '@renderer/ui/hooks';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
 import { useLimitsPending } from './useLimitsPending';
 

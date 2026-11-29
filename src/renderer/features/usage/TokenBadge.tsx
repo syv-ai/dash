@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatTokens, formatTokensPrecise, formatCost, cn } from '@renderer/lib';
 import { useSettings } from '@renderer/state/settings';
-import { Tooltip, Badge } from '@renderer/ui';
+import { Tooltip, Badge } from '@renderer/ui/primitives';
 
 interface TokenBadgeProps {
   totalTokens: number;

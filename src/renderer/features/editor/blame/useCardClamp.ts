@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useOnResize } from '@renderer/ui';
+import { useOnResize } from '@renderer/ui/hooks';
 import type { BlameRulerMark } from '../binding/extensions/blame';
 
 /**

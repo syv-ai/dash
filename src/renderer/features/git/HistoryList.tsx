@@ -4,15 +4,9 @@ import { age } from '@shared/time';
 import type { FileChange } from '@shared/types';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
-import {
-  Badge,
-  ListRow,
-  EmptyState,
-  Markdown,
-  HoverCard,
-  LineStats,
-  lineStatsWidth,
-} from '@renderer/ui';
+import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
+import { ListRow, Markdown } from '@renderer/ui/components';
+import { LineStats, lineStatsWidth } from '@renderer/ui/blocks';
 import { CommitHoverCard } from './CommitHoverCard';
 import { cn } from '@renderer/lib';
 

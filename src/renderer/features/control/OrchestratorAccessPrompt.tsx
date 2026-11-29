@@ -1,4 +1,4 @@
-import { ConfirmModal } from '@renderer/ui';
+import { ConfirmModal } from '@renderer/ui/blocks';
 import { answerAccessRequest, useAccessRequest } from './store';
 
 /** Asks, when `dashctl` from outside Dash finds orchestrator access off,

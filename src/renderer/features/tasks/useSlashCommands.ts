@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { SlashCommand } from '@shared/slashCommands';
 import { useResource } from '@renderer/platform';
-import { nextSuggestion } from '@renderer/ui';
+import { nextSuggestion } from '@renderer/ui/components';
 import { slashCommands } from './resources';
 import {
   filterSlashCommands,

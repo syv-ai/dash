@@ -1,6 +1,6 @@
 import { LetterM, Users } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
-import { Tooltip, Badge } from '@renderer/ui';
+import { Tooltip, Badge } from '@renderer/ui/primitives';
 import { useTaskBranch } from '@renderer/features/git';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { folderSharers } from '@shared/folderSharing';

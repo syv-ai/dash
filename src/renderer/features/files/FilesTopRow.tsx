@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { firstFitting, useFittedDensity } from '@renderer/ui';
+import { firstFitting, useFittedDensity } from '@renderer/ui/hooks';
 
 /** What the row shows: its start and end, or (too narrow for both) its start
  *  alone. */

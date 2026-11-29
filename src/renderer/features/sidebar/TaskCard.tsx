@@ -7,16 +7,11 @@ import {
   MainRepoBadge,
   FavoriteStar,
 } from '@renderer/features/tasks/views';
-import {
-  TreeRow,
-  type TreeRowContext,
-  StatusDot,
-  type AgentState,
-  Tooltip,
-  HoverSwapSlot,
-} from '@renderer/ui';
+import { TreeRow, type TreeRowContext } from '@renderer/ui/blocks';
+import { StatusDot, type AgentState, HoverSwapSlot } from '@renderer/ui/components';
+import { Tooltip } from '@renderer/ui/primitives';
 import { PrBadge } from '@renderer/features/review/views';
-import type { DragHandlers } from '@renderer/ui';
+import type { DragHandlers } from '@renderer/ui/hooks';
 import { useRuntime } from '@renderer/state/runtime';
 import { useBranchPrs } from '@renderer/features/review';
 import { STATE_LABELS, failureReason, isAtRest } from './taskStates';

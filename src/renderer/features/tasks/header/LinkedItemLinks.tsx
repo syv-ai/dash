@@ -1,6 +1,6 @@
 import type { LinkedItem } from '@shared/types';
 import { linkedItemUrl } from '@shared/urls';
-import { TextLink, Tooltip } from '@renderer/ui';
+import { TextLink, Tooltip } from '@renderer/ui/primitives';
 
 /**
  * The GitHub issues / ADO work items attached to a task at creation, as

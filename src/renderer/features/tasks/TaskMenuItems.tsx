@@ -11,7 +11,7 @@ import {
   Link2,
   Flame,
 } from 'lucide-react';
-import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui/primitives';
 import { IdeIcon } from '@renderer/features/ide/views';
 import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Loader2, Plug, TriangleAlert } from 'lucide-react';
 import type { PortsShow, PortsTuiToMain } from '@shared/portsTuiProtocol';
-import { Button, toastBody } from '@renderer/ui';
+import { Button, toastBody } from '@renderer/ui/primitives';
 
 /**
  * Renders the ports wizard as a persistent toast. Main drives the flow (a state

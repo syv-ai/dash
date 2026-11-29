@@ -42,19 +42,15 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DetailSection,
-  useTruncated,
   EmptyState,
-  IconButton,
   Input,
   Badge,
-  ListRow,
   Notice,
   Tooltip,
-  ViewPanel,
-  ViewTabs,
-  type ViewTabsOption,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { DetailSection, ViewPanel, ViewTabs, type ViewTabsOption } from '@renderer/ui/blocks';
+import { useTruncated } from '@renderer/ui/hooks';
+import { IconButton, ListRow } from '@renderer/ui/components';
 import { tildePath } from '@renderer/lib';
 import { useSectionOpen } from '@renderer/state/ui';
 import { typeIntoTask } from '@renderer/features/terminal/browser';

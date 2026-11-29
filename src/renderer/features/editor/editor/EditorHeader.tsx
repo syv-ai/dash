@@ -14,14 +14,14 @@ import { writeClipboard } from '@renderer/platform';
 import type { EditorView } from '../types';
 import {
   Tooltip,
-  IconButton,
-  useFlash,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
+import { useFlash } from '@renderer/ui/hooks';
 
 interface Props {
   /** The file is in a task's worktree; otherwise blame has no repository to ask. */

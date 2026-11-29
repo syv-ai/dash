@@ -3,7 +3,8 @@ import { Check, Copy, Loader2, X } from 'lucide-react';
 import { useResource, useWatch } from '@renderer/platform';
 import { remoteControlDialog, remoteControlQr } from './remoteControl';
 import type { RemoteControlState } from '@shared/types';
-import { Button, Dialog, DialogBody, DialogHeader } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
+import { Dialog, DialogBody, DialogHeader } from '@renderer/ui/blocks';
 
 interface RemoteControlModalProps {
   ptyId: string;

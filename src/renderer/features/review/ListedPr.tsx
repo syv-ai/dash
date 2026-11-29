@@ -3,7 +3,7 @@ import type { PrDetails, RelevantPr } from '@shared/types';
 import type { ReviewVerdict } from '@shared/prVerdict';
 import { usePrDetails } from './prHooks';
 import { cn } from '@renderer/lib';
-import { Badge, Card, Skeleton, TextLink } from '@renderer/ui';
+import { Badge, Card, Skeleton, TextLink } from '@renderer/ui/primitives';
 import { prStateIcon, prStatusText } from './prStatus';
 import { providerName } from './labels';
 import { prHead, yourStanding } from './prList';

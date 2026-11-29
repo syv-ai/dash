@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, RefreshCw, Play, Square, Loader2 } from 'lucide-react';
-import { DrawerBar, IconButton } from '@renderer/ui';
+import { DrawerBar, IconButton } from '@renderer/ui/components';
 import { PortsPanel } from './PortsPanel';
 import { startAllServices, stopAllServices } from './store';
 import type { PortsState } from './usePortsState';

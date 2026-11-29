@@ -7,15 +7,9 @@ import { useRuntime } from '@renderer/state/runtime';
 import { selectProjectHasGit, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { ipc, useNow, useResource } from '@renderer/platform';
-import {
-  Badge,
-  DetailItem,
-  DetailList,
-  DetailSection,
-  Tooltip,
-  Markdown,
-  TextLink,
-} from '@renderer/ui';
+import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
+import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
+import { Markdown } from '@renderer/ui/components';
 import { useBranchPrs } from '@renderer/features/review';
 import { PrRow } from '@renderer/features/review/views';
 import {

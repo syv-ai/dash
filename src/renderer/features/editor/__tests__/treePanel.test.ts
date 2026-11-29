@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PanelImperativeHandle } from '@renderer/ui';
+import type { PanelImperativeHandle } from '@renderer/ui/primitives';
 import { useEditorTabs } from '../editorTabsStore';
 import { createTreePanel } from '../treePanel';
 

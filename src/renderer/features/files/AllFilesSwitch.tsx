@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { cn } from '@renderer/lib';
-import { Switch, Tooltip } from '@renderer/ui';
+import { Switch, Tooltip } from '@renderer/ui/primitives';
 
 /** A Files top row's "All files" switch: off, the tree lists the changed
  *  files alone; on, every file with them (Files, review mode's Files). On,

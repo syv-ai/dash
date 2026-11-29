@@ -52,24 +52,24 @@ import {
 import {
   Button,
   Code,
-  DetailItem,
-  DetailList,
-  Dialog,
-  Dot,
-  FormSection,
-  SettingRow,
-  IconButton,
   Input,
   Meter,
   Notice,
-  Segmented,
   Select,
   Slider,
-  SwitchField,
   TextLink,
   Textarea,
-  useDraft,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import {
+  DetailItem,
+  DetailList,
+  Dialog,
+  FormSection,
+  SettingRow,
+  SwitchField,
+} from '@renderer/ui/blocks';
+import { Dot, IconButton, Segmented } from '@renderer/ui/components';
+import { useDraft } from '@renderer/ui/hooks';
 import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';
 import { SwatchStrip } from './SwatchStrip';
 import { ClaudeTab } from './ClaudeTab';

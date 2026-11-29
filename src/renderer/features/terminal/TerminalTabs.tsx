@@ -23,15 +23,7 @@ import { TerminalResizeVeil } from './TerminalResizeVeil';
 import { launchWizard, readWizardsDone } from './actions';
 import {
   Tooltip,
-  IconButton,
   Button,
-  DrawerBar,
-  useOnResize,
-  PillTab,
-  PillTabIndicator,
-  useSlideIn,
-  stepTab,
-  useWheelTabSwitch,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -39,7 +31,10 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { IconButton, DrawerBar, useSlideIn } from '@renderer/ui/components';
+import { useOnResize, stepTab, useWheelTabSwitch } from '@renderer/ui/hooks';
+import { PillTab, PillTabIndicator } from '@renderer/ui/blocks';
 
 /** Px reserved for the `» N` overflow chip when tabs don't all fit. */
 const OVERFLOW_TRIGGER_PX = 32;

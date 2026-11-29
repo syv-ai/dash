@@ -1,5 +1,5 @@
 import { cn } from '@renderer/lib';
-import { sheetSurface } from '@renderer/ui';
+import { sheetSurface } from '@renderer/ui/blocks';
 import { useResizeVeil } from './engine/useXtermHost';
 
 /**

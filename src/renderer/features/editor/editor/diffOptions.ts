@@ -1,5 +1,5 @@
 import type { editor as monacoEditor } from 'monaco-editor';
-import { RAIL_WIDTH_PX } from '@renderer/ui';
+import { RAIL_WIDTH_PX } from '@renderer/ui/components';
 
 export interface DiffLook {
   editable: boolean;

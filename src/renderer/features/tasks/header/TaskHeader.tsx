@@ -8,7 +8,6 @@ import { useSettings } from '@renderer/state/settings';
 import { usePreferredIde } from '@renderer/features/ide';
 import {
   Badge,
-  IconButton,
   TextLink,
   Tooltip,
   DropdownMenu,
@@ -17,8 +16,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-  useFittedDensity,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
+import { useFittedDensity } from '@renderer/ui/hooks';
 import { IdeIcon } from '@renderer/features/ide/views';
 import { useBranchPrs } from '@renderer/features/review';
 import { PrBadge } from '@renderer/features/review/views';

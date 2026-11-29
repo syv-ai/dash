@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import type { PrCheck, PrIssue, PrReview, PrReviewer } from '@shared/types';
 import { githubProfileUrl } from '@shared/urls';
-import { DetailSection, LineStats, ListRow, Markdown, TextLink, Tooltip } from '@renderer/ui';
+import { DetailSection, LineStats } from '@renderer/ui/blocks';
+import { ListRow, Markdown } from '@renderer/ui/components';
+import { TextLink, Tooltip } from '@renderer/ui/primitives';
 import { CheckStateIcon } from './CheckStateIcon';
 import {
   CHECK_LABELS,

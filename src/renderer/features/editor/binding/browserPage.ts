@@ -1,4 +1,4 @@
-import { observeSize } from '@renderer/ui';
+import { observeSize } from '@renderer/ui/hooks';
 import type { Page } from './trackedZones';
 
 /** The page the app runs in: element sizes through its one observer, the

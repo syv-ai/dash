@@ -24,7 +24,8 @@ import { EditorContextMenu } from './editor/EditorContextMenu';
 import { PreviewFrame } from './editor/PreviewFrame';
 import { previewKind } from './editor/previewDocument';
 import './monaco-workers';
-import { Badge, Banner, Button } from '@renderer/ui';
+import { Badge, Button } from '@renderer/ui/primitives';
+import { Banner } from '@renderer/ui/blocks';
 import { cn } from '@renderer/lib';
 
 interface EditorPaneProps {

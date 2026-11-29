@@ -27,23 +27,21 @@ import { ShellDrawerWrapper, expandShellDrawer } from '@renderer/features/termin
 import { PortsDrawerWrapper } from '@renderer/features/ports/views';
 import { UsageSection } from '@renderer/features/usage/views';
 import { TaskRail } from './TaskRail';
+import { RAIL_PX, IconButton, MovableSlot, useMovable, HeldFrame } from '@renderer/ui/components';
 import {
-  RAIL_PX,
-  IconButton,
   ViewPanel,
   ViewTabs,
   type ViewTabsOption,
-  MovableSlot,
-  useMovable,
-  HeldFrame,
   folderSheet,
   folderStripSlot,
+} from '@renderer/ui/blocks';
+import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
   panelEaseMs,
   type PanelImperativeHandle,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
 import type { RailShow } from './rail';
 import { ViewRow } from './ViewRow';
 import { viewRowMinPx } from './viewRowFit';

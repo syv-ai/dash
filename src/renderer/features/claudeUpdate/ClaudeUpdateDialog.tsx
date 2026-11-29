@@ -3,7 +3,9 @@ import { Hourglass } from 'lucide-react';
 import type { ClaudeUpdateMode, ClaudeUpdateState } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, Segmented } from '@renderer/ui';
+import { Button } from '@renderer/ui/primitives';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from '@renderer/ui/blocks';
+import { Segmented } from '@renderer/ui/components';
 import { interruptNote, outdatedLine, updateIndicator } from './claudeUpdateCopy';
 
 const MODE_HINT: Record<ClaudeUpdateMode, string> = {

@@ -2,7 +2,8 @@ import React from 'react';
 import { Bot } from 'lucide-react';
 import type { AgentDefinition } from '@shared/slashCommands';
 import { useResource } from '@renderer/platform';
-import { SettingRow, Select, type SelectOption } from '@renderer/ui';
+import { SettingRow } from '@renderer/ui/blocks';
+import { Select, type SelectOption } from '@renderer/ui/primitives';
 import { customAgents } from './resources';
 
 const NONE = '';

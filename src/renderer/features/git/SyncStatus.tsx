@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { GitStatus } from '@shared/types';
 import { cn } from '@renderer/lib';
-import { TextLink, Tooltip, firstFitting, useFittedDensity } from '@renderer/ui';
+import { TextLink, Tooltip } from '@renderer/ui/primitives';
+import { firstFitting, useFittedDensity } from '@renderer/ui/hooks';
 
 /** Where each count leads: the unpushed commits, the upstream's commits. */
 export interface SyncLinks {

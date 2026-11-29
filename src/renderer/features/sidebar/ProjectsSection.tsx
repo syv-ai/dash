@@ -12,21 +12,20 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-  useDragReorder,
-  IconButton,
-  HoverSwapSlot,
+  EmptyState,
+  Button,
+  Tooltip,
+} from '@renderer/ui/primitives';
+import { useDragReorder } from '@renderer/ui/hooks';
+import { IconButton, HoverSwapSlot, LIST_ROW_PX, StatusDot } from '@renderer/ui/components';
+import {
   BranchChevron,
   Tree,
   TreeRow,
   ownNode,
   type TreeReveal,
   type TreeRowContext,
-  LIST_ROW_PX,
-  StatusDot,
-  EmptyState,
-  Button,
-  Tooltip,
-} from '@renderer/ui';
+} from '@renderer/ui/blocks';
 import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
 import type { Project, Task } from '@shared/types';

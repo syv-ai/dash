@@ -1,5 +1,5 @@
 import type { PrRef, PrState } from '@shared/types';
-import { Banner } from '@renderer/ui';
+import { Banner } from '@renderer/ui/blocks';
 import { prStateIcon, prStatusTint } from './prStatus';
 
 /**

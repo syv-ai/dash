@@ -10,7 +10,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
 import { absolutePath, fileRef, isOutsideWorktree, type LineRange } from '@renderer/features/files';
 import { copyText as copy } from '@renderer/platform';
 

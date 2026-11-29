@@ -6,7 +6,8 @@ import { usageColor } from './usageColor';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { formatCost, formatResetTime, formatTokens } from '@renderer/lib';
-import { FormSection, SettingRow, Input, Meter, SwitchField } from '@renderer/ui';
+import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
+import { Input, Meter } from '@renderer/ui/primitives';
 import { LIMIT_LABELS } from './UsageSection';
 
 const LIMIT_KEYS = Object.keys(LIMIT_LABELS) as LimitKey[];

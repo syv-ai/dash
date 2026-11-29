@@ -1,7 +1,7 @@
 import { CircleArrowUp, Hourglass, RefreshCw } from 'lucide-react';
 import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
-import { IconButton } from '@renderer/ui';
+import { IconButton } from '@renderer/ui/components';
 import { updateIndicator, type UpdateIndicator } from './claudeUpdateCopy';
 
 const ICONS: Record<UpdateIndicator['kind'], React.ReactNode> = {

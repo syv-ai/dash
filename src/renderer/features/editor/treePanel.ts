@@ -1,5 +1,6 @@
 import { clock, createWatch, onSelect, type Unsubscribe } from '@renderer/platform';
-import { heldAcrossRail, panelEaseMs, type Held, type PanelImperativeHandle } from '@renderer/ui';
+import { heldAcrossRail, type Held } from '@renderer/lib';
+import { panelEaseMs, type PanelImperativeHandle } from '@renderer/ui/primitives';
 import { createSignal, type Signal } from './binding/signal';
 import { useEditorTabs } from './editorTabsStore';
 

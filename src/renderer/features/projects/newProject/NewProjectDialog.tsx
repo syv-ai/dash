@@ -4,19 +4,15 @@ import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
 import { clock, ipc, pickFolder, useResource } from '@renderer/platform';
+import { Button, Input, useModalClose, Select, Switch } from '@renderer/ui/primitives';
 import {
-  Button,
   Dialog,
   DialogBody,
   DialogFooter,
   DialogHeader,
   SettingRow,
-  Input,
-  useModalClose,
   PathInput,
-  Select,
-  Switch,
-} from '@renderer/ui';
+} from '@renderer/ui/blocks';
 import {
   classifySource,
   isPathInput,

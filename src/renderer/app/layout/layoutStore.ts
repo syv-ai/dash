@@ -1,12 +1,8 @@
 import { create } from 'zustand';
 import { flushSync } from 'react-dom';
-import {
-  panelEaseMs,
-  RAIL_PX,
-  type Held,
-  type PanelExtent,
-  type PanelImperativeHandle,
-} from '@renderer/ui';
+import { panelEaseMs, type PanelImperativeHandle } from '@renderer/ui/primitives';
+import { RAIL_PX } from '@renderer/ui/components';
+import { type Held, type PanelExtent, whenFramesSettle } from '@renderer/lib';
 import {
   handOffWidth,
   loadInspectorWidths,
@@ -28,7 +24,6 @@ import {
   useEditorTabs,
 } from '@renderer/features/editor';
 import { anyOf, onSelect, shallowEqual, type StoreModule } from '@renderer/platform';
-import { whenFramesSettle } from '@renderer/lib';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';

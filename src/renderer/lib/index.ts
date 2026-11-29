@@ -24,3 +24,5 @@ export { tabStopKey, treeKey } from './treeNav';
 export type { TreeKeyAction, TreeNode } from './treeNav';
 export type { TextRange } from './textRange';
 export { hslChannelsToHex } from './color';
+export { heldAcrossRail } from './railCrossing';
+export type { Held, PanelExtent } from './railCrossing';

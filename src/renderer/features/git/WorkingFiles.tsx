@@ -2,12 +2,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import {
   EmptyState,
-  IconButton,
   Popover,
   PopoverArrow,
   PopoverContent,
   PopoverTrigger,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
 import {
   AllFilesSwitch,
   FilesTopRow,

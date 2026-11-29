@@ -7,8 +7,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  StatusDot,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { StatusDot } from '@renderer/ui/components';
 import { useProjects } from '@renderer/state/projects';
 import { useTaskStateList } from './useTaskStateList';
 import { STATE_LABELS, STATE_ORDER } from './taskStates';

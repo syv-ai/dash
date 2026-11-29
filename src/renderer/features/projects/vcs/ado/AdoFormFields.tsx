@@ -1,7 +1,8 @@
 import React from 'react';
 import { Check, AlertCircle } from 'lucide-react';
 import type { useAdoConnection, AdoTestOutcome } from './useAdoConnection';
-import { Field, NoteLine, Input, Notice } from '@renderer/ui';
+import { Field, NoteLine } from '@renderer/ui/blocks';
+import { Input, Notice } from '@renderer/ui/primitives';
 
 type AdoConnectionState = ReturnType<typeof useAdoConnection>;
 

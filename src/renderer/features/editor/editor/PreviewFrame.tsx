@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { roleColor } from '../monacoTheme';
 import { previewDocument, type PreviewKind, type PreviewPalette } from './previewDocument';
 import { usePreviewImages } from './usePreviewImages';
-import { useMeasure } from '@renderer/ui';
+import { useMeasure } from '@renderer/ui/hooks';
 import { cn } from '@renderer/lib';
 
 interface PreviewFrameProps {

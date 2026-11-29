@@ -3,7 +3,8 @@ import { ChevronDown, ChevronUp, ChevronsRight } from 'lucide-react';
 import type { PrProvider } from '@shared/types';
 import { usePrReview } from '../prHooks';
 import { reviewKey, useReviewSession } from '../reviewSession';
-import { Checkbox, IconButton } from '@renderer/ui';
+import { Checkbox } from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
 import { fileRows, nextUnviewed, viewedBlob } from '../outline';
 import type { ReviewNav } from './useReviewNavigation';
 

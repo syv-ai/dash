@@ -18,12 +18,12 @@ import {
   CommandList,
   CommandEmpty,
   CommandItem,
-  Segmented,
   Badge,
   Notice,
   SelectTrigger,
   TextLink,
-} from '@renderer/ui';
+} from '@renderer/ui/primitives';
+import { Segmented } from '@renderer/ui/components';
 import { prStatusText } from '@renderer/features/review';
 import { cn } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';

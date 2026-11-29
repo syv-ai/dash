@@ -1,7 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { DEFAULT_KEYBINDINGS, groupByCategory, useSettings } from '@renderer/state/settings';
-import { Badge, Button, FormSection, SettingRow, IconButton, useDomEvent, Kbd } from '@renderer/ui';
+import { Badge, Button, Kbd } from '@renderer/ui/primitives';
+import { FormSection, SettingRow } from '@renderer/ui/blocks';
+import { IconButton } from '@renderer/ui/components';
+import { useDomEvent } from '@renderer/ui/hooks';
 import { type KeyBinding, bindingFromEvent, getBindingKeys } from '@renderer/lib';
 
 function isModified(binding: KeyBinding): boolean {
