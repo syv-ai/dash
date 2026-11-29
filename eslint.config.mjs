@@ -108,7 +108,11 @@ export default tseslint.config(
           // Components are PascalCase (AppShell.tsx, TaskModal.tsx)…
           'src/renderer/app/**/!(use*).tsx': 'PASCAL_CASE',
           'src/renderer/features/**/!(use*).tsx': 'PASCAL_CASE',
-          'src/renderer/ui/**/!(use*).tsx': 'PASCAL_CASE',
+          // …but a primitive is named as its registry entry (UI plan U-D4).
+          'src/renderer/ui/primitives/**/*.tsx': 'KEBAB_CASE',
+          'src/renderer/ui/{components,blocks}/**/!(use*).tsx': 'PASCAL_CASE',
+          // The shim's files until UI plan U3 empties it.
+          'src/renderer/ui/!(use*).tsx': 'PASCAL_CASE',
           // …but a co-located hook stays camelCase even when it needs JSX and
           // must therefore be .tsx (useWizardToasts.tsx).
           'src/renderer/app/**/use*.tsx': 'CAMEL_CASE',
