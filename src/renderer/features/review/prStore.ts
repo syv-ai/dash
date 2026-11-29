@@ -14,7 +14,14 @@
  * | `prDetails`      | project, number            | `pr:details` (forge only)|
  * | `prReviews`      | project, checkout, number  | `prReview:load` (fetches the PR's commits into the checkout) |
  */
-import type { PrDetails, PrRef, PrReview, RelevantPr, RelevantPrs } from '@shared/types';
+import type {
+  CheckoutVsHead,
+  PrDetails,
+  PrRef,
+  PrReview,
+  RelevantPr,
+  RelevantPrs,
+} from '@shared/types';
 import { useGit } from '@renderer/features/git';
 import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
 import type { Resource, Unsubscribe } from '@renderer/platform';
@@ -191,6 +198,30 @@ export const prReviews: Resource<PrTarget, PrReview> = createResource({
     return review;
   },
 });
+
+/** A checkout to measure against a PR's head. `headSha` is the checkout's
+ *  own HEAD: a commit, checkout, pull or reset is another key. */
+export interface CheckoutTarget {
+  cwd: string;
+  head: string;
+  headSha: string | null;
+}
+
+/** The checkout measured against the PR head it names (`at` null: it could
+ *  not be measured). */
+export const prCheckouts: Resource<CheckoutTarget, { head: string; at: CheckoutVsHead | null }> =
+  createResource({
+    name: 'prCheckouts',
+    key: ({ cwd, head, headSha }) => `${cwd}\0${head}\0${headSha ?? ''}`,
+    fetch: async ({ cwd, head }) => {
+      try {
+        const r = await ipc().prReviewCheckout({ cwd, head });
+        return { head, at: r.success ? (r.data ?? null) : null };
+      } catch {
+        return { head, at: null };
+      }
+    },
+  });
 
 export type PrLoadResult = { ok: true; review: PrReview } | { ok: false; error: string };
 

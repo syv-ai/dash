@@ -423,7 +423,7 @@ describe('what refetches on a change', () => {
     expect(moved.mock.calls[1]).toEqual(['t1', { base: 'b', head: 'h2' }]);
   });
 
-  it("entering review mode loads the task's viewed marks on the PR with its review", async () => {
+  it("entering review mode loads the task's viewed marks and summary on the PR with its review", async () => {
     const { useReviewModes } = await start();
     useReviewModes.getState().setMode('t1', mode);
     await vi.advanceTimersByTimeAsync(0);
@@ -433,6 +433,11 @@ describe('what refetches on a change', () => {
       number: 4,
     });
     expect(api.prReviewViewed).toHaveBeenCalledTimes(1);
+    expect(api.prReviewGetSummary).toHaveBeenCalledExactlyOnceWith({
+      taskId: 't1',
+      provider: 'github',
+      number: 4,
+    });
   });
 
   it("another task's lookups and reviews move nothing for the active one", async () => {

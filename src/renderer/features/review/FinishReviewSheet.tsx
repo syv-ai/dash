@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import { Bot, Check, Copy, Loader2 } from 'lucide-react';
 import type { DiffComment, PrReview, PrVerdict, PrWriteError } from '@shared/types';
 import { prScope } from '@shared/prScope';
@@ -7,6 +7,7 @@ import { useTaskReview } from './diff/useTaskReview';
 import { usePrThreadContext } from './diff/usePrThreadContext';
 import { MovedBadge } from '@renderer/features/comments/views';
 import {
+  useFlash,
   Button,
   DetailItem,
   DetailList,
@@ -320,12 +321,7 @@ function WriteError({
     posted > 0
       ? `${posted} ${posted === 1 ? 'comment was' : 'comments were'} posted; the rest are kept as drafts.`
       : 'Your drafts are kept.';
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const [copied, flashCopied] = useFlash();
   if (error.kind === 'pending-review') {
     return (
       <p className="text-xs text-state-fail">
@@ -352,7 +348,7 @@ function WriteError({
           size="sm"
           onClick={() => {
             void window.electronAPI.clipboardWriteText(error.fix);
-            setCopied(true);
+            flashCopied();
           }}
         >
           {copied ? <Check size={14} strokeWidth={1.8} /> : <Copy size={14} strokeWidth={1.8} />}

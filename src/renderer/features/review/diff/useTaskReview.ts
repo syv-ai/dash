@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import type { PrProvider, PrReviewSummary } from '@shared/types';
 import { reviewKey, useReviewSession } from '../reviewSession';
 
@@ -10,9 +10,10 @@ export interface TaskReviewState {
 }
 
 /**
- * A task's review of a PR, loaded on mount, so a caller only reads and acts.
- * Without a task or a PR it's an inert empty review. Summaries an agent writes
- * arrive through the store's change-event refresh.
+ * A task's review of a PR, for a caller to read and act on. `prSync` loads it
+ * as the task enters review mode for the PR; summaries an agent writes arrive
+ * through the store's change-event refresh. Without a task or a PR it's an
+ * inert empty review.
  */
 export function useTaskReview(
   taskId: string | null,
@@ -23,11 +24,6 @@ export function useTaskReview(
   const key =
     taskId && provider && number !== undefined ? reviewKey(taskId, provider, number) : null;
   const summary = useReviewSession((s) => (key ? (s.summaries[key] ?? null) : null));
-
-  useEffect(() => {
-    if (!taskId || !provider || number === undefined) return;
-    void useReviewSession.getState().loadReview(taskId, provider, number);
-  }, [taskId, provider, number]);
 
   const setSummary = useCallback(
     (body: string) => {

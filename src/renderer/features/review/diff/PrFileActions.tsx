@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { ChevronDown, ChevronUp, ChevronsRight } from 'lucide-react';
 import type { PrProvider } from '@shared/types';
 import { usePrReview } from '../prHooks';
@@ -14,7 +14,7 @@ const NO_MARKS: Record<string, string> = {};
  * next thread or draft (⇧⌥F9 / ⌥F9), and the Viewed tick for the file (a
  * file the PR doesn't change has none); once it is ticked, Next unviewed file
  * opens the first file after it still to read (the tree's ticks are the same
- * marks).
+ * marks; `prSync` loads them as the task enters review mode).
  */
 export function PrFileActions({
   pr,
@@ -37,9 +37,6 @@ export function PrFileActions({
   const { provider, number } = pr;
   const review = usePrReview({ projectId, cwd, number });
   const marks = useReviewSession((s) => s.viewed[reviewKey(taskId, provider, number)]);
-  useEffect(() => {
-    if (marks === undefined) void useReviewSession.getState().loadViewed(taskId, provider, number);
-  }, [marks, taskId, provider, number]);
   // Every file's marks, in the outline's order: the next unviewed one is
   // read across them.
   const rows = useMemo(

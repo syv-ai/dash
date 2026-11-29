@@ -123,7 +123,9 @@ export function installPrSync(): Teardown {
       const pr = task && useReviewModes.getState().modes[task.id];
       if (!task || !target || !pr) return;
       void reloadPrReview(target);
-      void useReviewSession.getState().loadViewed(task.id, pr.provider, pr.number);
+      const session = useReviewSession.getState();
+      void session.loadViewed(task.id, pr.provider, pr.number);
+      void session.loadReview(task.id, pr.provider, pr.number);
     }
   };
   stops.push(

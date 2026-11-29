@@ -132,6 +132,36 @@ describe('branchPrs', () => {
   });
 });
 
+describe('prCheckouts', () => {
+  it('measures a checkout against the PR head, again when its own HEAD moves', async () => {
+    const at = { atHead: true, ahead: 0, behind: 0 };
+    api.prReviewCheckout = vi.fn(() => Promise.resolve(ok(at)));
+    const { prCheckouts } = await fresh();
+    const target = { cwd: '/wt/t1', head: 'h1', headSha: 's1' };
+    expect(await prCheckouts.ensure(target)).toEqual({ head: 'h1', at });
+    await prCheckouts.ensure(target);
+    expect(api.prReviewCheckout).toHaveBeenCalledExactlyOnceWith({ cwd: '/wt/t1', head: 'h1' });
+    await prCheckouts.ensure({ ...target, headSha: 's2' });
+    expect(api.prReviewCheckout).toHaveBeenCalledTimes(2);
+  });
+
+  it('a checkout that cannot be measured reads as not known, under its head', async () => {
+    api.prReviewCheckout = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'no git' })
+      .mockRejectedValueOnce(new Error('gone'));
+    const { prCheckouts } = await fresh();
+    expect(await prCheckouts.ensure({ cwd: '/wt/t1', head: 'h1', headSha: null })).toEqual({
+      head: 'h1',
+      at: null,
+    });
+    expect(await prCheckouts.ensure({ cwd: '/wt/t2', head: 'h1', headSha: null })).toEqual({
+      head: 'h1',
+      at: null,
+    });
+  });
+});
+
 describe('prReviews', () => {
   // R2
   it("is keyed by project and checkout: another project's same-numbered PR is not there", async () => {

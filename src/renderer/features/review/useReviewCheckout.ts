@@ -1,7 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { CheckoutVsHead, Task } from '@shared/types';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import type { Task } from '@shared/types';
+import { useResource } from '@renderer/platform';
 import { useGit, useTaskBranch } from '@renderer/features/git';
 import { useModeReview } from './prHooks';
+import { prCheckouts } from './prStore';
 import { useReviewSession } from './reviewSession';
 import { checkoutNotice, nextLiveAt, reviewCheckout, type ReviewCheckout } from './checkout';
 import { anyDirtyUnder, dirtyVersion, subscribeDirty } from '@renderer/features/editor/browser';
@@ -24,20 +26,12 @@ export function useReviewCheckout(
   const branch = status ? status.branch : taskBranch;
   const head = review?.head ?? null;
   const headSha = status?.headSha ?? null;
-  const [facts, setFacts] = useState<{ head: string; at: CheckoutVsHead | null } | null>(null);
-
-  useEffect(() => {
-    if (!head) return;
-    let live = true;
-    void window.electronAPI
-      .prReviewCheckout({ cwd: task.path, head })
-      .then((r) => live && setFacts({ head, at: r.success ? (r.data ?? null) : null }))
-      .catch(() => live && setFacts({ head, at: null }));
-    return () => {
-      live = false;
-    };
-    // `headSha` is a trigger: a commit, checkout, pull or reset.
-  }, [task.path, head, headSha]);
+  // Measured again as HEAD moves; the last measure stays until the next is in.
+  const target = useMemo(
+    () => (head ? { cwd: task.path, head, headSha } : null),
+    [task.path, head, headSha],
+  );
+  const facts = useResource(prCheckouts, target, { keepPrevious: true }).data ?? null;
 
   useSyncExternalStore(subscribeDirty, dirtyVersion);
   // Unknown (null) until the task's own status is in: a task switched to

@@ -67,7 +67,7 @@ interface ReviewSessionState {
    *  comment. Null when there is none; absent until loaded. */
   summaries: Record<string, PrReviewSummary | null>;
   /** Fetch a task's review of a PR: its summary. Components read it through
-   *  `useTaskReview`, which calls this. */
+   *  `prSync`, which calls this. */
   loadReview: (taskId: string, provider: PrProvider, number: number) => Promise<void>;
   /** Refetch each loaded summary of the task, after an agent changed it. */
   refreshSummaries: (taskId: string) => Promise<void>;
