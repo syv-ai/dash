@@ -25,7 +25,7 @@ import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
 import type { EditorView } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
 import { NO_LAYERS, type EditorLayers } from './paneLayers';
-import { confirm } from '@renderer/platform';
+import { confirm, storage } from '@renderer/platform';
 
 interface Props {
   ws: EditorWorkspace;
@@ -152,6 +152,7 @@ export function EditorGroups({
       <ResizablePanelGroup
         orientation="horizontal"
         autoSaveId="editor-groups"
+        storage={storage.byName}
         panelIds={split ? ['group-0', 'group-1'] : ['group-0']}
       >
         {layout.groups.map((group, i) => {

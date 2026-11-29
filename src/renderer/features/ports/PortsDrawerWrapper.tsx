@@ -6,6 +6,7 @@ import {
   panelEaseMs,
   type PanelImperativeHandle,
 } from '@renderer/ui';
+import { storage } from '@renderer/platform';
 import { PortsDrawer } from './PortsDrawer';
 import { usePortsState } from './usePortsState';
 
@@ -48,7 +49,7 @@ export function PortsDrawerWrapper({
   }
 
   return (
-    <ResizablePanelGroup orientation="vertical" autoSaveId="ports-split">
+    <ResizablePanelGroup orientation="vertical" autoSaveId="ports-split" storage={storage.byName}>
       <ResizablePanel id="ports-content" minSize="0%" className="min-h-0">
         {children}
       </ResizablePanel>

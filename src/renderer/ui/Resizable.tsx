@@ -13,6 +13,7 @@ import {
   Separator,
   useDefaultLayout,
   type GroupProps,
+  type LayoutStorage,
   type PanelImperativeHandle,
   type PanelProps,
   type PanelSize,
@@ -20,14 +21,13 @@ import {
 } from 'react-resizable-panels';
 import { flushSync } from 'react-dom';
 import { cn, MOTION_MS, reducedMotion } from '@renderer/lib';
-import { storage } from '@renderer/platform';
 import { heldAcrossRail, RAIL_DRAG_SLOP_PX, railDragEnd, type Held } from './railCrossing';
 
 export type { PanelImperativeHandle, PanelSize };
 
 /** How long an animated panel eases: `--motion-slow`, as `[data-animating]`
  *  in index.css takes it. */
-export const PANEL_EASE_MS = MOTION_MS.slow;
+const PANEL_EASE_MS = MOTION_MS.slow;
 /** The task sidebar's planned motion (narrow ⇄ expanded, closing the editor,
  *  hide ⇄ show), slower and calmer: the panels take it while an ancestor sets
  *  `--panel-ease` to it (D258, D264). */
@@ -47,17 +47,27 @@ export function panelEaseMs(ms: number = PANEL_EASE_MS): number {
  * ("22%" or "22"). Double-clicking a handle resets its panel to `defaultSize`.
  */
 
-interface ResizablePanelGroupProps extends GroupProps {
-  /** Persist the layout under this id (platform storage, by raw name). */
-  autoSaveId?: string;
-  /** With `autoSaveId`, when panels mount conditionally: the ids rendered now,
-   *  so each combination keeps its own saved layout. */
+type Persisted = {
+  /** Persist the layout under this id, in `storage`. */
+  autoSaveId: string;
+  /** Where the layout persists (the caller's: platform storage, by raw name). */
+  storage: LayoutStorage;
+  /** When panels mount conditionally: the ids rendered now, so each
+   *  combination keeps its own saved layout. */
   panelIds?: string[];
-}
+};
 
-export function ResizablePanelGroup({ autoSaveId, panelIds, ...props }: ResizablePanelGroupProps) {
+type ResizablePanelGroupProps = GroupProps &
+  (Persisted | { autoSaveId?: undefined; storage?: undefined; panelIds?: undefined });
+
+export function ResizablePanelGroup({
+  autoSaveId,
+  storage,
+  panelIds,
+  ...props
+}: ResizablePanelGroupProps) {
   return autoSaveId ? (
-    <PersistedPanelGroup autoSaveId={autoSaveId} panelIds={panelIds} {...props} />
+    <PersistedPanelGroup autoSaveId={autoSaveId} storage={storage} panelIds={panelIds} {...props} />
   ) : (
     <PanelGroupBase {...props} />
   );
@@ -65,11 +75,12 @@ export function ResizablePanelGroup({ autoSaveId, panelIds, ...props }: Resizabl
 
 function PersistedPanelGroup({
   autoSaveId,
+  storage,
   panelIds,
   onLayoutChanged,
   ...props
-}: GroupProps & { autoSaveId: string; panelIds?: string[] }) {
-  const saved = useDefaultLayout({ id: autoSaveId, panelIds, storage: storage.byName });
+}: GroupProps & Persisted) {
+  const saved = useDefaultLayout({ id: autoSaveId, panelIds, storage });
   return (
     <PanelGroupBase
       defaultLayout={saved.defaultLayout}
@@ -132,7 +143,7 @@ function easeGroup(group: HTMLElement | null, ms: number): () => void {
   };
 }
 
-interface ResizablePanelProps extends PanelProps {
+interface ResizablePanelProps extends Omit<PanelProps, 'elementRef'> {
   /** Ease size changes (collapse, expand, imperative resize) while true. */
   animate?: boolean;
   /** Called when the panel becomes collapsed, including on mount;
@@ -164,7 +175,6 @@ export function ResizablePanel({
   onExpand,
   onResize,
   panelRef,
-  elementRef,
   dragOpen = false,
   minSize,
   collapsedSize,
@@ -194,14 +204,6 @@ export function ResizablePanel({
       else if (panelRef) panelRef.current = h;
     },
     [panelRef],
-  );
-  const setElement = useCallback(
-    (el: HTMLDivElement | null) => {
-      element.current = el;
-      if (typeof elementRef === 'function') elementRef(el);
-      else if (elementRef) elementRef.current = el;
-    },
-    [elementRef],
   );
 
   const handleResize: PanelProps['onResize'] = (size, id, prev) => {
@@ -381,7 +383,7 @@ export function ResizablePanel({
       data-slot="resizable-panel"
       data-animating={animate || undefined}
       panelRef={setHandle}
-      elementRef={setElement}
+      elementRef={element}
       onResize={handleResize}
       collapsedSize={collapsedSize}
       // Dragging out of the rail, the panel follows the pointer from it.
@@ -429,15 +431,15 @@ function returnPointerFocus(e: FocusEvent<HTMLDivElement>): void {
  * space); a 2px hairline shows on hover, drag and keyboard focus. A drag
  * doesn't leave it focused.
  */
-export function ResizableHandle({ className, onFocusCapture, ...props }: SeparatorProps) {
+export function ResizableHandle({
+  className,
+  ...props
+}: Omit<SeparatorProps, 'elementRef' | 'onFocusCapture'>) {
   return (
     <Separator
       data-slot="resizable-handle"
       // The library sets its own onFocus over any passed in.
-      onFocusCapture={(e) => {
-        onFocusCapture?.(e);
-        returnPointerFocus(e);
-      }}
+      onFocusCapture={returnPointerFocus}
       className={cn(
         'relative z-10 shrink-0 outline-none',
         'after:absolute after:rounded-full after:bg-transparent after:transition-colors after:delay-100',

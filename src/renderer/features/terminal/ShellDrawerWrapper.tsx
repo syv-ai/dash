@@ -14,6 +14,7 @@ import {
 } from '@renderer/ui';
 import { TerminalTabs } from './TerminalTabs';
 import { cn } from '@renderer/lib';
+import { storage } from '@renderer/platform';
 
 interface ShellDrawerWrapperProps {
   taskId: string;
@@ -87,7 +88,11 @@ export function ShellDrawerWrapper({
 
   return (
     <div ref={groupRef} className="h-full">
-      <ResizablePanelGroup orientation="vertical" autoSaveId="task-terminal">
+      <ResizablePanelGroup
+        orientation="vertical"
+        autoSaveId="task-terminal"
+        storage={storage.byName}
+      >
         <ResizablePanel id="task-content" minSize="15%">
           {children}
         </ResizablePanel>

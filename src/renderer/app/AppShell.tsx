@@ -56,6 +56,7 @@ import {
   selectActiveProjectTasks,
 } from '@renderer/state/projects';
 import { useReviewModes } from '@renderer/features/review';
+import { storage } from '@renderer/platform';
 import {
   INSPECTOR_MAX_PCT,
   inspectorMinSize,
@@ -298,6 +299,7 @@ export function App() {
         orientation="horizontal"
         className="flex-1"
         autoSaveId="shell"
+        storage={storage.byName}
         panelIds={activeTask ? SHELL_PANELS_TASK : SHELL_PANELS}
       >
         <ResizablePanel
