@@ -320,6 +320,8 @@ function editorFileTarget(url: URL, scheme: string): FileTarget | Refused | null
   const byParam = FILE_PARAM_EDITORS.has(scheme);
   if (authority !== 'open' || !(byParam || FILE_URL_EDITORS.has(scheme))) return null;
   const params = url.searchParams;
+  // Java's equalsIgnoreCase reads `fİle` as `file`; a key Dash would read differently is refused.
+  if ([...params.keys()].some((key) => /[^\x20-\x7e]/.test(key))) return MALFORMED;
   // URLSearchParams has already percent-decoded each value once.
   const files = paramValues(params, 'file');
   const urls = paramValues(params, 'url');
@@ -422,11 +424,13 @@ function classifyFile(target: FileTarget, ctx: LinkContext): LinkVerdict | null 
 }
 
 /**
- * A share (`//server/share`, `\\server\share`, `\\?\UNC\…`) is remote. `\\?\C:\x` and `\\.\pipe\x`
- * are Windows device-namespace paths: local, but no file link has a reason to name one, so malformed.
- * The leading slash a file URL adds is allowed.
+ * A share (`//server/share`, `\\server\share`, `\\?\UNC\…`, `\??\UNC\…`) is remote. `\\?\C:\x`,
+ * `\\.\pipe\x` and the NT object path `\??\C:\x` are Windows device-namespace paths: local, but no file
+ * link has a reason to name one, so malformed. The leading slash a file URL adds is allowed.
  */
 function refuseNonLocal(path: string): Refused | null {
+  const nt = /^\/?[\\/]\?\?[\\/](UNC[\\/])?/i.exec(path);
+  if (nt) return nt[1] ? REMOTE_FILE : MALFORMED;
   const m = /^\/?[\\/]{2}(?:([?.])[\\/](UNC[\\/])?)?/i.exec(path);
   if (!m) return null;
   return m[1] && !m[2] ? MALFORMED : REMOTE_FILE;

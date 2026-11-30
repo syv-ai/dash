@@ -587,6 +587,8 @@ describe('classifyLink: outside files by their real path', () => {
     ['\\\\?\\UNC\\evil\\share', 'remote-file'],
     ['\\\\?\\C:\\x', 'malformed'],
     ['\\\\.\\pipe\\x', 'malformed'],
+    ['\\??\\UNC\\evil\\share', 'remote-file'],
+    ['\\??\\C:\\x', 'malformed'],
   ])('refuses a junction to %s as %s', (target, reason) => {
     const realpath = (p: string): string => p.replace(/^C:\\proj\\junc/i, target);
     const verdict = classifyLink(
@@ -628,6 +630,8 @@ describe('classifyLink: editor wrappers', () => {
     'idea://open?FILE=%5C%5Cserver%5Cshare',
     'vscode://file/%20%5C%5Cserver%5Cshare',
     'vscode://file/ //server/share',
+    'idea://open?file=%5C%3F%3F%5CUNC%5Cserver%5Cshare%5Ca.ts',
+    'vscode://file/%3F%3F%5CUNC%5Cserver%5Cshare',
   ])('refuses a share hidden from the relative-path rule: %j', (raw) => {
     onEveryPlatform(raw, { kind: 'refused', reason: 'remote-file' });
   });
@@ -644,6 +648,21 @@ describe('classifyLink: editor wrappers', () => {
       kind: 'project-file',
       rel: 'a.ts',
       line: 3,
+    });
+  });
+
+  it.each(['idea://open?file=%5C%3F%3F%5CC:%5Cx.ts', 'vscode://file/%3F%3F%5CC:%5Cx.ts'])(
+    'refuses an NT object path: %j',
+    (raw) => {
+      onEveryPlatform(raw, { kind: 'refused', reason: 'malformed' });
+    },
+  );
+
+  // Java's equalsIgnoreCase reads `fİle` (dotted capital I) as `file`.
+  it('refuses a non-ASCII query key', () => {
+    onEveryPlatform('idea://open?f%C4%B0le=%5C%5Cserver%5Cshare', {
+      kind: 'refused',
+      reason: 'malformed',
     });
   });
 
