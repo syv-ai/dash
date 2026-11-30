@@ -179,6 +179,7 @@ beforeEach(() => {
     previousPath: null,
     jobId: 'job-1',
     sessionId: 's1',
+    env: {},
   } as Task);
 });
 

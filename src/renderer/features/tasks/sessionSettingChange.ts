@@ -3,7 +3,7 @@ import type {
   PermissionMode,
   SessionPermissionMode,
   Task,
-  TaskEnvPatch,
+  TaskEnvChange,
   TaskEnvValue,
   TaskModel,
 } from '@shared/types';
@@ -38,7 +38,7 @@ export type SessionSettingChange =
   /** `--effort`; null → Settings → Claude's default. */
   | { setting: 'effort'; to: TaskEffort | null }
   /** The task's own env vars, all of them; null keeps a saved value. */
-  | { setting: 'env'; to: TaskEnvPatch }
+  | { setting: 'env'; to: TaskEnvChange }
   | { setting: 'denyInsteadOfPrompting'; to: boolean };
 
 /** The task fields a session setting change reads. */
@@ -57,7 +57,7 @@ export type SessionSettingsOf = Pick<
 /** Whether `patch` leaves the saved env as it is: the same names, each value kept. */
 export function sameEnv(
   saved: Readonly<Record<string, TaskEnvValue>>,
-  patch: Readonly<TaskEnvPatch>,
+  patch: Readonly<TaskEnvChange>,
 ): boolean {
   const keys = Object.keys(patch);
   return (
@@ -66,7 +66,7 @@ export function sameEnv(
 }
 
 /** The saved env as a patch that changes nothing: every value kept. */
-export function keepEnv(saved: Readonly<Record<string, TaskEnvValue>>): TaskEnvPatch {
+export function keepEnv(saved: Readonly<Record<string, TaskEnvValue>>): TaskEnvChange {
   return Object.fromEntries(Object.keys(saved).map((k) => [k, null]));
 }
 

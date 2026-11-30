@@ -216,11 +216,6 @@ export type CreateTaskInput = CreateTaskOptions & {
 /** `task:setDashAccess`: turn a task's Dash access on or off (applies at its next session start). */
 export type SetTaskDashAccessInput = { taskId: string; enabled: boolean };
 
-/**
- * `task:setLaunchOptions`: change how a task's session is launched (the flags
- * besides mode and model). Only the keys given change; a running session
- * picks them up when it restarts (changeSessionSetting does that).
- */
 /** A task env var's value as the renderer and the control API see it: never
  *  the value. `unreadable`: saved under a keychain this build can't open
  *  (another build's or machine's), so the session won't start until it is entered again. */
@@ -228,12 +223,25 @@ export type TaskEnvValue = 'saved' | 'unreadable';
 
 /** A task's env vars, all of them, as a change sets them: a value, or null
  *  to keep the saved one (the renderer never holds it). */
-export type TaskEnvPatch = Record<string, string | null>;
+export type TaskEnvChange = Record<string, string | null>;
 
+/** How this run keeps the secrets Dash saves (a task's env values). */
+export interface SecretStorage {
+  /** Encrypted with an OS keychain; else stored in plain text. */
+  keychain: boolean;
+  /** Not on a dev run on the installed app's data (`--real-data`), whose keychain isn't this build's. */
+  writable: boolean;
+}
+
+/**
+ * `task:setLaunchOptions`: change how a task's session is launched (the flags
+ * besides mode and model). Only the keys given change; a running session
+ * picks them up when it restarts (changeSessionSetting does that).
+ */
 export type TaskLaunchOptions = Pick<
   Task,
   'extraArgs' | 'addDirs' | 'effort' | 'denyInsteadOfPrompting'
-> & { env: TaskEnvPatch };
+> & { env: TaskEnvChange };
 export type SetTaskLaunchOptionsInput = { taskId: string } & Partial<TaskLaunchOptions>;
 
 /** `task:setFavorite`: pin a task to the top of the sidebar's task list, or unpin it. */

@@ -92,12 +92,35 @@ describe('DatabaseService task env (D159)', () => {
     expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'saved' });
     expect(other.readTaskEnv(t.id).unreadable).toEqual(['SEAT', 'API_URL']);
     expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'unreadable', API_URL: 'unreadable' });
+    // A var entered again is readable; one kept as it was stays unreadable.
     other.setTaskLaunchOptions(t.id, { env: { SEAT: null, API_URL: 'y' } });
-    expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'saved' });
+    expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'unreadable', API_URL: 'saved' });
     keychain.key = 0x5a;
     const back = await freshRun();
     expect(back.readTaskEnv(t.id)).toEqual({ env: { SEAT: 'lead' }, unreadable: ['API_URL'] });
     expect(back.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'unreadable' });
+  });
+
+  it("refuses every env write on a dev run on the installed app's data, and leaves the row", async () => {
+    const t = (await freshRun()).saveTask({ ...base, env: { SEAT: 'lead' } });
+    const before = column(t.id);
+    vi.resetModules();
+    (await import('@main/utils/realData')).setRealData('on');
+    const { DatabaseService } = await import('../DatabaseService');
+    const refused = expect.objectContaining({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/Change them in the installed Dash\.$/),
+    });
+    expect(() => DatabaseService.setTaskLaunchOptions(t.id, { env: { SEAT: 'x' } })).toThrow(
+      refused,
+    );
+    expect(() =>
+      DatabaseService.saveTask({ ...base, path: '/repo/other', env: { SEAT: 'x' } }),
+    ).toThrow(refused);
+    expect(column(t.id)).toBe(before);
+    // Everything else still saves: a rename, a task without env.
+    expect(DatabaseService.saveTask({ ...base, id: t.id, name: 'renamed' }).name).toBe('renamed');
+    DatabaseService.setTaskLaunchOptions(t.id, { effort: 'high' });
   });
 
   it('reads a value stored before encryption as saved and in plain text', async () => {

@@ -16,11 +16,14 @@ export function EnvVarList<V extends string | null = string>({
   value,
   onChange,
   canAdd = (name) => SHELL_NAME.test(name),
+  readOnly = false,
 }: {
   value: Readonly<Record<string, V>>;
   onChange: (next: Record<string, V | string>) => void;
   /** Whether a typed name may be added (the + button). */
   canAdd?: (name: string) => boolean;
+  /** The rows only: no remove buttons and no row to add one. */
+  readOnly?: boolean;
 }) {
   const [newKey, setNewKey] = useState('');
   const [newValue, setNewValue] = useState('');
@@ -58,39 +61,43 @@ export function EnvVarList<V extends string | null = string>({
             )
           }
           action={
-            <IconButton title={`Remove ${key}`} onClick={() => remove(key)}>
-              <Trash2 size={14} strokeWidth={1.8} />
-            </IconButton>
+            readOnly ? null : (
+              <IconButton title={`Remove ${key}`} onClick={() => remove(key)}>
+                <Trash2 size={14} strokeWidth={1.8} />
+              </IconButton>
+            )
           }
         />
       ))}
-      <EnvVarRow
-        name={
-          <Input
-            value={newKey}
-            onChange={(e) => setNewKey(e.target.value)}
-            onKeyDown={onEnter}
-            placeholder="NAME"
-            aria-label="New variable name"
-            mono
-          />
-        }
-        value={
-          <Input
-            value={newValue}
-            onChange={(e) => setNewValue(e.target.value)}
-            onKeyDown={onEnter}
-            placeholder="value"
-            aria-label="New variable value"
-            mono
-          />
-        }
-        action={
-          <IconButton title="Add variable" onClick={add} disabled={!addable}>
-            <Plus size={14} strokeWidth={1.8} />
-          </IconButton>
-        }
-      />
+      {!readOnly && (
+        <EnvVarRow
+          name={
+            <Input
+              value={newKey}
+              onChange={(e) => setNewKey(e.target.value)}
+              onKeyDown={onEnter}
+              placeholder="NAME"
+              aria-label="New variable name"
+              mono
+            />
+          }
+          value={
+            <Input
+              value={newValue}
+              onChange={(e) => setNewValue(e.target.value)}
+              onKeyDown={onEnter}
+              placeholder="value"
+              aria-label="New variable value"
+              mono
+            />
+          }
+          action={
+            <IconButton title="Add variable" onClick={add} disabled={!addable}>
+              <Plus size={14} strokeWidth={1.8} />
+            </IconButton>
+          }
+        />
+      )}
     </div>
   );
 }

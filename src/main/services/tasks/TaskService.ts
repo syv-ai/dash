@@ -72,6 +72,8 @@ export class TaskService {
     const addDirs = normalizeAddDirs(input.addDirs ?? projectDefaults?.addDirs);
     const problem = launchOptionsProblem({ extraArgs: extraArgs ?? null, addDirs, env: input.env });
     if (problem) throw new Error(problem);
+    // Before the worktree: a refused env must leave nothing behind.
+    if (input.env && Object.keys(input.env).length > 0) DatabaseService.assertTaskEnvWritable();
 
     // saveTask enforces the folder rule (folderSharing); check it before the
     // checkout too, or a refused task would still switch the occupant's

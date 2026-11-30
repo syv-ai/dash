@@ -14,7 +14,7 @@ import type {
   Project,
   StatusLineData,
   Task,
-  TaskEnvPatch,
+  TaskEnvChange,
   TaskLaunchOptions,
 } from '../../../shared/types';
 import { TASK_EFFORTS } from '../../../shared/effort';
@@ -261,69 +261,41 @@ const launchInputs = {
     ),
 };
 
-/** `--env` words as assignments (null: keep the saved value), or a 400; undefined when not given. */
-function envOf(words: string[] | undefined): Record<string, string | null> | undefined {
+/** `--env` words as assignments and whether `--env ''` was among them, or a
+ *  400; undefined when not given. */
+function envOf(
+  words: string[] | undefined,
+): { clear: boolean; env: Record<string, string> } | undefined {
   if (words === undefined) return undefined;
   const parsed = parseEnvAssignments(words);
   if (!parsed.ok) throw new ControlError(400, parsed.error);
-  return parsed.env;
-}
-
-/** A new task's env: a value for each, as it has none saved to keep. */
-function newTaskEnv(words: string[] | undefined): Record<string, string> | undefined {
-  const env = envOf(words);
-  if (env === undefined) return undefined;
-  const values: Record<string, string> = {};
-  for (const [key, value] of Object.entries(env)) {
-    if (value === null)
-      throw new ControlError(
-        400,
-        `--env ${key}: a new task has no saved value; write ${key}=VALUE`,
-      );
-    values[key] = value;
-  }
-  return values;
+  return { clear: parsed.clear, env: parsed.env };
 }
 
 /**
- * `tasks configure`'s env change over the task's saved vars: each named var
- * set (a bare name keeps its value), each `--unset` one removed, every other
- * kept; `--env ''` alone drops them all first. Undefined when neither is given.
+ * `tasks configure`'s env change over the task's saved vars: each `--env`
+ * var set, each `--unset` one removed, every other kept as it is; `--env ''`
+ * drops the others first, so it and assignments replace the whole set.
+ * Undefined when neither is given.
  */
-function envPatch(
+function envChange(
   saved: Readonly<Record<string, unknown>>,
-  words: string[] | undefined,
+  given: { clear: boolean; env: Record<string, string> } | undefined,
   unset: string[] | undefined,
-): TaskEnvPatch | undefined {
-  const given = envOf(words);
+): TaskEnvChange | undefined {
   if (given === undefined && unset === undefined) return undefined;
-  const clear = words?.length === 1 && words[0]!.trim() === '';
-  const patch: TaskEnvPatch = clear
+  const change: TaskEnvChange = given?.clear
     ? {}
     : Object.fromEntries(Object.keys(saved).map((k) => [k, null]));
-  for (const [key, value] of Object.entries(given ?? {})) {
-    if (value === null && !(key in saved)) {
-      throw new ControlError(
-        400,
-        `--env ${key}: the task has no ${key} to keep; write ${key}=VALUE`,
-      );
-    }
-    patch[key] = value;
-  }
+  Object.assign(change, given?.env);
   for (const key of unset ?? []) {
-    if (!(key in patch)) throw new ControlError(400, `--unset ${key}: the task has no ${key}`);
-    delete patch[key];
+    if (given && key in given.env) {
+      throw new ControlError(400, `--unset ${key}: --env sets ${key} in the same call`);
+    }
+    if (!(key in saved)) throw new ControlError(400, `--unset ${key}: the task has no ${key}`);
+    delete change[key];
   }
-  return patch;
-}
-
-/** The values a call sets, for the key checks: a kept or removed var sets nothing. */
-function envValues(
-  env: Readonly<Record<string, string | null>> | undefined,
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(env ?? {}).filter((e): e is [string, string] => e[1] !== null),
-  );
+  return change;
 }
 
 /** From a task caller, a risky flag or a code-running env var is a 403: one
@@ -604,7 +576,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (!project) throw new ControlError(404, 'project not found');
         const defaults = deps.taskDefaults(project.path);
         const kind = input.kind ?? (project.isGitRepo ? 'new-branch' : 'in-place');
-        const env = newTaskEnv(input.env);
+        const env = envOf(input.env)?.env;
         assertLaunchOptions(ctx.caller, {
           extraArgs: input.extraArgs,
           addDirs: input.addDir,
@@ -1305,7 +1277,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           "The task's own claude flags, as one shell-quoted line; '' for none. Flags Dash sets itself are refused",
         ),
         env: launchInputs.env.describe(
-          "An env var to set, KEY=VALUE; repeat for more. The task's other vars keep their values (KEY alone keeps one too); --env '' alone drops them all first. Dash's own keys, ANTHROPIC_*, CLAUDE_CODE_* and credentials are refused, and from a task also keys that make a program run code (NODE_OPTIONS, LD_*, GIT_SSH_COMMAND, EDITOR, …)",
+          "An env var to set, KEY=VALUE; repeat for more. The task's other vars keep their values; --env '' drops them first, alone to remove them all or with KEY=VALUE to replace them. Dash's own keys, ANTHROPIC_*, CLAUDE_CODE_* and credentials are refused, and from a task also keys that make a program run code (NODE_OPTIONS, LD_*, GIT_SSH_COMMAND, EDITOR, …)",
         ),
         unset: z
           .array(z.string())
@@ -1327,7 +1299,8 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           patch.effort = input.effort === 'default' ? null : input.effort;
         if (input.addDir !== undefined) patch.addDirs = normalizeAddDirs(input.addDir);
         if (input.extraArgs !== undefined) patch.extraArgs = input.extraArgs.trim() || null;
-        const env = envPatch(task.env, input.env, input.unset);
+        const given = envOf(input.env);
+        const env = envChange(task.env, given, input.unset);
         if (env !== undefined) patch.env = env;
         if (input.denyInsteadOfPrompting !== undefined) {
           patch.denyInsteadOfPrompting = input.denyInsteadOfPrompting;
@@ -1335,7 +1308,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         assertLaunchOptions(ctx.caller, {
           extraArgs: patch.extraArgs,
           addDirs: patch.addDirs,
-          env: envValues(envOf(input.env)),
+          env: given?.env,
         });
         assertCanSetProtected(input.protected);
         const relaunch = Object.keys(patch).length > 0;
@@ -1345,8 +1318,9 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
             'nothing to change: give --effort, --add-dir, --extra-args, --env, --unset, --deny-instead-of-prompting or --protected',
           );
         }
-        if (input.protected !== undefined) deps.setProtected(task.id, input.protected);
+        // The launch options first: a refused env write then changes nothing.
         if (relaunch) deps.setLaunchOptions(task.id, patch);
+        if (input.protected !== undefined) deps.setProtected(task.id, input.protected);
         // Like Task settings: a session (live or parked) holds the old flags.
         const started = relaunch && task.jobId !== null ? await deps.restartSession(task.id) : null;
         return {

@@ -1291,36 +1291,42 @@ describe('tasks.configure', () => {
     expect(JSON.stringify(shown)).not.toMatch(/"saved"|"unreadable"/);
   });
 
-  it("removes a var with --unset, keeps one named bare, and drops all with --env ''", async () => {
+  it("removes a var with --unset, drops all with --env '', and replaces them with --env '' and assignments", async () => {
     tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
     await registry.call(orch, 'tasks.configure', { taskId: 'child', unset: ['NOTE'] });
     expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: { SEAT: null } });
-    await registry.call(orch, 'tasks.configure', { taskId: 'child', env: ['SEAT'] });
-    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: { SEAT: null } });
+    tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
     await registry.call(orch, 'tasks.configure', { taskId: 'child', env: [''] });
+    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: {} });
+    tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
+    await registry.call(orch, 'tasks.configure', { taskId: 'child', env: ['', 'TEAM=a'] });
+    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: { TEAM: 'a' } });
+    tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
+    await registry.call(orch, 'tasks.configure', { taskId: 'child', env: [''], unset: ['NOTE'] });
     expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: {} });
   });
 
-  it('refuses to keep or remove a var the task does not have, and a bare name on a new task', async () => {
+  it('refuses a bare name, removing a var the task lacks or one the call sets, and changes nothing', async () => {
     tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved' };
     const configure = (input: Record<string, unknown>) =>
       refusalOf(registry.call(orch, 'tasks.configure', { taskId: 'child', ...input }));
-    expect(await configure({ env: ['NOTE'] })).toEqual({
+    expect(await configure({ env: ['SEAT'] })).toEqual({
       status: 400,
-      message: '--env NOTE: the task has no NOTE to keep; write NOTE=VALUE',
+      message: '--env SEAT: write KEY=VALUE',
     });
     expect(await configure({ unset: ['NOTE'] })).toEqual({
       status: 400,
       message: '--unset NOTE: the task has no NOTE',
     });
+    expect(await configure({ env: ['SEAT=1'], unset: ['SEAT'] })).toEqual({
+      status: 400,
+      message: '--unset SEAT: --env sets SEAT in the same call',
+    });
     expect(
       await refusalOf(
         registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', env: ['SEAT'] }),
       ),
-    ).toEqual({
-      status: 400,
-      message: '--env SEAT: a new task has no saved value; write SEAT=VALUE',
-    });
+    ).toEqual({ status: 400, message: '--env SEAT: write KEY=VALUE' });
     expect(deps.setLaunchOptions).not.toHaveBeenCalled();
     expect(deps.createTask).not.toHaveBeenCalled();
   });
@@ -1338,7 +1344,7 @@ describe('tasks.configure', () => {
       refusalOf(registry.call(caller, 'tasks.configure', { taskId: 'child', env }));
     expect(await configure(orch, ['=1'])).toEqual({
       status: 400,
-      message: '--env =1: write KEY=VALUE, or KEY to keep its value',
+      message: '--env =1: write KEY=VALUE',
     });
     expect(await configure(orch, ['ANTHROPIC_API_KEY=x'])).toMatchObject({
       status: 400,

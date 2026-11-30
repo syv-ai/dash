@@ -3,7 +3,7 @@
  * names readable and each value marked by how it is kept. A bare string is a
  * value from before the mark, in plain text.
  */
-import type { TaskEnvPatch, TaskEnvValue } from '@shared/types';
+import type { TaskEnvChange, TaskEnvValue } from '@shared/types';
 import { decryptSecret, encryptSecret, keychainAvailable } from '@main/utils/keychain';
 import { IpcError } from '@main/utils/errors';
 
@@ -61,7 +61,7 @@ export function encodeTaskEnv(env: Readonly<Record<string, string>> | undefined)
  * replaces, null keeps the stored one as it is (unreadable included). Throws
  * on a null for a var the task doesn't have.
  */
-export function patchTaskEnv(column: string | null, patch: TaskEnvPatch): string | null {
+export function changeTaskEnv(column: string | null, patch: TaskEnvChange): string | null {
   const saved = parse(column);
   const next: StoredEnv = {};
   for (const [key, value] of Object.entries(patch)) {

@@ -202,23 +202,26 @@ export function envProblems(
 
 /**
  * `KEY=VALUE` words (dashctl's repeatable `--env`) as an env. The value may
- * be empty and may hold `=`; a bare `KEY` keeps its saved value (null); a key
- * given twice is refused. A single empty word means none (`--env ''`).
+ * be empty and may hold `=`; a key given twice is refused. An empty word
+ * (`--env ''`) asks to drop the task's other vars first (`clear`).
  */
 export function parseEnvAssignments(
   words: readonly string[],
-): { ok: true; env: Record<string, string | null> } | { ok: false; error: string } {
-  const env: Record<string, string | null> = {};
-  if (words.length === 1 && words[0]!.trim() === '') return { ok: true, env };
+): { ok: true; clear: boolean; env: Record<string, string> } | { ok: false; error: string } {
+  const env: Record<string, string> = {};
+  let clear = false;
   for (const word of words) {
+    if (word.trim() === '') {
+      clear = true;
+      continue;
+    }
     const eq = word.indexOf('=');
-    const key = eq < 0 ? word : word.slice(0, eq);
-    if (!key)
-      return { ok: false, error: `--env ${word}: write KEY=VALUE, or KEY to keep its value` };
+    if (eq <= 0) return { ok: false, error: `--env ${word}: write KEY=VALUE` };
+    const key = word.slice(0, eq);
     if (key in env) return { ok: false, error: `--env ${key} given twice` };
-    env[key] = eq < 0 ? null : word.slice(eq + 1);
+    env[key] = word.slice(eq + 1);
   }
-  return { ok: true, env };
+  return { ok: true, clear, env };
 }
 
 /** Why a session won't start on env values Dash can't decrypt, naming them (D159). */

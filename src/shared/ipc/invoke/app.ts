@@ -1,11 +1,11 @@
-import type { ClaudeCliInfo, ControlInfo, IpcResponse } from '../../types';
+import type { ClaudeCliInfo, ControlInfo, IpcResponse, SecretStorage } from '../../types';
 import type { Direct } from '../contract';
 
 /** App info, dialogs, the clipboard, external/editor/IDE launch, detection and control info. */
 export interface AppInvoke {
   'app:getVersion': Direct<'getAppVersion', [], string>;
-  /** Whether Dash encrypts the secrets it saves (an OS keychain, not Linux's `basic_text`). */
-  'app:hasKeychain': Direct<'hasKeychain', [], boolean>;
+  /** How this run keeps the secrets Dash saves: encrypted or not, and whether it may write them. */
+  'app:secretStorage': Direct<'secretStorage', [], SecretStorage>;
   'app:showOpenDialog': Direct<'showOpenDialog', [], IpcResponse<string[]>>;
   'app:openExternal': Direct<'openExternal', [url: string], IpcResponse<void>>;
   'app:clipboardReadText': Direct<'clipboardReadText', [], string>;

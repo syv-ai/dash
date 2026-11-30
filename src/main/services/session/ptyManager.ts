@@ -738,6 +738,11 @@ async function startTaskSessionNow(
   if (!task) throw new Error(`Task not found: ${taskId}`);
   // Never a session quietly missing a secret it was given (D159).
   const taskEnv = DatabaseService.readTaskEnv(taskId);
+  // The read notes which values don't decrypt: the task list shows a change.
+  const wasUnreadable = Object.keys(task.env).filter((k) => task.env[k] === 'unreadable');
+  if (wasUnreadable.join('\0') !== taskEnv.unreadable.join('\0')) {
+    taskListChanged(task.projectId);
+  }
 
   const claudePath = await untilAborted(signal, findClaudePath());
   if (!claudePath) {
@@ -784,8 +789,6 @@ async function startTaskSessionNow(
     // idle dot for a session that does not exist (nothing would correct it —
     // the supervisor poll only covers tasks with a job).
     if (!hadActivity) activityMonitor.unregister(taskId);
-    // readTaskEnv noted the vars: the task's view shows them unreadable now.
-    if (err instanceof UnreadableTaskEnvError) taskListChanged(task.projectId);
     throw err;
   }
 }

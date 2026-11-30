@@ -4,7 +4,13 @@
  * showing the same key's last value meanwhile, never another key's.
  */
 import type { AgentDefinition, SlashCommand } from '@shared/slashCommands';
-import type { BranchInfo, BypassAvailability, IpcResponse, PullRequest } from '@shared/types';
+import type {
+  BranchInfo,
+  BypassAvailability,
+  IpcResponse,
+  PullRequest,
+  SecretStorage,
+} from '@shared/types';
 import { createResource, ipc, unwrap } from '@renderer/platform';
 
 /** A response's data, or a thrown `Error` with its message (`fallback` when it has none). */
@@ -26,11 +32,11 @@ export const bypassAvailability = createResource<string, BypassAvailability>({
   staleMs: 0,
 });
 
-/** Whether Dash encrypts the env values it saves. One key; it doesn't change while Dash runs. */
-export const hasKeychain = createResource<'app', boolean>({
-  name: 'hasKeychain',
+/** How this run keeps a task's env values. One key; it doesn't change while Dash runs. */
+export const secretStorage = createResource<'app', SecretStorage>({
+  name: 'secretStorage',
   key: () => 'app',
-  fetch: () => ipc().hasKeychain(),
+  fetch: () => ipc().secretStorage(),
 });
 
 /** Whether a task's branch is on `origin`, so deleting the task can offer to delete it there. */

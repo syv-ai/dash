@@ -33,7 +33,7 @@ const post = <C extends SendChannel>(channel: C) =>
 
 const invoke = {
   getAppVersion: call('app:getVersion'),
-  hasKeychain: call('app:hasKeychain'),
+  secretStorage: call('app:secretStorage'),
 
   // Dialogs
   showOpenDialog: call('app:showOpenDialog'),

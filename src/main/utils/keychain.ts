@@ -3,6 +3,7 @@
  * encrypted with safeStorage only where the OS keeps the key. Needs `app` ready.
  */
 import { safeStorage } from 'electron';
+import { realData } from './realData';
 
 /** safeStorage's blob prefixes (Chromium's OSCrypt versions). */
 const BLOB_PREFIXES = new Set(['v10', 'v11']);
@@ -12,6 +13,13 @@ const BLOB_PREFIXES = new Set(['v10', 'v11']);
 export function keychainAvailable(): boolean {
   if (!safeStorage.isEncryptionAvailable()) return false;
   return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text';
+}
+
+/** Whether this run may write secrets: not a dev run on the installed app's
+ *  data (`--real-data`), whose keychain isn't this build's (D136), so what it
+ *  encrypted would stop decrypting in the installed app. */
+export function secretsWritable(): boolean {
+  return realData() === 'off';
 }
 
 /** `text` as a safeStorage blob, base64. Only where `keychainAvailable()`. */

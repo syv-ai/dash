@@ -19,6 +19,7 @@ import type {
   TokenStatsRollup,
   PermissionMode,
   TaskModel,
+  TaskEnvChange,
   TaskLaunchOptions,
   TaskStatus,
   TaskPort,
@@ -32,11 +33,12 @@ import { isTaskEffort } from '@shared/effort';
 import {
   decodeTaskEnv,
   encodeTaskEnv,
-  patchTaskEnv,
+  changeTaskEnv,
   sealTaskEnv,
   taskEnvStates,
 } from './taskEnvColumn';
-import { keychainAvailable } from '@main/utils/keychain';
+import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
+import { IpcError } from '@main/utils/errors';
 
 /** `add_dirs` as stored: a JSON array, null for none. */
 function addDirsJson(folders: readonly string[] | undefined): string | null {
@@ -147,6 +149,13 @@ export class DatabaseService {
 
   static deleteProject(id: string): void {
     const db = getDb();
+    for (const row of db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(eq(tasks.projectId, id))
+      .all()) {
+      this.unreadableEnv.delete(row.id);
+    }
     db.delete(projects).where(eq(projects.id, id)).run();
     this.watches.syncMemoryWatches(this.getProjects());
     this.watches.syncGitPresenceWatches(this.getProjects());
@@ -262,6 +271,7 @@ export class DatabaseService {
       env?: Record<string, string>;
     },
   ): Task {
+    if (data.env && Object.keys(data.env).length > 0) this.assertTaskEnvWritable();
     const db = getDb();
     const id = data.id || randomUUID();
     const now = new Date().toISOString();
@@ -382,8 +392,8 @@ export class DatabaseService {
     if (patch.addDirs !== undefined) set.addDirs = addDirsJson(patch.addDirs);
     if (patch.effort !== undefined) set.effort = patch.effort;
     if (patch.env !== undefined) {
-      set.env = patchTaskEnv(this.taskEnvColumn(id), patch.env);
-      this.unreadableEnv.delete(id);
+      this.assertTaskEnvWritable();
+      set.env = changeTaskEnv(this.taskEnvColumn(id), patch.env);
     }
     if (patch.denyInsteadOfPrompting !== undefined) {
       set.denyInsteadOfPrompting = patch.denyInsteadOfPrompting;
@@ -394,6 +404,26 @@ export class DatabaseService {
       .set({ ...set, updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
       .run();
+    if (patch.env !== undefined) this.keepUnreadableMarks(id, patch.env);
+  }
+
+  /** Refuses a task env write on a run that mustn't write secrets: what it
+   *  encrypted the installed app couldn't read (secretsWritable). */
+  static assertTaskEnvWritable(): void {
+    if (secretsWritable()) return;
+    throw new IpcError(
+      "A dev run on the installed app's data can't change task environment variables. Change them in the installed Dash.",
+      'VALIDATION',
+    );
+  }
+
+  /** After an env change, the unreadable marks of the vars it kept as they
+   *  were; one it set or removed is no longer unreadable. */
+  private static keepUnreadableMarks(id: string, change: TaskEnvChange): void {
+    const marks = this.unreadableEnv.get(id);
+    if (!marks) return;
+    for (const key of marks) if (change[key] !== null) marks.delete(key);
+    if (marks.size === 0) this.unreadableEnv.delete(id);
   }
 
   private static taskEnvColumn(id: string): string | null {

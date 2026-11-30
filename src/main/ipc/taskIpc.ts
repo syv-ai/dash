@@ -17,7 +17,7 @@ const launchOptionsInputSchema = z.object({
   extraArgs: z.string().nullable().optional(),
   addDirs: z.array(z.string()).optional(),
   effort: taskEffortSchema.nullable().optional(),
-  /** null keeps the saved value (TaskEnvPatch). */
+  /** null keeps the saved value (TaskEnvChange). */
   env: z.record(z.string(), z.string().nullable()).optional(),
   denyInsteadOfPrompting: z.boolean().optional(),
 });

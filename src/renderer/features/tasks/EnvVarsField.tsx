@@ -1,11 +1,11 @@
 import React from 'react';
-import type { TaskEnvPatch, TaskEnvValue } from '@shared/types';
+import type { TaskEnvChange, TaskEnvValue } from '@shared/types';
 import { ENV_KEY, envProblems, unreadableEnvMessage } from '@shared/taskEnv';
 import { Button } from '@renderer/ui/primitives';
 import { EnvVarList, Field, NoteLine } from '@renderer/ui/blocks';
 import { useResource } from '@renderer/platform';
 import { sameEnv } from './sessionSettingChange';
-import { hasKeychain } from './resources';
+import { secretStorage } from './resources';
 
 const HINT =
   "Environment variables for this task's session only, over Settings → Claude's. Dash's own, ANTHROPIC_*, CLAUDE_CODE_* and credentials aren't taken. Saved values aren't shown: add a variable again under its name to replace its value.";
@@ -21,12 +21,14 @@ export function EnvVarsField({
   saved,
   onApply,
 }: {
-  value: TaskEnvPatch;
-  onChange: (value: TaskEnvPatch) => void;
+  value: TaskEnvChange;
+  onChange: (value: TaskEnvChange) => void;
   saved: Readonly<Record<string, TaskEnvValue>>;
-  onApply: (env: TaskEnvPatch) => void;
+  onApply: (env: TaskEnvChange) => void;
 }) {
-  const keychain = useResource(hasKeychain, 'app').data;
+  const storage = useResource(secretStorage, 'app');
+  // A failed answer reads as read-only: a write could reach the installed app's values.
+  const writable = storage.status !== 'error' && storage.data?.writable === true;
   const problems = envProblems(value, 'person');
   const unreadable = Object.keys(value).filter(
     (key) => value[key] === null && saved[key] === 'unreadable',
@@ -45,7 +47,15 @@ export function EnvVarsField({
           </NoteLine>,
         ]
       : []),
-    ...(keychain === false
+    ...(storage.data && !storage.data.writable
+      ? [
+          <NoteLine key="writable" tone="warn">
+            A dev run on the installed app&apos;s data can&apos;t change task environment variables.
+            Change them in the installed Dash.
+          </NoteLine>,
+        ]
+      : []),
+    ...(storage.data?.keychain === false
       ? [
           <NoteLine key="keychain" tone="warn">
             This system has no keychain, so these values are stored unencrypted.
@@ -59,8 +69,9 @@ export function EnvVarsField({
         value={value}
         onChange={onChange}
         canAdd={(name) => ENV_KEY.test(name)}
+        readOnly={!writable}
       />
-      {dirty && (
+      {writable && dirty && (
         <div className="flex items-center">
           <Button
             variant="secondary"

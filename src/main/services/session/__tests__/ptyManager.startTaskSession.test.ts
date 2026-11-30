@@ -351,12 +351,28 @@ describe('startTaskSession', () => {
     });
 
     it("attaches to a live job, keeping the settings file that holds the job's values", async () => {
-      seed({ jobId: 'job-live' });
+      seed({ jobId: 'job-live', env: { SEAT: 'saved', API_URL: 'saved', TEAM: 'saved' } });
       unreadable();
       sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
       expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
       expect(settingsWrites).toEqual([]);
+      expect(listChanges).toEqual(['p1']);
+    });
+
+    it('tells the task list only when what it shows changes', async () => {
+      seed({
+        jobId: 'job-live',
+        env: { SEAT: 'saved', API_URL: 'unreadable', TEAM: 'unreadable' },
+      });
+      unreadable();
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
+      await startTaskSession('t1');
       expect(listChanges).toEqual([]);
+      tasks.set('t1', { ...tasks.get('t1')!, env: { SEAT: 'unreadable' } });
+      taskEnvs.set('t1', { env: { SEAT: 'lead' }, unreadable: [] });
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
+      await startTaskSession('t1');
+      expect(listChanges).toEqual(['p1']);
     });
   });
 

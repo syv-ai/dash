@@ -5,12 +5,12 @@ import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/typ
 import { adoOrganizationKey, normalizeAdoProject } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
-import { realData } from '@main/utils/realData';
 import {
   decryptSecret,
   encryptSecret,
   keychainAvailable,
   looksLikeSecretBlob,
+  secretsWritable,
 } from '@main/utils/keychain';
 
 interface StoredAdoEntry {
@@ -41,7 +41,7 @@ export class ConnectionConfigService {
   /** Whether this run may change the saved connections: not a dev run on the
    *  installed app's data (`--real-data`), whose tokens it must leave as they are. */
   static writable(): boolean {
-    return realData() === 'off';
+    return secretsWritable();
   }
 
   private static getConfigPath(): string {

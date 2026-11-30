@@ -62,24 +62,19 @@ describe('parseEnvAssignments', () => {
   it('reads KEY=VALUE, the value empty or holding =', () => {
     expect(parseEnvAssignments(['A=1', 'B=', 'C=x=y'])).toEqual({
       ok: true,
+      clear: false,
       env: { A: '1', B: '', C: 'x=y' },
     });
   });
 
-  it("reads a single '' as none", () => {
-    expect(parseEnvAssignments([''])).toEqual({ ok: true, env: {} });
+  it("reads '' as dropping the others first, alone or beside assignments", () => {
+    expect(parseEnvAssignments([''])).toEqual({ ok: true, clear: true, env: {} });
+    expect(parseEnvAssignments(['', 'A=1'])).toEqual({ ok: true, clear: true, env: { A: '1' } });
   });
 
-  it('reads a bare KEY as keeping its saved value', () => {
-    expect(parseEnvAssignments(['A', 'B=2'])).toEqual({ ok: true, env: { A: null, B: '2' } });
-  });
-
-  it('refuses a word without a key, and a key given twice', () => {
-    expect(parseEnvAssignments(['=1'])).toEqual({
-      ok: false,
-      error: '--env =1: write KEY=VALUE, or KEY to keep its value',
-    });
-    expect(parseEnvAssignments(['A', 'A=1'])).toMatchObject({ ok: false });
+  it('refuses a word without a value or a key, and a key given twice', () => {
+    expect(parseEnvAssignments(['A'])).toEqual({ ok: false, error: '--env A: write KEY=VALUE' });
+    expect(parseEnvAssignments(['=1'])).toMatchObject({ ok: false });
     expect(parseEnvAssignments(['A=1', 'A=2'])).toEqual({
       ok: false,
       error: '--env A given twice',
