@@ -7,6 +7,7 @@ import type { DbInvoke } from './invoke/db';
 import type { DiffCommentsInvoke } from './invoke/diffComments';
 import type { DrawerTabsInvoke } from './invoke/drawerTabs';
 import type { EditorInvoke } from './invoke/editor';
+import type { EventsInvoke } from './invoke/events';
 import type { GitInvoke } from './invoke/git';
 import type { GithubInvoke } from './invoke/github';
 import type { LinksInvoke } from './invoke/links';
@@ -44,6 +45,7 @@ export interface InvokeMap
     DiffCommentsInvoke,
     DrawerTabsInvoke,
     EditorInvoke,
+    EventsInvoke,
     GitInvoke,
     GithubInvoke,
     LinksInvoke,

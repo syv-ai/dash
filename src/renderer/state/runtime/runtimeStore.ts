@@ -18,6 +18,7 @@ import {
   onSelect,
   playNotificationSound,
   playPeonSound,
+  snapshot,
   toast,
 } from '@renderer/platform';
 import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from './pace';
@@ -103,6 +104,10 @@ export function liveSessionIds(activity: Record<string, ActivityInfo>): string[]
   return Object.keys(activity).filter((id) => activity[id]!.state !== 'stopped');
 }
 
+/** A failed first read leaves the store as it was; the event's next push fills it. */
+const snapshotFailed = (channel: string) => (err: unknown) =>
+  console.warn(`[${channel}] snapshot failed:`, err);
+
 export const useRuntime = create<RuntimeStore>((set, get) => ({
   taskActivity: {},
   statusLine: {},
@@ -154,8 +159,10 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     }
     // The check may have been a no-op (already downloading, or in the cooldown)
     // that emits nothing; without this the card can sit on "Checking…" forever.
-    const status = await ipc().autoUpdateGetStatus();
-    if (status.success && status.data) set({ updateStatus: status.data });
+    await snapshot('autoUpdate:status').then(
+      (updateStatus) => set({ updateStatus }),
+      snapshotFailed('autoUpdate:status'),
+    );
   },
 
   installUpdate: async () => {
@@ -227,15 +234,11 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
       });
       add(unsub);
 
-      void ipc()
-        .ptyGetAllActivity()
-        .then((resp) => {
-          if (resp.success && resp.data) {
-            observe(resp.data);
-            const data = resp.data;
-            set((s) => ({ taskActivity: replaceEqualDeep(s.taskActivity, data) }));
-          }
-        });
+      // Observed but not handled as a push: no sound for a transition nobody saw.
+      void snapshot('pty:activity').then((activity) => {
+        observe(activity);
+        set((s) => ({ taskActivity: replaceEqualDeep(s.taskActivity, activity) }));
+      }, snapshotFailed('pty:activity'));
     }
 
     // ── Status line (context, cost, limits, model) ─────────
@@ -262,12 +265,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
         });
       };
       add(bus.on('pty:statusLine', receive));
-      ipc()
-        .ptyGetAllStatusLine()
-        .then((resp) => {
-          if (resp.success && resp.data) receive(resp.data);
-        })
-        .catch((err) => console.warn('[statusLine] Initial fetch failed:', err));
+      void snapshot('pty:statusLine').then(receive, snapshotFailed('pty:statusLine'));
     }
 
     // ── Usage limit (account-wide, held in main) ───────────
@@ -281,12 +279,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
           ),
         }));
       add(bus.on('pty:usageLimit', receive));
-      ipc()
-        .ptyGetUsageLimit()
-        .then((resp) => {
-          if (resp.success && resp.data !== undefined) receive(resp.data);
-        })
-        .catch((err) => console.warn('[usageLimit] Initial fetch failed:', err));
+      void snapshot('pty:usageLimit').then(receive, snapshotFailed('pty:usageLimit'));
     }
 
     // ── Supervisor sessions ────────────────────────────────
@@ -356,24 +349,16 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── Auto-update ────────────────────────────────────────
     {
-      const unsub = bus.on('autoUpdate:status', (next) => set({ updateStatus: next }));
-      add(unsub);
-      void ipc()
-        .autoUpdateGetStatus()
-        .then((resp) => {
-          if (resp.success && resp.data) set({ updateStatus: resp.data });
-        });
+      const receive = (updateStatus: AutoUpdateStatus) => set({ updateStatus });
+      add(bus.on('autoUpdate:status', receive));
+      void snapshot('autoUpdate:status').then(receive, snapshotFailed('autoUpdate:status'));
     }
 
     // ── Claude Code update (live sessions on an older CLI) ─
     {
-      const unsub = bus.on('claudeUpdate:state', (next) => set({ claudeUpdate: next }));
-      add(unsub);
-      void ipc()
-        .claudeUpdateGetState()
-        .then((resp) => {
-          if (resp.success && resp.data) set({ claudeUpdate: resp.data });
-        });
+      const receive = (claudeUpdate: ClaudeUpdateState) => set({ claudeUpdate });
+      add(bus.on('claudeUpdate:state', receive));
+      void snapshot('claudeUpdate:state').then(receive, snapshotFailed('claudeUpdate:state'));
     }
 
     // ── Claude CLI floor ───────────────────────────────────

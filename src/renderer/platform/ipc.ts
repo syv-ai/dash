@@ -1,4 +1,4 @@
-import type { MainEvent, MainEvents } from '@shared/ipc';
+import type { MainEvent, MainEvents, SnapshotEvent } from '@shared/ipc';
 import type { FixPage } from '@shared/fixPages';
 import type { IpcErrorCode, IpcResponse } from '@shared/types';
 import { createBus, type EventBus } from './bus';
@@ -57,6 +57,16 @@ export interface Problem {
 export function problemOf(error: unknown): Problem {
   const message = error instanceof Error ? error.message : String(error);
   return error instanceof IpcFailure && error.link ? { message, link: error.link } : { message };
+}
+
+/**
+ * What a whole-state event would carry now, for a first read beside `bus.on`.
+ * Throws an `IpcFailure` as `unwrap` does. The bus never reads it on subscribe:
+ * a handler that reacts to transitions (the activity sounds) must not take it as one.
+ */
+export async function snapshot<K extends SnapshotEvent>(channel: K): Promise<MainEvents[K]> {
+  // The bridge answers the union of every snapshot's payload; the channel names which.
+  return unwrap(await ipc().eventSnapshot(channel)) as MainEvents[K];
 }
 
 /**

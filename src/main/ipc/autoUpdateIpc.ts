@@ -12,5 +12,4 @@ export function registerAutoUpdateIpc(): void {
   handle('autoUpdate:setEnabled', [z.boolean()], (_event, enabled) => {
     return AutoUpdateService.setEnabled(enabled);
   });
-  handle('autoUpdate:getStatus', () => AutoUpdateService.getStatus());
 }

@@ -1,4 +1,4 @@
-import type { InvokeChannel, InvokeMap, WatchKind, WatchTopic } from '@shared/ipc';
+import type { InvokeChannel, InvokeMap, SnapshotEvent, WatchKind, WatchTopic } from '@shared/ipc';
 import type { GitIndexOp, PortsServiceOp, TaskPatch } from '@shared/types';
 
 /** Each invoke channel's wire arguments. */
@@ -102,6 +102,16 @@ const ROWS: ReportKeyRows = {
       logs: true,
       startAll: true,
       stopAll: true,
+    }),
+  },
+  'events:snapshot': {
+    op: (channel) => channel,
+    ops: allOps<SnapshotEvent>({
+      'pty:activity': true,
+      'pty:statusLine': true,
+      'pty:usageLimit': true,
+      'autoUpdate:status': true,
+      'claudeUpdate:state': true,
     }),
   },
 };

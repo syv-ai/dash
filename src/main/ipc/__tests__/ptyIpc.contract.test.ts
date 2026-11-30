@@ -40,9 +40,6 @@ const svc = vi.hoisted(() => ({
   getSnapshot: vi.fn(),
   saveSnapshot: vi.fn(),
   deleteSnapshot: vi.fn(),
-  activityGetAll: vi.fn(),
-  usageLimitGet: vi.fn(),
-  getAllStatusLine: vi.fn(),
   remoteGetAllStates: vi.fn(),
   capture: vi.fn(),
 }));
@@ -55,15 +52,6 @@ vi.mock('@main/services/session/TerminalSnapshotService', () => ({
     saveSnapshot: svc.saveSnapshot,
     deleteSnapshot: svc.deleteSnapshot,
   },
-}));
-vi.mock('@main/services/session/ActivityMonitor', () => ({
-  activityMonitor: { getAll: svc.activityGetAll },
-}));
-vi.mock('@main/services/usage/UsageLimitService', () => ({
-  usageLimitService: { get: svc.usageLimitGet },
-}));
-vi.mock('@main/services/claude/ContextUsageService', () => ({
-  contextUsageService: { getAllStatusLine: svc.getAllStatusLine },
 }));
 vi.mock('@main/services/session/remoteControlService', () => ({
   remoteControlService: { getAllStates: svc.remoteGetAllStates },
@@ -293,13 +281,6 @@ describe('ptyIpc contract', () => {
     });
   });
 
-  // pty:activity:getAll takes no arguments: no malformed test.
-  it('pty:activity:getAll delegates to activityMonitor.getAll', async () => {
-    svc.activityGetAll.mockReturnValue({ t1: 'busy' });
-    expect(await invoke('pty:activity:getAll')).toEqual({ success: true, data: { t1: 'busy' } });
-    expect(svc.activityGetAll).toHaveBeenCalledWith();
-  });
-
   describe('pty:remoteControl:enable', () => {
     it('pty:remoteControl:enable rejects a malformed argument', async () => {
       expect(await invoke('pty:remoteControl:enable', 42)).toMatchObject(validation);
@@ -320,23 +301,6 @@ describe('ptyIpc contract', () => {
       data: { t1: { enabled: true } },
     });
     expect(svc.remoteGetAllStates).toHaveBeenCalledWith();
-  });
-
-  // pty:statusLine:getAll takes no arguments: no malformed test.
-  it('pty:statusLine:getAll delegates to contextUsageService.getAllStatusLine', async () => {
-    svc.getAllStatusLine.mockReturnValue({ t1: { cost: 1 } });
-    expect(await invoke('pty:statusLine:getAll')).toEqual({
-      success: true,
-      data: { t1: { cost: 1 } },
-    });
-    expect(svc.getAllStatusLine).toHaveBeenCalledWith();
-  });
-
-  // pty:usageLimit:get takes no arguments: no malformed test.
-  it('pty:usageLimit:get delegates to usageLimitService.get', async () => {
-    svc.usageLimitGet.mockReturnValue(null);
-    expect(await invoke('pty:usageLimit:get')).toEqual({ success: true, data: null });
-    expect(svc.usageLimitGet).toHaveBeenCalledWith();
   });
 
   describe('pty:listForTask', () => {

@@ -1,17 +1,14 @@
 import type {
-  ActivityInfo,
   IpcResponse,
   PermissionMode,
   RemoteControlState,
   RendererSleepReason,
-  StatusLineData,
   TerminalSnapshot,
   UntrustedAddDirFailure,
-  UsageLimitHit,
 } from '../../types';
 import type { Direct } from '../contract';
 
-/** Terminal lifecycle and what is observed per PTY: activity, remote control, the status line and snapshots. */
+/** Terminal lifecycle, remote control and terminal snapshots. */
 export interface PtyInvoke {
   'pty:startDirect': Direct<
     'ptyStartDirect',
@@ -64,20 +61,12 @@ export interface PtyInvoke {
     ],
     IpcResponse<string[]>
   >;
-  'pty:activity:getAll': Direct<'ptyGetAllActivity', [], IpcResponse<Record<string, ActivityInfo>>>;
   'pty:remoteControl:enable': Direct<'ptyRemoteControlEnable', [ptyId: string], IpcResponse<void>>;
   'pty:remoteControl:getAllStates': Direct<
     'ptyRemoteControlGetAllStates',
     [],
     IpcResponse<Record<string, RemoteControlState>>
   >;
-  'pty:statusLine:getAll': Direct<
-    'ptyGetAllStatusLine',
-    [],
-    IpcResponse<Record<string, StatusLineData>>
-  >;
-  /** The account's usage limit hit, or null; pushed on every change. */
-  'pty:usageLimit:get': Direct<'ptyGetUsageLimit', [], IpcResponse<UsageLimitHit | null>>;
   'pty:snapshot:get': Direct<'ptyGetSnapshot', [id: string], IpcResponse<TerminalSnapshot | null>>;
   'pty:snapshot:clear': Direct<'ptyClearSnapshot', [id: string], IpcResponse<void>>;
 }

@@ -110,6 +110,18 @@ export interface MainEvents {
 
 export type MainEvent = keyof MainEvents;
 
+/**
+ * The events that carry main's whole state each time, so `events:snapshot`
+ * answers the same payload for a first read. A delta or a keyed event (`rc:stateChanged`,
+ * `memory:newCount`) is not one.
+ */
+export type SnapshotEvent =
+  | 'pty:activity'
+  | 'pty:statusLine'
+  | 'pty:usageLimit'
+  | 'autoUpdate:status'
+  | 'claudeUpdate:state';
+
 /** One payload per event, or none. Multi-argument sends are not allowed. */
 export type EventArgs<K extends MainEvent> = MainEvents[K] extends void
   ? []

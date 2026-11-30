@@ -98,14 +98,11 @@ const invoke = {
   requestWizard: call('wizard:requestStart'),
   wizardCompleted: call('wizard:completed'),
 
-  ptyGetAllActivity: call('pty:activity:getAll'),
-
   ptyRemoteControlEnable: call('pty:remoteControl:enable'),
   ptyRemoteControlGetAllStates: call('pty:remoteControl:getAllStates'),
 
-  // Status line data (context + cost + rate limits)
-  ptyGetAllStatusLine: call('pty:statusLine:getAll'),
-  ptyGetUsageLimit: call('pty:usageLimit:get'),
+  // The first read of an event that carries whole state
+  eventSnapshot: call('events:snapshot'),
 
   ptyGetSnapshot: call('pty:snapshot:get'),
   ptyClearSnapshot: call('pty:snapshot:clear'),
@@ -220,10 +217,8 @@ const invoke = {
   autoUpdateQuitAndInstall: call('autoUpdate:quitAndInstall'),
   autoUpdateGetEnabled: call('autoUpdate:getEnabled'),
   autoUpdateSetEnabled: call('autoUpdate:setEnabled'),
-  autoUpdateGetStatus: call('autoUpdate:getStatus'),
 
   // Claude Code update: live sessions on an older CLI
-  claudeUpdateGetState: call('claudeUpdate:getState'),
   claudeUpdateRestart: call('claudeUpdate:restart'),
   claudeUpdateCancel: call('claudeUpdate:cancel'),
   systemHealthHistory: call('systemHealth:history'),

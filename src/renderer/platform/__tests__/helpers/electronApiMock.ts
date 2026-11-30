@@ -1,6 +1,22 @@
 import { vi } from 'vitest';
 import { createMemoryStorage, type StorageLike } from '../../storage';
 import type { ElectronAPI } from '../..';
+import type { SnapshotEvent } from '@shared/ipc';
+
+/** What main holds before anything happened, per snapshot event. */
+const EMPTY_SNAPSHOTS: Record<SnapshotEvent, unknown> = {
+  'pty:activity': {},
+  'pty:statusLine': {},
+  'pty:usageLimit': null,
+  'autoUpdate:status': null,
+  'claudeUpdate:state': null,
+};
+
+/** `eventSnapshot`: what main holds per event, empty unless `held` names it. */
+export function mockSnapshots(held: Partial<Record<SnapshotEvent, unknown>> = {}) {
+  const all = { ...EMPTY_SNAPSHOTS, ...held };
+  return vi.fn((channel: SnapshotEvent) => Promise.resolve({ success: true, data: all[channel] }));
+}
 
 /** A vi.fn-backed stand-in for window.electronAPI; add/override methods per test. */
 export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
@@ -53,10 +69,8 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     prListProject: vi.fn(() => ok([])),
     prReviewRelevant: vi.fn(() => ok({ relevant: null, unreachable: 'failed', mode: null })),
     gitCurrentBranch: vi.fn(() => ok(null)),
-    ptyGetAllActivity: vi.fn(() => ok({})),
-    ptyGetAllStatusLine: vi.fn(() => ok({})),
-    ptyGetUsageLimit: vi.fn(() => ok(null)),
     ptyRemoteControlGetAllStates: vi.fn(() => ok({})),
+    eventSnapshot: mockSnapshots(),
     getGlobalTokenStats: vi.fn(() => ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 })),
     getProjectTokenStats: vi.fn((_id: string) =>
       ok({ totalTokens: 0, totalCostUsd: 0, taskCount: 0 }),
@@ -73,10 +87,8 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
         unsupportedReason: null,
       }),
     ),
-    autoUpdateGetStatus: vi.fn(() => ok(null)),
     autoUpdateCheck: vi.fn(() => ok(undefined)),
     autoUpdateQuitAndInstall: vi.fn(() => ok(undefined)),
-    claudeUpdateGetState: vi.fn(() => ok(null)),
     claudeUpdateRestart: vi.fn(() => ok(undefined)),
     claudeUpdateCancel: vi.fn(() => ok(undefined)),
     ptyKill: vi.fn(),

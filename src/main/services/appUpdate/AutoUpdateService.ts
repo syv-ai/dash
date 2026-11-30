@@ -213,8 +213,8 @@ export class AutoUpdateService {
     publish();
   }
 
-  static getStatus(): IpcResponse<AutoUpdateStatus> {
-    return { success: true, data: status };
+  static getStatus(): AutoUpdateStatus {
+    return status;
   }
 
   static setEnabled(enabled: boolean): IpcResponse<void> {

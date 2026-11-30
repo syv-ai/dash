@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   makeElectronApiMock,
+  mockSnapshots,
   installWindow,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
@@ -113,7 +114,6 @@ describe('runtimeStore.init — activity', () => {
     playNotificationSound.mockClear();
     playPeonSound.mockClear();
     api = makeElectronApiMock();
-    api.ptyGetAllActivity = vi.fn(() => Promise.resolve({ success: true, data: {} }));
     installWindow(api);
   });
   afterEach(() => {
@@ -126,6 +126,32 @@ describe('runtimeStore.init — activity', () => {
     const cleanup = runInit(useRuntime.getState().init);
     bus.emit('pty:activity', { a: { state: 'busy' } } as never);
     expect(useRuntime.getState().taskActivity).toEqual({ a: { state: 'busy' } });
+    cleanup();
+  });
+
+  // The snapshot is observed (so a turn under way still finishes) but never
+  // handled as a push: a late answer must not sound a transition nobody saw.
+  it('observes the initial activity snapshot without playing a sound', async () => {
+    let answer: (activity: unknown) => void = () => {};
+    const empty = mockSnapshots();
+    api.eventSnapshot.mockImplementation((channel) =>
+      channel === 'pty:activity'
+        ? new Promise((resolve) => (answer = (data) => resolve({ success: true, data })))
+        : empty(channel),
+    );
+    const { bus, useRuntime, useSettings } = await freshStores();
+    useSettings.setState({ notificationSound: 'peon', setUnseenTaskIds: vi.fn() } as never);
+    const cleanup = runInit(useRuntime.getState().init);
+
+    bus.emit('pty:activity', { x: { state: 'idle' } } as never);
+    answer({ x: { state: 'busy' } }); // idle → busy: a push would play peon's "yes"
+    await vi.runAllTimersAsync();
+    expect(playPeonSound).not.toHaveBeenCalled();
+    expect(useRuntime.getState().taskActivity).toEqual({ x: { state: 'busy' } });
+
+    vi.advanceTimersByTime(4000);
+    bus.emit('pty:activity', { x: { state: 'idle' } } as never); // the busy spell it observed ends
+    expect(playNotificationSound).toHaveBeenCalledWith('peon');
     cleanup();
   });
 
@@ -163,6 +189,44 @@ describe('runtimeStore.init — activity', () => {
     vi.advanceTimersByTime(4000);
     bus.emit('pty:activity', { x: { state: 'idle' } } as never);
     expect(playNotificationSound).toHaveBeenCalledWith('default');
+    cleanup();
+  });
+});
+
+describe('runtimeStore.init — snapshots', () => {
+  let api: ReturnType<typeof makeElectronApiMock>;
+  afterEach(() => resetWindow());
+
+  it('fills each whole-state event from its snapshot on boot', async () => {
+    const limit = { kind: 'session', resetsAt: 0 };
+    const update = { state: 'ready', availableVersion: '0.27.0' };
+    const claude = { installedVersion: '2.1.300', outdated: [], restart: { phase: 'idle' } };
+    api = makeElectronApiMock({
+      eventSnapshot: mockSnapshots({
+        'pty:activity': { a: { state: 'busy' } },
+        'pty:statusLine': { a: { model: 'Opus', contextUsage: null, updatedAt: 1 } },
+        'pty:usageLimit': limit,
+        'autoUpdate:status': update,
+        'claudeUpdate:state': claude,
+      }),
+    });
+    installWindow(api);
+    const { useRuntime } = await freshStores();
+    const cleanup = runInit(useRuntime.getState().init);
+    await vi.waitFor(() => expect(useRuntime.getState().claudeUpdate).toEqual(claude));
+
+    const s = useRuntime.getState();
+    expect(s.taskActivity).toEqual({ a: { state: 'busy' } });
+    expect(s.statusLine.a?.model).toBe('Opus');
+    expect(s.usageLimit).toEqual(limit);
+    expect(s.updateStatus).toEqual(update);
+    expect(api.eventSnapshot.mock.calls.map(([channel]) => channel).sort()).toEqual([
+      'autoUpdate:status',
+      'claudeUpdate:state',
+      'pty:activity',
+      'pty:statusLine',
+      'pty:usageLimit',
+    ]);
     cleanup();
   });
 });
@@ -335,7 +399,7 @@ describe('runtimeStore.init — auto-update', () => {
 
   it('seeds the status on init so a pending update is visible at once', async () => {
     const ready = status({ state: 'ready', availableVersion: '0.16.1' });
-    api.autoUpdateGetStatus = vi.fn(() => Promise.resolve({ success: true, data: ready }));
+    api.eventSnapshot = mockSnapshots({ 'autoUpdate:status': ready });
 
     const { useRuntime } = await freshStores();
     runInit(useRuntime.getState().init);
@@ -364,14 +428,15 @@ describe('runtimeStore.init — auto-update', () => {
 
   // A check that no-ops (cooldown, or an update already in hand) emits nothing,
   // so the action must reconcile or the UI sticks on "Checking…".
-  it('reconciles from getStatus after a check that emitted nothing', async () => {
+  it('re-reads the status after a check that emitted nothing', async () => {
     const found = status({ state: 'available', availableVersion: '0.16.1' });
-    api.autoUpdateGetStatus = vi.fn(() => Promise.resolve({ success: true, data: found }));
+    api.eventSnapshot = mockSnapshots({ 'autoUpdate:status': found });
 
     const { useRuntime } = await freshStores();
     await useRuntime.getState().checkForUpdates();
 
     expect(api.autoUpdateCheck).toHaveBeenCalled();
+    expect(api.eventSnapshot).toHaveBeenCalledWith('autoUpdate:status');
     expect(useRuntime.getState().updateStatus).toEqual(found);
   });
 

@@ -16,11 +16,8 @@ import {
   runTrustPrompt,
   UntrustedWorkspaceError,
   terminalSnapshotService,
-  activityMonitor,
   remoteControlService,
 } from '@main/services/session';
-import { usageLimitService } from '@main/services/usage';
-import { contextUsageService } from '@main/services/claude';
 import { TelemetryService } from '@main/services/telemetry';
 import { ipcError } from '@main/utils/errors';
 import type { RendererSleepReason } from '@shared/types';
@@ -150,10 +147,6 @@ export function registerPtyIpc(): void {
     return { success: true };
   });
 
-  handle('pty:activity:getAll', () => {
-    return { success: true, data: activityMonitor.getAll() };
-  });
-
   handle('pty:remoteControl:enable', [z.string()], (_event, ptyId) => {
     sendRemoteControl(ptyId);
     return { success: true };
@@ -162,12 +155,6 @@ export function registerPtyIpc(): void {
   handle('pty:remoteControl:getAllStates', () => {
     return { success: true, data: remoteControlService.getAllStates() };
   });
-
-  handle('pty:statusLine:getAll', () => {
-    return { success: true, data: contextUsageService.getAllStatusLine() };
-  });
-
-  handle('pty:usageLimit:get', () => ({ success: true, data: usageLimitService.get() }));
 
   handle(
     'pty:listForTask',
