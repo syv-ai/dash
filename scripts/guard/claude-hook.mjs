@@ -1,6 +1,6 @@
 // Claude Code PostToolUse hook (.claude/settings.json, through claude-hook.sh):
-// after an agent's Edit or Write, run the boundary check on the edited file and
-// feed a violation back to the agent.
+// after an agent's Edit or Write, run the boundary check and the guarded lint
+// rules on the edited file and feed a violation back to the agent.
 //
 // Contract (code.claude.com/docs/en/hooks): the hook reads the event as JSON on
 // stdin (`tool_input.file_path` is absolute); exit 0 is silent; exit 2 shows
@@ -10,13 +10,21 @@
 // .dependency-cruiser.cjs, so an agent in .claude/worktrees/<x> is checked
 // against its worktree, not the main checkout.
 
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const CONFIG = '.dependency-cruiser.cjs';
 const CODE = /\.[cm]?[jt]sx?$/;
+const OWN_TREE = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/**
+ * The lint rules an edit is checked against: the guarded renderer rules
+ * (selectors.mjs). Layering is dependency-cruiser's; the rest of eslint is left
+ * to `pnpm lint`, so a half-finished edit (an import not yet used) stays quiet.
+ */
+export const HOOK_RULE = /^(guard|platform|bridge)\//;
 
 /** The nearest ancestor of `file` holding the boundary config, or null. */
 function findRoot(file) {
@@ -26,36 +34,78 @@ function findRoot(file) {
   }
 }
 
-const BIN = join('node_modules', 'dependency-cruiser', 'bin', 'dependency-cruiser.mjs');
-
-/** dependency-cruiser from the checked tree, else from the tree this script is in. */
-function cruiserBin(root) {
-  const own = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  return [root, own].map((dir) => join(dir, BIN)).find((bin) => existsSync(bin)) ?? null;
+/** A tool from the checked tree, else from the tree this script is in. */
+function fromTree(root, path) {
+  return [root, OWN_TREE].map((dir) => join(dir, path)).find((p) => existsSync(p)) ?? null;
 }
 
-/** Checks one edited file's imports against the boundary rules. */
-function checkFile(file) {
-  const root = findRoot(file);
-  if (!root || !CODE.test(file)) return { ok: true };
-  const rel = relative(root, file).split(sep).join('/');
-  if (!rel.startsWith('src/') || !existsSync(file)) return { ok: true };
-  const bin = cruiserBin(root);
+/**
+ * One line per guarded-rule message eslint reported for `rel`, or null if none.
+ * A parse error (no rule) is left to the type-check: mid-edit it is noise.
+ * @param {string} rel
+ * @param {{ ruleId: string | null, line: number, column: number, message: string }[]} messages
+ */
+export function formatLint(rel, messages) {
+  const lines = messages
+    .filter((m) => m.ruleId && HOOK_RULE.test(m.ruleId))
+    .map((m) => `${rel}:${m.line}:${m.column} ${m.ruleId}: ${m.message}`);
+  return lines.length
+    ? `Lint check failed for ${rel} (rules: scripts/guard/selectors.mjs; run \`pnpm lint\`):\n${lines.join('\n')}`
+    : null;
+}
+
+/** The guarded eslint rules on one file, without type information (the rules need none). */
+async function lintFile(root, rel) {
+  const pkg = fromTree(root, join('node_modules', 'eslint', 'package.json'));
+  if (!pkg) return `Lint hook: eslint is not installed in ${root}.`;
+  if (!existsSync(join(root, 'eslint.config.mjs'))) return null;
+  const { ESLint } = await import(pathToFileURL(join(dirname(pkg), 'lib', 'api.js')).href);
+  const eslint = new ESLint({
+    cwd: root,
+    ruleFilter: ({ ruleId }) => HOOK_RULE.test(ruleId),
+    // Building the TypeScript program is most of a full lint's time.
+    overrideConfig: { languageOptions: { parserOptions: { project: false } } },
+  });
+  if (await eslint.isPathIgnored(rel)) return null;
+  const [result] = await eslint.lintFiles([rel]);
+  return formatLint(rel, result?.messages ?? []);
+}
+
+/** dependency-cruiser on one file's own imports. */
+function cruiseFile(root, rel) {
+  const bin = fromTree(
+    root,
+    join('node_modules', 'dependency-cruiser', 'bin', 'dependency-cruiser.mjs'),
+  );
   if (!bin)
-    return { ok: false, message: `Boundary hook: dependency-cruiser is not installed in ${root}.` };
+    return Promise.resolve(`Boundary hook: dependency-cruiser is not installed in ${root}.`);
   // Depth 1: the file's own imports, which is what an edit can add. A new cycle
   // needs the whole graph and is left to `pnpm lint` and the pre-commit check.
-  const run = spawnSync(
-    process.execPath,
-    [bin, rel, '--config', CONFIG, '--max-depth', '1', '--output-type', 'err-long'],
-    { cwd: root, encoding: 'utf8' },
-  );
-  if (run.status === 0) return { ok: true };
-  const out = `${run.stdout}${run.stderr}`.trim();
-  return {
-    ok: false,
-    message: `Boundary check failed for ${rel} (rules: scripts/guard/layers.cjs; run \`pnpm lint:boundaries\`):\n${out}`,
-  };
+  const args = [bin, rel, '--config', CONFIG, '--max-depth', '1', '--output-type', 'err-long'];
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd: root });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (out += d));
+    child.on('close', (status) =>
+      resolve(
+        status === 0
+          ? null
+          : `Boundary check failed for ${rel} (rules: scripts/guard/layers.cjs; run \`pnpm lint:boundaries\`):\n${out.trim()}`,
+      ),
+    );
+  });
+}
+
+/** Checks one edited file: its imports against the layers, its code against the guarded rules. */
+async function checkFile(file) {
+  const root = findRoot(file);
+  if (!root || !CODE.test(file)) return null;
+  const rel = relative(root, file).split(sep).join('/');
+  if (!rel.startsWith('src/') || !existsSync(file)) return null;
+  // In parallel: dependency-cruiser is a child process, eslint runs here.
+  const reports = await Promise.all([cruiseFile(root, rel), lintFile(root, rel)]);
+  return reports.filter(Boolean).join('\n\n') || null;
 }
 
 async function main() {
@@ -63,16 +113,23 @@ async function main() {
   for await (const chunk of process.stdin) input += chunk;
   const file = JSON.parse(input || '{}').tool_input?.file_path;
   if (typeof file !== 'string') return 0;
-  const result = checkFile(file);
-  if (result.ok) return 0;
-  process.stderr.write(`${result.message}\n`);
+  const report = await checkFile(file);
+  if (!report) return 0;
+  process.stderr.write(`${report}\n`);
   return 2;
 }
 
-main().then(
-  (code) => process.exit(code),
-  (err) => {
-    process.stderr.write(`Boundary hook failed: ${err?.stack ?? err}\n`);
-    process.exit(2);
-  },
-);
+// Run as the hook, not when a test imports formatLint. realpath: the hook may
+// be started through a symlink.
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
+  main().then(
+    (code) => process.exit(code),
+    (err) => {
+      process.stderr.write(`Guard hook failed: ${err?.stack ?? err}\n`);
+      process.exit(2);
+    },
+  );
+}
