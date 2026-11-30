@@ -60,7 +60,7 @@ export function handle(
     } catch (error) {
       // An IpcError is an expected answer (a bad argument, a domain refusal);
       // anything else is a bug or a failure underneath, reported with its stack.
-      if (!(error instanceof IpcError)) reportIpcException(error, channel);
+      if (!(error instanceof IpcError)) reportIpcException(error, channel, raw);
       return errorResponse(error);
     }
   });

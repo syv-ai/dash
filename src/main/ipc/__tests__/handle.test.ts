@@ -7,6 +7,7 @@ vi.mock('electron', () => ({ ipcMain: ipc }));
 import { z } from 'zod';
 import { handle, on } from '../handle';
 import { instrumentIpcHandlers } from '../instrumentIpc';
+import { createReportKey } from '../reportKey';
 import { IpcError } from '@main/utils/errors';
 
 const rollup = { totalTokens: 1, totalCostUsd: 2, taskCount: 3 };
@@ -72,6 +73,25 @@ describe('handle', () => {
       code: 'UNKNOWN',
     });
     expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getProject');
+  });
+
+  it('reports a throw from a keyed channel to the exception sink by channel#op', async () => {
+    const registered = new Map<string, Listener>();
+    ipc.handle = vi.fn(
+      (channel: string, listener: Listener) => void registered.set(channel, listener),
+    );
+    const sink = { failure: vi.fn(), exception: vi.fn() };
+    // The test narrows the channel's wire to the one id it sends, so that id can be an op.
+    const keyed = createReportKey<{ 'tokenStats:getProject': [projectId: 'p1'] }>({
+      'tokenStats:getProject': { op: (projectId) => projectId, ops: ['p1'] },
+    });
+    instrumentIpcHandlers(ipc, sink, keyed);
+    const boom = new Error('boom');
+    handle('tokenStats:getProject', [z.string()], () => {
+      throw boom;
+    });
+    await registered.get('tokenStats:getProject')!({} as IpcMainInvokeEvent, 'p1');
+    expect(sink.exception).toHaveBeenCalledWith(boom, 'tokenStats:getProject#p1');
   });
 
   it('answers an IpcError as a plain failure, not an exception', async () => {

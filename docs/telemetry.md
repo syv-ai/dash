@@ -140,6 +140,8 @@ Memory was RSS until 2026-11-28; since then macOS counts the physical footprint 
 | `$exception` | PostHog error tracking, via `TelemetryService.captureException` (posthog-node parses the stack)                  | `source`, `channel` (IPC), `severity` |
 | `ipc_failed` | an IPC handler answered `{ success: false }`: git, forge, PTY, session and every other failure the renderer sees | `channel`, `error_code`               |
 
+An IPC `channel` is the channel's name, or `channel#op` for a channel that merged several (`src/main/ipc/reportKey.ts`): the op is read from the call's first argument and kept only if it is one of that channel's allowed literals, so no renderer string reaches telemetry. A merged channel's failures start under the new name, so the IPC failures tile (`JCUz6pOY`) loses continuity for the channels it replaced (D166).
+
 `$exception` sources: `uncaughtException`, `unhandledRejection` (main), `ipc` (a handler threw), `renderer:window`, `renderer:unhandledrejection`, `renderer:react-uncaught`, `renderer:react-caught` (React 19's root error callbacks; `react-caught` is an error an error boundary caught: `ui/ErrorBoundary` wraps the whole window, and the left sidebar, the main column and the task sidebar each, so one area failing shows a calm fallback with "Try again" and leaves the others usable, and the root's fallback offers "Reload"). Every string of an `$exception` event, stack frames included, is scrubbed by the client's `before_send`; frames inside Dash's bundle keep their module path (`app:/dist/...`). Reports are throttled: one per distinct error per minute and 30 an hour in all (`errorThrottle.ts`). StopFailure counts are `turn_failed` by `error_type`.
 
 ## The primary dashboard
