@@ -204,6 +204,18 @@ describe('tickets', () => {
     expect(calls).toEqual([['openExternal', 'slack://x']]);
   });
 
+  it('refuse as changed when another app now handles the scheme', async () => {
+    const appNames = { 'slack://': 'Slack' };
+    const { opener, calls } = harness({ appNames });
+    const ticket = ticketOf(await opener.open({ url: 'slack://x' }));
+    appNames['slack://'] = 'Evil Slack';
+    await expect(opener.confirm({ ticket })).resolves.toEqual({
+      status: 'refused',
+      reason: 'changed',
+    });
+    expect(calls).toEqual([]);
+  });
+
   it('refuse as changed when the file now resolves elsewhere', async () => {
     let target = '/tmp/r.pdf';
     const { opener, calls } = harness({ realpath: (p) => (p === '/tmp/r.pdf' ? target : p) });

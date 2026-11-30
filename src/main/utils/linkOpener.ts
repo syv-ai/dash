@@ -52,7 +52,8 @@ interface LinkRequest {
 
 /** What a link does once allowed; only these reach the OS, never the link as given. */
 type Action =
-  | { kind: 'external'; url: string }
+  /** `appName`: the handler shown for an app link; another app claiming the scheme is a change. */
+  | { kind: 'external'; url: string; appName?: string }
   | { kind: 'open'; path: string }
   | { kind: 'reveal'; path: string };
 
@@ -70,8 +71,10 @@ const MALFORMED: LinkOutcome = { status: 'refused', reason: 'malformed' };
 const CHANGED: LinkOutcome = { status: 'refused', reason: 'changed' };
 
 const actionTarget = (a: Action): string => (a.kind === 'external' ? a.url : a.path);
+const handlerOf = (a: Action): string | undefined =>
+  a.kind === 'external' ? a.appName : undefined;
 const sameAction = (a: Action, b: Action): boolean =>
-  a.kind === b.kind && actionTarget(a) === actionTarget(b);
+  a.kind === b.kind && actionTarget(a) === actionTarget(b) && handlerOf(a) === handlerOf(b);
 
 export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
   // Fails closed until the renderer's first push: no user scheme, nothing remembered (D167).
@@ -125,7 +128,7 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
       case 'app': {
         const shownName = appName(verdict.scheme);
         if (!shownName) return { outcome: { status: 'noHandler', scheme: verdict.scheme } };
-        const action: Action = { kind: 'external', url: verdict.url };
+        const action: Action = { kind: 'external', url: verdict.url, appName: shownName };
         if (!verdict.ask) return { action };
         return {
           action,
