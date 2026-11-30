@@ -237,8 +237,8 @@ const FILE_PARAM_EDITORS = new Set([
 /** `<scheme>://open?url=file://…&line=N&column=M` */
 const FILE_URL_EDITORS = new Set(['txmt', 'subl']);
 
-/** The longest link Dash classifies; a longer one is malformed. */
-export const MAX_URL_LENGTH = 8192;
+/** The longest link Dash classifies, as given and as parsed; a longer one is malformed. */
+const MAX_URL_LENGTH = 8192;
 const MAX_LIST_LENGTH = 200;
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{1,31}$/;
 const FILE_TYPE_PATTERN = /^[a-z0-9]{1,16}$/;
@@ -284,7 +284,9 @@ export function classifyLink(raw: unknown, ctx: LinkContext): LinkVerdict {
 function parseUrl(raw: unknown): URL | null {
   if (typeof raw !== 'string' || raw.length > MAX_URL_LENGTH || raw.trim() === '') return null;
   try {
-    return new URL(raw);
+    const url = new URL(raw);
+    // Percent-encoding grows a link (é is %C3%A9); a confirm shows the parsed href whole.
+    return url.href.length > MAX_URL_LENGTH ? null : url;
   } catch {
     return null;
   }
@@ -293,7 +295,7 @@ function parseUrl(raw: unknown): URL | null {
 function classifyMailto(url: URL): LinkVerdict {
   // An apostrophe is common in a valid address or subject; `%27` means the same to every mail client.
   const href = url.href.replace(/'/g, '%27');
-  if (HANDLER_ARGUMENT_UNSAFE.test(href)) return MALFORMED;
+  if (href.length > MAX_URL_LENGTH || HANDLER_ARGUMENT_UNSAFE.test(href)) return MALFORMED;
   // A client may still read a header hidden in an address (`a@b&attach=`, a CR/LF), a header value
   // or a fragment; only the body may hold line breaks.
   const address = decodeOnce(url.pathname);

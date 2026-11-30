@@ -4,7 +4,6 @@ import type { BrowserWindow } from 'electron';
 import {
   classifyLink,
   isRememberableFileType,
-  MAX_URL_LENGTH,
   NO_LINK_SETTINGS,
   sanitizeLinkSettings,
   type LinkAsk,
@@ -139,8 +138,8 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
             kind: 'app',
             scheme: verdict.scheme,
             appName: shownName,
-            // Capped at the longest link accepted; percent-encoding can grow an href past it, and the cut shows as …
-            url: visibleText(verdict.url, MAX_URL_LENGTH),
+            // Uncapped: classifyLink bounds the href, so the person sees all of what they agree to.
+            url: visibleText(verdict.url),
           },
         };
       }

@@ -55,16 +55,21 @@ describe('open: web links', () => {
 });
 
 describe('open: app links', () => {
-  it('shows the link it asks about cleaned and capped, and opens it whole', async () => {
+  it('shows the link it asks about whole, as it will open', async () => {
     const { opener, calls } = harness();
-    // Accepted at 8192 characters or fewer; percent-encoding grows the href past the cap.
-    const outcome = await opener.open({ url: `slack://x?q=${'é'.repeat(3000)}` });
-    if (outcome.status !== 'confirm' || outcome.ask.kind !== 'app')
-      throw new Error('expected an app ask');
-    expect(outcome.ask.url).toMatch(/^slack:\/\/x\?q=%C3%A9.*…$/);
-    expect(outcome.ask.url.length).toBeLessThanOrEqual(8193);
-    await opener.confirm({ ticket: outcome.ticket });
-    expect(calls).toEqual([['openExternal', `slack://x?q=${'%C3%A9'.repeat(3000)}`]]);
+    const outcome = await opener.open({ url: `slack://x?q=${'é'.repeat(1000)}` });
+    const href = `slack://x?q=${'%C3%A9'.repeat(1000)}`;
+    expect(outcome).toMatchObject({ status: 'confirm', ask: { kind: 'app', url: href } });
+    await opener.confirm({ ticket: ticketOf(outcome) });
+    expect(calls).toEqual([['openExternal', href]]);
+  });
+
+  it('refuses a link that grows past the limit once encoded, opening nothing', async () => {
+    const { opener, calls } = harness();
+    await expect(opener.open({ url: `slack://x?q=${'é'.repeat(3000)}` })).resolves.toEqual(
+      MALFORMED,
+    );
+    expect(calls).toEqual([]);
   });
 
   it('asks, naming the app, and opens nothing until the ticket is confirmed', async () => {

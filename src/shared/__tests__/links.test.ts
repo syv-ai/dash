@@ -136,6 +136,10 @@ describe('classifyLink: malformed', () => {
     '   ',
     'C:\\Users\\x\\a.ts',
     `https://example.com/${'a'.repeat(9000)}`,
+    // Short enough as given, too long once percent-encoded: the parsed href is what gets shown.
+    `https://example.com/${'é'.repeat(3000)}`,
+    `slack://x?q=${'é'.repeat(3000)}`,
+    `mailto:a@b.dk?subject=${"'".repeat(8100)}`,
     // An opaque host can't hold a space, so the parser rejects it before the scheme is looked at.
     'ssh://h -oProxyCommand=x',
     'slack://x y"z',
