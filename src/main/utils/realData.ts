@@ -8,7 +8,12 @@ export type RealData = 'off' | 'on' | 'migrate';
 
 let mode: RealData = 'off';
 
+let decided = false;
+
+/** Once, by entry.ts: a second call would mean two answers in one run. */
 export function setRealData(next: RealData): void {
+  if (decided) throw new Error('setRealData: already decided for this run');
+  decided = true;
   mode = next;
 }
 

@@ -2,7 +2,7 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import { resolveAlias } from './aliasResolve';
-import { dataFolder } from './userDataDir';
+import { canonicalDir, dataFolder } from './userDataDir';
 import { realData, setRealData } from './utils/realData';
 
 // 1. Set app name BEFORE any app.getPath() calls
@@ -16,6 +16,7 @@ const folder = dataFolder({
   isPackaged: app.isPackaged,
   appData: app.getPath('appData'),
   hasDb: (dir) => fs.existsSync(path.join(dir, 'app.db')),
+  canonical: (dir) => canonicalDir(dir),
 });
 if (!('refusal' in folder)) {
   if (folder.dir) app.setPath('userData', folder.dir);

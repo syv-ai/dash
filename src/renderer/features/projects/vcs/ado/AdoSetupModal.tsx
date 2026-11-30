@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import type { AdoConnection } from '@shared/types';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
-import { adoConfig, adoConnectionsWritable, adoKeptLine, adoReadOnlyLine } from './adoConfig';
+import { adoConfig, adoKeptLine, adoReadOnlyLine, useAdoConnectionsWritable } from './adoConfig';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
 import { Button, useModalClose } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
@@ -15,7 +15,7 @@ interface AdoSetupModalProps {
 }
 
 export function AdoSetupModal(props: AdoSetupModalProps) {
-  const writable = useResource(adoConnectionsWritable, 'app').data;
+  const writable = useAdoConnectionsWritable();
   return (
     <Dialog size="md" onClose={props.onClose}>
       {/* A neutral header until main says whether a save may go through: no editable flash. */}

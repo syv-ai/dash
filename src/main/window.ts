@@ -30,8 +30,8 @@ export function createWindow(): BrowserWindow {
     mainWindow.setMenu(null);
   }
 
-  // Told apart from the installed Dash in the Dock, the window list and
-  // Mission Control; the page's own <title> would otherwise replace it.
+  // Told apart from the installed Dash in the Window menu and Mission Control
+  // (the Dock shows the app's name); the page's own <title> would replace it.
   if (realData() !== 'off') {
     mainWindow.setTitle('Dash (real data)');
     mainWindow.on('page-title-updated', (event) => event.preventDefault());

@@ -1,6 +1,8 @@
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import { describe, expect, it } from 'vitest';
-import { dataFolder } from '../userDataDir';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { canonicalDir, dataFolder } from '../userDataDir';
 
 const appData = '/Users/x/Library/Application Support';
 const installed = path.join(appData, 'Dash');
@@ -22,6 +24,7 @@ const folder = ({
     isPackaged,
     appData,
     hasDb: () => hasDb,
+    canonical: path.resolve,
   });
 
 describe('dataFolder', () => {
@@ -82,5 +85,54 @@ describe('dataFolder', () => {
       dir: path.join(appData, 'Dash-dev'),
       realData: 'off',
     });
+  });
+});
+
+describe("dataFolder on another spelling of the installed app's folder", () => {
+  let root = '';
+  let realAppData = '';
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-spelling-'));
+    realAppData = path.join(root, 'appData');
+    fs.mkdirSync(path.join(realAppData, 'Dash'), { recursive: true });
+    fs.writeFileSync(path.join(realAppData, 'Dash', 'app.db'), '');
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  /** As entry.ts reads the disk, with `dir` as DASH_USER_DATA_DIR. */
+  const onDisk = (dir: string, platform: NodeJS.Platform = process.platform) =>
+    dataFolder({
+      argv: ['/electron', '.', '--dev'],
+      env: { DASH_USER_DATA_DIR: dir },
+      isPackaged: false,
+      appData: realAppData,
+      hasDb: (d) => fs.existsSync(path.join(d, 'app.db')),
+      canonical: (d) => canonicalDir(d, platform),
+    });
+
+  it('guards a symlink to it', () => {
+    const link = path.join(root, 'link');
+    fs.symlinkSync(path.join(realAppData, 'Dash'), link);
+    expect(onDisk(link)).toEqual({ dir: link, realData: 'on' });
+  });
+
+  it('guards another case of it where volumes ignore case (macOS, Windows)', () => {
+    expect(onDisk(path.join(realAppData, 'dash'), 'darwin')).toMatchObject({ realData: 'on' });
+    expect(onDisk(path.join(realAppData, 'DASH'), 'win32')).toMatchObject({ realData: 'on' });
+  });
+
+  it('keeps case on Linux, whose volumes tell cases apart', () => {
+    expect(canonicalDir('/nowhere/Dash', 'linux')).toBe('/nowhere/Dash');
+    expect(canonicalDir('/nowhere/Dash', 'darwin')).toBe('/nowhere/dash');
+  });
+});
+
+describe('setRealData', () => {
+  it('decides once per run', async () => {
+    vi.resetModules();
+    const flag = await import('../utils/realData');
+    flag.setRealData('on');
+    expect(() => flag.setRealData('off')).toThrow();
+    expect(flag.realData()).toBe('on');
   });
 });

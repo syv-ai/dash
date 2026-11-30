@@ -4,7 +4,7 @@ import Database from 'better-sqlite3';
 let db: Database.Database;
 vi.mock('../client', () => ({ getRawDb: () => db }));
 
-import { runMigrations } from '../migrate';
+import { runMigrations, USER_VERSION } from '../migrate';
 
 beforeEach(() => {
   db = new Database(':memory:');
@@ -20,6 +20,13 @@ function insertTask(id: string, totalTokens: number) {
 const backfilledAt = (id: string) =>
   (db.prepare(`SELECT tokens_backfilled_at AS t FROM tasks WHERE id = ?`).get(id) as { t: string })
     .t;
+
+describe('runMigrations: user_version', () => {
+  it('leaves a fresh database at USER_VERSION, which the shared-data guard measures against', () => {
+    runMigrations({ hasGit: () => false });
+    expect(db.pragma('user_version', { simple: true })).toBe(USER_VERSION);
+  });
+});
 
 describe('runMigrations: token re-backfill after the path-encoding fix', () => {
   it('re-queues zero-token tasks once and leaves real totals alone', () => {

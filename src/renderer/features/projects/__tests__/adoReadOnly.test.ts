@@ -37,6 +37,21 @@ describe("the project's Azure DevOps form", () => {
     expect(html).not.toContain('Enter it again');
   });
 
+  it('shows nothing editable until main answers, and reads a failed answer as no', async () => {
+    adoConnectionsWritable.clear();
+    expect(form()).toBe('');
+    vi.stubGlobal('window', {
+      electronAPI: makeElectronApiMock({
+        adoConnectionsWritable: vi.fn(() => Promise.reject(new Error('down'))),
+      } as never),
+    });
+    await adoConnectionsWritable.ensure('app').catch(() => {});
+    expect(adoConnectionsWritable.get('app').status).toBe('error');
+    const html = form();
+    expect(html).toContain('reconnect in the installed Dash');
+    expect(html).not.toContain('Save');
+  });
+
   it('elsewhere, asks for the token again', () => {
     adoConnectionsWritable.set('app', true);
     const html = form();

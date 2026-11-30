@@ -7,7 +7,7 @@
  * config.json from outside Dash shows on the next read.
  */
 import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
-import { createResource, ipc, unwrap, type ResourceState } from '@renderer/platform';
+import { createResource, ipc, unwrap, useResource, type ResourceState } from '@renderer/platform';
 import { forgeConnectionChanged } from '@renderer/features/review';
 
 export const adoConfig = createResource<string, AdoConnection | null>({
@@ -23,6 +23,14 @@ export const adoConnectionsWritable = createResource<'app', boolean>({
   key: () => 'app',
   fetch: () => ipc().adoConnectionsWritable(),
 });
+
+/** `adoConnectionsWritable` as the form and dialog read it: undefined until
+ *  main answers, and a failed answer as no, since a save could then reach the
+ *  installed app's tokens. */
+export function useAdoConnectionsWritable(): boolean | undefined {
+  const { status, data } = useResource(adoConnectionsWritable, 'app');
+  return status === 'error' ? false : data;
+}
 
 export interface AdoDraft {
   orgUrl: string;

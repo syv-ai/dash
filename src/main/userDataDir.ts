@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import type { RealData } from './utils/realData';
 
@@ -11,6 +12,23 @@ interface DataFolderInput {
   appData: string;
   /** Whether a folder holds a database (`app.db`). */
   hasDb: (dir: string) => boolean;
+  /** A folder's one spelling, to tell two paths to the same folder (`canonicalDir`). */
+  canonical: (dir: string) => string;
+}
+
+/**
+ * The folder's one spelling: symlinks resolved where it exists, and lower-case
+ * where the volume usually ignores case (macOS, Windows), so another spelling
+ * of the installed app's folder can't open its database without the guards.
+ */
+export function canonicalDir(dir: string, platform: NodeJS.Platform = process.platform): string {
+  let real = path.resolve(dir);
+  try {
+    real = fs.realpathSync.native(real);
+  } catch {
+    // Not there (yet): its spelling as given.
+  }
+  return platform === 'darwin' || platform === 'win32' ? real.toLowerCase() : real;
 }
 
 /**
@@ -22,7 +40,14 @@ interface DataFolderInput {
  * unpackaged run that ends up on the installed app's folder, by either road,
  * runs with the real-data guards, and only where that app has data.
  */
-export function dataFolder({ argv, env, isPackaged, appData, hasDb }: DataFolderInput): DataFolder {
+export function dataFolder({
+  argv,
+  env,
+  isPackaged,
+  appData,
+  hasDb,
+  canonical,
+}: DataFolderInput): DataFolder {
   const named = env.DASH_USER_DATA_DIR ? path.resolve(env.DASH_USER_DATA_DIR) : null;
   if (isPackaged) return { dir: named, realData: 'off' };
   const wantsRealData = argv.includes('--real-data');
@@ -34,7 +59,7 @@ export function dataFolder({ argv, env, isPackaged, appData, hasDb }: DataFolder
   }
   const installed = path.join(appData, 'Dash');
   const dir = named ?? (wantsRealData ? installed : path.join(appData, 'Dash-dev'));
-  if (dir !== installed) return { dir, realData: 'off' };
+  if (canonical(dir) !== canonical(installed)) return { dir, realData: 'off' };
   if (!hasDb(dir)) {
     return {
       refusal: `There is no installed Dash data at ${dir} (no app.db). Run the installed Dash once first.`,
