@@ -44,7 +44,15 @@ type Refused = Extract<LinkVerdict, { kind: 'refused' }>;
 /** What main's opener asks the person before it opens a link. */
 export type LinkAsk =
   | { kind: 'app'; scheme: string; appName: string; url: string }
-  | { kind: 'file'; name: string; path: string; ext: string; action: 'open' | 'reveal' };
+  | {
+      kind: 'file';
+      name: string;
+      path: string;
+      ext: string;
+      action: 'open' | 'reveal';
+      /** "Don't ask again" may be offered: `ext` is a type the settings can hold. */
+      rememberable: boolean;
+    };
 
 /** What main did with a link, or what it needs from the person first (D167). */
 export type LinkOutcome =
@@ -229,7 +237,8 @@ const FILE_PARAM_EDITORS = new Set([
 /** `<scheme>://open?url=file://…&line=N&column=M` */
 const FILE_URL_EDITORS = new Set(['txmt', 'subl']);
 
-const MAX_URL_LENGTH = 8192;
+/** The longest link Dash classifies; a longer one is malformed. */
+export const MAX_URL_LENGTH = 8192;
 const MAX_LIST_LENGTH = 200;
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{1,31}$/;
 const FILE_TYPE_PATTERN = /^[a-z0-9]{1,16}$/;
@@ -601,7 +610,7 @@ export function sanitizeLinkSettings(raw: unknown): LinkSettings {
   });
   const alwaysOpenFileTypes = cleanList(field('alwaysOpenFileTypes'), (s) => {
     const ext = normaliseFileType(s);
-    return FILE_TYPE_PATTERN.test(ext) && !EXECUTABLE_EXTENSIONS.has(ext) ? ext : null;
+    return isRememberableFileType(ext) ? ext : null;
   });
   return { schemes, alwaysOpenSchemes, alwaysOpenFileTypes };
 }
@@ -642,6 +651,11 @@ export function rememberScheme(s: LinkSettings, scheme: string): LinkSettings {
 export function forgetScheme(s: LinkSettings, scheme: string): LinkSettings {
   const gone = normaliseScheme(scheme);
   return { ...s, alwaysOpenSchemes: s.alwaysOpenSchemes.filter((x) => x !== gone) };
+}
+
+/** Whether files of type `ext` (lowercase, no dot) may open without asking: never an executable type. */
+export function isRememberableFileType(ext: string): boolean {
+  return FILE_TYPE_PATTERN.test(ext) && !EXECUTABLE_EXTENSIONS.has(ext);
 }
 
 /** Opens files of this type outside the project without asking; executable types are never remembered. */

@@ -7,15 +7,20 @@ export type LinkHandler = (url: string) => Promise<void>;
 
 let handler: LinkHandler | null = null;
 
-/** Sets the handler, or clears it with null; the links module does both. */
-export function setLinkHandler(next: LinkHandler | null): void {
+/** Sets the handler; the returned release clears it unless another has taken its place. */
+export function setLinkHandler(next: LinkHandler): () => void {
   handler = next;
+  return () => {
+    if (handler === next) handler = null;
+  };
 }
 
 /**
- * Opens `url` through main's link opener (D167); nothing before a handler is set.
- * @public Its callers are rewired in links step 7, which drops this tag.
+ * Opens `url` through main's link opener (D167).
+ * @public The port every link in the renderer opens through.
  */
 export function openLink(url: string): Promise<void> {
-  return handler ? handler(url) : Promise.resolve();
+  if (handler) return handler(url);
+  console.warn('[links] a link was clicked before the links module set its handler');
+  return Promise.resolve();
 }

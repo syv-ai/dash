@@ -3,6 +3,8 @@ import path from 'path';
 import type { BrowserWindow } from 'electron';
 import {
   classifyLink,
+  isRememberableFileType,
+  MAX_URL_LENGTH,
   NO_LINK_SETTINGS,
   sanitizeLinkSettings,
   type LinkAsk,
@@ -133,7 +135,13 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
         if (!verdict.ask) return { action };
         return {
           action,
-          ask: { kind: 'app', scheme: verdict.scheme, appName: shownName, url: verdict.url },
+          ask: {
+            kind: 'app',
+            scheme: verdict.scheme,
+            appName: shownName,
+            // Capped at the longest link accepted; percent-encoding can grow an href past it, and the cut shows as …
+            url: visibleText(verdict.url, MAX_URL_LENGTH),
+          },
         };
       }
       case 'project-file':
@@ -157,8 +165,9 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
             kind: 'file',
             name: visibleText(name, MAX_SHOWN_PATH),
             path: visibleText(verdict.path, MAX_SHOWN_PATH),
-            ext: verdict.ext,
+            ext: visibleText(verdict.ext, MAX_SHOWN_PATH),
             action: kind,
+            rememberable: kind === 'open' && isRememberableFileType(verdict.ext),
           },
         };
       }

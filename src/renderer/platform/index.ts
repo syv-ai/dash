@@ -49,7 +49,7 @@ export {
 } from './fileActions';
 export { anyOf, onSelect, shallowEqual } from './select';
 export {
-  /** @public Its callers are rewired in links step 7, which drops this tag. */
+  /** @public The port every link in the renderer opens through. */
   openLink,
   setLinkHandler,
 } from './links';

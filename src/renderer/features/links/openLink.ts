@@ -1,4 +1,5 @@
 import {
+  confirmQueue,
   confirmWith,
   fileManagerName,
   ipc,
@@ -19,8 +20,6 @@ import {
 } from '@shared/links';
 import { visibleText } from '@shared/visibleText';
 
-/** Main cleans the names and paths it asks about, but passes an app link's URL as parsed. */
-const MAX_SHOWN_URL = 1024;
 /** A scheme is as long as the link allows; a toast title isn't. */
 const MAX_SHOWN_SCHEME = 40;
 
@@ -30,6 +29,7 @@ const MAX_SHOWN_SCHEME = 40;
  * Dash.
  */
 export async function openLink(url: string): Promise<void> {
+  if (stillAsking()) return;
   try {
     const taskId = selectActiveTask(useProjects.getState())?.id;
     await settle(unwrap(await ipc().linksOpen({ url, taskId })));
@@ -47,6 +47,7 @@ async function settle(outcome: LinkOutcome): Promise<void> {
     case 'inDash': {
       const task = selectTaskById(useProjects.getState(), outcome.taskId);
       if (task) await openFileLink(task.path, outcome.path, outcome.line, outcome.col);
+      else toast.warning('The task this link opens in is gone.');
       return;
     }
     case 'confirm':
@@ -61,6 +62,8 @@ async function settle(outcome: LinkOutcome): Promise<void> {
 
 /** Asks, and redeems the ticket on Open; a ticked box is kept only once the link opened. */
 async function ask(ticket: string, request: LinkAsk): Promise<void> {
+  // Checked again: another link may have raised its ask while main answered this one.
+  if (stillAsking()) return;
   const { confirmed, checked } = await confirmWith(question(request));
   if (!confirmed) return;
   const outcome = unwrap(await ipc().linksConfirm({ ticket }));
@@ -69,11 +72,18 @@ async function ask(ticket: string, request: LinkAsk): Promise<void> {
   await settle(outcome);
 }
 
+/** A new ask would cancel the one up (`confirmWith`), so a link that arrives meanwhile is dropped. */
+function stillAsking(): boolean {
+  if (!confirmQueue.asking()) return false;
+  toast.info('Finish the open question first, then click the link again.');
+  return true;
+}
+
 function question(request: LinkAsk): ConfirmOptions {
   if (request.kind === 'app') {
     return {
       title: `Open in ${request.appName}?`,
-      message: visibleText(request.url, MAX_SHOWN_URL),
+      message: request.url,
       checkbox: `Don't ask again for ${shownScheme(request.scheme)} links`,
       confirmLabel: 'Open',
       focusCancel: true,
@@ -90,7 +100,7 @@ function question(request: LinkAsk): ConfirmOptions {
   return {
     title: `Open ${request.name}?`,
     message: request.path,
-    checkbox: `Don't ask again for .${request.ext} files`,
+    checkbox: request.rememberable ? `Don't ask again for .${request.ext} files` : undefined,
     confirmLabel: 'Open',
     focusCancel: true,
   };

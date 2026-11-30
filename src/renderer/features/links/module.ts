@@ -6,8 +6,7 @@ export const linksModule: StoreModule = {
   name: 'links',
   after: ['settings', 'projects', 'editor'],
   init({ add }) {
-    setLinkHandler(openLink);
-    add(() => setLinkHandler(null));
+    add(setLinkHandler(openLink));
     add(bus.on('links:incoming', ({ url }) => void openLink(url)));
   },
 };

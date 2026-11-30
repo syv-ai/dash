@@ -57,6 +57,17 @@ describe('platform confirm', () => {
     confirmQueue.pending()!.close();
   });
 
+  it('is asking from the ask until its answer, not while it closes', async () => {
+    expect(confirmQueue.asking()).toBe(false);
+    const first = confirm(ask);
+    expect(confirmQueue.asking()).toBe(true);
+    confirmQueue.pending()!.settle({ confirmed: true, checked: false });
+    await first;
+    expect(confirmQueue.asking()).toBe(false);
+    confirmQueue.pending()!.close();
+    expect(confirmQueue.asking()).toBe(false);
+  });
+
   it('a checkbox is asked only through confirmWith, which reports it', () => {
     // @ts-expect-error: `confirm` answers a boolean, so its checkbox would go unread.
     void confirm({ ...ask, checkbox: "Don't ask again" });

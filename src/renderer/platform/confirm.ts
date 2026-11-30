@@ -40,6 +40,8 @@ export interface PendingConfirm extends ConfirmOptions {
 }
 
 let pending: PendingConfirm | null = null;
+/** The ask still waiting for its answer, if any: the pending one until it is answered. */
+let unansweredId: number | null = null;
 let nextId = 0;
 const listeners = new Set<() => void>();
 
@@ -55,10 +57,14 @@ export function confirmWith(options: ConfirmOptions): Promise<ConfirmAnswer> {
   return new Promise((resolve) => {
     pending?.settle(UNANSWERED);
     const id = ++nextId;
+    unansweredId = id;
     set({
       ...options,
       id,
-      settle: resolve,
+      settle: (answer) => {
+        if (unansweredId === id) unansweredId = null;
+        resolve(answer);
+      },
       close: () => {
         if (pending?.id === id) set(null);
       },
@@ -76,6 +82,8 @@ export function confirm(options: Omit<ConfirmOptions, 'checkbox'>): Promise<bool
  *  (the shape `useSyncExternalStore` takes). */
 export const confirmQueue = {
   pending: (): PendingConfirm | null => pending,
+  /** An ask is up and not yet answered (one still closing is answered). */
+  asking: (): boolean => unansweredId !== null,
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);

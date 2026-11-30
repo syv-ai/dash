@@ -55,6 +55,18 @@ describe('open: web links', () => {
 });
 
 describe('open: app links', () => {
+  it('shows the link it asks about cleaned and capped, and opens it whole', async () => {
+    const { opener, calls } = harness();
+    // Accepted at 8192 characters or fewer; percent-encoding grows the href past the cap.
+    const outcome = await opener.open({ url: `slack://x?q=${'é'.repeat(3000)}` });
+    if (outcome.status !== 'confirm' || outcome.ask.kind !== 'app')
+      throw new Error('expected an app ask');
+    expect(outcome.ask.url).toMatch(/^slack:\/\/x\?q=%C3%A9.*…$/);
+    expect(outcome.ask.url.length).toBeLessThanOrEqual(8193);
+    await opener.confirm({ ticket: outcome.ticket });
+    expect(calls).toEqual([['openExternal', `slack://x?q=${'%C3%A9'.repeat(3000)}`]]);
+  });
+
   it('asks, naming the app, and opens nothing until the ticket is confirmed', async () => {
     const { opener, calls } = harness();
     const outcome = await opener.open({ url: 'SLACK://channel?team=T1' });
@@ -264,6 +276,7 @@ describe('open: file links', () => {
         path: '/private/tmp/Report.PDF',
         ext: 'pdf',
         action: 'open',
+        rememberable: true,
       },
     });
     expect(calls).toEqual([]);
@@ -311,6 +324,23 @@ describe('open: file links', () => {
     const outcome = await opener.open({ url: 'file:///tmp/inv%E2%80%AEfdp.html' });
     expect(outcome).toMatchObject({
       ask: { kind: 'file', name: 'invfdp.html', path: '/tmp/invfdp.html', ext: 'html' },
+    });
+  });
+
+  it.each([
+    ['a zero-width character after the dot', 'file:///tmp/notes.%E2%80%8Bpdf', 'pdf'],
+    ['a type longer than the settings hold', `file:///tmp/notes.${'x'.repeat(40)}`, 'x'.repeat(40)],
+  ])('offers no "Don\'t ask again" for %s', async (_, url, ext) => {
+    const { opener } = harness();
+    await expect(opener.open({ url })).resolves.toMatchObject({
+      ask: { kind: 'file', action: 'open', ext, rememberable: false },
+    });
+  });
+
+  it('never offers to remember a type it only reveals', async () => {
+    const { opener } = harness();
+    await expect(opener.open({ url: 'file:///tmp/run.command' })).resolves.toMatchObject({
+      ask: { action: 'reveal', rememberable: false },
     });
   });
 

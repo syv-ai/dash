@@ -78,11 +78,24 @@ const appAsk = (): LinkOutcome => ({
   ticket: 'k1',
   ask: { kind: 'app', scheme: 'slack', appName: 'Slack', url: 'slack://open' },
 });
-const fileAsk = (action: 'open' | 'reveal'): LinkOutcome => ({
+const fileAsk = (name: string, action: 'open' | 'reveal', rememberable: boolean): LinkOutcome => ({
   status: 'confirm',
   ticket: 'k2',
-  ask: { kind: 'file', name: 'report.pdf', path: '/tmp/report.pdf', ext: 'pdf', action },
+  ask: {
+    kind: 'file',
+    name,
+    path: `/tmp/${name}`,
+    ext: name.slice(name.lastIndexOf('.') + 1),
+    action,
+    rememberable,
+  },
 });
+
+/** Waits for the link's ask to be up. */
+async function asked() {
+  await vi.waitFor(() => expect(platform.confirmQueue.asking()).toBe(true));
+  return platform.confirmQueue.pending()!;
+}
 
 describe('openLink', () => {
   it('asks main with the active task', async () => {
@@ -106,7 +119,7 @@ describe('openLink', () => {
   });
 
   it('a ticked Open on a file remembers its type', async () => {
-    api.linksOpen.mockImplementation(() => ok(fileAsk('open')));
+    api.linksOpen.mockImplementation(() => ok(fileAsk('report.pdf', 'open', true)));
     const asked = await openAndAnswer('file:///tmp/report.pdf', { confirmed: true, checked: true });
     expect(asked).toMatchObject({
       title: 'Open report.pdf?',
@@ -114,6 +127,14 @@ describe('openLink', () => {
       checkbox: "Don't ask again for .pdf files",
     });
     expect((await settings()).getState().links.alwaysOpenFileTypes).toEqual(['pdf']);
+  });
+
+  it('offers no checkbox for a file type main says it cannot remember', async () => {
+    api.linksOpen.mockImplementation(() => ok(fileAsk('notes.pdf', 'open', false)));
+    const asked = await openAndAnswer('file:///tmp/notes.pdf', { confirmed: true, checked: false });
+    expect(asked.title).toBe('Open notes.pdf?');
+    expect(asked.checkbox).toBeUndefined();
+    expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k2' });
   });
 
   it('an unticked Open redeems without remembering', async () => {
@@ -130,6 +151,28 @@ describe('openLink', () => {
     expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
   });
 
+  it('an ask another confirm replaced is neither redeemed nor remembered', async () => {
+    api.linksOpen.mockImplementation(() => ok(appAsk()));
+    const done = platform.openLink('slack://open');
+    await asked();
+    const other = platform.confirm({ message: 'Discard the changes?', confirmLabel: 'Discard' });
+    await done;
+    expect(api.linksConfirm).not.toHaveBeenCalled();
+    expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
+    platform.confirmQueue.pending()!.settle({ confirmed: false, checked: false });
+    await other;
+  });
+
+  it('a ticked Open main fails to open is not remembered and says so', async () => {
+    api.linksOpen.mockImplementation(() => ok(appAsk()));
+    api.linksConfirm.mockImplementation(() =>
+      Promise.resolve({ success: false, error: 'No application' }),
+    );
+    await openAndAnswer('slack://open', { confirmed: true, checked: true });
+    expect((await settings()).getState().links.alwaysOpenSchemes).toEqual([]);
+    expect(toasts.map((t) => t.title)).toEqual(["Couldn't open the link"]);
+  });
+
   it('a link that changed while asked is not remembered and says so', async () => {
     api.linksOpen.mockImplementation(() => ok(appAsk()));
     api.linksConfirm.mockImplementation(() => ok({ status: 'refused', reason: 'changed' }));
@@ -141,13 +184,13 @@ describe('openLink', () => {
   });
 
   it('a file Dash only reveals asks to show it, with no checkbox', async () => {
-    api.linksOpen.mockImplementation(() => ok(fileAsk('reveal')));
+    api.linksOpen.mockImplementation(() => ok(fileAsk('run.command', 'reveal', false)));
     const asked = await openAndAnswer('file:///tmp/run.command', {
       confirmed: true,
       checked: false,
     });
-    expect(asked.title).toBe('Show report.pdf in Finder?');
-    expect(asked.message).toBe("/tmp/report.pdf\n\nDash doesn't open files of this type.");
+    expect(asked.title).toBe('Show run.command in Finder?');
+    expect(asked.message).toBe("/tmp/run.command\n\nDash doesn't open files of this type.");
     expect(asked.checkbox).toBeUndefined();
     expect(asked.confirmLabel).toBe('Show');
     expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k2' });
@@ -175,6 +218,40 @@ describe('openLink', () => {
         line: 3,
         col: undefined,
       });
+    });
+
+    it('says so when its task is gone', async () => {
+      api.linksOpen.mockImplementation(() => ok({ ...inDash, taskId: 'gone' }));
+      await platform.openLink('file:///wt/gone/src/a.ts');
+      expect(toasts.map((t) => t.title)).toEqual(['The task this link opens in is gone.']);
+      expect(api.openInEditor).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('while a question is up', () => {
+    const WAIT = 'Finish the open question first, then click the link again.';
+
+    it('a link from a new window leaves the ask alone and is dropped', async () => {
+      api.linksOpen.mockImplementation(() => ok(appAsk()));
+      const done = platform.openLink('slack://open');
+      const first = await asked();
+      platform.bus.emit('links:incoming', { url: 'foo://x' });
+      await vi.waitFor(() => expect(toasts.map((t) => t.title)).toEqual([WAIT]));
+      expect(api.linksOpen).toHaveBeenCalledTimes(1);
+      expect(platform.confirmQueue.pending()).toBe(first);
+      first.settle({ confirmed: true, checked: false });
+      first.close();
+      await done;
+      expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k1' });
+    });
+
+    it('a clicked link is dropped too, whoever asked', async () => {
+      const other = platform.confirm({ message: 'Discard the changes?', confirmLabel: 'Discard' });
+      await platform.openLink('https://example.com');
+      expect(api.linksOpen).not.toHaveBeenCalled();
+      expect(toasts.map((t) => t.title)).toEqual([WAIT]);
+      platform.confirmQueue.pending()!.settle({ confirmed: false, checked: false });
+      await other;
     });
   });
 
