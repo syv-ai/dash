@@ -39,9 +39,10 @@ const buttonVariants = cva(focusRing, {
         'h-6 gap-1 rounded-full border border-line px-2 text-xs font-normal tabular-nums text-ink-2 transition-colors hover:bg-hover hover:text-ink aria-pressed:border-ink-3',
       ),
       // A button is an atomic inline box, so it can't ellipsize as part of
-      // its line: it ellipsizes inside itself, as wide as its line allows, on
-      // the text's bottom edge (`overflow: hidden` moves its baseline).
-      link: cn(linkClass, 'max-w-full truncate text-left align-bottom'),
+      // its line: it ellipsizes inside itself, as wide as its line allows.
+      // `overflow: clip`, not `hidden`: a scroll container's baseline is its
+      // bottom edge, which lifts it off the line.
+      link: cn(linkClass, 'max-w-full overflow-clip text-ellipsis whitespace-nowrap text-left'),
       bare: '',
     },
     size: {
