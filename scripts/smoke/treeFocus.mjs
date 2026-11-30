@@ -152,7 +152,8 @@ export async function treeFocusChecks({ inPage, check, send }) {
       if (!(await until(() => ${fileRow(section, file)}))) return null;
       const row = ${fileRow(section, file)};
       row.focus();
-      return { index: rows().indexOf(row), keys: rows().map((r) => r.dataset.key) };
+      await wait(50);
+      return { index: rows().indexOf(row), at: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
     `);
     if (!before) return { before };
     await press(KEY.space);
