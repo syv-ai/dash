@@ -131,17 +131,40 @@ describe("a project's Azure DevOps connection", () => {
     expect(service.getAdoConnection('p1')?.tokenKept).toBe('unreadable');
   });
 
-  it('saved or tested with a blank token, uses the saved one; with none to use, is refused', async () => {
+  it('saved or tested with a blank token, uses the saved one for its own organization only', async () => {
     const service = await freshRun();
     service.saveAdoConfig(A, 'p1');
-    const moved = { ...A, organizationUrl: 'https://dev.azure.com/moved', pat: '' };
-    expect(service.withSavedPat(moved, 'p1')).toEqual({ ...moved, pat: A.pat });
-    service.saveAdoConfig(moved, 'p1');
-    expect(service.getAdoConfig('p1')).toEqual({ ...moved, pat: A.pat });
+    const blank = { ...A, organizationUrl: 'https://DEV.azure.com/org/', pat: '' };
+    expect(service.withSavedPat(blank, 'p1')).toEqual({ ...blank, pat: A.pat });
+    service.saveAdoConfig({ ...A, project: 'Other', pat: '' }, 'p1');
+    expect(service.getAdoConfig('p1')).toEqual({ ...A, project: 'Other' });
 
+    // Another organization, or another host, never gets the saved token.
+    for (const organizationUrl of [
+      'https://dev.azure.com/moved',
+      'https://attacker.example/org',
+      'http://dev.azure.com/org',
+    ]) {
+      const elsewhere = { ...A, organizationUrl, pat: '' };
+      expect(() => service.withSavedPat(elsewhere, 'p1')).toThrow(
+        expect.objectContaining({
+          code: 'VALIDATION',
+          message: 'Enter a personal access token for this organization.',
+        }),
+      );
+      expect(() => service.saveAdoConfig(elsewhere, 'p1')).toThrow(
+        expect.objectContaining({ code: 'VALIDATION' }),
+      );
+    }
+    expect(service.getAdoConfig('p1')?.organizationUrl).toBe(A.organizationUrl);
+  });
+
+  it('with no token to use, refuses a blank one', async () => {
+    const service = await freshRun();
     expect(() => service.saveAdoConfig({ ...A, pat: '' }, 'p2')).toThrow(
       expect.objectContaining({ code: 'VALIDATION' }),
     );
+    service.saveAdoConfig(A, 'p1');
     keychain.key = 0x33;
     expect(() => service.withSavedPat({ ...A, pat: '' }, 'p1')).toThrow(
       expect.objectContaining({ code: 'VALIDATION' }),

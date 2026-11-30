@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 
 const adoConfigSchema = z.looseObject({
-  organizationUrl: z.string(),
+  // The PAT goes to this host: https only, checked here, not just in the form.
+  organizationUrl: z.url({ protocol: /^https$/ }),
   project: z.string(),
   pat: z.string(),
 });

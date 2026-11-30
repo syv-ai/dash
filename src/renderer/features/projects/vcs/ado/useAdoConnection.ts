@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AdoTokenKept } from '@shared/types';
+import { adoOrganizationKey } from '@shared/urls';
 import { ipc } from '@renderer/platform';
 import { saveAdoConfig } from './adoConfig';
 
@@ -21,7 +22,7 @@ interface AdoConnectionState {
   testResult: AdoTestOutcome | null;
   setTestResult: (v: AdoTestOutcome | null) => void;
   saving: boolean;
-  /** Main holds a token, which a blank field keeps. */
+  /** Main holds a token for the organization typed, which a blank field keeps. */
   savedToken: boolean;
   isUrlValid: boolean;
   canSubmit: boolean;
@@ -33,8 +34,9 @@ interface UseAdoConnectionOptions {
   projectId: string;
   initialOrgUrl?: string;
   initialProject?: string;
-  /** Main holds a token for the project, so the field may stay blank. */
-  savedToken?: boolean;
+  /** The organization main holds a usable token for, if any: the field may
+   *  stay blank while the organization is that one (main checks it too). */
+  savedTokenOrg?: string | null;
   onSaved?: (tokenKept: AdoTokenKept) => void;
 }
 
@@ -42,7 +44,7 @@ export function useAdoConnection({
   projectId,
   initialOrgUrl = '',
   initialProject = '',
-  savedToken = false,
+  savedTokenOrg = null,
   onSaved,
 }: UseAdoConnectionOptions): AdoConnectionState {
   const [orgUrl, setOrgUrl] = useState(initialOrgUrl);
@@ -53,6 +55,9 @@ export function useAdoConnection({
   const [saving, setSaving] = useState(false);
 
   const isUrlValid = orgUrl.startsWith('https://');
+  const org = adoOrganizationKey(orgUrl);
+  const savedToken =
+    org != null && savedTokenOrg != null && org === adoOrganizationKey(savedTokenOrg);
   const canSubmit = isUrlValid && !!project && (!!pat || savedToken);
 
   async function handleTest() {

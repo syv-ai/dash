@@ -67,7 +67,8 @@ export async function removeAdoConfig(projectId: string): Promise<void> {
 
 const KEPT: Record<AdoTokenKept, string> = {
   keychain: 'Connected.',
-  session: 'Connected. This system has no keychain, so Dash keeps the token until it quits.',
+  session:
+    'Connected. This system has no keychain, so Dash keeps the token until it quits. Enter it again next time you open Dash.',
   unreadable: "Dash can't read the saved token. Enter it again.",
 };
 

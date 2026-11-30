@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import type { AdoConnection } from '@shared/types';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { adoConfig, adoKeptLine } from './adoConfig';
@@ -40,7 +41,8 @@ function AdoSetupBody({ projectId, organizationUrl, project, onClose }: AdoSetup
   const close = useModalClose();
   // A token kept only until Dash quits stays on screen until the person has read so.
   const [keptForSession, setKeptForSession] = useState(false);
-  const reconnecting = useResource(adoConfig, projectId).data != null;
+  // Undefined while the saved connection loads: a neutral header until then, no Connect→Reconnect flip.
+  const saved = useResource(adoConfig, projectId).data;
   // No `savedToken`: it always asks for one, as reconnecting means the saved one doesn't work.
   const conn = useAdoConnection({
     projectId,
@@ -62,10 +64,7 @@ function AdoSetupBody({ projectId, organizationUrl, project, onClose }: AdoSetup
 
   return (
     <>
-      <DialogHeader
-        title={reconnecting ? 'Reconnect Azure DevOps' : 'Connect Azure DevOps'}
-        hint="This project's remote is on Azure DevOps. Add a personal access token to see its pull requests and link work items to tasks."
-      />
+      <DialogHeader {...header(saved)} />
       <DialogBody>
         <FormSection>
           <AdoFormFields state={conn} autoFocusPat />
@@ -92,4 +91,17 @@ function AdoSetupBody({ projectId, organizationUrl, project, onClose }: AdoSetup
       </DialogFooter>
     </>
   );
+}
+
+function header(saved: AdoConnection | null | undefined): { title: string; hint?: string } {
+  if (saved === undefined) return { title: 'Azure DevOps' };
+  return saved
+    ? {
+        title: 'Reconnect Azure DevOps',
+        hint: "Dash can't use this project's saved token. Enter a new personal access token to see its pull requests and link work items to tasks.",
+      }
+    : {
+        title: 'Connect Azure DevOps',
+        hint: "This project's remote is on Azure DevOps. Add a personal access token to see its pull requests and link work items to tasks.",
+      };
 }

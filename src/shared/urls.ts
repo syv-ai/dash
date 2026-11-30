@@ -87,6 +87,20 @@ export function parseAdoRemote(
   return null;
 }
 
+/**
+ * An Azure DevOps organization URL as one organization: origin and path,
+ * lowercase, no trailing slash; null when it isn't an https URL.
+ */
+export function adoOrganizationKey(url: string): string | null {
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol !== 'https:') return null;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 /** decodeURIComponent that returns the input unchanged on malformed escapes. */
 /**
  * The ADO project name as ADO knows it (spaces, not `%20`). Configs saved before

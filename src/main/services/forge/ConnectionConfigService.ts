@@ -2,7 +2,7 @@ import { app, safeStorage } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
-import { normalizeAdoProject } from '@shared/urls';
+import { adoOrganizationKey, normalizeAdoProject } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 
@@ -152,13 +152,19 @@ export class ConnectionConfigService {
   static sweepLegacyEntries(): void {
     for (const [projectId, entry] of Object.entries(this.readConfig().ado ?? {})) {
       if (entry.patStorage) continue;
-      const pat = this.legacyPat(entry.encryptedPat);
-      if (pat == null) continue;
-      this.keep(projectId, {
-        organizationUrl: entry.organizationUrl,
-        project: normalizeAdoProject(entry.project),
-        pat,
-      });
+      // Per entry, and never fatal: a denied keychain prompt or a full disk
+      // leaves the entry as it is, to read as unreadable, and Dash boots.
+      try {
+        const pat = this.legacyPat(entry.encryptedPat);
+        if (pat == null) continue;
+        this.keep(projectId, {
+          organizationUrl: entry.organizationUrl,
+          project: normalizeAdoProject(entry.project),
+          pat,
+        });
+      } catch (err) {
+        console.warn(`[ConnectionConfigService] could not sweep ${projectId}'s connection:`, err);
+      }
     }
   }
 
@@ -178,12 +184,17 @@ export class ConnectionConfigService {
   }
 
   /** `config`, a blank PAT meaning the project's saved one (the form never
-   *  holds it); refused when there is none Dash can read. */
+   *  holds it). Refused when there is none Dash can read, or for another
+   *  organization: the token goes only to the host it was saved for. */
   static withSavedPat(config: AzureDevOpsConfig, projectId: string): AzureDevOpsConfig {
     if (config.pat) return config;
-    const pat = this.read(projectId)?.pat;
-    if (!pat) throw new IpcError('Enter a personal access token.', 'VALIDATION');
-    return { ...config, pat };
+    const saved = this.read(projectId);
+    if (!saved?.pat) throw new IpcError('Enter a personal access token.', 'VALIDATION');
+    const org = adoOrganizationKey(config.organizationUrl);
+    if (!org || org !== adoOrganizationKey(saved.connection.organizationUrl)) {
+      throw new IpcError('Enter a personal access token for this organization.', 'VALIDATION');
+    }
+    return { ...config, pat: saved.pat };
   }
 
   /** Saves the project's connection (a blank PAT keeps the saved one); says where its PAT is kept. */

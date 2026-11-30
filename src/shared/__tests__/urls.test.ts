@@ -1,11 +1,26 @@
 import { describe, it, expect } from 'vitest';
 import {
+  adoOrganizationKey,
   githubCliHost,
   parseAdoRemote,
   isAdoRemote,
   normalizeAdoProject,
   providerForRemote,
 } from '../urls';
+
+describe('adoOrganizationKey', () => {
+  it('is one key for one organization, whatever its case or trailing slash', () => {
+    expect(adoOrganizationKey('https://Dev.Azure.com/Org/')).toBe('https://dev.azure.com/org');
+    expect(adoOrganizationKey(' https://dev.azure.com/org ')).toBe('https://dev.azure.com/org');
+  });
+  it('tells another organization or host apart, and refuses what is not https', () => {
+    expect(adoOrganizationKey('https://dev.azure.com/other')).not.toBe(
+      adoOrganizationKey('https://dev.azure.com/org'),
+    );
+    expect(adoOrganizationKey('http://dev.azure.com/org')).toBeNull();
+    expect(adoOrganizationKey('not a url')).toBeNull();
+  });
+});
 
 describe('normalizeAdoProject', () => {
   it('decodes a percent-encoded name saved from a remote (the double-encoding 404)', () => {

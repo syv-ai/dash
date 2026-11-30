@@ -33,13 +33,14 @@ function getDbPath(): string {
 
 /**
  * The data folder and the database (tasks' env vars among it) readable by the
- * user only: created under the default umask, they are 0755/0644. POSIX only;
- * Windows relies on the profile folder's ACL.
+ * user only: created under the default umask, they are 0755/0644. A folder
+ * named by `DASH_USER_DATA_DIR` is the person's own, so only the files are
+ * tightened there. POSIX only; Windows relies on the profile folder's ACL.
  */
 function restrictToOwner(dir: string, dbPath: string): void {
   if (process.platform === 'win32') return;
   try {
-    fs.chmodSync(dir, 0o700);
+    if (!process.env.DASH_USER_DATA_DIR) fs.chmodSync(dir, 0o700);
     for (const file of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
       if (fs.existsSync(file)) fs.chmodSync(file, 0o600);
     }

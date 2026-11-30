@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
-import type { AdoTokenKept } from '@shared/types';
+import type { AdoConnection } from '@shared/types';
 import {
   adoConfig,
   adoForm,
@@ -27,23 +27,19 @@ export function AdoConnectionForm({ projectId }: AdoConnectionFormProps) {
   const config = useResource(adoConfig, projectId);
   const { key, initial } = adoForm(projectId, config);
   return (
-    <AdoConnectionFields
-      key={key}
-      projectId={projectId}
-      initial={initial}
-      tokenKept={config.data?.tokenKept}
-    />
+    <AdoConnectionFields key={key} projectId={projectId} initial={initial} saved={config.data} />
   );
 }
 
 interface AdoConnectionFieldsProps {
   projectId: string;
   initial: AdoDraft;
-  /** Where the saved connection's token is kept, read live: a save changes it. */
-  tokenKept: AdoTokenKept | undefined;
+  /** The saved connection, read live: a save changes it. */
+  saved: AdoConnection | null | undefined;
 }
 
-function AdoConnectionFields({ projectId, initial, tokenKept }: AdoConnectionFieldsProps) {
+function AdoConnectionFields({ projectId, initial, saved }: AdoConnectionFieldsProps) {
+  const tokenKept = saved?.tokenKept;
   const [enabled, setEnabled] = useState(initial.configured);
   // A token Dash can't read opens on the fields, to enter it again.
   const [expanded, setExpanded] = useState(tokenKept === 'unreadable');
@@ -52,7 +48,7 @@ function AdoConnectionFields({ projectId, initial, tokenKept }: AdoConnectionFie
     projectId,
     initialOrgUrl: initial.orgUrl,
     initialProject: initial.project,
-    savedToken: hasSavedToken(tokenKept),
+    savedTokenOrg: saved && hasSavedToken(saved.tokenKept) ? saved.organizationUrl : null,
   });
 
   async function handleToggle() {
