@@ -38,7 +38,8 @@
 // suggestions.mjs; the PR badge's menu in menus.mjs; the forge offers
 // (connect Azure DevOps, sign gh in) in connectForge.mjs; a swipe at each
 // wheel surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
-// a tree's focus and reveal in treeFocus.mjs; the three rails' toggle, click
+// a tree's focus and reveal in treeFocus.mjs; a row's hover actions by
+// keyboard in swapActions.mjs; the three rails' toggle, click
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs.
 
 import { writeFileSync } from 'node:fs';
@@ -54,6 +55,7 @@ import { launchFresh } from './instance.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
+import { swapActionChecks } from './swapActions.mjs';
 import { treeFocusChecks } from './treeFocus.mjs';
 import { viewRowChecks } from './viewRow.mjs';
 import { wheelChecks } from './wheel.mjs';
@@ -406,6 +408,7 @@ async function run() {
   if (content) {
     await wheelChecks({ inPage, check, send: cdp.send });
     await treeFocusChecks({ inPage, check, send: cdp.send });
+    await swapActionChecks({ inPage, check, send: cdp.send });
     await railChecks({ inPage, check });
   }
   await viewRowChecks({ inPage, check });

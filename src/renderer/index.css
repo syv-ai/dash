@@ -4,8 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 /* A HoverSwapSlot's actions on show: its row (`group/swap`) hovered or
-   keyboard-focused (it, or a control in it), or a menu open from the slot. */
-@custom-variant swap-shown (&:is(:where(.group\/swap):hover *, :where(.group\/swap):focus-visible *, :where(.group\/swap):has(:focus-visible) *, :where(.group\/slot):has([data-state=open]) *));
+   keyboard-focused (it, or a control in it), or a menu open from the slot.
+   The `:focus-within:not(…)` clause is focus in transit inside the row:
+   Chromium blurs the row, then re-checks the new target is focusable before
+   focusing it, and in that gap nothing is `:focus-visible` but the row,
+   their common ancestor, keeps `:focus-within`. Without it the actions are
+   hidden at the check (`display: none`, or `invisible` reserved) and the
+   focus falls to <body>. Plain
+   `:focus-within` would also show them on a row focused by a click. */
+@custom-variant swap-shown (&:is(:where(.group\/swap):hover *, :where(.group\/swap):focus-visible *, :where(.group\/swap):has(:focus-visible) *, :where(.group\/swap):focus-within:not(:focus, :has(:focus)) *, :where(.group\/slot):has([data-state=open]) *));
 
 @theme {
   /* ── Role colours: the source of truth ─────────────────────
