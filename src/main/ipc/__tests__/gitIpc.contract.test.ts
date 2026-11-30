@@ -81,7 +81,7 @@ beforeEach(() => {
   mocks.stopWatching.mockReset();
   mocks.isWatching.mockReset().mockReturnValue(true);
   sender.send.mockReset();
-  sink.failure.mockReset();
+  for (const fn of Object.values(sink)) fn.mockReset();
 });
 
 describe('git IPC registration', () => {
@@ -406,13 +406,19 @@ describe('git:index', () => {
     expect(mocks.git.stageAll).not.toHaveBeenCalled();
   });
 
-  it('reports a failure by its op', async () => {
-    mocks.git.unstageAll.mockRejectedValue(new Error('index.lock exists'));
-    expect(await invoke('git:index', { cwd: '/r', op: 'unstage', paths: 'all' })).toMatchObject({
-      success: false,
+  const failing: Array<[op: 'stage' | 'unstage', method: GitMethod, paths: string[] | 'all']> = [
+    ['stage', 'stageFiles', ['a.ts']],
+    ['unstage', 'unstageAll', 'all'],
+  ];
+  for (const [op, method, paths] of failing) {
+    it(`reports a failed ${op} as git:index#${op}`, async () => {
+      mocks.git[method].mockRejectedValue(new Error('index.lock exists'));
+      expect(await invoke('git:index', { cwd: '/r', op, paths })).toMatchObject({
+        success: false,
+      });
+      expect(sink.failure).toHaveBeenCalledWith(`git:index#${op}`, expect.any(String));
     });
-    expect(sink.failure).toHaveBeenCalledWith('git:index#unstage', expect.any(String));
-  });
+  }
 });
 
 describe('a git hold is held per page', () => {

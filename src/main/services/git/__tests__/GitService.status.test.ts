@@ -145,6 +145,30 @@ describe('GitService.stageFiles', () => {
   });
 });
 
+describe('an empty file list is no file, never all', () => {
+  it('unstageFiles with none leaves a staged file staged', async () => {
+    write('a.txt', lines(4));
+    git(clone, 'add', 'a.txt');
+    try {
+      await GitService.unstageFiles(clone, []);
+      expect(await fileIn(clone, 'a.txt', true)).toBeDefined();
+    } finally {
+      git(clone, 'reset', '-q', '--hard');
+    }
+  });
+
+  it('stageFiles with none leaves a modified file unstaged', async () => {
+    write('a.txt', lines(4));
+    try {
+      await GitService.stageFiles(clone, []);
+      expect(await fileIn(clone, 'a.txt', true)).toBeUndefined();
+      expect(await fileIn(clone, 'a.txt', false)).toBeDefined();
+    } finally {
+      git(clone, 'reset', '-q', '--hard');
+    }
+  });
+});
+
 describe('GitService.commitStreamed', () => {
   it("runs the repo's hooks without the reads' lock and refresh settings", async () => {
     const seen = path.join(root, 'hook-env');
