@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import type { AzureDevOpsConfig, Project } from '@shared/types';
+import type { AdoConnection, AzureDevOpsConfig, Project } from '@shared/types';
 import {
   prContextFor,
   prContextForProject,
   UnsupportedForgeError,
   type PrContextDeps,
 } from '../resolve';
-import { AdoNotConfiguredError } from '../forgeErrors';
+import { AdoNotConfiguredError, AdoTokenUnreadableError } from '../forgeErrors';
 
 const project = (gitRemote: string | null): Project => ({
   id: 'p1',
@@ -25,9 +25,13 @@ const ado: AzureDevOpsConfig = {
   project: 'Proj',
   pat: 'x',
 };
-const deps = (remote: string | null, config: AzureDevOpsConfig | null = null): PrContextDeps => ({
+const deps = (
+  remote: string | null,
+  config: AzureDevOpsConfig | null = null,
+  tokenKept: AdoConnection['tokenKept'] = 'keychain',
+): PrContextDeps => ({
   getProject: (id) => (id === 'p1' ? project(remote) : undefined),
-  getAdoConfig: () => config,
+  getAdoConnection: () => config && { ...config, tokenKept },
 });
 
 describe('prContextFor', () => {
@@ -53,6 +57,16 @@ describe('prContextFor', () => {
     );
     expect(() => prContextFor('p1', '/wt', deps('https://dev.azure.com/org/Proj', ado))).toThrow(
       'Could not determine repository from remote',
+    );
+  });
+
+  it('asks to reconnect a connection whose token Dash cannot read', () => {
+    const remote = 'git@ssh.dev.azure.com:v3/org/Proj/repo';
+    const unreadable = deps(remote, { ...ado, pat: '' }, 'unreadable');
+    expect(() => prContextFor('p1', '/wt', unreadable)).toThrow(AdoTokenUnreadableError);
+    // The code the renderer offers to reconnect on (`UNAUTHORIZED`).
+    expect(() => prContextFor('p1', '/wt', unreadable)).toThrow(
+      expect.objectContaining({ code: 'UNAUTHORIZED' }),
     );
   });
 

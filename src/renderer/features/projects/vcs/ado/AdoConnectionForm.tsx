@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
-import { adoConfig, adoForm, removeAdoConfig, type AdoDraft } from './adoConfig';
+import type { AdoTokenKept } from '@shared/types';
+import { adoConfig, adoForm, adoKeptLine, removeAdoConfig, type AdoDraft } from './adoConfig';
 import { Button } from '@renderer/ui/primitives';
 import { SwitchField } from '@renderer/ui/blocks';
 
@@ -16,21 +17,35 @@ interface AdoConnectionFormProps {
  * as `adoForm` says.
  */
 export function AdoConnectionForm({ projectId }: AdoConnectionFormProps) {
-  const { key, initial } = adoForm(projectId, useResource(adoConfig, projectId));
-  return <AdoConnectionFields key={key} projectId={projectId} initial={initial} />;
+  const config = useResource(adoConfig, projectId);
+  const { key, initial } = adoForm(projectId, config);
+  return (
+    <AdoConnectionFields
+      key={key}
+      projectId={projectId}
+      initial={initial}
+      tokenKept={config.data?.tokenKept}
+    />
+  );
 }
 
-function AdoConnectionFields({ projectId, initial }: { projectId: string; initial: AdoDraft }) {
+interface AdoConnectionFieldsProps {
+  projectId: string;
+  initial: AdoDraft;
+  /** Where the saved connection's token is kept, read live: a save changes it. */
+  tokenKept: AdoTokenKept | undefined;
+}
+
+function AdoConnectionFields({ projectId, initial, tokenKept }: AdoConnectionFieldsProps) {
   const [enabled, setEnabled] = useState(initial.configured);
-  const [expanded, setExpanded] = useState(false);
-  const [configured, setConfigured] = useState(initial.configured);
+  // A token Dash can't read opens on the fields, to enter it again.
+  const [expanded, setExpanded] = useState(tokenKept === 'unreadable');
 
   const conn = useAdoConnection({
     projectId,
     initialOrgUrl: initial.orgUrl,
     initialProject: initial.project,
     initialPat: initial.pat,
-    onSaved: () => setConfigured(true),
   });
 
   async function handleToggle() {
@@ -40,7 +55,6 @@ function AdoConnectionFields({ projectId, initial }: { projectId: string; initia
       conn.setProject('');
       conn.setPat('');
       conn.setTestResult(null);
-      setConfigured(false);
       setExpanded(false);
       setEnabled(false);
     } else {
@@ -53,7 +67,7 @@ function AdoConnectionFields({ projectId, initial }: { projectId: string; initia
     <SwitchField
       label="Link work items"
       hint="Link Azure DevOps work items to tasks. Turning it on asks for a personal access token."
-      helperText={enabled && configured ? 'Connected.' : undefined}
+      helperText={enabled && tokenKept ? adoKeptLine(tokenKept) : undefined}
       checked={enabled}
       onCheckedChange={() => void handleToggle()}
     >

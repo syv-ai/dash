@@ -5,11 +5,11 @@
  * through save and remove, which update the cache too; an edit to main's
  * config.json from outside Dash shows on the next read.
  */
-import type { AzureDevOpsConfig } from '@shared/types';
+import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
 import { createResource, ipc, unwrap, type ResourceState } from '@renderer/platform';
 import { forgeConnectionChanged } from '@renderer/features/review';
 
-export const adoConfig = createResource<string, AzureDevOpsConfig | null>({
+export const adoConfig = createResource<string, AdoConnection | null>({
   name: 'adoConfig',
   key: (projectId) => projectId,
   fetch: async (projectId) => unwrap(await ipc().adoGetConfig(projectId)) ?? null,
@@ -24,7 +24,7 @@ export interface AdoDraft {
 }
 
 /** What the form starts from: the key's config, or empty while it loads or when there is none. */
-export function adoDraft(config: AzureDevOpsConfig | null | undefined): AdoDraft {
+export function adoDraft(config: AdoConnection | null | undefined): AdoDraft {
   return config
     ? { orgUrl: config.organizationUrl, project: config.project, pat: config.pat, configured: true }
     : { orgUrl: '', project: '', pat: '', configured: false };
@@ -38,15 +38,15 @@ export function adoDraft(config: AzureDevOpsConfig | null | undefined): AdoDraft
  */
 export function adoForm(
   projectId: string,
-  config: Pick<ResourceState<AzureDevOpsConfig | null>, 'status' | 'data'>,
+  config: Pick<ResourceState<AdoConnection | null>, 'status' | 'data'>,
 ): { key: string; initial: AdoDraft } {
   const settled = config.status === 'ready' || config.status === 'error';
   return { key: `${projectId}\0${settled}`, initial: adoDraft(config.data) };
 }
 
 export async function saveAdoConfig(projectId: string, config: AzureDevOpsConfig): Promise<void> {
-  unwrap(await ipc().adoSaveConfig(config, projectId));
-  adoConfig.set(projectId, config);
+  const tokenKept = unwrap(await ipc().adoSaveConfig(config, projectId));
+  adoConfig.set(projectId, { ...config, tokenKept });
   forgeConnectionChanged(projectId);
 }
 
@@ -55,3 +55,12 @@ export async function removeAdoConfig(projectId: string): Promise<void> {
   adoConfig.set(projectId, null);
   forgeConnectionChanged(projectId);
 }
+
+const KEPT: Record<AdoTokenKept, string> = {
+  keychain: 'Connected.',
+  session: 'Connected. This system has no keychain, so Dash keeps the token until it quits.',
+  unreadable: "Dash can't read the saved token. Enter it again.",
+};
+
+/** The form's line on a saved connection: where its token is kept. */
+export const adoKeptLine = (tokenKept: AdoTokenKept): string => KEPT[tokenKept];

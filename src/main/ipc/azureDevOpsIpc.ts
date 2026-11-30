@@ -27,14 +27,15 @@ export function registerAzureDevOpsIpc(): void {
     'ado:save-config',
     [z.looseObject({ config: adoConfigSchema, projectId: z.string() })],
     async (_event, args) => {
-      ConnectionConfigService.saveAdoConfig(args.config, args.projectId);
-      return { success: true };
+      return {
+        success: true,
+        data: ConnectionConfigService.saveAdoConfig(args.config, args.projectId),
+      };
     },
   );
 
   handle('ado:get-config', [z.looseObject({ projectId: z.string() })], async (_event, args) => {
-    const config = ConnectionConfigService.getAdoConfig(args.projectId);
-    return { success: true, data: config };
+    return { success: true, data: ConnectionConfigService.getAdoConnection(args.projectId) };
   });
 
   handle('ado:remove-config', [z.looseObject({ projectId: z.string() })], async (_event, args) => {

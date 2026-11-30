@@ -1,4 +1,10 @@
-import type { AzureDevOpsConfig, AzureDevOpsWorkItem, IpcResponse } from '../../types';
+import type {
+  AdoConnection,
+  AdoTokenKept,
+  AzureDevOpsConfig,
+  AzureDevOpsWorkItem,
+  IpcResponse,
+} from '../../types';
 import type { Direct } from '../contract';
 
 /** Azure DevOps work-item search, linking and config. PRs go through prReview. */
@@ -18,13 +24,13 @@ export interface AzureDevOpsInvoke {
     method: 'adoSaveConfig';
     params: [config: AzureDevOpsConfig, projectId: string];
     wire: [args: { config: AzureDevOpsConfig; projectId: string }];
-    result: IpcResponse<void>;
+    result: IpcResponse<Exclude<AdoTokenKept, 'unreadable'>>;
   };
   'ado:get-config': {
     method: 'adoGetConfig';
     params: [projectId: string];
     wire: [args: { projectId: string }];
-    result: IpcResponse<AzureDevOpsConfig | null>;
+    result: IpcResponse<AdoConnection | null>;
   };
   'ado:remove-config': {
     method: 'adoRemoveConfig';

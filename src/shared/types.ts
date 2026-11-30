@@ -324,8 +324,9 @@ export interface TokenStatsRollup {
  *   version it named; `data` holds the current row, if any.
  * - `NOT_CONFIGURED`: the project's forge needs a connection Dash doesn't have
  *   (an Azure DevOps remote with no PAT saved); the renderer offers to connect.
- * - `UNAUTHORIZED`: the forge refused the project's connection (Azure DevOps
- *   answered 401/403 to its PAT); the renderer offers to reconnect.
+ * - `UNAUTHORIZED`: the project's connection has no token that works (Azure
+ *   DevOps answered 401/403 to its PAT, or Dash can't decrypt the saved one);
+ *   the renderer offers to reconnect.
  * - `GH_SIGNED_OUT`: a GitHub read failed and the GitHub CLI has no login;
  *   the renderer offers `gh auth login`.
  * - `GH_MISSING`: the same, with the GitHub CLI not on Dash's PATH; the
@@ -727,6 +728,16 @@ export interface AzureDevOpsConfig {
   pat: string;
 }
 
+/** Where a saved connection's PAT is kept: the OS keychain, this run's memory
+ *  (no keychain, so it is gone when Dash quits), or on disk where this Dash
+ *  can't decrypt it (another build's or machine's keychain). */
+export type AdoTokenKept = 'keychain' | 'session' | 'unreadable';
+
+/** A project's saved connection as its form shows it; `pat` is empty when `unreadable`. */
+export interface AdoConnection extends AzureDevOpsConfig {
+  tokenKept: AdoTokenKept;
+}
+
 // ── Pull Request Types ──────────────────────────────────────
 
 export type PullRequestState = 'open' | 'merged' | 'closed';
@@ -1054,9 +1065,9 @@ export interface CheckoutVsHead {
 }
 
 /** Why a task's PRs couldn't be listed: an Azure DevOps project with no
- *  connection (`not-configured`) or one whose PAT it refused (`reconnect`),
- *  a GitHub project whose GitHub CLI has no login (`gh-signed-out`) or isn't
- *  installed (`gh-missing`), or the forge failed (offline, a 5xx, gh
+ *  connection (`not-configured`) or one whose PAT it refused or Dash can't
+ *  read (`reconnect`), a GitHub project whose GitHub CLI has no login
+ *  (`gh-signed-out`) or isn't installed (`gh-missing`), or the forge failed (offline, a 5xx, gh
  *  failing), which says nothing about the PRs (`failed`). */
 export type PrsUnreachable =
   | 'not-configured'

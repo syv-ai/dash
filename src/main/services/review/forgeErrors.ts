@@ -1,8 +1,7 @@
 import { IpcError } from '@main/utils/errors';
 import { AdoRequestError, isAdoAuthRefusal, type GhCliStatus } from '@main/services/forge';
 
-/** An Azure DevOps project with no connection saved (or one this build can't
- *  decrypt): its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
+/** An Azure DevOps project with no connection saved: its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
  *  offer to connect rather than show nothing. */
 export class AdoNotConfiguredError extends IpcError {
   constructor() {
@@ -18,6 +17,17 @@ export class AdoUnauthorizedError extends IpcError {
   constructor(message: string) {
     super(message, 'UNAUTHORIZED');
     this.name = 'AdoUnauthorizedError';
+  }
+}
+
+/** The project's saved PAT is one this Dash can't decrypt (written under
+ *  another build's or machine's keychain, D136, or none here now). Like a
+ *  refused PAT, the connection is there and only its token needs entering
+ *  again, so it is `UNAUTHORIZED`, which the renderer offers to reconnect. */
+export class AdoTokenUnreadableError extends IpcError {
+  constructor() {
+    super("Dash can't read this project's saved Azure DevOps token", 'UNAUTHORIZED');
+    this.name = 'AdoTokenUnreadableError';
   }
 }
 

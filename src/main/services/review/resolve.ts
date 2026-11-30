@@ -1,14 +1,14 @@
-import type { AzureDevOpsConfig, PrProvider, Project } from '@shared/types';
+import type { AdoConnection, PrProvider, Project } from '@shared/types';
 import { parseAdoRemote, providerForRemote } from '@shared/urls';
 import { githubProvider } from './github';
 import { adoProvider } from './ado';
-import { AdoNotConfiguredError } from './forgeErrors';
+import { AdoNotConfiguredError, AdoTokenUnreadableError } from './forgeErrors';
 import type { PrContext, ForgeProvider } from './types';
 
 /** Lookups the resolver needs; the IPC layer passes the app's (DatabaseService, ConnectionConfigService). */
 export interface PrContextDeps {
   getProject(id: string): Project | undefined;
-  getAdoConfig(projectId: string): AzureDevOpsConfig | null;
+  getAdoConnection(projectId: string): AdoConnection | null;
 }
 
 const adapters: Record<PrProvider, ForgeProvider> = { github: githubProvider, ado: adoProvider };
@@ -47,11 +47,13 @@ export function prContextFor(
   if (!provider) throw new UnsupportedForgeError();
   const ctx: PrContext = { cwd, projectId, remote };
   if (provider === 'ado') {
-    const config = deps.getAdoConfig(projectId);
-    if (!config) throw new AdoNotConfiguredError();
+    const connection = deps.getAdoConnection(projectId);
+    if (!connection) throw new AdoNotConfiguredError();
+    if (connection.tokenKept === 'unreadable') throw new AdoTokenUnreadableError();
+    const { organizationUrl, project: adoProject, pat } = connection;
     const repository = remote ? parseAdoRemote(remote)?.repository : undefined;
     if (!repository) throw new Error('Could not determine repository from remote');
-    ctx.ado = { ...config, repository };
+    ctx.ado = { organizationUrl, project: adoProject, pat, repository };
   }
   return { provider, adapter: adapters[provider], ctx };
 }

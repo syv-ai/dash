@@ -51,8 +51,8 @@ const OFFERS: Record<ConnectionNeeded, Offer> = {
   },
   reconnect: {
     label: 'Reconnect Azure DevOps',
-    why: "Azure DevOps refused this project's personal access token (expired, revoked, or without access to this repository), so Dash can't show its pull requests.",
-    note: "Azure DevOps refused this project's token, so no pull requests to show.",
+    why: "Azure DevOps refused this project's personal access token (expired, revoked, or without access to this repository), or Dash can't read the one it saved, so Dash can't show its pull requests.",
+    note: "This project's token doesn't work, so no pull requests to show.",
     act: { kind: 'ado-dialog' },
   },
   'gh-signed-out': {
