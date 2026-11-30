@@ -28,10 +28,15 @@ export async function pickFolder(): Promise<string | null> {
   return (resp.success && resp.data?.[0]) || null;
 }
 
+/** The system file manager's name: "Finder", "File Explorer". */
+export function fileManagerName(): string {
+  const platform = ipc().getPlatform();
+  if (platform === 'darwin') return 'Finder';
+  if (platform === 'win32') return 'File Explorer';
+  return 'file manager';
+}
+
 /** "Reveal in Finder", in the platform's words. */
 export function revealLabel(): string {
-  const platform = ipc().getPlatform();
-  if (platform === 'darwin') return 'Reveal in Finder';
-  if (platform === 'win32') return 'Reveal in File Explorer';
-  return 'Reveal in file manager';
+  return `Reveal in ${fileManagerName()}`;
 }

@@ -40,6 +40,7 @@ export type { NotificationSound } from './sounds';
 export { track } from './telemetry';
 export {
   copyText,
+  fileManagerName,
   openExternal,
   pickFolder,
   revealInFolder,
@@ -47,3 +48,8 @@ export {
   writeClipboard,
 } from './fileActions';
 export { anyOf, onSelect, shallowEqual } from './select';
+export {
+  /** @public Its callers are rewired in links step 7, which drops this tag. */
+  openLink,
+  setLinkHandler,
+} from './links';

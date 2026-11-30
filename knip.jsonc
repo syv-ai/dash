@@ -31,9 +31,9 @@
   "ignoreExportsUsedInFile": true,
   "ignoreIssues": {
     // Hides every unused export in links.ts, not only the known ones (knip
-    // ignores by file): the mutators wait for the renderer's link flow (links
-    // step 6) and Settings › Links (step 10). Remove it once they have
-    // production callers.
+    // ignores by file): addScheme, removeScheme, forgetScheme and
+    // forgetFileType wait for Settings › Links (links step 10). Remove it
+    // there.
     "src/shared/links.ts": ["exports"],
   },
   "ignoreDependencies": [

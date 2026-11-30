@@ -204,6 +204,7 @@ describe('boot', { timeout: 30_000 }, () => {
       'review',
       'reviewCheckout',
       'editor',
+      'links',
       'editorWorkspace',
       'workspaceHost',
       'layout',

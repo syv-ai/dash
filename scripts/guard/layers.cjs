@@ -48,7 +48,7 @@ const FEATURE_TIERS = [
   // Each shows what a leaf holds: the agent's files and memory, health beside usage.
   ['agent', 'systemHealth'],
   ['editor'],
-  ['comments'],
+  ['comments', 'links'],
   ['git'],
   ['review'],
   ['tasks'],

@@ -13,6 +13,7 @@ import { editorWorkspaceModule } from '@renderer/features/editor/browser';
 import { loadEditorGroups } from '@renderer/features/editor/views';
 import { sidebarModule, workspaceHostModule } from '@renderer/features/inspector/browser';
 import { gitModule } from '@renderer/features/git';
+import { linksModule } from '@renderer/features/links';
 import { tasksModule } from '@renderer/features/tasks';
 import { systemHealthModule } from '@renderer/features/systemHealth';
 import { notificationsModule } from '@renderer/features/notifications/browser';
@@ -53,6 +54,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   reviewModule,
   reviewCheckoutModule,
   editorModule,
+  linksModule,
   editorWorkspaceModule,
   workspaceHostModule,
   layoutModule({

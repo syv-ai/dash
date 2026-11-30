@@ -93,6 +93,7 @@ const BOOT = [
   'review',
   'reviewCheckout',
   'editor',
+  'links',
   'editorWorkspace',
   'workspaceHost',
   'layout',
@@ -137,6 +138,8 @@ const CHANNELS = {
   'editor:treeChanged': 2,
   // The commit run's store.
   'git:commitEvent': 1,
+  // A link a page sent to a new window.
+  'links:incoming': 1,
   'memory:changed': 1,
   'ports:configChanged': 1,
   'ports:liveness': 1,
