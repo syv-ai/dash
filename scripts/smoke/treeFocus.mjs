@@ -57,6 +57,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
     left: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
     end: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
     space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+    tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   };
 
   // ArrowRight opens the closed src folder, ArrowLeft closes it again.
@@ -150,41 +151,29 @@ export async function treeFocusChecks({ inPage, check, send }) {
   const fileRow = (section, file) =>
     `rows().find((r) => r.dataset.key === '${section}:f:src/${file}')`;
   const ENTER = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' };
-  /** Focus `section`'s `file` (or its Stage button), press Space (Enter), and wait for it to land in `to`. */
+  /** Focus `section`'s `file` (or Tab on to its Stage button), press Space (Enter), and wait for it to land in `to`. */
   const act = async (section, file, to, button = false) => {
-    const centre = await run(`
+    const listed = await run(`
       allFiles(false);
-      if (!(await until(() => ${fileRow(section, file)}))) return null;
-      const box = ${fileRow(section, file)}.getBoundingClientRect();
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      return !!(await until(() => ${fileRow(section, file)}));
     `);
-    if (!centre) return { before: centre };
-    // A row's actions show while it is hovered or keyboard-focused
-    // (HoverSwapSlot). Focus going from the row to one of them passes
-    // through nothing focused, which hides them and drops the focus, so the
-    // pointer holds them shown.
-    if (button) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...centre });
-    try {
-      const before = await run(`
-        const row = ${fileRow(section, file)};
-        if (${button}) {
-          const stage = () => row.querySelector('[aria-label=Stage]');
-          await until(() => stage()?.checkVisibility());
-          stage()?.focus();
-        } else row.focus();
-        const a = document.activeElement;
-        return { index: rows().indexOf(row), at: a?.dataset.key ?? a?.ariaLabel ?? null, keys: rows().map((r) => r.dataset.key) };
-      `);
-      await press(button ? ENTER : KEY.space);
-      const after = await run(`
-        await until(() => !${fileRow(section, file)} && ${fileRow(to, file)});
-        await wait(400);
-        return { focused: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
-      `);
-      return { before, after };
-    } finally {
-      if (button) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
-    }
+    if (!listed) return { before: null };
+    await run(`${fileRow(section, file)}.focus();`);
+    // A keyboard user reaches the Stage button by Tab from its row.
+    if (button) await press(KEY.tab);
+    const before = await run(`
+      const row = ${fileRow(section, file)};
+      if (${button}) await until(() => document.activeElement?.ariaLabel === 'Stage');
+      const a = document.activeElement;
+      return { index: rows().indexOf(row), at: a?.dataset.key ?? a?.ariaLabel ?? null, keys: rows().map((r) => r.dataset.key) };
+    `);
+    await press(button ? ENTER : KEY.space);
+    const after = await run(`
+      await until(() => !${fileRow(section, file)} && ${fileRow(to, file)});
+      await wait(400);
+      return { focused: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
+    `);
+    return { before, after };
   };
   /** The row of the list before that stood nearest the file and is still listed. */
   const neighbour = ({ before, after }) => {

@@ -2,7 +2,7 @@
 // cannot run: Tab from a focused row lands on its first action with the
 // actions shown (Chromium drops a focus whose target hides between the
 // row's blur and its own focus, index.css), and Enter on it acts and hands
-// the focus to the row now at its place. Staged, then unstaged again, so the
+// the focus to the row that was below it (useRovingList's neighbour anchor). Staged, then unstaged again, so the
 // files are left as the fixture made them. cdp.mjs calls this narrow on
 // Files, on the fixture's first task, after treeFocus.mjs.
 
@@ -68,8 +68,8 @@ export async function swapActionChecks({ inPage, check, send }) {
     `swap actions: Tab from a focused Files row lands on its first action, shown (${JSON.stringify(stage)})`,
   );
   check(
-    stage.after?.on === stage.after?.row && stage.after?.index === stage.onRow?.index,
-    `swap actions: Enter on Stage stages the file and focuses the row now at its place (${JSON.stringify(stage)})`,
+    stage.after?.on === stage.after?.row && stage.after?.row === 'unstaged:f:src/util.ts',
+    `swap actions: Enter on Stage stages the file and focuses the file that was below it (${JSON.stringify(stage)})`,
   );
   const unstage = await act('staged', 'unstaged');
   check(
