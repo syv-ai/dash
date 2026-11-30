@@ -38,7 +38,7 @@ const booted = app.whenReady().then(async () => {
   const { ConnectionConfigService } = await import('@main/services/forge');
   ConnectionConfigService.sweepLegacyEntries();
   // Tasks' env values from before they were encrypted (D159), likewise.
-  DatabaseService.sealPlainTaskEnvs({ skip: false });
+  DatabaseService.sealPlainTaskEnvs({ skip: realData() !== 'off' });
 
   // Start hook server (must be ready before any PTY spawns).
   const { hookServer } = await import('@main/services/claude');
