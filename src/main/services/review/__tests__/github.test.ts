@@ -18,6 +18,8 @@ import {
   type Rest,
 } from '../github';
 import { GithubService, type GhCliStatus } from '@main/services/forge';
+import { ensureCommits, type RunGit } from '@main/services/git';
+import { loadPrReview } from '../loadReview';
 import { GithubCliMissingError, GithubSignedOutError } from '../forgeErrors';
 
 const comment = (
@@ -501,6 +503,23 @@ describe('githubProvider.details and load', () => {
     const review = await forge.load(ctx, 4);
     expect(git).toEqual(['fetch B0 H refs/pull/4/head', 'merge-base B0 H']);
     expect(review).toEqual({ ...(await forge.details(ctx, 4)), base: 'MB', baseTip: 'B0' });
+  });
+
+  it("fails the PR's load with why git couldn't fetch it and what to do", async () => {
+    const expired: RunGit = async (_cwd, args) => {
+      if (args[0] !== 'fetch') throw new Error('missing');
+      throw Object.assign(new Error('Command failed'), {
+        stderr:
+          'remote: Authentication failed: your SSH key has expired. To restore access, visit https://aka.ms/ado-ssh-public-key-expired\nfatal: Could not read from remote repository.',
+      });
+    };
+    const forge = makeGithubProvider(gql, undefined, {
+      ensureCommits: (cwd, shas, _run, refs) => ensureCommits(cwd, shas, expired, refs),
+      mergeBase: async () => 'MB',
+    });
+    await expect(loadPrReview(forge, ctx, 4)).rejects.toThrow(
+      'Could not fetch B0 from origin: Your Azure DevOps SSH key has expired. Add a new one in Azure DevOps → User settings → SSH public keys: https://aka.ms/ado-ssh-public-key-expired',
+    );
   });
 
   it('rejects a PR GitHub does not have', async () => {

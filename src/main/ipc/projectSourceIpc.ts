@@ -5,7 +5,7 @@ import { promisify } from 'util';
 import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
-import { buildSourceCommand } from '@main/services/git';
+import { buildSourceCommand, RemoteError } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
 import { broadcast } from '../utils/broadcast';
 import { DatabaseService } from '@main/db';
@@ -23,15 +23,6 @@ const execFileAsync = promisify(execFile);
 function deriveName(url: string): string {
   const urlPath = url.replace(/\.git$/, '').replace(/\/$/, '');
   return urlPath.split('/').pop() || 'project';
-}
-
-/** git's own `fatal:`/`error:` lines, not the whole command line Node prefixes. */
-function gitFailure(e: Error & { stderr?: string }): string {
-  const lines = (e.stderr ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => /^(fatal|error):/.test(l));
-  return lines.length ? lines.join(' ') : e.message;
 }
 
 function uniqueName(parentDir: string, base: string): string {
@@ -57,8 +48,8 @@ export function registerProjectSourceIpc(): void {
       const { command } = buildSourceCommand('git', { url: args.url, parentDir, name });
       const [, ...rest] = command; // command[0] === 'git'
       await execFileAsync('git', rest, { timeout: 120000, maxBuffer: 10 * 1024 * 1024 }).catch(
-        (e: Error & { stderr?: string }) => {
-          throw new Error(gitFailure(e));
+        (e: unknown) => {
+          throw new RemoteError('Could not clone', e, args.url);
         },
       );
       return { success: true, data: { path: join(parentDir, name), name } };

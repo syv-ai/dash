@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
 import type { ToastKind } from '@shared/toast';
 import { cn } from '@renderer/lib';
-import { IconButton } from '@renderer/ui/components';
+import { IconButton, LinkedText } from '@renderer/ui/components';
 import { useOnResize } from '@renderer/ui/hooks';
 import { Button, toastBody, Tooltip } from '@renderer/ui/primitives';
 
@@ -85,7 +85,11 @@ export function ToastView({
       <Tooltip content={clamped ? { title, body: description } : ''} delay={400}>
         <div ref={textRef} className="min-w-0 flex-1">
           <p className="type-heading line-clamp-3">{title}</p>
-          {description && <p className="type-body line-clamp-3">{description}</p>}
+          {description && (
+            <p className="type-body line-clamp-3">
+              <LinkedText text={description} />
+            </p>
+          )}
           {meta && <p className="type-caption truncate">{meta}</p>}
         </div>
       </Tooltip>

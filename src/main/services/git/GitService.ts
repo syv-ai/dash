@@ -2,6 +2,8 @@ import { execFile, spawn } from 'child_process';
 import { createParser, type ParserEvent } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
 import { hasGit, NotAGitRepoError, withinGitRepo } from './gitPresence';
+import { gitStderr } from './gitStderr';
+import { RemoteError } from './remoteFailure';
 import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
 import { promisify } from 'util';
@@ -57,16 +59,6 @@ async function git(cwd: string, args: string[]): Promise<string> {
  */
 function gitRead(cwd: string, args: string[]): Promise<string> {
   return git(cwd, ['--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', ...args]);
-}
-
-/** Pull stderr off a node child-process error, falling back to message. */
-function gitStderr(error: unknown): string {
-  if (error && typeof error === 'object') {
-    const e = error as { stderr?: unknown; message?: unknown };
-    if (typeof e.stderr === 'string' && e.stderr) return e.stderr;
-    if (typeof e.message === 'string') return e.message;
-  }
-  return String(error);
 }
 
 /** Wrap a translated message around the original error, preserving stderr/stack. */
@@ -361,27 +353,7 @@ export class GitService {
           timeout: 30000,
         });
       } catch (err: unknown) {
-        const msg = String((err as { stderr?: string }).stderr || err);
-        if (/could not read from remote repository/i.test(msg)) {
-          fetchError = new Error(
-            'Could not connect to remote repository. Check your network connection and SSH/HTTPS credentials.',
-          );
-        } else if (/authentication failed/i.test(msg) || /could not resolve host/i.test(msg)) {
-          fetchError = new Error(
-            'Authentication failed or host not reachable. Check your credentials and network.',
-          );
-        } else if (/not a git repository/i.test(msg)) {
-          fetchError = new Error('This directory is not a git repository.');
-        } else if (/timed out/i.test(msg) || (err as { killed?: boolean }).killed) {
-          fetchError = new Error('Fetch timed out. Check your network connection and try again.');
-        } else {
-          const fatalMatch = msg.match(/fatal:\s*(.+)/i);
-          fetchError = new Error(
-            fatalMatch
-              ? `Git fetch failed: ${fatalMatch[1]!.trim()}`
-              : `Git fetch failed: ${msg.split('\n')[0]!.trim()}`,
-          );
-        }
+        fetchError = new RemoteError('Could not fetch from origin', err);
         console.warn(`[GitService] fetch failed for ${cwd}: ${fetchError.message}`);
       }
 
@@ -812,9 +784,11 @@ export class GitService {
     };
   }
 
-  /** Push to remote. */
+  /** Push to remote; a failure throws a `RemoteError`. */
   static async push(cwd: string): Promise<void> {
-    await git(cwd, ['push']);
+    await git(cwd, ['push']).catch((err: unknown) => {
+      throw new RemoteError('Could not push', err);
+    });
   }
 
   /** A branch's ahead/behind its configured upstream, else origin/<branch>. */
@@ -928,7 +902,9 @@ export class GitService {
    * refuses that, so a fast-forward-only merge in `cwd`. Diverged throws.
    */
   static async updateBranchToRemote(cwd: string, branch: string): Promise<void> {
-    await git(cwd, ['fetch', 'origin', branch]);
+    await git(cwd, ['fetch', 'origin', branch]).catch((err: unknown) => {
+      throw new RemoteError(`Could not fetch ${branch} from origin`, err);
+    });
     try {
       // Fetch refspecs only fast-forward: a non-ff update means diverged.
       await git(cwd, ['fetch', 'origin', `${branch}:${branch}`]);

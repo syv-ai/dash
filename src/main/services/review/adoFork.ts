@@ -1,4 +1,11 @@
-import { ensureCommits, fetchHeadInto, gitStderr, runGit, type RunGit } from '@main/services/git';
+import {
+  ensureCommits,
+  fetchHeadInto,
+  MissingCommitError,
+  remoteFailure,
+  runGit,
+  type RunGit,
+} from '@main/services/git';
 
 /** Where a fork PR's head lives (`GET …/pullRequests/{id}`). */
 export interface AdoForkHead {
@@ -64,30 +71,24 @@ export async function fetchAdoForkHead(
       forkError = err;
     }
   }
+  const forkReason = remoteFailure(forkError)?.message ?? null;
   if (!head.sha) {
     throw new Error(
-      `Could not fetch PR ${number}'s source branch from its fork${firstLine(forkError)}, and Azure DevOps names no head commit to fetch from origin`,
+      `Could not fetch PR ${number}'s source branch from its fork${inParens(forkReason)}, and Azure DevOps names no head commit to fetch from origin`,
     );
   }
   try {
     await ensureCommits(cwd, [head.sha], run, [`refs/pull/${number}/merge`]);
-  } catch {
+  } catch (err) {
+    if (!(err instanceof MissingCommitError)) throw err;
     throw new Error(
-      `Could not fetch PR ${number}'s head ${head.sha.slice(0, 8)} from its fork${firstLine(forkError)} or from origin`,
+      `Could not fetch PR ${number}'s head ${head.sha.slice(0, 8)} from its fork${inParens(forkReason)} or from origin (${err.reason ?? "it isn't there"})`,
     );
   }
   await fetchHeadInto(cwd, '.', `${head.sha}:${target}`, branch, run);
 }
 
-const firstLine = (err: unknown) => {
-  const line = err
-    ? gitStderr(err)
-        .split('\n')
-        .map((l) => l.trim())
-        .find(Boolean)
-    : undefined;
-  return line ? ` (${line})` : '';
-};
+const inParens = (reason: string | null) => (reason ? ` (${reason})` : '');
 
 /** A fork PR's head branch on the fork's page (`?version=GB<branch>`); null for a
  *  same-repo PR or a fork without an https URL. User info in the URL is dropped. */

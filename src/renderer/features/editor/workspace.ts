@@ -395,7 +395,7 @@ export const editorWorkspace = {
       const loaded = await host.loadReview(ws.projectId, ws.cwd, number);
       if (signal?.aborted || wait !== opened) return false;
       if (!loaded.ok) {
-        toast.error(`Could not load PR #${number}: ${loaded.error}`);
+        toast.error(`Could not load PR #${number}`, { description: loaded.error });
         return false;
       }
       review = loaded.review;

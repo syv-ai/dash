@@ -16,13 +16,14 @@ export {
   fetchHeadInto,
   fetchOriginBranch,
   filesAtCommit,
-  gitStderr,
   localDiffStat,
+  MissingCommitError,
   prLocalStats,
   preparePrBranch,
   runGit,
 } from './localCommits';
 export type { RunGit } from './localCommits';
 export { listPlainFolder } from './plainFolder';
+export { RemoteError, remoteFailure } from './remoteFailure';
 export type { ParserEvent } from './preCommitParser';
 export { stopWorkingTreeWatches, unwatchWorkingTree, watchWorkingTree } from './WorkingTreeWatcher';

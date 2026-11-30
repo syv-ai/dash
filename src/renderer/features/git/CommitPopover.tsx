@@ -10,7 +10,7 @@ import {
   Kbd,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { IconButton, CheckboxField } from '@renderer/ui/components';
+import { IconButton, CheckboxField, LinkedText } from '@renderer/ui/components';
 import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
@@ -117,7 +117,9 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
           </div>
           {error && (
             <div className="flex shrink-0 items-start gap-1.5 rounded-md bg-state-fail/12 px-2 py-1.5 text-xs text-state-fail">
-              <span className="min-w-0 flex-1 wrap-break-word">{error}</span>
+              <span className="min-w-0 flex-1 wrap-break-word">
+                <LinkedText text={error} />
+              </span>
               <IconButton
                 title="Dismiss"
                 size="sm"

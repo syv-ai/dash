@@ -6,6 +6,7 @@ import path from 'path';
 import {
   checkoutVsHead,
   ensureCommits,
+  fetchOriginBranch,
   filesAtCommit,
   localDiffStat,
   parseRawNumstat,
@@ -53,7 +54,7 @@ describe('ensureCommits', () => {
     const { run, calls } = recording();
     const missing = 'f'.repeat(40);
     await expect(ensureCommits(repo, [head, missing], run)).rejects.toThrow(
-      `Could not fetch ${missing} from origin`,
+      /^Could not fetch ffffffff from origin: 'origin' does not appear to be a git repository$/,
     );
     expect(calls.find((a) => a[0] === 'fetch')).toEqual(['fetch', '--no-tags', 'origin', missing]);
   });
@@ -92,7 +93,105 @@ describe('ensureCommits, falling back to a PR ref', () => {
     const sha = 'b'.repeat(40);
     const { run } = forge(sha, 'refs/pull/9/merge');
     await expect(ensureCommits('/wt', [sha], run, ['refs/pull/7/merge'])).rejects.toThrow(
-      `Could not fetch ${sha} from origin`,
+      "Could not fetch bbbbbbbb: origin doesn't have it",
+    );
+  });
+});
+
+describe("ensureCommits, saying why origin wouldn't give it", () => {
+  const sha = '94eb2120' + 'c'.repeat(32);
+  /** A checkout that never gets `sha`; each fetch fails with the next of
+   *  `stderrs`, or succeeds where that is null. */
+  const origin =
+    (...stderrs: (string | null)[]): RunGit =>
+    async (_cwd, args) => {
+      if (args[0] === 'cat-file') throw new Error('missing');
+      if (args[0] !== 'fetch') return '';
+      const stderr = stderrs.shift();
+      if (stderr == null) return '';
+      throw Object.assign(new Error(`Command failed: git ${args.join(' ')}\n${stderr}`), {
+        stderr,
+      });
+    };
+
+  const EXPIRED_KEY = [
+    'remote: Authentication failed: your SSH key has expired. To restore access, visit https://aka.ms/ado-ssh-public-key-expired',
+    'fatal: Could not read from remote repository.',
+    '',
+    'Please make sure you have the correct access rights',
+    'and the repository exists.',
+  ].join('\n');
+
+  it('says what is wrong and what to do, on one line', async () => {
+    const err = await ensureCommits('/wt', [sha], origin(EXPIRED_KEY, EXPIRED_KEY), [
+      'refs/pull/7/merge',
+    ]).catch((e: Error) => e);
+    expect((err as Error).message).toBe(
+      'Could not fetch 94eb2120 from origin: Your Azure DevOps SSH key has expired. Add a new one in Azure DevOps → User settings → SSH public keys: https://aka.ms/ado-ssh-public-key-expired',
+    );
+  });
+
+  it("prefers the fallback's reason when the fetch by sha only says origin won't serve it", async () => {
+    await expect(
+      ensureCommits(
+        '/wt',
+        [sha],
+        origin(
+          `fatal: remote error: upload-pack: not our ref ${sha}`,
+          "fatal: unable to access 'https://dev.azure.com/org/p/_git/r/': Could not resolve host: dev.azure.com",
+        ),
+        ['refs/pull/7/merge'],
+      ),
+    ).rejects.toThrow(
+      "Could not fetch 94eb2120 from origin: Git couldn't reach dev.azure.com. Check your network connection.",
+    );
+  });
+
+  it("says origin doesn't have it when every fetch succeeded", async () => {
+    await expect(
+      ensureCommits('/wt', [sha], origin(null, null), ['refs/pull/7/merge']),
+    ).rejects.toThrow("Could not fetch 94eb2120: origin doesn't have it");
+  });
+
+  it("says origin doesn't have it when it only refused the sha", async () => {
+    await expect(
+      ensureCommits('/wt', [sha], origin(`fatal: remote error: upload-pack: not our ref ${sha}`)),
+    ).rejects.toThrow("Could not fetch 94eb2120: origin doesn't have it");
+  });
+
+  it('says a fetch timed out rather than that origin lacks the commit', async () => {
+    const run: RunGit = async (_cwd, args) => {
+      if (args[0] === 'cat-file') throw new Error('missing');
+      throw Object.assign(new Error('Command failed: git fetch'), { stderr: '', killed: true });
+    };
+    await expect(ensureCommits('/wt', [sha], run)).rejects.toThrow(
+      "Could not fetch 94eb2120 from origin: Git couldn't reach the remote.",
+    );
+  });
+
+  it("masks credentials in a URL git's own line names", async () => {
+    await expect(
+      ensureCommits(
+        '/wt',
+        [sha],
+        origin("fatal: unexpected reply from 'https://me:s3cr3t-pat@dev.azure.com/org/p/_git/r/'"),
+      ),
+    ).rejects.toThrow(
+      "Could not fetch 94eb2120 from origin: unexpected reply from 'https://***@dev.azure.com/org/p/_git/r/'",
+    );
+  });
+});
+
+describe('fetchOriginBranch', () => {
+  it('says why origin refused the branch', async () => {
+    const run: RunGit = async () => {
+      throw Object.assign(new Error('Command failed'), {
+        stderr:
+          'git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.',
+      });
+    };
+    await expect(fetchOriginBranch('/wt', 'feature/x', run)).rejects.toThrow(
+      "Could not fetch feature/x from origin: Git couldn't sign in to github.com over SSH.",
     );
   });
 });

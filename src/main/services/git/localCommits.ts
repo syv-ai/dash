@@ -2,6 +2,8 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { CheckoutVsHead, PrFile } from '@shared/types';
 import { prTaskBranch } from '@shared/prBranch';
+import { gitStderr } from './gitStderr';
+import { RemoteError, remoteFailure, type RemoteFailure } from './remoteFailure';
 
 const execFileAsync = promisify(execFile);
 
@@ -22,7 +24,8 @@ const has = (cwd: string, sha: string, run: RunGit) =>
  * ones from origin by sha in one go, then, for any still missing,
  * `fallbackRefs` (a PR's own ref, which holds its head even from a fork).
  * GitHub serves any reachable commit by its sha; whether Azure Repos does
- * isn't documented, so its PR ref is the fallback there.
+ * isn't documented, so its PR ref is the fallback there. Throws a
+ * `MissingCommitError` with git's reason when one is still missing.
  */
 export async function ensureCommits(
   cwd: string,
@@ -36,16 +39,48 @@ export async function ensureCommits(
     for (const sha of list) if (!(await has(cwd, sha, run))) out.push(sha);
     return out;
   };
+  const reasons: RemoteFailure[] = [];
+  const fetch = (what: readonly string[]) =>
+    run(cwd, ['fetch', '--no-tags', 'origin', ...what], 60_000).catch((err: unknown) => {
+      reasons.push(remoteFailure(err) ?? { kind: 'other', message: 'git fetch failed' });
+    });
   let missing = await absent(wanted);
   if (missing.length === 0) return;
-  await run(cwd, ['fetch', '--no-tags', 'origin', ...missing], 60_000).catch(() => '');
+  await fetch(missing);
   missing = await absent(missing);
   if (missing.length > 0 && fallbackRefs.length > 0) {
-    await run(cwd, ['fetch', '--no-tags', 'origin', ...fallbackRefs], 60_000).catch(() => '');
+    await fetch(fallbackRefs);
     missing = await absent(missing);
   }
-  if (missing.length > 0) throw new Error(`Could not fetch ${missing[0]} from origin`);
+  // Both fetches reach the same origin, so a sign-in or network failure reads
+  // the same on each and the first says it; only a fetch by sha that origin
+  // refused as unknown says less than whatever the fallback ref then hit.
+  if (missing.length > 0) {
+    throw new MissingCommitError(
+      missing[0]!,
+      reasons.find((r) => r.kind !== 'other' || !NOT_SERVED.test(r.message))?.message ?? null,
+    );
+  }
 }
+
+/** A commit `ensureCommits` couldn't get from origin, with git's reason; a null
+ *  `reason` means origin answered but served nothing that holds it. */
+export class MissingCommitError extends Error {
+  constructor(
+    readonly sha: string,
+    readonly reason: string | null,
+  ) {
+    super(
+      reason
+        ? `Could not fetch ${sha.slice(0, 8)} from origin: ${reason}`
+        : `Could not fetch ${sha.slice(0, 8)}: origin doesn't have it`,
+    );
+  }
+}
+
+/** Git's words for "origin won't serve that object or ref": not a cause by itself. */
+const NOT_SERVED =
+  /not our ref|couldn't find remote ref|no such remote ref|unadvertised object|did not send all necessary objects/i;
 
 /**
  * Whether a failed `git fetch <src> <ref>:refs/heads/<b>` failed only because
@@ -66,6 +101,7 @@ const hasRef = (cwd: string, ref: string, run: RunGit) =>
  * Fetch `refspec` (`<src>:refs/heads/<branch>`) from `source` into the
  * checkout. No leading '+': an existing branch fast-forwards to the head, and
  * one that diverged (or is checked out) is kept as is rather than rewound.
+ * Any other failure throws a `RemoteError`.
  */
 export async function fetchHeadInto(
   cwd: string,
@@ -77,14 +113,18 @@ export async function fetchHeadInto(
   try {
     await run(cwd, ['fetch', '--no-tags', '--', source, refspec], 60_000);
   } catch (err) {
-    if (!isFastForwardConflict(err) || !(await hasRef(cwd, `refs/heads/${branch}`, run))) throw err;
+    if (isFastForwardConflict(err) && (await hasRef(cwd, `refs/heads/${branch}`, run))) return;
+    // A URL source stays out of the message: it may carry user info.
+    const from = /^[\w.-]+$/.test(source) && source !== '.' ? ` from ${source}` : '';
+    throw new RemoteError(`Could not fetch ${refspec.split(':')[0]}${from}`, err, source);
   }
 }
 
 /**
  * Put origin's `branch` on the local branch of that name, tracking it: a new
  * one is created with origin's as its upstream, an existing one fast-forwards
- * (see `fetchHeadInto`) and gets that upstream if it has none.
+ * (see `fetchHeadInto`) and gets that upstream if it has none. A failed fetch
+ * throws a `RemoteError`.
  */
 export async function fetchOriginBranch(
   cwd: string,
@@ -92,7 +132,11 @@ export async function fetchOriginBranch(
   run: RunGit = runGit,
 ): Promise<void> {
   const remote = `refs/remotes/origin/${branch}`;
-  await run(cwd, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${remote}`], 60_000);
+  await run(cwd, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${remote}`], 60_000).catch(
+    (err: unknown) => {
+      throw new RemoteError(`Could not fetch ${branch} from origin`, err);
+    },
+  );
   if (!(await hasRef(cwd, `refs/heads/${branch}`, run))) {
     await run(cwd, ['branch', '--track', branch, remote], 15_000);
     return;
@@ -118,14 +162,6 @@ export async function preparePrBranch(
   await (pr.fromFork ? fetch.fork : fetch.origin)(branch);
   return branch;
 }
-
-/** What a failed git run said: its stderr, else the error's message. */
-export const gitStderr = (err: unknown): string =>
-  err && typeof err === 'object' && 'stderr' in err
-    ? String((err as { stderr?: unknown }).stderr)
-    : err instanceof Error
-      ? err.message
-      : String(err);
 
 /**
  * Lines added and deleted on `head` since its merge-base with `base` (`git

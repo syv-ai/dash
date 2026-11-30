@@ -365,7 +365,7 @@ describe('showPr', () => {
   it('says so, and keeps the view, when the review cannot be loaded', async () => {
     boot();
     await expect(editorWorkspace.showPr(key, PR)).resolves.toBe(false);
-    expect(h.toastError).toHaveBeenCalledWith('Could not load PR #7: offline');
+    expect(h.toastError).toHaveBeenCalledWith('Could not load PR #7', { description: 'offline' });
     expect(picked()).toEqual(WORKING);
   });
 
