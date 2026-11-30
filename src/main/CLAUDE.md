@@ -1,6 +1,44 @@
 # Main process
 
-- **Task sessions** run under Claude Code's supervisor (`claude --bg`); Dash only attaches. A session runs in a pre-spawned process, so the launch command's env never reaches it: anything it needs goes in the task's settings file (`taskSettings.ts`, rewritten every start, re-read on respawn).
+- **IPC goes through `shared/ipc`: add the channel to the map first.** A call from the renderer goes in `InvokeMap` (`src/shared/ipc/invoke/<domain>.ts`) or `SendMap` (`src/shared/ipc/send.ts`). Then main registers it with `handle`/`on` from `ipc/handle.ts`, with a zod schema per argument, and the preload adds the method; the compiler fails until all three match. An event to the renderer goes in `MainEvents` (`src/shared/ipc/events.ts`) and the preload's `STATIC_EVENTS`, and main sends it with `broadcast` or `sendTo` (`utils/broadcast.ts`), never `webContents.send`.
+- **Task sessions** run under Claude Code's supervisor (`claude --bg`); Dash only attaches. A session runs in a pre-spawned process, so the launch command's env never reaches it: anything it needs goes in the task's settings file (`services/session/taskSettings.ts`, rewritten every start, re-read on respawn).
 - **Hooks** (`services/claude/hookSettings.ts`): an unknown hook key makes Claude Code drop the whole file, so gate any event newer than `MIN_CLAUDE_VERSION` with `isClaudeVersionAtLeast`.
 - **Control API** (`control/`): `scope.ts` is the only gate for who sees what; don't scope-check in handlers. Task lifecycle (create/archive/restore/delete, project delete) goes through `TaskService`.
-- **Claude Code contract** (`claudeContract/`): every place Dash reads Claude Code (a hook payload, the statusLine, CLI output or exit codes, its internal files) has a schema there and reports drift through `reportFindings`/`reportDrift`; a new integration gets both. Validation only watches: on a mismatch Dash does what it did, plus a report, and it never throws into the hook path. Facts about Claude Code come from the current docs (code.claude.com/docs) and a live payload log, not memory. Drift is logged to `<userData>/claude-drift.jsonl` (`Dash-dev/` for a dev run; one record per version, source, kind and path, with first/last seen and a count; rotated to `claude-drift.1.jsonl`), printed once per run as `[claude-drift]` on stderr, and sent to PostHog once per key as `claude_contract_drift`. Usage-limit evidence goes beside it: every StopFailure and `quota_*` Notification payload, paths and session ids dropped, home folder as `~`, strings capped, with the task's last `rate_limits`, one line each in `<userData>/claude-limits.jsonl` (rotated at 128 KB to `claude-limits.1.jsonl`; `limitEventLog.ts`); local only.
+- **Claude Code contract** (`claudeContract/`): every place Dash reads Claude Code (a hook payload, the statusLine, CLI output or exit codes, its internal files) has a schema there and reports drift through `reportFindings`/`reportDrift`; a new integration gets both. Validation only watches: on a mismatch Dash does what it did, plus a report, and it never throws into the hook path. Facts about Claude Code come from the current docs (code.claude.com/docs) and a live payload log, not memory. Drift is logged to `<userData>/claude-drift.jsonl` (`Dash-dev/` for a dev run; one record per version, source, kind and path, with first/last seen and a count; rotated to `claude-drift.1.jsonl`), printed once per run as `[claude-drift]` on stderr, and sent to PostHog once per key as `claude_contract_drift`. Usage-limit evidence goes beside it: every StopFailure and `quota_*` Notification payload, paths and session ids dropped, home folder as `~`, strings capped, with the task's last `rate_limits`, one line each in `<userData>/claude-limits.jsonl` (rotated at 128 KB to `claude-limits.1.jsonl`; `services/usage/limitEventLog.ts`); local only.
+
+## Packages
+
+Outside `services/`:
+
+- `main.ts`: the composition root. It sets the ports a lower package calls upward through. `entry.ts`, `boot.ts`, `window.ts` and `preload.ts` sit beside it.
+- `utils/`: helpers that know no service.
+- `db/`: the SQLite database.
+- `claudeContract/`: the schemas for what Dash reads from Claude Code.
+- `lsp/`: the language servers.
+- `wizard/`: the setup wizards.
+- `control/`: the control API (`dashctl`).
+- `ipc/`: the IPC handlers, one `<domain>Ipc.ts` per domain.
+
+Each is imported through its `index.ts`. What each may import is in the table in the root `CLAUDE.md`; `scripts/guard/layers.cjs` is the source.
+
+The 17 service packages (`services/<pkg>/`):
+
+- `telemetry`: PostHog events, the global error handlers, the usage ledger.
+- `appUpdate`: Dash's own auto-update.
+- `git`: the git CLI, file and working-tree watchers, blame, git presence.
+- `projects`: project scaffolding, workspace config, project events and git watches.
+- `forge`: the GitHub and Azure DevOps clients, their connections, CI and PR mapping.
+- `comments`: diff comments (the repo and its change events).
+- `ports`: per-workspace ports config, the service runner, port liveness.
+- `review`: PR review (loading, review mode, viewed files, summaries, CI reports).
+- `claude`: the Claude CLI and its detection, the hook server and hook settings, token stats, context usage, scratchpad, slash commands.
+- `memory`: Claude's memory files, their watches and badges.
+- `editor`: resolving editor paths inside a task's folder, preview images.
+- `session`: task sessions under the supervisor, PTYs, activity, terminal snapshots, drawer tabs, task settings.
+- `worktree`: a task's git worktree.
+- `usage`: usage limits and the limit event log.
+- `health`: system health (process tree, machine memory).
+- `claude/update`: updating Claude Code.
+- `tasks`: `TaskService` (the task lifecycle), task events, notices and focus.
+
+Package order, lowest first; a package imports only the index of one in a lower tier (`SERVICE_TIERS` in `layers.cjs`): `telemetry` → `appUpdate`, `git` → `projects`, `forge`, `comments`, `ports` → `review`, `claude` → `memory` → `editor`, `session` → `worktree`, `usage`, `health`, `claude/update` → `tasks`. A call to a higher package, or into `lsp`, `wizard` or `control`, goes through a port that `main.ts` sets (`setTaskLifecyclePort`, for one).
