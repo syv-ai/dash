@@ -97,7 +97,8 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
       // The path was resolved just now; a swap between that and the OS opening it can't be closed
       // through `shell.openPath`, which takes a path, not an open file.
       const error = await deps.openPath(action.path);
-      if (error) throw new Error(error);
+      // Expected (no app opens the type), so an answer, not an exception for telemetry.
+      if (error) throw new IpcError(error, 'UNAVAILABLE');
     }
     return OPENED;
   }

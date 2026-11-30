@@ -610,10 +610,11 @@ function cleanList(value: unknown, clean: (s: string) => string | null): string[
   if (!Array.isArray(value)) return [];
   const out = new Set<string>();
   for (const item of value) {
+    if (out.size === MAX_LIST_LENGTH) break;
     const cleaned = typeof item === 'string' ? clean(item) : null;
     if (cleaned !== null) out.add(cleaned);
   }
-  return [...out].slice(0, MAX_LIST_LENGTH);
+  return [...out];
 }
 
 /** Adds a user scheme; a scheme `validateUserScheme` refuses leaves the settings as they were. */

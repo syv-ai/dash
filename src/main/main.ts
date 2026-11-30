@@ -90,7 +90,7 @@ const booted = app.whenReady().then(async () => {
   const { sendTo } = await import('./utils/broadcast');
   const links = createLinkOpener(
     linkOpenerDeps({
-      taskRoot: (taskId) => DatabaseService.getTask(taskId)?.path,
+      getTask: (taskId) => DatabaseService.getTask(taskId),
       forward: (win, url) => void sendTo(win, 'links:incoming', { url }),
     }),
   );

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import type { LinkOutcome } from '@shared/links';
+import { IpcError } from '@main/utils/errors';
 
 const m = vi.hoisted(() => ({ open: vi.fn(), confirm: vi.fn() }));
 
@@ -54,12 +55,12 @@ describe('links:open', () => {
     expect(m.open).toHaveBeenCalledExactlyOnceWith({ url: 'file:///etc/hosts', taskId: 't1' });
   });
 
-  it('answers a failed open instead of throwing', async () => {
-    m.open.mockRejectedValue(new Error('no app for the file'));
+  it('answers a failed open with its code instead of throwing', async () => {
+    m.open.mockRejectedValue(new IpcError('no app for the file', 'UNAVAILABLE'));
     expect(await invoke('links:open', { url: 'https://example.com' })).toEqual({
       success: false,
       error: 'no app for the file',
-      code: 'UNKNOWN',
+      code: 'UNAVAILABLE',
     });
   });
 });
@@ -82,12 +83,12 @@ describe('links:confirm', () => {
     expect(m.confirm).toHaveBeenCalledExactlyOnceWith({ ticket: 't' });
   });
 
-  it('answers a failed open instead of throwing', async () => {
-    m.confirm.mockRejectedValue(new Error('no app for the file'));
+  it('answers a failed open with its code instead of throwing', async () => {
+    m.confirm.mockRejectedValue(new IpcError('no app for the file', 'UNAVAILABLE'));
     expect(await invoke('links:confirm', { ticket: 't' })).toEqual({
       success: false,
       error: 'no app for the file',
-      code: 'UNKNOWN',
+      code: 'UNAVAILABLE',
     });
   });
 });

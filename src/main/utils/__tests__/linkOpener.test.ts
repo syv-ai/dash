@@ -283,7 +283,12 @@ describe('open: file links', () => {
   it('answers an open the OS refused with an error', async () => {
     const { opener } = harness({ openPath: async () => 'No application' });
     opener.setSettings({ alwaysOpenFileTypes: ['pdf'] });
-    await expect(opener.open({ url: 'file:///tmp/a.pdf' })).rejects.toThrow('No application');
+    // An IpcError, so the IPC answers it as expected rather than reporting an exception.
+    await expect(opener.open({ url: 'file:///tmp/a.pdf' })).rejects.toMatchObject({
+      name: 'IpcError',
+      code: 'UNAVAILABLE',
+      message: 'No application',
+    });
   });
 
   it('only ever shows an executable in its folder, never opens it', async () => {

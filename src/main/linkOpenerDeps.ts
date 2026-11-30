@@ -1,5 +1,6 @@
 import { app, shell } from 'electron';
 import * as os from 'os';
+import type { Task } from '@shared/types';
 import type { LinkOpenerDeps } from '@main/utils/linkOpener';
 import { resolveTargetReal } from '@main/services/editor';
 
@@ -17,10 +18,13 @@ const DRY_RUN: OsCalls = {
     protocol === 'dash-smoke://' ? 'Smoke App' : app.getApplicationNameForProtocol(protocol),
 };
 
+interface Wiring extends Pick<LinkOpenerDeps, 'forward'> {
+  /** The DB's task by id (`DatabaseService.getTask`). */
+  getTask(taskId: string): Pick<Task, 'path'> | undefined;
+}
+
 /** The opener's deps on Electron and the disk; the caller wires what knows tasks and windows. */
-export function linkOpenerDeps(
-  wiring: Pick<LinkOpenerDeps, 'taskRoot' | 'forward'>,
-): LinkOpenerDeps {
+export function linkOpenerDeps({ getTask, forward }: Wiring): LinkOpenerDeps {
   const deps: LinkOpenerDeps = {
     openExternal: (url) => shell.openExternal(url),
     openPath: (p) => shell.openPath(p),
@@ -31,7 +35,9 @@ export function linkOpenerDeps(
       process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux',
     localHost: os.hostname(),
     now: Date.now,
-    ...wiring,
+    // An archived task keeps its root: a wider root only opens more links in Dash's editor, none in the OS.
+    taskRoot: (taskId) => getTask(taskId)?.path,
+    forward,
   };
   // A packaged build ignores the switch, whatever its env says.
   const dryRun = !app.isPackaged && process.env.DASH_LINKS_DRY_RUN === '1';

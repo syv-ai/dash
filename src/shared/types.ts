@@ -367,7 +367,8 @@ export type IpcErrorCode =
   | 'UNTRUSTED_ADD_DIR'
   /** The caller cancelled the request (`lsp:cancel`). */
   | 'CANCELLED'
-  /** The language server for the document isn't installed or has failed. */
+  /** What the request needs isn't there: the document's language server (not installed or
+   *  failed), or an app to open a file with. */
   | 'UNAVAILABLE'
   /** A file read was given a directory. */
   | 'IS_DIRECTORY'

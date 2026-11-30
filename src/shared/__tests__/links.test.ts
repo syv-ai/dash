@@ -918,6 +918,21 @@ describe('sanitizeLinkSettings', () => {
     expect(sanitizeLinkSettings({ schemes: many }).schemes).toHaveLength(200);
   });
 
+  it('stops reading a huge list at the cap, so a push of millions cannot stall main', () => {
+    let reads = 0;
+    // Five million entries, made only as they are read.
+    const huge = new Proxy(new Array<string>(5_000_000), {
+      get: (target, key, receiver) => {
+        if (typeof key === 'string' && /^\d+$/.test(key)) return (reads++, `t${key}`);
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(sanitizeLinkSettings({ alwaysOpenFileTypes: huge }).alwaysOpenFileTypes).toHaveLength(
+      200,
+    );
+    expect(reads).toBeLessThanOrEqual(201);
+  });
+
   it('round-trips clean settings', () => {
     const clean: LinkSettings = {
       schemes: ['foo'],
