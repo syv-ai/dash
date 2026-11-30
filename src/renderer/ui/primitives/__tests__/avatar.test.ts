@@ -2,10 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Bot } from 'lucide-react';
 import { describe, it, expect } from 'vitest';
+import { root } from '@renderer/ui/__tests__/helpers/markup';
 import { Avatar, initials } from '../avatar';
-
-/** The class tokens on the outermost element. */
-const outerClasses = (html: string) => /class="([^"]*)"/.exec(html)?.[1]?.split(' ') ?? [];
 
 describe('initials', () => {
   it("takes a display name's first and last words", () => {
@@ -32,10 +30,11 @@ describe('Avatar', () => {
   });
 
   it('is hidden from assistive tech, a neutral 24px disc', () => {
-    const html = renderToStaticMarkup(createElement(Avatar, { name: 'Ann Reviewer' }));
-    expect(html).toMatch(/^<span aria-hidden="true"/);
+    const disc = root(createElement(Avatar, { name: 'Ann Reviewer' }));
+    expect(disc.name).toBe('span');
+    expect(disc.attrs['aria-hidden']).toBe('true');
     for (const c of ['size-6', 'rounded-full', 'bg-select', 'text-xs', 'text-ink-2']) {
-      expect(outerClasses(html)).toContain(c);
+      expect(disc.classes).toContain(c);
     }
   });
 
@@ -47,7 +46,8 @@ describe('Avatar', () => {
   });
 
   it('takes layout classes from the caller', () => {
-    const html = renderToStaticMarkup(createElement(Avatar, { name: 'Ann', className: 'mt-1' }));
-    expect(outerClasses(html)).toContain('mt-1');
+    expect(root(createElement(Avatar, { name: 'Ann', className: 'mt-1' })).classes).toContain(
+      'mt-1',
+    );
   });
 });
