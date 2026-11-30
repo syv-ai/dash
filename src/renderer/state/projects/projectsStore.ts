@@ -6,6 +6,7 @@ import type {
   BranchInfo,
   DeleteTaskOptions,
   TaskLaunchOptions,
+  TaskPatch,
   RendererSleepReason,
   CreateTaskOptions,
   LinkedItem,
@@ -196,6 +197,14 @@ function forgetArchivedTask(task: Task) {
 
 /** A gone task's folder is free, unsaved edits and all (its worktree is
  *  archived or deleted), unless a live task shares it. */
+/** Save a patch in main: the updated task, or null after a toast saying why. */
+async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Promise<Task | null> {
+  const resp = await ipc().updateTask({ taskId: taskItem.id, patch });
+  if (resp.success && resp.data) return resp.data;
+  toast.error(resp.error || failure);
+  return null;
+}
+
 function releaseTaskFolder(task: Task) {
   const shared = Object.values(useProjects.getState().tasksByProject).some((list) =>
     list.some((t) => t.id !== task.id && !t.archivedAt && t.path === task.path),
@@ -537,33 +546,12 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       set({ isCreatingTask: false });
     }
   },
-  setDashAccess: async (taskItem, enabled) => {
-    const resp = await ipc().setTaskDashAccess({ taskId: taskItem.id, enabled });
-    if (!resp.success || !resp.data) {
-      toast.error(resp.error || 'Failed to change Dash access');
-      return null;
-    }
-    return resp.data;
-  },
-  setLaunchOptions: async (taskItem, patch) => {
-    const resp = await ipc().setTaskLaunchOptions({ taskId: taskItem.id, ...patch });
-    if (!resp.success || !resp.data) {
-      toast.error(resp.error || 'Failed to save the task settings');
-      return null;
-    }
-    return resp.data;
-  },
-  setProtected: async (taskItem, value) => {
-    const resp = await ipc().setTaskProtected({
-      taskId: taskItem.id,
-      protected: value,
-    });
-    if (!resp.success || !resp.data) {
-      toast.error(resp.error || 'Failed to change the protection');
-      return null;
-    }
-    return resp.data;
-  },
+  setDashAccess: (taskItem, enabled) =>
+    updateTask(taskItem, { dashAccess: enabled }, 'Failed to change Dash access'),
+  setLaunchOptions: (taskItem, patch) =>
+    updateTask(taskItem, { launchOptions: patch }, 'Failed to save the task settings'),
+  setProtected: (taskItem, value) =>
+    updateTask(taskItem, { protected: value }, 'Failed to change the protection'),
   setFavorite: async (taskItem, favorite) => {
     const show = (value: boolean) =>
       set((s) => {
@@ -573,11 +561,8 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
         return { tasksByProject: { ...s.tasksByProject, [taskItem.projectId]: next } };
       });
     show(favorite);
-    const resp = await ipc().setTaskFavorite({ taskId: taskItem.id, favorite });
-    if (!resp.success) {
-      show(!favorite);
-      toast.error(resp.error || 'Failed to change the favourite');
-    }
+    const saved = await updateTask(taskItem, { favorite }, 'Failed to change the favourite');
+    if (!saved) show(!favorite);
   },
 }));
 

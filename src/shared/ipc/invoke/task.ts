@@ -4,12 +4,9 @@ import type {
   CreateTaskResult,
   DeleteTaskOptions,
   IpcResponse,
-  SetTaskDashAccessInput,
-  SetTaskFavoriteInput,
-  SetTaskLaunchOptionsInput,
-  SetTaskProtectedInput,
   Task,
   TaskMessageAddresses,
+  UpdateTaskInput,
 } from '../../types';
 import type { Direct } from '../contract';
 
@@ -20,25 +17,9 @@ export interface TaskInvoke {
   'task:delete': Direct<'deleteTask', [id: string, options?: DeleteTaskOptions], IpcResponse<void>>;
   'task:archive': Direct<'archiveTask', [id: string], IpcResponse<void>>;
   'task:restore': Direct<'restoreTask', [id: string], IpcResponse<void>>;
-  /** Turn a task's Dash access on or off; returns the updated task. Applies at its next dispatch. */
-  'task:setDashAccess': Direct<
-    'setTaskDashAccess',
-    [input: SetTaskDashAccessInput],
-    IpcResponse<Task>
-  >;
-  'task:setFavorite': Direct<'setTaskFavorite', [input: SetTaskFavoriteInput], IpcResponse<Task>>;
-  /** Keep agents (dashctl) from archiving or deleting the task, or let them again. */
-  'task:setProtected': Direct<
-    'setTaskProtected',
-    [input: SetTaskProtectedInput],
-    IpcResponse<Task>
-  >;
-  /** Change how the task's session launches (extra arguments, …); restart applies it. */
-  'task:setLaunchOptions': Direct<
-    'setTaskLaunchOptions',
-    [input: SetTaskLaunchOptionsInput],
-    IpcResponse<Task>
-  >;
+  /** Change a task's flags and launch options; returns the updated task. A running
+   *  session picks up Dash access and launch options when it restarts. */
+  'task:update': Direct<'updateTask', [input: UpdateTaskInput], IpcResponse<Task>>;
   /** Whether Claude Code's settings let a session in `cwd` (a task's checkout, or a
    *  project's folder) skip permissions (claudeBypassPolicy). */
   'claude:bypassAvailability': Direct<

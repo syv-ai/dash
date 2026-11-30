@@ -213,9 +213,6 @@ export type CreateTaskInput = CreateTaskOptions & {
   parentTaskId?: string | null;
 };
 
-/** `task:setDashAccess`: turn a task's Dash access on or off (applies at its next session start). */
-export type SetTaskDashAccessInput = { taskId: string; enabled: boolean };
-
 /** A task env var's value as the renderer and the control API see it: never
  *  the value. `unreadable`: saved under a keychain this build can't open
  *  (another build's or machine's), so the session won't start until it is entered again. */
@@ -234,21 +231,28 @@ export interface SecretStorage {
 }
 
 /**
- * `task:setLaunchOptions`: change how a task's session is launched (the flags
- * besides mode and model). Only the keys given change; a running session
- * picks them up when it restarts (changeSessionSetting does that).
+ * How a task's session is launched (the flags besides mode and model). A
+ * patch changes only the keys it gives; a running session picks them up when
+ * it restarts (changeSessionSetting does that).
  */
 export type TaskLaunchOptions = Pick<
   Task,
   'extraArgs' | 'addDirs' | 'effort' | 'denyInsteadOfPrompting'
 > & { env: TaskEnvChange };
-export type SetTaskLaunchOptionsInput = { taskId: string } & Partial<TaskLaunchOptions>;
 
-/** `task:setFavorite`: pin a task to the top of the sidebar's task list, or unpin it. */
-export type SetTaskFavoriteInput = { taskId: string; favorite: boolean };
+/** What `task:update` changes on a task: only the keys given, at least one. */
+export type TaskPatch = {
+  /** Pinned to the top of the sidebar's task list. */
+  favorite?: boolean;
+  /** Agents (dashctl) can't archive or delete it. */
+  protected?: boolean;
+  /** Its session may reach Dash over dashctl; applies at its next session start. */
+  dashAccess?: boolean;
+  launchOptions?: Partial<TaskLaunchOptions>;
+};
 
-/** `task:setProtected`: keep agents from archiving or deleting a task, or let them again. */
-export type SetTaskProtectedInput = { taskId: string; protected: boolean };
+/** `task:update`: change a task's flags and launch options in one write. */
+export type UpdateTaskInput = { taskId: string; patch: TaskPatch };
 
 /**
  * The ways another Claude Code session's SendMessage can reach a task's live

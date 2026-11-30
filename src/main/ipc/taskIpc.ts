@@ -12,14 +12,23 @@ import {
 } from '@main/services/claude';
 import { launchOptionsProblem } from '@shared/launchOptions';
 
-const launchOptionsInputSchema = z.object({
-  taskId: z.string(),
+const launchOptionsSchema = z.strictObject({
   extraArgs: z.string().nullable().optional(),
   addDirs: z.array(z.string()).optional(),
   effort: taskEffortSchema.nullable().optional(),
   /** null keeps the saved value (TaskEnvChange). */
   env: z.record(z.string(), z.string().nullable()).optional(),
   denyInsteadOfPrompting: z.boolean().optional(),
+});
+
+const updateTaskInputSchema = z.strictObject({
+  taskId: z.string(),
+  patch: z.strictObject({
+    favorite: z.boolean().optional(),
+    protected: z.boolean().optional(),
+    dashAccess: z.boolean().optional(),
+    launchOptions: launchOptionsSchema.optional(),
+  }),
 });
 
 /** Task lifecycle from the task dialog and sidebar; TaskService does the work. */
@@ -50,28 +59,24 @@ export function registerTaskIpc(): void {
     return { success: true };
   });
 
-  // Only the flag: the renderer restarts a running session afterwards, and the
-  // session start writes or drops its dashctl access (taskAccess.ts).
-  handle(
-    'task:setDashAccess',
-    [z.looseObject({ taskId: z.string(), enabled: z.boolean() })],
-    (_event, input) => {
-      const task = DatabaseService.getTask(input.taskId);
-      if (!task) throw new IpcError(`Task not found: ${input.taskId}`, 'NOT_FOUND');
-      DatabaseService.setTaskDashAccess(input.taskId, input.enabled);
-      taskEvents.emitChanged(task.projectId);
-      return { success: true, data: DatabaseService.getTask(input.taskId) };
-    },
-  );
-
-  // Only the options: the renderer restarts a running session afterwards
-  // (changeSessionSetting), and the next dispatch passes them.
-  handle('task:setLaunchOptions', [launchOptionsInputSchema], (_event, { taskId, ...options }) => {
+  // Every check before any write, so a refused patch changes nothing.
+  handle('task:update', [updateTaskInputSchema], (_event, { taskId, patch }) => {
     const task = DatabaseService.getTask(taskId);
     if (!task) throw new IpcError(`Task not found: ${taskId}`, 'NOT_FOUND');
-    const problem = launchOptionsProblem(options);
+    if (Object.values(patch).every((value) => value === undefined)) {
+      throw new IpcError('Nothing to update', 'VALIDATION');
+    }
+    const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
     if (problem) throw new IpcError(problem, 'VALIDATION');
-    DatabaseService.setTaskLaunchOptions(taskId, options);
+    if (patch.favorite !== undefined) DatabaseService.setTaskFavorite(taskId, patch.favorite);
+    // Only the flag: it takes effect at the next archive or delete over dashctl.
+    if (patch.protected !== undefined) DatabaseService.setTaskProtected(taskId, patch.protected);
+    // Only the flag: the renderer restarts a running session afterwards, and the
+    // session start writes or drops its dashctl access (taskAccess.ts).
+    if (patch.dashAccess !== undefined) DatabaseService.setTaskDashAccess(taskId, patch.dashAccess);
+    // Only the options: the renderer restarts a running session afterwards
+    // (changeSessionSetting), and the next dispatch passes them.
+    if (patch.launchOptions) DatabaseService.setTaskLaunchOptions(taskId, patch.launchOptions);
     taskEvents.emitChanged(task.projectId);
     return { success: true, data: DatabaseService.getTask(taskId) };
   });
@@ -81,31 +86,6 @@ export function registerTaskIpc(): void {
   handle('claude:bypassAvailability', [z.string().min(1)], async (_event, cwd) => {
     return { success: true, data: await readBypassAvailability(cwd) };
   });
-
-  handle(
-    'task:setFavorite',
-    [z.looseObject({ taskId: z.string(), favorite: z.boolean() })],
-    (_event, input) => {
-      const task = DatabaseService.getTask(input.taskId);
-      if (!task) throw new IpcError(`Task not found: ${input.taskId}`, 'NOT_FOUND');
-      DatabaseService.setTaskFavorite(input.taskId, input.favorite);
-      taskEvents.emitChanged(task.projectId);
-      return { success: true, data: DatabaseService.getTask(input.taskId) };
-    },
-  );
-
-  // Only the flag: it takes effect at the next archive or delete over dashctl.
-  handle(
-    'task:setProtected',
-    [z.looseObject({ taskId: z.string(), protected: z.boolean() })],
-    (_event, input) => {
-      const task = DatabaseService.getTask(input.taskId);
-      if (!task) throw new IpcError(`Task not found: ${input.taskId}`, 'NOT_FOUND');
-      DatabaseService.setTaskProtected(input.taskId, input.protected);
-      taskEvents.emitChanged(task.projectId);
-      return { success: true, data: DatabaseService.getTask(input.taskId) };
-    },
-  );
 
   // When the task's conversation last changed: its transcript's mtime.
   handle('task:lastActive', [z.string()], (_event, id) => {

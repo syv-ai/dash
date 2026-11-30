@@ -50,9 +50,14 @@ vi.mock('@main/services/claude/claudeBypassPolicy', () => ({
 
 import { ipcMain } from 'electron';
 import { registerTaskIpc } from '../taskIpc';
+import { instrumentIpcHandlers } from '../instrumentIpc';
+
+/** Taken before `instrumentIpcHandlers` swaps `ipcMain.handle` for its wrapper. */
+const registered = vi.mocked(ipcMain.handle);
+const sink = { failure: vi.fn(), exception: vi.fn() };
 
 const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
-  const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
+  const call = registered.mock.calls.find(([ch]) => ch === channel);
   if (!call) throw new Error(`${channel} not registered`);
   return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, ...args));
 };
@@ -65,20 +70,20 @@ const expectNoServiceCall = (): void => {
 };
 
 describe('registerTaskIpc', () => {
-  beforeAll(() => registerTaskIpc());
+  beforeAll(() => {
+    // As main does (ipc/index.ts): the handlers report their failures by their report key.
+    instrumentIpcHandlers(ipcMain, sink);
+    registerTaskIpc();
+  });
 
   beforeEach(() => {
     for (const fn of Object.values(mocks)) fn.mockReset();
+    for (const fn of Object.values(sink)) fn.mockReset();
     mocks.getTask.mockReturnValue(task);
   });
 
   it('registers exactly the task channels, all as invoke handlers', () => {
-    expect(
-      vi
-        .mocked(ipcMain.handle)
-        .mock.calls.map(([ch]) => ch)
-        .sort(),
-    ).toEqual([
+    expect(registered.mock.calls.map(([ch]) => ch).sort()).toEqual([
       'claude:bypassAvailability',
       'task:archive',
       'task:create',
@@ -86,10 +91,7 @@ describe('registerTaskIpc', () => {
       'task:lastActive',
       'task:messageAddresses',
       'task:restore',
-      'task:setDashAccess',
-      'task:setFavorite',
-      'task:setLaunchOptions',
-      'task:setProtected',
+      'task:update',
     ]);
     expect(ipcMain.on).not.toHaveBeenCalled();
   });
@@ -154,43 +156,6 @@ describe('registerTaskIpc', () => {
     expect(mocks.restore).toHaveBeenCalledWith('t1');
   });
 
-  it('task:setDashAccess rejects a malformed argument', async () => {
-    expect(await invoke('task:setDashAccess', { taskId: 't1', enabled: 'on' })).toMatchObject(
-      validation,
-    );
-    expectNoServiceCall();
-  });
-
-  it('task:setDashAccess delegates to DatabaseService.setTaskDashAccess', async () => {
-    expect(await invoke('task:setDashAccess', { taskId: 't1', enabled: true })).toEqual({
-      success: true,
-      data: task,
-    });
-    expect(mocks.setTaskDashAccess).toHaveBeenCalledWith('t1', true);
-    expect(mocks.emitChanged).toHaveBeenCalledWith('p1');
-  });
-
-  it('task:setLaunchOptions rejects a malformed argument', async () => {
-    expect(await invoke('task:setLaunchOptions', { effort: 'loud' })).toMatchObject(validation);
-    expectNoServiceCall();
-  });
-
-  it('task:setLaunchOptions delegates to DatabaseService.setTaskLaunchOptions', async () => {
-    const options = { effort: 'high', addDirs: [], env: {} };
-    const input = { taskId: 't1', ...options };
-    expect(await invoke('task:setLaunchOptions', input)).toEqual({ success: true, data: task });
-    // The parsed options alone: not the task id, nor a key the schema does not know.
-    expect(await invoke('task:setLaunchOptions', { ...input, extra: 1 })).toEqual({
-      success: true,
-      data: task,
-    });
-    expect(mocks.setTaskLaunchOptions.mock.calls).toEqual([
-      ['t1', options],
-      ['t1', options],
-    ]);
-    expect(mocks.emitChanged).toHaveBeenCalledWith('p1');
-  });
-
   it('claude:bypassAvailability rejects a malformed argument', async () => {
     expect(await invoke('claude:bypassAvailability', '')).toMatchObject(validation);
     expectNoServiceCall();
@@ -204,36 +169,6 @@ describe('registerTaskIpc', () => {
       data: availability,
     });
     expect(mocks.readBypassAvailability).toHaveBeenCalledWith('/repos/dash');
-  });
-
-  it('task:setFavorite rejects a malformed argument', async () => {
-    expect(await invoke('task:setFavorite', { taskId: 't1' })).toMatchObject(validation);
-    expectNoServiceCall();
-  });
-
-  it('task:setFavorite delegates to DatabaseService.setTaskFavorite', async () => {
-    expect(await invoke('task:setFavorite', { taskId: 't1', favorite: true })).toEqual({
-      success: true,
-      data: task,
-    });
-    expect(mocks.setTaskFavorite).toHaveBeenCalledWith('t1', true);
-    expect(mocks.emitChanged).toHaveBeenCalledWith('p1');
-  });
-
-  it('task:setProtected rejects a malformed argument', async () => {
-    expect(await invoke('task:setProtected', { taskId: 1, protected: true })).toMatchObject(
-      validation,
-    );
-    expectNoServiceCall();
-  });
-
-  it('task:setProtected delegates to DatabaseService.setTaskProtected', async () => {
-    expect(await invoke('task:setProtected', { taskId: 't1', protected: false })).toEqual({
-      success: true,
-      data: task,
-    });
-    expect(mocks.setTaskProtected).toHaveBeenCalledWith('t1', false);
-    expect(mocks.emitChanged).toHaveBeenCalledWith('p1');
   });
 
   it('task:lastActive rejects a malformed argument', async () => {
@@ -265,5 +200,103 @@ describe('registerTaskIpc', () => {
     });
     expect(mocks.getTask).toHaveBeenCalledWith('t1');
     expect(mocks.messageAddresses).toHaveBeenCalledWith('j1');
+  });
+
+  describe('task:update', () => {
+    const writes = () => ({
+      dashAccess: mocks.setTaskDashAccess.mock.calls,
+      favorite: mocks.setTaskFavorite.mock.calls,
+      launchOptions: mocks.setTaskLaunchOptions.mock.calls,
+      protected: mocks.setTaskProtected.mock.calls,
+    });
+    type Writes = Record<'dashAccess' | 'favorite' | 'launchOptions' | 'protected', unknown[][]>;
+    const noWrites: Writes = { dashAccess: [], favorite: [], launchOptions: [], protected: [] };
+
+    const single: Array<[patch: Record<string, unknown>, written: Partial<Writes>]> = [
+      [{ dashAccess: true }, { dashAccess: [['t1', true]] }],
+      [{ favorite: true }, { favorite: [['t1', true]] }],
+      [{ protected: false }, { protected: [['t1', false]] }],
+      [
+        { launchOptions: { effort: 'high', addDirs: [], env: {} } },
+        { launchOptions: [['t1', { effort: 'high', addDirs: [], env: {} }]] },
+      ],
+    ];
+    for (const [patch, written] of single) {
+      it(`writes ${Object.keys(patch)[0]} alone, emits once and returns the task`, async () => {
+        expect(await invoke('task:update', { taskId: 't1', patch })).toEqual({
+          success: true,
+          data: task,
+        });
+        expect(writes()).toEqual({ ...noWrites, ...written });
+        expect(mocks.emitChanged.mock.calls).toEqual([['p1']]);
+      });
+    }
+
+    it('applies a two-key patch and emits once', async () => {
+      const patch = { favorite: true, protected: true };
+      expect(await invoke('task:update', { taskId: 't1', patch })).toEqual({
+        success: true,
+        data: task,
+      });
+      expect(writes()).toEqual({
+        ...noWrites,
+        favorite: [['t1', true]],
+        protected: [['t1', true]],
+      });
+      expect(mocks.emitChanged.mock.calls).toEqual([['p1']]);
+    });
+
+    it('answers NOT_FOUND for an unknown task and writes nothing', async () => {
+      mocks.getTask.mockReturnValue(null);
+      expect(
+        await invoke('task:update', { taskId: 'gone', patch: { favorite: true } }),
+      ).toMatchObject({ success: false, code: 'NOT_FOUND' });
+      expect(writes()).toEqual(noWrites);
+      expect(mocks.emitChanged).not.toHaveBeenCalled();
+    });
+
+    const malformed: Array<[what: string, input: unknown]> = [
+      ['an empty patch', { taskId: 't1', patch: {} }],
+      ['an unknown patch key', { taskId: 't1', patch: { favorite: true, pinned: true } }],
+      ['an unknown launch option', { taskId: 't1', patch: { launchOptions: { extra: 1 } } }],
+      ['an unknown top-level key', { taskId: 't1', patch: { favorite: true }, extra: 1 }],
+      ['a flag of the wrong type', { taskId: 't1', patch: { dashAccess: 'on' } }],
+      ['a malformed launch option', { taskId: 't1', patch: { launchOptions: { effort: 'loud' } } }],
+    ];
+    for (const [what, input] of malformed) {
+      it(`answers VALIDATION for ${what} and writes nothing`, async () => {
+        expect(await invoke('task:update', input)).toMatchObject(validation);
+        expect(writes()).toEqual(noWrites);
+        expect(mocks.emitChanged).not.toHaveBeenCalled();
+      });
+    }
+
+    it('refuses invalid launch options before writing the favourite beside them', async () => {
+      const patch = { favorite: true, launchOptions: { addDirs: ['relative/dir'] } };
+      expect(await invoke('task:update', { taskId: 't1', patch })).toMatchObject(validation);
+      expect(writes()).toEqual(noWrites);
+      expect(mocks.emitChanged).not.toHaveBeenCalled();
+    });
+
+    const values = { dashAccess: true, favorite: true, launchOptions: {}, protected: true };
+    const keys = Object.keys(values) as Array<keyof typeof values>;
+    const keySets = Array.from({ length: 2 ** keys.length - 1 }, (_, i) =>
+      keys.filter((_, bit) => (i + 1) & (1 << bit)),
+    );
+    it('reports a failure under each of the 15 key sets, keys sorted whatever their order', async () => {
+      mocks.getTask.mockReturnValue(null);
+      for (const set of keySets) {
+        const patch = Object.fromEntries([...set].reverse().map((key) => [key, values[key]]));
+        await invoke('task:update', { taskId: 't1', patch });
+      }
+      expect(sink.failure.mock.calls).toEqual(
+        keySets.map((set) => [`task:update#${set.join('+')}`, 'NOT_FOUND']),
+      );
+    });
+
+    it('reports an unknown patch key as the bare channel', async () => {
+      await invoke('task:update', { taskId: 't1', patch: { pinned: true } });
+      expect(sink.failure).toHaveBeenCalledWith('task:update', 'VALIDATION');
+    });
   });
 });

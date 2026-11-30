@@ -749,16 +749,16 @@ describe('projectsStore setDashAccess', () => {
   it('sets the flag in main and returns the updated task, leaving the reload to the push', async () => {
     const useProjects = await freshStore();
     const updated = task('t1', 'p1', { dashAccess: true });
-    api.setTaskDashAccess.mockResolvedValue({ success: true, data: updated });
+    api.updateTask.mockResolvedValue({ success: true, data: updated });
     const result = await useProjects.getState().setDashAccess(task('t1', 'p1'), true);
-    expect(api.setTaskDashAccess).toHaveBeenCalledWith({ taskId: 't1', enabled: true });
+    expect(api.updateTask).toHaveBeenCalledWith({ taskId: 't1', patch: { dashAccess: true } });
     expect(result).toEqual(updated);
     expect(api.getTasks).not.toHaveBeenCalled();
   });
 
   it('toasts when main refuses', async () => {
     const useProjects = await freshStore();
-    api.setTaskDashAccess.mockResolvedValue({ success: false, error: 'nope' });
+    api.updateTask.mockResolvedValue({ success: false, error: 'nope' });
     const result = await useProjects.getState().setDashAccess(task('t1', 'p1'), true);
     expect(result).toBeNull();
     const { toast } = await import('@renderer/platform');
@@ -781,7 +781,7 @@ describe('projectsStore setFavorite', () => {
     const useProjects = await freshStore();
     useProjects.getState().setTasksForProject('p1', [task('t1', 'p1'), task('t2', 'p1')]);
     let resolve!: (v: unknown) => void;
-    api.setTaskFavorite.mockReturnValue(new Promise((r) => (resolve = r)));
+    api.updateTask.mockReturnValue(new Promise((r) => (resolve = r)));
     const done = useProjects.getState().setFavorite(task('t1', 'p1'), true);
     expect(favorite(useProjects)).toEqual([
       ['t1', true],
@@ -789,14 +789,14 @@ describe('projectsStore setFavorite', () => {
     ]);
     resolve({ success: true, data: task('t1', 'p1', { favorite: true }) });
     await done;
-    expect(api.setTaskFavorite).toHaveBeenCalledWith({ taskId: 't1', favorite: true });
+    expect(api.updateTask).toHaveBeenCalledWith({ taskId: 't1', patch: { favorite: true } });
     expect(favorite(useProjects)[0]).toEqual(['t1', true]);
   });
 
   it('puts it back and toasts when main refuses', async () => {
     const useProjects = await freshStore();
     useProjects.getState().setTasksForProject('p1', [task('t1', 'p1', { favorite: true })]);
-    api.setTaskFavorite.mockResolvedValue({ success: false, error: 'nope' });
+    api.updateTask.mockResolvedValue({ success: false, error: 'nope' });
     await useProjects.getState().setFavorite(task('t1', 'p1', { favorite: true }), false);
     expect(favorite(useProjects)).toEqual([['t1', true]]);
     const { toast } = await import('@renderer/platform');

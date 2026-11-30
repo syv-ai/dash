@@ -12,7 +12,10 @@ export async function taskEnvChecks({ inPage, until, check }) {
     const { useProjects } = await import('/state/projects/index.ts');
     const task = Object.values(useProjects.getState().tasksByProject).flat()[0];
     if (!task) return null;
-    const resp = await ipc().setTaskLaunchOptions({ taskId: task.id, env: { SMOKE_VAR: secret } });
+    const resp = await ipc().updateTask({
+      taskId: task.id,
+      patch: { launchOptions: { env: { SMOKE_VAR: secret } } },
+    });
     return { taskId: task.id, env: resp.data?.env, leaked: JSON.stringify(resp).includes(secret) };
   }, SECRET);
   if (
@@ -64,6 +67,6 @@ export async function taskEnvChecks({ inPage, until, check }) {
   await until(() => ![...document.querySelectorAll('[role=dialog]')].length);
   await inPage(async (taskId) => {
     const { ipc } = await import('/platform/index.ts');
-    await ipc().setTaskLaunchOptions({ taskId, env: {} });
+    await ipc().updateTask({ taskId, patch: { launchOptions: { env: {} } } });
   }, saved.taskId);
 }
