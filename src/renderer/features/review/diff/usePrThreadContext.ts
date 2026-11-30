@@ -29,9 +29,9 @@ export interface PrThreadContext {
   /** Type the thread into the task's prompt ("Ask agent"). */
   ask: (thread: PrReviewThread) => void;
   /** Reply to a general comment (the PR's conversation): posts at once, on
-   *  the person's Post reply (D225). Answers whether it posted; a refusal toasts. */
+   *  the person's Post reply (PR-review log D225). Answers whether it posted; a refusal toasts. */
   replyGeneral: (comment: PrReviewComment, text: string) => Promise<boolean>;
-  /** Give or take back the viewer's reaction: posts at once (D194). */
+  /** Give or take back the viewer's reaction: posts at once (PR-review log D194). */
   react: (comment: PrReviewComment, content: PrReactionContent, on: boolean) => void;
 }
 

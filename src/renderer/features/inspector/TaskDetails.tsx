@@ -310,7 +310,7 @@ function UpstreamRows({
 /**
  * The branch's newest commit: its subject (opens it in History; hovering
  * shows the shared commit card, body and all), then its hash, linked to the
- * forge once pushed, and its age. Links take the `link` colour (D191).
+ * forge once pushed, and its age. Links take the `link` colour (PR-review log D191).
  */
 function LastCommit({
   commit,

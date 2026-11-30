@@ -149,7 +149,7 @@ export function createLayout() {
   const inspectorBody: Slot<HTMLDivElement> = { current: null };
   let inspector: PanelImperativeHandle | null = null;
 
-  // While expanding collapsed the left sidebar (D259): the room it freed (%
+  // While expanding collapsed the left sidebar (PR-review log D259): the room it freed (%
   // of the shell), given back as the sidebar goes narrow. Null once the user
   // toggles the left sidebar themselves.
   let leftFreedByExpand: number | null = null;
@@ -202,7 +202,7 @@ export function createLayout() {
   const clearAnimating = (flag: 'sidebarAnimating' | 'changesAnimating', ms: number) =>
     setTimeout(() => set({ [flag]: false }), ms);
 
-  // Hide ⇄ show is the planned motion too (D264): hiding, the content stays,
+  // Hide ⇄ show is the planned motion too (PR-review log D264): hiding, the content stays,
   // clipped by the closing panel, until it has closed; showing, it is there at
   // the width the panel opens to before it opens. `restoreLeft`: the left
   // sidebar comes back in the same ease; `withTerminal`: the drawer opens in the
@@ -261,7 +261,7 @@ export function createLayout() {
   // One panel, resized between its remembered narrow and expanded widths:
   // swapping panels re-registers them, and the width jumps.
   //
-  // Planned so nothing arrives mid-ease (D177, D258, D259): the sidebar takes
+  // Planned so nothing arrives mid-ease (PR-review log D177, D258, D259): the sidebar takes
   // its expanded layout first (the editor mounted but clear), held at the
   // expanded width and clipped by the panel, its list as wide as the narrow
   // column was, so only the panel's edge moves. Expanding collapses the left
@@ -410,7 +410,7 @@ export function createLayout() {
     setInspectorTabsPx: (px: number) => set({ inspectorTabsPx: px }),
 
     /**
-     * ⌘B and the left sidebar's own toggle, through the planned motion (D266):
+     * ⌘B and the left sidebar's own toggle, through the planned motion (PR-review log D266):
      * the left sidebar's content is held at its width and faded (`leftHold`).
      * With the task sidebar expanded, the room the left sidebar frees or takes
      * is the task sidebar's: the centre keeps its width.
@@ -510,7 +510,7 @@ export function createLayout() {
     /**
      * Close `cwd`'s editor (asking about unsaved edits) and hand the keyboard
      * back to the TUI; RAF defers past React's commit so the editor is gone
-     * before xterm grabs focus. A shown editor goes narrow first (D264) and
+     * before xterm grabs focus. A shown editor goes narrow first (PR-review log D264) and
      * closes once it has eased (`pendingClose`).
      */
     closeEditor(cwd: string) {
@@ -647,7 +647,7 @@ export function createLayout() {
 
   /**
    * The active task's sidebar puts a shown file on screen: out of its rail if
-   * collapsed, the editor expanded (D259), then the list column folds beside it
+   * collapsed, the editor expanded (PR-review log D259), then the list column folds beside it
    * (`putShownOnScreen`), which waits for both: the list panel mounts with the
    * split, and a collapsed sidebar hides it. A microtask later, past the store
    * update (not its render: the list panel lines itself up with the fold as it

@@ -428,7 +428,7 @@ export function RightInspector({
     };
   }, []);
   const listPanelRef = treePanel.panelRef;
-  // Where the list splits: mid-motion (`motion.listPct`, D258), as wide as
+  // Where the list splits: mid-motion (`motion.listPct`, PR-review log D258), as wide as
   // the narrow column was, or (going narrow) where it was, so it doesn't
   // move; otherwise the mode's own.
   // Kept while split (`splitAt`): the library re-sizes a panel whose default
@@ -708,7 +708,7 @@ export function RightInspector({
 
   // The column's top (usage, banner, view row) and its sheet move between
   // the one column (narrow) and the split's list column (expanded) without
-  // remounting (D265): a remount re-measured them in the list panel before
+  // remounting (PR-review log D265): a remount re-measured them in the list panel before
   // it had a width (headers wrapping, usage dropping its rings), painting a
   // jump before the motion, and reset the tree's open folders and scroll.
   // Split, `list` is the tree.

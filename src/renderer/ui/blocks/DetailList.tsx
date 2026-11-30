@@ -11,7 +11,7 @@ import { CopyButton } from './CopyButton';
 /**
  * A titled block of a details view; the action wraps under a long title,
  * which never truncates. `collapsible` makes it a band instead: the app's one
- * drawer inside a view (D273), the heading on the `hover` fill, an overlay
+ * drawer inside a view (PR-review log D273), the heading on the `hover` fill, an overlay
  * that reads on any surface. Keep its open state with `useSectionOpen`.
  * Banded sections stack 4px apart, so two folded bands never fuse. Rows sit
  * in one `minmax(0, 1fr)` column, never an `auto` one, so a truncating row

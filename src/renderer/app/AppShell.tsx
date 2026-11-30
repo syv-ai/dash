@@ -258,7 +258,7 @@ export function App() {
   }
 
   // The left sidebar shows its collapsed rail once its panel is there: while
-  // the task sidebar's motion collapses or restores it (D259), it keeps its
+  // the task sidebar's motion collapses or restores it (PR-review log D259), it keeps its
   // full content through the ease, so collapsing switches after it and
   // restoring before it, not on the ease's first frame.
   const sidebarRail = sidebarCollapsed && !(motionPhase === 'easing' && sidebarAnimating);
@@ -421,7 +421,7 @@ export function App() {
                   xterm re-lay out once shown. */}
               {/* Held at its width while it eases (`sidebarMotion`), clipped
                   here (the panel itself would scroll); its content doesn't
-                  fade (D264), its rail fades in as it comes. */}
+                  fade (PR-review log D264), its rail fades in as it comes. */}
               <HeldFrame
                 held={sidebarMotion && { width: sidebarMotion.width }}
                 railed={taskRailed}

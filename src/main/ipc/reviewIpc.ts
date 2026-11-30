@@ -144,7 +144,7 @@ export function registerReviewIpc(): void {
   );
 
   /** Give or take back the viewer's reaction on a comment, at once (posts on
-   *  the click, D194). */
+   *  the click, PR-review log D194). */
   handle(
     'prReview:react',
     [

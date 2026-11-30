@@ -8,7 +8,7 @@ const linkBase = cn(
 );
 
 /**
- * The one link look (D191, D272): the `link` colour, no underline until
+ * The one link look (PR-review log D191, D272): the `link` colour, no underline until
  * hovered; it inherits size, weight and wrapping. Markdown's links take it
  * too; the only other look is `InkLinkSite`'s.
  */
@@ -16,7 +16,7 @@ export const linkClass = cn(linkBase, 'text-link');
 
 /**
  * The places a link keeps the ink of the text around it, not link blue, and
- * still underlines on hover (D274, user-requested, each by name): the review
+ * still underlines on hover (PR-review log D274, user-requested, each by name): the review
  * header's PR title, Files' "n commits ahead, m behind" and the task header's
  * branch. A closed list, not a look: a new place is a logged decision and a
  * new member here.
@@ -48,7 +48,7 @@ export function TextLink({
   href?: string;
   onClick?: () => void;
   title?: string;
-  /** One of the logged places that keeps its text's ink (D274). */
+  /** One of the logged places that keeps its text's ink (PR-review log D274). */
   inkAt?: InkLinkSite;
   /** -1 takes it out of the Tab order: a link inside a roving container,
    *  reached by Tab only from the container's current item. */

@@ -131,7 +131,8 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('showTaskCost', 'showTaskCost', boolDefaultTrue()),
   entry('showRateLimits', 'showRateLimits', boolNotFalse()),
   entry('showUsageInline', 'showUsageInline', boolNotFalse()),
-  // Renamed from showBurnRate (D248); the stored key stays, so the opt-in carries over.
+  // Renamed from showBurnRate (PR-review log D248); the stored key stays, so the opt-in
+  // carries over.
   entry('showPace', 'showBurnRate', boolDefaultFalse()),
   // Removed keys (showActiveTasksSection, showContextUsageOnTaskCards,
   // showContextBarOnTaskCards, shellDrawerPosition) are no longer read; their

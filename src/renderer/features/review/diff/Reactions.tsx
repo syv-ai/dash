@@ -9,7 +9,7 @@ import { ReactionChip } from './ReactionChip';
 /**
  * A posted comment's reactions: one chip per reaction someone gave, pressed
  * where the viewer did; a click gives or takes back theirs. Nothing when no
- * one reacted. Each click posts at once (D194).
+ * one reacted. Each click posts at once (PR-review log D194).
  */
 export function ReactionChips({
   comment,

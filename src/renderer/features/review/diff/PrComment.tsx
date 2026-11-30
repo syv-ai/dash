@@ -59,7 +59,7 @@ export function CommentFrame({
   );
 }
 
-/** A role badge's colour (D223): the author in the link blue, a reviewer in
+/** A role badge's colour (PR-review log D223): the author in the link blue, a reviewer in
  *  the merged-PR purple. */
 const ROLE_TONES = { Author: 'link', Reviewer: 'merged' } as const;
 

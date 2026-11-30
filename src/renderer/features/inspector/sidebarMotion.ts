@@ -5,8 +5,8 @@
  *  width (the editor mounting clear, then fading in or out with the ease),
  *  the list split at `listPct` of it, as wide as the narrow column was (where
  *  it was, going narrow), so only the panel's edge and the editor move
- *  (D258). Shown or hidden, it holds the layout it has, at its open width,
- *  the editor as it is (D264). */
+ *  (PR-review log D258). Shown or hidden, it holds the layout it has, at its open width,
+ *  the editor as it is (PR-review log D264). */
 export interface SidebarMotion {
   width: number;
   to: 'expanded' | 'narrow' | 'shown' | 'hidden';

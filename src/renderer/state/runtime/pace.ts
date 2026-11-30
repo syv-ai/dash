@@ -3,7 +3,7 @@ import { span } from '@shared/time';
 import { formatTtr } from '@renderer/lib';
 
 /*
- * Pace, in two parts (D247, D248). The barometer: how fast a usage limit is
+ * Pace, in two parts (PR-review log D247, D248). The barometer: how fast a usage limit is
  * being used right now (%/hour over a short trailing look-back). The
  * projection: the window's own average pace so far (used % over the time
  * since it started, idle time included) and where that pace leads by the

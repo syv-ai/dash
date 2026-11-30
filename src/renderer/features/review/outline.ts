@@ -271,7 +271,7 @@ export function trayNotes(byFile: Readonly<Record<string, DiffComment[]>>): {
 }
 
 /**
- * Review mode's counts (D171): Threads counts the threads of its Unresolved
+ * Review mode's counts (PR-review log D171): Threads counts the threads of its Unresolved
  * group (open threads, on the code or off it, and the person's draft
  * threads; a draft reply sits in its thread), which the
  * view switch's tab shows too; Notes counts the task's unsent notes, as its

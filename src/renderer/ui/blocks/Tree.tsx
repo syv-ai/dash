@@ -198,7 +198,7 @@ export function BranchChevron({ open }: { open: boolean }) {
 
 /** `TreeRow`'s own chevron, its ink on the row's start: lucide's glyph sits
  *  ~3.5px inside its 14px box, so at rest it read as indented past a
- *  same-depth file's name, which starts on the padding (D268). `left` moves
+ *  same-depth file's name, which starts on the padding (PR-review log D268). `left` moves
  *  only the ink; the folder's name keeps its place. A chevron centred in its
  *  own button (the left sidebar) keeps the box. */
 function FlushChevron({ open }: { open: boolean }) {

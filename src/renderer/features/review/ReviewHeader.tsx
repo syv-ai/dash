@@ -62,7 +62,7 @@ export function ReviewHeader({
 
 /**
  * A PR's title row: its state icon (GitHub's shape and colour, D133) and
- * title (to the forge, in the heading's ink: D274) with its number; `lead`
+ * title (to the forge, in the heading's ink: PR-review log D274) with its number; `lead`
  * before them (a card's fold), `action` at the row's end.
  */
 export function PrTitle({
@@ -112,8 +112,8 @@ export function PrMergeLine({
   yours?: boolean;
 }) {
   return (
-    // Running prose, not a name: secondary ink, no type role (D162); its
-    // links in the link colour (D191).
+    // Running prose, not a name: secondary ink, no type role (PR-review log D162); its
+    // links in the link colour (PR-review log D191).
     <p className="text-sm text-ink-2 wrap-break-word">
       {yours ? (
         'You'

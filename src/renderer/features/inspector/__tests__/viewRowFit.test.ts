@@ -29,7 +29,7 @@ describe('viewRowEndFits', () => {
 
 describe('viewRowMinPx', () => {
   it('is the tabs at their least, the empty middle, the row end and the gutter', () => {
-    // Normal mode's labels measure 207 px (D176), plus the fixed 12 px inset.
+    // Normal mode's labels measure 207 px (PR-review log D176), plus the fixed 12 px inset.
     expect(viewRowMinPx(219)).toBe(267);
   });
 });

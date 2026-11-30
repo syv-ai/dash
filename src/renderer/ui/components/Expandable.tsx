@@ -17,7 +17,7 @@ interface ExpandableProps {
 
 /** A light disclosure for optional fields in a form (a context prompt,
  *  worktree scripts); folded, they stay mounted and keep what was typed.
- *  Forms only; a section inside a view is a collapsible `DetailSection` (D273). */
+ *  Forms only; a section inside a view is a collapsible `DetailSection` (PR-review log D273). */
 export function Expandable({ label, defaultOpen = false, hint, children }: ExpandableProps) {
   return (
     <Collapsible defaultOpen={defaultOpen}>

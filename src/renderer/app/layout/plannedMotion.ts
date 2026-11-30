@@ -44,7 +44,7 @@ export interface PlannedMotion {
 }
 
 /**
- * The shell's planned motion (D258, D262, D264, D266), one for every way its
+ * The shell's planned motion (PR-review log D258, D262, D264, D266), one for every way its
  * sidebars move, so they can't drift: the content takes its held layout first
  * (`held`: it paints, clipped by the panel), then, once frames settle, every
  * panel eases (`easing`), and the content lets go after. A new motion
@@ -98,8 +98,8 @@ export function createPlannedMotion({
         }, panelEaseMs(EXPAND_EASE_MS));
       };
       // The ease starts once the held layout has painted and its long frames
-      // are over, from a task of its own (PR-review log D112): a transition's clock starts
-      // at the frame its style change lands in.
+      // are over, from a task of its own (PR-review log D112): a transition's
+      // clock starts at the frame its style change lands in.
       const settleThenEase = () => {
         cancelSettle = whenFramesSettle(ease, SETTLE_CAP_MS);
       };

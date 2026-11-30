@@ -48,7 +48,8 @@ describe('settings registry', () => {
     expect(byField.showRateLimits!.codec.decode(null)).toBe(true); // boolNotFalse
     expect(byField.showUsageInline!.codec.decode('false')).toBe(false);
     expect(byField.showPace!.codec.decode(null)).toBe(false); // opt-in (UI-overhaul log D33)
-    expect(byField.showPace!.key).toBe('showBurnRate'); // renamed field, stored key kept (D248)
+    // A renamed field, its stored key kept (PR-review log D248).
+    expect(byField.showPace!.key).toBe('showBurnRate');
     expect(byField.desktopNotification!.codec.decode(null)).toBe(false); // boolDefaultFalse
     expect(byField.syncShellEnv!.codec.decode('true')).toBe(true);
     expect(byField.showProjectTokens!.codec.decode(null)).toBe(true); // boolDefaultTrue

@@ -98,7 +98,7 @@ export function TreeItem({
   const folder = row.kind === 'folder';
   const path = folder ? row.folder.path : row.file.path;
   const values = rowValues(row, cols, badges);
-  // A file starts where its level's chevrons do (D268): no leading slot.
+  // A file starts where its level's chevrons do (PR-review log D268): no leading slot.
   const item = (
     <TreeRow
       ctx={ctx}
