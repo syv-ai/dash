@@ -38,6 +38,41 @@ jobs:
           fi
           echo "Version bumped: $MAIN_VERSION -> $PR_VERSION"
 
+  # The gate the pre-commit hook runs locally: type-check, lint (boundaries,
+  # baselines, knip) and the tests with their coverage floors. Windows is left
+  # out: the test script sets ELECTRON_RUN_AS_NODE in POSIX shell syntax.
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # lint:baselines compares against the merge base with a local `main`,
+      # which a pull-request checkout (detached on the merge ref) doesn't have.
+      - name: Give the baseline ratchet a local main
+        run: git rev-parse --quiet --verify refs/heads/main || git branch main origin/main
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Verify
+        run: pnpm verify
+
   build-mac:
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
@@ -193,7 +228,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [build-mac, build-linux, build-windows]
+    needs: [verify, build-mac, build-linux, build-windows]
     # workflow_dispatch can run this workflow on any branch; without this
     # guard such a run would publish v<package.json version> from that branch.
     if: github.ref == 'refs/heads/main'
