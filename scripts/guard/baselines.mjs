@@ -14,3 +14,16 @@ export function baselineRises(base, head) {
   }
   return problems;
 }
+
+/**
+ * The ref the ratchet compares with: the argument, else `RATCHET_BASE` (CI sets
+ * it, since a push to main checks out a local `main` at HEAD itself), else
+ * `main`. Null for an all-zero sha: a push with no commit before it.
+ * @param {string | undefined} arg
+ * @param {Record<string, string | undefined>} env
+ * @returns {string | null}
+ */
+export function ratchetBase(arg, env) {
+  const ref = arg || env.RATCHET_BASE || 'main';
+  return /^0+$/.test(ref) ? null : ref;
+}

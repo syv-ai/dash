@@ -1,12 +1,13 @@
 // The coverage floors may only rise.
 //
-//   node scripts/guard/ratchet.mjs [<ref>]  no floor fell since the merge base with <ref> (main)
+//   node scripts/guard/ratchet.mjs [<ref>]  no floor fell since the merge base with <ref>
+//   (default $RATCHET_BASE, else main)
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baselineRises } from './baselines.mjs';
+import { baselineRises, ratchetBase } from './baselines.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const BASELINE = 'scripts/guard/baseline.json';
@@ -27,7 +28,11 @@ function baselineAt(rev) {
 }
 
 function main() {
-  const ref = process.argv[2] ?? 'main';
+  const ref = ratchetBase(process.argv[2], process.env);
+  if (!ref) {
+    console.log('ratchet: no commit before this push; nothing to compare with.');
+    return 0;
+  }
   let base;
   try {
     base = execFileSync('git', ['merge-base', 'HEAD', ref], { cwd: ROOT, encoding: 'utf8' }).trim();

@@ -17,6 +17,12 @@ on:
       - 'LICENSE'
   workflow_dispatch:
 
+# A newer push to a pull request supersedes its run; main's runs are never
+# cancelled, since each may end in a release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   version-check:
     if: github.event_name == 'pull_request'
@@ -38,9 +44,11 @@ jobs:
           fi
           echo "Version bumped: $MAIN_VERSION -> $PR_VERSION"
 
-  # The gate the pre-commit hook runs locally: type-check, lint (boundaries,
-  # baselines, knip) and the tests with their coverage floors. Windows is left
-  # out: the test script sets ELECTRON_RUN_AS_NODE in POSIX shell syntax.
+  # `pnpm verify`, the gate the pre-commit hook leaves to you (it checks only
+  # the staged files' prettier and eslint, plus type-check and boundaries):
+  # type-check, lint (boundaries, baselines, knip) and the tests with their
+  # coverage floors. Windows is left out: the test script sets
+  # ELECTRON_RUN_AS_NODE in POSIX shell syntax.
   verify:
     strategy:
       fail-fast: false
@@ -52,11 +60,6 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-
-      # lint:baselines compares against the merge base with a local `main`,
-      # which a pull-request checkout (detached on the merge ref) doesn't have.
-      - name: Give the baseline ratchet a local main
-        run: git rev-parse --quiet --verify refs/heads/main || git branch main origin/main
 
       - uses: pnpm/action-setup@v5
         with:
@@ -70,8 +73,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install
 
+      # The coverage floors are compared with the commit before the push (a
+      # push to main has a local main at HEAD itself) or with the PR's base;
+      # an all-zero `before` (no commit before it) has nothing to compare.
       - name: Verify
         run: pnpm verify
+        env:
+          RATCHET_BASE: ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
 
   build-mac:
     if: github.event_name != 'pull_request'
