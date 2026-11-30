@@ -12,49 +12,47 @@ import { useSettings } from '@renderer/state/settings';
 
 type Settings = ReturnType<typeof useSettings.getState>;
 
-export interface SyncedSetting<K extends keyof MainSettings = keyof MainSettings> {
-  key: K;
-  /** The value main gets; compared shallowly, so an object's fields are what count. */
-  select: (s: Settings) => MainSettings[K];
-}
+/** Every key main reads but `isDark`, which `themeSync` pushes with the look. */
+type SyncedKey = Exclude<keyof MainSettings, 'isDark'>;
 
-const synced = <K extends keyof MainSettings>(
-  key: K,
-  select: (s: Settings) => MainSettings[K],
-): SyncedSetting<K> => ({ key, select });
+/** One patch, each key with its own value type (a computed key widens to string). */
+const patchOf = <K extends keyof MainSettings>(key: K, value: MainSettings[K]) =>
+  ({ [key]: value }) as Pick<MainSettings, K>;
 
-/** Every setting main reads, one key per push: a malformed value drops only its own. */
-export const SYNCED: readonly SyncedSetting[] = [
-  synced('desktopNotification', (s) => s.desktopNotification),
+/** How each setting main reads comes from the store; compared shallowly, so an
+ *  object's fields are what count. One key per push: a malformed value drops only its own. */
+const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
+  desktopNotification: (s) => s.desktopNotification,
   // null, not undefined: a patch reads an undefined key as absent.
-  synced('commitAttribution', (s) => s.commitAttribution ?? null),
-  synced('syncShellEnv', (s) => s.syncShellEnv),
+  commitAttribution: (s) => s.commitAttribution ?? null,
+  syncShellEnv: (s) => s.syncShellEnv,
   // A task with no effort of its own starts with it (`--effort`).
-  synced('defaultEffort', (s) => defaultEffortFrom(s.effortLevel)),
+  defaultEffort: (s) => defaultEffortFrom(s.effortLevel),
   // Read in main's before-quit handler.
-  synced('stopSessionsOnQuit', (s) => s.stopSessionsOnQuit),
+  stopSessionsOnQuit: (s) => s.stopSessionsOnQuit,
   // Native chrome (menus, dialogs, scrollbars) follows the theme; under
   // System, Chromium's prefers-color-scheme then follows the OS.
-  synced('themeSource', (s) => s.theme),
+  themeSource: (s) => s.theme,
   // Gates the control API's orchestrator caller.
-  synced('orchestratorAccess', (s) => s.orchestratorAccess),
-  synced('claudeEnvVars', (s) => s.customClaudeEnvVars),
+  orchestratorAccess: (s) => s.orchestratorAccess,
+  claudeEnvVars: (s) => s.customClaudeEnvVars,
   // Settings → System health, for main's SystemHealthService.
-  synced('systemHealth', (s) => ({
+  systemHealth: (s) => ({
     alerts: s.memoryWarning,
     indicator: s.systemHealthIcon,
     thresholdGb: s.memoryWarningGb,
-  })),
-];
+  }),
+};
+
+const syncOne = <K extends SyncedKey>(key: K): Unsubscribe =>
+  onSelect(useSettings, SYNCED[key], (value) => ipc().pushSettings(patchOf(key, value)), {
+    immediate: true,
+    equals: shallowEqual,
+  });
 
 /** Push each setting now, then each one that changes; returns the unsubscribe. */
-export function syncSettings(table: readonly SyncedSetting[] = SYNCED): Unsubscribe {
-  const offs = table.map((entry) =>
-    onSelect(useSettings, entry.select, (value) => ipc().pushSettings({ [entry.key]: value }), {
-      immediate: true,
-      equals: shallowEqual,
-    }),
-  );
+export function syncSettings(): Unsubscribe {
+  const offs = (Object.keys(SYNCED) as SyncedKey[]).map(syncOne);
   return () => offs.forEach((off) => off());
 }
 

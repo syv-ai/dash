@@ -1,7 +1,8 @@
 import { ipcMain } from 'electron';
 import { TelemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
-import { registerAppIpc, type AppControlPort } from './appIpc';
+import { registerAppIpc } from './appIpc';
+import type { ControlPort } from './ports';
 import { registerDbIpc } from './dbIpc';
 import { registerSettingsIpc } from './settingsIpc';
 import { registerTaskIpc } from './taskIpc';
@@ -28,7 +29,7 @@ import { registerSlashCommandIpc } from './slashCommandIpc';
 import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
 import { registerWatchIpc } from './watchIpc';
 
-export function registerAllIpc(ports: { control: AppControlPort }): void {
+export function registerAllIpc(ports: { control: ControlPort }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
   instrumentIpcHandlers(ipcMain, {
     failure: (channel, code) => TelemetryService.captureIpcFailure(channel, code),
@@ -68,6 +69,6 @@ export function registerAllIpc(ports: { control: AppControlPort }): void {
     health: healthWatch,
   });
 }
-export type { AppControlPort } from './appIpc';
+export type { ControlPort } from './ports';
 export { registerServicesIpc } from './servicesIpc';
 export { cleanupWizardsAtBoot, registerWizardIpc } from './wizardIpc';

@@ -108,10 +108,11 @@ describe('settings:push', () => {
     for (const service of services()) expect(service).not.toHaveBeenCalled();
   });
 
-  it('a malformed key drops the well-formed key beside it', async () => {
-    push({ syncShellEnv: true, isDark: 'yes' });
+  it('a malformed key drops only itself, not the well-formed key beside it', async () => {
+    push({ syncShellEnv: true, isDark: 'yes', nope: 1 });
     await settle();
-    for (const service of services()) expect(service).not.toHaveBeenCalled();
+    expect(m.setSyncShellEnv).toHaveBeenCalledExactlyOnceWith(true);
+    expect(m.setAppIsDark).not.toHaveBeenCalled();
   });
 
   it('a one-key patch reaches only its own service', async () => {
@@ -165,9 +166,15 @@ describe('settings:push', () => {
     expect(m.notificationShow).toHaveBeenCalledOnce();
   });
 
-  it('forwards the parsed value, not what crossed the wire', () => {
-    const vars = { FOO: 'bar' };
-    push({ claudeEnvVars: vars });
-    expect(m.setClaudeEnvVars.mock.calls[0]?.[0]).not.toBe(vars);
+  it('a failed test notification is its own failure, not the setting failing', () => {
+    m.notificationShow.mockImplementationOnce(() => {
+      throw new Error('denied');
+    });
+    push({ desktopNotification: true });
+    expect(m.setDesktopNotification).toHaveBeenCalledWith({ enabled: true });
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      '[settings:push] test notification failed (permission denied?):',
+      expect.any(Error),
+    );
   });
 });

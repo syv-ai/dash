@@ -1,6 +1,6 @@
 import { Notification, nativeTheme } from 'electron';
 import { z } from 'zod';
-import type { MainSettings } from '@shared/mainSettings';
+import type { MainSettings, MainSettingsPatch } from '@shared/mainSettings';
 import { taskEffortSchema } from '@shared/schemas/task';
 import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHealth';
 import { setClaudeEnvVars, setDefaultEffort, setSyncShellEnv } from '@main/services/claude';
@@ -11,7 +11,7 @@ import {
   setDesktopNotification,
   setStopSessionsOnQuit,
 } from '@main/services/session';
-import type { AppControlPort } from './appIpc';
+import type { ControlPort } from './ports';
 import { on } from './handle';
 
 interface Setting<T> {
@@ -22,14 +22,22 @@ interface Setting<T> {
 /** One row per setting, so a new key fails to compile until it has both. */
 type SettingsTable = { [K in keyof MainSettings]: Setting<MainSettings[K]> };
 
-function settingsTable(control: Pick<AppControlPort, 'setOrchestratorAccess'>): SettingsTable {
+/** As notifications turn on, so macOS asks for permission. */
+function showTestNotification(): void {
+  try {
+    new Notification({ title: 'Dash', body: 'Notifications enabled!' }).show();
+  } catch (err) {
+    console.error('[settings:push] test notification failed (permission denied?):', err);
+  }
+}
+
+function settingsTable(control: Pick<ControlPort, 'setOrchestratorAccess'>): SettingsTable {
   return {
     desktopNotification: {
       schema: z.boolean(),
       apply: (enabled) => {
         setDesktopNotification({ enabled });
-        // As it turns on, so macOS asks for permission.
-        if (enabled) new Notification({ title: 'Dash', body: 'Notifications enabled!' }).show();
+        if (enabled) showTestNotification();
       },
     },
     commitAttribution: {
@@ -63,25 +71,30 @@ function settingsTable(control: Pick<AppControlPort, 'setOrchestratorAccess'>): 
 }
 
 /** The settings main acts on, as the renderer pushes them. */
-export function registerSettingsIpc(control: Pick<AppControlPort, 'setOrchestratorAccess'>): void {
+export function registerSettingsIpc(control: Pick<ControlPort, 'setOrchestratorAccess'>): void {
   const table = settingsTable(control);
-  const shape = Object.fromEntries(
-    Object.entries(table).map(([key, setting]) => [key, setting.schema]),
-  ) as { [K in keyof MainSettings]: SettingsTable[K]['schema'] };
+  // Only the patch's shape is checked as one (unknown keys dropped); each value
+  // is parsed by its own row below, so a malformed key drops only itself.
+  const wire = z
+    .object(Object.fromEntries(Object.keys(table).map((key) => [key, z.unknown()])))
+    .partial() as z.ZodType<MainSettingsPatch>;
 
-  // Each key on its own: one service failing leaves the rest applied.
-  const apply = async <K extends keyof MainSettings>(key: K, value: MainSettings[K]) => {
+  const apply = async <K extends keyof MainSettings>(key: K, raw: unknown) => {
+    const parsed = table[key].schema.safeParse(raw);
+    if (!parsed.success) {
+      console.error(`[settings:push] dropping ${key}: ${z.prettifyError(parsed.error)}`);
+      return;
+    }
     try {
-      await table[key].apply(value);
+      await table[key].apply(parsed.data);
     } catch (err) {
       console.error(`[settings:push] ${key} failed:`, err);
     }
   };
 
-  on('settings:push', [z.object(shape).partial()], (_event, patch) => {
+  on('settings:push', [wire], (_event, patch) => {
     for (const key of Object.keys(patch) as (keyof MainSettings)[]) {
-      const value = patch[key];
-      if (value !== undefined) void apply(key, value);
+      if (patch[key] !== undefined) void apply(key, patch[key]);
     }
   });
 }

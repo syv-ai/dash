@@ -3,7 +3,6 @@ import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electr
 import { useSettings } from '@renderer/state/settings';
 import { useProjects } from '@renderer/state/projects';
 import {
-  SYNCED,
   createMainBackedSetting,
   detectIdes,
   preferredIdeAfterDetect,
@@ -57,7 +56,6 @@ const pushedKeys = () =>
 describe('syncSettings', () => {
   it('boot pushes each synced setting once, one key per push', () => {
     const stop = started(syncSettings());
-    expect(SYNCED).toHaveLength(KEYS.length);
     expect(pushedKeys()).toEqual(KEYS.map((key) => [key]));
     stop();
   });

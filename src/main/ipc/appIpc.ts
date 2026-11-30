@@ -1,8 +1,9 @@
 import { handle, on } from './handle';
-import type { ControlInfo, ClaudeCliInfo } from '@shared/types';
+import type { ClaudeCliInfo } from '@shared/types';
 import { dialog, app, shell, BrowserWindow, clipboard } from 'electron';
 import { z } from 'zod';
 import { errorResponse, ipcError } from './validate';
+import type { ControlPort } from './ports';
 import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { GitService } from '@main/services/git';
 import { isExternalWebUrl } from '@main/utils/navigation';
@@ -187,14 +188,7 @@ async function getDevVersion(): Promise<string> {
   return cachedDevVersion;
 }
 
-/** The control API's Settings surface (control/index.ts), which ipc may not import; main.ts passes it
- *  (`controlInfo` here, `setOrchestratorAccess` to `settingsIpc`). */
-export interface AppControlPort {
-  setOrchestratorAccess(enabled: boolean): Promise<void>;
-  controlInfo(): Promise<ControlInfo>;
-}
-
-export function registerAppIpc(control: Pick<AppControlPort, 'controlInfo'>): void {
+export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void {
   handle('app:getVersion', async () => {
     if (!app.isPackaged) {
       return getDevVersion();
