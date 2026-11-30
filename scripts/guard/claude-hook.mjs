@@ -14,17 +14,16 @@ import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { GUARDED_PLUGINS } from './selectors.mjs';
 
 const CONFIG = '.dependency-cruiser.cjs';
 const CODE = /\.[cm]?[jt]sx?$/;
 const OWN_TREE = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/**
- * The lint rules an edit is checked against: the guarded renderer rules
- * (selectors.mjs). Layering is dependency-cruiser's; the rest of eslint is left
- * to `pnpm lint`, so a half-finished edit (an import not yet used) stays quiet.
- */
-export const HOOK_RULE = /^(guard|platform|bridge)\//;
+// The lint rules an edit is checked against: the guarded ones (selectors.mjs).
+// Layering is dependency-cruiser's; the rest of eslint is left to `pnpm lint`,
+// so a half-finished edit (an import not yet used) stays quiet.
+const guarded = (ruleId) => GUARDED_PLUGINS.some((plugin) => ruleId.startsWith(`${plugin}/`));
 
 /** The nearest ancestor of `file` holding the boundary config, or null. */
 function findRoot(file) {
@@ -40,14 +39,14 @@ function fromTree(root, path) {
 }
 
 /**
- * One line per guarded-rule message eslint reported for `rel`, or null if none.
- * A parse error (no rule) is left to the type-check: mid-edit it is noise.
+ * One line per rule message eslint reported for `rel`, or null if none. A
+ * parse error (no rule) is left to the type-check: mid-edit it is noise.
  * @param {string} rel
  * @param {{ ruleId: string | null, line: number, column: number, message: string }[]} messages
  */
 export function formatLint(rel, messages) {
   const lines = messages
-    .filter((m) => m.ruleId && HOOK_RULE.test(m.ruleId))
+    .filter((m) => m.ruleId !== null)
     .map((m) => `${rel}:${m.line}:${m.column} ${m.ruleId}: ${m.message}`);
   return lines.length
     ? `Lint check failed for ${rel} (rules: scripts/guard/selectors.mjs; run \`pnpm lint\`):\n${lines.join('\n')}`
@@ -62,7 +61,7 @@ async function lintFile(root, rel) {
   const { ESLint } = await import(pathToFileURL(join(dirname(pkg), 'lib', 'api.js')).href);
   const eslint = new ESLint({
     cwd: root,
-    ruleFilter: ({ ruleId }) => HOOK_RULE.test(ruleId),
+    ruleFilter: ({ ruleId }) => guarded(ruleId),
     // Building the TypeScript program is most of a full lint's time.
     overrideConfig: { languageOptions: { parserOptions: { project: false } } },
   });
@@ -103,8 +102,15 @@ async function checkFile(file) {
   if (!root || !CODE.test(file)) return null;
   const rel = relative(root, file).split(sep).join('/');
   if (!rel.startsWith('src/') || !existsSync(file)) return null;
-  // In parallel: dependency-cruiser is a child process, eslint runs here.
-  const reports = await Promise.all([cruiseFile(root, rel), lintFile(root, rel)]);
+  // In parallel: dependency-cruiser is a child process, eslint runs here. A
+  // checker that crashes (a tree without node_modules, a broken config) is one
+  // line, and the other's report still prints.
+  const settled = await Promise.allSettled([cruiseFile(root, rel), lintFile(root, rel)]);
+  const reports = settled.map((s, i) =>
+    s.status === 'fulfilled'
+      ? s.value
+      : `${['Boundary', 'Lint'][i]} hook could not run: ${s.reason?.message ?? s.reason}`,
+  );
   return reports.filter(Boolean).join('\n\n') || null;
 }
 

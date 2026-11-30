@@ -7,10 +7,13 @@ import { plugin as shadcn } from '@shadcn/lint';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import {
   BRIDGE_METHOD_VALUE_RULES,
+  GUARDED_PLUGINS,
   PLATFORM_FILES,
   PLATFORM_ONLY_RULES,
   RENDERER_RULES,
 } from './scripts/guard/selectors.mjs';
+
+const [GUARD, BRIDGE, PLATFORM] = GUARDED_PLUGINS;
 
 // Motion is calm (U6): every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -178,7 +181,7 @@ export default tseslint.config(
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
     plugins: {
-      guard: {
+      [GUARD]: {
         rules: Object.fromEntries(
           Object.keys(RENDERER_RULES).map((name) => [
             name,
@@ -191,7 +194,7 @@ export default tseslint.config(
   ...Object.entries(RENDERER_RULES).map(([name, { rule, ignores }]) => ({
     files: ['src/renderer/**/*.{ts,tsx}'],
     ignores,
-    rules: { [`guard/${name}`]: ['error', rule] },
+    rules: { [`${GUARD}/${name}`]: ['error', rule] },
   })),
   // ui/primitives owns raw styling: Dash's wrappers on Radix and the registry.
   {
@@ -218,10 +221,10 @@ export default tseslint.config(
     files: ['src/renderer/**/*.{ts,tsx}'],
     ignores: ['src/renderer/**/__tests__/**'],
     plugins: {
-      bridge: { rules: { 'method-value': builtinRules.get('no-restricted-syntax') } },
+      [BRIDGE]: { rules: { 'method-value': builtinRules.get('no-restricted-syntax') } },
     },
     rules: {
-      'bridge/method-value': ['error', ...BRIDGE_METHOD_VALUE_RULES],
+      [`${BRIDGE}/method-value`]: ['error', ...BRIDGE_METHOD_VALUE_RULES],
     },
   },
   // Web Storage and setInterval only in platform/ (storage, clock): the
@@ -230,10 +233,10 @@ export default tseslint.config(
     files: ['src/renderer/**/*.{ts,tsx}'],
     ignores: [...PLATFORM_FILES, 'src/renderer/**/__tests__/**'],
     plugins: {
-      platform: { rules: { only: builtinRules.get('no-restricted-syntax') } },
+      [PLATFORM]: { rules: { only: builtinRules.get('no-restricted-syntax') } },
     },
     rules: {
-      'platform/only': ['error', ...PLATFORM_ONLY_RULES],
+      [`${PLATFORM}/only`]: ['error', ...PLATFORM_ONLY_RULES],
     },
   },
 );

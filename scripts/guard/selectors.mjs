@@ -72,6 +72,13 @@ export const PLATFORM_ONLY_RULES = [
   },
 ];
 
+/**
+ * The eslint plugins eslint.config.mjs registers the guarded rules under: the
+ * renderer rules below (`guard/<name>`), `bridge/method-value` and
+ * `platform/only`. The agent hook runs exactly these.
+ */
+export const GUARDED_PLUGINS = /** @type {const} */ (['guard', 'bridge', 'platform']);
+
 const TESTS = ['src/renderer/**/__tests__/**'];
 
 // The UI layers (layers.cjs). Blocks compose and hold no effect (UI plan U-D8).

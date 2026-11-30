@@ -12,8 +12,8 @@ const HOOK = join(ROOT, 'scripts/guard/claude-hook.sh');
 
 let tree: string;
 
-function put(rel: string, text: string) {
-  const file = join(tree, rel);
+function put(rel: string, text: string, root = tree) {
+  const file = join(root, rel);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
   return file;
@@ -32,19 +32,23 @@ function runHook(file: string, tool = 'Edit') {
   });
 }
 
-beforeAll(() => {
-  tree = mkdtempSync(join(tmpdir(), 'dash-hook-'));
+/** A tree on the real boundary rules, with `eslintConfig` as its eslint.config.mjs. */
+function makeTree(eslintConfig: string) {
+  const root = mkdtempSync(join(tmpdir(), 'dash-hook-'));
   put(
     '.dependency-cruiser.cjs',
     `module.exports = require(${JSON.stringify(join(ROOT, '.dependency-cruiser.cjs'))});\n`,
+    root,
   );
-  put(
-    'eslint.config.mjs',
-    `export { default } from ${JSON.stringify(join(ROOT, 'eslint.config.mjs'))};\n`,
-  );
-  copyFileSync(join(ROOT, 'tsconfig.json'), join(tree, 'tsconfig.json'));
-  put('src/main/main.ts', 'export const main = 1;\n');
-  put('src/main/ipc/validate.ts', 'export const validate = 1;\n');
+  put('eslint.config.mjs', eslintConfig, root);
+  copyFileSync(join(ROOT, 'tsconfig.json'), join(root, 'tsconfig.json'));
+  put('src/main/main.ts', 'export const main = 1;\n', root);
+  put('src/main/ipc/validate.ts', 'export const validate = 1;\n', root);
+  return root;
+}
+
+beforeAll(() => {
+  tree = makeTree(`export { default } from ${JSON.stringify(join(ROOT, 'eslint.config.mjs'))};\n`);
 });
 
 afterAll(() => rmSync(tree, { recursive: true, force: true }));
@@ -52,14 +56,14 @@ afterAll(() => rmSync(tree, { recursive: true, force: true }));
 describe('formatLint', () => {
   const at = (ruleId: string | null, message = 'm') => ({ ruleId, line: 3, column: 5, message });
 
-  it('names each guarded rule with its place', () => {
+  it('names each rule with its place', () => {
     const report = formatLint('src/renderer/a.tsx', [at('guard/effect', '[effect] no')]);
     expect(report).toContain('src/renderer/a.tsx:3:5 guard/effect: [effect] no');
   });
 
-  it('is quiet on no message, a parse error, or a rule the hook leaves to pnpm lint', () => {
+  it('is quiet on no message and on a parse error', () => {
     expect(formatLint('a.ts', [])).toBeNull();
-    expect(formatLint('a.ts', [at(null), at('@typescript-eslint/no-unused-vars')])).toBeNull();
+    expect(formatLint('a.ts', [at(null)])).toBeNull();
   });
 });
 
@@ -109,6 +113,49 @@ describe.skipIf(process.platform === 'win32')('claude-hook', { timeout: 30_000 }
     const r = runHook(file);
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('guard/ipc');
+  });
+
+  it('reports Web Storage outside platform/', () => {
+    const file = put(
+      'src/renderer/features/tasks/stored.ts',
+      "export const stored = () => localStorage.getItem('x');\n",
+    );
+    const r = runHook(file);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('platform/only');
+  });
+
+  it('passes a file eslint ignores', () => {
+    const file = put(
+      'src/renderer/scratch.config.ts',
+      'export const x = () => window.electronAPI.getProjects();\n',
+    );
+    expect(runHook(file).status).toBe(0);
+  });
+
+  it('passes a file that does not parse yet', () => {
+    const file = put('src/renderer/features/tasks/Half.tsx', 'export function Half( {\n');
+    const r = runHook(file);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
+  });
+
+  it('still reports the boundary check when the lint check cannot run', () => {
+    const broken = makeTree("throw new Error('broken config');\n");
+    try {
+      const file = put(
+        'src/renderer/a.ts',
+        "import { main } from '../main/main';\nexport const a = main;\n",
+        broken,
+      );
+      const r = runHook(file);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain('no-renderer-to-main');
+      expect(r.stderr).toContain('Lint hook could not run: broken config');
+      expect(r.stderr).not.toContain('    at ');
+    } finally {
+      rmSync(broken, { recursive: true, force: true });
+    }
   });
 
   it('passes an edit with no crossing import', () => {
