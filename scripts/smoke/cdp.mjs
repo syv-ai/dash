@@ -106,6 +106,16 @@ const CHANNELS = {
   'app:orchestratorAccessRequestEnded': 1,
   'app:showFile': 1,
   'app:toast': 1,
+  // The runtime store's feeds.
+  'autoUpdate:status': 1,
+  'claudeUpdate:state': 1,
+  'memory:newCount': 1,
+  'pty:activity': 1,
+  'pty:statusLine': 1,
+  'pty:usageLimit': 1,
+  'rc:stateChanged': 1,
+  'session:list': 1,
+  'tokenStats:updated': 1,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
   // The files' tree version and the editor workspace's listing.
@@ -130,6 +140,8 @@ const CHANNELS = {
 const DRAWER = { 'drawerTabs:changed': 1, 'ports:service:changed': 1, 'ports:service:focusTab': 1 };
 /** What the active task's git status watch adds when its project has git: it hears git's changes and the tree's. */
 const GIT_WATCH = { 'editor:treeChanged': 1, 'git:fileChanged': 1 };
+/** What the editor's code intelligence adds once an editor has loaded (installLsp), for the page's life. */
+const LSP = { 'lsp:diagnostics': 1, 'lsp:status': 1 };
 /** `expected` plus each overlay's handlers, channel by channel. */
 const plus = (expected, ...overlays) =>
   Object.fromEntries(
@@ -271,7 +283,8 @@ function channelProblems(counts, expected) {
 /**
  * `expected`, plus what the page shows it should add: the drawer's channels
  * while a task's terminal drawer is mounted, and the git watch's while the
- * selected task's project has git (only then does the task sidebar offer History).
+ * selected task's project has git (only then does the task sidebar offer History),
+ * and the language servers' feeds once an editor has loaded in the page.
  */
 async function checkBus(when, expected = CHANNELS) {
   const shown =
@@ -283,8 +296,12 @@ async function checkBus(when, expected = CHANNELS) {
           ),
         }))
       : { drawer: false, git: false };
-  const overlays = [shown.drawer && DRAWER, shown.git && GIT_WATCH].filter(Boolean);
-  const problems = channelProblems(await busCounts(), plus(expected, ...overlays));
+  const counts = await busCounts();
+  // The page shows no sign of whether an editor has loaded since it opened:
+  // the LSP feeds are taken as started once either has a handler, and must then be one each.
+  const lsp = Object.keys(LSP).some((channel) => counts[channel]);
+  const overlays = [shown.drawer && DRAWER, shown.git && GIT_WATCH, lsp && LSP].filter(Boolean);
+  const problems = channelProblems(counts, plus(expected, ...overlays));
   check(
     problems.length === 0,
     `bus handlers ${when}${problems.length ? ` (${problems.join('; ')})` : ''}`,
