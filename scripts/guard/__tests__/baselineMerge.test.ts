@@ -26,6 +26,13 @@ describe('mergeBaseline', () => {
     });
   });
 
+  it('keeps a section one side added', () => {
+    expect(mergeBaseline(BASE, { ...BASE, tests: { count: 10 } }, BASE)).toEqual({
+      ...BASE,
+      tests: { count: 10 },
+    });
+  });
+
   it('drops a section a side removed, whatever the other did to it', () => {
     const base = { ...BASE, lint: { effect: 4 } };
     expect(mergeBaseline(base, BASE, { ...BASE, lint: { effect: 3 } })).toEqual(BASE);

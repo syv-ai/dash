@@ -27,19 +27,21 @@ function mergeCounts(base = {}, ours = {}, theirs = {}, better) {
 
 const SECTIONS = { coverage: Math.max };
 
-/** scripts/guard/baseline.json: coverage floors rise; a section a side removed stays removed. */
+/**
+ * scripts/guard/baseline.json: coverage floors rise. A section on one side
+ * only is treated as `mergeCounts` treats a key: kept when that side added it,
+ * dropped when the other removed it (as P11 dropped the lint counts).
+ */
 export function mergeBaseline(base, ours, theirs) {
   const merged = {};
   for (const key of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
-    if (SECTIONS[key]) {
-      merged[key] = mergeCounts(base?.[key], ours[key], theirs[key], SECTIONS[key]);
-    } else if (
-      base?.[key] !== undefined &&
-      (ours[key] === undefined || theirs[key] === undefined)
-    ) {
-      continue; // a side removed it (P11 dropped the lint counts)
-    } else if (JSON.stringify(ours[key]) === JSON.stringify(theirs[key])) {
-      merged[key] = ours[key];
+    const [o, t] = [ours[key], theirs[key]];
+    if (o === undefined || t === undefined) {
+      if (base?.[key] === undefined) merged[key] = o ?? t;
+    } else if (SECTIONS[key]) {
+      merged[key] = mergeCounts(base?.[key], o, t, SECTIONS[key]);
+    } else if (JSON.stringify(o) === JSON.stringify(t)) {
+      merged[key] = o;
     } else {
       throw new Error(`"${key}" differs and is not the coverage section`);
     }
