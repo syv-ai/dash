@@ -96,8 +96,9 @@
   --color-comment-shade-2: hsl(var(--shade-2));
 
   /* ── Motion (U6): calm, longer than you'd expect, small distances, no
-     bounce. Two curves and three durations (`--motion-*`, below in
-     `:root`); `lib/motion.ts` mirrors them for script (`motion.test.ts`).
+     bounce. Two curves and four durations (`--motion-*`, below), three
+     general and the tooltip's own; `lib/motion.ts` mirrors them for script
+     (`motion.test.ts`).
      `ease-settle`: a gentle ease-out (cubic), for anything arriving,
      folding or resizing (panels, drawers, dialogs, fades, tab indicators). */
   --ease-settle: cubic-bezier(0.33, 1, 0.68, 1);
@@ -257,7 +258,8 @@
 /* ── Motion durations (U6): the only lengths a transition or animation
    takes. `quick` only for direct manipulation (hover, colour, press);
    `calm` for most movement (tab indicators, view switches, dialogs, menus,
-   toasts, folds, list rows); `tooltip` (240) for ui/Tooltip's arrival only; `slow` for panels and large reveals.
+   toasts, folds, list rows); `slow` for panels and large reveals; `tooltip`
+   (240) for ui/primitives/tooltip's arrival only, a keyframe with no utility.
    Never an ad-hoc `duration-N` or `Nms`. `duration-quick|calm|slow`. The
    values are `@theme`'s (`--motion-*`). Reduced motion: every token-timed
    motion lands at once. Zero, not `none`, so an animation still ends (a

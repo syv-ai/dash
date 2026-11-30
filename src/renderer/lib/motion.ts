@@ -2,7 +2,7 @@
  * Dash's motion tokens for script: the same values `index.css` sets
  * (`--motion-quick`, `--motion-tooltip`, `--motion-calm`, `--motion-slow`, `--ease-settle`,
  * `--ease-calm`), for Web Animations and timers, which can't take a `var()`.
- * `motion.test.ts` keeps the two in step. Which to use where: CLAUDE.md (U6).
+ * `motion.test.ts` keeps the two in step. Which to use where: docs/styling.md (Motion, U6).
  */
 
 /** Durations (ms). */
