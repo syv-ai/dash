@@ -10,6 +10,8 @@ const adoConfigSchema = z.looseObject({
 });
 
 export function registerAzureDevOpsIpc(): void {
+  handle('ado:connections-writable', () => ConnectionConfigService.writable());
+
   handle(
     'ado:check-configured',
     [z.looseObject({ projectId: z.string() })],

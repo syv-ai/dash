@@ -205,6 +205,7 @@ describe('IPC channel set', () => {
       {
         "invoke": [
           "ado:check-configured",
+          "ado:connections-writable",
           "ado:get-config",
           "ado:remove-config",
           "ado:save-config",

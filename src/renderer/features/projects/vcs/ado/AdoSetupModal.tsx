@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import type { AdoConnection } from '@shared/types';
 import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
-import { adoConfig, adoKeptLine } from './adoConfig';
+import { adoConfig, adoConnectionsWritable, adoKeptLine, adoReadOnlyLine } from './adoConfig';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
 import { Button, useModalClose } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
@@ -15,15 +15,34 @@ interface AdoSetupModalProps {
 }
 
 export function AdoSetupModal(props: AdoSetupModalProps) {
+  const writable = useResource(adoConnectionsWritable, 'app').data;
   return (
     <Dialog size="md" onClose={props.onClose}>
-      <AdoSetupBody
-        projectId={props.projectId}
-        organizationUrl={props.organizationUrl}
-        project={props.project}
-        onClose={props.onClose}
-      />
+      {writable === false ? (
+        <ReadOnlyBody projectId={props.projectId} />
+      ) : (
+        <AdoSetupBody
+          projectId={props.projectId}
+          organizationUrl={props.organizationUrl}
+          project={props.project}
+          onClose={props.onClose}
+        />
+      )}
     </Dialog>
+  );
+}
+
+/** A dev run on the installed app's data: where to connect instead, as no save here may touch its tokens. */
+function ReadOnlyBody({ projectId }: { projectId: string }) {
+  const close = useModalClose();
+  const saved = useResource(adoConfig, projectId).data;
+  return (
+    <>
+      <DialogHeader title={header(saved).title} hint={adoReadOnlyLine(saved?.tokenKept)} />
+      <DialogFooter>
+        <Button onClick={close}>Done</Button>
+      </DialogFooter>
+    </>
   );
 }
 

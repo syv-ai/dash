@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type Database from 'better-sqlite3';
 import * as schema from './schema';
+import { realData } from '@main/utils/realData';
 
 let db: BetterSQLite3Database<typeof schema> | null = null;
 let rawDb: Database.Database | null = null;
@@ -34,13 +35,14 @@ function getDbPath(): string {
 /**
  * The data folder and the database (tasks' env vars among it) readable by the
  * user only: created under the default umask, they are 0755/0644. A folder
- * named by `DASH_USER_DATA_DIR` is the person's own, so only the files are
- * tightened there. POSIX only; Windows relies on the profile folder's ACL.
+ * named by `DASH_USER_DATA_DIR` is the person's own, and under `--real-data`
+ * the installed app's, so only the files are tightened there. POSIX only;
+ * Windows relies on the profile folder's ACL.
  */
 function restrictToOwner(dir: string, dbPath: string): void {
   if (process.platform === 'win32') return;
   try {
-    if (!process.env.DASH_USER_DATA_DIR) fs.chmodSync(dir, 0o700);
+    if (!process.env.DASH_USER_DATA_DIR && realData() === 'off') fs.chmodSync(dir, 0o700);
     for (const file of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
       if (fs.existsSync(file)) fs.chmodSync(file, 0o600);
     }

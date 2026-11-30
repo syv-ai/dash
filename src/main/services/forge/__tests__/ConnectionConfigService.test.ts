@@ -191,3 +191,38 @@ describe("a project's Azure DevOps connection", () => {
     expect(onDisk()).not.toContain('"ado"');
   });
 });
+
+describe("on a dev run on the installed app's data (--real-data)", () => {
+  const argv = process.argv;
+  afterEach(() => {
+    process.argv = argv;
+  });
+
+  it("leaves the installed app's connections as they are: no sweep, save or remove", async () => {
+    // The installed app's file: p1 saved under its own key, p2 a legacy plain entry.
+    keychain.key = 0x11;
+    (await freshRun()).saveAdoConfig(A, 'p1');
+    const config = JSON.parse(onDisk());
+    config.ado.p2 = { ...A, encryptedPat: Buffer.from(A.pat).toString('base64') };
+    fs.writeFileSync(path.join(keychain.userData, 'config.json'), JSON.stringify(config));
+    const installed = onDisk();
+
+    keychain.key = 0x5a;
+    process.argv = [...argv, '--real-data'];
+    const dev = await freshRun();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    dev.sweepLegacyEntries();
+    // Skipped, not refused entry by entry.
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+
+    expect(dev.writable()).toBe(false);
+    expect(dev.getAdoConnection('p1')).toEqual(shown('unreadable'));
+    expect(() => dev.saveAdoConfig(A, 'p1')).toThrow(/installed Dash/);
+    expect(() => dev.removeAdoConfig('p2')).toThrow(/installed Dash/);
+    keychain.available = false;
+    expect(() => dev.saveAdoConfig(A, 'p1')).toThrow(/installed Dash/);
+    expect(dev.getAdoConnection('p1')).toEqual(shown('unreadable'));
+    expect(onDisk()).toBe(installed);
+  });
+});

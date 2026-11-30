@@ -148,6 +148,7 @@ const invoke = {
   adoSaveConfig: (config, projectId) => wire('ado:save-config', { config, projectId }),
   adoGetConfig: (projectId) => wire('ado:get-config', { projectId }),
   adoRemoveConfig: (projectId) => wire('ado:remove-config', { projectId }),
+  adoConnectionsWritable: call('ado:connections-writable'),
   adoSearchWorkItems: (query, projectId) => wire('ado:search-work-items', { query, projectId }),
 
   // Git detection

@@ -16,6 +16,14 @@ export const adoConfig = createResource<string, AdoConnection | null>({
   fetch: async (projectId) => unwrap(await ipc().adoGetConfig(projectId)) ?? null,
 });
 
+/** Whether this run may change connections: false on a dev run on the
+ *  installed app's data (`--real-data`), which leaves them to the installed Dash. One key. */
+export const adoConnectionsWritable = createResource<'app', boolean>({
+  name: 'adoConnectionsWritable',
+  key: () => 'app',
+  fetch: () => ipc().adoConnectionsWritable(),
+});
+
 export interface AdoDraft {
   orgUrl: string;
   project: string;
@@ -71,6 +79,20 @@ const KEPT: Record<AdoTokenKept, string> = {
     'Connected. This system has no keychain, so Dash keeps the token until it quits. Enter it again next time you open Dash.',
   unreadable: "Dash can't read the saved token. Enter it again.",
 };
+
+/** Why a dev run on the installed app's data offers no save: what the form
+ *  and the connect dialog say instead, by where the token stands. */
+const READ_ONLY: Record<AdoTokenKept | 'none', string> = {
+  keychain: "Connected. This dev run uses the installed Dash's data: change the connection there.",
+  session: "Connected. This dev run uses the installed Dash's data: change the connection there.",
+  unreadable:
+    "This dev build can't read the token the installed Dash saved, and doesn't change its connections. If it doesn't work there either, reconnect in the installed Dash.",
+  none: "This dev run uses the installed Dash's data and doesn't change its connections. Connect in the installed Dash.",
+};
+
+/** The read-only line for a dev run on the installed app's data. */
+export const adoReadOnlyLine = (tokenKept: AdoTokenKept | undefined): string =>
+  READ_ONLY[tokenKept ?? 'none'];
 
 /** Whether main holds a token it can use, which a blank token field keeps. */
 export const hasSavedToken = (tokenKept: AdoTokenKept | undefined): boolean =>

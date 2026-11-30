@@ -5,8 +5,10 @@ import { AdoFormFields, AdoTestResult } from './AdoFormFields';
 import type { AdoConnection } from '@shared/types';
 import {
   adoConfig,
+  adoConnectionsWritable,
   adoForm,
   adoKeptLine,
+  adoReadOnlyLine,
   hasSavedToken,
   removeAdoConfig,
   type AdoDraft,
@@ -25,7 +27,20 @@ interface AdoConnectionFormProps {
  */
 export function AdoConnectionForm({ projectId }: AdoConnectionFormProps) {
   const config = useResource(adoConfig, projectId);
+  const writable = useResource(adoConnectionsWritable, 'app').data;
   const { key, initial } = adoForm(projectId, config);
+  if (writable === false) {
+    return (
+      <SwitchField
+        label="Link work items"
+        hint="Link Azure DevOps work items to tasks. Turning it on asks for a personal access token."
+        helperText={adoReadOnlyLine(config.data?.tokenKept)}
+        checked={config.data != null}
+        onCheckedChange={() => {}}
+        locked
+      />
+    );
+  }
   return (
     <AdoConnectionFields key={key} projectId={projectId} initial={initial} saved={config.data} />
   );

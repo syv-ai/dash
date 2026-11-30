@@ -5,6 +5,7 @@ import type {
   AzureDevOpsWorkItem,
   IpcResponse,
 } from '../../types';
+import type { Direct } from '../contract';
 
 /** Azure DevOps work-item search, linking and config. PRs go through prReview. */
 export interface AzureDevOpsInvoke {
@@ -33,6 +34,8 @@ export interface AzureDevOpsInvoke {
     wire: [args: { projectId: string }];
     result: IpcResponse<AdoConnection | null>;
   };
+  /** False on a dev run on the installed app's data: the connections are the installed Dash's to change. */
+  'ado:connections-writable': Direct<'adoConnectionsWritable', [], boolean>;
   'ado:remove-config': {
     method: 'adoRemoveConfig';
     params: [projectId: string];
