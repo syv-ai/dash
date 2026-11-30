@@ -71,12 +71,12 @@ describe('pr:forCheckout', () => {
   it("passes a failure's code through, so the renderer can tell no connection from no PRs", async () => {
     const { IpcError } = await import('@main/utils/errors');
     m.prsForCheckout.mockRejectedValue(
-      new IpcError('Azure DevOps not configured', 'NOT_CONFIGURED'),
+      new IpcError("The Azure CLI isn't signed in (az login)", 'AZ_SIGNED_OUT'),
     );
     expect(await invoke('pr:forCheckout', { ...where, defaultBranch: 'main' })).toEqual({
       success: false,
-      error: 'Azure DevOps not configured',
-      code: 'NOT_CONFIGURED',
+      error: "The Azure CLI isn't signed in (az login)",
+      code: 'AZ_SIGNED_OUT',
     });
   });
 });

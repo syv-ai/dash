@@ -7,7 +7,8 @@ import {
   type ReviewModeDeps,
 } from '../reviewMode';
 import { UnsupportedForgeError } from '../resolve';
-import { AdoNotConfiguredError, AdoUnauthorizedError } from '../forgeErrors';
+import { AdoUnauthorizedError } from '../forgeErrors';
+import { AzSignedOutError } from '@main/services/forge';
 import { listRelevantPrs } from '../relevantPrs';
 
 const pr = (number: number, provider: RelevantPr['provider'] = 'github') =>
@@ -69,9 +70,9 @@ describe('settleReviewMode', () => {
     expect(mode()).toEqual(gh(9));
   });
 
-  it('says why the forge cannot be asked: no connection, a refused one, or a failure', async () => {
+  it('says why the forge cannot be asked: no login, a refused token, or a failure', async () => {
     const why = async (err: Error) => (await settleReviewMode('t', deps(null, err).d)).unreachable;
-    expect(await why(new AdoNotConfiguredError())).toBe('not-configured');
+    expect(await why(new AzSignedOutError())).toBe('az-signed-out');
     expect(await why(new AdoUnauthorizedError('rejected'))).toBe('reconnect');
     expect(await why(new Error('getaddrinfo ENOTFOUND dev.azure.com'))).toBe('failed');
   });

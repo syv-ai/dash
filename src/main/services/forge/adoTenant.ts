@@ -12,26 +12,26 @@ const NO_TENANT = '00000000-0000-0000-0000-000000000000';
  *  tenant kept for the run (an organization rarely moves tenant). */
 const lookups = new Map<string, { until: number; tenant: Promise<string | null> }>();
 
+/** The tenant the organization's answer names; rejects as fetch does when
+ *  there is no answer (offline, a timeout). */
 async function lookUp(organizationUrl: string, fetchImpl: typeof fetch): Promise<string | null> {
-  try {
-    // Anonymous, and not followed: the answer's header names the tenant, the
-    // redirect after it is only a sign-in page.
-    const resp = await fetchImpl(`${organizationUrl}/_apis/connectionData`, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    const tenant = resp.headers.get('x-vss-resourcetenant')?.trim().toLowerCase() ?? '';
-    return isTenantId(tenant) && tenant !== NO_TENANT ? tenant : null;
-  } catch {
-    return null;
-  }
+  // Anonymous, and not followed: the answer's header names the tenant, the
+  // redirect after it is only a sign-in page.
+  const resp = await fetchImpl(`${organizationUrl}/_apis/connectionData`, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const tenant = resp.headers.get('x-vss-resourcetenant')?.trim().toLowerCase() ?? '';
+  return isTenantId(tenant) && tenant !== NO_TENANT ? tenant : null;
 }
 
 /**
  * The Entra tenant Azure DevOps organization `organizationUrl` belongs to,
  * from the `X-VSS-ResourceTenant` header it sends any request, signed in or
- * not; null when it names none (offline, or an organization without Entra).
- * Lets az fetch a token for that tenant, whatever its default subscription.
+ * not; null when it names none (an organization without Entra). Rejects
+ * when Azure DevOps can't be reached, so offline reads as offline, not as a
+ * missing login; that isn't kept. Lets az fetch a token for that tenant,
+ * whatever its default subscription.
  */
 export function orgTenant(
   organizationUrl: string,
@@ -43,9 +43,14 @@ export function orgTenant(
   const tenant = lookUp(key, fetchImpl);
   const entry = { until: Number.POSITIVE_INFINITY, tenant };
   lookups.set(key, entry);
-  void tenant.then((t) => {
-    if (!t) entry.until = Date.now() + NO_TENANT_TTL_MS;
-  });
+  tenant.then(
+    (t) => {
+      if (!t) entry.until = Date.now() + NO_TENANT_TTL_MS;
+    },
+    () => {
+      if (lookups.get(key) === entry) lookups.delete(key);
+    },
+  );
   return tenant;
 }
 

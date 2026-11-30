@@ -31,8 +31,8 @@ describe('prListView', () => {
       error: 'offline',
     });
   });
-  it('offers to connect, or reconnect, a project whose connection is missing or refused', () => {
-    for (const unreachable of ['not-configured', 'reconnect'] as const) {
+  it('offers to reconnect, or sign in, a project whose credential is refused or missing', () => {
+    for (const unreachable of ['reconnect', 'az-signed-out'] as const) {
       expect(prListView({ prs: [], error: null, unreachable }, null, 'r')).toEqual({
         kind: 'connect',
         unreachable,

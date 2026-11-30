@@ -125,6 +125,18 @@ describe('the ADO forge', () => {
     });
   });
 
+  it('leaves a 403 to an Azure CLI token as a failure: signing in again would not fix it', async () => {
+    const { d } = deps({});
+    d.request = async () => {
+      throw new AdoRequestError('no access', 403, 'application/json', 'az');
+    };
+    const err = await makeAdoProvider(d)
+      .list(ctx)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AdoRequestError);
+    expect(err).not.toHaveProperty('code');
+  });
+
   it('lists the open PRs to start a task on', async () => {
     const { d, asked } = deps({ pullrequests: { value: [listed()] } });
     const prs = await makeAdoProvider(d).listOpen(ctx);

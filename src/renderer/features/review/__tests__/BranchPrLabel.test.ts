@@ -22,9 +22,10 @@ const label = (prs: BranchPrs | undefined) =>
   renderToStaticMarkup(createElement(BranchPrLabel, { prs, projectId: 'p1', taskId: 't1' }));
 
 describe('BranchPrLabel', () => {
-  it('offers to connect Azure DevOps on the PR button’s square, or to reconnect it', () => {
-    const connect = label({ current: [], all: [], unreachable: 'not-configured' });
-    expect(connect).toMatch(/<button[^>]*aria-label="Connect Azure DevOps"/);
+  it('offers to reconnect Azure DevOps on the PR button’s square, or to sign the Azure CLI in', () => {
+    const signIn = label({ current: [], all: [], unreachable: 'az-signed-out' });
+    expect(signIn).toMatch(/<button[^>]*aria-label="Sign in to Azure DevOps"/);
+    expect(signIn).toContain('aria-haspopup="dialog"');
     const reconnect = label({ current: [], all: [], unreachable: 'reconnect' });
     expect(reconnect).toMatch(/<button[^>]*aria-label="Reconnect Azure DevOps"/);
   });

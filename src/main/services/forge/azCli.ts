@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import * as os from 'os';
 
 /** Azure DevOps' Entra resource id: a token for it is what its REST API takes as a Bearer. */
 const ADO_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798';
@@ -81,8 +82,28 @@ function tokenFrom(stdout: string): Extract<AzToken, { status: 'signed-in' }> | 
   }
 }
 
-/** One `az account get-access-token` for Azure DevOps, read by its exit as
- *  `ghLogin` reads gh's: not found is missing, a non-zero exit signed out. */
+/** What az says on stderr when it has no login to refresh from: "Please
+ *  run 'az login'", Entra's AADSTS errors (an expired or revoked session),
+ *  MSAL's interaction_required. Any other failure (offline, a broken
+ *  install) says nothing of the login. */
+const SIGNED_OUT_SAYING = /az login|AADSTS\d+|interaction_required/i;
+
+/** How much of az's stderr is read: enough for its error line. */
+const STDERR_LIMIT = 8 * 1024;
+
+/** Stop the az process (and on Windows the Python under cmd.exe, which a
+ *  kill of cmd.exe alone would leave running). */
+function stop(child: ReturnType<typeof spawn>): void {
+  if (process.platform === 'win32' && child.pid) {
+    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    }).on('error', () => child.kill());
+  } else child.kill();
+}
+
+/** One `az account get-access-token` for Azure DevOps: a token, or why
+ *  there is none, from its exit and what it says (`SIGNED_OUT_SAYING`). */
 function runAz(tenant: string | null): Promise<AzToken> {
   const args = ['account', 'get-access-token', '--resource', ADO_RESOURCE];
   if (tenant) args.push('--tenant', tenant);
@@ -92,27 +113,41 @@ function runAz(tenant: string | null): Promise<AzToken> {
     let child: ReturnType<typeof spawn>;
     try {
       child = spawn(how.file, how.args, {
-        stdio: ['ignore', 'pipe', 'ignore'],
-        timeout: TIMEOUT_MS,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        // Not Dash's launch folder: Windows looks for az.cmd there before PATH.
+        cwd: os.homedir(),
         windowsHide: true,
         windowsVerbatimArguments: how.verbatim,
-        env: process.env as Record<string, string>,
+        env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' } as Record<string, string>,
       });
     } catch {
       resolve({ status: 'unknown' });
       return;
     }
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop(child);
+    }, TIMEOUT_MS);
     let stdout = '';
+    let stderr = '';
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => (stdout += chunk));
-    child.on('error', (err: NodeJS.ErrnoException) =>
-      resolve({ status: err.code === 'ENOENT' ? 'missing' : 'unknown' }),
-    );
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (chunk: string) => {
+      if (stderr.length < STDERR_LIMIT) stderr += chunk.slice(0, STDERR_LIMIT - stderr.length);
+    });
+    child.on('error', (err: NodeJS.ErrnoException) => {
+      clearTimeout(timer);
+      resolve({ status: err.code === 'ENOENT' ? 'missing' : 'unknown' });
+    });
     child.on('close', (code, signal) => {
-      if (code === 0) resolve(tokenFrom(stdout) ?? { status: 'unknown' });
+      clearTimeout(timer);
+      if (timedOut || signal || code === null) resolve({ status: 'unknown' });
+      else if (code === 0) resolve(tokenFrom(stdout) ?? { status: 'unknown' });
       else if (code === WINDOWS_NOT_FOUND && process.platform === 'win32') {
         resolve({ status: 'missing' });
-      } else resolve({ status: code !== null && !signal ? 'signed-out' : 'unknown' });
+      } else resolve({ status: SIGNED_OUT_SAYING.test(stderr) ? 'signed-out' : 'unknown' });
     });
   });
 }
@@ -122,8 +157,7 @@ function runAz(tenant: string | null): Promise<AzToken> {
  * default), or why there is none. `get-access-token` is core az (no
  * extension) and refreshes from az's own cache, so a signed-in person is
  * asked nothing. A token is kept until shortly before it expires, an answer
- * without one for `NO_TOKEN_TTL_MS`; one az at a time per tenant. A refused
- * refresh (an expired session, or offline) reads as signed out.
+ * without one for `NO_TOKEN_TTL_MS`; one az at a time per tenant.
  */
 export function azToken(tenant: string | null): Promise<AzToken> {
   const key = tenant ?? '';
@@ -137,6 +171,12 @@ export function azToken(tenant: string | null): Promise<AzToken> {
       a.status === 'signed-in' ? a.expiresAt - EXPIRY_MARGIN_MS : Date.now() + NO_TOKEN_TTL_MS;
   });
   return answer;
+}
+
+/** Forget az's answer for `tenant`: Azure DevOps refused its token, so the
+ *  next request asks az again (and finds a new login without Check again). */
+export function forgetAzAnswer(tenant: string | null): void {
+  answers.delete(tenant ?? '');
 }
 
 /** Forget every answer az gave: the person says they signed in (or installed it). */

@@ -49,7 +49,6 @@ let unsubscribe: (() => void)[];
 
 /** Show t1's PRs and p1's list (as the header, the details and the tab do), each answering `code`. */
 const REASON = {
-  NOT_CONFIGURED: 'not-configured',
   UNAUTHORIZED: 'reconnect',
   GH_SIGNED_OUT: 'gh-signed-out',
   GH_MISSING: 'gh-missing',
@@ -114,9 +113,9 @@ afterEach(() => {
 
 describe('forgeConnectionChanged', () => {
   it('once connected, the PR views ask again and show the PRs', async () => {
-    await shownFailing('NOT_CONFIGURED');
-    expect(branchPrs.get('t1').data?.unreachable).toBe('not-configured');
-    expect(projectPrList.get('p1').data).toEqual({ unreachable: 'not-configured' });
+    await shownFailing('UNAUTHORIZED');
+    expect(branchPrs.get('t1').data?.unreachable).toBe('reconnect');
+    expect(projectPrList.get('p1').data).toEqual({ unreachable: 'reconnect' });
     expect(taskRelevant.get('t1').data).toBeNull();
     answerPrs();
     forgeConnectionChanged('p1');
@@ -129,7 +128,7 @@ describe('forgeConnectionChanged', () => {
   });
 
   it('once connected, a first ask that fails (a bad PAT, the network) no longer offers to connect', async () => {
-    await shownFailing('NOT_CONFIGURED');
+    await shownFailing('UNAUTHORIZED');
     api.prForCheckout = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
     api.prListProject = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
     forgeConnectionChanged('p1');
@@ -144,19 +143,19 @@ describe('forgeConnectionChanged', () => {
     prDetails.set({ projectId: 'p1', number: 7 }, { title: 'seven' } as never);
     prDetails.set({ projectId: 'p2', number: 7 }, { title: 'other' } as never);
     prReviews.set({ projectId: 'p1', cwd: '/wt/t1', number: 7 }, { title: 'seven' } as never);
-    api.prForCheckout = vi.fn(() => Promise.resolve(fail('NOT_CONFIGURED')));
-    api.prListProject = vi.fn(() => Promise.resolve(fail('NOT_CONFIGURED')));
+    api.prForCheckout = vi.fn(() => Promise.resolve(fail('UNAUTHORIZED')));
+    api.prListProject = vi.fn(() => Promise.resolve(fail('UNAUTHORIZED')));
     api.prReviewRelevant = vi.fn(() =>
-      Promise.resolve(ok({ relevant: null, unreachable: 'not-configured', mode: null })),
+      Promise.resolve(ok({ relevant: null, unreachable: 'reconnect', mode: null })),
     );
     forgeConnectionChanged('p1');
     await settle();
     expect(branchPrs.get('t1').data).toEqual({
       current: [],
       all: [],
-      unreachable: 'not-configured',
+      unreachable: 'reconnect',
     });
-    expect(projectPrList.get('p1').data).toEqual({ unreachable: 'not-configured' });
+    expect(projectPrList.get('p1').data).toEqual({ unreachable: 'reconnect' });
     expect(taskRelevant.get('t1').data).toBeNull();
     expect(prDetails.get({ projectId: 'p1', number: 7 })).toMatchObject({
       data: { title: 'seven' },

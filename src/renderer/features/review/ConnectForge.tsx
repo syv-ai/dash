@@ -24,8 +24,8 @@ import { useResource } from '@renderer/platform';
 import { adoAzTenants, checkForgeAgain, checkingForge, onCheckingForge } from './prStore';
 
 /**
- * How the person makes the fix: a saved PAT's in the "Connect Azure DevOps"
- * dialog (filled from the remote, a first connection and a new PAT alike);
+ * How the person makes the fix: a saved PAT's in the Azure DevOps connect
+ * dialog (filled from the remote);
  * a forge CLI's in a terminal (`command`, after installing it from
  * `install`), which Dash can't watch, so the offer asks again when told to,
  * and says `still` when the answer changes nothing. `tenant`: the command
@@ -40,6 +40,8 @@ type Act =
       still: string;
       install?: { href: string; text: string };
       tenant?: true;
+      /** After the tenant: `az login` refuses an account with no Azure subscription without it. */
+      flags?: string;
       instead?: string;
     };
 
@@ -55,12 +57,6 @@ interface Offer {
 
 /** Each reason's offer: the one place the offers differ by forge. */
 const OFFERS: Record<ConnectionNeeded, Offer> = {
-  'not-configured': {
-    label: 'Connect Azure DevOps',
-    why: "This project has no Azure DevOps connection, so Dash can't show its pull requests.",
-    note: 'No Azure DevOps connection, so no pull requests to show.',
-    act: { kind: 'ado-dialog' },
-  },
   reconnect: {
     label: 'Reconnect Azure DevOps',
     why: "Azure DevOps refused this project's personal access token (expired, revoked, or without access to this repository), or Dash can't read the one it saved, so Dash can't show its pull requests.",
@@ -69,23 +65,25 @@ const OFFERS: Record<ConnectionNeeded, Offer> = {
   },
   'az-signed-out': {
     label: 'Sign in to Azure DevOps',
-    why: "Dash reads Azure DevOps through the Azure CLI, which isn't signed in to this organization (or its login can't read this repository), so Dash can't show this project's pull requests.",
+    why: "Dash reads Azure DevOps through the Azure CLI, which isn't signed in to this organization (or its login can't read this repository), so Dash can't show this project's pull requests. Signing in signs the Azure CLI in to the organization's tenant.",
     note: "The Azure CLI isn't signed in, so no pull requests to show.",
     act: {
       kind: 'cli-terminal',
       command: 'az login',
       still: 'Still not signed in.',
       tenant: true,
+      flags: '--allow-no-subscriptions',
       instead: 'Use a token instead',
     },
   },
   'az-missing': {
     label: 'Install the Azure CLI',
-    why: "Dash reads Azure DevOps through the Azure CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's pull requests.",
+    why: "Dash reads Azure DevOps through the Azure CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's pull requests. Signing in signs the Azure CLI in to the organization's tenant.",
     note: "The Azure CLI isn't installed, so no pull requests to show.",
     act: {
       kind: 'cli-terminal',
       command: 'az login',
+      flags: '--allow-no-subscriptions',
       still: "Still can't find the Azure CLI.",
       install: {
         href: 'https://learn.microsoft.com/cli/azure/install-azure-cli',
@@ -273,7 +271,9 @@ function CliCommand({
   act: Extract<Act, { kind: 'cli-terminal' }>;
 }) {
   const tenant = useResource(adoAzTenants, act.tenant ? projectId : null).data;
-  const command = tenant ? `${act.command} --tenant ${tenant}` : act.command;
+  const command = [act.command, tenant && `--tenant ${tenant}`, act.flags]
+    .filter(Boolean)
+    .join(' ');
   return (
     <span className="inline-flex items-center gap-0.5 align-middle">
       <Code>{command}</Code>

@@ -340,8 +340,6 @@ export interface TokenStatsRollup {
  *   `data.folder` names it. The pane offers the same prompt, in that folder.
  * - `CONFLICT`: a conditional write found the row changed (or gone) since the
  *   version it named; `data` holds the current row, if any.
- * - `NOT_CONFIGURED`: the project's forge needs a connection Dash doesn't have
- *   (an Azure DevOps Server remote with no PAT saved); the renderer offers to connect.
  * - `UNAUTHORIZED`: the project's connection has no token that works (Azure
  *   DevOps answered 401/403 to its PAT, or Dash can't decrypt the saved one);
  *   the renderer offers to reconnect.
@@ -374,7 +372,6 @@ export type IpcErrorCode =
   /** A file read was given a directory. */
   | 'IS_DIRECTORY'
   | 'CONFLICT'
-  | 'NOT_CONFIGURED'
   | 'UNAUTHORIZED'
   | 'GH_SIGNED_OUT'
   | 'GH_MISSING'
@@ -1095,15 +1092,14 @@ export interface CheckoutVsHead {
   behind: number;
 }
 
-/** Why a task's PRs couldn't be listed: an Azure DevOps project with no
- *  connection (`not-configured`) or one whose PAT it refused or Dash can't
- *  read (`reconnect`), one reached through the Azure CLI, which has no login
+/** Why a task's PRs couldn't be listed: an Azure DevOps project whose saved
+ *  PAT it refused or Dash can't read (`reconnect`), one reached through the
+ *  Azure CLI (no PAT saved), which has no login
  *  Azure DevOps takes (`az-signed-out`) or isn't installed (`az-missing`), a
  *  GitHub project whose GitHub CLI has no login (`gh-signed-out`) or isn't
  *  installed (`gh-missing`), or the forge failed (offline, a 5xx, gh
  *  failing), which says nothing about the PRs (`failed`). */
 export type PrsUnreachable =
-  | 'not-configured'
   | 'reconnect'
   | 'az-signed-out'
   | 'az-missing'
@@ -1112,7 +1108,7 @@ export type PrsUnreachable =
   | 'failed';
 
 /** The reasons the person can act on, each naming its forge's fix: connect
- *  Azure DevOps or connect it again, sign a forge's CLI in or install it. */
+ *  Azure DevOps again, sign a forge's CLI in or install it. */
 export type ConnectionNeeded = Exclude<PrsUnreachable, 'failed'>;
 
 /** A task's relevant PRs (null when the forge couldn't be asked) and the PR

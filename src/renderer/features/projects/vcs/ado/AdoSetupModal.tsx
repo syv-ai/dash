@@ -118,10 +118,10 @@ function header(saved: AdoConnection | null | undefined): { title: string; hint?
   return saved
     ? {
         title: 'Reconnect Azure DevOps',
-        hint: "Dash can't use this project's saved token. Enter a new personal access token to see its pull requests and link work items to tasks.",
+        hint: "Dash can't use this project's saved token. Enter a new personal access token to see its pull requests and link work items to tasks, or remove the token in Project settings to use the Azure CLI's login.",
       }
     : {
         title: 'Connect Azure DevOps',
-        hint: "This project's remote is on Azure DevOps. Add a personal access token to see its pull requests and link work items to tasks.",
+        hint: "This project's remote is on Azure DevOps. Add a personal access token to see its pull requests and link work items to tasks: Dash uses it in place of the Azure CLI's login.",
       };
 }

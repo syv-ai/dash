@@ -1,34 +1,53 @@
 import { EventEmitter } from 'node:events';
+import * as os from 'node:os';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { azInvocation, azToken, forgetAzAnswers } from '../azCli';
 import { orgTenant } from '../adoTenant';
 import { adoRequest, AdoRequestError, AzureDevOpsService } from '../AzureDevOpsService';
 
-/** How the fake `az` ends: printing `stdout` and exiting, a spawn error's code, or spawn throwing. */
+/** How the fake `az` ends: printing `stdout` and `stderr` and exiting, a spawn error's code, or spawn throwing. */
 type End =
-  | { exit: number | null; signal?: string; stdout?: string }
+  | { exit: number | null; signal?: string; stdout?: string; stderr?: string }
   | { error: string }
   | { throws: true };
 
 const fake = vi.hoisted(() => ({
-  calls: [] as { cmd: string; args: string[]; verbatim: unknown }[],
+  calls: [] as {
+    cmd: string;
+    args: string[];
+    verbatim: unknown;
+    cwd: unknown;
+    env: Record<string, string | undefined>;
+  }[],
   end: { exit: 0 } as End,
 }));
 
 vi.mock('child_process', async (actual) => ({
   ...(await actual<typeof import('child_process')>()),
-  spawn: (cmd: string, args: string[], opts: { windowsVerbatimArguments?: unknown }) => {
-    fake.calls.push({ cmd, args, verbatim: opts.windowsVerbatimArguments });
+  spawn: (
+    cmd: string,
+    args: string[],
+    opts: { windowsVerbatimArguments?: unknown; cwd?: unknown; env?: Record<string, string> },
+  ) => {
+    fake.calls.push({
+      cmd,
+      args,
+      verbatim: opts.windowsVerbatimArguments,
+      cwd: opts.cwd,
+      env: opts.env ?? {},
+    });
     const end = fake.end;
     if ('throws' in end) throw new Error('spawn EMFILE');
     const stdout = Object.assign(new EventEmitter(), { setEncoding: () => {} });
-    const child = Object.assign(new EventEmitter(), { stdout });
+    const stderr = Object.assign(new EventEmitter(), { setEncoding: () => {} });
+    const child = Object.assign(new EventEmitter(), { stdout, stderr });
     queueMicrotask(() => {
       if ('error' in end) {
         child.emit('error', Object.assign(new Error(end.error), { code: end.error }));
         return;
       }
       if (end.stdout) stdout.emit('data', end.stdout);
+      if (end.stderr) stderr.emit('data', end.stderr);
       child.emit('close', end.exit, end.signal ?? null);
     });
     return child;
@@ -46,6 +65,9 @@ const tokenJson = (token: string, inMs = HOUR) =>
     tenant: TENANT,
     tokenType: 'Bearer',
   });
+
+/** az with no login, saying so as it does. */
+const SIGNED_OUT: End = { exit: 1, stderr: "ERROR: Please run 'az login' to setup account." };
 
 const signedIn = (token = 'entra-token', inMs = HOUR): End => ({
   exit: 0,
@@ -108,9 +130,27 @@ describe('azToken', () => {
     expect(fake.calls.at(-1)?.args).not.toContain('--tenant');
   });
 
-  it('reads az not found as missing and a non-zero exit as signed out', async () => {
+  it('reads az not found as missing, and a failure that names the login as signed out', async () => {
     expect(await tokenOn({ error: 'ENOENT' })).toEqual({ status: 'missing' });
-    expect(await tokenOn({ exit: 1 })).toEqual({ status: 'signed-out' });
+    expect(await tokenOn(SIGNED_OUT)).toEqual({ status: 'signed-out' });
+    const expired =
+      'ERROR: AADSTS700082: The refresh token has expired due to inactivity. Run az login.';
+    expect(await tokenOn({ exit: 1, stderr: expired })).toEqual({ status: 'signed-out' });
+    const mfa = 'ERROR: (interaction_required) AADSTS50076: Due to a configuration change...';
+    expect(await tokenOn({ exit: 1, stderr: mfa })).toEqual({ status: 'signed-out' });
+  });
+
+  it('reads any other failure, such as being offline, as saying nothing of the login', async () => {
+    const offline =
+      "ERROR: HTTPSConnectionPool(host='login.microsoftonline.com', port=443): Max retries exceeded";
+    expect(await tokenOn({ exit: 1, stderr: offline })).toEqual({ status: 'unknown' });
+    expect(await tokenOn({ exit: 2 })).toEqual({ status: 'unknown' });
+  });
+
+  it("runs az from the home folder, not Dash's launch folder, which Windows would search first", async () => {
+    await tokenOn(signedIn());
+    expect(fake.calls.at(-1)?.cwd).toBe(os.homedir());
+    expect(fake.calls.at(-1)?.env.NoDefaultCurrentDirectoryInExePath).toBe('1');
   });
 
   it("says nothing of the login when az didn't finish, couldn't start, or printed no token", async () => {
@@ -136,7 +176,7 @@ describe('azToken', () => {
   });
 
   it('keeps an answer without a token for the PR poll, and forgets it when told', async () => {
-    fake.end = { exit: 1 };
+    fake.end = SIGNED_OUT;
     await azToken(TENANT);
     vi.setSystemTime(Date.now() + 29_000);
     fake.end = signedIn();
@@ -228,7 +268,7 @@ describe("adoRequest's credential", () => {
   it("says why there's no token: az signed out or missing, each with its IPC code", async () => {
     stubAdo({ status: 200 });
     const access = { organizationUrl: freshOrg(), project: 'P', auth: { kind: 'az' as const } };
-    fake.end = { exit: 1 };
+    fake.end = SIGNED_OUT;
     await expect(adoRequest(access, 'x')).rejects.toMatchObject({ code: 'AZ_SIGNED_OUT' });
     forgetAzAnswers();
     fake.end = { error: 'ENOENT' };
@@ -244,6 +284,60 @@ describe("adoRequest's credential", () => {
     expect(err.auth).toBe('az');
     expect(err.message).toMatch(/Azure CLI/);
     expect(err.message).not.toMatch(/Personal Access Token/);
+  });
+
+  it("offline, says Azure DevOps can't be reached, with az never asked, and looks the tenant up again next time", async () => {
+    const access = { organizationUrl: freshOrg(), project: 'P', auth: { kind: 'az' as const } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    );
+    const err = (await adoRequest(access, 'x').catch((e: unknown) => e)) as AdoRequestError;
+    expect(err).toBeInstanceOf(AdoRequestError);
+    expect(err.message).toMatch(/Couldn't reach Azure DevOps/);
+    expect(err).not.toHaveProperty('code');
+    expect(fake.calls).toHaveLength(0);
+    // Back online.
+    stubAdo({ status: 200 });
+    fake.end = signedIn();
+    expect(await orgTenant(access.organizationUrl)).toBe(TENANT);
+  });
+
+  it('asks az again after Azure DevOps refuses its token, so a new login counts at once', async () => {
+    const access = { organizationUrl: freshOrg(), project: 'P', auth: { kind: 'az' as const } };
+    fake.end = signedIn('old');
+    stubAdo({ status: 401 });
+    await adoRequest(access, 'x').catch(() => {});
+    expect(fake.calls).toHaveLength(1);
+    fake.end = signedIn('new');
+    const fetchMock = stubAdo({ status: 200 });
+    await adoRequest(access, 'x');
+    expect(fake.calls).toHaveLength(2);
+    expect(sentHeaders(fetchMock, 0).Authorization).toBe('Bearer new');
+  });
+
+  it('keeps the token on a 403: the login is fine, it lacks access', async () => {
+    const access = { organizationUrl: freshOrg(), project: 'P', auth: { kind: 'az' as const } };
+    fake.end = signedIn();
+    stubAdo({ status: 403 });
+    await adoRequest(access, 'x').catch(() => {});
+    await adoRequest(access, 'x').catch(() => {});
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it('refuses to follow a redirect with the credential', async () => {
+    const fetchMock = stubAdo({ status: 200 });
+    const access = {
+      organizationUrl: freshOrg(),
+      project: 'P',
+      auth: { kind: 'pat' as const, pat: 'p' },
+    };
+    await adoRequest(access, 'x');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.redirect).toBe('error');
+    expect((init.headers as Record<string, string>)['X-TFS-FedAuthRedirect']).toBe('Suppress');
   });
 
   it('asks az for its default tenant when the organization names none', async () => {
@@ -267,7 +361,7 @@ describe('AzureDevOpsService.hasCredential', () => {
         auth: { kind: 'pat', pat: 'p' },
       }),
     ).toBe(true);
-    fake.end = { exit: 1 };
+    fake.end = SIGNED_OUT;
     const viaAz = { organizationUrl: org, project: 'P', auth: { kind: 'az' as const } };
     expect(await AzureDevOpsService.hasCredential(viaAz)).toBe(false);
     fake.end = signedIn();

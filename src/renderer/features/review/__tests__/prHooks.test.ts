@@ -54,10 +54,10 @@ describe('projectPrListing', () => {
   });
 
   it('says a connection is missing or refused, with no PRs, not that the listing failed', () => {
-    expect(projectPrListing(listed({ data: { unreachable: 'not-configured' } }))).toEqual({
+    expect(projectPrListing(listed({ data: { unreachable: 'reconnect' } }))).toEqual({
       prs: [],
       error: null,
-      unreachable: 'not-configured',
+      unreachable: 'reconnect',
     });
   });
 });

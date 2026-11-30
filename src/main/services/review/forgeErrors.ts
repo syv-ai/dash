@@ -6,15 +6,6 @@ import {
   type GhCliStatus,
 } from '@main/services/forge';
 
-/** An Azure DevOps project with no connection saved: its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
- *  offer to connect rather than show nothing. */
-export class AdoNotConfiguredError extends IpcError {
-  constructor() {
-    super('Azure DevOps not configured', 'NOT_CONFIGURED');
-    this.name = 'AdoNotConfiguredError';
-  }
-}
-
 /** Azure DevOps refused the project's PAT (`isAdoAuthRefusal`: expired,
  *  revoked, or without access to the repository). `UNAUTHORIZED` over IPC, so the renderer can offer
  *  to reconnect; the message is `describeAdoFailure`'s. */
@@ -37,16 +28,15 @@ export class AdoTokenUnreadableError extends IpcError {
 }
 
 /** `err` as what the PR views offer a fix for when it is ADO refusing the
- *  credential: `AdoUnauthorizedError` for the saved PAT, `AzSignedOutError`
- *  for the Azure CLI's token (a login for another tenant or account, which
- *  `az login --tenant` or a PAT fixes); else as it is. */
+ *  credential: `AdoUnauthorizedError` for the saved PAT; `AzSignedOutError`
+ *  for the Azure CLI's token refused outright (a login for another tenant or
+ *  account, which `az login --tenant` or a PAT fixes), but not for a 403,
+ *  which a signed-in person without access gets, and signing in again
+ *  wouldn't fix; else as it is. */
 export function adoAuthFailure(err: unknown): unknown {
-  if (err instanceof AdoRequestError && isAdoAuthRefusal(err)) {
-    return err.auth === 'az'
-      ? new AzSignedOutError(err.message)
-      : new AdoUnauthorizedError(err.message);
-  }
-  return err;
+  if (!(err instanceof AdoRequestError) || !isAdoAuthRefusal(err)) return err;
+  if (err.auth === 'pat') return new AdoUnauthorizedError(err.message);
+  return err.status === 403 ? err : new AzSignedOutError(err.message);
 }
 
 /** A GitHub read failed and the GitHub CLI has no login. `GH_SIGNED_OUT`

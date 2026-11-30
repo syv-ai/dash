@@ -281,7 +281,7 @@ describe('taskRelevant and the review mode', () => {
       .fn()
       .mockResolvedValueOnce(ok({ relevant: relevant(4), unreachable: null, mode: null }))
       .mockResolvedValueOnce(ok({ relevant: null, unreachable: 'failed', mode: null }))
-      .mockResolvedValueOnce(ok({ relevant: null, unreachable: 'not-configured', mode: null }));
+      .mockResolvedValueOnce(ok({ relevant: null, unreachable: 'reconnect', mode: null }));
     const { taskRelevant } = await fresh();
     await taskRelevant.refresh('t1');
     expect(await taskRelevant.refresh('t1')).toEqual(relevant(4));

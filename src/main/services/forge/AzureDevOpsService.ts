@@ -1,7 +1,12 @@
 import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef, PrCheck } from '@shared/types';
 import { normalizeAdoProject } from '@shared/urls';
-import { AzCliMissingError, AzSignedOutError, describeAdoFailure } from './adoErrors';
-import { azToken, forgetAzAnswers } from './azCli';
+import {
+  AzCliMissingError,
+  AzSignedOutError,
+  describeAdoFailure,
+  isAdoAuthRefusal,
+} from './adoErrors';
+import { azToken, forgetAzAnswer, forgetAzAnswers } from './azCli';
 import { forgetMissingTenants, orgTenant } from './adoTenant';
 import { adoChecks } from './prRelevance';
 
@@ -34,17 +39,28 @@ export class AdoRequestError extends Error {
   }
 }
 
-/** The `Authorization` header for `access` and the secret in it. The Azure
- *  CLI's token is for the organization's tenant (`orgTenant`), so whichever
- *  tenant az defaults to doesn't matter; without one, it throws why. */
-async function authorization(access: AdoAccess): Promise<{ header: string; secret: string }> {
+/** The `Authorization` header for `access`, the secret in it, and (az) the
+ *  tenant it is for. The Azure CLI's token is for the organization's tenant
+ *  (`orgTenant`), so whichever tenant az defaults to doesn't matter; without
+ *  one, it throws why. Azure DevOps out of reach throws as a request that
+ *  couldn't reach it does, with az never asked: offline is no missing login. */
+async function authorization(
+  access: AdoAccess,
+  context: Parameters<typeof describeAdoFailure>[1],
+): Promise<{ header: string; secret: string; tenant?: string | null }> {
   if (access.auth.kind === 'pat') {
     const { pat } = access.auth;
     return { header: 'Basic ' + Buffer.from(':' + pat).toString('base64'), secret: pat };
   }
-  const answer = await azToken(await orgTenant(access.organizationUrl));
+  let tenant: string | null;
+  try {
+    tenant = await orgTenant(access.organizationUrl);
+  } catch (error) {
+    throw new AdoRequestError(describeAdoFailure({ error }, context), undefined, null, 'az');
+  }
+  const answer = await azToken(tenant);
   if (answer.status === 'signed-in') {
-    return { header: `Bearer ${answer.token}`, secret: answer.token };
+    return { header: `Bearer ${answer.token}`, secret: answer.token, tenant };
   }
   if (answer.status === 'signed-out') throw new AzSignedOutError();
   if (answer.status === 'missing') throw new AzCliMissingError();
@@ -86,14 +102,10 @@ export async function adoRequest(
   const separator = path.includes('?') ? '&' : '?';
   const url = `${baseUrl}/${path}${separator}api-version=${options?.apiVersion ?? API_VERSION}`;
 
-  const { header, secret } = await authorization(config);
   const auth = config.auth.kind;
-  const context = {
-    organizationUrl: baseUrl,
-    project: normalizeAdoProject(config.project),
-    auth,
-    secret,
-  };
+  const where = { organizationUrl: baseUrl, project: normalizeAdoProject(config.project), auth };
+  const { header, secret, tenant } = await authorization(config, where);
+  const context = { ...where, secret };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -110,6 +122,8 @@ export async function adoRequest(
           ...(options?.responseType === 'text' ? { Accept: 'text/plain' } : {}),
         },
         body: options?.body ? JSON.stringify(options.body) : undefined,
+        // The credential goes to this host only: a redirect fails the request.
+        redirect: 'error',
         signal: controller.signal,
       });
     } catch (error) {
@@ -120,6 +134,15 @@ export async function adoRequest(
     const contentType = resp.headers.get('content-type');
     if (!resp.ok || resp.status === 203 || /text\/html/i.test(contentType ?? '')) {
       const body = await resp.text().catch(() => '');
+      // A refused token (not a 403: that is the login's access) is asked of az
+      // again next time, so a new `az login` counts without Check again.
+      if (
+        tenant !== undefined &&
+        resp.status !== 403 &&
+        isAdoAuthRefusal({ status: resp.status, contentType })
+      ) {
+        forgetAzAnswer(tenant);
+      }
       throw new AdoRequestError(
         describeAdoFailure({ status: resp.status, body, contentType }, context),
         resp.status,

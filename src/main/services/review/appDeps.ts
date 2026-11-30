@@ -12,7 +12,6 @@ import { defaultReviewPr, settleReviewMode, type ReviewModeDeps } from './review
 export const appPrContextDeps: PrContextDeps = {
   getProject: (id) => DatabaseService.getProjects().find((p) => p.id === id),
   getAdoAccess: (projectId, remote) => ConnectionConfigService.getAdoAccess(projectId, remote),
-  getAdoConnection: (projectId) => ConnectionConfigService.getAdoConnection(projectId),
 };
 
 /** The open PRs from and into the branch task `taskId`'s checkout is on now

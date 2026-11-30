@@ -11,7 +11,7 @@
 
 import { FAKE_ADO_PR, FAKE_ADO_TENANT } from './fakeAdo.mjs';
 
-const ADO = { 'not-configured': 'Connect Azure DevOps', reconnect: 'Reconnect Azure DevOps' };
+const ADO = { reconnect: 'Reconnect Azure DevOps' };
 const GITHUB = { 'gh-signed-out': 'Sign in to GitHub', 'gh-missing': 'Install the GitHub CLI' };
 const AZURE_CLI = {
   'az-signed-out': 'Sign in to Azure DevOps',
@@ -21,8 +21,8 @@ const AZURE_CLI = {
 const COMMAND = {
   'gh-signed-out': 'gh auth login',
   'gh-missing': 'gh auth login',
-  'az-signed-out': 'az login',
-  'az-missing': 'az login',
+  'az-signed-out': 'az login --allow-no-subscriptions',
+  'az-missing': 'az login --allow-no-subscriptions',
 };
 /** Where each missing CLI's offer sends the person to install it. */
 const INSTALL = {
@@ -347,7 +347,7 @@ export async function appAzureCliChecks({ inPage, until, check, signIn }) {
   if (!check(tab, 'connect forge (az): the Azure DevOps project shows its Pull requests tab')) {
     return;
   }
-  const command = `az login --tenant ${FAKE_ADO_TENANT}`;
+  const command = `az login --tenant ${FAKE_ADO_TENANT} --allow-no-subscriptions`;
   // The tenant arrives after the offer: wait for the command to name it.
   const shown = await until(() => {
     const button = [...document.querySelectorAll('button')].find(
