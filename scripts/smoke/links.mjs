@@ -1,6 +1,6 @@
 // Links from the app's own UI reach main's link opener (D167): a toast's link,
-// the kind main raises, and a link in an HTML preview, which leaves through
-// the window's open handler. The fixture runs with DASH_LINKS_DRY_RUN=1, so an
+// the kind main raises, and a Markdown link (TextLink) and a link in an HTML
+// preview, which both leave through the window's open handler. The fixture runs with DASH_LINKS_DRY_RUN=1, so an
 // https link opens nothing and says nothing, and `dash-smoke:` names "Smoke
 // App" in its confirm. The settings it adds `dash-smoke` to are put back, and
 // the page it writes into the open task is removed.
@@ -48,6 +48,39 @@ function cancelConfirm() {
   [...document.querySelectorAll('[role=alertdialog] button')]
     .find((b) => b.innerText.trim() === 'Cancel')
     ?.click();
+}
+
+/**
+ * A What's-new note whose summary is Markdown with three TextLinks. In the app,
+ * not the gallery: the gallery boots no links module to hear `links:incoming`.
+ */
+const MARKDOWN_NOTE = {
+  version: '0.0.2',
+  headline: 'Smoke links',
+  summary: '[mail](mailto:a@b.dk) [app](dash-smoke://g) [script](javascript:window.__smokeRan=1)',
+  steps: [],
+};
+
+/** Shows `note` in the What's-new dialog, and records every `window.open` the page makes until put back. */
+async function showMarkdownLinks(note) {
+  window.__smokeOpened = [];
+  const open = window.open;
+  window.__smokeRestoreOpen = () => (window.open = open);
+  window.open = (...args) => {
+    window.__smokeOpened.push(String(args[0]));
+    return open.apply(window, args);
+  };
+  const { useWhatsNew } = await import('/features/notifications/whatsNew.ts');
+  useWhatsNew.setState({ shown: { version: note.version, notes: [note] } });
+}
+
+/** Clicks the dialog's Markdown link labelled `label`; whether it was there. */
+function clickMarkdownLink(label) {
+  const a = [...document.querySelectorAll('[role=dialog] a')].find(
+    (l) => l.innerText.trim() === label,
+  );
+  a?.click();
+  return Boolean(a);
 }
 
 /** The task open in the app: its id and folder, or null. */
@@ -228,11 +261,70 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       opened === 'README.md',
       `links: a preview's editor link to the task's README.md opens it in Dash's editor (${opened})`,
     );
+
+    // Last: its refusal toast would read as one in the checks above.
+    await markdownLinkChecks({ inPage, until, check });
   } finally {
     if (page) rmSync(page, { force: true });
     await inPage(async (links) => {
       const { useSettings } = await import('/state/settings/index.ts');
       useSettings.getState().setLinks(links);
     }, before);
+  }
+}
+
+/** Markdown's links (TextLink) leave through `window.open` and main's open handler, whatever their scheme. */
+async function markdownLinkChecks({ inPage, until, check }) {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const said = (v) => JSON.stringify(v);
+  const state = (refusals) => ({
+    opened: window.__smokeOpened,
+    dialog: Boolean(document.querySelector('[role=alertdialog]')),
+    refusal: refusals.find((r) => document.body.innerText.includes(r)) ?? null,
+    ran: Boolean(window.__smokeRan),
+  });
+  await inPage(showMarkdownLinks, MARKDOWN_NOTE);
+  try {
+    // The dialog's footer holds a link of its own (the notes on GitHub).
+    const shown = await until(() =>
+      ['mail', 'app', 'script'].every((label) =>
+        [...document.querySelectorAll('[role=dialog] a')].some((a) => a.innerText.trim() === label),
+      ),
+    );
+    if (!check(shown, "links: the What's-new note shows its three Markdown links")) return;
+
+    // Under DASH_LINKS_DRY_RUN main opens the mail link as a web link, reaching no app.
+    await inPage(clickMarkdownLink, 'mail');
+    await sleep(800);
+    const mail = await inPage(state, REFUSALS);
+    check(
+      mail.opened.includes('mailto:a@b.dk') && !mail.dialog && !mail.refusal,
+      `links: a Markdown mailto: link opens through the window's open handler, with no confirm or refusal (${said(mail)})`,
+    );
+
+    // Main forwards an app link back as links:incoming; the flow asks.
+    await inPage(clickMarkdownLink, 'app');
+    check(
+      await until(confirmUp, CONFIRM),
+      `links: a Markdown dash-smoke: link asks "${CONFIRM}" (window.open → links:incoming)`,
+    );
+    await inPage(cancelConfirm);
+    await until(() => !document.querySelector('[role=alertdialog]'));
+
+    // Chromium drops a javascript: window.open before main's open handler sees it, so it ends there.
+    await inPage(clickMarkdownLink, 'script');
+    await sleep(800);
+    const script = await inPage(state, REFUSALS);
+    check(
+      script.opened.at(-1)?.startsWith('javascript:') && !script.ran && !script.dialog,
+      `links: a Markdown javascript: link runs nothing, here or in a window (${said(script)})`,
+    );
+  } finally {
+    await inPage(async () => {
+      window.__smokeRestoreOpen?.();
+      const { closeWhatsNew } = await import('/features/notifications/whatsNew.ts');
+      closeWhatsNew();
+    });
+    await until(() => !document.querySelector('[role=dialog]'));
   }
 }

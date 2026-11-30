@@ -18,6 +18,21 @@ describe('TextLink', () => {
     });
   });
 
+  // Which of them leaves the app (to main's link opener, which decides) or goes nowhere.
+  it.each(['mailto:a@b.dk', 'dash-smoke://g', 'HTTPS://syv.ai', 'vscode-insiders://file/a'])(
+    '%s, with a scheme, opens in a new window',
+    (href) => {
+      expect(root(render({ href }))).toMatchObject({ name: 'a', attrs: { target: '_blank' } });
+    },
+  );
+
+  it.each(['#top', 'docs/a.md', '/abs/path', '1password:x'])(
+    '%s, without a scheme, goes nowhere',
+    (href) => {
+      expect(root(render({ href })).attrs.target).toBeUndefined();
+    },
+  );
+
   it('without one is a button in the link look, never an <a>', () => {
     const action = render({ onClick: () => {} });
     expect(root(action)).toMatchObject({ name: 'button', attrs: { type: 'button' } });

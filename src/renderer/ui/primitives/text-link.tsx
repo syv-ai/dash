@@ -12,14 +12,15 @@ import { linkBase, linkClass } from './styles';
  */
 export type InkLinkSite = 'review-title' | 'sync-text' | 'task-branch';
 
-const isWebUrl = (href: string) => /^https?:\/\//i.test(href);
+/** RFC 3986's scheme: a letter, then letters, digits, `+`, `-` or `.`, then `:`. */
+const hasScheme = (href: string) => /^[a-z][a-z\d+.-]*:/i.test(href);
 
 /**
- * A link inside text. An http(s) `href` opens in the browser: a click is
+ * A link inside text. An `href` with a scheme leaves the app: a click is
  * always prevented (no Alt-click download, no navigation) and opens a new
- * window, which main's window-open handler sends to the system browser
- * (`setWindowOpenHandler`, window.ts), so the primitive never reaches main
- * itself (D94). Any other `href` goes nowhere. An `href` renders an `<a>`;
+ * window, which main's window-open handler hands to its link opener
+ * (`setWindowOpenHandler`, window.ts; D167), so the primitive never reaches
+ * main itself (D94). An `href` without one goes nowhere. An `href` renders an `<a>`;
  * without one, `onClick` acts in the app through a `Button` in the same look
  * (`variant="link"`): an `<a>` is only ever a real link.
  */
@@ -32,7 +33,7 @@ export function TextLink({
   truncate = false,
   children,
 }: {
-  /** An http(s) URL, opened with the system browser. */
+  /** A URL, opened through main's link opener, which decides whether and how. */
   href?: string;
   onClick?: () => void;
   title?: string;
@@ -50,12 +51,12 @@ export function TextLink({
 }) {
   const look = inkAt ? linkBase : linkClass;
   if (href) {
-    const web = isWebUrl(href);
+    const leaves = hasScheme(href);
     return (
       <a
         href={href}
-        target={web ? '_blank' : undefined}
-        rel={web ? 'noreferrer' : undefined}
+        target={leaves ? '_blank' : undefined}
+        rel={leaves ? 'noreferrer' : undefined}
         title={title}
         tabIndex={tabIndex}
         className={look}
@@ -63,7 +64,7 @@ export function TextLink({
           e.preventDefault();
           e.stopPropagation();
           onClick?.();
-          if (web) window.open(href, '_blank', 'noopener');
+          if (leaves) window.open(href, '_blank', 'noopener');
         }}
       >
         {children}

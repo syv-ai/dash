@@ -22,3 +22,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Git:** when a fetch, push or clone fails, Dash now says why and what to do: an expired Azure DevOps SSH key (with the page to replace it), a refused sign-in or access, a push that's behind, a timeout, no network. Nothing to do.
 - **Links:** a link to another app (VS Code, Slack, Linear, Figma and the like) in a Markdown or HTML preview now opens it after Dash asks, naming the app. Tick "Don't ask again" to skip the question for that kind of link.
 - **Links:** in a preview, an editor link (`vscode://file/…`) to a file in the current task opens in Dash's editor at its line. A file outside the task asks before it opens; programs and scripts are only shown in the file manager.
+- **Links:** `mailto:` links in Markdown now open your mail app, and a link in the editor opens as any other link in Dash does, asking first for another app. Nothing to do.
