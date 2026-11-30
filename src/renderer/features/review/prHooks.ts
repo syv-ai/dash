@@ -113,7 +113,7 @@ export interface ProjectPrListing {
   /** Why the latest listing failed, the PRs staying as listed before (none
    *  until one succeeds); null when it didn't. */
   error: string | null;
-  /** Set, with no PRs, when the project's forge connection is missing or refused. */
+  /** Set, with no PRs, when the project's forge can't be asked for a reason the person can fix. */
   unreachable: ConnectionNeeded | null;
 }
 

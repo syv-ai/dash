@@ -213,6 +213,24 @@ describe('the one PR poller', () => {
     leave();
   });
 
+  it("recovers without Check again: back in Dash, the active task's poll replaces a gh offer with the PRs", async () => {
+    api.prForCheckout = vi.fn(() =>
+      Promise.resolve({ success: false, error: 'x', code: 'GH_SIGNED_OUT' }),
+    );
+    const { branchPrs, PR_POLL_MS } = await start();
+    await branchPrs.refresh('t1');
+    expect(branchPrs.get('t1').data?.unreachable).toBe('gh-signed-out');
+    // Signed in in a terminal, away from Dash.
+    win.focused = false;
+    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr(7)])));
+    await vi.advanceTimersByTimeAsync(PR_POLL_MS * 2);
+    expect(lookups()).toEqual([]);
+    comeBack();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lookups()).toEqual(['/wt/t1']);
+    expect(branchPrs.get('t1').data).toEqual({ current: [pr(7)], all: [pr(7)] });
+  });
+
   // #143: the review poll paused only when hidden, on its own interval.
   it('rests while Dash is in the background and catches up once on the way back', async () => {
     const { useReviewModes, PR_POLL_MS } = await start();

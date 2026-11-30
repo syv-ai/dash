@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { PrSubmission } from '@shared/types';
+import type { PrContext } from '../types';
 import prFixture from './fixtures/github-pr.json';
 import relevantFixture from './fixtures/github-relevant-prs.json';
 import {
@@ -16,6 +17,8 @@ import {
   type Gql,
   type Rest,
 } from '../github';
+import { GithubService, type GhCliStatus } from '@main/services/forge';
+import { GithubCliMissingError, GithubSignedOutError } from '../forgeErrors';
 
 const comment = (
   id: string,
@@ -516,6 +519,62 @@ describe('githubProvider.list', () => {
     const prs = await makeGithubProvider(gql).list(ctx, { base: 'feat/tabs' });
     expect(prs.map((p) => p.number)).toEqual([215, 210]);
     expect(calls).toEqual([{ owner: '{owner}', name: '{repo}', base: 'feat/tabs' }]);
+  });
+});
+
+describe('the GitHub listings, when gh fails', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Every listing read of a provider whose reads all fail (with `failure`),
+   *  gh's login check answering `status`. */
+  function failingListings(status: GhCliStatus, failure: Error = new Error('gh: HTTP 401')) {
+    vi.spyOn(GithubService, 'getPullRequestsFrom').mockRejectedValue(failure);
+    vi.spyOn(GithubService, 'listPullRequests').mockRejectedValue(failure);
+    const gql: Gql = () => Promise.reject(failure);
+    const cliStatus = vi.fn((_host: string | null) => Promise.resolve(status));
+    const forge = makeGithubProvider(gql, undefined, undefined, cliStatus);
+    return {
+      failure,
+      cliStatus,
+      reads: (at: PrContext = ctx) => [
+        forge.prsFrom(at, 'feat/x'),
+        forge.list(at),
+        forge.listOpen(at),
+      ],
+    };
+  }
+
+  it('says gh has no login, or is not installed, on every listing, by its login check', async () => {
+    for (const read of failingListings('signed-out').reads()) {
+      await expect(read).rejects.toThrow(GithubSignedOutError);
+    }
+    for (const read of failingListings('missing').reads()) {
+      await expect(read).rejects.toThrow(GithubCliMissingError);
+    }
+  });
+
+  it("leaves the read's own error when gh is signed in or its check didn't finish", async () => {
+    for (const status of ['signed-in', 'unknown'] as const) {
+      const { failure, reads } = failingListings(status);
+      for (const read of reads()) await expect(read).rejects.toBe(failure);
+    }
+  });
+
+  it("asks about the remote's host, or gh's default one for an SSH host that may be an alias", async () => {
+    const { cliStatus, reads } = failingListings('signed-out');
+    const at = (remote: string) => ({ ...ctx, remote });
+    await Promise.allSettled(reads(at('https://ghe.corp.example/o/r.git')));
+    expect(cliStatus.mock.calls.map(([host]) => host)).toEqual(Array(3).fill('ghe.corp.example'));
+    cliStatus.mockClear();
+    await Promise.allSettled(reads(at('git@github-work:o/r.git')));
+    expect(cliStatus.mock.calls.map(([host]) => host)).toEqual([null, null, null]);
+  });
+
+  it('asks gh only once a listing has failed', async () => {
+    const cliStatus = vi.fn((_host: string | null) => Promise.resolve<GhCliStatus>('signed-out'));
+    const gql: Gql = async () => relevantFixture;
+    await makeGithubProvider(gql, undefined, undefined, cliStatus).list(ctx);
+    expect(cliStatus).not.toHaveBeenCalled();
   });
 });
 

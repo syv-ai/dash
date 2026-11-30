@@ -139,14 +139,16 @@ export function parseForgeRepo(remote: string | null): ForgeRepo | null {
   return null;
 }
 
-/** A remote's host and repository path (`owner/repo`, no `.git`). */
-function remoteLocation(remote: string): { host: string; path: string } | null {
+/** A remote's host and repository path (`owner/repo`, no `.git`), and
+ *  whether git reaches it over SSH (scp-like or `ssh://`), where the host may
+ *  be an alias from the SSH config rather than a real name. */
+function remoteLocation(remote: string): { host: string; path: string; ssh: boolean } | null {
   const trimmed = remote
     .trim()
     .replace(/\/+$/, '')
     .replace(/\.git$/, '');
   const scp = trimmed.match(/^(?:[^@/]+@)?([^:/]+):(?!\/)(.+)$/);
-  if (scp) return { host: scp[1]!, path: scp[2]!.replace(/^\/+/, '') };
+  if (scp) return { host: scp[1]!, path: scp[2]!.replace(/^\/+/, ''), ssh: true };
   let url: URL;
   try {
     url = new URL(trimmed);
@@ -155,7 +157,26 @@ function remoteLocation(remote: string): { host: string; path: string } | null {
   }
   if (!['https:', 'http:', 'ssh:', 'git:'].includes(url.protocol)) return null;
   const path = url.pathname.replace(/^\/+/, '');
-  return path ? { host: url.hostname, path } : null;
+  return path ? { host: url.hostname, path, ssh: url.protocol === 'ssh:' } : null;
+}
+
+/**
+ * The host to ask the GitHub CLI about for a GitHub remote (`gh auth token
+ * --hostname`), or null for gh's default host. `github.com` and its
+ * subdomains (`www.`, `ssh.`) are `github.com`, as gh normalises them. An
+ * HTTP(S) or `git://` remote names its real host. Any other SSH host may be
+ * an alias in the SSH config (`github-work`, `github.com-work`), which gh
+ * resolves but Dash can't without reading that config, so it goes to gh's
+ * default host: without `--hostname`, `gh auth token` exits non-zero only
+ * when gh has no login at all, so this can miss an offer, never show a
+ * false one.
+ */
+export function githubCliHost(remote: string | null): string | null {
+  const loc = remote ? remoteLocation(remote) : null;
+  if (!loc) return null;
+  const host = loc.host.toLowerCase();
+  if (host === 'github.com' || host.endsWith('.github.com')) return 'github.com';
+  return loc.ssh ? null : host;
 }
 
 /** A branch name in a URL path: each segment encoded, its slashes kept. */

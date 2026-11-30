@@ -108,7 +108,12 @@ import { ToastHost } from '../hosts/ToastHost';
 import { ConfirmHost } from '../hosts/ConfirmHost';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { CommentInputBar } from '@renderer/features/comments/views';
-import { ConnectAdoButton, ConnectAdoNote, PrBadge, PrRow } from '@renderer/features/review/views';
+import {
+  ConnectForgeButton,
+  ConnectForgeNote,
+  PrBadge,
+  PrRow,
+} from '@renderer/features/review/views';
 import { DeleteTaskModal, MainRepoBadge } from '@renderer/features/tasks/views';
 import { usageColor } from '@renderer/features/usage';
 import { confirm, toast } from '@renderer/platform';
@@ -642,18 +647,22 @@ function Badges() {
         <PrBadge prs={[]} allPrs={[PR_MERGED]} />
         <PrBadge prs={[PR_PASSING]} variant="icon" />
       </Line>
-      {/* Where the PR label and the details' PRs show, for an Azure DevOps
-          project with no connection, and one whose PAT was refused (`BranchPrLabel`). */}
-      {(['not-configured', 'reconnect'] as const).map((unreachable) => (
-        <Line key={unreachable}>
-          <span data-gallery-connect-ado={unreachable} className="inline-flex">
-            <ConnectAdoButton projectId="gallery" unreachable={unreachable} />
-          </span>
-          <div className="w-80">
-            <ConnectAdoNote projectId="gallery" unreachable={unreachable} />
-          </div>
-        </Line>
-      ))}
+      {/* Where the PR label and the details' PRs show, for each fix the
+          person can make (`BranchPrLabel`): an Azure DevOps project with no
+          connection or a refused PAT, a GitHub one whose CLI isn't signed in
+          or isn't installed. */}
+      {(['not-configured', 'reconnect', 'gh-signed-out', 'gh-missing'] as const).map(
+        (unreachable) => (
+          <Line key={unreachable}>
+            <span data-gallery-connect-forge={unreachable} className="inline-flex">
+              <ConnectForgeButton projectId="gallery" unreachable={unreachable} />
+            </span>
+            <div className="w-80" data-gallery-connect-note={unreachable}>
+              <ConnectForgeNote projectId="gallery" unreachable={unreachable} />
+            </div>
+          </Line>
+        ),
+      )}
       {/* The task details' PR rows. */}
       <div className="grid w-80" data-gallery-pr-rows>
         {PRS.map((pr) => (

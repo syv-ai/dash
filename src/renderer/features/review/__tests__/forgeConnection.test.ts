@@ -23,8 +23,17 @@ vi.mock('@renderer/platform/sounds', () => ({
  * forgotten and asked again, its PRs' details and reviews only go stale. */
 
 const { useProjects } = await import('@renderer/state/projects');
-const { branchPrs, taskRelevant, projectPrList, prDetails, prReviews, forgeConnectionChanged } =
-  await import('../prStore');
+const {
+  branchPrs,
+  taskRelevant,
+  projectPrList,
+  prDetails,
+  prReviews,
+  forgeConnectionChanged,
+  checkGithubAgain,
+  checkingGithub,
+  onCheckingGithub,
+} = await import('../prStore');
 const proj = (id: string): Project =>
   ({ id, name: id, path: `/p/${id}`, isGitRepo: true, gitBranch: 'main' }) as Project;
 const task = (id: string, projectId: string): Task =>
@@ -39,8 +48,30 @@ let api: ReturnType<typeof makeElectronApiMock>;
 let unsubscribe: (() => void)[];
 
 /** Show t1's PRs and p1's list (as the header, the details and the tab do), each answering `code`. */
-async function shownFailing(code: 'NOT_CONFIGURED' | 'UNAUTHORIZED' | null) {
-  const reason = code === 'NOT_CONFIGURED' ? 'not-configured' : 'reconnect';
+const REASON = {
+  NOT_CONFIGURED: 'not-configured',
+  UNAUTHORIZED: 'reconnect',
+  GH_SIGNED_OUT: 'gh-signed-out',
+  GH_MISSING: 'gh-missing',
+} as const;
+
+/** What main answers once the forge can be asked: PR 7 from t1's branch. */
+function answerPrs() {
+  api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr as PullRequestInfo])));
+  api.prListProject = vi.fn(() => Promise.resolve(ok([listed])));
+  api.prReviewRelevant = vi.fn(() =>
+    Promise.resolve(
+      ok({
+        relevant: { branch: 'feature', from: [listed], into: [] },
+        unreachable: null,
+        mode: null,
+      }),
+    ),
+  );
+}
+
+async function shownFailing(code: keyof typeof REASON | null) {
+  const reason = code && REASON[code];
   api.prForCheckout = vi.fn(() => Promise.resolve(code ? fail(code) : ok([pr])));
   api.prListProject = vi.fn(() => Promise.resolve(code ? fail(code) : ok([listed])));
   api.prReviewRelevant = vi.fn(() =>
@@ -85,17 +116,7 @@ describe('forgeConnectionChanged', () => {
     expect(branchPrs.get('t1').data?.unreachable).toBe('not-configured');
     expect(projectPrList.get('p1').data).toEqual({ unreachable: 'not-configured' });
     expect(taskRelevant.get('t1').data).toBeNull();
-    api.prForCheckout = vi.fn(() => Promise.resolve(ok([pr as PullRequestInfo])));
-    api.prListProject = vi.fn(() => Promise.resolve(ok([listed])));
-    api.prReviewRelevant = vi.fn(() =>
-      Promise.resolve(
-        ok({
-          relevant: { branch: 'feature', from: [listed], into: [] },
-          unreachable: null,
-          mode: null,
-        }),
-      ),
-    );
+    answerPrs();
     forgeConnectionChanged('p1');
     await settle();
     expect(branchPrs.get('t1').data).toEqual({ current: [pr], all: [pr] });
@@ -165,5 +186,118 @@ describe('forgeConnectionChanged', () => {
     land(ok({ ...open, head: 'h2' }));
     await settle();
     expect(prReviews.get(target).data).toMatchObject({ head: 'h2', threads: [{ id: 'th1' }] });
+  });
+});
+
+describe('checkGithubAgain', () => {
+  it('reads a GitHub CLI signed out or missing as the offer, on every PR view', async () => {
+    for (const code of ['GH_SIGNED_OUT', 'GH_MISSING'] as const) {
+      for (const r of [branchPrs, taskRelevant, projectPrList]) r.clear();
+      await shownFailing(code);
+      expect(branchPrs.get('t1').data?.unreachable).toBe(REASON[code]);
+      expect(projectPrList.get('p1').data).toEqual({ unreachable: REASON[code] });
+      for (const u of unsubscribe) u();
+    }
+    unsubscribe = [];
+  });
+
+  it('once signed in, asks gh afresh first, then the PR views show the PRs', async () => {
+    await shownFailing('GH_SIGNED_OUT');
+    useProjects.setState({ ghAvailable: false });
+    let signedIn!: (v: unknown) => void;
+    api.githubCheckAvailable = vi.fn(() => new Promise((r) => (signedIn = r)));
+    answerPrs();
+    api.prForCheckout.mockClear();
+    const checked = checkGithubAgain('p1');
+    await settle();
+    // The PR lists wait for gh's answer, which main asks afresh.
+    expect(api.prForCheckout).not.toHaveBeenCalled();
+    signedIn(ok(true));
+    await checked;
+    expect(useProjects.getState().ghAvailable).toBe(true);
+    expect(branchPrs.get('t1').data).toEqual({ current: [pr], all: [pr] });
+    expect(projectPrList.get('p1').data).toEqual([listed]);
+    expect(taskRelevant.get('t1').data?.from).toEqual([listed]);
+  });
+
+  it('still signed out, keeps the offer throughout: it never goes while gh is asked', async () => {
+    await shownFailing('GH_SIGNED_OUT');
+    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(false)));
+    api.prForCheckout.mockClear();
+    const seen: unknown[] = [];
+    const watching = [
+      branchPrs.watch((key, state) => key === 't1' && seen.push(state.data)),
+      projectPrList.watch((_key, state) => seen.push(state.data)),
+    ];
+    await checkGithubAgain('p1');
+    for (const stop of watching) stop();
+    // Asked again (t1 only: t2 is another project's), and still signed out.
+    expect(api.prForCheckout).toHaveBeenCalledTimes(1);
+    expect(seen).not.toContain(undefined);
+    expect(branchPrs.get('t1').data?.unreachable).toBe('gh-signed-out');
+    expect(projectPrList.get('p1').data).toEqual({ unreachable: 'gh-signed-out' });
+  });
+
+  it("signed in, a read that fails for another reason no longer says gh isn't signed in", async () => {
+    await shownFailing('GH_SIGNED_OUT');
+    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(true)));
+    api.prForCheckout = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
+    api.prListProject = vi.fn(() => Promise.resolve(fail('UNKNOWN')));
+    await checkGithubAgain('p1');
+    await settle();
+    expect(branchPrs.get('t1')).toMatchObject({ data: undefined, status: 'error' });
+    expect(projectPrList.get('p1')).toMatchObject({ data: undefined, status: 'error' });
+  });
+
+  it('is one check per project, however many offers press it', async () => {
+    await shownFailing('GH_SIGNED_OUT');
+    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(false)));
+    await Promise.all([checkGithubAgain('p1'), checkGithubAgain('p1')]);
+    expect(api.githubCheckAvailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells its watchers when the check starts and when it ends, once each', async () => {
+    await shownFailing('GH_SIGNED_OUT');
+    let answer!: (v: unknown) => void;
+    api.githubCheckAvailable = vi.fn(() => new Promise((r) => (answer = r)));
+    const heard: boolean[] = [];
+    const stop = onCheckingGithub(() => heard.push(checkingGithub('p1')));
+    const checked = checkGithubAgain('p1');
+    void checkGithubAgain('p1');
+    expect(heard).toEqual([true]);
+    answer(ok(false));
+    await checked;
+    await settle();
+    stop();
+    expect(heard).toEqual([true, false]);
+  });
+
+  it('keeps the offer when the poll asks meanwhile: a superseded ask is no failure', async () => {
+    await shownFailing('GH_SIGNED_OUT');
+    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(false)));
+    let first!: (v: unknown) => void;
+    api.prForCheckout = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((r) => (first = r)))
+      .mockResolvedValue(fail('GH_SIGNED_OUT'));
+    const checked = checkGithubAgain('p1');
+    await settle();
+    // The 30 s poll, while the check's own ask is under way.
+    await branchPrs.refresh('t1');
+    const seen: unknown[] = [];
+    const stop = branchPrs.watch((key, state) => key === 't1' && seen.push(state.data));
+    first(fail('GH_SIGNED_OUT'));
+    await checked;
+    await settle();
+    stop();
+    expect(seen).not.toContain(undefined);
+    expect(branchPrs.get('t1').data?.unreachable).toBe('gh-signed-out');
+  });
+
+  it('asks nothing the project has not shown', async () => {
+    api.githubCheckAvailable = vi.fn(() => Promise.resolve(ok(true)));
+    await checkGithubAgain('p1');
+    expect(api.prForCheckout).not.toHaveBeenCalled();
+    expect(api.prListProject).not.toHaveBeenCalled();
   });
 });

@@ -91,7 +91,10 @@ export interface ProjectsActions {
   selectTask: (projectId: string, taskId: string) => void;
   setJustCreatedProject: (id: string | null) => void;
   clearJustCreatedProject: () => void;
-  setGhAvailable: (v: boolean) => void;
+  /** Ask main again, never from its cache, whether gh has a login for its
+   *  default host (`gh auth token`, a process spawn): at boot, and when the
+   *  person says they signed in. */
+  checkGh: () => Promise<void>;
   setAdoConfigured: (projectId: string, v: boolean) => void;
   setBranchesForProject: (projectId: string, branches: BranchInfo[]) => void;
   setAvailableIDEs: (list: Array<{ id: string; label: string }>) => void;
@@ -292,7 +295,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   },
   setJustCreatedProject: (id) => set({ justCreatedProjectId: id }),
   clearJustCreatedProject: () => set({ justCreatedProjectId: null }),
-  setGhAvailable: (v) => set({ ghAvailable: v }),
+  checkGh: async () => {
+    const r = await ipc().githubCheckAvailable();
+    if (r.success) set({ ghAvailable: !!r.data });
+  },
   setAdoConfigured: (projectId, v) =>
     set((s) => ({ adoConfiguredById: { ...s.adoConfiguredById, [projectId]: v } })),
   setBranchesForProject: (projectId, branches) =>

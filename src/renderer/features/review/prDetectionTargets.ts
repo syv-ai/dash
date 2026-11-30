@@ -28,8 +28,8 @@ export function prTargetOf(
 export interface BranchPrs {
   current: PullRequestInfo[];
   all: PullRequestInfo[];
-  /** Set, with no PRs, when the project's forge connection is missing or
-   *  refused: a standing fact, not a failed lookup (a failure is the
-   *  resource's error, which keeps the PRs last found). */
+  /** Set, with no PRs, when the project's forge can't be asked for a reason
+   *  the person can fix (`ConnectionNeeded`): a standing fact, not a failed
+   *  lookup (a failure is the resource's error, which keeps the PRs last found). */
   unreachable?: ConnectionNeeded;
 }

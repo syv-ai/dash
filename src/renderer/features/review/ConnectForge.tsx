@@ -1,0 +1,303 @@
+import { useId, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { Unplug } from 'lucide-react';
+import type { ConnectionNeeded } from '@shared/types';
+import {
+  Button,
+  Code,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  TextLink,
+} from '@renderer/ui/primitives';
+import { IconButton } from '@renderer/ui/components';
+import { CopyButton } from '@renderer/ui/blocks';
+import { useUi } from '@renderer/state/ui';
+import { cn } from '@renderer/lib';
+import { checkGithubAgain, checkingGithub, onCheckingGithub } from './prStore';
+
+/**
+ * How the person makes the fix: Azure DevOps's in its "Connect Azure DevOps"
+ * dialog (filled from the remote, a first connection and a new PAT alike);
+ * GitHub's in a terminal with the GitHub CLI (`command`, after installing it
+ * from `install`), which Dash can't watch, so the offer asks again when told
+ * to, and says `still` when the answer changes nothing.
+ */
+type Act =
+  | { kind: 'ado-dialog' }
+  | {
+      kind: 'gh-terminal';
+      command: string;
+      still: string;
+      install?: { href: string; text: string };
+    };
+
+interface Offer {
+  /** The action's name: the header button's, the link's. */
+  label: string;
+  /** Why there are no PRs, as a tooltip, a popover or an empty state says it. */
+  why: string;
+  /** The same, as the start of a sentence the offer ends. */
+  note: string;
+  act: Act;
+}
+
+/** Each reason's offer: the one place the offers differ by forge. */
+const OFFERS: Record<ConnectionNeeded, Offer> = {
+  'not-configured': {
+    label: 'Connect Azure DevOps',
+    why: "This project has no Azure DevOps connection, so Dash can't show its pull requests.",
+    note: 'No Azure DevOps connection, so no pull requests to show.',
+    act: { kind: 'ado-dialog' },
+  },
+  reconnect: {
+    label: 'Reconnect Azure DevOps',
+    why: "Azure DevOps refused this project's personal access token (expired, revoked, or without access to this repository), so Dash can't show its pull requests.",
+    note: "Azure DevOps refused this project's token, so no pull requests to show.",
+    act: { kind: 'ado-dialog' },
+  },
+  'gh-signed-out': {
+    label: 'Sign in to GitHub',
+    why: "Dash reads GitHub through the GitHub CLI, which isn't signed in, so Dash can't show this project's pull requests.",
+    note: "The GitHub CLI isn't signed in, so no pull requests to show.",
+    act: { kind: 'gh-terminal', command: 'gh auth login', still: 'Still not signed in.' },
+  },
+  'gh-missing': {
+    label: 'Install the GitHub CLI',
+    why: "Dash reads GitHub through the GitHub CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's pull requests.",
+    note: "The GitHub CLI isn't installed, so no pull requests to show.",
+    act: {
+      kind: 'gh-terminal',
+      command: 'gh auth login',
+      still: "Still can't find the GitHub CLI.",
+      install: { href: 'https://cli.github.com', text: 'cli.github.com' },
+    },
+  },
+};
+
+/** Where the offer shows: the task header's PR slot, the task details'
+ *  Pull requests section, the project's Pull requests tab. */
+type Place = 'button' | 'note' | 'action';
+
+interface ConnectForgeProps {
+  projectId: string;
+  /** Why the PRs can't be listed. */
+  unreachable: ConnectionNeeded;
+}
+
+interface ConnectForgeButtonProps extends ConnectForgeProps {
+  /** Where the focus goes when the offer gives way while its popover holds
+   *  it (gh found signed in): the PR button now in its place. */
+  returnFocus?: RefObject<HTMLButtonElement | null>;
+}
+
+/** Why the project's PRs can't be listed, as an empty state's description. */
+export const connectForgeWhy = (unreachable: ConnectionNeeded): string => OFFERS[unreachable].why;
+
+/** Where a PR's icon button would be (the task header): the offer, on the same 30px square. */
+export const ConnectForgeButton = (props: ConnectForgeButtonProps) => (
+  <ForgeOffer {...props} place="button" />
+);
+
+/** The offer as a line of text, for a section that would list the PRs (the task details). */
+export const ConnectForgeNote = (props: ConnectForgeProps) => (
+  <ForgeOffer {...props} place="note" />
+);
+
+/** The offer as an empty state's action (the project's Pull requests tab). */
+export const ConnectForgeAction = (props: ConnectForgeProps) => (
+  <ForgeOffer {...props} place="action" />
+);
+
+function ForgeOffer({
+  projectId,
+  unreachable,
+  place,
+  returnFocus,
+}: ConnectForgeButtonProps & { place: Place }) {
+  const offer = OFFERS[unreachable];
+  const { act } = offer;
+  return act.kind === 'ado-dialog' ? (
+    <DialogOffer projectId={projectId} offer={offer} place={place} />
+  ) : (
+    <TerminalOffer
+      projectId={projectId}
+      unreachable={unreachable}
+      offer={offer}
+      act={act}
+      place={place}
+      returnFocus={returnFocus}
+    />
+  );
+}
+
+const icon = <Unplug size={14} strokeWidth={1.8} />;
+
+/** Azure DevOps: each place opens the project's connect dialog. */
+function DialogOffer({
+  projectId,
+  offer,
+  place,
+}: {
+  projectId: string;
+  offer: Offer;
+  place: Place;
+}) {
+  const connect = () => useUi.getState().offerAdoSetup(projectId);
+  if (place === 'button') {
+    return (
+      <IconButton title={offer.label} description={offer.why} onClick={connect}>
+        {icon}
+      </IconButton>
+    );
+  }
+  if (place === 'note') {
+    return (
+      <p className="type-caption">
+        {offer.note} <TextLink onClick={connect}>{offer.label}</TextLink>
+      </p>
+    );
+  }
+  return (
+    <Button variant="secondary" size="sm" onClick={connect}>
+      {offer.label}
+    </Button>
+  );
+}
+
+/**
+ * "Check again" (`checkGithubAgain`) and its polite status line: Checking…
+ * while the project's one check runs, whichever offer was pressed, then, if
+ * this offer still stands for the reason it was pressed for, `still`. A
+ * button (`as="button"`) or, in running text, a link.
+ */
+function CheckAgain({
+  projectId,
+  unreachable,
+  still,
+  as,
+}: {
+  projectId: string;
+  unreachable: ConnectionNeeded;
+  still: string;
+  as: 'button' | 'link';
+}) {
+  const checking = useSyncExternalStore(onCheckingGithub, () => checkingGithub(projectId));
+  const [pressed, setPressed] = useState<{ for: ConnectionNeeded; answered: boolean } | null>(null);
+  const check = () => {
+    setPressed({ for: unreachable, answered: false });
+    void checkGithubAgain(projectId).then(() => setPressed((p) => p && { ...p, answered: true }));
+  };
+  const label = checking ? 'Checking…' : 'Check again';
+  const said = checking
+    ? 'Checking…'
+    : pressed?.answered && pressed.for === unreachable
+      ? still
+      : '';
+  // Always there, so a screen reader hears it fill; hidden while empty, so it leaves no gap.
+  const status = (
+    <span role="status" className={cn('empty:hidden', as === 'button' && 'type-caption')}>
+      {said}
+    </span>
+  );
+  if (as === 'link') {
+    return (
+      <>
+        <TextLink onClick={check}>{label}</TextLink>. {status}
+      </>
+    );
+  }
+  return (
+    <>
+      {/* Enabled while checking: a disabled button would drop the focus. A press joins the check. */}
+      <Button variant="secondary" size="sm" onClick={check}>
+        {label}
+      </Button>
+      {status}
+    </>
+  );
+}
+
+/** GitHub: the command to run (copyable), where to install the CLI first
+ *  when it is missing, and "Check again". */
+function TerminalOffer({
+  projectId,
+  unreachable,
+  offer,
+  act,
+  place,
+  returnFocus,
+}: {
+  projectId: string;
+  unreachable: ConnectionNeeded;
+  offer: Offer;
+  act: Extract<Act, { kind: 'gh-terminal' }>;
+  place: Place;
+  returnFocus?: RefObject<HTMLButtonElement | null>;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const whyId = useId();
+  // A clause ending on the command, so no full stop follows its copy button.
+  const steps = (
+    <span>
+      {act.install ? (
+        <>
+          Install it from <TextLink href={act.install.href}>{act.install.text}</TextLink> (Dash may
+          need a restart to find it), then run{' '}
+        </>
+      ) : (
+        'In a terminal, run '
+      )}
+      <span className="inline-flex items-center gap-0.5 align-middle">
+        <Code>{act.command}</Code>
+        <CopyButton text={act.command} title="Copy command" />
+      </span>
+    </span>
+  );
+  const checkAgain = (as: 'button' | 'link') => (
+    <CheckAgain projectId={projectId} unreachable={unreachable} still={act.still} as={as} />
+  );
+  if (place === 'button') {
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <IconButton ref={trigger} title={offer.label} description={offer.why}>
+            {icon}
+          </IconButton>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          className="w-80"
+          aria-labelledby={whyId}
+          onCloseAutoFocus={(event) => {
+            // The offer gave way (gh signed in) with its popover open: its
+            // trigger is gone, so the focus goes to the PR button now in its
+            // place. With no PR there, Radix's own fallback stands: body.
+            const to = returnFocus?.current;
+            if (trigger.current || !to) return;
+            event.preventDefault();
+            to.focus();
+          }}
+        >
+          <div className="grid gap-2.5 p-3.5 type-body">
+            <p id={whyId}>{offer.why}</p>
+            <p>{steps}</p>
+            <div className="flex items-center gap-2.5">{checkAgain('button')}</div>
+          </div>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+  if (place === 'note') {
+    return (
+      <p className="type-caption">
+        {offer.note} {steps}, then {checkAgain('link')}
+      </p>
+    );
+  }
+  return (
+    <div className="grid justify-items-center gap-2.5">
+      <p className="type-caption">{steps}</p>
+      {checkAgain('button')}
+    </div>
+  );
+}

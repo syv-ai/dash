@@ -9,7 +9,7 @@ import type { BranchPrs } from '../prDetectionTargets';
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({ sessionRegistry: {} }));
 
 // The task header's PR label, as static markup; the offer's look and tooltip
-// are checked over CDP (scripts/smoke/connectAdo.mjs).
+// are checked over CDP (scripts/smoke/connectForge.mjs).
 const pr: PullRequestInfo = {
   number: 7,
   title: 'Seven',
@@ -27,6 +27,15 @@ describe('BranchPrLabel', () => {
     expect(connect).toMatch(/<button[^>]*aria-label="Connect Azure DevOps"/);
     const reconnect = label({ current: [], all: [], unreachable: 'reconnect' });
     expect(reconnect).toMatch(/<button[^>]*aria-label="Reconnect Azure DevOps"/);
+  });
+
+  it('offers to sign the GitHub CLI in, or install it, as a popover on the same square', () => {
+    const signIn = label({ current: [], all: [], unreachable: 'gh-signed-out' });
+    expect(signIn).toMatch(/<button[^>]*aria-label="Sign in to GitHub"/);
+    expect(signIn).toContain('aria-haspopup="dialog"');
+    const install = label({ current: [], all: [], unreachable: 'gh-missing' });
+    expect(install).toMatch(/<button[^>]*aria-label="Install the GitHub CLI"/);
+    expect(install).toContain('aria-haspopup="dialog"');
   });
 
   it('shows nothing for a branch with no PR, and the PR for one with', () => {

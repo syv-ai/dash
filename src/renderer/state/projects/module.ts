@@ -142,11 +142,7 @@ export const projectsModule: StoreModule = {
     add(prefetchForActiveProject());
 
     void useProjects.getState().loadProjects();
-    // `gh auth status` spawns a process: warm it once so the task dialog reads it at once.
-    void ipc()
-      .githubCheckAvailable()
-      .then((r) => {
-        if (r.success) useProjects.getState().setGhAvailable(!!r.data);
-      });
+    // Warmed once so the task dialog reads it at once.
+    void useProjects.getState().checkGh();
   },
 };

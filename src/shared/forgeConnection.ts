@@ -1,11 +1,17 @@
 import type { ConnectionNeeded, IpcErrorCode } from './types';
 
+const NEEDED: Partial<Record<IpcErrorCode, ConnectionNeeded>> = {
+  NOT_CONFIGURED: 'not-configured',
+  UNAUTHORIZED: 'reconnect',
+  GH_SIGNED_OUT: 'gh-signed-out',
+  GH_MISSING: 'gh-missing',
+};
+
 /** What the person can do about a failed PR lookup, by its IPC code: connect
- *  the project's forge (`NOT_CONFIGURED`) or connect it again
- *  (`UNAUTHORIZED`); null for any other failure. The one place main's review
+ *  the project's Azure DevOps (`NOT_CONFIGURED`) or connect it again
+ *  (`UNAUTHORIZED`), sign the GitHub CLI in (`GH_SIGNED_OUT`) or install it
+ *  (`GH_MISSING`); null for any other failure. The one place main's review
  *  mode and the renderer's PR cache read it from. */
 export function connectionNeededFor(code?: IpcErrorCode): ConnectionNeeded | null {
-  if (code === 'NOT_CONFIGURED') return 'not-configured';
-  if (code === 'UNAUTHORIZED') return 'reconnect';
-  return null;
+  return (code && NEEDED[code]) || null;
 }

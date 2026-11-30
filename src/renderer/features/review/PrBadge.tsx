@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { Wrench } from 'lucide-react';
 import {
   BadgeButton,
@@ -33,6 +34,8 @@ interface PrBadgeProps {
   variant?: 'pill' | 'icon' | 'button';
   /** The task these PRs belong to; enables "Fix CI" on a PR whose checks fail. */
   taskId?: string;
+  /** The `button` variant's button, for what hands it the focus (`BranchPrLabel`). */
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /** A past PR, the branch having no current one: quiet. */
@@ -202,7 +205,7 @@ export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) 
  * they run. Clicking opens a menu of every PR from the branch; with no current PR, the newest past
  * one shows muted. The pill variants hide a closed PR; the icon variant always renders.
  */
-export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: PrBadgeProps) {
+export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId, ref }: PrBadgeProps) {
   const list = allPrs && allPrs.length > 0 ? allPrs : prs;
   const pr = prs[0] ?? list[0];
   if (!pr) return null;
@@ -222,6 +225,7 @@ export function PrBadge({ prs, allPrs, size = 'md', variant = 'pill', taskId }: 
           <DropdownMenuTrigger asChild>
             {isButton ? (
               <Button
+                ref={ref}
                 variant="ghost"
                 size="icon"
                 onClick={(e) => e.stopPropagation()}

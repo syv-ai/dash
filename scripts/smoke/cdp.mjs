@@ -35,18 +35,21 @@
 // pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
 // the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs;
 // the completion lists' (New task's `/`, the reply's @mentions) in
-// suggestions.mjs; the PR badge's menu in menus.mjs; a swipe at each wheel
-// surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
+// suggestions.mjs; the PR badge's menu in menus.mjs; the forge offers
+// (connect Azure DevOps, sign gh in) in connectForge.mjs; a swipe at each
+// wheel surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
 // a tree's focus and reveal in treeFocus.mjs; the three rails' toggle, click
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs.
 
+import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { galleryIconButtonChecks } from './buttons.mjs';
-import { galleryConnectAdoChecks } from './connectAdo.mjs';
+import { appSignedOutGithubChecks, galleryConnectForgeChecks } from './connectForge.mjs';
 import { comboboxChecks } from './combobox.mjs';
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
+import { GH_SIGNED_IN_FLAG } from './fixture.mjs';
 import { launchFresh } from './instance.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
@@ -454,7 +457,7 @@ async function run() {
     await galleryTabChecks({ inPage, check, send: cdp.send });
     await galleryIconButtonChecks({ inPage, check });
     await galleryPrMenuChecks({ send: cdp.send, inPage, check });
-    await galleryConnectAdoChecks({ inPage, check });
+    await galleryConnectForgeChecks({ inPage, check });
   }
 
   await cdp.send('Page.navigate', { url: `${origin}/` });
@@ -473,6 +476,10 @@ async function run() {
   check(await appShown(), 'the app is back after the option picker checks');
   await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
   check(await appShown(), 'the app is back after the suggestion checks');
+  // Last: it leaves the GitHub task (t2) selected, and on a fresh run its gh signed in.
+  const signIn =
+    instance && (() => writeFileSync(join(instance.plan.ghDir, GH_SIGNED_IN_FLAG), ''));
+  await appSignedOutGithubChecks({ inPage, until, check, signIn });
 }
 
 // ── The gallery's folds ─────────────────────────────────────────────────────

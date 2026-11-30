@@ -11,4 +11,5 @@ export { buildCiReport, ciReportPointer } from './ciReport';
 export type { FailedCheck } from './ciReport';
 export { ConnectionConfigService } from './ConnectionConfigService';
 export { GithubService } from './GithubService';
+export type { GhCliStatus } from './GithubService';
 export { ciOf, githubChecks, relevantPrs } from './prRelevance';

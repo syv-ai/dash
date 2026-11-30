@@ -48,6 +48,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     gitPush: vi.fn(() => ok(undefined)),
     gitWatch: vi.fn(() => ok(undefined)),
     gitUnwatch: vi.fn(() => ok(undefined)),
+    githubCheckAvailable: vi.fn(() => ok(false)),
     prForCheckout: vi.fn(() => ok([])),
     prWriteCiReport: vi.fn(() => ok(null)),
     prReviewLoad: vi.fn(() => ok(null)),

@@ -17,11 +17,13 @@ import type {
   RelevantPr,
 } from '@shared/types';
 import { GITHUB_REACTIONS } from '@shared/prReactions';
+import { githubCliHost } from '@shared/urls';
 import { reviewVerdict, type ReviewVerdict } from '@shared/prVerdict';
 import { quoteReply, type GeneralReplyTarget } from '@shared/prGeneralReply';
 import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
-import { githubChecks, GithubService } from '@main/services/forge';
+import { githubChecks, GithubService, type GhCliStatus } from '@main/services/forge';
 import { ensureCommits, runGit } from '@main/services/git';
+import { githubCliFailure } from './forgeErrors';
 import type { ForgeReview, ForgeProvider, PrContext } from './types';
 
 const execFileAsync = promisify(execFile);
@@ -608,13 +610,22 @@ const appGit: GithubGit = {
   mergeBase: async (cwd, a, b) => (await runGit(cwd, ['merge-base', a, b], TIMEOUT_MS)).trim(),
 };
 
-/** The GitHub adapter, over a GraphQL transport (the real one runs `gh`) and
- *  the checkout's git. */
+/** The GitHub adapter, over a GraphQL transport (the real one runs `gh`),
+ *  the checkout's git, and gh's login check. */
 export function makeGithubProvider(
   gql: Gql = ghGql,
   rest: Rest = ghRest,
   git: GithubGit = appGit,
+  cliStatus: (host: string | null) => Promise<GhCliStatus> = (host) =>
+    GithubService.cliStatus(host),
 ): ForgeProvider {
+  /** A listing's read, with gh lacking a login (or gh itself) thrown as the
+   *  error the PR views offer a fix on. Writes keep theirs for `githubWriteError`. */
+  const listingRead = <T>(ctx: PrContext, read: () => Promise<T>): Promise<T> =>
+    read().catch(async (err: unknown) => {
+      throw await githubCliFailure(err, () => cliStatus(githubCliHost(ctx.remote)));
+    });
+
   /** The PR's review as GitHub tells it, and its base branch's tip. */
   const fetchDetails = async (ctx: PrContext, number: number) => {
     const data = await gql(ctx.cwd, PR_REVIEW_QUERY, repoVars(number));
@@ -627,9 +638,10 @@ export function makeGithubProvider(
   return {
     capabilities: FORGE_CAPABILITIES.github,
 
-    prsFrom: (ctx, branch) => GithubService.getPullRequestsFrom(ctx.cwd, branch),
+    prsFrom: (ctx, branch) =>
+      listingRead(ctx, () => GithubService.getPullRequestsFrom(ctx.cwd, branch)),
 
-    listOpen: (ctx) => GithubService.listPullRequests(ctx.cwd),
+    listOpen: (ctx) => listingRead(ctx, () => GithubService.listPullRequests(ctx.cwd)),
 
     prepareBranch: async (ctx, pr) =>
       GithubService.fetchPullRequestBranch(ctx.cwd, {
@@ -642,7 +654,9 @@ export function makeGithubProvider(
     commitAuthorUrl: (cwd, sha) => GithubService.commitAuthorUrl(cwd, sha),
 
     list: async (ctx, filter) =>
-      githubRelevantPrsFrom(await gql(ctx.cwd, RELEVANT_PRS_QUERY, listVars(filter))),
+      githubRelevantPrsFrom(
+        await listingRead(ctx, () => gql(ctx.cwd, RELEVANT_PRS_QUERY, listVars(filter))),
+      ),
 
     details: async (ctx, number) => (await fetchDetails(ctx, number)).details,
 

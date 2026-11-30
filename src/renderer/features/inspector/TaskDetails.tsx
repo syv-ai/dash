@@ -11,7 +11,7 @@ import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 import { Markdown } from '@renderer/ui/components';
 import { useBranchPrs } from '@renderer/features/review';
-import { ConnectAdoNote, PrRow } from '@renderer/features/review/views';
+import { ConnectForgeNote, PrRow } from '@renderer/features/review/views';
 import {
   SyncStatus,
   type SyncLinks,
@@ -195,7 +195,7 @@ export function TaskDetails({
 
       {branchPrs?.unreachable && (
         <DetailSection title="Pull requests">
-          <ConnectAdoNote projectId={task.projectId} unreachable={branchPrs.unreachable} />
+          <ConnectForgeNote projectId={task.projectId} unreachable={branchPrs.unreachable} />
         </DetailSection>
       )}
 

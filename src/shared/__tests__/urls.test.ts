@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { parseAdoRemote, isAdoRemote, normalizeAdoProject, providerForRemote } from '../urls';
+import {
+  githubCliHost,
+  parseAdoRemote,
+  isAdoRemote,
+  normalizeAdoProject,
+  providerForRemote,
+} from '../urls';
 
 describe('normalizeAdoProject', () => {
   it('decodes a percent-encoded name saved from a remote (the double-encoding 404)', () => {
@@ -116,5 +122,28 @@ describe('providerForRemote', () => {
   it("keeps a host it can't place on GitHub, which gh resolves (Enterprise, SSH aliases)", () => {
     expect(providerForRemote('git@github-work:o/r.git')).toBe('github');
     expect(providerForRemote('https://github.example.com/o/r.git')).toBe('github');
+  });
+});
+
+describe('githubCliHost', () => {
+  it("names an HTTP(S) or git:// remote's host, an Enterprise one too", () => {
+    expect(githubCliHost('https://github.com/o/r.git')).toBe('github.com');
+    expect(githubCliHost('https://GHE.corp.example/o/r')).toBe('ghe.corp.example');
+    expect(githubCliHost('git://ghe.corp.example/o/r.git')).toBe('ghe.corp.example');
+  });
+
+  it('names github.com for github.com and its subdomains, as gh does, ports and all', () => {
+    expect(githubCliHost('https://www.github.com/o/r.git')).toBe('github.com');
+    expect(githubCliHost('ssh://git@ssh.github.com:443/o/r.git')).toBe('github.com');
+    expect(githubCliHost('ssh://git@github.com:22/o/r.git')).toBe('github.com');
+  });
+
+  it("names github.com over SSH, and leaves any other SSH host (maybe an alias) to gh's default", () => {
+    expect(githubCliHost('git@github.com:o/r.git')).toBe('github.com');
+    expect(githubCliHost('ssh://git@github.com/o/r.git')).toBe('github.com');
+    expect(githubCliHost('git@github-work:o/r.git')).toBeNull();
+    expect(githubCliHost('git@github.com-work:o/r.git')).toBeNull();
+    expect(githubCliHost('ssh://git@ghe.corp.example/o/r.git')).toBeNull();
+    expect(githubCliHost(null)).toBeNull();
   });
 });

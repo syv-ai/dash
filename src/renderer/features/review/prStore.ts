@@ -26,7 +26,7 @@ import type {
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { useGit } from '@renderer/features/git';
 import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
-import type { Resource, Unsubscribe } from '@renderer/platform';
+import type { Loaded, Resource, Unsubscribe } from '@renderer/platform';
 import { selectActiveTask, selectTaskById, useProjects } from '@renderer/state/projects';
 import { prTargetOf, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
 import type { CheckoutFacts } from './checkout';
@@ -160,8 +160,8 @@ function noteListed(projectId: string, prs: readonly RelevantPr[]): void {
 }
 
 /** A project's open PRs as last listed: newest first; null on a forge Dash
- *  has no provider for; `{ unreachable }` when its connection is missing or
- *  refused (see `connectionNeeded`). */
+ *  has no provider for; `{ unreachable }` when the person has a fix to make
+ *  (see `connectionNeeded`). */
 export type ProjectPrsListed = RelevantPr[] | null | { unreachable: ConnectionNeeded };
 
 /** Per project: its open PRs (`ProjectPrsListed`). */
@@ -220,12 +220,13 @@ export const prReviews: Resource<PrTarget, PrReview> = createResource({
 
 /**
  * A project's forge connection was saved or removed: what Dash asked its
- * forge is out of date. The PR lists (its tasks' branch and relevant PRs,
- * its PR list) are forgotten and asked again from nothing: a stale key keeps
- * its data through a failed fetch, and a "Connect Azure DevOps" kept that
- * way would outlive a connection whose first ask fails (a bad PAT, the
- * network). Its PRs' details and reviews hold no such offer, only marked
- * stale: an open review keeps its threads and heads while it is asked again.
+ * forge is out of date.
+ * The PR lists (its tasks' branch and relevant PRs, its PR list) are
+ * forgotten and asked again from nothing: a stale key keeps its data through
+ * a failed fetch, and an offer to connect kept that way would outlive a
+ * connection whose first ask fails (a bad PAT, the network). Its PRs'
+ * details and reviews hold no such offer, only marked stale: an open review
+ * keeps its threads and heads while it is asked again.
  */
 export function forgeConnectionChanged(projectId: string): void {
   const ofProject = (taskId: string) =>
@@ -235,6 +236,83 @@ export function forgeConnectionChanged(projectId: string): void {
   projectPrList.clear(projectId);
   prDetails.invalidate((pr) => pr.projectId === projectId);
   prReviews.invalidate((pr) => pr.projectId === projectId);
+}
+
+/** The offer a PR list holds in place of its PRs (`connectionNeeded`), if any. */
+const standingOffer = (data: unknown): ConnectionNeeded | null =>
+  (data as { unreachable?: ConnectionNeeded } | null | undefined)?.unreachable ?? null;
+
+/** A held PR list of the project, as `askGithubAgain` handles each. */
+interface HeldList {
+  refresh: () => Promise<unknown>;
+  data: () => unknown;
+  clear: () => void;
+}
+
+/**
+ * Ask gh's login again, afresh (the New-task dialog reads it too), then the
+ * project's PR lists Dash holds. Unlike a saved connection's clear
+ * (`forgeConnectionChanged`) they keep what they show while asked, so the
+ * offer the person pressed stays put (the header's popover open, its focus
+ * inside). A list whose ask failed for another reason (offline, SSO, a rate
+ * limit) is cleared if it still holds the offer: kept, it would say "not
+ * signed in" of a gh that now is. A superseded ask (the poll asked meanwhile)
+ * is no failure: what superseded it answers.
+ */
+async function askGithubAgain(projectId: string): Promise<void> {
+  await useProjects.getState().checkGh();
+  const tasks = (useProjects.getState().tasksByProject[projectId] ?? []).map((t) => t.id);
+  const held = <K>(resource: Resource<K, Loaded>, key: K) => resource.get(key).status !== 'idle';
+  const listOf = <K>(resource: Resource<K, Loaded>, key: K): HeldList => ({
+    refresh: () => resource.refresh(key),
+    data: () => resource.get(key).data,
+    clear: () => resource.clear(key),
+  });
+  const lists = [
+    ...tasks.filter((id) => held(branchPrs, id)).map((id) => listOf(branchPrs, id)),
+    ...(held(projectPrList, projectId) ? [listOf(projectPrList, projectId)] : []),
+  ];
+  // The relevant PRs hold no offer (a failed ask keeps the last listing): asked again beside.
+  const relevant = tasks
+    .filter((id) => held(taskRelevant, id))
+    .map((id) => taskRelevant.refresh(id));
+  const answers = await Promise.allSettled(lists.map((list) => list.refresh()));
+  await Promise.allSettled(relevant);
+  answers.forEach((answer, i) => {
+    const list = lists[i]!;
+    const failed = answer.status === 'rejected' && !isAbortError(answer.reason);
+    if (failed && standingOffer(list.data())) list.clear();
+  });
+}
+
+const githubChecks = singleFlight(askGithubAgain);
+const githubCheckWatchers = new Set<() => void>();
+const tellGithubCheckWatchers = () => {
+  for (const watcher of githubCheckWatchers) watcher();
+};
+
+/**
+ * The person says they signed the GitHub CLI in (or installed it) in a
+ * terminal, which Dash can't watch: `askGithubAgain`, once per project at a
+ * time, so presses in the header, the details and the tab share one check.
+ */
+export function checkGithubAgain(projectId: string): Promise<void> {
+  const joined = githubChecks.busy(projectId);
+  const flight = githubChecks.run(projectId);
+  if (!joined) {
+    tellGithubCheckWatchers();
+    void flight.then(tellGithubCheckWatchers, tellGithubCheckWatchers);
+  }
+  return flight;
+}
+
+/** Whether the project's `checkGithubAgain` is under way. */
+export const checkingGithub = (projectId: string): boolean => githubChecks.busy(projectId);
+
+/** Hear of any project's `checkGithubAgain` starting or ending. */
+export function onCheckingGithub(listener: () => void): Unsubscribe {
+  githubCheckWatchers.add(listener);
+  return () => githubCheckWatchers.delete(listener);
 }
 
 /** A checkout to measure against a PR's head. `headSha` is the checkout's

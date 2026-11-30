@@ -201,7 +201,7 @@ export async function launchFresh({ dir } = {}) {
       return targets.some((t) => t.type === 'page' && t.url.startsWith(devUrl));
     });
     console.log(`smoke: an instance on CDP port ${cdpPort}, dev URL ${devUrl} (${root})`);
-    return { port: String(cdpPort), devUrl, quit: electron.stop, stop };
+    return { port: String(cdpPort), devUrl, plan, quit: electron.stop, stop };
   } catch (error) {
     await stop({ keep: true });
     throw error;

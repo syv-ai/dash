@@ -1,11 +1,15 @@
 // A fresh data folder for a smoke run, built from scratch each time: two git
 // projects (four commits and one edited file each), one task in each, the database
 // made by the app's own migrations and DatabaseService (seedDb.cjs), and a
-// Claude Code stub, so no run needs Claude Code or touches your own data.
+// Claude Code stub, so no run needs Claude Code or touches your own data. The
+// second project's remote is on GitHub (in the database only: git has no
+// remote, so nothing reaches the network), its checkout on a `feature`
+// branch, and a signed-out `gh` stub comes first on PATH, so its task header
+// and its Pull requests tab offer to sign in (connectForge.mjs).
 //
 // instance.mjs builds one and runs a dev instance on it: in a temporary folder
 // for `pnpm smoke --fresh`, in <dir> for `pnpm smoke:fixture <dir>`.
-// The stub is a bash script: macOS and Linux.
+// The stubs are bash scripts: macOS and Linux.
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -17,10 +21,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+/** The second project's remote: GitHub's, so its PRs are asked of `gh`. */
+const SIGNED_OUT_GITHUB_REMOTE = 'https://github.com/dash-smoke/smoke-2.git';
 
 /** What the stub answers to `claude --version`: at or past MIN_CLAUDE_VERSION (claudeCli.ts). */
 export const STUB_CLAUDE_VERSION = '2.1.332';
@@ -35,12 +42,15 @@ export function fixturePlan(root) {
     id: `p${n}`,
     name: `smoke-${n}`,
     path: join(root, 'projects', `smoke-${n}`),
+    gitRemote: n === 2 ? SIGNED_OUT_GITHUB_REMOTE : null,
+    // Off the default branch, so its task's PRs are looked up.
+    branch: n === 2 ? 'feature' : 'main',
   }));
   const tasks = projects.map((project, i) => ({
     id: `t${i + 1}`,
     projectId: project.id,
     name: `task ${i + 1}`,
-    branch: 'main',
+    branch: project.branch,
     path: project.path,
     jobId: `smokejob${i + 1}`,
     sessionId: `0000000${i + 1}-0000-4000-8000-000000000000`,
@@ -49,6 +59,8 @@ export function fixturePlan(root) {
     userData: join(root, 'userdata'),
     claudeConfig: join(root, 'claude-config'),
     claudeBin: join(root, 'claude-stub.sh'),
+    /** A folder holding the `gh` stub, first on the instance's PATH. */
+    ghDir: join(root, 'gh-stub'),
     projects,
     tasks,
   };
@@ -74,6 +86,8 @@ const withoutCaller = (env) =>
 export function fixtureEnv(plan, devUrl, base = process.env) {
   return {
     ...withoutCaller(base),
+    // Ahead of yours: the instance's gh is the signed-out stub, never your login.
+    PATH: [plan.ghDir, base.PATH].filter(Boolean).join(delimiter),
     DASH_USER_DATA_DIR: plan.userData,
     DASH_CLAUDE_BIN: plan.claudeBin,
     DASH_DEV_URL: devUrl,
@@ -111,6 +125,30 @@ esac
 `;
 }
 
+/** The file beside the `gh` stub that signs it in (`connectForge.mjs`). */
+export const GH_SIGNED_IN_FLAG = 'signed-in';
+
+/**
+ * The GitHub CLI as Dash meets it. With no login (no `signed-in` file beside
+ * it): `gh auth token` and `gh auth status` exit 1, and so does every read,
+ * saying how to sign in. Signed in: `gh pr list` lists open PR #7 at the
+ * checkout's HEAD, a GraphQL listing finds none, and the rest exits 0.
+ */
+export const GH_STUB = `#!/bin/bash
+# The GitHub CLI for a Dash smoke run (scripts/smoke/fixture.mjs).
+if [ ! -f "$(dirname "$0")/${GH_SIGNED_IN_FLAG}" ]; then
+  echo 'To get started with GitHub CLI, please run:  gh auth login' >&2
+  exit 1
+fi
+case "$1 $2" in
+  'pr list')
+    printf '[{"number":7,"title":"Smoke PR","url":"https://github.com/dash-smoke/smoke-2/pull/7","state":"OPEN","headRefOid":"%s","statusCheckRollup":[]}]\\n' "$(git rev-parse HEAD 2>/dev/null)" ;;
+  'api graphql')
+    echo '{"data":{"viewer":{"login":"smoke"},"repository":{"pullRequests":{"nodes":[]}}}}' ;;
+  *) exit 0 ;;
+esac
+`;
+
 /** Each project's files: committed as they are here, then `EDITED` edited. */
 const PROJECT_FILES = {
   '.gitignore': '.claude/settings.local.json\n',
@@ -135,7 +173,7 @@ const EDITED = {
   'src/util.ts': 'export const answer = 42;\n',
 };
 
-function gitProject(dir) {
+function gitProject(dir, branch) {
   const git = (...args) =>
     execFileSync(
       'git',
@@ -156,6 +194,7 @@ function gitProject(dir) {
     git('add', '.');
     git('commit', '--quiet', '-m', `Add note ${n}`);
   }
+  if (branch !== 'main') git('switch', '--quiet', '-c', branch);
   for (const [file, text] of Object.entries(EDITED)) writeFileSync(join(dir, file), text);
 }
 
@@ -173,7 +212,7 @@ export function buildFixture(dir) {
   mkdirSync(dir, { recursive: true });
   // The paths Dash will see (macOS's /tmp is /private/tmp).
   const plan = fixturePlan(realpathSync(dir));
-  for (const project of plan.projects) gitProject(project.path);
+  for (const project of plan.projects) gitProject(project.path, project.branch);
   // The user's slash commands, for New task's `/` list (suggestions.mjs).
   for (const [file, text] of Object.entries(USER_COMMANDS)) {
     mkdirSync(dirname(join(plan.claudeConfig, file)), { recursive: true });
@@ -181,6 +220,9 @@ export function buildFixture(dir) {
   }
   writeFileSync(plan.claudeBin, claudeStub(plan));
   chmodSync(plan.claudeBin, 0o755);
+  mkdirSync(plan.ghDir);
+  writeFileSync(join(plan.ghDir, 'gh'), GH_STUB);
+  chmodSync(join(plan.ghDir, 'gh'), 0o755);
 
   execFileSync(join(ROOT, 'node_modules/.bin/tsc'), ['-p', 'tsconfig.main.json'], {
     cwd: ROOT,

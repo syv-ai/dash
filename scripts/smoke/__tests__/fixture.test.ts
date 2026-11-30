@@ -2,8 +2,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { claudeStub, fixtureEnv, fixturePlan } from '../fixture.mjs';
+import { delimiter, join } from 'node:path';
+import { claudeStub, fixtureEnv, fixturePlan, GH_SIGNED_IN_FLAG, GH_STUB } from '../fixture.mjs';
+import { githubBranchPrsFrom } from '@main/services/forge/githubPr';
+import { GithubService } from '@main/services/forge';
 import { parseAgentsJson } from '@main/services/session/supervisorSession';
 import { compareClaudeVersions, parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 import { MIN_CLAUDE_VERSION } from '@main/services/claude/claudeCli';
@@ -25,9 +27,9 @@ describe('fixtureEnv', () => {
     ELECTRON_RUN_AS_NODE: '1',
   };
 
-  it("keeps the instance off your own Dash, data and Claude config, with the caller's env otherwise", () => {
+  it("keeps the instance off your own Dash, data, Claude config and gh login, with the caller's env otherwise", () => {
     expect(fixtureEnv(plan, 'http://localhost:5555', callers)).toEqual({
-      PATH: '/usr/bin',
+      PATH: `/fx/gh-stub${delimiter}/usr/bin`,
       HOME: '/Users/me',
       DASH_USER_DATA_DIR: '/fx/userdata',
       DASH_CLAUDE_BIN: '/fx/claude-stub.sh',
@@ -65,5 +67,31 @@ describe.skipIf(process.platform === 'win32')('claudeStub', () => {
 
   it('exits 0 for what it does not answer', () => {
     expect(run('stop', 'smokejob1')).toBe('');
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('the gh stub', () => {
+  let dir: string;
+  const path = process.env.PATH;
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'gh-stub-'));
+    writeFileSync(join(dir, 'gh'), GH_STUB);
+    chmodSync(join(dir, 'gh'), 0o755);
+    process.env.PATH = `${dir}${delimiter}${path}`;
+  });
+  afterAll(() => {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads as signed out to the check Dash makes, and signed in once flagged, with PR #7', async () => {
+    expect(await GithubService.checkAvailableAfresh()).toBe(false);
+    writeFileSync(join(dir, GH_SIGNED_IN_FLAG), '');
+    expect(await GithubService.checkAvailableAfresh()).toBe(true);
+    const listed = execFileSync(join(dir, 'gh'), ['pr', 'list', '--json', 'x'], {
+      encoding: 'utf8',
+    });
+    expect(githubBranchPrsFrom(JSON.parse(listed))).toMatchObject([{ number: 7, state: 'open' }]);
   });
 });

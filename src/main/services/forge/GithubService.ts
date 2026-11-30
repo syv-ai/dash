@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import type { GithubIssue, PullRequest, PullRequestInfo } from '@shared/types';
 import { githubBranchPrsFrom, mapGithubPrList, githubPrListArgs } from './githubPr';
@@ -22,17 +22,74 @@ const execFileAsync = promisify(execFile);
 
 const TIMEOUT_MS = 15_000;
 
-export class GithubService {
-  static async isAvailable(): Promise<boolean> {
+/** Whether `gh` can act for the person (see `GithubService.cliStatus`). */
+export type GhCliStatus = 'signed-in' | 'signed-out' | 'missing' | 'unknown';
+
+/** How long a login check answers for its host: the PR poll's period, so a
+ *  poll, a fork branch's two lookups and a sweep cost one check between them.
+ *  Only a failed read asks it (to say why it failed), so a read that works
+ *  after a sign-in is never held back by a signed-out answer kept here. */
+const CLI_STATUS_TTL_MS = 30_000;
+
+/** Per host ('' for gh's default), the last login check: joined while in flight, reused within the TTL. */
+const cliChecks = new Map<string, { at: number; status: Promise<GhCliStatus> }>();
+
+/** `gh args`' exit as a login: its output ignored (`gh auth token` prints the token). */
+function ghLogin(args: string[]): Promise<GhCliStatus> {
+  return new Promise((resolve) => {
+    let child: ReturnType<typeof spawn>;
     try {
-      await execFileAsync('gh', ['auth', 'status'], {
+      child = spawn('gh', args, {
+        stdio: 'ignore',
         timeout: TIMEOUT_MS,
+        windowsHide: true,
         env: process.env as Record<string, string>,
       });
-      return true;
     } catch {
-      return false;
+      // A spawn that throws (bad options, no resources) says nothing about the login.
+      resolve('unknown');
+      return;
     }
+    child.on('error', (err: NodeJS.ErrnoException) =>
+      resolve(err.code === 'ENOENT' ? 'missing' : 'unknown'),
+    );
+    child.on('exit', (code, signal) => {
+      if (code === 0) resolve('signed-in');
+      else resolve(code !== null && !signal ? 'signed-out' : 'unknown');
+    });
+  });
+}
+
+export class GithubService {
+  /**
+   * Whether gh has a login for its default host: `cliStatus`'s answer, so the
+   * New-task dialog and the PR offers agree. Asked at boot and when the person
+   * says they signed in, so never from the cache, and every host's check is
+   * forgotten: the PR listings asked next may be another host's.
+   */
+  static async checkAvailableAfresh(): Promise<boolean> {
+    cliChecks.clear();
+    return (await GithubService.cliStatus()) === 'signed-in';
+  }
+
+  /**
+   * Whether `gh` has a login to act with on `host` (null: gh's default host):
+   * `missing` when it isn't on Dash's PATH (ENOENT on every platform),
+   * `signed-out` when it exits non-zero, `unknown` when the check itself
+   * didn't finish. `gh auth token` reads the stored login (or `GH_TOKEN`)
+   * without asking GitHub; `gh auth status` checks the token online and exits
+   * 1 offline too, which would tell an offline person to sign in. So a
+   * revoked or expired token still reads as signed in (its read stays a
+   * failed lookup), and a gh older than 2.17, which has no `auth token`,
+   * reads as signed out. One check per host per `CLI_STATUS_TTL_MS`.
+   */
+  static cliStatus(host: string | null = null): Promise<GhCliStatus> {
+    const key = host ?? '';
+    const held = cliChecks.get(key);
+    if (held && Date.now() - held.at < CLI_STATUS_TTL_MS) return held.status;
+    const status = ghLogin(host ? ['auth', 'token', '--hostname', host] : ['auth', 'token']);
+    cliChecks.set(key, { at: Date.now(), status });
+    return status;
   }
 
   /** A commit author's GitHub profile as GitHub matched it from the email, or null. */

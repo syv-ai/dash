@@ -3,7 +3,8 @@ export { Banner } from './Banner';
 export { ConfirmModal } from './ConfirmModal';
 export { DeleteDialog } from './DeleteDialog';
 export type { DeleteOption } from './DeleteDialog';
-export { ClipboardWriteProvider, DetailItem, DetailList, DetailSection } from './DetailList';
+export { ClipboardWriteProvider, CopyButton } from './CopyButton';
+export { DetailItem, DetailList, DetailSection } from './DetailList';
 export {
   Dialog,
   DialogBody,

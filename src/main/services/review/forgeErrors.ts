@@ -1,5 +1,5 @@
 import { IpcError } from '@main/utils/errors';
-import { AdoRequestError, isAdoAuthRefusal } from '@main/services/forge';
+import { AdoRequestError, isAdoAuthRefusal, type GhCliStatus } from '@main/services/forge';
 
 /** An Azure DevOps project with no connection saved (or one this build can't
  *  decrypt): its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
@@ -26,5 +26,37 @@ export function adoAuthFailure(err: unknown): unknown {
   if (err instanceof AdoRequestError && isAdoAuthRefusal(err)) {
     return new AdoUnauthorizedError(err.message);
   }
+  return err;
+}
+
+/** A GitHub read failed and the GitHub CLI has no login. `GH_SIGNED_OUT`
+ *  over IPC, so the renderer can offer `gh auth login`. */
+export class GithubSignedOutError extends IpcError {
+  constructor() {
+    super("The GitHub CLI isn't signed in (gh auth login)", 'GH_SIGNED_OUT');
+    this.name = 'GithubSignedOutError';
+  }
+}
+
+/** A GitHub read failed and the GitHub CLI isn't on Dash's PATH. `GH_MISSING`
+ *  over IPC, so the renderer can offer to install it. */
+export class GithubCliMissingError extends IpcError {
+  constructor() {
+    super("The GitHub CLI (gh) isn't installed", 'GH_MISSING');
+    this.name = 'GithubCliMissingError';
+  }
+}
+
+/** `err` as why gh couldn't read, when its login check (asked only now that
+ *  a read failed) says it has no login or isn't there; else as it is. The
+ *  check's exit status decides, never the read's error: a read in a deleted
+ *  checkout is ENOENT too, with gh installed. */
+export async function githubCliFailure(
+  err: unknown,
+  cliStatus: () => Promise<GhCliStatus>,
+): Promise<unknown> {
+  const status = await cliStatus();
+  if (status === 'signed-out') return new GithubSignedOutError();
+  if (status === 'missing') return new GithubCliMissingError();
   return err;
 }

@@ -326,6 +326,10 @@ export interface TokenStatsRollup {
  *   (an Azure DevOps remote with no PAT saved); the renderer offers to connect.
  * - `UNAUTHORIZED`: the forge refused the project's connection (Azure DevOps
  *   answered 401/403 to its PAT); the renderer offers to reconnect.
+ * - `GH_SIGNED_OUT`: a GitHub read failed and the GitHub CLI has no login;
+ *   the renderer offers `gh auth login`.
+ * - `GH_MISSING`: the same, with the GitHub CLI not on Dash's PATH; the
+ *   renderer offers to install it.
  * - `UNKNOWN`: any other caught error (the default).
  */
 export type IpcErrorCode =
@@ -343,6 +347,8 @@ export type IpcErrorCode =
   | 'CONFLICT'
   | 'NOT_CONFIGURED'
   | 'UNAUTHORIZED'
+  | 'GH_SIGNED_OUT'
+  | 'GH_MISSING'
   | 'UNKNOWN';
 
 /** Result of the startup `claude --version` probe, as exposed to the renderer. */
@@ -1046,12 +1052,19 @@ export interface CheckoutVsHead {
 
 /** Why a task's PRs couldn't be listed: an Azure DevOps project with no
  *  connection (`not-configured`) or one whose PAT it refused (`reconnect`),
- *  or the forge failed (offline, a 5xx, gh failing), which says nothing about
- *  the PRs (`failed`). */
-export type PrsUnreachable = 'not-configured' | 'reconnect' | 'failed';
+ *  a GitHub project whose GitHub CLI has no login (`gh-signed-out`) or isn't
+ *  installed (`gh-missing`), or the forge failed (offline, a 5xx, gh
+ *  failing), which says nothing about the PRs (`failed`). */
+export type PrsUnreachable =
+  | 'not-configured'
+  | 'reconnect'
+  | 'gh-signed-out'
+  | 'gh-missing'
+  | 'failed';
 
-/** The reasons the person can act on: connect the project's forge, or connect it again. */
-export type ConnectionNeeded = Extract<PrsUnreachable, 'not-configured' | 'reconnect'>;
+/** The reasons the person can act on, each naming its forge's fix: connect
+ *  Azure DevOps or connect it again, sign the GitHub CLI in or install it. */
+export type ConnectionNeeded = Exclude<PrsUnreachable, 'failed'>;
 
 /** A task's relevant PRs (null when the forge couldn't be asked) and the PR
  *  it is in review mode for (`task_review_targets`), or null. */

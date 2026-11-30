@@ -19,7 +19,7 @@ export type PrListView =
   | { kind: 'loading' }
   /** The project's forge isn't one Dash can ask. */
   | { kind: 'unsupported'; reason: string }
-  /** Its connection is missing or refused: the tab offers to connect. */
+  /** The person has a fix to make (`ConnectionNeeded`): the tab offers it. */
   | { kind: 'connect'; unreachable: ConnectionNeeded }
   /** The listing failed and nothing was listed before. */
   | { kind: 'failed'; error: string }

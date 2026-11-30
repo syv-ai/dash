@@ -19,7 +19,7 @@ const m = vi.hoisted(() => {
     },
     claudeUpdate: { getState: fn(), restart: fn(), cancel: fn() },
     telemetry: { capture: fn(), captureException: fn(), getStatus: fn(), setEnabled: fn() },
-    github: { isAvailable: fn(), searchIssues: fn() },
+    github: { checkAvailableAfresh: fn(), searchIssues: fn() },
     comments: {
       listByTask: fn(),
       upsertFromUser: fn(),

@@ -1,14 +1,12 @@
 import * as React from 'react';
-import { Check, Copy } from 'lucide-react';
-import { useFlash } from '@renderer/ui/hooks';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
   DisclosureChevron,
 } from '@renderer/ui/primitives';
-import { IconButton } from '@renderer/ui/components';
 import { cn } from '@renderer/lib';
+import { CopyButton } from './CopyButton';
 
 /**
  * A titled block of a details view; the action wraps under a long title,
@@ -115,19 +113,6 @@ export function DetailList({
   );
 }
 
-/** Puts text on the clipboard; resolves once it is there, rejects if it failed. */
-export type ClipboardWrite = (text: string) => void | Promise<void>;
-
-const ClipboardWriteContext = React.createContext<ClipboardWrite | null>(null);
-
-/**
- * How a `DetailItem`'s copy button writes, given once at each React root (the
- * platform's `writeClipboard`, main's clipboard: the web one is unreliable on
- * Linux): a primitive does not reach main (D89, D94). A copy button under no
- * provider throws, so a missing one fails loudly rather than silently.
- */
-export const ClipboardWriteProvider = ClipboardWriteContext.Provider;
-
 export function DetailItem({
   label,
   title,
@@ -140,7 +125,7 @@ export function DetailItem({
   /** Hover text for the value. */
   title?: string;
   /** Text to put on the clipboard from a copy button beside the value
-   *  (written through `ClipboardWriteProvider`'s write). */
+   *  (`CopyButton`). */
   copy?: string;
   /** The value is code (command text): set in the code font. */
   mono?: boolean;
@@ -156,40 +141,17 @@ export function DetailItem({
           {children}
         </span>
         {trailing}
-        {copy && <CopyButton text={copy} />}
+        {copy && <RevealedCopy text={copy} />}
       </dd>
     </>
   );
 }
 
-/** Copies `text`; shows a check for a moment once the write has landed. Visible on the row's hover. */
-function CopyButton({ text }: { text: string }) {
-  const write = React.useContext(ClipboardWriteContext);
-  const [copied, flashCopied] = useFlash();
-  if (!write) throw new Error('DetailItem `copy` needs a ClipboardWriteProvider above it');
+/** `CopyButton`, shown on the row's hover (and while it says Copied). */
+function RevealedCopy({ text }: { text: string }) {
   return (
-    <span
-      className={cn(
-        'shrink-0 opacity-0 transition-opacity group-hover/detail:opacity-100 focus-within:opacity-100',
-        copied && 'opacity-100',
-      )}
-    >
-      <IconButton
-        size="sm"
-        title={copied ? 'Copied' : 'Copy'}
-        onClick={() => {
-          void (async () => {
-            try {
-              await write(text);
-              flashCopied();
-            } catch (error) {
-              console.error('[DetailItem] copy failed', error);
-            }
-          })();
-        }}
-      >
-        {copied ? <Check size={14} strokeWidth={1.8} /> : <Copy size={14} strokeWidth={1.8} />}
-      </IconButton>
+    <span className="shrink-0 opacity-0 transition-opacity group-hover/detail:opacity-100 focus-within:opacity-100 has-data-copied:opacity-100">
+      <CopyButton text={text} />
     </span>
   );
 }
