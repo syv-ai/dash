@@ -50,7 +50,9 @@ export function AdoFormFields({ state, autoFocusPat }: AdoFormFieldsProps) {
             setPat(e.target.value);
             setTestResult(null);
           }}
-          placeholder="Paste a token"
+          placeholder={
+            state.savedToken ? 'Saved. Paste a new token to replace it' : 'Paste a token'
+          }
           autoFocus={autoFocusPat}
         />
       </Field>

@@ -29,6 +29,11 @@ void app.whenReady().then(async () => {
     },
   });
 
+  // Connections saved before their PAT's storage was recorded, kept again
+  // before anything reads one (safeStorage needs the app ready).
+  const { ConnectionConfigService } = await import('@main/services/forge');
+  ConnectionConfigService.sweepLegacyEntries();
+
   // Start hook server (must be ready before any PTY spawns).
   const { hookServer } = await import('@main/services/claude');
   const { isHookTarget, setSessionAccess, noteHookSession, setTaskInbox } =

@@ -733,8 +733,10 @@ export interface AzureDevOpsConfig {
  *  can't decrypt it (another build's or machine's keychain). */
 export type AdoTokenKept = 'keychain' | 'session' | 'unreadable';
 
-/** A project's saved connection as its form shows it; `pat` is empty when `unreadable`. */
-export interface AdoConnection extends AzureDevOpsConfig {
+/** A project's saved connection as the renderer sees it: never its PAT. */
+export interface AdoConnection {
+  organizationUrl: string;
+  project: string;
   tokenKept: AdoTokenKept;
 }
 

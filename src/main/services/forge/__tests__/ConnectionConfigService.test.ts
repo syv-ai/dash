@@ -50,6 +50,13 @@ async function freshRun() {
   return (await import('../ConnectionConfigService')).ConnectionConfigService;
 }
 
+/** A's connection as the renderer may see it: never the PAT. */
+const shown = (tokenKept: string) => ({
+  organizationUrl: A.organizationUrl,
+  project: A.project,
+  tokenKept,
+});
+
 const onDisk = () => fs.readFileSync(path.join(keychain.userData, 'config.json'), 'utf-8');
 
 const realPlatform = process.platform;
@@ -74,7 +81,7 @@ describe("a project's Azure DevOps connection", () => {
     expect(onDisk()).not.toContain(Buffer.from(A.pat).toString('base64'));
 
     const next = await freshRun();
-    expect(next.getAdoConnection('p1')).toEqual({ ...A, tokenKept: 'keychain' });
+    expect(next.getAdoConnection('p1')).toEqual(shown('keychain'));
     expect(next.getAdoConfig('p1')).toEqual(A);
     expect(next.isAdoConfigured('p1')).toBe(true);
   });
@@ -83,7 +90,7 @@ describe("a project's Azure DevOps connection", () => {
     keychain.available = false;
     const service = await freshRun();
     expect(service.saveAdoConfig(A, 'p1')).toBe('session');
-    expect(service.getAdoConnection('p1')).toEqual({ ...A, tokenKept: 'session' });
+    expect(service.getAdoConnection('p1')).toEqual(shown('session'));
     expect(service.getAdoConfig('p1')).toEqual(A);
     expect(fs.existsSync(path.join(keychain.userData, 'config.json'))).toBe(false);
 
@@ -115,13 +122,37 @@ describe("a project's Azure DevOps connection", () => {
     keychain.key = 0x33;
 
     const service = await freshRun();
-    expect(service.getAdoConnection('p1')).toEqual({ ...A, pat: '', tokenKept: 'unreadable' });
+    expect(service.getAdoConnection('p1')).toEqual(shown('unreadable'));
     expect(service.getAdoConfig('p1')).toBeNull();
     expect(service.isAdoConfigured('p1')).toBe(false);
     expect(onDisk()).toContain('"p1"');
 
     keychain.available = false;
     expect(service.getAdoConnection('p1')?.tokenKept).toBe('unreadable');
+  });
+
+  it('saved or tested with a blank token, uses the saved one; with none to use, is refused', async () => {
+    const service = await freshRun();
+    service.saveAdoConfig(A, 'p1');
+    const moved = { ...A, organizationUrl: 'https://dev.azure.com/moved', pat: '' };
+    expect(service.withSavedPat(moved, 'p1')).toEqual({ ...moved, pat: A.pat });
+    service.saveAdoConfig(moved, 'p1');
+    expect(service.getAdoConfig('p1')).toEqual({ ...moved, pat: A.pat });
+
+    expect(() => service.saveAdoConfig({ ...A, pat: '' }, 'p2')).toThrow(
+      expect.objectContaining({ code: 'VALIDATION' }),
+    );
+    keychain.key = 0x33;
+    expect(() => service.withSavedPat({ ...A, pat: '' }, 'p1')).toThrow(
+      expect.objectContaining({ code: 'VALIDATION' }),
+    );
+  });
+
+  it('written, leaves its file readable by the user only', async () => {
+    (await freshRun()).saveAdoConfig(A, 'p1');
+    if (process.platform !== 'win32') {
+      expect(fs.statSync(path.join(keychain.userData, 'config.json')).mode & 0o777).toBe(0o600);
+    }
   });
 
   it('removed, is gone from memory and disk', async () => {

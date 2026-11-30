@@ -5,7 +5,6 @@ import type {
   AzureDevOpsWorkItem,
   IpcResponse,
 } from '../../types';
-import type { Direct } from '../contract';
 
 /** Azure DevOps work-item search, linking and config. PRs go through prReview. */
 export interface AzureDevOpsInvoke {
@@ -15,11 +14,13 @@ export interface AzureDevOpsInvoke {
     wire: [args: { projectId: string }];
     result: IpcResponse<boolean>;
   };
-  'ado:test-connection': Direct<
-    'adoTestConnection',
-    [config: AzureDevOpsConfig],
-    IpcResponse<boolean>
-  >;
+  /** A blank `pat` means the project's saved one (`ado:save-config` too). */
+  'ado:test-connection': {
+    method: 'adoTestConnection';
+    params: [config: AzureDevOpsConfig, projectId: string];
+    wire: [args: { config: AzureDevOpsConfig; projectId: string }];
+    result: IpcResponse<boolean>;
+  };
   'ado:save-config': {
     method: 'adoSaveConfig';
     params: [config: AzureDevOpsConfig, projectId: string];

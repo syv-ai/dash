@@ -144,7 +144,7 @@ const invoke = {
   prReviewSetSummary: call('prReview:setSummary'),
 
   adoCheckConfigured: (projectId) => wire('ado:check-configured', { projectId }),
-  adoTestConnection: call('ado:test-connection'),
+  adoTestConnection: (config, projectId) => wire('ado:test-connection', { config, projectId }),
   adoSaveConfig: (config, projectId) => wire('ado:save-config', { config, projectId }),
   adoGetConfig: (projectId) => wire('ado:get-config', { projectId }),
   adoRemoveConfig: (projectId) => wire('ado:remove-config', { projectId }),

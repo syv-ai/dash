@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AzureDevOpsConfig } from '@shared/types';
+import type { AdoConnection } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { adoConfig, adoForm, removeAdoConfig } from '../vcs/ado/adoConfig';
 import { remoteBranchTasks } from '../resources';
 
 /* What the project dialogs read from main, keyed by the project they show. */
 
-const A: AzureDevOpsConfig = {
+const A: AdoConnection = {
   organizationUrl: 'https://dev.azure.com/a',
   project: 'pa',
-  pat: 'secret-a',
+  tokenKept: 'keychain',
 };
 
-let configs: Map<string, AzureDevOpsConfig | null>;
+let configs: Map<string, AdoConnection | null>;
 let remote: Set<string>;
 let api: Record<string, ReturnType<typeof vi.fn>>;
 
@@ -48,14 +48,14 @@ describe('adoForm', () => {
     configs.set('a', A);
     await adoConfig.ensure('a');
     const formA = adoForm('a', adoConfig.get('a'));
-    expect(formA.initial).toMatchObject({ pat: 'secret-a', configured: true });
+    expect(formA.initial).toMatchObject({ orgUrl: A.organizationUrl, configured: true });
 
     // Project b's config is still loading: its form starts empty, under its own key.
     let answer!: (v: unknown) => void;
     api.adoGetConfig!.mockReturnValueOnce(new Promise((r) => (answer = r)));
     const loadingB = adoConfig.ensure('b');
     const pendingB = adoForm('b', adoConfig.get('b'));
-    expect(pendingB.initial).toEqual({ orgUrl: '', project: '', pat: '', configured: false });
+    expect(pendingB.initial).toEqual({ orgUrl: '', project: '', configured: false });
     expect(pendingB.key).not.toBe(formA.key);
 
     // It has none: still empty, and the fields start again now it has landed.

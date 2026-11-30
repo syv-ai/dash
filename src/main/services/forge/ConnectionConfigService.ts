@@ -3,6 +3,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
 import { normalizeAdoProject } from '@shared/urls';
+import { IpcError } from '@main/utils/errors';
+import { writeFileAtomic } from '@main/utils/atomicWrite';
 
 interface StoredAdoEntry {
   organizationUrl: string;
@@ -17,11 +19,16 @@ interface StoredConfig {
   ado?: Record<string, StoredAdoEntry>;
 }
 
+/** A project's connection and its PAT, null when Dash can't read it. */
+interface Kept {
+  connection: AdoConnection;
+  pat: string | null;
+}
+
 const CONFIG_FILE = 'config.json';
 
-/** A legacy entry's PAT as base64 of the token itself: printable ASCII, which a
- *  safeStorage blob (a `v10`/`v11` prefix, then ciphertext) never is. */
-const PLAIN_PAT = /^[\x21-\x7e]+$/;
+/** safeStorage's blob prefixes (Chromium's OSCrypt versions). */
+const BLOB_PREFIXES = new Set(['v10', 'v11']);
 
 export class ConnectionConfigService {
   /** Connections saved where there is no keychain: kept for this run only, never written. */
@@ -44,11 +51,8 @@ export class ConnectionConfigService {
   }
 
   private static writeConfig(config: StoredConfig): void {
-    const configPath = this.getConfigPath();
-    fs.writeFileSync(configPath, JSON.stringify(config, null, 2), {
-      encoding: 'utf-8',
-      mode: 0o600,
-    });
+    // Atomic: a torn write would read as {} and the next save drop every other project.
+    writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2), { mode: 0o600 });
   }
 
   /** Whether a PAT may go to disk: OS-backed encryption, not Linux's
@@ -103,59 +107,95 @@ export class ConnectionConfigService {
     return 'session';
   }
 
-  /** One-time sweep of an entry written before `patStorage` was recorded: its
-   *  PAT was plain base64 (no keychain then) or a safeStorage blob. Either is
-   *  kept again as a new save would be: marked, or moved into memory. */
-  private static adoptLegacy(projectId: string, entry: StoredAdoEntry): AdoConnection {
-    const base = {
-      organizationUrl: entry.organizationUrl,
-      project: normalizeAdoProject(entry.project),
-    };
-    const plain = Buffer.from(entry.encryptedPat, 'base64').toString('utf-8');
-    const pat = PLAIN_PAT.test(plain) ? plain : this.decryptPat(entry.encryptedPat);
-    if (pat == null) return { ...base, pat: '', tokenKept: 'unreadable' };
-    const config = { ...base, pat };
-    return { ...config, tokenKept: this.keep(projectId, config) };
-  }
-
-  /** The project's saved connection and where its PAT is kept, or null when it has none. */
-  static getAdoConnection(projectId: string): AdoConnection | null {
+  /** The project's connection as kept now. An entry from before `patStorage`
+   *  was recorded reads as unreadable: `sweepLegacyEntries` has rewritten
+   *  every one it could at boot. */
+  private static read(projectId: string): Kept | null {
     const kept = this.session.get(projectId);
-    if (kept) return { ...kept, tokenKept: 'session' };
-
+    if (kept) {
+      const { organizationUrl, project, pat } = kept;
+      return { connection: { organizationUrl, project, tokenKept: 'session' }, pat };
+    }
     const entry = this.readConfig().ado?.[projectId];
     if (!entry) return null;
-    if (!entry.patStorage) return this.adoptLegacy(projectId, entry);
-
-    const base = {
-      organizationUrl: entry.organizationUrl,
-      // Configs saved from a remote before it was decoded hold `AI%20og%20DT`.
-      project: normalizeAdoProject(entry.project),
+    const pat = entry.patStorage ? this.decryptPat(entry.encryptedPat) : null;
+    return {
+      connection: {
+        organizationUrl: entry.organizationUrl,
+        // Configs saved from a remote before it was decoded hold `AI%20og%20DT`.
+        project: normalizeAdoProject(entry.project),
+        tokenKept: pat == null ? 'unreadable' : 'keychain',
+      },
+      pat,
     };
-    const pat = this.decryptPat(entry.encryptedPat);
-    return pat == null
-      ? { ...base, pat: '', tokenKept: 'unreadable' }
-      : { ...base, pat, tokenKept: 'keychain' };
+  }
+
+  /** A legacy entry's PAT: a safeStorage blob that decrypts, else the token
+   *  itself as base64 (written where there was no keychain), else null. */
+  private static legacyPat(encryptedPat: string): string | null {
+    const bytes = Buffer.from(encryptedPat, 'base64');
+    if (BLOB_PREFIXES.has(bytes.subarray(0, 3).toString('latin1'))) {
+      const pat = this.decryptPat(encryptedPat);
+      if (pat != null) return pat;
+    }
+    const text = bytes.toString('utf-8');
+    return /^[\x20-\x7e]+$/.test(text) ? text : null;
+  }
+
+  /**
+   * One-time sweep of entries written before `patStorage` was recorded, each
+   * kept again as a new save would be: re-encrypted and marked, or moved into
+   * memory and off disk without a keychain. One Dash can't read stays, to read
+   * as unreadable. Run once after `app` is ready (safeStorage needs it),
+   * before any read.
+   */
+  static sweepLegacyEntries(): void {
+    for (const [projectId, entry] of Object.entries(this.readConfig().ado ?? {})) {
+      if (entry.patStorage) continue;
+      const pat = this.legacyPat(entry.encryptedPat);
+      if (pat == null) continue;
+      this.keep(projectId, {
+        organizationUrl: entry.organizationUrl,
+        project: normalizeAdoProject(entry.project),
+        pat,
+      });
+    }
+  }
+
+  /** The project's saved connection and where its PAT is kept, without the
+   *  PAT (what the renderer may see), or null when it has none. */
+  static getAdoConnection(projectId: string): AdoConnection | null {
+    return this.read(projectId)?.connection ?? null;
   }
 
   /** The project's ADO config, or null when it has none Dash can use (none
    *  saved, or a PAT it can't read). */
   static getAdoConfig(projectId: string): AzureDevOpsConfig | null {
-    const connection = this.getAdoConnection(projectId);
-    if (!connection || connection.tokenKept === 'unreadable') return null;
-    const { organizationUrl, project, pat } = connection;
-    return { organizationUrl, project, pat };
+    const kept = this.read(projectId);
+    if (!kept?.pat) return null;
+    const { organizationUrl, project } = kept.connection;
+    return { organizationUrl, project, pat: kept.pat };
   }
 
-  /** Saves the project's connection; says where its PAT is kept. */
+  /** `config`, a blank PAT meaning the project's saved one (the form never
+   *  holds it); refused when there is none Dash can read. */
+  static withSavedPat(config: AzureDevOpsConfig, projectId: string): AzureDevOpsConfig {
+    if (config.pat) return config;
+    const pat = this.read(projectId)?.pat;
+    if (!pat) throw new IpcError('Enter a personal access token.', 'VALIDATION');
+    return { ...config, pat };
+  }
+
+  /** Saves the project's connection (a blank PAT keeps the saved one); says where its PAT is kept. */
   static saveAdoConfig(
     adoConfig: AzureDevOpsConfig,
     projectId: string,
   ): Exclude<AdoTokenKept, 'unreadable'> {
+    const { organizationUrl, project, pat } = this.withSavedPat(adoConfig, projectId);
     return this.keep(projectId, {
-      organizationUrl: adoConfig.organizationUrl,
-      project: normalizeAdoProject(adoConfig.project),
-      pat: adoConfig.pat,
+      organizationUrl,
+      project: normalizeAdoProject(project),
+      pat,
     });
   }
 

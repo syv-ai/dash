@@ -3,7 +3,14 @@ import { useResource } from '@renderer/platform';
 import { useAdoConnection } from './useAdoConnection';
 import { AdoFormFields, AdoTestResult } from './AdoFormFields';
 import type { AdoTokenKept } from '@shared/types';
-import { adoConfig, adoForm, adoKeptLine, removeAdoConfig, type AdoDraft } from './adoConfig';
+import {
+  adoConfig,
+  adoForm,
+  adoKeptLine,
+  hasSavedToken,
+  removeAdoConfig,
+  type AdoDraft,
+} from './adoConfig';
 import { Button } from '@renderer/ui/primitives';
 import { SwitchField } from '@renderer/ui/blocks';
 
@@ -45,7 +52,7 @@ function AdoConnectionFields({ projectId, initial, tokenKept }: AdoConnectionFie
     projectId,
     initialOrgUrl: initial.orgUrl,
     initialProject: initial.project,
-    initialPat: initial.pat,
+    savedToken: hasSavedToken(tokenKept),
   });
 
   async function handleToggle() {

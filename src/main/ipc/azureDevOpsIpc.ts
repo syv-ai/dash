@@ -17,11 +17,17 @@ export function registerAzureDevOpsIpc(): void {
     },
   );
 
-  handle('ado:test-connection', [adoConfigSchema], async (_event, args) => {
-    // A failure rejects with a message naming what to fix (PAT, project, network).
-    await AzureDevOpsService.testConnection(args);
-    return { success: true, data: true };
-  });
+  handle(
+    'ado:test-connection',
+    [z.looseObject({ config: adoConfigSchema, projectId: z.string() })],
+    async (_event, args) => {
+      // A failure rejects with a message naming what to fix (PAT, project, network).
+      await AzureDevOpsService.testConnection(
+        ConnectionConfigService.withSavedPat(args.config, args.projectId),
+      );
+      return { success: true, data: true };
+    },
+  );
 
   handle(
     'ado:save-config',

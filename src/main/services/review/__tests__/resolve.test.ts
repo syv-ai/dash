@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { AdoConnection, AzureDevOpsConfig, Project } from '@shared/types';
+import type { AdoTokenKept, AzureDevOpsConfig, Project } from '@shared/types';
 import {
   prContextFor,
   prContextForProject,
@@ -28,10 +28,12 @@ const ado: AzureDevOpsConfig = {
 const deps = (
   remote: string | null,
   config: AzureDevOpsConfig | null = null,
-  tokenKept: AdoConnection['tokenKept'] = 'keychain',
+  tokenKept: AdoTokenKept = 'keychain',
 ): PrContextDeps => ({
   getProject: (id) => (id === 'p1' ? project(remote) : undefined),
-  getAdoConnection: () => config && { ...config, tokenKept },
+  getAdoConfig: () => (tokenKept === 'unreadable' ? null : config),
+  getAdoConnection: () =>
+    config && { organizationUrl: config.organizationUrl, project: config.project, tokenKept },
 });
 
 describe('prContextFor', () => {
@@ -62,7 +64,7 @@ describe('prContextFor', () => {
 
   it('asks to reconnect a connection whose token Dash cannot read', () => {
     const remote = 'git@ssh.dev.azure.com:v3/org/Proj/repo';
-    const unreadable = deps(remote, { ...ado, pat: '' }, 'unreadable');
+    const unreadable = deps(remote, ado, 'unreadable');
     expect(() => prContextFor('p1', '/wt', unreadable)).toThrow(AdoTokenUnreadableError);
     // The code the renderer offers to reconnect on (`UNAUTHORIZED`).
     expect(() => prContextFor('p1', '/wt', unreadable)).toThrow(

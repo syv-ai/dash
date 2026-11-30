@@ -320,6 +320,7 @@ export class TaskService {
       await TaskService.delete(task.id, options);
     }
     DatabaseService.deleteProject(projectId);
+    ConnectionConfigService.removeAdoConfig(projectId);
     TelemetryService.capture('project_deleted');
   }
 }

@@ -130,8 +130,12 @@ vi.mock('@main/services/forge/GithubService', () => ({
 vi.mock('@main/services/forge/AzureDevOpsService', () => ({
   AzureDevOpsService: { postBranchComment: vi.fn(async () => {}) },
 }));
+const removeAdoConfig = vi.fn((_projectId: string) => {});
 vi.mock('@main/services/forge/ConnectionConfigService', () => ({
-  ConnectionConfigService: { getAdoConfig: () => null },
+  ConnectionConfigService: {
+    getAdoConfig: () => null,
+    removeAdoConfig: (projectId: string) => removeAdoConfig(projectId),
+  },
 }));
 vi.mock('@main/services/session/ptyShellConfig', () => ({ removeShellHistory: vi.fn() }));
 const removeTaskSettings = vi.fn((_id: string) => {});
@@ -540,6 +544,8 @@ describe('TaskService.deleteProject', () => {
     });
     expect(db.tasks.map((t) => t.id)).toEqual(['elsewhere']);
     expect(db.projects.map((p) => p.id)).not.toContain('p1');
+    // Its Azure DevOps connection (and PAT) goes with it.
+    expect(removeAdoConfig).toHaveBeenCalledWith('p1');
   });
 });
 
