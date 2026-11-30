@@ -1,32 +1,30 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import Database from 'better-sqlite3';
+
+let db: Database.Database;
+vi.mock('@main/db/client', () => ({ getRawDb: () => db }));
+
+import { runMigrations } from '@main/db';
 import { DrawerTabsService } from '../DrawerTabsService';
 
+/** A migrated in-memory database (the one schema, foreign keys on) with tasks t1 and t2. */
 function makeDb() {
-  const db = new Database(':memory:');
-  db.exec(`
-    CREATE TABLE tasks (id TEXT PRIMARY KEY, active_drawer_tab_id TEXT);
-    CREATE TABLE drawer_tabs (
-      id TEXT PRIMARY KEY,
-      task_id TEXT NOT NULL,
-      kind TEXT NOT NULL,
-      feature_id TEXT,
-      label TEXT NOT NULL,
-      position INTEGER NOT NULL,
-      created_at INTEGER NOT NULL
-    );
-    INSERT INTO tasks (id) VALUES ('t1'), ('t2');
-  `);
+  db = new Database(':memory:');
+  runMigrations({ hasGit: () => false });
+  db.prepare(`INSERT INTO projects (id, name, path) VALUES ('p1', 'p', '/repo')`).run();
+  const task = db.prepare(
+    `INSERT INTO tasks (id, project_id, name, branch, path) VALUES (?, 'p1', ?, 'b', '/repo')`,
+  );
+  task.run('t1', 't1');
+  task.run('t2', 't2');
   return db;
 }
 
 describe('DrawerTabsService', () => {
   let svc: DrawerTabsService;
-  let db: Database.Database;
 
   beforeEach(() => {
-    db = makeDb();
-    svc = new DrawerTabsService(db);
+    svc = new DrawerTabsService(makeDb());
   });
 
   it('list() returns empty for a task with no tabs', () => {
@@ -139,5 +137,13 @@ describe('DrawerTabsService', () => {
     svc.add('t1', { kind: 'shell', label: '1' });
     expect(svc.sweepEphemeralTabs()).toEqual([]);
     expect(svc.list('t1')).toHaveLength(1);
+  });
+
+  it('deleting a task deletes its tabs, and only its tabs', () => {
+    svc.add('t1', { kind: 'shell', label: '1' });
+    const other = svc.add('t2', { kind: 'shell', label: '1' });
+    db.prepare(`DELETE FROM tasks WHERE id = 't1'`).run();
+    expect(svc.list('t1')).toEqual([]);
+    expect(svc.list('t2')).toEqual([other]);
   });
 });
