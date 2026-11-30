@@ -133,7 +133,10 @@ export function Tree<R>({
   );
 }
 
-export type TreeRowProps = Omit<ListRowProps, 'as' | 'indent' | 'selected' | 'ref'> & {
+export type TreeRowProps = Omit<
+  Extract<ListRowProps, { as: 'div' }>,
+  'as' | 'indent' | 'selected' | 'ref' | 'labelButton' | 'widgetPress'
+> & {
   ctx: TreeRowContext;
   /** A click, or Enter / Space on the row itself (a control inside handles
    *  its own keys): open a file, toggle a folder, select a task. */
@@ -166,8 +169,8 @@ export function TreeRow({ ctx, onActivate, onSpace, leading, onKeyDown, ...props
       {...props}
       ref={ctx.rowRef}
       onFocus={(e: React.FocusEvent) => e.target === e.currentTarget && ctx.onFocusRow()}
-      onClick={(e: React.MouseEvent) => onActivate(e)}
-      onKeyDown={(e: React.KeyboardEvent<HTMLButtonElement>) => {
+      widgetPress={(e: React.MouseEvent) => onActivate(e)}
+      onKeyDown={(e: React.KeyboardEvent<HTMLDivElement>) => {
         onKeyDown?.(e);
         if (e.defaultPrevented) return;
         if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;

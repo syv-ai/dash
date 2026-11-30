@@ -38,4 +38,14 @@ describe('ListRow', () => {
     expect(root(element).name).toBe('div');
     expect(html).toMatch(/<button[^>]*>.*line 3.*<\/button>/);
   });
+
+  it("a div row takes no press of its own: its label button's or its widget's", () => {
+    const go = () => {};
+    // @ts-expect-error a press on a bare div row reaches no keyboard
+    createElement(ListRow, { as: 'div', onClick: go, children: 'x' });
+    // @ts-expect-error nor beside a label button
+    createElement(ListRow, { labelButton: {}, onMouseDown: go, children: 'x' });
+    createElement(ListRow, { as: 'div', role: 'treeitem', widgetPress: go, children: 'x' });
+    createElement(ListRow, { onClick: go, children: 'x' });
+  });
 });

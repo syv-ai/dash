@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { Button, focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /** Each size's row height (px), for a list that places rows before it
  *  measures them (`VirtualList`'s `estimateSize`). In step with the `size`
@@ -51,52 +51,70 @@ const listRowVariants = cva(
   },
 );
 
-export type ListRowProps = Omit<React.ComponentProps<'button'>, 'children'> &
-  Pick<VariantProps<typeof listRowVariants>, 'size'> & {
-    /** Current row: the select tint (and aria-current). */
-    selected?: boolean;
-    /** A second line under the label (a reason, a path), in `type-caption`
-     *  unless the node passed in colours itself. */
-    description?: React.ReactNode;
-    /** Right after the label on its line, never truncated (the label gives
-     *  way): non-interactive marks such as the main-checkout M or a
-     *  favourite's star. */
-    badges?: React.ReactNode;
-    /** Quiet row (ink-3) that reads normally on hover or when selected. */
-    dimmed?: boolean;
-    /** Quieter than `dimmed`: a row listed but outside the work (a gitignored
-     *  path, the left sidebar's "Archived" and "Sleeping tasks" folds). */
-    faint?: boolean;
-    /** A changed file or folder: its label in the `changed` gold (G1). */
-    changed?: boolean;
-    dragging?: boolean;
-    /** Shrinks a touch while pressed, a physical click (the task cards). */
-    pressable?: boolean;
-    /** The focused task or project: its label (not the second line) in semibold. */
-    strong?: boolean;
-    /** Before the label: a StatusDot, a file icon. An icon that doesn't
-     *  colour itself rests in the icon token. */
-    leading?: React.ReactNode;
-    /** At the row's end: a count, a time, hover actions. */
-    trailing?: React.ReactNode;
-    children: React.ReactNode;
-    /** `div` when `trailing` holds buttons (buttons can't nest): a row of
-     *  a widget that owns its role and keys (`TreeRow`), or one that acts
-     *  through `labelButton`. */
-    as?: 'button' | 'div';
-    /** The row's label as a button of its own, beside `trailing`'s (the row is
-     *  then a `div`, whatever `as` says): its click, its context menu, and
-     *  its `tooltip`, which keyboard focus shows too (a port row). `leading`
-     *  and the second line are part of it, so a press on either is a press
-     *  on the label. */
-    labelButton?: Omit<React.ComponentProps<'button'>, 'children' | 'type'> & {
-      tooltip?: TooltipContent;
-    };
-    /** Tree depth: each level indents the row by `indentStep`. */
-    indent?: number;
-    /** Pixels per tree level; TREE_INDENT_PX unless a tree spaces its levels wider. */
-    indentStep?: number;
-  };
+type ListRowOwnProps = Pick<VariantProps<typeof listRowVariants>, 'size'> & {
+  /** Current row: the select tint (and aria-current). */
+  selected?: boolean;
+  /** A second line under the label (a reason, a path), in `type-caption`
+   *  unless the node passed in colours itself. */
+  description?: React.ReactNode;
+  /** Right after the label on its line, never truncated (the label gives
+   *  way): non-interactive marks such as the main-checkout M or a
+   *  favourite's star. */
+  badges?: React.ReactNode;
+  /** Quiet row (ink-3) that reads normally on hover or when selected. */
+  dimmed?: boolean;
+  /** Quieter than `dimmed`: a row listed but outside the work (a gitignored
+   *  path, the left sidebar's "Archived" and "Sleeping tasks" folds). */
+  faint?: boolean;
+  /** A changed file or folder: its label in the `changed` gold (G1). */
+  changed?: boolean;
+  dragging?: boolean;
+  /** Shrinks a touch while pressed, a physical click (the task cards). */
+  pressable?: boolean;
+  /** The focused task or project: its label (not the second line) in semibold. */
+  strong?: boolean;
+  /** Before the label: a StatusDot, a file icon. An icon that doesn't
+   *  colour itself rests in the icon token. */
+  leading?: React.ReactNode;
+  /** At the row's end: a count, a time, hover actions. */
+  trailing?: React.ReactNode;
+  children: React.ReactNode;
+  /** Tree depth: each level indents the row by `indentStep`. */
+  indent?: number;
+  /** Pixels per tree level; TREE_INDENT_PX unless a tree spaces its levels wider. */
+  indentStep?: number;
+};
+
+/** The row's label as a button of its own, beside `trailing`'s: its click,
+ *  its context menu, and its `tooltip`, which keyboard focus shows too (a
+ *  port row). `leading` and the second line are part of it, so a press on
+ *  either is a press on the label. */
+type LabelButtonProps = Omit<React.ComponentProps<'button'>, 'children' | 'type'> & {
+  tooltip?: TooltipContent;
+};
+
+/** What only a control takes: a `div` row's press is its label button's,
+ *  or its widget's (`widgetPress`). */
+type Press = 'onClick' | 'onMouseDown' | 'onPointerDown';
+
+/** The row is the button. */
+type ButtonRowProps = Omit<React.ComponentProps<'button'>, 'children'> & {
+  as?: 'button';
+  labelButton?: undefined;
+  widgetPress?: undefined;
+};
+
+/** The row is a `div`, as `trailing` holds buttons (buttons can't nest): a
+ *  row of a widget that owns its role, focus and keys (`TreeRow`), or one
+ *  that acts through `labelButton`. */
+type ListRowDivProps = Omit<React.ComponentProps<'div'>, 'children' | Press> & {
+  labelButton?: LabelButtonProps;
+  /** The press of a widget's row that owns its role, focus and keys
+   *  (`TreeRow`); a `div` row of no widget takes none. */
+  widgetPress?: (e: React.MouseEvent) => void;
+} & ({ as: 'div' } | { as?: undefined; labelButton: LabelButtonProps });
+
+export type ListRowProps = ListRowOwnProps & (ButtonRowProps | ListRowDivProps);
 
 /** A `strong` row's label weight: the type roles' heading weight. */
 const STRONG = 'font-semibold';
@@ -121,6 +139,7 @@ export function ListRow({
   size,
   as = 'button',
   labelButton,
+  widgetPress,
   indent,
   indentStep = TREE_INDENT_PX,
   className,
@@ -155,6 +174,7 @@ export function ListRow({
   return (
     <RowFrame
       asDiv={!!labelButton || as === 'div'}
+      onClick={widgetPress}
       data-selected={selected}
       aria-current={selected ? 'true' : undefined}
       className={cn(
@@ -199,23 +219,25 @@ export function ListRow({
   );
 }
 
-/** The row's element through `Button`'s `bare` (its focus ring), the row
- *  drawing the rest: a `<button>`, or a `<div>` when it holds buttons. */
+/** The row's element, the row drawing its look: `Button`'s `bare`, or a
+ *  `<div>` when it holds buttons, with the same focus ring for a widget
+ *  that makes it focusable. */
 function RowFrame({
   asDiv,
+  className,
   children,
   ...props
 }: React.HTMLAttributes<HTMLElement> & { asDiv: boolean }) {
   if (!asDiv)
     return (
-      <Button variant="bare" {...props}>
+      <Button variant="bare" className={className} {...props}>
         {children}
       </Button>
     );
   return (
-    <Button variant="bare" asChild {...props}>
-      <div>{children}</div>
-    </Button>
+    <div className={cn(focusRing, className)} {...props}>
+      {children}
+    </div>
   );
 }
 
@@ -225,7 +247,7 @@ function LabelButton({
   className,
   children,
   ...props
-}: NonNullable<ListRowProps['labelButton']> & { children: React.ReactNode }) {
+}: LabelButtonProps & { children: React.ReactNode }) {
   return (
     <Tooltip content={tooltip}>
       <Button
