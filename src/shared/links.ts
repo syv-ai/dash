@@ -609,7 +609,8 @@ export function sanitizeLinkSettings(raw: unknown): LinkSettings {
 function cleanList(value: unknown, clean: (s: string) => string | null): string[] {
   if (!Array.isArray(value)) return [];
   const out = new Set<string>();
-  for (const item of value) {
+  // The store sanitises every write, so only a hostile renderer sends more; this bounds main's work.
+  for (const item of value.slice(0, 4 * MAX_LIST_LENGTH)) {
     if (out.size === MAX_LIST_LENGTH) break;
     const cleaned = typeof item === 'string' ? clean(item) : null;
     if (cleaned !== null) out.add(cleaned);

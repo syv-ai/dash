@@ -918,19 +918,31 @@ describe('sanitizeLinkSettings', () => {
     expect(sanitizeLinkSettings({ schemes: many }).schemes).toHaveLength(200);
   });
 
-  it('stops reading a huge list at the cap, so a push of millions cannot stall main', () => {
+  describe('a list of five million entries, made only as they are read', () => {
     let reads = 0;
-    // Five million entries, made only as they are read.
-    const huge = new Proxy(new Array<string>(5_000_000), {
-      get: (target, key, receiver) => {
-        if (typeof key === 'string' && /^\d+$/.test(key)) return (reads++, `t${key}`);
-        return Reflect.get(target, key, receiver);
-      },
+    const lazyList = (entry: (i: string) => string) =>
+      new Proxy(new Array<string>(5_000_000), {
+        // Every index is present, so `slice` reads it rather than skip a hole.
+        has: (target, key) => (typeof key === 'string' && /^\d+$/.test(key)) || key in target,
+        get: (target, key, receiver) => {
+          if (typeof key === 'string' && /^\d+$/.test(key)) return (reads++, entry(key));
+          return Reflect.get(target, key, receiver);
+        },
+      });
+    const typesOf = (list: string[]) =>
+      sanitizeLinkSettings({ alwaysOpenFileTypes: list }).alwaysOpenFileTypes;
+
+    it('keeps 200 and reads at most 800, so a push of millions cannot stall main', () => {
+      reads = 0;
+      expect(typesOf(lazyList((i) => `t${i}`))).toHaveLength(200);
+      expect(reads).toBeLessThanOrEqual(800);
     });
-    expect(sanitizeLinkSettings({ alwaysOpenFileTypes: huge }).alwaysOpenFileTypes).toHaveLength(
-      200,
-    );
-    expect(reads).toBeLessThanOrEqual(201);
+
+    it('reads at most 800 even when duplicates never reach the cap', () => {
+      reads = 0;
+      expect(typesOf(lazyList(() => 'pdf'))).toEqual(['pdf']);
+      expect(reads).toBeLessThanOrEqual(800);
+    });
   });
 
   it('round-trips clean settings', () => {
