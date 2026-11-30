@@ -4,7 +4,7 @@ import {
   makeElectronApiMock,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { Project, Task } from '@shared/types';
+import type { PrReview, PrReviewThread, Project, Task } from '@shared/types';
 
 /*
  * The toasts the notifications module raises from the stores and main: each
@@ -34,7 +34,9 @@ vi.mock('@renderer/platform/sounds', () => ({
   playNotificationSound: vi.fn(),
 }));
 vi.mock('@renderer/features/terminal/browser', () => ({ typeIntoTask: vi.fn() }));
-vi.mock('@renderer/features/review', () => ({
+// Only the IPC-backed edges are doubled: the review-notice rule is the real one.
+vi.mock('@renderer/features/review', async (actual) => ({
+  ...(await actual<typeof import('@renderer/features/review')>()),
   reloadPrReview: s.load,
   onBranchPrs: (
     listener: (taskId: string, prs: { current: unknown[]; all: unknown[] }) => void,
@@ -42,24 +44,10 @@ vi.mock('@renderer/features/review', () => ({
     s.heard.add(listener);
     return () => s.heard.delete(listener);
   },
-  buildReviewPrompt: () => 'prompt',
-  unresolvedThreads: () => [],
 }));
 vi.mock('../releaseNotes', async (actual) => ({
   ...(await actual<typeof import('../releaseNotes')>()),
   bundledNotes: [s.note],
-}));
-// A review here is its number and the ids of its unresolved comments.
-vi.mock('../prReviewNotices', () => ({
-  newReviewComments: (
-    seen: { pr: number; ids: string[] } | undefined,
-    review: { number: number; ids: string[] },
-  ) => {
-    const next = { pr: review.number, ids: [...new Set([...(seen?.ids ?? []), ...review.ids])] };
-    if (!seen || seen.pr !== review.number) return { threads: [], count: 0, next };
-    const count = review.ids.filter((id) => !seen.ids.includes(id)).length;
-    return { threads: [], count, next };
-  },
 }));
 
 const proj = (id: string): Project => ({ id, name: id, path: `/p/${id}` }) as Project;
@@ -74,6 +62,14 @@ const task = (id: string, over: Partial<Task> = {}): Task =>
     ...over,
   }) as Task;
 const pr = (number: number, state: string) => ({ number, state }) as never;
+/** A review thread holding comments with these ids. */
+const thread = (resolved: boolean, ...ids: string[]) =>
+  ({ id: ids.join(), resolved, comments: ids.map((id) => ({ id, body: id })) }) as PrReviewThread;
+/** PR #9's review, as `reloadPrReview` loads it. */
+const review = (...threads: PrReviewThread[]) => ({
+  ok: true,
+  review: { number: 9, threads } as PrReview,
+});
 /** A lookup finds these PRs for each task, as the PR cache tells it. */
 const found = (byTask: Record<string, unknown[]>) => {
   for (const [taskId, prs] of Object.entries(byTask)) {
@@ -147,10 +143,10 @@ describe('merged PRs', () => {
 describe('review comments', () => {
   const open = { t1: [pr(9, 'open')] };
 
-  it('a new review comment toasts once and is marked seen', async () => {
+  it('a new comment in an unresolved thread toasts once and is marked seen; a resolved one stays quiet', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
-      s.load.mockResolvedValueOnce({ ok: true, review: { number: 9, ids: ['a'] } });
+      s.load.mockResolvedValueOnce(review(thread(false, 'a')));
       await boot();
       found(open);
       await vi.waitFor(() => expect(s.load).toHaveBeenCalledTimes(1));
@@ -158,7 +154,7 @@ describe('review comments', () => {
       expect(s.toast.offer).not.toHaveBeenCalled(); // the first look only records
 
       vi.setSystemTime(Date.now() + 61_000);
-      s.load.mockResolvedValueOnce({ ok: true, review: { number: 9, ids: ['a', 'b'] } });
+      s.load.mockResolvedValueOnce(review(thread(false, 'a', 'b'), thread(true, 'c')));
       found({ t1: [pr(9, 'open')] });
       await vi.waitFor(() => expect(s.toast.offer).toHaveBeenCalledTimes(1));
       expect(s.toast.offer).toHaveBeenCalledWith(
@@ -176,9 +172,7 @@ describe('review comments', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       let finish!: () => void;
-      s.load.mockImplementationOnce(
-        () => new Promise((r) => (finish = () => r({ ok: true, review: { number: 9, ids: [] } }))),
-      );
+      s.load.mockImplementationOnce(() => new Promise((r) => (finish = () => r(review()))));
       await boot();
       found(open);
       await vi.waitFor(() => expect(s.load).toHaveBeenCalledTimes(1));
