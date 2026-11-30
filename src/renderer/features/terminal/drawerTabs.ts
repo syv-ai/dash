@@ -16,7 +16,6 @@ import {
   type Unsubscribe,
 } from '@renderer/platform';
 import { taskShellId } from './engine/shellIds';
-import { nextShellLabel } from './shellTabLabel';
 
 export interface DrawerTabs {
   tabs: Tab[];
@@ -143,9 +142,15 @@ export const drawerTabsFeed = createWatch<string>({
 /** The id for a new shell tab of the task. */
 export const newShellTabId = (taskId: string): string => taskShellId(taskId, `t${Date.now()}`);
 
-/** Adds shell tab `id` after the others (labelled one past the highest) and makes it active. */
+/**
+ * Adds shell tab `id` after the others and makes it active. Its label is one
+ * past the highest numeric one: counting the tabs would repeat a label after
+ * a close (close "1" of "1", "2", add: another "2"). A service's or TUI's
+ * label is no number and counts for nothing.
+ */
 export async function addShellTab(taskId: string, id: string, labels: string[]): Promise<void> {
-  await ipc().drawerTabsAdd(taskId, { kind: 'shell', label: nextShellLabel(labels), id });
+  const highest = Math.max(0, ...labels.map((l) => (/^\d+$/.test(l) ? Number(l) : 0)));
+  await ipc().drawerTabsAdd(taskId, { kind: 'shell', label: String(highest + 1), id });
   void ipc().drawerTabsSetActive(taskId, id);
 }
 

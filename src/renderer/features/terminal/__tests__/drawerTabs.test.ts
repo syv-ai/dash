@@ -217,6 +217,20 @@ describe('drawerTabs: actions', () => {
     expect(api.drawerTabsSetActive).toHaveBeenCalledWith('t1', 'shell:t1:tX');
   });
 
+  it.each([
+    ['the first', [], '1'],
+    // Closed "1" of "1", "2": a new tab must not be a second "2".
+    ['after a close', ['2'], '3'],
+    ['past a service tab', ['web', 'Ports setup', '1'], '2'],
+  ])('a new shell tab label, %s', async (_, labels, label) => {
+    await store.addShellTab('t1', 'shell:t1:tY', labels);
+    expect(api.drawerTabsAdd).toHaveBeenCalledWith('t1', {
+      kind: 'shell',
+      label,
+      id: 'shell:t1:tY',
+    });
+  });
+
   it('closing a service tab also releases it from the service runner; a shell does not', () => {
     store.closeDrawerTab('t1', { id: 'shell:t1', kind: 'shell' });
     expect(api.portsServiceReleaseTab).not.toHaveBeenCalled();

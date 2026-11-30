@@ -12,7 +12,6 @@ import { FilePathLinkProvider } from './FilePathLinkProvider';
 import type { ITheme } from '@xterm/xterm';
 import { darkTheme, lightTheme, resolveTheme } from './terminalThemes';
 import { getTerminalFont } from './terminalFonts';
-import { TERMINAL_BASE_OPTIONS, glassTheme } from './terminalOptions';
 import {
   ptyExitFallback,
   foreignSessionJobId,
@@ -170,7 +169,8 @@ export class TerminalSessionManager {
 
     this.terminal = new Terminal({
       scrollback: this.scrollbackCap,
-      ...TERMINAL_BASE_OPTIONS,
+      fontSize: 13,
+      lineHeight: 1.2,
       fontFamily: getTerminalFont(),
       allowProposedApi: true,
       // Shell-only sessions sit on the right pane's glass, which shows through.
@@ -946,9 +946,9 @@ export class TerminalSessionManager {
     this.setTerminalTheme(this.themeId, isDark);
   }
 
-  /** Shell-only sessions get a transparent background (with `allowTransparency`). */
+  /** Shell-only sessions sit on the right pane's glass: a transparent background (with `allowTransparency`) lets its frost show through. */
   private effectiveTheme(theme: ITheme): ITheme {
-    return this.shellOnly ? glassTheme(theme) : theme;
+    return this.shellOnly ? { ...theme, background: 'rgba(0,0,0,0)' } : theme;
   }
 
   setTerminalTheme(themeId: string, isDark: boolean) {
