@@ -37,7 +37,6 @@ const invoke = {
 
   // Dialogs
   showOpenDialog: call('app:showOpenDialog'),
-  openExternal: call('app:openExternal'),
   clipboardReadText: call('app:clipboardReadText'),
   clipboardHasImage: call('app:clipboardHasImage'),
   openInEditor: call('app:openInEditor'),

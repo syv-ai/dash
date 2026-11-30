@@ -12,7 +12,7 @@ import { DraftBadge, MovedBadge } from '@renderer/features/comments/views';
 import { PostReplyButtons } from './PostReplyButtons';
 import { AddReaction, ReactionChips } from './Reactions';
 import type { PrThreadContext } from './usePrThreadContext';
-import { openExternal } from '@renderer/platform';
+import { openLink } from '@renderer/platform';
 
 /**
  * One comment's layout, posted or draft alike: the avatar in a gutter, then
@@ -117,7 +117,7 @@ export function PostedComment({
               <IconButton
                 size="sm"
                 title={`Open on ${providerName(provider)}`}
-                onClick={() => openExternal(c.url)}
+                onClick={() => void openLink(c.url)}
               >
                 <ExternalLink size={14} strokeWidth={1.8} />
               </IconButton>

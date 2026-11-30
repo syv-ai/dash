@@ -156,7 +156,6 @@ function makeApi() {
     clipboardWriteText: vi.fn(),
     clipboardReadText: vi.fn(async () => ''),
     clipboardHasImage: vi.fn(async () => false),
-    openExternal: vi.fn(),
   };
   return api;
 }
@@ -602,28 +601,38 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     handler.activate({}, uri, { start: { x: 1, y: 1 }, end: { x: text.length, y: 1 } });
   };
 
+  /** The links port's handler, as the links module sets it at boot. */
+  const linkPort = async () => {
+    const { setLinkHandler } = await import('@renderer/platform');
+    const opened = vi.fn(async (_url: string) => {});
+    setLinkHandler(opened);
+    return opened;
+  };
+
   it('opens one whose text is its URL at once', async () => {
     const { confirmQueue } = await import('@renderer/platform');
+    const opened = await linkPort();
     shell();
     click('example.com/docs', 'https://example.com/docs');
     await flush();
     expect(confirmQueue.pending()).toBeNull();
-    expect(api.openExternal).toHaveBeenCalledWith('https://example.com/docs');
+    expect(opened).toHaveBeenCalledWith('https://example.com/docs');
   });
 
   it('asks first for one whose text says something else, showing where it goes', async () => {
     const { confirmQueue } = await import('@renderer/platform');
+    const opened = await linkPort();
     shell();
     click('https://bank.com', 'https://evil.example/login');
     await flush();
     const ask = confirmQueue.pending()!;
     expect(ask).toMatchObject({ title: 'Open a page on\nevil.example?', focusCancel: true });
     expect(ask.message).toContain('https://evil.example/login');
-    expect(api.openExternal).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
     ask.settle({ confirmed: false, checked: false });
     ask.close();
     await flush();
-    expect(api.openExternal).not.toHaveBeenCalled();
+    expect(opened).not.toHaveBeenCalled();
 
     click('the docs', 'https://example.com/docs');
     await flush();
@@ -631,7 +640,7 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     again.settle({ confirmed: true, checked: false });
     again.close();
     await flush();
-    expect(api.openExternal).toHaveBeenCalledWith('https://example.com/docs');
+    expect(opened).toHaveBeenCalledWith('https://example.com/docs');
   });
 });
 

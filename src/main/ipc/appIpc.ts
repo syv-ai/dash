@@ -6,7 +6,6 @@ import { errorResponse, ipcError } from './validate';
 import type { ControlPort } from './ports';
 import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { GitService } from '@main/services/git';
-import { isExternalWebUrl } from '@main/utils/navigation';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
@@ -200,15 +199,6 @@ export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void 
     keychain: keychainAvailable(),
     writable: secretsWritable(),
   }));
-
-  // Only a web or mail link leaves (`navigation.ts`, as `window.open` does): a
-  // terminal's OSC 8 link is any program's output, and `file:`, `smb:` or an
-  // app's own scheme would hand it to whatever claims that scheme.
-  const webUrl = z.string().refine(isExternalWebUrl, 'not a web link');
-  handle('app:openExternal', [webUrl], async (_event, url) => {
-    await shell.openExternal(url);
-    return { success: true };
-  });
 
   // Electron's clipboard module bypasses the web clipboard API, which is
   // unreliable on Linux (Wayland permission prompts, silent failures when

@@ -267,11 +267,55 @@ export const PLATFORM_ONLY_RULES = [
 ];
 
 /**
- * The eslint plugins eslint.config.mjs registers the guarded rules under: the
- * renderer rules below (`guard/<name>`), `bridge/method-value` and
- * `platform/only`. The agent hook runs exactly these.
+ * The calls that hand a link to the OS or to a new window, each with the only
+ * files that may make it (D167): every other link goes through main's
+ * LinkOpener, from the renderer by `openLink`. memoryIpc opens Dash's own
+ * memory folder, never a link; TextLink's `window.open` reaches the opener
+ * through the window's open handler.
  */
-export const GUARDED_PLUGINS = /** @type {const} */ (['guard', 'bridge', 'platform']);
+export const LINK_DOOR_OWNERS = {
+  'open-external': {
+    object: ['shell'],
+    method: 'openExternal',
+    files: ['src/main/linkOpenerDeps.ts'],
+  },
+  'open-path': {
+    object: ['shell'],
+    method: 'openPath',
+    files: ['src/main/linkOpenerDeps.ts', 'src/main/ipc/memoryIpc.ts'],
+  },
+  'window-open': {
+    object: ['window', 'globalThis', 'self'],
+    method: 'open',
+    files: ['src/renderer/ui/primitives/text-link.tsx'],
+  },
+};
+
+/** `<object>.<method>` read in any spelling (`shell.x`, `electron.shell.x`, `shell['x']`, `const { x } = shell`). */
+export const linkDoorRule = (door) => {
+  const { object, method } = LINK_DOOR_OWNERS[door];
+  const names = `/^(${object.join('|')})$/`;
+  const of = (node) => `:matches([${node}.name=${names}], [${node}.property.name=${names}])`;
+  return {
+    selector: [
+      `MemberExpression[computed=false][property.name='${method}']${of('object')}`,
+      `MemberExpression[computed=true][property.value='${method}']${of('object')}`,
+      `VariableDeclarator${of('init')} > ObjectPattern > Property[key.name='${method}']`,
+    ].join(', '),
+    message:
+      door === 'window-open'
+        ? '[link-door] Open a link with openLink from @renderer/platform; only TextLink hands one to window.open.'
+        : `[link-door] shell.${method} hands a link to the OS: open it through main's LinkOpener (linkOpenerDeps.ts, D167).`,
+  };
+};
+
+/**
+ * The eslint plugins eslint.config.mjs registers the guarded rules under: the
+ * renderer rules below (`guard/<name>`), `bridge/method-value`,
+ * `platform/only` and the link doors (`links/<door>`). The agent hook runs
+ * exactly these.
+ */
+export const GUARDED_PLUGINS = /** @type {const} */ (['guard', 'bridge', 'platform', 'links']);
 
 const TESTS = ['src/renderer/**/__tests__/**'];
 

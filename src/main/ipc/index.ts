@@ -53,7 +53,7 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
   registerDiffCommentsIpc();
   registerReviewIpc();
   registerTokenStatsIpc();
-  registerPortsIpc();
+  registerPortsIpc(ports.links);
   registerDrawerTabsIpc();
   registerWorkspaceConfigIpc();
   registerProjectSourceIpc();

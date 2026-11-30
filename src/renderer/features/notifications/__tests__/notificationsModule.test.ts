@@ -105,7 +105,6 @@ beforeEach(() => {
   s.heard.clear();
   api = makeElectronApiMock() as typeof api;
   api.getAppVersion = vi.fn(() => Promise.resolve(''));
-  api.openExternal = vi.fn();
   localStorage = installWindow(api);
   stop = null;
 });

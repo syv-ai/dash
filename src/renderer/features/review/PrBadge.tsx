@@ -13,7 +13,7 @@ import {
   badgeVariants,
 } from '@renderer/ui/primitives';
 import { IconButton, ListRow } from '@renderer/ui/components';
-import { openExternal } from '@renderer/platform';
+import { openLink } from '@renderer/platform';
 import { ciPulse, ciText, prStatusText, prTone } from './prStatus';
 import { PrStateIcon } from './PrStateIcon';
 import { cn } from '@renderer/lib';
@@ -142,7 +142,7 @@ function PrStateLabel({ pr }: { pr: PullRequestInfo }) {
 function PrMenuItem({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) {
   return (
     <>
-      <DropdownMenuItem onSelect={() => openExternal(pr.url)}>
+      <DropdownMenuItem onSelect={() => void openLink(pr.url)}>
         <PrMark pr={pr} />
         <span className="shrink-0 tabular-nums text-ink-3">#{pr.number}</span>
         <span className={cn('min-w-0 flex-1 truncate', !pr.current && 'text-ink-2')}>
@@ -185,7 +185,7 @@ export function PrRow({ pr, taskId }: { pr: PullRequestInfo; taskId?: string }) 
     <ListRow
       size="sm"
       dimmed={!pr.current}
-      labelButton={{ onClick: () => openExternal(pr.url) }}
+      labelButton={{ onClick: () => void openLink(pr.url) }}
       leading={<PrMark pr={pr} />}
       trailing={
         <>

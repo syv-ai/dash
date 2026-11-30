@@ -8,12 +8,14 @@ import { builtinRules } from 'eslint/use-at-your-own-risk';
 import {
   BRIDGE_METHOD_VALUE_RULES,
   GUARDED_PLUGINS,
+  LINK_DOOR_OWNERS,
   PLATFORM_FILES,
   PLATFORM_ONLY_RULES,
   RENDERER_RULES,
+  linkDoorRule,
 } from './scripts/guard/selectors.mjs';
 
-const [GUARD, BRIDGE, PLATFORM] = GUARDED_PLUGINS;
+const [GUARD, BRIDGE, PLATFORM, LINKS] = GUARDED_PLUGINS;
 
 // Motion is calm (U6): every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
@@ -239,4 +241,23 @@ export default tseslint.config(
       [`${PLATFORM}/only`]: ['error', ...PLATFORM_ONLY_RULES],
     },
   },
+  // A link reaches the OS or a new window only through its owner (selectors.mjs).
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    plugins: {
+      [LINKS]: {
+        rules: Object.fromEntries(
+          Object.keys(LINK_DOOR_OWNERS).map((door) => [
+            door,
+            builtinRules.get('no-restricted-syntax'),
+          ]),
+        ),
+      },
+    },
+  },
+  ...Object.entries(LINK_DOOR_OWNERS).map(([door, { files }]) => ({
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: [...files, 'src/**/__tests__/**'],
+    rules: { [`${LINKS}/${door}`]: ['error', linkDoorRule(door)] },
+  })),
 );

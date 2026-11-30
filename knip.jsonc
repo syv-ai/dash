@@ -29,13 +29,6 @@
     "/*": ["src/renderer/*"],
   },
   "ignoreExportsUsedInFile": true,
-  "ignoreIssues": {
-    // Hides every unused export in links.ts, not only the known ones (knip
-    // ignores by file): addScheme, removeScheme, forgetScheme and
-    // forgetFileType wait for Settings › Links (links step 10). Remove it
-    // there.
-    "src/shared/links.ts": ["exports"],
-  },
   "ignoreDependencies": [
     // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled
     // language servers), unpacked by package.json's asarUnpack, and typescript7

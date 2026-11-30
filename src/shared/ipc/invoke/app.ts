@@ -7,7 +7,6 @@ export interface AppInvoke {
   /** How this run keeps the secrets Dash saves: encrypted or not, and whether it may write them. */
   'app:secretStorage': Direct<'secretStorage', [], SecretStorage>;
   'app:showOpenDialog': Direct<'showOpenDialog', [], IpcResponse<string[]>>;
-  'app:openExternal': Direct<'openExternal', [url: string], IpcResponse<void>>;
   'app:clipboardReadText': Direct<'clipboardReadText', [], string>;
   'app:clipboardHasImage': Direct<'clipboardHasImage', [], boolean>;
   'app:openInEditor': Direct<

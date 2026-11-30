@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLinkHandler } from '../links';
 import { attachToastHost, setToastPolicy, toast, type ToastCommand } from '../toast';
 import { STICKY_OFFER_DURATION, TOAST_DURATION } from '../toastPolicy';
 
@@ -94,5 +95,21 @@ describe('platform toast', () => {
     expect(result).toMatchObject({ id: loading!.id, kind: 'success', title: 'Pushed' });
     expect(fetching).toMatchObject({ kind: 'progress', title: 'Fetching' });
     expect(host.commands.at(-1)).toEqual({ type: 'dismiss', id: fetching!.id });
+  });
+
+  it("opens a toast from main's link through the links port", async () => {
+    host = recordingHost();
+    const opened = vi.fn(async (_url: string) => {});
+    const release = setLinkHandler(opened);
+    toast.fromMain({
+      kind: 'info',
+      title: 'Branch pushed',
+      action: { type: 'openUrl', label: 'Open PR', url: 'https://example.com/pr/1' },
+    });
+    const [shown] = host.shown();
+    expect(shown!.action).toMatchObject({ label: 'Open PR' });
+    shown!.action!.onClick();
+    expect(opened).toHaveBeenCalledWith('https://example.com/pr/1');
+    release();
   });
 });

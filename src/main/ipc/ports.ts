@@ -8,4 +8,4 @@ export interface ControlPort {
 }
 
 /** Main's one link opener, which main.ts builds with what it reaches (the DB, the windows). */
-export type LinksPort = Pick<LinkOpener, 'open' | 'confirm' | 'setSettings'>;
+export type LinksPort = Pick<LinkOpener, 'open' | 'confirm' | 'openWeb' | 'setSettings'>;

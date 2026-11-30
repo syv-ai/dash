@@ -136,6 +136,7 @@ async function registerMain() {
     links: {
       open: async () => ({ status: 'opened' }),
       confirm: async () => ({ status: 'opened' }),
+      openWeb: async () => {},
       setSettings: () => {},
     },
   });
@@ -227,7 +228,6 @@ describe('IPC channel set', () => {
           "app:getClaudeAttribution",
           "app:getControlInfo",
           "app:getVersion",
-          "app:openExternal",
           "app:openInEditor",
           "app:openInIDE",
           "app:pickExecutable",

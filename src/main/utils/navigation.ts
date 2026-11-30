@@ -1,18 +1,7 @@
 /*
- * What the app's window may navigate to, and which links leave for the
- * browser (`window.ts`, `app:openExternal`). Pure, so the rules are tested without a window.
+ * What the app's window may navigate to (`window.ts`). Pure, so the rules are
+ * tested without a window; a link leaving the app is the link opener's.
  */
-
-/** A URL the browser (or mail app) may open: http(s) and mailto only, never
- *  `file:`, `javascript:` or an app's own scheme, which `shell.openExternal`
- *  would hand to whatever claims it. */
-export function isExternalWebUrl(url: string): boolean {
-  try {
-    return ['http:', 'https:', 'mailto:'].includes(new URL(url).protocol);
-  } catch {
-    return false;
-  }
-}
 
 const withoutHash = (url: string) => url.split('#')[0];
 

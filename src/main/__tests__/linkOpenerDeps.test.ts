@@ -47,7 +47,6 @@ const opener = () =>
   createLinkOpener(
     linkOpenerDeps({
       getTask: (taskId) => (taskId === 't1' ? { path: root } : undefined),
-      forward: () => {},
     }),
   );
 
@@ -55,7 +54,6 @@ describe('linkOpenerDeps', () => {
   it("roots a task's links at its path from the DB, and an unknown task at none", () => {
     const { taskRoot } = linkOpenerDeps({
       getTask: (taskId) => (taskId === 't1' ? { path: '/p/t1' } : undefined),
-      forward: () => {},
     });
     expect(taskRoot('t1')).toBe('/p/t1');
     expect(taskRoot('nope')).toBeUndefined();
@@ -64,7 +62,7 @@ describe('linkOpenerDeps', () => {
   it('resolves through the native realpath, a missing file by its nearest existing ancestor', () => {
     // Native resolution is a contract (D170) macOS can't show: only it turns a mapped Windows drive into UNC.
     const native = vi.spyOn(fs.realpathSync, 'native');
-    const { realpath } = linkOpenerDeps({ getTask: () => undefined, forward: () => {} });
+    const { realpath } = linkOpenerDeps({ getTask: () => undefined });
     expect(realpath(path.join(root, 'link', 'missing', 'a.pdf'))).toBe(
       path.join(fs.realpathSync.native(outside), 'missing', 'a.pdf'),
     );

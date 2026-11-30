@@ -42,7 +42,8 @@
 // keyboard in swapActions.mjs; the three rails' toggle, click
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs; Task
 // settings' Environment, which never holds a saved value, in taskEnv.mjs;
-// the What's-new dialog's content and reveal in whatsNew.mjs.
+// the What's-new dialog's content and reveal in whatsNew.mjs; a toast's link
+// through main's link opener in links.mjs.
 
 import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -60,6 +61,7 @@ import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { AZ_SIGNED_IN_FLAG, GH_SIGNED_IN_FLAG } from './fixture.mjs';
 import { launchFresh } from './instance.mjs';
+import { appLinkChecks } from './links.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
@@ -501,6 +503,8 @@ async function run() {
   check(await appShown(), "the app is back after the what's new checks");
   await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
   check(await appShown(), 'the app is back after the suggestion checks');
+  await appLinkChecks({ inPage, until, check });
+  check(await appShown(), 'the app is back after the link checks');
   const signInAz =
     instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));
   await appAzureCliChecks({ inPage, until, check, signIn: signInAz });

@@ -1,25 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExternalWebUrl, mayNavigate } from '../navigation';
-
-describe('isExternalWebUrl', () => {
-  it('lets web and mail links out', () => {
-    expect(isExternalWebUrl('https://github.com/syv-ai/dash')).toBe(true);
-    expect(isExternalWebUrl('http://localhost:3000')).toBe(true);
-    expect(isExternalWebUrl('mailto:someone@example.com')).toBe(true);
-  });
-
-  it('keeps every other scheme in', () => {
-    for (const url of [
-      'file:///Applications/Calculator.app',
-      'javascript:alert(1)',
-      'vscode://file/etc/passwd',
-      'about:srcdoc#top',
-      'not a url',
-    ]) {
-      expect(isExternalWebUrl(url)).toBe(false);
-    }
-  });
-});
+import { mayNavigate } from '../navigation';
 
 describe('mayNavigate', () => {
   const app = 'http://localhost:3000/';

@@ -5,6 +5,14 @@ import { realData } from '@main/utils/realData';
 
 let mainWindow: BrowserWindow | null = null;
 
+/** Main's one door from a link to the OS (D167): IPC's and every window's. */
+const links = app.whenReady().then(async () => {
+  const { createLinkOpener } = await import('./utils/linkOpener');
+  const { linkOpenerDeps } = await import('./linkOpenerDeps');
+  const { DatabaseService } = await import('@main/db');
+  return createLinkOpener(linkOpenerDeps({ getTask: (taskId) => DatabaseService.getTask(taskId) }));
+});
+
 const booted = app.whenReady().then(async () => {
   const { TelemetryService } = await import('@main/services/telemetry');
   TelemetryService.initialize();
@@ -84,17 +92,6 @@ const booted = app.whenReady().then(async () => {
     console.error('[main] Control API failed to start:', err);
   }
 
-  // Main's one door from a link to the OS (D167).
-  const { createLinkOpener } = await import('./utils/linkOpener');
-  const { linkOpenerDeps } = await import('./linkOpenerDeps');
-  const { sendTo } = await import('./utils/broadcast');
-  const links = createLinkOpener(
-    linkOpenerDeps({
-      getTask: (taskId) => DatabaseService.getTask(taskId),
-      forward: (win, url) => void sendTo(win, 'links:incoming', { url }),
-    }),
-  );
-
   const { registerAllIpc } = await import('./ipc');
   registerAllIpc({
     // Lazy, as the control API may have failed to load above.
@@ -103,7 +100,7 @@ const booted = app.whenReady().then(async () => {
         (await import('./control')).setOrchestratorAccess(enabled),
       controlInfo: async () => (await import('./control')).controlInfo(),
     },
-    links,
+    links: await links,
   });
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.
@@ -118,7 +115,7 @@ const booted = app.whenReady().then(async () => {
   installAppMenu();
 
   const { createWindow } = await import('./window');
-  mainWindow = createWindow();
+  mainWindow = createWindow(await links);
 
   // Token stats: bind sender and kick off backfill asynchronously.
   const { tokenStatsService } = await import('@main/services/claude');
@@ -241,7 +238,7 @@ app.on('activate', () => {
   void (async () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       const { createWindow } = await import('./window');
-      mainWindow = createWindow();
+      mainWindow = createWindow(await links);
       const { activityMonitor } = await import('@main/services/session');
       activityMonitor.start(mainWindow.webContents);
       const { supervisorService } = await import('@main/services/session');

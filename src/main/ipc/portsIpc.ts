@@ -1,7 +1,7 @@
 import { handle } from './handle';
-import { shell } from 'electron';
 import { z } from 'zod';
 import { IpcError, ipcError } from './validate';
+import type { LinksPort } from './ports';
 import type { WatchTopicDef } from './watchIpc';
 import {
   WorkspacePortsRuntime,
@@ -42,7 +42,7 @@ export const portsWatch: WatchTopicDef<'ports'> = {
   },
 };
 
-export function registerPortsIpc(): void {
+export function registerPortsIpc(links: Pick<LinksPort, 'openWeb'>): void {
   handle('ports:list', [z.string()], (_event, taskId) => {
     const data = WorkspacePortsRuntime.getPortsForTask(taskId);
     // The port set may have changed since the watch began (a config edit).
@@ -69,8 +69,8 @@ export function registerPortsIpc(): void {
     return { success: true, data: portLivenessService.getStates(taskId) };
   });
 
-  handle('ports:openUrl', [z.number()], (_event, port) => {
-    void shell.openExternal(`http://localhost:${port}`);
+  handle('ports:openUrl', [z.number()], async (_event, port) => {
+    await links.openWeb(`http://localhost:${port}`);
     return { success: true };
   });
 }

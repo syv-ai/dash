@@ -15,10 +15,7 @@ export function setLinkHandler(next: LinkHandler): () => void {
   };
 }
 
-/**
- * Opens `url` through main's link opener (D167).
- * @public The port every link in the renderer opens through.
- */
+/** Opens `url` through main's link opener (D167): the port every link in the renderer opens through. */
 export function openLink(url: string): Promise<void> {
   if (handler) return handler(url);
   console.warn('[links] a link was clicked before the links module set its handler');

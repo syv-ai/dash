@@ -38,7 +38,7 @@ import {
   type PtyPort,
   type SessionHost,
 } from './sessionRuns';
-import { bus, ipc } from '@renderer/platform';
+import { bus, ipc, openLink } from '@renderer/platform';
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
@@ -192,7 +192,7 @@ export class TerminalSessionManager {
     this.terminal.loadAddon(new ClipboardAddon(new Utf8Base64()));
     this.terminal.loadAddon(
       new WebLinksAddon((_event, uri) => {
-        void ipc().openExternal(uri);
+        void openLink(uri);
       }),
     );
 

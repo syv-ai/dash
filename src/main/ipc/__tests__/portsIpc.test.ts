@@ -21,6 +21,7 @@ vi.mock('@main/services/ports', () => ({
 vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 
 import { ipcMain } from 'electron';
+import { createLinkOpener } from '@main/utils/linkOpener';
 import { instrumentIpcHandlers } from '../instrumentIpc';
 import { portsWatch, registerPortsIpc } from '../portsIpc';
 import { registerWatchTopics } from './helpers/watchTopics';
@@ -30,7 +31,22 @@ const registered = vi.mocked(ipcMain.handle);
 const sink = { failure: vi.fn(), exception: vi.fn() };
 // As main does (ipc/index.ts): the handlers report their failures by their report key.
 instrumentIpcHandlers(ipcMain, sink);
-registerPortsIpc();
+// The real opener over recording fakes: what reaches the OS lands in `opened`.
+const opened: string[] = [];
+registerPortsIpc(
+  createLinkOpener({
+    openExternal: async (url) => void opened.push(url),
+    openPath: async () => '',
+    showItemInFolder: () => {},
+    appNameForProtocol: () => '',
+    realpath: (p) => p,
+    platform: 'darwin',
+    localHost: 'mymac',
+    taskRoot: () => undefined,
+    forward: () => {},
+    now: Date.now,
+  }),
+);
 registerWatchTopics({ ports: portsWatch });
 const handlers = new Map(registered.mock.calls.map(([ch, fn]) => [ch, fn as Listener]));
 
@@ -49,6 +65,7 @@ let taskN = 0;
 let task: string;
 beforeEach(() => {
   vi.clearAllMocks();
+  opened.length = 0;
   // A task of its own per test: the watches are main's, they outlive a test.
   task = `t${++taskN}`;
   m.db.getTask.mockReturnValue({ id: task, path: `/w/${task}` });
@@ -130,5 +147,20 @@ describe('the list re-arms the liveness ports only while watched', () => {
     await hold(p, task);
     await invoke(p, 'ports:refresh', task);
     expect(m.liveness.watchTask).toHaveBeenLastCalledWith(task, [3000, 3001]);
+  });
+});
+
+describe('ports:openUrl', () => {
+  it("opens the port's local page through the link opener", async () => {
+    expect(await invoke(page(), 'ports:openUrl', 3000)).toEqual({ success: true });
+    expect(opened).toEqual(['http://localhost:3000/']);
+  });
+
+  it('refuses a port that makes no web link, and opens nothing', async () => {
+    expect(await invoke(page(), 'ports:openUrl', 70000)).toMatchObject({
+      success: false,
+      code: 'VALIDATION',
+    });
+    expect(opened).toEqual([]);
   });
 });

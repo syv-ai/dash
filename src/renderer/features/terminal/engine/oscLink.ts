@@ -1,5 +1,5 @@
 import type { IBuffer, IBufferCell, IBufferRange } from '@xterm/xterm';
-import { confirm, ipc } from '@renderer/platform';
+import { confirm, openLink } from '@renderer/platform';
 import { visibleText } from '@shared/visibleText';
 
 /*
@@ -102,5 +102,5 @@ export async function openOscLink(text: string, uri: string): Promise<void> {
   const open =
     linkTextIsTarget(text, uri) ||
     (await confirm({ ...linkConfirm(text, uri), confirmLabel: 'Open link', focusCancel: true }));
-  if (open) void ipc().openExternal(uri);
+  if (open) await openLink(uri);
 }

@@ -41,15 +41,10 @@ export { track } from './telemetry';
 export {
   copyText,
   fileManagerName,
-  openExternal,
   pickFolder,
   revealInFolder,
   revealLabel,
   writeClipboard,
 } from './fileActions';
 export { anyOf, onSelect, shallowEqual } from './select';
-export {
-  /** @public The port every link in the renderer opens through. */
-  openLink,
-  setLinkHandler,
-} from './links';
+export { openLink, setLinkHandler } from './links';

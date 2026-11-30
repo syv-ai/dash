@@ -8,7 +8,6 @@ const m = vi.hoisted(() => {
   });
   return {
     app: { isPackaged: true, getVersion: vi.fn() },
-    openExternal: vi.fn(),
     showItemInFolder: vi.fn(),
     clipboardWriteText: vi.fn(),
     clipboardReadText: vi.fn(),
@@ -34,7 +33,7 @@ const m = vi.hoisted(() => {
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn(), on: vi.fn() },
   app: m.app,
-  shell: { openExternal: m.openExternal, showItemInFolder: m.showItemInFolder },
+  shell: { showItemInFolder: m.showItemInFolder },
   clipboard: {
     writeText: m.clipboardWriteText,
     readText: m.clipboardReadText,
@@ -108,48 +107,6 @@ describe('app IPC handle channels', () => {
     m.app.getVersion.mockReturnValue('1.2.3');
     expect(await invoke('app:getVersion')).toBe('1.2.3');
     expect(m.app.getVersion).toHaveBeenCalled();
-  });
-
-  it('app:openExternal rejects a malformed argument', async () => {
-    expect(await invoke('app:openExternal', 42)).toMatchObject({
-      success: false,
-      code: 'VALIDATION',
-    });
-    expect(m.openExternal).not.toHaveBeenCalled();
-  });
-
-  it('app:openExternal answers a failed open instead of throwing', async () => {
-    m.openExternal.mockRejectedValue(new Error('no handler for the scheme'));
-    expect(await invoke('app:openExternal', 'https://example.com')).toEqual({
-      success: false,
-      error: 'no handler for the scheme',
-      code: 'UNKNOWN',
-    });
-  });
-
-  it.each(['http://example.com', 'https://example.com/a?b#c'])(
-    'app:openExternal opens a web link (%s)',
-    async (url) => {
-      m.openExternal.mockResolvedValue(undefined);
-      expect(await invoke('app:openExternal', url)).toEqual({ success: true });
-      expect(m.openExternal).toHaveBeenCalledWith(url);
-    },
-  );
-
-  // A terminal's OSC 8 link is any program's output: only a web link may leave.
-  it.each([
-    'file:///Applications/Calculator.app',
-    'smb://attacker.example/share',
-    'javascript:alert(1)',
-    'cursor://file/etc/passwd',
-    'not a url',
-  ])('app:openExternal refuses %s and never opens it', async (url) => {
-    expect(await invoke('app:openExternal', url)).toMatchObject({
-      success: false,
-      error: expect.stringContaining('not a web link'),
-      code: 'VALIDATION',
-    });
-    expect(m.openExternal).not.toHaveBeenCalled();
   });
 
   // app:clipboardReadText takes no arguments.

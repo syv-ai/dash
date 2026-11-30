@@ -1,13 +1,14 @@
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow } from 'electron';
 import * as path from 'path';
 import { getTuiHost } from '@main/wizard';
 import { applyZoom } from './zoom';
-import { isExternalWebUrl, mayNavigate } from './utils/navigation';
+import type { LinkOpener } from './utils/linkOpener';
+import { mayNavigate } from './utils/navigation';
 import { realData } from './utils/realData';
 
 const isDev = process.argv.includes('--dev');
 
-export function createWindow(): BrowserWindow {
+export function createWindow(links: Pick<LinkOpener, 'fromWindow'>): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -53,9 +54,9 @@ export function createWindow(): BrowserWindow {
   });
 
   // A new window is a link leaving the app (an editor preview's links all
-  // are): web and mail links go to the browser, anything else nowhere.
+  // are): it goes through main's link opener, never into a window of its own.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isExternalWebUrl(url)) shell.openExternal(url).catch(() => {});
+    links.fromWindow(url, mainWindow);
     return { action: 'deny' };
   });
   // Nothing navigates the app away, nor an editor preview's frame (`navigation.ts`).

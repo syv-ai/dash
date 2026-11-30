@@ -15,7 +15,7 @@ import type { ReactElement } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { FixPage } from '@shared/fixPages';
 import type { ToastKind, ToastPayload } from '@shared/toast';
-import { ipc } from './ipc';
+import { openLink } from './links';
 import {
   LASTING_TOAST_DURATION,
   STICKY_OFFER_DURATION,
@@ -211,7 +211,7 @@ export const toast = {
       ...t,
       action: link && {
         label: link.label,
-        onClick: () => void ipc().openExternal(link.url),
+        onClick: () => void openLink(link.url),
       },
     });
   },
