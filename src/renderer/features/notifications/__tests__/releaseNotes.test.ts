@@ -1,8 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   bundledNotes,
   compareVersions,
   normalizeVersion,
+  parseReleaseNote,
   notesSince,
   releaseUrl,
 } from '../releaseNotes';
@@ -41,7 +44,9 @@ describe('normalizeVersion', () => {
 describe('notesSince', () => {
   const notes = ['0.24.0', '0.26.0', '0.25.0', '0.27.0'].map((version) => ({
     version,
-    text: `notes ${version}`,
+    headline: `notes ${version}`,
+    summary: 'A summary.',
+    steps: [],
   }));
   const versions = (current: string, since?: string) =>
     notesSince(current, since, notes).map((n) => n.version);
@@ -71,6 +76,76 @@ describe('releaseUrl', () => {
   });
 });
 
+describe('parseReleaseNote', () => {
+  const file = (front: string, body: string) => `---\n${front}\n---\n\n${body}`;
+  const STEPS =
+    '## What you do now\n\n- **Git:** Update git.\n- **Old tabs:** Open them again with `+`.\n';
+  const SUMMARY = 'Most of it is under the hood.\nThe keyboard reaches everything.\n\n';
+
+  it('takes the headline, scene, summary and steps, and leaves "What changed" out', () => {
+    const note = parseReleaseNote(
+      '0.26.0',
+      file(
+        'headline: Reach everything\nscene: keyboard',
+        `${SUMMARY}${STEPS}\n## What changed\n\n- A fix.\n`,
+      ),
+    );
+    expect(note).toEqual({
+      version: '0.26.0',
+      headline: 'Reach everything',
+      scene: 'keyboard',
+      summary: 'Most of it is under the hood. The keyboard reaches everything.',
+      steps: [
+        { area: 'Git', text: 'Update git.' },
+        { area: 'Old tabs', text: 'Open them again with `+`.' },
+      ],
+    });
+  });
+
+  it('reads a CRLF checkout, and a note without a scene or steps', () => {
+    const raw = file('headline: Small fixes', 'Fixes.\n').replace(/\n/g, '\r\n');
+    expect(parseReleaseNote('0.26.1', raw)).toEqual({
+      version: '0.26.1',
+      headline: 'Small fixes',
+      summary: 'Fixes.',
+      steps: [],
+    });
+  });
+
+  it.each([
+    ['no front matter', `${SUMMARY}${STEPS}`, /no front matter/],
+    ['no headline', file('scene: keyboard', SUMMARY), /no headline/],
+    ['an empty headline', file('headline:', SUMMARY), /no headline/],
+    ['an unknown field', file('headline: A\ntitle: B', SUMMARY), /"title: B"/],
+    ['an unknown scene', file('headline: A\nscene: confetti', SUMMARY), /unknown scene/],
+    ['no summary', file('headline: A', STEPS), /one summary paragraph/],
+    ['a two-paragraph summary', file('headline: A', `One.\n\nTwo.\n\n${STEPS}`), /one summary/],
+    ['a step without its area', file('headline: A', `${SUMMARY}${STEPS}- Update.\n`), /\*\*Area:/],
+    [
+      'prose among the steps',
+      file('headline: A', `${SUMMARY}## What you do now\n\nDo these:\n\n- **Git:** Update.\n`),
+      /only a bullet list/,
+    ],
+  ])('refuses a file with %s, naming it', (_, raw, why) => {
+    expect(() => parseReleaseNote('9.9.9', raw)).toThrow(/release-notes\/9\.9\.9\.md/);
+    expect(() => parseReleaseNote('9.9.9', raw)).toThrow(why);
+  });
+});
+
+// The notes format's length rules (release-notes/unreleased.md): what the
+// What's-new dialog shows stays short enough to read at a glance.
+const HEADLINE_MAX = 60;
+const SUMMARY_MAX = 280;
+const SUMMARY_SENTENCES = 3;
+const STEP_MAX = 90;
+
+/** Sentences in Markdown prose; a dot in inline code (`v0.16`) ends none. */
+const sentences = (markdown: string) =>
+  markdown
+    .replace(/`[^`]*`/g, 'code')
+    .split(/[.!?](?:\s+|$)/)
+    .filter((s) => s.trim()).length;
+
 describe('the bundled notes', () => {
   it('are only the version-named files, never unreleased.md', () => {
     expect(bundledNotes.map((n) => n.version).filter((v) => !/^\d+\.\d+\.\d+$/.test(v))).toEqual(
@@ -78,7 +153,24 @@ describe('the bundled notes', () => {
     );
   });
 
-  it('hold no TODO', () => {
-    expect(bundledNotes.filter((n) => n.text.includes('TODO')).map((n) => n.version)).toEqual([]);
+  it('hold no TODO, "What changed" included', () => {
+    const dir = join(process.cwd(), 'release-notes');
+    const todo = readdirSync(dir).filter(
+      (f) => /^\d/.test(f) && readFileSync(join(dir, f), 'utf8').includes('TODO'),
+    );
+    expect(todo).toEqual([]);
+  });
+
+  it('keep the headline to a line, the summary to three sentences and each step to one', () => {
+    const tooLong = bundledNotes.flatMap(({ version, headline, summary, steps }) => [
+      ...(headline.length > HEADLINE_MAX ? [`${version} headline: ${headline.length} chars`] : []),
+      ...(summary.length > SUMMARY_MAX || sentences(summary) > SUMMARY_SENTENCES
+        ? [`${version} summary: ${summary.length} chars, ${sentences(summary)} sentences`]
+        : []),
+      ...steps
+        .filter(({ text }) => text.length > STEP_MAX || sentences(text) > 1)
+        .map(({ area, text }) => `${version} ${area}: ${text.length} chars, ${sentences(text)}`),
+    ]);
+    expect(tooLong).toEqual([]);
   });
 });

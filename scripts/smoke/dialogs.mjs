@@ -9,6 +9,8 @@
 // Keys and presses go through CDP's Input domain, so they are trusted events
 // with the browser's own focus and click rules, at CSS-pixel coordinates.
 
+import { openWhatsNewNewest } from './whatsNew.mjs';
+
 /** Longer than a close's exit (`--motion-calm`) and its fallback: a dialog still there is staying. */
 const STAY_MS = 800;
 const TITLE = 'Dialog behaviours';
@@ -598,9 +600,7 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
   );
   const WHATS_NEW = 'What’s new in Dash';
   const openWhatsNew = async () => {
-    await inPage(() =>
-      import('/features/notifications/index.ts').then(({ openWhatsNew: open }) => open('0.25.0')),
-    );
+    await openWhatsNewNewest(inPage);
     return shows(WHATS_NEW);
   };
   /**
@@ -750,15 +750,14 @@ export async function dialogChecks({ send, inPage, until, within, check, origin 
     return recording && stopped && open && (await gone('Keybindings'));
   });
 
-  await test("What's new closes on Esc and on Close", async () => {
+  await test("What's new closes on Esc and on Got it", async () => {
     if (!(await openWhatsNew())) return false;
     await key('Escape');
     const onEsc = await gone(WHATS_NEW);
     if (!(await openWhatsNew())) return false;
-    // The footer's Close (the header's ✕ is "Close" by its title only).
     const point = await until((t) => {
       const b = [...(dialogEl(t)?.querySelectorAll('footer button') ?? [])].find(
-        (e) => e.innerText.trim() === 'Close',
+        (e) => e.innerText.trim() === 'Got it',
       );
       const r = b?.getBoundingClientRect();
       return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };

@@ -1,12 +1,93 @@
 // The release notes bundled into the renderer, and which of them the What's-new
 // dialog shows.
 
+import { marked, type Token, type Tokens } from 'marked';
+
 const RELEASE_TAG_BASE = 'https://github.com/syv-ai/dash/releases/tag';
 
+/** The scenes a note's `scene:` may name; `WhatsNewScene` draws one for each. */
+export const SCENES = ['keyboard'] as const;
+export type SceneName = (typeof SCENES)[number];
+
+/** One "What you do now" bullet, `- **Area:** text`. */
+export interface ReleaseStep {
+  area: string;
+  /** Markdown, one line. */
+  text: string;
+}
+
+/** A `release-notes/<version>.md` as the What's-new dialog shows it; "What
+ *  changed" is the GitHub release's and stays out. */
 export interface ReleaseNote {
   version: string;
-  /** Markdown: "What changed" and "What you do now". */
-  text: string;
+  headline: string;
+  scene?: SceneName;
+  /** Markdown, one paragraph. */
+  summary: string;
+  steps: ReleaseStep[];
+}
+
+const STEPS_HEADING = 'What you do now';
+const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/;
+const FIELD = /^(headline|scene):(.*)$/;
+const STEP = /^\*\*([^*]+?):\*\*\s+(\S[\s\S]*)$/;
+
+const isScene = (name: string): name is SceneName => (SCENES as readonly string[]).includes(name);
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/**
+ * A notes file, strictly: front matter of `headline:` and an optional
+ * `scene:`, one summary paragraph before the first heading, and under
+ * "What you do now" only a list of `- **Area:** text` bullets (or no
+ * section). Throws on anything else, naming the file: the bundled notes are
+ * parsed as the renderer loads, so `releaseNotes.test.ts` fails on a
+ * malformed one before it ships.
+ */
+export function parseReleaseNote(version: string, raw: string): ReleaseNote {
+  const fail = (why: string): never => {
+    throw new Error(`release-notes/${version}.md ${why}`);
+  };
+  // A Windows checkout may carry CRLF.
+  const source = raw.replace(/\r\n/g, '\n');
+  const front = FRONT_MATTER.exec(source) ?? fail('has no front matter (--- headline: … ---)');
+  const fields = new Map<string, string>();
+  for (const line of front[1]!.split('\n')) {
+    const [, key, value] = FIELD.exec(line) ?? fail(`has "${line}" in its front matter`);
+    fields.set(key!, value!.trim());
+  }
+  const headline = fields.get('headline') || fail('has no headline');
+  const scene = fields.get('scene');
+  if (scene !== undefined && !isScene(scene)) fail(`names an unknown scene "${scene}"`);
+
+  const tokens = marked.lexer(source.slice(front[0].length), { gfm: true });
+  const headingFrom = (from: number) => {
+    const at = tokens.findIndex((t, i) => i >= from && t.type === 'heading');
+    return at < 0 ? tokens.length : at;
+  };
+  const content = (from: number, to: number): Token[] =>
+    tokens.slice(from, to).filter((t) => t.type !== 'space');
+
+  const lead = content(0, headingFrom(0));
+  if (lead.length !== 1 || lead[0]!.type !== 'paragraph') {
+    fail('needs one summary paragraph before its first heading');
+  }
+  const summary = oneLine((lead[0] as Tokens.Paragraph).text);
+
+  const stepsAt = tokens.findIndex(
+    (t) => t.type === 'heading' && (t as Tokens.Heading).text === STEPS_HEADING,
+  );
+  const section = stepsAt < 0 ? [] : content(stepsAt + 1, headingFrom(stepsAt + 1));
+  if (section.length > 1 || (section[0] && section[0].type !== 'list')) {
+    fail(`needs only a bullet list under "${STEPS_HEADING}"`);
+  }
+  const items = (section[0] as Tokens.List | undefined)?.items ?? [];
+  const steps = items.map((item) => {
+    const [, area, text] =
+      STEP.exec(item.text.trim()) ?? fail(`has a step without its **Area:**: "${item.text}"`);
+    return { area: area!, text: oneLine(text!) };
+  });
+
+  return { version, headline, ...(scene && { scene: scene as SceneName }), summary, steps };
 }
 
 /** `release-notes/<version>.md` at the repo root, bundled into the renderer;
@@ -17,7 +98,7 @@ export const bundledNotes: ReleaseNote[] = Object.entries(
     import: 'default',
     eager: true,
   }),
-).map(([path, text]) => ({ version: path.slice(path.lastIndexOf('/') + 1, -'.md'.length), text }));
+).map(([path, raw]) => parseReleaseNote(path.slice(path.lastIndexOf('/') + 1, -'.md'.length), raw));
 
 /** [major, minor, patch], tolerating a `v`, a `-beta.1`/`+build` suffix and the
  *  dev `.DEV` segment; missing or non-numeric parts → 0. */

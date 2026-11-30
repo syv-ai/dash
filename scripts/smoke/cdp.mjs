@@ -41,7 +41,8 @@
 // a tree's focus and reveal in treeFocus.mjs; a row's hover actions by
 // keyboard in swapActions.mjs; the three rails' toggle, click
 // and drag in rails.mjs; the commit graph's rows in commitGraph.mjs; Task
-// settings' Environment, which never holds a saved value, in taskEnv.mjs.
+// settings' Environment, which never holds a saved value, in taskEnv.mjs;
+// the What's-new dialog's content and reveal in whatsNew.mjs.
 
 import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -62,6 +63,7 @@ import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { swapActionChecks } from './swapActions.mjs';
 import { taskEnvChecks } from './taskEnv.mjs';
+import { closeWhatsNewNow, openWhatsNewNewest, whatsNewChecks } from './whatsNew.mjs';
 import { treeFocusChecks } from './treeFocus.mjs';
 import { viewRowChecks } from './viewRow.mjs';
 import { wheelChecks } from './wheel.mjs';
@@ -485,6 +487,8 @@ async function run() {
   check(await appShown(), 'the app is back after the option picker checks');
   await taskEnvChecks({ inPage, until, check });
   check(await appShown(), 'the app is back after the task env checks');
+  await whatsNewChecks({ send: cdp.send, inPage, until, check });
+  check(await appShown(), "the app is back after the what's new checks");
   await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
   check(await appShown(), 'the app is back after the suggestion checks');
   const signInAz =
@@ -681,6 +685,8 @@ async function galleryFolds() {
 const SETTLE_MS = 1500;
 // Opening the editor slides the panels, then Monaco lays out at the new width.
 const EDITOR_SETTLE_MS = 2500;
+// The What's-new scene's one pass ends at 8.5 × duration-slow (4080ms).
+const WHATS_NEW_SETTLE_MS = 4500;
 // How long a task that is in review mode takes to say so once its terminal shows.
 const REVIEW_WAIT_MS = 3000;
 /** The app screens the UI plan compares step by step (U0), in their files' order. */
@@ -695,6 +701,8 @@ const SCREENS = [
   'confirm-over-dialog',
   'new-task',
   'command-palette',
+  'whats-new',
+  'whats-new-reduced',
 ];
 
 /**
@@ -870,6 +878,20 @@ async function screens() {
   else missed('command-palette', 'the finder did not open');
   await press(ESCAPE);
   check(await noDialog(), 'no dialog is left open after the task finder');
+
+  // At rest once its scene has played, then under reduced motion just after opening.
+  if (await openWhatsNewNewest(inPage)) await shoot('whats-new', undefined, WHATS_NEW_SETTLE_MS);
+  else missed('whats-new', 'no bundled notes');
+  await closeWhatsNewNow(inPage, until);
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+  try {
+    if (await openWhatsNewNewest(inPage)) await shoot('whats-new-reduced', undefined, 120);
+    await closeWhatsNewNow(inPage, until);
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+  }
 }
 
 /**

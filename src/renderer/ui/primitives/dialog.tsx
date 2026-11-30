@@ -22,6 +22,9 @@ export function useModalClose(): () => void {
 /** The heading that names the enclosing dialog (DialogHeader's title, Settings' nav title). */
 export const DialogTitle = DialogPrimitive.Title;
 
+/** What the enclosing dialog says, announced with its title on open (What's new's summary). */
+export const DialogDescription = DialogPrimitive.Description;
+
 // The exit runs on `--motion-calm`; past it plus a margin the dialog closes
 // even if no `animationend` arrives (a window that wasn't painting).
 const EXIT_FALLBACK_MS = MOTION_MS.calm + 200;

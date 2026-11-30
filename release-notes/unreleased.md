@@ -2,7 +2,18 @@
 
 User-visible changes since the last release, one line each: `- **Area:** what changed, and what the user does now.`
 Each change that users see adds its line here in the same change; at release they become `release-notes/<version>.md`.
+Keep a line short: one or two plain sentences, the detail left to the code and its PR.
+
+A `release-notes/<version>.md` is what the What's-new dialog shows, and the GitHub release:
+
+- Front matter: `headline:` (required, one line, at most 60 characters) and `scene:` (optional, a name in `SCENES`, `src/renderer/features/notifications/releaseNotes.ts`; left out, the dialog draws the version).
+- A summary: one paragraph before the first heading, at most 3 sentences and 280 characters.
+- `## What you do now`: only bullets, `- **Area:** text`, each text one sentence of at most 90 characters, the action the user takes. No bullets, or no section, when there is nothing to do.
+- `## What changed`: free Markdown, for the GitHub release only; the app doesn't show it.
+
+`releaseNotes.test.ts` fails on a file that breaks any of these.
 
 - **Azure DevOps:** on a system without a keychain, Dash no longer writes the personal access token to disk: it keeps it until Dash quits and says so when you connect, so enter it again after a restart; a token Dash can't read (saved by another Dash build or keychain) now asks to reconnect instead of reading as no connection. Project settings no longer shows a saved token, only that one is saved: leave the field blank to keep it.
 - **Tasks:** a task's environment variable values are now encrypted with your system keychain (where there is none, Task settings says they're stored unencrypted), and Task settings, the Details tab and dashctl show their names only: to change a value, add the variable again under its name. A value Dash can't read (saved by another Dash build or on another machine) stops the session from starting and asks you to enter it again. `dashctl tasks configure --env KEY=VALUE` now sets that variable and keeps the task's others, `--unset KEY` removes one, and `--env ''` with assignments replaces them all; `tasks get` lists `envNames` instead of `env`. While a session runs, its settings file (`task-settings/<task>.json`, readable by you only) still holds the values in plain text, as Claude Code needs them.
 - **Azure DevOps:** Dash now signs in through the Azure CLI, as it does through `gh` for GitHub: with `az login` done, a project on dev.azure.com shows its pull requests and work items with nothing to set up. Signed out, or without the Azure CLI, its Pull requests tab, task header and task details offer `az login --tenant <your organization's tenant> --allow-no-subscriptions` to copy (or where to install it), Check again, and Use a token instead. A personal access token saved for the project still wins; remove it in Project settings to use the Azure CLI.
+- **Updates:** the What's-new dialog now leads with the release's headline and a short summary, lists what you do by area, and links the full notes on GitHub. Nothing to do.

@@ -23,7 +23,7 @@ const s = vi.hoisted(() => ({
   },
   load: vi.fn(),
   /** The one bundled release note. */
-  note: { version: '0.26.0', text: '### What changed' },
+  note: { version: '0.26.0', headline: 'A headline', summary: 'A summary.', steps: [] },
   /** Who listens to the PR cache's lookups (`onBranchPrs`). */
   heard: new Set<(taskId: string, prs: { current: unknown[]; all: unknown[] }) => void>(),
 }));

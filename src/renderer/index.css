@@ -157,6 +157,18 @@
      holds still. Endless only because a skeleton unmounts once its content
      arrives or its wait gives up. */
   --animate-skeleton: skeleton calc(var(--motion-slow) * 4) var(--ease-calm) infinite;
+  /* `animate-reveal`: the What's-new dialog's blocks rising in after its
+     card, a `quick`-based stagger apart by their place (`--i`, on `style`).
+     Every length is a token multiple, so reduced motion lands on the last
+     frame. */
+  --animate-reveal: reveal var(--motion-calm) var(--ease-settle)
+    calc(var(--motion-calm) * 0.6 + var(--motion-quick) * 0.4 * var(--i, 0)) both;
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
   @keyframes skeleton {
     50% {
       opacity: 0.5;
@@ -794,6 +806,189 @@
 }
 .drawer-tab-in {
   animation: drawerTabIn var(--motion-calm) var(--ease-settle);
+}
+
+/* ── What's-new scenes (features/notifications/whatsNewScenes) ──
+   Neutral inks; the keyboard scene's ring is the `focus` role drawn as
+   itself. Each plays once after the dialog's reveal and rests on its last
+   frame; every length is a token multiple, so reduced motion lands there at
+   once. */
+.scene-panel {
+  fill: hsl(var(--dialog));
+  stroke: hsl(var(--ink) / 0.22);
+  stroke-dasharray: 1;
+  animation: scene-draw var(--motion-slow) var(--ease-settle) var(--motion-calm) both;
+}
+.scene-bar {
+  fill: hsl(var(--ink) / 0.2);
+}
+.scene-glyph {
+  fill: hsl(var(--ink) / 0.34);
+}
+.scene-row {
+  animation: fadeIn var(--motion-calm) var(--ease-settle)
+    calc(var(--motion-calm) * 1.6 + var(--motion-quick) * 0.5 * var(--i, 0)) both;
+}
+.scene-keys {
+  animation: fadeIn var(--motion-calm) var(--ease-settle) calc(var(--motion-calm) * 2.2) both;
+}
+.scene-key {
+  fill: hsl(var(--ink));
+  fill-opacity: 0.11;
+}
+.scene-keytext {
+  fill: hsl(var(--ink-2));
+  font-size: 13px;
+  font-weight: 500;
+  text-anchor: middle;
+}
+.scene-ring {
+  fill: none;
+  stroke: hsl(var(--focus));
+  stroke-width: 2;
+}
+/* The ring walks down two rows as ↓ tints, then onto the row's button as
+   tab tints, and rests there. */
+.scene-walk :is(.scene-ring, .scene-key, .scene-actions) {
+  animation-duration: calc(var(--motion-slow) * 6);
+  animation-delay: calc(var(--motion-slow) * 2.5);
+  animation-timing-function: var(--ease-calm);
+  animation-fill-mode: both;
+}
+.scene-walk .scene-ring {
+  animation-name: scene-ring-walk;
+}
+.scene-walk .scene-key-arrow {
+  animation-name: scene-key-arrow;
+}
+.scene-walk .scene-key-tab {
+  animation-name: scene-key-tab;
+}
+.scene-walk .scene-actions {
+  animation-name: scene-actions-in;
+}
+.scene-orbit {
+  fill: none;
+  stroke: hsl(var(--ink) / 0.4);
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  animation: scene-draw-line calc(var(--motion-slow) * 2) var(--ease-calm) var(--motion-calm) both;
+}
+.scene-orbit-faint {
+  fill: none;
+  stroke: hsl(var(--ink) / 0.14);
+  stroke-width: 1.5;
+}
+.scene-version {
+  fill: hsl(var(--ink));
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+  animation: fadeIn var(--motion-calm) var(--ease-settle) calc(var(--motion-calm) * 1.6) both;
+}
+@keyframes scene-draw {
+  from {
+    stroke-dashoffset: 1;
+    fill-opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    fill-opacity: 1;
+  }
+}
+@keyframes scene-draw-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes scene-ring-walk {
+  0% {
+    opacity: 0;
+    x: 139px;
+    y: 31px;
+    width: 238px;
+    height: 28px;
+    rx: 8px;
+  }
+  6%,
+  16% {
+    opacity: 1;
+    x: 139px;
+    y: 31px;
+    width: 238px;
+    height: 28px;
+    rx: 8px;
+  }
+  28%,
+  46% {
+    x: 139px;
+    y: 61px;
+    width: 238px;
+    height: 28px;
+    rx: 8px;
+  }
+  58%,
+  76% {
+    opacity: 1;
+    x: 139px;
+    y: 91px;
+    width: 238px;
+    height: 28px;
+    rx: 8px;
+  }
+  88%,
+  100% {
+    opacity: 1;
+    x: 325px;
+    y: 94px;
+    width: 22px;
+    height: 22px;
+    rx: 7px;
+  }
+}
+@keyframes scene-key-arrow {
+  0%,
+  14%,
+  33%,
+  44%,
+  63%,
+  100% {
+    fill-opacity: 0.11;
+  }
+  19%,
+  26%,
+  49%,
+  56% {
+    fill-opacity: 0.24;
+  }
+}
+@keyframes scene-key-tab {
+  0%,
+  74%,
+  94%,
+  100% {
+    fill-opacity: 0.11;
+  }
+  79%,
+  86% {
+    fill-opacity: 0.24;
+  }
+}
+@keyframes scene-actions-in {
+  0%,
+  58% {
+    opacity: 0;
+  }
+  70%,
+  100% {
+    opacity: 1;
+  }
 }
 /* Side-car TUI tabs render on a fixed-size xterm canvas (see TUI_COLS /
    TUI_ROWS). Left-align it: the canvas can be wider than a narrow panel, and
