@@ -2,10 +2,10 @@ import { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InvokeChannel, SendChannel } from '@shared/ipc';
 
-// The handler modules that only validate and delegate, pinned through the
-// typed contract: each channel calls its service with what crossed the wire
-// and answers what the service gave. The larger modules (app, git, pty, task,
-// projectSource) have their own contract tests beside this one.
+// The small handler modules: what each makes of what crossed the wire beyond
+// passing it on (a channel that only forwards is typed by its contract in
+// @shared/ipc and answered by handle(), handle.test.ts), and what each refuses.
+// The larger modules (app, git, pty, task, projectSource) have their own tests.
 
 const m = vi.hoisted(() => {
   const fn = () => vi.fn();
@@ -134,272 +134,39 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-interface Case {
-  channel: InvokeChannel;
-  args: unknown[];
-  /** The service function the channel delegates to, and what it returns. */
-  service: ReturnType<typeof vi.fn>;
-  returns?: unknown;
-  calledWith: unknown[];
-  answers: unknown;
-}
-
 const row = { id: 'x' };
-const cases: Case[] = [
-  // autoUpdate: the service's answer is the channel's answer.
-  {
-    channel: 'autoUpdate:check',
-    args: [],
-    service: m.update.checkForUpdates,
-    returns: ok(),
-    calledWith: [{ source: 'user' }],
-    answers: ok(),
-  },
-  {
-    channel: 'autoUpdate:quitAndInstall',
-    args: [],
-    service: m.update.quitAndInstall,
-    returns: ok(),
-    calledWith: [],
-    answers: ok(),
-  },
-  {
-    channel: 'autoUpdate:getEnabled',
-    args: [],
-    service: m.update.readPreference,
-    returns: true,
-    calledWith: [],
-    answers: ok(true),
-  },
-  {
-    channel: 'autoUpdate:setEnabled',
-    args: [false],
-    service: m.update.setEnabled,
-    returns: ok(),
-    calledWith: [false],
-    answers: ok(),
-  },
-  {
-    channel: 'autoUpdate:getStatus',
-    args: [],
-    service: m.update.getStatus,
-    returns: ok(row),
-    calledWith: [],
-    answers: ok(row),
-  },
 
-  {
-    channel: 'claudeUpdate:getState',
-    args: [],
-    service: m.claudeUpdate.getState,
-    returns: row,
-    calledWith: [],
-    answers: ok(row),
-  },
-  {
-    channel: 'claudeUpdate:restart',
-    args: ['whenDone'],
-    service: m.claudeUpdate.restart,
-    calledWith: ['whenDone'],
-    answers: ok(),
-  },
-  {
-    channel: 'claudeUpdate:cancel',
-    args: [],
-    service: m.claudeUpdate.cancel,
-    calledWith: [],
-    answers: ok(),
-  },
+describe('what the handlers make of the wire', () => {
+  it('autoUpdate:check is a check the person asked for', async () => {
+    m.update.checkForUpdates.mockReturnValue(ok());
+    expect(await invoke('autoUpdate:check')).toEqual(ok());
+    expect(m.update.checkForUpdates).toHaveBeenCalledWith({ source: 'user' });
+  });
 
-  {
-    channel: 'github:check-available',
-    args: [],
-    service: m.github.isAvailable,
-    returns: true,
-    calledWith: [],
-    answers: ok(true),
-  },
-  {
-    channel: 'github:search-issues',
-    args: [{ cwd: '/r', query: 'bug' }],
-    service: m.github.searchIssues,
-    returns: [row],
-    calledWith: ['/r', 'bug'],
-    answers: ok([row]),
-  },
+  it('db:restoreProject un-archives the project', async () => {
+    expect(await invoke('db:restoreProject', 'p1')).toEqual(ok());
+    expect(m.db.setProjectArchived).toHaveBeenCalledWith('p1', false);
+  });
 
-  {
-    channel: 'telemetry:capture',
-    args: [{ event: 'file_opened', properties: { n: 1 } }],
-    service: m.telemetry.capture,
-    calledWith: ['file_opened', { n: 1 }],
-    answers: ok(),
-  },
-  {
-    channel: 'telemetry:getStatus',
-    args: [],
-    service: m.telemetry.getStatus,
-    returns: row,
-    calledWith: [],
-    answers: ok(row),
-  },
-  {
-    channel: 'telemetry:setEnabled',
-    args: [true],
-    service: m.telemetry.setEnabled,
-    calledWith: [true],
-    answers: ok(null),
-  },
+  it('diffComments:pruneForTask keeps the comments on the files that exist and says how many went', async () => {
+    m.comments.prune.mockReturnValue(2);
+    expect(
+      await invoke('diffComments:pruneForTask', { taskId: 't1', existingFilePaths: ['a.ts'] }),
+    ).toEqual(ok({ deleted: 2 }));
+    expect(m.comments.prune).toHaveBeenCalledWith('t1', new Set(['a.ts']));
+  });
 
-  {
-    channel: 'diffComments:list',
-    args: [{ taskId: 't1' }],
-    service: m.comments.listByTask,
-    returns: [row],
-    calledWith: ['t1'],
-    answers: ok([row]),
-  },
-  {
-    channel: 'diffComments:delete',
-    args: [{ id: 'c1' }],
-    service: m.comments.delete,
-    calledWith: ['c1'],
-    answers: ok(),
-  },
-  {
-    channel: 'diffComments:move',
-    args: [{ taskId: 't1', moves: [{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }] }],
-    service: m.comments.moveWithFile,
-    returns: [],
-    calledWith: ['t1', [{ id: 'c1', from: { startLine: 3, endLine: 3 }, to: null }]],
-    answers: ok([]),
-  },
-  {
-    channel: 'diffComments:pruneForTask',
-    args: [{ taskId: 't1', existingFilePaths: ['a.ts'] }],
-    service: m.comments.prune,
-    returns: 2,
-    calledWith: ['t1', new Set(['a.ts'])],
-    answers: ok({ deleted: 2 }),
-  },
+  it('github:search-issues searches the checkout it names', async () => {
+    m.github.searchIssues.mockReturnValue([{ id: 'x' }]);
+    expect(await invoke('github:search-issues', { cwd: '/r', query: 'bug' })).toEqual(
+      ok([{ id: 'x' }]),
+    );
+    expect(m.github.searchIssues).toHaveBeenCalledWith('/r', 'bug');
+  });
 
-  {
-    channel: 'db:getProjects',
-    args: [],
-    service: m.db.getProjects,
-    returns: [row],
-    calledWith: [],
-    answers: ok([row]),
-  },
-  {
-    channel: 'db:saveProject',
-    args: [{ id: 'p1', name: 'n', path: '/p' }],
-    service: m.db.saveProject,
-    returns: row,
-    calledWith: [{ id: 'p1', name: 'n', path: '/p' }],
-    answers: ok(row),
-  },
-  {
-    channel: 'db:deleteProject',
-    args: ['p1', {}],
-    service: m.deleteProject,
-    calledWith: ['p1', {}],
-    answers: ok(),
-  },
-  {
-    channel: 'db:restoreProject',
-    args: ['p1'],
-    service: m.db.setProjectArchived,
-    calledWith: ['p1', false],
-    answers: ok(),
-  },
-  {
-    channel: 'db:getTasks',
-    args: ['p1'],
-    service: m.db.getTasks,
-    returns: [row],
-    calledWith: ['p1'],
-    answers: ok([row]),
-  },
-  {
-    channel: 'db:reorderTasks',
-    args: [{ projectId: 'p1', orderedTaskIds: ['a', 'b'] }],
-    service: m.db.reorderTasks,
-    calledWith: ['p1', ['a', 'b']],
-    answers: ok(),
-  },
-
-  {
-    channel: 'tokenStats:getProject',
-    args: ['p1'],
-    service: m.claude.tokenStatsService.getProjectStats,
-    returns: row,
-    calledWith: ['p1'],
-    answers: ok(row),
-  },
-  {
-    channel: 'tokenStats:getGlobal',
-    args: [],
-    service: m.claude.tokenStatsService.getGlobalStats,
-    returns: row,
-    calledWith: [],
-    answers: ok(row),
-  },
-
-  {
-    channel: 'drawerTabs:list',
-    args: ['t1'],
-    service: m.tabs.list,
-    returns: [row],
-    calledWith: ['t1'],
-    answers: ok([row]),
-  },
-  {
-    channel: 'drawerTabs:getActive',
-    args: ['t1'],
-    service: m.tabs.getActive,
-    returns: 'tab1',
-    calledWith: ['t1'],
-    answers: ok('tab1'),
-  },
-  {
-    channel: 'drawerTabs:add',
-    args: ['t1', { kind: 'shell' }],
-    service: m.tabs.add,
-    returns: row,
-    calledWith: ['t1', { kind: 'shell' }],
-    answers: ok(row),
-  },
-  {
-    channel: 'drawerTabs:close',
-    args: ['tab1'],
-    service: m.tabs.close,
-    calledWith: ['tab1'],
-    answers: ok(),
-  },
-  {
-    channel: 'drawerTabs:setActive',
-    args: ['t1', 'tab1'],
-    service: m.tabs.setActive,
-    calledWith: ['t1', 'tab1'],
-    answers: ok(),
-  },
-
-  {
-    channel: 'systemHealth:history',
-    args: [],
-    service: m.health.historyPoints,
-    returns: [row],
-    calledWith: [],
-    answers: [row],
-  },
-];
-
-describe('delegation', () => {
-  it.each(cases)('$channel delegates to its service', async (c) => {
-    c.service.mockReturnValue(c.returns);
-    expect(await invoke(c.channel, ...c.args)).toEqual(c.answers);
-    expect(c.service).toHaveBeenCalledWith(...c.calledWith);
+  it('systemHealth:history answers the points bare', async () => {
+    m.health.historyPoints.mockReturnValue([{ id: 'x' }]);
+    expect(await invoke('systemHealth:history')).toEqual([{ id: 'x' }]);
   });
 
   it('db:saveProject counts a project without an id as added', async () => {
