@@ -1,8 +1,8 @@
 // Links from the app's own UI reach main's link opener (D167): a toast's link,
 // the kind main raises, and a Markdown link (TextLink) and a link in an HTML
-// preview, which both leave through the window's open handler. The fixture runs with DASH_LINKS_DRY_RUN=1, so an
-// https link opens nothing and says nothing, and `dash-smoke:` names "Smoke
-// App" in its confirm. The settings it adds `dash-smoke` to are put back, and
+// preview, which both leave through the window's open handler. The fixture
+// runs with DASH_LINKS_DRY_RUN=1, so an https link opens nothing and says
+// nothing, and `dash-smoke:` names "Smoke App" in its confirm. The settings it adds `dash-smoke` to are put back, and
 // the page it writes into the open task is removed.
 
 import { rmSync, writeFileSync } from 'node:fs';
@@ -262,7 +262,7 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       `links: a preview's editor link to the task's README.md opens it in Dash's editor (${opened})`,
     );
 
-    // Last: its refusal toast would read as one in the checks above.
+    await openFileRevealCheck({ inPage, until, check }, pathToFileURL(readme).href);
     await markdownLinkChecks({ inPage, until, check });
   } finally {
     if (page) rmSync(page, { force: true });
@@ -317,7 +317,7 @@ async function markdownLinkChecks({ inPage, until, check }) {
     const script = await inPage(state, REFUSALS);
     check(
       script.opened.at(-1)?.startsWith('javascript:') && !script.ran && !script.dialog,
-      `links: a Markdown javascript: link runs nothing, here or in a window (${said(script)})`,
+      `links: a Markdown javascript: link runs nothing (${said(script)})`,
     );
   } finally {
     await inPage(async () => {
@@ -327,4 +327,31 @@ async function markdownLinkChecks({ inPage, until, check }) {
     });
     await until(() => !document.querySelector('[role=dialog]'));
   }
+}
+
+/**
+ * The selections, [line, column], of the editors showing README.md (a diff's
+ * both sides); with `want`, that one once an editor has it (else null).
+ */
+async function readmeSelection(want) {
+  const { monaco } = await import('/features/editor/monaco-workers.ts');
+  const sels = monaco.editor
+    .getEditors()
+    .filter((e) => e.getModel()?.uri.path.endsWith('/README.md') && e.getSelection())
+    .map((e) => [e.getSelection().startLineNumber, e.getSelection().startColumn]);
+  if (!want) return sels;
+  return sels.find(([line, col]) => line === want[0] && col === want[1]) ?? null;
+}
+
+/** A `file:` link to the file already open in Dash's editor moves it to the link's line (VS Code's `#L3,2`). */
+async function openFileRevealCheck({ inPage, until, check }, readmeUrl) {
+  await inPage(async (url) => {
+    const { openLink } = await import('/platform/index.ts');
+    await openLink(url);
+  }, `${readmeUrl}#L3,2`);
+  const at = await until(readmeSelection, [3, 2]);
+  check(
+    at,
+    `links: a file: link (#L3,2) to the open README.md moves its editor to line 3, column 2 (${JSON.stringify(at ?? (await inPage(readmeSelection)))})`,
+  );
 }

@@ -1,14 +1,27 @@
-import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { createElement, type ReactElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TextLink } from '../text-link';
 import { linkClass } from '../styles';
 import { root, tags } from '@renderer/ui/__tests__/helpers/markup';
 
-// Static markup: which element each form is. That a click opens the browser,
-// or acts and stays off the row around it, is checked over CDP.
+// Static markup: which element each form is; and what a link's click opens.
+// That an action acts and stays off the row around it is checked over CDP.
 type Props = Parameters<typeof TextLink>[0];
 const render = (props: Omit<Props, 'children'>) =>
   createElement(TextLink, { ...props, children: 'Go' });
+
+afterEach(() => vi.unstubAllGlobals());
+
+/** Clicks a link to `href` (the element TextLink renders, its handler called as React would); what it opened. */
+function click(href: string): unknown[][] {
+  const opened: unknown[][] = [];
+  vi.stubGlobal('window', { open: (...args: unknown[]) => void opened.push(args) });
+  const link = TextLink({ href, children: 'Go' }) as ReactElement<{
+    onClick(e: { preventDefault(): void; stopPropagation(): void }): void;
+  }>;
+  link.props.onClick({ preventDefault() {}, stopPropagation() {} });
+  return opened;
+}
 
 describe('TextLink', () => {
   it('with an href is a real link', () => {
@@ -20,16 +33,16 @@ describe('TextLink', () => {
 
   // Which of them leaves the app (to main's link opener, which decides) or goes nowhere.
   it.each(['mailto:a@b.dk', 'dash-smoke://g', 'HTTPS://syv.ai', 'vscode-insiders://file/a'])(
-    '%s, with a scheme, opens in a new window',
+    'a click on %s, with a scheme, opens it in a new window',
     (href) => {
-      expect(root(render({ href }))).toMatchObject({ name: 'a', attrs: { target: '_blank' } });
+      expect(click(href)).toEqual([[href, '_blank', 'noopener']]);
     },
   );
 
   it.each(['#top', 'docs/a.md', '/abs/path', '1password:x'])(
-    '%s, without a scheme, goes nowhere',
+    'a click on %s, without a scheme, opens nothing',
     (href) => {
-      expect(root(render({ href })).attrs.target).toBeUndefined();
+      expect(click(href)).toEqual([]);
     },
   );
 

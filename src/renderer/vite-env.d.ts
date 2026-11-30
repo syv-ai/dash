@@ -24,6 +24,21 @@ declare module 'monaco-editor/esm/vs/editor/browser/widget/diffEditor/features/o
   }
 }
 
+// The editor's opener service (features/editor/linkOpener.ts), typed to the
+// one call made on it.
+declare module 'monaco-editor/esm/vs/editor/standalone/browser/standaloneServices.js' {
+  export const StandaloneServices: {
+    get(id: unknown): {
+      registerOpener(opener: {
+        open(target: string | import('monaco-editor').Uri): Promise<boolean>;
+      }): import('monaco-editor').IDisposable;
+    };
+  };
+}
+declare module 'monaco-editor/esm/vs/platform/opener/common/opener.js' {
+  export const IOpenerService: unknown;
+}
+
 // Monaco's deep language-contribution modules ship no type declarations.
 // TypeScript 6's stricter side-effect-import check (TS2882) needs them declared.
 declare module 'monaco-editor/esm/vs/basic-languages/*';

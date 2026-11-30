@@ -352,6 +352,7 @@ describe('classifyLink: file links into the project', () => {
     ['file:///p/src/a.ts', { rel: 'src/a.ts' }],
     ['file:///p/src/a.ts#L10C5', { rel: 'src/a.ts', line: 10, col: 5 }],
     ['file:///p/src/a.ts#L10', { rel: 'src/a.ts', line: 10 }],
+    ['file:///p/src/a.ts#L10,5', { rel: 'src/a.ts', line: 10, col: 5 }],
     ['file:///p/src/a.ts#10', { rel: 'src/a.ts', line: 10 }],
     ['file:///p/src/a.ts:10:5', { rel: 'src/a.ts', line: 10, col: 5 }],
     ['file:///p/src/a.ts:10', { rel: 'src/a.ts', line: 10 }],

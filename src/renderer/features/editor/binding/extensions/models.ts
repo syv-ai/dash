@@ -1,6 +1,7 @@
 import type { editor as monacoEditor } from 'monaco-editor';
 import { absolutePath } from '@renderer/features/files';
 import type { LoadState } from '../../editor/useFileLoad';
+import { installLinkOpener } from '../../linkOpener';
 import { installLsp } from '../../lsp';
 import { acquireSnapshot, acquireWorking, release } from '../../models';
 import type { EditorView } from '../../types';
@@ -66,8 +67,9 @@ export function modelsExtension(): ModelsExtension {
       force = true;
     },
     attach({ diff }, first) {
-      // Code intelligence starts with the first widget (once per window).
+      // Code intelligence and the link opener start with the first widget (once per window).
       installLsp();
+      installLinkOpener();
       let shownLoad = 0;
       let letGo: (() => void) | null = null;
 

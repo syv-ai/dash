@@ -78,6 +78,7 @@ const { fake } = vi.hoisted(() => {
 vi.mock('../monaco-workers', () => ({ monaco: fake.monaco }));
 const installLsp = vi.hoisted(() => vi.fn());
 vi.mock('../lsp', () => ({ installLsp }));
+vi.mock('../linkOpener', () => ({ installLinkOpener: () => {} }));
 const { createPaneBinding } = await import('../binding/paneBinding');
 
 const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };

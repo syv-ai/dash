@@ -407,9 +407,9 @@ function positiveInt(value: string | null | undefined): number | undefined {
   return n > 0 ? n : undefined;
 }
 
-/** `#L10`, `#L10C5`, `#10` */
+/** `#L10`, `#L10C5`, `#10`, and VS Code's `#L10,5` */
 function positionFromHash(hash: string): Position | null {
-  const m = /^#L?(\d+)(?:C(\d+))?$/i.exec(hash);
+  const m = /^#L?(\d+)(?:[C,](\d+))?$/i.exec(hash);
   return m ? { line: positiveInt(m[1]), col: positiveInt(m[2]) } : null;
 }
 
