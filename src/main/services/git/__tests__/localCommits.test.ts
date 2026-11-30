@@ -7,6 +7,7 @@ import {
   checkoutVsHead,
   ensureCommits,
   fetchOriginBranch,
+  pushUrl,
   filesAtCommit,
   localDiffStat,
   parseRawNumstat,
@@ -192,6 +193,40 @@ describe("ensureCommits, saying why origin wouldn't give it", () => {
     ).rejects.toThrow(
       "Could not fetch 94eb2120 from origin: unexpected reply from 'https://***@dev.azure.com/org/p/_git/r/'",
     );
+  });
+});
+
+describe('pushUrl', () => {
+  /** A checkout whose git config holds `config`, on branch `feature`. */
+  const checkout =
+    (config: Record<string, string>): RunGit =>
+    async (_cwd, args) => {
+      if (args[0] === 'symbolic-ref') return 'feature\n';
+      if (args[0] === 'config' && args[2]! in config) return `${config[args[2]!]}\n`;
+      if (args[0] === 'ls-remote') return `url-of-${args[2]}\n`;
+      throw new Error('unset');
+    };
+
+  it('names the push URL of the remote a plain push goes to', async () => {
+    expect(
+      await pushUrl(
+        '/wt',
+        checkout({
+          'branch.feature.remote': 'upstream',
+          'remote.upstream.pushurl': 'git@github.com:me/r.git',
+        }),
+      ),
+    ).toBe('git@github.com:me/r.git');
+    expect(
+      await pushUrl(
+        '/wt',
+        checkout({ 'branch.feature.remote': 'upstream', 'branch.feature.pushRemote': 'fork' }),
+      ),
+    ).toBe('url-of-fork');
+  });
+
+  it("falls back to origin's URL", async () => {
+    expect(await pushUrl('/wt', checkout({}))).toBe('url-of-origin');
   });
 });
 

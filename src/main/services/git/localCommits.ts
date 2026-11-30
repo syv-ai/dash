@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import type { CheckoutVsHead, PrFile } from '@shared/types';
 import { prTaskBranch } from '@shared/prBranch';
 import { gitStderr } from './gitStderr';
+import { envForGit } from './remoteEnv';
 import { IpcError } from '@main/utils/errors';
 import { RemoteError, remoteFailure, type RemoteFailure } from './remoteFailure';
 
@@ -11,8 +12,11 @@ const execFileAsync = promisify(execFile);
 /** Runs git in `cwd` and returns stdout; rejects on a non-zero exit. */
 export type RunGit = (cwd: string, args: string[], timeoutMs: number) => Promise<string>;
 
-export const runGit: RunGit = async (cwd, args, timeout) =>
-  (await execFileAsync('git', args, { cwd, timeout, maxBuffer: 16 * 1024 * 1024 })).stdout;
+export const runGit: RunGit = async (cwd, args, timeout) => {
+  const env = await envForGit(cwd, args);
+  return (await execFileAsync('git', args, { cwd, timeout, maxBuffer: 16 * 1024 * 1024, env }))
+    .stdout;
+};
 
 /** The URL git would use for `remote` (the current branch's remote when
  *  omitted), with no network call; undefined when git can't say. */
@@ -21,6 +25,28 @@ export const remoteUrl = (cwd: string, run: RunGit = runGit, remote?: string) =>
     (out) => out.trim() || undefined,
     () => undefined,
   );
+
+/**
+ * The URL a plain `git push` from `cwd` goes to: its remote's
+ * `remote.<name>.pushurl`, else that remote's URL. The remote is the current
+ * branch's `pushRemote`, else `remote.pushDefault`, else its `remote`, else
+ * origin. No network call; undefined when git can't say.
+ */
+export async function pushUrl(cwd: string, run: RunGit = runGit): Promise<string | undefined> {
+  const read = (args: string[]) =>
+    run(cwd, args, 15_000).then(
+      (out) => out.trim() || undefined,
+      () => undefined,
+    );
+  const config = (key: string) => read(['config', '--get', key]);
+  const branch = await read(['symbolic-ref', '--short', 'HEAD']);
+  const name =
+    (branch && (await config(`branch.${branch}.pushRemote`))) ||
+    (await config('remote.pushDefault')) ||
+    (branch && (await config(`branch.${branch}.remote`))) ||
+    'origin';
+  return (await config(`remote.${name}.pushurl`)) ?? remoteUrl(cwd, run, name);
+}
 
 const has = (cwd: string, sha: string, run: RunGit) =>
   run(cwd, ['cat-file', '-e', `${sha}^{commit}`], 15_000).then(

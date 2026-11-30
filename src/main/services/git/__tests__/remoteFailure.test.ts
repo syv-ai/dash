@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorResponse } from '@main/utils/errors';
+import { errorResponse, IpcError } from '@main/utils/errors';
 import { maskCredentials, RemoteError, remoteFailure } from '../remoteFailure';
 
 /** A failed git run as execFile rejects it. */
@@ -86,6 +86,15 @@ describe('remoteFailure', () => {
     expect(remoteFailure(failed(stderr))?.message).toMatch(
       /^Your account can't read github\.com\/o\/r\./,
     );
+  });
+
+  it("names a repo without the token its URL's query carries", () => {
+    const remote = 'https://host.example/o/r.git?private_token=abc';
+    const stderr = `fatal: unable to access '${remote}': The requested URL returned error: 403`;
+    expect(remoteFailure(failed(stderr), { remote })?.message).toBe(
+      "Your account can't read host.example/o/r.",
+    );
+    expect(remoteFailure(failed(stderr))?.message).not.toContain('abc');
   });
 
   it.each([
@@ -187,6 +196,16 @@ describe('maskCredentials', () => {
     );
   });
 
+  it('masks token-like query parameters in any URL', () => {
+    expect(
+      maskCredentials(
+        "at 'https://h/o/r.git?private_token=abc&ref=main' and https://h/x?access_token=def#top, https://b/blob?sv=1&sig=ghi",
+      ),
+    ).toBe(
+      "at 'https://h/o/r.git?private_token=***&ref=main' and https://h/x?access_token=***#top, https://b/blob?sv=1&sig=***",
+    );
+  });
+
   it('keeps credentials out of a passed-through line', () => {
     expect(
       remoteFailure(
@@ -200,7 +219,10 @@ describe('RemoteError', () => {
   it("is an expected answer that carries Dash's link and a masked cause", () => {
     const err = RemoteError.of(
       'Could not clone',
-      failed(`${EXPIRED_KEY}fatal: unable to access 'https://me:s3cr3t@dev.azure.com/o/p'`),
+      failed(`${EXPIRED_KEY}fatal: unable to access 'https://me:s3cr3t@dev.azure.com/o/p'`, {
+        cmd: 'git clone https://me:s3cr3t@dev.azure.com/o/p',
+        stdout: "Cloning into 'https://me:s3cr3t@dev.azure.com/o/p'",
+      }),
     );
     expect(err.name).toBe('RemoteError');
     expect(errorResponse(err)).toEqual({
@@ -209,8 +231,15 @@ describe('RemoteError', () => {
       error: expect.stringMatching(/^Could not clone: Your Azure DevOps SSH key has expired/),
       link: 'https://aka.ms/ado-ssh-public-key-expired',
     });
-    const cause = (err as unknown as { cause: Error & { stderr: string } }).cause;
-    expect(`${cause.message}${cause.stack}${cause.stderr}`).not.toContain('s3cr3t');
+    const cause = (err as unknown as { cause: Error & { stderr: string; stdout: string } }).cause;
+    expect(`${cause.message}${cause.stack}${cause.stderr}${cause.stdout}`).not.toContain('s3cr3t');
+    expect(cause.stdout).toBe("Cloning into 'https://***@dev.azure.com/o/p'");
+    expect(cause).not.toHaveProperty('cmd');
+  });
+
+  it('takes no link but a fix page', () => {
+    // @ts-expect-error An arbitrary URL is not a `FixPage`.
+    expect(new IpcError('x', 'REMOTE', 'https://evil.example').link).toBe('https://evil.example');
   });
 
   it('keeps what an earlier RemoteError found', () => {

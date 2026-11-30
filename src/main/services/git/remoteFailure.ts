@@ -1,3 +1,4 @@
+import type { FixPage } from '@shared/fixPages';
 import { IpcError } from '@main/utils/errors';
 import { gitStderr } from './gitStderr';
 
@@ -19,8 +20,8 @@ export interface RemoteFailure {
   kind: RemoteFailureKind;
   /** One line, no credentials. Text from the server is attributed and never a link. */
   message: string;
-  /** A page for the fix that Dash chose itself, never a URL from git's text. */
-  link?: string;
+  /** Dash's page for the fix, never a URL from git's text. */
+  link?: FixPage;
 }
 
 /** What Dash knows of the failed run: the remote's URL (for its host, user and
@@ -30,29 +31,35 @@ export interface RemoteContext {
   op?: 'fetch' | 'push' | 'clone';
 }
 
-/** Azure DevOps' page for an expired SSH key, the one its own message names. */
-const ADO_EXPIRED_KEY_PAGE = 'https://aka.ms/ado-ssh-public-key-expired';
+/** Azure DevOps' page for an expired SSH key, the one its own refusal names. */
+const ADO_EXPIRED_KEY_PAGE: FixPage = 'https://aka.ms/ado-ssh-public-key-expired';
 
 /** Lines git adds under any remote failure, which say nothing of the cause. */
 const BOILERPLATE =
   /^(Command failed: |hint: |Please make sure you have the correct access rights|and the repository exists|(fatal: )?Could not read from remote repository)/i;
 
+/** A query parameter that may carry a secret: a token, a signature, a key. */
+const SECRET_PARAM =
+  /([?&][\w.-]*(?:token|sig|signature|secret|password|passwd|key|auth|credential)[\w.-]*=)[^&\s'"#]*/gi;
+
 /**
- * `text` with the user info of every URL in it masked: a URL's up to the last
- * `@` before its host (an unencoded `@` in a password included), and an
- * scp-style `user@host:` the same way.
+ * `text` with the credentials of every URL in it masked: a URL's user info up
+ * to the last `@` before its host (an unencoded `@` in a password included),
+ * an scp-style `user@host:` the same way, and a token-like query parameter's
+ * value.
  */
 export function maskCredentials(text: string): string {
   return text
     .replace(/(\w+:\/\/)[^\s/]*@/g, '$1***@')
-    .replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:');
+    .replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:')
+    .replace(SECRET_PARAM, '$1***');
 }
 
 interface RemoteParts {
   host: string;
   user?: string;
   port?: string;
-  /** `owner/repo`, `.git` dropped. */
+  /** `owner/repo`: no query or fragment, `.git` dropped. */
   repo?: string;
 }
 
@@ -60,9 +67,11 @@ interface RemoteParts {
 function parseRemote(url: string): RemoteParts | null {
   const full = /^(\w+):\/\/(?:([^\s/]*)@)?([\w.-]+)(?::(\d+))?(?:\/([^\s]*))?$/.exec(url);
   const scp = full ? null : /^(?:([\w.-]+)@)?([\w.-]+):(?!\/\/)([^\s]*)$/.exec(url);
+  // A query or fragment may carry a token: the path ends before either.
   const repo = (path: string | undefined) =>
     path
-      ?.replace(/\.git\/?$/, '')
+      ?.replace(/[?#].*$/, '')
+      .replace(/\.git\/?$/, '')
       .replace(/^\/+|\/+$/g, '')
       .replace(/^v3\//, '') || undefined;
   if (full) {

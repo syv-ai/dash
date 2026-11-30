@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
+import type { FixPage } from '@shared/fixPages';
 import type { DiffComment, FileChange, GitStatus, PrRef, PrReview } from '@shared/types';
 import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
 import {
@@ -58,7 +59,7 @@ export interface WorkspaceHost {
     projectId: string,
     cwd: string,
     number: number,
-  ): Promise<{ ok: true; review: PrReview } | { ok: false; error: string; link?: string }>;
+  ): Promise<{ ok: true; review: PrReview } | { ok: false; error: string; link?: FixPage }>;
   /** A review's threads still open: each badges its file. */
   unresolved(review: PrReview): readonly { path: string }[];
   /** A view that could not be shown was dropped for the working tree (a

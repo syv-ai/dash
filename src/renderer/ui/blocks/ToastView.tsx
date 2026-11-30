@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Check, CircleX, Copy, Info, Loader2, TriangleAlert, X } from 'lucide-react';
 import type { ToastKind } from '@shared/toast';
-import { cn } from '@renderer/lib';
+import { cn, isFixPage, type FixPage } from '@renderer/lib';
 import { IconButton } from '@renderer/ui/components';
 import { useOnResize } from '@renderer/ui/hooks';
 import { Button, TextLink, toastBody, Tooltip } from '@renderer/ui/primitives';
@@ -37,7 +37,7 @@ interface ToastViewProps {
   /** A sentence: `type-body`. */
   description?: string;
   /** Dash's page for the fix, on its own line under the description: never cut by its clamp. */
-  link?: string;
+  link?: FixPage;
   /** A meta line (a task name, a path): `type-caption`. */
   meta?: string;
   action?: { label: string; onClick: () => void };
@@ -89,7 +89,7 @@ export function ToastView({
         <div ref={textRef} className="min-w-0 flex-1">
           <p className="type-heading line-clamp-3">{title}</p>
           {description && <p className="type-body line-clamp-3">{description}</p>}
-          {link && (
+          {isFixPage(link) && (
             <p className="type-body truncate">
               <TextLink href={link}>{link}</TextLink>
             </p>

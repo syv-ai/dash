@@ -5,7 +5,7 @@ import { promisify } from 'util';
 import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
-import { buildSourceCommand, RemoteError } from '@main/services/git';
+import { buildSourceCommand, RemoteError, remoteEnv } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
 import { broadcast } from '../utils/broadcast';
 import { DatabaseService } from '@main/db';
@@ -47,7 +47,8 @@ export function registerProjectSourceIpc(): void {
       const name = uniqueName(parentDir, deriveName(args.url));
       const { command } = buildSourceCommand('git', { url: args.url, parentDir, name });
       const [, ...rest] = command; // command[0] === 'git'
-      await execFileAsync('git', rest, { timeout: 120000, maxBuffer: 10 * 1024 * 1024 }).catch(
+      const env = await remoteEnv();
+      await execFileAsync('git', rest, { timeout: 120000, maxBuffer: 10 * 1024 * 1024, env }).catch(
         (e: unknown) => {
           throw RemoteError.of('Could not clone', e, { remote: args.url, op: 'clone' });
         },

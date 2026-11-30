@@ -1,4 +1,5 @@
 import type { MainEvent, MainEvents } from '@shared/ipc';
+import type { FixPage } from '@shared/fixPages';
 import type { IpcErrorCode, IpcResponse } from '@shared/types';
 import { createBus, type EventBus } from './bus';
 
@@ -24,9 +25,9 @@ export function ipc(): ElectronAPI {
 export class IpcFailure extends Error {
   readonly code: IpcErrorCode;
   /** Dash's page for the fix (`IpcResponse.link`). */
-  readonly link?: string;
+  readonly link?: FixPage;
 
-  constructor(message: string, code: IpcErrorCode, link?: string) {
+  constructor(message: string, code: IpcErrorCode, link?: FixPage) {
     super(message);
     this.name = 'IpcFailure';
     this.code = code;
@@ -49,7 +50,7 @@ export function unwrap<T>(response: IpcResponse<T>): T {
 /** What went wrong, to show: the message, and Dash's page for the fix when main named one. */
 export interface Problem {
   message: string;
-  link?: string;
+  link?: FixPage;
 }
 
 /** A caught error as a `Problem`. */

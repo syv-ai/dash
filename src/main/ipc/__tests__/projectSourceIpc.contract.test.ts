@@ -125,7 +125,11 @@ describe('projectSourceIpc contract', () => {
     expect(mocks.execFile).toHaveBeenCalledWith(
       'git',
       ['clone', url, 'dest'],
-      { timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
+      expect.objectContaining({
+        timeout: 120000,
+        maxBuffer: 10 * 1024 * 1024,
+        env: expect.objectContaining({ GIT_TERMINAL_PROMPT: '0' }),
+      }),
       expect.any(Function),
     );
   });
@@ -147,7 +151,6 @@ describe('projectSourceIpc contract', () => {
     });
     expect(sink.exception).not.toHaveBeenCalled();
     expect(sink.failure).toHaveBeenCalledWith(expect.any(String), 'REMOTE');
-    expect(JSON.stringify(sink.failure.mock.calls)).not.toContain('s3cr3t');
   });
 
   it('project:createEmpty rejects a malformed argument', async () => {

@@ -23,6 +23,7 @@ import type {
   RelevantPr,
   RelevantPrs,
 } from '@shared/types';
+import type { FixPage } from '@shared/fixPages';
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { providerForRemote } from '@shared/urls';
 import { useGit } from '@renderer/features/git';
@@ -360,7 +361,7 @@ export const prCheckouts: Resource<CheckoutTarget, CheckoutFacts> = createResour
 /** A fetch's outcome; a failure's `error` and `link` are its `Problem`'s. */
 export type PrLoadResult =
   | { ok: true; review: PrReview }
-  | { ok: false; error: string; link?: string };
+  | { ok: false; error: string; link?: FixPage };
 
 /** A fetch's outcome as a value. A superseded one answers with what superseded it. */
 async function outcome(target: PrTarget, flight: Promise<PrReview>): Promise<PrLoadResult> {

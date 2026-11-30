@@ -3,6 +3,8 @@
 // move to it. Pure code only: no React, no store, no IPC.
 
 export { cn } from './cn';
+export { isFixPage } from '@shared/fixPages';
+export type { FixPage } from '@shared/fixPages';
 export { rankMatches, replaceToken } from './completion';
 export { EASE, MOTION_MS, reducedMotion } from './motion';
 export { IS_MAC, pressKind } from './mousePress';

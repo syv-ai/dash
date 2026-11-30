@@ -1,3 +1,4 @@
+import type { FixPage } from '@shared/fixPages';
 import type { IpcErrorCode, IpcResponse } from '@shared/types';
 
 /**
@@ -9,9 +10,9 @@ import type { IpcErrorCode, IpcResponse } from '@shared/types';
 export class IpcError extends Error {
   readonly code: IpcErrorCode;
   /** Dash's page for the fix (see `IpcResponse.link`). */
-  readonly link?: string;
+  readonly link?: FixPage;
 
-  constructor(message: string, code: IpcErrorCode, link?: string) {
+  constructor(message: string, code: IpcErrorCode, link?: FixPage) {
     super(message);
     this.name = 'IpcError';
     this.code = code;

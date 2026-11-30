@@ -1,5 +1,6 @@
 import type { TaskEffort } from './effort';
 import type { PrReviewer, ReviewVerdict } from './prVerdict';
+import type { FixPage } from './fixPages';
 
 export type { TaskEffort } from './effort';
 export type { PrReviewer } from './prVerdict';
@@ -408,9 +409,9 @@ export interface IpcResponse<T = unknown> {
   error?: string;
   /** Present on failures (`success: false`); absent on success. */
   code?: IpcErrorCode;
-  /** On a failure, a page for the fix that Dash chose itself: never a URL a
-   *  server or git wrote, which stays plain text in `error`. */
-  link?: string;
+  /** On a failure, Dash's page for the fix (one of `FIX_PAGES`): never a URL
+   *  a server or git wrote, which stays plain text in `error`. */
+  link?: FixPage;
 }
 
 /** `pty:startDirect` refused: a folder the task adds (`--add-dir`) is not trusted yet. */

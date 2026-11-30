@@ -13,6 +13,7 @@
  */
 import type { ReactElement } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import type { FixPage } from '@shared/fixPages';
 import type { ToastKind, ToastPayload } from '@shared/toast';
 import { ipc } from './ipc';
 import {
@@ -32,7 +33,7 @@ export interface ToastOptions {
   /** A sentence under the title. */
   description?: string;
   /** Dash's page for the fix (`Problem.link`), a link under the description. */
-  link?: string;
+  link?: FixPage;
   /** A meta line under the title: a task name, a path. */
   meta?: string;
   /** Collapses repeats into one toast; defaults to kind + title. */

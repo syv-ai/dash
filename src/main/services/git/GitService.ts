@@ -3,7 +3,8 @@ import { createParser, type ParserEvent } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
 import { hasGit, NotAGitRepoError, withinGitRepo } from './gitPresence';
 import { gitStderr } from './gitStderr';
-import { remoteUrl, runGit } from './localCommits';
+import { pushUrl, remoteUrl, runGit } from './localCommits';
+import { envForGit, remoteEnv } from './remoteEnv';
 import { RemoteError } from './remoteFailure';
 import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
@@ -44,6 +45,7 @@ async function git(cwd: string, args: string[], timeout = 15000): Promise<string
     cwd,
     maxBuffer: MAX_DIFF_SIZE * 2,
     timeout,
+    env: await envForGit(cwd, args),
   });
   return stdout;
 }
@@ -352,6 +354,7 @@ export class GitService {
       try {
         await execFileAsync('git', ['fetch', '--prune', 'origin'], {
           cwd,
+          env: await remoteEnv(cwd),
           timeout: 30000,
         });
       } catch (err: unknown) {
@@ -794,7 +797,7 @@ export class GitService {
     try {
       await git(cwd, ['push'], PUSH_TIMEOUT_MS);
     } catch (err) {
-      const remote = await remoteUrl(cwd, runGit);
+      const remote = await pushUrl(cwd, runGit);
       throw RemoteError.of('Could not push', err, { remote, op: 'push' });
     }
   }
