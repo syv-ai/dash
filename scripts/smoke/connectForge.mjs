@@ -2,14 +2,33 @@
 // (features/review/ConnectForge), which the task header shows where its PR
 // button would be, the task details under "Pull requests" and the project's
 // Pull requests tab: connect Azure DevOps (no connection, or a refused PAT),
-// sign the GitHub CLI in, or install it. The gallery's PR section holds each,
+// sign the Azure CLI or the GitHub CLI in, or install it. The gallery's PR section holds each,
 // once per reason (`data-gallery-connect-forge="<reason>"` on the header's,
 // `data-gallery-connect-note` on the details'); the fixture's second project
 // is on GitHub with a signed-out `gh` (fixture.mjs), so its tab offers it for
-// real. cdp.mjs calls these with its page helpers.
+// real; the third is on Azure DevOps with a signed-out `az`, likewise.
+// cdp.mjs calls these with its page helpers.
+
+import { FAKE_ADO_PR, FAKE_ADO_TENANT } from './fakeAdo.mjs';
 
 const ADO = { 'not-configured': 'Connect Azure DevOps', reconnect: 'Reconnect Azure DevOps' };
 const GITHUB = { 'gh-signed-out': 'Sign in to GitHub', 'gh-missing': 'Install the GitHub CLI' };
+const AZURE_CLI = {
+  'az-signed-out': 'Sign in to Azure DevOps',
+  'az-missing': 'Install the Azure CLI',
+};
+/** Each CLI offer's command, as the gallery shows it (no project, so no tenant). */
+const COMMAND = {
+  'gh-signed-out': 'gh auth login',
+  'gh-missing': 'gh auth login',
+  'az-signed-out': 'az login',
+  'az-missing': 'az login',
+};
+/** Where each missing CLI's offer sends the person to install it. */
+const INSTALL = {
+  'gh-missing': 'https://cli.github.com',
+  'az-missing': 'https://learn.microsoft.com/cli/azure/install-azure-cli',
+};
 const SIGN_IN = 'gh auth login';
 /** What a GitHub offer's status line says when Check again finds gh still signed out. */
 const STILL = 'Still not signed in.';
@@ -25,7 +44,7 @@ const WHY = /so Dash can't show (its|this project's) pull requests/;
  * and its details line holds the same command and a "Check again" link.
  */
 export async function galleryConnectForgeChecks({ inPage, check }) {
-  for (const [reason, label] of Object.entries({ ...ADO, ...GITHUB })) {
+  for (const [reason, label] of Object.entries({ ...ADO, ...AZURE_CLI, ...GITHUB })) {
     const seen = await inPage(async (reason) => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const holder = document.querySelector(`[data-gallery-connect-forge="${reason}"]`);
@@ -83,8 +102,12 @@ export async function galleryConnectForgeChecks({ inPage, check }) {
       continue;
     }
     check(
-      seen?.noteCode === SIGN_IN && seen.noteCopy && seen.links.includes('Check again'),
-      `connect forge (${reason}): the details' line says ${SIGN_IN}, to copy, and links "Check again" (${said})`,
+      seen?.noteCode === COMMAND[reason] && seen.noteCopy && seen.links.includes('Check again'),
+      `connect forge (${reason}): the details' line says ${COMMAND[reason]}, to copy, and links "Check again" (${said})`,
+    );
+    check(
+      seen?.links.includes('Use a token instead') === reason in AZURE_CLI,
+      `connect forge (${reason}): the details' line offers a token instead only for the Azure CLI (${said})`,
     );
     await popoverChecks({ inPage, check, reason });
   }
@@ -111,6 +134,9 @@ async function popoverChecks({ inPage, check, reason }) {
       code: pop.querySelector('code')?.textContent ?? null,
       install: [...pop.querySelectorAll('a')].map((a) => a.getAttribute('href')),
       checkAgain: [...pop.querySelectorAll('button')].some((b) => b.textContent === 'Check again'),
+      instead: [...pop.querySelectorAll('button')].some(
+        (b) => b.textContent === 'Use a token instead',
+      ),
       copied,
       expanded: button.getAttribute('aria-expanded'),
     };
@@ -125,14 +151,16 @@ async function popoverChecks({ inPage, check, reason }) {
     `connect forge (${reason}): a click opens the offer's popover, saying why, named by it (${said})`,
   );
   check(
-    seen?.code === SIGN_IN && seen.copied && seen.checkAgain,
-    `connect forge (${reason}): the popover copies ${SIGN_IN} and offers "Check again" (${said})`,
+    seen?.code === COMMAND[reason] && seen.copied && seen.checkAgain,
+    `connect forge (${reason}): the popover copies ${COMMAND[reason]} and offers "Check again" (${said})`,
   );
   check(
-    reason === 'gh-missing'
-      ? seen?.install.includes('https://cli.github.com')
-      : seen?.install.length === 0,
-    `connect forge (${reason}): it links the CLI's site only when gh is missing (${said})`,
+    INSTALL[reason] ? seen?.install.includes(INSTALL[reason]) : seen?.install.length === 0,
+    `connect forge (${reason}): it links the CLI's site only when the CLI is missing (${said})`,
+  );
+  check(
+    seen?.instead === reason in AZURE_CLI,
+    `connect forge (${reason}): its popover offers a token instead only for the Azure CLI (${said})`,
   );
   check(seen?.closed, `connect forge (${reason}): Escape closes the popover (${said})`);
 }
@@ -144,9 +172,10 @@ async function popoverChecks({ inPage, check, reason }) {
  * (`headerChecks`). `signIn` (a fresh run's: it flags the fixture's gh stub
  * signed in) checks the focus hand-off as the offer gives way.
  */
-export async function appSignedOutGithubChecks({ inPage, until, check, signIn }) {
-  const tab = await until(async () => {
-    document.querySelector('[role=treeitem][data-key="p:p2"]')?.click();
+/** Select project `projectId` and its Pull requests tab; whether it shows. */
+const openPrTab = (until, projectId) =>
+  until(async (projectId) => {
+    document.querySelector(`[role=treeitem][data-key="p:${projectId}"]`)?.click();
     await new Promise((r) => setTimeout(r, 300));
     const prs = [...document.querySelectorAll('[role=tab]')].find((t) =>
       /^Pull requests/.test(t.textContent.trim()),
@@ -158,7 +187,10 @@ export async function appSignedOutGithubChecks({ inPage, until, check, signIn })
     prs.dispatchEvent(new MouseEvent('mousedown', { ...o, buttons: 1 }));
     prs.dispatchEvent(new PointerEvent('pointerup', o));
     return prs.getAttribute('aria-selected') === 'true';
-  });
+  }, projectId);
+
+export async function appSignedOutGithubChecks({ inPage, until, check, signIn }) {
+  const tab = await openPrTab(until, 'p2');
   if (!check(tab, 'connect forge (app): the GitHub project shows its Pull requests tab')) return;
   // The tab's empty state: what holds its "Check again" and its title.
   const offer = () => {
@@ -300,5 +332,88 @@ async function headerChecks({ inPage, until, check, signIn }) {
   check(
     handed,
     `connect forge (app): signed in, Check again gives way to PR #7, which takes the focus (${JSON.stringify(where)})`,
+  );
+}
+
+/**
+ * The fixture's Azure DevOps project (no PAT saved, its `az` signed out): its
+ * Pull requests tab offers `az login --tenant <the organization's tenant>`,
+ * "Check again", which still finds it signed out, and "Use a token
+ * instead", which opens the connect dialog. `signIn` (a fresh run's: it
+ * flags the az stub signed in) then has Check again list the stand-in's PR.
+ */
+export async function appAzureCliChecks({ inPage, until, check, signIn }) {
+  const tab = await openPrTab(until, 'p3');
+  if (!check(tab, 'connect forge (az): the Azure DevOps project shows its Pull requests tab')) {
+    return;
+  }
+  const command = `az login --tenant ${FAKE_ADO_TENANT}`;
+  // The tenant arrives after the offer: wait for the command to name it.
+  const shown = await until(() => {
+    const button = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Check again' && !b.closest('[data-radix-popper-content-wrapper]'),
+    );
+    let state = button?.parentElement;
+    while (state && !state.textContent.includes('No pull requests to list')) {
+      state = state.parentElement;
+    }
+    const code = state?.querySelector('code')?.textContent ?? '';
+    if (!code.includes('--tenant')) return null;
+    state.setAttribute('data-smoke-az-offer', '');
+    return {
+      why: state.textContent.includes("Azure CLI, which isn't signed in"),
+      code,
+      instead: [...state.querySelectorAll('button')].some(
+        (b) => b.textContent === 'Use a token instead',
+      ),
+    };
+  });
+  check(
+    shown?.why && shown.code === command && shown.instead,
+    `connect forge (az): the tab says az isn't signed in, with ${command}, "Check again" and "Use a token instead" (${JSON.stringify(shown)})`,
+  );
+  if (!shown) return;
+  const again = await inPage(checkAgainIn, '[data-smoke-az-offer]');
+  check(
+    again.clicked && again.checking && !again.gone && again.status === STILL,
+    `connect forge (az): "Check again" asks az and, still signed out, keeps the offer and says "${STILL}" (${JSON.stringify(again)})`,
+  );
+  const dialog = await inPage(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    [...document.querySelectorAll('[data-smoke-az-offer] button')]
+      .find((b) => b.textContent === 'Use a token instead')
+      ?.click();
+    await wait(600);
+    const open = document.querySelector('[role=dialog]');
+    const out = { open: !!open, text: open?.textContent.slice(0, 80) ?? null };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await wait(600);
+    out.closed = !document.querySelector('[role=dialog]');
+    return out;
+  });
+  check(
+    dialog.open && /Azure DevOps/.test(dialog.text ?? '') && dialog.closed,
+    `connect forge (az): "Use a token instead" opens the Azure DevOps connect dialog (${JSON.stringify(dialog)})`,
+  );
+  if (!signIn) {
+    console.log('skip  connect forge (az): signing az in needs --fresh (its az stub)');
+    return;
+  }
+  signIn();
+  await inPage(() =>
+    [...document.querySelectorAll('[data-smoke-az-offer] button')]
+      .find((b) => b.textContent === 'Check again')
+      ?.click(),
+  );
+  // The PR card's title, where the offer was.
+  const listed = await until(
+    (title) =>
+      !document.querySelector('[data-smoke-az-offer]') &&
+      [...document.querySelectorAll('h3')].some((el) => el.textContent === title),
+    FAKE_ADO_PR.title,
+  );
+  check(
+    listed,
+    `connect forge (az): signed in, Check again lists the project's PR through az's token (${FAKE_ADO_PR.title})`,
   );
 }

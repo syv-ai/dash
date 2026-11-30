@@ -1,5 +1,6 @@
 import { handle } from './handle';
 import { z } from 'zod';
+import { DatabaseService } from '@main/db';
 import { AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 
 const adoConfigSchema = z.looseObject({
@@ -9,25 +10,47 @@ const adoConfigSchema = z.looseObject({
   pat: z.string(),
 });
 
+/** How Dash reaches the project's Azure DevOps (`getAdoAccess`, from its remote). */
+function accessOf(projectId: string) {
+  const remote = DatabaseService.getProjects().find((p) => p.id === projectId)?.gitRemote ?? null;
+  return ConnectionConfigService.getAdoAccess(projectId, remote);
+}
+
 export function registerAzureDevOpsIpc(): void {
   handle('ado:connections-writable', () => ConnectionConfigService.writable());
 
   handle(
     'ado:check-configured',
-    [z.looseObject({ projectId: z.string() })],
+    [z.looseObject({ projectId: z.string(), afresh: z.boolean().optional() })],
     async (_event, args) => {
-      return { success: true, data: ConnectionConfigService.isAdoConfigured(args.projectId) };
+      if (args.afresh) AzureDevOpsService.forgetCliAnswers();
+      const access = accessOf(args.projectId);
+      return { success: true, data: !!access && (await AzureDevOpsService.hasCredential(access)) };
     },
   );
+
+  handle('ado:az-tenant', [z.looseObject({ projectId: z.string() })], async (_event, args) => {
+    const access = accessOf(args.projectId);
+    return {
+      success: true,
+      data: access?.auth.kind === 'az' ? await AzureDevOpsService.tenantOf(access) : null,
+    };
+  });
 
   handle(
     'ado:test-connection',
     [z.looseObject({ config: adoConfigSchema, projectId: z.string() })],
     async (_event, args) => {
-      // A failure rejects with a message naming what to fix (PAT, project, network).
-      await AzureDevOpsService.testConnection(
-        ConnectionConfigService.withSavedPat(args.config, args.projectId),
+      const { organizationUrl, project, pat } = ConnectionConfigService.withSavedPat(
+        args.config,
+        args.projectId,
       );
+      // A failure rejects with a message naming what to fix (PAT, project, network).
+      await AzureDevOpsService.testConnection({
+        organizationUrl,
+        project,
+        auth: { kind: 'pat', pat },
+      });
       return { success: true, data: true };
     },
   );
@@ -56,9 +79,9 @@ export function registerAzureDevOpsIpc(): void {
     'ado:search-work-items',
     [z.looseObject({ query: z.string(), projectId: z.string() })],
     async (_event, args) => {
-      const config = ConnectionConfigService.getAdoConfig(args.projectId);
-      if (!config) return { success: false, error: 'Azure DevOps not configured' };
-      const items = await AzureDevOpsService.searchWorkItems(config, args.query);
+      const access = accessOf(args.projectId);
+      if (!access) return { success: false, error: 'Azure DevOps not configured' };
+      const items = await AzureDevOpsService.searchWorkItems(access, args.query);
       return { success: true, data: items };
     },
   );

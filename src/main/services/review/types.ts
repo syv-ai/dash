@@ -1,5 +1,4 @@
 import type {
-  AzureDevOpsConfig,
   ForgeCapabilities,
   PrDetails,
   PrGitField,
@@ -14,14 +13,14 @@ import type {
   SubmitResult,
 } from '@shared/types';
 import type { GeneralReplyTarget } from '@shared/prGeneralReply';
-import type { FailedCheck } from '@main/services/forge';
+import type { AdoAccess, FailedCheck } from '@main/services/forge';
 
 /** Where a PR call runs: the checkout, its project, and (ADO) the credentials. */
 export interface PrContext {
   cwd: string;
   projectId: string;
   remote: string | null;
-  ado?: AzureDevOpsConfig & { repository: string };
+  ado?: AdoAccess & { repository: string };
 }
 
 /** The part of a PrReview local git provides the same way on every forge

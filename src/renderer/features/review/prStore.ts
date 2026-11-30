@@ -24,6 +24,7 @@ import type {
   RelevantPrs,
 } from '@shared/types';
 import { connectionNeededFor } from '@shared/forgeConnection';
+import { providerForRemote } from '@shared/urls';
 import { useGit } from '@renderer/features/git';
 import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
 import type { Loaded, Resource, Unsubscribe } from '@renderer/platform';
@@ -242,7 +243,7 @@ export function forgeConnectionChanged(projectId: string): void {
 const standingOffer = (data: unknown): ConnectionNeeded | null =>
   (data as { unreachable?: ConnectionNeeded } | null | undefined)?.unreachable ?? null;
 
-/** A held PR list of the project, as `askGithubAgain` handles each. */
+/** A held PR list of the project, as `askForgeAgain` handles each. */
 interface HeldList {
   refresh: () => Promise<unknown>;
   data: () => unknown;
@@ -250,17 +251,21 @@ interface HeldList {
 }
 
 /**
- * Ask gh's login again, afresh (the New-task dialog reads it too), then the
+ * Ask the project's forge CLI again, afresh: az's login for an Azure DevOps
+ * remote, gh's otherwise (the New-task dialog reads either). Then the
  * project's PR lists Dash holds. Unlike a saved connection's clear
  * (`forgeConnectionChanged`) they keep what they show while asked, so the
  * offer the person pressed stays put (the header's popover open, its focus
  * inside). A list whose ask failed for another reason (offline, SSO, a rate
  * limit) is cleared if it still holds the offer: kept, it would say "not
- * signed in" of a gh that now is. A superseded ask (the poll asked meanwhile)
+ * signed in" of a CLI that now is. A superseded ask (the poll asked meanwhile)
  * is no failure: what superseded it answers.
  */
-async function askGithubAgain(projectId: string): Promise<void> {
-  await useProjects.getState().checkGh();
+async function askForgeAgain(projectId: string): Promise<void> {
+  const store = useProjects.getState();
+  const remote = store.projects.find((p) => p.id === projectId)?.gitRemote ?? null;
+  if (providerForRemote(remote) === 'ado') await store.checkAdo(projectId, true);
+  else await store.checkGh();
   const tasks = (useProjects.getState().tasksByProject[projectId] ?? []).map((t) => t.id);
   const held = <K>(resource: Resource<K, Loaded>, key: K) => resource.get(key).status !== 'idle';
   const listOf = <K>(resource: Resource<K, Loaded>, key: K): HeldList => ({
@@ -285,35 +290,43 @@ async function askGithubAgain(projectId: string): Promise<void> {
   });
 }
 
-const githubChecks = singleFlight(askGithubAgain);
-const githubCheckWatchers = new Set<() => void>();
-const tellGithubCheckWatchers = () => {
-  for (const watcher of githubCheckWatchers) watcher();
+const forgeChecks = singleFlight(askForgeAgain);
+const forgeCheckWatchers = new Set<() => void>();
+const tellForgeCheckWatchers = () => {
+  for (const watcher of forgeCheckWatchers) watcher();
 };
 
 /**
- * The person says they signed the GitHub CLI in (or installed it) in a
- * terminal, which Dash can't watch: `askGithubAgain`, once per project at a
+ * The person says they signed the forge's CLI in (or installed it) in a
+ * terminal, which Dash can't watch: `askForgeAgain`, once per project at a
  * time, so presses in the header, the details and the tab share one check.
  */
-export function checkGithubAgain(projectId: string): Promise<void> {
-  const joined = githubChecks.busy(projectId);
-  const flight = githubChecks.run(projectId);
+export function checkForgeAgain(projectId: string): Promise<void> {
+  const joined = forgeChecks.busy(projectId);
+  const flight = forgeChecks.run(projectId);
   if (!joined) {
-    tellGithubCheckWatchers();
-    void flight.then(tellGithubCheckWatchers, tellGithubCheckWatchers);
+    tellForgeCheckWatchers();
+    void flight.then(tellForgeCheckWatchers, tellForgeCheckWatchers);
   }
   return flight;
 }
 
-/** Whether the project's `checkGithubAgain` is under way. */
-export const checkingGithub = (projectId: string): boolean => githubChecks.busy(projectId);
+/** Whether the project's `checkForgeAgain` is under way. */
+export const checkingForge = (projectId: string): boolean => forgeChecks.busy(projectId);
 
-/** Hear of any project's `checkGithubAgain` starting or ending. */
-export function onCheckingGithub(listener: () => void): Unsubscribe {
-  githubCheckWatchers.add(listener);
-  return () => githubCheckWatchers.delete(listener);
+/** Hear of any project's `checkForgeAgain` starting or ending. */
+export function onCheckingForge(listener: () => void): Unsubscribe {
+  forgeCheckWatchers.add(listener);
+  return () => forgeCheckWatchers.delete(listener);
 }
+
+/** The Entra tenant of a project's Azure DevOps organization, when Dash
+ *  reaches it through the Azure CLI: what its sign-in offer puts in `az login`. */
+export const adoAzTenants: Resource<string, string | null> = createResource({
+  name: 'adoAzTenants',
+  key: (projectId) => projectId,
+  fetch: async (projectId) => unwrap(await ipc().adoAzTenant(projectId)),
+});
 
 /** A checkout to measure against a PR's head. `headSha` is the checkout's
  *  own HEAD: a commit, checkout, pull or reset is another key. */

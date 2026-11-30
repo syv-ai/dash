@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { describeAdoFailure, isAdoAuthRefusal } from '../adoErrors';
 
-const ctx = { organizationUrl: 'https://dev.azure.com/myorg', project: 'AI og DT' };
+const ctx = {
+  organizationUrl: 'https://dev.azure.com/myorg',
+  project: 'AI og DT',
+  auth: 'pat' as const,
+};
 
 describe('describeAdoFailure', () => {
   it('reads 401 as a rejected PAT and says where to update it', () => {
@@ -64,7 +68,7 @@ describe('describeAdoFailure', () => {
       { status: 500, body: 'token=secretpat123' },
       {
         ...ctx,
-        pat: 'secretpat123',
+        secret: 'secretpat123',
       },
     );
     expect(msg).not.toContain('secretpat123');

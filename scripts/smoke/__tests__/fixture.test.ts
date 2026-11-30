@@ -3,7 +3,19 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { claudeStub, fixtureEnv, fixturePlan, GH_SIGNED_IN_FLAG, GH_STUB } from '../fixture.mjs';
+import {
+  AZ_SIGNED_IN_FLAG,
+  AZ_STUB,
+  claudeStub,
+  fixtureEnv,
+  fixturePlan,
+  GH_SIGNED_IN_FLAG,
+  GH_STUB,
+} from '../fixture.mjs';
+import { FAKE_ADO_PR, FAKE_ADO_TENANT, FAKE_ADO_TOKEN, startFakeAdo } from '../fakeAdo.mjs';
+import { azToken, forgetAzAnswers } from '@main/services/forge/azCli';
+import { orgTenant } from '@main/services/forge/adoTenant';
+import { adoPrListQuery, adoRequest, mapAdoPrList } from '@main/services/forge';
 import { githubBranchPrsFrom } from '@main/services/forge/githubPr';
 import { GithubService } from '@main/services/forge';
 import { parseAgentsJson } from '@main/services/session/supervisorSession';
@@ -27,9 +39,10 @@ describe('fixtureEnv', () => {
     ELECTRON_RUN_AS_NODE: '1',
   };
 
-  it("keeps the instance off your own Dash, data, Claude config and gh login, with the caller's env otherwise", () => {
-    expect(fixtureEnv(plan, 'http://localhost:5555', callers)).toEqual({
-      PATH: `/fx/gh-stub${delimiter}/usr/bin`,
+  it("keeps the instance off your own Dash, data, Claude config, gh and az logins and Azure DevOps, with the caller's env otherwise", () => {
+    expect(fixtureEnv(plan, 'http://localhost:5555', 'http://127.0.0.1:4100', callers)).toEqual({
+      PATH: `/fx/cli-stubs${delimiter}/usr/bin`,
+      DASH_ADO_ORIGIN: 'http://127.0.0.1:4100',
       HOME: '/Users/me',
       DASH_USER_DATA_DIR: '/fx/userdata',
       DASH_CLAUDE_BIN: '/fx/claude-stub.sh',
@@ -93,5 +106,50 @@ describe.skipIf(process.platform === 'win32')('the gh stub', () => {
       encoding: 'utf8',
     });
     expect(githubBranchPrsFrom(JSON.parse(listed))).toMatchObject([{ number: 7, state: 'open' }]);
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('the az stub and the stand-in Azure DevOps', () => {
+  let dir: string;
+  let ado: Awaited<ReturnType<typeof startFakeAdo>>;
+  const path = process.env.PATH;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'az-stub-'));
+    writeFileSync(join(dir, 'az'), AZ_STUB);
+    chmodSync(join(dir, 'az'), 0o755);
+    process.env.PATH = `${dir}${delimiter}${path}`;
+    ado = await startFakeAdo();
+  });
+  afterAll(async () => {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+    await ado.close();
+  });
+
+  it('reads as signed out to Dash, and signed in once flagged, with the token the stand-in takes', async () => {
+    forgetAzAnswers();
+    expect(await azToken(FAKE_ADO_TENANT)).toEqual({ status: 'signed-out' });
+    writeFileSync(join(dir, AZ_SIGNED_IN_FLAG), '');
+    forgetAzAnswers();
+    expect(await azToken(FAKE_ADO_TENANT)).toMatchObject({
+      status: 'signed-in',
+      token: FAKE_ADO_TOKEN,
+    });
+  });
+
+  it("names its tenant to anyone, and lists PR #9 from feature to the stub's token", async () => {
+    const organizationUrl = `${ado.origin}/dash-smoke`;
+    expect(await orgTenant(organizationUrl)).toBe(FAKE_ADO_TENANT);
+    writeFileSync(join(dir, AZ_SIGNED_IN_FLAG), '');
+    forgetAzAnswers();
+    const access = { organizationUrl, project: 'smoke-3', auth: { kind: 'az' as const } };
+    const listed = (await adoRequest(
+      access,
+      `smoke-3/_apis/git/repositories/smoke-3/pullrequests?${adoPrListQuery({ head: 'feature' })}`,
+    )) as { value: unknown };
+    expect(
+      mapAdoPrList(listed.value, { organizationUrl, project: 'smoke-3', repository: 'smoke-3' }),
+    ).toMatchObject([{ number: FAKE_ADO_PR.number, headRefName: 'feature' }]);
   });
 });

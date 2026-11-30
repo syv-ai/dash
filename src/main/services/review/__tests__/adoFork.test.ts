@@ -73,7 +73,7 @@ describe('the ADO forge, preparing a fork PR', () => {
         organizationUrl: 'https://dev.azure.com/org',
         project: 'Proj',
         repository: 'repo',
-        pat: 'x',
+        auth: { kind: 'pat' as const, pat: 'x' },
       },
     };
     const forge = makeAdoProvider(deps);

@@ -1,4 +1,11 @@
-import { useId, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Unplug } from 'lucide-react';
 import type { ConnectionNeeded } from '@shared/types';
 import {
@@ -13,22 +20,27 @@ import { IconButton } from '@renderer/ui/components';
 import { CopyButton } from '@renderer/ui/blocks';
 import { useUi } from '@renderer/state/ui';
 import { cn } from '@renderer/lib';
-import { checkGithubAgain, checkingGithub, onCheckingGithub } from './prStore';
+import { useResource } from '@renderer/platform';
+import { adoAzTenants, checkForgeAgain, checkingForge, onCheckingForge } from './prStore';
 
 /**
- * How the person makes the fix: Azure DevOps's in its "Connect Azure DevOps"
+ * How the person makes the fix: a saved PAT's in the "Connect Azure DevOps"
  * dialog (filled from the remote, a first connection and a new PAT alike);
- * GitHub's in a terminal with the GitHub CLI (`command`, after installing it
- * from `install`), which Dash can't watch, so the offer asks again when told
- * to, and says `still` when the answer changes nothing.
+ * a forge CLI's in a terminal (`command`, after installing it from
+ * `install`), which Dash can't watch, so the offer asks again when told to,
+ * and says `still` when the answer changes nothing. `tenant`: the command
+ * names the organization's Entra tenant once Dash knows it. `instead`: the
+ * way round the CLI, the PAT dialog.
  */
 type Act =
   | { kind: 'ado-dialog' }
   | {
-      kind: 'gh-terminal';
+      kind: 'cli-terminal';
       command: string;
       still: string;
       install?: { href: string; text: string };
+      tenant?: true;
+      instead?: string;
     };
 
 interface Offer {
@@ -55,18 +67,46 @@ const OFFERS: Record<ConnectionNeeded, Offer> = {
     note: "This project's token doesn't work, so no pull requests to show.",
     act: { kind: 'ado-dialog' },
   },
+  'az-signed-out': {
+    label: 'Sign in to Azure DevOps',
+    why: "Dash reads Azure DevOps through the Azure CLI, which isn't signed in to this organization (or its login can't read this repository), so Dash can't show this project's pull requests.",
+    note: "The Azure CLI isn't signed in, so no pull requests to show.",
+    act: {
+      kind: 'cli-terminal',
+      command: 'az login',
+      still: 'Still not signed in.',
+      tenant: true,
+      instead: 'Use a token instead',
+    },
+  },
+  'az-missing': {
+    label: 'Install the Azure CLI',
+    why: "Dash reads Azure DevOps through the Azure CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's pull requests.",
+    note: "The Azure CLI isn't installed, so no pull requests to show.",
+    act: {
+      kind: 'cli-terminal',
+      command: 'az login',
+      still: "Still can't find the Azure CLI.",
+      install: {
+        href: 'https://learn.microsoft.com/cli/azure/install-azure-cli',
+        text: 'learn.microsoft.com',
+      },
+      tenant: true,
+      instead: 'Use a token instead',
+    },
+  },
   'gh-signed-out': {
     label: 'Sign in to GitHub',
     why: "Dash reads GitHub through the GitHub CLI, which isn't signed in, so Dash can't show this project's pull requests.",
     note: "The GitHub CLI isn't signed in, so no pull requests to show.",
-    act: { kind: 'gh-terminal', command: 'gh auth login', still: 'Still not signed in.' },
+    act: { kind: 'cli-terminal', command: 'gh auth login', still: 'Still not signed in.' },
   },
   'gh-missing': {
     label: 'Install the GitHub CLI',
     why: "Dash reads GitHub through the GitHub CLI, which isn't installed (or isn't on Dash's PATH), so Dash can't show this project's pull requests.",
     note: "The GitHub CLI isn't installed, so no pull requests to show.",
     act: {
-      kind: 'gh-terminal',
+      kind: 'cli-terminal',
       command: 'gh auth login',
       still: "Still can't find the GitHub CLI.",
       install: { href: 'https://cli.github.com', text: 'cli.github.com' },
@@ -132,7 +172,10 @@ function ForgeOffer({
 
 const icon = <Unplug size={14} strokeWidth={1.8} />;
 
-/** Azure DevOps: each place opens the project's connect dialog. */
+/** Open the project's Azure DevOps connect dialog (F8's PAT form). */
+const connectAdo = (projectId: string) => useUi.getState().offerAdoSetup(projectId);
+
+/** A saved PAT: each place opens the project's connect dialog. */
 function DialogOffer({
   projectId,
   offer,
@@ -142,7 +185,7 @@ function DialogOffer({
   offer: Offer;
   place: Place;
 }) {
-  const connect = () => useUi.getState().offerAdoSetup(projectId);
+  const connect = () => connectAdo(projectId);
   if (place === 'button') {
     return (
       <IconButton title={offer.label} description={offer.why} onClick={connect}>
@@ -165,27 +208,30 @@ function DialogOffer({
 }
 
 /**
- * "Check again" (`checkGithubAgain`) and its polite status line: Checking…
+ * "Check again" (`checkForgeAgain`) and its polite status line: Checking…
  * while the project's one check runs, whichever offer was pressed, then, if
  * this offer still stands for the reason it was pressed for, `still`. A
- * button (`as="button"`) or, in running text, a link.
+ * button (`as="button"`), with `beside` between it and its status line, or,
+ * in running text, a link.
  */
 function CheckAgain({
   projectId,
   unreachable,
   still,
   as,
+  beside,
 }: {
   projectId: string;
   unreachable: ConnectionNeeded;
   still: string;
   as: 'button' | 'link';
+  beside?: ReactNode;
 }) {
-  const checking = useSyncExternalStore(onCheckingGithub, () => checkingGithub(projectId));
+  const checking = useSyncExternalStore(onCheckingForge, () => checkingForge(projectId));
   const [pressed, setPressed] = useState<{ for: ConnectionNeeded; answered: boolean } | null>(null);
   const check = () => {
     setPressed({ for: unreachable, answered: false });
-    void checkGithubAgain(projectId).then(() => setPressed((p) => p && { ...p, answered: true }));
+    void checkForgeAgain(projectId).then(() => setPressed((p) => p && { ...p, answered: true }));
   };
   const label = checking ? 'Checking…' : 'Check again';
   const said = checking
@@ -212,13 +258,32 @@ function CheckAgain({
       <Button variant="secondary" size="sm" onClick={check}>
         {label}
       </Button>
+      {beside}
       {status}
     </>
   );
 }
 
-/** GitHub: the command to run (copyable), where to install the CLI first
- *  when it is missing, and "Check again". */
+/** `act`'s command to copy, with `--tenant` once the project's tenant is known. */
+function CliCommand({
+  projectId,
+  act,
+}: {
+  projectId: string;
+  act: Extract<Act, { kind: 'cli-terminal' }>;
+}) {
+  const tenant = useResource(adoAzTenants, act.tenant ? projectId : null).data;
+  const command = tenant ? `${act.command} --tenant ${tenant}` : act.command;
+  return (
+    <span className="inline-flex items-center gap-0.5 align-middle">
+      <Code>{command}</Code>
+      <CopyButton text={command} title="Copy command" />
+    </span>
+  );
+}
+
+/** A forge CLI: the command to run (copyable), where to install the CLI
+ *  first when it is missing, "Check again", and the way round it if any. */
 function TerminalOffer({
   projectId,
   unreachable,
@@ -230,7 +295,7 @@ function TerminalOffer({
   projectId: string;
   unreachable: ConnectionNeeded;
   offer: Offer;
-  act: Extract<Act, { kind: 'gh-terminal' }>;
+  act: Extract<Act, { kind: 'cli-terminal' }>;
   place: Place;
   returnFocus?: RefObject<HTMLButtonElement | null>;
 }) {
@@ -247,14 +312,27 @@ function TerminalOffer({
       ) : (
         'In a terminal, run '
       )}
-      <span className="inline-flex items-center gap-0.5 align-middle">
-        <Code>{act.command}</Code>
-        <CopyButton text={act.command} title="Copy command" />
-      </span>
+      <CliCommand projectId={projectId} act={act} />
     </span>
   );
   const checkAgain = (as: 'button' | 'link') => (
-    <CheckAgain projectId={projectId} unreachable={unreachable} still={act.still} as={as} />
+    <CheckAgain
+      projectId={projectId}
+      unreachable={unreachable}
+      still={act.still}
+      as={as}
+      beside={
+        as === 'button' &&
+        act.instead && (
+          <Button variant="ghost" size="sm" onClick={() => connectAdo(projectId)}>
+            {act.instead}
+          </Button>
+        )
+      }
+    />
+  );
+  const insteadLink = act.instead && (
+    <TextLink onClick={() => connectAdo(projectId)}>{act.instead}</TextLink>
   );
   if (place === 'button') {
     return (
@@ -290,14 +368,18 @@ function TerminalOffer({
   if (place === 'note') {
     return (
       <p className="type-caption">
-        {offer.note} {steps}, then {checkAgain('link')}
+        {offer.note} {steps}, then {checkAgain('link')} {insteadLink}
       </p>
     );
   }
   return (
     <div className="grid justify-items-center gap-2.5">
       <p className="type-caption">{steps}</p>
-      {checkAgain('button')}
+      {act.instead ? (
+        <div className="flex items-center gap-2.5">{checkAgain('button')}</div>
+      ) : (
+        checkAgain('button')
+      )}
     </div>
   );
 }

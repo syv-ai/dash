@@ -47,11 +47,15 @@ import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { galleryIconButtonChecks } from './buttons.mjs';
-import { appSignedOutGithubChecks, galleryConnectForgeChecks } from './connectForge.mjs';
+import {
+  appAzureCliChecks,
+  appSignedOutGithubChecks,
+  galleryConnectForgeChecks,
+} from './connectForge.mjs';
 import { comboboxChecks } from './combobox.mjs';
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
-import { GH_SIGNED_IN_FLAG } from './fixture.mjs';
+import { AZ_SIGNED_IN_FLAG, GH_SIGNED_IN_FLAG } from './fixture.mjs';
 import { launchFresh } from './instance.mjs';
 import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
@@ -483,9 +487,12 @@ async function run() {
   check(await appShown(), 'the app is back after the task env checks');
   await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
   check(await appShown(), 'the app is back after the suggestion checks');
+  const signInAz =
+    instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));
+  await appAzureCliChecks({ inPage, until, check, signIn: signInAz });
   // Last: it leaves the GitHub task (t2) selected, and on a fresh run its gh signed in.
   const signIn =
-    instance && (() => writeFileSync(join(instance.plan.ghDir, GH_SIGNED_IN_FLAG), ''));
+    instance && (() => writeFileSync(join(instance.plan.cliDir, GH_SIGNED_IN_FLAG), ''));
   await appSignedOutGithubChecks({ inPage, until, check, signIn });
 }
 

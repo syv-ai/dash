@@ -31,7 +31,14 @@ const deps = (
   tokenKept: AdoTokenKept = 'keychain',
 ): PrContextDeps => ({
   getProject: (id) => (id === 'p1' ? project(remote) : undefined),
-  getAdoConfig: () => (tokenKept === 'unreadable' ? null : config),
+  getAdoAccess: () =>
+    tokenKept === 'unreadable' || !config
+      ? null
+      : {
+          organizationUrl: config.organizationUrl,
+          project: config.project,
+          auth: { kind: 'pat', pat: config.pat },
+        },
   getAdoConnection: () =>
     config && { organizationUrl: config.organizationUrl, project: config.project, tokenKept },
 });
@@ -76,7 +83,12 @@ describe('prContextFor', () => {
     const remote = 'git@ssh.dev.azure.com:v3/org/Proj/repo';
     const r = prContextFor('p1', '/wt', deps(remote, ado));
     expect(r.provider).toBe('ado');
-    expect(r.ctx.ado).toEqual({ ...ado, repository: 'repo' });
+    expect(r.ctx.ado).toEqual({
+      organizationUrl: ado.organizationUrl,
+      project: ado.project,
+      auth: { kind: 'pat', pat: ado.pat },
+      repository: 'repo',
+    });
   });
 
   it('refuses an unknown project', () => {

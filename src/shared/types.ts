@@ -341,7 +341,7 @@ export interface TokenStatsRollup {
  * - `CONFLICT`: a conditional write found the row changed (or gone) since the
  *   version it named; `data` holds the current row, if any.
  * - `NOT_CONFIGURED`: the project's forge needs a connection Dash doesn't have
- *   (an Azure DevOps remote with no PAT saved); the renderer offers to connect.
+ *   (an Azure DevOps Server remote with no PAT saved); the renderer offers to connect.
  * - `UNAUTHORIZED`: the project's connection has no token that works (Azure
  *   DevOps answered 401/403 to its PAT, or Dash can't decrypt the saved one);
  *   the renderer offers to reconnect.
@@ -349,6 +349,11 @@ export interface TokenStatsRollup {
  *   the renderer offers `gh auth login`.
  * - `GH_MISSING`: the same, with the GitHub CLI not on Dash's PATH; the
  *   renderer offers to install it.
+ * - `AZ_SIGNED_OUT`: an Azure DevOps project with no PAT saved, whose Azure
+ *   CLI has no login (or one Azure DevOps refuses); the renderer offers
+ *   `az login`, or a token instead.
+ * - `AZ_MISSING`: the same, with the Azure CLI not on Dash's PATH; the
+ *   renderer offers to install it, or a token instead.
  * - `BUSY`: another process holds what the request needs (a git command
  *   holding the repository's index); trying again later may work.
  * - `ENV_UNREADABLE`: a task's session won't start on env values Dash can't
@@ -373,6 +378,8 @@ export type IpcErrorCode =
   | 'UNAUTHORIZED'
   | 'GH_SIGNED_OUT'
   | 'GH_MISSING'
+  | 'AZ_SIGNED_OUT'
+  | 'AZ_MISSING'
   | 'BUSY'
   | 'ENV_UNREADABLE'
   | 'UNKNOWN';
@@ -1090,18 +1097,22 @@ export interface CheckoutVsHead {
 
 /** Why a task's PRs couldn't be listed: an Azure DevOps project with no
  *  connection (`not-configured`) or one whose PAT it refused or Dash can't
- *  read (`reconnect`), a GitHub project whose GitHub CLI has no login
- *  (`gh-signed-out`) or isn't installed (`gh-missing`), or the forge failed (offline, a 5xx, gh
+ *  read (`reconnect`), one reached through the Azure CLI, which has no login
+ *  Azure DevOps takes (`az-signed-out`) or isn't installed (`az-missing`), a
+ *  GitHub project whose GitHub CLI has no login (`gh-signed-out`) or isn't
+ *  installed (`gh-missing`), or the forge failed (offline, a 5xx, gh
  *  failing), which says nothing about the PRs (`failed`). */
 export type PrsUnreachable =
   | 'not-configured'
   | 'reconnect'
+  | 'az-signed-out'
+  | 'az-missing'
   | 'gh-signed-out'
   | 'gh-missing'
   | 'failed';
 
 /** The reasons the person can act on, each naming its forge's fix: connect
- *  Azure DevOps or connect it again, sign the GitHub CLI in or install it. */
+ *  Azure DevOps or connect it again, sign a forge's CLI in or install it. */
 export type ConnectionNeeded = Exclude<PrsUnreachable, 'failed'>;
 
 /** A task's relevant PRs (null when the forge couldn't be asked) and the PR

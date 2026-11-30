@@ -637,7 +637,10 @@ export function adoWriteError(err: unknown): PrWriteError {
   if (err instanceof AdoRequestError && isAdoAuthRefusal(err)) {
     return {
       kind: 'scope',
-      fix: 'Give the PAT "Code (Read & write)" in Azure DevOps → User settings → Personal access tokens',
+      fix:
+        err.auth === 'az'
+          ? 'Sign in with az login as someone who can write to this repository, or use a personal access token with "Code (Read & write)"'
+          : 'Give the PAT "Code (Read & write)" in Azure DevOps → User settings → Personal access tokens',
     };
   }
   const message = err instanceof Error ? err.message : String(err);

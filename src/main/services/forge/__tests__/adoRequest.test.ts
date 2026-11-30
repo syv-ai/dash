@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AdoRequestError, AzureDevOpsService, adoRequest } from '../AzureDevOpsService';
 
-const config = { organizationUrl: 'https://dev.azure.com/org/', project: 'My Proj', pat: 'p' };
+const config = {
+  organizationUrl: 'https://dev.azure.com/org/',
+  project: 'My Proj',
+  auth: { kind: 'pat' as const, pat: 'p' },
+};
 
 function stubFetch(status: number, body: unknown, contentType = 'application/json') {
   const fetchMock = vi.fn(

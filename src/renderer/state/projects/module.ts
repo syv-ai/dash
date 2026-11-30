@@ -77,11 +77,7 @@ function prefetchForActiveProject(): () => void {
     },
     ([id, path, isGit]) => {
       if (!id) return;
-      void ipc()
-        .adoCheckConfigured(id)
-        .then((r) => {
-          if (r.success) useProjects.getState().setAdoConfigured(id, !!r.data);
-        });
+      void useProjects.getState().checkAdo(id);
       if (!isGit || !path) return;
       void ipc()
         .gitListBranches(path)

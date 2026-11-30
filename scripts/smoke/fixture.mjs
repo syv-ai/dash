@@ -5,7 +5,9 @@
 // second project's remote is on GitHub (in the database only: git has no
 // remote, so nothing reaches the network), its checkout on a `feature`
 // branch, and a signed-out `gh` stub comes first on PATH, so its task header
-// and its Pull requests tab offer to sign in (connectForge.mjs).
+// and its Pull requests tab offer to sign in (connectForge.mjs). The third's
+// remote is on Azure DevOps, read through a signed-out `az` stub beside it,
+// its organization at a local stand-in (fakeAdo.mjs).
 //
 // instance.mjs builds one and runs a dev instance on it: in a temporary folder
 // for `pnpm smoke --fresh`, in <dir> for `pnpm smoke:fixture <dir>`.
@@ -23,11 +25,15 @@ import {
 import { createRequire } from 'node:module';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FAKE_ADO_TOKEN } from './fakeAdo.mjs';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** The second project's remote: GitHub's, so its PRs are asked of `gh`. */
 const SIGNED_OUT_GITHUB_REMOTE = 'https://github.com/dash-smoke/smoke-2.git';
+/** The third's: Azure DevOps', with no PAT saved, so its PRs are asked with `az`'s token. */
+const AZ_ADO_REMOTE = 'https://dev.azure.com/dash-smoke/smoke-3/_git/smoke-3';
+const REMOTES = { 2: SIGNED_OUT_GITHUB_REMOTE, 3: AZ_ADO_REMOTE };
 
 /** What the stub answers to `claude --version`: at or past MIN_CLAUDE_VERSION (claudeCli.ts). */
 export const STUB_CLAUDE_VERSION = '2.1.332';
@@ -38,13 +44,13 @@ export const STUB_CLAUDE_VERSION = '2.1.332';
  * stub lists, so selecting it attaches to the stub at once.
  */
 export function fixturePlan(root) {
-  const projects = [1, 2].map((n) => ({
+  const projects = [1, 2, 3].map((n) => ({
     id: `p${n}`,
     name: `smoke-${n}`,
     path: join(root, 'projects', `smoke-${n}`),
-    gitRemote: n === 2 ? SIGNED_OUT_GITHUB_REMOTE : null,
+    gitRemote: REMOTES[n] ?? null,
     // Off the default branch, so its task's PRs are looked up.
-    branch: n === 2 ? 'feature' : 'main',
+    branch: REMOTES[n] ? 'feature' : 'main',
   }));
   const tasks = projects.map((project, i) => ({
     id: `t${i + 1}`,
@@ -59,8 +65,8 @@ export function fixturePlan(root) {
     userData: join(root, 'userdata'),
     claudeConfig: join(root, 'claude-config'),
     claudeBin: join(root, 'claude-stub.sh'),
-    /** A folder holding the `gh` stub, first on the instance's PATH. */
-    ghDir: join(root, 'gh-stub'),
+    /** A folder holding the `gh` and `az` stubs, first on the instance's PATH. */
+    cliDir: join(root, 'cli-stubs'),
     projects,
     tasks,
   };
@@ -82,12 +88,14 @@ const withoutCaller = (env) =>
     ),
   );
 
-/** The env a dev instance runs on `plan`'s data with: `base` (the caller's) less the caller's own, then the fixture's. */
-export function fixtureEnv(plan, devUrl, base = process.env) {
+/** The env a dev instance runs on `plan`'s data with: `base` (the caller's)
+ *  less the caller's own, then the fixture's; `adoOrigin` the stand-in Azure DevOps'. */
+export function fixtureEnv(plan, devUrl, adoOrigin, base = process.env) {
   return {
     ...withoutCaller(base),
-    // Ahead of yours: the instance's gh is the signed-out stub, never your login.
-    PATH: [plan.ghDir, base.PATH].filter(Boolean).join(delimiter),
+    // Ahead of yours: the instance's gh and az are the stubs, never your logins.
+    PATH: [plan.cliDir, base.PATH].filter(Boolean).join(delimiter),
+    DASH_ADO_ORIGIN: adoOrigin,
     DASH_USER_DATA_DIR: plan.userData,
     DASH_CLAUDE_BIN: plan.claudeBin,
     DASH_DEV_URL: devUrl,
@@ -145,6 +153,28 @@ case "$1 $2" in
     printf '[{"number":7,"title":"Smoke PR","url":"https://github.com/dash-smoke/smoke-2/pull/7","state":"OPEN","headRefOid":"%s","statusCheckRollup":[]}]\\n' "$(git rev-parse HEAD 2>/dev/null)" ;;
   'api graphql')
     echo '{"data":{"viewer":{"login":"smoke"},"repository":{"pullRequests":{"nodes":[]}}}}' ;;
+  *) exit 0 ;;
+esac
+`;
+
+/** The file beside the `az` stub that signs it in (`connectForge.mjs`). */
+export const AZ_SIGNED_IN_FLAG = 'az-signed-in';
+
+/**
+ * The Azure CLI as Dash meets it. With no login (no `az-signed-in` file
+ * beside it): every command exits 1, saying how to sign in. Signed in:
+ * `account get-access-token` prints the token the stand-in Azure DevOps
+ * takes (fakeAdo.mjs), an hour from expiry.
+ */
+export const AZ_STUB = `#!/bin/bash
+# The Azure CLI for a Dash smoke run (scripts/smoke/fixture.mjs).
+if [ ! -f "$(dirname "$0")/${AZ_SIGNED_IN_FLAG}" ]; then
+  echo "ERROR: Please run 'az login' to setup account." >&2
+  exit 1
+fi
+case "$1 $2" in
+  'account get-access-token')
+    printf '{"accessToken":"${FAKE_ADO_TOKEN}","expires_on":%s,"tokenType":"Bearer"}\\n' "$(( $(date +%s) + 3600 ))" ;;
   *) exit 0 ;;
 esac
 `;
@@ -220,9 +250,14 @@ export function buildFixture(dir) {
   }
   writeFileSync(plan.claudeBin, claudeStub(plan));
   chmodSync(plan.claudeBin, 0o755);
-  mkdirSync(plan.ghDir);
-  writeFileSync(join(plan.ghDir, 'gh'), GH_STUB);
-  chmodSync(join(plan.ghDir, 'gh'), 0o755);
+  mkdirSync(plan.cliDir);
+  for (const [name, stub] of [
+    ['gh', GH_STUB],
+    ['az', AZ_STUB],
+  ]) {
+    writeFileSync(join(plan.cliDir, name), stub);
+    chmodSync(join(plan.cliDir, name), 0o755);
+  }
 
   execFileSync(join(ROOT, 'node_modules/.bin/tsc'), ['-p', 'tsconfig.main.json'], {
     cwd: ROOT,

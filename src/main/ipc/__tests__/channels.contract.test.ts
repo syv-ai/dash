@@ -204,6 +204,7 @@ describe('IPC channel set', () => {
     }).toMatchInlineSnapshot(`
       {
         "invoke": [
+          "ado:az-tenant",
           "ado:check-configured",
           "ado:connections-writable",
           "ado:get-config",

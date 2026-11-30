@@ -95,6 +95,9 @@ export interface ProjectsActions {
    *  default host (`gh auth token`, a process spawn): at boot, and when the
    *  person says they signed in. */
   checkGh: () => Promise<void>;
+  /** Whether Dash has a credential for the project's Azure DevOps (a saved
+   *  PAT, or the Azure CLI's login); `afresh` asks az again, past main's cache. */
+  checkAdo: (projectId: string, afresh?: boolean) => Promise<void>;
   setAdoConfigured: (projectId: string, v: boolean) => void;
   setBranchesForProject: (projectId: string, branches: BranchInfo[]) => void;
   setAvailableIDEs: (list: Array<{ id: string; label: string }>) => void;
@@ -298,6 +301,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   checkGh: async () => {
     const r = await ipc().githubCheckAvailable();
     if (r.success) set({ ghAvailable: !!r.data });
+  },
+  checkAdo: async (projectId, afresh = false) => {
+    const r = await ipc().adoCheckConfigured(projectId, afresh);
+    if (r.success) get().setAdoConfigured(projectId, !!r.data);
   },
   setAdoConfigured: (projectId, v) =>
     set((s) => ({ adoConfiguredById: { ...s.adoConfiguredById, [projectId]: v } })),

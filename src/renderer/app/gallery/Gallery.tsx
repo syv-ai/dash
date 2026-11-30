@@ -649,20 +649,27 @@ function Badges() {
       </Line>
       {/* Where the PR label and the details' PRs show, for each fix the
           person can make (`BranchPrLabel`): an Azure DevOps project with no
-          connection or a refused PAT, a GitHub one whose CLI isn't signed in
-          or isn't installed. */}
-      {(['not-configured', 'reconnect', 'gh-signed-out', 'gh-missing'] as const).map(
-        (unreachable) => (
-          <Line key={unreachable}>
-            <span data-gallery-connect-forge={unreachable} className="inline-flex">
-              <ConnectForgeButton projectId="gallery" unreachable={unreachable} />
-            </span>
-            <div className="w-80" data-gallery-connect-note={unreachable}>
-              <ConnectForgeNote projectId="gallery" unreachable={unreachable} />
-            </div>
-          </Line>
-        ),
-      )}
+          connection or a refused PAT, or reached through an Azure CLI or, on
+          GitHub, a GitHub CLI that isn't signed in or isn't installed. */}
+      {(
+        [
+          'not-configured',
+          'reconnect',
+          'az-signed-out',
+          'az-missing',
+          'gh-signed-out',
+          'gh-missing',
+        ] as const
+      ).map((unreachable) => (
+        <Line key={unreachable}>
+          <span data-gallery-connect-forge={unreachable} className="inline-flex">
+            <ConnectForgeButton projectId="gallery" unreachable={unreachable} />
+          </span>
+          <div className="w-80" data-gallery-connect-note={unreachable}>
+            <ConnectForgeNote projectId="gallery" unreachable={unreachable} />
+          </div>
+        </Line>
+      ))}
       {/* The task details' PR rows. */}
       <div className="grid w-80" data-gallery-pr-rows>
         {PRS.map((pr) => (

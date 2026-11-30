@@ -1,37 +1,65 @@
-import type {
-  AzureDevOpsConfig,
-  AzureDevOpsWorkItem,
-  AzureDevOpsWorkItemRef,
-  PrCheck,
-} from '@shared/types';
+import type { AzureDevOpsWorkItem, AzureDevOpsWorkItemRef, PrCheck } from '@shared/types';
 import { normalizeAdoProject } from '@shared/urls';
-import { describeAdoFailure } from './adoErrors';
+import { AzCliMissingError, AzSignedOutError, describeAdoFailure } from './adoErrors';
+import { azToken, forgetAzAnswers } from './azCli';
+import { forgetMissingTenants, orgTenant } from './adoTenant';
 import { adoChecks } from './prRelevance';
 
 const TIMEOUT_MS = 15_000;
 const API_VERSION = '7.1';
 
+/** How Dash signs its requests to Azure DevOps: the PAT the person saved for
+ *  the project, or a token from the Azure CLI's login, asked per request. */
+export type AdoAuth = { kind: 'pat'; pat: string } | { kind: 'az' };
+
+/** An Azure DevOps project and how to sign requests to it. Main's own: no
+ *  secret in it goes to the renderer. */
+export interface AdoAccess {
+  organizationUrl: string;
+  project: string;
+  auth: AdoAuth;
+}
+
 /** A failed Azure DevOps call, with the HTTP status and content type when
- *  there was a response (see `isAdoAuthRefusal`). */
+ *  there was a response (see `isAdoAuthRefusal`), and what signed it. */
 export class AdoRequestError extends Error {
   constructor(
     message: string,
     readonly status?: number,
     readonly contentType?: string | null,
+    readonly auth: AdoAuth['kind'] = 'pat',
   ) {
     super(message);
     this.name = 'AdoRequestError';
   }
 }
 
-function authHeader(pat: string): string {
-  return 'Basic ' + Buffer.from(':' + pat).toString('base64');
+/** The `Authorization` header for `access` and the secret in it. The Azure
+ *  CLI's token is for the organization's tenant (`orgTenant`), so whichever
+ *  tenant az defaults to doesn't matter; without one, it throws why. */
+async function authorization(access: AdoAccess): Promise<{ header: string; secret: string }> {
+  if (access.auth.kind === 'pat') {
+    const { pat } = access.auth;
+    return { header: 'Basic ' + Buffer.from(':' + pat).toString('base64'), secret: pat };
+  }
+  const answer = await azToken(await orgTenant(access.organizationUrl));
+  if (answer.status === 'signed-in') {
+    return { header: `Bearer ${answer.token}`, secret: answer.token };
+  }
+  if (answer.status === 'signed-out') throw new AzSignedOutError();
+  if (answer.status === 'missing') throw new AzCliMissingError();
+  throw new AdoRequestError(
+    "The Azure CLI didn't give Dash a token for Azure DevOps.",
+    undefined,
+    null,
+    'az',
+  );
 }
 
 /** The project name URL-encoded as a path segment: a space left raw makes a 404
  *  the pickers show as "No results found". Normalized first, so a config saved
  *  encoded (`AI%20og%20DT`) isn't encoded twice. */
-export function adoProjectSegment(config: AzureDevOpsConfig): string {
+export function adoProjectSegment(config: Pick<AdoAccess, 'project'>): string {
   return encodeURIComponent(normalizeAdoProject(config.project));
 }
 
@@ -50,7 +78,7 @@ export interface AdoRequestOptions {
  * page (`X-TFS-FedAuthRedirect: Suppress`); failures throw AdoRequestError.
  */
 export async function adoRequest(
-  config: AzureDevOpsConfig,
+  config: AdoAccess,
   path: string,
   options?: AdoRequestOptions,
 ): Promise<unknown> {
@@ -58,14 +86,17 @@ export async function adoRequest(
   const separator = path.includes('?') ? '&' : '?';
   const url = `${baseUrl}/${path}${separator}api-version=${options?.apiVersion ?? API_VERSION}`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
+  const { header, secret } = await authorization(config);
+  const auth = config.auth.kind;
   const context = {
     organizationUrl: baseUrl,
     project: normalizeAdoProject(config.project),
-    pat: config.pat,
+    auth,
+    secret,
   };
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
     let resp: Response;
@@ -73,7 +104,7 @@ export async function adoRequest(
       resp = await fetch(url, {
         method: options?.method ?? 'GET',
         headers: {
-          Authorization: authHeader(config.pat),
+          Authorization: header,
           'Content-Type': options?.contentType ?? 'application/json',
           'X-TFS-FedAuthRedirect': 'Suppress',
           ...(options?.responseType === 'text' ? { Accept: 'text/plain' } : {}),
@@ -82,7 +113,7 @@ export async function adoRequest(
         signal: controller.signal,
       });
     } catch (error) {
-      throw new AdoRequestError(describeAdoFailure({ error }, context));
+      throw new AdoRequestError(describeAdoFailure({ error }, context), undefined, null, auth);
     }
 
     // 203 and HTML answers are ADO's sign-in page, not data; resp.ok alone lets them through.
@@ -93,6 +124,7 @@ export async function adoRequest(
         describeAdoFailure({ status: resp.status, body, contentType }, context),
         resp.status,
         contentType,
+        auth,
       );
     }
 
@@ -106,20 +138,40 @@ export async function adoRequest(
 }
 
 export class AzureDevOpsService {
-  private static proj(config: AzureDevOpsConfig): string {
+  private static proj(config: AdoAccess): string {
     return adoProjectSegment(config);
   }
 
   private static request(
-    config: AzureDevOpsConfig,
+    config: AdoAccess,
     path: string,
     options?: AdoRequestOptions,
   ): Promise<unknown> {
     return adoRequest(config, path, options);
   }
 
-  /** The id of the identity the PAT belongs to (what a reviewer vote is cast as). */
-  static async getMyId(config: AzureDevOpsConfig): Promise<string> {
+  /** Whether Dash has a credential to send for `access`: its PAT, or a token
+   *  the Azure CLI gives for the organization's tenant. Says nothing of
+   *  whether Azure DevOps will take it. */
+  static async hasCredential(access: AdoAccess): Promise<boolean> {
+    if (access.auth.kind === 'pat') return true;
+    return (await azToken(await orgTenant(access.organizationUrl))).status === 'signed-in';
+  }
+
+  /** The tenant the Azure CLI signs in to for `access`'s organization, or null when it names none. */
+  static tenantOf(access: Pick<AdoAccess, 'organizationUrl'>): Promise<string | null> {
+    return orgTenant(access.organizationUrl);
+  }
+
+  /** Forget what the Azure CLI and the tenant lookups answered: the person
+   *  says they signed in, or installed az. */
+  static forgetCliAnswers(): void {
+    forgetAzAnswers();
+    forgetMissingTenants();
+  }
+
+  /** The id of the identity the credential belongs to (what a reviewer vote is cast as). */
+  static async getMyId(config: AdoAccess): Promise<string> {
     // connectionData only answers on the preview version; plain 7.1 is a 400.
     const data = (await adoRequest(config, '_apis/connectionData', {
       apiVersion: '7.1-preview',
@@ -132,14 +184,11 @@ export class AzureDevOpsService {
   }
 
   /** Resolves when the config works; rejects with a message saying what to fix. */
-  static async testConnection(config: AzureDevOpsConfig): Promise<void> {
+  static async testConnection(config: AdoAccess): Promise<void> {
     await this.request(config, `${this.proj(config)}/_apis/wit/queries`, { method: 'GET' });
   }
 
-  static async searchWorkItems(
-    config: AzureDevOpsConfig,
-    query: string,
-  ): Promise<AzureDevOpsWorkItem[]> {
+  static async searchWorkItems(config: AdoAccess, query: string): Promise<AzureDevOpsWorkItem[]> {
     const trimmed = query.trim();
 
     // A number (or "#123") is almost always a work-item id, which title CONTAINS
@@ -170,7 +219,7 @@ export class AzureDevOpsService {
     return this.getWorkItemsByIds(config, ids, { expand: true });
   }
 
-  static async getWorkItem(config: AzureDevOpsConfig, id: number): Promise<AzureDevOpsWorkItem> {
+  static async getWorkItem(config: AdoAccess, id: number): Promise<AzureDevOpsWorkItem> {
     const items = await this.getWorkItemsByIds(config, [id], { expand: true });
     if (items.length === 0) throw new Error(`Work item ${id} not found`);
     return items[0]!;
@@ -178,7 +227,7 @@ export class AzureDevOpsService {
 
   /** A PR's checks (see adoChecks) from its policy evaluations and statuses; what can't be read is left out. */
   static async getPullRequestChecks(
-    config: AzureDevOpsConfig,
+    config: AdoAccess,
     repositoryName: string,
     prId: number,
     projectId: string | undefined,
@@ -210,7 +259,7 @@ export class AzureDevOpsService {
   }
 
   static async postBranchComment(
-    config: AzureDevOpsConfig,
+    config: AdoAccess,
     workItemId: number,
     branch: string,
     /** Dash made the branch for the task; false for an existing branch. */
@@ -235,7 +284,7 @@ export class AzureDevOpsService {
   }
 
   private static async getWorkItemsByIds(
-    config: AzureDevOpsConfig,
+    config: AdoAccess,
     ids: number[],
     options?: { expand?: boolean },
   ): Promise<AzureDevOpsWorkItem[]> {
@@ -263,7 +312,7 @@ export class AzureDevOpsService {
 
   /** Walk parent links up to 3 levels (e.g. Task → Story → Feature → Epic) */
   private static async resolveParents(
-    config: AzureDevOpsConfig,
+    config: AdoAccess,
     rawItems: RawWorkItem[],
     mapped: AzureDevOpsWorkItem[],
   ): Promise<void> {
@@ -342,7 +391,7 @@ export class AzureDevOpsService {
     return match ? parseInt(match[1]!, 10) : null;
   }
 
-  private static mapWorkItem(raw: RawWorkItem, config: AzureDevOpsConfig): AzureDevOpsWorkItem {
+  private static mapWorkItem(raw: RawWorkItem, config: AdoAccess): AzureDevOpsWorkItem {
     const fields = raw.fields;
     const assignedTo = fields['System.AssignedTo'] as
       | { displayName?: string; uniqueName?: string }

@@ -6,6 +6,7 @@ import type {
   LinkedAdoWorkItem,
   LinkedGithubIssue,
   LinkedItem,
+  Project,
   Task,
 } from '@shared/types';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
@@ -201,7 +202,7 @@ export class TaskService {
 
     DatabaseService.getOrCreateDefaultConversation(task.id);
 
-    postBranchComments(project.id, project.path, task, ghIssueNumbers, adoItems);
+    postBranchComments(project, task, ghIssueNumbers, adoItems);
 
     let session: CreateTaskResult['session'] = 'deferred';
     try {
@@ -240,7 +241,7 @@ export class TaskService {
       // No GitHub branch link here: createLinkedBranch creates the branch on
       // the remote (a push behind the task's back), and fails for a branch
       // that is already there. The comment names the branch instead.
-      postBranchComments(project.id, project.path, task, ghIssueNumbers, adoItems);
+      postBranchComments(project, task, ghIssueNumbers, adoItems);
     }
     taskEvents.emitChanged(task.projectId);
     return DatabaseService.getTask(id) ?? task;
@@ -339,23 +340,22 @@ function readTaskDefaults(projectPath: string): WorkspaceTaskDefaults | undefine
 
 /** Fire-and-forget: comment the branch on each linked GitHub issue / ADO item. */
 function postBranchComments(
-  projectId: string,
-  projectPath: string,
+  project: Pick<Project, 'id' | 'path' | 'gitRemote'>,
   task: Pick<Task, 'branch' | 'branchCreatedByDash'>,
   ghIssueNumbers: number[],
   adoItems: LinkedAdoWorkItem[],
 ): void {
   const { branch, branchCreatedByDash: created } = task;
   for (const num of ghIssueNumbers) {
-    GithubService.postBranchComment(projectPath, num, branch, created).catch((err) =>
+    GithubService.postBranchComment(project.path, num, branch, created).catch((err) =>
       console.warn(`[TaskService] failed to link branch to issue #${num}:`, err),
     );
   }
   if (adoItems.length === 0) return;
-  const config = ConnectionConfigService.getAdoConfig(projectId);
-  if (!config) return;
+  const access = ConnectionConfigService.getAdoAccess(project.id, project.gitRemote ?? null);
+  if (!access) return;
   for (const wi of adoItems) {
-    AzureDevOpsService.postBranchComment(config, wi.id, branch, created).catch((err) =>
+    AzureDevOpsService.postBranchComment(access, wi.id, branch, created).catch((err) =>
       console.warn(`[TaskService] failed to link branch to work item #${wi.id}:`, err),
     );
   }

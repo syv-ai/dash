@@ -2,7 +2,7 @@ import { app } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
-import { adoOrganizationKey, normalizeAdoProject } from '@shared/urls';
+import { adoOrganizationKey, normalizeAdoProject, parseAdoRemote } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import {
@@ -12,6 +12,7 @@ import {
   looksLikeSecretBlob,
   secretsWritable,
 } from '@main/utils/keychain';
+import type { AdoAccess } from './AzureDevOpsService';
 
 interface StoredAdoEntry {
   organizationUrl: string;
@@ -176,13 +177,30 @@ export class ConnectionConfigService {
     return this.read(projectId)?.connection ?? null;
   }
 
-  /** The project's ADO config, or null when it has none Dash can use (none
-   *  saved, or a PAT it can't read). */
-  static getAdoConfig(projectId: string): AzureDevOpsConfig | null {
+  /**
+   * How Dash reaches the project's Azure DevOps, `remote` being its git
+   * remote. A PAT saved for the project wins: the person chose it, and Azure
+   * DevOps Server, guests and personal-account organizations need one.
+   * Without one, the Azure CLI's login, for the organization and project the
+   * remote names (`parseAdoRemote`: dev.azure.com and visualstudio.com), so
+   * a signed-in person configures nothing. Null when neither applies, and
+   * when the saved PAT can't be read: Dash asks for it again rather than
+   * switch to az unasked.
+   */
+  static getAdoAccess(projectId: string, remote: string | null): AdoAccess | null {
     const kept = this.read(projectId);
-    if (!kept?.pat) return null;
-    const { organizationUrl, project } = kept.connection;
-    return { organizationUrl, project, pat: kept.pat };
+    if (kept) {
+      if (kept.pat == null) return null;
+      const { organizationUrl, project } = kept.connection;
+      return { organizationUrl, project, auth: { kind: 'pat', pat: kept.pat } };
+    }
+    const fromRemote = remote ? parseAdoRemote(remote) : null;
+    if (!fromRemote) return null;
+    return {
+      organizationUrl: standInOrigin(fromRemote.organizationUrl),
+      project: fromRemote.project,
+      auth: { kind: 'az' },
+    };
   }
 
   /** `config`, a blank PAT meaning the project's saved one (the form never
@@ -216,9 +234,16 @@ export class ConnectionConfigService {
     this.session.delete(projectId);
     this.writeEntry(projectId, null);
   }
+}
 
-  /** Whether the project has a connection Dash can use. */
-  static isAdoConfigured(projectId: string): boolean {
-    return this.getAdoConfig(projectId) != null;
-  }
+/**
+ * `organizationUrl` (a dev.azure.com one, from a remote) at the stand-in
+ * Azure DevOps `DASH_ADO_ORIGIN` names, in a dev run only: the smoke
+ * fixture's, so its signed-in `az` stub's token goes nowhere real. A saved
+ * PAT is never redirected.
+ */
+function standInOrigin(organizationUrl: string): string {
+  const origin = process.env.DASH_ADO_ORIGIN;
+  if (!origin || app.isPackaged) return organizationUrl;
+  return organizationUrl.replace(/^https:\/\/dev\.azure\.com/, origin.replace(/\/+$/, ''));
 }

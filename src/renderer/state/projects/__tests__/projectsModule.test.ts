@@ -189,7 +189,7 @@ describe('projectsModule', () => {
   it('prefetches the active project’s ADO config and branches', async () => {
     const { useProjects } = await boot();
     useProjects.getState().setActiveProject('p2');
-    expect(api.adoCheckConfigured).toHaveBeenLastCalledWith('p2');
+    expect(api.adoCheckConfigured).toHaveBeenLastCalledWith('p2', false);
     expect(api.gitListBranches).toHaveBeenLastCalledWith('/p/p2');
   });
 

@@ -11,12 +11,18 @@ const keychain = vi.hoisted(() => ({
   backend: 'gnome_libsecret',
   key: 0x5a,
   userData: '',
+  packaged: false,
 }));
 
 vi.mock('electron', () => {
   const xor = (bytes: Buffer, key: number) => Buffer.from(bytes.map((b) => b ^ key ^ 0x80));
   return {
-    app: { getPath: () => keychain.userData },
+    app: {
+      getPath: () => keychain.userData,
+      get isPackaged() {
+        return keychain.packaged;
+      },
+    },
     safeStorage: {
       isEncryptionAvailable: () => keychain.available,
       getSelectedStorageBackend: () => keychain.backend,
@@ -44,6 +50,13 @@ const A: AzureDevOpsConfig = {
   pat: 'the-secret-pat',
 };
 
+/** `config` as the access its saved PAT gives. */
+const withPat = ({ organizationUrl, project, pat }: AzureDevOpsConfig) => ({
+  organizationUrl,
+  project,
+  auth: { kind: 'pat', pat },
+});
+
 /** The service as a fresh Dash run sees it: its in-memory connections gone. */
 async function freshRun() {
   vi.resetModules();
@@ -65,10 +78,16 @@ const onPlatform = (platform: NodeJS.Platform) =>
 
 beforeEach(() => {
   keychain.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-connections-'));
-  Object.assign(keychain, { available: true, backend: 'gnome_libsecret', key: 0x5a });
+  Object.assign(keychain, {
+    available: true,
+    backend: 'gnome_libsecret',
+    key: 0x5a,
+    packaged: false,
+  });
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   onPlatform(realPlatform);
   fs.rmSync(keychain.userData, { recursive: true, force: true });
 });
@@ -82,8 +101,7 @@ describe("a project's Azure DevOps connection", () => {
 
     const next = await freshRun();
     expect(next.getAdoConnection('p1')).toEqual(shown('keychain'));
-    expect(next.getAdoConfig('p1')).toEqual(A);
-    expect(next.isAdoConfigured('p1')).toBe(true);
+    expect(next.getAdoAccess('p1', null)).toEqual(withPat(A));
   });
 
   it('without a keychain, is kept in memory until Dash quits and never written', async () => {
@@ -91,7 +109,7 @@ describe("a project's Azure DevOps connection", () => {
     const service = await freshRun();
     expect(service.saveAdoConfig(A, 'p1')).toBe('session');
     expect(service.getAdoConnection('p1')).toEqual(shown('session'));
-    expect(service.getAdoConfig('p1')).toEqual(A);
+    expect(service.getAdoAccess('p1', null)).toEqual(withPat(A));
     expect(fs.existsSync(path.join(keychain.userData, 'config.json'))).toBe(false);
 
     expect((await freshRun()).getAdoConnection('p1')).toBeNull();
@@ -112,7 +130,7 @@ describe("a project's Azure DevOps connection", () => {
     keychain.available = false;
     expect(service.saveAdoConfig({ ...A, pat: 'newer' }, 'p1')).toBe('session');
 
-    expect(service.getAdoConfig('p1')).toEqual({ ...A, pat: 'newer' });
+    expect(service.getAdoAccess('p1', null)).toEqual(withPat({ ...A, pat: 'newer' }));
     expect(onDisk()).not.toContain('"p1"');
     expect(onDisk()).toContain('"p2"');
   });
@@ -123,8 +141,7 @@ describe("a project's Azure DevOps connection", () => {
 
     const service = await freshRun();
     expect(service.getAdoConnection('p1')).toEqual(shown('unreadable'));
-    expect(service.getAdoConfig('p1')).toBeNull();
-    expect(service.isAdoConfigured('p1')).toBe(false);
+    expect(service.getAdoAccess('p1', null)).toBeNull();
     expect(onDisk()).toContain('"p1"');
 
     keychain.available = false;
@@ -137,7 +154,7 @@ describe("a project's Azure DevOps connection", () => {
     const blank = { ...A, organizationUrl: 'https://DEV.azure.com/org/', pat: '' };
     expect(service.withSavedPat(blank, 'p1')).toEqual({ ...blank, pat: A.pat });
     service.saveAdoConfig({ ...A, project: 'Other', pat: '' }, 'p1');
-    expect(service.getAdoConfig('p1')).toEqual({ ...A, project: 'Other' });
+    expect(service.getAdoAccess('p1', null)).toEqual(withPat({ ...A, project: 'Other' }));
 
     // Another organization, or another host, never gets the saved token.
     for (const organizationUrl of [
@@ -156,7 +173,7 @@ describe("a project's Azure DevOps connection", () => {
         expect.objectContaining({ code: 'VALIDATION' }),
       );
     }
-    expect(service.getAdoConfig('p1')?.organizationUrl).toBe(A.organizationUrl);
+    expect(service.getAdoAccess('p1', null)?.organizationUrl).toBe(A.organizationUrl);
   });
 
   it('with no token to use, refuses a blank one', async () => {
@@ -220,5 +237,68 @@ describe("on a dev run on the installed app's data (--real-data)", () => {
     expect(() => dev.saveAdoConfig(A, 'p1')).toThrow(/installed Dash/);
     expect(dev.getAdoConnection('p1')).toEqual(shown('unreadable'));
     expect(onDisk()).toBe(installed);
+  });
+});
+
+describe("how Dash reaches a project's Azure DevOps", () => {
+  const REMOTE = 'https://org@dev.azure.com/remote-org/Remote%20Proj/_git/repo';
+  const viaAz = {
+    organizationUrl: 'https://dev.azure.com/remote-org',
+    project: 'Remote Proj',
+    auth: { kind: 'az' },
+  };
+
+  it('without a saved PAT, goes through the Azure CLI, to the organization and project the remote names', async () => {
+    const service = await freshRun();
+    expect(service.getAdoAccess('p1', REMOTE)).toEqual(viaAz);
+    expect(
+      service.getAdoAccess('p1', 'git@ssh.dev.azure.com:v3/remote-org/Remote%20Proj/repo'),
+    ).toEqual(viaAz);
+  });
+
+  it('with a saved PAT, uses it: the person chose it', async () => {
+    const service = await freshRun();
+    service.saveAdoConfig(A, 'p1');
+    expect(service.getAdoAccess('p1', REMOTE)).toEqual(withPat(A));
+    // Removed, the Azure CLI again.
+    service.removeAdoConfig('p1');
+    expect(service.getAdoAccess('p1', REMOTE)).toEqual(viaAz);
+  });
+
+  it("with a saved PAT Dash can't read, asks for it again rather than switch to the Azure CLI", async () => {
+    (await freshRun()).saveAdoConfig(A, 'p1');
+    keychain.key = 0x33;
+    expect((await freshRun()).getAdoAccess('p1', REMOTE)).toBeNull();
+  });
+
+  it('has nothing for a remote the Azure CLI has no token for: Azure DevOps Server, another forge, none', async () => {
+    const service = await freshRun();
+    for (const remote of [
+      'https://tfs.corp.example/DefaultCollection/Proj/_git/repo',
+      'git@github.com:o/r.git',
+      null,
+    ]) {
+      expect(service.getAdoAccess('p1', remote)).toBeNull();
+    }
+  });
+
+  it('on --real-data, still goes through the Azure CLI and writes nothing', async () => {
+    const service = await freshRun();
+    (await import('@main/utils/realData')).setRealData('on');
+    expect(service.getAdoAccess('p1', REMOTE)).toEqual(viaAz);
+    expect(fs.existsSync(path.join(keychain.userData, 'config.json'))).toBe(false);
+  });
+
+  it("sends the Azure CLI's requests to DASH_ADO_ORIGIN in a dev run only, and a saved PAT's never", async () => {
+    vi.stubEnv('DASH_ADO_ORIGIN', 'http://127.0.0.1:4100/');
+    const service = await freshRun();
+    expect(service.getAdoAccess('p1', REMOTE)?.organizationUrl).toBe(
+      'http://127.0.0.1:4100/remote-org',
+    );
+    keychain.packaged = true;
+    expect(service.getAdoAccess('p1', REMOTE)?.organizationUrl).toBe(viaAz.organizationUrl);
+    keychain.packaged = false;
+    service.saveAdoConfig(A, 'p1');
+    expect(service.getAdoAccess('p1', REMOTE)?.organizationUrl).toBe(A.organizationUrl);
   });
 });

@@ -1,5 +1,10 @@
 import { IpcError } from '@main/utils/errors';
-import { AdoRequestError, isAdoAuthRefusal, type GhCliStatus } from '@main/services/forge';
+import {
+  AdoRequestError,
+  AzSignedOutError,
+  isAdoAuthRefusal,
+  type GhCliStatus,
+} from '@main/services/forge';
 
 /** An Azure DevOps project with no connection saved: its PRs need one. `NOT_CONFIGURED` over IPC, so the renderer can
  *  offer to connect rather than show nothing. */
@@ -31,10 +36,15 @@ export class AdoTokenUnreadableError extends IpcError {
   }
 }
 
-/** `err` as `AdoUnauthorizedError` when it is ADO refusing the PAT, else as it is. */
+/** `err` as what the PR views offer a fix for when it is ADO refusing the
+ *  credential: `AdoUnauthorizedError` for the saved PAT, `AzSignedOutError`
+ *  for the Azure CLI's token (a login for another tenant or account, which
+ *  `az login --tenant` or a PAT fixes); else as it is. */
 export function adoAuthFailure(err: unknown): unknown {
   if (err instanceof AdoRequestError && isAdoAuthRefusal(err)) {
-    return new AdoUnauthorizedError(err.message);
+    return err.auth === 'az'
+      ? new AzSignedOutError(err.message)
+      : new AdoUnauthorizedError(err.message);
   }
   return err;
 }

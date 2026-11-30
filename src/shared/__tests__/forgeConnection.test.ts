@@ -7,6 +7,8 @@ describe('connectionNeededFor', () => {
     expect(connectionNeededFor('UNAUTHORIZED')).toBe('reconnect');
     expect(connectionNeededFor('GH_SIGNED_OUT')).toBe('gh-signed-out');
     expect(connectionNeededFor('GH_MISSING')).toBe('gh-missing');
+    expect(connectionNeededFor('AZ_SIGNED_OUT')).toBe('az-signed-out');
+    expect(connectionNeededFor('AZ_MISSING')).toBe('az-missing');
     expect(connectionNeededFor('UNKNOWN')).toBeNull();
     expect(connectionNeededFor(undefined)).toBeNull();
   });

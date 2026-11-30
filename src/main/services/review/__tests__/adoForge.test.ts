@@ -6,7 +6,12 @@ import { adoBranchPrFrom, adoRowFacts, makeAdoProvider, type AdoDeps } from '../
 import { AdoUnauthorizedError } from '../forgeErrors';
 
 const repo = { organizationUrl: 'https://dev.azure.com/org', project: 'Proj', repository: 'repo' };
-const ctx = { cwd: '/repo', projectId: 'p1', remote: null, ado: { ...repo, pat: 'x' } };
+const ctx = {
+  cwd: '/repo',
+  projectId: 'p1',
+  remote: null,
+  ado: { ...repo, auth: { kind: 'pat' as const, pat: 'x' } },
+};
 
 /** A `git/pullrequests` entry, as the list answers it (documented shape). */
 const listed = (over: Record<string, unknown> = {}) => ({
@@ -107,6 +112,17 @@ describe('the ADO forge', () => {
     // A 5xx stays ADO's own error: the PR views read it as failed, not as reconnect.
     await expect(failing(503).prsFrom(ctx, 'feature/x')).rejects.toThrow(AdoRequestError);
     await expect(failing(503).list(ctx)).rejects.not.toThrow(AdoUnauthorizedError);
+  });
+
+  it('says a refused Azure CLI token is AZ_SIGNED_OUT: az login, or a token, fixes it', async () => {
+    const { d } = deps({});
+    d.request = async () => {
+      throw new AdoRequestError('refused', 401, 'application/json', 'az');
+    };
+    await expect(makeAdoProvider(d).list(ctx)).rejects.toMatchObject({
+      code: 'AZ_SIGNED_OUT',
+      message: 'refused',
+    });
   });
 
   it('lists the open PRs to start a task on', async () => {

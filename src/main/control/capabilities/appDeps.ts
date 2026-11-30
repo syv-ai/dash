@@ -222,9 +222,10 @@ export function taskDeps(): TaskCapabilityDeps {
       }
     },
     getAdoWorkItem: async (projectId, id) => {
-      const config = ConnectionConfigService.getAdoConfig(projectId);
-      if (!config) return null;
-      return linkedAdoWorkItem(await AzureDevOpsService.getWorkItem(config, id));
+      const remote = DatabaseService.getProjects().find((p) => p.id === projectId)?.gitRemote;
+      const access = ConnectionConfigService.getAdoAccess(projectId, remote ?? null);
+      if (!access) return null;
+      return linkedAdoWorkItem(await AzureDevOpsService.getWorkItem(access, id));
     },
     linkItems: async (taskId, items) => {
       const task = TaskService.linkItems(taskId, items);

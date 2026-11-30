@@ -429,7 +429,7 @@ const pctx = {
   ado: {
     organizationUrl: 'https://dev.azure.com/org',
     project: 'My Proj',
-    pat: 'x',
+    auth: { kind: 'pat' as const, pat: 'x' },
     repository: 'repo',
   },
 };

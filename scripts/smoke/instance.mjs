@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFixture, electronBin, fixtureEnv, ROOT } from './fixture.mjs';
+import { startFakeAdo } from './fakeAdo.mjs';
 
 const START_MS = 60_000;
 const STOP_MS = 5_000;
@@ -173,6 +174,8 @@ export async function launchFresh({ dir } = {}) {
 
   try {
     const plan = buildFixture(join(root, 'fixture'));
+    const ado = await startFakeAdo();
+    children.push({ stop: ado.close });
     const [vitePort, cdpPort] = [await freePort(), await freePort()];
     const devUrl = `http://localhost:${vitePort}`;
 
@@ -192,7 +195,7 @@ export async function launchFresh({ dir } = {}) {
         'electron',
         electronBin(),
         ['dist/main/main/entry.js', '--dev', `--remote-debugging-port=${cdpPort}`],
-        fixtureEnv(plan, devUrl),
+        fixtureEnv(plan, devUrl, ado.origin),
       ),
       (child) => quit(child, cdpPort),
     );

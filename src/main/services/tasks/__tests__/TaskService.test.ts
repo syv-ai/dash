@@ -133,7 +133,7 @@ vi.mock('@main/services/forge/AzureDevOpsService', () => ({
 const removeAdoConfig = vi.fn((_projectId: string) => {});
 vi.mock('@main/services/forge/ConnectionConfigService', () => ({
   ConnectionConfigService: {
-    getAdoConfig: () => null,
+    getAdoAccess: () => null,
     removeAdoConfig: (projectId: string) => removeAdoConfig(projectId),
   },
 }));
