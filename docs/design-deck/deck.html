@@ -156,7 +156,7 @@
   .top {
     flex: none;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: 1fr auto;
     align-items: center;
     height: 44px;
   }
@@ -170,13 +170,6 @@
     color: var(--ink-2);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
-  }
-  .mock {
-    font-size: 11px;
-    line-height: 16px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink-3);
   }
   .ib {
     width: 40px;
@@ -231,6 +224,21 @@
   }
   .seg.cur:not(.accept):not(.disagree) {
     background: var(--ink);
+  }
+  /* Past BAR_FROM cards a segment each reads as a dashed line, so the deck shows one plain bar. */
+  .segs.bar {
+    display: block;
+    height: 2px;
+    margin: 2px 0 8px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .segs.bar i {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--ink);
+    transition: width var(--calm) var(--settle);
   }
 
   /* ── Stage and card ──────────────────────────────────── */
@@ -613,9 +621,10 @@
     background: transparent;
     border-color: var(--line-2);
   }
+  /* The name column is as wide as the longest name (--nw, in characters), so short names leave the note its room. */
   .layer b {
     flex: none;
-    width: 88px;
+    width: min(88px, calc(var(--nw, 12) * 7.4px + 6px));
     font-weight: 500;
   }
   .layer span {
@@ -800,6 +809,7 @@
     gap: 8px;
     font-size: 12.5px;
     line-height: 17px;
+    overflow-wrap: anywhere;
   }
 
   /* ── Controls ────────────────────────────────────────── */
@@ -1249,7 +1259,6 @@
 <div class="app" id="app">
   <header class="top">
     <div class="where"><span id="count"></span></div>
-    <span class="mock">Design mock</span>
     <button class="ib" id="menuBtn" type="button" aria-label="All cards" title="All cards (M)">
       <svg class="i" viewBox="0 0 16 16" aria-hidden="true">
         <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
@@ -1419,107 +1428,1132 @@
       section: 'Architecture',
       cards: [
         {
-          id: 'renderer-layers',
-          title: 'Renderer imports only point downward',
-          eli5: 'Each folder may use only the ones under it. A guard fails the check when an import points up.',
+          id: 'arch-shape',
+          title: 'Two processes, a bridge, one shared core',
+          eli5: 'The window draws, the preload passes messages, and main does the real work: git, the DB, the agents.',
           body: {
             kind: 'layers',
-            caption: 'A layer imports only from the layers below',
             layers: [
-              { name: 'app', note: 'the shell and boot' },
-              { name: 'features', note: 'one folder per feature' },
-              { name: 'state', note: 'stores features share' },
-              { name: 'ui', note: 'the design system', mark: true },
-              { name: 'platform', note: 'the way out to main' },
-              { name: 'lib', note: 'pure helpers, no React' },
+              {
+                name: 'renderer',
+                note: 'React UI, context-isolated',
+              },
+              {
+                name: 'preload',
+                note: 'the typed bridge, types only',
+              },
+              {
+                name: 'main',
+                note: 'Node: services, DB, PTYs',
+              },
+              {
+                name: 'shared',
+                note: 'types and logic, no electron',
+                mark: true,
+              },
+            ],
+            caption: 'Calls go down; all three import shared',
+          },
+          refs: ['src/main/preload.ts', 'src/shared/'],
+          objections: [
+            "Electron's memory cost is high for a dev tool",
+            'Tauri would give a smaller, faster app',
+            'A local daemon plus a web UI would be simpler',
+          ],
+        },
+        {
+          id: 'arch-task',
+          title: 'Each task gets a worktree and an agent',
+          eli5: 'Each task gets its own copy of the repo on its own branch, with its own agent running in it.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'Project',
+                note: 'a repo you add',
+                via: 'git worktree add -b',
+              },
+              {
+                label: 'Worktree',
+                note: '.claude/worktrees/',
+                via: 'TaskService starts it',
+              },
+              {
+                label: 'Claude Code job',
+                note: 'claude --bg',
+                via: 'claude attach in a PTY',
+              },
+              {
+                label: 'Terminal pane',
+                note: 'xterm in the UI',
+              },
             ],
           },
-          refs: ['scripts/guard/layers.cjs', 'src/renderer/CLAUDE.md'],
+          refs: ['services/tasks/TaskService.ts'],
+          pages: [
+            {
+              title: 'Deleting a task undoes it in order',
+              eli5: 'TaskService is the one path, so the dialog and dashctl delete a task the same way.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'Stop processes',
+                    note: 'shells, services',
+                    via: 'they hold the folder',
+                  },
+                  {
+                    label: 'Remove session',
+                    note: 'transcript kept',
+                    via: 'before the folder goes',
+                  },
+                  {
+                    label: 'Remove worktree',
+                    note: "branch if Dash's",
+                    via: 'even if that failed',
+                  },
+                  {
+                    label: 'Delete the row',
+                    note: 'then its settings',
+                  },
+                ],
+              },
+              refs: ['worktree/WorktreeService.ts', 'D73'],
+            },
+            {
+              title: 'A task runs in one of four places',
+              eli5: 'Most tasks get a worktree; a task can also run in the main checkout or a plain folder.',
+              body: {
+                kind: 'table',
+                head: ['Kind', 'Runs in'],
+                rows: [
+                  ['New branch', 'a new worktree'],
+                  ['Existing branch', 'a worktree on it'],
+                  ['In-place checkout', 'the main checkout'],
+                  ['Plain folder', 'no git, shared'],
+                ],
+              },
+              refs: ['services/worktree/'],
+            },
+          ],
+          objections: [
+            'Worktrees cost disk and installs on big repos',
+            'Copying .env files into every worktree spreads secrets',
+            'Dropping the row on a failed removal leaks dirs',
+          ],
+        },
+        {
+          id: 'arch-ipc-flow',
+          title: 'A renderer call makes three typed stops',
+          eli5: 'One shared map names every channel; the preload and main are both typed against it.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'Renderer',
+                note: 'unwrap(ipc().x())',
+                via: 'a channel in InvokeMap',
+              },
+              {
+                label: 'Preload',
+                note: 'a literal channel',
+                via: 'ipcRenderer.invoke',
+              },
+              {
+                label: 'handle()',
+                note: 'zod per argument',
+                via: 'a service index',
+              },
+              {
+                label: 'Service',
+                note: 'services/\u003cpkg>/',
+              },
+            ],
+            back: {
+              from: 3,
+              to: 0,
+              label: 'broadcast → bus.on',
+            },
+          },
+          refs: ['src/shared/ipc/', 'D74'],
+          pages: [
+            {
+              title: 'What catches a broken channel',
+              eli5: 'Most mistakes fail the compiler; a bad argument is caught at run time, at the door.',
+              body: {
+                kind: 'table',
+                head: ['Mistake', 'Caught by'],
+                rows: [
+                  ['Missing method', 'preload types'],
+                  ['Wrong handler', 'handle() types'],
+                  ['Bad argument', 'zod: VALIDATION'],
+                  ['Unlisted event', 'STATIC_EVENTS'],
+                  ['Raw .send(', 'eslint, broadcast'],
+                ],
+              },
+              refs: ['src/main/ipc/handle.ts'],
+            },
+            {
+              title: 'The contract, counted',
+              body: {
+                kind: 'stats',
+                items: [
+                  {
+                    value: '173',
+                    label: 'invoke channels (InvokeMap)',
+                  },
+                  {
+                    value: '25',
+                    label: 'send channels (SendMap)',
+                  },
+                  {
+                    value: '41',
+                    label: 'events, 2 by pattern',
+                  },
+                  {
+                    value: '26',
+                    label: 'invoke domain files',
+                  },
+                ],
+              },
+              refs: ['src/shared/ipc/invoke/'],
+            },
+          ],
+        },
+        {
+          id: 'arch-service-tiers',
+          title: '17 main packages sit in 8 tiers',
+          eli5: '16 service folders plus claude/update; a package imports only the index of one in a lower tier.',
+          body: {
+            kind: 'layers',
+            layers: [
+              {
+                name: 'tasks',
+                note: 'TaskService, the top',
+                mark: true,
+              },
+              {
+                name: 'worktree',
+                note: '+ usage, health, update',
+              },
+              {
+                name: 'session',
+                note: '+ editor; memory under',
+              },
+              {
+                name: 'claude',
+                note: '+ review; the HookServer',
+              },
+              {
+                name: 'forge',
+                note: '+ projects, comments, ports',
+              },
+              {
+                name: 'git',
+                note: '+ appUpdate; telemetry under',
+              },
+            ],
+            caption: 'SERVICE_TIERS, top first, 8 in all',
+          },
+          refs: ['scripts/guard/layers.cjs', 'D71'],
+          pages: [
+            {
+              title: 'A call upward goes through a port',
+              eli5: 'A lower package says what it needs; main.ts plugs in the real thing at boot.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'main.ts',
+                    note: 'composition root',
+                    via: 'setTaskLifecyclePort',
+                  },
+                  {
+                    label: 'tasks package',
+                    note: 'holds the port',
+                    via: 'on archive or delete',
+                  },
+                  {
+                    label: 'lsp, wizard',
+                    note: 'above services',
+                  },
+                ],
+              },
+              refs: ['src/main/main.ts', 'D71'],
+            },
+            {
+              title: 'Where things live in main',
+              eli5: 'Everything outside services/ is either an adapter into them or a leaf under them.',
+              body: {
+                kind: 'tree',
+                rows: [
+                  {
+                    depth: 0,
+                    name: 'main.ts',
+                    note: 'the composition root',
+                  },
+                  {
+                    depth: 0,
+                    name: 'preload.ts',
+                    note: 'sandboxed bridge',
+                  },
+                  {
+                    depth: 0,
+                    name: 'ipc',
+                    note: 'one \u003cdomain>Ipc.ts each',
+                    dir: true,
+                  },
+                  {
+                    depth: 0,
+                    name: 'services',
+                    note: '17 packages',
+                    dir: true,
+                  },
+                  {
+                    depth: 0,
+                    name: 'db',
+                    note: 'SQLite',
+                    dir: true,
+                  },
+                  {
+                    depth: 0,
+                    name: 'control',
+                    note: 'the dashctl API',
+                    dir: true,
+                  },
+                  {
+                    depth: 0,
+                    name: 'claudeContract',
+                    note: 'CLI schemas',
+                    dir: true,
+                  },
+                  {
+                    depth: 0,
+                    name: 'utils',
+                    note: 'no index',
+                    dir: true,
+                  },
+                ],
+              },
+              refs: ['src/main/CLAUDE.md'],
+            },
+          ],
+        },
+        {
+          id: 'arch-data-folders',
+          title: "One folder holds an instance's data",
+          eli5: "A dev build uses Dash-dev, so it never reads or writes the installed app's data.",
+          body: {
+            kind: 'tree',
+            rows: [
+              {
+                depth: 0,
+                name: 'Dash/',
+                note: 'the installed app',
+                dir: true,
+              },
+              {
+                depth: 1,
+                name: 'app.db',
+                note: 'SQLite, WAL',
+              },
+              {
+                depth: 1,
+                name: 'config.json',
+                note: 'ADO org + PAT',
+              },
+              {
+                depth: 1,
+                name: 'task-settings/',
+                note: 'one per task',
+                dir: true,
+              },
+              {
+                depth: 1,
+                name: 'terminal-snapshots/',
+                dir: true,
+              },
+              {
+                depth: 1,
+                name: 'control/',
+                note: 'dashctl secret',
+                dir: true,
+              },
+              {
+                depth: 1,
+                name: 'hook-port',
+                note: 'HookServer port',
+              },
+              {
+                depth: 0,
+                name: 'Dash-dev/',
+                note: 'an unpackaged run',
+                dir: true,
+              },
+            ],
+          },
+          refs: ['src/main/userDataDir.ts', 'src/main/db/'],
+          pages: [
+            {
+              title: 'migrate.ts owns the schema, not drizzle',
+              eli5: 'Every start runs migrate.ts, which creates or alters only what is missing.',
+              body: {
+                kind: 'layers',
+                layers: [
+                  {
+                    name: 'drizzle',
+                    note: 'mirrors 7 of the 12 tables',
+                  },
+                  {
+                    name: 'repos',
+                    note: 'raw SQL: review, comments',
+                  },
+                  {
+                    name: 'migrate.ts',
+                    note: 'IF NOT EXISTS, column checks',
+                    mark: true,
+                  },
+                  {
+                    name: 'SQLite',
+                    note: 'better-sqlite3, sync, WAL',
+                  },
+                ],
+                caption: 'app.db: 12 tables, owned by main',
+              },
+              refs: ['src/main/db/schema.ts'],
+            },
+          ],
+          objections: [
+            'Two stores, app.db and config.json, for one state',
+            'No numbered migrations makes rollback hard',
+            'Sync SQLite on main can stall IPC',
+          ],
+        },
+        {
+          id: 'arch-sessions',
+          title: 'Claude Code hosts agents; Dash attaches',
+          eli5: "The agent lives on under Claude Code's supervisor; a headless mirror repaints a pane on reattach.",
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'sessionOps',
+                note: 'a queue per task',
+                via: 'claude --bg',
+              },
+              {
+                label: 'Supervisor job',
+                note: 'can outlive Dash',
+                via: 'claude attach, node-pty',
+              },
+              {
+                label: 'PTY in main',
+                note: 'TerminalMirror',
+                via: 'pty:data, batched',
+              },
+              {
+                label: 'xterm pane',
+                note: 'in the renderer',
+              },
+            ],
+          },
+          refs: ['services/session/', 'D59'],
+          pages: [
+            {
+              title: "A session's config is a file, not env",
+              eli5: "The session's process is pre-spawned and never sees the launch env, so it reads a settings file.",
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Launch env',
+                  items: ['Never reaches the session', 'Would show in ps'],
+                },
+                after: {
+                  label: 'Settings',
+                  items: [
+                    'task-settings/\u003cid>.json, 0600',
+                    'Rewritten on every start',
+                    'Re-read on each respawn',
+                  ],
+                },
+              },
+              refs: ['session/taskSettings.ts'],
+            },
+          ],
+          objections: [
+            'Leans on claude --bg, a young CLI surface',
+            'A headless xterm per PTY costs memory in main',
+            'Polling claude agents --json is fragile',
+          ],
+        },
+        {
+          id: 'arch-hooks',
+          title: 'Agent hooks post to a local HookServer',
+          eli5: "Each task's hooks curl Dash on a port read from a file; with Dash closed they exit quietly.",
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'Claude Code hook',
+                note: 'Stop, PreToolUse…',
+                via: 'cat hook-port; curl',
+              },
+              {
+                label: 'HookServer',
+                note: 'loopback, any port',
+                via: 'schema check, drift log',
+              },
+              {
+                label: 'Activity, usage',
+                note: 'via HookPorts',
+                via: 'broadcast',
+              },
+              {
+                label: 'Renderer',
+                note: 'the state dots',
+              },
+            ],
+          },
+          refs: ['claude/hookSettings.ts', 'src/main/claudeContract/'],
+          objections: [
+            'A curl per tool call adds latency to each turn',
+            'Writing settings.local.json edits user files',
+            'Every new hook key needs a CLI version gate',
+          ],
+        },
+        {
+          id: 'arch-dashctl',
+          title: 'Agents drive Dash through dashctl',
+          eli5: 'An agent runs dashctl with a token; Dash checks who it is and what it may see, in one place.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'Agent in a task',
+                note: 'runs dashctl',
+                via: 'DASH_TOKEN, an HMAC',
+              },
+              {
+                label: 'Control server',
+                note: '127.0.0.1 HTTP',
+                via: 'scope.ts decides',
+              },
+              {
+                label: 'Capability',
+                note: 'tasks, review…',
+                via: 'appDeps',
+              },
+              {
+                label: 'Services',
+                note: 'TaskService…',
+              },
+            ],
+          },
+          refs: ['src/main/control/', 'D137'],
+          objections: [
+            'A local HTTP API is attack surface on the box',
+            'One secret per data dir signs every token',
+            'A token in env leaks to every child process',
+          ],
+        },
+        {
+          id: 'arch-forges',
+          title: 'Two forges answer in one set of codes',
+          eli5: 'GitHub goes through the gh CLI, Azure DevOps through a PAT; both fail with the same typed codes.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'GitHub',
+              items: [
+                'The gh CLI and its login',
+                'gh auth token checks it',
+                'GH_SIGNED_OUT, GH_MISSING',
+              ],
+            },
+            after: {
+              label: 'Azure DevOps',
+              items: [
+                'REST with a PAT per project',
+                'PAT safeStorage, when available',
+                'NOT_CONFIGURED, UNAUTHORIZED',
+              ],
+            },
+          },
+          refs: ['services/forge/', 'D146'],
+          pages: [
+            {
+              title: 'A failed PR lookup names its fix',
+              eli5: 'Each code maps to one reason, and each reason to one offer in the UI.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'Forge call',
+                    note: 'gh or ADO REST',
+                    via: 'an IpcResponse code',
+                  },
+                  {
+                    label: 'IPC code',
+                    note: 'UNAUTHORIZED…',
+                    via: 'connectionNeededFor',
+                  },
+                  {
+                    label: 'PrsUnreachable',
+                    note: 'or failed',
+                    via: 'an offer in the UI',
+                  },
+                  {
+                    label: 'Fix offer',
+                    note: 'connect, sign in',
+                  },
+                ],
+              },
+              refs: ['src/shared/forgeConnection.ts', 'D136'],
+            },
+          ],
+          objections: [
+            'Requiring gh shuts out users without it',
+            'An ADO PAT where OAuth would be safer',
+            'Two forge clients double the PR code',
+          ],
+        },
+        {
+          id: 'arch-renderer-layers',
+          title: 'Renderer imports never point upward',
+          eli5: 'Each folder may use only folders below it; the lint fails on any import that points up.',
+          body: {
+            kind: 'layers',
+            layers: [
+              {
+                name: 'app',
+                note: 'the shell and boot',
+              },
+              {
+                name: 'features',
+                note: 'one folder per feature',
+              },
+              {
+                name: 'state',
+                note: 'stores features share',
+              },
+              {
+                name: 'ui',
+                note: 'the design system',
+                mark: true,
+              },
+              {
+                name: 'platform',
+                note: 'the way out to main',
+              },
+              {
+                name: 'lib',
+                note: 'pure helpers, no React',
+              },
+            ],
+            caption: 'No upward import; ui skips state, platform',
+          },
+          refs: ['scripts/guard/layers.cjs', 'D79'],
           pages: [
             {
               title: 'ui/ is four layers of its own',
               eli5: 'A component is built from primitives only, never from another component.',
               body: {
                 kind: 'layers',
-                caption: 'Each is imported through its index',
                 layers: [
-                  { name: 'blocks', note: 'components and primitives' },
-                  { name: 'components', note: 'primitives only, one a file', mark: true },
-                  { name: 'primitives', note: "Dash's wrappers on Radix" },
-                  { name: 'hooks', note: 'React and DOM hooks' },
+                  {
+                    name: 'blocks',
+                    note: '17: components + primitives',
+                  },
+                  {
+                    name: 'components',
+                    note: '26, primitives only',
+                    mark: true,
+                  },
+                  {
+                    name: 'primitives',
+                    note: '33 on Radix and shadcn',
+                  },
+                  {
+                    name: 'hooks',
+                    note: '16 React and DOM hook files',
+                  },
                 ],
+                caption: 'Counts are files; each imported via index',
               },
-              refs: ['D85', 'D89'],
+              refs: ['D85', 'D89', 'src/renderer/ui/'],
             },
             {
-              title: 'What lint enforces inside ui/',
+              title: 'What lint allows inside ui/',
+              eli5: 'The lower the layer, the more raw material it may touch.',
               body: {
                 kind: 'table',
-                head: ['Rule', 'Allowed in'],
+                head: ['Thing', 'Allowed in'],
                 rows: [
-                  ['Raw <button>', 'primitives/ only'],
-                  ['A Radix import', 'primitives/ only'],
-                  ['Nested components', 'never (sealed)'],
-                  ['Arbitrary values', 'flagged everywhere'],
+                  ['Raw \u003cbutton>', 'ui/primitives only'],
+                  ['A Radix import', 'ui/primitives only'],
+                  ['Arbitrary value', 'ui/primitives only'],
+                  ['Nested component', 'never: sealed'],
+                  ['React effect', 'ui/ but blocks'],
                 ],
               },
-              refs: ['docs/styling.md', 'U-D14'],
+              refs: ['docs/styling.md', 'eslint.config.mjs'],
             },
+          ],
+          objections: [
+            'Six layers is heavy for one renderer',
+            'ui/ not seeing state forces prop drilling',
+            'A shared state/ layer invites feature logic into it',
           ],
         },
         {
-          id: 'ipc-flow',
-          title: 'A renderer call makes three typed stops',
-          eli5: 'Add the channel to the shared map first. The compiler fails until main and preload match.',
+          id: 'arch-feature-tiers',
+          title: '20 features import only lower tiers',
+          eli5: 'A feature imports the index of a feature in a lower tier; a call upward is a callback.',
+          body: {
+            kind: 'layers',
+            layers: [
+              {
+                name: 'shell tier',
+                note: 'inspector, sidebar, …',
+              },
+              {
+                name: 'projects',
+                note: 'over tasks',
+              },
+              {
+                name: 'tasks',
+                note: 'over review',
+              },
+              {
+                name: 'review',
+                note: 'over git, comments, editor',
+              },
+              {
+                name: 'leaves',
+                note: 'terminal, files, memory, …',
+              },
+              {
+                name: 'ide',
+                note: 'Open in IDE, the lowest',
+              },
+            ],
+            caption: '10 tiers in FEATURE_TIERS, top first',
+          },
+          refs: ['scripts/guard/layers.cjs'],
+          pages: [
+            {
+              title: 'A feature folder has fixed doors',
+              eli5: 'Others import index.ts, views.ts or browser.ts; nothing else is public.',
+              body: {
+                kind: 'tree',
+                rows: [
+                  {
+                    depth: 0,
+                    name: 'features/\u003cf>/',
+                    dir: true,
+                  },
+                  {
+                    depth: 1,
+                    name: 'index.ts',
+                    note: 'Node-safe logic',
+                  },
+                  {
+                    depth: 1,
+                    name: 'views.ts',
+                    note: 'components only',
+                  },
+                  {
+                    depth: 1,
+                    name: 'browser.ts',
+                    note: 'xterm, Monaco',
+                  },
+                  {
+                    depth: 1,
+                    name: 'module.ts',
+                    note: 'its StoreModule',
+                  },
+                  {
+                    depth: 1,
+                    name: 'resources.ts',
+                    note: 'createResource',
+                  },
+                ],
+              },
+              refs: ['D79', 'D80'],
+            },
+          ],
+          objections: [
+            'A total order of 20 features is over-specified',
+            'Callbacks for upward calls hide the real flow',
+            'Moving one feature reshuffles the whole table',
+          ],
+        },
+        {
+          id: 'arch-platform',
+          title: 'The renderer leaves only via platform/',
+          eli5: 'Lint bans window.electronAPI, localStorage and setInterval anywhere outside platform/.',
+          body: {
+            kind: 'table',
+            head: ['Need', 'Reach for'],
+            rows: [
+              ['Call main', 'unwrap(ipc().x())'],
+              ['Event from main', 'bus.on'],
+              ['Keyed data', 'createResource'],
+              ['A live watch', 'createWatch'],
+              ['Time, a setting', 'clock, storage'],
+            ],
+          },
+          refs: ['src/renderer/platform/', 'D76'],
+          pages: [
+            {
+              title: 'A resource drops a late, older reply',
+              eli5: 'When two fetches race for one key, only the newer one is ever shown.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Effect fetch',
+                  items: [
+                    'Last reply to land wins',
+                    "Another key's data can show",
+                    'Each view handles errors',
+                  ],
+                },
+                after: {
+                  label: 'Resource',
+                  items: [
+                    'Latest request wins, per key',
+                    'get(key) never shows another',
+                    'A failure keeps stale data',
+                    'useResource reads it',
+                  ],
+                },
+              },
+              refs: ['platform/resource.ts', 'D73'],
+            },
+          ],
+          objections: [
+            'A home-made resource layer; TanStack Query exists',
+            'Wrapping localStorage and timers is ceremony',
+            'platform/ becomes a grab bag: toasts, sounds',
+          ],
+        },
+        {
+          id: 'arch-store-module',
+          title: '28 store modules start before React',
+          eli5: 'boot.ts runs each init once, in order; a throw is reported and the rest still start.',
           body: {
             kind: 'flow',
             nodes: [
-              { label: 'Renderer', note: 'unwrap(ipc().x())', via: 'a channel in InvokeMap' },
-              { label: 'Preload', note: 'adds the method', via: 'invoke' },
-              { label: 'ipc/handle.ts', note: 'zod per argument', via: 'the package index' },
-              { label: 'Service', note: 'services/<pkg>/' },
+              {
+                label: 'platform',
+                note: 'errors reported',
+                via: 'then the shared stores',
+              },
+              {
+                label: 'state stores',
+                note: 'settings, runtime…',
+                via: 'then the features',
+              },
+              {
+                label: 'feature modules',
+                note: 'and app layout',
+                via: 'last',
+              },
+              {
+                label: 'keymap',
+                note: 'shortcuts live',
+                via: 'only then',
+              },
+              {
+                label: 'React renders',
+                note: 'views only read',
+              },
             ],
-            back: { from: 3, to: 0, label: 'broadcast → bus.on' },
           },
-          refs: ['src/shared/ipc/', 'src/main/CLAUDE.md'],
+          refs: ['src/renderer/app/boot.ts', 'D81'],
+          pages: [
+            {
+              title: 'Every store module keeps one contract',
+              eli5: "A module's init subscribes and starts loads, and registers how to undo each one.",
+              body: {
+                kind: 'table',
+                head: ['Rule', 'So that'],
+                rows: [
+                  ['Sync init', 'boot never awaits'],
+                  ['Import is inert', 'tests load it free'],
+                  ['add() per start', 'a throw undoes it'],
+                  ['after: [names]', 'boot checks order'],
+                  ['Idempotent load', 'a reboot ends same'],
+                ],
+              },
+              refs: ['src/renderer/platform/module.ts'],
+            },
+          ],
           objections: [
-            'Three files per channel is too much ceremony',
-            'zod on every argument costs more than it catches',
-            'The preload step should be generated, not written',
+            'A hand-kept list of 28 modules is easy to get wrong',
+            'A sort from `after` would beat a fixed order',
+            'A failed module quietly degrades the app',
           ],
         },
         {
-          id: 'service-tiers',
-          title: 'Main and renderer are both made of tiers',
-          eli5: 'A package imports only the index of a package in a lower tier.',
+          id: 'arch-colour',
+          title: 'Five state tokens mean agent state',
+          eli5: 'An agent state takes one of five tokens; past nine logged exceptions, the rest is neutral.',
           body: {
-            kind: 'stats',
-            items: [
-              { value: '17', label: 'service packages in main' },
-              { value: '8', label: 'service tiers' },
-              { value: '20', label: 'renderer features' },
-              { value: '10', label: 'feature tiers' },
+            kind: 'table',
+            head: ['Token', 'Means'],
+            rows: [
+              ['state-work', 'amber: working'],
+              ['state-needs', 'purple: needs you'],
+              ['state-unseen', 'blue: done, unseen'],
+              ['state-done', 'green: at rest'],
+              ['state-fail', 'red: failed'],
             ],
           },
-          refs: ['scripts/guard/layers.cjs'],
+          refs: ['docs/styling.md', 'src/renderer/index.css'],
+          pages: [
+            {
+              title: 'Motion: 3 general durations, two curves',
+              eli5: 'Every animation takes a duration token and a curve, and skips under reduced motion.',
+              body: {
+                kind: 'table',
+                head: ['Token', 'ms', 'For'],
+                rows: [
+                  ['quick', '150', 'press, hover'],
+                  ['calm', '320', 'most moves'],
+                  ['slow', '480', 'panels'],
+                ],
+              },
+              refs: ['src/renderer/index.css', 'D38'],
+            },
+            {
+              title: 'Lint turns style rules into errors',
+              eli5: 'A class the rules forbid fails pnpm lint, with the token to use in its place.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Flagged',
+                  items: [
+                    'Raw colours, arbitrary values',
+                    'Inline styles',
+                    'duration-200, ease-in-out',
+                    'Raw \u003cbutton> outside primitives',
+                  ],
+                },
+                after: {
+                  label: 'Use',
+                  items: [
+                    'Role tokens: ground, ink…',
+                    'Classes; style only for --vars',
+                    'duration-calm, ease-settle',
+                    'Button, Input, TextLink',
+                  ],
+                },
+              },
+              refs: ['eslint.config.mjs'],
+            },
+          ],
         },
         {
-          id: 'main-tree',
-          title: 'Where things live in the main process',
+          id: 'arch-sidebar-states',
+          title: 'The task sidebar has three named states',
+          eli5: 'Code uses these names; the expanded tree column folds to the same rail, never to nothing.',
           body: {
-            kind: 'tree',
-            rows: [
-              { depth: 0, name: 'src/main/', dir: true },
-              { depth: 1, name: 'main.ts', note: 'composition root' },
-              { depth: 1, name: 'ipc/', note: 'one file per domain', dir: true },
-              { depth: 1, name: 'control/', note: 'the dashctl API', dir: true },
-              { depth: 1, name: 'services/', note: '17 packages', dir: true },
-              { depth: 2, name: 'telemetry/', note: 'lowest tier', dir: true },
-              { depth: 2, name: 'tasks/', note: 'highest tier', dir: true },
-              { depth: 1, name: 'claudeContract/', note: 'schemas, a leaf', dir: true },
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'collapsed',
+                note: 'TaskRail only',
+                via: 'a click on the rail',
+              },
+              {
+                label: 'narrow',
+                note: 'one column',
+                via: 'open a file',
+              },
+              {
+                label: 'expanded',
+                note: 'editor beside tree',
+              },
+            ],
+            back: {
+              from: 2,
+              to: 0,
+              label: '⌘⌥B: hide',
+            },
+          },
+          refs: ['features/inspector/', 'D34'],
+          objections: [
+            'Three states and a folded column is a lot',
+            'Double-click to toggle is hard to discover',
+            'Per-mode widths are more state to persist',
+          ],
+        },
+        {
+          id: 'arch-guard',
+          title: 'Four gates run one rule table',
+          eli5: "layers.cjs holds the layer rules; every gate checks them, from an agent's edit to pnpm verify.",
+          body: {
+            kind: 'layers',
+            layers: [
+              {
+                name: 'agent hook',
+                note: 'each edit: layers, guard',
+              },
+              {
+                name: 'pre-commit',
+                note: 'format, lint; types, layers',
+              },
+              {
+                name: 'pnpm lint',
+                note: 'eslint, layers, knip, floors',
+              },
+              {
+                name: 'pnpm verify',
+                note: '+ types, tests, coverage',
+                mark: true,
+              },
+            ],
+            caption: 'Fastest first; verify is the full gate',
+          },
+          refs: ['scripts/guard/layers.cjs', 'package.json'],
+          pages: [
+            {
+              title: 'What each tool fails on',
+              eli5: 'The dependency-cruiser rules are generated from layers.cjs, never written by hand.',
+              body: {
+                kind: 'table',
+                head: ['Tool', 'Fails on'],
+                rows: [
+                  ['dependency-cruiser', 'layers, cycles'],
+                  ['eslint guard', 'effects, IPC, raw'],
+                  ['shadcn lint', 'tokens, styles'],
+                  ['knip', 'unused code'],
+                  ['ratchet', 'a lowered floor'],
+                ],
+              },
+              refs: ['scripts/guard/selectors.mjs', 'D145'],
+            },
+            {
+              title: "An agent's edit is checked as it lands",
+              eli5: 'After Claude Code edits a file, the hook runs the boundary and guard rules and says what broke.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'Edit or Write',
+                    note: 'PostToolUse',
+                    via: 'claude-hook.sh',
+                  },
+                  {
+                    label: 'Find a node',
+                    note: 'nvm, PATH…',
+                    via: 'claude-hook.mjs',
+                  },
+                  {
+                    label: 'depcruise+eslint',
+                    note: 'guarded rules',
+                    via: 'about 1 s an edit',
+                  },
+                  {
+                    label: 'Exit 2',
+                    note: 'agent reads it',
+                  },
+                ],
+              },
+              refs: ['scripts/guard/claude-hook.mjs', 'D151'],
+            },
+          ],
+        },
+        {
+          id: 'arch-tests',
+          title: 'Tests run in Node; clicks go to CDP',
+          eli5: "pnpm test runs vitest under Electron's Node; no level of the suite emulates a DOM.",
+          body: {
+            kind: 'layers',
+            layers: [
+              {
+                name: 'smoke',
+                note: 'real Electron, DOM clicks',
+              },
+              {
+                name: 'markup',
+                note: 'renderToStaticMarkup',
+              },
+              {
+                name: 'unit',
+                note: 'vitest, environment node',
+                mark: true,
+              },
+            ],
+            caption: 'No jsdom at any level; 493 test files',
+          },
+          refs: ['vitest.config.ts', 'D75'],
+        },
+        {
+          id: 'arch-smoke',
+          title: 'A smoke run drives a throwaway Dash',
+          eli5: 'pnpm smoke --fresh builds two repos and a Claude Code stub, runs Dash beside yours, and checks it.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'fixture.mjs',
+                note: '2 repos, 2 tasks',
+                via: "the app's migrations",
+              },
+              {
+                label: 'instance.mjs',
+                note: 'own Vite, Electron',
+                via: 'free ports',
+              },
+              {
+                label: 'cdp.mjs',
+                note: 'DOM clicks, checks',
+                via: 'a pass cleans up',
+              },
+              {
+                label: 'Clean up',
+                note: 'failure keeps logs',
+              },
             ],
           },
-          refs: ['src/main/CLAUDE.md'],
+          refs: ['scripts/smoke/cdp.mjs', 'D111'],
+          objections: [
+            'Bash stubs leave Windows without a smoke run',
+            'DOM clicks skip real pointer behaviour',
+            'A hand-rolled CDP harness; Playwright exists',
+          ],
+        },
+        {
+          id: 'arch-release-notes',
+          title: 'Each visible change adds a ledger line',
+          eli5: 'After an update, the first launch shows the notes since the version you last saw.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'A change',
+                note: 'users see it',
+                via: 'in the same commit',
+              },
+              {
+                label: 'unreleased.md',
+                note: 'one line each',
+                via: 'at release',
+              },
+              {
+                label: '\u003cversion>.md',
+                note: 'bundled in app',
+                via: 'first launch after',
+              },
+              {
+                label: "What's new",
+                note: 'notes since last',
+              },
+            ],
+          },
+          refs: ['release-notes/', 'D88'],
         },
       ],
     },
@@ -1527,59 +2561,218 @@
       section: 'Decisions',
       cards: [
         {
-          id: 'd90-radix',
-          title: 'Every primitive is a wrapper on Radix',
-          eli5: 'Structure and simplicity are the measure, not line count.',
+          id: 'dec-ipc-typed-maps',
+          title: 'IPC is typed by hand; zod at the door',
+          eli5: 'Dash writes its own channel maps and parses every argument, with no tRPC and no codegen.',
           body: {
             kind: 'compare',
             before: {
               label: 'Before',
               items: [
-                'Segmented, ViewTabs hand-rolled',
-                'Seven @radix-ui packages',
-                'A mixed ui/ folder, 85 files',
+                'Bad arguments threw',
+                'Some handlers took raw input',
+                '19 channels with no caller',
               ],
             },
             after: {
-              label: 'After D90',
+              label: 'After',
               items: [
-                'Every primitive on Radix',
-                'One radix-ui package',
-                'primitives, components, blocks',
+                'One map per domain in shared/ipc',
+                'Preload `satisfies` the map',
+                'A bad argument is VALIDATION',
+                'Refusals throw IpcError',
               ],
             },
           },
-          refs: ['D90', 'D128'],
+          refs: ['D74', 'D77', 'src/main/ipc/handle.ts'],
           objections: [
-            "A wrapper per primitive hides Radix's own API",
-            "Bundled Radix upgrades are a risk we don't control",
-            'Line count still matters, and this pass added lines',
+            'Hand-written maps; tRPC or codegen would be less',
+            'zod at run time repeats the TypeScript types',
+            '173 channels says the API is too fine-grained',
           ],
         },
         {
-          id: 'roving-focus',
-          title: 'A lost row focus resolves at the detach',
-          eli5: 'When the focused row leaves a list, focus moves to its neighbour right after React commits.',
-          body: {
-            kind: 'flow',
-            nodes: [
-              { label: 'Focused row', note: 'leaves the list', via: 'detach' },
-              { label: 'Roving hook', note: 'sees the detach', via: 'microtask, after commit' },
-              { label: 'Neighbour row', note: 'takes the focus' },
-            ],
-          },
-          refs: ['D143', 'D147'],
-        },
-        {
-          id: 'f5-index-lock',
-          title: 'Space did nothing: git held index.lock',
-          eli5: "Reading the working tree no longer takes git's index lock, and a busy index tells you.",
+          id: 'dec-main-ports',
+          title: 'Upward calls in main are ports',
+          eli5: 'A lower service never imports a higher one; main.ts hands it a port to call instead.',
           body: {
             kind: 'compare',
             before: {
               label: 'Before',
               items: [
-                'git status took index.lock',
+                'db imported the watchers',
+                'HookServer reached session',
+                'TaskService reached lsp, wizard',
+              ],
+            },
+            after: {
+              label: 'After',
+              items: [
+                'Packages behind index.ts',
+                'Upward edges are ports',
+                'main.ts sets every port',
+                'Unset port defaults log loudly',
+              ],
+            },
+          },
+          refs: ['D69', 'D71', 'D77'],
+          objections: [
+            'Ports set at runtime trade compile errors for nulls',
+            'Hand-wired ports; a DI container scales better',
+            'Upward calls may mean the tiers are wrong',
+          ],
+        },
+        {
+          id: 'dec-terminal-is-view',
+          title: 'A terminal is a view, not the session',
+          eli5: 'Claude runs as a background job; the terminal only attaches, so freeing it never stops the agent.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: ['15-minute hibernation timer', 'A WebGL pool of 8'],
+            },
+            after: {
+              label: 'After',
+              items: [
+                '5 most recent ready (a setting)',
+                'Older: freed, reattach on open',
+                'Auto-sleep off by default',
+                'Working or waiting never sleeps',
+              ],
+            },
+          },
+          refs: ['D59', 'D60'],
+          objections: [
+            'Reattaching an older terminal is a visible delay',
+            'Five is arbitrary with many tasks and big screens',
+            'A bg job outlives Dash, so orphans are easier to miss',
+          ],
+        },
+        {
+          id: 'dec-session-ops-queue',
+          title: 'A slower delete beats an orphan',
+          eli5: 'Start, stop, delete and restart of one task queue up, so no Claude session is left running unseen.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Rejected',
+              items: ['Delete kills at once', 'A start lands after: orphan'],
+            },
+            after: {
+              label: 'Chosen',
+              items: [
+                'Delete waits for the start',
+                'Then stops it, within deadline',
+                'A restart re-dispatches',
+              ],
+            },
+          },
+          refs: ['D73', 'D78'],
+          pages: [
+            {
+              title: 'One queue per task, one deadline',
+              eli5: 'A kill supersedes a start in flight; whatever lands past its deadline undoes itself.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'Lifecycle call',
+                    note: 'start/stop/remove',
+                    via: 'queued per task',
+                  },
+                  {
+                    label: 'sessionOps',
+                    note: 'single-flight',
+                    via: 'kill supersedes start',
+                  },
+                  {
+                    label: 'CLI call',
+                    note: 'one AbortSignal',
+                    via: 'past the deadline',
+                  },
+                  {
+                    label: 'Late landing',
+                    note: 'undoes itself',
+                  },
+                ],
+              },
+              refs: ['services/session/', 'D78'],
+            },
+          ],
+          objections: [
+            'A slow start now blocks the delete I asked for',
+            'A per-task queue does nothing for cross-task races',
+            'Deadlines derived from CLI timeouts age badly',
+          ],
+        },
+        {
+          id: 'dec-session-settings-restart',
+          title: 'A session setting restarts, with resume',
+          eli5: 'Mode, model and Dash access are read at start, so a change saves and restarts, keeping the chat.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Rejected',
+              items: [
+                'Start every session bypassable',
+                '…weakens plan mode for all',
+                'A live /model in the session',
+                '…rewrites the default model',
+              ],
+            },
+            after: {
+              label: 'Chosen',
+              items: [
+                'Confirm, save, restart',
+                'Resume keeps the conversation',
+                'Changes only what was asked',
+              ],
+            },
+          },
+          refs: ['D46', 'D49', 'D50'],
+          objections: [
+            'A restart for a model switch costs time and cache',
+            'A confirm for every change adds friction',
+            "The live mode shows only from the next turn's hook",
+          ],
+        },
+        {
+          id: 'dec-dashctl-own-dash',
+          title: "An agent's dashctl uses its own Dash",
+          eli5: 'Each session talks to the Dash that started it, even while you watch it from another Dash.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: [
+                'Each Dash added its PATH entry',
+                'The first PATH entry won',
+                "Other Dash's secret: rejected",
+              ],
+            },
+            after: {
+              label: 'After',
+              items: ['DASH_CONTROL_DIR in env', 'A reserved key', 'Restart in a Dash to move it'],
+            },
+          },
+          refs: ['D137', 'D138', 'D139'],
+          objections: [
+            "Notes land in a Dash I'm not looking at",
+            'Two Dashes on one task should just be refused',
+            "Moving a session shouldn't need a restart",
+          ],
+        },
+        {
+          id: 'dec-git-index-lock',
+          title: 'Working-tree reads skip the index lock',
+          eli5: "Reading the working tree no longer takes git's index lock, and a busy index says so.",
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: [
+                'git status could take index.lock',
                 'A failed stage was dropped',
                 'Space sometimes did nothing',
               ],
@@ -1587,43 +2780,1044 @@
             after: {
               label: 'After F5',
               items: [
-                'Reads use --no-optional-locks',
+                'Reads add --no-optional-locks',
+                'diff.autoRefreshIndex=false',
                 'A busy index is BUSY, in a toast',
-                'Smoke: 4 of 4 runs passed',
+                'Needs git 2.15+, no probe',
               ],
             },
           },
-          refs: ['D147', 'D154'],
+          refs: ['D147', 'D154', 'services/git/GitService.ts'],
+          pages: [
+            {
+              title: 'Git status is keyed by cwd',
+              eli5: "A reader never shows another checkout's status, and an action takes the cwd it was shown.",
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'One slot',
+                  items: ['One global git status', "B's actions used A's paths"],
+                },
+                after: {
+                  label: 'By cwd',
+                  items: ['A status resource per cwd', "Actions take their status's cwd"],
+                },
+              },
+              refs: ['D104'],
+            },
+          ],
+          objections: [
+            'An unrefreshed index can show stat-only changes',
+            'No version probe: old git fails confusingly',
+            'A BUSY toast pushes the retry onto the user',
+          ],
         },
         {
-          id: 'strict-guard',
-          title: 'After P11 the guard takes no exceptions',
-          eli5: 'No allow-list and no ratchet: a breach fails the check, every time.',
-          body: {
-            kind: 'stats',
-            items: [
-              { value: '0', label: 'warnings, all rules at error' },
-              { value: '0', label: 'known-violations files' },
-              { value: '4934', label: 'tests at the merge' },
-            ],
-          },
-          refs: ['D148'],
-        },
-        {
-          id: 'motion-tokens',
-          title: 'Motion: four durations, two curves, calm',
-          eli5: 'Longer than you would expect, small distances, no bounce.',
+          id: 'dec-forge-offers',
+          title: 'No forge access: say so, offer the fix',
+          eli5: "When Dash can't reach a forge, it names why and offers the one step that fixes it, never silence.",
           body: {
             kind: 'table',
-            head: ['Token', 'Lasts', 'For'],
+            head: ['Case', 'Offer'],
             rows: [
-              ['quick', '150 ms', 'hover, press'],
-              ['tooltip', '240 ms', 'arrival only'],
-              ['calm', '320 ms', 'most moves'],
-              ['slow', '480 ms', 'big reveals'],
+              ['ADO not set up', 'Connect ADO'],
+              ['ADO token refused', 'Reconnect ADO'],
+              ['gh signed out', 'gh auth login'],
+              ['gh not installed', 'Install gh CLI'],
             ],
           },
-          refs: ['U6', 'docs/styling.md'],
+          refs: ['D136', 'D146', 'review/ConnectForge.tsx'],
+          pages: [
+            {
+              title: 'Typed codes replace a swallow',
+              eli5: "A typed IPC code maps to one shared reason, and OFFERS holds every forge's copy as data.",
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Before',
+                  items: [
+                    "'Not configured' thrown",
+                    '.catch(() => null)',
+                    'No PRs shown, no reason',
+                  ],
+                },
+                after: {
+                  label: 'After',
+                  items: [
+                    'NOT_CONFIGURED, UNAUTHORIZED',
+                    'One connectionNeededFor',
+                    'OFFERS: the only forge branch',
+                  ],
+                },
+              },
+              refs: ['D136', 'D140'],
+            },
+          ],
+          objections: [
+            'A hint in the PR slot is easy to miss',
+            'A revoked token still reads as a failed lookup',
+            'An offer per failure nags people who chose no forge',
+          ],
+        },
+        {
+          id: 'dec-pr-one-store',
+          title: 'One PR store, one paused poller',
+          eli5: 'All PR data sits in one store, read by one poller that rests while Dash is unfocused.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: ['12 PR lookups in 2 minutes', 'A late poll could revert a write'],
+            },
+            after: {
+              label: 'After',
+              items: [
+                '4 lookups in 2 minutes',
+                '6 resources in prStore.ts',
+                '3 readers: 30s, 60s, 5 min',
+                'Rests while Dash is unfocused',
+              ],
+            },
+          },
+          refs: ['D83', 'features/review/prStore.ts'],
+          objections: [
+            'Badges on a second monitor freeze until focus',
+            'One store for all PR data drifts to a god object',
+            'Re-applying writes after confirm can hide failures',
+          ],
+        },
+        {
+          id: 'dec-web-links-only',
+          title: 'Links open only http, https, mailto',
+          eli5: 'Anything a page or terminal prints could be a link, so only web schemes ever leave Dash.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'A link',
+                note: 'a terminal, a page',
+                via: 'openExternal or open()',
+              },
+              {
+                label: 'isExternalWebUrl',
+                note: 'web schemes only',
+                via: 'anything else refused',
+              },
+              {
+                label: 'Browser',
+                note: 'opens it',
+              },
+            ],
+          },
+          refs: ['D126', 'D127'],
+          pages: [
+            {
+              title: 'A preview is sandboxed in layers',
+              eli5: "Rendered Markdown and HTML can't run code, load assets or navigate the frame.",
+              body: {
+                kind: 'layers',
+                layers: [
+                  {
+                    name: 'CSP meta',
+                    note: 'on every document',
+                  },
+                  {
+                    name: 'sandbox',
+                    note: 'allow-popups only',
+                    mark: true,
+                  },
+                  {
+                    name: 'window.open',
+                    note: 'http, https, mailto',
+                  },
+                  {
+                    name: 'frame nav',
+                    note: 'will-frame-navigate guard',
+                  },
+                ],
+                caption: 'Markdown and HTML share one PreviewFrame',
+              },
+              refs: ['D47'],
+            },
+            {
+              title: 'A link that hides its URL asks',
+              eli5: 'An OSC 8 link whose text differs from its target names the real host before opening.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Before',
+                  items: ['OSC 8 links opened at once', 'Text could fake another host'],
+                },
+                after: {
+                  label: 'After',
+                  items: ['Text is its URL: opens', 'Text differs: confirm the host'],
+                },
+              },
+              refs: ['D127', 'D134'],
+            },
+          ],
+          objections: [
+            'Schemes like vscode:// are genuinely useful links',
+            'No assets in previews breaks image-heavy docs',
+            'A confirm per mismatched link trains click-through',
+          ],
+        },
+        {
+          id: 'dec-stores-own-effects',
+          title: 'Stores own side effects, not views',
+          eli5: 'A view only renders; fetching, timers and subscriptions live in stores you can test without React.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: [
+                'Effects in about 110 files',
+                'Fetches inside components',
+                'Subscriptions in AppShell',
+              ],
+            },
+            after: {
+              label: 'After',
+              items: [
+                'useEffect: a lint error',
+                '…but in 3 ui layers and 3 files',
+                'Stores compose resources',
+                'No effect left in AppShell',
+              ],
+            },
+          },
+          refs: ['D81', 'D84', 'scripts/guard/selectors.mjs'],
+          objections: [
+            'Bans idiomatic React; new hires will fight it',
+            'An effect beside its view is easier to follow',
+            'The sanctioned-file list will creep',
+          ],
+        },
+        {
+          id: 'dec-watch-owner',
+          title: 'A watch belongs to its page',
+          eli5: 'Main ties each file, port or health watch to the page that asked, and drops it when the page goes.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Rejected',
+              items: [
+                'Ref counts kept in each service',
+                'A reload left main watching',
+                'A ports list started probing',
+              ],
+            },
+            after: {
+              label: 'Chosen',
+              items: [
+                'senderWatches: a hold per page',
+                'Navigate, crash, close: let go',
+                'The page counts its own holders',
+                'Only a watching page probes',
+              ],
+            },
+          },
+          refs: ['D82', 'src/main/utils/senderWatches.ts'],
+          objections: [
+            'Two ref counts, page and main, for one watch',
+            'Leans on the order of Electron lifecycle events',
+            'A restart on every reload re-walks large trees',
+          ],
+        },
+        {
+          id: 'dec-feature-surfaces',
+          title: 'A feature has three doors, not one',
+          eli5: 'Logic, views and browser-only code have separate doors, so Node tests never load React or Monaco.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'By kind',
+              items: [
+                'components/, hooks/ by kind',
+                'stores/ and utils/ beside them',
+                'Each feature split by kind',
+              ],
+            },
+            after: {
+              label: 'By feature',
+              items: [
+                'features/\u003cname>/ holds it all',
+                'index.ts: Node-safe logic',
+                'views.ts: components, JSX hooks',
+                'browser.ts: xterm, Monaco',
+              ],
+            },
+          },
+          refs: ['D79', 'D80'],
+          pages: [
+            {
+              title: 'The editor takes slots, not imports',
+              eli5: 'The editor never imports comments or review; they plug layers into slots it defines.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'editor',
+                    note: 'defines slots',
+                    via: 'paneLayers',
+                  },
+                  {
+                    label: 'comments',
+                    note: 'useCommentLayer',
+                    via: 'composed by review',
+                  },
+                  {
+                    label: 'inspector',
+                    note: 'passes them in',
+                  },
+                ],
+              },
+              refs: ['features/editor/paneLayers.ts', 'D80'],
+            },
+          ],
+          objections: [
+            'Three entry files per feature is a lot of indirection',
+            "Slot inversion makes the editor's flow hard to trace",
+            'Node-safe index is a test constraint, not design',
+          ],
+        },
+        {
+          id: 'dec-comment-lines',
+          title: 'Comments move live, persist on save',
+          eli5: "Edits move a comment's whole lines in memory; the move is written once, when the file is saved.",
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'Edit',
+                note: 'any pane or view',
+                via: 'followEdit(lines, edit)',
+              },
+              {
+                label: 'Store',
+                note: 'live, in memory',
+                via: 'the file is saved',
+              },
+              {
+                label: 'One batched move',
+                note: 'per task, buffer',
+                via: 'diffComments:move',
+              },
+              {
+                label: 'Main',
+                note: 'persisted lines',
+              },
+            ],
+            back: {
+              from: 3,
+              to: 1,
+              label: 'discard: revert',
+            },
+          },
+          refs: ['D98', 'D115', 'features/comments/lineTracking.ts'],
+          pages: [
+            {
+              title: 'Per-keystroke writes went',
+              eli5: 'The root cause was when positions persist, so that is what changed.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Debounced',
+                  items: [
+                    '40 comments = 40 IPCs',
+                    'False agent-changed toasts',
+                    'Agent got 409 as you typed',
+                    'Moves saved for discarded text',
+                  ],
+                },
+                after: {
+                  label: 'On save',
+                  items: [
+                    'One batched move per buffer',
+                    "Moves don't bump the revision",
+                    'Undo brings a comment back',
+                    'Discard reverts to saved lines',
+                  ],
+                },
+              },
+              refs: ['D96', 'D98', 'D100'],
+            },
+          ],
+          objections: [
+            'A crash before save loses every comment move',
+            "Whole lines can't anchor a comment to one word",
+            "Unsaved buffers show positions main doesn't know",
+          ],
+        },
+        {
+          id: 'dec-ui-layers',
+          title: 'A component never builds on a component',
+          eli5: 'About twelve ui files composed another component, so they moved up a layer, not the rule.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Mixed ui/',
+              items: [
+                'One folder, one barrel',
+                'Dialog, Tree built on components',
+                'Layer invisible in imports',
+              ],
+            },
+            after: {
+              label: 'Layered',
+              items: [
+                '~12 composers are now blocks',
+                'No re-export between layers',
+                'Each layer through its index',
+              ],
+            },
+          },
+          refs: ['D85', 'D89'],
+          objections: [
+            'Component-to-component reuse gets forced into blocks',
+            "Four layers is ceremony for one app's design system",
+            'Choosing component vs block taxes every new file',
+          ],
+        },
+        {
+          id: 'dec-primitives-wrap-radix',
+          title: 'A primitive Radix has is built on Radix',
+          eli5: "Radix does the hard accessibility work once; Dash's wrapper adds its look and API on top.",
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before D90',
+              items: [
+                'Segmented, ViewTabs hand-rolled',
+                'Seven @radix-ui/react-* packages',
+                'Modal with its own Esc and focus',
+              ],
+            },
+            after: {
+              label: 'After',
+              items: [
+                'Radix under every counterpart',
+                'One radix-ui package',
+                'A wrapper, never a registry copy',
+              ],
+            },
+          },
+          refs: ['D90', 'D91', 'D128'],
+          pages: [
+            {
+              title: "Radix's behaviour stands",
+              eli5: 'Where Radix follows the WAI-ARIA pattern, Dash takes it, even when it changes how things felt.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Before',
+                  items: ['Outside click cancelled confirm', 'Arrowing mounted each view'],
+                },
+                after: {
+                  label: 'Radix',
+                  items: [
+                    'Outside click keeps the confirm',
+                    'Arrows focus, Enter switches',
+                    'No view mounts per arrow press',
+                  ],
+                },
+              },
+              refs: ['D91'],
+            },
+          ],
+          objections: [
+            "Radix adds bundle and DOM weight we don't need",
+            "Wrappers hide Radix's API, so upgrades get harder",
+            'Radix defaults overrode behaviour users liked',
+          ],
+        },
+        {
+          id: 'dec-fix-at-root',
+          title: 'Fix the primitive, not the caller',
+          eli5: 'A defect fixed in the shared piece is fixed everywhere; a caller patch hides it on one screen.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Caller patch',
+              items: [
+                'min-w-0 on one DetailList',
+                'A codeLook prop per caller',
+                'Quiet and link looks mixed',
+              ],
+            },
+            after: {
+              label: 'At the root',
+              items: [
+                'DetailSection body grid-cols-1',
+                'One --code-ink colour',
+                'One TextLink look, 3 logged inks',
+              ],
+            },
+          },
+          refs: ['D25', 'D31', 'D122'],
+          objections: [
+            'A root fix changes every caller, some unexpectedly',
+            "Primitives grow props until they're hard to read",
+            'One link look loses useful levels of emphasis',
+          ],
+        },
+        {
+          id: 'dec-colour-agent-state',
+          title: 'Colour means agent state only',
+          eli5: 'When only agent state is coloured, one glance at the sidebar shows which task needs you.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Coloured',
+              items: [
+                "An agent's state: five colours",
+                'Port dot, hook result: allowed',
+                'Nine exceptions, each logged',
+                'Delete and discard: red',
+              ],
+            },
+            after: {
+              label: 'Neutral',
+              items: [
+                'Removing a chip or a filter',
+                'Fix CI: not destructive',
+                "A task's badge on the graph",
+                'Everything not logged by name',
+              ],
+            },
+          },
+          refs: ['D119', 'D131', 'docs/styling.md'],
+          objections: [
+            'Nine exceptions already: the rule is leaking',
+            'All-neutral UI is hard to scan for non-state info',
+            'Colour-coded state is hard for colour-blind users',
+          ],
+        },
+        {
+          id: 'dec-calm-motion',
+          title: 'Motion is calm, longer than you expect',
+          eli5: 'Every animation is calm, with no bounce; lint fails an ad-hoc duration or curve.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: [
+                'Fast expo curves',
+                'Content slid 12px in 180ms',
+                'Modal ignored reduced motion',
+              ],
+            },
+            after: {
+              label: 'After',
+              items: [
+                'ease-settle and ease-calm only',
+                'Editor tab only fades, 320ms',
+                'Reduced motion: every token 0s',
+                'An ad-hoc duration fails lint',
+              ],
+            },
+          },
+          refs: ['D11', 'D38', 'docs/styling.md'],
+          objections: [
+            '480ms panels feel slow to power users',
+            'Popovers at 320ms may feel sluggish',
+            "Three fixed durations can't fit every distance",
+          ],
+        },
+        {
+          id: 'dec-rail-fold',
+          title: 'Sidebars fold to a rail, never nothing',
+          eli5: 'A folded panel keeps its content mounted and a strip of status, so you can still read and reopen it.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'To nothing',
+              items: [
+                'The list column folded to 0',
+                'Content re-laid out each frame',
+                'Nothing shown while folded',
+              ],
+            },
+            after: {
+              label: 'To a rail',
+              items: [
+                'One 56px rail for both sides',
+                'Content held at width, fading',
+                'Stays mounted under the rail',
+                'A click or a drag reopens it',
+              ],
+            },
+          },
+          refs: ['D34', 'D40', 'D55'],
+          objections: [
+            'A rail costs 56px when I want the space back',
+            'Hidden but mounted content still costs memory',
+            'Holding content at width is one more mechanism',
+          ],
+        },
+        {
+          id: 'dec-neighbour-focus',
+          title: 'Lost focus lands on the neighbour',
+          eli5: 'When the focused row leaves a list, focus moves to the row beside it, not to the page.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: [
+                'Focus followed file into Staged',
+                'A scrolled-out loss lingered',
+                'Then stole focus and scroll',
+              ],
+            },
+            after: {
+              label: 'After',
+              items: [
+                "Trees: the gone row's neighbour",
+                'Commit graph: the index',
+                "A row's buttons count as row",
+              ],
+            },
+          },
+          refs: ['D143', 'D147', 'D154'],
+          pages: [
+            {
+              title: 'Resolved from the detach, not an effect',
+              eli5: 'The roving hook sees the row detach and moves focus in a microtask after React commits.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'Focused row',
+                    note: 'leaves the list',
+                    via: 'detach',
+                  },
+                  {
+                    label: 'useRovingList',
+                    note: 'sees the detach',
+                    via: 'a microtask, post-commit',
+                  },
+                  {
+                    label: 'Anchor row',
+                    note: 'neighbour or index',
+                  },
+                ],
+              },
+              refs: ['ui/hooks/useRovingList.ts', 'D143'],
+            },
+          ],
+          objections: [
+            'Moving focus on its own can confuse screen readers',
+            "A microtask after commit leans on React's timing",
+            'Two rules, trees vs graph, is one too many',
+          ],
+        },
+        {
+          id: 'dec-keys-where-aimed',
+          title: 'Keys act only where you aimed',
+          eli5: "Radix wires a new layer's Esc a task late, so Dash hands Esc up its own ordered list of layers.",
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'Esc',
+                note: 'on a new confirm',
+                via: 'the dialog hears it',
+              },
+              {
+                label: 'Dialog',
+                note: 'reads layer list',
+                via: 'escapeAbove',
+              },
+              {
+                label: 'Top layer',
+                note: 'closes alone',
+              },
+            ],
+          },
+          refs: ['D102', 'D118', 'ui/primitives/layer.tsx'],
+          pages: [
+            {
+              title: 'Typing never picks by accident',
+              eli5: 'Enter takes a row only once one is active; ⌘Enter creates from any New task field.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Radix',
+                  items: [
+                    'Closed select: a letter picks',
+                    'A sound per typed letter',
+                    'A restart confirm per key',
+                  ],
+                },
+                after: {
+                  label: 'Dash',
+                  items: [
+                    'Closed select ignores letters',
+                    'Open list keeps typeahead',
+                    'Enter needs an active row',
+                  ],
+                },
+              },
+              refs: ['D113', 'D117'],
+            },
+          ],
+          objections: [
+            "Radix's Esc timing should be fixed upstream",
+            "Our own layer list can drift from Radix's",
+            'People expect Enter to take the top suggestion',
+          ],
+        },
+        {
+          id: 'dec-strict-guard',
+          title: 'The guard has no known violations',
+          eli5: 'No known-violations file and no warning count: a breach fails the check, every time.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'P0',
+              items: [
+                '1530 known violations ignored',
+                'Ratchets: effects, ipc, raw',
+                'Lint held at a warning count',
+              ],
+            },
+            after: {
+              label: 'After P11',
+              items: [
+                'No known-violations file',
+                'Every rule at error, 0 warnings',
+                'Only coverage floors, rising',
+              ],
+            },
+          },
+          refs: ['D68', 'D145', 'D148'],
+          pages: [
+            {
+              title: 'No test-count ratchet',
+              eli5: 'Deleting tests with the code they cover is normal, so only coverage is held.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Rejected',
+                  items: ['A floor on the number of tests', 'Deleting dead tests fails it'],
+                },
+                after: {
+                  label: 'Chosen',
+                  items: [
+                    'Floors: 64 / 57 / 56 %',
+                    'Lines, functions, branches',
+                    'A floor may only rise',
+                  ],
+                },
+              },
+              refs: ['D92', 'scripts/guard/ratchet.mjs'],
+            },
+          ],
+          objections: [
+            'Without a baseline, a new rule needs one huge change',
+            'Strict lint slows prototypes and spikes',
+            'Coverage floors reward tests that only touch lines',
+          ],
+        },
+        {
+          id: 'dec-check-only-hook',
+          title: 'The pre-commit hook only checks',
+          eli5: "A hook that never writes can't lose your unstaged work; pnpm fix does the fixing.",
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'lint-staged',
+              items: [
+                'Backed up via git stash',
+                'Stash index shared by worktrees',
+                '--no-stash lost unstaged hunks',
+              ],
+            },
+            after: {
+              label: 'Check-only',
+              items: [
+                'prettier, eslint on staged',
+                'type-check, boundaries on tree',
+                'Never writes tree or index',
+                'pnpm fix formats on demand',
+              ],
+            },
+          },
+          refs: ['D114', 'scripts/hooks/preCommit.mjs'],
+          objections: [
+            'Auto-fixing on commit saves a round trip',
+            'A type-check on every commit is slow',
+            'Staged content and the working tree can disagree',
+          ],
+        },
+        {
+          id: 'dec-no-jsdom',
+          title: 'No jsdom: logic in Node, views over CDP',
+          eli5: 'Logic moves out of React and is tested in Node; views are checked in a real dev instance.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Rejected',
+              items: [
+                'jsdom or happy-dom',
+                'Testing Library clicks',
+                'A hook-runtime harness (deleted)',
+              ],
+            },
+            after: {
+              label: 'Chosen',
+              items: [
+                'Logic lifted into stores',
+                'Node tests, electronAPI mocked',
+                'Markup checked as static HTML',
+                'Keys and clicks in the smoke',
+              ],
+            },
+          },
+          refs: ['D75', 'D109', 'D145'],
+          pages: [
+            {
+              title: 'Extract, pin, then relocate',
+              eli5: 'An effect body moves out as it is, gets a Node test, and only then moves into a store.',
+              body: {
+                kind: 'flow',
+                nodes: [
+                  {
+                    label: 'Extract',
+                    note: 'effect body as is',
+                    via: 'pin',
+                  },
+                  {
+                    label: 'Node test',
+                    note: 'electronAPI mock',
+                    via: 'relocate',
+                  },
+                  {
+                    label: 'Store',
+                    note: 'calls it',
+                    via: 'smoke over CDP',
+                  },
+                  {
+                    label: 'Dev instance',
+                    note: 'real Electron',
+                  },
+                ],
+              },
+              refs: ['D75'],
+            },
+          ],
+          objections: [
+            'HoverCard behaviour is checked only by a CDP run',
+            'No component tests, so views can regress quietly',
+            'CDP smoke suites are slow and prone to flakes',
+          ],
+        },
+        {
+          id: 'dec-structure-over-lines',
+          title: 'Structure over line count',
+          eli5: 'A change is judged by how simple the result is, not by how many lines it removed.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Line counts',
+              items: ['Radix saves no lines: hand-roll', 'The plan framed wins as lines'],
+            },
+            after: {
+              label: 'Structure',
+              items: [
+                'Radix under each counterpart',
+                'No shallow pass-through rows',
+                'Net lines only reported',
+              ],
+            },
+          },
+          refs: ['D90', 'D124'],
+          pages: [
+            {
+              title: 'What the run cost in lines',
+              eli5: 'The refactor grew the code, and that was accepted: the measure is structure.',
+              body: {
+                kind: 'stats',
+                items: [
+                  {
+                    value: '+433',
+                    label: 'production src/, net',
+                  },
+                  {
+                    value: '+3176',
+                    label: 'test lines, net',
+                  },
+                  {
+                    value: '+5.3k',
+                    label: 'smoke lines, net',
+                  },
+                ],
+              },
+              refs: ['D142', 'D150'],
+            },
+          ],
+          objections: [
+            'Lines are a fair proxy for what we must maintain',
+            'Simpler is subjective; a line count is not',
+            '+433 production lines needs more reason than taste',
+          ],
+        },
+        {
+          id: 'dec-breaking-with-ledger',
+          title: 'Breaking changes are fine if ledgered',
+          eli5: 'Old behaviour may go, but every change users see gets one line saying what to do now.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Rejected',
+              items: ['Keep one-time sweeps, migrations', 'Work around a legacy fallback'],
+            },
+            after: {
+              label: 'Chosen',
+              items: [
+                'Delete them this release',
+                'A ledger line in the same change',
+                '0.26.0: 12 steps to do now',
+                '…then 30 changes, by area',
+              ],
+            },
+          },
+          refs: ['D86', 'D87', 'D155'],
+          pages: [
+            {
+              title: 'Unused code is deleted, not hardened',
+              eli5: "Code nobody calls still costs reading and fixing, so it goes; git keeps it if it's ever needed.",
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Hardened',
+                  items: [
+                    'Validate channels no one calls',
+                    'Keep a prop for one layout',
+                    'Keep a pass-through hook',
+                  ],
+                },
+                after: {
+                  label: 'Deleted',
+                  items: [
+                    '19 dead IPC channels',
+                    '3 unused dependencies',
+                    'OptionPicker layout, useMentions',
+                    'knip: 0 findings, in pnpm lint',
+                  ],
+                },
+              },
+              refs: ['D74', 'D122', 'D129'],
+            },
+          ],
+          objections: [
+            'Old installs lose their automatic migrations',
+            "Breaking dashctl flags hurts people's scripts",
+            'A prop no one uses today may be needed next week',
+          ],
+        },
+        {
+          id: 'dec-docs-rule-owner',
+          title: "Docs point to the rule's owner",
+          eli5: "A doc that copies a rule goes stale; one that points to the file enforcing it can't.",
+          body: {
+            kind: 'tree',
+            rows: [
+              {
+                depth: 0,
+                name: 'CLAUDE.md',
+                note: 'short: shape, owners',
+              },
+              {
+                depth: 0,
+                name: 'src/renderer/CLAUDE.md',
+                note: 'loads there',
+              },
+              {
+                depth: 0,
+                name: 'src/main/CLAUDE.md',
+                note: 'loads there',
+              },
+              {
+                depth: 0,
+                name: 'scripts/guard/layers.cjs',
+                note: 'layer rules',
+              },
+              {
+                depth: 0,
+                name: 'docs/styling.md',
+                note: 'style rules',
+              },
+            ],
+          },
+          refs: ['D151'],
+          objections: [
+            'Pointing to code makes docs harder to read cold',
+            "Nested CLAUDE.md files hide rules until you're there",
+            'Cutting prose that repeats lint drops the why',
+          ],
+        },
+        {
+          id: 'dec-worktree-agents',
+          title: 'Agents build in worktrees, then review',
+          eli5: 'Each step runs in its own worktree, gets a reviewer, and lands on local main only when clean.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              {
+                label: 'Fable plan',
+                note: 'for large moves',
+                via: 'a brief per step',
+              },
+              {
+                label: 'Worktree agent',
+                note: 'APFS-cloned deps',
+                via: 'a branch',
+              },
+              {
+                label: 'Reviewer',
+                note: 'rounds until clean',
+                via: 'merge',
+              },
+              {
+                label: 'Local main',
+                note: 'no push, no bump',
+              },
+            ],
+          },
+          refs: ['D65', 'D93', 'D106'],
+          pages: [
+            {
+              title: 'Parallel by file ownership',
+              eli5: 'Parallel agents touch shared files, so who owns which files decides what runs at once.',
+              body: {
+                kind: 'compare',
+                before: {
+                  label: 'Rejected',
+                  items: [
+                    'Fully sequential: too slow',
+                    'All at once: collisions',
+                    'Parallel moves: conflict storms',
+                  ],
+                },
+                after: {
+                  label: 'Chosen',
+                  items: [
+                    'Waves split by file ownership',
+                    'Moves serial, one tree locked',
+                    'Disjoint steps in parallel',
+                    'Only main adds dependencies',
+                  ],
+                },
+              },
+              refs: ['D1', 'D134', 'docs/plans/2026-11-28-refactor-plan.md'],
+            },
+          ],
+          objections: [
+            'Review rounds per step slow small changes a lot',
+            'Local-only merges hide work from the team',
+            'Worktrees multiply dev instances and memory',
+          ],
         },
       ],
     },
@@ -1755,13 +3949,16 @@
   const SETTLE = 'cubic-bezier(0.33, 1, 0.68, 1)';
   const EASE_CALM = 'cubic-bezier(0.4, 0, 0.2, 1)';
   const STORE_KEY = 'dash-design-deck:v2';
+  const BAR_FROM = 25; // from this many cards the progress is one bar, not a segment a card
 
   const $ = (id) => document.getElementById(id);
   const app = $('app'),
     stage = $('stage');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Content marks code with backticks; the deck has one font, so they are dropped, not shown. */
+  const plain = (s) => String(s).replace(/`([^`]+)`/g, '$1');
   const esc = (s) =>
-    String(s).replace(
+    plain(s).replace(
       /[&<>"]/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
     );
@@ -1838,7 +4035,7 @@
         .join('')}</tbody></table>`,
 
     layers: (b) =>
-      `<div class="viz"><div class="layers"><div class="lay-arrow"></div><div class="lay-stack">${b.layers
+      `<div class="viz"><div class="layers"><div class="lay-arrow"></div><div class="lay-stack" style="--nw:${Math.max(...b.layers.map((l) => l.name.length))}">${b.layers
         .map(
           (l) =>
             `<div class="layer${l.mark ? ' on' : ''}"><b>${esc(l.name)}</b>${l.note ? `<span>${esc(l.note)}</span>` : ''}</div>`,
@@ -1993,9 +4190,18 @@
     entry(card.id).seen = true;
     save();
     $('count').textContent = `${idx + 1} / ${TOP.length}`;
-    $('segs').innerHTML = TOP.map(
-      (c, i) => `<i class="seg ${verdictOf(c.id) || ''}${i === idx ? ' cur' : ''}"></i>`,
-    ).join('');
+    const segs = $('segs');
+    if (TOP.length >= BAR_FROM) {
+      if (!segs.firstElementChild) {
+        segs.className = 'segs bar';
+        segs.innerHTML = '<i></i>';
+      }
+      segs.firstElementChild.style.width = `${((idx + 1) / TOP.length) * 100}%`;
+    } else {
+      segs.innerHTML = TOP.map(
+        (c, i) => `<i class="seg ${verdictOf(c.id) || ''}${i === idx ? ' cur' : ''}"></i>`,
+      ).join('');
+    }
     const v = verdictOf(card.id);
     $('yesBtn').setAttribute('aria-pressed', String(v === 'accept'));
     $('noBtn').setAttribute('aria-pressed', String(v === 'disagree'));
@@ -2190,7 +4396,7 @@
     $('reasons').innerHTML = reasons
       .map(
         (r) =>
-          `<button class="reason" type="button" aria-pressed="${r === commentOf(card.id)}">${esc(r)}</button>`,
+          `<button class="reason" type="button" aria-pressed="${plain(r) === commentOf(card.id)}">${esc(r)}</button>`,
       )
       .join('');
     $('sheet').classList.toggle('has-reasons', reasons.length > 0);
