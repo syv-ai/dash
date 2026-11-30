@@ -58,6 +58,40 @@ describe('guard/raw-*', () => {
     expect(findings(snippet('select'), 'src/renderer/ui/primitives/select.tsx')).toHaveLength(1);
   });
 
+  it.each([
+    "const Comp = 'button';",
+    "const Comp = asChild ? Slot.Root : 'button';",
+    "const Tag = href && 'a';",
+    "const Tag: React.ElementType = 'input' as const;",
+    "function Row({ as: Tag = 'button' }) { return <Tag />; }",
+    "function Row({ Comp = 'textarea' }) { return <Comp />; }",
+    "let Tag; Tag = 'select';",
+    "createElement('button');",
+    "React.createElement('a', { href });",
+  ])('flags a raw control as an element type: %s', (code) => {
+    expect(findings(code, 'src/renderer/features/x/View.tsx')).toHaveLength(1);
+  });
+
+  it.each(["const Comp = asChild ? Slot.Root : 'button';", "createElement('button');"])(
+    'lets the owner bind its own element type: %s',
+    (code) => {
+      expect(findings(code, RAW_ELEMENT_OWNERS.button.file)).toEqual([]);
+    },
+  );
+
+  it.each([
+    'export const X = () => <Button type="button" role="button" />;',
+    "const props = { type: 'button', role: 'link' };",
+    "function Row({ as = 'button' }) { return as; }",
+    "const KIND = 'button';",
+    "const label = 'a';",
+    "type Place = 'button' | 'note';",
+    "if (variant === 'button') go();",
+    "createElement(Button, { type: 'button' });",
+  ])('lets an ordinary string through: %s', (code) => {
+    expect(findings(code, 'src/renderer/features/x/View.tsx')).toEqual([]);
+  });
+
   it('lets the primitives and Radix parts through', () => {
     const code = 'export const X = () => <><Button /><Select.Trigger /><label /></>;';
     expect(findings(code, 'src/renderer/features/x/View.tsx')).toEqual([]);

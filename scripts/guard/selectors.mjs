@@ -29,11 +29,37 @@ export const RAW_ELEMENT_OWNERS = {
   select: { primitive: 'Select', file: null },
 };
 
-/** The raw element as a restriction, its message naming the primitive to use. */
-export const rawElementRule = (element) => ({
-  selector: `JSXOpeningElement[name.name='${element}']`,
-  message: `[raw] Use ${RAW_ELEMENT_OWNERS[element].primitive} from ui/primitives, not a raw <${element}>.`,
-});
+/**
+ * A binding JSX can render as an element type: a capitalised name, not an
+ * ALL_CAPS constant (`const Comp = 'button'`, `{ as: Tag = 'a' }`).
+ */
+const ELEMENT_TYPE_BINDING = [
+  'VariableDeclarator[id.name=/^[A-Z](?![A-Z0-9_]+$)/]',
+  'AssignmentPattern[left.name=/^[A-Z](?![A-Z0-9_]+$)/]',
+  'AssignmentExpression[left.name=/^[A-Z](?![A-Z0-9_]+$)/]',
+];
+
+/**
+ * The raw element as a restriction, its message naming the primitive to use:
+ * the JSX tag, or its name as a string that becomes an element type (bound to
+ * an element-type name, directly or as one branch, or `createElement`'s type).
+ */
+export const rawElementRule = (element) => {
+  const tag = `Literal[value='${element}']`;
+  const bound = ELEMENT_TYPE_BINDING.flatMap((binding) =>
+    ['', ' > ConditionalExpression', ' > LogicalExpression', ' > TSAsExpression'].map(
+      (via) => `${binding}${via} > ${tag}`,
+    ),
+  );
+  const created = [
+    "CallExpression[callee.name='createElement']",
+    "CallExpression[callee.property.name='createElement']",
+  ].map((call) => `${call}[arguments.0.value='${element}']`);
+  return {
+    selector: [`JSXOpeningElement[name.name='${element}']`, ...bound, ...created].join(', '),
+    message: `[raw] Use ${RAW_ELEMENT_OWNERS[element].primitive} from ui/primitives, not a raw <${element}>.`,
+  };
+};
 
 /** bus.emit is for tests; production code receives events, it does not fake them. */
 export const BUS_EMIT_RULE = {
