@@ -43,18 +43,31 @@ export const BRIDGE_METHOD_VALUE_RULES = [
 }));
 
 /**
+ * A name used as a value: an identifier anywhere but a non-computed object key
+ * (`{ localStorage: true }` names a field, not the global), or a computed
+ * member's constant string (`window['localStorage']`, `` window[`x`] ``).
+ */
+const named = (pattern) =>
+  [
+    `Identifier[name=${pattern}]:not(Property[computed=false] > Identifier.key)`,
+    `MemberExpression[computed=true] > Literal.property[value=${pattern}]`,
+    `MemberExpression[computed=true] > TemplateLiteral.property[expressions.length=0] > TemplateElement[value.cooked=${pattern}]`,
+  ].join(', ');
+
+/**
  * Web Storage and intervals outside platform/: values go through a
  * StorageKey on platform/storage, ticks through platform/clock. Matches the
- * name anywhere (`localStorage.x`, `window.localStorage`, `typeof setInterval`).
+ * name anywhere it is used (`localStorage.x`, `window.localStorage`,
+ * `window['localStorage']`, `typeof setInterval`).
  */
 export const PLATFORM_ONLY_RULES = [
   {
-    selector: 'Identifier[name=/^(localStorage|sessionStorage)$/]',
+    selector: named('/^(localStorage|sessionStorage)$/'),
     message:
       '[storage] Read and write through a StorageKey with storage from @renderer/platform, not Web Storage.',
   },
   {
-    selector: "Identifier[name='setInterval']",
+    selector: named('/^setInterval$/'),
     message: '[timer] Tick with clock.every from @renderer/platform, not setInterval.',
   },
 ];

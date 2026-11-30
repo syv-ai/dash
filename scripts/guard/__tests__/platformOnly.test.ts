@@ -31,6 +31,10 @@ describe('platform/only', () => {
     'const t = setInterval(() => {}, 1000);',
     'window.setInterval(tick, 50);',
     'let t: ReturnType<typeof setInterval>;',
+    "window['localStorage'].getItem('k');",
+    'window[`sessionStorage`].clear();',
+    "globalThis['setInterval'](tick, 50);",
+    'const s = { localStorage };',
   ])('flags Web Storage or an interval: %s', (code) => {
     expect(findings(code)).toBe(1);
   });
@@ -41,6 +45,9 @@ describe('platform/only', () => {
     'const off = clock.every(1000, tick);',
     'const off = clock.after(500, done);',
     'setTimeout(done, 0);',
+    'const seen = { localStorage: true, sessionStorage: false };',
+    "const k = settings['storage'];",
+    'const v = window[`${name}`];',
   ])('lets platform storage and the clock through: %s', (code) => {
     expect(findings(code)).toBe(0);
   });
