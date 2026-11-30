@@ -14,6 +14,7 @@ import type {
   Project,
   StatusLineData,
   Task,
+  TaskEnvPatch,
   TaskLaunchOptions,
 } from '../../../shared/types';
 import { TASK_EFFORTS } from '../../../shared/effort';
@@ -200,7 +201,8 @@ export function toTaskView(task: Task, sources: TaskViewSources): TaskView {
     addDirs: task.addDirs,
     extraArgs: task.extraArgs,
     agent: task.agent,
-    env: task.env,
+    envNames: Object.keys(task.env),
+    envUnreadable: Object.keys(task.env).filter((k) => task.env[k] === 'unreadable'),
     denyInsteadOfPrompting: task.denyInsteadOfPrompting,
     protected: task.protected,
     tool: info?.tool
@@ -259,19 +261,76 @@ const launchInputs = {
     ),
 };
 
-/** `--env KEY=VALUE` words as an env, or a 400; undefined when not given. */
-function envOf(words: string[] | undefined): Record<string, string> | undefined {
+/** `--env` words as assignments (null: keep the saved value), or a 400; undefined when not given. */
+function envOf(words: string[] | undefined): Record<string, string | null> | undefined {
   if (words === undefined) return undefined;
   const parsed = parseEnvAssignments(words);
   if (!parsed.ok) throw new ControlError(400, parsed.error);
   return parsed.env;
 }
 
+/** A new task's env: a value for each, as it has none saved to keep. */
+function newTaskEnv(words: string[] | undefined): Record<string, string> | undefined {
+  const env = envOf(words);
+  if (env === undefined) return undefined;
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (value === null)
+      throw new ControlError(
+        400,
+        `--env ${key}: a new task has no saved value; write ${key}=VALUE`,
+      );
+    values[key] = value;
+  }
+  return values;
+}
+
+/**
+ * `tasks configure`'s env change over the task's saved vars: each named var
+ * set (a bare name keeps its value), each `--unset` one removed, every other
+ * kept; `--env ''` alone drops them all first. Undefined when neither is given.
+ */
+function envPatch(
+  saved: Readonly<Record<string, unknown>>,
+  words: string[] | undefined,
+  unset: string[] | undefined,
+): TaskEnvPatch | undefined {
+  const given = envOf(words);
+  if (given === undefined && unset === undefined) return undefined;
+  const clear = words?.length === 1 && words[0]!.trim() === '';
+  const patch: TaskEnvPatch = clear
+    ? {}
+    : Object.fromEntries(Object.keys(saved).map((k) => [k, null]));
+  for (const [key, value] of Object.entries(given ?? {})) {
+    if (value === null && !(key in saved)) {
+      throw new ControlError(
+        400,
+        `--env ${key}: the task has no ${key} to keep; write ${key}=VALUE`,
+      );
+    }
+    patch[key] = value;
+  }
+  for (const key of unset ?? []) {
+    if (!(key in patch)) throw new ControlError(400, `--unset ${key}: the task has no ${key}`);
+    delete patch[key];
+  }
+  return patch;
+}
+
+/** The values a call sets, for the key checks: a kept or removed var sets nothing. */
+function envValues(
+  env: Readonly<Record<string, string | null>> | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env ?? {}).filter((e): e is [string, string] => e[1] !== null),
+  );
+}
+
 /** From a task caller, a risky flag or a code-running env var is a 403: one
  *  agent must not loosen another's checks; a person can, in Task settings. */
 function assertLaunchOptions(
   caller: Caller,
-  opts: { extraArgs?: string | null; addDirs?: string[]; env?: Record<string, string | null> },
+  opts: { extraArgs?: string | null; addDirs?: string[]; env?: Record<string, string> },
 ): void {
   const problem = launchOptionsProblem(opts);
   if (problem) throw new ControlError(400, problem);
@@ -545,7 +604,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         if (!project) throw new ControlError(404, 'project not found');
         const defaults = deps.taskDefaults(project.path);
         const kind = input.kind ?? (project.isGitRepo ? 'new-branch' : 'in-place');
-        const env = envOf(input.env);
+        const env = newTaskEnv(input.env);
         assertLaunchOptions(ctx.caller, {
           extraArgs: input.extraArgs,
           addDirs: input.addDir,
@@ -1232,7 +1291,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
     defineCapability({
       name: 'tasks.configure',
       summary:
-        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env) and whether it denies instead of prompting; and --protected. Only what is given changes. A task with a session restarts it to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
+        "Change how a task's Claude Code session launches, as Task settings does: its effort, extra folders (--add-dir), extra arguments, env vars (--env to set, --unset to remove; their values are never shown) and whether it denies instead of prompting; and --protected. Only what is given changes. A task with a session restarts it to resume the same conversation with the launch settings (protecting it needs no restart). Returns the task and whether it restarted. A task cannot configure itself.",
       input: z.object({
         taskId: z.string().describe('The task id'),
         effort: z
@@ -1246,8 +1305,12 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           "The task's own claude flags, as one shell-quoted line; '' for none. Flags Dash sets itself are refused",
         ),
         env: launchInputs.env.describe(
-          "The task's env vars, all of them, KEY=VALUE: repeat for more, --env '' for none. Dash's own keys, ANTHROPIC_*, CLAUDE_CODE_* and credentials are refused, and from a task also keys that make a program run code (NODE_OPTIONS, LD_*, GIT_SSH_COMMAND, EDITOR, …)",
+          "An env var to set, KEY=VALUE; repeat for more. The task's other vars keep their values (KEY alone keeps one too); --env '' alone drops them all first. Dash's own keys, ANTHROPIC_*, CLAUDE_CODE_* and credentials are refused, and from a task also keys that make a program run code (NODE_OPTIONS, LD_*, GIT_SSH_COMMAND, EDITOR, …)",
         ),
+        unset: z
+          .array(z.string())
+          .optional()
+          .describe('An env var to remove from the task, by name; repeat for more'),
         denyInsteadOfPrompting: launchInputs.denyInsteadOfPrompting,
         protected: protectedInput,
       }),
@@ -1264,7 +1327,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
           patch.effort = input.effort === 'default' ? null : input.effort;
         if (input.addDir !== undefined) patch.addDirs = normalizeAddDirs(input.addDir);
         if (input.extraArgs !== undefined) patch.extraArgs = input.extraArgs.trim() || null;
-        const env = envOf(input.env);
+        const env = envPatch(task.env, input.env, input.unset);
         if (env !== undefined) patch.env = env;
         if (input.denyInsteadOfPrompting !== undefined) {
           patch.denyInsteadOfPrompting = input.denyInsteadOfPrompting;
@@ -1272,14 +1335,14 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
         assertLaunchOptions(ctx.caller, {
           extraArgs: patch.extraArgs,
           addDirs: patch.addDirs,
-          env: patch.env,
+          env: envValues(envOf(input.env)),
         });
         assertCanSetProtected(input.protected);
         const relaunch = Object.keys(patch).length > 0;
         if (!relaunch && input.protected === undefined) {
           throw new ControlError(
             400,
-            'nothing to change: give --effort, --add-dir, --extra-args, --env, --deny-instead-of-prompting or --protected',
+            'nothing to change: give --effort, --add-dir, --extra-args, --env, --unset, --deny-instead-of-prompting or --protected',
           );
         }
         if (input.protected !== undefined) deps.setProtected(task.id, input.protected);

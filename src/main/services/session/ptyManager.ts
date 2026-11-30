@@ -22,6 +22,7 @@ import {
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
+import { IpcError } from '@main/utils/errors';
 import { TelemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
 import { WorkspacePortsRuntime } from '@main/services/ports';
@@ -35,6 +36,7 @@ import { DISPATCH_TIMEOUT_MS, LIST_TIMEOUT_MS, RESOLVE_SESSION_BUDGET_MS } from 
 import { buildSessionSettings, ExtraArgsError } from './supervisorSession';
 import { parseUntrustedAddDir, parseUntrustedRoot } from '@main/claudeContract/supervisorOutput';
 import { extraArgFlagNames, validateExtraArgs } from '@shared/extraArgs';
+import { unreadableEnvMessage } from '@shared/taskEnv';
 import type { TaskEffort } from '@shared/effort';
 import { DatabaseService } from '@main/db';
 import { writeTaskSettings } from './taskSettings';
@@ -181,14 +183,20 @@ export class UntrustedWorkspaceError extends Error {
 }
 
 /** The task's env holds values this build can't decrypt (another build's or
- *  machine's keychain): the session waits for the person to enter them again. */
-export class UnreadableTaskEnvError extends Error {
-  constructor(keys: string[]) {
-    super(
-      `Dash can't read the value of ${keys.join(', ')}: saved by another build of Dash or on another machine. Enter it again in Task settings → Environment, under the same name.`,
-    );
+ *  machine's keychain): a dispatch or respawn waits for the person to enter them again. */
+export class UnreadableTaskEnvError extends IpcError {
+  constructor(keys: readonly string[]) {
+    super(unreadableEnvMessage(keys), 'ENV_UNREADABLE');
     this.name = 'UnreadableTaskEnvError';
   }
+}
+
+/** Tells the task list a task's view changed (taskEvents, a higher package). */
+let taskListChanged: (projectId: string) => void = () => {};
+
+/** Called once from main.ts, before any task session starts. */
+export function setTaskListChanged(notify: (projectId: string) => void): void {
+  taskListChanged = notify;
 }
 
 /** Tasks whose next dispatch starts a new conversation: restarted with no
@@ -355,6 +363,8 @@ async function ensureTaskSession(opts: {
   appendSystemPrompt?: string;
   /** The task's own env vars, for its settings file. */
   taskEnv: Record<string, string>;
+  /** Its vars Dash can't decrypt: no dispatch or respawn until they are entered again. */
+  unreadableEnv: string[];
   /** The task's context, re-injected on clear and compact (taskContextHook). */
   contextPrompt: string | null;
   denyInsteadOfPrompting: boolean;
@@ -370,23 +380,28 @@ async function ensureTaskSession(opts: {
   let settingsPath: string | undefined;
   const dash =
     sessionAccessPort?.sessionAccess({ id: opts.id, dashAccess: opts.dashAccess }) ?? null;
+  const refuseUnreadableEnv = () => {
+    if (opts.unreadableEnv.length > 0) throw new UnreadableTaskEnvError(opts.unreadableEnv);
+  };
+  // Not without every env value: a live job keeps the file it has, which holds them.
   try {
-    settingsPath = writeTaskSettings(
-      opts.id,
-      buildSessionSettings({
-        allowTools: dash?.allow,
-        // Dash's own last: a task's env never replaces its dashctl access,
-        // nor the id its hooks post as (several tasks can share a folder).
-        env: {
-          ...buildSessionEnv(opts.cwd, opts.taskEnv),
-          ...dash?.env,
-          [TASK_ID_ENV]: opts.id,
-        },
-        sessionStart: dash?.sessionStart,
-        onReset: opts.contextPrompt ? [taskContextHook(opts.contextPrompt)] : undefined,
-        denyInsteadOfPrompting: opts.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
-      }),
-    );
+    if (opts.unreadableEnv.length === 0)
+      settingsPath = writeTaskSettings(
+        opts.id,
+        buildSessionSettings({
+          allowTools: dash?.allow,
+          // Dash's own last: a task's env never replaces its dashctl access,
+          // nor the id its hooks post as (several tasks can share a folder).
+          env: {
+            ...buildSessionEnv(opts.cwd, opts.taskEnv),
+            ...dash?.env,
+            [TASK_ID_ENV]: opts.id,
+          },
+          sessionStart: dash?.sessionStart,
+          onReset: opts.contextPrompt ? [taskContextHook(opts.contextPrompt)] : undefined,
+          denyInsteadOfPrompting: opts.denyInsteadOfPrompting && supportsDenyInsteadOfPrompting(),
+        }),
+      );
   } catch (err) {
     console.error(`[ptyManager] settings file for task ${opts.id} failed:`, err);
   }
@@ -417,6 +432,7 @@ async function ensureTaskSession(opts: {
     }
     if (row && samePath(row.cwd, opts.cwd)) {
       if (opts.wakeStopped && (row.pid === undefined || row.state === 'stopped')) {
+        refuseUnreadableEnv();
         await supervisorService.respawn(opts.jobId, { signal: opts.signal });
         if (unwanted(opts.signal)) {
           // Nothing will attach to it: back to sleep, as it was.
@@ -427,6 +443,7 @@ async function ensureTaskSession(opts: {
       }
       return opts.jobId;
     }
+    refuseUnreadableEnv();
     if (row) {
       // Job still bound to the old cwd — the supervisor would refuse a resume
       // ("working directory no longer exists") and queue the prompt. Drop it.
@@ -436,6 +453,7 @@ async function ensureTaskSession(opts: {
       opts.signal.throwIfAborted();
     }
   }
+  refuseUnreadableEnv();
   // After a restart that found no transcript to resume, start fresh: the
   // newest transcript in the folder is another conversation (another task's,
   // or the person's own in the main checkout). A folder other tasks share
@@ -720,7 +738,6 @@ async function startTaskSessionNow(
   if (!task) throw new Error(`Task not found: ${taskId}`);
   // Never a session quietly missing a secret it was given (D159).
   const taskEnv = DatabaseService.readTaskEnv(taskId);
-  if (taskEnv.unreadable.length > 0) throw new UnreadableTaskEnvError(taskEnv.unreadable);
 
   const claudePath = await untilAborted(signal, findClaudePath());
   if (!claudePath) {
@@ -753,6 +770,7 @@ async function startTaskSessionNow(
       appendSystemPrompt: projectAppendSystemPrompt(task.projectId),
       agent: task.agent,
       taskEnv: taskEnv.env,
+      unreadableEnv: taskEnv.unreadable,
       contextPrompt: task.contextPrompt,
       denyInsteadOfPrompting: task.denyInsteadOfPrompting,
       env,
@@ -766,6 +784,8 @@ async function startTaskSessionNow(
     // idle dot for a session that does not exist (nothing would correct it —
     // the supervisor poll only covers tasks with a job).
     if (!hadActivity) activityMonitor.unregister(taskId);
+    // readTaskEnv noted the vars: the task's view shows them unreadable now.
+    if (err instanceof UnreadableTaskEnvError) taskListChanged(task.projectId);
     throw err;
   }
 }

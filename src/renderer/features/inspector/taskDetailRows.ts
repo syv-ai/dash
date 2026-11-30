@@ -2,6 +2,7 @@ import type { ActivityState, SessionPermissionMode, Task, TaskModel } from '@sha
 import { ago, fullDate, parseDbTime } from '@shared/time';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { EFFORT_LABELS } from '@shared/effort';
+import { unreadableEnvMessage } from '@shared/taskEnv';
 import { liveModelDiffers } from '@renderer/features/tasks';
 import { tildePath, formatCost, formatTokensPrecise } from '@renderer/lib';
 
@@ -130,10 +131,7 @@ export function envRow(task: Pick<Task, 'env'>): DetailRow | null {
     title: keys.join('\n'),
     copy: keys.join('\n'),
     mono: true,
-    caution:
-      unreadable.length > 0
-        ? `Dash can't read the value of ${unreadable.join(', ')}: enter it again in Task settings.`
-        : undefined,
+    caution: unreadable.length > 0 ? unreadableEnvMessage(unreadable) : undefined,
   };
 }
 

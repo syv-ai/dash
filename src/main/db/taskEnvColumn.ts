@@ -5,6 +5,7 @@
  */
 import type { TaskEnvPatch, TaskEnvValue } from '@shared/types';
 import { decryptSecret, encryptSecret, keychainAvailable } from '@main/utils/keychain';
+import { IpcError } from '@main/utils/errors';
 
 type StoredValue =
   | string
@@ -50,20 +51,6 @@ function read(value: StoredValue): string | null {
   return 'plain' in value ? value.plain : decryptSecret(value.safeStorage);
 }
 
-/** Per blob, whether it decrypts: a blob's answer can't change during a run,
- *  and the task list reads every task's often. */
-const readable = new Map<string, boolean>();
-
-function stateOf(value: StoredValue): TaskEnvValue {
-  if (typeof value === 'string' || 'plain' in value) return 'saved';
-  let ok = readable.get(value.safeStorage);
-  if (ok === undefined) {
-    ok = decryptSecret(value.safeStorage) != null;
-    readable.set(value.safeStorage, ok);
-  }
-  return ok ? 'saved' : 'unreadable';
-}
-
 /** A new task's env as stored; null for none. */
 export function encodeTaskEnv(env: Readonly<Record<string, string>> | undefined): string | null {
   return serialize(Object.fromEntries(Object.entries(env ?? {}).map(([k, v]) => [k, store(v)])));
@@ -83,15 +70,22 @@ export function patchTaskEnv(column: string | null, patch: TaskEnvPatch): string
       continue;
     }
     const kept = saved[key];
-    if (kept === undefined) throw new Error(`${key} has no saved value to keep.`);
+    if (kept === undefined) throw new IpcError(`${key} has no saved value to keep.`, 'VALIDATION');
     next[key] = kept;
   }
   return serialize(next);
 }
 
-/** Each var's name and whether its value can be read; never the value. */
-export function taskEnvStates(column: string | null): Record<string, TaskEnvValue> {
-  return Object.fromEntries(Object.entries(parse(column)).map(([k, v]) => [k, stateOf(v)]));
+/** Each var's name and whether its value can be read, never the value: by
+ *  how it is stored, without decrypting (the task list reads it often), and
+ *  `unreadable` for the names a session start failed to decrypt. */
+export function taskEnvStates(
+  column: string | null,
+  unreadable: ReadonlySet<string>,
+): Record<string, TaskEnvValue> {
+  return Object.fromEntries(
+    Object.keys(parse(column)).map((k) => [k, unreadable.has(k) ? 'unreadable' : 'saved']),
+  );
 }
 
 /** The env a session starts with, and the vars whose value can't be read. */
@@ -109,10 +103,9 @@ export function decodeTaskEnv(column: string | null): {
   return { env, unreadable };
 }
 
-/** The column with every plain value encrypted, or null when nothing changes
- *  (no keychain, or nothing plain). */
+/** The column with every plain value encrypted, or null when nothing is
+ *  plain. Only where `keychainAvailable()`. */
 export function sealTaskEnv(column: string | null): string | null {
-  if (!keychainAvailable()) return null;
   const saved = parse(column);
   let changed = false;
   const next: StoredEnv = {};

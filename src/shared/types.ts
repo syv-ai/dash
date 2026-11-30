@@ -343,6 +343,9 @@ export interface TokenStatsRollup {
  *   renderer offers to install it.
  * - `BUSY`: another process holds what the request needs (a git command
  *   holding the repository's index); trying again later may work.
+ * - `ENV_UNREADABLE`: a task's session won't start on env values Dash can't
+ *   decrypt (another build's or machine's keychain); the message names them,
+ *   and the person enters them again in Task settings.
  * - `UNKNOWN`: any other caught error (the default).
  */
 export type IpcErrorCode =
@@ -363,6 +366,7 @@ export type IpcErrorCode =
   | 'GH_SIGNED_OUT'
   | 'GH_MISSING'
   | 'BUSY'
+  | 'ENV_UNREADABLE'
   | 'UNKNOWN';
 
 /** Result of the startup `claude --version` probe, as exposed to the renderer. */

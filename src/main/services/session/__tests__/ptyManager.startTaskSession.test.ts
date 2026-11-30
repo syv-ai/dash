@@ -113,8 +113,12 @@ import {
   recheckWorkspaceTrust,
   setAppIsDark,
   setSessionAccess,
+  setTaskListChanged,
   __testReset,
 } from '../ptyManager';
+
+const listChanges: string[] = [];
+setTaskListChanged((projectId) => listChanges.push(projectId));
 
 setSessionAccess({
   sessionAccess: (task) =>
@@ -158,6 +162,7 @@ beforeEach(() => {
   __testReset();
   tasks.clear();
   taskEnvs.clear();
+  listChanges.length = 0;
   sessions.length = 0;
   hookWrites.length = 0;
   envCalls.length = 0;
@@ -319,12 +324,40 @@ describe('startTaskSession', () => {
     expect(settingsWrites[1]![1]).not.toHaveProperty('permissions.denyInsteadOfPrompting');
   });
 
-  it('refuses to start with an env value Dash cannot read, naming it, and dispatches nothing', async () => {
-    seed({ env: { SEAT: 'saved', API_URL: 'unreadable' } });
-    taskEnvs.set('t1', { env: { SEAT: 'lead' }, unreadable: ['API_URL'] });
-    await expect(startTaskSession('t1')).rejects.toThrow(/can't read the value of API_URL/);
-    expect(sup.dispatch).not.toHaveBeenCalled();
-    expect(settingsWrites).toEqual([]);
+  describe('with an env value Dash cannot read', () => {
+    const unreadable = () =>
+      taskEnvs.set('t1', { env: { SEAT: 'lead' }, unreadable: ['API_URL', 'TEAM'] });
+
+    it('refuses a dispatch, naming the values, and tells the task list', async () => {
+      seed({ env: { SEAT: 'saved', API_URL: 'saved', TEAM: 'saved' } });
+      unreadable();
+      await expect(startTaskSession('t1')).rejects.toMatchObject({
+        code: 'ENV_UNREADABLE',
+        message: expect.stringMatching(
+          /^Dash can't read the values of API_URL and TEAM: .* them again/,
+        ),
+      });
+      expect(sup.dispatch).not.toHaveBeenCalled();
+      expect(settingsWrites).toEqual([]);
+      expect(listChanges).toEqual(['p1']);
+    });
+
+    it('refuses to wake a stopped job, which would re-read its settings file', async () => {
+      seed({ jobId: 'job-live' });
+      unreadable();
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', state: 'stopped' });
+      await expect(startTaskSession('t1')).rejects.toMatchObject({ code: 'ENV_UNREADABLE' });
+      expect(sup.respawn).not.toHaveBeenCalled();
+    });
+
+    it("attaches to a live job, keeping the settings file that holds the job's values", async () => {
+      seed({ jobId: 'job-live' });
+      unreadable();
+      sup.find.mockResolvedValueOnce({ cwd: '/wt/fix-login', sessionId: 's', pid: 7 });
+      expect(await startTaskSession('t1')).toEqual({ jobId: 'job-live' });
+      expect(settingsWrites).toEqual([]);
+      expect(listChanges).toEqual([]);
+    });
   });
 
   it("re-injects the task's own context on clear and compact from its settings file", async () => {

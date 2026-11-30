@@ -48,6 +48,7 @@ import { outsideRoots, resolveEditorPath } from '@main/services/editor';
 export type { SessionAccess, SessionAccessPort } from '@main/services/session';
 import { WorkspacePortsRuntime, portLivenessService } from '@main/services/ports';
 import { ControlError } from '../registry';
+import { IpcError } from '@main/utils/errors';
 import type { CliDeps } from '../cli';
 import type { RegistryHooks } from '../registry';
 import type { ScopeLookups } from '../scope';
@@ -98,8 +99,14 @@ export function registryDeps(): {
           command: name,
           source: callerKind,
         }),
-      // The folder rule's refusal is the caller's conflict, not Dash's failure.
-      errorStatus: (err) => (err instanceof FolderOccupiedError ? 409 : undefined),
+      // The folder rule's refusal and an env value Dash can't read are the
+      // caller's conflict, not Dash's failure.
+      errorStatus: (err) => {
+        if (err instanceof FolderOccupiedError) return 409;
+        if (err instanceof IpcError && err.code === 'ENV_UNREADABLE') return 409;
+        if (err instanceof IpcError && err.code === 'VALIDATION') return 400;
+        return undefined;
+      },
     },
   };
 }

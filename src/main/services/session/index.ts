@@ -26,6 +26,7 @@ export {
   setInitialPrompt,
   setSessionAccess,
   setStopSessionsOnQuit,
+  setTaskListChanged,
   startDirectPty,
   startPty,
   startSessionAttach,

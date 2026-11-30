@@ -1,6 +1,6 @@
 import React from 'react';
 import type { TaskEnvPatch, TaskEnvValue } from '@shared/types';
-import { ENV_KEY, envProblems } from '@shared/taskEnv';
+import { ENV_KEY, envProblems, unreadableEnvMessage } from '@shared/taskEnv';
 import { Button } from '@renderer/ui/primitives';
 import { EnvVarList, Field, NoteLine } from '@renderer/ui/blocks';
 import { useResource } from '@renderer/platform';
@@ -9,11 +9,6 @@ import { hasKeychain } from './resources';
 
 const HINT =
   "Environment variables for this task's session only, over Settings → Claude's. Dash's own, ANTHROPIC_*, CLAUDE_CODE_* and credentials aren't taken. Saved values aren't shown: add a variable again under its name to replace its value.";
-
-/** Saved under a keychain this build can't open: the session waits for it. */
-function unreadableNote(key: string): string {
-  return `Dash can't read ${key}'s value (saved by another build of Dash or on another machine), so the session won't start: add it again under the same name.`;
-}
 
 /**
  * Task settings' Environment: the task's env vars as a draft, with Apply while
@@ -43,11 +38,13 @@ export function EnvVarsField({
         {p.problem}
       </NoteLine>
     )),
-    ...unreadable.map((key) => (
-      <NoteLine key={`unreadable:${key}`} tone="fail">
-        {unreadableNote(key)}
-      </NoteLine>
-    )),
+    ...(unreadable.length > 0
+      ? [
+          <NoteLine key="unreadable" tone="fail">
+            {unreadableEnvMessage(unreadable)}
+          </NoteLine>,
+        ]
+      : []),
     ...(keychain === false
       ? [
           <NoteLine key="keychain" tone="warn">

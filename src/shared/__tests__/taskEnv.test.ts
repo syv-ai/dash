@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { envKeyProblem, envProblems, parseEnvAssignments } from '../taskEnv';
+import { envKeyProblem, envProblems, parseEnvAssignments, unreadableEnvMessage } from '../taskEnv';
 import { launchOptionsProblem } from '../launchOptions';
 
 describe('envKeyProblem', () => {
@@ -70,13 +70,31 @@ describe('parseEnvAssignments', () => {
     expect(parseEnvAssignments([''])).toEqual({ ok: true, env: {} });
   });
 
+  it('reads a bare KEY as keeping its saved value', () => {
+    expect(parseEnvAssignments(['A', 'B=2'])).toEqual({ ok: true, env: { A: null, B: '2' } });
+  });
+
   it('refuses a word without a key, and a key given twice', () => {
-    expect(parseEnvAssignments(['A'])).toEqual({ ok: false, error: '--env A: write KEY=VALUE' });
-    expect(parseEnvAssignments(['=1'])).toMatchObject({ ok: false });
+    expect(parseEnvAssignments(['=1'])).toEqual({
+      ok: false,
+      error: '--env =1: write KEY=VALUE, or KEY to keep its value',
+    });
+    expect(parseEnvAssignments(['A', 'A=1'])).toMatchObject({ ok: false });
     expect(parseEnvAssignments(['A=1', 'A=2'])).toEqual({
       ok: false,
       error: '--env A given twice',
     });
+  });
+});
+
+describe('unreadableEnvMessage', () => {
+  it('names one value, or several in a list, in the matching number', () => {
+    expect(unreadableEnvMessage(['A'])).toMatch(
+      /^Dash can't read the value of A: .* Enter it again/,
+    );
+    expect(unreadableEnvMessage(['A', 'B', 'C'])).toMatch(
+      /^Dash can't read the values of A, B and C: .* Enter them again/,
+    );
   });
 });
 

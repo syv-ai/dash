@@ -36,6 +36,7 @@ import {
   sealTaskEnv,
   taskEnvStates,
 } from './taskEnvColumn';
+import { keychainAvailable } from '@main/utils/keychain';
 
 /** `add_dirs` as stored: a JSON array, null for none. */
 function addDirsJson(folders: readonly string[] | undefined): string | null {
@@ -380,7 +381,10 @@ export class DatabaseService {
     if (patch.extraArgs !== undefined) set.extraArgs = patch.extraArgs?.trim() || null;
     if (patch.addDirs !== undefined) set.addDirs = addDirsJson(patch.addDirs);
     if (patch.effort !== undefined) set.effort = patch.effort;
-    if (patch.env !== undefined) set.env = patchTaskEnv(this.taskEnvColumn(id), patch.env);
+    if (patch.env !== undefined) {
+      set.env = patchTaskEnv(this.taskEnvColumn(id), patch.env);
+      this.unreadableEnv.delete(id);
+    }
     if (patch.denyInsteadOfPrompting !== undefined) {
       set.denyInsteadOfPrompting = patch.denyInsteadOfPrompting;
     }
@@ -398,33 +402,48 @@ export class DatabaseService {
     );
   }
 
+  /** Per task, the env vars a session start couldn't decrypt; the task shows
+   *  them as unreadable until its env is next set. A list read never decrypts. */
+  private static readonly unreadableEnv = new Map<string, Set<string>>();
+
   /** The env a task's session starts with, and the vars whose value this build
-   *  can't read (D159): main only, never sent to the renderer. */
+   *  can't read (D159), noted for the task's view: main only, never sent to the renderer. */
   static readTaskEnv(id: string): { env: Record<string, string>; unreadable: string[] } {
-    return decodeTaskEnv(this.taskEnvColumn(id));
+    const read = decodeTaskEnv(this.taskEnvColumn(id));
+    if (read.unreadable.length > 0) this.unreadableEnv.set(id, new Set(read.unreadable));
+    else this.unreadableEnv.delete(id);
+    return read;
   }
 
   /**
    * Encrypts the env values kept in plain text (from before D159, or from a
    * run without a keychain) once there is a keychain. Run at boot, after `app`
-   * is ready. Per task and never fatal: a denied keychain prompt leaves that
-   * row as it is, still readable, and Dash boots.
+   * is ready. Never fatal, per task too: a denied keychain prompt leaves that
+   * row as it is, still readable, and Dash boots. `skip`: a run that must not
+   * rewrite this data (a dev run on the installed app's).
    */
-  static sealPlainTaskEnvs(): void {
-    const db = getDb();
-    const rows = db
-      .select({ id: tasks.id, env: tasks.env })
-      .from(tasks)
-      .where(isNotNull(tasks.env))
-      .all();
-    for (const row of rows) {
-      try {
-        const sealed = sealTaskEnv(row.env);
-        if (sealed !== null)
-          db.update(tasks).set({ env: sealed }).where(eq(tasks.id, row.id)).run();
-      } catch (err) {
-        console.warn(`[DatabaseService] could not encrypt task ${row.id}'s env:`, err);
+  static sealPlainTaskEnvs({ skip }: { skip: boolean }): void {
+    if (skip) return;
+    try {
+      if (!keychainAvailable()) return;
+      const db = getDb();
+      const rows = db
+        .select({ id: tasks.id, env: tasks.env })
+        .from(tasks)
+        .where(isNotNull(tasks.env))
+        .all();
+      for (const row of rows) {
+        try {
+          const sealed = sealTaskEnv(row.env);
+          if (sealed !== null) {
+            db.update(tasks).set({ env: sealed }).where(eq(tasks.id, row.id)).run();
+          }
+        } catch (err) {
+          console.warn(`[DatabaseService] could not encrypt task ${row.id}'s env:`, err);
+        }
       }
+    } catch (err) {
+      console.warn("[DatabaseService] could not encrypt the tasks' env:", err);
     }
   }
 
@@ -576,6 +595,7 @@ export class DatabaseService {
   static deleteTask(id: string): void {
     const db = getDb();
     db.delete(tasks).where(eq(tasks.id, id)).run();
+    this.unreadableEnv.delete(id);
   }
 
   static archiveTask(id: string): void {
@@ -788,7 +808,7 @@ export class DatabaseService {
       addDirs: parseAddDirs(row.addDirs),
       effort: isTaskEffort(row.effort) ? row.effort : null,
       agent: row.agent ?? null,
-      env: taskEnvStates(row.env),
+      env: taskEnvStates(row.env, DatabaseService.unreadableEnv.get(row.id) ?? new Set()),
       denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
       parentTaskId: row.parentTaskId ?? null,
       favorite: row.favorite ?? false,

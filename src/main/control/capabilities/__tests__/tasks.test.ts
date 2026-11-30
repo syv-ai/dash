@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import type { ActivityInfo, CreateTaskInput, Task } from '../../../../shared/types';
+import type {
+  ActivityInfo,
+  CreateTaskInput,
+  Task,
+  TaskLaunchOptions,
+} from '../../../../shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -136,9 +141,12 @@ beforeEach(() => {
       task.protected = value;
       return task;
     }),
-    setLaunchOptions: vi.fn((id: string, patch: Partial<Task>) => {
+    setLaunchOptions: vi.fn((id: string, patch: Partial<TaskLaunchOptions>) => {
       const task = tasks.find((t) => t.id === id)!;
-      Object.assign(task, patch);
+      const { env, ...rest } = patch;
+      Object.assign(task, rest);
+      // As main keeps it: names only, never a value.
+      if (env) task.env = Object.fromEntries(Object.keys(env).map((k) => [k, 'saved' as const]));
       return task;
     }),
     listAgents: vi.fn(async () => [
@@ -1259,31 +1267,78 @@ describe('tasks.configure', () => {
     expect(deps.setLaunchOptions).toHaveBeenCalledTimes(2);
   });
 
-  it("sets a child's env and deny-instead-of-prompting from its parent, replacing the env", async () => {
-    tasks.find((t) => t.id === 'child')!.jobId = 'job-c';
+  it("sets a child's env and deny-instead-of-prompting from its parent, keeping its other vars", async () => {
+    const child = tasks.find((t) => t.id === 'child')!;
+    child.jobId = 'job-c';
+    child.env = { SEAT: 'saved', API_URL: 'unreadable' };
     const result = await registry.call(asTask('me'), 'tasks.configure', {
       taskId: 'child',
-      env: ['TEAMWORK_SEAT=lead', 'NOTE=a=b'],
+      env: ['SEAT=lead', 'NOTE=a=b'],
       denyInsteadOfPrompting: true,
     });
     expect(deps.setLaunchOptions).toHaveBeenCalledWith('child', {
-      env: { TEAMWORK_SEAT: 'lead', NOTE: 'a=b' },
+      env: { SEAT: 'lead', API_URL: null, NOTE: 'a=b' },
       denyInsteadOfPrompting: true,
     });
-    expect(result).toMatchObject({
-      restarted: true,
-      task: { env: { TEAMWORK_SEAT: 'lead', NOTE: 'a=b' }, denyInsteadOfPrompting: true },
-    });
+    expect(result).toMatchObject({ restarted: true, task: { denyInsteadOfPrompting: true } });
+    expect((result as { task: Record<string, unknown> }).task).not.toHaveProperty('env');
+  });
+
+  it("shows a task's env by name only, and those Dash can't read", async () => {
+    tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', API_URL: 'unreadable' };
+    const shown = await registry.call(orch, 'tasks.get', { taskId: 'child' });
+    expect(shown).toMatchObject({ envNames: ['SEAT', 'API_URL'], envUnreadable: ['API_URL'] });
+    expect(JSON.stringify(shown)).not.toMatch(/"saved"|"unreadable"/);
+  });
+
+  it("removes a var with --unset, keeps one named bare, and drops all with --env ''", async () => {
+    tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved', NOTE: 'saved' };
+    await registry.call(orch, 'tasks.configure', { taskId: 'child', unset: ['NOTE'] });
+    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: { SEAT: null } });
+    await registry.call(orch, 'tasks.configure', { taskId: 'child', env: ['SEAT'] });
+    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: { SEAT: null } });
     await registry.call(orch, 'tasks.configure', { taskId: 'child', env: [''] });
     expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', { env: {} });
+  });
+
+  it('refuses to keep or remove a var the task does not have, and a bare name on a new task', async () => {
+    tasks.find((t) => t.id === 'child')!.env = { SEAT: 'saved' };
+    const configure = (input: Record<string, unknown>) =>
+      refusalOf(registry.call(orch, 'tasks.configure', { taskId: 'child', ...input }));
+    expect(await configure({ env: ['NOTE'] })).toEqual({
+      status: 400,
+      message: '--env NOTE: the task has no NOTE to keep; write NOTE=VALUE',
+    });
+    expect(await configure({ unset: ['NOTE'] })).toEqual({
+      status: 400,
+      message: '--unset NOTE: the task has no NOTE',
+    });
+    expect(
+      await refusalOf(
+        registry.call(orch, 'tasks.create', { projectId: 'pA', name: 'x', env: ['SEAT'] }),
+      ),
+    ).toEqual({
+      status: 400,
+      message: '--env SEAT: a new task has no saved value; write SEAT=VALUE',
+    });
+    expect(deps.setLaunchOptions).not.toHaveBeenCalled();
+    expect(deps.createTask).not.toHaveBeenCalled();
+  });
+
+  it("lets a task set a child's var beside a code-running one a person set, which it keeps", async () => {
+    tasks.find((t) => t.id === 'child')!.env = { NODE_OPTIONS: 'saved' };
+    await registry.call(asTask('me'), 'tasks.configure', { taskId: 'child', env: ['SEAT=lead'] });
+    expect(deps.setLaunchOptions).toHaveBeenLastCalledWith('child', {
+      env: { NODE_OPTIONS: null, SEAT: 'lead' },
+    });
   });
 
   it('refuses env a task may not set: 400 for everyone, 403 for the code-running keys from a task', async () => {
     const configure = (caller: typeof orch | ReturnType<typeof asTask>, env: string[]) =>
       refusalOf(registry.call(caller, 'tasks.configure', { taskId: 'child', env }));
-    expect(await configure(orch, ['FOO'])).toEqual({
+    expect(await configure(orch, ['=1'])).toEqual({
       status: 400,
-      message: '--env FOO: write KEY=VALUE',
+      message: '--env =1: write KEY=VALUE, or KEY to keep its value',
     });
     expect(await configure(orch, ['ANTHROPIC_API_KEY=x'])).toMatchObject({
       status: 400,

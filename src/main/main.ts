@@ -38,7 +38,7 @@ const booted = app.whenReady().then(async () => {
   const { ConnectionConfigService } = await import('@main/services/forge');
   ConnectionConfigService.sweepLegacyEntries();
   // Tasks' env values from before they were encrypted (D159), likewise.
-  DatabaseService.sealPlainTaskEnvs();
+  DatabaseService.sealPlainTaskEnvs({ skip: false });
 
   // Start hook server (must be ready before any PTY spawns).
   const { hookServer } = await import('@main/services/claude');
@@ -63,7 +63,9 @@ const booted = app.whenReady().then(async () => {
 
   // Archiving and deleting a task reach lsp and the wizard host through
   // TaskService's port; wired before its callers (control, IPC) start.
-  const { setTaskLifecyclePort } = await import('@main/services/tasks');
+  const { setTaskLifecyclePort, taskEvents } = await import('@main/services/tasks');
+  const { setTaskListChanged } = await import('@main/services/session');
+  setTaskListChanged((projectId) => taskEvents.emitChanged(projectId));
   const { languageServers } = await import('./lsp');
   const { getTuiHost } = await import('./wizard');
   setTaskLifecyclePort({
@@ -134,7 +136,6 @@ const booted = app.whenReady().then(async () => {
   // once for the daily usage snapshot (docs/telemetry.md).
   const { trackActivity, sessionCounts } = await import('@main/services/session');
   const { hookEvents } = await import('@main/services/claude');
-  const { taskEvents } = await import('@main/services/tasks');
   trackActivity(
     { activity: activityEvents, hooks: hookEvents, tasks: taskEvents },
     (event, props) => TelemetryService.capture(event, props),

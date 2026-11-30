@@ -202,20 +202,29 @@ export function envProblems(
 
 /**
  * `KEY=VALUE` words (dashctl's repeatable `--env`) as an env. The value may
- * be empty and may hold `=`; a key given twice is refused. A single empty
- * word means none (`--env ''`, to clear a task's env).
+ * be empty and may hold `=`; a bare `KEY` keeps its saved value (null); a key
+ * given twice is refused. A single empty word means none (`--env ''`).
  */
 export function parseEnvAssignments(
   words: readonly string[],
-): { ok: true; env: Record<string, string> } | { ok: false; error: string } {
-  const env: Record<string, string> = {};
+): { ok: true; env: Record<string, string | null> } | { ok: false; error: string } {
+  const env: Record<string, string | null> = {};
   if (words.length === 1 && words[0]!.trim() === '') return { ok: true, env };
   for (const word of words) {
     const eq = word.indexOf('=');
-    if (eq <= 0) return { ok: false, error: `--env ${word}: write KEY=VALUE` };
-    const key = word.slice(0, eq);
+    const key = eq < 0 ? word : word.slice(0, eq);
+    if (!key)
+      return { ok: false, error: `--env ${word}: write KEY=VALUE, or KEY to keep its value` };
     if (key in env) return { ok: false, error: `--env ${key} given twice` };
-    env[key] = word.slice(eq + 1);
+    env[key] = eq < 0 ? null : word.slice(eq + 1);
   }
   return { ok: true, env };
+}
+
+/** Why a session won't start on env values Dash can't decrypt, naming them (D159). */
+export function unreadableEnvMessage(keys: readonly string[]): string {
+  const names =
+    keys.length > 1 ? `${keys.slice(0, -1).join(', ')} and ${keys.at(-1)}` : (keys[0] ?? '');
+  const one = keys.length === 1;
+  return `Dash can't read the ${one ? 'value' : 'values'} of ${names}: saved by another build of Dash or on another machine. Enter ${one ? 'it' : 'them'} again in Task settings → Environment, under the same name.`;
 }

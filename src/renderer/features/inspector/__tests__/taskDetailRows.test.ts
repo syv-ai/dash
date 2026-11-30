@@ -253,8 +253,8 @@ describe('envRow', () => {
   });
 
   it('cautions about the values Dash cannot read', () => {
-    expect(envRow({ env: { SEAT: 'saved', API_URL: 'unreadable' } })?.caution).toBe(
-      "Dash can't read the value of API_URL: enter it again in Task settings.",
+    expect(envRow({ env: { SEAT: 'saved', API_URL: 'unreadable' } })?.caution).toMatch(
+      /^Dash can't read the value of API_URL: /,
     );
   });
 });

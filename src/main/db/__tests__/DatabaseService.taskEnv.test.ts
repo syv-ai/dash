@@ -13,12 +13,15 @@ vi.mock('electron', () => {
     safeStorage: {
       isEncryptionAvailable: () => keychain.available,
       getSelectedStorageBackend: () => keychain.backend,
-      encryptString: (text: string) =>
-        Buffer.concat([
+      encryptString: (text: string) => {
+        // A keychain that refuses this one write (a denied prompt).
+        if (text === 'boom') throw new Error('User interaction is not allowed.');
+        return Buffer.concat([
           Buffer.from('v10'),
           Buffer.from([keychain.key]),
           xor(Buffer.from(text), keychain.key),
-        ]),
+        ]);
+      },
       decryptString: (blob: Buffer) => {
         if (blob.subarray(0, 3).toString() !== 'v10' || blob[3] !== keychain.key) {
           throw new Error('Error while decrypting the ciphertext');
@@ -81,16 +84,20 @@ describe('DatabaseService task env (D159)', () => {
     }
   });
 
-  it('names a value another keychain saved as unreadable, and keeps one Dash cannot read as it is', async () => {
+  it('learns at a session start which values another keychain saved, and keeps one it cannot read as it is', async () => {
     const t = (await freshRun()).saveTask({ ...base, env: { SEAT: 'lead', API_URL: 'x' } });
     keychain.key = 0x33;
     const other = await freshRun();
+    // A list read never decrypts: the blobs read as saved until a start tries them.
+    expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'saved' });
+    expect(other.readTaskEnv(t.id).unreadable).toEqual(['SEAT', 'API_URL']);
     expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'unreadable', API_URL: 'unreadable' });
     other.setTaskLaunchOptions(t.id, { env: { SEAT: null, API_URL: 'y' } });
+    expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'saved' });
     keychain.key = 0x5a;
     const back = await freshRun();
-    expect(back.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'unreadable' });
     expect(back.readTaskEnv(t.id)).toEqual({ env: { SEAT: 'lead' }, unreadable: ['API_URL'] });
+    expect(back.getTask(t.id)?.env).toEqual({ SEAT: 'saved', API_URL: 'unreadable' });
   });
 
   it('reads a value stored before encryption as saved and in plain text', async () => {
@@ -115,8 +122,49 @@ describe('DatabaseService task env (D159)', () => {
     const DatabaseService = await freshRun();
     const t = DatabaseService.saveTask({ ...base, env: { A: '1' } });
     expect(() => DatabaseService.setTaskLaunchOptions(t.id, { env: { B: null } })).toThrow(
-      'B has no saved value to keep.',
+      expect.objectContaining({ message: 'B has no saved value to keep.', code: 'VALIDATION' }),
     );
     expect(DatabaseService.readTaskEnv(t.id).env).toEqual({ A: '1' });
+  });
+
+  describe('the boot sweep', () => {
+    const plainRow = (DatabaseService: Awaited<ReturnType<typeof freshRun>>, env: string) => {
+      const t = DatabaseService.saveTask({ ...base, path: `/repo/${env.length}${Math.random()}` });
+      raw.prepare('UPDATE tasks SET env = ? WHERE id = ?').run(env, t.id);
+      return t.id;
+    };
+
+    it('encrypts plain values and leaves an encrypted row as it is', async () => {
+      const DatabaseService = await freshRun();
+      const legacy = plainRow(DatabaseService, '{"SEAT":"lead"}');
+      const marked = plainRow(DatabaseService, '{"NOTE":{"plain":"hi"}}');
+      const sealed = DatabaseService.saveTask({ ...base, path: '/repo/s', env: { A: '1' } }).id;
+      const before = column(sealed);
+      DatabaseService.sealPlainTaskEnvs({ skip: false });
+      expect(column(legacy)).not.toContain('lead');
+      expect(column(marked)).not.toContain('hi');
+      expect(column(sealed)).toBe(before);
+      expect(DatabaseService.readTaskEnv(legacy).env).toEqual({ SEAT: 'lead' });
+      expect(DatabaseService.readTaskEnv(marked).env).toEqual({ NOTE: 'hi' });
+    });
+
+    it("goes on past a row it can't encrypt", async () => {
+      const DatabaseService = await freshRun();
+      const failing = plainRow(DatabaseService, '{"A":"boom"}');
+      const next = plainRow(DatabaseService, '{"B":"fine"}');
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      DatabaseService.sealPlainTaskEnvs({ skip: false });
+      expect(column(failing)).toBe('{"A":"boom"}');
+      expect(column(next)).not.toContain('fine');
+    });
+
+    it('changes nothing without a keychain, or when told to skip', async () => {
+      const DatabaseService = await freshRun();
+      const id = plainRow(DatabaseService, '{"SEAT":"lead"}');
+      DatabaseService.sealPlainTaskEnvs({ skip: true });
+      keychain.available = false;
+      DatabaseService.sealPlainTaskEnvs({ skip: false });
+      expect(column(id)).toBe('{"SEAT":"lead"}');
+    });
   });
 });

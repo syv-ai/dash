@@ -1,4 +1,4 @@
-import type { ContextUsage, SessionPermissionMode, TaskEnvValue } from '../../../shared/types';
+import type { ContextUsage, SessionPermissionMode } from '../../../shared/types';
 import type { TaskEffort } from '../../../shared/effort';
 
 /* tasks.ts builds a task's view, taskWatch.ts streams it. */
@@ -29,7 +29,9 @@ export interface TaskView {
   extraArgs: string | null;
   agent: string | null;
   /** The env vars' names; their values never leave Dash (D159). */
-  env: Record<string, TaskEnvValue>;
+  envNames: string[];
+  /** Those whose value a session start couldn't decrypt: a person enters them again. */
+  envUnreadable: string[];
   denyInsteadOfPrompting: boolean;
   /** No agent can archive or delete it; a person can, in Dash. */
   protected: boolean;
