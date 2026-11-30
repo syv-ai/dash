@@ -27,15 +27,19 @@ const serviceRequestSchema = z.discriminatedUnion('op', [
 export function registerServicesIpc(): void {
   handle('ports:service:run', [serviceRequestSchema], async (_e, req) => {
     const runner = getServiceRunner();
-    if (!('port' in req)) {
-      // The runner toasts a run-all's failures itself; nothing reads its per-service lists (D166).
-      await runner[req.op](req.taskId);
-      return { success: true as const };
+    switch (req.op) {
+      case 'startAll':
+      case 'stopAll':
+        // The runner toasts a run-all's failures itself (D166).
+        await runner[req.op](req.taskId);
+        return { success: true as const };
+      default: {
+        const r = await runner[req.op](req.taskId, req.port);
+        return r.ok
+          ? { success: true as const }
+          : { success: false as const, error: r.message ?? `${req.op} failed` };
+      }
     }
-    const r = await runner[req.op](req.taskId, req.port);
-    return r.ok
-      ? { success: true as const }
-      : { success: false as const, error: r.message ?? `${req.op} failed` };
   });
   handle('ports:service:status', [z.string()], (_e, taskId) => {
     return { success: true as const, data: getServiceRunner().status(taskId) };

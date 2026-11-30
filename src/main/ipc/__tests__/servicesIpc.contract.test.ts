@@ -83,11 +83,20 @@ describe('ports:service:run', () => {
 
   for (const op of ['startAll', 'stopAll'] as const) {
     it(`${op} runs every service of the task and answers success`, async () => {
-      runner[op].mockResolvedValue({ started: [], stopped: [], failed: ['web'] });
+      runner[op].mockResolvedValue(undefined);
       expect(await invoke('ports:service:run', { taskId: 't1', op })).toEqual({ success: true });
       expect(runner[op]).toHaveBeenCalledWith('t1');
     });
   }
+
+  it('a run-all that carries a port still runs all, and no single service', async () => {
+    runner.startAll.mockResolvedValue(undefined);
+    expect(await invoke('ports:service:run', { taskId: 't1', op: 'startAll', port })).toEqual({
+      success: true,
+    });
+    expect(runner.startAll).toHaveBeenCalledWith('t1');
+    for (const fn of [runner.start, runner.stop, runner.logs]) expect(fn).not.toHaveBeenCalled();
+  });
 
   it('a failure without a message names its op', async () => {
     runner.stop.mockResolvedValue({ ok: false });

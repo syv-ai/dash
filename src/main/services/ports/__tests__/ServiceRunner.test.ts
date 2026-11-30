@@ -206,10 +206,12 @@ describe('startAll', () => {
     ]);
     deps.liveness.mockImplementation((_tid: string, p: number) => (p === 2 ? 'up' : 'down'));
     deps.startPty.mockRejectedValueOnce(new Error('spawn fail')); // A fails
-    const r = await runner.startAll('t1');
+    await runner.startAll('t1');
     // A attempted (failed), B skipped (up), C skipped (no run), D started.
-    expect(deps.startPty).toHaveBeenCalledTimes(2);
-    expect(r.failed).toEqual(['A']);
+    expect(deps.startPty.mock.calls.map(([opts]) => (opts as { id: string }).id)).toEqual([
+      'service:t1:a',
+      'service:t1:d',
+    ]);
     expect(deps.sleep).toHaveBeenCalled(); // stagger between starts
     expect(deps.toast).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'error', key: 'service:A', description: 'spawn fail' }),
@@ -232,12 +234,14 @@ describe('stopAll', () => {
     deps.killPty.mockClear();
     deps.exec.mockResolvedValue({ code: 0, stderrTail: '' });
 
-    const r = await runner.stopAll('t1');
+    await runner.stopAll('t1');
 
     expect(deps.killPty).toHaveBeenCalledWith('service:t1:a'); // owned -> PTY kill
     expect(deps.exec).toHaveBeenCalledWith('stop-b', '/wt'); // listening -> stop command
     expect(deps.exec).not.toHaveBeenCalledWith('stop-c', '/wt'); // idle -> skipped
-    expect(r.stopped.sort()).toEqual(['A', 'B']);
+    expect(deps.toast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: expect.stringContaining('Stop all') }),
+    );
   });
 });
 

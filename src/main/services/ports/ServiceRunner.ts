@@ -262,8 +262,7 @@ export class ServiceRunner {
     }
   }
 
-  async startAll(taskId: string): Promise<{ started: string[]; failed: string[] }> {
-    const started: string[] = [];
+  async startAll(taskId: string): Promise<void> {
     const failed: string[] = [];
     let first = true;
     for (const p of this.deps.getPorts(taskId)) {
@@ -273,16 +272,14 @@ export class ServiceRunner {
       if (!first) await this.deps.sleep(STAGGER_MS);
       first = false;
       const r = await this.start(taskId, p);
-      (r.ok ? started : failed).push(p.label);
+      if (!r.ok) failed.push(p.label);
     }
     if (failed.length > 0) {
       this.deps.toast({ kind: 'error', title: `Run all: failed to start ${failed.join(', ')}` });
     }
-    return { started, failed };
   }
 
-  async stopAll(taskId: string): Promise<{ stopped: string[]; failed: string[] }> {
-    const stopped: string[] = [];
+  async stopAll(taskId: string): Promise<void> {
     const failed: string[] = [];
     for (const p of this.deps.getPorts(taskId)) {
       // Only touch services that are actually running — Dash-owned (live PTY)
@@ -293,12 +290,11 @@ export class ServiceRunner {
         this.deps.liveness(taskId, p.hostPort) === 'up';
       if (!running) continue;
       const r = await this.stop(taskId, p);
-      (r.ok ? stopped : failed).push(p.label);
+      if (!r.ok) failed.push(p.label);
     }
     if (failed.length > 0) {
       this.deps.toast({ kind: 'error', title: `Stop all: failed to stop ${failed.join(', ')}` });
     }
-    return { stopped, failed };
   }
 }
 
