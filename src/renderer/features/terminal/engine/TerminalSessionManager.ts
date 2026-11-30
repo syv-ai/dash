@@ -9,6 +9,8 @@ import type { PermissionMode } from '@shared/types';
 import { openTerminalFileLink } from './fileLinkOpener';
 import { linkText, openOscLink } from './oscLink';
 import { FilePathLinkProvider } from './FilePathLinkProvider';
+import { SchemeLinkProvider } from './SchemeLinkProvider';
+import { terminalLinkVerdict } from './linkVerdict';
 import type { ITheme } from '@xterm/xterm';
 import { resolveTheme } from './terminalThemes';
 import { getTerminalFont } from './terminalFonts';
@@ -176,8 +178,10 @@ export class TerminalSessionManager {
       allowTransparency: this.shellOnly,
       theme: this.effectiveTheme(resolveTheme(this.themeId, this.isDark)),
       cursorBlink: !this.pinnedTui,
-      // OSC 8 links: one whose text isn't its URL asks first (oscLink).
+      // OSC 8 links of any scheme: a page whose text isn't its URL asks
+      // first, the opener decides the rest (oscLink).
       linkHandler: {
+        allowNonHttpProtocols: true,
         activate: (_event, uri, range) => {
           void openOscLink(linkText(this.terminal.buffer.active, range), uri);
         },
@@ -190,6 +194,11 @@ export class TerminalSessionManager {
     this.terminal.loadAddon(this.fitAddon);
     this.terminal.loadAddon(this.searchAddon);
     this.terminal.loadAddon(new ClipboardAddon(new Utf8Base64()));
+    // Before the web links addon: xterm prefers the first provider's link, so an
+    // app link holding an https URL (`vscode://…?url=https://…`) stays one link.
+    this.terminal.registerLinkProvider(
+      new SchemeLinkProvider(this.terminal, terminalLinkVerdict, (url) => void openLink(url)),
+    );
     this.terminal.loadAddon(
       new WebLinksAddon((_event, uri) => {
         void openLink(uri);

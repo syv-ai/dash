@@ -238,7 +238,7 @@ const FILE_PARAM_EDITORS = new Set([
 const FILE_URL_EDITORS = new Set(['txmt', 'subl']);
 
 /** The longest link Dash classifies, as given and as parsed; a longer one is malformed. */
-const MAX_URL_LENGTH = 8192;
+export const MAX_URL_LENGTH = 8192;
 const MAX_LIST_LENGTH = 200;
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{1,31}$/;
 const FILE_TYPE_PATTERN = /^[a-z0-9]{1,16}$/;

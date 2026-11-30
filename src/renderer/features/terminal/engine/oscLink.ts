@@ -1,13 +1,15 @@
 import type { IBuffer, IBufferCell, IBufferRange } from '@xterm/xterm';
 import { confirm, openLink } from '@renderer/platform';
 import { visibleText } from '@shared/visibleText';
+import { terminalLinkVerdict } from './linkVerdict';
 
 /*
- * A link a program prints with OSC 8 shows one text and opens another URL
- * (xterm passes only http and https on). One whose text is its URL opens at
- * once, as a plain URL the terminal finds does; one whose text says something
- * else asks first, naming the host it really goes to, as xterm's own handler
- * asks (D127): the text alone could pass a phishing URL off as another.
+ * A link a program prints with OSC 8 shows one text and opens another URL.
+ * A web page whose text is its URL opens at once, as a plain URL the terminal
+ * finds does; one whose text says something else asks first, naming the host
+ * it really goes to, as xterm's own handler asks (D127): the text alone could
+ * pass a phishing URL off as another. Any other link goes to the opener, whose
+ * own confirm shows the real URL or path, or whose refusal says why (D167).
  */
 
 const parse = (s: string): URL | null => {
@@ -96,10 +98,17 @@ export function linkText(buffer: IBuffer, range: IBufferRange): string {
     .join('');
 }
 
-/** Open an OSC 8 link, asking first, with Cancel focused, when its text
- *  isn't its URL. */
+/** A web page a text could disguise: a mailto only drafts a mail, its recipient in view. */
+const isPage = (uri: string): boolean => {
+  const verdict = terminalLinkVerdict(uri);
+  return verdict.kind === 'web' && verdict.scheme !== 'mailto';
+};
+
+/** Open an OSC 8 link, asking first, with Cancel focused, when it is a web
+ *  page and its text isn't its URL. */
 export async function openOscLink(text: string, uri: string): Promise<void> {
   const open =
+    !isPage(uri) ||
     linkTextIsTarget(text, uri) ||
     (await confirm({ ...linkConfirm(text, uri), confirmLabel: 'Open link', focusCancel: true }));
   if (open) await openLink(uri);

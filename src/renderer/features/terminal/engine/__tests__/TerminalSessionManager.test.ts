@@ -155,6 +155,7 @@ function makeApi() {
     clipboardWriteText: vi.fn(),
     clipboardReadText: vi.fn(async () => ''),
     clipboardHasImage: vi.fn(async () => false),
+    getPlatform: () => 'darwin',
   };
   return api;
 }
@@ -182,6 +183,13 @@ const shell = (id = 'shell:t1') => new TSM({ id, cwd: '/w', shellOnly: true });
 const agent = (id = 't1') =>
   new TSM({ id, cwd: '/w', permissionMode: 'acceptEdits', isDark: false });
 const flush = () => vi.advanceTimersByTimeAsync(0);
+/** Every link the terminal's providers find on its first line. */
+const shownLinks = () =>
+  term().linkProviders.flatMap((p) => {
+    let links: ILink[] | undefined;
+    p.provideLinks(1, (l) => (links = l));
+    return links ?? [];
+  });
 
 describe('TerminalSessionManager: what kind of pane', () => {
   it('only an agent pane is a task pane', () => {
@@ -563,9 +571,8 @@ describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
       length: 1,
       getLine: () => ({ isWrapped: false, translateToString: () => path }),
     });
-    let links: ILink[] | undefined;
-    term().linkProviders[0]!.provideLinks(1, (l) => (links = l));
-    links![0]!.activate({} as MouseEvent, links![0]!.text);
+    const [link] = shownLinks();
+    link!.activate({} as MouseEvent, link!.text);
     return open.mock.calls[0]?.[0];
   };
 
@@ -640,6 +647,55 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     again.close();
     await flush();
     expect(opened).toHaveBeenCalledWith('https://example.com/docs');
+  });
+
+  it('hands one of another scheme to the opener, whose own confirm or refusal applies', async () => {
+    const { confirmQueue } = await import('@renderer/platform');
+    const opened = await linkPort();
+    shell();
+    expect(term().options.linkHandler).toMatchObject({ allowNonHttpProtocols: true });
+    for (const uri of ['slack://channel?id=1', 'file:///etc/hosts', 'javascript:alert(1)'])
+      click('docs', uri);
+    click('support', 'mailto:a@b.dk');
+    await flush();
+    expect(confirmQueue.pending()).toBeNull();
+    expect(opened.mock.calls.map(([url]) => url)).toEqual([
+      'slack://channel?id=1',
+      'file:///etc/hosts',
+      'javascript:alert(1)',
+      'mailto:a@b.dk',
+    ]);
+  });
+});
+
+describe('TerminalSessionManager: scheme links', () => {
+  const show = (text: string) =>
+    Object.assign(term().buffer.active, {
+      length: 1,
+      getLine: (y: number) =>
+        y === 0 ? { isWrapped: false, translateToString: () => text } : undefined,
+    });
+
+  it('links an app link Dash opens and opens it through the links port', async () => {
+    const { setLinkHandler } = await import('@renderer/platform');
+    const opened = vi.fn(async (_url: string) => {});
+    setLinkHandler(opened);
+    shell();
+    show('see slack://channel?id=1.');
+    const [link] = shownLinks();
+    expect(link!.text).toBe('slack://channel?id=1');
+    link!.activate({} as MouseEvent, link!.text);
+    expect(opened).toHaveBeenCalledWith('slack://channel?id=1');
+  });
+
+  it('links a scheme only once the person added it', async () => {
+    const { useSettings } = await import('@renderer/state/settings');
+    shell();
+    show('foo://x');
+    expect(shownLinks()).toEqual([]);
+    const links = useSettings.getState().links;
+    useSettings.getState().setLinks({ ...links, schemes: ['foo'] });
+    expect(shownLinks().map((l) => l.text)).toEqual(['foo://x']);
   });
 });
 
