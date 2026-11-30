@@ -5,7 +5,7 @@ import type { GraphCommit, CommitRef } from '@shared/types';
 import type { TaskBranchInfo } from './types';
 import { getLaneColor } from './graphColors';
 import { ago } from '@shared/time';
-import { Badge, BadgeButton, Button, stretchHost, Tooltip } from '@renderer/ui/primitives';
+import { Badge, BadgeButton, Button, Tooltip } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
 
 interface CommitRowProps {
@@ -125,7 +125,7 @@ export function CommitRow({
     <div
       role="listitem"
       className={cn(
-        stretchHost,
+        'stretch-host',
         'flex h-(--commit-row) items-center gap-2 px-3 transition-colors',
         selected ? 'bg-select' : 'hover:bg-hover',
         rowIndex < 30 && 'animate-commit-row',

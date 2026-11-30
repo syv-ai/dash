@@ -69,9 +69,9 @@ export type ButtonProps = React.ComponentProps<'button'> &
     disabledReason?: string | null;
     /** A toggle that is on (the find bar's Match case); undefined for a plain button. */
     pressed?: boolean;
-    /** The action of the `stretchHost` around it (a card's title, a commit
+    /** The action of the `stretch-host` around it (a card's title, a commit
      *  row's subject): a cover beneath the host's content takes a press
-     *  anywhere on it. */
+     *  anywhere on it, and the host draws its focus ring. */
     stretched?: boolean;
   };
 
@@ -94,7 +94,8 @@ export function Button({
       className={cn(
         buttonVariants({ variant, size: UNSIZED.has(variant) ? null : size }),
         pressed && pressedTint,
-        stretched && 'cursor-pointer after:absolute after:inset-0 after:-z-1',
+        stretched &&
+          'cursor-pointer after:absolute after:inset-0 after:-z-1 focus-visible:outline-none',
         className,
       )}
       disabled={disabled || !!disabledReason}

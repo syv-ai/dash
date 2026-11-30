@@ -27,11 +27,9 @@ import {
   Collapsible,
   CollapsibleContent,
   Kbd,
-  stretchHost,
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { cn } from '@renderer/lib';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { openInIde } from '@renderer/features/ide';
@@ -270,10 +268,7 @@ export function ProjectOverview({
                       // name is, stretched over the card.
                       <div
                         key={task.id}
-                        className={cn(
-                          stretchHost,
-                          'flex flex-col p-4 rounded-xl border border-line bg-raised hover:border-ink/20 transition-colors text-left group overflow-hidden min-w-0',
-                        )}
+                        className="stretch-host flex flex-col p-4 rounded-xl border border-line bg-raised hover:border-ink/20 transition-colors text-left group overflow-hidden min-w-0"
                       >
                         {/* Task name + status */}
                         <div className="flex items-start gap-2.5 mb-3 pr-6 min-w-0">

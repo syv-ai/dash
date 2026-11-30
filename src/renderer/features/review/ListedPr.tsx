@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { PrDetails, RelevantPr } from '@shared/types';
 import type { ReviewVerdict } from '@shared/prVerdict';
 import { usePrDetails } from './prHooks';
-import { Badge, Button, Card, Skeleton, TextLink } from '@renderer/ui/primitives';
+import { Badge, Button, Card, Skeleton, TextLink, Tooltip } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
 import { providerName } from './labels';
 import { prHead, yourStanding } from './prList';
@@ -62,9 +62,11 @@ export function PrCard({
       <div className="grid gap-2.5 px-4 py-3.5">
         <div className="grid gap-1">
           <div className="flex items-start gap-2">
-            <span className="flex h-5 shrink-0 items-center" title={`${head.state} pull request`}>
-              <PrStateIcon state={head.state} />
-            </span>
+            <Tooltip content={`${head.state} pull request`}>
+              <span className="flex h-5 shrink-0 items-center">
+                <PrStateIcon state={head.state} />
+              </span>
+            </Tooltip>
             <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
               <Button
                 variant="bare"

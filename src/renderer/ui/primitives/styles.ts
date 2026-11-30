@@ -23,15 +23,6 @@ export const linkBase = cn(
  */
 export const linkClass = cn(linkBase, 'text-link');
 
-/**
- * A surface one `stretched` Button inside acts for (a card, a commit row): a
- * press anywhere on it but on its own controls is that button's. Its content
- * lets the pointer through to the button's cover beneath; its controls, and
- * anything with a tooltip (`title`, a Radix trigger's `data-state`), keep it.
- */
-export const stretchHost =
-  'relative isolate pointer-events-none [&_:is(a,button,input,textarea,[tabindex],[title],[data-state])]:pointer-events-auto';
-
 /** A toggle that is on, or the current item in a rail: the select tint and
  *  ink, held on hover (`IconButton`'s and `RailItem`'s `pressed`). */
 export const pressedTint = 'bg-select text-ink hover:bg-select';

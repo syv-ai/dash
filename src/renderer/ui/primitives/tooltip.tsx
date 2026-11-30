@@ -81,6 +81,8 @@ export function Tooltip({ content, side = 'top', delay = 1000, open, children }:
       <TooltipPrimitive.Root open={!empty && (open ?? hovered)} onOpenChange={setHovered}>
         <TooltipPrimitive.Trigger
           asChild
+          // A trigger keeps the pointer inside a `stretch-host`, so it can show its tip.
+          data-tip={empty ? undefined : ''}
           onFocus={(e) => {
             // Radix skips its own focus handler when this one prevents default.
             if (!e.currentTarget.matches(':focus-visible')) e.preventDefault();

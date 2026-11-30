@@ -1,7 +1,7 @@
 // No hand-made controls (lint: guard/role-*, click-target, key-target): what
 // the page holds, and the task cards on a project's overview, which hold
 // controls of their own and so act through their title, a `stretched`
-// Button in a `stretchHost`. cdp.mjs calls these with its page helpers.
+// Button in a `stretch-host`. cdp.mjs calls these with its page helpers.
 
 const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
@@ -37,8 +37,8 @@ export async function taskCardChecks({ send, inPage, until, check }) {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
     await sleep(150);
   }
-  // A card: the stretch host (an isolated stacking context) around a task's
-  // title, marked for the checks below.
+  // A card: the `stretch-host` around a task's title, marked for the checks
+  // below.
   const CARD = '[data-smoke-card]';
   const open = () =>
     until(() => {
@@ -49,8 +49,7 @@ export async function taskCardChecks({ send, inPage, until, check }) {
       const title = [...document.querySelectorAll('[data-stretched]')].find((b) =>
         b.checkVisibility(),
       );
-      let host = title?.parentElement;
-      while (host && getComputedStyle(host).isolation !== 'isolate') host = host.parentElement;
+      const host = title?.closest('.stretch-host');
       host?.setAttribute('data-smoke-card', '');
       return !!host;
     });
@@ -93,10 +92,20 @@ export async function taskCardChecks({ send, inPage, until, check }) {
   await key('Tab');
   const reached = await inPage((card) => {
     document.querySelector('[data-smoke-start]')?.remove();
-    const title = document.querySelector(card)?.querySelector('[data-stretched]');
-    return document.activeElement === title;
+    const host = document.querySelector(card);
+    const title = host?.querySelector('[data-stretched]');
+    return {
+      title: document.activeElement === title,
+      // The key's ring is the card's, not the title's alone.
+      cardRing: getComputedStyle(host).outlineStyle,
+      titleRing: title && getComputedStyle(title).outlineStyle,
+    };
   }, CARD);
-  check(reached, 'task card: Tab reaches its title, a button');
+  check(reached?.title, 'task card: Tab reaches its title, a button');
+  check(
+    reached?.cardRing === 'solid' && reached?.titleRing === 'none',
+    `task card: the focused title rings the whole card (${JSON.stringify(reached)})`,
+  );
 
   for (const name of ['Enter', 'Space']) {
     await open();

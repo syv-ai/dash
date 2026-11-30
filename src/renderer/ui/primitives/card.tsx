@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
-import { stretchHost } from './styles';
 
 /**
  * A raised sheet that sets one item apart from the surface it sits on (a
@@ -29,7 +28,7 @@ export function Card({
         elevated && 'shadow-raised',
         padding === 'md' && 'p-5',
         interactive && [
-          stretchHost,
+          'stretch-host',
           'inset-shadow-fill inset-shadow-transparent transition-shadow duration-quick ease-settle hover:inset-shadow-hover',
         ],
         className,

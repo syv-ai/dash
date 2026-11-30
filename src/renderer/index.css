@@ -219,6 +219,24 @@
   transform: translateY(var(--row-y, 0));
 }
 
+/* A surface one `stretched` Button inside acts for (a card, a commit row):
+   a press anywhere on it but its own controls is that button's. Its content
+   lets the pointer through to the button's cover beneath; its controls and
+   tooltip triggers (`data-tip`) keep it, unless they let it through
+   themselves. A key on the button rings the surface, not the button. */
+@utility stretch-host {
+  position: relative;
+  isolation: isolate;
+  pointer-events: none;
+  & :is(a, button, input, textarea, select, [tabindex], [data-tip]):not(.pointer-events-none) {
+    pointer-events: auto;
+  }
+  &:has([data-stretched]:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+}
+
 /* A view zone's overlay before its zone places it (a comment's,
    CommentOverlay; a PR thread's, PrThreadOverlay): off-screen, so it can't
    flash in the wrong place on first mount. The zone then sets its top. */
