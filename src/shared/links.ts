@@ -174,7 +174,9 @@ const EXECUTABLE_EXTENSIONS = new Set(
     'appinstaller msix psm1 mof rdp themepack searchconnector-ms',
     // macOS.
     'command tool terminal workflow action scpt scptd applescript pkg mpkg dmg prefpane webloc',
-    'inetloc fileloc osax kext mobileconfig',
+    'inetloc fileloc osax kext mobileconfig bundle',
+    // Macro-enabled Office: a local file carries no mark-of-the-web, so its macros run unprompted.
+    'docm dotm xlsm xltm xlam pptm potm ppam ppsm sldm',
     // Linux.
     'desktop appimage run flatpakref flatpakrepo snap deb rpm',
     // Scripts.
@@ -254,11 +256,16 @@ function parseUrl(raw: unknown): URL | null {
 }
 
 function classifyMailto(url: URL): LinkVerdict {
-  if (HANDLER_ARGUMENT_UNSAFE.test(url.href)) return MALFORMED;
+  // An apostrophe is common in a valid address or subject; `%27` means the same to every mail client.
+  const href = url.href.replace(/'/g, '%27');
+  if (HANDLER_ARGUMENT_UNSAFE.test(href)) return MALFORMED;
+  // A client may still read a header hidden in the address (`a@b&attach=`) or a fragment.
+  const address = decodeOnce(url.pathname);
+  if (address === null || /[&?;]/.test(address) || href.includes('#')) return denied('mailto');
   const allowed = [...url.searchParams.keys()].every(
     (key) => /^[a-z-]+$/i.test(key) && MAILTO_HEADERS.has(key.toLowerCase()),
   );
-  return allowed ? { kind: 'web', url: url.href, scheme: 'mailto' } : denied('mailto');
+  return allowed ? { kind: 'web', url: href, scheme: 'mailto' } : denied('mailto');
 }
 
 function classifyApp(url: URL, scheme: string, settings: LinkSettings): LinkVerdict {

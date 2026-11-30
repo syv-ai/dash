@@ -93,6 +93,23 @@ describe('classifyLink: web', () => {
     onEveryPlatform(raw, { kind: 'refused', reason: 'denied', scheme: 'mailto' });
   });
 
+  it.each([
+    'mailto:a@b?subject=x#attach=/etc/passwd',
+    'mailto:a@b?subject=x#',
+    'mailto:a@b&attach=/x',
+    'mailto:a@b%3Fattach=/x',
+    'mailto:a@b;attach=/x',
+  ])('refuses a mailto that hides a header outside the query: %j', (raw) => {
+    onEveryPlatform(raw, { kind: 'refused', reason: 'denied', scheme: 'mailto' });
+  });
+
+  it.each([
+    ["mailto:a@b.dk?subject=it's", 'mailto:a@b.dk?subject=it%27s'],
+    ["mailto:o'brien@b.dk", 'mailto:o%27brien@b.dk'],
+  ])('opens a mailto with an apostrophe, encoded: %j', (raw, url) => {
+    onEveryPlatform(raw, { kind: 'web', scheme: 'mailto', url });
+  });
+
   // Outlook registers `/m "%1"`: a quote in the href would end the argument.
   it.each(['mailto:a" /a "C:\\x.exe', 'mailto:a@b.dk"%20/a%20"C:\\x'])(
     'refuses a mailto that could inject a handler argument: %j',
@@ -684,12 +701,27 @@ describe('classifyLink: executable types', () => {
     'mht',
     'cer',
     'kext',
+    'bundle',
+    'docm',
+    'dotm',
+    'xlsm',
+    'xltm',
+    'xlam',
+    'pptm',
+    'potm',
+    'ppam',
+    'ppsm',
+    'sldm',
   ])('only reveals a .%s file', (ext) => {
     expect(classifyLink(`file:///tmp/a.${ext}`, ctx())).toMatchObject({
       kind: 'outside-file',
       open: 'reveal',
     });
     expect(sanitizeLinkSettings({ alwaysOpenFileTypes: [ext] }).alwaysOpenFileTypes).toEqual([]);
+  });
+
+  it.each(['html', 'svg', 'docx', 'xlsx'])('asks before a .%s file', (ext) => {
+    expect(classifyLink(`file:///tmp/a.${ext}`, ctx())).toMatchObject({ open: 'ask' });
   });
 
   it('only reveals a folder that names a shell CLSID', () => {
