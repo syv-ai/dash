@@ -74,12 +74,21 @@ export function useNow(periodMs: number): number {
  * time: the deadline for a placeholder whose value may never come.
  */
 export function useStartupWindow(windowMs: number): boolean {
-  const [open, setOpen] = useState(() => performance.now() < windowMs);
+  const [open, setOpen] = useState(() => closesIn(windowMs, performance.now()) !== null);
   useEffect(() => {
     if (!open) return;
-    return clock.after(Math.max(0, windowMs - performance.now()), () => setOpen(false));
+    return clock.after(closesIn(windowMs, performance.now()) ?? 0, () => setOpen(false));
   }, [open, windowMs]);
   return open;
+}
+
+/**
+ * How long a window of `windowMs` from load is still open at `now` (ms since
+ * load); null once it has closed, when nothing is left to wait for.
+ * @internal Test seam: startupWindow.test.ts checks the deadline without React.
+ */
+export function closesIn(windowMs: number, now: number): number | null {
+  return now < windowMs ? windowMs - now : null;
 }
 
 /**
