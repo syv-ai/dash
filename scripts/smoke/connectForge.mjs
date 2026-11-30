@@ -412,7 +412,10 @@ export async function appAzureCliChecks({ inPage, until, check, signIn }) {
   const listed = await until(
     (title) =>
       !document.querySelector('[data-smoke-az-offer]') &&
-      [...document.querySelectorAll('h3')].some((el) => el.textContent === title),
+      // A PR card's title is its button, named "Review <title>" (its prefix hidden).
+      [...document.querySelectorAll('h3 [data-stretched]')].some(
+        (el) => el.textContent === `Review ${title}`,
+      ),
     FAKE_ADO_PR.title,
   );
   check(
