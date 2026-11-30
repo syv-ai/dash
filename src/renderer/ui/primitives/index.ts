@@ -50,7 +50,7 @@ export {
   DropdownMenuTrigger,
 } from './dropdown-menu';
 export { EmptyState } from './empty';
-export { Form } from './form';
+export { Form, FormControl } from './form';
 export { HoverCard } from './hover-card';
 export { Input } from './input';
 export { Kbd } from './kbd';

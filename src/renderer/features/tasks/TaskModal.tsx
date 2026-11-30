@@ -432,7 +432,7 @@ function TaskModalBody({
 
             {gitReady && !repoHasNoCommits && (
               <Field
-                as="div"
+                group
                 label={
                   useWorktree && createNewBranch
                     ? offersPrs
@@ -571,7 +571,7 @@ function TaskModalBody({
 
             {offersPrs && (
               <Field
-                as="div"
+                group
                 label={
                   showGithub && showAdo
                     ? 'Issues and work items'

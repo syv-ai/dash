@@ -1579,7 +1579,7 @@ function Comboboxes() {
           >
             <DialogHeader title="Picker in a dialog" />
             <DialogBody>
-              <Field as="div" label="Issues" trailing="optional">
+              <Field group label="Issues" trailing="optional">
                 <IssuePicker search={searchIssues} placeholder="Search dialog issues…" />
               </Field>
             </DialogBody>

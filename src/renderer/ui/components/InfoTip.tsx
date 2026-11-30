@@ -1,16 +1,14 @@
-import * as React from 'react';
 import { Info } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /**
  * An explanation behind an ⓘ beside a label or heading: the `Tooltip` shows
  * on hover (quickly: the reader is asking) and on keyboard focus. Short,
- * essential warnings stay in the open; what a setting does goes here.
- *
- * A focusable `span`, not a `<button>`: inside a `<label>` a button would
- * become the label's control (and steal its click), a span never does, and a
- * click on it is kept from reaching the label.
+ * essential warnings stay in the open; what a setting does goes here. A
+ * button that does nothing but show its tip, so Tab reaches it; never inside
+ * a `<label>`, where it would become the label's control and its name part
+ * of the control's (a `Field` names its control by `htmlFor`).
  */
 export function InfoTip({
   content,
@@ -27,19 +25,16 @@ export function InfoTip({
 }) {
   return (
     <Tooltip content={content} side={side} delay={150}>
-      <span
-        role="img"
-        tabIndex={0}
+      <Button
+        variant="bare"
         aria-label={label}
-        onClick={(e) => e.preventDefault()}
         className={cn(
           'inline-flex shrink-0 cursor-help rounded-full text-icon transition-colors hover:text-ink',
-          focusRing,
           className,
         )}
       >
         <Info size={14} strokeWidth={1.8} aria-hidden />
-      </span>
+      </Button>
     </Tooltip>
   );
 }

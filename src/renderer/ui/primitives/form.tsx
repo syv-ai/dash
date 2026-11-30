@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { Slot } from 'radix-ui';
 import { IS_MAC } from '@renderer/lib';
 
 /** The button Enter in a text field submits by: the form's first submit button. */
@@ -29,4 +30,12 @@ export function Form({ onKeyDownCapture, ...props }: React.ComponentProps<'form'
       }}
     />
   );
+}
+
+/** The one control a `Label` names by `htmlFor` (shadcn's `FormControl`): its
+ *  child takes the label's `id`, so the label names it and a click on the
+ *  label reaches it, while what sits beside the label (an ⓘ) stays out of
+ *  its name. */
+export function FormControl({ id, children }: { id: string; children: React.ReactElement }) {
+  return <Slot.Root id={id}>{children}</Slot.Root>;
 }

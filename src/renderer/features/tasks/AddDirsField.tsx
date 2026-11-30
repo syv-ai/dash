@@ -32,7 +32,7 @@ export function AddDirsField({
   const set = (i: number, folder: string) => onChange(value.map((f, j) => (j === i ? folder : f)));
   return (
     <Field
-      as="div"
+      group
       label="Folders"
       hint={hint}
       note={

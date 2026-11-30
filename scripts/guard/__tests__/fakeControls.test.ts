@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Linter } from 'eslint';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import tseslint from 'typescript-eslint';
-import { CLICK_TARGET_EXEMPT, RENDERER_RULES, WIDGET_ROLE_OWNERS } from '../selectors.mjs';
+import { RENDERER_RULES, WIDGET_ROLE_OWNERS } from '../selectors.mjs';
 
 const linter = new Linter({ configType: 'flat' });
 
@@ -120,10 +120,6 @@ describe('guard/click-target', () => {
       expect(findings(jsx('<div onPointerDown={pick} />'), file)).toEqual([]);
     },
   );
-
-  it.each(Object.keys(CLICK_TARGET_EXEMPT))('lets the exempt %s through', (file) => {
-    expect(findings(jsx('<span onClick={(e) => e.preventDefault()} />'), file)).toEqual([]);
-  });
 });
 
 describe('guard/key-target', () => {
@@ -136,7 +132,7 @@ describe('guard/key-target', () => {
 
   it.each([
     '<div onKeyDown={keys} />',
-    '<span tabIndex={0} role="img" aria-label="More info" />',
+    '<span tabIndex={0} role="img" aria-label="3 tokens" />',
     '<Tab tabIndex={0} onKeyDown={keys} />',
   ])('lets a key container and a focusable mark through: %s', (element) => {
     expect(findings(jsx(element))).toEqual([]);

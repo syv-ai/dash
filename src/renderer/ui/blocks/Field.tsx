@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cn } from '@renderer/lib';
 import { InfoTip } from '@renderer/ui/components';
-import { Label, type TooltipContent } from '@renderer/ui/primitives';
+import { FormControl, Label, type TooltipContent } from '@renderer/ui/primitives';
 
 /**
  * Form rows for dialogs (see `Dialog`). `FormSection` titles a group;
@@ -73,34 +73,52 @@ export function NoteLine({ tone, children }: { tone: NoteTone; children: React.R
 
 /**
  * A labelled input, a `note` under it only when it must be seen (a validation
- * error). A `Label` wraps it, so clicking the label focuses the control; pass
- * `as="div"` when the row holds more than one control.
+ * error). Its `Label` names the one control in `children` by `htmlFor`, so
+ * clicking the label focuses it and the ⓘ beside the label stays out of its
+ * name; `group` when the row holds more than one control, which the label
+ * then names as a group.
  */
 export function Field({
   label,
   hint,
   note,
   trailing,
-  as = 'label',
   fill = false,
   className,
-  children,
+  ...control
 }: {
   label: React.ReactNode;
   hint?: TooltipContent;
   note?: React.ReactNode;
   /** At the label's end, quiet ("optional", "Drafted by the agent"). */
   trailing?: React.ReactNode;
-  as?: 'label' | 'div';
   /** Take the height left in a flex column, the control stretching to its
    *  bottom edge (a summary beside a pane it lines up with). */
   fill?: boolean;
   className?: string;
-  children: React.ReactNode;
-}) {
-  const Comp = as === 'label' ? Label : 'div';
+} & (
+  | {
+      group?: false;
+      /** One control that takes an `id` (`Input`, `Textarea`, `Select`). */
+      children: React.ReactElement;
+    }
+  | { group: true; children: React.ReactNode }
+)) {
+  const id = React.useId();
+  const group = control.group === true;
+  const name = group ? (
+    <span id={id} className="type-label min-w-0 truncate">
+      {label}
+    </span>
+  ) : (
+    <Label htmlFor={id} className="type-label min-w-0 truncate">
+      {label}
+    </Label>
+  );
   return (
-    <Comp
+    <div
+      role={group ? 'group' : undefined}
+      aria-labelledby={group ? id : undefined}
       className={cn(
         'grid min-w-0 content-start gap-1.5 py-1',
         fill && 'flex-1 grid-rows-fill content-stretch pb-0',
@@ -108,13 +126,13 @@ export function Field({
       )}
     >
       <span className="flex min-h-4 items-center gap-1.5">
-        <span className="type-label min-w-0 truncate">{label}</span>
+        {name}
         {hint && <InfoTip content={hint} />}
         {trailing && <span className="type-caption ml-auto shrink-0 pl-2">{trailing}</span>}
       </span>
-      {children}
+      {control.group ? control.children : <FormControl id={id}>{control.children}</FormControl>}
       {note && <Note>{note}</Note>}
-    </Comp>
+    </div>
   );
 }
 

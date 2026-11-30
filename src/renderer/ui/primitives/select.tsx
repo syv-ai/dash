@@ -44,6 +44,8 @@ interface SelectProps<T extends string> {
   placeholder?: string;
   className?: string;
   contentClassName?: string;
+  /** The trigger's, for a `Label` that names it (`Field`). */
+  id?: string;
   'aria-label'?: string;
 }
 
@@ -61,6 +63,7 @@ export function Select<T extends string>({
   placeholder,
   className,
   contentClassName,
+  id,
   'aria-label': ariaLabel,
 }: SelectProps<T>) {
   const index = options.findIndex((o) => o.value === value);
@@ -78,7 +81,7 @@ export function Select<T extends string>({
       }}
     >
       <SelectPrimitive.Trigger ref={trigger} asChild onKeyDown={noTypeaheadWhileClosed}>
-        <SelectTrigger aria-label={ariaLabel} className={className}>
+        <SelectTrigger id={id} aria-label={ariaLabel} className={className}>
           <span className="truncate text-left">
             {selected ? render(selected) : (placeholder ?? ' ')}
           </span>

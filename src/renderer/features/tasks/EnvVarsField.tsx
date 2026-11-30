@@ -64,7 +64,7 @@ export function EnvVarsField({
       : []),
   ];
   return (
-    <Field as="div" label="Environment" hint={HINT} note={notes.length > 0 ? notes : undefined}>
+    <Field group label="Environment" hint={HINT} note={notes.length > 0 ? notes : undefined}>
       <EnvVarList<string | null>
         value={value}
         onChange={onChange}

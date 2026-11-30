@@ -128,16 +128,6 @@ export const KEY_TARGET_RULE = {
     '[keys] A focusable non-control with its own keys is a hand-made control: use the primitive for the widget (Button, Tabs, Tree…).',
 };
 
-/**
- * The files where a press on a non-control is no action, each with its
- * reason; a file joins only with one.
- */
-export const CLICK_TARGET_EXEMPT = {
-  // Its click is only prevented, so the label it sits in doesn't toggle its
-  // control: the ⓘ is a span because a button would become that control.
-  'src/renderer/ui/components/InfoTip.tsx': 'stops the label around it',
-};
-
 /** bus.emit is for tests; production code receives events, it does not fake them. */
 export const BUS_EMIT_RULE = {
   selector: "CallExpression[callee.object.name='bus'][callee.property.name='emit']",
@@ -229,7 +219,7 @@ export const RENDERER_RULES = {
   // The owner of a widget's roles owns the presses on its items.
   'click-target': {
     rule: CLICK_TARGET_RULE,
-    ignores: [...WIDGET_FILES, ...Object.keys(CLICK_TARGET_EXEMPT), ...TESTS],
+    ignores: [...WIDGET_FILES, ...TESTS],
   },
   'key-target': { rule: KEY_TARGET_RULE, ignores: TESTS },
 };
