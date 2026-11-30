@@ -316,6 +316,14 @@ export function VirtualList({
   gap?: number;
 } & Omit<React.ComponentProps<'div'>, 'children' | 'style'>) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const scroller = React.useCallback(
+    (el: HTMLDivElement | null) => {
+      scrollRef.current = el;
+      if (typeof ref === 'function') return ref(el);
+      if (ref) ref.current = el;
+    },
+    [ref],
+  );
   const boxRef = React.useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: keys.length,
@@ -327,7 +335,6 @@ export function VirtualList({
     measureElement: measureShown,
     observeElementOffset: observeOffsetAndSize,
   });
-  React.useImperativeHandle(ref, () => scrollRef.current!, []);
   React.useImperativeHandle(
     handleRef,
     () => ({ scrollToIndex: (index) => virtualizer.scrollToIndex(index, { align: 'auto' }) }),
@@ -346,7 +353,7 @@ export function VirtualList({
   return (
     <div
       {...props}
-      ref={scrollRef}
+      ref={scroller}
       className={cn(
         'scrollbar-thin-hover overflow-y-auto px-1.5 pb-2',
         gapAbove && 'pt-2',

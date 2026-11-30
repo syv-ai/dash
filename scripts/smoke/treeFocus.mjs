@@ -164,24 +164,27 @@ export async function treeFocusChecks({ inPage, check, send }) {
     // through nothing focused, which hides them and drops the focus, so the
     // pointer holds them shown.
     if (button) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...centre });
-    const before = await run(`
-      const row = ${fileRow(section, file)};
-      if (${button}) {
-        const stage = () => row.querySelector('[aria-label=Stage]');
-        await until(() => stage()?.checkVisibility());
-        stage()?.focus();
-      } else row.focus();
-      const a = document.activeElement;
-      return { index: rows().indexOf(row), at: a?.dataset.key ?? a?.ariaLabel ?? null, keys: rows().map((r) => r.dataset.key) };
-    `);
-    await press(button ? ENTER : KEY.space);
-    const after = await run(`
-      await until(() => !${fileRow(section, file)} && ${fileRow(to, file)});
-      await wait(400);
-      return { focused: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
-    `);
-    if (button) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
-    return { before, after };
+    try {
+      const before = await run(`
+        const row = ${fileRow(section, file)};
+        if (${button}) {
+          const stage = () => row.querySelector('[aria-label=Stage]');
+          await until(() => stage()?.checkVisibility());
+          stage()?.focus();
+        } else row.focus();
+        const a = document.activeElement;
+        return { index: rows().indexOf(row), at: a?.dataset.key ?? a?.ariaLabel ?? null, keys: rows().map((r) => r.dataset.key) };
+      `);
+      await press(button ? ENTER : KEY.space);
+      const after = await run(`
+        await until(() => !${fileRow(section, file)} && ${fileRow(to, file)});
+        await wait(400);
+        return { focused: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
+      `);
+      return { before, after };
+    } finally {
+      if (button) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+    }
   };
   /** The row of the list before that stood nearest the file and is still listed. */
   const neighbour = ({ before, after }) => {
