@@ -29,6 +29,11 @@
     "/*": ["src/renderer/*"],
   },
   "ignoreExportsUsedInFile": true,
+  "ignoreFiles": [
+    // Link schemes (D167): classifyLink lands before its first caller, main's
+    // LinkOpener, which removes this entry; knip won't flag it once stale.
+    "src/shared/links.ts",
+  ],
   "ignoreDependencies": [
     // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled
     // language servers), unpacked by package.json's asarUnpack, and typescript7
