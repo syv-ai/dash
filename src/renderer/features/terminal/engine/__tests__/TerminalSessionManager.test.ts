@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ILink, ILinkProvider } from '@xterm/xterm';
+import type { FileLinkOpener } from '../fileLinkOpener';
 import { REATTACH_TIMEOUT_MS } from '../ptyExitFallback';
 
 /*
@@ -20,6 +22,7 @@ const { FakeTerminal } = vi.hoisted(() => {
     keyHandler: ((e: Partial<KeyboardEvent>) => boolean) | null = null;
     dataHandler: ((d: string) => void) | null = null;
     osc = new Map<number, (data: string) => boolean>();
+    linkProviders: ILinkProvider[] = [];
     selection = '';
     disposed = 0;
     resets = 0;
@@ -36,7 +39,9 @@ const { FakeTerminal } = vi.hoisted(() => {
       FakeTerminal.last = this;
     }
     loadAddon() {}
-    registerLinkProvider() {}
+    registerLinkProvider(provider: ILinkProvider) {
+      this.linkProviders.push(provider);
+    }
     onSelectionChange() {}
     attachCustomKeyEventHandler(fn: (e: Partial<KeyboardEvent>) => boolean) {
       this.keyHandler = fn;
@@ -550,16 +555,32 @@ describe('TerminalSessionManager: input and keys', () => {
 });
 
 describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
-  it('reports a new cwd once, and ignores malformed and non-file URLs', () => {
-    const s = shell();
-    const cwd = vi.fn();
-    s.onCwdChange(cwd);
+  /** Opens the file path the terminal shows on its line, and returns the cwd it opened against. */
+  const openShownPath = async (path: string) => {
+    const open = vi.fn<FileLinkOpener>(async () => {});
+    (await import('../fileLinkOpener')).setFileLinkOpener(open);
+    Object.assign(term().buffer.active, {
+      length: 1,
+      getLine: () => ({ isWrapped: false, translateToString: () => path }),
+    });
+    let links: ILink[] | undefined;
+    term().linkProviders[0]!.provideLinks(1, (l) => (links = l));
+    links![0]!.activate({} as MouseEvent, links![0]!.text);
+    return open.mock.calls[0]?.[0];
+  };
+
+  it('a file link opens against the cwd the last OSC 7 named, decoded', async () => {
+    shell();
+    term().osc.get(7)!('file://host/Users/me/my%20dir');
+    expect(await openShownPath('src/a.ts')).toBe('/Users/me/my dir');
+  });
+
+  it('ignores malformed and non-file URLs, keeping the cwd it had', async () => {
+    shell();
     const osc7 = term().osc.get(7)!;
-    osc7('file://host/Users/me/my%20dir');
-    osc7('file://host/Users/me/my%20dir');
     osc7('http://x/y');
     osc7('not a url');
-    expect(cwd.mock.calls).toEqual([['/Users/me/my dir']]);
+    expect(await openShownPath('src/a.ts')).toBe('/w');
   });
 });
 

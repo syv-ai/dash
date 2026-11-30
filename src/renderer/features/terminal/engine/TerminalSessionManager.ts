@@ -87,8 +87,8 @@ export class TerminalSessionManager {
   private onReadyCallback: (() => void) | null = null;
   private readyFired = false;
   private readyFallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  private _currentCwd: string;
-  private onCwdChangeCallback: ((cwd: string) => void) | null = null;
+  /** Where the shell is now (OSC 7); file links resolve against it. */
+  private liveCwd: string;
   private onFindKey: (() => void) | null = null;
   private readonly onActivity: ((activity: TerminalActivity) => void) | null;
   private readonly onShown: (() => void) | null;
@@ -154,7 +154,7 @@ export class TerminalSessionManager {
     this.onActivity = opts.onActivity ?? null;
     this.onShown = opts.onShown ?? null;
     this.cwd = opts.cwd;
-    this._currentCwd = opts.cwd;
+    this.liveCwd = opts.cwd;
     this.permissionMode = opts.permissionMode ?? 'default';
     this.isDark = opts.isDark ?? true;
     this.shellOnly = opts.shellOnly ?? false;
@@ -199,15 +199,11 @@ export class TerminalSessionManager {
     // A file path is a link: Settings → Editor › Open files in says where
     // (openFileLink, set at boot as the file-link opener).
     this.terminal.registerLinkProvider(
-      new FilePathLinkProvider(
-        this.terminal,
-        () => this._currentCwd,
-        (filePath, line, col) => {
-          openTerminalFileLink(this._currentCwd, filePath, line, col).catch((err) => {
-            console.warn('[FilePathLink] open failed:', err);
-          });
-        },
-      ),
+      new FilePathLinkProvider(this.terminal, (filePath, line, col) => {
+        openTerminalFileLink(this.liveCwd, filePath, line, col).catch((err) => {
+          console.warn('[FilePathLink] open failed:', err);
+        });
+      }),
     );
 
     this.terminal.onSelectionChange(() => {
@@ -232,10 +228,7 @@ export class TerminalSessionManager {
         const url = new URL(data);
         if (url.protocol === 'file:') {
           const path = decodeURIComponent(url.pathname);
-          if (path && path !== this._currentCwd) {
-            this._currentCwd = path;
-            this.onCwdChangeCallback?.(path);
-          }
+          if (path) this.liveCwd = path;
         }
       } catch {
         // Ignore malformed OSC 7 data
@@ -609,7 +602,6 @@ export class TerminalSessionManager {
     this.onRestartingCallback = null;
     this.onDetachedCallback = null;
     this.onReadyCallback = null;
-    this.onCwdChangeCallback = null;
     this.lifecycle.detach();
 
     if (this.resizeObserver) {
@@ -931,14 +923,6 @@ export class TerminalSessionManager {
 
   setOnFindKey(cb: (() => void) | null): void {
     this.onFindKey = cb;
-  }
-
-  get currentCwd(): string {
-    return this._currentCwd;
-  }
-
-  onCwdChange(cb: ((cwd: string) => void) | null) {
-    this.onCwdChangeCallback = cb;
   }
 
   setTheme(isDark: boolean) {

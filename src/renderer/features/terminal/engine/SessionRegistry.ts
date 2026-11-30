@@ -165,11 +165,6 @@ class SessionRegistryImpl {
     else await ipc().ptyRestartSession(taskId);
   }
 
-  setAllThemes(isDark: boolean): void {
-    this._isDark = isDark;
-    this.setAllTerminalThemes(this._themeId, isDark);
-  }
-
   setAllTerminalThemes(themeId: string, isDark: boolean): void {
     this._themeId = themeId;
     this._isDark = isDark;
@@ -182,10 +177,6 @@ class SessionRegistryImpl {
     for (const session of this.sessions.values()) {
       session.setTerminalFont(fontFamily);
     }
-  }
-
-  async disposeAll(): Promise<void> {
-    for (const [id, session] of this.sessions) this.drop(id, session);
   }
 }
 

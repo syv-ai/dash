@@ -57,7 +57,6 @@ function parseLinksFromText(lineText: string): ParsedLink[] {
 export class FilePathLinkProvider implements ILinkProvider {
   constructor(
     private terminal: Terminal,
-    private getCwd: () => string,
     private onOpen: (filePath: string, line?: number, col?: number) => void,
   ) {}
 

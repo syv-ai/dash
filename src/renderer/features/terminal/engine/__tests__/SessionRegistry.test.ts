@@ -186,14 +186,6 @@ describe('SessionRegistry: dispose', () => {
     expect(taskShellId('t1')).toBe('shell:t1');
     expect(taskShellId('t1', 't9')).toBe('shell:t1:t9');
   });
-
-  it('disposeAll drops every session', async () => {
-    registry.getOrCreate({ id: 'a', cwd: '/w' });
-    registry.getOrCreate({ id: 'b', cwd: '/w' });
-    await registry.disposeAll();
-    expect(registry.has('a') || registry.has('b')).toBe(false);
-    expect(FakeSession.created.every((s) => s.dispose.mock.calls.length === 1)).toBe(true);
-  });
 });
 
 describe('SessionRegistry: kept terminals (eviction)', () => {
@@ -335,8 +327,6 @@ describe('SessionRegistry: theme and font fan-out', () => {
     registry.getOrCreate({ id: 'a', cwd: '/w' });
     registry.setAllTerminalThemes('nord', false);
     expect(fake('a').setTerminalTheme).toHaveBeenCalledWith('nord', false);
-    registry.setAllThemes(true);
-    expect(fake('a').setTerminalTheme).toHaveBeenLastCalledWith('nord', true);
   });
 
   it('a font change reaches every session', () => {
