@@ -253,6 +253,31 @@ describe('openLink', () => {
       platform.confirmQueue.pending()!.settle({ confirmed: false, checked: false });
       await other;
     });
+
+    it('of two links main both asks about, only the first is asked; the second ticket is never redeemed', async () => {
+      api.linksOpen
+        .mockImplementationOnce(() => ok(appAsk()))
+        .mockImplementationOnce(() =>
+          ok({
+            status: 'confirm',
+            ticket: 'k2',
+            ask: { kind: 'app', scheme: 'slack', appName: 'Slack', url: 'slack://two' },
+          }),
+        );
+      // Both pass the first check: neither has been asked about when they are clicked.
+      const first = platform.openLink('slack://one');
+      const second = platform.openLink('slack://two');
+      await vi.waitFor(() => expect(api.linksOpen).toHaveBeenCalledTimes(2));
+      await new Promise((settled) => setTimeout(settled, 0));
+      const shown = platform.confirmQueue.pending()!;
+      expect(shown.message).toBe('slack://open');
+      expect(toasts.map((t) => t.title)).toEqual([WAIT]);
+      shown.settle({ confirmed: true, checked: false });
+      shown.close();
+      await Promise.all([first, second]);
+      expect(api.linksConfirm).toHaveBeenCalledTimes(1);
+      expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k1' });
+    });
   });
 
   it.each<[LinkOutcome, string]>([
