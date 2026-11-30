@@ -68,10 +68,36 @@ describe('classifyLink: web', () => {
     onEveryPlatform('mailto:a@b.dk?subject=x', { kind: 'web', scheme: 'mailto' });
   });
 
-  it.each(['mailto:a@b.dk?Attach=/etc/passwd', 'mailto:a@b.dk?subject=x&attachment=~/.ssh/id_rsa'])(
-    'refuses a mailto that attaches a file: %j',
+  it('opens a mailto with every header it allows, in any case', () => {
+    onEveryPlatform(
+      'mailto:a@b.dk?to=c@d.dk&CC=e@f.dk&bcc=g@h.dk&Subject=x&body=y&in-reply-to=%3Cid%3E',
+      {
+        kind: 'web',
+        scheme: 'mailto',
+      },
+    );
+  });
+
+  it.each([
+    'mailto:a@b.dk?Attach=/etc/passwd',
+    'mailto:a@b.dk?subject=x&attachment=~/.ssh/id_rsa',
+    'mailto:a@b?att%61ch=/etc/passwd',
+    'mailto:a@b?attach%00=/etc/passwd',
+    'mailto:a@b?%20attach=/etc/passwd',
+    'mailto:a@b?attachments=/etc/passwd',
+    'mailto:a@b?attachment[]=/etc/passwd',
+    'mailto:a@b?attach\u200b=/etc/passwd',
+    'mailto:a@b?a=1;attach=/etc/passwd',
+    'mailto:a@b?attach',
+  ])('refuses a mailto with a header it does not allow: %j', (raw) => {
+    onEveryPlatform(raw, { kind: 'refused', reason: 'denied', scheme: 'mailto' });
+  });
+
+  // Outlook registers `/m "%1"`: a quote in the href would end the argument.
+  it.each(['mailto:a" /a "C:\\x.exe', 'mailto:a@b.dk"%20/a%20"C:\\x'])(
+    'refuses a mailto that could inject a handler argument: %j',
     (raw) => {
-      onEveryPlatform(raw, { kind: 'refused', reason: 'denied' });
+      onEveryPlatform(raw, { kind: 'refused', reason: 'malformed' });
     },
   );
 });
@@ -497,6 +523,184 @@ describe('classifyLink: Windows paths', () => {
   });
 });
 
+describe('classifyLink: outside files by their real path', () => {
+  const pdf = { alwaysOpenFileTypes: ['pdf'] };
+
+  it.each([
+    ['file:///tmp/r.pdf', '/tmp/r.pdf'],
+    ['file:///p/r.pdf', '/p/r.pdf'],
+  ])('reveals %j when it links to a script', (raw, name) => {
+    const realpath = fakeRealpath({ [name]: '/tmp/x.command' });
+    expect(classifyLink(raw, ctx({ realpath, settings: pdf }))).toEqual({
+      kind: 'outside-file',
+      path: '/tmp/x.command',
+      ext: 'command',
+      open: 'reveal',
+    });
+  });
+
+  it('opens and names the real file', () => {
+    const realpath = fakeRealpath({ '/tmp/r.pdf': '/Users/me/Report.PDF' });
+    expect(classifyLink('file:///tmp/r.pdf', ctx({ realpath, settings: pdf }))).toEqual({
+      kind: 'outside-file',
+      path: '/Users/me/Report.PDF',
+      ext: 'pdf',
+      open: 'direct',
+    });
+  });
+
+  it.each([
+    ['\\\\evil\\share', 'remote-file'],
+    ['\\\\?\\UNC\\evil\\share', 'remote-file'],
+    ['\\\\?\\C:\\x', 'malformed'],
+    ['\\\\.\\pipe\\x', 'malformed'],
+  ])('refuses a junction to %s as %s', (target, reason) => {
+    const realpath = (p: string): string => p.replace(/^C:\\proj\\junc/i, target);
+    const verdict = classifyLink(
+      'file:///C:/proj/junc/a.pdf',
+      ctx({ platform: 'win32', roots: ['C:\\proj'], realpath }),
+    );
+    expect(verdict).toEqual({ kind: 'refused', reason });
+  });
+
+  it('fails closed when realpath throws', () => {
+    const realpath = (): string => {
+      throw new Error('EACCES');
+    };
+    expect(classifyLink('file:///p/a.ts', ctx({ realpath }))).toMatchObject({
+      kind: 'outside-file',
+      open: 'reveal',
+    });
+    expect(classifyLink('file:///tmp/a.pdf', ctx({ realpath, settings: pdf }))).toMatchObject({
+      kind: 'outside-file',
+      open: 'reveal',
+    });
+  });
+});
+
+describe('classifyLink: editor wrappers', () => {
+  it.each([
+    ['idea://open?file=/p/a.ts&file=/etc/x', 'darwin'],
+    ['idea://open?file=C:/tmp/a.ts&file=\\\\server\\share\\a.ts', 'win32'],
+    ['idea://open?file=/p/a.ts&url=file:///p/a.ts&url=file:///etc/x', 'darwin'],
+    ['txmt://open?url=file:///p/a.ts&url=smb://evil/x', 'darwin'],
+    ['txmt://open?url=file:///tmp/a&url=file://evil/share', 'darwin'],
+  ] as const)('refuses a repeated file or url key: %j', (raw, platform) => {
+    expect(classifyLink(raw, ctx({ platform }))).toMatchObject({
+      kind: 'refused',
+      reason: 'malformed',
+    });
+  });
+
+  it.each([
+    ['txmt://open?url=smb://evil/x', 'denied'],
+    ['subl://open?url=javascript:alert(1)', 'denied'],
+    ['txmt://open?url=https://example.com', 'malformed'],
+    ['txmt://open?url=foo://x', 'malformed'],
+    ['txmt://open?url=nonsense', 'malformed'],
+  ])('refuses %j, whose inner link is not a file, as %s', (raw, reason) => {
+    expect(classifyLink(raw, ctx())).toMatchObject({ kind: 'refused', reason });
+  });
+
+  it('reads the file authority in any case', () => {
+    expect(classifyLink('vscode://FILE/p/a.ts', ctx())).toMatchObject({
+      kind: 'project-file',
+      rel: 'a.ts',
+    });
+  });
+
+  // The editor resolves a relative path against its own project; Dash has nothing to check it against.
+  it.each([
+    ['idea://open?file=a.ts', 'darwin'],
+    ['idea://open?file=C:foo', 'win32'],
+    ['vscode://file/a.ts', 'win32'],
+  ] as const)('passes a relative path to the editor: %j', (raw, platform) => {
+    expect(classifyLink(raw, ctx({ platform }))).toMatchObject({ kind: 'app' });
+  });
+});
+
+describe('classifyLink: Windows device paths', () => {
+  const win = ctx({ platform: 'win32', roots: ['C:\\proj'] });
+
+  it.each([
+    'file:///C:/proj/CON',
+    'file:///C:/tmp/CON.pdf',
+    'file:///C:/tmp/lpt1.txt',
+    'file:///C:/tmp/com9 .txt',
+    'file:///C:/tmp/nul/a.pdf',
+    'file:///C:/tmp/Aux.tar.gz',
+  ])('refuses a device name: %j', (raw) => {
+    expect(classifyLink(raw, win)).toMatchObject({ kind: 'refused', reason: 'malformed' });
+  });
+
+  it('allows a name that only starts like a device', () => {
+    expect(classifyLink('file:///C:/proj/console.ts', win)).toMatchObject({ kind: 'project-file' });
+  });
+
+  it.each([
+    ['idea://open?file=\\\\?\\C:\\x.ts', 'malformed'],
+    ['idea://open?file=\\\\.\\pipe\\x', 'malformed'],
+    ['file:////%3F/C:/x.pdf', 'malformed'],
+    ['file:////%3F/UNC/server/share/x.pdf', 'remote-file'],
+  ])('refuses the namespace path %j as %s', (raw, reason) => {
+    expect(classifyLink(raw, win)).toMatchObject({ kind: 'refused', reason });
+  });
+});
+
+describe('classifyLink: executable types', () => {
+  it.each([
+    'msc',
+    'diagcab',
+    'application',
+    'appref-ms',
+    'scf',
+    'inf',
+    'sct',
+    'wsc',
+    'xbap',
+    'website',
+    'gadget',
+    'ins',
+    'mof',
+    'osax',
+    'flatpakref',
+    'flatpakrepo',
+    'xll',
+    'rdp',
+    'theme',
+    'themepack',
+    'searchconnector-ms',
+    'wsb',
+    'mde',
+    'adp',
+    'ps1xml',
+    'psc1',
+    'hlp',
+    'mobileconfig',
+    'cab',
+    'msu',
+    'pyw',
+    'ws',
+    'mht',
+    'cer',
+    'kext',
+  ])('only reveals a .%s file', (ext) => {
+    expect(classifyLink(`file:///tmp/a.${ext}`, ctx())).toMatchObject({
+      kind: 'outside-file',
+      open: 'reveal',
+    });
+    expect(sanitizeLinkSettings({ alwaysOpenFileTypes: [ext] }).alwaysOpenFileTypes).toEqual([]);
+  });
+
+  it('only reveals a folder that names a shell CLSID', () => {
+    const raw = 'file:///C:/tmp/x.%7B20D04FE0-3AEA-1069-A2D8-08002B30309D%7D';
+    expect(classifyLink(raw, ctx({ platform: 'win32', roots: ['C:\\proj'] }))).toMatchObject({
+      kind: 'outside-file',
+      open: 'reveal',
+    });
+  });
+});
+
 describe('validateUserScheme', () => {
   it.each([
     ['foo', 'foo'],
@@ -565,6 +769,10 @@ describe('sanitizeLinkSettings', () => {
       ],
     };
     expect(sanitizeLinkSettings(raw).alwaysOpenFileTypes).toEqual(['pdf', 'png']);
+  });
+
+  it('reads only its own fields', () => {
+    expect(sanitizeLinkSettings(Object.create({ schemes: ['foo'] }))).toEqual(NO_LINK_SETTINGS);
   });
 
   it('drops a field that is not a list', () => {

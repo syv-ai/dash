@@ -155,71 +155,34 @@ const isDenied = (scheme: string): boolean =>
 
 const WEB_SCHEMES = new Set(['http', 'https', 'mailto']);
 
-/** Files the OS would run rather than show: revealed in the file manager only, never remembered (D167). */
-const EXECUTABLE_EXTENSIONS = new Set([
-  'app',
-  'command',
-  'tool',
-  'terminal',
-  'workflow',
-  'action',
-  'scpt',
-  'scptd',
-  'applescript',
-  'pkg',
-  'mpkg',
-  'dmg',
-  'prefpane',
-  'webloc',
-  'inetloc',
-  'fileloc',
-  'exe',
-  'com',
-  'scr',
-  'pif',
-  'bat',
-  'cmd',
-  'ps1',
-  'psm1',
-  'vbs',
-  'vbe',
-  'js',
-  'jse',
-  'wsf',
-  'wsh',
-  'hta',
-  'msi',
-  'msp',
-  'msix',
-  'appx',
-  'appinstaller',
-  'lnk',
-  'url',
-  'cpl',
-  'reg',
-  'jar',
-  'jnlp',
-  'chm',
-  'settingcontent-ms',
-  'library-ms',
-  'search-ms',
-  'iso',
-  'img',
-  'vhd',
-  'vhdx',
-  'desktop',
-  'appimage',
-  'run',
-  'sh',
-  'bash',
-  'zsh',
-  'fish',
-  'py',
-  'rb',
-  'pl',
-  'deb',
-  'rpm',
-]);
+/**
+ * Files the OS would run, install or mount rather than show: revealed in the file manager only, never
+ * remembered (D167). Windows: Outlook's blocked attachments (support.microsoft.com, "Blocked attachments
+ * in Outlook"), plus types since abused through links.
+ */
+const EXECUTABLE_EXTENSIONS = new Set(
+  [
+    // Outlook's blocked attachments.
+    'ade adp apk app appcontent-ms application appref-ms appx asp aspx asx bas bat bgi cab cdxml cer',
+    'chm cmd cnt com cpl crt csh der diagcab exe fxp gadget grp hlp hpj hta htc img inf ins iso isp',
+    'its jar jnlp js jse ksh library-ms lnk mad maf mag mam maq mar mas mat mau mav maw mcf mda mdb',
+    'mde mdt mdw mdz msc mht mhtml msh msh1 msh2 mshxml msh1xml msh2xml msi msp mst msu ops osd pcd',
+    'pif pl plg prf prg printerexport ps1 ps1xml ps2 ps2xml psc1 psc2 psd1 psdm1 pssc pst py pyc pyo',
+    'pyw pyz pyzw reg scf scr sct search-ms settingcontent-ms shb shs theme tmp udl url vb vbe vbp',
+    'vbs vhd vhdx vsmacros vsw webpnp website ws wsb wsc wsf wsh xbap xll xnk',
+    // Windows, beyond that list.
+    'appinstaller msix psm1 mof rdp themepack searchconnector-ms',
+    // macOS.
+    'command tool terminal workflow action scpt scptd applescript pkg mpkg dmg prefpane webloc',
+    'inetloc fileloc osax kext mobileconfig',
+    // Linux.
+    'desktop appimage run flatpakref flatpakrepo snap deb rpm',
+    // Scripts.
+    'sh bash zsh fish rb',
+  ]
+    .join(' ')
+    .split(' '),
+);
 
 /** `<scheme>://file/<abs>[:line[:col]]` */
 const FILE_PATH_EDITORS = new Set([
@@ -253,6 +216,10 @@ const HANDLER_ARGUMENT_UNSAFE = /[\s"'`<>|^\p{Cc}]/u;
 
 const MALFORMED: Refused = { kind: 'refused', reason: 'malformed' };
 const REMOTE_FILE: Refused = { kind: 'refused', reason: 'remote-file' };
+const denied = (scheme: string): Refused => ({ kind: 'refused', reason: 'denied', scheme });
+
+/** RFC 6068 header names a mailto may carry; anything else (`attach`, client-specific extras) is refused. */
+const MAILTO_HEADERS = new Set(['to', 'cc', 'bcc', 'subject', 'body', 'in-reply-to']);
 
 /** Decides what a link may do; main acts only on its own call, the renderer uses it for hints (D167). */
 export function classifyLink(raw: unknown, ctx: LinkContext): LinkVerdict {
@@ -261,18 +228,18 @@ export function classifyLink(raw: unknown, ctx: LinkContext): LinkVerdict {
   const scheme = url.protocol.slice(0, -1);
   // A one-letter scheme is a Windows drive (`C:\x`), not a link.
   if (scheme.length === 1) return MALFORMED;
-  if (isDenied(scheme)) return { kind: 'refused', reason: 'denied', scheme };
+  if (isDenied(scheme)) return denied(scheme);
   if (scheme === 'http' || scheme === 'https') return { kind: 'web', url: url.href, scheme };
-  if (scheme === 'mailto') {
-    return attachesFile(url)
-      ? { kind: 'refused', reason: 'denied', scheme }
-      : { kind: 'web', url: url.href, scheme };
+  if (scheme === 'mailto') return classifyMailto(url);
+  if (scheme === 'file') {
+    const target = fileUrlTarget(url);
+    return 'kind' in target ? target : (classifyFile(target, ctx) ?? MALFORMED);
   }
-  const target = fileTarget(url, scheme);
+  const target = editorFileTarget(url, scheme);
   if (target) {
     const verdict = 'kind' in target ? target : classifyFile(target, ctx);
-    // An editor link to a file outside the project is the editor's to open.
-    if (scheme === 'file' || verdict.kind !== 'outside-file') return verdict;
+    // A file outside the project, or a path Dash can't place, is the editor's to open.
+    if (verdict && verdict.kind !== 'outside-file') return verdict;
   }
   return classifyApp(url, scheme, ctx.settings);
 }
@@ -286,8 +253,12 @@ function parseUrl(raw: unknown): URL | null {
   }
 }
 
-function attachesFile(url: URL): boolean {
-  return [...url.searchParams.keys()].some((key) => /^attach(ment)?$/i.test(key));
+function classifyMailto(url: URL): LinkVerdict {
+  if (HANDLER_ARGUMENT_UNSAFE.test(url.href)) return MALFORMED;
+  const allowed = [...url.searchParams.keys()].every(
+    (key) => /^[a-z-]+$/i.test(key) && MAILTO_HEADERS.has(key.toLowerCase()),
+  );
+  return allowed ? { kind: 'web', url: url.href, scheme: 'mailto' } : denied('mailto');
 }
 
 function classifyApp(url: URL, scheme: string, settings: LinkSettings): LinkVerdict {
@@ -303,8 +274,6 @@ function classifyApp(url: URL, scheme: string, settings: LinkSettings): LinkVerd
   };
 }
 
-// ---- File links ----
-
 interface Position {
   line?: number;
   col?: number;
@@ -316,33 +285,39 @@ interface FileTarget extends Position {
   path: string;
 }
 
-/** The file a link names, a refusal, or null when the link is not a file link. */
-function fileTarget(url: URL, scheme: string): FileTarget | Refused | null {
-  if (scheme === 'file') return fileUrlTarget(url);
+/** The file an editor link names, a refusal, or null when it is not a file link. */
+function editorFileTarget(url: URL, scheme: string): FileTarget | Refused | null {
+  const authority = url.host.toLowerCase();
   if (FILE_PATH_EDITORS.has(scheme)) {
-    if (url.host !== 'file') return null;
+    if (authority !== 'file') return null;
     const path = decodeOnce(url.pathname);
     return path === null ? MALFORMED : { host: '', ...splitPositionSuffix(path) };
   }
-  if (url.host !== 'open') return null;
+  const byParam = FILE_PARAM_EDITORS.has(scheme);
+  if (authority !== 'open' || !(byParam || FILE_URL_EDITORS.has(scheme))) return null;
   const params = url.searchParams;
+  // Which of two values the editor reads is its own business; the one checked here might not be it.
+  if (params.getAll('file').length > 1 || params.getAll('url').length > 1) return MALFORMED;
   const position = {
     line: positiveInt(params.get('line')),
     col: positiveInt(params.get('column')),
   };
-  if (FILE_PARAM_EDITORS.has(scheme)) {
+  if (byParam) {
     // URLSearchParams has already percent-decoded the value once.
     const path = params.get('file');
     if (path === null) return null;
     return path.includes('\0') ? MALFORMED : { host: '', path, ...position };
   }
-  if (FILE_URL_EDITORS.has(scheme)) {
-    const inner = parseUrl(params.get('url'));
-    if (inner?.protocol !== 'file:') return null;
-    const target = fileUrlTarget(inner);
-    return 'kind' in target ? target : { ...target, ...position };
+  const innerRaw = params.get('url');
+  if (innerRaw === null) return null;
+  const inner = parseUrl(innerRaw);
+  if (!inner) return MALFORMED;
+  if (inner.protocol !== 'file:') {
+    const innerScheme = inner.protocol.slice(0, -1);
+    return isDenied(innerScheme) ? denied(innerScheme) : MALFORMED;
   }
-  return null;
+  const target = fileUrlTarget(inner);
+  return 'kind' in target ? target : { ...target, ...position };
 }
 
 function fileUrlTarget(url: URL): FileTarget | Refused {
@@ -380,20 +355,46 @@ function splitPositionSuffix(path: string): Position & { path: string } {
   return { path: path.slice(0, m.index), line: positiveInt(m[1]), col: positiveInt(m[2]) };
 }
 
-function classifyFile(target: FileTarget, ctx: LinkContext): LinkVerdict {
+/** The verdict on a file path, or null when it is not an absolute path on this platform. */
+function classifyFile(target: FileTarget, ctx: LinkContext): LinkVerdict | null {
   const win = ctx.platform === 'win32';
   if (target.host && (win || target.host.toLowerCase() !== ctx.localHost?.toLowerCase()))
     return REMOTE_FILE;
-  // `//server/share` or `\\server\share`, with or without the leading slash a file URL adds.
-  if (/^\/?[\\/]{2}/.test(target.path)) return REMOTE_FILE;
+  const nonLocal = refuseNonLocal(target.path);
+  if (nonLocal) return nonLocal;
   const file = parseAbsolute(target.path, win);
-  if (!file) return MALFORMED;
-  for (const root of ctx.roots) {
-    const rel = relativeInside(file, root, ctx);
-    if (rel !== null)
-      return { kind: 'project-file', root, rel, line: target.line, col: target.col };
+  if (!file) return null;
+  if (win && file.segments.some(isUnsafeWindowsName)) return MALFORMED;
+  const real = resolveReal(file, ctx);
+  if (real && 'kind' in real) return real;
+  if (real) {
+    for (const root of ctx.roots) {
+      const rel = relativeInside(file, real, root, ctx);
+      if (rel !== null)
+        return { kind: 'project-file', root, rel, line: target.line, col: target.col };
+    }
   }
-  return outsideFile(file, win, ctx.settings);
+  // An outside file is judged, opened and named by what it really is (D167).
+  return outsideFile(real ?? file, win, ctx.settings, !real);
+}
+
+/**
+ * A share (`//server/share`, `\\server\share`, `\\?\UNC\…`) is remote. `\\?\C:\x` and `\\.\pipe\x`
+ * are Windows device-namespace paths: local, but no file link has a reason to name one, so malformed.
+ * The leading slash a file URL adds is allowed.
+ */
+function refuseNonLocal(path: string): Refused | null {
+  const m = /^\/?[\\/]{2}(?:([?.])[\\/](UNC[\\/])?)?/i.exec(path);
+  if (!m) return null;
+  return m[1] && !m[2] ? MALFORMED : REMOTE_FILE;
+}
+
+/** `a.pdf:x.exe` names an NTFS alternate data stream; `CON`, `NUL`, `COM1`… name a device whatever the extension. */
+function isUnsafeWindowsName(segment: string): boolean {
+  return (
+    segment.includes(':') ||
+    /^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]) *(\.|$)/i.test(segment)
+  );
 }
 
 /** An absolute path with `.` and `..` resolved; `drive` is `C:` on Windows, empty on POSIX. */
@@ -419,8 +420,6 @@ function parseAbsolute(path: string, win: boolean): AbsPath | null {
     if (segment === '..') segments.pop();
     else if (segment !== '' && segment !== '.') segments.push(segment);
   }
-  // A colon past the drive names an NTFS alternate data stream (`a.pdf:x.exe`).
-  if (win && segments.some((s) => s.includes(':'))) return null;
   return { drive, segments };
 }
 
@@ -428,16 +427,34 @@ function formatPath({ drive, segments }: AbsPath, win: boolean): string {
   return win ? `${drive}\\${segments.join('\\')}` : `/${segments.join('/')}`;
 }
 
+/**
+ * The real path through `ctx.realpath`, the path itself without one, a refusal when it resolves to a
+ * share or device, or null when it can't be resolved (fails closed).
+ */
+function resolveReal(path: AbsPath, ctx: LinkContext): AbsPath | Refused | null {
+  if (!ctx.realpath) return path;
+  const win = ctx.platform === 'win32';
+  let resolved: string;
+  try {
+    resolved = ctx.realpath(formatPath(path, win));
+  } catch {
+    return null;
+  }
+  return refuseNonLocal(resolved) ?? parseAbsolute(resolved, win);
+}
+
 /** `file`'s path below `root`, or null; strictly inside (the root itself is not a file), by name and by real path. */
-function relativeInside(file: AbsPath, root: string, ctx: LinkContext): string | null {
+function relativeInside(
+  file: AbsPath,
+  real: AbsPath,
+  root: string,
+  ctx: LinkContext,
+): string | null {
   const win = ctx.platform === 'win32';
   const rootPath = parseAbsolute(root, win);
   if (!rootPath || !isStrictlyInside(file, rootPath, win)) return null;
-  if (ctx.realpath) {
-    const realFile = parseAbsolute(ctx.realpath(formatPath(file, win)), win);
-    const realRoot = parseAbsolute(ctx.realpath(formatPath(rootPath, win)), win);
-    if (!realFile || !realRoot || !isStrictlyInside(realFile, realRoot, win)) return null;
-  }
+  const realRoot = resolveReal(rootPath, ctx);
+  if (!realRoot || 'kind' in realRoot || !isStrictlyInside(real, realRoot, win)) return null;
   return file.segments.slice(rootPath.segments.length).join(win ? '\\' : '/');
 }
 
@@ -452,16 +469,22 @@ function isStrictlyInside(file: AbsPath, root: AbsPath, win: boolean): boolean {
   );
 }
 
-function outsideFile(file: AbsPath, win: boolean, settings: LinkSettings): LinkVerdict {
-  const path = formatPath(file, win);
+function outsideFile(
+  file: AbsPath,
+  win: boolean,
+  settings: LinkSettings,
+  unresolved: boolean,
+): LinkVerdict {
   const ext = extensionOf(file.segments.at(-1) ?? '');
+  // `x.{CLSID}` makes Explorer treat a folder as a shell object (Control Panel, a handler).
+  const shellFolder = file.segments.some((s) => /\.\{[0-9a-f-]+\}$/i.test(s));
   const open =
-    !ext || EXECUTABLE_EXTENSIONS.has(ext)
+    unresolved || shellFolder || !ext || EXECUTABLE_EXTENSIONS.has(ext)
       ? 'reveal'
       : settings.alwaysOpenFileTypes.includes(ext)
         ? 'direct'
         : 'ask';
-  return { kind: 'outside-file', path, ext, open };
+  return { kind: 'outside-file', path: formatPath(file, win), ext, open };
 }
 
 /** Lowercased last extension; none for a dotfile or a name ending in a dot or space, which Windows strips. */
@@ -470,8 +493,6 @@ function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
 }
-
-// ---- Settings ----
 
 function normaliseScheme(input: string): string {
   return input
@@ -502,17 +523,21 @@ export function validateUserScheme(
 
 /** Settings from storage or the renderer, cut to what Dash would itself have saved. */
 export function sanitizeLinkSettings(raw: unknown): LinkSettings {
-  const obj: Partial<Record<keyof LinkSettings, unknown>> =
-    typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw : {};
-  const schemes = cleanList(obj.schemes, (s) => {
+  const isObject = typeof raw === 'object' && raw !== null && !Array.isArray(raw);
+  // Own fields only: a prototype's `schemes` is not something Dash saved.
+  const field = (key: keyof LinkSettings): unknown =>
+    isObject && Object.prototype.hasOwnProperty.call(raw, key)
+      ? (raw as Record<string, unknown>)[key]
+      : undefined;
+  const schemes = cleanList(field('schemes'), (s) => {
     const result = validateUserScheme(s, NO_LINK_SETTINGS);
     return result.ok ? result.scheme : null;
   });
-  const alwaysOpenSchemes = cleanList(obj.alwaysOpenSchemes, (s) => {
+  const alwaysOpenSchemes = cleanList(field('alwaysOpenSchemes'), (s) => {
     const scheme = normaliseScheme(s);
     return BUILTIN.has(scheme) || schemes.includes(scheme) ? scheme : null;
   });
-  const alwaysOpenFileTypes = cleanList(obj.alwaysOpenFileTypes, (s) => {
+  const alwaysOpenFileTypes = cleanList(field('alwaysOpenFileTypes'), (s) => {
     const ext = normaliseFileType(s);
     return FILE_TYPE_PATTERN.test(ext) && !EXECUTABLE_EXTENSIONS.has(ext) ? ext : null;
   });
