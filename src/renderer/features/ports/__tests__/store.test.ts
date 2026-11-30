@@ -57,7 +57,7 @@ afterEach(() => {
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 /** Hold a resource's key as `useResource` would. */
-function hold<T>(resource: { subscribe(key: string, l: () => void): () => void }, key: string) {
+function hold(resource: { subscribe(key: string, l: () => void): () => void }, key: string) {
   const off = resource.subscribe(key, () => {});
   stops.push(off);
   return off;

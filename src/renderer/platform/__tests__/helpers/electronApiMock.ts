@@ -4,8 +4,7 @@ import type { ElectronAPI } from '../..';
 
 /** A vi.fn-backed stand-in for window.electronAPI; add/override methods per test. */
 export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
-  // Loosely typed so tests can mockResolvedValue arbitrary IpcResponse shapes
-  // (success/error/data) without fighting narrow inferred return types.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose on purpose: tests mockResolvedValue arbitrary IpcResponse shapes without fighting narrow inferred return types
   const ok = (data?: unknown): Promise<any> => Promise.resolve({ success: true, data });
   return {
     getProjects: vi.fn(() => ok([])),

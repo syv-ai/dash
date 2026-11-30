@@ -150,7 +150,8 @@ describe('handleGlobalKey: default bindings', () => {
   });
 
   it('a binding removed from the map does nothing', () => {
-    const { stageAll: _, ...rest } = DEFAULT_KEYBINDINGS;
+    const rest = { ...DEFAULT_KEYBINDINGS };
+    delete rest.stageAll;
     const ctx = makeCtx({ keybindings: rest });
     handleGlobalKey(chord(DEFAULT_KEYBINDINGS.stageAll!), ctx);
     expect(ctx.stageAll).not.toHaveBeenCalled();

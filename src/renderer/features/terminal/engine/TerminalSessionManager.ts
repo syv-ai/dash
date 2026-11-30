@@ -5,12 +5,12 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { ClipboardAddon } from '@xterm/addon-clipboard';
 import type { WebglAddon } from '@xterm/addon-webgl';
 import { Utf8Base64 } from './Utf8Base64';
-import type { PermissionMode, TerminalSnapshot } from '@shared/types';
+import type { PermissionMode } from '@shared/types';
 import { openTerminalFileLink } from './fileLinkOpener';
 import { linkText, openOscLink } from './oscLink';
 import { FilePathLinkProvider } from './FilePathLinkProvider';
 import type { ITheme } from '@xterm/xterm';
-import { darkTheme, lightTheme, resolveTheme } from './terminalThemes';
+import { resolveTheme } from './terminalThemes';
 import { getTerminalFont } from './terminalFonts';
 import {
   ptyExitFallback,
@@ -19,7 +19,6 @@ import {
   REATTACH_TIMEOUT_MS,
 } from './ptyExitFallback';
 import { clackBlock, clackExitBlock } from './clackLines';
-import { isPromptOnlySnapshot } from './snapshotFilter';
 import type { TerminalActivity } from './resizeVeil';
 import { FitScheduler } from './FitScheduler';
 import { domCellAdvance, nextDomCellWidth, PROBE_GLYPHS } from './domCellAdvance';

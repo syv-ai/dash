@@ -68,8 +68,7 @@ describe('finishProjectCreation', () => {
     const saved = proj('newid', { name: 'new', path: '/p/new' });
     api.getProjects = vi.fn(() => Promise.resolve({ success: true, data: [saved] }));
 
-    const { useUi, useProjects, confirmDeleteProject, confirmDeleteTask, finishProjectCreation } =
-      await freshStores();
+    const { useUi, useProjects, finishProjectCreation } = await freshStores();
     useUi.getState().setShowAddProjectModal(true);
     await finishProjectCreation('newid');
 

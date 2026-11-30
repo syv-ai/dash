@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PrDetails, PrReview, PrReviewer, RelevantPr } from '@shared/types';
+import type { PrDetails, PrReview, RelevantPr } from '@shared/types';
 import {
   headFromFork,
   prHead,

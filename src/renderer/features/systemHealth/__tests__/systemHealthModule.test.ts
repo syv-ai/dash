@@ -68,7 +68,7 @@ beforeEach(() => {
   api = {
     systemHealthConfigure: vi.fn(),
     // The bus's one bridge subscription per channel.
-    on: vi.fn((channel: string, cb: (x: any) => void) => {
+    on: vi.fn((channel: string, cb: (x: unknown) => void) => {
       if (channel === 'systemHealth:alert') onAlert = cb;
       if (channel === 'systemHealth:snapshot') onSnap = cb;
       return () => {

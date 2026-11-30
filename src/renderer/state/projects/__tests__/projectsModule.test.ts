@@ -28,7 +28,7 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
     ...over,
   }) as Task;
 
-// Loosely typed: each test answers the bridge its own way.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose on purpose: each test answers the bridge its own way
 type Fn = ReturnType<typeof vi.fn<(...args: any[]) => any>>;
 let api: Record<
   'getProjects' | 'getTasks' | 'adoCheckConfigured' | 'gitListBranches' | 'githubCheckAvailable',

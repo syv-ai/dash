@@ -83,13 +83,11 @@ export class FilePathLinkProvider implements ILinkProvider {
 
     // The full unwrapped line: this one + its continuation lines below
     let lineText = line.translateToString(true);
-    let wrappedLines = 0;
     let nextLineIdx = bufferLineNumber; // 0-based: bufferLineNumber is already the next
     while (nextLineIdx < buffer.length) {
       const nextLine = buffer.getLine(nextLineIdx);
       if (!nextLine || !nextLine.isWrapped) break;
       lineText += nextLine.translateToString(true);
-      wrappedLines++;
       nextLineIdx++;
     }
 

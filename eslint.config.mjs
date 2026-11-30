@@ -55,8 +55,8 @@ export default tseslint.config(
       'react-hooks': reactHooks,
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
-      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-require-imports': 'off',
       // Type-aware rules — catch unhandled async in an async-heavy Electron app.
       '@typescript-eslint/no-floating-promises': 'error',
@@ -168,7 +168,7 @@ export default tseslint.config(
         },
       ],
       'shadcn/require-static-classes': 'error',
-      'no-restricted-syntax': ['warn', ...adHocMotion],
+      'no-restricted-syntax': ['error', ...adHocMotion],
     },
   },
   // The guarded renderer rules (selectors.mjs): effects, direct IPC, raw

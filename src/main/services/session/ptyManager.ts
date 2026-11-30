@@ -1,3 +1,4 @@
+import type { IPty } from 'node-pty';
 import * as fs from 'fs';
 import {
   sessionTranscriptPath,
@@ -70,7 +71,7 @@ export function setSessionAccess(port: SessionAccessPort): void {
 }
 
 interface PtyRecord {
-  proc: any; // IPty from node-pty
+  proc: IPty;
   cwd: string;
   isDirectSpawn: boolean;
   owner: WebContents | null;
@@ -247,7 +248,7 @@ export function setCommitAttribution(value: string | undefined): void {
  */
 function refreshActivePtyHooks(): void {
   const targets = new Map<string, string>();
-  for (const [id, rec] of ptys) {
+  for (const rec of ptys.values()) {
     // Shell PTYs (terminal drawer) share cwd with the task PTY but don't run
     // Claude Code and aren't tracked by ActivityMonitor. Writing hook settings
     // for them clobbers the task's settings.local.json with `ptyId=shell:…`,
@@ -1631,7 +1632,7 @@ export function __registerForTest(
   rec: { kind: PtyKind; taskId: string | null; featureId: string | null },
 ): void {
   ptys.set(id, {
-    proc: null,
+    proc: null as unknown as IPty, // a record that never runs
     cwd: '/tmp',
     isDirectSpawn: rec.kind === 'agent',
     owner: null,

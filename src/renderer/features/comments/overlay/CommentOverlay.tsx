@@ -3,7 +3,7 @@ import { cn } from '@renderer/lib';
 import type { BoundEditor } from '@renderer/features/editor';
 import { useSignal } from '@renderer/features/editor';
 import type { CommentsBinding } from '../binding/commentsBinding';
-import type { DiffComment, Shade } from '../types';
+import type { Shade } from '../types';
 import { BubbleStack, bubbleMeta } from '../BubbleStack';
 import { CommentIcon } from '../CommentIcon';
 import { DraftBubble } from '../DraftBubble';

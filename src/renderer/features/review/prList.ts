@@ -3,14 +3,12 @@ import type {
   PrGitField,
   PrReview,
   PrState,
-  PrViewerInvolvement,
   RelevantPr,
   RelevantPrs,
 } from '@shared/types';
 import { forkPrOfBranch } from '@shared/prBranch';
 import { ago } from '@shared/time';
 import { githubProfileUrl } from '@shared/urls';
-import { diffTotals } from './labels';
 
 /** The state a PR shows: a draft says draft, whatever its forge state. */
 export const shownPrState = (pr: { state: PrState; draft?: boolean }): PrState =>
