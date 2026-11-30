@@ -3,9 +3,9 @@ import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
 import { useProjects } from '@renderer/state/projects';
-import { clock, ipc, pickFolder, useResource } from '@renderer/platform';
+import { clock, ipc, pickFolder, problemOf, useResource, type Problem } from '@renderer/platform';
 import { Button, Input, useModalClose, Select, Switch } from '@renderer/ui/primitives';
-import { LinkedText } from '@renderer/ui/components';
+import { ProblemText } from '@renderer/ui/components';
 import {
   Dialog,
   DialogBody,
@@ -154,7 +154,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
   const template = isRemote(shown) && !!getCloneMethod(methodId)?.interactive;
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Problem | null>(null);
   const [scaffoldSessionId, setScaffoldSessionId] = useState<string | null>(null);
 
   const canRun =
@@ -213,7 +213,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
     try {
       await run(source);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemOf(e));
     } finally {
       setBusy(false);
     }
@@ -278,15 +278,16 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
               onExit={(exitCode, resultPath) => {
                 setScaffoldSessionId(null);
                 if (exitCode !== 0 || !resultPath) {
-                  setError(
-                    exitCode !== 0
-                      ? `The template exited with code ${exitCode}`
-                      : 'Couldn’t find the folder it made; add it by its path.',
-                  );
+                  setError({
+                    message:
+                      exitCode !== 0
+                        ? `The template exited with code ${exitCode}`
+                        : 'Couldn’t find the folder it made; add it by its path.',
+                  });
                   return;
                 }
                 void addFolder(resultPath, basename(resultPath)).catch((e: unknown) =>
-                  setError(e instanceof Error ? e.message : String(e)),
+                  setError(problemOf(e)),
                 );
               }}
             />
@@ -297,7 +298,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
         status={
           error && (
             <p className="text-xs break-words text-state-fail">
-              <LinkedText text={error} />
+              <ProblemText {...error} />
             </p>
           )
         }

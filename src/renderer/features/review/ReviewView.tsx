@@ -9,7 +9,7 @@ import { useTaskReview } from './diff/useTaskReview';
 import type { OpenOptions } from '@renderer/features/files';
 import type { ReviewLanding } from './landing';
 import { Button, EmptyState, Notice, Tooltip } from '@renderer/ui/primitives';
-import { LinkedText, Segmented } from '@renderer/ui/components';
+import { ProblemText, Segmented } from '@renderer/ui/components';
 import { finishButton, finishOffered, unsentNoteCount } from './finishReview';
 import { FinishReviewSheet } from './FinishReviewSheet';
 import { ThreadsTab } from './ThreadsTab';
@@ -101,7 +101,7 @@ function Review({
       <EmptyState
         icon={<GitPullRequestArrow size={14} strokeWidth={1.8} />}
         title={`Could not load PR #${mode.number}`}
-        description={<LinkedText text={error} />}
+        description={<ProblemText {...error} />}
         action={
           <Button size="sm" onClick={onExit}>
             Exit review

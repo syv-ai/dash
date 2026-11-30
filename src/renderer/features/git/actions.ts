@@ -6,7 +6,7 @@
  * poll's.
  */
 import type { GitIndexOp, GitIndexRequest, IpcResponse } from '@shared/types';
-import { ipc, toast } from '@renderer/platform';
+import { ipc, toast, unwrap } from '@renderer/platform';
 import { gitStatus } from './gitStore';
 
 /** `git init` in a folder; throws with main's error. */
@@ -73,9 +73,8 @@ export async function addToGitignore(cwd: string, filePath: string): Promise<voi
   await reread(cwd);
 }
 
-/** Push `cwd`'s branch; throws with main's error. */
+/** Push `cwd`'s branch; throws main's failure (an `IpcFailure`, with its `link`). */
 export async function push(cwd: string): Promise<void> {
-  const res = await ipc().gitPush(cwd);
-  if (!res.success) throw new Error(res.error || 'Push failed');
+  unwrap(await ipc().gitPush(cwd));
   await reread(cwd);
 }

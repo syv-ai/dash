@@ -41,10 +41,15 @@ vi.mock('@main/services/projects/ScaffoldService', () => ({
 }));
 
 import { ipcMain } from 'electron';
+import { instrumentIpcHandlers } from '../instrumentIpc';
 import { registerProjectSourceIpc } from '../projectSourceIpc';
 
+/** Taken before `instrumentIpcHandlers` swaps `ipcMain.handle` for its wrapper. */
+const registered = vi.mocked(ipcMain.handle);
+const sink = { failure: vi.fn(), exception: vi.fn() };
+
 const invoke = (channel: string, raw: unknown): Promise<unknown> => {
-  const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
+  const call = registered.mock.calls.find(([ch]) => ch === channel);
   if (!call) throw new Error(`${channel} not registered`);
   return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, raw));
 };
@@ -60,11 +65,15 @@ const validation = { success: false, code: 'VALIDATION', error: expect.any(Strin
 describe('projectSourceIpc contract', () => {
   let tmp: string;
 
-  beforeAll(() => registerProjectSourceIpc());
+  beforeAll(() => {
+    // As main does (ipc/index.ts): every handler reports to the sink.
+    instrumentIpcHandlers(ipcMain, sink);
+    registerProjectSourceIpc();
+  });
 
   beforeEach(() => {
     tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-projsrc-')));
-    for (const fn of Object.values(mocks)) fn.mockReset();
+    for (const fn of [...Object.values(mocks), ...Object.values(sink)]) fn.mockReset();
     mocks.expandUserPath.mockImplementation((p: string) => p);
     // promisify(execFile) on a plain fn resolves with the callback's single value.
     mocks.execFile.mockImplementation((...args: unknown[]) => {
@@ -119,6 +128,26 @@ describe('projectSourceIpc contract', () => {
       { timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
       expect.any(Function),
     );
+  });
+
+  it("project:clone answers a failed clone as git's reason, its credentials kept from every sink", async () => {
+    const url = 'https://me:s3cr3t!x@dev.azure.com/o/p/_git/r';
+    mocks.buildSourceCommand.mockReturnValue({ command: ['git', 'clone', url, 'dest'] });
+    const stderr = `Cloning into 'dest'...\nfatal: Authentication failed for '${url}/'\n`;
+    mocks.execFile.mockImplementation((...args: unknown[]) => {
+      const cb = args[args.length - 1] as (err: Error) => void;
+      cb(Object.assign(new Error(`Command failed: git clone ${url} dest\n${stderr}`), { stderr }));
+    });
+    const answer = await invoke('project:clone', { url, parentDir: tmp });
+    expect(answer).toEqual({
+      success: false,
+      code: 'REMOTE',
+      error:
+        "Could not clone: Git couldn't sign in to dev.azure.com. Sign in with your Git credential manager.",
+    });
+    expect(sink.exception).not.toHaveBeenCalled();
+    expect(sink.failure).toHaveBeenCalledWith(expect.any(String), 'REMOTE');
+    expect(JSON.stringify(sink.failure.mock.calls)).not.toContain('s3cr3t');
   });
 
   it('project:createEmpty rejects a malformed argument', async () => {

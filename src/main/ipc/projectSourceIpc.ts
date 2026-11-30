@@ -49,7 +49,7 @@ export function registerProjectSourceIpc(): void {
       const [, ...rest] = command; // command[0] === 'git'
       await execFileAsync('git', rest, { timeout: 120000, maxBuffer: 10 * 1024 * 1024 }).catch(
         (e: unknown) => {
-          throw new RemoteError('Could not clone', e, args.url);
+          throw RemoteError.of('Could not clone', e, { remote: args.url, op: 'clone' });
         },
       );
       return { success: true, data: { path: join(parentDir, name), name } };

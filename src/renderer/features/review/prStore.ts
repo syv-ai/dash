@@ -26,7 +26,14 @@ import type {
 import { connectionNeededFor } from '@shared/forgeConnection';
 import { providerForRemote } from '@shared/urls';
 import { useGit } from '@renderer/features/git';
-import { createResource, ipc, isAbortError, singleFlight, unwrap } from '@renderer/platform';
+import {
+  createResource,
+  ipc,
+  isAbortError,
+  problemOf,
+  singleFlight,
+  unwrap,
+} from '@renderer/platform';
 import type { Loaded, Resource, Unsubscribe } from '@renderer/platform';
 import { selectActiveTask, selectTaskById, useProjects } from '@renderer/state/projects';
 import { prTargetOf, type BranchPrs, type PrDetectionTarget } from './prDetectionTargets';
@@ -350,10 +357,10 @@ export const prCheckouts: Resource<CheckoutTarget, CheckoutFacts> = createResour
   },
 });
 
-export type PrLoadResult = { ok: true; review: PrReview } | { ok: false; error: string };
-
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/** A fetch's outcome; a failure's `error` and `link` are its `Problem`'s. */
+export type PrLoadResult =
+  | { ok: true; review: PrReview }
+  | { ok: false; error: string; link?: string };
 
 /** A fetch's outcome as a value. A superseded one answers with what superseded it. */
 async function outcome(target: PrTarget, flight: Promise<PrReview>): Promise<PrLoadResult> {
@@ -361,7 +368,8 @@ async function outcome(target: PrTarget, flight: Promise<PrReview>): Promise<PrL
     return { ok: true, review: await flight };
   } catch (error) {
     if (isAbortError(error)) return outcome(target, prReviews.ensure(target));
-    return { ok: false, error: errorText(error) };
+    const { message, link } = problemOf(error);
+    return { ok: false, error: message, ...(link ? { link } : {}) };
   }
 }
 

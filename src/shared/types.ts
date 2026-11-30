@@ -361,6 +361,9 @@ export interface TokenStatsRollup {
  * - `ENV_UNREADABLE`: a task's session won't start on env values Dash can't
  *   decrypt (another build's or machine's keychain); the message names them,
  *   and the person enters them again in Task settings.
+ * - `REMOTE`: git couldn't use a remote (a refused sign-in or access, a
+ *   missing repository or commit, a rejected push, the network); the message
+ *   says which and what to do, and `link` may name Dash's page for the fix.
  * - `UNKNOWN`: any other caught error (the default).
  */
 export type IpcErrorCode =
@@ -384,6 +387,7 @@ export type IpcErrorCode =
   | 'AZ_MISSING'
   | 'BUSY'
   | 'ENV_UNREADABLE'
+  | 'REMOTE'
   | 'UNKNOWN';
 
 /** Result of the startup `claude --version` probe, as exposed to the renderer. */
@@ -404,6 +408,9 @@ export interface IpcResponse<T = unknown> {
   error?: string;
   /** Present on failures (`success: false`); absent on success. */
   code?: IpcErrorCode;
+  /** On a failure, a page for the fix that Dash chose itself: never a URL a
+   *  server or git wrote, which stays plain text in `error`. */
+  link?: string;
 }
 
 /** `pty:startDirect` refused: a folder the task adds (`--add-dir`) is not trusted yet. */

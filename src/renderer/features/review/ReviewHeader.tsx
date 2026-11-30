@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { branchUrl } from '@shared/urls';
+import type { Problem } from '@renderer/platform';
+import { ProblemText } from '@renderer/ui/components';
 import { TextLink } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
 import { mergeVerb, plural, providerName } from './labels';
@@ -42,7 +44,7 @@ export function ReviewHeader({
   /** The project's git remote: where branch links point. */
   remote: string | null;
   /** Why the last reload failed; null after a good one. */
-  error: string | null;
+  error: Problem | null;
   /** Show the PR's commits in History; without it the count is plain text. */
   onShowCommits?: () => void;
   action?: ReactNode;
@@ -53,7 +55,7 @@ export function ReviewHeader({
       <PrMergeLine review={review} remote={remote} onShowCommits={onShowCommits} />
       {error && (
         <p className="type-caption wrap-break-word" role="status">
-          Could not reload: {error}
+          Could not reload: <ProblemText {...error} />
         </p>
       )}
     </section>

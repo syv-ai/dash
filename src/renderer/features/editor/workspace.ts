@@ -58,7 +58,7 @@ export interface WorkspaceHost {
     projectId: string,
     cwd: string,
     number: number,
-  ): Promise<{ ok: true; review: PrReview } | { ok: false; error: string }>;
+  ): Promise<{ ok: true; review: PrReview } | { ok: false; error: string; link?: string }>;
   /** A review's threads still open: each badges its file. */
   unresolved(review: PrReview): readonly { path: string }[];
   /** A view that could not be shown was dropped for the working tree (a
@@ -395,7 +395,10 @@ export const editorWorkspace = {
       const loaded = await host.loadReview(ws.projectId, ws.cwd, number);
       if (signal?.aborted || wait !== opened) return false;
       if (!loaded.ok) {
-        toast.error(`Could not load PR #${number}`, { description: loaded.error });
+        toast.error(`Could not load PR #${number}`, {
+          description: loaded.error,
+          link: loaded.link,
+        });
         return false;
       }
       review = loaded.review;

@@ -106,6 +106,7 @@ describe("ensureCommits, saying why origin wouldn't give it", () => {
     (...stderrs: (string | null)[]): RunGit =>
     async (_cwd, args) => {
       if (args[0] === 'cat-file') throw new Error('missing');
+      if (args[0] === 'ls-remote') return 'git@ssh.dev.azure.com:v3/org/proj/repo\n';
       if (args[0] !== 'fetch') return '';
       const stderr = stderrs.shift();
       if (stderr == null) return '';
@@ -122,13 +123,22 @@ describe("ensureCommits, saying why origin wouldn't give it", () => {
     'and the repository exists.',
   ].join('\n');
 
-  it('says what is wrong and what to do, on one line', async () => {
+  it("says what is wrong and what to do, on one line, with Dash's link for the fix", async () => {
     const err = await ensureCommits('/wt', [sha], origin(EXPIRED_KEY, EXPIRED_KEY), [
       'refs/pull/7/merge',
-    ]).catch((e: Error) => e);
-    expect((err as Error).message).toBe(
-      'Could not fetch 94eb2120 from origin: Your Azure DevOps SSH key has expired. Add a new one in Azure DevOps → User settings → SSH public keys: https://aka.ms/ado-ssh-public-key-expired',
-    );
+    ]).catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: 'REMOTE',
+      message:
+        'Could not fetch 94eb2120 from origin: Your Azure DevOps SSH key has expired. Add a new one in Azure DevOps → User settings → SSH public keys.',
+      link: 'https://aka.ms/ado-ssh-public-key-expired',
+    });
+  });
+
+  it("checks SSH against origin's own URL when Azure DevOps names no host", async () => {
+    await expect(
+      ensureCommits('/wt', [sha], origin('remote: Public key authentication failed.')),
+    ).rejects.toThrow('(ssh -T git@ssh.dev.azure.com)');
   });
 
   it("prefers the fallback's reason when the fetch by sha only says origin won't serve it", async () => {
@@ -138,19 +148,22 @@ describe("ensureCommits, saying why origin wouldn't give it", () => {
         [sha],
         origin(
           `fatal: remote error: upload-pack: not our ref ${sha}`,
-          "fatal: unable to access 'https://dev.azure.com/org/p/_git/r/': Could not resolve host: dev.azure.com",
+          'ssh: Could not resolve hostname ssh.dev.azure.com: nodename nor servname provided, or not known',
         ),
         ['refs/pull/7/merge'],
       ),
     ).rejects.toThrow(
-      "Could not fetch 94eb2120 from origin: Git couldn't reach dev.azure.com. Check your network connection.",
+      "Could not fetch 94eb2120 from origin: Git couldn't reach ssh.dev.azure.com. Check your network connection.",
     );
   });
 
   it("says origin doesn't have it when every fetch succeeded", async () => {
     await expect(
       ensureCommits('/wt', [sha], origin(null, null), ['refs/pull/7/merge']),
-    ).rejects.toThrow("Could not fetch 94eb2120: origin doesn't have it");
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: "Could not fetch 94eb2120: origin doesn't have it",
+    });
   });
 
   it("says origin doesn't have it when it only refused the sha", async () => {
@@ -165,7 +178,7 @@ describe("ensureCommits, saying why origin wouldn't give it", () => {
       throw Object.assign(new Error('Command failed: git fetch'), { stderr: '', killed: true });
     };
     await expect(ensureCommits('/wt', [sha], run)).rejects.toThrow(
-      "Could not fetch 94eb2120 from origin: Git couldn't reach the remote.",
+      'Could not fetch 94eb2120 from origin: Git took too long talking to the remote.',
     );
   });
 

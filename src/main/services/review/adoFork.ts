@@ -2,6 +2,7 @@ import {
   ensureCommits,
   fetchHeadInto,
   MissingCommitError,
+  RemoteError,
   remoteFailure,
   runGit,
   type RunGit,
@@ -71,24 +72,29 @@ export async function fetchAdoForkHead(
       forkError = err;
     }
   }
-  const forkReason = remoteFailure(forkError)?.message ?? null;
+  const fork = remoteFailure(forkError);
   if (!head.sha) {
-    throw new Error(
-      `Could not fetch PR ${number}'s source branch from its fork${inParens(forkReason)}, and Azure DevOps names no head commit to fetch from origin`,
+    throw new RemoteError(
+      `Could not fetch PR ${number}'s source branch from its fork${inParens(fork?.message)}, and Azure DevOps names no head commit to fetch from origin`,
+      fork,
+      forkError ?? undefined,
     );
   }
   try {
     await ensureCommits(cwd, [head.sha], run, [`refs/pull/${number}/merge`]);
   } catch (err) {
     if (!(err instanceof MissingCommitError)) throw err;
-    throw new Error(
-      `Could not fetch PR ${number}'s head ${head.sha.slice(0, 8)} from its fork${inParens(forkReason)} or from origin (${err.reason ?? "it isn't there"})`,
+    throw new RemoteError(
+      `Could not fetch PR ${number}'s head ${head.sha.slice(0, 8)} from its fork${inParens(fork?.message)} or from origin (${err.failure?.message ?? "it isn't there"})`,
+      // The failure carried, for its link: origin's, else the fork's.
+      err.failure ?? fork,
+      forkError ?? undefined,
     );
   }
   await fetchHeadInto(cwd, '.', `${head.sha}:${target}`, branch, run);
 }
 
-const inParens = (reason: string | null) => (reason ? ` (${reason})` : '');
+const inParens = (reason: string | undefined) => (reason ? ` (${reason})` : '');
 
 /** A fork PR's head branch on the fork's page (`?version=GB<branch>`); null for a
  *  same-repo PR or a fork without an https URL. User info in the URL is dropped. */

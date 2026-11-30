@@ -2,8 +2,8 @@
 // timers and storage. Features, stores and ui import from here, not from the
 // files beside it.
 export type { Unsubscribe } from './bus';
-export { bus, installElectronApiStub, ipc, unwrap } from './ipc';
-export type { ElectronAPI } from './ipc';
+export { bus, installElectronApiStub, ipc, problemOf, unwrap } from './ipc';
+export type { ElectronAPI, Problem } from './ipc';
 export { clock } from './clock';
 export { fanOutStorage, storage } from './storage';
 export type { StorageKey } from './storage';

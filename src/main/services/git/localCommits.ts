@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import type { CheckoutVsHead, PrFile } from '@shared/types';
 import { prTaskBranch } from '@shared/prBranch';
 import { gitStderr } from './gitStderr';
+import { IpcError } from '@main/utils/errors';
 import { RemoteError, remoteFailure, type RemoteFailure } from './remoteFailure';
 
 const execFileAsync = promisify(execFile);
@@ -12,6 +13,14 @@ export type RunGit = (cwd: string, args: string[], timeoutMs: number) => Promise
 
 export const runGit: RunGit = async (cwd, args, timeout) =>
   (await execFileAsync('git', args, { cwd, timeout, maxBuffer: 16 * 1024 * 1024 })).stdout;
+
+/** The URL git would use for `remote` (the current branch's remote when
+ *  omitted), with no network call; undefined when git can't say. */
+export const remoteUrl = (cwd: string, run: RunGit = runGit, remote?: string) =>
+  run(cwd, ['ls-remote', '--get-url', ...(remote ? [remote] : [])], 15_000).then(
+    (out) => out.trim() || undefined,
+    () => undefined,
+  );
 
 const has = (cwd: string, sha: string, run: RunGit) =>
   run(cwd, ['cat-file', '-e', `${sha}^{commit}`], 15_000).then(
@@ -39,42 +48,50 @@ export async function ensureCommits(
     for (const sha of list) if (!(await has(cwd, sha, run))) out.push(sha);
     return out;
   };
-  const reasons: RemoteFailure[] = [];
-  const fetch = (what: readonly string[]) =>
+  const errors: unknown[] = [];
+  const fetchFromOrigin = (what: readonly string[]) =>
     run(cwd, ['fetch', '--no-tags', 'origin', ...what], 60_000).catch((err: unknown) => {
-      reasons.push(remoteFailure(err) ?? { kind: 'other', message: 'git fetch failed' });
+      errors.push(err);
     });
   let missing = await absent(wanted);
   if (missing.length === 0) return;
-  await fetch(missing);
+  await fetchFromOrigin(missing);
   missing = await absent(missing);
   if (missing.length > 0 && fallbackRefs.length > 0) {
-    await fetch(fallbackRefs);
+    await fetchFromOrigin(fallbackRefs);
     missing = await absent(missing);
   }
+  if (missing.length === 0) return;
+  const ctx = { remote: errors.length ? await remoteUrl(cwd, run, 'origin') : undefined };
+  const failures = errors.map(
+    (err): RemoteFailure =>
+      remoteFailure(err, ctx) ?? { kind: 'other', message: 'git fetch failed' },
+  );
   // Both fetches reach the same origin, so a sign-in or network failure reads
   // the same on each and the first says it; only a fetch by sha that origin
   // refused as unknown says less than whatever the fallback ref then hit.
-  if (missing.length > 0) {
-    throw new MissingCommitError(
-      missing[0]!,
-      reasons.find((r) => r.kind !== 'other' || !NOT_SERVED.test(r.message))?.message ?? null,
-    );
-  }
+  throw new MissingCommitError(
+    missing[0]!,
+    failures.find((f) => f.kind !== 'other' || !NOT_SERVED.test(f.message)) ?? null,
+  );
 }
 
-/** A commit `ensureCommits` couldn't get from origin, with git's reason; a null
- *  `reason` means origin answered but served nothing that holds it. */
-export class MissingCommitError extends Error {
+/** A commit `ensureCommits` couldn't get from origin, an expected answer: why
+ *  (`REMOTE`), or a null `failure` when origin answered but served nothing
+ *  that holds it (`NOT_FOUND`). */
+export class MissingCommitError extends IpcError {
   constructor(
     readonly sha: string,
-    readonly reason: string | null,
+    readonly failure: RemoteFailure | null,
   ) {
     super(
-      reason
-        ? `Could not fetch ${sha.slice(0, 8)} from origin: ${reason}`
+      failure
+        ? `Could not fetch ${sha.slice(0, 8)} from origin: ${failure.message}`
         : `Could not fetch ${sha.slice(0, 8)}: origin doesn't have it`,
+      failure ? 'REMOTE' : 'NOT_FOUND',
+      failure?.link,
     );
+    this.name = 'MissingCommitError';
   }
 }
 
@@ -115,8 +132,10 @@ export async function fetchHeadInto(
   } catch (err) {
     if (isFastForwardConflict(err) && (await hasRef(cwd, `refs/heads/${branch}`, run))) return;
     // A URL source stays out of the message: it may carry user info.
-    const from = /^[\w.-]+$/.test(source) && source !== '.' ? ` from ${source}` : '';
-    throw new RemoteError(`Could not fetch ${refspec.split(':')[0]}${from}`, err, source);
+    const named = /^[\w.-]+$/.test(source) && source !== '.';
+    const remote = named ? await remoteUrl(cwd, run, source) : source;
+    const what = `Could not fetch ${refspec.split(':')[0]}${named ? ` from ${source}` : ''}`;
+    throw RemoteError.of(what, err, { remote });
   }
 }
 
@@ -132,11 +151,12 @@ export async function fetchOriginBranch(
   run: RunGit = runGit,
 ): Promise<void> {
   const remote = `refs/remotes/origin/${branch}`;
-  await run(cwd, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${remote}`], 60_000).catch(
-    (err: unknown) => {
-      throw new RemoteError(`Could not fetch ${branch} from origin`, err);
-    },
-  );
+  try {
+    await run(cwd, ['fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${remote}`], 60_000);
+  } catch (err) {
+    const origin = await remoteUrl(cwd, run, 'origin');
+    throw RemoteError.of(`Could not fetch ${branch} from origin`, err, { remote: origin });
+  }
   if (!(await hasRef(cwd, `refs/heads/${branch}`, run))) {
     await run(cwd, ['branch', '--track', branch, remote], 15_000);
     return;

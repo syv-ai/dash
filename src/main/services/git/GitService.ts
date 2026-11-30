@@ -3,6 +3,7 @@ import { createParser, type ParserEvent } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
 import { hasGit, NotAGitRepoError, withinGitRepo } from './gitPresence';
 import { gitStderr } from './gitStderr';
+import { remoteUrl, runGit } from './localCommits';
 import { RemoteError } from './remoteFailure';
 import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
@@ -32,16 +33,17 @@ export interface GitDetection {
 }
 
 const MAX_DIFF_SIZE = 1024 * 1024; // 1MB max diff output
+const PUSH_TIMEOUT_MS = 10 * 60_000;
 /** A commit as `parseCommit` reads it: hash, short hash, parents, author, time, subject, refs. */
 const COMMIT_FORMAT = '%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D';
 
 /** Run git in `cwd`; a folder in no repository throws `NotAGitRepoError` with nothing spawned. */
-async function git(cwd: string, args: string[]): Promise<string> {
+async function git(cwd: string, args: string[], timeout = 15000): Promise<string> {
   if (!withinGitRepo(cwd)) throw new NotAGitRepoError(cwd);
   const { stdout } = await execFileAsync('git', args, {
     cwd,
     maxBuffer: MAX_DIFF_SIZE * 2,
-    timeout: 15000,
+    timeout,
   });
   return stdout;
 }
@@ -353,7 +355,9 @@ export class GitService {
           timeout: 30000,
         });
       } catch (err: unknown) {
-        fetchError = new RemoteError('Could not fetch from origin', err);
+        fetchError = RemoteError.of('Could not fetch from origin', err, {
+          remote: await remoteUrl(cwd, runGit, 'origin'),
+        });
         console.warn(`[GitService] fetch failed for ${cwd}: ${fetchError.message}`);
       }
 
@@ -784,11 +788,15 @@ export class GitService {
     };
   }
 
-  /** Push to remote; a failure throws a `RemoteError`. */
+  /** Push to remote; a failure throws a `RemoteError`. Ten minutes, not git's
+   *  usual 15 s: a pre-push hook may run a project's tests or build first. */
   static async push(cwd: string): Promise<void> {
-    await git(cwd, ['push']).catch((err: unknown) => {
-      throw new RemoteError('Could not push', err);
-    });
+    try {
+      await git(cwd, ['push'], PUSH_TIMEOUT_MS);
+    } catch (err) {
+      const remote = await remoteUrl(cwd, runGit);
+      throw RemoteError.of('Could not push', err, { remote, op: 'push' });
+    }
   }
 
   /** A branch's ahead/behind its configured upstream, else origin/<branch>. */
@@ -902,9 +910,12 @@ export class GitService {
    * refuses that, so a fast-forward-only merge in `cwd`. Diverged throws.
    */
   static async updateBranchToRemote(cwd: string, branch: string): Promise<void> {
-    await git(cwd, ['fetch', 'origin', branch]).catch((err: unknown) => {
-      throw new RemoteError(`Could not fetch ${branch} from origin`, err);
-    });
+    try {
+      await git(cwd, ['fetch', 'origin', branch]);
+    } catch (err) {
+      const remote = await remoteUrl(cwd, runGit, 'origin');
+      throw RemoteError.of(`Could not fetch ${branch} from origin`, err, { remote });
+    }
     try {
       // Fetch refspecs only fast-forward: a non-ff update means diverged.
       await git(cwd, ['fetch', 'origin', `${branch}:${branch}`]);

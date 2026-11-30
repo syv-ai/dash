@@ -1,3 +1,4 @@
+import { IpcError } from '@main/utils/errors';
 import { gitStderr } from './gitStderr';
 
 /** Why git couldn't reach or use a remote, as far as its stderr tells. */
@@ -5,78 +6,163 @@ export type RemoteFailureKind =
   | 'ssh-key-expired'
   | 'ssh-denied'
   | 'https-auth'
+  | 'no-access'
   | 'not-found'
+  | 'rejected'
+  | 'no-upstream'
+  | 'timeout'
   | 'network'
   | 'other';
 
 /** A failed remote operation in plain words: what went wrong and what to do. */
 export interface RemoteFailure {
   kind: RemoteFailureKind;
-  /** One line, no credentials; a link git gave for the fix stays in it. */
+  /** One line, no credentials. Text from the server is attributed and never a link. */
   message: string;
+  /** A page for the fix that Dash chose itself, never a URL from git's text. */
+  link?: string;
 }
+
+/** What Dash knows of the failed run: the remote's URL (for its host, user and
+ *  port) and what was tried (for the access wording). */
+export interface RemoteContext {
+  remote?: string;
+  op?: 'fetch' | 'push' | 'clone';
+}
+
+/** Azure DevOps' page for an expired SSH key, the one its own message names. */
+const ADO_EXPIRED_KEY_PAGE = 'https://aka.ms/ado-ssh-public-key-expired';
 
 /** Lines git adds under any remote failure, which say nothing of the cause. */
 const BOILERPLATE =
   /^(Command failed: |hint: |Please make sure you have the correct access rights|and the repository exists|(fatal: )?Could not read from remote repository)/i;
 
-const maskUserInfo = (text: string) => text.replace(/(\w+:\/\/)[^/\s@]+@/g, '$1***@');
+/**
+ * `text` with the user info of every URL in it masked: a URL's up to the last
+ * `@` before its host (an unencoded `@` in a password included), and an
+ * scp-style `user@host:` the same way.
+ */
+export function maskCredentials(text: string): string {
+  return text
+    .replace(/(\w+:\/\/)[^\s/]*@/g, '$1***@')
+    .replace(/(^|[\s'"(])[^\s@'"(/]+@([\w.-]+):/g, '$1***@$2:');
+}
+
+interface RemoteParts {
+  host: string;
+  user?: string;
+  port?: string;
+  /** `owner/repo`, `.git` dropped. */
+  repo?: string;
+}
+
+/** A remote URL's parts: `scheme://[user@]host[:port]/path` or scp-style `user@host:path`. */
+function parseRemote(url: string): RemoteParts | null {
+  const full = /^(\w+):\/\/(?:([^\s/]*)@)?([\w.-]+)(?::(\d+))?(?:\/([^\s]*))?$/.exec(url);
+  const scp = full ? null : /^(?:([\w.-]+)@)?([\w.-]+):(?!\/\/)([^\s]*)$/.exec(url);
+  const repo = (path: string | undefined) =>
+    path
+      ?.replace(/\.git\/?$/, '')
+      .replace(/^\/+|\/+$/g, '')
+      .replace(/^v3\//, '') || undefined;
+  if (full) {
+    const ssh = full[1] === 'ssh';
+    return {
+      host: full[3]!,
+      // An https URL's user info may be a token: only an ssh one names a
+      // login, and only its part before any `:password`.
+      user: ssh ? full[2]?.split(':')[0] || undefined : undefined,
+      port: ssh ? full[4] : undefined,
+      repo: repo(full[5]),
+    };
+  }
+  return scp ? { host: scp[2]!, user: scp[1], repo: repo(scp[3]) } : null;
+}
+
+/** The remote git talked to, from Dash's URL for it, else from git's words. */
+function remoteIn(stderr: string, remote: string | undefined): RemoteParts | null {
+  const given = remote ? parseRemote(remote.trim()) : null;
+  if (given) return given;
+  // The URL git names as the remote: quoted in a failure, after `To` on a push.
+  const quoted = (/'(\w+:\/\/[^'\s]+)'/.exec(stderr) ?? /^To (\w+:\/\/\S+)/m.exec(stderr))?.[1];
+  if (quoted) return parseRemote(quoted);
+  const named =
+    /(?:connect to host|resolve hostname|resolve host:)\s*([\w.-]+)/i.exec(stderr)?.[1] ?? null;
+  if (named) return { host: named };
+  const scp = /^([\w.-]+)@([\w.-]+):/m.exec(stderr);
+  return scp ? { host: scp[2]!, user: scp[1] } : null;
+}
 
 /**
  * The line of git's stderr that says why: the first `remote:`, `fatal:`,
- * `error:` or `ssh:` line, or a push's `! [rejected]` ref, past git's
- * boilerplate (else the first line left), prefix dropped, spaces collapsed,
- * any URL's user info masked; null when git said nothing.
+ * `error:` or `ssh:` line, or a push's `! [...]` ref, past git's boilerplate
+ * (else the first line left), prefixes dropped, spaces collapsed, credentials
+ * masked. A `remote:` line is the server's words, so it says whose.
  */
-function reasonLine(stderr: string): string | null {
+function reasonLine(stderr: string, where: string): string | null {
   const lines = stderr
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l && !BOILERPLATE.test(l) && !/^remote:\s*$/.test(l));
   const line = lines.find((l) => /^(remote|fatal|error|ssh):|^! /i.test(l)) ?? lines[0];
-  return line
-    ? maskUserInfo(line.replace(/^(remote|fatal|error):\s*/i, '').replace(/\s+/g, ' '))
-    : null;
+  if (!line) return null;
+  const server = /^remote:/i.test(line);
+  const text = maskCredentials(
+    line.replace(/^remote:\s*(error:\s*)?|^(fatal|error):\s*/i, '').replace(/\s+/g, ' '),
+  );
+  return server ? `${where} says: ${text}` : text;
 }
 
-/** The host git names: the quoted remote URL's (a `remote:` line may link
- *  to docs elsewhere), an ssh endpoint's, the unresolved one, else any URL's. */
-function hostIn(text: string): string | null {
-  const m =
-    /'\w+:\/\/(?:[^/\s@']+@)?([\w.-]+)/.exec(text) ??
-    /(?:connect to host|resolve hostname|resolve host:)\s*([\w.-]+)/i.exec(text) ??
-    /^[\w.-]+@([\w.-]+):/m.exec(text) ??
-    /\w+:\/\/(?:[^/\s@]+@)?([\w.-]+)/.exec(text);
-  return m?.[1] ?? null;
+/** The first `remote:` line, attributed; empty when the server said nothing. */
+function serverLine(stderr: string, where: string): string {
+  const line = stderr
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => /^remote:\s*\S/i.test(l));
+  return line ? ` ${reasonLine(line, where)}` : '';
 }
 
-const EXPIRED_KEY_LINK = /https:\/\/aka\.ms\/ado-ssh-public-key-expired\b/;
+/** `ssh -T` against the remote, with its own user and port where Dash knows them. */
+const sshCheck = ({ host, user, port }: RemoteParts) =>
+  `ssh -T ${port ? `-p ${port} ` : ''}${user ?? 'git'}@${host}`;
 
 /**
- * What a failed git run against a remote (fetch, push, ls-remote) means, with
- * the next step: an expired Azure DevOps SSH key, SSH or HTTPS sign-in
- * refused, the repository missing, the network; else git's own line. The
- * host comes from `remote` (the URL git was given) or from git's words.
- * Null for no error or a git that said nothing.
+ * What a failed git run against a remote (fetch, push, clone) means, with the
+ * next step: an expired Azure DevOps SSH key, SSH or HTTPS sign-in refused, no
+ * access, the repository missing, a push behind or without an upstream, a
+ * timeout, the network; else git's own line. Null for no error or a git that
+ * said nothing.
  */
-export function remoteFailure(err: unknown, remote?: string): RemoteFailure | null {
+export function remoteFailure(err: unknown, ctx: RemoteContext = {}): RemoteFailure | null {
   if (!err) return null;
   if (err instanceof RemoteError) return err.failure;
   const stderr = gitStderr(err);
   const killed = typeof err === 'object' && 'killed' in err && !!err.killed;
-  const host = hostIn(remote ?? '') ?? hostIn(stderr);
-  const where = host ?? 'the remote';
+  const parts = remoteIn(stderr, ctx.remote);
+  const where = parts?.host ?? 'the remote';
   if (/your SSH key has expired/i.test(stderr)) {
-    const link = EXPIRED_KEY_LINK.exec(stderr)?.[0];
     return {
       kind: 'ssh-key-expired',
-      message: `Your Azure DevOps SSH key has expired. Add a new one in Azure DevOps → User settings → SSH public keys${link ? `: ${link}` : '.'}`,
+      message:
+        'Your Azure DevOps SSH key has expired. Add a new one in Azure DevOps → User settings → SSH public keys.',
+      ...(stderr.includes(ADO_EXPIRED_KEY_PAGE) ? { link: ADO_EXPIRED_KEY_PAGE } : {}),
     };
   }
-  if (/Permission denied \(publickey|Public key authentication failed/i.test(stderr)) {
+  if (/Permission denied \([^)]*publickey[^)]*\)|Public key authentication failed/i.test(stderr)) {
     return {
       kind: 'ssh-denied',
-      message: `Git couldn't sign in to ${where} over SSH. Check that your SSH key is added there and loaded${host ? ` (ssh -T git@${host})` : ''}.`,
+      message: `Git couldn't sign in to ${where} over SSH. Check that your SSH key is added there and loaded${parts ? ` (${sshCheck(parts)})` : ''}.`,
+    };
+  }
+  if (killed || /timed out/i.test(stderr)) {
+    return { kind: 'timeout', message: `Git took too long talking to ${where}.` };
+  }
+  if (/returned error: 403|HTTP 403|Permission to \S+ denied/i.test(stderr)) {
+    const repo = parts?.repo ?? /Permission to (\S+?)(?:\.git)? denied/i.exec(stderr)?.[1];
+    const target = repo ? `${where}/${repo}` : where;
+    return {
+      kind: 'no-access',
+      message: `Your account can't ${ctx.op === 'push' ? 'push to' : 'read'} ${target}.${serverLine(stderr, where)}`,
     };
   }
   if (
@@ -90,7 +176,7 @@ export function remoteFailure(err: unknown, remote?: string): RemoteFailure | nu
     };
   }
   if (
-    /Authentication failed|could not read (Username|Password)|returned error: 40[13]|HTTP 40[13]|Invalid username or password/i.test(
+    /Authentication failed|could not read (Username|Password)|returned error: 401|HTTP 401|Invalid username or password/i.test(
       stderr,
     )
   ) {
@@ -99,9 +185,21 @@ export function remoteFailure(err: unknown, remote?: string): RemoteFailure | nu
       message: `Git couldn't sign in to ${where}. Sign in with your Git credential manager.`,
     };
   }
+  if (/\((fetch first|non-fast-forward)\)|Updates were rejected because/i.test(stderr)) {
+    return {
+      kind: 'rejected',
+      message: "The remote branch has commits you don't; update the branch first.",
+    };
+  }
+  const upstream = /The current branch (\S+) has no upstream branch/i.exec(stderr);
+  if (upstream) {
+    return {
+      kind: 'no-upstream',
+      message: `${upstream[1]} isn't on the remote yet; push it once with git push -u origin ${upstream[1]}.`,
+    };
+  }
   if (
-    killed ||
-    /Could not resolve host|timed out|Connection refused|Network is unreachable|Could not connect to server|Connection reset|Connection closed by/i.test(
+    /Could not resolve host|Connection refused|Network is unreachable|Could not connect to server|Connection reset|Connection closed by/i.test(
       stderr,
     )
   ) {
@@ -110,18 +208,41 @@ export function remoteFailure(err: unknown, remote?: string): RemoteFailure | nu
       message: `Git couldn't reach ${where}. Check your network connection.`,
     };
   }
-  const line = reasonLine(stderr);
+  const line = reasonLine(stderr, where);
   return line ? { kind: 'other', message: line } : null;
 }
 
-/** A failed remote operation: `what` was tried, and `failure` says why, on
- *  one line; the git error is its `cause`. */
-export class RemoteError extends Error {
+/** `err` with every message and stream on it masked: a `cause` may be logged or reported. */
+function maskedCause(err: unknown): unknown {
+  if (!(err instanceof Error)) return typeof err === 'string' ? maskCredentials(err) : err;
+  const copy = new Error(maskCredentials(err.message));
+  copy.stack = err.stack && maskCredentials(err.stack);
+  const { stderr, stdout } = err as { stderr?: unknown; stdout?: unknown };
+  return Object.assign(copy, {
+    ...(typeof stderr === 'string' ? { stderr: maskCredentials(stderr) } : {}),
+    ...(typeof stdout === 'string' ? { stdout: maskCredentials(stdout) } : {}),
+  });
+}
+
+/**
+ * A failed remote operation, an expected answer (code `REMOTE`, so `handle`
+ * reports no exception): its message says what was tried and why, its `link`
+ * is Dash's page for the fix, and its `cause` is git's error with credentials
+ * masked.
+ */
+export class RemoteError extends IpcError {
   readonly failure: RemoteFailure | null;
-  constructor(what: string, err: unknown, remote?: string) {
-    const failure = remoteFailure(err, remote);
-    super(failure ? `${what}: ${failure.message}` : what);
+
+  constructor(message: string, failure: RemoteFailure | null, cause?: unknown) {
+    super(message, 'REMOTE', failure?.link);
+    this.name = 'RemoteError';
     this.failure = failure;
-    (this as Error & { cause?: unknown }).cause = err;
+    if (cause !== undefined) (this as Error & { cause?: unknown }).cause = maskedCause(cause);
+  }
+
+  /** "`what`: why", from git's error `err`. */
+  static of(what: string, err: unknown, ctx: RemoteContext = {}): RemoteError {
+    const failure = remoteFailure(err, ctx);
+    return new RemoteError(failure ? `${what}: ${failure.message}` : what, failure, err);
   }
 }

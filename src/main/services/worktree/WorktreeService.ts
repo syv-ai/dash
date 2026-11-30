@@ -7,7 +7,7 @@ import { toastRenderer } from '@main/utils/toast';
 import type { WorktreeInfo, RemoveWorktreeOptions } from '@shared/types';
 import { branchSlug, slugify } from '@shared/slug';
 import { GithubService } from '@main/services/forge';
-import { GitService, WORKTREES_EXCLUDE_ENTRY } from '@main/services/git';
+import { GitService, remoteFailure, WORKTREES_EXCLUDE_ENTRY } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 
@@ -297,8 +297,10 @@ export class WorktreeService {
   }
 
   private pushBranchAsync(cwd: string, branch: string): void {
-    execFileAsync('git', ['push', '-u', 'origin', branch], { cwd }).catch(() => {
-      // Best effort — no remote is fine
+    execFileAsync('git', ['push', '-u', 'origin', branch], { cwd }).catch((err: unknown) => {
+      // Best effort: no remote is fine, so it is only logged.
+      const why = remoteFailure(err)?.message ?? 'git said nothing';
+      console.warn(`[WorktreeService] pushing ${branch} failed: ${why}`);
     });
   }
 

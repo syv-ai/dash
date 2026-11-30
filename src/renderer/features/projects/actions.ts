@@ -3,7 +3,7 @@
  * main's error, which the dialog shows inline; the others reload the list.
  */
 import type { Project } from '@shared/types';
-import { ipc, toast } from '@renderer/platform';
+import { ipc, toast, unwrap } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 
 /** Save a folder on disk as a project, with git as detected; resolves with its id. */
@@ -34,9 +34,7 @@ export async function createEmptyFolder(options: {
 
 /** Clone a repository into `parentDir`; resolves with the clone's path. */
 export async function cloneRepo(options: { url: string; parentDir: string }): Promise<string> {
-  const resp = await ipc().projectClone(options);
-  if (!resp.success || !resp.data) throw new Error(resp.error || 'Clone failed');
-  return resp.data.path;
+  return unwrap(await ipc().projectClone(options)).path;
 }
 
 /** Read a project's git facts again (after `git init`) and reload the list.

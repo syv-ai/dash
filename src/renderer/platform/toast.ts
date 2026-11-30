@@ -31,6 +31,8 @@ export type ToastAction = { label: string; onClick: () => void };
 export interface ToastOptions {
   /** A sentence under the title. */
   description?: string;
+  /** Dash's page for the fix (`Problem.link`), a link under the description. */
+  link?: string;
   /** A meta line under the title: a task name, a path. */
   meta?: string;
   /** Collapses repeats into one toast; defaults to kind + title. */

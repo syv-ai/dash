@@ -8,11 +8,14 @@ import type { IpcErrorCode, IpcResponse } from '@shared/types';
  */
 export class IpcError extends Error {
   readonly code: IpcErrorCode;
+  /** Dash's page for the fix (see `IpcResponse.link`). */
+  readonly link?: string;
 
-  constructor(message: string, code: IpcErrorCode) {
+  constructor(message: string, code: IpcErrorCode, link?: string) {
     super(message);
     this.name = 'IpcError';
     this.code = code;
+    if (link) this.link = link;
   }
 }
 
@@ -25,7 +28,8 @@ export class IpcError extends Error {
 export function errorResponse(error: unknown): IpcResponse<never> {
   const code: IpcErrorCode = error instanceof IpcError ? error.code : 'UNKNOWN';
   const message = error instanceof Error ? error.message : String(error);
-  return { success: false, error: message, code };
+  const link = error instanceof IpcError ? error.link : undefined;
+  return { success: false, error: message, code, ...(link ? { link } : {}) };
 }
 
 /** Build a failure IpcResponse for an explicit domain failure (e.g. NOT_FOUND). */

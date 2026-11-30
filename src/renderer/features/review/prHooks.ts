@@ -15,7 +15,7 @@ import type {
   Task,
 } from '@shared/types';
 import { groupProjectPrs, type ProjectPrGroups } from '@shared/projectPrs';
-import { useResource, type ResourceState } from '@renderer/platform';
+import { problemOf, useResource, type Problem, type ResourceState } from '@renderer/platform';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import {
   branchPrs,
@@ -79,7 +79,7 @@ export interface ReviewData {
   /** The task's viewed marks on it: path → blob. */
   marks: Record<string, string>;
   /** Why the last fetch failed; null after a good one. */
-  error: string | null;
+  error: Problem | null;
 }
 
 /**
@@ -103,7 +103,11 @@ export function useReviewData({
   const { provider, number } = target;
   const state = useResource(prReviews, { projectId, cwd, number });
   const marks = useReviewSession((s) => s.viewed[reviewKey(taskId, provider, number)] ?? NO_MARKS);
-  return { review: state.data ?? null, marks, error: failure(state) };
+  return {
+    review: state.data ?? null,
+    marks,
+    error: state.status === 'error' ? problemOf(state.error) : null,
+  };
 }
 
 /** A project's open PRs as last listed (see `groupProjectPrs`). */

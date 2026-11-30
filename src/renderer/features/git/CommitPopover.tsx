@@ -10,7 +10,8 @@ import {
   Kbd,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { IconButton, CheckboxField, LinkedText } from '@renderer/ui/components';
+import { problemOf, type Problem } from '@renderer/platform';
+import { IconButton, CheckboxField, ProblemText } from '@renderer/ui/components';
 import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
@@ -28,7 +29,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
   const [allowEmpty, setAllowEmpty] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [pushing, setPushing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Problem | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const staged = gitStatus?.files.filter((f) => f.staged) ?? [];
@@ -52,7 +53,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
       setAllowEmpty(false);
       setOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(problemOf(err));
     } finally {
       setCommitting(false);
     }
@@ -64,7 +65,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
     try {
       await pushBranch(cwd);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(problemOf(err));
     } finally {
       setPushing(false);
     }
@@ -118,7 +119,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
           {error && (
             <div className="flex shrink-0 items-start gap-1.5 rounded-md bg-state-fail/12 px-2 py-1.5 text-xs text-state-fail">
               <span className="min-w-0 flex-1 wrap-break-word">
-                <LinkedText text={error} />
+                <ProblemText {...error} />
               </span>
               <IconButton
                 title="Dismiss"

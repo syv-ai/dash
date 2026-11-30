@@ -23,20 +23,39 @@ export function ipc(): ElectronAPI {
 /** A failed `IpcResponse`, thrown by `unwrap`. */
 export class IpcFailure extends Error {
   readonly code: IpcErrorCode;
+  /** Dash's page for the fix (`IpcResponse.link`). */
+  readonly link?: string;
 
-  constructor(message: string, code: IpcErrorCode) {
+  constructor(message: string, code: IpcErrorCode, link?: string) {
     super(message);
     this.name = 'IpcFailure';
     this.code = code;
+    if (link) this.link = link;
   }
 }
 
-/** An `IpcResponse`'s data, or a thrown `IpcFailure` with the response's `code` and `error`. */
+/** An `IpcResponse`'s data, or a thrown `IpcFailure` with the response's `code`, `error` and `link`. */
 export function unwrap<T>(response: IpcResponse<T>): T {
   if (!response.success) {
-    throw new IpcFailure(response.error ?? 'The request failed', response.code ?? 'UNKNOWN');
+    throw new IpcFailure(
+      response.error ?? 'The request failed',
+      response.code ?? 'UNKNOWN',
+      response.link,
+    );
   }
   return response.data as T;
+}
+
+/** What went wrong, to show: the message, and Dash's page for the fix when main named one. */
+export interface Problem {
+  message: string;
+  link?: string;
+}
+
+/** A caught error as a `Problem`. */
+export function problemOf(error: unknown): Problem {
+  const message = error instanceof Error ? error.message : String(error);
+  return error instanceof IpcFailure && error.link ? { message, link: error.link } : { message };
 }
 
 /**
