@@ -60,8 +60,21 @@ describe('guard/role-*', () => {
     '<Card role="button" />',
     "<div role={open ? 'button' : undefined} />",
     "<div role={'link'} />",
+    "<div role={kind ?? 'tab'} />",
   ])('flags a widget role on a component or in an expression: %s', (element) => {
     expect(findings(jsx(element))).toHaveLength(1);
+  });
+
+  it.each([
+    "const props = { role: 'button', tabIndex: 0 }; export const X = () => <div {...props} />;",
+    "export const X = () => <div {...{ 'role': 'checkbox' }} />;",
+    "const ROLE = 'option'; export const X = () => <li role={ROLE} />;",
+  ])('flags a widget role kept on an object or in a constant: %s', (code) => {
+    expect(findings(code)).toHaveLength(1);
+  });
+
+  it("lets a role compared, not given, through: role={x === 'button' ? 'img' : undefined}", () => {
+    expect(findings(jsx("<span role={x === 'button' ? 'img' : undefined} />"))).toEqual([]);
   });
 
   it.each(
@@ -99,6 +112,9 @@ describe('guard/click-target', () => {
     '<tr onClick={go} />',
     '<label onClick={go} />',
     '<svg onClick={go} />',
+    '<div onContextMenu={menu} />',
+    '<Button asChild><div>Go</div></Button>',
+    '<PopoverTrigger asChild><span>Open</span></PopoverTrigger>',
   ])('flags a press on a non-control: %s', (element) => {
     expect(findings(jsx(element))).toEqual([expect.stringContaining('Button')]);
   });
@@ -110,6 +126,11 @@ describe('guard/click-target', () => {
     '<div onDoubleClick={edit} />',
     '<div onMouseEnter={hover} onMouseLeave={leave} />',
     '<div className="contents" onDoubleClick={(e) => e.stopPropagation()} />',
+    '<div onAuxClick={closeTab} />',
+    '<div onPointerDownCapture={focusGroup} />',
+    '<Button asChild><a href="#">Docs</a></Button>',
+    '<ContextMenuTrigger asChild><div>Region</div></ContextMenuTrigger>',
+    '<PopoverAnchor asChild><div /></PopoverAnchor>',
   ])('lets a control, keys on a container, and an accelerator through: %s', (element) => {
     expect(findings(jsx(element))).toEqual([]);
   });

@@ -95,29 +95,57 @@ export const WIDGET_ROLE_OWNERS = {
 /** The files that own a widget Radix doesn't have. */
 const WIDGET_FILES = Object.values(WIDGET_ROLE_OWNERS).flatMap(({ file }) => (file ? [file] : []));
 
+/** Where a role's value sits: the attribute's own value, or what an
+ *  expression gives (a branch, a fallback), not what it compares. */
+const roleValues = (holder, literal) => [
+  `${holder} > ${literal}`,
+  `${holder} > JSXExpressionContainer > ${literal}`,
+  `${holder} ConditionalExpression > ${literal}.consequent`,
+  `${holder} ConditionalExpression > ${literal}.alternate`,
+  `${holder} LogicalExpression > ${literal}.right`,
+];
+
 /** A widget's roles set on any element (an intrinsic one or a component's
- *  `role` prop), as a string or a branch of an expression. */
+ *  `role` prop), on an object that is spread onto one, or kept in a
+ *  constant named for a role. */
 export const widgetRoleRule = (widget) => {
   const { roles, use } = WIDGET_ROLE_OWNERS[widget];
+  const literal = `Literal[value=/^(${roles.join('|')})$/]`;
   return {
-    selector: `JSXAttribute[name.name='role'] Literal[value=/^(${roles.join('|')})$/]`,
+    selector: [
+      ...roleValues("JSXAttribute[name.name='role']", literal),
+      ...roleValues("Property[key.name='role']", literal),
+      ...roleValues("Property[key.value='role']", literal),
+      ...roleValues('VariableDeclarator[id.name=/role$/i]', literal),
+    ].join(', '),
     message: `[role] A role="${roles.join('|')}" is a hand-made control: use ${use}.`,
   };
 };
 
 /** An intrinsic element that is no control (a `div`, `span`, `li`, `svg`…);
  *  the raw controls themselves are `RAW_ELEMENT_OWNERS`'. */
-const NON_CONTROL = `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(?!(a|button|input|textarea|select|option|summary)$)[a-z]/]`;
+const NON_CONTROL_NAME = `[name.type='JSXIdentifier'][name.name=/^(?!(a|button|input|textarea|select|option|summary)$)[a-z]/]`;
+const NON_CONTROL = `JSXOpeningElement${NON_CONTROL_NAME}`;
+
+/** What lends a control's behaviour to its child (`asChild`): a button, or
+ *  a Radix trigger. A context menu's trigger is a region, not a control. */
+const LENDS_CONTROL = `JSXElement:has(> JSXOpeningElement[name.name=/^(Button|IconButton|BadgeButton|(?!ContextMenu)[A-Za-z]*Trigger)$/]:has(> JSXAttribute[name.name='asChild']))`;
 
 /**
  * A press on an element that is no control: an action a mouse reaches and
- * Tab, Enter and Space don't. A double click isn't here: it is an
- * accelerator for an action a control also offers (a comment's Edit).
+ * Tab, Enter and Space don't, a context menu's included; or a control's
+ * behaviour lent to such an element. Not here: a double or middle click, an
+ * accelerator for an action a control or key also offers (a comment's Edit,
+ * a tab's close); and a capture-phase listener, a container watching the
+ * presses on its controls (an editor group taking focus).
  */
 export const CLICK_TARGET_RULE = {
-  selector: `${NON_CONTROL} > JSXAttribute[name.name=/^on(Click|MouseDown|MouseUp|PointerDown|PointerUp)$/]`,
+  selector: [
+    `${NON_CONTROL} > JSXAttribute[name.name=/^on(Click|ContextMenu|MouseDown|MouseUp|PointerDown|PointerUp)$/]`,
+    `${LENDS_CONTROL} > JSXElement > ${NON_CONTROL}`,
+  ].join(', '),
   message:
-    '[click] A press on a non-control reaches no keyboard: make the action a Button (variant="bare", asChild, or `stretched` inside a `stretchHost` when the surface holds other controls).',
+    '[click] A press on a non-control reaches no keyboard: make the action a Button (variant="bare", asChild on a real control, or `stretched` inside a `stretch-host` when the surface holds other controls).',
 };
 
 /** Keys on an element made focusable by hand: a control of its own. Keys
