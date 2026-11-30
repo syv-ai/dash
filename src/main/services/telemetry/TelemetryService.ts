@@ -6,6 +6,7 @@ import * as crypto from 'crypto';
 import * as os from 'os';
 import { ErrorThrottle } from './errorThrottle';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
+import { realData } from '@main/utils/realData';
 import { scrubText } from './telemetryScrub';
 import type { DriftReport } from '@main/claudeContract/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
@@ -334,9 +335,10 @@ export class TelemetryService {
 
   /** On unless opted out, and only in the packaged app: a dev folder copied
    *  from the installed one carries `enabled: true`, so a dev or test run sends
-   *  nothing unless `TELEMETRY_ENABLED=true`. `TELEMETRY_ENABLED=false` always wins. */
+   *  nothing unless `TELEMETRY_ENABLED=true`. `TELEMETRY_ENABLED=false` always
+   *  wins, and so does `--real-data`: that run holds the installed app's instanceId. */
   static isEnabled(): boolean {
-    if (process.env.TELEMETRY_ENABLED === 'false') return false;
+    if (process.env.TELEMETRY_ENABLED === 'false' || realData() !== 'off') return false;
     if (!app.isPackaged && process.env.TELEMETRY_ENABLED !== 'true') return false;
     return this.config?.enabled !== false;
   }
@@ -391,6 +393,8 @@ export class TelemetryService {
 
   /** Atomic: the usage ledger rewrites it every active minute, and a torn file would mint a new instanceId. */
   private static writeConfig(config: TelemetryConfig): void {
+    // A dev run on the installed app's data leaves its ledger and lastVersion alone.
+    if (realData() !== 'off') return;
     try {
       writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2));
     } catch {

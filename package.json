@@ -6,7 +6,7 @@
   "author": "mhenrichsen <mads@syv.ai>, nthomsencph <nicolai@syv.ai>, FabianScott <fabian@syv.ai>",
   "license": "MIT",
   "scripts": {
-    "dev": "concurrently -n main,renderer -c blue,green \"pnpm dev:main\" \"pnpm dev:renderer\"",
+    "dev": "concurrently --passthrough-arguments -n main,renderer -c blue,green \"pnpm dev:main {@}\" \"pnpm dev:renderer\"",
     "dev:main": "tsc -p tsconfig.main.json && electron . --dev",
     "dev:renderer": "vite",
     "build": "pnpm build:main && pnpm build:renderer",

@@ -1,3 +1,4 @@
+import type Database from 'better-sqlite3';
 import { getRawDb } from './client';
 
 /** What the migrations ask the services; main.ts passes it through DatabaseService.initialize. */
@@ -6,8 +7,9 @@ export interface MigrationPorts {
   hasGit: (dir: string) => boolean;
 }
 
-export function runMigrations({ hasGit }: MigrationPorts): void {
-  const rawDb = getRawDb();
+/** Migrate `target`, by default the app's open database. */
+export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Database): void {
+  const rawDb = target ?? getRawDb();
   if (!rawDb) throw new Error('Raw database not available');
   const hasColumn = (table: string, column: string) =>
     (

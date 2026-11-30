@@ -5,6 +5,7 @@ import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/typ
 import { adoOrganizationKey, normalizeAdoProject } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
+import { realData } from '@main/utils/realData';
 
 interface StoredAdoEntry {
   organizationUrl: string;
@@ -34,6 +35,12 @@ export class ConnectionConfigService {
   /** Connections saved where there is no keychain: kept for this run only, never written. */
   private static readonly session = new Map<string, AzureDevOpsConfig>();
 
+  /** Whether this run may change the saved connections: not a dev run on the
+   *  installed app's data (`--real-data`), whose tokens it must leave as they are. */
+  static writable(): boolean {
+    return realData() === 'off';
+  }
+
   private static getConfigPath(): string {
     return path.join(app.getPath('userData'), CONFIG_FILE);
   }
@@ -51,6 +58,15 @@ export class ConnectionConfigService {
   }
 
   private static writeConfig(config: StoredConfig): void {
+    // A dev run on the installed app's data writes none of its tokens: this
+    // build's safeStorage key isn't the installed app's, so a token it wrote
+    // would stop decrypting there (D136).
+    if (!this.writable()) {
+      throw new IpcError(
+        "A dev run on the installed app's data can't change its connections. Change them in the installed Dash.",
+        'VALIDATION',
+      );
+    }
     // Atomic: a torn write would read as {} and the next save drop every other project.
     writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2), { mode: 0o600 });
   }
@@ -102,8 +118,8 @@ export class ConnectionConfigService {
       });
       return 'keychain';
     }
-    this.session.set(projectId, config);
     this.writeEntry(projectId, null);
+    this.session.set(projectId, config);
     return 'session';
   }
 
@@ -150,6 +166,8 @@ export class ConnectionConfigService {
    * before any read.
    */
   static sweepLegacyEntries(): void {
+    // The installed app sweeps its own entries; this build's key would make them unreadable there.
+    if (!this.writable()) return;
     for (const [projectId, entry] of Object.entries(this.readConfig().ado ?? {})) {
       if (entry.patStorage) continue;
       // Per entry, and never fatal: a denied keychain prompt or a full disk
