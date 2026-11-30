@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { age, ago, dateTime, duration, fullDate, parseDbTime, span } from '../time';
 
 const NOW = 1_700_000_000_000;
-const MIN = 60_000;
+const S = 1000;
+const MIN = 60 * S;
 const H = 60 * MIN;
 const D = 24 * H;
 
@@ -92,6 +93,43 @@ describe('span', () => {
     expect(span(2 * H + 10 * MIN)).toBe('2h 10m');
     expect(span(2 * D + 3 * H)).toBe('2d 3h');
     expect(span(3 * D)).toBe('3d');
+  });
+});
+
+describe('unit boundaries', () => {
+  it.each([
+    // how long ago, then age, ago, ago long, ago exact
+    ['0 s', 0, '0s', 'just now', 'just now', 'Now'],
+    ['59 s', 59 * S, '59s', 'just now', 'just now', '59 s ago'],
+    ['60 s', 60 * S, '1m', '1m ago', '1 minute ago', '1 min ago'],
+    ['59 m', 59 * MIN, '59m', '59m ago', '59 minutes ago', '59 min ago'],
+    ['60 m', 60 * MIN, '1h', '1h ago', '1 hour ago', '1 h ago'],
+    ['23 h', 23 * H, '23h', '23h ago', '23 hours ago', '23 h ago'],
+    ['24 h', 24 * H, '1d', '1d ago', 'yesterday', '24 h ago'],
+    ['7 d', 7 * D, '7d', '7d ago', '7 days ago', '168 h ago'],
+    ['30 d', 30 * D, '1mo', '1mo ago', '1 month ago', '720 h ago'],
+    ['360 d', 360 * D, '12mo', '12mo ago', '12 months ago', '8640 h ago'],
+    ['365 d', 365 * D, '1y', '1y ago', '1 year ago', '8760 h ago'],
+  ])('%s ago', (_, ms, compact, short, long, exact) => {
+    expect(age(NOW - ms, NOW)).toBe(compact);
+    expect(ago(NOW - ms, NOW)).toBe(short);
+    expect(ago(NOW - ms, NOW, 'long')).toBe(long);
+    expect(ago(NOW - ms, NOW, 'exact')).toBe(exact);
+  });
+
+  it.each([
+    // the length, then duration, span
+    ['0 s', 0, '0 s', '0m'],
+    ['59 s', 59 * S, '59 s', '1m'],
+    ['60 s', 60 * S, '1 min', '1m'],
+    ['59 m', 59 * MIN, '59 min', '59m'],
+    ['60 m', 60 * MIN, '1 h', '1h 0m'],
+    ['23 h', 23 * H, '23 h', '23h 0m'],
+    ['24 h', 24 * H, '24 h', '1d'],
+    ['365 d', 365 * D, '8760 h', '365d'],
+  ])('%s', (_, ms, long, ahead) => {
+    expect(duration(ms)).toBe(long);
+    expect(span(ms)).toBe(ahead);
   });
 });
 
