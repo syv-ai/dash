@@ -30,10 +30,17 @@
   },
   "ignoreExportsUsedInFile": true,
   "ignoreFiles": [
-    // Link schemes (D167): classifyLink lands before its first caller, main's
-    // LinkOpener, which removes this entry; knip won't flag it once stale.
+    // Link schemes (D167): classifyLink and main's LinkOpener land before
+    // main.ts wires the opener (links step 4), which removes these entries.
     "src/shared/links.ts",
+    "src/main/utils/linkOpener.ts",
+    "src/main/linkOpenerDeps.ts",
   ],
+  "ignoreIssues": {
+    // Links step 3: `resolveTargetReal`'s only caller is linkOpenerDeps.ts above;
+    // links step 4 removes this with them.
+    "src/main/services/editor/index.ts": ["exports"],
+  },
   "ignoreDependencies": [
     // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled
     // language servers), unpacked by package.json's asarUnpack, and typescript7

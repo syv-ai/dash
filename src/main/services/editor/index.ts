@@ -2,6 +2,7 @@ export {
   resolveEditorPath,
   resolveInsideCwd,
   resolveReadableInsideCwd,
+  resolveTargetReal,
   safeRealpath,
 } from './editorPaths';
 export { outsideRoots } from './editorRoots';

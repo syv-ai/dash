@@ -9,10 +9,14 @@ import { IpcError } from '@main/utils/errors';
  */
 
 export function safeRealpath(p: string): string {
-  return realpathSync.native ? realpathSync.native(p) : realpathSync(p);
+  return realpathSync.native(p);
 }
 
-function resolveTargetReal(target: string): string {
+/**
+ * The native real path, or for a missing file its nearest existing ancestor's plus the rest as named.
+ * Native because only it turns a mapped Windows drive into its UNC path (D170).
+ */
+export function resolveTargetReal(target: string): string {
   try {
     return safeRealpath(target);
   } catch (err: unknown) {

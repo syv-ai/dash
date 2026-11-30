@@ -41,6 +41,20 @@ export type LinkVerdict =
 
 type Refused = Extract<LinkVerdict, { kind: 'refused' }>;
 
+/** What main's opener asks the person before it opens a link. */
+export type LinkAsk =
+  | { kind: 'app'; scheme: string; appName: string; url: string }
+  | { kind: 'file'; name: string; path: string; ext: string; action: 'open' | 'reveal' };
+
+/** What main did with a link, or what it needs from the person first (D167). */
+export type LinkOutcome =
+  | { status: 'opened' }
+  /** `path` is relative to the task's worktree. */
+  | { status: 'inDash'; taskId: string; path: string; line?: number; col?: number }
+  | { status: 'confirm'; ticket: string; ask: LinkAsk }
+  | { status: 'noHandler'; scheme: string }
+  | ({ status: 'refused' } & Omit<Refused, 'kind'>);
+
 /** App schemes Dash opens after a confirm that names the app; fixed, not user-editable (D167). */
 export const BUILTIN_APP_SCHEMES: readonly string[] = Object.freeze([
   'vscode',
