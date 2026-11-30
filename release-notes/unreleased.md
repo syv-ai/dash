@@ -109,9 +109,6 @@ Each change that users see adds its line here in the same change; at release the
 - **Pull requests:** a PR card in a project's list keeps its surface on hover and fades the hover tint in over it (in dark it darkened), and shows the focus ring; a coloured badge you can press deepens its own colour on hover instead of greying. Nothing to do.
 - **Agent access:** an agent in a task now reaches the Dash that started its session, even when another Dash (the installed app or a dev build) ran the task too. Restarting the session from the Dash you're using moves it there and keeps the conversation: `dashctl tasks restart <task>` in a terminal, or change a session setting.
 - **Agent access:** when the Dash that started a session is closed, or refuses its token, dashctl now says so and names the restart, instead of "Dash is not running" or `{"error":"unauthorized"}`.
-- **Sidebars:** dragging a collapsed rail opens it at its minimum width; keep dragging to size it.
-- **Tabs:** swipe sideways to switch as before; pause briefly between two swipes.
-- **Review:** the PR header moves with the view when you switch tabs.
-- **Sidebars:** dragging a collapsed rail opens it at its minimum width, and dragging a sidebar shut no longer fades its content. Keep dragging to size it.
-- **Tabs:** a second sideways swipe started while the first is still gliding no longer switches again; pause briefly between swipes. Nothing to do.
+- **Sidebars:** dragging a collapsed rail opens it at its minimum width; keep dragging to size it. Dragging a sidebar shut no longer fades its content.
+- **Tabs:** a second sideways swipe started while the first is still gliding no longer switches again; pause briefly between swipes.
 - **PR review:** the PR header moves with the view when you switch tabs. Nothing to do.
