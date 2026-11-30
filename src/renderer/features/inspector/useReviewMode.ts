@@ -80,9 +80,21 @@ export interface ReviewModeReads {
   prCommits: { commits: CommitSummary[]; loading: boolean };
 }
 
-/** The review's range for History's commits; null with no review. */
-const rangeOf = (review: PrReview | null) =>
-  review ? { number: review.number, base: review.base, head: review.head } : null;
+/**
+ * What review mode reads, by key: the mode's PR's review, the branch's own PR
+ * (`branchPr`) and its review, and History's commits (the review's base..head).
+ * `useReviewMode` reads each key from the PR cache; the test from its stand-ins.
+ * @internal Test seam: useReviewMode.test.ts reads through it as the hook does.
+ */
+export const reviewKeys = {
+  review: (task: Pick<Task, 'path' | 'projectId'>, mode: PrRef | null) =>
+    mode ? { projectId: task.projectId, cwd: task.path, number: mode.number } : null,
+  ownPr: branchPr,
+  ownReview: (task: Pick<Task, 'path' | 'projectId'>, ownPr: BranchPr | null) =>
+    ownPr ? { projectId: task.projectId, cwd: task.path, number: ownPr.number } : null,
+  commits: (review: PrReview | null) =>
+    review ? { number: review.number, base: review.base, head: review.head } : null,
+};
 
 /**
  * Review mode in the task sidebar (spec Revision 3): entering, exiting and the jumps, the
@@ -95,14 +107,11 @@ export function useReviewMode(
   sidebar: ReviewModeSidebar,
 ): ReviewMode {
   const taskPrs = useTaskPrs(task);
-  const mode = taskPrs.mode ?? null;
-  const { projectId, path: cwd } = task;
-  const review = usePrReview(mode ? { projectId, cwd, number: mode.number } : null);
-  const detected = useBranchPrs(task.id)?.current;
-  const ownPr = branchPr(taskPrs.relevant, detected);
+  const review = usePrReview(reviewKeys.review(task, taskPrs.mode ?? null));
+  const ownPr = reviewKeys.ownPr(taskPrs.relevant, useBranchPrs(task.id)?.current);
   // Reading its review fetches it once if nothing has yet (D123).
-  const ownReview = usePrReview(ownPr ? { projectId, cwd, number: ownPr.number } : null);
-  const prRange = useMemo(() => rangeOf(review), [review]);
+  const ownReview = usePrReview(reviewKeys.ownReview(task, ownPr));
+  const prRange = useMemo(() => reviewKeys.commits(review), [review]);
   const prCommits = usePrCommits(task.path, prRange);
   return reviewMode({ taskPrs, review, ownPr, ownReview, prCommits }, task, ws, sidebar);
 }

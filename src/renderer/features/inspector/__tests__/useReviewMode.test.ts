@@ -28,17 +28,19 @@ const h = vi.hoisted(() => {
     found,
     actions,
     prCommits,
+    /** History's commits for a range, as usePrCommits reads them. */
+    commitsOf: vi.fn((_range: unknown) => prCommits),
     openFileAt: vi.fn(),
   };
 });
 
 vi.mock('@renderer/features/editor/openFileAt', () => ({ openFileAt: h.openFileAt }));
 
-const { reviewMode } = await import('../useReviewMode');
+const { reviewKeys, reviewMode } = await import('../useReviewMode');
 const { reviewSurface } = await import('../reviewSurface');
 const { initialSegment } = await import('../taskSidebar');
-const { useReviewModes, modeOf, branchPr } = await import('@renderer/features/review');
-const { openFileAt, prCommits } = h;
+const { useReviewModes, modeOf } = await import('@renderer/features/review');
+const { commitsOf, openFileAt, prCommits } = h;
 
 /** A sidebar view (sidebarState's CodeSegment). */
 type CodeSegment = Parameters<ReturnType<typeof reviewMode>['onSegment']>[0];
@@ -125,16 +127,18 @@ function setup(initial: { segment?: CodeSegment | 'details'; view?: View } = {})
   const read = () => {
     const mode = modeOf(t.id);
     const relevant = (h.prState.relevant[t.id] ?? null) as RelevantPrs | null;
-    const byNumber = (n: number) => (h.prState.byPr[`github:${n}`] ?? null) as PrReview | null;
-    const current = h.found.byTask[t.id] as Parameters<typeof branchPr>[1];
-    const ownPr = branchPr(relevant, current);
+    const reviewAt = (key: { number: number } | null) =>
+      key ? ((h.prState.byPr[`github:${key.number}`] ?? null) as PrReview | null) : null;
+    const review = reviewAt(reviewKeys.review(t, mode ?? null));
+    const current = h.found.byTask[t.id] as Parameters<typeof reviewKeys.ownPr>[1];
+    const ownPr = reviewKeys.ownPr(relevant, current);
     return reviewMode(
       {
         taskPrs: { relevant, mode, refresh: () => void h.actions.loadPrs() },
-        review: mode ? byNumber(mode.number) : null,
+        review,
         ownPr,
-        ownReview: ownPr ? byNumber(ownPr.number) : null,
-        prCommits,
+        ownReview: reviewAt(reviewKeys.ownReview(t, ownPr)),
+        prCommits: h.commitsOf(reviewKeys.commits(review)),
       },
       t,
       ws as never,
@@ -607,12 +611,14 @@ describe("reviewMode: the branch's own PR", () => {
     const { hook } = setup({ segment: 'overview' });
     expect(hook.result.historyPr).toBeNull();
     expect(hook.result.commits).toBe(prCommits);
+    expect(commitsOf).toHaveBeenLastCalledWith({ number: 7, base: 'b1', head: 'h1' });
   });
 
   it('in normal mode there are no PR commits', () => {
     setMode(null);
     const { hook } = setup();
     expect(hook.result.commits).toBeNull();
+    expect(commitsOf).toHaveBeenLastCalledWith(null);
   });
 });
 
