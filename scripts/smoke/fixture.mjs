@@ -111,11 +111,12 @@ esac
 `;
 }
 
-/** Each project's files: committed as they are here, then `src/app.ts` edited. */
+/** Each project's files: committed as they are here, then `EDITED` edited. */
 const PROJECT_FILES = {
   '.gitignore': '.claude/settings.local.json\n',
   'README.md': '# Smoke project\n\nA fixture for the Dash smoke run.\n',
   'src/app.ts': 'export function greet(name: string): string {\n  return `Hello, ${name}`;\n}\n',
+  'src/util.ts': 'export const answer = 41;\n',
   // A folder of more rows than the Files tree's window holds open, so End
   // has a row to scroll to (treeFocus.mjs).
   ...Object.fromEntries(
@@ -127,10 +128,12 @@ const USER_COMMANDS = {
   'commands/fix-issue.md': '---\ndescription: Fix a GitHub issue\n---\nFix issue $ARGUMENTS.\n',
   'commands/write-tests.md': '---\ndescription: Write tests for a file\n---\nWrite tests.\n',
 };
-const EDITED = [
-  'src/app.ts',
-  'export function greet(name: string): string {\n  return `Hi, ${name}!`;\n}\n',
-];
+/** Two changed files in one folder, so staging the first leaves the second
+ *  at its place (treeFocus.mjs). */
+const EDITED = {
+  'src/app.ts': 'export function greet(name: string): string {\n  return `Hi, ${name}!`;\n}\n',
+  'src/util.ts': 'export const answer = 42;\n',
+};
 
 function gitProject(dir) {
   const git = (...args) =>
@@ -153,7 +156,7 @@ function gitProject(dir) {
     git('add', '.');
     git('commit', '--quiet', '-m', `Add note ${n}`);
   }
-  writeFileSync(join(dir, EDITED[0]), EDITED[1]);
+  for (const [file, text] of Object.entries(EDITED)) writeFileSync(join(dir, file), text);
 }
 
 /**

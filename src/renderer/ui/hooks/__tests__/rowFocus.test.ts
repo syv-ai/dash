@@ -4,128 +4,185 @@ import { RowFocus, type RowElement } from '../rowFocus';
 
 /*
  * The roving list's focus between its row elements, in Node: what a row's
- * ref, its going and a wait for it to render do. The keys and the scrolling
- * are checked over CDP (scripts/smoke/treeFocus.mjs, commitGraph.mjs).
+ * ref, its going and a wait for it to render do. A commit is played as React
+ * runs one: refs detach and attach, the list's `nodes` is committed, then
+ * the microtasks run. The keys and the scrolling are checked over CDP
+ * (scripts/smoke/treeFocus.mjs, commitGraph.mjs).
  */
 
 const node = (key: string, focusable = true): TreeNode => ({ key, depth: 0, focusable });
+const list = (...keys: string[]) => keys.map((k) => node(k));
 
-/** A page: which element has the focus, and the rows' fake elements. */
-function page() {
+/** The list every fake row is in. */
+const LIST = { list: true };
+
+type Fake = RowElement & { name: string };
+
+/** A page: which element has the focus, the rows' fake elements, the list as committed. */
+function page(initial: readonly TreeNode[]) {
   let active: unknown = 'body';
-  const el = (name: string, ghost = false) => {
-    const e: RowElement & { name: string } = {
+  let nodes = initial;
+  const queue: (() => void)[] = [];
+  const refocused: number[] = [];
+  const el = (name: string, { ghost = false, inside = [] as Fake[] } = {}) => {
+    const e: Fake = {
       name,
       focus: () => void (active = e),
-      closest: (sel: string) => (ghost && sel === '[data-ghost]' ? {} : null),
+      closest: (sel: string) => (sel === '[data-ghost]' ? (ghost ? {} : null) : LIST), // a row's list
+      contains: (other) => other === e || inside.includes(other as Fake),
     };
     return e;
   };
-  const rows = new RowFocus(
-    () => active,
-    () => active === 'body',
-  );
+  const rows = new RowFocus({
+    active: () => active,
+    // A dialog around the list: its focus trap may hold the focus by then.
+    onPage: (around) => active === 'body' || (active === 'dialog' && around === LIST),
+    nodes: () => nodes,
+    later: (run) => queue.push(run),
+    refocus: (index) => refocused.push(index),
+  });
   return {
     rows,
     el,
+    refocused,
     active: () => active,
-    /** The focused element goes with its row: the focus falls to the page. */
-    drop: (key: string, index: number) => {
-      rows.attach(key, index, null);
-      active = 'body';
+    /** Focus an element that isn't a row (a row's button, the terminal). */
+    focusOn: (e: unknown) => void (active = e),
+    /**
+     * A commit: `detach` rows go (the focus, if in one, falls to the page),
+     * `attach` rows mount, the list is now `next`, then the microtasks run.
+     */
+    commit: ({ detach = [] as string[], attach = [] as [string, Fake][], next = nodes }) => {
+      for (const key of detach) rows.attach(key, null);
+      if (detach.length && typeof active === 'object') active = 'body';
+      for (const [key, e] of attach) rows.attach(key, e);
+      nodes = next;
+      for (const run of queue.splice(0)) run();
     },
   };
 }
 
 describe('RowFocus: the focused row leaving the list', () => {
   it('refocuses the row now at its place', () => {
-    const p = page();
-    const [a, b, c] = [p.el('a'), p.el('b'), p.el('c')];
-    p.rows.attach('a', 0, a);
-    p.rows.attach('b', 1, b);
-    p.rows.attach('c', 2, c);
+    const p = page(list('a', 'b', 'c'));
+    for (const k of ['a', 'b', 'c']) p.rows.attach(k, p.el(k));
     p.rows.focus('b');
-    p.drop('b', 1);
     // Staged: b left this list; c now stands at 1.
-    expect(p.rows.refocusAt([node('a'), node('c')])).toBe(1);
+    p.commit({ detach: ['b'], next: list('a', 'c') });
+    expect(p.refocused).toEqual([1]);
   });
 
   it('past a heading to the next row; at the end, the row before', () => {
-    const p = page();
-    p.rows.attach('x', 2, p.el('x'));
+    const p = page([node('a'), node('b'), node('x'), node('h', false), node('c')]);
+    p.rows.attach('x', p.el('x'));
     p.rows.focus('x');
-    p.drop('x', 2);
-    expect(p.rows.refocusAt([node('a'), node('b'), node('h', false), node('c')])).toBe(3);
+    p.commit({ detach: ['x'], next: [node('a'), node('b'), node('h', false), node('c')] });
+    expect(p.refocused).toEqual([3]);
 
-    p.rows.attach('z', 2, p.el('z'));
-    p.rows.focus('z');
-    p.drop('z', 2);
-    expect(p.rows.refocusAt([node('a'), node('b')])).toBe(1);
+    const q = page(list('a', 'b', 'z'));
+    q.rows.attach('z', q.el('z'));
+    q.rows.focus('z');
+    q.commit({ detach: ['z'], next: list('a', 'b') });
+    expect(q.refocused).toEqual([1]);
+  });
+
+  it('when the focus was inside the row (its stage button)', () => {
+    const p = page(list('a', 'b'));
+    const button = p.el('stage a');
+    p.rows.attach('a', p.el('a', { inside: [button] }));
+    p.focusOn(button);
+    p.commit({ detach: ['a'], next: list('b') });
+    expect(p.refocused).toEqual([0]);
+  });
+
+  it('when a dialog around the list took the focus as the row went', () => {
+    const p = page(list('a', 'b'));
+    p.rows.attach('a', p.el('a'));
+    p.rows.focus('a');
+    p.rows.attach('a', null);
+    p.focusOn('dialog');
+    p.commit({ next: list('b') });
+    expect(p.refocused).toEqual([0]);
   });
 
   it("not after a render's null-then-new ref pair on the focused row", () => {
-    const p = page();
+    const p = page(list('a'));
     const a = p.el('a');
-    p.rows.attach('a', 0, a);
+    p.rows.attach('a', a);
     p.rows.focus('a');
-    p.rows.attach('a', 0, null);
-    p.rows.attach('a', 0, a);
-    expect(p.rows.refocusAt([node('a')])).toBe(-1);
+    p.rows.attach('a', null);
+    p.rows.attach('a', a);
+    p.commit({});
+    expect(p.refocused).toEqual([]);
   });
 
   it('not for a row that scrolled out of the window, then or once it goes later', () => {
-    const p = page();
-    p.rows.attach('a', 0, p.el('a'));
+    const p = page(list('a', 'b'));
+    p.rows.attach('a', p.el('a'));
     p.rows.focus('a');
-    p.drop('a', 0); // unmounted by the scroll: still in the list
-    expect(p.rows.refocusAt([node('a'), node('b')])).toBe(-1);
-    // Removed later, while the person reads elsewhere: nothing is grabbed.
-    expect(p.rows.refocusAt([node('b')])).toBe(-1);
+    // Unmounted by the scroll: only the window re-rendered, a is still listed.
+    p.commit({ detach: ['a'] });
+    // Removed later, while the focus is on the page: nothing is grabbed.
+    p.commit({ next: list('b') });
+    expect(p.refocused).toEqual([]);
   });
 
   it('not when the focus is somewhere else by then', () => {
-    const p = page();
-    p.rows.attach('a', 0, p.el('a'));
+    const p = page(list('a', 'b'));
+    p.rows.attach('a', p.el('a'));
     p.rows.focus('a');
-    p.rows.attach('a', 0, null);
-    p.el('terminal').focus();
-    expect(p.rows.refocusAt([node('b')])).toBe(-1);
+    p.rows.attach('a', null);
+    p.focusOn('terminal');
+    p.commit({ next: list('b') });
+    expect(p.refocused).toEqual([]);
   });
 
   it("a ghost of the row (VirtualList's, still covering) is no row", () => {
-    const p = page();
-    const a = p.el('a');
-    p.rows.attach('a', 0, a);
+    const p = page(list('a', 'b'));
+    p.rows.attach('a', p.el('a'));
     p.rows.focus('a');
-    p.drop('a', 0);
-    p.rows.attach('a', 0, p.el('ghost of a', true));
-    expect(p.rows.refocusAt([node('b')])).toBe(0);
-    p.rows.focus('a'); // no element for a: the ghost wasn't kept
+    p.commit({
+      detach: ['a'],
+      attach: [['a', p.el('ghost of a', { ghost: true })]],
+      next: list('b'),
+    });
+    expect(p.refocused).toEqual([0]);
+    expect(p.rows.focus('a')).not.toBeNull(); // no element for a: the ghost wasn't kept
     expect(p.active()).toBe('body');
   });
 });
 
 describe('RowFocus: a row focused as it renders', () => {
-  it('takes the focus as it attaches', () => {
-    const p = page();
-    p.rows.focus('far');
+  it('takes the focus as it attaches; a rendered row is focused at once', () => {
+    const p = page([]);
+    expect(p.rows.focus('far')).not.toBeNull();
     const far = p.el('far');
-    p.rows.attach('far', 40, far);
+    p.rows.attach('far', far);
     expect(p.active()).toBe(far);
+    expect(p.rows.focus('far')).toBeNull();
   });
 
-  it('not once the wait expired, or a rendered row was focused since', () => {
-    const p = page();
-    p.rows.focus('far');
-    p.rows.expire('far');
-    p.rows.attach('far', 40, p.el('far'));
+  it('not once its wait expired, or a rendered row was focused since', () => {
+    const p = page([]);
+    p.rows.expire(p.rows.focus('far')!);
+    p.rows.attach('far', p.el('far'));
     expect(p.active()).toBe('body');
 
     const near = p.el('near');
-    p.rows.attach('near', 1, near);
+    p.rows.attach('near', near);
     p.rows.focus('later');
     p.rows.focus('near');
-    p.rows.attach('later', 50, p.el('later'));
+    p.rows.attach('later', p.el('later'));
     expect(p.active()).toBe(near);
+  });
+
+  it("an earlier wait's expiry doesn't end a later one for the same row", () => {
+    const p = page([]);
+    const first = p.rows.focus('far')!;
+    p.rows.focus('far');
+    p.rows.expire(first);
+    const far = p.el('far');
+    p.rows.attach('far', far);
+    expect(p.active()).toBe(far);
   });
 });

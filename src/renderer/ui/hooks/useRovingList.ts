@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
 import { RowFocus } from './rowFocus';
 
@@ -37,37 +37,48 @@ export function useRovingList({
   onToggle?: (index: number) => void;
 }) {
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  const rows = useRef<RowFocus | null>(null);
-  rows.current ??= new RowFocus(
-    () => document.activeElement,
-    () => document.activeElement === document.body,
-  );
   const tabStop = tabStopKey(nodes, focusKey, selectedIndex);
 
-  const scrollTo = (index: number) => scrollToIndex?.(index);
-  const focusRow = (index: number) => {
-    const key = nodes[index]!.key;
-    setFocusKey(key);
-    scrollTo(index);
-    rows.current!.focus(key);
-    let frames = PENDING_FRAMES;
-    const tick = () => (--frames > 0 ? requestAnimationFrame(tick) : rows.current!.expire(key));
-    requestAnimationFrame(tick);
-  };
-
+  // The list as committed: what a row's going is measured against, and
+  // what a refocus after the commit reaches.
+  const committed = useRef({ nodes, scrollToIndex });
   useLayoutEffect(() => {
-    const index = rows.current!.refocusAt(nodes);
-    if (index >= 0) focusRow(index);
-  });
+    committed.current = { nodes, scrollToIndex };
+  }, [nodes, scrollToIndex]);
 
-  // Called with null by the render that drops it, so `nodes` here is the
-  // list the row was in: its place there is where the focus goes back to.
-  const rowRef = (key: string) => (el: HTMLElement | null) =>
-    rows.current!.attach(
-      key,
-      nodes.findIndex((n) => n.key === key),
-      el,
-    );
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  const [list] = useState(() => {
+    const scrollTo = (index: number) => committed.current.scrollToIndex?.(index);
+    const focusRow = (index: number) => {
+      const key = committed.current.nodes[index]!.key;
+      setFocusKey(key);
+      scrollTo(index);
+      cancelAnimationFrame(frame.current);
+      const token = rows.focus(key);
+      if (token === null) return;
+      let frames = PENDING_FRAMES;
+      const tick = () => {
+        if (--frames > 0) frame.current = requestAnimationFrame(tick);
+        else rows.expire(token);
+      };
+      frame.current = requestAnimationFrame(tick);
+    };
+    const rows = new RowFocus({
+      active: () => document.activeElement,
+      onPage: (list) => {
+        const at = document.activeElement;
+        return at === document.body || (list instanceof Node && !!at?.contains(list));
+      },
+      nodes: () => committed.current.nodes,
+      later: (run) => queueMicrotask(run),
+      refocus: focusRow,
+    });
+    const rowRef = (key: string) => (el: HTMLElement | null) => rows.attach(key, el);
+    return { focusRow, scrollTo, rowRef };
+  });
+  const { focusRow, scrollTo, rowRef } = list;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.altKey || e.metaKey || e.ctrlKey) return;

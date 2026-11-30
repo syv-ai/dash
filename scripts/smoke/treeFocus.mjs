@@ -1,11 +1,14 @@
 // A tree's focus and reveal (`Tree`, D103), which the Node tests cannot run:
-// the arrow keys move focus to the next row once it renders; a request to
-// show a folder (a folder's editor tab) opens it and focuses its row; a
-// project just created is revealed once its tree shows, and only then
-// cleared. cdp.mjs calls
-// this narrow on Files, on the fixture's first task. The stores are the
-// app's own modules, imported from Vite (its root is
+// the arrow keys move focus to the next row once it renders; a row that
+// leaves the tree hands the focus on, one scrolled out of view never does; a
+// request to show a folder (a folder's editor tab) opens it and focuses its
+// row; a project just created is revealed once its tree shows, and only then
+// cleared. cdp.mjs calls this narrow on Files, on the fixture's first task.
+// The stores are the app's own modules, imported from Vite (its root is
 // src/renderer) by the URL the app loads them by.
+
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 export async function treeFocusChecks({ inPage, check, send }) {
   const run = (body) =>
@@ -67,67 +70,116 @@ export async function treeFocusChecks({ inPage, check, send }) {
     `tree: ArrowRight opens a folder and ArrowLeft closes it (${closedAt} → ${opened} → ${closedAgain})`,
   );
 
-  // End on a tree taller than its window (the fixture's many/ open):
-  // the last row, which wasn't rendered, scrolls in and takes the focus.
-  const tall = await run(`
-    const many = () => rows().find((r) => r.dataset.key.endsWith(':d:many'));
-    if (!many()) return null;
-    if (many().getAttribute('aria-expanded') !== 'true') many().click();
-    await until(() => rows().some((r) => r.dataset.key.includes(':f:many/')));
-    rows()[0].focus();
-    return { lastRendered: rows().at(-1)?.dataset.key };
-  `);
-  await press(KEY.end);
-  const end = await run(`
-    await wait(500);
-    const all = rows();
-    return { focused: document.activeElement?.dataset.key ?? null, last: all.at(-1)?.dataset.key };
-  `);
-  await run(`
-    rows().find((r) => r.dataset.key.endsWith(':d:many'))?.click();
-    await wait(300);
-  `);
-  check(
-    tall && end.focused && end.focused === end.last && end.focused !== tall.lastRendered,
-    `tree: End on a tree taller than its window focuses its last row (${JSON.stringify({ tall, end })})`,
-  );
+  // On a tree taller than its window (the fixture's many/ open), closed
+  // again however a check ends: tabs.mjs later waits on README's row.
+  const many = `rows().find((r) => r.dataset.key.endsWith(':d:many'))`;
+  try {
+    // End: the last row, which wasn't rendered, scrolls in and takes the focus.
+    const tall = await run(`
+      if (!${many}) return null;
+      if (${many}.getAttribute('aria-expanded') !== 'true') ${many}.click();
+      await until(() => rows().some((r) => r.dataset.key.includes(':f:many/')));
+      rows()[0].focus();
+      return { lastRendered: rows().at(-1)?.dataset.key };
+    `);
+    await press(KEY.end);
+    const end = await run(`
+      await wait(500);
+      return { focused: document.activeElement?.dataset.key ?? null, last: rows().at(-1)?.dataset.key };
+    `);
+    check(
+      tall && end.focused && end.focused === end.last && end.focused !== tall.lastRendered,
+      `tree: End on a tree taller than its window focuses its last row (${JSON.stringify({ tall, end })})`,
+    );
 
-  // Space stages the focused file: its row leaves Unstaged, and the focus
-  // stays in the tree, on the row now at its place. Space on the staged row
-  // puts it back.
-  const appRow = `rows().find((r) => /:f:src\\/app\\.ts$/.test(r.dataset.key))`;
-  const before = await run(`
-    allFiles(false);
-    if (!(await until(() => ${appRow}))) return null;
-    const row = ${appRow};
-    row.focus();
-    return { key: row.dataset.key, index: rows().indexOf(row) };
-  `);
-  await press(KEY.space);
-  const staged = await run(`
-    const key = ${JSON.stringify(before?.key ?? '')};
-    await until(() => !rows().some((r) => r.dataset.key === key) && ${appRow});
-    await wait(400);
-    const a = document.activeElement;
-    return {
-      focused: a?.dataset.key ?? null,
-      inTree: !!a?.closest('[data-testid=changes] [role=tree]'),
-      index: rows().indexOf(a),
-      moved: ${appRow}?.dataset.key ?? null,
-    };
-  `);
+    // A focused row scrolled out of the window, then removed (its file
+    // deleted): the focus stays on the page and the list isn't scrolled to
+    // its place. (Scrolled to the end, the list's end comes up by the one
+    // row it lost; a refocus would scroll back up to many/.)
+    const cwd = await run(`
+      const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
+      return selectActiveTask(useProjects.getState())?.path ?? null;
+    `);
+    const gone = cwd && join(cwd, 'many', 'a-gone.md');
+    if (gone) writeFileSync(gone, '');
+    const goneRow = `rows().find((r) => r.dataset.key.endsWith(':f:many/a-gone.md'))`;
+    const out = await run(`
+      const tree = document.querySelector('[data-testid=changes] [role=tree]');
+      tree.scrollTop = 0; // End left it at the bottom; the new file sorts first in many/
+      if (!(await until(() => ${goneRow}))) return null;
+      const row = ${goneRow};
+      row.focus();
+      const rowHeight = row.getBoundingClientRect().height;
+      tree.scrollTop = tree.scrollHeight;
+      if (!(await until(() => !${goneRow} && document.activeElement === document.body))) return { out: false };
+      await wait(300);
+      return { out: true, scrollTop: tree.scrollTop, rowHeight };
+    `);
+    if (gone) rmSync(gone, { force: true });
+    const after = await run(`
+      const tree = document.querySelector('[data-testid=changes] [role=tree]');
+      await wait(1500);
+      const r = { onPage: document.activeElement === document.body, scrollTop: tree.scrollTop };
+      tree.scrollTop = 0;
+      await wait(300);
+      return { ...r, removed: !${goneRow} };
+    `);
+    check(
+      out?.out &&
+        after.removed &&
+        after.onPage &&
+        Math.abs(after.scrollTop - out.scrollTop) <= out.rowHeight + 8,
+      `tree: a focused row scrolled out of view, then removed, takes no focus back and isn't scrolled to (${JSON.stringify({ out, after })})`,
+    );
+  } finally {
+    await run(`
+      if (${many}?.getAttribute('aria-expanded') === 'true') ${many}.click();
+      await wait(300);
+    `);
+  }
+
+  // Space stages or unstages the focused file: its row leaves its section,
+  // and the focus stays in the tree, on the row now at its place. Staging
+  // src/app.ts adds Staged above, so the place holds its own staged row;
+  // with both staged, unstaging app.ts leaves src/util.ts, below it, there.
+  // Unstaging util.ts last leaves the files as the fixture made them.
+  const fileRow = (section, file) =>
+    `rows().find((r) => r.dataset.key === '${section}:f:src/${file}')`;
+  /** Focus `section`'s `file`, press Space, and wait for it to land in `to`. */
+  const space = async (section, file, to) => {
+    const before = await run(`
+      allFiles(false);
+      if (!(await until(() => ${fileRow(section, file)}))) return null;
+      const row = ${fileRow(section, file)};
+      row.focus();
+      return { index: rows().indexOf(row), keys: rows().map((r) => r.dataset.key) };
+    `);
+    if (!before) return { before };
+    await press(KEY.space);
+    const after = await run(`
+      await until(() => !${fileRow(section, file)} && ${fileRow(to, file)});
+      await wait(400);
+      const a = document.activeElement;
+      return { focused: a?.dataset.key ?? null, index: rows().indexOf(a), keys: rows().map((r) => r.dataset.key) };
+    `);
+    return { before, after };
+  };
+  const stageApp = await space('unstaged', 'app.ts', 'staged');
   check(
-    before &&
-      staged.inTree &&
-      staged.moved !== before.key &&
-      Math.abs(staged.index - before.index) <= 1,
-    `tree: Space staging the focused file keeps the focus in the tree, on the row now at its place (${JSON.stringify({ before, staged })})`,
+    stageApp.after?.index === stageApp.before?.index &&
+      stageApp.after?.focused === stageApp.after?.keys[stageApp.before?.index],
+    `tree: Space staging the focused file focuses the row now at its place (${JSON.stringify(stageApp)})`,
   );
-  await run(`${appRow}?.focus();`);
-  await press(KEY.space);
+  await space('unstaged', 'util.ts', 'staged');
+  const unstageApp = await space('staged', 'app.ts', 'unstaged');
+  check(
+    unstageApp.after?.index === unstageApp.before?.index &&
+      unstageApp.before?.keys[unstageApp.before.index + 1] === 'staged:f:src/util.ts' &&
+      unstageApp.after?.focused === 'staged:f:src/util.ts',
+    `tree: Space unstaging the focused file focuses the file below it, now at its place (${JSON.stringify(unstageApp)})`,
+  );
+  await space('staged', 'util.ts', 'unstaged');
   await run(`
-    const key = ${JSON.stringify(before?.key ?? '')};
-    await until(() => rows().some((r) => r.dataset.key === key));
     allFiles(true);
     await until(() => folder());
   `);

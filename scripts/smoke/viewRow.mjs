@@ -7,7 +7,7 @@
 const WIDTHS = [200, 250, 300, 420, 800];
 
 /** Per width, Details off then on: the tabs' text, and whether the end shows. */
-const TABS = ['Files 1', 'History', 'Agent'];
+const TABS = ['Files 2', 'History', 'Agent'];
 const EXPECTED = Object.fromEntries(
   WIDTHS.flatMap((w) => [
     [`${w}px`, { tabs: TABS, end: w > 200 }],
