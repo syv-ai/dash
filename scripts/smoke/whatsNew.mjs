@@ -1,13 +1,22 @@
-// The What's-new dialog on the newest bundled notes: what it names and says
-// (the headline as its title, the summary as its description), its steps,
-// its footer, where the focus lands, and its reveal: the steps one after
-// another, and under reduced motion on its last frame at once. cdp.mjs calls
-// this in the app, and `openWhatsNewNewest` for its screenshots; dialogs.mjs
-// checks how it closes.
+// The What's-new dialog. On the newest bundled notes, whatever they hold: what
+// it names and says (the headline as its title, the summary as its
+// description), its steps, its footer and where the focus lands. On a fixture
+// note of eight steps: its reveal, the steps one after another, and under
+// reduced motion on its last frame at once. Every wait is `until`'s, so a
+// missing element fails rather than hangs. cdp.mjs calls this in the app, and
+// `openWhatsNewNewest` for its screenshots; dialogs.mjs checks how it closes.
 
-/** When the first step has risen (place 4: 0.6 × calm + 4 × 0.4 × quick + calm,
- *  752ms) and the last of twelve hasn't (place 9 starts at 732ms). */
-const STAGGER_MS = 850;
+/** A note of eight steps on the keyboard scene, for the reveal's checks. */
+const FIXTURE = {
+  version: '0.0.1',
+  headline: 'Smoke fixture',
+  scene: 'keyboard',
+  summary: 'A fixture note.',
+  steps: Array.from({ length: 8 }, (_, i) => ({ area: `Area ${i + 1}`, text: 'Do this.' })),
+};
+/** Each step's reveal delay (ms): 0.6 × calm + 0.4 × quick × its place, the
+ *  first step's place 4, capped at 9 (`LAST_PLACE`, WhatsNewDialog). */
+const DELAYS = [4, 5, 6, 7, 8, 9, 9, 9].map((place) => 0.6 * 320 + 0.4 * 150 * place);
 
 /** Open the dialog on the newest bundled notes, as an update would; that note. */
 export function openWhatsNewNewest(inPage) {
@@ -58,39 +67,35 @@ export async function closeWhatsNewNow(inPage, until) {
   await until(() => !document.querySelector('[role=dialog]'));
 }
 
-/**
- * Once the dialog mounts, timed in the page: each step's reveal delay, and
- * the first and last step's opacity `ms` later.
- */
-const stagger = (inPage, ms) =>
-  inPage(async (wait) => {
-    const steps = () => [
-      ...([...document.querySelectorAll('[role=dialog]')].at(-1)?.querySelectorAll('li') ?? []),
-    ];
-    while (steps().length === 0) await new Promise(requestAnimationFrame);
-    const delays = steps().map(
-      (li) => li.getAnimations()[0]?.effect.getComputedTiming().delay ?? null,
-    );
-    await new Promise((resolve) => setTimeout(resolve, wait));
-    const opacity = (li) => Number(getComputedStyle(li).opacity);
-    return { delays, first: opacity(steps()[0]), last: opacity(steps().at(-1)) };
-  }, ms);
+/** Open the dialog on `FIXTURE`; it shows once its steps have rendered (or `until` gives up). */
+async function openFixture(inPage, until) {
+  await inPage(async (note) => {
+    const { useWhatsNew } = await import('/features/notifications/whatsNew.ts');
+    useWhatsNew.setState({ shown: { version: note.version, notes: [note] } });
+  }, FIXTURE);
+  return until(
+    (n) => document.querySelectorAll('[role=dialog] li').length === n,
+    FIXTURE.steps.length,
+  );
+}
+
+/** Each step's reveal delay, as the page computes it. */
+const delays = (inPage) =>
+  inPage(() =>
+    [...document.querySelectorAll('[role=dialog] li')].map((li) =>
+      Math.round(li.getAnimations()[0]?.effect.getComputedTiming().delay ?? -1),
+    ),
+  );
 
 export async function whatsNewChecks({ send, inPage, until, check }) {
   const note = await openWhatsNewNewest(inPage);
   if (!check(note, "what's new: there are bundled notes to show")) return;
-  const rise = await stagger(inPage, STAGGER_MS);
-  check(
-    rise?.delays.slice(0, 6).every((d, i, all) => d !== null && (i === 0 || d > all[i - 1])) &&
-      rise.first === 1 &&
-      rise.last < 1,
-    `what's new: the steps rise one after another, the first in and the last still rising ${STAGGER_MS}ms after opening (${JSON.stringify(rise)})`,
-  );
-  const shown = await until(() => {
+  // Its title, not a step: a note may have none.
+  const shown = await until((headline) => {
     const dialog = [...document.querySelectorAll('[role=dialog]')].at(-1);
-    const last = [...(dialog?.querySelectorAll('li') ?? [])].at(-1);
-    return last && getComputedStyle(last).opacity === '1';
-  });
+    const title = document.getElementById(dialog?.getAttribute('aria-labelledby') ?? '');
+    return title?.innerText.trim() === headline;
+  }, note.headline);
   const rest = shown && (await read(inPage));
   check(
     rest?.title === note.headline && rest.description === note.summary.replace(/`/g, ''),
@@ -110,16 +115,21 @@ export async function whatsNewChecks({ send, inPage, until, check }) {
   );
   await closeWhatsNewNow(inPage, until);
 
+  const seen = (await openFixture(inPage, until)) && (await delays(inPage));
+  check(
+    JSON.stringify(seen) === JSON.stringify(DELAYS),
+    `what's new: the steps rise one after another, capped after six (delays ${JSON.stringify(seen)}, expected ${JSON.stringify(DELAYS)})`,
+  );
+  await closeWhatsNewNow(inPage, until);
+
   await send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
   });
   try {
-    await openWhatsNewNewest(inPage);
-    await until(() => document.querySelector('[role=dialog] li'));
-    const reduced = await read(inPage);
+    const reduced = (await openFixture(inPage, until)) && (await read(inPage));
     check(
       // 325px: the keyboard scene's ring at rest, on the row's button.
-      reduced?.lastStepOpacity === 1 && (note.scene !== 'keyboard' || reduced.ringX === '325px'),
+      reduced?.lastStepOpacity === 1 && reduced.ringX === '325px',
       `what's new: under reduced motion it is on its last frame as it shows (${JSON.stringify({ opacity: reduced?.lastStepOpacity, ringX: reduced?.ringX })})`,
     );
     await closeWhatsNewNow(inPage, until);
