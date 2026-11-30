@@ -1,6 +1,5 @@
-// The one owner of what the counted renderer rules match and where each is
-// allowed (D10). eslint.config.mjs and eslint.ratchet.config.mjs import these;
-// scripts/guard/ratchet.mjs counts what they find against baseline.json.
+// The one owner of what the guarded renderer rules match and where each is
+// allowed (D10). eslint.config.mjs imports these.
 
 /** A React effect: allowed only in the sanctioned primitives. */
 export const EFFECT_RULE = {
@@ -32,7 +31,7 @@ export const BUS_EMIT_RULE = {
 /**
  * A bridge method passed as a value rather than called: it forwards every
  * argument across IPC, so `onClick={ipc().autoUpdateCheck}` sends the React
- * event to main. Not counted: an error from the start (eslint.config.mjs).
+ * event to main.
  */
 export const BRIDGE_METHOD_VALUE_RULES = [
   "MemberExpression[object.type='CallExpression'][object.callee.name='ipc']",
@@ -47,7 +46,6 @@ export const BRIDGE_METHOD_VALUE_RULES = [
  * Web Storage and intervals outside platform/: values go through a
  * StorageKey on platform/storage, ticks through platform/clock. Matches the
  * name anywhere (`localStorage.x`, `window.localStorage`, `typeof setInterval`).
- * Not counted: an error from the start (eslint.config.mjs).
  */
 export const PLATFORM_ONLY_RULES = [
   {
@@ -76,8 +74,8 @@ export const SANCTIONED_EFFECT_FILES = [
 
 export const PLATFORM_FILES = ['src/renderer/platform/**'];
 
-/** Where each counted rule applies: the renderer minus its allowed files and tests. */
-export const COUNTED = {
+/** Where each guarded rule applies: the renderer minus its allowed files and tests. */
+export const RENDERER_RULES = {
   effect: { rule: EFFECT_RULE, ignores: [...SANCTIONED_EFFECT_FILES, ...TESTS] },
   ipc: { rule: IPC_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
   raw: { rule: RAW_ELEMENT_RULE, ignores: [...PRIMITIVE_FILES, ...TESTS] },

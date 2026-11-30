@@ -3,11 +3,5 @@
     "lines": 52,
     "functions": 46,
     "branches": 47
-  },
-  "lint": {
-    "effect": 2,
-    "ipc": 0,
-    "raw": 0,
-    "bus-emit": 0
   }
 }

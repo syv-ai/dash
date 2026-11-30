@@ -3,7 +3,7 @@ import { renderHook, unmountAll } from './helpers/hookHarness';
 
 vi.mock('react', async () => (await import('./helpers/hookHarness')).fakeReact);
 
-const { useMinuteClock } = await import('../useMinuteClock');
+const { useMinuteClock } = await import('../react');
 
 beforeEach(() => {
   vi.useFakeTimers();

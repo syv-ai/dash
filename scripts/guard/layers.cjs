@@ -360,6 +360,22 @@ function indexFileOf(name) {
   const folder = BY_NAME.get(name).path.find((p) => p.endsWith('/'));
   return folder ? `${folder}index.ts` : null;
 }
+/**
+ * `no-orphan-index`: the index.ts of every layer another imports through its
+ * index. A filesystem fact, not an edge, so layers.test.ts checks it, not
+ * dependency-cruiser.
+ */
+function requiredIndexes() {
+  const indexed = new Set(
+    LAYERS.flatMap((l) =>
+      l.mayImport
+        .map(normalise)
+        .filter((g) => g.index)
+        .map((g) => g.layer),
+    ),
+  );
+  return [...indexed].map((name) => ({ layer: name, file: indexFileOf(name) }));
+}
 /** Its surface files: index.ts, and beside it views.ts and browser.ts, where a feature keeps
  *  its components so its index stays Node-safe (D15). */
 const surfaceOf = (name) => {
@@ -654,4 +670,4 @@ function toDepcruiseRules() {
   return rules;
 }
 
-module.exports = { LAYERS, classify, allowed, toDepcruiseRules, TYPE_DEPS };
+module.exports = { LAYERS, classify, allowed, requiredIndexes, toDepcruiseRules, TYPE_DEPS };

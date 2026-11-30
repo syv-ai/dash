@@ -1,101 +1,23 @@
-// Count ratchets against scripts/guard/baseline.json.
+// The coverage floors may only rise.
 //
-//   node scripts/guard/ratchet.mjs lint [--update] [--sites]  the counted renderer rules (selectors.mjs) may not rise
-//   node scripts/guard/ratchet.mjs baselines [<ref>]  no baseline moved the wrong way since the merge base with <ref> (main)
-//
-// A lint count that rises fails; one that falls asks you to lower the baseline,
-// which `--update` does (and only ever downward).
+//   node scripts/guard/ratchet.mjs [<ref>]  no floor fell since the merge base with <ref> (main)
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baselineRises } from './baselines.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const BASELINE = resolve(ROOT, 'scripts/guard/baseline.json');
+const BASELINE = 'scripts/guard/baseline.json';
 
-const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
-const writeBaseline = (baseline) =>
-  writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`);
-
-/** Files that differ from HEAD (staged, unstaged or new), repo-relative. */
-function changedFiles() {
-  const out = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  });
-  return new Set(
-    out
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => line.slice(3).split(' -> ').pop()),
-  );
-}
-
-/** Counts per rule name, and the sites behind each count. */
-async function countLint() {
-  const { ESLint } = await import('eslint');
-  const { COUNTED } = await import('./selectors.mjs');
-  const eslint = new ESLint({ cwd: ROOT, overrideConfigFile: 'eslint.ratchet.config.mjs' });
-  const results = await eslint.lintFiles(['src/renderer']);
-  const counts = Object.fromEntries(Object.keys(COUNTED).map((name) => [name, 0]));
-  const sites = Object.fromEntries(Object.keys(COUNTED).map((name) => [name, []]));
-  for (const result of results) {
-    for (const m of result.messages) {
-      const name = m.ruleId?.startsWith('ratchet/') ? m.ruleId.slice('ratchet/'.length) : null;
-      if (!name || !(name in counts)) continue;
-      counts[name] += 1;
-      sites[name].push(`${result.filePath.slice(ROOT.length + 1)}:${m.line}`);
-    }
-  }
-  return { counts, sites };
-}
-
-async function lint() {
-  const update = process.argv.includes('--update');
-  const { counts, sites } = await countLint();
-  const baseline = readJson(BASELINE);
-  const known = baseline.lint ?? {};
-  let failed = false;
-  for (const [name, n] of Object.entries(counts)) {
-    const floor = known[name];
-    if (floor === undefined || n > floor) {
-      if (floor === undefined && update) continue;
-      failed = true;
-      const all = process.argv.includes('--sites');
-      const changed = all ? null : changedFiles();
-      const shown = sites[name].filter((s) => all || changed.has(s.slice(0, s.lastIndexOf(':'))));
-      console.error(`ratchet: ${name}: ${n} > ${floor ?? 'no baseline'}.`);
-      console.error(all ? '  Every site:' : '  Sites in changed files (--sites lists all):');
-      for (const site of shown) console.error(`  ${site}`);
-    } else if (n < floor) {
-      console.log(
-        update
-          ? `ratchet: ${name}: ${floor} → ${n}.`
-          : `ratchet: ${name}: ${n} < ${floor}: lower the baseline (\`node scripts/guard/ratchet.mjs lint --update\`).`,
-      );
-    } else console.log(`ratchet: ${name}: ${n} (baseline).`);
-  }
-  if (update && !failed) {
-    const lowered = Object.fromEntries(
-      Object.entries(counts).map(([name, n]) => [name, Math.min(n, known[name] ?? n)]),
-    );
-    writeBaseline({ ...baseline, lint: lowered });
-  }
-  return failed ? 1 : 0;
-}
-
-const KNOWN = '.dependency-cruiser-known-violations.json';
-
-/** A file's JSON at a revision, or null when the revision lacks it. */
-function jsonAt(rev, file) {
+/** The baseline's JSON at a revision, or null when the revision lacks it. */
+function baselineAt(rev) {
   try {
     return JSON.parse(
-      execFileSync('git', ['show', `${rev}:${file}`], {
+      execFileSync('git', ['show', `${rev}:${BASELINE}`], {
         cwd: ROOT,
         encoding: 'utf8',
-        maxBuffer: 1 << 28,
         stdio: ['ignore', 'pipe', 'ignore'],
       }),
     );
@@ -104,8 +26,8 @@ function jsonAt(rev, file) {
   }
 }
 
-function baselines() {
-  const ref = process.argv[3] ?? 'main';
+function main() {
+  const ref = process.argv[2] ?? 'main';
   let base;
   try {
     base = execFileSync('git', ['merge-base', 'HEAD', ref], { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -114,8 +36,8 @@ function baselines() {
     return 1;
   }
   const problems = baselineRises(
-    { baseline: jsonAt(base, 'scripts/guard/baseline.json'), known: jsonAt(base, KNOWN) },
-    { baseline: readJson(BASELINE), known: readJson(resolve(ROOT, KNOWN)) },
+    baselineAt(base),
+    JSON.parse(readFileSync(resolve(ROOT, BASELINE), 'utf8')),
   );
   if (problems.length) {
     console.error(`ratchet: baselines moved the wrong way since ${ref} (${base.slice(0, 8)}):`);
@@ -126,10 +48,4 @@ function baselines() {
   return 0;
 }
 
-const commands = { lint, baselines };
-const command = commands[process.argv[2]];
-if (!command) {
-  console.error(`usage: node scripts/guard/ratchet.mjs <${Object.keys(commands).join('|')}>`);
-  process.exit(2);
-}
-process.exit(await command());
+process.exit(main());

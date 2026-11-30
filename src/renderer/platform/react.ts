@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';
+import { track } from './telemetry';
 import { attachToastHost, type ToastHost } from './toast';
 import {
   IDLE,
@@ -93,4 +94,49 @@ export function useToastHost(draw: ToastHost): void {
   const drawRef = useRef(draw);
   drawRef.current = draw;
   useEffect(() => attachToastHost((command) => drawRef.current(command)), []);
+}
+
+/**
+ * The time now (epoch ms), updated as each minute turns, for text that counts
+ * down in minutes ("in 3h 12m"). Ticking on the minute, not every 60 s from
+ * mount, keeps it in step with the clock it is read against.
+ */
+export function useMinuteClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(
+        () => {
+          setNow(Date.now());
+          schedule();
+        },
+        60_000 - (Date.now() % 60_000),
+      );
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, []);
+  return now;
+}
+
+/**
+ * Report `value` (as `property`) once it has held for `settleMs` and differs from
+ * the last report, so a state passed mid-ease isn't counted; the first is the baseline.
+ */
+export function useSettledTrack(
+  event: string,
+  property: string,
+  value: string,
+  settleMs = 1_000,
+): void {
+  const reported = useRef(value);
+  useEffect(() => {
+    if (value === reported.current) return;
+    const timer = setTimeout(() => {
+      reported.current = value;
+      track(event, { [property]: value });
+    }, settleMs);
+    return () => clearTimeout(timer);
+  }, [event, property, value, settleMs]);
 }

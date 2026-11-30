@@ -7,9 +7,9 @@ import { plugin as shadcn } from '@shadcn/lint';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import {
   BRIDGE_METHOD_VALUE_RULES,
-  COUNTED,
   PLATFORM_FILES,
   PLATFORM_ONLY_RULES,
+  RENDERER_RULES,
 } from './scripts/guard/selectors.mjs';
 
 // Motion is calm (U6): every transition and animation takes a motion token
@@ -171,14 +171,28 @@ export default tseslint.config(
       'no-restricted-syntax': ['warn', ...adHocMotion],
     },
   },
-  // A raw control outside ui/primitives is an error: the raw ratchet reached 0
-  // (P2, U4). Its own rule name, so it keeps its scope beside the motion rule.
+  // The guarded renderer rules (selectors.mjs): effects, direct IPC, raw
+  // controls and bus.emit, each where it is allowed. Each is core
+  // `no-restricted-syntax` under its own name, so each keeps its own file scope
+  // (one `no-restricted-syntax` entry per file would override the others).
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
-    ignores: COUNTED.raw.ignores,
-    plugins: { guard: { rules: { 'raw-element': builtinRules.get('no-restricted-syntax') } } },
-    rules: { 'guard/raw-element': ['error', COUNTED.raw.rule] },
+    plugins: {
+      guard: {
+        rules: Object.fromEntries(
+          Object.keys(RENDERER_RULES).map((name) => [
+            name,
+            builtinRules.get('no-restricted-syntax'),
+          ]),
+        ),
+      },
+    },
   },
+  ...Object.entries(RENDERER_RULES).map(([name, { rule, ignores }]) => ({
+    files: ['src/renderer/**/*.{ts,tsx}'],
+    ignores,
+    rules: { [`guard/${name}`]: ['error', rule] },
+  })),
   // ui/primitives owns raw styling: Dash's wrappers on Radix and the registry.
   {
     files: ['src/renderer/ui/primitives/**'],

@@ -1,26 +1,15 @@
-// What a baseline may do between two revisions: the known boundary violations
-// and the lint ratchet counts may only fall; the coverage floors may only
-// rise. P11 shrinks the baselines on purpose, so only a move the wrong way
-// fails. ratchet.mjs `baselines` feeds it the merge base and the working tree.
+// What the baseline may do between two revisions: the coverage floors may only
+// rise. ratchet.mjs feeds it the merge base and the working tree.
 
 /**
- * @param {{ baseline: object, known: unknown[] | null }} base  the merge base's files (null when absent there)
- * @param {{ baseline: object, known: unknown[] | null }} head  the working tree's files
- * @returns {string[]} one line per baseline that moved the wrong way
+ * @param {object | null} base  the merge base's baseline.json (null when absent there)
+ * @param {object} head  the working tree's
+ * @returns {string[]} one line per floor that fell
  */
 export function baselineRises(base, head) {
   const problems = [];
-  const b = base.baseline ?? {};
-  const h = head.baseline ?? {};
-  if (base.known && head.known && head.known.length > base.known.length) {
-    problems.push(`known boundary violations ${base.known.length} → ${head.known.length}`);
-  }
-  for (const [name, n] of Object.entries(h.lint ?? {})) {
-    const was = b.lint?.[name];
-    if (was !== undefined && n > was) problems.push(`lint.${name} ${was} → ${n}`);
-  }
-  for (const [name, floor] of Object.entries(b.coverage ?? {})) {
-    const now = h.coverage?.[name];
+  for (const [name, floor] of Object.entries(base?.coverage ?? {})) {
+    const now = head.coverage?.[name];
     if (now === undefined || now < floor) problems.push(`coverage.${name} ${floor} → ${now}`);
   }
   return problems;

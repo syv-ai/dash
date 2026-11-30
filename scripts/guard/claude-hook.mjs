@@ -1,6 +1,6 @@
 // Claude Code PostToolUse hook (.claude/settings.json, through claude-hook.sh):
 // after an agent's Edit or Write, run the boundary check on the edited file and
-// feed a new violation back to the agent. Known violations (the baseline) pass.
+// feed a violation back to the agent.
 //
 // Contract (code.claude.com/docs/en/hooks): the hook reads the event as JSON on
 // stdin (`tool_input.file_path` is absolute); exit 0 is silent; exit 2 shows
@@ -34,7 +34,7 @@ function cruiserBin(root) {
   return [root, own].map((dir) => join(dir, BIN)).find((bin) => existsSync(bin)) ?? null;
 }
 
-/** Checks one edited file's imports against the boundary rules and the baseline. */
+/** Checks one edited file's imports against the boundary rules. */
 function checkFile(file) {
   const root = findRoot(file);
   if (!root || !CODE.test(file)) return { ok: true };
@@ -47,26 +47,11 @@ function checkFile(file) {
   // needs the whole graph and is left to `pnpm lint` and the pre-commit check.
   const run = spawnSync(
     process.execPath,
-    [
-      bin,
-      rel,
-      '--config',
-      CONFIG,
-      '--ignore-known',
-      '--max-depth',
-      '1',
-      '--output-type',
-      'err-long',
-    ],
+    [bin, rel, '--config', CONFIG, '--max-depth', '1', '--output-type', 'err-long'],
     { cwd: root, encoding: 'utf8' },
   );
   if (run.status === 0) return { ok: true };
-  // A one-file run sees the rest of the baseline as stale; that note is noise here.
-  const out = `${run.stdout}${run.stderr}`
-    .split('\n')
-    .filter((line) => !line.startsWith('‼'))
-    .join('\n')
-    .trim();
+  const out = `${run.stdout}${run.stderr}`.trim();
   return {
     ok: false,
     message: `Boundary check failed for ${rel} (rules: scripts/guard/layers.cjs; run \`pnpm lint:boundaries\`):\n${out}`,

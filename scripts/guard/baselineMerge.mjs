@@ -1,8 +1,6 @@
-// Git's merge driver for the baselines (.gitattributes `merge=baseline`;
-// `pnpm install` registers it). Two branches that each lowered a ratchet or
-// raised a floor always conflict on these files, and the right answer is
-// always the strictest of both: the lower lint count, the higher coverage
-// floor, only the known boundary violations both sides still have.
+// Git's merge driver for the baseline (.gitattributes `merge=baseline`;
+// `pnpm install` registers it). Two branches that each raised a floor always
+// conflict on it, and the right answer is always the higher floor of both.
 //
 //   node scripts/guard/baselineMerge.mjs <base> <ours> <theirs>   (git's %O %A %B)
 //
@@ -27,39 +25,26 @@ function mergeCounts(base = {}, ours = {}, theirs = {}, better) {
   return merged;
 }
 
-const SECTIONS = { coverage: Math.max, lint: Math.min };
+const SECTIONS = { coverage: Math.max };
 
-/** scripts/guard/baseline.json: coverage floors rise, lint counts fall. */
+/** scripts/guard/baseline.json: coverage floors rise; a section a side removed stays removed. */
 export function mergeBaseline(base, ours, theirs) {
   const merged = {};
   for (const key of new Set([...Object.keys(ours), ...Object.keys(theirs)])) {
     if (SECTIONS[key]) {
       merged[key] = mergeCounts(base?.[key], ours[key], theirs[key], SECTIONS[key]);
+    } else if (
+      base?.[key] !== undefined &&
+      (ours[key] === undefined || theirs[key] === undefined)
+    ) {
+      continue; // a side removed it (P11 dropped the lint counts)
     } else if (JSON.stringify(ours[key]) === JSON.stringify(theirs[key])) {
       merged[key] = ours[key];
     } else {
-      throw new Error(`"${key}" differs and is not a coverage or lint section`);
+      throw new Error(`"${key}" differs and is not the coverage section`);
     }
   }
   return merged;
-}
-
-/** .dependency-cruiser-known-violations.json: what a side fixed stays fixed; what a side added stays. */
-export function mergeKnown(base, ours, theirs) {
-  const key = (item) => JSON.stringify(item);
-  const [inBase, inOurs, inTheirs] = [base ?? [], ours, theirs].map(
-    (list) => new Set(list.map(key)),
-  );
-  return [
-    ...ours.filter((item) => inTheirs.has(key(item)) || !inBase.has(key(item))),
-    ...theirs.filter((item) => !inOurs.has(key(item)) && !inBase.has(key(item))),
-  ];
-}
-
-/** Either file, by its shape: the violations are a list, the baseline an object. */
-export function mergeBaselines(base, ours, theirs) {
-  if (Array.isArray(ours) && Array.isArray(theirs)) return mergeKnown(base, ours, theirs);
-  return mergeBaseline(base, ours, theirs);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -69,7 +54,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const text = readFileSync(path, 'utf8');
       return text.trim() ? JSON.parse(text) : null; // an empty base: added on both sides
     };
-    const merged = mergeBaselines(read(basePath), read(oursPath), read(theirsPath));
+    const merged = mergeBaseline(read(basePath), read(oursPath), read(theirsPath));
     writeFileSync(oursPath, `${JSON.stringify(merged, null, 2)}\n`);
   } catch (error) {
     console.error(`baseline merge: ${error.message}; resolve this one by hand`);

@@ -40,21 +40,6 @@ beforeAll(() => {
   copyFileSync(join(ROOT, 'tsconfig.json'), join(tree, 'tsconfig.json'));
   put('src/main/main.ts', 'export const main = 1;\n');
   put('src/main/ipc/validate.ts', 'export const validate = 1;\n');
-  put(
-    'src/renderer/legacy.ts',
-    "import { main } from '../main/main';\nexport const legacy = main;\n",
-  );
-  put(
-    '.dependency-cruiser-known-violations.json',
-    JSON.stringify([
-      {
-        type: 'dependency',
-        from: 'src/renderer/legacy.ts',
-        to: 'src/main/main.ts',
-        rule: { severity: 'error', name: 'no-renderer-to-main' },
-      },
-    ]),
-  );
 });
 
 afterAll(() => rmSync(tree, { recursive: true, force: true }));
@@ -97,10 +82,6 @@ describe.skipIf(process.platform === 'win32')('claude-hook', { timeout: 30_000 }
       "import { validate } from './validate';\nexport const c = validate;\n",
     );
     expect(runHook(file).status).toBe(0);
-  });
-
-  it('passes a violation the baseline knows', () => {
-    expect(runHook(join(tree, 'src/renderer/legacy.ts')).status).toBe(0);
   });
 
   it('passes a file outside src/ without running the check', () => {

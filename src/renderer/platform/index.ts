@@ -17,7 +17,15 @@ export { createResource } from './resource';
 export type { Loaded, Resource, ResourceState, ShownState } from './resource';
 export { createWatch } from './watch';
 export type { Release } from './watch';
-export { useNow, useResource, useStartupWindow, useToastHost, useWatch } from './react';
+export {
+  useMinuteClock,
+  useNow,
+  useResource,
+  useSettledTrack,
+  useStartupWindow,
+  useToastHost,
+  useWatch,
+} from './react';
 export { platformModule, runInit } from './module';
 export type { InitScope, StoreModule, Teardown } from './module';
 export { reportError } from './telemetry';
@@ -30,8 +38,6 @@ export type { ToastCommand, ToastPolicy } from './toast';
 export { NOTIFICATION_SOUNDS, SOUND_LABELS, playNotificationSound, playPeonSound } from './sounds';
 export type { NotificationSound } from './sounds';
 export { track } from './telemetry';
-export { useMinuteClock } from './useMinuteClock';
-export { useSettledTrack } from './useSettledTrack';
 export {
   copyText,
   openExternal,
