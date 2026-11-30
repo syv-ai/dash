@@ -13,7 +13,7 @@ vi.mock('../client', () => ({
   initDb: () => drizzle(raw, { schema }),
 }));
 
-import { runMigrations } from '../migrate';
+import { runMigrations, USER_VERSION } from '../migrate';
 
 const ports = { hasGit: () => false };
 let dir: string;
@@ -41,7 +41,7 @@ async function initialize(shared: 'refuse' | 'backup') {
       shared,
       watches: { syncMemoryWatches: () => {}, syncGitPresenceWatches: () => {} },
     });
-  return { start, MigrationRefusedError: db.MigrationRefusedError };
+  return { start };
 }
 
 beforeEach(() => {
@@ -53,41 +53,64 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+const backups = () => fs.readdirSync(dir).filter((f) => f.startsWith('app.db.before-migrate-'));
+
+async function refusal(shared: 'refuse' | 'backup'): Promise<unknown> {
+  const { start } = await initialize(shared);
+  try {
+    start();
+  } catch (err) {
+    return err;
+  }
+  return null;
+}
+
 describe('DatabaseService.initialize on a shared database', () => {
   it('starts on a database this build already migrated, with no backup', async () => {
     raw = openMigrated();
     const { start } = await initialize('refuse');
-    expect(start()).toEqual({ backup: null });
+    start();
+    expect(backups()).toEqual([]);
   });
 
   it('refuses to migrate an older database, naming what would change, and leaves it as it was', async () => {
     raw = openMigrated();
     raw.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
-    const { start, MigrationRefusedError } = await initialize('refuse');
-
-    let refused: unknown;
-    try {
-      start();
-    } catch (err) {
-      refused = err;
-    }
-
-    expect(refused).toBeInstanceOf(MigrationRefusedError);
-    expect((refused as InstanceType<typeof MigrationRefusedError>).changes).toEqual([
-      'table diff_editor_comments (changed)',
-    ]);
+    expect(await refusal('refuse')).toMatchObject({
+      name: 'MigrationRefusedError',
+      changes: ['table diff_editor_comments (changed)'],
+    });
     expect(columns(raw, 'diff_editor_comments')).not.toContain('revision');
   });
 
-  it('backs an older database up beside itself before migrating it', async () => {
+  it('sees a one-time data migration by its user_version bump', async () => {
+    raw = openMigrated();
+    raw.pragma('user_version = 0');
+    expect(await refusal('refuse')).toMatchObject({ changes: ['user_version (changed)'] });
+  });
+
+  it('refuses a database newer than this build, even with --migrate', async () => {
+    raw = openMigrated();
+    raw.pragma(`user_version = ${USER_VERSION + 1}`);
+    expect(await refusal('backup')).toEqual(
+      expect.objectContaining({ message: expect.stringContaining('newer than this build') }),
+    );
+    expect(backups()).toEqual([]);
+  });
+
+  it('backs an older database up beside itself, readable by the user only, before migrating it', async () => {
     raw = openMigrated();
     raw.exec(`ALTER TABLE diff_editor_comments DROP COLUMN revision`);
     const { start } = await initialize('backup');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const { backup } = start();
+    start();
 
-    expect(backup && path.dirname(backup)).toBe(dir);
+    const [backup] = backups().map((f) => path.join(dir, f));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(backup!));
+    warn.mockRestore();
     expect(columns(raw, 'diff_editor_comments')).toContain('revision');
+    if (process.platform !== 'win32') expect(fs.statSync(backup!).mode & 0o777).toBe(0o600);
     const copy = new Database(backup!, { readonly: true });
     expect(columns(copy, 'diff_editor_comments')).not.toContain('revision');
     copy.close();

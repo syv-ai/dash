@@ -30,6 +30,8 @@ export interface TelemetryStatus {
   enabled: boolean;
   /** `TELEMETRY_ENABLED` turned it off: the switch can't turn it on. */
   envDisabled: boolean;
+  /** A dev run on the installed app's data: off, and the switch held. */
+  realData: boolean;
 }
 
 /** Whether anonymous usage data is sent. One key. */
@@ -47,7 +49,10 @@ export const telemetryStatus = createResource<'telemetry', TelemetryStatus>({
  */
 export function setTelemetryEnabled(enabled: boolean): void {
   const current = telemetryStatus.get('telemetry').data;
-  telemetryStatus.set('telemetry', { envDisabled: current?.envDisabled ?? false, enabled });
+  telemetryStatus.set('telemetry', {
+    ...(current ?? { envDisabled: false, realData: false }),
+    enabled,
+  });
   void ipc()
     .telemetrySetEnabled(enabled)
     .catch((err: unknown) => console.warn('[telemetry] could not save the choice', err))

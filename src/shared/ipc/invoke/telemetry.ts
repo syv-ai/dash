@@ -17,7 +17,12 @@ export interface TelemetryInvoke {
   'telemetry:getStatus': Direct<
     'telemetryGetStatus',
     [],
-    IpcResponse<{ enabled: boolean; envDisabled: boolean }>
+    IpcResponse<{
+      enabled: boolean;
+      envDisabled: boolean;
+      /** A dev run on the installed app's data (`--real-data`), which never sends. */
+      realData: boolean;
+    }>
   >;
   'telemetry:setEnabled': Direct<'telemetrySetEnabled', [enabled: boolean], IpcResponse<null>>;
 }

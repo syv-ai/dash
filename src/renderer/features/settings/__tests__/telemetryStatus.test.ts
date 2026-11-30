@@ -8,7 +8,10 @@ beforeEach(() => {
   telemetryStatus.clear();
   api = makeElectronApiMock({
     telemetryGetStatus: vi.fn(() =>
-      Promise.resolve({ success: true, data: { enabled: true, envDisabled: true } }),
+      Promise.resolve({
+        success: true,
+        data: { enabled: true, envDisabled: true, realData: false },
+      }),
     ),
     telemetrySetEnabled: vi.fn(() => Promise.resolve({ success: true, data: null })),
   }) as typeof api;
@@ -24,7 +27,11 @@ describe('setTelemetryEnabled', () => {
   it('shows the switch at once and keeps what the environment says', async () => {
     await telemetryStatus.ensure('telemetry');
     setTelemetryEnabled(false);
-    expect(telemetryStatus.get('telemetry').data).toEqual({ enabled: false, envDisabled: true });
+    expect(telemetryStatus.get('telemetry').data).toEqual({
+      enabled: false,
+      envDisabled: true,
+      realData: false,
+    });
   });
 
   it("once main has the change, main's status is read back", async () => {
@@ -32,7 +39,11 @@ describe('setTelemetryEnabled', () => {
     stops.push(telemetryStatus.subscribe('telemetry', () => {}));
     setTelemetryEnabled(true);
     await settled();
-    expect(telemetryStatus.get('telemetry').data).toEqual({ enabled: true, envDisabled: true });
+    expect(telemetryStatus.get('telemetry').data).toEqual({
+      enabled: true,
+      envDisabled: true,
+      realData: false,
+    });
   });
 
   it('a write main refused shows what main has', async () => {

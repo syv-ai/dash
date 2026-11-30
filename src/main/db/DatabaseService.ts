@@ -1,14 +1,8 @@
 import { eq, desc, and, isNull, ne, asc, sql, isNotNull } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { initDb, getDb, getRawDb } from './client';
 import { runMigrations, type MigrationPorts } from './migrate';
-import {
-  backupDatabase,
-  MigrationRefusedError,
-  pendingSchemaChanges,
-  type SharedMigration,
-} from './migrationGuard';
+import { guardSharedMigration, type SharedMigration } from './migrationGuard';
 import {
   projects,
   tasks,
@@ -94,39 +88,24 @@ export class DatabaseService {
 
   /**
    * Open the database and migrate it; `watches` follow the project list from here on.
-   * With `shared`, a migration that would change the schema throws
-   * `MigrationRefusedError` (`'refuse'`) or first copies the database beside
-   * itself and returns the copy's path (`'backup'`).
+   * With `shared`, the database is another build's too: `guardSharedMigration`
+   * goes first.
    */
   static initialize({
     watches,
     shared,
     ...migration
-  }: MigrationPorts & { watches: ProjectWatchPort; shared?: SharedMigration }): {
-    backup: string | null;
-  } {
-    if (this.initialized) return { backup: null };
+  }: MigrationPorts & { watches: ProjectWatchPort; shared?: SharedMigration }): void {
+    if (this.initialized) return;
     initDb();
-    const backup = shared ? this.guardSharedMigration(shared, migration) : null;
+    if (shared) {
+      const rawDb = getRawDb();
+      if (!rawDb) throw new Error('Raw database not available');
+      guardSharedMigration(rawDb, shared, migration);
+    }
     this.watches = watches;
     runMigrations(migration);
     this.initialized = true;
-    return { backup };
-  }
-
-  private static guardSharedMigration(
-    shared: SharedMigration,
-    migration: MigrationPorts,
-  ): string | null {
-    const rawDb = getRawDb();
-    if (!rawDb) throw new Error('Raw database not available');
-    const changes = pendingSchemaChanges(rawDb, migration);
-    if (changes.length === 0) return null;
-    if (shared === 'refuse') throw new MigrationRefusedError(changes);
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const dest = path.join(path.dirname(rawDb.name), `app.db.before-migrate-${stamp}`);
-    backupDatabase(rawDb, dest);
-    return dest;
   }
 
   // ── Projects ─────────────────────────────────────────────

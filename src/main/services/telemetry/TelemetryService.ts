@@ -360,10 +360,11 @@ export class TelemetryService {
     }
   }
 
-  static getStatus(): { enabled: boolean; envDisabled: boolean } {
+  static getStatus(): { enabled: boolean; envDisabled: boolean; realData: boolean } {
     return {
       enabled: this.config?.enabled !== false,
       envDisabled: process.env.TELEMETRY_ENABLED === 'false',
+      realData: realData() !== 'off',
     };
   }
 

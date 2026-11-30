@@ -18,9 +18,10 @@ export function AdoSetupModal(props: AdoSetupModalProps) {
   const writable = useResource(adoConnectionsWritable, 'app').data;
   return (
     <Dialog size="md" onClose={props.onClose}>
-      {writable === false ? (
-        <ReadOnlyBody projectId={props.projectId} />
-      ) : (
+      {/* A neutral header until main says whether a save may go through: no editable flash. */}
+      {writable === undefined && <DialogHeader title="Azure DevOps" />}
+      {writable === false && <ReadOnlyBody projectId={props.projectId} />}
+      {writable && (
         <AdoSetupBody
           projectId={props.projectId}
           organizationUrl={props.organizationUrl}

@@ -193,11 +193,6 @@ describe("a project's Azure DevOps connection", () => {
 });
 
 describe("on a dev run on the installed app's data (--real-data)", () => {
-  const argv = process.argv;
-  afterEach(() => {
-    process.argv = argv;
-  });
-
   it("leaves the installed app's connections as they are: no sweep, save or remove", async () => {
     // The installed app's file: p1 saved under its own key, p2 a legacy plain entry.
     keychain.key = 0x11;
@@ -208,8 +203,9 @@ describe("on a dev run on the installed app's data (--real-data)", () => {
     const installed = onDisk();
 
     keychain.key = 0x5a;
-    process.argv = [...argv, '--real-data'];
     const dev = await freshRun();
+    // The fresh run's own module instance, as entry.ts sets it.
+    (await import('@main/utils/realData')).setRealData('on');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     dev.sweepLegacyEntries();
     // Skipped, not refused entry by entry.

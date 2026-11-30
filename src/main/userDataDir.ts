@@ -1,21 +1,44 @@
 import * as path from 'path';
 import type { RealData } from './utils/realData';
 
+/** The data folder a run uses (null: Electron's default, the installed app's) and whether it is the installed app's, or why the run must not start. */
+export type DataFolder = { dir: string | null; realData: RealData } | { refusal: string };
+
+interface DataFolderInput {
+  argv: readonly string[];
+  env: NodeJS.ProcessEnv;
+  isPackaged: boolean;
+  appData: string;
+  /** Whether a folder holds a database (`app.db`). */
+  hasDb: (dir: string) => boolean;
+}
+
 /**
- * Where Dash keeps its data (the DB, snapshots, the hook-port and control files).
- * Null keeps Electron's default (`<appData>/Dash`, the installed app's).
- * `DASH_USER_DATA_DIR` wins, for an extra isolated instance; else `--real-data`
- * points an unpackaged run at the installed app's folder, and without it the
- * run gets its own `Dash-dev`, so it never shares the installed app's database
- * or answers outside `dashctl` calls in its place.
+ * Where Dash keeps its data (the DB, snapshots, the hook-port and control
+ * files). `DASH_USER_DATA_DIR` wins, for an extra isolated instance; else
+ * `--real-data` points an unpackaged run at the installed app's folder, and
+ * without it the run gets its own `Dash-dev`, so it never shares the installed
+ * app's database or answers outside `dashctl` calls in its place. An
+ * unpackaged run that ends up on the installed app's folder, by either road,
+ * runs with the real-data guards, and only where that app has data.
  */
-export function userDataDir(
-  env: NodeJS.ProcessEnv,
-  isPackaged: boolean,
-  appData: string,
-  realData: RealData,
-): string | null {
-  if (env.DASH_USER_DATA_DIR) return path.resolve(env.DASH_USER_DATA_DIR);
-  if (isPackaged) return null;
-  return path.join(appData, realData === 'off' ? 'Dash-dev' : 'Dash');
+export function dataFolder({ argv, env, isPackaged, appData, hasDb }: DataFolderInput): DataFolder {
+  const named = env.DASH_USER_DATA_DIR ? path.resolve(env.DASH_USER_DATA_DIR) : null;
+  if (isPackaged) return { dir: named, realData: 'off' };
+  const wantsRealData = argv.includes('--real-data');
+  if (wantsRealData && named) {
+    return {
+      refusal:
+        "--real-data runs on the installed app's data folder, and DASH_USER_DATA_DIR names another. Drop one of them.",
+    };
+  }
+  const installed = path.join(appData, 'Dash');
+  const dir = named ?? (wantsRealData ? installed : path.join(appData, 'Dash-dev'));
+  if (dir !== installed) return { dir, realData: 'off' };
+  if (!hasDb(dir)) {
+    return {
+      refusal: `There is no installed Dash data at ${dir} (no app.db). Run the installed Dash once first.`,
+    };
+  }
+  return { dir, realData: argv.includes('--migrate') ? 'migrate' : 'on' };
 }

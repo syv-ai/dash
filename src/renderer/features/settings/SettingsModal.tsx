@@ -659,8 +659,11 @@ function UpdatesTab({
 }
 
 function TelemetryTab() {
-  const { enabled = true, envDisabled = false } =
-    useResource(telemetryStatus, 'telemetry').data ?? {};
+  const {
+    enabled = true,
+    envDisabled = false,
+    realData = false,
+  } = useResource(telemetryStatus, 'telemetry').data ?? {};
 
   return (
     <>
@@ -671,8 +674,14 @@ function TelemetryTab() {
             title: 'Counts, never content',
             body: 'How Dash is used and where it fails, as counts and rough durations. Never code, paths, prompts or anything personal.',
           }}
-          checked={enabled && !envDisabled}
+          checked={enabled && !envDisabled && !realData}
           disabled={envDisabled}
+          locked={realData}
+          helperText={
+            realData
+              ? "Off for this dev run on the installed Dash's data, which sends nothing as that app."
+              : undefined
+          }
           onCheckedChange={setTelemetryEnabled}
         >
           {envDisabled && (

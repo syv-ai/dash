@@ -1,55 +1,86 @@
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
-import { userDataDir } from '../userDataDir';
-import { parseRealData } from '../utils/realData';
+import { dataFolder } from '../userDataDir';
 
 const appData = '/Users/x/Library/Application Support';
+const installed = path.join(appData, 'Dash');
 
-describe('userDataDir', () => {
-  it("keeps the default (the installed app's folder) for a packaged run", () => {
-    expect(userDataDir({}, true, appData, 'off')).toBeNull();
+const folder = ({
+  flags = [],
+  env = {},
+  isPackaged = false,
+  hasDb = true,
+}: {
+  flags?: string[];
+  env?: NodeJS.ProcessEnv;
+  isPackaged?: boolean;
+  hasDb?: boolean;
+}) =>
+  dataFolder({
+    argv: ['/electron', '.', '--dev', ...flags],
+    env,
+    isPackaged,
+    appData,
+    hasDb: () => hasDb,
+  });
+
+describe('dataFolder', () => {
+  it("keeps the default (the installed app's folder) for a packaged run, flags or not", () => {
+    expect(folder({ isPackaged: true, flags: ['--real-data'] })).toEqual({
+      dir: null,
+      realData: 'off',
+    });
   });
 
   it('gives an unpackaged run its own Dash-dev folder', () => {
-    expect(userDataDir({}, false, appData, 'off')).toBe(path.join(appData, 'Dash-dev'));
+    expect(folder({})).toEqual({ dir: path.join(appData, 'Dash-dev'), realData: 'off' });
   });
 
-  it("points an unpackaged --real-data run at the installed app's folder", () => {
-    expect(userDataDir({}, false, appData, 'on')).toBe(path.join(appData, 'Dash'));
-    expect(userDataDir({}, false, appData, 'migrate')).toBe(path.join(appData, 'Dash'));
+  it("points --real-data at the installed app's folder, and --migrate beside it lets it migrate", () => {
+    expect(folder({ flags: ['--real-data'] })).toEqual({ dir: installed, realData: 'on' });
+    expect(folder({ flags: ['--real-data', '--migrate'] })).toEqual({
+      dir: installed,
+      realData: 'migrate',
+    });
+    expect(folder({ flags: ['--migrate'] })).toEqual({
+      dir: path.join(appData, 'Dash-dev'),
+      realData: 'off',
+    });
   });
 
-  it('lets DASH_USER_DATA_DIR win, packaged or not, with --real-data or not', () => {
+  it('refuses --real-data where the installed app has no data, before anything creates its folder', () => {
+    expect(folder({ flags: ['--real-data'], hasDb: false })).toEqual({
+      refusal: expect.stringContaining(installed),
+    });
+  });
+
+  it('refuses --real-data beside DASH_USER_DATA_DIR, which names another folder', () => {
+    expect(folder({ flags: ['--real-data'], env: { DASH_USER_DATA_DIR: '/tmp/b' } })).toEqual({
+      refusal: expect.stringContaining('DASH_USER_DATA_DIR'),
+    });
+  });
+
+  it("guards a DASH_USER_DATA_DIR that names the installed app's folder as --real-data would", () => {
+    expect(folder({ env: { DASH_USER_DATA_DIR: installed } })).toEqual({
+      dir: installed,
+      realData: 'on',
+    });
+  });
+
+  it('lets DASH_USER_DATA_DIR name any other folder, packaged or not', () => {
     const env = { DASH_USER_DATA_DIR: '/tmp/dash-b' };
-    expect(userDataDir(env, false, appData, 'off')).toBe('/tmp/dash-b');
-    expect(userDataDir(env, false, appData, 'on')).toBe('/tmp/dash-b');
-    expect(userDataDir(env, true, appData, 'off')).toBe('/tmp/dash-b');
-  });
-
-  it('resolves a relative DASH_USER_DATA_DIR', () => {
-    expect(userDataDir({ DASH_USER_DATA_DIR: 'data' }, false, appData, 'off')).toBe(
-      path.resolve('data'),
-    );
+    expect(folder({ env })).toEqual({ dir: '/tmp/dash-b', realData: 'off' });
+    expect(folder({ env, isPackaged: true })).toEqual({ dir: '/tmp/dash-b', realData: 'off' });
+    expect(folder({ env: { DASH_USER_DATA_DIR: 'data' } })).toEqual({
+      dir: path.resolve('data'),
+      realData: 'off',
+    });
   });
 
   it('ignores an empty DASH_USER_DATA_DIR', () => {
-    expect(userDataDir({ DASH_USER_DATA_DIR: '' }, false, appData, 'off')).toBe(
-      path.join(appData, 'Dash-dev'),
-    );
-  });
-});
-
-describe('parseRealData', () => {
-  const argv = (...flags: string[]) => ['/electron', '.', '--dev', ...flags];
-
-  it('reads --real-data, and --migrate beside it', () => {
-    expect(parseRealData(argv(), false)).toBe('off');
-    expect(parseRealData(argv('--real-data'), false)).toBe('on');
-    expect(parseRealData(argv('--real-data', '--migrate'), false)).toBe('migrate');
-    expect(parseRealData(argv('--migrate'), false)).toBe('off');
-  });
-
-  it('ignores the flags in the packaged app, which is the installed one', () => {
-    expect(parseRealData(argv('--real-data', '--migrate'), true)).toBe('off');
+    expect(folder({ env: { DASH_USER_DATA_DIR: '' } })).toEqual({
+      dir: path.join(appData, 'Dash-dev'),
+      realData: 'off',
+    });
   });
 });

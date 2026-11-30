@@ -29,11 +29,13 @@ export function AdoConnectionForm({ projectId }: AdoConnectionFormProps) {
   const config = useResource(adoConfig, projectId);
   const writable = useResource(adoConnectionsWritable, 'app').data;
   const { key, initial } = adoForm(projectId, config);
-  if (writable === false) {
+  // Nothing until main says whether a save may go through: no editable flash.
+  if (writable === undefined) return null;
+  if (!writable) {
     return (
       <SwitchField
         label="Link work items"
-        hint="Link Azure DevOps work items to tasks. Turning it on asks for a personal access token."
+        hint="Link Azure DevOps work items to tasks."
         helperText={adoReadOnlyLine(config.data?.tokenKept)}
         checked={config.data != null}
         onCheckedChange={() => {}}

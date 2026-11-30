@@ -7,7 +7,18 @@ export interface MigrationPorts {
   hasGit: (dir: string) => boolean;
 }
 
-/** Migrate `target`, by default the app's open database. */
+/** The highest `user_version` a migration here sets: a database above it is newer than this build. */
+export const USER_VERSION = 1;
+
+/**
+ * Migrate `target`, by default the app's open database.
+ *
+ * Every step is idempotent: it runs on every start, and an older build runs
+ * its own steps on a database a newer one has migrated. A one-time data
+ * migration bumps `user_version` (and `USER_VERSION`) or rides a schema
+ * change: a dev build on the installed app's data (`migrationGuard.ts`) sees
+ * only those two, so one that does neither would rewrite that data unasked.
+ */
 export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Database): void {
   const rawDb = target ?? getRawDb();
   if (!rawDb) throw new Error('Raw database not available');

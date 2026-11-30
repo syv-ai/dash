@@ -1,10 +1,11 @@
 import { app, BrowserWindow } from 'electron';
+import { realData } from '@main/utils/realData';
 
 // The single-instance lock is taken in entry.ts, before this loads.
 
 let mainWindow: BrowserWindow | null = null;
 
-void app.whenReady().then(async () => {
+const booted = app.whenReady().then(async () => {
   const { TelemetryService } = await import('@main/services/telemetry');
   TelemetryService.initialize();
 
@@ -18,32 +19,19 @@ void app.whenReady().then(async () => {
 
   // Initialize database, with the project watches, so no project change
   // misses them; each does nothing until its own start below.
-  const { DatabaseService, MigrationRefusedError } = await import('@main/db');
+  const { DatabaseService } = await import('@main/db');
   const { syncMemoryWatches } = await import('@main/services/memory');
   const { hasGit, syncGitPresenceWatches } = await import('@main/services/git');
-  const { realData } = await import('@main/utils/realData');
   // On the installed app's data, an older installed Dash must still open the
   // database after this build has run, so a schema change waits for consent.
-  const shared = ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()];
-  try {
-    const { backup } = DatabaseService.initialize({
-      hasGit,
-      watches: {
-        syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
-        syncGitPresenceWatches,
-      },
-      shared,
-    });
-    if (backup)
-      console.warn(`[dash] Migrated the installed app's app.db; the copy from before is ${backup}`);
-  } catch (err) {
-    if (!(err instanceof MigrationRefusedError)) throw err;
-    console.error(
-      `[dash] This build would migrate the installed app's app.db (${err.changes.join(', ')}), which an older installed Dash may fail to open. To migrate it, after a backup beside it: pnpm dev --real-data --migrate`,
-    );
-    app.exit(1);
-    return;
-  }
+  DatabaseService.initialize({
+    hasGit,
+    watches: {
+      syncMemoryWatches: (projects) => void syncMemoryWatches(projects),
+      syncGitPresenceWatches,
+    },
+    shared: ({ off: undefined, on: 'refuse', migrate: 'backup' } as const)[realData()],
+  });
 
   // Connections saved before their PAT's storage was recorded, kept again
   // before anything reads one (safeStorage needs the app ready).
@@ -205,6 +193,20 @@ void app.whenReady().then(async () => {
 
   // Cached for the settings UI.
   void import('@main/services/claude').then(({ detectClaudeCli }) => detectClaudeCli());
+});
+
+void booted.catch(async (err: unknown) => {
+  // Elsewhere a boot error is the last-resort handler's (boot.ts), which
+  // keeps Dash running. On the installed app's data that would leave a
+  // windowless run holding its lock and database, so it stops instead.
+  if (realData() === 'off') throw err;
+  const { MigrationRefusedError } = await import('@main/db');
+  console.error(
+    err instanceof MigrationRefusedError
+      ? `[dash] This build would migrate the installed app's app.db (${err.changes.join(', ')}), which an older installed Dash may fail to open. To migrate it, after a backup beside it: pnpm dev --real-data --migrate`
+      : `[dash] Stopped a run on the installed app's data: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`,
+  );
+  app.exit(1);
 });
 
 app.on('second-instance', () => {

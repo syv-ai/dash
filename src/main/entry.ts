@@ -1,16 +1,26 @@
 import { app } from 'electron';
+import * as fs from 'fs';
+import * as path from 'path';
 import { resolveAlias } from './aliasResolve';
-import { userDataDir } from './userDataDir';
-import { realData } from './utils/realData';
+import { dataFolder } from './userDataDir';
+import { realData, setRealData } from './utils/realData';
 
 // 1. Set app name BEFORE any app.getPath() calls
 app.setName('Dash');
 
 // Also before anything reads userData: a dev run gets its own folder, unless
 // --real-data, and DASH_USER_DATA_DIR another one (userDataDir.ts).
-const mode = realData();
-const dataDir = userDataDir(process.env, app.isPackaged, app.getPath('appData'), mode);
-if (dataDir) app.setPath('userData', dataDir);
+const folder = dataFolder({
+  argv: process.argv,
+  env: process.env,
+  isPackaged: app.isPackaged,
+  appData: app.getPath('appData'),
+  hasDb: (dir) => fs.existsSync(path.join(dir, 'app.db')),
+});
+if (!('refusal' in folder)) {
+  if (folder.dir) app.setPath('userData', folder.dir);
+  setRealData(folder.realData);
+}
 
 /** Path aliases for the main process (aliasResolve.ts): @shared/* → dist/main/shared/*, @main/* → dist/main/main/*. */
 function installAliases(): void {
@@ -37,13 +47,17 @@ function installAliases(): void {
 // main.ts) and exits before boot's PATH fix spawns a login shell. A dev run
 // on the installed app's data says why it stopped: the lock is per folder, so
 // it is what keeps two Dashes off one database, control socket and hook port.
-if (!app.requestSingleInstanceLock()) {
-  if (mode !== 'off') {
+// A refusal comes first: the lock would create the folder it refused.
+if ('refusal' in folder) {
+  console.error(`[dash] ${folder.refusal}`);
+  app.exit(1);
+} else if (!app.requestSingleInstanceLock()) {
+  if (realData() !== 'off') {
     console.error(
       `[dash] Dash is already running on ${app.getPath('userData')}. Quit it, then start this run again.`,
     );
   }
-  app.exit(mode === 'off' ? 0 : 1);
+  app.exit(realData() === 'off' ? 0 : 1);
 } else {
   installAliases();
   // 3. The stderr guard, the last-resort error handlers and the PATH fix (boot.ts)

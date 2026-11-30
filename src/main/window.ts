@@ -3,6 +3,7 @@ import * as path from 'path';
 import { getTuiHost } from '@main/wizard';
 import { applyZoom } from './zoom';
 import { isExternalWebUrl, mayNavigate } from './utils/navigation';
+import { realData } from './utils/realData';
 
 const isDev = process.argv.includes('--dev');
 
@@ -27,6 +28,13 @@ export function createWindow(): BrowserWindow {
 
   if (process.platform === 'win32') {
     mainWindow.setMenu(null);
+  }
+
+  // Told apart from the installed Dash in the Dock, the window list and
+  // Mission Control; the page's own <title> would otherwise replace it.
+  if (realData() !== 'off') {
+    mainWindow.setTitle('Dash (real data)');
+    mainWindow.on('page-title-updated', (event) => event.preventDefault());
   }
 
   // One step in by default, or the user's level (zoom.ts).
