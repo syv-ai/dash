@@ -26,7 +26,8 @@ describe('rankMatches', () => {
 });
 
 describe('replaceToken', () => {
-  const NAME_CHAR: Record<string, RegExp> = { '@': /[\w.-]/u, '/': /[\w.:-]/u };
+  // A `.` only inside an @name; anything of a /name.
+  const REST: Record<string, RegExp> = { '@': /(?:[\w-]|\.(?=[\w-]))*/u, '/': /[\w.:-]*/u };
 
   /** Picks `name` in `typed`, whose `|` is the caret, for the token at the last
    *  `sigil` before it; the result marks the new caret the same way. */
@@ -34,7 +35,7 @@ describe('replaceToken', () => {
     const caret = typed.indexOf('|');
     const text = typed.replace('|', '');
     const start = text.lastIndexOf(sigil, caret - 1);
-    const out = replaceToken(text, { start, caret }, { sigil, name, nameChar: NAME_CHAR[sigil]! });
+    const out = replaceToken(text, { start, caret }, { sigil, name, rest: REST[sigil]! });
     return `${out.text.slice(0, out.caret)}|${out.text.slice(out.caret)}`;
   };
 
@@ -43,6 +44,8 @@ describe('replaceToken', () => {
     ['@', 'text after kept, its space not doubled', '@a| see this', 'ann', '@ann |see this'],
     ['@', 'caret inside a name: its rest goes', '@nic|olai', 'nicolai', '@nicolai |'],
     ['@', 'an address after the name stays', '@an|n@example.com', 'ann', '@ann |@example.com'],
+    ['@', 'a full stop after the name stays', 'hi @nic|.', 'nicolai', 'hi @nicolai |.'],
+    ['@', 'a dot inside the name goes with it', '@j|o.ann x', 'jo.ann', '@jo.ann |x'],
     ['/', 'caret at the end', '/rev|', 'review', '/review |'],
     ['/', 'caret inside a name: its rest goes', '/re|v-old 12', 'review', '/review |12'],
     ['/', 'a plugin name’s colon is part of it', '/to|:dep x', 'tools:deploy', '/tools:deploy |x'],

@@ -55,6 +55,10 @@ describe('mentionAt', () => {
     expect(mentionAt('(@bo-x.y', 8)).toEqual({ start: 1, query: 'bo-x.y' });
   });
 
+  it('reads a name in any script', () => {
+    expect(mentionAt('hi @jø', 6)).toEqual({ start: 3, query: 'jø' });
+  });
+
   it('reads only up to the caret', () => {
     expect(mentionAt('hi @annie there', 6)).toEqual({ start: 3, query: 'an' });
   });
@@ -75,11 +79,24 @@ describe('MENTION', () => {
     ]);
   });
 
-  it('replaces the whole name the caret is in with @name and a space', () => {
-    const at = mentionAt('hi @nicolai', 7)!;
-    expect(MENTION.insert('hi @nicolai', at, 7, 'nicolai')).toEqual({
-      text: 'hi @nicolai ',
-      caret: 12,
-    });
+  it('lists a name past a letter outside ASCII', () => {
+    expect(MENTION.filter(['jo', 'jørgen'], 'jø')).toEqual(['jørgen']);
+  });
+
+  /** Picks `name` in `typed`, whose `|` is the caret; the result marks the new caret the same way. */
+  const pick = (typed: string, name: string) => {
+    const caret = typed.indexOf('|');
+    const text = typed.replace('|', '');
+    const out = MENTION.insert(text, MENTION.at(text, caret)!, caret, name);
+    return `${out.text.slice(0, out.caret)}|${out.text.slice(out.caret)}`;
+  };
+
+  it.each([
+    ['replaces the whole name the caret is in', 'hi @nic|olai', 'nicolai', 'hi @nicolai |'],
+    ['replaces a name outside ASCII', '@j|ørgen', 'jørgen', '@jørgen |'],
+    ['keeps a full stop after the name', 'thanks @nic|.', 'nicolai', 'thanks @nicolai |.'],
+    ['keeps a sentence after the name', 'cc @nic|olai. Next', 'nicolai', 'cc @nicolai |. Next'],
+  ])('%s', (_, typed, name, expected) => {
+    expect(pick(typed, name)).toBe(expected);
   });
 });

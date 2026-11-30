@@ -10,11 +10,12 @@ import type { SuggestionQuery, SuggestionTrigger } from '@renderer/ui/hooks';
  */
 
 /** A command's characters: a plugin's command has a colon (`/tools:deploy`). */
-const NAME_CHAR = /[\w.:-]/u;
+const NAME_CHAR = String.raw`[\w.:-]`;
 const COMMAND_BEFORE_CARET = new RegExp(
-  String.raw`^\s*(?:\/${NAME_CHAR.source}+\s+)*\/(${NAME_CHAR.source}*)$`,
+  String.raw`^\s*(?:\/${NAME_CHAR}+\s+)*\/(${NAME_CHAR}*)$`,
   'u',
 );
+const NAME_REST = new RegExp(`${NAME_CHAR}*`, 'u');
 
 /**
  * The slash command the caret is in, or null: a `/` that opens the text, or
@@ -32,5 +33,5 @@ export const SLASH: SuggestionTrigger<SlashCommand> = {
   filter: (commands, query) => rankMatches(commands, (command) => command.name, query),
   value: (command) => command.name,
   insert: (text, at, caret, name) =>
-    replaceToken(text, { start: at.start, caret }, { sigil: '/', name, nameChar: NAME_CHAR }),
+    replaceToken(text, { start: at.start, caret }, { sigil: '/', name, rest: NAME_REST }),
 };

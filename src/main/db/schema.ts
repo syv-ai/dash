@@ -1,3 +1,4 @@
+// migrate.ts is the schema; these mirror only the tables DatabaseService queries through drizzle.
 import {
   sqliteTable,
   text,

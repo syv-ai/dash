@@ -558,6 +558,8 @@ describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
   /** Opens the file path the terminal shows on its line, and returns the cwd it opened against. */
   const openShownPath = async (path: string) => {
     const open = vi.fn<FileLinkOpener>(async () => {});
+    // This test's copy: beforeEach resets modules, so a static import would set another
+    // copy's opener than the one TSM loaded (and the next test starts with none set).
     (await import('../fileLinkOpener')).setFileLinkOpener(open);
     Object.assign(term().buffer.active, {
       length: 1,

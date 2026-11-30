@@ -27,10 +27,12 @@ export function mentionCandidates(
   return [...new Set(names.filter((n) => !NOBODY.has(n)))];
 }
 
-/** A name's characters: letters, digits, `-`, `_` and `.` (not `@`, so the caret
- *  inside `@ann@example.com` keeps the address). */
-const NAME_CHAR = /[\w.-]/u;
-const MENTION_BEFORE_CARET = new RegExp(String.raw`(^|[\s([{])@(${NAME_CHAR.source}*)$`, 'u');
+/** A name's characters but `.`: letters and digits in any script, `-` and `_`
+ *  (not `@`, so the caret inside `@ann@example.com` keeps the address). */
+const NAME_CHAR = String.raw`[\p{L}\p{M}\p{N}_-]`;
+const MENTION_BEFORE_CARET = new RegExp(String.raw`(^|[\s([{])@((?:${NAME_CHAR}|\.)*)$`, 'u');
+/** The rest of a name after the caret: a `.` only inside it, so a full stop after it stays. */
+const NAME_REST = new RegExp(String.raw`(?:${NAME_CHAR}|\.(?=${NAME_CHAR}))*`, 'u');
 
 /**
  * The mention the caret is in, or null: an `@` at the text's start or after
@@ -49,5 +51,5 @@ export const MENTION: SuggestionTrigger<string> = {
   filter: (people, query) => rankMatches(people, (name) => name, query),
   value: (name) => name,
   insert: (text, at, caret, name) =>
-    replaceToken(text, { start: at.start, caret }, { sigil: '@', name, nameChar: NAME_CHAR }),
+    replaceToken(text, { start: at.start, caret }, { sigil: '@', name, rest: NAME_REST }),
 };
