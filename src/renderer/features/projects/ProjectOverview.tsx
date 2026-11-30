@@ -27,9 +27,11 @@ import {
   Collapsible,
   CollapsibleContent,
   Kbd,
+  stretchHost,
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
+import { cn } from '@renderer/lib';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { openInIde } from '@renderer/features/ide';
@@ -264,21 +266,14 @@ export function ProjectOverview({
                     const linkedItems = task.linkedItems ?? [];
 
                     return (
-                      // role=button (not <button>) so the interactive children below
-                      // (Open-in-IDE, issue links, Delete) are valid DOM — a <button>
-                      // can't contain other buttons or anchors.
+                      // The card holds buttons and links, so it isn't a button: its
+                      // name is, stretched over the card.
                       <div
                         key={task.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => onSelectTask(task.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            onSelectTask(task.id);
-                          }
-                        }}
-                        className="relative flex flex-col p-4 rounded-xl border border-line bg-raised hover:border-ink/20 transition-colors text-left group overflow-hidden min-w-0 cursor-pointer"
+                        className={cn(
+                          stretchHost,
+                          'flex flex-col p-4 rounded-xl border border-line bg-raised hover:border-ink/20 transition-colors text-left group overflow-hidden min-w-0',
+                        )}
                       >
                         {/* Task name + status */}
                         <div className="flex items-start gap-2.5 mb-3 pr-6 min-w-0">
@@ -286,7 +281,14 @@ export function ProjectOverview({
                             <ActivityDot info={activity} />
                           </div>
                           <span className="type-heading flex-1 min-w-0 wrap-break-word">
-                            {task.name}
+                            <Button
+                              variant="bare"
+                              stretched
+                              className="text-left"
+                              onClick={() => onSelectTask(task.id)}
+                            >
+                              {task.name}
+                            </Button>
                           </span>
                           {!task.useWorktree && (
                             <span className="mt-0.75 shrink-0">

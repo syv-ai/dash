@@ -130,6 +130,18 @@ export async function commitGraphChecks({ send, inPage, until, check }) {
     const closed = await until(() => !document.querySelector('[aria-label="Close details"]'));
     check(closed, 'commit graph: Enter on the selected row closes its detail, as a click does');
 
+    // A press anywhere on a row but its badge and links is its subject's
+    // (the subject is `stretched`): its date's, by hit test.
+    const pressed = await inPage(() => {
+      const row = document.querySelector('[role=list][aria-label=Commits] [role=listitem]');
+      const subject = row?.querySelector('button[data-key]');
+      const date = row?.lastElementChild;
+      if (!subject || !date) return null;
+      const r = date.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === subject;
+    });
+    check(pressed, "commit graph: a press on a row's date is its subject's");
+
     // Tab from a subject: the second row has no badge (and the fixture no
     // links), so it leaves the list; the first row's task badge takes it.
     await key('Tab');

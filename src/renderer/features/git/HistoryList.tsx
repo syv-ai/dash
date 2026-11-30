@@ -247,9 +247,6 @@ function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
       }
     >
       <ListRow
-        as="div"
-        role="button"
-        tabIndex={0}
         size="sm"
         leading={
           <span className="flex items-center gap-2 text-xs text-ink-3 tabular-nums">
@@ -264,12 +261,6 @@ function PrRow({ pr, statsWidth }: { pr: PrEntry; statsWidth: number }) {
         }
         trailing={(pr.threads ?? 0) > 0 && <Badge size="sm">{pr.threads}</Badge>}
         onClick={pr.onOpen}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            pr.onOpen();
-          }
-        }}
       >
         {pr.title}
       </ListRow>

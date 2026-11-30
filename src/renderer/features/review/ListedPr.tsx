@@ -1,8 +1,8 @@
-import { type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { PrDetails, RelevantPr } from '@shared/types';
 import type { ReviewVerdict } from '@shared/prVerdict';
 import { usePrDetails } from './prHooks';
-import { Badge, Card, Skeleton, TextLink } from '@renderer/ui/primitives';
+import { Badge, Button, Card, Skeleton, TextLink } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
 import { providerName } from './labels';
 import { prHead, yourStanding } from './prList';
@@ -33,12 +33,6 @@ const VERDICT_LABELS: Record<ReviewVerdict, string> = {
   pending: 'Review required',
 };
 
-/** A click that a link or button in the card already answers. */
-const fromOwnControl = (target: EventTarget, card: EventTarget) => {
-  const hit = (target as HTMLElement).closest('a,button,[role=button]');
-  return !!hit && hit !== card;
-};
-
 /**
  * A PR as a card, wherever PRs are listed: its icon and title, number and review standing,
  * the merge line, and one line on where the person stands, held by a skeleton of its size
@@ -63,32 +57,25 @@ export function PrCard({
   onReview: () => void;
 }) {
   const head = prHead(pr, details, remote);
-  const onClick = (e: MouseEvent) => {
-    if (!fromOwnControl(e.target, e.currentTarget)) onReview();
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
-    e.preventDefault();
-    onReview();
-  };
   return (
-    <Card
-      padding="none"
-      role="button"
-      tabIndex={0}
-      aria-label={`Review #${pr.number} ${pr.title}`}
-      onClick={onClick}
-      onKeyDown={onKeyDown}
-      interactive
-      className="shrink-0"
-    >
+    <Card padding="none" interactive className="shrink-0">
       <div className="grid gap-2.5 px-4 py-3.5">
         <div className="grid gap-1">
           <div className="flex items-start gap-2">
             <span className="flex h-5 shrink-0 items-center" title={`${head.state} pull request`}>
               <PrStateIcon state={head.state} />
             </span>
-            <h3 className="type-heading min-w-0 flex-1 wrap-break-word">{head.title}</h3>
+            <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
+              <Button
+                variant="bare"
+                stretched
+                aria-label={`Review #${pr.number} ${pr.title}`}
+                className="text-left"
+                onClick={onReview}
+              >
+                {head.title}
+              </Button>
+            </h3>
             {actions && <div className="shrink-0">{actions}</div>}
           </div>
           <div className="flex items-center gap-2 pl-5.5">

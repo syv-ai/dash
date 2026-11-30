@@ -1,18 +1,6 @@
 import * as React from 'react';
-import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
-
-const linkBase = cn(
-  'cursor-pointer rounded-sm underline-offset-2 transition-colors hover:underline',
-  focusRing,
-);
-
-/**
- * The one link look (PR-review log D191, D272): the `link` colour, no underline until
- * hovered; it inherits size, weight and wrapping. Markdown's links take it
- * too; the only other look is `InkLinkSite`'s.
- */
-export const linkClass = cn(linkBase, 'text-link');
+import { Button } from './button';
+import { linkBase, linkClass } from './styles';
 
 /**
  * The places a link keeps the ink of the text around it, not link blue, and
@@ -30,11 +18,9 @@ const isWebUrl = (href: string) => /^https?:\/\//i.test(href);
  * always prevented (no Alt-click download, no navigation) and opens a new
  * window, which main's window-open handler sends to the system browser
  * (`setWindowOpenHandler`, window.ts), so the primitive never reaches main
- * itself (D94). Any other `href` goes nowhere. `onClick` acts in the app.
- * Both render an inline `<a>` (an action is a `role="button"` one, reached by
- * Tab and fired by Enter or Space), never a `<button>`: a button is an atomic
- * inline box, so a long link inside a truncating parent was cut off rather
- * than ellipsized.
+ * itself (D94). Any other `href` goes nowhere. An `href` renders an `<a>`;
+ * without one, `onClick` acts in the app through a `Button` in the same look
+ * (`variant="link"`): an `<a>` is only ever a real link.
  */
 export function TextLink({
   href,
@@ -77,24 +63,19 @@ export function TextLink({
       </a>
     );
   }
-  const act = (e: React.SyntheticEvent) => {
-    e.stopPropagation();
-    onClick?.();
-  };
   return (
-    <a
-      role="button"
-      tabIndex={tabIndex ?? 0}
+    <Button
+      variant="link"
       title={title}
-      className={look}
-      onClick={act}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        act(e);
+      tabIndex={tabIndex}
+      // An ink site's action keeps its text's ink, as its link does.
+      className={inkAt && 'text-inherit'}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
       }}
     >
       {children}
-    </a>
+    </Button>
   );
 }

@@ -54,6 +54,7 @@ import {
   galleryConnectForgeChecks,
 } from './connectForge.mjs';
 import { comboboxChecks } from './combobox.mjs';
+import { noHandMadeControlChecks, taskCardChecks } from './controls.mjs';
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
 import { AZ_SIGNED_IN_FLAG, GH_SIGNED_IN_FLAG } from './fixture.mjs';
@@ -421,6 +422,8 @@ async function run() {
   }
   await viewRowChecks({ inPage, check });
   await commitGraphChecks({ send: cdp.send, inPage, until, check });
+  await noHandMadeControlChecks({ inPage, check }, 'a task open');
+  await taskCardChecks({ send: cdp.send, inPage, until, check });
 
   await inPage(() => document.querySelector('[aria-label=Settings]')?.click());
   const opened = await until(() =>
@@ -469,6 +472,7 @@ async function run() {
     await galleryIconButtonChecks({ inPage, check });
     await galleryPrMenuChecks({ send: cdp.send, inPage, check });
     await galleryConnectForgeChecks({ inPage, check });
+    await noHandMadeControlChecks({ inPage, check }, 'the gallery');
   }
 
   await cdp.send('Page.navigate', { url: `${origin}/` });

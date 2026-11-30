@@ -80,9 +80,12 @@ import {
   SwitchField,
   PillTab,
   PillTabIndicator,
+  Tree,
+  TreeRow,
   ViewPanel,
   ViewTabs,
   folderSheet,
+  ownNode,
 } from '@renderer/ui/blocks';
 import {
   Combobox,
@@ -90,6 +93,7 @@ import {
   Expandable,
   Overlay,
   IconButton,
+  LIST_ROW_PX,
   ListRow,
   MovableSlot,
   ProgressRing,
@@ -449,7 +453,7 @@ function Buttons({ pinned }: { pinned: boolean }) {
 }
 
 /**
- * IconButtons in a clickable row, as a task card or a tree row holds them:
+ * IconButtons in a clickable row, as a tree row holds them (a sidebar task):
  * the row counts what it hears. A disabled one's click and Enter stop at it;
  * an enabled one's reach the row, which is the caller's to stop (checked over
  * CDP, scripts/smoke/buttons.mjs).
@@ -458,31 +462,39 @@ function IconButtonsInRow() {
   const [heard, setHeard] = React.useState(0);
   const hear = () => setHeard((n) => n + 1);
   return (
-    <ListRow
-      as="div"
-      role="button"
-      tabIndex={0}
-      size="sm"
-      data-heard={heard}
-      onClick={hear}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') hear();
-      }}
-      trailing={
-        <>
-          <IconButton title="Archive (unavailable)" size="sm" disabled>
-            <Archive size={14} strokeWidth={1.8} />
-          </IconButton>
-          <IconButton title="Open folder" size="sm">
-            <Folder size={14} strokeWidth={1.8} />
-          </IconButton>
-        </>
-      }
-    >
-      <span className="tabular-nums">A clickable row, heard {heard}</span>
-    </ListRow>
+    <Tree
+      rows={HEARING_ROWS}
+      nodeOf={ownNode}
+      isSelected={() => false}
+      onToggle={() => {}}
+      estimateSize={() => LIST_ROW_PX.sm}
+      className="h-8"
+      aria-label="A clickable row"
+      renderRow={(_, ctx) => (
+        <TreeRow
+          ctx={ctx}
+          size="sm"
+          data-heard={heard}
+          onActivate={hear}
+          trailing={
+            <>
+              <IconButton title="Archive (unavailable)" size="sm" disabled>
+                <Archive size={14} strokeWidth={1.8} />
+              </IconButton>
+              <IconButton title="Open folder" size="sm">
+                <Folder size={14} strokeWidth={1.8} />
+              </IconButton>
+            </>
+          }
+        >
+          <span className="tabular-nums">A clickable row, heard {heard}</span>
+        </TreeRow>
+      )}
+    />
   );
 }
+
+const HEARING_ROWS = [{ key: 'row', depth: 0, focusable: true }];
 
 function Fields() {
   const [text, setText] = React.useState('feat/primitives');

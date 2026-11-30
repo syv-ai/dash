@@ -7,7 +7,6 @@ import { Button } from '@renderer/ui/primitives';
 import { DetailSection } from '@renderer/ui/blocks';
 import { IconButton, ListRow } from '@renderer/ui/components';
 import { groupByPath, lineLabel, trayNotes } from './outline';
-import { rowAction, rowKeys } from './rowAction';
 import { useSectionOpen } from '@renderer/state/ui';
 import { sendComments } from '@renderer/features/comments/browser';
 
@@ -105,9 +104,6 @@ function NoteRow({
   const open = () => onNavigate(c.viewScope, c.filePath, c.id);
   return (
     <ListRow
-      as="div"
-      role="button"
-      tabIndex={0}
       size="sm"
       dimmed={c.sent}
       leading={<Bot size={14} strokeWidth={1.8} />}
@@ -115,14 +111,14 @@ function NoteRow({
       trailing={
         <>
           {onSend ? (
-            <IconButton size="sm" title="Send to agent" onClick={rowAction(() => onSend(c.id))}>
+            <IconButton size="sm" title="Send to agent" onClick={() => onSend(c.id)}>
               <Send size={14} strokeWidth={1.8} />
             </IconButton>
           ) : (
             <IconButton
               size="sm"
               title="Include in the next send"
-              onClick={rowAction(() => store().markUnsent(c.id))}
+              onClick={() => store().markUnsent(c.id)}
             >
               <Undo2 size={14} strokeWidth={1.8} />
             </IconButton>
@@ -131,7 +127,7 @@ function NoteRow({
             <IconButton
               size="sm"
               title="Make it a comment for the author"
-              onClick={rowAction(() => store().setKind(c.id, 'comment'))}
+              onClick={() => store().setKind(c.id, 'comment')}
             >
               <MessageSquare size={14} strokeWidth={1.8} />
             </IconButton>
@@ -140,14 +136,13 @@ function NoteRow({
             size="sm"
             variant="destructive"
             title="Delete"
-            onClick={rowAction(() => store().remove(c.id))}
+            onClick={() => store().remove(c.id)}
           >
             <Trash2 size={14} strokeWidth={1.8} />
           </IconButton>
         </>
       }
-      onClick={open}
-      onKeyDown={rowKeys(open)}
+      labelButton={{ onClick: open }}
     >
       {c.text}
     </ListRow>

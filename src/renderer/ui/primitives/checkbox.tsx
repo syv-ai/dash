@@ -50,16 +50,19 @@ const boxClass = (checked: boolean | 'mixed') =>
   );
 
 /** The same box, read-only: an item in rendered text (a Markdown task list),
- *  not a control: ticked when done, the neutral ring when open. */
+ *  a picked row in a list, never a control of its own: ticked when done, the
+ *  neutral ring when open. Radix's checkbox, disabled, so it says its state
+ *  and takes no focus; a press on it is the row's around it. */
 export function CheckboxMark({ checked, className }: { checked: boolean; className?: string }) {
   return (
-    <span
-      role="checkbox"
-      aria-checked={checked}
-      aria-readonly
-      className={cn(boxClass(checked), className)}
+    <CheckboxPrimitive.Root
+      checked={checked}
+      disabled
+      className={cn(boxClass(checked), 'pointer-events-none', className)}
     >
-      {checked && <Check size={10} strokeWidth={3} className="text-current" />}
-    </span>
+      <CheckboxPrimitive.Indicator asChild>
+        <Check size={10} strokeWidth={3} className="text-current" />
+      </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Root>
   );
 }

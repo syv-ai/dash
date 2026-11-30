@@ -78,6 +78,7 @@ export {
   pillVariants,
   pressedTint,
   quietAtRest,
+  stretchHost,
   toastBody,
 } from './styles';
 export { Switch } from './switch';

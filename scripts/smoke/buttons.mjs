@@ -1,7 +1,7 @@
 // IconButton's interactive behaviour, which the Node tests cannot reach (no
 // DOM there): cdp.mjs calls this with its page helpers. The gallery's
-// "Button · IconButton · Tooltip · Kbd" section holds a clickable
-// `ListRow as="div"` (`IconButtonsInRow`) that counts the clicks and Enters
+// "Button · IconButton · Tooltip · Kbd" section holds a clickable tree row
+// (`IconButtonsInRow`, a `TreeRow`) that counts the clicks and Enters
 // it hears in `data-heard`, around a disabled "Archive (unavailable)"
 // IconButton and an enabled "Open folder" one.
 

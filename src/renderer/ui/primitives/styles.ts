@@ -10,6 +10,28 @@ import { cn } from '@renderer/lib';
 export const focusRing =
   'outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus';
 
+/** A link's look without its colour: `TextLink`'s ink sites (`InkLinkSite`). */
+export const linkBase = cn(
+  'cursor-pointer rounded-sm underline-offset-2 transition-colors hover:underline',
+  focusRing,
+);
+
+/**
+ * The one link look (PR-review log D191, D272): the `link` colour, no underline until
+ * hovered; it inherits size, weight and wrapping. `TextLink` and `Button`'s
+ * `link` take it, Markdown's links too; the only other look is `InkLinkSite`'s.
+ */
+export const linkClass = cn(linkBase, 'text-link');
+
+/**
+ * A surface one `stretched` Button inside acts for (a card, a commit row): a
+ * press anywhere on it but on its own controls is that button's. Its content
+ * lets the pointer through to the button's cover beneath; its controls, and
+ * anything with a tooltip (`title`, a Radix trigger's `data-state`), keep it.
+ */
+export const stretchHost =
+  'relative isolate pointer-events-none [&_:is(a,button,input,textarea,[tabindex],[title],[data-state])]:pointer-events-auto';
+
 /** A toggle that is on, or the current item in a rail: the select tint and
  *  ink, held on hover (`IconButton`'s and `RailItem`'s `pressed`). */
 export const pressedTint = 'bg-select text-ink hover:bg-select';

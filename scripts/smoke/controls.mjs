@@ -1,0 +1,120 @@
+// No hand-made controls (lint: guard/role-*, click-target, key-target): what
+// the page holds, and the task cards on a project's overview, which hold
+// controls of their own and so act through their title, a `stretched`
+// Button in a `stretchHost`. cdp.mjs calls these with its page helpers.
+
+const KEYS = {
+  Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
+  Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+};
+
+/** Every control in the page is a real one: no `role="button"`, an `<a>`
+ *  only with an `href`, a checkbox only Radix's `<button>`. */
+export async function noHandMadeControlChecks({ inPage, check }, where) {
+  const found = await inPage(() => {
+    const describe = (el) => el.outerHTML.slice(0, 120);
+    return [
+      ...document.querySelectorAll('[role=button], a:not([href]), [role=checkbox]:not(button)'),
+    ].map(describe);
+  });
+  check(
+    found?.length === 0,
+    `controls (${where}): none hand-made, no role=button, no <a> without an href (${JSON.stringify(found)})`,
+  );
+}
+
+/**
+ * The fixture's first project's overview: its task cards. A press anywhere on
+ * a card but its own controls is its title's (hit-tested), Tab reaches the
+ * title, and Enter or Space on it opens the task.
+ */
+export async function taskCardChecks({ send, inPage, until, check }) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function key(name) {
+    const { text, ...k } = KEYS[name];
+    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', text, ...k });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+    await sleep(150);
+  }
+  // A card: the stretch host (an isolated stacking context) around a task's
+  // title, marked for the checks below.
+  const CARD = '[data-smoke-card]';
+  const open = () =>
+    until(() => {
+      document.querySelector('[data-smoke-card]')?.removeAttribute('data-smoke-card');
+      const project = document.querySelector('[role=treeitem][data-key="p:p1"]');
+      if (project?.dataset.selected !== 'true') project?.click();
+      // The overview shown: a task's view stays mounted out of sight.
+      const title = [...document.querySelectorAll('[data-stretched]')].find((b) =>
+        b.checkVisibility(),
+      );
+      let host = title?.parentElement;
+      while (host && getComputedStyle(host).isolation !== 'isolate') host = host.parentElement;
+      host?.setAttribute('data-smoke-card', '');
+      return !!host;
+    });
+  if (!check(await open(), 'task card: the project overview lists its tasks as cards')) return;
+
+  const hits = await inPage((card) => {
+    const el = document.querySelector(card);
+    const title = el.querySelector('[data-stretched]');
+    const at = (target) => {
+      target.scrollIntoView({ block: 'center' });
+      const r = target.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    };
+    // The footer's "Updated …" caption: text, not a control.
+    const caption = [...el.querySelectorAll('span')].find((s) =>
+      s.textContent.startsWith('Updated'),
+    );
+    const own = [...el.querySelectorAll('button')].find((b) => b !== title);
+    return {
+      title: title?.textContent ?? null,
+      caption: caption ? at(caption) === title : null,
+      own: own ? own.contains(at(own)) : null,
+    };
+  }, CARD);
+  const said = (v) => JSON.stringify(v);
+  check(
+    hits.caption === true && hits.own === true,
+    `task card: a press on its text is its title's, on its own buttons theirs (${said(hits)})`,
+  );
+
+  // Tab from the card's start reaches its title before anything in it.
+  await inPage((card) => {
+    const el = document.querySelector(card);
+    const before = document.createElement('span');
+    before.tabIndex = 0;
+    before.dataset.smokeStart = '';
+    el.before(before);
+    before.focus();
+  }, CARD);
+  await key('Tab');
+  const reached = await inPage((card) => {
+    document.querySelector('[data-smoke-start]')?.remove();
+    const title = document.querySelector(card)?.querySelector('[data-stretched]');
+    return document.activeElement === title;
+  }, CARD);
+  check(reached, 'task card: Tab reaches its title, a button');
+
+  for (const name of ['Enter', 'Space']) {
+    await open();
+    const task = await inPage((card) => {
+      const title = document.querySelector(card)?.querySelector('[data-stretched]');
+      title?.focus();
+      return document.activeElement === title ? title.textContent : null;
+    }, CARD);
+    await key(name);
+    const opened =
+      task &&
+      (await until(
+        (name) =>
+          [...document.querySelectorAll('[role=treeitem][data-selected=true]')].some(
+            (row) => row.dataset.key.startsWith('t:') && row.textContent.includes(name),
+          ),
+        task,
+      ));
+    check(opened, `task card: ${name} on its title opens the task (${said(task)})`);
+  }
+}

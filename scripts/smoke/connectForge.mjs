@@ -53,7 +53,10 @@ export async function galleryConnectForgeChecks({ inPage, check }) {
       const plain = document.querySelector('[data-heard] [aria-label="Open folder"]');
       if (!button || !note || !plain) return null;
       button.scrollIntoView({ block: 'center' });
-      const links = [...note.querySelectorAll('a')].map((a) => a.textContent);
+      // A link, or an action in a link's look (`TextLink`: a Button without
+      // an `href`); the copy button is named, an action reads as its text.
+      const linked = [...note.querySelectorAll('a, button:not([aria-label])')];
+      const links = linked.map((a) => a.textContent);
       const b = button.getBoundingClientRect();
       const at = { clientX: b.left + 4, clientY: b.top + 4, pointerType: 'mouse', bubbles: true };
       button.dispatchEvent(new PointerEvent('pointermove', at));
@@ -76,7 +79,7 @@ export async function galleryConnectForgeChecks({ inPage, check }) {
         ink: getComputedStyle(button).color,
         iconInk: getComputedStyle(plain).color,
         links,
-        linkInk: note.querySelector('a') ? getComputedStyle(note.querySelector('a')).color : null,
+        linkInk: linked[0] ? getComputedStyle(linked[0]).color : null,
         noteCode: note.querySelector('code')?.textContent ?? null,
         noteCopy: !!note.querySelector('button[aria-label="Copy command"]'),
       };

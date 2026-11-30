@@ -5,7 +5,7 @@ import type { GraphCommit, CommitRef } from '@shared/types';
 import type { TaskBranchInfo } from './types';
 import { getLaneColor } from './graphColors';
 import { ago } from '@shared/time';
-import { Badge, BadgeButton, Button, Tooltip } from '@renderer/ui/primitives';
+import { Badge, BadgeButton, Button, stretchHost, Tooltip } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
 
 interface CommitRowProps {
@@ -23,7 +23,7 @@ interface CommitRowProps {
   /** The subject took focus (a click, Tab, an arrow key): its row becomes the tab stop. */
   onFocusRow: () => void;
   onSelectTask: (taskId: string) => void;
-  /** A click on the row, or Enter / Space on its subject. */
+  /** A press on the row (its subject's), or Enter / Space on its subject. */
   onClick: () => void;
 }
 
@@ -82,10 +82,7 @@ function RefBadge({
           tone={tone}
           style={tint}
           tabIndex={tabIndex}
-          onClick={(e) => {
-            e.stopPropagation();
-            onClickTask(taskInfo.id);
-          }}
+          onClick={() => onClickTask(taskInfo.id)}
         >
           {content}
         </BadgeButton>
@@ -124,30 +121,31 @@ export function CommitRow({
   return (
     // A list item, not an option: an option's children are presentational,
     // and a row holds a badge you can press and links. The subject is the
-    // row's button; a click anywhere on the row does what it does.
+    // row's button, stretched: a press anywhere on the row is its.
     <div
       role="listitem"
       className={cn(
-        'flex h-(--commit-row) cursor-pointer items-center gap-2 px-3 transition-colors',
+        stretchHost,
+        'flex h-(--commit-row) items-center gap-2 px-3 transition-colors',
         selected ? 'bg-select' : 'hover:bg-hover',
         rowIndex < 30 && 'animate-commit-row',
       )}
       // The first rows arrive one after another (`animate-commit-row` reads it).
       style={rowIndex < 30 ? ({ '--row-delay': `${rowIndex * 12}ms` } as CSSProperties) : undefined}
-      onClick={onClick}
     >
       <div className="flex-1 min-w-0 flex items-center gap-2">
         {/* First in the DOM, so Tab reaches the subject before the badges
-            drawn ahead of it (order-first). Its click (Enter and Space
-            make one) reaches the row's. */}
+            drawn ahead of it (order-first). */}
         <Button
           ref={rowRef}
           variant="bare"
+          stretched
           tabIndex={tabStop ? 0 : -1}
           data-key={commit.hash}
           aria-expanded={selected}
           className="min-w-0 flex-1 text-left"
           onFocus={onFocusRow}
+          onClick={onClick}
         >
           <span className="block truncate text-sm text-ink">{commit.subject}</span>
         </Button>

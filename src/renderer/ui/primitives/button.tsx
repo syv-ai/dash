@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Slot } from 'radix-ui';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing, pressedTint } from './styles';
+import { focusRing, linkClass, pressedTint } from './styles';
 import { Tooltip } from './tooltip';
 
 /** Every variant's frame but `bare`'s. */
@@ -13,8 +13,9 @@ const CHROME =
  * The button. Variants: primary (the one neutral CTA), secondary (a quiet tint),
  * ghost (bare until hovered), destructive (a fail tint), pill (one action
  * floating over content, a fixed size: the editor's Save), chip (a small
- * round toggle on a hairline: a comment's reactions), bare (the focus ring
- * and nothing else, for a component that draws its own control: a row, a
+ * round toggle on a hairline: a comment's reactions), link (an action inside
+ * text, in `TextLink`'s look: `TextLink` without an `href`), bare (the focus
+ * ring and nothing else, for a component that draws its own control: a row, a
  * rail's space). Icon-only actions use `IconButton`, which adds the required
  * tooltip on top of `size="icon"`. shadcn Button API, including `asChild`.
  */
@@ -37,6 +38,10 @@ const buttonVariants = cva(focusRing, {
         CHROME,
         'h-6 gap-1 rounded-full border border-line px-2 text-xs font-normal tabular-nums text-ink-2 transition-colors hover:bg-hover hover:text-ink aria-pressed:border-ink-3',
       ),
+      // A button is an atomic inline box, so it can't ellipsize as part of
+      // its line: it ellipsizes inside itself, as wide as its line allows, on
+      // the text's bottom edge (`overflow: hidden` moves its baseline).
+      link: cn(linkClass, 'max-w-full truncate text-left align-bottom'),
       bare: '',
     },
     size: {
@@ -52,7 +57,7 @@ const buttonVariants = cva(focusRing, {
 });
 
 /** Variants that own their size: `size` doesn't apply to them. */
-const UNSIZED = new Set<ButtonProps['variant']>(['pill', 'chip', 'bare']);
+const UNSIZED = new Set<ButtonProps['variant']>(['pill', 'chip', 'link', 'bare']);
 
 export type ButtonProps = React.ComponentProps<'button'> &
   VariantProps<typeof buttonVariants> & {
@@ -63,6 +68,10 @@ export type ButtonProps = React.ComponentProps<'button'> &
     disabledReason?: string | null;
     /** A toggle that is on (the find bar's Match case); undefined for a plain button. */
     pressed?: boolean;
+    /** The action of the `stretchHost` around it (a card's title, a commit
+     *  row's subject): a cover beneath the host's content takes a press
+     *  anywhere on it. */
+    stretched?: boolean;
   };
 
 export function Button({
@@ -74,6 +83,7 @@ export function Button({
   disabledReason,
   disabled,
   pressed,
+  stretched,
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot.Root : 'button';
@@ -83,10 +93,12 @@ export function Button({
       className={cn(
         buttonVariants({ variant, size: UNSIZED.has(variant) ? null : size }),
         pressed && pressedTint,
+        stretched && 'cursor-pointer after:absolute after:inset-0 after:-z-1',
         className,
       )}
       disabled={disabled || !!disabledReason}
       aria-pressed={pressed}
+      data-stretched={stretched || undefined}
       {...props}
     />
   );

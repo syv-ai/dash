@@ -1,0 +1,34 @@
+import { createElement } from 'react';
+import { describe, expect, it } from 'vitest';
+import { TextLink } from '../text-link';
+import { linkClass } from '../styles';
+import { root, tags } from '@renderer/ui/__tests__/helpers/markup';
+
+// Static markup: which element each form is. That a click opens the browser,
+// or acts and stays off the row around it, is checked over CDP.
+type Props = Parameters<typeof TextLink>[0];
+const render = (props: Omit<Props, 'children'>) =>
+  createElement(TextLink, { ...props, children: 'Go' });
+
+describe('TextLink', () => {
+  it('with an href is a real link', () => {
+    expect(root(render({ href: 'https://syv.ai' }))).toMatchObject({
+      name: 'a',
+      attrs: { href: 'https://syv.ai', target: '_blank' },
+    });
+  });
+
+  it('without one is a button in the link look, never an <a>', () => {
+    const action = render({ onClick: () => {} });
+    expect(root(action)).toMatchObject({ name: 'button', attrs: { type: 'button' } });
+    expect(tags(action).some((t) => t.name === 'a' || 'role' in t.attrs)).toBe(false);
+    for (const c of linkClass.split(' ')) expect(root(action).classes).toContain(c);
+  });
+
+  it("an ink site's action drops link blue, as its link does", () => {
+    expect(root(render({ onClick: () => {}, inkAt: 'sync-text' })).classes).not.toContain(
+      'text-link',
+    );
+    expect(root(render({ href: '#', inkAt: 'sync-text' })).classes).not.toContain('text-link');
+  });
+});

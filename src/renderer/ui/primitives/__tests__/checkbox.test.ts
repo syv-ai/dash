@@ -47,11 +47,10 @@ describe('Checkbox', () => {
 describe('CheckboxMark', () => {
   const render = (checked: boolean) => createElement(CheckboxMark, { checked });
 
-  it('is a read-only checkbox, not a control', () => {
+  it("is Radix's checkbox, disabled: it says its state and takes no focus", () => {
     const m = byRole(render(true), 'checkbox');
-    expect(m.name).toBe('span');
-    expect(m.attrs).toMatchObject({ 'aria-checked': 'true', 'aria-readonly': 'true' });
-    expect(tags(render(true)).some((t) => t.name === 'button')).toBe(false);
+    expect(m).toMatchObject({ name: 'button', attrs: { 'aria-checked': 'true' } });
+    expect(m.attrs).toHaveProperty('disabled');
   });
 
   it('done shows the tick, open nothing', () => {

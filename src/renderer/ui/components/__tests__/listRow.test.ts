@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { focusRing } from '@renderer/ui/primitives';
 import { find, root } from '@renderer/ui/__tests__/helpers/markup';
@@ -29,5 +30,12 @@ describe('ListRow', () => {
     const element = row({ labelButton: { tooltip: 'Open port 3000' } });
     expect(root(element).name).toBe('div');
     expect(find(element, (t) => t.name === 'button').attrs.type).toBe('button');
+  });
+
+  it("with a second line, the label button holds it: a press on it is the label's", () => {
+    const element = row({ labelButton: {}, description: 'line 3' });
+    const html = renderToStaticMarkup(element);
+    expect(root(element).name).toBe('div');
+    expect(html).toMatch(/<button[^>]*>.*line 3.*<\/button>/);
   });
 });
