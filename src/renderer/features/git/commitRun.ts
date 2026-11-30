@@ -13,6 +13,7 @@ import {
   type CommitRunEvent,
   type CommitRunState,
 } from './commitRunReducer';
+import { stageFiles } from './actions';
 import { gitStatus } from './gitStore';
 
 /** How long a successful run shows before the file list returns. */
@@ -44,7 +45,7 @@ export interface CommitRuns {
   dismiss: (cwd: string) => void;
   /** Files a hook re-wrote: staged before the commit, unstaged after it failed. */
   autoFixPaths: (cwd: string, unstaged: ReadonlySet<string>) => string[];
-  /** Stage the hook's fixes and commit again with the same message. */
+  /** Stage the hook's fixes and commit again with the same message; a refused stage commits nothing. */
   stageFixesAndRetry: (cwd: string, paths: string[]) => Promise<void>;
   /** Apply one of main's commit events to the run it belongs to. */
   apply: (requestId: string, event: CommitRunEvent) => void;
@@ -95,7 +96,8 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
       return run?.state.status === 'failed' ? run.staged.filter((p) => unstaged.has(p)) : [];
     },
     stageFixesAndRetry: async (cwd, paths) => {
-      await ipc().gitIndex({ cwd, op: 'stage', paths });
+      // A refused stage (a locked index) has said why; a commit now would leave the fixes out.
+      if (!(await stageFiles(cwd, paths))) return;
       put(cwd, { staged: [...new Set([...(get().byCwd[cwd]?.staged ?? []), ...paths])] });
       try {
         await begin(cwd);

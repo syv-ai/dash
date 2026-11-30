@@ -84,6 +84,21 @@ describe('commit run', () => {
     expect(run.stateOf('/wt/a')).toMatchObject({ status: 'running', requestId: 'r2' });
   });
 
+  it('a failed stage says why and commits nothing more, the failed run left on screen', async () => {
+    await run.start('/wt/a', 'fix: x', true, ['src/a.ts']);
+    emit({ requestId: 'r1', event: { type: 'close', exitCode: 1, signal: null } });
+    const locked = "Unable to create '/wt/a/.git/index.lock': File exists.";
+    api.gitIndex.mockResolvedValueOnce({ success: false, error: locked, code: 'BUSY' });
+
+    await run.stageFixesAndRetry('/wt/a', ['src/a.ts']);
+
+    expect(platform.toast.error).toHaveBeenCalledWith('Couldn’t stage a.ts', {
+      description: locked,
+    });
+    expect(api.gitCommitStart).toHaveBeenCalledTimes(1);
+    expect(run.stateOf('/wt/a').status).toBe('failed');
+  });
+
   it('cancel stops the running request', async () => {
     await run.start('/wt/a', 'msg', false, []);
     run.cancel('/wt/a');

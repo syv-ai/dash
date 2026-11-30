@@ -22,16 +22,17 @@ const reread = (cwd: string): Promise<void> =>
     () => {},
   );
 
-/** Run a stage, unstage or discard and reread `cwd`; a failure says so in a toast. */
+/** Run a stage, unstage or discard and reread `cwd`; a failure says so in a toast and answers false. */
 async function act(
   cwd: string,
   verb: string,
   what: string,
   run: Promise<IpcResponse<unknown>>,
-): Promise<void> {
+): Promise<boolean> {
   const res = await run;
   if (!res.success) toast.error(`Couldn’t ${verb} ${what}`, { description: res.error });
   await reread(cwd);
+  return res.success;
 }
 
 /** "app.ts", or "3 files". */
@@ -39,13 +40,14 @@ const named = ([first, ...rest]: readonly string[]) =>
   rest.length ? `${rest.length + 1} files` : first!.slice(first!.lastIndexOf('/') + 1);
 
 /** Stage or unstage `paths` ('all' for every change) and reread `cwd`. */
-async function index(cwd: string, op: GitIndexOp, paths: GitIndexRequest['paths']): Promise<void> {
+function index(cwd: string, op: GitIndexOp, paths: GitIndexRequest['paths']): Promise<boolean> {
   const what = paths === 'all' ? 'the changes' : named(paths);
-  await act(cwd, op, what, ipc().gitIndex({ cwd, op, paths }));
+  return act(cwd, op, what, ipc().gitIndex({ cwd, op, paths }));
 }
 
-export async function stageFiles(cwd: string, filePaths: string[]): Promise<void> {
-  if (filePaths.length > 0) await index(cwd, 'stage', filePaths);
+/** False when git refused, which the toast has said; no files is nothing refused. */
+export async function stageFiles(cwd: string, filePaths: string[]): Promise<boolean> {
+  return filePaths.length === 0 || index(cwd, 'stage', filePaths);
 }
 
 export async function unstageFiles(cwd: string, filePaths: string[]): Promise<void> {
