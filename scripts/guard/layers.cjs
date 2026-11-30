@@ -94,7 +94,7 @@ const LAYERS = [
     name: 'main-contract',
     path: ['src/main/claudeContract/'],
     mayImport: ['main-utils', 'shared'],
-    hint: 'claudeContract is a leaf: move the pure parser it needs into the contract (D6), never import a service.',
+    hint: 'claudeContract is a leaf: move the pure parser it needs into the contract (refactor plan D6), never import a service.',
   },
   {
     name: 'main-db',
@@ -377,7 +377,7 @@ function requiredIndexes() {
   return [...indexed].map((name) => ({ layer: name, file: indexFileOf(name) }));
 }
 /** Its surface files: index.ts, and beside it views.ts and browser.ts, where a feature keeps
- *  its components so its index stays Node-safe (D15). */
+ *  its components so its index stays Node-safe (refactor plan D15). */
 const surfaceOf = (name) => {
   const index = indexFileOf(name);
   return index
@@ -534,7 +534,7 @@ function toDepcruiseRules() {
       from: { path: REGEX.get('r-lib'), pathNot: TESTS },
       to: { path: '(^|/)node_modules/(react|react-dom|zustand)/' },
     },
-    // D15: an index.ts is Node-safe, so a store test or a boot module that
+    // refactor plan D15: an index.ts is Node-safe, so a store test or a boot module that
     // imports it loads no view. ui's one barrel is the exception.
     // `export type … from './X.tsx'` is flagged too, though it is erased: a
     // `reachable` rule takes paths only (no `dependencyTypesNot`), so it
@@ -600,7 +600,7 @@ function toDepcruiseRules() {
         viaOnly: { dependencyTypesNot: TYPE_DEPS },
       },
     },
-    // Any other cycle has at least one type-only edge (D3).
+    // Any other cycle has at least one type-only edge (refactor plan D3).
     {
       name: 'no-type-cycle',
       severity: 'error',

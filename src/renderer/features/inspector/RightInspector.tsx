@@ -150,7 +150,7 @@ interface RightInspectorProps {
   onShow: (opts: { terminal: boolean }) => void;
 }
 
-/** The list column's narrowest in review mode, in px (D81). */
+/** The list column's narrowest in review mode, in px (PR-review log D81). */
 const REVIEW_LIST_MIN_PX = 320;
 
 /**
@@ -253,7 +253,7 @@ export function RightInspector({
   const reviewing = mode !== null;
   const tally = useReviewTally(task.id, review.review);
 
-  // Leaving History drops the commit it showed (D2): for the PR's view in
+  // Leaving History drops the commit it showed (PR-review log D2): for the PR's view in
   // review mode, the working tree otherwise.
   const selectSegment = (next: CodeSegment) => {
     showSegment(next);

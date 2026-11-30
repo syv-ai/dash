@@ -131,7 +131,7 @@ describe('the review checkout, derived in the store', () => {
     expect(useLiveCheckout.getState().checkout.differences).toEqual(['uncommitted changes']);
   });
 
-  it('a dirty tree starts read-only (D124)', async () => {
+  it('a dirty tree starts read-only (PR-review log D124)', async () => {
     const { enter, live, gitStatus } = await start();
     gitStatus.set('/wt/t1', status({ files: [{ path: 'a' }] as GitStatus['files'] }));
     await enter();

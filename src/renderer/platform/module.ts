@@ -1,5 +1,5 @@
 /**
- * The store `init()` contract (D8). A store's subscriptions, timers and first
+ * The store `init()` contract (refactor plan D8). A store's subscriptions, timers and first
  * loads live in its module's `init`, which `app/boot.ts` runs once, in a
  * listed order, before React renders. What every `init` keeps:
  *

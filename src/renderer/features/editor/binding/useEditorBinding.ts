@@ -3,7 +3,7 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import type { EditorController, Monaco } from './EditorController';
 
 /**
- * The editor's one React effect on Monaco (D10): after each render, the
+ * The editor's one React effect on Monaco (refactor plan D10): after each render, the
  * pane's context goes to its controller, which does the rest outside React.
  * Returns what the widget's host calls as it mounts (with the widget) and
  * unmounts (with null).

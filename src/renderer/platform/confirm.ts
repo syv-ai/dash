@@ -1,6 +1,6 @@
 /*
  * An in-app confirm, awaited like `window.confirm` without its native dialog:
- * `if (!(await confirm({ ... }))) return;`. A queue of one (D19): the one
+ * `if (!(await confirm({ ... }))) return;`. A queue of one (refactor plan D19): the one
  * `app/hosts/ConfirmHost`, mounted after the app's other modals, shows the pending
  * ask over them and answers it.
  */

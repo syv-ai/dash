@@ -1,5 +1,5 @@
 // The one owner of what the guarded renderer rules match and where each is
-// allowed (D10). eslint.config.mjs imports these.
+// allowed (refactor plan D10). eslint.config.mjs imports these.
 
 /** A React effect: allowed only in the sanctioned primitives. */
 export const EFFECT_RULE = {

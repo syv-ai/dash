@@ -1,4 +1,4 @@
-// lib's public surface (D15): named re-exports only. A module outside lib
+// lib's public surface (refactor plan D15): named re-exports only. A module outside lib
 // imports from here (`@renderer/lib`), never from a file. Filled as callers
 // move to it. Pure code only: no React, no store, no IPC.
 

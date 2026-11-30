@@ -18,7 +18,7 @@ export interface ReviewCheckout {
  * moves): the buffer isn't swapped out under the person. Differences are only told on the
  * PR's head branch: off it the checkout is expected to differ.
  * `uncommitted` null: the tree's status isn't known yet, so it may be dirty
- * (D124: a dirty tree starts read-only).
+ * (PR-review log D124: a dirty tree starts read-only).
  */
 export function reviewCheckout({
   facts,

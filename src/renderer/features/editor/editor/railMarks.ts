@@ -3,7 +3,7 @@ import { railBar } from '@renderer/ui/components';
 /*
  * The review rail's marks, as data: one per PR thread, comment draft and note
  * in the open file. Pure, so the placement and paint order are tested without
- * Monaco (D80).
+ * Monaco (PR-review log D80).
  */
 
 /** What a mark stands for; the rail draws each kind as its own tick. */

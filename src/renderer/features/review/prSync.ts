@@ -23,7 +23,7 @@
  *   summary on it (asked for again with the review's poll until they load),
  *   and its relevant PRs again when the review's state changes (main ends a mode whose PR merged or closed);
  * - its branch PRs show the mode PR's head past the loaded one (a push): the
- *   review at once, once per head seen (D96).
+ *   review at once, once per head seen (PR-review log D96).
  */
 import type { PullRequestInfo, Task } from '@shared/types';
 import { gitStatus, headMoved, useGit } from '@renderer/features/git';
@@ -42,16 +42,16 @@ import { useReviewSession } from './reviewSession';
 
 /** How often the active task's PRs are looked up. */
 export const PR_POLL_MS = 30_000;
-/** How often the review-mode PR's review is reloaded (D8). */
+/** How often the review-mode PR's review is reloaded (PR-review log D8). */
 export const REVIEW_POLL_MS = 60_000;
 /** How often every shown task's PRs are: as old as a shown one may get. */
 export const SWEEP_MS = BRANCH_PRS_FRESH_MS;
 
 /**
  * Whether the PR's head as last detected for the task (its badge's lookup,
- * refetched as HEAD moves, D97) has moved past the head the review was loaded
+ * refetched as HEAD moves, PR-review log D97) has moved past the head the review was loaded
  * at: a push landed, so the review should reload now rather than at its next
- * 60 s refresh (D96). Not while either is unknown.
+ * 60 s refresh (PR-review log D96). Not while either is unknown.
  * @internal Test seam: prSync.test.ts checks it alone.
  */
 export const headMovedPast = (

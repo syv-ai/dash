@@ -1,7 +1,7 @@
 /**
  * The platform primitives as hooks. Thin on purpose: the rules live in
  * `resource.ts`, `watch.ts` and `clock.ts`, where Node tests reach them. One
- * of the few files where a React effect is allowed (D10).
+ * of the few files where a React effect is allowed (refactor plan D10).
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { clock } from './clock';

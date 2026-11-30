@@ -64,7 +64,7 @@ describe('serverRegistry', () => {
 
   afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  describe('TypeScript (D26: workspace TS ≥ 7 first, else bundled TS 7)', () => {
+  describe('TypeScript (UI-overhaul log D26: workspace TS ≥ 7 first, else bundled TS 7)', () => {
     it('uses the worktree’s own TypeScript 7', () => {
       const exe = fakeTypescript(path.join(worktree, 'node_modules'), 'typescript', '7.1.0');
       expect(resolveTypescript(worktree, env)).toEqual({

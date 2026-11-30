@@ -36,7 +36,7 @@ export interface SettingsState {
   showTaskCost: boolean;
   showRateLimits: boolean;
   showUsageInline: boolean;
-  /** Pace beside the limits in the right sidebar's usage row (D33). */
+  /** Pace beside the limits in the right sidebar's usage row (UI-overhaul log D33). */
   showPace: boolean;
   /** The left sidebar's view: the project tree (the default) or the
    *  state-ordered task list. */

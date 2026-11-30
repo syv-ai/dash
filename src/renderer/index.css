@@ -173,7 +173,7 @@
     }
   }
 
-  /* ── Type scale (D7): five sizes, nothing else ── */
+  /* ── Type scale (UI-overhaul log D7): five sizes, nothing else ── */
   --text-*: initial;
   --text-xs: 11px;
   --text-xs--line-height: 16px;
@@ -186,7 +186,7 @@
   --text-xl: 20px;
   --text-xl--line-height: 28px;
 
-  /* ── Radii (D7): badges/kbd, controls, rows/menus, sheets, dialogs ── */
+  /* ── Radii (UI-overhaul log D7): badges/kbd, controls, rows/menus, sheets, dialogs ── */
   --radius-sm: 4px;
   --radius-md: 7px;
   --radius-lg: 8px;
@@ -226,7 +226,7 @@
   top: -9999px;
 }
 
-/* ── Type roles (D38): size, weight, ink and tracking in one class ──
+/* ── Type roles (UI-overhaul log D38): size, weight, ink and tracking in one class ──
    Text that names something uses its role, never a hand-built
    `text-sm font-medium text-ink-2`. Each fixes its colour; don't add a
    `text-ink-*` beside it (pick the role that reads right instead).
@@ -969,7 +969,7 @@
   color: hsl(var(--btn)) !important;
   font-weight: 600;
 }
-/* A comment's kind beside its lines (D10: shape, not colour): a dashed
+/* A comment's kind beside its lines (PR-review log D10: shape, not colour): a dashed
  * rule for a note to the agent, a solid one for a PR comment. */
 .monaco-comment-rule-note,
 .monaco-comment-rule-comment {

@@ -87,7 +87,7 @@ export interface ReviewData {
  * as the task enters review mode, and the review again every 60 s while Dash
  * is in front (catching up at once on the way back) and at once when the
  * task's PR lookup finds the PR's head moved past the loaded one (a push,
- * D96). There is no manual refresh.
+ * PR-review log D96). There is no manual refresh.
  */
 export function useReviewData({
   taskId,

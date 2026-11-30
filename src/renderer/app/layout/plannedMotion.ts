@@ -98,7 +98,7 @@ export function createPlannedMotion({
         }, panelEaseMs(EXPAND_EASE_MS));
       };
       // The ease starts once the held layout has painted and its long frames
-      // are over, from a task of its own (D112): a transition's clock starts
+      // are over, from a task of its own (PR-review log D112): a transition's clock starts
       // at the frame its style change lands in.
       const settleThenEase = () => {
         cancelSettle = whenFramesSettle(ease, SETTLE_CAP_MS);

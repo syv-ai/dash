@@ -85,7 +85,10 @@ function tsgoExecutable(typescriptDir: string, env: ResolveEnv): string | null {
 
 const TSC_LSP_ARGS = ['--lsp', '--stdio'];
 
-/** D26: the worktree's own TypeScript when it is 7 or newer, else the bundled `typescript@7`. */
+/**
+ * The worktree's own TypeScript when it is 7 or newer, else the bundled `typescript@7`
+ * (UI-overhaul log D26).
+ */
 export function resolveTypescript(root: string, env: ResolveEnv): LaunchResolution {
   const workspacePkg = path.join(root, 'node_modules', 'typescript', 'package.json');
   const major = Number.parseInt(readVersion(workspacePkg) ?? '', 10);

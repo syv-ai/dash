@@ -29,7 +29,7 @@ export const DELETED_BLOB = '0'.repeat(40);
 export const viewedBlob = (file: Pick<PrFile, 'blob'>): string => file.blob ?? DELETED_BLOB;
 
 /** A file is viewed while its mark names its blob at the current head: a push
- *  that changes it un-views it (D6). */
+ *  that changes it un-views it (PR-review log D6). */
 export const isViewed = (file: PrFile, marks: Readonly<Record<string, string>>): boolean =>
   marks[file.path] === viewedBlob(file);
 

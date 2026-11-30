@@ -190,7 +190,7 @@ export function PrAbout({
   const active = prDateTime(review.lastActivityAt);
   return (
     // Plain facts, one bullet each; values wrap rather than truncate (the
-    // column can be narrow, D85).
+    // column can be narrow, PR-review log D85).
     <div className="pt-0.5">
       <ul className="type-body grid list-disc gap-1 pl-4 wrap-break-word marker:text-ink-3">
         {lead}

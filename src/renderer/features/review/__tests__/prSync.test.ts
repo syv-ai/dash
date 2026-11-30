@@ -398,7 +398,7 @@ describe('what refetches on a change', () => {
     expect(lookups()).toEqual(['/wt/t1']);
   });
 
-  it("forces one review reload when the lookup sees the mode PR's head past the loaded one (D96)", async () => {
+  it("forces one review reload when the lookup sees the mode PR's head past the loaded one (PR-review log D96)", async () => {
     const { useReviewModes, PR_POLL_MS } = await start();
     useReviewModes.getState().setMode('t1', mode);
     await vi.advanceTimersByTimeAsync(0);

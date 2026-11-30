@@ -327,7 +327,7 @@ function paceCell(paces: LimitPaces, pressing: PressingPace): Cell {
 
 /**
  * The top of the task sidebar: the session's context use, the account's
- * 5-hour and weekly limits as rings, and (opt-in, once there's a rate, D33)
+ * 5-hour and weekly limits as rings, and (opt-in, once there's a rate, UI-overhaul log D33)
  * how fast the limits are being used.
  */
 export function UsageSection({ contextUsage, rateLimits, paces }: UsageSectionProps) {

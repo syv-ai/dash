@@ -16,7 +16,7 @@ export interface Band {
  * The comments' marks on the open file's rows: each run of rows the same
  * comments claim is one shade band (lit while its comment is hovered), and
  * each comment has its kind's rule beside the line numbers: dashed for a
- * note to the agent, solid for a PR comment (D10). Where comments sit in the
+ * note to the agent, solid for a PR comment (PR-review log D10). Where comments sit in the
  * whole file is the review rail's (`ReviewRail`).
  */
 export function bandDecorations(

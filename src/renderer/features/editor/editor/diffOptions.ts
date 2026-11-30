@@ -42,7 +42,7 @@ export function diffOptions({
     wordWrap: wordWrap ? 'on' : 'off',
     // No overview rails beside the code (the diff's strip read as a grey
     // slab). The diff editor forces its sub-editors' minimap off; threads,
-    // comments and notes show on the review rail (`ReviewRail`, D80).
+    // comments and notes show on the review rail (`ReviewRail`, PR-review log D80).
     renderOverviewRuler: false,
     overviewRulerBorder: false,
     overviewRulerLanes: 0,

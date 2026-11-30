@@ -111,7 +111,7 @@ export function firstChangedTreeFile(paths: readonly string[]): string | null {
 /**
  * The view to show as review mode becomes known, starts or ends (each
  * `undefined` until main has said): a task found in review mode, opened or
- * just entered, shows Overview (D118), or the view it was entered on
+ * just entered, shows Overview (PR-review log D118), or the view it was entered on
  * (`landOn`); Overview and Threads are the mode's
  * alone, so ending it on either shows Files; Agent and PRs are normal mode's
  * alone, so reaching either in review mode shows Overview.
@@ -163,7 +163,7 @@ export function segmentAvailable<S extends CodeSegment | 'details'>(
 }
 
 /**
- * What picking a view does to the editor's view (D2): leaving History drops
+ * What picking a view does to the editor's view (PR-review log D2): leaving History drops
  * the commit it showed, for the PR's view in review mode and the working
  * tree otherwise. Null: the view stays.
  */

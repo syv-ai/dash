@@ -15,7 +15,7 @@ interface Props {
   onMouseLeave?(): void;
   onDoubleClick?(): void;
   /** The kind's left rule: dashed for a note to the agent, solid for a PR
-   *  comment (D10: shape, not colour). */
+   *  comment (PR-review log D10: shape, not colour). */
   rule?: 'dashed' | 'solid';
   children: ReactNode;
 }

@@ -1,5 +1,5 @@
 /**
- * The one place a terminal meets React (D10): hosting a session in a pane's
+ * The one place a terminal meets React (refactor plan D10): hosting a session in a pane's
  * container, and the session events a pane renders. Thin on purpose: the
  * rules live in `paneHost.ts` (with `restartOverlay.ts`) and `resizeVeil.ts`, where
  * Node tests reach them.

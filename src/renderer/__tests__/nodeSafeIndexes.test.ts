@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-// An index.ts of a feature, a store or a ui layer is Node-safe (D15): a store
+// An index.ts of a feature, a store or a ui layer is Node-safe (refactor plan D15): a store
 // test or a boot module that imports it loads no module that needs a browser.
 // Each is imported here under Node with every browser-only package the
 // renderer imports mocked to throw on load. A static rule could not hold this:

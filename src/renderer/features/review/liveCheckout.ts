@@ -64,7 +64,7 @@ const sameCheckout = (a: ReviewCheckout, b: ReviewCheckout): boolean =>
  * Keep `useLiveCheckout` derived for the active task until the returned stop
  * (the review checkout boot module). The head the right side was last live
  * at is kept per task, across task switches, so edits made there keep it
- * live; out of review mode it is forgotten (D124).
+ * live; out of review mode it is forgotten (PR-review log D124).
  */
 export function installLiveCheckout(edits: UnsavedEdits): Teardown {
   /** Per task: the PR head its right side was last live at (`nextLiveAt`). */
