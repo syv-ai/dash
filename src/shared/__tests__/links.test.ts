@@ -5,6 +5,7 @@ import {
   classifyLink,
   forgetFileType,
   forgetScheme,
+  linkPlatform,
   NO_LINK_SETTINGS,
   rememberFileType,
   rememberScheme,
@@ -53,6 +54,18 @@ function onEveryPlatform(
     );
   }
 }
+
+describe('linkPlatform', () => {
+  it("is Node's platform for macOS and Windows, Linux for any other", () => {
+    expect(['darwin', 'win32', 'linux', 'freebsd', ''].map(linkPlatform)).toEqual([
+      'darwin',
+      'win32',
+      'linux',
+      'linux',
+      'linux',
+    ]);
+  });
+});
 
 describe('classifyLink: web', () => {
   it.each([

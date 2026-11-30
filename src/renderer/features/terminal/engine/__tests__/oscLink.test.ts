@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { Terminal } from '@xterm/headless';
 import type { IBuffer } from '@xterm/xterm';
+import { classifyLink, NO_LINK_SETTINGS, type LinkSettings } from '@shared/links';
 import { linkConfirm, linkText, linkTextIsTarget } from '../oscLink';
+
+/** What the renderer makes of `uri` (no roots, as the terminal asks: D182). */
+const verdict = (uri: string, settings: Partial<LinkSettings> = {}) =>
+  classifyLink(uri, {
+    platform: 'darwin',
+    settings: { ...NO_LINK_SETTINGS, ...settings },
+    roots: [],
+  });
+/** The confirm for a link to `uri` reading `text`; it asks for these. */
+const ask = (text: string, uri: string, settings: Partial<LinkSettings> = {}) =>
+  linkConfirm(text, verdict(uri, settings))!;
 
 describe('linkTextIsTarget: an OSC 8 link opens without asking', () => {
   it('when its text is its URL', () => {
@@ -33,6 +45,14 @@ describe('linkTextIsTarget: an OSC 8 link opens without asking', () => {
     expect(linkTextIsTarget('bank.com', 'https://bank.com@evil.com')).toBe(false);
   });
 
+  it('when its text is a mail address, a path or an app link without its scheme', () => {
+    expect(linkTextIsTarget('a@b.dk', 'mailto:a@b.dk')).toBe(true);
+    expect(linkTextIsTarget('mailto:a@b.dk', 'mailto:a@b.dk')).toBe(true);
+    expect(linkTextIsTarget('/tmp/a.pdf', 'file:///tmp/a.pdf')).toBe(true);
+    expect(linkTextIsTarget('channel?id=1', 'slack://channel?id=1')).toBe(true);
+    expect(linkTextIsTarget('boss@bank.dk', 'mailto:evil@x.dk')).toBe(false);
+  });
+
   it('not when it shows no text, or only part of the URL', () => {
     expect(linkTextIsTarget('', 'https://example.com')).toBe(false);
     expect(linkTextIsTarget('example.com/do', 'https://example.com/docs')).toBe(false);
@@ -41,23 +61,55 @@ describe('linkTextIsTarget: an OSC 8 link opens without asking', () => {
 
 describe('linkConfirm: what the ask shows', () => {
   it('leads with the host the URL really goes to, past a user name', () => {
-    const ask = linkConfirm('https://bank.com', 'https://bank.com@evil.com/login');
-    expect(ask.title).toBe('Open a page on\nevil.com?');
-    expect(ask.message).toContain('https://bank.com@evil.com/login');
+    const confirm = ask('https://bank.com', 'https://bank.com@evil.com/login');
+    expect(confirm.title).toBe('Open a page on\nevil.com?');
+    expect(confirm.message).toContain('https://bank.com@evil.com/login');
+  });
+
+  it("names a mail's recipient", () => {
+    expect(ask('support', 'mailto:evil@x.dk?subject=hi')).toEqual({
+      title: 'Write to\nevil@x.dk?',
+      message: 'The link reads “support”, but it writes to mailto:evil@x.dk?subject=hi',
+    });
+  });
+
+  it('names the scheme of an app link that opens without asking, and leaves the rest to main', () => {
+    expect(ask('docs', 'slack://channel?id=1', { alwaysOpenSchemes: ['slack'] })).toEqual({
+      title: 'Open a slack: link?',
+      message: 'The link reads “docs”, but it opens slack://channel?id=1',
+    });
+    expect(linkConfirm('docs', verdict('slack://channel?id=1'))).toBeNull();
+  });
+
+  it('names the path of a file whose type opens without asking, and leaves the rest to main', () => {
+    expect(ask('notes', 'file:///tmp/r.pdf', { alwaysOpenFileTypes: ['pdf'] })).toEqual({
+      title: 'Open the file\n/tmp/r.pdf?',
+      message: 'The link reads “notes”, but it opens /tmp/r.pdf',
+    });
+    expect(linkConfirm('notes', verdict('file:///tmp/r.pdf'))).toBeNull();
+    expect(linkConfirm('notes', verdict('file:///tmp/run.command'))).toBeNull();
+  });
+
+  it('asks nothing of a file in the task, which only opens a view in Dash, nor of a refused link', () => {
+    const inTask = classifyLink('file:///p/a.ts', {
+      platform: 'darwin',
+      settings: NO_LINK_SETTINGS,
+      roots: ['/p'],
+    });
+    expect(inTask.kind).toBe('project-file');
+    expect(linkConfirm('README', inTask)).toBeNull();
+    expect(linkConfirm('docs', verdict('javascript:alert(1)'))).toBeNull();
   });
 
   it('names an IDN host in punycode, as the URL parser gives it', () => {
     // The target's first letter is Cyrillic а (U+0430), not Latin a.
-    expect(linkConfirm('apple.com', 'https://аpple.com/').title).toBe(
-      'Open a page on\nxn--pple-43d.com?',
-    );
+    expect(ask('apple.com', 'https://аpple.com/').title).toBe('Open a page on\nxn--pple-43d.com?');
   });
 
   it('strips bidi overrides and control characters from what it shows', () => {
     // A right-to-left override and a bell, built here so no tool writes them in raw.
     const [rlo, bell] = [String.fromCharCode(0x202e), String.fromCharCode(7)];
-    const ask = linkConfirm(`safe${rlo}moc.evil${bell}`, 'https://evil.com/');
-    expect(ask.message).toBe(
+    expect(ask(`safe${rlo}moc.evil${bell}`, 'https://evil.com/').message).toBe(
       'The link reads \u201csafemoc.evil\u201d, but it goes to https://evil.com/',
     );
   });
@@ -92,20 +144,20 @@ describe('linkConfirm: hostile sizes', () => {
       '.',
     );
     expect(host).toHaveLength(253);
-    const ask = linkConfirm('docs', `https://${host}/`);
-    expect(ask.title).toBe(`Open a page on\n${host}?`);
-    expect(ask.title.split('\n')[1]).toMatch(/\.evil\.co\?$/);
+    const confirm = ask('docs', `https://${host}/`);
+    expect(confirm.title).toBe(`Open a page on\n${host}?`);
+    expect(confirm.title.split('\n')[1]).toMatch(/\.evil\.co\?$/);
   });
 
   it('cuts a long text to 200 characters and an ellipsis', () => {
-    const ask = linkConfirm('x'.repeat(5000), 'https://example.com/');
-    expect(ask.message).toContain(`“${'x'.repeat(200)}…”`);
-    expect(ask.message).not.toContain('x'.repeat(201));
+    const confirm = ask('x'.repeat(5000), 'https://example.com/');
+    expect(confirm.message).toContain(`“${'x'.repeat(200)}…”`);
+    expect(confirm.message).not.toContain('x'.repeat(201));
   });
 
   it('strips line and paragraph separators and format characters from the text', () => {
     const [lsep, zwsp] = [String.fromCharCode(0x2028), String.fromCharCode(0x200b)];
-    expect(linkConfirm(`a${lsep}b${zwsp}c`, 'https://e.com/').message).toContain('“abc”');
+    expect(ask(`a${lsep}b${zwsp}c`, 'https://e.com/').message).toContain('“abc”');
   });
 });
 

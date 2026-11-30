@@ -23,6 +23,8 @@ const { FakeTerminal } = vi.hoisted(() => {
     dataHandler: ((d: string) => void) | null = null;
     osc = new Map<number, (data: string) => boolean>();
     linkProviders: ILinkProvider[] = [];
+    /** Addons and link providers, in the order the session gave them. */
+    registered: unknown[] = [];
     selection = '';
     disposed = 0;
     resets = 0;
@@ -38,9 +40,12 @@ const { FakeTerminal } = vi.hoisted(() => {
       this.options = { ...options };
       FakeTerminal.last = this;
     }
-    loadAddon() {}
+    loadAddon(addon: unknown) {
+      this.registered.push(addon);
+    }
     registerLinkProvider(provider: ILinkProvider) {
       this.linkProviders.push(provider);
+      this.registered.push(provider);
     }
     onSelectionChange() {}
     attachCustomKeyEventHandler(fn: (e: Partial<KeyboardEvent>) => boolean) {
@@ -183,6 +188,23 @@ const shell = (id = 'shell:t1') => new TSM({ id, cwd: '/w', shellOnly: true });
 const agent = (id = 't1') =>
   new TSM({ id, cwd: '/w', permissionMode: 'acceptEdits', isDark: false });
 const flush = () => vi.advanceTimersByTimeAsync(0);
+/** The terminal's buffer shows one line of `text`, a character a cell. */
+const showLine = (text: string) => {
+  const cell = { char: '', getChars: () => cell.char, getWidth: () => 1 };
+  Object.assign(term().buffer.active, {
+    length: 1,
+    getNullCell: () => cell,
+    getLine: (y: number) =>
+      y === 0
+        ? {
+            isWrapped: false,
+            length: text.length,
+            getCell: (x: number) => ((cell.char = text[x] ?? ''), cell),
+            translateToString: () => text,
+          }
+        : undefined,
+  });
+};
 /** Every link the terminal's providers find on its first line. */
 const shownLinks = () =>
   term().linkProviders.flatMap((p) => {
@@ -567,10 +589,7 @@ describe('TerminalSessionManager: cwd tracking (OSC 7)', () => {
     // This test's copy: beforeEach resets modules, so a static import would set another
     // copy's opener than the one TSM loaded (and the next test starts with none set).
     (await import('../fileLinkOpener')).setFileLinkOpener(open);
-    Object.assign(term().buffer.active, {
-      length: 1,
-      getLine: () => ({ isWrapped: false, translateToString: () => path }),
-    });
+    showLine(path);
     const [link] = shownLinks();
     link!.activate({} as MouseEvent, link!.text);
     return open.mock.calls[0]?.[0];
@@ -649,39 +668,62 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     expect(opened).toHaveBeenCalledWith('https://example.com/docs');
   });
 
-  it('hands one of another scheme to the opener, whose own confirm or refusal applies', async () => {
+  it('takes any scheme, and hands one main asks about or refuses to the opener unasked', async () => {
     const { confirmQueue } = await import('@renderer/platform');
     const opened = await linkPort();
     shell();
     expect(term().options.linkHandler).toMatchObject({ allowNonHttpProtocols: true });
-    for (const uri of ['slack://channel?id=1', 'file:///etc/hosts', 'javascript:alert(1)'])
-      click('docs', uri);
-    click('support', 'mailto:a@b.dk');
+    const uris = ['slack://channel?id=1', 'file:///etc/hosts', 'javascript:alert(1)'];
+    for (const uri of uris) click('docs', uri);
     await flush();
     expect(confirmQueue.pending()).toBeNull();
-    expect(opened.mock.calls.map(([url]) => url)).toEqual([
-      'slack://channel?id=1',
-      'file:///etc/hosts',
-      'javascript:alert(1)',
-      'mailto:a@b.dk',
-    ]);
+    expect(opened.mock.calls.map(([url]) => url)).toEqual(uris);
+  });
+
+  it("asks first where main won't: a mail, an app link whose scheme opens unasked (D182)", async () => {
+    const { confirmQueue } = await import('@renderer/platform');
+    const { useSettings } = await import('@renderer/state/settings');
+    const links = useSettings.getState().links;
+    useSettings.getState().setLinks({ ...links, alwaysOpenSchemes: ['slack'] });
+    const opened = await linkPort();
+    shell();
+    click('docs', 'slack://channel?id=1');
+    await flush();
+    const app = confirmQueue.pending()!;
+    expect(app).toMatchObject({ title: 'Open a slack: link?', focusCancel: true });
+    app.settle({ confirmed: true, checked: false });
+    app.close();
+    await flush();
+    expect(opened).toHaveBeenCalledWith('slack://channel?id=1');
+
+    click('support', 'mailto:a@b.dk');
+    await flush();
+    const mail = confirmQueue.pending()!;
+    expect(mail.title).toBe('Write to\na@b.dk?');
+    mail.settle({ confirmed: false, checked: false });
+    mail.close();
+    await flush();
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('TerminalSessionManager: scheme links', () => {
-  const show = (text: string) =>
-    Object.assign(term().buffer.active, {
-      length: 1,
-      getLine: (y: number) =>
-        y === 0 ? { isWrapped: false, translateToString: () => text } : undefined,
-    });
+  it('registers them before the web links addon, so xterm prefers an app link over a URL inside it', async () => {
+    const { SchemeLinkProvider } = await import('../SchemeLinkProvider');
+    const { WebLinksAddon } = await import('@xterm/addon-web-links');
+    shell();
+    const at = (type: abstract new (...args: never[]) => unknown) =>
+      term().registered.findIndex((r) => r instanceof type);
+    expect(at(SchemeLinkProvider)).toBeGreaterThanOrEqual(0);
+    expect(at(SchemeLinkProvider)).toBeLessThan(at(WebLinksAddon));
+  });
 
-  it('links an app link Dash opens and opens it through the links port', async () => {
+  it('underlines an app link it shows, which opens through the links port without its full stop', async () => {
     const { setLinkHandler } = await import('@renderer/platform');
     const opened = vi.fn(async (_url: string) => {});
     setLinkHandler(opened);
     shell();
-    show('see slack://channel?id=1.');
+    showLine('see slack://channel?id=1.');
     const [link] = shownLinks();
     expect(link!.text).toBe('slack://channel?id=1');
     link!.activate({} as MouseEvent, link!.text);
@@ -691,7 +733,7 @@ describe('TerminalSessionManager: scheme links', () => {
   it('links a scheme only once the person added it', async () => {
     const { useSettings } = await import('@renderer/state/settings');
     shell();
-    show('foo://x');
+    showLine('foo://x');
     expect(shownLinks()).toEqual([]);
     const links = useSettings.getState().links;
     useSettings.getState().setLinks({ ...links, schemes: ['foo'] });

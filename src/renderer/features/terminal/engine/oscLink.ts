@@ -1,15 +1,18 @@
 import type { IBuffer, IBufferCell, IBufferRange } from '@xterm/xterm';
 import { confirm, openLink } from '@renderer/platform';
+import type { LinkVerdict } from '@shared/links';
 import { visibleText } from '@shared/visibleText';
 import { terminalLinkVerdict } from './linkVerdict';
 
 /*
- * A link a program prints with OSC 8 shows one text and opens another URL.
- * A web page whose text is its URL opens at once, as a plain URL the terminal
- * finds does; one whose text says something else asks first, naming the host
- * it really goes to, as xterm's own handler asks (D127): the text alone could
- * pass a phishing URL off as another. Any other link goes to the opener, whose
- * own confirm shows the real URL or path, or whose refusal says why (D167).
+ * A link a program prints with OSC 8 shows one text and opens another target.
+ * One whose text is its target opens at once, as a plain URL the terminal finds
+ * does. One whose text says something else asks first, naming where it really
+ * goes, wherever main won't ask itself (D182, amending D167): a web page or a
+ * mail, an app link whose scheme opens without asking, a file whose type does.
+ * The text alone could pass one target off as another. A link main asks about
+ * shows its real URL or path in that ask; a file in the task only opens a view
+ * in Dash; a refused one gets the opener's reason.
  */
 
 const parse = (s: string): URL | null => {
@@ -22,34 +25,70 @@ const parse = (s: string): URL | null => {
 
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
 
-/** The link's text is its URL: the same URL once both are parsed (so case
+/** The link's text is its target: the same URL once both are parsed (so case
  *  in the host, a trailing slash on a bare host and IDN against punycode
- *  don't count), or, written without a scheme, the URL with it. A text that
- *  names its scheme must name the URL's (https text on an http link asks).
- *  A URL with a user name or password always asks: `https://bank.com@evil.com`
- *  goes to evil.com. */
+ *  don't count), or, written without its scheme (`example.com`, `a@b.dk`,
+ *  `/tmp/a.pdf`), the target with it. A text that names its scheme must name
+ *  the target's (https text on an http link asks). A URL with a user name or
+ *  password always asks: `https://bank.com@evil.com` goes to evil.com. */
 export function linkTextIsTarget(text: string, uri: string): boolean {
   const target = parse(uri);
   const shown = text.trim();
   if (!target || !shown || target.username || target.password) return false;
-  const read = parse(HAS_SCHEME.test(shown) ? shown : `${target.protocol}//${shown}`);
-  return read !== null && read.href === target.href;
+  const readings = HAS_SCHEME.test(shown)
+    ? [shown]
+    : [shown, `${target.protocol}//${shown}`, `${target.protocol}${shown}`];
+  return readings.some((r) => parse(r)?.href === target.href);
 }
 
-/** How much of a link's text the confirm shows. */
+/** How much of a link's text, or a mail's recipient, the confirm shows. */
 const SHOWN_MAX = 200;
 
-/** What the confirm shows: the host the URL really goes to on a line of its
- *  own (punycode for IDN, WHATWG), so its end, the registrable domain, stays
- *  in view however long it is; then the link's text, stripped of what could
- *  disguise it and cut to SHOWN_MAX, and the whole URL. */
-export function linkConfirm(text: string, uri: string): { title: string; message: string } {
-  const url = parse(uri);
-  const shown = visibleText(text, SHOWN_MAX);
-  return {
-    title: `Open a page on\n${url?.hostname ?? uri}?`,
-    message: `The link reads “${shown}”, but it goes to ${url?.href ?? uri}`,
-  };
+/** A mail link's recipient as the person reads it, decoded and cleaned. */
+function recipient(url: URL): string {
+  let to = url.pathname || (url.searchParams.get('to') ?? '');
+  try {
+    to = decodeURIComponent(to);
+  } catch {
+    // classifyLink refuses an undecodable address; shown as it is otherwise.
+  }
+  return visibleText(to, SHOWN_MAX);
+}
+
+/** What the terminal asks before a link whose text isn't its target, or null
+ *  where it needn't (D182). The title names where it goes: the host a page is
+ *  on (punycode for IDN, on a line of its own so the registrable domain stays
+ *  in view), a mail's recipient, the link's scheme (the renderer doesn't know
+ *  the app's name), a file's path. The message gives the text, stripped of what
+ *  could disguise it and cut to SHOWN_MAX, and the whole target. */
+export function linkConfirm(
+  text: string,
+  verdict: LinkVerdict,
+): { title: string; message: string } | null {
+  const reads = `The link reads “${visibleText(text, SHOWN_MAX)}”, but it`;
+  switch (verdict.kind) {
+    case 'web': {
+      const url = new URL(verdict.url);
+      return verdict.scheme === 'mailto'
+        ? { title: `Write to\n${recipient(url)}?`, message: `${reads} writes to ${url.href}` }
+        : { title: `Open a page on\n${url.hostname}?`, message: `${reads} goes to ${url.href}` };
+    }
+    case 'app':
+      return verdict.ask
+        ? null
+        : {
+            title: `Open a ${verdict.scheme}: link?`,
+            message: `${reads} opens ${visibleText(verdict.url)}`,
+          };
+    case 'outside-file': {
+      if (verdict.open !== 'direct') return null;
+      const path = visibleText(verdict.path);
+      return { title: `Open the file\n${path}?`, message: `${reads} opens ${path}` };
+    }
+    case 'project-file':
+    case 'refused':
+      return null;
+  }
 }
 
 /** A cell's OSC 8 link id, 0 for none. xterm's public cell type doesn't
@@ -98,18 +137,10 @@ export function linkText(buffer: IBuffer, range: IBufferRange): string {
     .join('');
 }
 
-/** A web page a text could disguise: a mailto only drafts a mail, its recipient in view. */
-const isPage = (uri: string): boolean => {
-  const verdict = terminalLinkVerdict(uri);
-  return verdict.kind === 'web' && verdict.scheme !== 'mailto';
-};
-
-/** Open an OSC 8 link, asking first, with Cancel focused, when it is a web
- *  page and its text isn't its URL. */
+/** Open an OSC 8 link, asking first, with Cancel focused, when its text
+ *  isn't its target and main won't ask. */
 export async function openOscLink(text: string, uri: string): Promise<void> {
-  const open =
-    !isPage(uri) ||
-    linkTextIsTarget(text, uri) ||
-    (await confirm({ ...linkConfirm(text, uri), confirmLabel: 'Open link', focusCancel: true }));
-  if (open) await openLink(uri);
+  const ask = linkTextIsTarget(text, uri) ? null : linkConfirm(text, terminalLinkVerdict(uri));
+  if (ask && !(await confirm({ ...ask, confirmLabel: 'Open link', focusCancel: true }))) return;
+  await openLink(uri);
 }

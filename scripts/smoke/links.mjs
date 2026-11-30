@@ -94,10 +94,23 @@ async function activeTask() {
 /** The app link the terminal check prints. */
 const TERMINAL_LINK = 'dash-smoke://terminal';
 
+/** Whether task `id`'s drawer shell is live and shown. */
+async function drawerShown(id) {
+  const { sessionRegistry } = await import('/features/terminal/browser.ts');
+  const session = sessionRegistry.get(`shell:${id}`);
+  return Boolean(session?.isLive && session.isShown);
+}
+
+/** Opens or shuts the terminal drawer. */
+function toggleDrawer() {
+  [...document.querySelectorAll('button')]
+    .find((b) => b.textContent.trim() === 'Terminal')
+    ?.click();
+}
+
 /**
- * Prints `link` in task `id`'s drawer shell, opening the drawer if it's
- * shut, and returns where its middle is on screen, whether this opened the
- * drawer, or why not.
+ * Prints `link` in task `id`'s drawer shell, once it is live and shown, and
+ * returns where the link's middle is on screen, or why not.
  */
 async function printInDrawer(id, link) {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -106,21 +119,16 @@ async function printInDrawer(id, link) {
     return ok();
   };
   const { sessionRegistry } = await import('/features/terminal/browser.ts');
-  const shell = () => {
-    const session = sessionRegistry.get(`shell:${id}`);
-    return session?.isLive && session.isShown ? session : null;
-  };
-  const opened = !shell();
-  if (opened)
-    [...document.querySelectorAll('button')]
-      .find((b) => b.textContent.trim() === 'Terminal')
-      ?.click();
-  const session = await until(shell);
+  const session = await until(() => {
+    const s = sessionRegistry.get(`shell:${id}`);
+    return s?.isLive && s.isShown ? s : null;
+  });
   if (!session) return { why: 'no live drawer shell' };
   // The command line holds no link: the shell joins `dash-smoke:` and `//…` around ''.
   const [scheme, rest] = link.split('//');
   session.writeInput(`echo ${scheme}''//${rest}\r`);
-  // xterm's buffer is the session's own; a smoke reads it to find the printed line.
+  // The session's own xterm: its WebGL renderer draws rows on a canvas, so the
+  // DOM has no row text to find the line in, and the session exposes no buffer.
   const term = session.terminal;
   const line = () => {
     const buffer = term.buffer.active;
@@ -131,7 +139,7 @@ async function printInDrawer(id, link) {
     return null;
   };
   const at = await until(line);
-  if (!at) return { why: 'the shell never printed the link', opened };
+  if (!at) return { why: 'the shell never printed the link' };
   term.scrollToLine(Math.max(0, at.y - term.rows + 1));
   await wait(200);
   const r = term.element.querySelector('.xterm-screen').getBoundingClientRect();
@@ -139,15 +147,7 @@ async function printInDrawer(id, link) {
   return {
     x: r.left + (r.width / term.cols) * (at.x + link.length / 2),
     y: r.top + (r.height / term.rows) * (row + 0.5),
-    opened,
   };
-}
-
-/** Shuts the terminal drawer. */
-function shutDrawer() {
-  [...document.querySelectorAll('button')]
-    .find((b) => b.textContent.trim() === 'Terminal')
-    ?.click();
 }
 
 /** Shows `path` of task `id` rendered in its editor, as `dashctl show` does. */
@@ -257,6 +257,8 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
     const task = await inPage(activeTask);
     if (!check(task, 'links: a task is open for the terminal and preview checks')) return;
 
+    const openedDrawer = !(await inPage(drawerShown, task.id));
+    if (openedDrawer) await inPage(toggleDrawer);
     const printed = await inPage(printInDrawer, task.id, TERMINAL_LINK);
     if (
       check(printed.x !== undefined, `links: a shell prints ${TERMINAL_LINK} (${said(printed)})`)
@@ -272,7 +274,7 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       await inPage(cancelConfirm);
       await until(() => !document.querySelector('[role=alertdialog]'));
     }
-    if (printed.opened) await inPage(shutDrawer);
+    if (openedDrawer) await inPage(toggleDrawer);
     page = join(task.path, PREVIEW_PAGE);
     const readme = join(task.path, 'README.md');
     const app = 'dash-smoke://preview';

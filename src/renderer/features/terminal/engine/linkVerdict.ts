@@ -1,11 +1,6 @@
-import { classifyLink, type LinkContext, type LinkVerdict } from '@shared/links';
+import { classifyLink, linkPlatform, type LinkVerdict } from '@shared/links';
 import { ipc } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
-
-const hostPlatform = (): LinkContext['platform'] => {
-  const p = ipc().getPlatform();
-  return p === 'darwin' || p === 'win32' ? p : 'linux';
-};
 
 /**
  * What a link the terminal shows would do, as a hint for what to underline and
@@ -14,7 +9,7 @@ const hostPlatform = (): LinkContext['platform'] => {
  */
 export function terminalLinkVerdict(url: string): LinkVerdict {
   return classifyLink(url, {
-    platform: hostPlatform(),
+    platform: linkPlatform(ipc().getPlatform()),
     settings: useSettings.getState().links,
     roots: [],
   });

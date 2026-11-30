@@ -1,5 +1,6 @@
 import type { ILink, ILinkProvider, Terminal } from '@xterm/xterm';
 import { MAX_URL_LENGTH, type LinkVerdict } from '@shared/links';
+import { readRun } from './bufferRun';
 
 /*
  * A `scheme://` token the terminal prints, other than http(s) (the web links
@@ -9,11 +10,12 @@ import { MAX_URL_LENGTH, type LinkVerdict } from '@shared/links';
  */
 
 /**
- * A token starts a line or follows a space, an opening bracket or a quote, so a
- * scheme inside another link (`https://x/?to=slack://y`) isn't one; it runs to
- * the next space, quote or bracket.
+ * A token starts a line or follows a space, a quote or a bracket that ends a
+ * web link, so a scheme inside one (`https://x/?to=slack://y`,
+ * `https://x/a[slack://y]`) isn't a token (D182); it runs to the next space,
+ * quote or bracket.
  */
-const TOKEN = /(?<=^|[\s([{<"'`])[a-z][a-z\d+.-]*:\/\/[^\s"'`<>()[\]{}]+/gi;
+const TOKEN = /(?<=^|[\s({<"'`])[a-z][a-z\d+.-]*:\/\/[^\s"'`<>()[\]{}]+/gi;
 /** Sentence punctuation after a link isn't part of it. */
 const TRAILING = /[.,;:!?]+$/;
 const LINKED: ReadonlySet<LinkVerdict['kind']> = new Set(['app', 'project-file', 'outside-file']);
@@ -32,28 +34,24 @@ export class SchemeLinkProvider implements ILinkProvider {
     if (!buffer.getLine(y)) return callback(undefined);
 
     // Only the rows a link Dash opens could span from this one: a long wrapped
-    // run (minified output) isn't joined whole on every hover. A token the
-    // window cuts that still reaches this row is longer than MAX_URL_LENGTH,
-    // which classifyLink refuses.
+    // run (minified output) isn't joined whole on every hover.
     const reach = Math.ceil(MAX_URL_LENGTH / cols);
     let first = y;
     while (first > y - reach && buffer.getLine(first)?.isWrapped) first--;
     let last = y;
     while (last < y + reach && buffer.getLine(last + 1)?.isWrapped) last++;
-    let text = '';
-    for (let i = first; i <= last; i++) text += buffer.getLine(i)!.translateToString(i === last);
+    const cutBefore = buffer.getLine(first)?.isWrapped ?? false;
+    const cutAfter = buffer.getLine(last + 1)?.isWrapped ?? false;
+    const run = readRun(buffer, first, last);
 
-    // One string index per cell, as FilePathLinkProvider maps it: a wide
-    // character before a link shifts its range.
-    const at = (index: number) => ({
-      x: (index % cols) + 1,
-      y: first + Math.floor(index / cols) + 1,
-    });
     const links: ILink[] = [];
-    for (const match of text.matchAll(TOKEN)) {
+    for (const match of run.text.matchAll(TOKEN)) {
       const start = match.index;
+      const matchEnd = start + match[0].length;
+      // Part of a token the window cut: its whole may be too long, or go on past a full stop.
+      if ((cutBefore && start === 0) || (cutAfter && matchEnd === run.text.length)) continue;
       const url = match[0].replace(TRAILING, '');
-      const range = { start: at(start), end: at(start + url.length - 1) };
+      const range = run.range(start, start + url.length);
       if (range.start.y > row || range.end.y < row) continue;
       if (!LINKED.has(this.classify(url).kind)) continue;
       links.push({

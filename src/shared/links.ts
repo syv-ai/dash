@@ -28,6 +28,11 @@ export interface LinkContext {
   realpath?: (absPath: string) => string;
 }
 
+/** The platform a link is classified for, from Node's `process.platform`; any other Unix reads as Linux. */
+export function linkPlatform(platform: string): LinkContext['platform'] {
+  return platform === 'darwin' || platform === 'win32' ? platform : 'linux';
+}
+
 export type LinkVerdict =
   | { kind: 'web'; url: string; scheme: 'http' | 'https' | 'mailto' }
   | { kind: 'app'; url: string; scheme: string; from: 'builtin' | 'user'; ask: boolean }

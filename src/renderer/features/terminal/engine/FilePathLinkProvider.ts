@@ -1,4 +1,5 @@
-import type { Terminal, ILinkProvider, ILink, IBufferRange } from '@xterm/xterm';
+import type { Terminal, ILinkProvider, ILink } from '@xterm/xterm';
+import { readRun } from './bufferRun';
 
 // A known extension: the strong false-positive guard
 const EXTENSIONS =
@@ -60,65 +61,26 @@ export class FilePathLinkProvider implements ILinkProvider {
     private onOpen: (filePath: string, line?: number, col?: number) => void,
   ) {}
 
-  provideLinks(bufferLineNumber: number, callback: (links: ILink[] | undefined) => void): void {
+  provideLinks(row: number, callback: (links: ILink[] | undefined) => void): void {
     const buffer = this.terminal.buffer.active;
-    const line = buffer.getLine(bufferLineNumber - 1);
-    if (!line) {
-      callback(undefined);
-      return;
-    }
+    const y = row - 1;
+    if (!buffer.getLine(y)) return callback(undefined);
 
-    // Skip continuation lines (wrapped) — only process the first line of a wrapped sequence
-    if (bufferLineNumber > 1) {
-      const prevLine = buffer.getLine(bufferLineNumber - 2);
-      if (prevLine && prevLine.isWrapped) {
-        // This line IS a continuation — but we want to skip if THIS line is wrapped
-      }
-    }
-    if (line.isWrapped) {
-      callback(undefined);
-      return;
-    }
+    // The whole wrapped run this row is part of, so a path is found from any of its rows.
+    let first = y;
+    while (first > 0 && buffer.getLine(first)?.isWrapped) first--;
+    let last = y;
+    while (buffer.getLine(last + 1)?.isWrapped) last++;
+    const run = readRun(buffer, first, last);
 
-    // The full unwrapped line: this one + its continuation lines below
-    let lineText = line.translateToString(true);
-    let nextLineIdx = bufferLineNumber; // 0-based: bufferLineNumber is already the next
-    while (nextLineIdx < buffer.length) {
-      const nextLine = buffer.getLine(nextLineIdx);
-      if (!nextLine || !nextLine.isWrapped) break;
-      lineText += nextLine.translateToString(true);
-      nextLineIdx++;
-    }
-
-    const parsed = parseLinksFromText(lineText);
-    if (parsed.length === 0) {
-      callback(undefined);
-      return;
-    }
-
-    const cols = this.terminal.cols;
-    const links: ILink[] = parsed.map((p) => {
-      const startRow = bufferLineNumber + Math.floor(p.startIndex / cols);
-      const startCol = (p.startIndex % cols) + 1; // 1-based
-      const endOffset = p.endIndex - 1;
-      const endRow = bufferLineNumber + Math.floor(endOffset / cols);
-      const endCol = (endOffset % cols) + 1; // 1-based
-
-      const range: IBufferRange = {
-        start: { x: startCol, y: startRow },
-        end: { x: endCol, y: endRow },
-      };
-
-      return {
-        range,
+    const links: ILink[] = parseLinksFromText(run.text)
+      .map((p) => ({
+        range: run.range(p.startIndex, p.endIndex),
         text: p.text,
         decorations: { pointerCursor: true, underline: true },
-        activate: () => {
-          this.onOpen(p.filePath, p.line, p.col);
-        },
-      };
-    });
-
-    callback(links);
+        activate: () => this.onOpen(p.filePath, p.line, p.col),
+      }))
+      .filter(({ range }) => range.start.y <= row && row <= range.end.y);
+    callback(links.length > 0 ? links : undefined);
   }
 }

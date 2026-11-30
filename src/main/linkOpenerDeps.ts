@@ -1,6 +1,7 @@
 import { app, shell } from 'electron';
 import * as os from 'os';
 import type { Task } from '@shared/types';
+import { linkPlatform } from '@shared/links';
 import type { LinkOpenerDeps } from '@main/utils/linkOpener';
 import { resolveTargetReal } from '@main/services/editor';
 import { sendTo } from '@main/utils/broadcast';
@@ -32,8 +33,7 @@ export function linkOpenerDeps({ getTask }: Wiring): LinkOpenerDeps {
     showItemInFolder: (p) => shell.showItemInFolder(p),
     appNameForProtocol: (protocol) => app.getApplicationNameForProtocol(protocol),
     realpath: resolveTargetReal,
-    platform:
-      process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux',
+    platform: linkPlatform(process.platform),
     localHost: os.hostname(),
     now: Date.now,
     // An archived task keeps its root: a wider root only opens more links in Dash's editor, none in the OS.
