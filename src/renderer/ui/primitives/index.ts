@@ -73,13 +73,12 @@ export {
   dialogCap,
   dialogSm,
   focusRing,
-  menuItem,
-  menuLabel,
   pillVariants,
   pressedTint,
   quietAtRest,
   toastBody,
 } from './styles';
+export { SuggestionMenu } from './suggestion-menu';
 export { Switch } from './switch';
 export { Tabs, TabsTrigger, useTabSelected } from './tabs';
 export { TextLink } from './text-link';

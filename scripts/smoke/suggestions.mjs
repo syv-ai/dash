@@ -38,6 +38,13 @@ function fieldState(field, label) {
     open: !!list,
     rows: rows.map(name),
     active: rows.filter((r) => r.getAttribute('aria-selected') === 'true').map(name),
+    // What a screen reader hears: the row the field's active descendant
+    // names, in the list the field says it controls.
+    named: (() => {
+      const row = document.getElementById(el.getAttribute('aria-activedescendant') ?? '');
+      const controls = el.getAttribute('aria-controls');
+      return row && list && controls === list.id && list.contains(row) ? name(row) : null;
+    })(),
     ownsEscape: el.getAttribute('data-owns-escape'),
     focused: document.activeElement === el,
     dialog: !!el.closest('[role=dialog]'),
@@ -161,6 +168,7 @@ export async function suggestionChecks({ send, inPage, until, check, origin }) {
       rows.length >= 2 &&
       rows.every((r) => r.startsWith('/')) &&
       s.active[0] === rows[0] &&
+      s.named === rows[0] &&
       s.ownsEscape === 'true';
     return [ok, s];
   });
@@ -177,10 +185,14 @@ export async function suggestionChecks({ send, inPage, until, check, origin }) {
     await key('ArrowDown');
     const ok =
       down.active[0] === rows[1] &&
+      down.named === rows[1] &&
       back.active[0] === rows[0] &&
       wrapped.active[0] === rows.at(-1) &&
       (await state()).active[0] === rows[1];
-    return [ok, { down: down.active, back: back.active, wrapped: wrapped.active }];
+    return [
+      ok,
+      { down: down.active, named: down.named, back: back.active, wrapped: wrapped.active },
+    ];
   });
 
   await test('Enter picks the active row and keeps the dialog open', async () => {

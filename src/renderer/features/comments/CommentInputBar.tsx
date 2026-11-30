@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Bot, Loader2, MessageSquare, Send } from 'lucide-react';
 import type { DiffCommentKind } from '@shared/types';
-import { Button, Kbd, Avatar, Textarea } from '@renderer/ui/primitives';
-import { Segmented, SuggestionMenu } from '@renderer/ui/components';
+import { Button, Kbd, Avatar, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
+import { Segmented } from '@renderer/ui/components';
 import { useSuggestionField } from '@renderer/ui/hooks';
 import { MENTION } from './mentions';
 

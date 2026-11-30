@@ -114,6 +114,13 @@ describe('guard/click-target', () => {
     expect(findings(jsx(element))).toEqual([]);
   });
 
+  it.each(Object.values(WIDGET_ROLE_OWNERS).flatMap(({ file }) => (file ? [file] : [])))(
+    "lets a press on its items through in a widget's owner, %s",
+    (file) => {
+      expect(findings(jsx('<div onPointerDown={pick} />'), file)).toEqual([]);
+    },
+  );
+
   it.each(Object.keys(CLICK_TARGET_EXEMPT))('lets the exempt %s through', (file) => {
     expect(findings(jsx('<span onClick={(e) => e.preventDefault()} />'), file)).toEqual([]);
   });

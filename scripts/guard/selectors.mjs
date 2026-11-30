@@ -82,14 +82,18 @@ export const WIDGET_ROLE_OWNERS = {
   slider: { roles: ['slider', 'spinbutton'], use: 'Slider', file: null },
   textbox: { roles: ['textbox', 'searchbox'], use: 'Input or Textarea', file: null },
   grid: { roles: ['grid', 'treegrid', 'gridcell'], use: 'Tree or a list of ListRows', file: null },
-  // Radix has no tree or combobox listbox: these two own theirs.
+  // Radix has no tree or text field's suggestion list: these two own
+  // theirs, the roles and the presses on their items.
   tree: { roles: ['tree', 'treeitem'], use: 'Tree', file: 'src/renderer/ui/blocks/Tree.tsx' },
   listbox: {
     roles: ['listbox', 'option'],
     use: 'Select, Command or SuggestionMenu',
-    file: 'src/renderer/ui/components/SuggestionMenu.tsx',
+    file: 'src/renderer/ui/primitives/suggestion-menu.tsx',
   },
 };
+
+/** The files that own a widget Radix doesn't have. */
+const WIDGET_FILES = Object.values(WIDGET_ROLE_OWNERS).flatMap(({ file }) => (file ? [file] : []));
 
 /** A widget's roles set on any element (an intrinsic one or a component's
  *  `role` prop), as a string or a branch of an expression. */
@@ -132,9 +136,6 @@ export const CLICK_TARGET_EXEMPT = {
   // Its click is only prevented, so the label it sits in doesn't toggle its
   // control: the ⓘ is a span because a button would become that control.
   'src/renderer/ui/components/InfoTip.tsx': 'stops the label around it',
-  // Its options pick on pointer down (a click would blur the field first);
-  // the field's keys drive the list (aria-activedescendant).
-  'src/renderer/ui/components/SuggestionMenu.tsx': "the field's listbox",
 };
 
 /** bus.emit is for tests; production code receives events, it does not fake them. */
@@ -225,9 +226,10 @@ export const RENDERER_RULES = {
       { rule: widgetRoleRule(widget), ignores: [...(file ? [file] : []), ...TESTS] },
     ]),
   ),
+  // The owner of a widget's roles owns the presses on its items.
   'click-target': {
     rule: CLICK_TARGET_RULE,
-    ignores: [...Object.keys(CLICK_TARGET_EXEMPT), ...TESTS],
+    ignores: [...WIDGET_FILES, ...Object.keys(CLICK_TARGET_EXEMPT), ...TESTS],
   },
   'key-target': { rule: KEY_TARGET_RULE, ignores: TESTS },
 };

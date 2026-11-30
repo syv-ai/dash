@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
-import { Combobox, SuggestionMenu, Expandable, Segmented } from '@renderer/ui/components';
+import { Combobox, Expandable, Segmented } from '@renderer/ui/components';
 import {
   Badge,
   Button,
@@ -8,6 +8,7 @@ import {
   Input,
   useModalClose,
   Notice,
+  SuggestionMenu,
   Textarea,
 } from '@renderer/ui/primitives';
 import {
