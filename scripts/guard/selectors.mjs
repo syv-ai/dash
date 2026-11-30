@@ -16,12 +16,24 @@ export const IPC_RULE = {
   message: '[ipc] Reach main through platform/ipc, not window.electronAPI.',
 };
 
-/** A raw control (a form element or a link) outside ui/primitives. */
-export const RAW_ELEMENT_RULE = {
-  selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|a)$/]',
-  message:
-    '[raw] Use the ui/primitives control (Button, Input, Select, Textarea, TextLink) instead of a raw element.',
+/**
+ * Each raw control (a form element or a link) and the one primitive that may
+ * render it; every other file, other primitives too, composes that primitive.
+ * `select` has none: Dash's Select is Radix's.
+ */
+export const RAW_ELEMENT_OWNERS = {
+  button: { primitive: 'Button', file: 'src/renderer/ui/primitives/button.tsx' },
+  input: { primitive: 'Input', file: 'src/renderer/ui/primitives/input.tsx' },
+  textarea: { primitive: 'Textarea', file: 'src/renderer/ui/primitives/textarea.tsx' },
+  a: { primitive: 'TextLink', file: 'src/renderer/ui/primitives/text-link.tsx' },
+  select: { primitive: 'Select', file: null },
 };
+
+/** The raw element as a restriction, its message naming the primitive to use. */
+export const rawElementRule = (element) => ({
+  selector: `JSXOpeningElement[name.name='${element}']`,
+  message: `[raw] Use ${RAW_ELEMENT_OWNERS[element].primitive} from ui/primitives, not a raw <${element}>.`,
+});
 
 /** bus.emit is for tests; production code receives events, it does not fake them. */
 export const BUS_EMIT_RULE = {
@@ -83,7 +95,6 @@ export const GUARDED_PLUGINS = /** @type {const} */ (['guard', 'bridge', 'platfo
 const TESTS = ['src/renderer/**/__tests__/**'];
 
 // The UI layers (layers.cjs). Blocks compose and hold no effect (UI plan U-D8).
-export const PRIMITIVE_FILES = ['src/renderer/ui/primitives/**'];
 export const EFFECT_UI_FILES = ['src/renderer/ui/{primitives,components,hooks}/**'];
 
 export const SANCTIONED_EFFECT_FILES = [
@@ -99,6 +110,11 @@ export const PLATFORM_FILES = ['src/renderer/platform/**'];
 export const RENDERER_RULES = {
   effect: { rule: EFFECT_RULE, ignores: [...SANCTIONED_EFFECT_FILES, ...TESTS] },
   ipc: { rule: IPC_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
-  raw: { rule: RAW_ELEMENT_RULE, ignores: [...PRIMITIVE_FILES, ...TESTS] },
   'bus-emit': { rule: BUS_EMIT_RULE, ignores: [...PLATFORM_FILES, ...TESTS] },
+  ...Object.fromEntries(
+    Object.entries(RAW_ELEMENT_OWNERS).map(([element, { file }]) => [
+      `raw-${element}`,
+      { rule: rawElementRule(element), ignores: [...(file ? [file] : []), ...TESTS] },
+    ]),
+  ),
 };

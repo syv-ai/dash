@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { focusRing } from './styles';
+import { Button } from './button';
 
 /**
  * The badge base. `neutral` is ink on the hover tint, never grey on grey;
@@ -72,22 +72,14 @@ export type BadgeButtonProps = React.ComponentProps<'button'> & VariantProps<typ
 
 /** A badge that is pressed (a popover's trigger, a `Combobox` chip). A colour
  *  of its own (a PR's state) goes on its content, not on the button. */
-export function BadgeButton({
-  className,
-  tone,
-  size,
-  weight,
-  type = 'button',
-  ...props
-}: BadgeButtonProps) {
+export function BadgeButton({ className, tone, size, weight, ...props }: BadgeButtonProps) {
   return (
-    <button
-      type={type}
+    <Button
+      variant="bare"
       className={cn(
         badgeVariants({ tone, size, weight }),
         'transition-colors duration-quick ease-settle',
         PRESSABLE[tone ?? 'neutral'],
-        focusRing,
         className,
       )}
       {...props}

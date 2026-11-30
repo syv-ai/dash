@@ -3,6 +3,7 @@ import { Select as SelectPrimitive } from 'radix-ui';
 import { ChevronDown, Check, Info, type LucideIcon } from 'lucide-react';
 import { cn } from '@renderer/lib';
 import { focusRing, menuItem, menuSurface, radixMenuItemStates } from './styles';
+import { Button } from './button';
 import { Tooltip } from './tooltip';
 import { useLayerContent } from './layer';
 
@@ -161,11 +162,10 @@ function noTypeaheadWhileClosed(event: React.KeyboardEvent) {
  *  searchable branch list in a Popover); pass it as the Radix trigger's child. */
 export function SelectTrigger({ className, children, ...props }: React.ComponentProps<'button'>) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="bare"
       className={cn(
         'group/select flex h-7.5 w-full items-center justify-between gap-2 rounded-md bg-hover px-2.5 text-sm text-ink transition-colors hover:bg-select disabled:pointer-events-none disabled:opacity-40 aria-expanded:bg-select',
-        focusRing,
         className,
       )}
       {...props}
@@ -176,6 +176,6 @@ export function SelectTrigger({ className, children, ...props }: React.Component
         strokeWidth={1.8}
         className="shrink-0 text-icon transition-transform duration-calm group-aria-expanded/select:rotate-180"
       />
-    </button>
+    </Button>
   );
 }
