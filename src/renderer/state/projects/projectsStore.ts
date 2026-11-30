@@ -180,6 +180,14 @@ export async function fetchProjectTasks(projectId: string): Promise<Task[]> {
   return resp.success && resp.data ? resp.data : [];
 }
 
+/** Save a patch in main: the updated task, or null after a toast saying why. */
+async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Promise<Task | null> {
+  const resp = await ipc().updateTask({ taskId: taskItem.id, patch });
+  if (resp.success && resp.data) return resp.data;
+  toast.error(resp.error || failure);
+  return null;
+}
+
 /** UI cleanup for a task main deleted; its snapshot goes so a new task in its cwd starts fresh. */
 function forgetDeletedTask(task: Task) {
   const taskId = task.id;
@@ -197,14 +205,6 @@ function forgetArchivedTask(task: Task) {
 
 /** A gone task's folder is free, unsaved edits and all (its worktree is
  *  archived or deleted), unless a live task shares it. */
-/** Save a patch in main: the updated task, or null after a toast saying why. */
-async function updateTask(taskItem: Task, patch: TaskPatch, failure: string): Promise<Task | null> {
-  const resp = await ipc().updateTask({ taskId: taskItem.id, patch });
-  if (resp.success && resp.data) return resp.data;
-  toast.error(resp.error || failure);
-  return null;
-}
-
 function releaseTaskFolder(task: Task) {
   const shared = Object.values(useProjects.getState().tasksByProject).some((list) =>
     list.some((t) => t.id !== task.id && !t.archivedAt && t.path === task.path),

@@ -68,15 +68,11 @@ export function registerTaskIpc(): void {
     }
     const problem = patch.launchOptions && launchOptionsProblem(patch.launchOptions);
     if (problem) throw new IpcError(problem, 'VALIDATION');
-    if (patch.favorite !== undefined) DatabaseService.setTaskFavorite(taskId, patch.favorite);
-    // Only the flag: it takes effect at the next archive or delete over dashctl.
-    if (patch.protected !== undefined) DatabaseService.setTaskProtected(taskId, patch.protected);
-    // Only the flag: the renderer restarts a running session afterwards, and the
-    // session start writes or drops its dashctl access (taskAccess.ts).
-    if (patch.dashAccess !== undefined) DatabaseService.setTaskDashAccess(taskId, patch.dashAccess);
-    // Only the options: the renderer restarts a running session afterwards
-    // (changeSessionSetting), and the next dispatch passes them.
-    if (patch.launchOptions) DatabaseService.setTaskLaunchOptions(taskId, patch.launchOptions);
+    // Only the flags and options: protection applies at the next archive or delete
+    // over dashctl; for Dash access and launch options the renderer restarts a
+    // running session afterwards (changeSessionSetting), and the session start
+    // writes or drops its dashctl access (taskAccess.ts) and passes the options.
+    DatabaseService.updateTask(taskId, patch);
     taskEvents.emitChanged(task.projectId);
     return { success: true, data: DatabaseService.getTask(taskId) };
   });

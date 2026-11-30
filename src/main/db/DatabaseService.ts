@@ -21,6 +21,7 @@ import type {
   TaskModel,
   TaskEnvChange,
   TaskLaunchOptions,
+  TaskPatch,
   TaskStatus,
   TaskPort,
   PortSource,
@@ -372,6 +373,19 @@ export class DatabaseService {
       .set({ linkedItems: JSON.stringify(items), updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
       .run();
+  }
+
+  /** Apply the keys a patch gives, all or none. */
+  static updateTask(id: string, patch: TaskPatch): void {
+    // The setters write through getDb(), the transaction's connection. Launch
+    // options go last: they can refuse (an env write), and they update the
+    // in-memory unreadable marks once their row is written.
+    getDb().transaction(() => {
+      if (patch.favorite !== undefined) this.setTaskFavorite(id, patch.favorite);
+      if (patch.protected !== undefined) this.setTaskProtected(id, patch.protected);
+      if (patch.dashAccess !== undefined) this.setTaskDashAccess(id, patch.dashAccess);
+      if (patch.launchOptions) this.setTaskLaunchOptions(id, patch.launchOptions);
+    });
   }
 
   /** Turn a task's Dash access (dashctl, the control API) on or off. Kept

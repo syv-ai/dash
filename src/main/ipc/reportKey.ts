@@ -15,15 +15,10 @@ type Literals<A> = A extends string
     ? { [K in keyof A]-?: Literal<A[K]> }[keyof A]
     : never;
 
-/** Any `+`-joined run of distinct members of `K`, in any order. */
-type KeyJoin<K extends string, All extends string = K> = K extends K
-  ? K | `${K}+${KeyJoin<Exclude<All, K>>}`
-  : never;
-
 /** A channel whose op is not a literal of its argument, with the ops it may name. */
 interface OpsOverride {
-  /** The patch's keys: a patch has no literal to name. */
-  'task:update': KeyJoin<keyof TaskPatch>;
+  /** A one-key patch's key; a patch has no literal to name. */
+  'task:update': keyof TaskPatch;
 }
 
 type RowOps<C, A> = C extends keyof OpsOverride ? OpsOverride[C] : Literals<A>;
@@ -68,16 +63,6 @@ export function allOps<K extends string>(ops: Record<K, true>): K[] {
   return Object.keys(ops) as K[];
 }
 
-/** Every non-empty set of the keys, each sorted and joined by `+`: the ops a patch can name. */
-function keySets<K extends string>(keys: Record<K, true>): KeyJoin<K>[] {
-  // Each set is built from `keys` alone, so it is a KeyJoin of K by construction.
-  return (Object.keys(keys) as K[])
-    .sort()
-    .reduce<
-      string[]
-    >((sets, key) => [...sets, key, ...sets.map((set) => `${set}+${key}`)], []) as KeyJoin<K>[];
-}
-
 /** Both watch channels report by the topic's kind. */
 const WATCH: ReportKeyRow<WatchTopic> = {
   op: (topic) => topic.kind,
@@ -97,8 +82,12 @@ const ROWS: ReportKeyRows = {
   'watch:release': WATCH,
   'git:index': { op: (req) => req.op, ops: allOps<GitIndexOp>({ stage: true, unstage: true }) },
   'task:update': {
-    op: (input) => Object.keys(input.patch).sort().join('+'),
-    ops: keySets<keyof TaskPatch>({
+    // A multi-key patch reports the bare channel (D166 allows it): none is sent today.
+    op: ({ patch }) => {
+      const keys = Object.keys(patch);
+      return keys.length === 1 ? keys[0] : undefined;
+    },
+    ops: allOps<keyof TaskPatch>({
       favorite: true,
       protected: true,
       dashAccess: true,

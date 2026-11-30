@@ -10,10 +10,7 @@ const mocks = vi.hoisted(() => ({
   archive: vi.fn(),
   restore: vi.fn(),
   getTask: vi.fn(),
-  setTaskDashAccess: vi.fn(),
-  setTaskLaunchOptions: vi.fn(),
-  setTaskFavorite: vi.fn(),
-  setTaskProtected: vi.fn(),
+  updateTask: vi.fn(),
   emitChanged: vi.fn(),
   messageAddresses: vi.fn(),
   sessionLastActiveMs: vi.fn(),
@@ -31,10 +28,7 @@ vi.mock('@main/services/tasks/TaskService', () => ({
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getTask: mocks.getTask,
-    setTaskDashAccess: mocks.setTaskDashAccess,
-    setTaskLaunchOptions: mocks.setTaskLaunchOptions,
-    setTaskFavorite: mocks.setTaskFavorite,
-    setTaskProtected: mocks.setTaskProtected,
+    updateTask: mocks.updateTask,
   },
 }));
 vi.mock('@main/services/tasks/taskEvents', () => ({
@@ -203,55 +197,30 @@ describe('registerTaskIpc', () => {
   });
 
   describe('task:update', () => {
-    const writes = () => ({
-      dashAccess: mocks.setTaskDashAccess.mock.calls,
-      favorite: mocks.setTaskFavorite.mock.calls,
-      launchOptions: mocks.setTaskLaunchOptions.mock.calls,
-      protected: mocks.setTaskProtected.mock.calls,
-    });
-    type Writes = Record<'dashAccess' | 'favorite' | 'launchOptions' | 'protected', unknown[][]>;
-    const noWrites: Writes = { dashAccess: [], favorite: [], launchOptions: [], protected: [] };
-
-    const single: Array<[patch: Record<string, unknown>, written: Partial<Writes>]> = [
-      [{ dashAccess: true }, { dashAccess: [['t1', true]] }],
-      [{ favorite: true }, { favorite: [['t1', true]] }],
-      [{ protected: false }, { protected: [['t1', false]] }],
-      [
-        { launchOptions: { effort: 'high', addDirs: [], env: {} } },
-        { launchOptions: [['t1', { effort: 'high', addDirs: [], env: {} }]] },
-      ],
+    const patches = [
+      { dashAccess: true },
+      { favorite: true },
+      { protected: false },
+      { launchOptions: { effort: 'high', addDirs: [], env: {} } },
+      { favorite: true, protected: true },
     ];
-    for (const [patch, written] of single) {
-      it(`writes ${Object.keys(patch)[0]} alone, emits once and returns the task`, async () => {
+    for (const patch of patches) {
+      it(`saves ${Object.keys(patch).join(' and ')} in one update, emits once and returns the task`, async () => {
         expect(await invoke('task:update', { taskId: 't1', patch })).toEqual({
           success: true,
           data: task,
         });
-        expect(writes()).toEqual({ ...noWrites, ...written });
+        expect(mocks.updateTask.mock.calls).toEqual([['t1', patch]]);
         expect(mocks.emitChanged.mock.calls).toEqual([['p1']]);
       });
     }
-
-    it('applies a two-key patch and emits once', async () => {
-      const patch = { favorite: true, protected: true };
-      expect(await invoke('task:update', { taskId: 't1', patch })).toEqual({
-        success: true,
-        data: task,
-      });
-      expect(writes()).toEqual({
-        ...noWrites,
-        favorite: [['t1', true]],
-        protected: [['t1', true]],
-      });
-      expect(mocks.emitChanged.mock.calls).toEqual([['p1']]);
-    });
 
     it('answers NOT_FOUND for an unknown task and writes nothing', async () => {
       mocks.getTask.mockReturnValue(null);
       expect(
         await invoke('task:update', { taskId: 'gone', patch: { favorite: true } }),
       ).toMatchObject({ success: false, code: 'NOT_FOUND' });
-      expect(writes()).toEqual(noWrites);
+      expect(mocks.updateTask).not.toHaveBeenCalled();
       expect(mocks.emitChanged).not.toHaveBeenCalled();
     });
 
@@ -266,7 +235,7 @@ describe('registerTaskIpc', () => {
     for (const [what, input] of malformed) {
       it(`answers VALIDATION for ${what} and writes nothing`, async () => {
         expect(await invoke('task:update', input)).toMatchObject(validation);
-        expect(writes()).toEqual(noWrites);
+        expect(mocks.updateTask).not.toHaveBeenCalled();
         expect(mocks.emitChanged).not.toHaveBeenCalled();
       });
     }
@@ -274,29 +243,37 @@ describe('registerTaskIpc', () => {
     it('refuses invalid launch options before writing the favourite beside them', async () => {
       const patch = { favorite: true, launchOptions: { addDirs: ['relative/dir'] } };
       expect(await invoke('task:update', { taskId: 't1', patch })).toMatchObject(validation);
-      expect(writes()).toEqual(noWrites);
+      expect(mocks.updateTask).not.toHaveBeenCalled();
+      expect(mocks.emitChanged).not.toHaveBeenCalled();
+    });
+
+    it('emits nothing when the write throws', async () => {
+      mocks.updateTask.mockImplementation(() => {
+        throw new Error('SQLITE_BUSY');
+      });
+      expect(
+        await invoke('task:update', { taskId: 't1', patch: { favorite: true, protected: true } }),
+      ).toMatchObject({ success: false });
       expect(mocks.emitChanged).not.toHaveBeenCalled();
     });
 
     const values = { dashAccess: true, favorite: true, launchOptions: {}, protected: true };
-    const keys = Object.keys(values) as Array<keyof typeof values>;
-    const keySets = Array.from({ length: 2 ** keys.length - 1 }, (_, i) =>
-      keys.filter((_, bit) => (i + 1) & (1 << bit)),
-    );
-    it('reports a failure under each of the 15 key sets, keys sorted whatever their order', async () => {
-      mocks.getTask.mockReturnValue(null);
-      for (const set of keySets) {
-        const patch = Object.fromEntries([...set].reverse().map((key) => [key, values[key]]));
-        await invoke('task:update', { taskId: 't1', patch });
-      }
-      expect(sink.failure.mock.calls).toEqual(
-        keySets.map((set) => [`task:update#${set.join('+')}`, 'NOT_FOUND']),
-      );
-    });
+    for (const [key, value] of Object.entries(values)) {
+      it(`reports a failed ${key} patch as task:update#${key}`, async () => {
+        mocks.getTask.mockReturnValue(null);
+        await invoke('task:update', { taskId: 't1', patch: { [key]: value } });
+        expect(sink.failure).toHaveBeenCalledWith(`task:update#${key}`, 'NOT_FOUND');
+      });
+    }
 
-    it('reports an unknown patch key as the bare channel', async () => {
+    it('reports a failed two-key patch, or an unknown key, as the bare channel', async () => {
+      mocks.getTask.mockReturnValue(null);
+      await invoke('task:update', { taskId: 't1', patch: { favorite: true, protected: true } });
       await invoke('task:update', { taskId: 't1', patch: { pinned: true } });
-      expect(sink.failure).toHaveBeenCalledWith('task:update', 'VALIDATION');
+      expect(sink.failure.mock.calls).toEqual([
+        ['task:update', 'NOT_FOUND'],
+        ['task:update', 'VALIDATION'],
+      ]);
     });
   });
 });

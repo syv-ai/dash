@@ -74,6 +74,55 @@ describe('DatabaseService tasks: Dash access and parent task', () => {
   });
 });
 
+describe('DatabaseService tasks: updateTask', () => {
+  const flags = (id: string) => {
+    const t = DatabaseService.getTask(id)!;
+    return {
+      favorite: t.favorite,
+      protected: t.protected,
+      dashAccess: t.dashAccess,
+      effort: t.effort,
+    };
+  };
+
+  it('applies every key the patch gives', () => {
+    const t = DatabaseService.saveTask({ ...base, name: 'a' });
+    DatabaseService.updateTask(t.id, {
+      favorite: true,
+      protected: true,
+      dashAccess: true,
+      launchOptions: { effort: 'high' },
+    });
+    expect(flags(t.id)).toEqual({
+      favorite: true,
+      protected: true,
+      dashAccess: true,
+      effort: 'high',
+    });
+  });
+
+  it('writes nothing when a setter throws mid-patch', () => {
+    const t = DatabaseService.saveTask({ ...base, name: 'a' });
+    const before = flags(t.id);
+    const refused = vi.spyOn(DatabaseService, 'setTaskLaunchOptions').mockImplementation(() => {
+      throw new Error('refused');
+    });
+    try {
+      expect(() =>
+        DatabaseService.updateTask(t.id, {
+          favorite: true,
+          protected: true,
+          dashAccess: true,
+          launchOptions: { effort: 'high' },
+        }),
+      ).toThrow('refused');
+    } finally {
+      refused.mockRestore();
+    }
+    expect(flags(t.id)).toEqual(before);
+  });
+});
+
 describe('DatabaseService tasks: the folder rule', () => {
   const inPlace = { projectId: 'p1', path: '/repo', useWorktree: false };
 
