@@ -23,12 +23,7 @@ export type DetachedInfo =
 /** The calls to main a session's runs make. */
 export type PtyPort = Pick<
   ElectronAPI,
-  | 'ptyStart'
-  | 'ptyKill'
-  | 'ptyKillAwait'
-  | 'ptyRestartSession'
-  | 'ptyGetSnapshot'
-  | 'ptyListForTask'
+  'ptyStart' | 'ptyKill' | 'ptyRestartSession' | 'ptyGetSnapshot' | 'ptyListForTask'
 >;
 
 /** What the runs ask of the session's xterm side. */
@@ -135,7 +130,7 @@ export async function runAttach(
    */
   const overtaken = async (started: boolean): Promise<boolean> => {
     if (!token.current) {
-      if (started && life.disposed) port.ptyKill(host.id);
+      if (started && life.disposed) void port.ptyKill(host.id);
       return true;
     }
     if (token.ptyCurrent) return false;
@@ -198,7 +193,7 @@ export async function runAttach(
         console.warn(
           `[terminal] stray direct-spawn at shell id ${host.id} — killing and respawning as shell`,
         );
-        port.ptyKill(host.id);
+        void port.ptyKill(host.id);
         existingSnapshot = null;
         await new Promise((r) => setTimeout(r, 50));
         shellResp = await port.ptyStart({ id: host.id, cwd: host.cwd, ...size });
@@ -292,18 +287,18 @@ async function restartPty(
   if (host.shellOnly) {
     // main drops the record at once, then waits for the child to exit, so
     // the respawn below spawns fresh.
-    await port.ptyKillAwait(host.id);
+    await port.ptyKill(host.id);
     if (!token.current) return;
     life.setStarted(token, false);
     await port.ptyStart({ id: host.id, cwd: host.cwd, ...host.spawnSize() });
-    if (!token.current) return port.ptyKill(host.id);
+    if (!token.current) return void port.ptyKill(host.id);
     life.setStarted(token, true);
     host.connectPtyListeners();
   } else {
     if (!host.foreign) {
       await port.ptyRestartSession(host.id);
     } else {
-      await port.ptyKillAwait(host.id);
+      await port.ptyKill(host.id);
     }
     if (!token.current) return;
     life.setStarted(token, false);
@@ -313,7 +308,7 @@ async function restartPty(
     // must show live, or nobody can answer it and the start never settles.
     host.connectPtyListeners();
     const result = await host.startPty();
-    if (!token.current) return port.ptyKill(host.id);
+    if (!token.current) return void port.ptyKill(host.id);
     if (result.cancelled) cancelledStart(life, host);
     else life.setStarted(token, true);
   }

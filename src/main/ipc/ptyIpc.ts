@@ -7,7 +7,6 @@ import {
   startPty,
   writePty,
   resizePty,
-  killPty,
   killPtyAwait,
   sendRemoteControl,
   listForTask,
@@ -111,12 +110,11 @@ export function registerPtyIpc(): void {
     (_event, { id, cols, rows }) => resizePty(id, cols, rows),
   );
 
-  on('pty:kill', [z.string()], (_event, id) => killPty(id));
-
-  // Awaitable kill: resolves only after the child has exited (or the grace
-  // window elapsed). The renderer awaits this before respawning so a fresh
-  // `claude --resume` never races the dying process for the session jsonl.
-  handle('pty:kill-await', [z.string()], async (_event, id) => {
+  // Resolves only after the child has exited (or the grace window elapsed).
+  // The renderer awaits this before respawning so a fresh `claude --resume`
+  // never races the dying process for the session jsonl. The record is torn
+  // down synchronously on arrival, so a later `pty:input` for the id is a no-op.
+  handle('pty:kill', [z.string()], async (_event, id) => {
     await killPtyAwait(id);
     return { success: true };
   });

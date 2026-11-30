@@ -627,7 +627,7 @@ export class TerminalSessionManager {
     if (this.unsubData) this.unsubData();
     if (this.unsubExit) this.unsubExit();
 
-    ipc().ptyKill(this.id);
+    void ipc().ptyKill(this.id);
     this.stopCanvasRepaint();
     this.gpu?.dispose(); // frees the WebGL context now, not at GC
     this.terminal.dispose();
@@ -1227,7 +1227,7 @@ export class TerminalSessionManager {
     this.unsubExit = bus.on(`pty:exit:${this.id}`, (info) => {
       if (this.lifecycle.disposed) return;
 
-      ipc().ptyKill(this.id);
+      void ipc().ptyKill(this.id);
 
       const fallback = ptyExitFallback(this.id, this.isTui, this.shellOnly, info.reattach);
       if (fallback.action === 'reattach') {

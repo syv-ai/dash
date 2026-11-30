@@ -100,7 +100,7 @@ export function makeElectronApiMock(overrides: Record<string, unknown> = {}) {
     autoUpdateQuitAndInstall: vi.fn(() => ok(undefined)),
     claudeUpdateRestart: vi.fn(() => ok(undefined)),
     claudeUpdateCancel: vi.fn(() => ok(undefined)),
-    ptyKill: vi.fn(),
+    ptyKill: vi.fn(() => ok(undefined)),
     ptyStopSession: vi.fn(() => ok(undefined)),
     ptyClearSnapshot: vi.fn(),
     sessionList: vi.fn(() => ok([])),

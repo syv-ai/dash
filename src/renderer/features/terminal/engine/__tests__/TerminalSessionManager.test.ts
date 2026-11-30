@@ -115,7 +115,7 @@ function makeApi() {
   let killGate: ReturnType<typeof deferred> | null = null;
   const api = {
     order,
-    /** Hold ptyKillAwait until `release()`. */
+    /** Hold ptyKill until `release()`. */
     holdKill() {
       killGate = deferred();
       return () => killGate!.resolve({ success: true });
@@ -130,9 +130,8 @@ function makeApi() {
       return { data: data.get(id)?.size ?? 0, exit: exit.get(id)?.size ?? 0 };
     },
     on: vi.fn(on),
-    ptyKill: vi.fn((id: string) => void order.push(`ptyKill:${id}`)),
-    ptyKillAwait: vi.fn(async (id: string) => {
-      order.push(`ptyKillAwait:${id}`);
+    ptyKill: vi.fn(async (id: string) => {
+      order.push(`ptyKill:${id}`);
       if (killGate) await killGate.promise;
       return { success: true };
     }),
@@ -206,7 +205,7 @@ describe('TerminalSessionManager: restart (shell)', () => {
     await s.restart();
     expect(restarting).toHaveBeenCalledTimes(1);
     expect(api.order).toEqual([
-      'ptyKillAwait:shell:t1',
+      'ptyKill:shell:t1',
       'ptyStart:shell:t1',
       'pty:data:shell:t1',
       'pty:exit:shell:t1',
@@ -272,7 +271,7 @@ describe('TerminalSessionManager: restart (shell)', () => {
     expect(api.order.slice(0, 3)).toEqual([
       'off-pty:exit:shell:t1',
       'off-pty:data:shell:t1',
-      'ptyKillAwait:shell:t1',
+      'ptyKill:shell:t1',
     ]);
     expect(api.listeners('shell:t1')).toEqual({ data: 1, exit: 1 });
   });
@@ -331,14 +330,14 @@ describe('TerminalSessionManager: restart (agent)', () => {
     expect(term().resets).toBe(1);
     // The pane is told it is attached again.
     expect(detached).toHaveBeenCalledWith(null);
-    expect(api.ptyKillAwait).not.toHaveBeenCalled();
+    expect(api.ptyKill).not.toHaveBeenCalled();
   });
 
   it('a foreign session only gets a fresh attach client', async () => {
     const s = new TSM({ id: 'session:job9', cwd: '/w' });
     await s.restart();
     expect(api.order).toEqual([
-      'ptyKillAwait:session:job9',
+      'ptyKill:session:job9',
       'pty:data:session:job9',
       'pty:exit:session:job9',
       'sessionAttach:job9',
@@ -742,6 +741,7 @@ describe('TerminalSessionManager: detach and dispose', () => {
   it('dispose stops listening, kills the PTY client and frees xterm, once', async () => {
     const s = shell();
     await s.restart();
+    api.ptyKill.mockClear();
     s.dispose();
     s.dispose();
     expect(api.listeners('shell:t1')).toEqual({ data: 0, exit: 0 });

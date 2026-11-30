@@ -22,7 +22,6 @@ const pty = vi.hoisted(() => {
     startCommandPty: vi.fn(),
     writePty: vi.fn(),
     resizePty: vi.fn(),
-    killPty: vi.fn(),
     killPtyAwait: vi.fn(),
     killByOwner: vi.fn(),
     sendRemoteControl: vi.fn(),
@@ -202,27 +201,22 @@ describe('ptyIpc contract', () => {
   });
 
   describe('pty:kill', () => {
-    it('pty:kill rejects a malformed argument', () => {
-      send('pty:kill', 42);
-      expect(pty.killPty).not.toHaveBeenCalled();
-    });
-
-    it('pty:kill delegates to killPty', () => {
-      send('pty:kill', 's1');
-      expect(pty.killPty).toHaveBeenCalledWith('s1');
-    });
-  });
-
-  describe('pty:kill-await', () => {
-    it('pty:kill-await rejects a malformed argument', async () => {
-      expect(await invoke('pty:kill-await', 42)).toMatchObject(validation);
+    it('pty:kill rejects a malformed argument', async () => {
+      expect(await invoke('pty:kill', 42)).toMatchObject(validation);
       expect(pty.killPtyAwait).not.toHaveBeenCalled();
     });
 
-    it('pty:kill-await delegates to killPtyAwait', async () => {
-      pty.killPtyAwait.mockResolvedValue(undefined);
-      expect(await invoke('pty:kill-await', 's1')).toEqual({ success: true });
+    it('pty:kill answers only once the kill has settled', async () => {
+      let exited!: () => void;
+      pty.killPtyAwait.mockReturnValue(new Promise<void>((r) => (exited = r)));
+      let answer: unknown;
+      const pending = invoke('pty:kill', 's1').then((a) => (answer = a));
+      await new Promise((r) => setImmediate(r));
       expect(pty.killPtyAwait).toHaveBeenCalledWith('s1');
+      expect(answer).toBeUndefined();
+      exited();
+      await pending;
+      expect(answer).toEqual({ success: true });
     });
   });
 

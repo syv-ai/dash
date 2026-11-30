@@ -44,7 +44,6 @@ export interface SendMap {
   'scaffold:kill': { method: 'scaffoldKill'; args: [args: { sessionId: string }] };
   'pty:input': { method: 'ptyInput'; args: [args: { id: string; data: string }] };
   'pty:resize': { method: 'ptyResize'; args: [args: { id: string; cols: number; rows: number }] };
-  'pty:kill': { method: 'ptyKill'; args: [id: string] };
   /** Wizard toast channel: main pushes screen state, renderer sends choices back. */
   'wizard:message': {
     method: 'wizardMessage';

@@ -39,9 +39,8 @@ function rig(over: Partial<SessionHost> = {}) {
     await gates.get(gate)?.promise;
   };
   const port = {
-    ptyKill: vi.fn((id: string) => void calls.push(`kill:${id}`)),
-    ptyKillAwait: vi.fn(async (id: string) => {
-      calls.push(`killAwait:${id}`);
+    ptyKill: vi.fn(async (id: string) => {
+      calls.push(`kill:${id}`);
       await pass('kill');
       return { success: true };
     }),
@@ -137,13 +136,24 @@ describe('runRestart', () => {
     await r.restart();
     expect(r.calls).toEqual([
       'beginRestart',
-      'killAwait:shell:t1',
+      'kill:shell:t1',
       'start:shell:t1',
       'connect',
       'flush',
       'armReady',
     ]);
     expect(r.life.ptyStarted).toBe(true);
+  });
+
+  it('a shell restart starts only once its kill has settled', async () => {
+    const r = rig();
+    r.hold('kill');
+    const run = r.restart();
+    await settle();
+    expect(r.port.ptyStart).not.toHaveBeenCalled();
+    r.release('kill');
+    await run;
+    expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
   });
 
   it('restart (agent) restarts the session, resets, then starts the PTY', async () => {
@@ -177,7 +187,7 @@ describe('runRestart', () => {
   it('a foreign session is killed and attached again, not re-dispatched', async () => {
     const r = rig({ id: 'session:j1', shellOnly: false, foreign: true });
     await r.restart();
-    expect(r.calls.slice(0, 3)).toEqual(['beginRestart', 'killAwait:session:j1', 'resetTerminal']);
+    expect(r.calls.slice(0, 3)).toEqual(['beginRestart', 'kill:session:j1', 'resetTerminal']);
   });
 
   it('is busy from its start', async () => {
@@ -365,7 +375,7 @@ describe('races: start, attach, restart (T1–T5)', () => {
     const b = r.restart();
     r.release('kill');
     await Promise.all([a, b]);
-    expect(r.port.ptyKillAwait).toHaveBeenCalledTimes(1);
+    expect(r.port.ptyKill).toHaveBeenCalledTimes(1);
     expect(r.port.ptyStart).toHaveBeenCalledTimes(1);
   });
 
@@ -379,11 +389,13 @@ describe('races: start, attach, restart (T1–T5)', () => {
   it('dispose during attach: the late start is killed, nothing is written (T3)', async () => {
     const r = rig();
     r.hold('start');
+    r.hold('kill');
     const run = r.attach(pane);
     await settle();
     r.life.dispose();
     r.release('start');
     await run;
+    // The run ended with its kill still held: a superseded run doesn't wait.
     expect(r.port.ptyKill).toHaveBeenCalledWith('shell:t1');
     expect(r.port.ptyKill).toHaveBeenCalledTimes(1);
     expect(r.calls.filter((c) => c.startsWith('write:') || c === 'finishAttach')).toEqual([]);

@@ -41,7 +41,9 @@ export interface PtyInvoke {
     [args: { id: string; cwd: string; cols: number; rows: number }],
     IpcResponse<{ reattached: boolean; isDirectSpawn: boolean; serializedState?: string }>
   >;
-  'pty:kill-await': Direct<'ptyKillAwait', [id: string], IpcResponse<void>>;
+  /** Answers once the PTY has exited (or its grace window elapsed); a caller
+   *  that doesn't respawn into the id need not wait. */
+  'pty:kill': Direct<'ptyKill', [id: string], IpcResponse<void>>;
   /** Put the task to sleep: `claude stop` its supervisor job and kill the
    *  attach client. The next ptyStartDirect resumes the same session.
    *  `reason` is for telemetry (`session_slept.reason`). */
