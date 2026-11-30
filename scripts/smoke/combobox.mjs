@@ -41,8 +41,11 @@ function pickerState(placeholder) {
   return {
     open: !!list,
     rows: rows.map(text),
+    // A picked row says so itself; its tick is only a look.
     checked: rows
-      .filter((r) => r.querySelector('[role=checkbox]')?.getAttribute('aria-checked') === 'true')
+      .filter(
+        (r) => r.getAttribute('aria-checked') === 'true' && !r.querySelector('[role=checkbox]'),
+      )
       .map(text),
     active: rows.filter((r) => r.getAttribute('data-selected') === 'true').map(text),
     line: list && rows.length === 0 ? text(list) : null,

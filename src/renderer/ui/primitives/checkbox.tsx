@@ -49,20 +49,34 @@ const boxClass = (checked: boolean | 'mixed') =>
     checked === false ? 'border-ink-3/60' : 'border-ink-3 bg-ink-3 text-ground',
   );
 
-/** The same box, read-only: an item in rendered text (a Markdown task list),
- *  a picked row in a list, never a control of its own: ticked when done, the
- *  neutral ring when open. Radix's checkbox, disabled, so it says its state
- *  and takes no focus; a press on it is the row's around it. */
-export function CheckboxMark({ checked, className }: { checked: boolean; className?: string }) {
+/** The same box, read-only, never a control of its own: ticked when done,
+ *  the neutral ring when open. An item in rendered text (a Markdown task
+ *  list) is Radix's checkbox, disabled, so it says its state and takes no
+ *  focus. `decorative` where the row around it says the state (a picked
+ *  option's `aria-checked`): only the look, hidden from assistive tech. */
+export function CheckboxMark({
+  checked,
+  decorative = false,
+  className,
+}: {
+  checked: boolean;
+  decorative?: boolean;
+  className?: string;
+}) {
+  const tick = <Check size={10} strokeWidth={3} className="text-current" />;
+  if (decorative)
+    return (
+      <span aria-hidden className={cn(boxClass(checked), className)}>
+        {checked && tick}
+      </span>
+    );
   return (
     <CheckboxPrimitive.Root
       checked={checked}
       disabled
       className={cn(boxClass(checked), 'pointer-events-none', className)}
     >
-      <CheckboxPrimitive.Indicator asChild>
-        <Check size={10} strokeWidth={3} className="text-current" />
-      </CheckboxPrimitive.Indicator>
+      <CheckboxPrimitive.Indicator asChild>{tick}</CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );
 }

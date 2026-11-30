@@ -58,4 +58,11 @@ describe('CheckboxMark', () => {
     expect(byRole(render(false), 'checkbox').attrs['aria-checked']).toBe('false');
     expect(mark(render(false))).toEqual([]);
   });
+
+  it('decorative is only the look, hidden: the row around it says the state', () => {
+    const m = createElement(CheckboxMark, { checked: true, decorative: true });
+    expect(tags(m).some((t) => t.attrs.role === 'checkbox' || t.name === 'button')).toBe(false);
+    expect(tags(m)[0]?.attrs).toHaveProperty('aria-hidden');
+    expect(mark(m)).toEqual(['lucide-check']);
+  });
 });

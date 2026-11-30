@@ -68,13 +68,8 @@ export function PrCard({
               </span>
             </Tooltip>
             <h3 className="type-heading min-w-0 flex-1 wrap-break-word">
-              <Button
-                variant="bare"
-                stretched
-                aria-label={`Review #${pr.number} ${pr.title}`}
-                className="text-left"
-                onClick={onReview}
-              >
+              <Button variant="bare" stretched className="text-left" onClick={onReview}>
+                <span className="sr-only">Review </span>
                 {head.title}
               </Button>
             </h3>

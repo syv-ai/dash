@@ -25,6 +25,11 @@ describe('TextLink', () => {
     for (const c of linkClass.split(' ')) expect(root(action).classes).toContain(c);
   });
 
+  it('an action wraps in its text, and ellipsizes only where asked (a truncating parent)', () => {
+    expect(root(render({ onClick: () => {} })).classes).not.toContain('whitespace-nowrap');
+    expect(root(render({ onClick: () => {}, truncate: true })).classes).toContain('text-ellipsis');
+  });
+
   it("an ink site's action drops link blue, as its link does", () => {
     expect(root(render({ onClick: () => {}, inkAt: 'sync-text' })).classes).not.toContain(
       'text-link',

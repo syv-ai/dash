@@ -23,14 +23,16 @@ function focusState() {
   const subjects = rows.map((r) => r.querySelector('button[data-key]'));
   const focus = document.activeElement;
   const row = subjects.indexOf(focus);
-  const style = focus && getComputedStyle(focus);
+  // The subject is the row's stretched button: the row draws its ring.
+  const ringed = focus?.closest('.stretch-host');
+  const style = ringed && getComputedStyle(ringed);
   return {
     rows: rows.length,
     row,
     inList: Boolean(list?.contains(focus)),
     // A badge or link with the focus, and whose row.
     innerOf: row === -1 ? rows.findIndex((r) => r.contains(focus)) : -1,
-    ring: row >= 0 && focus.matches(':focus-visible') && style.outlineStyle === 'solid',
+    ring: row >= 0 && focus.matches(':focus-visible') && style?.outlineStyle === 'solid',
     selected: subjects.findIndex((b) => b?.getAttribute('aria-expanded') === 'true'),
     tabStops: subjects.filter((b) => b?.tabIndex === 0).length,
     detail: Boolean(document.querySelector('[aria-label="Close details"]')),

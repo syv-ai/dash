@@ -220,8 +220,14 @@ export function Combobox<T>({
                 results.map((item) => {
                   const key = getKey(item);
                   return (
-                    <CommandItem key={key} value={String(key)} entry onSelect={() => toggle(item)}>
-                      <CheckboxMark checked={picked.has(key)} className="mt-0.5" />
+                    <CommandItem
+                      key={key}
+                      value={String(key)}
+                      entry
+                      aria-checked={picked.has(key)}
+                      onSelect={() => toggle(item)}
+                    >
+                      <CheckboxMark checked={picked.has(key)} decorative className="mt-0.5" />
                       <div className="min-w-0 flex-1">{renderItem(item)}</div>
                     </CommandItem>
                   );

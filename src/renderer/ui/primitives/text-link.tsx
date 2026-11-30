@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { cn } from '@renderer/lib';
 import { Button } from './button';
 import { linkBase, linkClass } from './styles';
 
@@ -28,6 +29,7 @@ export function TextLink({
   title,
   inkAt,
   tabIndex,
+  truncate = false,
   children,
 }: {
   /** An http(s) URL, opened with the system browser. */
@@ -39,6 +41,11 @@ export function TextLink({
   /** -1 takes it out of the Tab order: a link inside a roving container,
    *  reached by Tab only from the container's current item. */
   tabIndex?: number;
+  /** An action in a parent that truncates (a commit's subject): a button is
+   *  an atomic inline box, so it can't ellipsize as part of its line and
+   *  ellipsizes inside itself, as wide as the line allows. A link with an
+   *  `href` is inline and needs none. */
+  truncate?: boolean;
   children: React.ReactNode;
 }) {
   const look = inkAt ? linkBase : linkClass;
@@ -68,12 +75,14 @@ export function TextLink({
       variant="link"
       title={title}
       tabIndex={tabIndex}
-      // An ink site's action keeps its text's ink, as its link does.
-      className={inkAt && 'text-inherit'}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick?.();
-      }}
+      className={cn(
+        // An ink site's action keeps its text's ink, as its link does.
+        inkAt && 'text-inherit',
+        // `overflow: clip`, not `hidden`: a scroll container's baseline is
+        // its bottom edge, which lifts it off the line.
+        truncate && 'overflow-clip text-ellipsis whitespace-nowrap',
+      )}
+      onClick={() => onClick?.()}
     >
       {children}
     </Button>

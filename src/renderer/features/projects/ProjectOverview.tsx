@@ -336,7 +336,7 @@ export function ProjectOverview({
                         </div>
 
                         {/* Footer: Updated + tokens on the left; the action toolbar
-                        fades in on hover, right-aligned on the same row.
+                        fades in on hover or with focus in the card, right-aligned on the same row.
                         opacity-0 still reserves layout, so nothing shifts. */}
                         <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between gap-2 min-w-0">
                           <div className="type-caption flex items-center gap-2 min-w-0">
@@ -355,7 +355,7 @@ export function ProjectOverview({
                             className={`transition-opacity shrink-0 ${
                               menuOpenTaskId === task.id
                                 ? 'opacity-100'
-                                : 'opacity-0 group-hover:opacity-100'
+                                : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
                             }`}
                           >
                             <TaskActions
@@ -407,7 +407,7 @@ export function ProjectOverview({
                             <span className="type-caption">
                               Archived {ago(task.archivedAt!, Date.now())}
                             </span>
-                            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
                               <IconButton
                                 onClick={() => onRestoreTask(task.id)}
                                 title="Restore task"

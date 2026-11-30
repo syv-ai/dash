@@ -5,22 +5,20 @@ import type { DiffComment } from '@shared/types';
 import { useCommentsStore } from '@renderer/features/comments';
 import { CommentInputBar } from '@renderer/features/comments/views';
 import { IconButton } from '@renderer/ui/components';
-import { rowAction } from './rowAction';
 
-/** A draft comment's actions (edit, make it a note, delete); their clicks stay their own
- *  inside a clickable row. */
+/** A draft comment's actions: edit, make it a note, delete. */
 export function DraftActions({ comment: c, onEdit }: { comment: DiffComment; onEdit: () => void }) {
   const store = useCommentsStore.getState;
   return (
     <>
-      <IconButton size="sm" title="Edit" onClick={rowAction(onEdit)}>
+      <IconButton size="sm" title="Edit" onClick={onEdit}>
         <Pencil size={14} strokeWidth={1.8} />
       </IconButton>
       {canDemote(c) && (
         <IconButton
           size="sm"
           title="Make it a note to agent"
-          onClick={rowAction(() => store().setKind(c.id, 'note'))}
+          onClick={() => store().setKind(c.id, 'note')}
         >
           <Bot size={14} strokeWidth={1.8} />
         </IconButton>
@@ -29,7 +27,7 @@ export function DraftActions({ comment: c, onEdit }: { comment: DiffComment; onE
         size="sm"
         variant="destructive"
         title="Delete"
-        onClick={rowAction(() => store().remove(c.id))}
+        onClick={() => store().remove(c.id)}
       >
         <Trash2 size={14} strokeWidth={1.8} />
       </IconButton>

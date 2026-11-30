@@ -20,7 +20,7 @@ import {
   Trash2,
   Zap,
 } from 'lucide-react';
-import type { PullRequestInfo, Task } from '@shared/types';
+import type { PullRequestInfo, RelevantPr, Task } from '@shared/types';
 import {
   Avatar,
   Badge,
@@ -116,6 +116,7 @@ import {
   ConnectForgeButton,
   ConnectForgeNote,
   PrBadge,
+  PrCard,
   PrRow,
 } from '@renderer/features/review/views';
 import { DeleteTaskModal, MainRepoBadge } from '@renderer/features/tasks/views';
@@ -271,6 +272,7 @@ export function Gallery({ initialTheme }: { initialTheme: Theme }) {
           <Dialogs />
           <Comboboxes />
           <Mentions />
+          <StretchedControls />
         </div>
       </div>
       <ToastHost />
@@ -1592,6 +1594,68 @@ function Comboboxes() {
           </Form>
         </Dialog>
       )}
+    </Section>
+  );
+}
+
+const CARD_PR: RelevantPr = {
+  number: 42,
+  title: 'Make every hand-made control a real one',
+  url: 'https://github.com/syv-ai/dash/pull/42',
+  state: 'open',
+  author: 'alice',
+  headRefName: 'fix/controls',
+  baseRefName: 'main',
+  provider: 'github',
+  fromFork: false,
+  draft: false,
+  updatedAt: null,
+  additions: 120,
+  deletions: 40,
+  threads: null,
+  ci: null,
+  viewer: null,
+  issues: null,
+  verdict: 'pending',
+  headUrl: null,
+  commits: 3,
+};
+
+/** A PR card, which acts through its stretched title, and a row that acts
+ *  through its label button beside its own (a review note's), each counting
+ *  its presses (data-pressed). The smoke run's checks
+ *  (scripts/smoke/controls.mjs) drive them. */
+function StretchedControls() {
+  const [reviews, setReviews] = React.useState(0);
+  const [opens, setOpens] = React.useState(0);
+  return (
+    <Section title="Stretched controls">
+      <div className="grid w-96 gap-3">
+        <div data-gallery="pr-card" data-pressed={reviews}>
+          <PrCard
+            pr={CARD_PR}
+            details={null}
+            error={null}
+            remote={null}
+            onReview={() => setReviews((n) => n + 1)}
+          />
+        </div>
+        <div data-gallery="note-row" data-pressed={opens}>
+          <ListRow
+            size="sm"
+            leading={<Bot size={14} strokeWidth={1.8} />}
+            description="src/app.ts · line 3"
+            trailing={
+              <IconButton size="sm" title="Delete">
+                <Archive size={14} strokeWidth={1.8} />
+              </IconButton>
+            }
+            labelButton={{ onClick: () => setOpens((n) => n + 1) }}
+          >
+            Check the error path here
+          </ListRow>
+        </div>
+      </div>
     </Section>
   );
 }

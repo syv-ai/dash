@@ -127,3 +127,66 @@ export async function taskCardChecks({ send, inPage, until, check }) {
     check(opened, `task card: ${name} on its title opens the task (${said(task)})`);
   }
 }
+
+/**
+ * The gallery's "Stretched controls" (`StretchedControls`): a PR card, which
+ * acts through its stretched title, and a review note's row, which acts
+ * through its label button; each counts its presses in `data-pressed`.
+ * Presses are the browser's own (CDP's Input domain), so hit-testing and
+ * pointer-events decide where they land.
+ */
+export async function galleryStretchedChecks({ send, inPage, check }) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const said = (v) => JSON.stringify(v);
+  /** The centre of the first `selector` in the `data-gallery=name` holder. */
+  const centre = (name, selector) =>
+    inPage(
+      (name, selector) => {
+        const el = document.querySelector(`[data-gallery="${name}"] ${selector}`);
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      },
+      name,
+      selector,
+    );
+  const pressed = (name) =>
+    inPage(
+      (name) => Number(document.querySelector(`[data-gallery="${name}"]`)?.dataset.pressed),
+      name,
+    );
+  async function press(name, selector) {
+    const at = await centre(name, selector);
+    if (!at) return null;
+    const before = await pressed(name);
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+    await sleep(150);
+    return (await pressed(name)) - before;
+  }
+
+  const card = await inPage(() => {
+    const title = document.querySelector('[data-gallery="pr-card"] [data-stretched]');
+    return title && { name: title.textContent, tag: title.tagName };
+  });
+  check(
+    card?.tag === 'BUTTON' && card.name.startsWith('Review ') && !card.name.includes('#'),
+    `PR card: its title is a button named "Review " and what it shows (${said(card)})`,
+  );
+  const onLine = await press('pr-card', 'p');
+  check(onLine === 1, `PR card: a press on its merge line is its title's (${said(onLine)})`);
+  // A mark with a tip keeps the pointer for it (docs/styling.md): no press.
+  const onMark = await press('pr-card', '[data-tip]');
+  check(
+    onMark === 0,
+    `PR card: a press on its tooltipped state icon is no press (${said(onMark)})`,
+  );
+
+  const onSecond = await press('note-row', '.type-caption');
+  check(onSecond === 1, `note row: a press on its second line is its label's (${said(onSecond)})`);
+  const onIcon = await press('note-row', 'svg');
+  check(onIcon === 1, `note row: a press on its leading icon is its label's (${said(onIcon)})`);
+  const onOwn = await press('note-row', '[aria-label="Delete"]');
+  check(onOwn === 0, `note row: a press on its own button stays that button's (${said(onOwn)})`);
+}

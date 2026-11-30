@@ -192,7 +192,11 @@ function DraftThreadCard({
         prHead={prHead}
         place={
           <span className="min-w-0 truncate">
-            <TextLink title={c.filePath} onClick={() => onNavigate(c.viewScope, c.filePath, c.id)}>
+            <TextLink
+              truncate
+              title={c.filePath}
+              onClick={() => onNavigate(c.viewScope, c.filePath, c.id)}
+            >
               {place.name}
             </TextLink>
           </span>

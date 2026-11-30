@@ -117,7 +117,7 @@ export function PrThreadCard({
               title={thread.path}
             >
               {onOpenLocation ? (
-                <TextLink title={`Open ${thread.path} there`} onClick={onOpenLocation}>
+                <TextLink truncate title={`Open ${thread.path} there`} onClick={onOpenLocation}>
                   {place}
                 </TextLink>
               ) : (
