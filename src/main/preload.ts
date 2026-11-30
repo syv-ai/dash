@@ -232,11 +232,7 @@ const invoke = {
   portsRefresh: call('ports:refresh'),
   portsLivenessGet: call('ports:liveness:get'),
   portsOpenUrl: call('ports:openUrl'),
-  portsServiceStart: call('ports:service:start'),
-  portsServiceStop: call('ports:service:stop'),
-  portsServiceLogs: call('ports:service:logs'),
-  portsServiceStartAll: call('ports:service:startAll'),
-  portsServiceStopAll: call('ports:service:stopAll'),
+  portsServiceRun: call('ports:service:run'),
   portsServiceStatus: call('ports:service:status'),
   portsServiceReleaseTab: call('ports:service:releaseTab'),
 

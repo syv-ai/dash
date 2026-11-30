@@ -1266,6 +1266,13 @@ export interface TaskPort {
   updatedAt: string;
 }
 
+/** What `ports:service:run` asks of the service runner: one service, or every service of the task. */
+export type PortsServiceRequest =
+  | { taskId: string; op: 'start' | 'stop' | 'logs'; port: TaskPort }
+  | { taskId: string; op: 'startAll' | 'stopAll' };
+
+export type PortsServiceOp = PortsServiceRequest['op'];
+
 /** Per-task liveness map keyed by host port. 'unknown' = first probe pending. */
 export type PortLiveness = 'up' | 'down' | 'unknown';
 

@@ -96,24 +96,24 @@ export async function refreshPorts(taskId: string): Promise<void> {
 // (`ports:service:changed`, `ports:liveness`), so each only waits for the call.
 
 export async function startService(taskId: string, port: TaskPort): Promise<void> {
-  await ipc().portsServiceStart(taskId, port);
+  await ipc().portsServiceRun({ taskId, op: 'start', port });
 }
 
 export async function stopService(taskId: string, port: TaskPort): Promise<void> {
-  await ipc().portsServiceStop(taskId, port);
+  await ipc().portsServiceRun({ taskId, op: 'stop', port });
 }
 
 export async function startAllServices(taskId: string): Promise<void> {
-  await ipc().portsServiceStartAll(taskId);
+  await ipc().portsServiceRun({ taskId, op: 'startAll' });
 }
 
 export async function stopAllServices(taskId: string): Promise<void> {
-  await ipc().portsServiceStopAll(taskId);
+  await ipc().portsServiceRun({ taskId, op: 'stopAll' });
 }
 
 /** The service's terminal if Dash runs it, else its logs command. */
 export function showServiceLogs(taskId: string, port: TaskPort): void {
-  void ipc().portsServiceLogs(taskId, port);
+  void ipc().portsServiceRun({ taskId, op: 'logs', port });
 }
 
 export function openPortInBrowser(hostPort: number): void {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PortLiveness, TaskPort } from '@shared/types';
+import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/types';
 
 /*
  * The ports drawer's data: the list, the liveness and the service states as
@@ -33,6 +33,7 @@ function makeApi() {
     watchHold: vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
     watchRelease: vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
     portsRefresh: vi.fn((_t: string) => ok([] as TaskPort[])),
+    portsServiceRun: vi.fn((_req: PortsServiceRequest) => ok(undefined)),
     on: vi.fn(() => () => {}),
   };
 }
@@ -226,6 +227,24 @@ describe('ports store: refresh', () => {
     await store.refreshPorts('t1');
     expect(store.isRefreshing('t1')).toBe(false);
     expect(listOf('t1')).toEqual(['web']);
+  });
+});
+
+describe('ports store: service actions', () => {
+  it('each row and header action asks main to run its op', async () => {
+    const web = port('web', 3000, 'pnpm dev');
+    await store.startService('t1', web);
+    await store.stopService('t1', web);
+    store.showServiceLogs('t1', web);
+    await store.startAllServices('t1');
+    await store.stopAllServices('t1');
+    expect(api.portsServiceRun.mock.calls).toEqual([
+      [{ taskId: 't1', op: 'start', port: web }],
+      [{ taskId: 't1', op: 'stop', port: web }],
+      [{ taskId: 't1', op: 'logs', port: web }],
+      [{ taskId: 't1', op: 'startAll' }],
+      [{ taskId: 't1', op: 'stopAll' }],
+    ]);
   });
 });
 

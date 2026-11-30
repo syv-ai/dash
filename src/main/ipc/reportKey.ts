@@ -1,5 +1,5 @@
 import type { InvokeChannel, InvokeMap, WatchKind, WatchTopic } from '@shared/ipc';
-import type { GitIndexOp, TaskPatch } from '@shared/types';
+import type { GitIndexOp, PortsServiceOp, TaskPatch } from '@shared/types';
 
 /** Each invoke channel's wire arguments. */
 type WireMap = { [C in InvokeChannel]: InvokeMap[C]['wire'] };
@@ -92,6 +92,16 @@ const ROWS: ReportKeyRows = {
       protected: true,
       dashAccess: true,
       launchOptions: true,
+    }),
+  },
+  'ports:service:run': {
+    op: (req) => req.op,
+    ops: allOps<PortsServiceOp>({
+      start: true,
+      stop: true,
+      logs: true,
+      startAll: true,
+      stopAll: true,
     }),
   },
 };

@@ -1,0 +1,112 @@
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import type { TaskPort } from '@shared/types';
+
+const runner = vi.hoisted(() => ({
+  start: vi.fn(),
+  stop: vi.fn(),
+  logs: vi.fn(),
+  startAll: vi.fn(),
+  stopAll: vi.fn(),
+  status: vi.fn(),
+  releaseTab: vi.fn(),
+}));
+
+vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
+vi.mock('@main/services/session', () => ({ getServiceRunner: () => runner }));
+
+import { ipcMain } from 'electron';
+import { registerServicesIpc } from '../servicesIpc';
+import { instrumentIpcHandlers } from '../instrumentIpc';
+
+/** Taken before `instrumentIpcHandlers` swaps `ipcMain.handle` for its wrapper. */
+const registered = vi.mocked(ipcMain.handle);
+
+const invoke = (channel: string, raw: unknown): Promise<unknown> => {
+  const call = registered.mock.calls.find(([ch]) => ch === channel);
+  if (!call) throw new Error(`${channel} not registered`);
+  return Promise.resolve(call[1]({} as Electron.IpcMainInvokeEvent, raw));
+};
+
+const port: TaskPort = {
+  id: 'p1',
+  taskId: 't1',
+  label: 'web',
+  envVar: 'PORT',
+  defaultPort: 3000,
+  hostPort: 3100,
+  source: 'hash',
+  runCommand: 'pnpm dev',
+  stopCommand: null,
+  logsCommand: null,
+  cwd: null,
+  createdAt: '2026-11-30T00:00:00Z',
+  updatedAt: '2026-11-30T00:00:00Z',
+};
+
+const validation = { success: false, code: 'VALIDATION', error: expect.any(String) };
+const sink = { failure: vi.fn(), exception: vi.fn() };
+
+beforeAll(() => {
+  // As main does (ipc/index.ts): the handlers report their failures by their report key.
+  instrumentIpcHandlers(ipcMain, sink);
+  registerServicesIpc();
+});
+
+beforeEach(() => {
+  for (const fn of Object.values(runner)) fn.mockReset();
+  for (const fn of Object.values(sink)) fn.mockReset();
+});
+
+describe('ports:service:run', () => {
+  for (const op of ['start', 'stop', 'logs'] as const) {
+    it(`${op} runs that one service`, async () => {
+      runner[op].mockResolvedValue({ ok: true });
+      expect(await invoke('ports:service:run', { taskId: 't1', op, port })).toEqual({
+        success: true,
+      });
+      expect(runner[op]).toHaveBeenCalledWith('t1', port);
+    });
+
+    it(`a failed ${op} answers the runner's message`, async () => {
+      runner[op].mockResolvedValue({ ok: false, message: 'web has no run command' });
+      expect(await invoke('ports:service:run', { taskId: 't1', op, port })).toEqual({
+        success: false,
+        error: 'web has no run command',
+      });
+    });
+
+    it(`${op} without a port runs nothing`, async () => {
+      expect(await invoke('ports:service:run', { taskId: 't1', op })).toEqual(validation);
+      expect(runner[op]).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const op of ['startAll', 'stopAll'] as const) {
+    it(`${op} runs every service of the task and answers success`, async () => {
+      runner[op].mockResolvedValue({ started: [], stopped: [], failed: ['web'] });
+      expect(await invoke('ports:service:run', { taskId: 't1', op })).toEqual({ success: true });
+      expect(runner[op]).toHaveBeenCalledWith('t1');
+    });
+  }
+
+  it('a failure without a message names its op', async () => {
+    runner.stop.mockResolvedValue({ ok: false });
+    expect(await invoke('ports:service:run', { taskId: 't1', op: 'stop', port })).toEqual({
+      success: false,
+      error: 'stop failed',
+    });
+  });
+
+  it('an unknown op runs nothing', async () => {
+    expect(await invoke('ports:service:run', { taskId: 't1', op: 'restart', port })).toEqual(
+      validation,
+    );
+    for (const fn of Object.values(runner)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed stop as ports:service:run#stop', async () => {
+    runner.stop.mockResolvedValue({ ok: false, message: 'stop command exited 1' });
+    await invoke('ports:service:run', { taskId: 't1', op: 'stop', port });
+    expect(sink.failure).toHaveBeenCalledWith('ports:service:run#stop', 'UNKNOWN');
+  });
+});

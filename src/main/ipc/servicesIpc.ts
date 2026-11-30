@@ -19,30 +19,23 @@ const taskPortSchema = z.looseObject({
   updatedAt: z.string(),
 });
 
+const serviceRequestSchema = z.discriminatedUnion('op', [
+  z.object({ taskId: z.string(), op: z.enum(['start', 'stop', 'logs']), port: taskPortSchema }),
+  z.object({ taskId: z.string(), op: z.enum(['startAll', 'stopAll']) }),
+]);
+
 export function registerServicesIpc(): void {
-  handle('ports:service:start', [z.string(), taskPortSchema], async (_e, taskId, port) => {
-    const r = await getServiceRunner().start(taskId, port);
+  handle('ports:service:run', [serviceRequestSchema], async (_e, req) => {
+    const runner = getServiceRunner();
+    if (!('port' in req)) {
+      // The runner toasts a run-all's failures itself; nothing reads its per-service lists (D166).
+      await runner[req.op](req.taskId);
+      return { success: true as const };
+    }
+    const r = await runner[req.op](req.taskId, req.port);
     return r.ok
       ? { success: true as const }
-      : { success: false as const, error: r.message ?? 'start failed' };
-  });
-  handle('ports:service:stop', [z.string(), taskPortSchema], async (_e, taskId, port) => {
-    const r = await getServiceRunner().stop(taskId, port);
-    return r.ok
-      ? { success: true as const }
-      : { success: false as const, error: r.message ?? 'stop failed' };
-  });
-  handle('ports:service:logs', [z.string(), taskPortSchema], async (_e, taskId, port) => {
-    const r = await getServiceRunner().logs(taskId, port);
-    return r.ok
-      ? { success: true as const }
-      : { success: false as const, error: r.message ?? 'logs failed' };
-  });
-  handle('ports:service:startAll', [z.string()], async (_e, taskId) => {
-    return { success: true as const, data: await getServiceRunner().startAll(taskId) };
-  });
-  handle('ports:service:stopAll', [z.string()], async (_e, taskId) => {
-    return { success: true as const, data: await getServiceRunner().stopAll(taskId) };
+      : { success: false as const, error: r.message ?? `${req.op} failed` };
   });
   handle('ports:service:status', [z.string()], (_e, taskId) => {
     return { success: true as const, data: getServiceRunner().status(taskId) };
