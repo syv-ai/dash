@@ -291,16 +291,28 @@ export const LINK_DOOR_OWNERS = {
   },
 };
 
-/** `<object>.<method>` read in any spelling (`shell.x`, `electron.shell.x`, `shell['x']`, `const { x } = shell`). */
+/**
+ * `<object>.<method>` read in any spelling (`shell.x`, `electron.shell.x`,
+ * `shell['x']`, `const { x } = shell`), and Electron's `shell` taken under
+ * another name (`import { shell as s }`, `const { shell: s } = electron`),
+ * which would hide the call from the rest.
+ */
 export const linkDoorRule = (door) => {
   const { object, method } = LINK_DOOR_OWNERS[door];
   const names = `/^(${object.join('|')})$/`;
   const of = (node) => `:matches([${node}.name=${names}], [${node}.property.name=${names}])`;
+  const renamed = object.includes('shell')
+    ? [
+        "ImportSpecifier[imported.name='shell'][local.name!='shell']",
+        "ObjectPattern > Property[key.name='shell'][value.type='Identifier'][value.name!='shell']",
+      ]
+    : [];
   return {
     selector: [
       `MemberExpression[computed=false][property.name='${method}']${of('object')}`,
       `MemberExpression[computed=true][property.value='${method}']${of('object')}`,
       `VariableDeclarator${of('init')} > ObjectPattern > Property[key.name='${method}']`,
+      ...renamed,
     ].join(', '),
     message:
       door === 'window-open'

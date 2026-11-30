@@ -404,4 +404,16 @@ describe('openWeb', () => {
     await expect(opener.openWeb(url)).rejects.toThrow();
     expect(calls).toEqual([]);
   });
+
+  it("answers the OS's refusal as unavailable, not as an exception", async () => {
+    const { opener } = harness({
+      openExternal: async () => {
+        throw new Error('no browser');
+      },
+    });
+    await expect(opener.openWeb('http://localhost:3000')).rejects.toMatchObject({
+      message: 'no browser',
+      code: 'UNAVAILABLE',
+    });
+  });
 });

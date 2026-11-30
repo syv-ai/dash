@@ -209,7 +209,12 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
     async openWeb(url) {
       const verdict = classify(url, []);
       if (verdict.kind !== 'web') throw new IpcError('Not a web link', 'VALIDATION');
-      await run({ kind: 'external', url: verdict.url });
+      try {
+        await deps.openExternal(verdict.url);
+      } catch (err) {
+        // Expected (no browser, say), so an answer, not an exception for telemetry.
+        throw new IpcError(err instanceof Error ? err.message : String(err), 'UNAVAILABLE');
+      }
     },
 
     setSettings(raw) {

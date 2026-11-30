@@ -69,7 +69,7 @@ export function registerPortsIpc(links: Pick<LinksPort, 'openWeb'>): void {
     return { success: true, data: portLivenessService.getStates(taskId) };
   });
 
-  handle('ports:openUrl', [z.number()], async (_event, port) => {
+  handle('ports:openUrl', [z.number().int().min(1).max(65535)], async (_event, port) => {
     await links.openWeb(`http://localhost:${port}`);
     return { success: true };
   });

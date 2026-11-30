@@ -503,7 +503,9 @@ async function run() {
   check(await appShown(), "the app is back after the what's new checks");
   await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
   check(await appShown(), 'the app is back after the suggestion checks');
-  await appLinkChecks({ inPage, until, check });
+  const [linkTask] = (await listedTasks(1)) ?? [];
+  if (linkTask) await select(linkTask);
+  await appLinkChecks({ send: cdp.send, inPage, until, within, check });
   check(await appShown(), 'the app is back after the link checks');
   const signInAz =
     instance && (() => writeFileSync(join(instance.plan.cliDir, AZ_SIGNED_IN_FLAG), ''));

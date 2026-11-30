@@ -42,8 +42,8 @@ function palette(isDark: boolean, background: string | undefined): PreviewPalett
  * in a sandboxed iframe: no `allow-same-origin` (an opaque origin: no
  * access to Dash, its storage or `window.electronAPI`), no `allow-scripts`
  * and no `allow-forms`. `allow-popups` only lets a link's click become a
- * window-open request, which main sends to the browser (http(s) only) and
- * denies; main also stops the frame navigating anywhere (`window.ts`). The
+ * window-open request, which main hands to its link opener and denies
+ * (`window.ts`, D167); main also stops the frame navigating anywhere. The
  * document's own CSP blocks the network (`previewDocument`): a relative
  * image comes inlined, read through main (`usePreviewImages`). HTML shows as
  * authored on a neutral white page, as a browser shows it.

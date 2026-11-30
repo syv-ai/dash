@@ -53,6 +53,14 @@ describe('the link doors', () => {
   });
 
   it.each([
+    "import { shell as s } from 'electron';",
+    "const { shell: s } = require('electron');",
+    'const { shell: s } = electron;',
+  ])('flags Electron’s shell under another name: %s', (code) => {
+    expect(findings(code)).toEqual({ 'open-external': 1, 'open-path': 1 });
+  });
+
+  it.each([
     'shell.showItemInFolder(path);',
     'await shell.trashItem(full);',
     'void openLink(url);',
@@ -62,6 +70,9 @@ describe('the link doors', () => {
     'menu.open();',
     'const open = await confirm(ask);',
     'editorTabs.open(key, readme);',
+    "import { shell } from 'electron';",
+    "const { shell } = require('electron');",
+    'const { shell: { length } } = sizes;',
   ])('lets other calls through: %s', (code) => {
     expect(findings(code)).toEqual({});
   });

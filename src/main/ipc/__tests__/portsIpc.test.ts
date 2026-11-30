@@ -156,8 +156,8 @@ describe('ports:openUrl', () => {
     expect(opened).toEqual(['http://localhost:3000/']);
   });
 
-  it('refuses a port that makes no web link, and opens nothing', async () => {
-    expect(await invoke(page(), 'ports:openUrl', 70000)).toMatchObject({
+  it.each([0, 70000, 3000.5])('refuses %s, which is no port, and opens nothing', async (port) => {
+    expect(await invoke(page(), 'ports:openUrl', port)).toMatchObject({
       success: false,
       code: 'VALIDATION',
     });

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserWindow } from 'electron';
 import { createLinkOpener } from '@main/utils/linkOpener';
 import { linkOpenerDeps } from '../linkOpenerDeps';
@@ -40,6 +40,11 @@ function openHandler(): OpenHandler {
   return set.mock.calls[0]![0] as unknown as OpenHandler;
 }
 
+beforeEach(() => {
+  m.opened.length = 0;
+  m.sent.length = 0;
+});
+
 describe('a window.open from the page', () => {
   it('opens a web link through the link opener, in no window of its own', async () => {
     expect(openHandler()({ url: 'https://example.com/a' })).toEqual({ action: 'deny' });
@@ -48,7 +53,6 @@ describe('a window.open from the page', () => {
   });
 
   it("hands any other link back to the page's link flow as links:incoming", () => {
-    m.opened.length = 0;
     expect(openHandler()({ url: 'slack://open' })).toEqual({ action: 'deny' });
     expect(m.sent).toEqual([['links:incoming', { url: 'slack://open' }]]);
     expect(m.opened).toEqual([]);

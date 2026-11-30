@@ -631,7 +631,7 @@ function cleanList(value: unknown, clean: (s: string) => string | null): string[
 
 /**
  * Adds a user scheme; a scheme `validateUserScheme` refuses leaves the settings as they were.
- * @public Settings › Links calls it (links step 10).
+ * @public Settings › Links calls it (D167).
  */
 export function addScheme(s: LinkSettings, scheme: string): LinkSettings {
   return sanitizeLinkSettings({ ...s, schemes: [...s.schemes, scheme] });
@@ -639,7 +639,7 @@ export function addScheme(s: LinkSettings, scheme: string): LinkSettings {
 
 /**
  * Removes a user scheme, and with it any "open without asking" for it.
- * @public Settings › Links calls it (links step 10).
+ * @public Settings › Links calls it (D167).
  */
 export function removeScheme(s: LinkSettings, scheme: string): LinkSettings {
   const gone = normaliseScheme(scheme);
@@ -658,7 +658,7 @@ export function rememberScheme(s: LinkSettings, scheme: string): LinkSettings {
 
 /**
  * Asks again before opening a scheme.
- * @public Settings › Links calls it (links step 10).
+ * @public Settings › Links calls it (D167).
  */
 export function forgetScheme(s: LinkSettings, scheme: string): LinkSettings {
   const gone = normaliseScheme(scheme);
@@ -677,7 +677,7 @@ export function rememberFileType(s: LinkSettings, ext: string): LinkSettings {
 
 /**
  * Asks again before opening files of this type.
- * @public Settings › Links calls it (links step 10).
+ * @public Settings › Links calls it (D167).
  */
 export function forgetFileType(s: LinkSettings, ext: string): LinkSettings {
   const gone = normaliseFileType(ext);

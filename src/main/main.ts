@@ -255,7 +255,12 @@ app.on('activate', () => {
         AutoUpdateService.setWindow(mainWindow);
       }
     }
-  })();
+  })().catch(async (err: unknown) => {
+    // Dash stays up, windowless; the Dock icon tries again on the next click.
+    console.error('[main] reopening the window failed:', err);
+    const { TelemetryService } = await import('@main/services/telemetry');
+    TelemetryService.captureException(err, { source: 'activate', severity: 'error' });
+  });
 });
 
 // Set once cleanup has finished so the re-issued quit passes straight through.
