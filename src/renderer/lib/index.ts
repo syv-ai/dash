@@ -3,6 +3,7 @@
 // move to it. Pure code only: no React, no store, no IPC.
 
 export { cn } from './cn';
+export { rankMatches, replaceToken } from './completion';
 export { EASE, MOTION_MS, reducedMotion } from './motion';
 export { IS_MAC, pressKind } from './mousePress';
 export { whenFramesSettle } from './framesSettled';

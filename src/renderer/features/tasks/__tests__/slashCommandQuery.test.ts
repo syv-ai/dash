@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { SlashCommand } from '@shared/slashCommands';
-import { filterSlashCommands, insertSlashCommand, slashCommandAt } from '../slashCommandQuery';
+import { SLASH, slashCommandAt } from '../slashCommandQuery';
 
 const cmd = (name: string): SlashCommand => ({ name, description: '', source: 'project' });
 
@@ -25,30 +25,18 @@ describe('slashCommandAt', () => {
   });
 });
 
-describe('filterSlashCommands', () => {
-  it('lists prefix matches first, then names containing the query', () => {
-    const all = ['tools:deploy', 'deploy', 'review', 'redeploy'].map(cmd);
-    expect(filterSlashCommands(all, 'DEP').map((c) => c.name)).toEqual([
-      'deploy',
-      'tools:deploy',
-      'redeploy',
-    ]);
-  });
-});
-
-describe('insertSlashCommand', () => {
-  it('replaces the typed name with /name and a space, caret after it', () => {
-    expect(insertSlashCommand('/rev', { start: 0, query: 'rev' }, 4, 'review')).toEqual({
-      text: '/review ',
-      caret: 8,
-    });
+describe('SLASH', () => {
+  it('lists the commands matching the query by name, prefix matches first', () => {
+    const all = ['tools:deploy', 'deploy', 'review'].map(cmd);
+    expect(SLASH.filter(all, 'dep').map(SLASH.value)).toEqual(['deploy', 'tools:deploy']);
   });
 
-  it('replaces the whole name when the caret is inside it, keeping what follows', () => {
-    const text = '/rev-old 12 and more';
-    expect(insertSlashCommand(text, { start: 0, query: 're' }, 3, 'review')).toEqual({
-      text: '/review 12 and more',
-      caret: 8,
+  it('replaces the whole name the caret is in, plugin colon included, with /name and a space', () => {
+    const text = '/to:dep 12';
+    const at = slashCommandAt(text, 3)!;
+    expect(SLASH.insert(text, at, 3, 'tools:deploy')).toEqual({
+      text: '/tools:deploy 12',
+      caret: 14,
     });
   });
 });

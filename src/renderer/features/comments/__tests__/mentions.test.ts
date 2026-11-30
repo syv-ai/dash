@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { PrReviewComment, PrReviewThread } from '@shared/types';
-import { filterMentions, insertMention, mentionAt, mentionCandidates } from '../mentions';
+import { MENTION, mentionAt, mentionCandidates } from '../mentions';
 
 const comment = (author: string): PrReviewComment => ({
   id: author,
@@ -66,35 +66,20 @@ describe('mentionAt', () => {
   });
 });
 
-describe('filterMentions', () => {
-  const people = ['bo', 'annie', 'joanna', 'Ann Reviewer', 'cy'];
-
-  it('puts names starting with the query first, then those containing it', () => {
-    expect(filterMentions(people, 'an')).toEqual(['annie', 'Ann Reviewer', 'joanna']);
+describe('MENTION', () => {
+  it('lists the people matching the query, prefix matches first', () => {
+    expect(MENTION.filter(['bo', 'annie', 'joanna', 'Ann Reviewer'], 'an')).toEqual([
+      'annie',
+      'Ann Reviewer',
+      'joanna',
+    ]);
   });
 
-  it('lists everyone for an empty query, up to the limit', () => {
-    expect(filterMentions(people, '')).toEqual(people);
-    expect(filterMentions(people, '', 2)).toEqual(['bo', 'annie']);
-  });
-
-  it('is empty when nothing matches', () => {
-    expect(filterMentions(people, 'zz')).toEqual([]);
-  });
-});
-
-describe('insertMention', () => {
-  it('replaces the typed part with the name and a space, caret after', () => {
-    expect(insertMention('hi @an', { start: 3, query: 'an' }, 6, 'annie')).toEqual({
-      text: 'hi @annie ',
-      caret: 10,
-    });
-  });
-
-  it('keeps the text after the caret, without doubling its space', () => {
-    expect(insertMention('@a see this', { start: 0, query: 'a' }, 2, 'ann')).toEqual({
-      text: '@ann see this',
-      caret: 5,
+  it('replaces the whole name the caret is in with @name and a space', () => {
+    const at = mentionAt('hi @nicolai', 7)!;
+    expect(MENTION.insert('hi @nicolai', at, 7, 'nicolai')).toEqual({
+      text: 'hi @nicolai ',
+      caret: 12,
     });
   });
 });
