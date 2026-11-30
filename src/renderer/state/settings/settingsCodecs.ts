@@ -59,19 +59,26 @@ export function stringSet(): Codec<Set<string>> {
   };
 }
 
-/** JSON value; a parse failure, or a value `validate` rejects, falls back to `def`. */
-export function json<T>(def: T, validate?: (v: unknown) => boolean): Codec<T> {
+/**
+ * JSON value read through `parse`, which gets `undefined` for an absent key or
+ * invalid JSON and returns the value to use.
+ */
+export function jsonParsed<T>(parse: (value: unknown) => T): Codec<T> {
   return {
     decode: (raw) => {
-      if (raw === null) return def;
+      if (raw === null) return parse(undefined);
       try {
-        const parsed: unknown = JSON.parse(raw);
-        if (validate && !validate(parsed)) return def;
-        return parsed as T;
+        return parse(JSON.parse(raw));
       } catch {
-        return def;
+        return parse(undefined);
       }
     },
     encode: (v) => JSON.stringify(v),
   };
+}
+
+/** JSON value; a parse failure, or a value `validate` rejects, falls back to `def`. */
+export function json<T>(def: T, validate?: (v: unknown) => boolean): Codec<T> {
+  // JSON.parse never yields undefined, so undefined is the absent or broken value.
+  return jsonParsed((v) => (v === undefined || (validate && !validate(v)) ? def : (v as T)));
 }

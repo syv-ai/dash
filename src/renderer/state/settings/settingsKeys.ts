@@ -6,6 +6,7 @@ import {
   boolNotFalse,
   strEnum,
   json,
+  jsonParsed,
   stringSet,
   strOrUndefined,
 } from './settingsCodecs';
@@ -25,6 +26,7 @@ import {
 } from '@shared/types';
 import { DEFAULT_EFFORTS, type DefaultEffort } from '@shared/effort';
 import { clampMemoryWarningGb } from '@shared/systemHealth';
+import { sanitizeLinkSettings, type LinkSettings } from '@shared/links';
 import { parseKeybindings, type KeyBindingMap } from './keybindings';
 import { THEME_CHOICES, type ThemeChoice } from './theme';
 
@@ -94,6 +96,8 @@ export interface SettingsState {
   systemHealthIcon: boolean;
   /** Put a session to sleep once it has rested, seen, this long (autoSleep.ts). Off by default. */
   autoSleepAfter: AutoSleepAfter;
+  /** Added link schemes and what opens without asking (D167); change it through the link actions. */
+  links: LinkSettings;
 }
 
 /** One managed setting: its store field, its storage key and its on-disk codec. */
@@ -196,6 +200,8 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   }),
   entry('systemHealthIcon', 'systemHealthIcon', boolDefaultTrue()),
   entry('autoSleepAfter', 'autoSleepAfter', strEnum(AUTO_SLEEP_CHOICES, 'off')),
+  // A hand-edited value is cut to what Dash would itself have saved.
+  entry('links', 'links', jsonParsed(sanitizeLinkSettings)),
 ];
 
 /** Initial state = every field decoded from an absent key (its default). */

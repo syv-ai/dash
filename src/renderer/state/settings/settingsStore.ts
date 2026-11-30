@@ -1,5 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import {
+  addScheme,
+  forgetFileType,
+  forgetScheme,
+  rememberFileType,
+  rememberScheme,
+  removeScheme,
+  type LinkSettings,
+} from '@shared/links';
 import { type SettingsState, defaultSettings, SETTINGS_REGISTRY } from './settingsKeys';
 import {
   fanOutStorage,
@@ -25,7 +34,17 @@ interface UpdaterActions {
   setUnseenTaskIds: (value: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
 }
 
-type SettingsActions = Omit<ValueSetters, keyof UpdaterActions> & UpdaterActions;
+/** Changes to `links`, each through its shared mutator, so the store never holds what main would refuse. */
+interface LinkActions {
+  addLinkScheme: (scheme: string) => void;
+  removeLinkScheme: (scheme: string) => void;
+  rememberLinkScheme: (scheme: string) => void;
+  forgetLinkScheme: (scheme: string) => void;
+  rememberLinkFileType: (ext: string) => void;
+  forgetLinkFileType: (ext: string) => void;
+}
+
+type SettingsActions = Omit<ValueSetters, keyof UpdaterActions> & UpdaterActions & LinkActions;
 
 export type SettingsStore = SettingsState & SettingsActions;
 
@@ -39,6 +58,8 @@ export const useSettings = create<SettingsStore>()(
           (value: unknown) => set({ [e.field]: value } as Partial<SettingsState>),
         ]),
       ) as unknown as ValueSetters;
+      const updateLinks = (change: (links: LinkSettings) => LinkSettings) =>
+        set((s) => ({ links: change(s.links) }));
 
       return {
         ...defaultSettings(),
@@ -55,6 +76,12 @@ export const useSettings = create<SettingsStore>()(
           set((s) => ({
             unseenTaskIds: typeof value === 'function' ? value(s.unseenTaskIds) : value,
           })),
+        addLinkScheme: (scheme) => updateLinks((l) => addScheme(l, scheme)),
+        removeLinkScheme: (scheme) => updateLinks((l) => removeScheme(l, scheme)),
+        rememberLinkScheme: (scheme) => updateLinks((l) => rememberScheme(l, scheme)),
+        forgetLinkScheme: (scheme) => updateLinks((l) => forgetScheme(l, scheme)),
+        rememberLinkFileType: (ext) => updateLinks((l) => rememberFileType(l, ext)),
+        forgetLinkFileType: (ext) => updateLinks((l) => forgetFileType(l, ext)),
       };
     },
     {

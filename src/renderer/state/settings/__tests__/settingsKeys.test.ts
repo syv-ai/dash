@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { NO_LINK_SETTINGS, type LinkSettings } from '@shared/links';
 import { SETTINGS_REGISTRY, type SettingsState } from '../settingsKeys';
 
 describe('settings registry', () => {
@@ -139,5 +140,38 @@ describe('settings registry', () => {
     expect(e.codec.decode(null)).toBe('projects');
     expect(e.codec.decode('tasks')).toBe('tasks');
     expect(e.codec.decode('garbage')).toBe('projects');
+  });
+
+  describe('links', () => {
+    const e = SETTINGS_REGISTRY.find((r) => r.field === 'links')!;
+
+    it('has no schemes or remembered links until the person adds some', () => {
+      expect(e.key).toBe('links');
+      expect(e.codec.decode(null)).toEqual(NO_LINK_SETTINGS);
+      expect(e.codec.decode('{bad')).toEqual(NO_LINK_SETTINGS);
+    });
+
+    it('round-trips what Dash saves', () => {
+      const links: LinkSettings = {
+        schemes: ['acme'],
+        alwaysOpenSchemes: ['acme', 'slack'],
+        alwaysOpenFileTypes: ['pdf'],
+      };
+      expect(e.codec.decode(e.codec.encode(links))).toEqual(links);
+    });
+
+    it('sanitises a hand-edited value', () => {
+      const edited = JSON.stringify({
+        schemes: ['javascript', 'ms-settings', 'Acme:', 'acme', 42, 'slack'],
+        alwaysOpenSchemes: ['acme', 'ssh', 'nope', 'slack', 'slack'],
+        alwaysOpenFileTypes: ['exe', '.PDF', 'pdf', 'sh', null, 'a b'],
+        extra: true,
+      });
+      expect(e.codec.decode(edited)).toEqual({
+        schemes: ['acme'],
+        alwaysOpenSchemes: ['acme', 'slack'],
+        alwaysOpenFileTypes: ['pdf'],
+      });
+    });
   });
 });

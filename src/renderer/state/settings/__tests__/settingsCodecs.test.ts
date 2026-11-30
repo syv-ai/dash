@@ -6,6 +6,7 @@ import {
   boolNotFalse,
   strEnum,
   json,
+  jsonParsed,
   stringSet,
   strOrUndefined,
 } from '../settingsCodecs';
@@ -67,6 +68,14 @@ describe('json codec', () => {
     expect(v.decode('{"p":"ok"}')).toEqual({ p: 'ok' });
     expect(v.decode('{"p":123}')).toEqual({ p: '' });
   });
+});
+
+describe('jsonParsed codec', () => {
+  const c = jsonParsed((v) => (typeof v === 'number' ? Math.max(0, v) : 0));
+  it('reads stored JSON through parse', () => expect(c.decode('-3')).toBe(0));
+  it('hands parse undefined for an absent key', () => expect(c.decode(null)).toBe(0));
+  it('hands parse undefined for invalid JSON', () => expect(c.decode('{bad')).toBe(0));
+  it('round-trips a value parse keeps', () => expect(c.decode(c.encode(7))).toBe(7));
 });
 
 describe('stringSet codec', () => {

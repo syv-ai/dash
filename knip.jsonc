@@ -30,12 +30,16 @@
   },
   "ignoreExportsUsedInFile": true,
   "ignoreFiles": [
-    // Link schemes (D167): classifyLink and main's LinkOpener land before
-    // main.ts wires the opener; links step 4 removes each of these three.
-    "src/shared/links.ts",
+    // Link schemes (D167): main's LinkOpener lands before main.ts wires it;
+    // links step 4 removes both entries.
     "src/main/utils/linkOpener.ts",
     "src/main/linkOpenerDeps.ts",
   ],
+  "ignoreIssues": {
+    // The renderer's settings use links.ts; classifyLink and LinkOutcome wait
+    // for the opener above, which links step 4 wires. That step removes this.
+    "src/shared/links.ts": ["exports", "types"],
+  },
   "ignoreDependencies": [
     // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled
     // language servers), unpacked by package.json's asarUnpack, and typescript7
