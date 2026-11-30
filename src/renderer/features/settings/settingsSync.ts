@@ -5,74 +5,52 @@
  * lands wins and is pushed once (`createMainBackedSetting`, race #4).
  */
 import { defaultEffortFrom } from '@shared/effort';
+import type { MainSettings } from '@shared/mainSettings';
 import { ipc, onSelect, shallowEqual, type Unsubscribe } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 
 type Settings = ReturnType<typeof useSettings.getState>;
 
-export interface SyncedSetting {
-  /** The value main gets; compared shallowly, so a tuple of fields works. */
-  select: (s: Settings) => unknown;
-  push: (value: never) => void;
+export interface SyncedSetting<K extends keyof MainSettings = keyof MainSettings> {
+  key: K;
+  /** The value main gets; compared shallowly, so an object's fields are what count. */
+  select: (s: Settings) => MainSettings[K];
 }
 
-const synced = <T>(select: (s: Settings) => T, push: (value: T) => void): SyncedSetting => ({
-  select,
-  push: push as (value: never) => void,
-});
+const synced = <K extends keyof MainSettings>(
+  key: K,
+  select: (s: Settings) => MainSettings[K],
+): SyncedSetting<K> => ({ key, select });
 
-/** Every setting main reads, and how it gets it. */
+/** Every setting main reads, one key per push: a malformed value drops only its own. */
 export const SYNCED: readonly SyncedSetting[] = [
-  synced(
-    (s) => s.desktopNotification,
-    (enabled) => ipc().setDesktopNotification({ enabled }),
-  ),
-  synced(
-    (s) => s.commitAttribution,
-    (value) => ipc().setCommitAttribution(value),
-  ),
-  synced(
-    (s) => s.syncShellEnv,
-    (value) => ipc().setSyncShellEnv(value),
-  ),
+  synced('desktopNotification', (s) => s.desktopNotification),
+  // null, not undefined: a patch reads an undefined key as absent.
+  synced('commitAttribution', (s) => s.commitAttribution ?? null),
+  synced('syncShellEnv', (s) => s.syncShellEnv),
   // A task with no effort of its own starts with it (`--effort`).
-  synced(
-    (s) => s.effortLevel,
-    (level) => ipc().setDefaultEffort(defaultEffortFrom(level)),
-  ),
+  synced('defaultEffort', (s) => defaultEffortFrom(s.effortLevel)),
   // Read in main's before-quit handler.
-  synced(
-    (s) => s.stopSessionsOnQuit,
-    (value) => ipc().setStopSessionsOnQuit(value),
-  ),
+  synced('stopSessionsOnQuit', (s) => s.stopSessionsOnQuit),
   // Native chrome (menus, dialogs, scrollbars) follows the theme; under
   // System, Chromium's prefers-color-scheme then follows the OS.
-  synced(
-    (s) => s.theme,
-    (theme) => ipc().setThemeSource(theme),
-  ),
+  synced('themeSource', (s) => s.theme),
   // Gates the control API's orchestrator caller.
-  synced(
-    (s) => s.orchestratorAccess,
-    (value) => ipc().setOrchestratorAccess(value),
-  ),
-  synced(
-    (s) => s.customClaudeEnvVars,
-    (vars) => ipc().setClaudeEnvVars({ ...vars }),
-  ),
+  synced('orchestratorAccess', (s) => s.orchestratorAccess),
+  synced('claudeEnvVars', (s) => s.customClaudeEnvVars),
   // Settings → System health, for main's SystemHealthService.
-  synced(
-    (s) => [s.memoryWarning, s.systemHealthIcon, s.memoryWarningGb] as const,
-    ([alerts, indicator, thresholdGb]) =>
-      ipc().systemHealthConfigure({ alerts, indicator, thresholdGb }),
-  ),
+  synced('systemHealth', (s) => ({
+    alerts: s.memoryWarning,
+    indicator: s.systemHealthIcon,
+    thresholdGb: s.memoryWarningGb,
+  })),
 ];
 
 /** Push each setting now, then each one that changes; returns the unsubscribe. */
 export function syncSettings(table: readonly SyncedSetting[] = SYNCED): Unsubscribe {
   const offs = table.map((entry) =>
-    onSelect(useSettings, entry.select, (value) => entry.push(value as never), {
+    onSelect(useSettings, entry.select, (value) => ipc().pushSettings({ [entry.key]: value }), {
       immediate: true,
       equals: shallowEqual,
     }),

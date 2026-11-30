@@ -3,6 +3,7 @@ import { TelemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { registerAppIpc, type AppControlPort } from './appIpc';
 import { registerDbIpc } from './dbIpc';
+import { registerSettingsIpc } from './settingsIpc';
 import { registerTaskIpc } from './taskIpc';
 import { registerPtyIpc } from './ptyIpc';
 import { gitWatch, registerGitIpc } from './gitIpc';
@@ -34,6 +35,7 @@ export function registerAllIpc(ports: { control: AppControlPort }): void {
     exception: (err, channel) => TelemetryService.captureException(err, { source: 'ipc', channel }),
   });
   registerAppIpc(ports.control);
+  registerSettingsIpc(ports.control);
   registerDbIpc();
   registerTaskIpc();
   registerPtyIpc();

@@ -19,7 +19,7 @@ function show(next: Look, prev: Look | undefined): void {
   root.classList.toggle('dark', next.dark);
   root.classList.toggle('light', !next.dark);
   sessionRegistry.setAllTerminalThemes(next.terminalTheme, next.dark);
-  if (prev?.dark !== next.dark) ipc().setIsDark(next.dark);
+  if (prev?.dark !== next.dark) ipc().pushSettings({ isDark: next.dark });
 }
 
 function showFont(fontId: string): void {

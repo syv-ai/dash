@@ -322,16 +322,6 @@ describe('what the handlers make of the wire', () => {
     expect(m.tuiHost.routeMessage).toHaveBeenCalledOnce();
   });
 
-  it('systemHealth:configure reaches the service only when well formed', () => {
-    const config = { alerts: true, indicator: false, thresholdGb: 8 };
-    send('systemHealth:configure', config);
-    expect(m.health.configure).toHaveBeenCalledWith(config);
-
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    send('systemHealth:configure', { alerts: 'yes' });
-    expect(m.health.configure).toHaveBeenCalledOnce();
-  });
-
   it('a health hold turns live mode on, and its release off', async () => {
     expect(await invoke('watch:hold', { kind: 'health' })).toEqual(ok());
     expect(m.health.setLive).toHaveBeenCalledWith(true);

@@ -1,8 +1,6 @@
-import { handle, on } from './handle';
+import { handle } from './handle';
 import type { WatchTopicDef } from './watchIpc';
-import { z } from 'zod';
 import { systemHealthService } from '@main/services/health';
-import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHealth';
 
 /** Live sampling (faster), while a page holds the health popover open. */
 export const healthWatch: WatchTopicDef<'health'> = {
@@ -13,19 +11,8 @@ export const healthWatch: WatchTopicDef<'health'> = {
   },
 };
 
-/** Settings → System health, pushed on every change; and the timeline the
- *  health popover draws (`history`), asked for once as it opens. */
+/** The timeline the health popover draws (`history`), asked for once as it
+ *  opens. Its settings arrive through `settings:push`. */
 export function registerSystemHealthIpc(): void {
-  on(
-    'systemHealth:configure',
-    [
-      z.object({
-        alerts: z.boolean(),
-        indicator: z.boolean(),
-        thresholdGb: z.number().min(MEMORY_WARNING_MIN_GB).max(MEMORY_WARNING_MAX_GB),
-      }),
-    ],
-    (_event, config) => systemHealthService.configure(config),
-  );
   handle('systemHealth:history', () => systemHealthService.historyPoints());
 }

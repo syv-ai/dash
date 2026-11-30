@@ -14,7 +14,7 @@ const { syncTheme } = await import('../themeSync');
 
 let classes: Set<string>;
 let props: Record<string, string>;
-let setIsDark: ReturnType<typeof vi.fn>;
+let pushSettings: ReturnType<typeof vi.fn>;
 let media: { matches: boolean; listeners: Set<() => void> };
 const initial = useSettings.getState();
 
@@ -24,7 +24,7 @@ beforeEach(() => {
   registry.setAllTerminalFonts.mockClear();
   classes = new Set();
   props = {};
-  setIsDark = vi.fn();
+  pushSettings = vi.fn();
   media = { matches: false, listeners: new Set() };
   vi.stubGlobal('document', {
     documentElement: {
@@ -35,7 +35,7 @@ beforeEach(() => {
     },
   });
   vi.stubGlobal('window', {
-    electronAPI: { setIsDark },
+    electronAPI: { pushSettings },
     matchMedia: () => ({
       get matches() {
         return media.matches;
@@ -52,7 +52,7 @@ describe('syncTheme', () => {
     useSettings.getState().setTheme('dark');
     const stop = syncTheme();
     expect([...classes]).toEqual(['dark']);
-    expect(setIsDark).toHaveBeenCalledExactlyOnceWith(true);
+    expect(pushSettings).toHaveBeenCalledExactlyOnceWith({ isDark: true });
     expect(props['--terminal-font']).toBe(`font:${useSettings.getState().terminalFontFamily}`);
     stop();
   });
@@ -66,7 +66,7 @@ describe('syncTheme', () => {
       useSettings.getState().terminalTheme,
       true,
     );
-    expect(setIsDark).toHaveBeenLastCalledWith(true);
+    expect(pushSettings).toHaveBeenLastCalledWith({ isDark: true });
     stop();
   });
 
@@ -88,6 +88,17 @@ describe('syncTheme', () => {
     expect(registry.setAllTerminalFonts).toHaveBeenLastCalledWith('font:menlo');
     useSettings.getState().setShowTaskTokens(false);
     expect(registry.setAllTerminalThemes).toHaveBeenCalledTimes(themes);
+    stop();
+  });
+
+  it('pushes isDark to main only when it changes', () => {
+    useSettings.getState().setTheme('light');
+    const stop = syncTheme();
+    useSettings.getState().setTerminalTheme('dracula');
+    useSettings.getState().setTheme('light');
+    expect(pushSettings).toHaveBeenCalledExactlyOnceWith({ isDark: false });
+    useSettings.getState().setTheme('dark');
+    expect(pushSettings.mock.calls).toEqual([[{ isDark: false }], [{ isDark: true }]]);
     stop();
   });
 

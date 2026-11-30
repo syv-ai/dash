@@ -15,23 +15,12 @@ const m = vi.hoisted(() => {
     availableFormats: vi.fn(),
     showOpenDialog: vi.fn(),
     getFocusedWindow: vi.fn(),
-    notificationCtor: vi.fn(),
-    notificationShow: vi.fn(),
-    nativeTheme: { themeSource: 'system' as string },
     execFile,
     execFileAsync,
     existsSync: vi.fn(),
     readFileSync: vi.fn(),
     claudeUserSettingsFile: vi.fn(),
     detectRepo: vi.fn(),
-    setDesktopNotification: vi.fn(),
-    setCommitAttribution: vi.fn(),
-    setClaudeEnvVars: vi.fn(),
-    setSyncShellEnv: vi.fn(),
-    setStopSessionsOnQuit: vi.fn(),
-    setAppIsDark: vi.fn(),
-    setDefaultEffort: vi.fn(),
-    setOrchestratorAccess: vi.fn(),
     controlInfo: vi.fn(),
     probe: { installed: true, version: '2.2.0', path: '/bin/claude' },
     cli: {
@@ -53,13 +42,6 @@ vi.mock('electron', () => ({
   },
   dialog: { showOpenDialog: m.showOpenDialog },
   BrowserWindow: { getFocusedWindow: m.getFocusedWindow },
-  Notification: class {
-    show = m.notificationShow;
-    constructor(opts: unknown) {
-      m.notificationCtor(opts);
-    }
-  },
-  nativeTheme: m.nativeTheme,
 }));
 vi.mock('child_process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('child_process')>()),
@@ -74,17 +56,6 @@ vi.mock('@main/services/claude/claudePaths', () => ({
   claudeUserSettingsFile: m.claudeUserSettingsFile,
 }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: { detectRepo: m.detectRepo } }));
-vi.mock('@main/services/session/ptyManager', () => ({
-  setDesktopNotification: m.setDesktopNotification,
-  setCommitAttribution: m.setCommitAttribution,
-  setStopSessionsOnQuit: m.setStopSessionsOnQuit,
-  setAppIsDark: m.setAppIsDark,
-}));
-vi.mock('@main/services/claude/claudeEnv', () => ({
-  setClaudeEnvVars: m.setClaudeEnvVars,
-  setSyncShellEnv: m.setSyncShellEnv,
-  setDefaultEffort: m.setDefaultEffort,
-}));
 vi.mock('@main/services/claude/cliDetection', () => m.cli);
 vi.mock('@main/services/claude/claudeCli', () => ({
   describeUnsupportedClaude: m.describeUnsupportedClaude,
@@ -113,15 +84,9 @@ function send(channel: string, ...args: unknown[]): void {
   call[1]({} as Electron.IpcMainEvent, ...args);
 }
 
-// Lets a dropped message's would-be dynamic import settle before asserting no call.
-const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
-
 beforeAll(() => {
   // The control API's port, as main.ts passes it.
-  registerAppIpc({
-    setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled),
-    controlInfo: async () => m.controlInfo(),
-  });
+  registerAppIpc({ controlInfo: async () => m.controlInfo() });
   handleCalls = [...vi.mocked(ipcMain.handle).mock.calls];
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
 });
@@ -130,7 +95,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   m.app.isPackaged = true;
-  m.nativeTheme.themeSource = 'system';
   m.getFocusedWindow.mockReturnValue(null);
 });
 
@@ -386,122 +350,5 @@ describe('app IPC on channels', () => {
   it('app:showItemInFolder delegates to shell.showItemInFolder', () => {
     send('app:showItemInFolder', '/repos/a/file.ts');
     expect(m.showItemInFolder).toHaveBeenCalledWith('/repos/a/file.ts');
-  });
-
-  it('app:setDesktopNotification rejects a malformed argument', async () => {
-    send('app:setDesktopNotification', { enabled: 'yes' });
-    await settle();
-    expect(m.setDesktopNotification).not.toHaveBeenCalled();
-  });
-
-  it('app:setDesktopNotification delegates to ptyManager.setDesktopNotification', async () => {
-    const raw = { enabled: true, extra: 'dropped' };
-    send('app:setDesktopNotification', raw);
-    // The parsed value is forwarded, not what crossed the wire.
-    await vi.waitFor(() =>
-      expect(m.setDesktopNotification).toHaveBeenCalledWith({ enabled: true }),
-    );
-    expect(m.setDesktopNotification.mock.calls[0]?.[0]).not.toBe(raw);
-    await vi.waitFor(() => expect(m.notificationShow).toHaveBeenCalled());
-    expect(m.notificationCtor).toHaveBeenCalledWith({
-      title: 'Dash',
-      body: 'Notifications enabled!',
-    });
-  });
-
-  it('app:setCommitAttribution rejects a malformed argument', async () => {
-    send('app:setCommitAttribution', 42);
-    await settle();
-    expect(m.setCommitAttribution).not.toHaveBeenCalled();
-  });
-
-  it('app:setCommitAttribution delegates to ptyManager.setCommitAttribution', async () => {
-    send('app:setCommitAttribution', 'Made by me');
-    await vi.waitFor(() => expect(m.setCommitAttribution).toHaveBeenCalledWith('Made by me'));
-    // undefined is valid: it clears the override.
-    send('app:setCommitAttribution', undefined);
-    await vi.waitFor(() => expect(m.setCommitAttribution).toHaveBeenLastCalledWith(undefined));
-  });
-
-  it('app:setClaudeEnvVars rejects a malformed argument', async () => {
-    send('app:setClaudeEnvVars', { FOO: 1 });
-    await settle();
-    expect(m.setClaudeEnvVars).not.toHaveBeenCalled();
-  });
-
-  it('app:setClaudeEnvVars delegates to ptyManager.setClaudeEnvVars', async () => {
-    const vars = { FOO: 'bar' };
-    send('app:setClaudeEnvVars', vars);
-    // The parsed value is forwarded, not what crossed the wire.
-    await vi.waitFor(() => expect(m.setClaudeEnvVars).toHaveBeenCalledWith(vars));
-    expect(m.setClaudeEnvVars.mock.calls[0]?.[0]).not.toBe(vars);
-  });
-
-  it('app:setSyncShellEnv rejects a malformed argument', async () => {
-    send('app:setSyncShellEnv', 'true');
-    await settle();
-    expect(m.setSyncShellEnv).not.toHaveBeenCalled();
-  });
-
-  it('app:setSyncShellEnv delegates to ptyManager.setSyncShellEnv', async () => {
-    send('app:setSyncShellEnv', true);
-    await vi.waitFor(() => expect(m.setSyncShellEnv).toHaveBeenCalledWith(true));
-  });
-
-  it('app:setStopSessionsOnQuit rejects a malformed argument', async () => {
-    send('app:setStopSessionsOnQuit', 'true');
-    await settle();
-    expect(m.setStopSessionsOnQuit).not.toHaveBeenCalled();
-  });
-
-  it('app:setStopSessionsOnQuit delegates to ptyManager.setStopSessionsOnQuit', async () => {
-    send('app:setStopSessionsOnQuit', false);
-    await vi.waitFor(() => expect(m.setStopSessionsOnQuit).toHaveBeenCalledWith(false));
-  });
-
-  it('app:setIsDark rejects a malformed argument', async () => {
-    send('app:setIsDark', 1);
-    await settle();
-    expect(m.setAppIsDark).not.toHaveBeenCalled();
-  });
-
-  it('app:setIsDark delegates to ptyManager.setAppIsDark', async () => {
-    send('app:setIsDark', true);
-    await vi.waitFor(() => expect(m.setAppIsDark).toHaveBeenCalledWith(true));
-  });
-
-  it('app:setThemeSource rejects a malformed argument', () => {
-    send('app:setThemeSource', 'blue');
-    expect(m.nativeTheme.themeSource).toBe('system');
-  });
-
-  it('app:setThemeSource delegates to nativeTheme.themeSource', () => {
-    send('app:setThemeSource', 'dark');
-    expect(m.nativeTheme.themeSource).toBe('dark');
-  });
-
-  it('app:setOrchestratorAccess rejects a malformed argument', async () => {
-    send('app:setOrchestratorAccess', 'on');
-    await settle();
-    expect(m.setOrchestratorAccess).not.toHaveBeenCalled();
-  });
-
-  it('app:setOrchestratorAccess delegates to control.setOrchestratorAccess', async () => {
-    send('app:setOrchestratorAccess', true);
-    await vi.waitFor(() => expect(m.setOrchestratorAccess).toHaveBeenCalledWith(true));
-  });
-
-  it('app:setDefaultEffort rejects a malformed argument', async () => {
-    send('app:setDefaultEffort', 'extreme');
-    await settle();
-    expect(m.setDefaultEffort).not.toHaveBeenCalled();
-  });
-
-  it('app:setDefaultEffort delegates to ptyManager.setDefaultEffort', async () => {
-    send('app:setDefaultEffort', 'high');
-    await vi.waitFor(() => expect(m.setDefaultEffort).toHaveBeenCalledWith('high'));
-    // null is valid: Auto, Claude Code decides.
-    send('app:setDefaultEffort', null);
-    await vi.waitFor(() => expect(m.setDefaultEffort).toHaveBeenLastCalledWith(null));
   });
 });

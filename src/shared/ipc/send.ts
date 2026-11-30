@@ -1,6 +1,5 @@
-import type { TaskEffort } from '../types';
-import type { SystemHealthConfig } from '../systemHealth';
 import type { PortsTuiToMain } from '../portsTuiProtocol';
+import type { MainSettingsPatch } from '../mainSettings';
 
 /**
  * Every channel the renderer sends main without awaiting an answer: the bridge
@@ -15,24 +14,8 @@ export interface SendMap {
     method: 'answerOrchestratorAccess';
     args: [answer: { id: string; allowed: boolean }];
   };
-  'app:setDesktopNotification': {
-    method: 'setDesktopNotification';
-    args: [opts: { enabled: boolean }];
-  };
-  'app:setCommitAttribution': { method: 'setCommitAttribution'; args: [value: string | undefined] };
-  'app:setClaudeEnvVars': { method: 'setClaudeEnvVars'; args: [vars: Record<string, string>] };
-  'app:setSyncShellEnv': { method: 'setSyncShellEnv'; args: [enabled: boolean] };
-  /** Settings → Claude's Effort, Ultracode included, as the default `--effort` (null: none). */
-  'app:setDefaultEffort': { method: 'setDefaultEffort'; args: [effort: TaskEffort | null] };
-  /** `claude stop` every task session when Dash quits (default: sessions live on). */
-  'app:setStopSessionsOnQuit': { method: 'setStopSessionsOnQuit'; args: [enabled: boolean] };
-  /** Dash's theme, for sessions started with no pane (the control API). */
-  'app:setIsDark': { method: 'setIsDark'; args: [isDark: boolean] };
-  /** Settings → Appearance's theme as Electron's `nativeTheme.themeSource`:
-   *  native chrome follows it, and under System so does prefers-color-scheme. */
-  'app:setThemeSource': { method: 'setThemeSource'; args: [source: 'system' | 'light' | 'dark'] };
-  /** Settings "Let other agents control Dash": gates orchestrator calls to the control API. */
-  'app:setOrchestratorAccess': { method: 'setOrchestratorAccess'; args: [enabled: boolean] };
+  /** One setting main acts on, as the renderer changes it (`MainSettings`). */
+  'settings:push': { method: 'pushSettings'; args: [patch: MainSettingsPatch] };
   /** Full-text sync; `version` strictly increasing. Fire-and-forget. */
   'lsp:change': {
     method: 'lspChange';
@@ -62,7 +45,6 @@ export interface SendMap {
   'pty:input': { method: 'ptyInput'; args: [args: { id: string; data: string }] };
   'pty:resize': { method: 'ptyResize'; args: [args: { id: string; cols: number; rows: number }] };
   'pty:kill': { method: 'ptyKill'; args: [id: string] };
-  'systemHealth:configure': { method: 'systemHealthConfigure'; args: [config: SystemHealthConfig] };
   /** Wizard toast channel: main pushes screen state, renderer sends choices back. */
   'wizard:message': {
     method: 'wizardMessage';

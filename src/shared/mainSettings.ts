@@ -1,0 +1,30 @@
+import type { TaskEffort } from './types';
+import type { SystemHealthConfig } from './systemHealth';
+
+/**
+ * Every setting main acts on, keyed by what main does with it. The renderer
+ * owns them and pushes one key per `settings:push`, so a malformed value drops
+ * only its own setting.
+ */
+export interface MainSettings {
+  desktopNotification: boolean;
+  /** null: Dash's default attribution; '': none. Not undefined, which a patch reads as absent. */
+  commitAttribution: string | null;
+  claudeEnvVars: Record<string, string>;
+  syncShellEnv: boolean;
+  /** Settings → Claude's Effort, Ultracode included, as the default `--effort` (null: none). */
+  defaultEffort: TaskEffort | null;
+  /** `claude stop` every task session when Dash quits (default: sessions live on). */
+  stopSessionsOnQuit: boolean;
+  /** Dash's resolved theme, for sessions started with no pane (the control API). */
+  isDark: boolean;
+  /** Settings → Appearance as Electron's `nativeTheme.themeSource`: native chrome
+   *  follows it, and under System so does prefers-color-scheme. */
+  themeSource: 'system' | 'light' | 'dark';
+  /** "Let other agents control Dash": gates orchestrator calls to the control API. */
+  orchestratorAccess: boolean;
+  systemHealth: SystemHealthConfig;
+}
+
+/** What one `settings:push` carries: any subset of the settings. */
+export type MainSettingsPatch = Partial<MainSettings>;

@@ -1,0 +1,173 @@
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+
+const m = vi.hoisted(() => ({
+  notificationCtor: vi.fn(),
+  notificationShow: vi.fn(),
+  nativeTheme: { themeSource: 'system' as string },
+  setDesktopNotification: vi.fn(),
+  setCommitAttribution: vi.fn(),
+  setStopSessionsOnQuit: vi.fn(),
+  setAppIsDark: vi.fn(),
+  setClaudeEnvVars: vi.fn(),
+  setSyncShellEnv: vi.fn(),
+  setDefaultEffort: vi.fn(),
+  setOrchestratorAccess: vi.fn(),
+  healthConfigure: vi.fn(),
+}));
+
+vi.mock('electron', () => ({
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
+  Notification: class {
+    show = m.notificationShow;
+    constructor(opts: unknown) {
+      m.notificationCtor(opts);
+    }
+  },
+  nativeTheme: m.nativeTheme,
+}));
+vi.mock('@main/services/session', () => ({
+  setDesktopNotification: m.setDesktopNotification,
+  setCommitAttribution: m.setCommitAttribution,
+  setStopSessionsOnQuit: m.setStopSessionsOnQuit,
+  setAppIsDark: m.setAppIsDark,
+}));
+vi.mock('@main/services/claude', () => ({
+  setClaudeEnvVars: m.setClaudeEnvVars,
+  setSyncShellEnv: m.setSyncShellEnv,
+  setDefaultEffort: m.setDefaultEffort,
+}));
+vi.mock('@main/services/health', () => ({
+  systemHealthService: { configure: m.healthConfigure },
+}));
+
+import { ipcMain } from 'electron';
+import { registerSettingsIpc } from '../settingsIpc';
+
+// Captured once at registration: beforeEach's clearAllMocks would wipe the mock calls.
+let onCalls: Parameters<typeof ipcMain.on>[] = [];
+
+function push(patch: unknown): void {
+  const call = onCalls.find(([ch]) => ch === 'settings:push');
+  if (!call) throw new Error('settings:push not registered');
+  call[1]({} as Electron.IpcMainEvent, patch);
+}
+
+// Lets an async applier (the control port) settle before asserting no call.
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+
+const services = () => [
+  m.setDesktopNotification,
+  m.setCommitAttribution,
+  m.setStopSessionsOnQuit,
+  m.setAppIsDark,
+  m.setClaudeEnvVars,
+  m.setSyncShellEnv,
+  m.setDefaultEffort,
+  m.setOrchestratorAccess,
+  m.healthConfigure,
+];
+
+beforeAll(() => {
+  // The control API's port, as main.ts passes it.
+  registerSettingsIpc({
+    setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled),
+  });
+  onCalls = [...vi.mocked(ipcMain.on).mock.calls];
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  m.nativeTheme.themeSource = 'system';
+});
+
+const health = { alerts: true, indicator: false, thresholdGb: 8 };
+
+/** Each key: a well-formed patch, the call its service gets, and a malformed value. */
+const KEYS = [
+  ['desktopNotification', true, () => m.setDesktopNotification, [{ enabled: true }], 'yes'],
+  ['commitAttribution', 'Made by me', () => m.setCommitAttribution, ['Made by me'], 42],
+  ['claudeEnvVars', { FOO: 'bar' }, () => m.setClaudeEnvVars, [{ FOO: 'bar' }], { FOO: 1 }],
+  ['syncShellEnv', true, () => m.setSyncShellEnv, [true], 'true'],
+  ['defaultEffort', 'high', () => m.setDefaultEffort, ['high'], 'extreme'],
+  ['stopSessionsOnQuit', false, () => m.setStopSessionsOnQuit, [false], 'true'],
+  ['isDark', true, () => m.setAppIsDark, [true], 1],
+  ['orchestratorAccess', true, () => m.setOrchestratorAccess, [true], 'on'],
+  ['systemHealth', health, () => m.healthConfigure, [health], { ...health, thresholdGb: 1000 }],
+] as const;
+
+describe('settings:push', () => {
+  it.each(KEYS)('%s reaches its service', async (key, value, service, args) => {
+    push({ [key]: value });
+    await vi.waitFor(() => expect(service()).toHaveBeenCalledExactlyOnceWith(...args));
+  });
+
+  it.each(KEYS)('a malformed %s reaches no service', async (key, _value, _service, _args, bad) => {
+    push({ [key]: bad });
+    await settle();
+    for (const service of services()) expect(service).not.toHaveBeenCalled();
+  });
+
+  it('a malformed key drops the well-formed key beside it', async () => {
+    push({ syncShellEnv: true, isDark: 'yes' });
+    await settle();
+    for (const service of services()) expect(service).not.toHaveBeenCalled();
+  });
+
+  it('a one-key patch reaches only its own service', async () => {
+    push({ syncShellEnv: true });
+    await settle();
+    expect(m.setSyncShellEnv).toHaveBeenCalledOnce();
+    for (const service of services().filter((s) => s !== m.setSyncShellEnv)) {
+      expect(service).not.toHaveBeenCalled();
+    }
+    expect(m.nativeTheme.themeSource).toBe('system');
+    expect(m.notificationShow).not.toHaveBeenCalled();
+  });
+
+  it('one service throwing does not stop the next key', async () => {
+    m.setSyncShellEnv.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    push({ syncShellEnv: true, isDark: true });
+    await vi.waitFor(() => expect(m.setAppIsDark).toHaveBeenCalledWith(true));
+    expect(console.error).toHaveBeenCalledWith(
+      '[settings:push] syncShellEnv failed:',
+      expect.any(Error),
+    );
+  });
+
+  it("commitAttribution null (Dash's default) reaches the service as undefined", () => {
+    push({ commitAttribution: null });
+    expect(m.setCommitAttribution).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
+  it('defaultEffort null crosses as is: Auto, Claude Code decides', () => {
+    push({ defaultEffort: null });
+    expect(m.setDefaultEffort).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it('themeSource sets nativeTheme, and a malformed one leaves it', () => {
+    push({ themeSource: 'blue' });
+    expect(m.nativeTheme.themeSource).toBe('system');
+    push({ themeSource: 'dark' });
+    expect(m.nativeTheme.themeSource).toBe('dark');
+  });
+
+  it('enabling desktop notifications shows a test one, so macOS asks for permission', () => {
+    push({ desktopNotification: false });
+    expect(m.notificationShow).not.toHaveBeenCalled();
+    push({ desktopNotification: true });
+    expect(m.notificationCtor).toHaveBeenCalledWith({
+      title: 'Dash',
+      body: 'Notifications enabled!',
+    });
+    expect(m.notificationShow).toHaveBeenCalledOnce();
+  });
+
+  it('forwards the parsed value, not what crossed the wire', () => {
+    const vars = { FOO: 'bar' };
+    push({ claudeEnvVars: vars });
+    expect(m.setClaudeEnvVars.mock.calls[0]?.[0]).not.toBe(vars);
+  });
+});

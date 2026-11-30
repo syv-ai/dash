@@ -1,9 +1,8 @@
 import { handle, on } from './handle';
 import type { ControlInfo, ClaudeCliInfo } from '@shared/types';
-import { dialog, app, shell, BrowserWindow, Notification, clipboard, nativeTheme } from 'electron';
+import { dialog, app, shell, BrowserWindow, clipboard } from 'electron';
 import { z } from 'zod';
 import { errorResponse, ipcError } from './validate';
-import { taskEffortSchema } from '@shared/schemas/task';
 import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { GitService } from '@main/services/git';
 import { isExternalWebUrl } from '@main/utils/navigation';
@@ -188,13 +187,14 @@ async function getDevVersion(): Promise<string> {
   return cachedDevVersion;
 }
 
-/** The control API's Settings surface (control/index.ts), which ipc may not import; main.ts passes it. */
+/** The control API's Settings surface (control/index.ts), which ipc may not import; main.ts passes it
+ *  (`controlInfo` here, `setOrchestratorAccess` to `settingsIpc`). */
 export interface AppControlPort {
   setOrchestratorAccess(enabled: boolean): Promise<void>;
   controlInfo(): Promise<ControlInfo>;
 }
 
-export function registerAppIpc(control: AppControlPort): void {
+export function registerAppIpc(control: Pick<AppControlPort, 'controlInfo'>): void {
   handle('app:getVersion', async () => {
     if (!app.isPackaged) {
       return getDevVersion();
@@ -277,33 +277,6 @@ export function registerAppIpc(control: AppControlPort): void {
     return { success: true, data: null };
   });
 
-  on('app:setDesktopNotification', [z.object({ enabled: z.boolean() })], (_event, opts) => {
-    void (async () => {
-      try {
-        const { setDesktopNotification } = await import('@main/services/session');
-        setDesktopNotification(opts);
-
-        // Fire a test notification when newly enabled so macOS prompts for permission
-        if (opts.enabled) {
-          try {
-            const n = new Notification({
-              title: 'Dash',
-              body: 'Notifications enabled!',
-            });
-            n.show();
-          } catch (err) {
-            console.error(
-              '[app:setDesktopNotification] Test notification failed (permission denied?):',
-              err,
-            );
-          }
-        }
-      } catch (err) {
-        console.error('[app:setDesktopNotification] Failed:', err);
-      }
-    })();
-  });
-
   // Read effective commit attribution from Claude Code settings hierarchy
   handle(
     'app:getClaudeAttribution',
@@ -338,93 +311,12 @@ export function registerAppIpc(control: AppControlPort): void {
     },
   );
 
-  on('app:setCommitAttribution', [z.string().optional()], (_event, value) => {
-    void (async () => {
-      try {
-        const { setCommitAttribution } = await import('@main/services/session');
-        setCommitAttribution(value);
-      } catch (err) {
-        console.error('[app:setCommitAttribution] Failed:', err);
-      }
-    })();
-  });
-
-  on('app:setClaudeEnvVars', [z.record(z.string(), z.string())], (_event, vars) => {
-    void (async () => {
-      try {
-        const { setClaudeEnvVars } = await import('@main/services/claude');
-        setClaudeEnvVars(vars);
-      } catch (err) {
-        console.error('[app:setClaudeEnvVars] Failed:', err);
-      }
-    })();
-  });
-
-  on('app:setSyncShellEnv', [z.boolean()], (_event, enabled) => {
-    void (async () => {
-      try {
-        const { setSyncShellEnv } = await import('@main/services/claude');
-        setSyncShellEnv(enabled);
-      } catch (err) {
-        console.error('[app:setSyncShellEnv] Failed:', err);
-      }
-    })();
-  });
-
-  on('app:setStopSessionsOnQuit', [z.boolean()], (_event, enabled) => {
-    void (async () => {
-      try {
-        const { setStopSessionsOnQuit } = await import('@main/services/session');
-        setStopSessionsOnQuit(enabled);
-      } catch (err) {
-        console.error('[app:setStopSessionsOnQuit] Failed:', err);
-      }
-    })();
-  });
-
-  on('app:setIsDark', [z.boolean()], (_event, isDark) => {
-    void (async () => {
-      try {
-        const { setAppIsDark } = await import('@main/services/session');
-        setAppIsDark(isDark);
-      } catch (err) {
-        console.error('[app:setIsDark] Failed:', err);
-      }
-    })();
-  });
-
-  on('app:setThemeSource', [z.enum(['system', 'light', 'dark'])], (_event, source) => {
-    nativeTheme.themeSource = source;
-  });
-
-  on('app:setOrchestratorAccess', [z.boolean()], (_event, enabled) => {
-    void (async () => {
-      try {
-        await control.setOrchestratorAccess(enabled);
-      } catch (err) {
-        console.error('[app:setOrchestratorAccess] Failed:', err);
-      }
-    })();
-  });
-
   handle('app:getControlInfo', async () => {
     try {
       return { success: true, data: await control.controlInfo() };
     } catch (error) {
       return errorResponse(error);
     }
-  });
-
-  // Settings → Claude's Effort, Ultracode included, as the default (defaultEffortFrom).
-  on('app:setDefaultEffort', [taskEffortSchema.nullable()], (_event, effort) => {
-    void (async () => {
-      try {
-        const { setDefaultEffort } = await import('@main/services/claude');
-        setDefaultEffort(effort);
-      } catch (err) {
-        console.error('[app:setDefaultEffort] Failed:', err);
-      }
-    })();
   });
 
   handle(

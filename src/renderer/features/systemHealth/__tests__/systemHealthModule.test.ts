@@ -46,7 +46,6 @@ function boot() {
 }
 
 let api: {
-  systemHealthConfigure: ReturnType<typeof vi.fn>;
   on: ReturnType<typeof vi.fn>;
   alert(a: MemoryAlert): void;
   snapshot(x: unknown): void;
@@ -67,7 +66,6 @@ beforeEach(() => {
   let onAlert: (a: MemoryAlert) => void = () => {};
   let onSnap: (x: unknown) => void = () => {};
   api = {
-    systemHealthConfigure: vi.fn(),
     // The bus's one bridge subscription per channel.
     on: vi.fn((channel: string, cb: (x: unknown) => void) => {
       if (channel === 'systemHealth:alert') onAlert = cb;

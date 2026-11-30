@@ -16,16 +16,16 @@ vi.mock('@renderer/platform/toast', () => ({
 }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
 
-const PUSHES = [
-  'setDesktopNotification',
-  'setCommitAttribution',
-  'setSyncShellEnv',
-  'setDefaultEffort',
-  'setStopSessionsOnQuit',
-  'setThemeSource',
-  'setOrchestratorAccess',
-  'setClaudeEnvVars',
-  'systemHealthConfigure',
+const KEYS = [
+  'desktopNotification',
+  'commitAttribution',
+  'syncShellEnv',
+  'defaultEffort',
+  'stopSessionsOnQuit',
+  'themeSource',
+  'orchestratorAccess',
+  'claudeEnvVars',
+  'systemHealth',
 ] as const;
 
 function deferred<T>() {
@@ -39,9 +39,7 @@ const initial = useSettings.getState();
 
 beforeEach(() => {
   useSettings.setState(initial, true);
-  api = makeElectronApiMock(
-    Object.fromEntries(PUSHES.map((name) => [name, vi.fn()])),
-  ) as typeof api;
+  api = makeElectronApiMock() as typeof api;
   api.autoUpdateSetEnabled = vi.fn(() => Promise.resolve({ success: true }));
   vi.stubGlobal('window', { electronAPI: api });
 });
@@ -52,28 +50,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const pushCounts = () => PUSHES.map((name) => api[name]!.mock.calls.length);
+/** The keys of every patch pushed so far, one array per push. */
+const pushedKeys = () =>
+  api.pushSettings!.mock.calls.map(([patch]) => Object.keys(patch as object));
 
 describe('syncSettings', () => {
-  it('boot pushes every synced setting once', () => {
+  it('boot pushes each synced setting once, one key per push', () => {
     const stop = started(syncSettings());
-    expect(SYNCED).toHaveLength(PUSHES.length);
-    expect(pushCounts()).toEqual(PUSHES.map(() => 1));
+    expect(SYNCED).toHaveLength(KEYS.length);
+    expect(pushedKeys()).toEqual(KEYS.map((key) => [key]));
     stop();
   });
 
-  it('a change pushes only that setting', () => {
+  it('a change pushes exactly that setting', () => {
     const stop = started(syncSettings());
+    api.pushSettings!.mockClear();
     useSettings.getState().setStopSessionsOnQuit(!useSettings.getState().stopSessionsOnQuit);
     useSettings.getState().setMemoryWarningGb(useSettings.getState().memoryWarningGb + 1);
-    expect(api.setStopSessionsOnQuit).toHaveBeenCalledTimes(2);
-    expect(api.systemHealthConfigure).toHaveBeenLastCalledWith({
-      alerts: useSettings.getState().memoryWarning,
-      indicator: useSettings.getState().systemHealthIcon,
-      thresholdGb: useSettings.getState().memoryWarningGb,
-    });
-    expect(api.systemHealthConfigure).toHaveBeenCalledTimes(2);
-    expect(api.setCommitAttribution).toHaveBeenCalledTimes(1);
+    const s = useSettings.getState();
+    expect(api.pushSettings!.mock.calls).toEqual([
+      [{ stopSessionsOnQuit: s.stopSessionsOnQuit }],
+      [
+        {
+          systemHealth: {
+            alerts: s.memoryWarning,
+            indicator: s.systemHealthIcon,
+            thresholdGb: s.memoryWarningGb,
+          },
+        },
+      ],
+    ]);
+    stop();
+  });
+
+  it('no commit attribution crosses as null, which survives the wire', () => {
+    useSettings.getState().setCommitAttribution(undefined);
+    const stop = started(syncSettings());
+    expect(api.pushSettings).toHaveBeenCalledWith({ commitAttribution: null });
+    useSettings.getState().setCommitAttribution('Made by me');
+    expect(api.pushSettings).toHaveBeenLastCalledWith({ commitAttribution: 'Made by me' });
     stop();
   });
 
@@ -83,14 +98,15 @@ describe('syncSettings', () => {
     s.setSyncShellEnv(s.syncShellEnv);
     s.setCustomClaudeEnvVars({ ...s.customClaudeEnvVars });
     s.setShowTaskTokens(!s.showTaskTokens); // not synced
-    expect(pushCounts()).toEqual(PUSHES.map(() => 1));
+    expect(api.pushSettings).toHaveBeenCalledTimes(KEYS.length);
     stop();
   });
 
   it('teardown stops pushing', () => {
     syncSettings()();
+    api.pushSettings!.mockClear();
     useSettings.getState().setTheme('dark');
-    expect(api.setThemeSource).toHaveBeenCalledTimes(1);
+    expect(api.pushSettings).not.toHaveBeenCalled();
   });
 });
 
