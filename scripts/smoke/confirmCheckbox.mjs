@@ -1,14 +1,16 @@
 // The app's `confirmWith()` with a checkbox (links plan §5), from the gallery's
 // "Open app link" in its Dialog section: a link confirm opens on Cancel, its
-// long URL wraps inside the dialog, a real press ticks the box, and the answer
+// long URL wraps inside the dialog and scrolls under a checkbox that stays in
+// view, a real press ticks the box, and the answer
 // reports the box whichever button closes it. Presses and keys go through
 // CDP's Input domain, so they are trusted events with Radix's own rules.
 
 const TITLE = 'Open in Smoke App?';
 const ESCAPE = { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 };
 
-/** The link confirm's state, once it is up and its entry has settled; else null. */
-function linkConfirm(title) {
+/** The link confirm's state, once it is up and its entry has settled (and its
+ *  box is `checked`, when given); else null. */
+function linkConfirm(title, checked) {
   const dialog = [...document.querySelectorAll('[role=alertdialog]')].find((d) =>
     d.innerText.includes(title),
   );
@@ -20,13 +22,26 @@ function linkConfirm(title) {
   const box = dialog.querySelector('[role=checkbox]');
   const open = [...dialog.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Open');
   const message = [...dialog.querySelectorAll('p')].find((p) => p.innerText.startsWith('dash-'));
+  const state = box?.getAttribute('aria-checked') ?? null;
+  // `checked` crosses to the page as JSON, where a missing one is null.
+  if (checked != null && state !== checked) return null;
+  const within = (inner, outer) =>
+    inner.top >= outer.top &&
+    inner.bottom <= outer.bottom &&
+    inner.left >= outer.left &&
+    inner.right <= outer.right;
+  const frame = dialog.getBoundingClientRect();
+  const screen = { top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth };
+  const scroller = message?.parentElement;
   return {
     focused: document.activeElement?.innerText.trim() ?? null,
-    checked: box?.getAttribute('aria-checked') ?? null,
+    checked: state,
     box: box && centre(box),
     open: open && centre(open),
     wraps: Boolean(message) && message.scrollWidth <= message.clientWidth,
-    inView: dialog.getBoundingClientRect().right <= window.innerWidth,
+    inView: within(frame, screen),
+    scrolls: Boolean(scroller) && scroller.scrollHeight > scroller.clientHeight,
+    boxInView: Boolean(box) && within(box.getBoundingClientRect(), frame),
   };
 }
 
@@ -78,10 +93,13 @@ export async function galleryConfirmCheckboxChecks({ send, inPage, until, check 
     first.wraps && first.inView,
     `confirm checkbox: the long URL wraps inside the dialog (${said(first)})`,
   );
+  check(
+    first.scrolls && first.boxInView,
+    `confirm checkbox: a URL taller than the dialog scrolls, the box stays in view (${said(first)})`,
+  );
 
   await press(first.box);
-  const ticked = await until(linkConfirm, TITLE);
-  check(ticked?.checked === 'true', `confirm checkbox: a press ticks the box (${said(ticked)})`);
+  check(await until(linkConfirm, TITLE, 'true'), 'confirm checkbox: a press ticks the box');
   await press(first.open);
   check(
     await answered({ confirmed: true, checked: true }),
@@ -91,7 +109,8 @@ export async function galleryConfirmCheckboxChecks({ send, inPage, until, check 
   const again = await ask();
   if (!check(again?.checked === 'false', 'confirm checkbox: a new ask starts unticked')) return;
   await press(again.box);
-  await until(() => document.querySelector('[role=alertdialog] [aria-checked=true]'));
+  check(await until(linkConfirm, TITLE, 'true'), 'confirm checkbox: a press ticks it again');
+  // Esc either way, so a failed press leaves no confirm over the checks after it.
   await escape();
   check(
     await answered({ confirmed: false, checked: true }),

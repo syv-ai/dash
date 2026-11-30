@@ -21,9 +21,9 @@ export interface ConfirmOptions {
   checkbox?: string;
 }
 
-/** A confirm's answer: the button chosen, and the checkbox as it was then
- *  (false when there is none). A ticked Cancel reports `checked: true`; the
- *  asker decides what that means. */
+/** A confirm's answer: the button chosen, and the checkbox's state (false
+ *  when there is none). A ticked Cancel reports `checked: true`; the asker
+ *  decides what that means. */
 export interface ConfirmAnswer {
   confirmed: boolean;
   checked: boolean;
@@ -68,7 +68,7 @@ export function confirmWith(options: ConfirmOptions): Promise<ConfirmAnswer> {
 
 /** Ask; resolves true on confirm, false on cancel (`confirmWith`, without
  *  the checkbox). */
-export function confirm(options: ConfirmOptions): Promise<boolean> {
+export function confirm(options: Omit<ConfirmOptions, 'checkbox'>): Promise<boolean> {
   return confirmWith(options).then((answer) => answer.confirmed);
 }
 

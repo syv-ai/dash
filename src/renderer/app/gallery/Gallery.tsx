@@ -1350,7 +1350,8 @@ function Dialogs() {
           onClick={() =>
             void confirmWith({
               title: 'Open in Smoke App?',
-              message: `dash-smoke://open/${'a-long-path-segment/'.repeat(8)}?ref=gallery`,
+              // Taller than the dialog's cap, so the message scrolls under a checkbox that stays.
+              message: `dash-smoke://open/${'a-long-path-segment/'.repeat(160)}?ref=gallery`,
               confirmLabel: 'Open',
               checkbox: "Don't ask again for dash-smoke: links",
               focusCancel: true,

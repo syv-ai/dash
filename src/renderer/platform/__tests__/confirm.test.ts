@@ -57,6 +57,13 @@ describe('platform confirm', () => {
     confirmQueue.pending()!.close();
   });
 
+  it('a checkbox is asked only through confirmWith, which reports it', () => {
+    // @ts-expect-error: `confirm` answers a boolean, so its checkbox would go unread.
+    void confirm({ ...ask, checkbox: "Don't ask again" });
+    confirmQueue.pending()!.settle({ confirmed: false, checked: false });
+    confirmQueue.pending()!.close();
+  });
+
   it('a newer ask cancels an unanswered confirmWith unticked', async () => {
     const first = confirmWith({ ...ask, checkbox: "Don't ask again" });
     const second = confirm(ask);

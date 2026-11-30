@@ -74,12 +74,9 @@ export function ConfirmModal({
         </div>
         {/* Outside the scroll, so a long message never hides the choice. */}
         {checkbox && (
-          <CheckboxField
-            className="mx-5 my-2"
-            label={checkbox}
-            checked={checked}
-            onCheckedChange={setChecked}
-          />
+          <div className="px-5 pb-2">
+            <CheckboxField label={checkbox} checked={checked} onCheckedChange={setChecked} />
+          </div>
         )}
         <DialogFooter>
           <AlertDialogCancel>
