@@ -223,6 +223,7 @@ describe('IPC channel set', () => {
           "app:getClaudeAttribution",
           "app:getControlInfo",
           "app:getVersion",
+          "app:hasKeychain",
           "app:openExternal",
           "app:openInEditor",
           "app:openInIDE",

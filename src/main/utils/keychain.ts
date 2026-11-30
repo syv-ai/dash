@@ -1,0 +1,36 @@
+/**
+ * Secrets Dash writes to disk (an Azure DevOps token, a task's env values):
+ * encrypted with safeStorage only where the OS keeps the key. Needs `app` ready.
+ */
+import { safeStorage } from 'electron';
+
+/** safeStorage's blob prefixes (Chromium's OSCrypt versions). */
+const BLOB_PREFIXES = new Set(['v10', 'v11']);
+
+/** Whether a secret may go to disk encrypted: OS-backed encryption, not Linux's
+ *  `basic_text` (Chromium's hardcoded key, obfuscation rather than protection). */
+export function keychainAvailable(): boolean {
+  if (!safeStorage.isEncryptionAvailable()) return false;
+  return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text';
+}
+
+/** `text` as a safeStorage blob, base64. Only where `keychainAvailable()`. */
+export function encryptSecret(text: string): string {
+  return safeStorage.encryptString(text).toString('base64');
+}
+
+/** A blob's text, or null when this build can't decrypt it (another build's
+ *  or machine's keychain, D136, or no keychain here). */
+export function decryptSecret(blob: string): string | null {
+  if (!safeStorage.isEncryptionAvailable()) return null;
+  try {
+    return safeStorage.decryptString(Buffer.from(blob, 'base64'));
+  } catch {
+    return null;
+  }
+}
+
+/** Whether base64 `blob` starts as a safeStorage blob does. */
+export function looksLikeSecretBlob(blob: string): boolean {
+  return BLOB_PREFIXES.has(Buffer.from(blob, 'base64').subarray(0, 3).toString('latin1'));
+}

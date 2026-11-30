@@ -1,4 +1,4 @@
-import type { ContextUsage, SessionPermissionMode } from '../../../shared/types';
+import type { ContextUsage, SessionPermissionMode, TaskEnvValue } from '../../../shared/types';
 import type { TaskEffort } from '../../../shared/effort';
 
 /* tasks.ts builds a task's view, taskWatch.ts streams it. */
@@ -28,7 +28,8 @@ export interface TaskView {
   addDirs: string[];
   extraArgs: string | null;
   agent: string | null;
-  env: Record<string, string>;
+  /** The env vars' names; their values never leave Dash (D159). */
+  env: Record<string, TaskEnvValue>;
   denyInsteadOfPrompting: boolean;
   /** No agent can archive or delete it; a person can, in Dash. */
   protected: boolean;

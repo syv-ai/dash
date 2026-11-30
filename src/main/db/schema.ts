@@ -83,7 +83,8 @@ export const tasks = sqliteTable(
     effort: text('effort'),
     // The custom agent the session runs as (`--agent`); fixed at creation.
     agent: text('agent'),
-    // The task's own env vars for its session, a JSON object; null when none.
+    // The task's own env vars for its session, a JSON object with each value
+    // encrypted where there is a keychain (taskEnvColumn.ts); null when none.
     env: text('env'),
     // Deny a call that would wait on a permission prompt (the settings file's
     // permissions.denyInsteadOfPrompting).

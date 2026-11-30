@@ -7,6 +7,7 @@ import { taskEffortSchema } from '@shared/schemas/task';
 import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
 import { GitService } from '@main/services/git';
 import { isExternalWebUrl } from '@main/utils/navigation';
+import { keychainAvailable } from '@main/utils/keychain';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { existsSync, readFileSync } from 'fs';
@@ -200,6 +201,8 @@ export function registerAppIpc(control: AppControlPort): void {
     }
     return app.getVersion();
   });
+
+  handle('app:hasKeychain', () => keychainAvailable());
 
   // Only a web or mail link leaves (`navigation.ts`, as `window.open` does): a
   // terminal's OSC 8 link is any program's output, and `file:`, `smb:` or an

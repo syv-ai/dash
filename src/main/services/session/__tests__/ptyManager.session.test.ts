@@ -40,6 +40,7 @@ vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
     getTask: (id: string) => tasks.get(id),
+    readTaskEnv: () => ({ env: {}, unreadable: [] }),
     setTaskSession: (id: string, s: Partial<Task>) => {
       sessions.push([id, s]);
       Object.assign(tasks.get(id) ?? {}, s);

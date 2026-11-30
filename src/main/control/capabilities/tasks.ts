@@ -271,7 +271,7 @@ function envOf(words: string[] | undefined): Record<string, string> | undefined 
  *  agent must not loosen another's checks; a person can, in Task settings. */
 function assertLaunchOptions(
   caller: Caller,
-  opts: { extraArgs?: string | null; addDirs?: string[]; env?: Record<string, string> },
+  opts: { extraArgs?: string | null; addDirs?: string[]; env?: Record<string, string | null> },
 ): void {
   const problem = launchOptionsProblem(opts);
   if (problem) throw new ControlError(400, problem);

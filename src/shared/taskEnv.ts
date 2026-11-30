@@ -191,7 +191,7 @@ export function envKeyProblem(key: string, setter: EnvSetter): string | null {
 
 /** Each key `setter` can't set, with its reason; [] when all can be. */
 export function envProblems(
-  env: Readonly<Record<string, string>>,
+  env: Readonly<Record<string, string | null>>,
   setter: EnvSetter,
 ): { key: string; problem: string }[] {
   return Object.keys(env).flatMap((key) => {

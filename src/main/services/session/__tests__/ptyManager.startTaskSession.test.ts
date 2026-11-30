@@ -34,11 +34,14 @@ vi.mock('../SupervisorService', () => ({
 }));
 
 const tasks = new Map<string, Task>();
+/** Each task's env as main reads it at a start (decrypted; unreadable names). */
+const taskEnvs = new Map<string, { env: Record<string, string>; unreadable: string[] }>();
 const sessions: Array<[string, unknown]> = [];
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => [],
     getTask: (id: string) => tasks.get(id),
+    readTaskEnv: (id: string) => taskEnvs.get(id) ?? { env: {}, unreadable: [] },
     isTaskShelved: () => false,
     setTaskSession: (id: string, s: unknown) => sessions.push([id, s]),
     sharesTranscriptDir: () => false,
@@ -154,6 +157,7 @@ const jobsOf = (fn: { mock: { calls: unknown[][] } }) => fn.mock.calls.map((c) =
 beforeEach(() => {
   __testReset();
   tasks.clear();
+  taskEnvs.clear();
   sessions.length = 0;
   hookWrites.length = 0;
   envCalls.length = 0;
@@ -296,9 +300,10 @@ describe('startTaskSession', () => {
   it("writes the task's own env under Dash's, and deny-instead-of-prompting on a CLI that takes it", async () => {
     seed({
       dashAccess: true,
-      env: { SEAT: 'lead', DASH_CALLER: 'spoof' },
+      env: { SEAT: 'saved', DASH_CALLER: 'saved' },
       denyInsteadOfPrompting: true,
     });
+    taskEnvs.set('t1', { env: { SEAT: 'lead', DASH_CALLER: 'spoof' }, unreadable: [] });
     await startTaskSession('t1');
     expect(settingsWrites[0]![1]).toMatchObject({
       permissions: { allow: ['Bash(dashctl tasks get:*)'], denyInsteadOfPrompting: true },
@@ -312,6 +317,14 @@ describe('startTaskSession', () => {
       permissions: { allow: ['Bash(dashctl tasks get:*)'] },
     });
     expect(settingsWrites[1]![1]).not.toHaveProperty('permissions.denyInsteadOfPrompting');
+  });
+
+  it('refuses to start with an env value Dash cannot read, naming it, and dispatches nothing', async () => {
+    seed({ env: { SEAT: 'saved', API_URL: 'unreadable' } });
+    taskEnvs.set('t1', { env: { SEAT: 'lead' }, unreadable: ['API_URL'] });
+    await expect(startTaskSession('t1')).rejects.toThrow(/can't read the value of API_URL/);
+    expect(sup.dispatch).not.toHaveBeenCalled();
+    expect(settingsWrites).toEqual([]);
   });
 
   it("re-injects the task's own context on clear and compact from its settings file", async () => {

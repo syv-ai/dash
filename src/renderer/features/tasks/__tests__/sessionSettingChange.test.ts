@@ -18,7 +18,7 @@ const TASK: SessionSettingsOf = {
   extraArgs: '--chrome',
   addDirs: ['/lib'],
   effort: null,
-  env: { SEAT: 'lead' },
+  env: { SEAT: 'saved' },
   denyInsteadOfPrompting: false,
 };
 
@@ -37,9 +37,10 @@ describe('planSessionSettingChange', () => {
     expect(plan({ setting: 'effort', to: null }, true)).toEqual({ kind: 'none' });
   });
 
-  it('restarts for a changed env, comparing keys and values in any order', () => {
-    expect(plan({ setting: 'env', to: { SEAT: 'lead' } }, true)).toEqual({ kind: 'none' });
-    expect(plan({ setting: 'env', to: { SEAT: 'lead', X: '1' } }, true)).toMatchObject({
+  it('restarts for a changed env: a new value, a var added or removed; keeping every saved one is no change', () => {
+    expect(plan({ setting: 'env', to: { SEAT: null } }, true)).toEqual({ kind: 'none' });
+    expect(plan({ setting: 'env', to: { SEAT: 'lead' } }, true)).toMatchObject({ kind: 'apply' });
+    expect(plan({ setting: 'env', to: { SEAT: null, X: '1' } }, true)).toMatchObject({
       kind: 'apply',
       restart: true,
       confirm: {

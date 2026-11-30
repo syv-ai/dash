@@ -3,6 +3,8 @@ import type {
   PermissionMode,
   SessionPermissionMode,
   Task,
+  TaskEnvPatch,
+  TaskEnvValue,
   TaskModel,
 } from '@shared/types';
 import { normalizeAddDirs, sameAddDirs } from '@shared/addDirs';
@@ -35,8 +37,8 @@ export type SessionSettingChange =
   | { setting: 'addDirs'; to: string[] }
   /** `--effort`; null → Settings → Claude's default. */
   | { setting: 'effort'; to: TaskEffort | null }
-  /** The task's own env vars, all of them. */
-  | { setting: 'env'; to: Record<string, string> }
+  /** The task's own env vars, all of them; null keeps a saved value. */
+  | { setting: 'env'; to: TaskEnvPatch }
   | { setting: 'denyInsteadOfPrompting'; to: boolean };
 
 /** The task fields a session setting change reads. */
@@ -52,13 +54,20 @@ export type SessionSettingsOf = Pick<
   | 'denyInsteadOfPrompting'
 >;
 
-/** Whether two env sets hold the same keys and values, in any order. */
+/** Whether `patch` leaves the saved env as it is: the same names, each value kept. */
 export function sameEnv(
-  a: Readonly<Record<string, string>>,
-  b: Readonly<Record<string, string>>,
+  saved: Readonly<Record<string, TaskEnvValue>>,
+  patch: Readonly<TaskEnvPatch>,
 ): boolean {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((k) => b[k] === a[k]);
+  const keys = Object.keys(patch);
+  return (
+    keys.length === Object.keys(saved).length && keys.every((k) => patch[k] === null && k in saved)
+  );
+}
+
+/** The saved env as a patch that changes nothing: every value kept. */
+export function keepEnv(saved: Readonly<Record<string, TaskEnvValue>>): TaskEnvPatch {
+  return Object.fromEntries(Object.keys(saved).map((k) => [k, null]));
 }
 
 /** Whether the change leaves the setting as it is (extra arguments compare trimmed). */

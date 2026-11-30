@@ -23,6 +23,7 @@ import { useProjects, PROTECTED_HINT } from '@renderer/state/projects';
 import { useTaskBranch } from '@renderer/features/git';
 import { useBypassAvailability } from './changeSessionSetting';
 import {
+  keepEnv,
   sessionModeNote,
   sessionModelNote,
   type SessionSettingChange,
@@ -54,7 +55,7 @@ export function TaskSettingsModal({
   // A saved change (or one made elsewhere) replaces the draft.
   const [extraArgs, setExtraArgs] = useDraft(task.extraArgs, (args) => args ?? '');
   const [addDirs, setAddDirs] = useDraft(task.addDirs);
-  const [env, setEnv] = useDraft(task.env);
+  const [env, setEnv] = useDraft(task.env, keepEnv);
   // Saved on its own (no restart), so the switch follows the save, not the
   // task it was opened with.
   const [isProtected, setIsProtected] = useDraft(task.protected);

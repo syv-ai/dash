@@ -11,7 +11,7 @@ export function launchOptionsProblem(opts: {
   extraArgs?: string | null;
   addDirs?: readonly string[] | null;
   /** Checked as a person sets it; the control API adds a task caller's rules. */
-  env?: Readonly<Record<string, string>> | null;
+  env?: Readonly<Record<string, string | null>> | null;
 }): string | null {
   if (opts.extraArgs !== undefined) {
     const check = validateExtraArgs(opts.extraArgs);

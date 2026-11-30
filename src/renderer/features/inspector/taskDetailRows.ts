@@ -118,16 +118,22 @@ export function extraArgsRow(task: Pick<Task, 'extraArgs'>): DetailRow | null {
   };
 }
 
-/** The task's own env vars as `KEY=value` lines, in the code font. Null when none. */
+/** The task's own env vars by name, in the code font, with a caution naming
+ *  those Dash can't read (the values never reach the renderer). Null when none. */
 export function envRow(task: Pick<Task, 'env'>): DetailRow | null {
-  const lines = Object.entries(task.env).map(([key, value]) => `${key}=${value}`);
-  if (lines.length === 0) return null;
+  const keys = Object.keys(task.env);
+  if (keys.length === 0) return null;
+  const unreadable = keys.filter((k) => task.env[k] === 'unreadable');
   return {
     label: 'Environment',
-    value: lines.join(', '),
-    title: lines.join('\n'),
-    copy: lines.join('\n'),
+    value: keys.join(', '),
+    title: keys.join('\n'),
+    copy: keys.join('\n'),
     mono: true,
+    caution:
+      unreadable.length > 0
+        ? `Dash can't read the value of ${unreadable.join(', ')}: enter it again in Task settings.`
+        : undefined,
   };
 }
 

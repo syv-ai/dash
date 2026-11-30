@@ -143,8 +143,9 @@ export interface Task {
   /** The custom agent the session runs as (`--agent`); null for none. Fixed at creation. */
   agent: string | null;
   /** The task's own env vars for its session, over Settings → Claude's and
-   *  under Dash's own (buildSessionEnv); {} for none. Checked by taskEnv.ts. */
-  env: Record<string, string>;
+   *  under Dash's own (buildSessionEnv); {} for none. Checked by taskEnv.ts.
+   *  Names only: the values stay in main, encrypted where there is a keychain (D159). */
+  env: Record<string, TaskEnvValue>;
   /** Deny a tool call that would wait on a permission prompt, instead of
    *  waiting (`permissions.denyInsteadOfPrompting` in the task's settings file). */
   denyInsteadOfPrompting: boolean;
@@ -220,10 +221,19 @@ export type SetTaskDashAccessInput = { taskId: string; enabled: boolean };
  * besides mode and model). Only the keys given change; a running session
  * picks them up when it restarts (changeSessionSetting does that).
  */
+/** A task env var's value as the renderer and the control API see it: never
+ *  the value. `unreadable`: saved under a keychain this build can't open
+ *  (another build's or machine's), so the session won't start until it is entered again. */
+export type TaskEnvValue = 'saved' | 'unreadable';
+
+/** A task's env vars, all of them, as a change sets them: a value, or null
+ *  to keep the saved one (the renderer never holds it). */
+export type TaskEnvPatch = Record<string, string | null>;
+
 export type TaskLaunchOptions = Pick<
   Task,
-  'extraArgs' | 'addDirs' | 'effort' | 'env' | 'denyInsteadOfPrompting'
->;
+  'extraArgs' | 'addDirs' | 'effort' | 'denyInsteadOfPrompting'
+> & { env: TaskEnvPatch };
 export type SetTaskLaunchOptionsInput = { taskId: string } & Partial<TaskLaunchOptions>;
 
 /** `task:setFavorite`: pin a task to the top of the sidebar's task list, or unpin it. */

@@ -40,7 +40,8 @@
 // wheel surface in wheel.mjs; the task sidebar's view row by width in viewRow.mjs;
 // a tree's focus and reveal in treeFocus.mjs; a row's hover actions by
 // keyboard in swapActions.mjs; the three rails' toggle, click
-// and drag in rails.mjs; the commit graph's rows in commitGraph.mjs.
+// and drag in rails.mjs; the commit graph's rows in commitGraph.mjs; Task
+// settings' Environment, which never holds a saved value, in taskEnv.mjs.
 
 import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -56,6 +57,7 @@ import { railChecks } from './rails.mjs';
 import { appOptionPickerChecks, galleryOptionPickerChecks } from './optionPicker.mjs';
 import { dialogSelectChecks, gallerySelectChecks } from './select.mjs';
 import { swapActionChecks } from './swapActions.mjs';
+import { taskEnvChecks } from './taskEnv.mjs';
 import { treeFocusChecks } from './treeFocus.mjs';
 import { viewRowChecks } from './viewRow.mjs';
 import { wheelChecks } from './wheel.mjs';
@@ -477,6 +479,8 @@ async function run() {
 
   await appOptionPickerChecks({ inPage, until, check });
   check(await appShown(), 'the app is back after the option picker checks');
+  await taskEnvChecks({ inPage, until, check });
+  check(await appShown(), 'the app is back after the task env checks');
   await suggestionChecks({ send: cdp.send, inPage, until, check, origin });
   check(await appShown(), 'the app is back after the suggestion checks');
   // Last: it leaves the GitHub task (t2) selected, and on a fresh run its gh signed in.

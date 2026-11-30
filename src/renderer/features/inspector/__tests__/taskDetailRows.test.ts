@@ -241,14 +241,20 @@ describe('extraArgsRow', () => {
 });
 
 describe('envRow', () => {
-  it('lists KEY=value in the code font, and nothing when the task has none', () => {
+  it('lists the names in the code font, never a value, and nothing when the task has none', () => {
     expect(envRow({ env: {} })).toBeNull();
-    expect(envRow({ env: { SEAT: 'lead', MODE: 'a=b' } })).toEqual({
+    expect(envRow({ env: { SEAT: 'saved', MODE: 'saved' } })).toEqual({
       label: 'Environment',
-      value: 'SEAT=lead, MODE=a=b',
-      title: 'SEAT=lead\nMODE=a=b',
-      copy: 'SEAT=lead\nMODE=a=b',
+      value: 'SEAT, MODE',
+      title: 'SEAT\nMODE',
+      copy: 'SEAT\nMODE',
       mono: true,
     });
+  });
+
+  it('cautions about the values Dash cannot read', () => {
+    expect(envRow({ env: { SEAT: 'saved', API_URL: 'unreadable' } })?.caution).toBe(
+      "Dash can't read the value of API_URL: enter it again in Task settings.",
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { app, safeStorage } from 'electron';
+import { app } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { AdoConnection, AdoTokenKept, AzureDevOpsConfig } from '@shared/types';
@@ -6,6 +6,12 @@ import { adoOrganizationKey, normalizeAdoProject } from '@shared/urls';
 import { IpcError } from '@main/utils/errors';
 import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { realData } from '@main/utils/realData';
+import {
+  decryptSecret,
+  encryptSecret,
+  keychainAvailable,
+  looksLikeSecretBlob,
+} from '@main/utils/keychain';
 
 interface StoredAdoEntry {
   organizationUrl: string;
@@ -27,9 +33,6 @@ interface Kept {
 }
 
 const CONFIG_FILE = 'config.json';
-
-/** safeStorage's blob prefixes (Chromium's OSCrypt versions). */
-const BLOB_PREFIXES = new Set(['v10', 'v11']);
 
 export class ConnectionConfigService {
   /** Connections saved where there is no keychain: kept for this run only, never written. */
@@ -71,24 +74,6 @@ export class ConnectionConfigService {
     writeFileAtomic(this.getConfigPath(), JSON.stringify(config, null, 2), { mode: 0o600 });
   }
 
-  /** Whether a PAT may go to disk: OS-backed encryption, not Linux's
-   *  `basic_text` (Chromium's hardcoded key, obfuscation rather than protection). */
-  private static keychainAvailable(): boolean {
-    if (!safeStorage.isEncryptionAvailable()) return false;
-    return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text';
-  }
-
-  /** The entry's PAT, or null when this build can't decrypt it (another
-   *  build's or machine's keychain, D136, or no keychain here). */
-  private static decryptPat(encryptedPat: string): string | null {
-    if (!safeStorage.isEncryptionAvailable()) return null;
-    try {
-      return safeStorage.decryptString(Buffer.from(encryptedPat, 'base64'));
-    } catch {
-      return null;
-    }
-  }
-
   private static writeEntry(projectId: string, entry: StoredAdoEntry | null): void {
     const config = this.readConfig();
     if (entry) {
@@ -108,12 +93,12 @@ export class ConnectionConfigService {
     projectId: string,
     config: AzureDevOpsConfig,
   ): Exclude<AdoTokenKept, 'unreadable'> {
-    if (this.keychainAvailable()) {
+    if (keychainAvailable()) {
       this.session.delete(projectId);
       this.writeEntry(projectId, {
         organizationUrl: config.organizationUrl,
         project: config.project,
-        encryptedPat: safeStorage.encryptString(config.pat).toString('base64'),
+        encryptedPat: encryptSecret(config.pat),
         patStorage: 'safeStorage',
       });
       return 'keychain';
@@ -134,7 +119,7 @@ export class ConnectionConfigService {
     }
     const entry = this.readConfig().ado?.[projectId];
     if (!entry) return null;
-    const pat = entry.patStorage ? this.decryptPat(entry.encryptedPat) : null;
+    const pat = entry.patStorage ? decryptSecret(entry.encryptedPat) : null;
     return {
       connection: {
         organizationUrl: entry.organizationUrl,
@@ -149,12 +134,11 @@ export class ConnectionConfigService {
   /** A legacy entry's PAT: a safeStorage blob that decrypts, else the token
    *  itself as base64 (written where there was no keychain), else null. */
   private static legacyPat(encryptedPat: string): string | null {
-    const bytes = Buffer.from(encryptedPat, 'base64');
-    if (BLOB_PREFIXES.has(bytes.subarray(0, 3).toString('latin1'))) {
-      const pat = this.decryptPat(encryptedPat);
+    if (looksLikeSecretBlob(encryptedPat)) {
+      const pat = decryptSecret(encryptedPat);
       if (pat != null) return pat;
     }
-    const text = bytes.toString('utf-8');
+    const text = Buffer.from(encryptedPat, 'base64').toString('utf-8');
     return /^[\x20-\x7e]+$/.test(text) ? text : null;
   }
 

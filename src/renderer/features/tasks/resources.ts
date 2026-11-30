@@ -26,6 +26,13 @@ export const bypassAvailability = createResource<string, BypassAvailability>({
   staleMs: 0,
 });
 
+/** Whether Dash encrypts the env values it saves. One key; it doesn't change while Dash runs. */
+export const hasKeychain = createResource<'app', boolean>({
+  name: 'hasKeychain',
+  key: () => 'app',
+  fetch: () => ipc().hasKeychain(),
+});
+
 /** Whether a task's branch is on `origin`, so deleting the task can offer to delete it there. */
 export const remoteBranch = createResource<{ cwd: string; branch: string }, boolean>({
   name: 'remoteBranch',

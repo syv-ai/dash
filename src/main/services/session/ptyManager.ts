@@ -180,6 +180,17 @@ export class UntrustedWorkspaceError extends Error {
   }
 }
 
+/** The task's env holds values this build can't decrypt (another build's or
+ *  machine's keychain): the session waits for the person to enter them again. */
+export class UnreadableTaskEnvError extends Error {
+  constructor(keys: string[]) {
+    super(
+      `Dash can't read the value of ${keys.join(', ')}: saved by another build of Dash or on another machine. Enter it again in Task settings → Environment, under the same name.`,
+    );
+    this.name = 'UnreadableTaskEnvError';
+  }
+}
+
 /** Tasks whose next dispatch starts a new conversation: restarted with no
  *  transcript to resume (restartTaskSession). Cleared by that dispatch. */
 const freshStarts = new Set<string>();
@@ -707,6 +718,9 @@ async function startTaskSessionNow(
   await untilAborted(signal, requireSupportedClaude());
   const task = DatabaseService.getTask(taskId);
   if (!task) throw new Error(`Task not found: ${taskId}`);
+  // Never a session quietly missing a secret it was given (D159).
+  const taskEnv = DatabaseService.readTaskEnv(taskId);
+  if (taskEnv.unreadable.length > 0) throw new UnreadableTaskEnvError(taskEnv.unreadable);
 
   const claudePath = await untilAborted(signal, findClaudePath());
   if (!claudePath) {
@@ -738,7 +752,7 @@ async function startTaskSessionNow(
       effort: task.effort,
       appendSystemPrompt: projectAppendSystemPrompt(task.projectId),
       agent: task.agent,
-      taskEnv: task.env,
+      taskEnv: taskEnv.env,
       contextPrompt: task.contextPrompt,
       denyInsteadOfPrompting: task.denyInsteadOfPrompting,
       env,

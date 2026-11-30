@@ -9,15 +9,16 @@ const SHELL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /**
  * Environment variables as `NAME = value` rows: one per variable with a
  * remove button, and a last row to add one (Enter or +). Settings → Claude's
- * global list and Task settings' per-task one.
+ * global list and Task settings' per-task one, whose saved values stay in
+ * main: a null value shows as saved, never its text.
  */
-export function EnvVarList({
+export function EnvVarList<V extends string | null = string>({
   value,
   onChange,
   canAdd = (name) => SHELL_NAME.test(name),
 }: {
-  value: Readonly<Record<string, string>>;
-  onChange: (next: Record<string, string>) => void;
+  value: Readonly<Record<string, V>>;
+  onChange: (next: Record<string, V | string>) => void;
   /** Whether a typed name may be added (the + button). */
   canAdd?: (name: string) => boolean;
 }) {
@@ -34,7 +35,7 @@ export function EnvVarList({
   }
 
   function remove(key: string) {
-    const next = { ...value };
+    const next: Record<string, V | string> = { ...value };
     delete next[key];
     onChange(next);
   }
@@ -49,7 +50,13 @@ export function EnvVarList({
         <EnvVarRow
           key={key}
           name={<Input readOnly value={key} aria-label="Name" mono />}
-          value={<Input readOnly value={val} aria-label={`${key} value`} mono />}
+          value={
+            val === null ? (
+              <Input readOnly value="" placeholder="Saved" aria-label={`${key} value, saved`} />
+            ) : (
+              <Input readOnly value={val} aria-label={`${key} value`} mono />
+            )
+          }
           action={
             <IconButton title={`Remove ${key}`} onClick={() => remove(key)}>
               <Trash2 size={14} strokeWidth={1.8} />

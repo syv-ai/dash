@@ -29,30 +29,18 @@ import { FolderOccupiedError } from './FolderOccupiedError';
 import { canShareFolder } from '@shared/folderSharing';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { isTaskEffort } from '@shared/effort';
+import {
+  decodeTaskEnv,
+  encodeTaskEnv,
+  patchTaskEnv,
+  sealTaskEnv,
+  taskEnvStates,
+} from './taskEnvColumn';
 
 /** `add_dirs` as stored: a JSON array, null for none. */
 function addDirsJson(folders: readonly string[] | undefined): string | null {
   const list = normalizeAddDirs(folders);
   return list.length > 0 ? JSON.stringify(list) : null;
-}
-
-/** `env` as stored: a JSON object, null for none. */
-function envJson(env: Readonly<Record<string, string>> | undefined): string | null {
-  return env && Object.keys(env).length > 0 ? JSON.stringify(env) : null;
-}
-
-/** `env` as read: a broken value, or a non-string value, reads as none. */
-function parseEnv(value: string | null): Record<string, string> {
-  if (!value) return {};
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    return Object.fromEntries(
-      Object.entries(parsed).filter((e): e is [string, string] => typeof e[1] === 'string'),
-    );
-  } catch {
-    return {};
-  }
 }
 
 /** `add_dirs` as read: a broken value reads as none. */
@@ -264,7 +252,14 @@ export class DatabaseService {
   }
 
   static saveTask(
-    data: Partial<Task> & { projectId: string; name: string; branch: string; path: string },
+    data: Partial<Omit<Task, 'env'>> & {
+      projectId: string;
+      name: string;
+      branch: string;
+      path: string;
+      /** Plain values: stored as `tasks.env` keeps them (taskEnvColumn). */
+      env?: Record<string, string>;
+    },
   ): Task {
     const db = getDb();
     const id = data.id || randomUUID();
@@ -313,7 +308,7 @@ export class DatabaseService {
           addDirs: addDirsJson(data.addDirs),
           effort: data.effort ?? null,
           agent: data.agent ?? null,
-          env: envJson(data.env),
+          env: encodeTaskEnv(data.env),
           denyInsteadOfPrompting: data.denyInsteadOfPrompting ?? false,
           protected: data.protected ?? false,
           parentTaskId: data.parentTaskId ?? null,
@@ -385,7 +380,7 @@ export class DatabaseService {
     if (patch.extraArgs !== undefined) set.extraArgs = patch.extraArgs?.trim() || null;
     if (patch.addDirs !== undefined) set.addDirs = addDirsJson(patch.addDirs);
     if (patch.effort !== undefined) set.effort = patch.effort;
-    if (patch.env !== undefined) set.env = envJson(patch.env);
+    if (patch.env !== undefined) set.env = patchTaskEnv(this.taskEnvColumn(id), patch.env);
     if (patch.denyInsteadOfPrompting !== undefined) {
       set.denyInsteadOfPrompting = patch.denyInsteadOfPrompting;
     }
@@ -395,6 +390,42 @@ export class DatabaseService {
       .set({ ...set, updatedAt: new Date().toISOString() })
       .where(eq(tasks.id, id))
       .run();
+  }
+
+  private static taskEnvColumn(id: string): string | null {
+    return (
+      getDb().select({ env: tasks.env }).from(tasks).where(eq(tasks.id, id)).get()?.env ?? null
+    );
+  }
+
+  /** The env a task's session starts with, and the vars whose value this build
+   *  can't read (D159): main only, never sent to the renderer. */
+  static readTaskEnv(id: string): { env: Record<string, string>; unreadable: string[] } {
+    return decodeTaskEnv(this.taskEnvColumn(id));
+  }
+
+  /**
+   * Encrypts the env values kept in plain text (from before D159, or from a
+   * run without a keychain) once there is a keychain. Run at boot, after `app`
+   * is ready. Per task and never fatal: a denied keychain prompt leaves that
+   * row as it is, still readable, and Dash boots.
+   */
+  static sealPlainTaskEnvs(): void {
+    const db = getDb();
+    const rows = db
+      .select({ id: tasks.id, env: tasks.env })
+      .from(tasks)
+      .where(isNotNull(tasks.env))
+      .all();
+    for (const row of rows) {
+      try {
+        const sealed = sealTaskEnv(row.env);
+        if (sealed !== null)
+          db.update(tasks).set({ env: sealed }).where(eq(tasks.id, row.id)).run();
+      } catch (err) {
+        console.warn(`[DatabaseService] could not encrypt task ${row.id}'s env:`, err);
+      }
+    }
   }
 
   /** Protect a task from agents archiving or deleting it, or not. Kept
@@ -757,7 +788,7 @@ export class DatabaseService {
       addDirs: parseAddDirs(row.addDirs),
       effort: isTaskEffort(row.effort) ? row.effort : null,
       agent: row.agent ?? null,
-      env: parseEnv(row.env),
+      env: taskEnvStates(row.env),
       denyInsteadOfPrompting: row.denyInsteadOfPrompting ?? false,
       parentTaskId: row.parentTaskId ?? null,
       favorite: row.favorite ?? false,
