@@ -5,19 +5,19 @@ import { focusRing } from '@renderer/ui/primitives';
 import { find, root } from '@renderer/ui/__tests__/helpers/markup';
 import { ListRow, type ListRowProps } from '../ListRow';
 
-// The row's element (RowFrame): a <button>, or a <div> when it holds
-// buttons, its focus ring Button's either way.
+// The row's element: a <button>, its focus ring Button's, or a <div> when
+// it holds buttons, which takes no focus (a tree renders its own, TreeRow).
 const row = (props: Partial<ListRowProps>) =>
   createElement(ListRow, { ...props, children: 'src/app.ts' } as ListRowProps);
 const hasFocusRing = (classes: Set<string>) => focusRing.split(' ').every((c) => classes.has(c));
 
 describe('ListRow', () => {
-  it('as="div" is a div with no button attributes, the focus ring, and its role and tabIndex', () => {
-    const div = root(row({ as: 'div', role: 'treeitem', tabIndex: 0 }));
-    expect(div).toMatchObject({ name: 'div', attrs: { role: 'treeitem', tabindex: '0' } });
+  it('as="div" is a div with no button attributes and no focus ring', () => {
+    const div = root(row({ as: 'div' }));
+    expect(div.name).toBe('div');
     for (const attr of ['type', 'disabled', 'aria-pressed'])
       expect(div.attrs).not.toHaveProperty(attr);
-    expect(hasFocusRing(div.classes)).toBe(true);
+    expect(hasFocusRing(div.classes)).toBe(false);
   });
 
   it('by default is a button of type button, with the focus ring', () => {
@@ -39,13 +39,14 @@ describe('ListRow', () => {
     expect(html).toMatch(/<button[^>]*>.*line 3.*<\/button>/);
   });
 
-  it("a div row takes no press of its own: its label button's or its widget's", () => {
+  it("a div row takes no press of its own: its label button's", () => {
     const go = () => {};
     // @ts-expect-error a press on a bare div row reaches no keyboard
     createElement(ListRow, { as: 'div', onClick: go, children: 'x' });
     // @ts-expect-error nor beside a label button
     createElement(ListRow, { labelButton: {}, onMouseDown: go, children: 'x' });
-    createElement(ListRow, { as: 'div', role: 'treeitem', widgetPress: go, children: 'x' });
+    // @ts-expect-error nor through a widget's prop: a tree renders its own row
+    createElement(ListRow, { as: 'div', widgetPress: go, children: 'x' });
     createElement(ListRow, { onClick: go, children: 'x' });
   });
 });

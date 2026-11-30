@@ -1,4 +1,4 @@
-import type * as React from 'react';
+import * as React from 'react';
 import { Slot } from 'radix-ui';
 import { IS_MAC } from '@renderer/lib';
 
@@ -35,7 +35,22 @@ export function Form({ onKeyDownCapture, ...props }: React.ComponentProps<'form'
 /** The one control a `Label` names by `htmlFor` (shadcn's `FormControl`): its
  *  child takes the label's `id`, so the label names it and a click on the
  *  label reaches it, while what sits beside the label (an ⓘ) stays out of
- *  its name. */
-export function FormControl({ id, children }: { id: string; children: React.ReactElement }) {
-  return <Slot.Root id={id}>{children}</Slot.Root>;
+ *  its name. `describedBy` (a note, an error) joins any description the
+ *  child has of its own. */
+export function FormControl({
+  id,
+  describedBy,
+  children,
+}: {
+  id: string;
+  describedBy?: string;
+  children: React.ReactElement<{ 'aria-describedby'?: string }>;
+}) {
+  const described =
+    [children.props['aria-describedby'], describedBy].filter(Boolean).join(' ') || undefined;
+  // Slot lets the child's own props win, so the description is joined on
+  // the child itself.
+  return (
+    <Slot.Root id={id}>{React.cloneElement(children, { 'aria-describedby': described })}</Slot.Root>
+  );
 }

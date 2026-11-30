@@ -107,17 +107,26 @@ const roleValues = (holder, literal) => [
 
 /** A widget's roles set on any element (an intrinsic one or a component's
  *  `role` prop), on an object that is spread onto one, or kept in a
- *  constant named for a role. */
+ *  constant named for a role; as a string or a template with nothing in it.
+ *  Best effort beyond that: a role read from a constant of any other name
+ *  (`role={kind}`), or built in a template, is not seen. */
 export const widgetRoleRule = (widget) => {
   const { roles, use } = WIDGET_ROLE_OWNERS[widget];
-  const literal = `Literal[value=/^(${roles.join('|')})$/]`;
+  const value = `/^(${roles.join('|')})$/`;
+  const values = [
+    `Literal[value=${value}]`,
+    `TemplateLiteral[expressions.length=0]:has(> TemplateElement[value.cooked=${value}])`,
+  ];
+  const holders = [
+    "JSXAttribute[name.name='role']",
+    "Property[key.name='role']",
+    "Property[key.value='role']",
+    'VariableDeclarator[id.name=/role$/i]',
+  ];
   return {
-    selector: [
-      ...roleValues("JSXAttribute[name.name='role']", literal),
-      ...roleValues("Property[key.name='role']", literal),
-      ...roleValues("Property[key.value='role']", literal),
-      ...roleValues('VariableDeclarator[id.name=/role$/i]', literal),
-    ].join(', '),
+    selector: holders
+      .flatMap((holder) => values.flatMap((literal) => roleValues(holder, literal)))
+      .join(', '),
     message: `[role] A role="${roles.join('|')}" is a hand-made control: use ${use}.`,
   };
 };
@@ -131,6 +140,21 @@ const NON_CONTROL = `JSXOpeningElement${NON_CONTROL_NAME}`;
  *  a Radix trigger. A context menu's trigger is a region, not a control. */
 const LENDS_CONTROL = `JSXElement:has(> JSXOpeningElement[name.name=/^(Button|IconButton|BadgeButton|(?!ContextMenu)[A-Za-z]*Trigger)$/]:has(> JSXAttribute[name.name='asChild']))`;
 
+/** What can take a lent control's behaviour: an intrinsic control, or a
+ *  component named for one (`IconButton`, `TextLink`, `SelectTrigger`,
+ *  `ListRow`, `FolderTab`…). Anything else (a `div`, a `Card`) is none. */
+const LENT_TO_NON_CONTROL = `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(?!(a|button|input|textarea|select|option|summary)$)(?![A-Za-z]*(Button|Link|Trigger|Row|Tab|Input|Textarea|Select|Checkbox|Switch|Slider|Item)$)[A-Za-z]/]`;
+
+/** The child a control is lent to: written in place, or one branch of a
+ *  condition. A child passed in a variable (`{children}`, `{row}`) is
+ *  beyond what lint can see. */
+const lentChild = (element) => [
+  `${LENDS_CONTROL} > JSXElement > ${element}`,
+  `${LENDS_CONTROL} > JSXExpressionContainer > LogicalExpression > JSXElement.right > ${element}`,
+  `${LENDS_CONTROL} > JSXExpressionContainer > ConditionalExpression > JSXElement.consequent > ${element}`,
+  `${LENDS_CONTROL} > JSXExpressionContainer > ConditionalExpression > JSXElement.alternate > ${element}`,
+];
+
 /**
  * A press on an element that is no control: an action a mouse reaches and
  * Tab, Enter and Space don't, a context menu's included; or a control's
@@ -142,7 +166,7 @@ const LENDS_CONTROL = `JSXElement:has(> JSXOpeningElement[name.name=/^(Button|Ic
 export const CLICK_TARGET_RULE = {
   selector: [
     `${NON_CONTROL} > JSXAttribute[name.name=/^on(Click|ContextMenu|MouseDown|MouseUp|PointerDown|PointerUp)$/]`,
-    `${LENDS_CONTROL} > JSXElement > ${NON_CONTROL}`,
+    ...lentChild(LENT_TO_NON_CONTROL),
   ].join(', '),
   message:
     '[click] A press on a non-control reaches no keyboard: make the action a Button (variant="bare", asChild on a real control, or `stretched` inside a `stretch-host` when the surface holds other controls).',
@@ -244,10 +268,10 @@ export const RENDERER_RULES = {
       { rule: widgetRoleRule(widget), ignores: [...(file ? [file] : []), ...TESTS] },
     ]),
   ),
-  // The owner of a widget's roles owns the presses on its items.
+  // The owner of a widget's roles owns the presses and keys on its items.
   'click-target': {
     rule: CLICK_TARGET_RULE,
     ignores: [...WIDGET_FILES, ...TESTS],
   },
-  'key-target': { rule: KEY_TARGET_RULE, ignores: TESTS },
+  'key-target': { rule: KEY_TARGET_RULE, ignores: [...WIDGET_FILES, ...TESTS] },
 };

@@ -4,11 +4,12 @@ import { useMemo, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn, type TreeNode } from '@renderer/lib';
 import {
-  ListRow,
-  type ListRowProps,
+  listRowParts,
+  type ListRowLookProps,
   VirtualList,
   type VirtualListHandle,
 } from '@renderer/ui/components';
+import { focusRing } from '@renderer/ui/primitives';
 import { useReveal, useRovingList, type Reveal } from '@renderer/ui/hooks';
 
 const VARIANTS = {
@@ -133,44 +134,82 @@ export function Tree<R>({
   );
 }
 
-export type TreeRowProps = Omit<
-  Extract<ListRowProps, { as: 'div' }>,
-  'as' | 'indent' | 'selected' | 'ref' | 'labelButton' | 'widgetPress'
-> & {
-  ctx: TreeRowContext;
-  /** A click, or Enter / Space on the row itself (a control inside handles
-   *  its own keys): open a file, toggle a folder, select a task. */
-  onActivate: (e: React.MouseEvent | React.KeyboardEvent) => void;
-  /** Space's own action (Files: stage); absent, Space activates like Enter. */
-  onSpace?: () => void;
-};
+export type TreeRowProps = Omit<ListRowLookProps, 'indent' | 'selected'> &
+  Omit<
+    React.ComponentProps<'div'>,
+    'children' | 'ref' | 'onClick' | 'onMouseDown' | 'onPointerDown'
+  > & {
+    ctx: TreeRowContext;
+    /** A click, or Enter / Space on the row itself (a control inside handles
+     *  its own keys): open a file, toggle a folder, select a task. */
+    onActivate: (e: React.MouseEvent | React.KeyboardEvent) => void;
+    /** Space's own action (Files: stage); absent, Space activates like Enter. */
+    onSpace?: () => void;
+  };
 
 /**
- * A tree's row: `ListRow` with the tree's semantics (treeitem, level,
- * expanded, the roving tab stop), its depth's indent, a branch's chevron
- * (unless `leading` takes the slot) and Enter / Space; the rest is
- * `ListRow`'s props and slots.
+ * A tree's row: `ListRow`'s look (`listRowParts`) on the tree's own
+ * element, which holds the tree's semantics (treeitem, level, expanded, the
+ * roving tab stop and its focus ring), the press, and Enter / Space; its
+ * depth's indent and a branch's chevron (unless `leading` takes the slot).
  */
-export function TreeRow({ ctx, onActivate, onSpace, leading, onKeyDown, ...props }: TreeRowProps) {
+export function TreeRow({
+  ctx,
+  onActivate,
+  onSpace,
+  onKeyDown,
+  size,
+  description,
+  dimmed,
+  faint,
+  changed,
+  dragging,
+  pressable,
+  strong,
+  badges,
+  leading,
+  trailing,
+  indentStep,
+  className,
+  style,
+  children,
+  ...props
+}: TreeRowProps) {
   const { node } = ctx;
   const branch = node.open !== undefined;
+  const parts = listRowParts({
+    size,
+    description,
+    dimmed,
+    faint,
+    changed,
+    dragging,
+    pressable,
+    strong,
+    badges,
+    trailing,
+    indentStep,
+    style,
+    children,
+    selected: ctx.selected,
+    indent: node.depth,
+    leading: leading ?? (branch ? <FlushChevron open={!!node.open} /> : undefined),
+    className: cn(focusRing, className),
+  });
   return (
-    <ListRow
-      as="div"
+    <div
       role="treeitem"
       aria-level={node.depth + 1}
       aria-expanded={node.open}
       aria-selected={branch ? undefined : ctx.selected}
       tabIndex={ctx.tabStop ? 0 : -1}
       data-key={node.key}
-      selected={ctx.selected}
-      indent={node.depth}
-      leading={leading ?? (branch ? <FlushChevron open={!!node.open} /> : undefined)}
       {...props}
+      {...parts}
       ref={ctx.rowRef}
-      onFocus={(e: React.FocusEvent) => e.target === e.currentTarget && ctx.onFocusRow()}
-      widgetPress={(e: React.MouseEvent) => onActivate(e)}
-      onKeyDown={(e: React.KeyboardEvent<HTMLDivElement>) => {
+      onFocus={(e) => e.target === e.currentTarget && ctx.onFocusRow()}
+      onClick={onActivate}
+      onKeyDown={(e) => {
         onKeyDown?.(e);
         if (e.defaultPrevented) return;
         if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;

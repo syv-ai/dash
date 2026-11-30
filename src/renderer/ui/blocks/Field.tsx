@@ -47,10 +47,14 @@ export function FormSection({
 }
 
 /** A visible line under a row: kept short, for what mustn't hide in a tooltip. */
-function Note({ children }: { children: React.ReactNode }) {
+function Note({ id, children }: { id?: string; children: React.ReactNode }) {
   // A note can name a setting or a path, one long word: it breaks anywhere so
   // it never widens the column it sits in.
-  return <div className="type-caption wrap-anywhere">{children}</div>;
+  return (
+    <div id={id} className="type-caption wrap-anywhere">
+      {children}
+    </div>
+  );
 }
 
 /** `fail`: an error that stops the form (a blocked flag); `warn`: a caution
@@ -100,12 +104,16 @@ export function Field({
   | {
       group?: false;
       /** One control that takes an `id` (`Input`, `Textarea`, `Select`). */
-      children: React.ReactElement;
+      children: React.ReactElement<{ id?: string; 'aria-describedby'?: string }>;
     }
   | { group: true; children: React.ReactNode }
 )) {
-  const id = React.useId();
+  const generated = React.useId();
   const group = control.group === true;
+  // A control that brings its own id keeps it (Slot lets the child's win),
+  // so the label names that one.
+  const id = (!control.group && control.children.props.id) || generated;
+  const noteId = note ? `${generated}-note` : undefined;
   const name = group ? (
     <span id={id} className="type-label min-w-0 truncate">
       {label}
@@ -130,8 +138,14 @@ export function Field({
         {hint && <InfoTip content={hint} />}
         {trailing && <span className="type-caption ml-auto shrink-0 pl-2">{trailing}</span>}
       </span>
-      {control.group ? control.children : <FormControl id={id}>{control.children}</FormControl>}
-      {note && <Note>{note}</Note>}
+      {control.group ? (
+        control.children
+      ) : (
+        <FormControl id={id} describedBy={noteId}>
+          {control.children}
+        </FormControl>
+      )}
+      {note && <Note id={noteId}>{note}</Note>}
     </div>
   );
 }

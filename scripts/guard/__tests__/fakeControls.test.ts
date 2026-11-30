@@ -61,6 +61,8 @@ describe('guard/role-*', () => {
     "<div role={open ? 'button' : undefined} />",
     "<div role={'link'} />",
     "<div role={kind ?? 'tab'} />",
+    '<div role={`button`} />',
+    "<div role={open ? `menuitem` : 'none'} />",
   ])('flags a widget role on a component or in an expression: %s', (element) => {
     expect(findings(jsx(element))).toHaveLength(1);
   });
@@ -115,6 +117,9 @@ describe('guard/click-target', () => {
     '<div onContextMenu={menu} />',
     '<Button asChild><div>Go</div></Button>',
     '<PopoverTrigger asChild><span>Open</span></PopoverTrigger>',
+    '<Button asChild><Card>Open</Card></Button>',
+    '<DropdownMenuTrigger asChild>{open && <div>Open</div>}</DropdownMenuTrigger>',
+    '<Button asChild>{wide ? <Badge>Go</Badge> : <IconButton title="Go" />}</Button>',
   ])('flags a press on a non-control: %s', (element) => {
     expect(findings(jsx(element))).toEqual([expect.stringContaining('Button')]);
   });
@@ -130,15 +135,20 @@ describe('guard/click-target', () => {
     '<div onPointerDownCapture={focusGroup} />',
     '<Button asChild><a href="#">Docs</a></Button>',
     '<ContextMenuTrigger asChild><div>Region</div></ContextMenuTrigger>',
+    '<DropdownMenuTrigger asChild><IconButton title="More" /></DropdownMenuTrigger>',
+    '<Button asChild><TextLink href="#">Docs</TextLink></Button>',
+    '<SelectPrimitive.Trigger asChild><SelectTrigger /></SelectPrimitive.Trigger>',
+    '<PopoverTrigger asChild>{children}</PopoverTrigger>',
     '<PopoverAnchor asChild><div /></PopoverAnchor>',
   ])('lets a control, keys on a container, and an accelerator through: %s', (element) => {
     expect(findings(jsx(element))).toEqual([]);
   });
 
   it.each(Object.values(WIDGET_ROLE_OWNERS).flatMap(({ file }) => (file ? [file] : [])))(
-    "lets a press on its items through in a widget's owner, %s",
+    "lets a press and keys on its items through in a widget's owner, %s",
     (file) => {
       expect(findings(jsx('<div onPointerDown={pick} />'), file)).toEqual([]);
+      expect(findings(jsx('<div tabIndex={-1} onKeyDown={keys} />'), file)).toEqual([]);
     },
   );
 });

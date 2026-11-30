@@ -1,14 +1,15 @@
 import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
-import { Button, focusRing, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
+import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
 
 /** Each size's row height (px), for a list that places rows before it
  *  measures them (`VirtualList`'s `estimateSize`). In step with the `size`
  *  classes below. */
 export const LIST_ROW_PX = { xs: 26, sm: 32, dense: 32, md: 36 } as const;
 
-// The focus ring is `Button`'s (`RowFrame`), not the row's own.
+// The focus ring is the element's: `Button`'s for a button row, the
+// widget's for one it renders (`TreeRow`); a `div` row takes no focus.
 const listRowVariants = cva(
   'group/row flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-ink transition-colors hover:bg-hover data-[selected=true]:bg-select [&_svg]:shrink-0',
   {
@@ -51,7 +52,8 @@ const listRowVariants = cva(
   },
 );
 
-type ListRowOwnProps = Pick<VariantProps<typeof listRowVariants>, 'size'> & {
+/** A row's look and content, whatever element renders it. */
+export type ListRowLookProps = Pick<VariantProps<typeof listRowVariants>, 'size'> & {
   /** Current row: the select tint (and aria-current). */
   selected?: boolean;
   /** A second line under the label (a reason, a path), in `type-caption`
@@ -93,28 +95,26 @@ type LabelButtonProps = Omit<React.ComponentProps<'button'>, 'children' | 'type'
   tooltip?: TooltipContent;
 };
 
-/** What only a control takes: a `div` row's press is its label button's,
- *  or its widget's (`widgetPress`). */
+/** What only a control takes: a `div` row's press is its label button's.
+ *  A widget whose rows take one (`TreeRow`) renders its own element in the
+ *  row's look (`listRowParts`), where its role, focus and keys sit. */
 type Press = 'onClick' | 'onMouseDown' | 'onPointerDown';
 
 /** The row is the button. */
 type ButtonRowProps = Omit<React.ComponentProps<'button'>, 'children'> & {
   as?: 'button';
   labelButton?: undefined;
-  widgetPress?: undefined;
 };
 
-/** The row is a `div`, as `trailing` holds buttons (buttons can't nest): a
- *  row of a widget that owns its role, focus and keys (`TreeRow`), or one
- *  that acts through `labelButton`. */
-type ListRowDivProps = Omit<React.ComponentProps<'div'>, 'children' | Press> & {
-  labelButton?: LabelButtonProps;
-  /** The press of a widget's row that owns its role, focus and keys
-   *  (`TreeRow`); a `div` row of no widget takes none. */
-  widgetPress?: (e: React.MouseEvent) => void;
-} & ({ as: 'div' } | { as?: undefined; labelButton: LabelButtonProps });
+/** The row is a `div`, as `trailing` holds buttons (buttons can't nest):
+ *  one that acts through `labelButton`, or a row of no action. */
+type ListRowDivProps = Omit<React.ComponentProps<'div'>, 'children' | Press> &
+  (
+    | { as: 'div'; labelButton?: LabelButtonProps }
+    | { as?: undefined; labelButton: LabelButtonProps }
+  );
 
-export type ListRowProps = ListRowOwnProps & (ButtonRowProps | ListRowDivProps);
+export type ListRowProps = ListRowLookProps & (ButtonRowProps | ListRowDivProps);
 
 /** A `strong` row's label weight: the type roles' heading weight. */
 const STRONG = 'font-semibold';
@@ -122,9 +122,20 @@ const STRONG = 'font-semibold';
 /** Horizontal step per tree level in an indented `ListRow`. */
 export const TREE_INDENT_PX = 12;
 
-/** A sidebar or tree row: a leading slot, a truncating label (badges after
- *  it, an optional second line) and a trailing slot. */
-export function ListRow({
+/** What a row's element takes to look like one: its class, its indent and
+ *  state attributes, and its content (leading, label, badges, second line,
+ *  trailing). */
+export interface ListRowParts {
+  className: string;
+  style?: React.CSSProperties;
+  'data-selected': boolean;
+  'aria-current': 'true' | undefined;
+  children: React.ReactNode;
+}
+
+/** A row's look and content for an element its widget renders itself, with
+ *  its own role, focus and keys (`TreeRow`); `ListRow` renders the rest. */
+export function listRowParts({
   selected = false,
   description,
   dimmed = false,
@@ -137,16 +148,17 @@ export function ListRow({
   leading,
   trailing,
   size,
-  as = 'button',
   labelButton,
-  widgetPress,
   indent,
   indentStep = TREE_INDENT_PX,
   className,
   style,
   children,
-  ...props
-}: ListRowProps) {
+}: ListRowLookProps & {
+  labelButton?: LabelButtonProps;
+  className?: string;
+  style?: React.CSSProperties;
+}): ListRowParts {
   const text = <span className={cn('min-w-0 truncate', strong && STRONG)}>{children}</span>;
   // A faint row's leading icon (a fold's chevron) fades with its label: it
   // takes the row's ink-4, and the row's hover and selected ink.
@@ -171,74 +183,98 @@ export function ListRow({
   ) : (
     <span className="flex min-w-0 flex-1">{label}</span>
   );
-  return (
-    <RowFrame
-      asDiv={!!labelButton || as === 'div'}
-      onClick={widgetPress}
-      data-selected={selected}
-      aria-current={selected ? 'true' : undefined}
-      className={cn(
-        listRowVariants({
-          size,
-          dimmed: dimmed && !faint,
-          faint,
-          changed,
-          dragging,
-          pressable,
-          twoLine: !!description,
-        }),
-        className,
-        !!indent && 'pl-(--indent)',
-      )}
-      // px-2.5 is 10px; a tree row adds its depth to the left of it (`pl-(--indent)`).
-      style={
-        indent
-          ? ({ ...style, '--indent': `${10 + indent * indentStep}px` } as React.CSSProperties)
-          : style
-      }
-      {...(props as React.HTMLAttributes<HTMLElement>)}
-    >
-      {!labelButton && lead}
-      {/* Label and trailing keep the badges' gap (gap-1), not the row's: a
-          truncated name runs as close to the end as its marks sit to each
-          other (T26). */}
-      <span className="flex min-w-0 flex-1 items-center gap-1">
-        {labelButton ? (
-          <LabelButton {...labelButton}>
-            {lead}
-            {lines}
-          </LabelButton>
-        ) : (
-          lines
-        )}
-        {trailing && (
-          <span className="flex shrink-0 items-center gap-1.5 text-ink-3">{trailing}</span>
-        )}
-      </span>
-    </RowFrame>
-  );
+  return {
+    'data-selected': selected,
+    'aria-current': selected ? 'true' : undefined,
+    className: cn(
+      listRowVariants({
+        size,
+        dimmed: dimmed && !faint,
+        faint,
+        changed,
+        dragging,
+        pressable,
+        twoLine: !!description,
+      }),
+      className,
+      !!indent && 'pl-(--indent)',
+    ),
+    // px-2.5 is 10px; a tree row adds its depth to the left of it (`pl-(--indent)`).
+    style: indent
+      ? ({ ...style, '--indent': `${10 + indent * indentStep}px` } as React.CSSProperties)
+      : style,
+    children: (
+      <>
+        {!labelButton && lead}
+        {/* Label and trailing keep the badges' gap (gap-1), not the row's: a
+            truncated name runs as close to the end as its marks sit to each
+            other (T26). */}
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          {labelButton ? (
+            <LabelButton {...labelButton}>
+              {lead}
+              {lines}
+            </LabelButton>
+          ) : (
+            lines
+          )}
+          {trailing && (
+            <span className="flex shrink-0 items-center gap-1.5 text-ink-3">{trailing}</span>
+          )}
+        </span>
+      </>
+    ),
+  };
 }
 
-/** The row's element, the row drawing its look: `Button`'s `bare`, or a
- *  `<div>` when it holds buttons, with the same focus ring for a widget
- *  that makes it focusable. */
-function RowFrame({
-  asDiv,
+/** A sidebar or list row: a leading slot, a truncating label (badges after
+ *  it, an optional second line) and a trailing slot. A button, or a `div`
+ *  when it holds buttons, acting through `labelButton` if at all. */
+export function ListRow({
+  selected,
+  description,
+  dimmed,
+  faint,
+  changed,
+  dragging,
+  pressable,
+  strong,
+  badges,
+  leading,
+  trailing,
+  size,
+  as = 'button',
+  labelButton,
+  indent,
+  indentStep,
   className,
+  style,
   children,
   ...props
-}: React.HTMLAttributes<HTMLElement> & { asDiv: boolean }) {
-  if (!asDiv)
-    return (
-      <Button variant="bare" className={className} {...props}>
-        {children}
-      </Button>
-    );
-  return (
-    <div className={cn(focusRing, className)} {...props}>
-      {children}
-    </div>
-  );
+}: ListRowProps) {
+  const parts = listRowParts({
+    selected,
+    description,
+    dimmed,
+    faint,
+    changed,
+    dragging,
+    pressable,
+    strong,
+    badges,
+    leading,
+    trailing,
+    size,
+    labelButton,
+    indent,
+    indentStep,
+    className,
+    style,
+    children,
+  });
+  if (labelButton || as === 'div')
+    return <div {...(props as React.ComponentProps<'div'>)} {...parts} />;
+  return <Button variant="bare" {...(props as React.ComponentProps<'button'>)} {...parts} />;
 }
 
 /** `ListRow`'s label as its own button, filling the label's room. */
