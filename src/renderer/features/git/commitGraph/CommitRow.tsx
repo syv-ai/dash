@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, RefCallback } from 'react';
 import { GitBranch, SquareTerminal, FolderGit2, Tag } from 'lucide-react';
 import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import type { GraphCommit, CommitRef } from '@shared/types';
@@ -19,7 +19,7 @@ interface CommitRowProps {
    *  and links. */
   tabStop: boolean;
   /** The subject button, which the arrow keys focus. */
-  rowRef: (el: HTMLElement | null) => void;
+  rowRef: RefCallback<HTMLElement>;
   /** The subject took focus (a click, Tab, an arrow key): its row becomes the tab stop. */
   onFocusRow: () => void;
   onSelectTask: (taskId: string) => void;

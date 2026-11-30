@@ -75,10 +75,27 @@ export function useRovingList({
       later: (run) => queueMicrotask(run),
       refocus: focusRow,
     });
-    const rowRef = (key: string) => (el: HTMLElement | null) => rows.attach(key, el);
-    return { focusRow, scrollTo, rowRef };
+    // One callback per key, so a render hands React the same ref and only a
+    // row's mount and unmount reach `rows`.
+    const refs = new Map<string, React.RefCallback<HTMLElement>>();
+    const rowRef = (key: string) => {
+      let ref = refs.get(key);
+      if (!ref) {
+        ref = (el: HTMLElement) => {
+          rows.attach(key, el);
+          return () => rows.detach(key, el);
+        };
+        refs.set(key, ref);
+      }
+      return ref;
+    };
+    return { focusRow, scrollTo, rowRef, refs };
   });
-  const { focusRow, scrollTo, rowRef } = list;
+  const { focusRow, scrollTo, rowRef, refs } = list;
+  useEffect(() => {
+    const keys = new Set(nodes.map((n) => n.key));
+    for (const key of refs.keys()) if (!keys.has(key)) refs.delete(key);
+  }, [nodes, refs]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.altKey || e.metaKey || e.ctrlKey) return;

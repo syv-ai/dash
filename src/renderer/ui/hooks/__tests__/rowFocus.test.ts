@@ -33,6 +33,7 @@ function page(initial: readonly TreeNode[]) {
     };
     return e;
   };
+  const mounted = new Map<string, Fake>();
   const rows = new RowFocus({
     active: () => active,
     // A dialog around the list: its focus trap may hold the focus by then.
@@ -41,9 +42,22 @@ function page(initial: readonly TreeNode[]) {
     later: (run) => queue.push(run),
     refocus: (index) => refocused.push(index),
   });
+  /** A row's element mounts (its ref). */
+  const mount = (key: string, e: Fake) => {
+    mounted.set(key, e);
+    rows.attach(key, e);
+  };
+  /** The key's element unmounts (its ref's cleanup). */
+  const unmount = (key: string) => {
+    const e = mounted.get(key);
+    if (e) rows.detach(key, e);
+    mounted.delete(key);
+  };
   return {
     rows,
     el,
+    mount,
+    unmount,
     refocused,
     active: () => active,
     /** Focus an element that isn't a row (a row's button, the terminal). */
@@ -53,9 +67,9 @@ function page(initial: readonly TreeNode[]) {
      * `attach` rows mount, the list is now `next`, then the microtasks run.
      */
     commit: ({ detach = [] as string[], attach = [] as [string, Fake][], next = nodes }) => {
-      for (const key of detach) rows.attach(key, null);
+      for (const key of detach) unmount(key);
       if (detach.length && typeof active === 'object') active = 'body';
-      for (const [key, e] of attach) rows.attach(key, e);
+      for (const [key, e] of attach) mount(key, e);
       nodes = next;
       for (const run of queue.splice(0)) run();
     },
@@ -65,7 +79,7 @@ function page(initial: readonly TreeNode[]) {
 describe('RowFocus: the focused row leaving the list', () => {
   it('refocuses the row now at its place', () => {
     const p = page(list('a', 'b', 'c'));
-    for (const k of ['a', 'b', 'c']) p.rows.attach(k, p.el(k));
+    for (const k of ['a', 'b', 'c']) p.mount(k, p.el(k));
     p.rows.focus('b');
     // Staged: b left this list; c now stands at 1.
     p.commit({ detach: ['b'], next: list('a', 'c') });
@@ -74,13 +88,13 @@ describe('RowFocus: the focused row leaving the list', () => {
 
   it('past a heading to the next row; at the end, the row before', () => {
     const p = page([node('a'), node('b'), node('x'), node('h', false), node('c')]);
-    p.rows.attach('x', p.el('x'));
+    p.mount('x', p.el('x'));
     p.rows.focus('x');
     p.commit({ detach: ['x'], next: [node('a'), node('b'), node('h', false), node('c')] });
     expect(p.refocused).toEqual([3]);
 
     const q = page(list('a', 'b', 'z'));
-    q.rows.attach('z', q.el('z'));
+    q.mount('z', q.el('z'));
     q.rows.focus('z');
     q.commit({ detach: ['z'], next: list('a', 'b') });
     expect(q.refocused).toEqual([1]);
@@ -89,7 +103,7 @@ describe('RowFocus: the focused row leaving the list', () => {
   it('when the focus was inside the row (its stage button)', () => {
     const p = page(list('a', 'b'));
     const button = p.el('stage a');
-    p.rows.attach('a', p.el('a', { inside: [button] }));
+    p.mount('a', p.el('a', { inside: [button] }));
     p.focusOn(button);
     p.commit({ detach: ['a'], next: list('b') });
     expect(p.refocused).toEqual([0]);
@@ -97,28 +111,30 @@ describe('RowFocus: the focused row leaving the list', () => {
 
   it('when a dialog around the list took the focus as the row went', () => {
     const p = page(list('a', 'b'));
-    p.rows.attach('a', p.el('a'));
+    p.mount('a', p.el('a'));
     p.rows.focus('a');
-    p.rows.attach('a', null);
+    p.unmount('a');
     p.focusOn('dialog');
     p.commit({ next: list('b') });
     expect(p.refocused).toEqual([0]);
   });
 
-  it("not after a render's null-then-new ref pair on the focused row", () => {
+  it("not for a replaced element's late detach; the key keeps its row", () => {
     const p = page(list('a'));
-    const a = p.el('a');
-    p.rows.attach('a', a);
+    const old = p.el('a');
+    const now = p.el('a again');
+    p.mount('a', old);
+    p.mount('a', now);
     p.rows.focus('a');
-    p.rows.attach('a', null);
-    p.rows.attach('a', a);
-    p.commit({});
+    p.rows.detach('a', old);
+    p.commit({ next: list() });
     expect(p.refocused).toEqual([]);
+    expect(p.rows.focus('a')).toBeNull();
   });
 
   it('not for a row that scrolled out of the window, then or once it goes later', () => {
     const p = page(list('a', 'b'));
-    p.rows.attach('a', p.el('a'));
+    p.mount('a', p.el('a'));
     p.rows.focus('a');
     // Unmounted by the scroll: only the window re-rendered, a is still listed.
     p.commit({ detach: ['a'] });
@@ -129,9 +145,9 @@ describe('RowFocus: the focused row leaving the list', () => {
 
   it('not when the focus is somewhere else by then', () => {
     const p = page(list('a', 'b'));
-    p.rows.attach('a', p.el('a'));
+    p.mount('a', p.el('a'));
     p.rows.focus('a');
-    p.rows.attach('a', null);
+    p.unmount('a');
     p.focusOn('terminal');
     p.commit({ next: list('b') });
     expect(p.refocused).toEqual([]);
@@ -139,7 +155,7 @@ describe('RowFocus: the focused row leaving the list', () => {
 
   it("a ghost of the row (VirtualList's, still covering) is no row", () => {
     const p = page(list('a', 'b'));
-    p.rows.attach('a', p.el('a'));
+    p.mount('a', p.el('a'));
     p.rows.focus('a');
     p.commit({
       detach: ['a'],
@@ -157,7 +173,7 @@ describe('RowFocus: a row focused as it renders', () => {
     const p = page([]);
     expect(p.rows.focus('far')).not.toBeNull();
     const far = p.el('far');
-    p.rows.attach('far', far);
+    p.mount('far', far);
     expect(p.active()).toBe(far);
     expect(p.rows.focus('far')).toBeNull();
   });
@@ -165,14 +181,14 @@ describe('RowFocus: a row focused as it renders', () => {
   it('not once its wait expired, or a rendered row was focused since', () => {
     const p = page([]);
     p.rows.expire(p.rows.focus('far')!);
-    p.rows.attach('far', p.el('far'));
+    p.mount('far', p.el('far'));
     expect(p.active()).toBe('body');
 
     const near = p.el('near');
-    p.rows.attach('near', near);
+    p.mount('near', near);
     p.rows.focus('later');
     p.rows.focus('near');
-    p.rows.attach('later', p.el('later'));
+    p.mount('later', p.el('later'));
     expect(p.active()).toBe(near);
   });
 
@@ -182,7 +198,7 @@ describe('RowFocus: a row focused as it renders', () => {
     p.rows.focus('far');
     p.rows.expire(first);
     const far = p.el('far');
-    p.rows.attach('far', far);
+    p.mount('far', far);
     expect(p.active()).toBe(far);
   });
 });

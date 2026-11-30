@@ -22,7 +22,12 @@ export interface RowFocusHost {
   onPage(list: unknown): boolean;
   /** The rows as last committed. */
   nodes(): readonly TreeNode[];
-  /** Run once the commit under way is over (every component's, not only the list's). */
+  /**
+   * Run once the commit under way is over (every component's, not only the
+   * list's): a microtask, as React runs a commit's refs in one task. A
+   * `<ViewTransition>` would break that premise: it holds a commit's
+   * mutations back until the browser's snapshot, past the microtask.
+   */
   later(run: () => void): void;
   /** Focus the row at `index` of `nodes()`. */
   refocus(index: number): void;
@@ -32,9 +37,9 @@ export interface RowFocusHost {
  * A roving list's row elements, and the focus between them (`useRovingList`
  * drives it from React, so it tests in Node):
  *
- * - `attach(key, el)` is a row's ref: an element as it mounts, null as it
- *   goes (React 19 calls it with null and then the new element on every
- *   render a ref callback changes; the pair cancels out). A VirtualList ghost
+ * - `attach(key, el)` as a row's element mounts, `detach(key, el)` as it
+ *   goes (a ref and its cleanup); a detach of an element that isn't the
+ *   key's row (a replaced one) changes nothing. A VirtualList ghost
  *   (`data-ghost`: a removed row still covering) is never a row.
  * - `focus(key)` focuses a row now, or as it attaches; the wait has a token,
  *   and `expire(token)` ends it if no later `focus` replaced it, so a row
@@ -52,18 +57,18 @@ export class RowFocus {
 
   constructor(private readonly host: RowFocusHost) {}
 
-  attach(key: string, el: RowElement | null): void {
-    if (!el) {
-      const had = this.elements.get(key);
-      this.elements.delete(key);
-      if (had?.contains(this.host.active())) this.lost(key, had.closest(LIST));
-      return;
-    }
+  attach(key: string, el: RowElement): void {
     if (el.closest('[data-ghost]')) return;
     this.elements.set(key, el);
     if (this.pending?.key !== key) return;
     this.pending = null;
     el.focus();
+  }
+
+  detach(key: string, el: RowElement): void {
+    if (this.elements.get(key) !== el) return;
+    this.elements.delete(key);
+    if (el.contains(this.host.active())) this.lost(key, el.closest(LIST));
   }
 
   /** Focus the row for `key`; the token of the wait when it isn't rendered, else null. */
@@ -88,8 +93,7 @@ export class RowFocus {
     const index = this.host.nodes().findIndex((n) => n.key === key);
     this.host.later(() => {
       const nodes = this.host.nodes();
-      if (this.elements.has(key) || nodes.some((n) => n.key === key) || !this.host.onPage(list))
-        return;
+      if (nodes.some((n) => n.key === key) || !this.host.onPage(list)) return;
       const at = nearestFocusable(nodes, index);
       if (at >= 0) this.host.refocus(at);
     });

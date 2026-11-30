@@ -28,7 +28,7 @@ export interface TreeRowContext {
   selected: boolean;
   /** The roving tab stop: the one row Tab lands on. */
   tabStop: boolean;
-  rowRef: (el: HTMLElement | null) => void;
+  rowRef: React.RefCallback<HTMLElement>;
   /** The row took focus (a click, Tab): it becomes the tab stop. */
   onFocusRow: () => void;
 }
@@ -136,7 +136,6 @@ export type TreeRowProps = Omit<ListRowProps, 'as' | 'indent' | 'selected' | 're
   onActivate: (e: React.MouseEvent | React.KeyboardEvent) => void;
   /** Space's own action (Files: stage); absent, Space activates like Enter. */
   onSpace?: () => void;
-  ref?: React.Ref<HTMLElement>;
 };
 
 /**
@@ -145,22 +144,9 @@ export type TreeRowProps = Omit<ListRowProps, 'as' | 'indent' | 'selected' | 're
  * (unless `leading` takes the slot) and Enter / Space; the rest is
  * `ListRow`'s props and slots.
  */
-export function TreeRow({
-  ctx,
-  onActivate,
-  onSpace,
-  leading,
-  ref,
-  onKeyDown,
-  ...props
-}: TreeRowProps) {
+export function TreeRow({ ctx, onActivate, onSpace, leading, onKeyDown, ...props }: TreeRowProps) {
   const { node } = ctx;
   const branch = node.open !== undefined;
-  const setRef = (el: HTMLElement | null) => {
-    ctx.rowRef(el);
-    if (typeof ref === 'function') ref(el);
-    else if (ref) (ref as React.RefObject<HTMLElement | null>).current = el;
-  };
   return (
     <ListRow
       as="div"
@@ -174,7 +160,7 @@ export function TreeRow({
       indent={node.depth}
       leading={leading ?? (branch ? <FlushChevron open={!!node.open} /> : undefined)}
       {...props}
-      ref={setRef}
+      ref={ctx.rowRef}
       onFocus={(e: React.FocusEvent) => e.target === e.currentTarget && ctx.onFocusRow()}
       onClick={(e: React.MouseEvent) => onActivate(e)}
       onKeyDown={(e: React.KeyboardEvent<HTMLButtonElement>) => {
