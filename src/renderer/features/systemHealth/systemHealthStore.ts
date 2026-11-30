@@ -58,7 +58,9 @@ export const healthLive = createWatch<'popover'>({
   key: (k) => k,
   start: () => {
     let open = true;
-    void ipc().watchHold({ kind: 'health' });
+    void ipc()
+      .watchHold({ kind: 'health' })
+      .catch(() => {});
     void ipc()
       .systemHealthHistory()
       .then(
@@ -69,7 +71,9 @@ export const healthLive = createWatch<'popover'>({
       );
     return () => {
       open = false;
-      void ipc().watchRelease({ kind: 'health' });
+      void ipc()
+        .watchRelease({ kind: 'health' })
+        .catch(() => {});
     };
   },
 });

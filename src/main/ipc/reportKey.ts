@@ -1,4 +1,4 @@
-import type { InvokeChannel, InvokeMap, WatchTopic } from '@shared/ipc';
+import type { InvokeChannel, InvokeMap, WatchKind, WatchTopic } from '@shared/ipc';
 
 /** Each invoke channel's wire arguments. */
 type WireMap = { [C in InvokeChannel]: InvokeMap[C]['wire'] };
@@ -47,10 +47,22 @@ export function createReportKey<W = WireMap>(rows: ReportKeyRows<W>): ReportKey 
   };
 }
 
+/** Every op of a union, each named once: one left out or misspelled fails the type-check. */
+export function allOps<K extends string>(ops: Record<K, true>): K[] {
+  return Object.keys(ops) as K[];
+}
+
 /** Both watch channels report by the topic's kind. */
 const WATCH: ReportKeyRow<WatchTopic> = {
   op: (topic) => topic.kind,
-  ops: ['scratchpad', 'git', 'tree', 'ports', 'drawerTabs', 'health'],
+  ops: allOps<WatchKind>({
+    scratchpad: true,
+    git: true,
+    tree: true,
+    ports: true,
+    drawerTabs: true,
+    health: true,
+  }),
 };
 
 /** Each IPC-merge step adds its channel's row here (D166). */

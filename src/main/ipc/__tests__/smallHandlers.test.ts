@@ -304,6 +304,9 @@ describe('what the handlers make of the wire', () => {
     await hold(page);
     await hold(other);
     expect(m.tabs.onChange).toHaveBeenCalledTimes(2);
+    const toOther = m.tabs.onChange.mock.calls[1]![1] as (taskId: string) => void;
+    toOther('t2');
+    expect(m.sendTo).toHaveBeenCalledWith(other, 'drawerTabs:changed', 't2');
     page.emit('did-navigate');
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
