@@ -73,6 +73,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
   // On a tree taller than its window (the fixture's many/ open), closed
   // again however a check ends: tabs.mjs later waits on README's row.
   const many = `rows().find((r) => r.dataset.key.endsWith(':d:many'))`;
+  let gone = null;
   try {
     // End: the last row, which wasn't rendered, scrolls in and takes the focus.
     const tall = await run(`
@@ -100,7 +101,7 @@ export async function treeFocusChecks({ inPage, check, send }) {
       const { useProjects, selectActiveTask } = await import('/state/projects/index.ts');
       return selectActiveTask(useProjects.getState())?.path ?? null;
     `);
-    const gone = cwd && join(cwd, 'many', 'a-gone.md');
+    gone = cwd && join(cwd, 'many', 'a-gone.md');
     if (gone) writeFileSync(gone, '');
     const goneRow = `rows().find((r) => r.dataset.key.endsWith(':f:many/a-gone.md'))`;
     const out = await run(`
@@ -132,6 +133,8 @@ export async function treeFocusChecks({ inPage, check, send }) {
       `tree: a focused row scrolled out of view, then removed, takes no focus back and isn't scrolled to (${JSON.stringify({ out, after })})`,
     );
   } finally {
+    // Also when a check above threw before the file went.
+    if (gone) rmSync(gone, { force: true });
     await run(`
       if (${many}?.getAttribute('aria-expanded') === 'true') ${many}.click();
       await wait(300);
