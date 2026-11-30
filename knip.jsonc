@@ -21,8 +21,6 @@
     "scripts/guard/claude-hook.mjs",
     // Run by fixture.mjs as Electron's main process, by path.
     "scripts/smoke/seedDb.cjs",
-    // P11 deletes: the refactor scripts, run by hand.
-    "scripts/refactor/*.mjs",
   ],
   "project": ["src/**/*.{ts,tsx}!", "!src/**/__tests__/**!", "scripts/**/*.{mjs,cjs,ts}"],
   "paths": {
@@ -40,6 +38,8 @@
     // Imported from CSS (`@import 'tailwindcss'` in src/renderer/index.css),
     // which knip doesn't read.
     "tailwindcss",
+    // Run by path (PRETTIER_BIN in scripts/hooks/files.mjs) by `pnpm fix` and the pre-commit check.
+    "prettier",
   ],
   "ignoreBinaries": [
     // A system binary: processTree.test.ts measures a process with perl, as
