@@ -239,11 +239,11 @@ describe('git actions (in the checkout they were asked from, then read it again)
 
     await actions.stageAll('/wt/t1');
 
-    expect(api.gitStageAll).toHaveBeenCalledWith('/wt/t1');
+    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'stage', paths: 'all' });
     expect(api.gitGetStatus).toHaveBeenCalledWith('/wt/t1');
   });
 
-  it('stageFiles / unstageFiles / discardFiles pass cwd + filePaths', async () => {
+  it('stageFiles / unstageFiles / discardFiles pass cwd + paths', async () => {
     api.gitGetStatus = vi.fn(() => Promise.resolve({ success: true, data: status() }));
     const { actions } = await freshStores();
 
@@ -251,8 +251,8 @@ describe('git actions (in the checkout they were asked from, then read it again)
     await actions.unstageFiles('/wt/t1', ['b.ts']);
     await actions.discardFiles('/wt/t1', ['c.ts']);
 
-    expect(api.gitStageFiles).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['a.ts'] });
-    expect(api.gitUnstageFiles).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['b.ts'] });
+    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'stage', paths: ['a.ts'] });
+    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/t1', op: 'unstage', paths: ['b.ts'] });
     expect(api.gitDiscardFiles).toHaveBeenCalledWith({ cwd: '/wt/t1', filePaths: ['c.ts'] });
   });
 
@@ -275,9 +275,9 @@ describe('git actions (in the checkout they were asked from, then read it again)
     for (const reply of held.splice(0)) reply.answer(status());
     await Promise.all([staged, discarded]);
 
-    expect(api.gitStageFiles).toHaveBeenCalledWith({ cwd: '/wt/a', filePaths: ['same.ts'] });
+    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/a', op: 'stage', paths: ['same.ts'] });
     expect(api.gitDiscardFiles).toHaveBeenCalledWith({ cwd: '/wt/a', filePaths: ['same.ts'] });
-    const cwds = [...api.gitStageFiles.mock.calls, ...api.gitDiscardFiles.mock.calls].map(
+    const cwds = [...api.gitIndex.mock.calls, ...api.gitDiscardFiles.mock.calls].map(
       (call) => (call as unknown as [{ cwd: string }])[0].cwd,
     );
     expect(cwds).not.toContain('/wt/b');

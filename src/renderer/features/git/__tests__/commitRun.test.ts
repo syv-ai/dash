@@ -28,7 +28,7 @@ beforeEach(async () => {
   api = makeElectronApiMock({
     gitCommitStart: vi.fn(() => Promise.resolve({ success: true, data: { requestId: `r${++n}` } })),
     gitCommitCancel: vi.fn(() => Promise.resolve({ success: true })),
-    gitStageFiles: vi.fn(() => Promise.resolve({ success: true })),
+    gitIndex: vi.fn(() => Promise.resolve({ success: true })),
   }) as typeof api;
   vi.stubGlobal('window', { electronAPI: api });
   platform = await import('@renderer/platform');
@@ -75,6 +75,7 @@ describe('commit run', () => {
     emit({ requestId: 'r1', event: { type: 'close', exitCode: 1, signal: null } });
     expect(run.autoFixPaths('/wt/a', new Set(['a.ts', 'b.ts']))).toEqual(['a.ts']);
     await run.stageFixesAndRetry('/wt/a', ['a.ts']);
+    expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/a', op: 'stage', paths: ['a.ts'] });
     expect(api.gitCommitStart).toHaveBeenLastCalledWith({
       cwd: '/wt/a',
       message: 'fix: x',

@@ -662,6 +662,20 @@ export interface UpstreamCommits {
   upstreamHead: string | null;
 }
 
+/**
+ * What `git:index` does to the index. Discard is left out on purpose: it deletes
+ * working-tree changes, so it stays its own `git:discardFiles` with an explicit
+ * file list, never one schema slip from discard-everything (D166).
+ */
+export type GitIndexOp = 'stage' | 'unstage';
+
+/** `paths: 'all'` is every change (`git add -A` / `git reset HEAD`); an empty list is no file. */
+export interface GitIndexRequest {
+  cwd: string;
+  op: GitIndexOp;
+  paths: string[] | 'all';
+}
+
 /** A tracked remote branch: `origin` + `feat/x` (shown as `origin/feat/x`). */
 export interface GitUpstream {
   remote: string;

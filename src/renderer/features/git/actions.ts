@@ -5,7 +5,7 @@
  * folder's status again through `gitStatus`, so the read is ordered with the
  * poll's.
  */
-import type { IpcResponse } from '@shared/types';
+import type { GitIndexOp, GitIndexRequest, IpcResponse } from '@shared/types';
 import { ipc, toast } from '@renderer/platform';
 import { gitStatus } from './gitStore';
 
@@ -38,22 +38,26 @@ async function act(
 const named = ([first, ...rest]: readonly string[]) =>
   rest.length ? `${rest.length + 1} files` : first!.slice(first!.lastIndexOf('/') + 1);
 
+/** Stage or unstage `paths` ('all' for every change) and reread `cwd`. */
+async function index(cwd: string, op: GitIndexOp, paths: GitIndexRequest['paths']): Promise<void> {
+  const what = paths === 'all' ? 'the changes' : named(paths);
+  await act(cwd, op, what, ipc().gitIndex({ cwd, op, paths }));
+}
+
 export async function stageFiles(cwd: string, filePaths: string[]): Promise<void> {
-  if (filePaths.length === 0) return;
-  await act(cwd, 'stage', named(filePaths), ipc().gitStageFiles({ cwd, filePaths }));
+  if (filePaths.length > 0) await index(cwd, 'stage', filePaths);
 }
 
 export async function unstageFiles(cwd: string, filePaths: string[]): Promise<void> {
-  if (filePaths.length === 0) return;
-  await act(cwd, 'unstage', named(filePaths), ipc().gitUnstageFiles({ cwd, filePaths }));
+  if (filePaths.length > 0) await index(cwd, 'unstage', filePaths);
 }
 
 export async function stageAll(cwd: string): Promise<void> {
-  await act(cwd, 'stage', 'the changes', ipc().gitStageAll(cwd));
+  await index(cwd, 'stage', 'all');
 }
 
 export async function unstageAll(cwd: string): Promise<void> {
-  await act(cwd, 'unstage', 'the changes', ipc().gitUnstageAll(cwd));
+  await index(cwd, 'unstage', 'all');
 }
 
 export async function discardFiles(cwd: string, filePaths: string[]): Promise<void> {

@@ -1,4 +1,5 @@
 import type { InvokeChannel, InvokeMap, WatchKind, WatchTopic } from '@shared/ipc';
+import type { GitIndexOp } from '@shared/types';
 
 /** Each invoke channel's wire arguments. */
 type WireMap = { [C in InvokeChannel]: InvokeMap[C]['wire'] };
@@ -66,6 +67,10 @@ const WATCH: ReportKeyRow<WatchTopic> = {
 };
 
 /** Each IPC-merge step adds its channel's row here (D166). */
-const ROWS: ReportKeyRows = { 'watch:hold': WATCH, 'watch:release': WATCH };
+const ROWS: ReportKeyRows = {
+  'watch:hold': WATCH,
+  'watch:release': WATCH,
+  'git:index': { op: (req) => req.op, ops: allOps<GitIndexOp>({ stage: true, unstage: true }) },
+};
 
 export const reportKey: ReportKey = createReportKey(ROWS);

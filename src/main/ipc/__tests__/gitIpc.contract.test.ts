@@ -36,9 +36,12 @@ vi.mock('@main/services/git/FileWatcherService', () => ({
 
 import { ipcMain } from 'electron';
 import { gitWatch, registerGitIpc } from '../gitIpc';
+import { instrumentIpcHandlers } from '../instrumentIpc';
 import { registerWatchTopics } from './helpers/watchTopics';
 
 type GitMethod = keyof typeof mocks.git;
+/** Taken before `instrumentIpcHandlers` swaps `ipcMain.handle` for its wrapper. */
+const registered = vi.mocked(ipcMain.handle);
 
 let nextPage = 1;
 /** A page's web contents: what `sendTo` and the per-page watches use. */
@@ -51,7 +54,7 @@ const page = () =>
 const sender = page();
 
 const invokeFrom = (from: EventEmitter, channel: string, raw: unknown): Promise<unknown> => {
-  const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
+  const call = registered.mock.calls.find(([ch]) => ch === channel);
   if (!call) throw new Error(`${channel} not registered`);
   return Promise.resolve(call[1]({ sender: from } as unknown as Electron.IpcMainInvokeEvent, raw));
 };
@@ -62,8 +65,11 @@ const letGo = (from: EventEmitter, id: string) =>
   invokeFrom(from, 'watch:release', { kind: 'git', id, cwd: '/r' });
 
 const validation = { success: false, code: 'VALIDATION', error: expect.any(String) };
+const sink = { failure: vi.fn(), exception: vi.fn() };
 
 beforeAll(() => {
+  // As main does (ipc/index.ts): the handlers report their failures by their report key.
+  instrumentIpcHandlers(ipcMain, sink);
   registerGitIpc();
   registerWatchTopics({ git: gitWatch });
 });
@@ -75,17 +81,13 @@ beforeEach(() => {
   mocks.stopWatching.mockReset();
   mocks.isWatching.mockReset().mockReturnValue(true);
   sender.send.mockReset();
+  sink.failure.mockReset();
 });
 
 describe('git IPC registration', () => {
   it('registers only invoke channels', () => {
     expect(vi.mocked(ipcMain.on)).not.toHaveBeenCalled();
-    expect(
-      vi
-        .mocked(ipcMain.handle)
-        .mock.calls.map(([ch]) => ch)
-        .sort(),
-    ).toEqual([
+    expect(registered.mock.calls.map(([ch]) => ch).sort()).toEqual([
       'git:commitCancel',
       'git:commitLinks',
       'git:commitStart',
@@ -96,13 +98,10 @@ describe('git IPC registration', () => {
       'git:getStatus',
       'git:getUpstreamCommits',
       'git:gitignoreAdd',
+      'git:index',
       'git:listBranches',
       'git:push',
       'git:remoteBranchExists',
-      'git:stageAll',
-      'git:stageFiles',
-      'git:unstageAll',
-      'git:unstageFiles',
       'watch:hold',
       'watch:release',
     ]);
@@ -113,10 +112,10 @@ describe('malformed arguments', () => {
   const cases: Array<[channel: string, raw: unknown]> = [
     ['git:getStatus', 42],
     ['git:getUpstreamCommits', null],
-    ['git:stageFiles', { cwd: '/r', filePaths: 'a.ts' }],
-    ['git:stageAll', undefined],
-    ['git:unstageFiles', { cwd: '/r', filePaths: [1] }],
-    ['git:unstageAll', {}],
+    ['git:index', { cwd: '/r', op: 'stage', paths: 'a.ts' }],
+    ['git:index', undefined],
+    ['git:index', { cwd: '/r', op: 'unstage', paths: [1] }],
+    ['git:index', { op: 'unstage', paths: 'all' }],
     ['git:discardFiles', { filePaths: ['a.ts'] }],
     ['git:commitStart', { cwd: '/r', message: 'm', allowEmpty: 'no' }],
     ['git:gitignoreAdd', { cwd: '/r', filePath: 3 }],
@@ -131,7 +130,7 @@ describe('malformed arguments', () => {
   ];
 
   for (const [channel, raw] of cases) {
-    it(`${channel} rejects a malformed argument`, async () => {
+    it(`${channel} rejects ${JSON.stringify(raw)}`, async () => {
       expect(await invoke(channel, raw)).toEqual(validation);
       for (const fn of Object.values(mocks.git)) expect(fn).not.toHaveBeenCalled();
       expect(mocks.commitLinks).not.toHaveBeenCalled();
@@ -204,33 +203,33 @@ describe('delegation', () => {
       response: { success: true, data: { commits: [] } },
     },
     {
-      channel: 'git:stageFiles',
+      channel: 'git:index',
       method: 'stageFiles',
-      raw: { cwd: '/r', filePaths: ['a.ts', 'b.ts'] },
+      raw: { cwd: '/r', op: 'stage', paths: ['a.ts', 'b.ts'] },
       callArgs: ['/r', ['a.ts', 'b.ts']],
       result: undefined,
       response: { success: true },
     },
     {
-      channel: 'git:stageAll',
+      channel: 'git:index',
       method: 'stageAll',
-      raw: '/r',
+      raw: { cwd: '/r', op: 'stage', paths: 'all' },
       callArgs: ['/r'],
       result: undefined,
       response: { success: true },
     },
     {
-      channel: 'git:unstageFiles',
+      channel: 'git:index',
       method: 'unstageFiles',
-      raw: { cwd: '/r', filePaths: ['a.ts'] },
+      raw: { cwd: '/r', op: 'unstage', paths: ['a.ts'] },
       callArgs: ['/r', ['a.ts']],
       result: undefined,
       response: { success: true },
     },
     {
-      channel: 'git:unstageAll',
+      channel: 'git:index',
       method: 'unstageAll',
-      raw: '/r',
+      raw: { cwd: '/r', op: 'unstage', paths: 'all' },
       callArgs: ['/r'],
       result: undefined,
       response: { success: true },
@@ -374,6 +373,45 @@ describe('delegation', () => {
     await hold(p, 'w2');
     expect(await letGo(p, 'w2')).toEqual({ success: true });
     expect(mocks.stopWatching).toHaveBeenCalledWith('w2');
+  });
+});
+
+describe('git:index', () => {
+  const nothingCalled = () => {
+    for (const fn of Object.values(mocks.git)) expect(fn).not.toHaveBeenCalled();
+  };
+
+  it('answers op discard with VALIDATION and touches nothing: discard is git:discardFiles', async () => {
+    expect(await invoke('git:index', { cwd: '/r', op: 'discard', paths: ['a.ts'] })).toEqual(
+      validation,
+    );
+    expect(await invoke('git:index', { cwd: '/r', op: 'discard', paths: 'all' })).toEqual(
+      validation,
+    );
+    nothingCalled();
+  });
+
+  it("rejects any paths word but 'all'", async () => {
+    expect(await invoke('git:index', { cwd: '/r', op: 'stage', paths: 'everything' })).toEqual(
+      validation,
+    );
+    nothingCalled();
+  });
+
+  it('passes an empty list on as files, never as all', async () => {
+    expect(await invoke('git:index', { cwd: '/r', op: 'stage', paths: [] })).toEqual({
+      success: true,
+    });
+    expect(mocks.git.stageFiles).toHaveBeenCalledWith('/r', []);
+    expect(mocks.git.stageAll).not.toHaveBeenCalled();
+  });
+
+  it('reports a failure by its op', async () => {
+    mocks.git.unstageAll.mockRejectedValue(new Error('index.lock exists'));
+    expect(await invoke('git:index', { cwd: '/r', op: 'unstage', paths: 'all' })).toMatchObject({
+      success: false,
+    });
+    expect(sink.failure).toHaveBeenCalledWith('git:index#unstage', expect.any(String));
   });
 });
 

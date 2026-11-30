@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   api: {
-    gitStageFiles: vi.fn(),
+    gitIndex: vi.fn(),
     gitDiscardFiles: vi.fn(),
   },
   toastError: vi.fn(),
@@ -19,7 +19,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('git actions', () => {
   it('say a failed stage, and read the status again', async () => {
-    h.api.gitStageFiles.mockResolvedValue(locked);
+    h.api.gitIndex.mockResolvedValue(locked);
     await stageFiles('/wt', ['src/app.ts']);
     expect(h.toastError).toHaveBeenCalledWith('Couldn’t stage app.ts', {
       description: locked.error,
@@ -34,7 +34,7 @@ describe('git actions', () => {
   });
 
   it('say nothing when the stage goes through', async () => {
-    h.api.gitStageFiles.mockResolvedValue({ success: true });
+    h.api.gitIndex.mockResolvedValue({ success: true });
     await stageFiles('/wt', ['a.ts']);
     expect(h.toastError).not.toHaveBeenCalled();
   });

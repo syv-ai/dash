@@ -95,7 +95,7 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
       return run?.state.status === 'failed' ? run.staged.filter((p) => unstaged.has(p)) : [];
     },
     stageFixesAndRetry: async (cwd, paths) => {
-      await ipc().gitStageFiles({ cwd, filePaths: paths });
+      await ipc().gitIndex({ cwd, op: 'stage', paths });
       put(cwd, { staged: [...new Set([...(get().byCwd[cwd]?.staged ?? []), ...paths])] });
       try {
         await begin(cwd);

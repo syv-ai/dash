@@ -3,6 +3,7 @@ import type {
   CommitDetail,
   CommitGraphData,
   CommitLinks,
+  GitIndexRequest,
   GitStatus,
   IpcResponse,
   UpstreamCommits,
@@ -18,18 +19,7 @@ export interface GitInvoke {
     [cwd: string],
     IpcResponse<UpstreamCommits>
   >;
-  'git:stageFiles': Direct<
-    'gitStageFiles',
-    [args: { cwd: string; filePaths: string[] }],
-    IpcResponse<void>
-  >;
-  'git:stageAll': Direct<'gitStageAll', [cwd: string], IpcResponse<void>>;
-  'git:unstageFiles': Direct<
-    'gitUnstageFiles',
-    [args: { cwd: string; filePaths: string[] }],
-    IpcResponse<void>
-  >;
-  'git:unstageAll': Direct<'gitUnstageAll', [cwd: string], IpcResponse<void>>;
+  'git:index': Direct<'gitIndex', [req: GitIndexRequest], IpcResponse<void>>;
   'git:discardFiles': Direct<
     'gitDiscardFiles',
     [args: { cwd: string; filePaths: string[] }],

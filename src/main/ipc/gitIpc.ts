@@ -32,35 +32,24 @@ export function registerGitIpc(): void {
     return { success: true, data: await GitService.getUpstreamCommits(cwd) };
   });
 
-  // Stage one or more files in a single git invocation
   handle(
-    'git:stageFiles',
-    [z.looseObject({ cwd: z.string(), filePaths: z.array(z.string()) })],
-    async (_event, args) => {
-      await GitService.stageFiles(args.cwd, args.filePaths);
+    'git:index',
+    [
+      z.looseObject({
+        cwd: z.string(),
+        op: z.enum(['stage', 'unstage']),
+        paths: z.union([z.array(z.string()), z.literal('all')]),
+      }),
+    ],
+    async (_event, { cwd, op, paths }) => {
+      if (op === 'stage') {
+        await (paths === 'all' ? GitService.stageAll(cwd) : GitService.stageFiles(cwd, paths));
+      } else {
+        await (paths === 'all' ? GitService.unstageAll(cwd) : GitService.unstageFiles(cwd, paths));
+      }
       return { success: true };
     },
   );
-
-  handle('git:stageAll', [z.string()], async (_event, cwd) => {
-    await GitService.stageAll(cwd);
-    return { success: true };
-  });
-
-  // Unstage one or more files in a single git invocation
-  handle(
-    'git:unstageFiles',
-    [z.looseObject({ cwd: z.string(), filePaths: z.array(z.string()) })],
-    async (_event, args) => {
-      await GitService.unstageFiles(args.cwd, args.filePaths);
-      return { success: true };
-    },
-  );
-
-  handle('git:unstageAll', [z.string()], async (_event, cwd) => {
-    await GitService.unstageAll(cwd);
-    return { success: true };
-  });
 
   // Discard changes (tracked checkout + untracked unlinks) for one or more files
   handle(

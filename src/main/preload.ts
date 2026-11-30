@@ -169,10 +169,7 @@ const invoke = {
 
   gitGetStatus: call('git:getStatus'),
   gitGetUpstreamCommits: call('git:getUpstreamCommits'),
-  gitStageFiles: call('git:stageFiles'),
-  gitStageAll: call('git:stageAll'),
-  gitUnstageFiles: call('git:unstageFiles'),
-  gitUnstageAll: call('git:unstageAll'),
+  gitIndex: call('git:index'),
   gitDiscardFiles: call('git:discardFiles'),
   gitignoreAdd: call('git:gitignoreAdd'),
   gitCommitStart: call('git:commitStart'),
