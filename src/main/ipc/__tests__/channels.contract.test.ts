@@ -6,13 +6,13 @@ import { join } from 'node:path';
 // The IPC channel set, pinned before it is typed (plan 0.7, P4). The preload
 // runs against a recording ipcRenderer; every handler registers against a
 // recording ipcMain. Every channel the renderer invokes or sends must have a
-// handler, and the three sets are snapshotted, so a channel that appears,
-// disappears or is renamed shows in review.
+// handler, and both sets are snapshotted, so a channel that appears,
+// disappears or is renamed shows in review. The events main sends are typed by
+// MainEvents, and the preload fails to compile when its list leaves one out.
 
 const rec = vi.hoisted(() => ({
   invoked: new Set<string>(),
   sent: new Set<string>(),
-  listened: new Set<string>(),
   handled: new Set<string>(),
   mainOn: new Set<string>(),
   exposed: {} as Record<string, unknown>,
@@ -33,7 +33,7 @@ vi.mock('electron', () => {
       return Promise.resolve();
     },
     send: (channel: string) => rec.sent.add(channel),
-    on: (channel: string) => rec.listened.add(channel),
+    on: () => undefined,
     removeListener: () => undefined,
     removeAllListeners: () => undefined,
   };
@@ -186,56 +186,12 @@ describe('IPC channel set', () => {
     expect(() => on('pty:nope:t1', () => {})).toThrow('Not a channel main sends');
   });
 
-  it('pins the invoke, send and event channel sets', () => {
+  it('pins the invoke and send channel sets', () => {
     expect({
       invoke: sorted(rec.invoked),
       send: sorted(rec.sent),
-      events: sorted(rec.listened),
     }).toMatchInlineSnapshot(`
       {
-        "events": [
-          "agent:scratchpadChanged",
-          "app:focusTask",
-          "app:openPr",
-          "app:orchestratorAccessRequest",
-          "app:orchestratorAccessRequestEnded",
-          "app:showFile",
-          "app:toast",
-          "autoUpdate:status",
-          "claudeUpdate:state",
-          "diffComments:changed",
-          "drawerTabs:changed",
-          "editor:treeChanged",
-          "git:commitEvent",
-          "git:fileChanged",
-          "lsp:diagnostics",
-          "lsp:status",
-          "memory:changed",
-          "memory:newCount",
-          "ports:configChanged",
-          "ports:liveness",
-          "ports:restart-task",
-          "ports:service:changed",
-          "ports:service:focusTab",
-          "ports:tui:migrated",
-          "projects:changed",
-          "pty:activity",
-          "pty:data:<id>",
-          "pty:exit:<id>",
-          "pty:statusLine",
-          "pty:usageLimit",
-          "rc:stateChanged",
-          "scaffold:data",
-          "scaffold:exit",
-          "session:list",
-          "systemHealth:alert",
-          "systemHealth:snapshot",
-          "tasks:changed",
-          "tasks:noticeHeld",
-          "tokenStats:updated",
-          "wizard:dismiss",
-          "wizard:show",
-        ],
         "invoke": [
           "ado:check-configured",
           "ado:get-config",

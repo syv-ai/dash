@@ -39,7 +39,7 @@ import {
   type PtyPort,
   type SessionHost,
 } from './sessionRuns';
-import { ipc } from '@renderer/platform';
+import { bus, ipc } from '@renderer/platform';
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
@@ -787,7 +787,7 @@ export class TerminalSessionManager {
     }
   }
 
-  /** Write what was buffered and stop buffering: left on, onPtyData would keep
+  /** Write what was buffered and stop buffering: left on, the pty:data handler would keep
    *  pushing into the buffer and the terminal would look frozen. */
   private flushBuffered(): void {
     if (this.dataBuffer !== null) {
@@ -1205,7 +1205,7 @@ export class TerminalSessionManager {
 
     let firedDataReady = false;
 
-    this.unsubData = ipc().onPtyData(this.id, (data) => {
+    this.unsubData = bus.on(`pty:data:${this.id}`, (data) => {
       if (this.lifecycle.disposed) return;
 
       // Buffer data during snapshot restore to prevent interleaving
@@ -1241,7 +1241,7 @@ export class TerminalSessionManager {
 
     // Listen for PTY exit → detached card (agent panes), shell fallback
     // (shell tabs) or a message (main-spawned tabs).
-    this.unsubExit = ipc().onPtyExit(this.id, (info) => {
+    this.unsubExit = bus.on(`pty:exit:${this.id}`, (info) => {
       if (this.lifecycle.disposed) return;
 
       ipc().ptyKill(this.id);

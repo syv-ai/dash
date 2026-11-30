@@ -2,12 +2,4 @@
 export type { EventArgs, MainEvent, MainEvents, Unsubscribe } from './events';
 export type { InvokeChannel, InvokeMap, PassThrough } from './invoke';
 export type { SendChannel, SendMap } from './send';
-export type {
-  InvokeBridge,
-  InvokeMethod,
-  IpcBridge,
-  ListenerBridge,
-  ListenerMethod,
-  SendBridge,
-  SendMethod,
-} from './bridge';
+export type { InvokeBridge, InvokeMethod, IpcBridge, SendBridge, SendMethod } from './bridge';

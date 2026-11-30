@@ -5,8 +5,6 @@ import type {
   InvokeChannel,
   InvokeMap,
   InvokeMethod,
-  ListenerBridge,
-  ListenerMethod,
   MainEvent,
   PassThrough,
   SendBridge,
@@ -362,66 +360,6 @@ function on<K extends MainEvent>(
   };
 }
 
-/** A named listener: the one `on` path under an older name (deleted in plan 11.1). */
-const listener = <K extends (typeof STATIC_EVENTS)[number]>(channel: K) =>
-  ((callback: (...args: EventArgs<K>) => void) => on(channel, callback)) as ListenerMethod<K>;
-
-const listeners = {
-  onTasksChanged: listener('tasks:changed'),
-  onTaskNoticeHeld: listener('tasks:noticeHeld'),
-  onProjectsChanged: listener('projects:changed'),
-  onTokenStatsUpdated: listener('tokenStats:updated'),
-  onMemoryNewCount: listener('memory:newCount'),
-  onMemoryChanged: listener('memory:changed'),
-  onAgentScratchpadChanged: listener('agent:scratchpadChanged'),
-  onDrawerTabsChanged: listener('drawerTabs:changed'),
-  onPortsRestartTask: listener('ports:restart-task'),
-  onPortsTuiMigrated: listener('ports:tui:migrated'),
-  onWizardShow: listener('wizard:show'),
-  onWizardDismiss: listener('wizard:dismiss'),
-  onPtyActivity: listener('pty:activity'),
-  onRemoteControlStateChanged: listener('rc:stateChanged'),
-  onPtyStatusLine: listener('pty:statusLine'),
-  onUsageLimit: listener('pty:usageLimit'),
-  onFocusTask: listener('app:focusTask'),
-  onShowFile: listener('app:showFile'),
-  onOpenPr: listener('app:openPr'),
-  onToast: listener('app:toast'),
-  onDiffCommentsChanged: listener('diffComments:changed'),
-  onScaffoldData: listener('scaffold:data'),
-  onScaffoldExit: listener('scaffold:exit'),
-  onCommitEvent: listener('git:commitEvent'),
-  onGitFileChanged: listener('git:fileChanged'),
-  onEditorTreeChanged: listener('editor:treeChanged'),
-  onSessionList: listener('session:list'),
-  onAutoUpdateStatus: listener('autoUpdate:status'),
-  onClaudeUpdateState: listener('claudeUpdate:state'),
-  onMemoryAlert: listener('systemHealth:alert'),
-  onSystemHealthSnapshot: listener('systemHealth:snapshot'),
-  onPortsServiceChanged: listener('ports:service:changed'),
-  onPortsServiceFocusTab: listener('ports:service:focusTab'),
-  onPortsConfigChanged: listener('ports:configChanged'),
-  onPortsLiveness: listener('ports:liveness'),
-  onLspDiagnostics: listener('lsp:diagnostics'),
-  onLspStatus: listener('lsp:status'),
-  onPtyData: (id, callback) => on(`pty:data:${id}`, callback),
-  onPtyExit: (id, callback) => on(`pty:exit:${id}`, callback),
-  // Two channels as one callback; they become two bus handlers in the control
-  // feature's store (plan 8.5g).
-  onOrchestratorAccessRequest: (callback) => {
-    const offOpened = on('app:orchestratorAccessRequest', (r) =>
-      callback({ id: r.id, open: true }),
-    );
-    const offEnded = on('app:orchestratorAccessRequestEnded', (r) =>
-      callback({ id: r.id, open: false }),
-    );
-    return () => {
-      offOpened();
-      offEnded();
-    };
-  },
-} satisfies ListenerBridge;
-
 /** Answered here, without asking main (`LocalBridge`, src/types/electron-api.d.ts). */
 const local = {
   getPlatform: () => process.platform,
@@ -429,4 +367,4 @@ const local = {
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
 };
 
-contextBridge.exposeInMainWorld('electronAPI', { ...invoke, ...send, ...listeners, ...local, on });
+contextBridge.exposeInMainWorld('electronAPI', { ...invoke, ...send, ...local, on });

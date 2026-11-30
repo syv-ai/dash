@@ -89,17 +89,19 @@ function makeApi() {
   const order: string[] = [];
   const data = new Map<string, Set<Listener<string>>>();
   const exit = new Map<string, Set<Listener<{ exitCode: number; reattach?: boolean }>>>();
-  const on =
-    <T>(map: Map<string, Set<Listener<T>>>, name: string) =>
-    (id: string, fn: Listener<T>) => {
-      order.push(`${name}:${id}`);
-      if (!map.has(id)) map.set(id, new Set());
-      map.get(id)!.add(fn);
-      return () => {
-        order.push(`off-${name}:${id}`);
-        map.get(id)!.delete(fn);
-      };
+  // The bridge's one subscription, as platform's bus reaches it: `pty:data:<id>`, `pty:exit:<id>`.
+  const on = (channel: string, fn: Listener<never>) => {
+    const [, kind, ...rest] = channel.split(':');
+    const map = (kind === 'data' ? data : exit) as Map<string, Set<Listener<never>>>;
+    const id = rest.join(':');
+    order.push(channel);
+    if (!map.has(id)) map.set(id, new Set());
+    map.get(id)!.add(fn);
+    return () => {
+      order.push(`off-${channel}`);
+      map.get(id)!.delete(fn);
     };
+  };
   const deferred = () => {
     let resolve!: (v: unknown) => void;
     const promise = new Promise((r) => (resolve = r));
@@ -122,8 +124,7 @@ function makeApi() {
     listeners(id: string) {
       return { data: data.get(id)?.size ?? 0, exit: exit.get(id)?.size ?? 0 };
     },
-    onPtyData: vi.fn(on(data, 'onPtyData')),
-    onPtyExit: vi.fn(on(exit, 'onPtyExit')),
+    on: vi.fn(on),
     ptyKill: vi.fn((id: string) => void order.push(`ptyKill:${id}`)),
     ptyKillAwait: vi.fn(async (id: string) => {
       order.push(`ptyKillAwait:${id}`);
@@ -163,6 +164,8 @@ beforeEach(async () => {
   api = makeApi();
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
   vi.stubGlobal('navigator', { userAgent: 'Linux test' });
+  // A fresh platform bus: it attaches to this test's api on a channel's first handler.
+  vi.resetModules();
   TSM = (await import('../TerminalSessionManager')).TerminalSessionManager;
 });
 afterEach(() => {
@@ -201,8 +204,8 @@ describe('TerminalSessionManager: restart (shell)', () => {
     expect(api.order).toEqual([
       'ptyKillAwait:shell:t1',
       'ptyStart:shell:t1',
-      'onPtyData:shell:t1',
-      'onPtyExit:shell:t1',
+      'pty:data:shell:t1',
+      'pty:exit:shell:t1',
     ]);
     expect(api.ptyStart).toHaveBeenCalledWith({ id: 'shell:t1', cwd: '/w', cols: 80, rows: 24 });
     expect(s.isLive).toBe(true);
@@ -263,8 +266,8 @@ describe('TerminalSessionManager: restart (shell)', () => {
     api.order.length = 0;
     await s.restart();
     expect(api.order.slice(0, 3)).toEqual([
-      'off-onPtyExit:shell:t1',
-      'off-onPtyData:shell:t1',
+      'off-pty:exit:shell:t1',
+      'off-pty:data:shell:t1',
       'ptyKillAwait:shell:t1',
     ]);
     expect(api.listeners('shell:t1')).toEqual({ data: 1, exit: 1 });
@@ -309,8 +312,8 @@ describe('TerminalSessionManager: restart (agent)', () => {
     await s.restart();
     expect(api.order).toEqual([
       'ptyRestartSession:t1',
-      'onPtyData:t1',
-      'onPtyExit:t1',
+      'pty:data:t1',
+      'pty:exit:t1',
       'ptyStartDirect:t1',
     ]);
     expect(api.ptyStartDirect).toHaveBeenCalledWith({
@@ -332,8 +335,8 @@ describe('TerminalSessionManager: restart (agent)', () => {
     await s.restart();
     expect(api.order).toEqual([
       'ptyKillAwait:session:job9',
-      'onPtyData:session:job9',
-      'onPtyExit:session:job9',
+      'pty:data:session:job9',
+      'pty:exit:session:job9',
       'sessionAttach:job9',
     ]);
     expect(api.ptyRestartSession).not.toHaveBeenCalled();
@@ -380,10 +383,10 @@ describe('TerminalSessionManager: PTY exit', () => {
     expect(api.order).toEqual([
       'ptyKill:shell:t1',
       'ptyStart:shell:t1',
-      'off-onPtyData:shell:t1',
-      'off-onPtyExit:shell:t1',
-      'onPtyData:shell:t1',
-      'onPtyExit:shell:t1',
+      'off-pty:data:shell:t1',
+      'off-pty:exit:shell:t1',
+      'pty:data:shell:t1',
+      'pty:exit:shell:t1',
     ]);
     // xterm's own cursor comes back for the fallback shell.
     expect(term().writes).toContain('\x1b[?25h');

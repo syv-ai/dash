@@ -12,7 +12,14 @@ import type {
   Task,
   UsageLimitHit,
 } from '@shared/types';
-import { onSelect, playNotificationSound, playPeonSound, toast, ipc } from '@renderer/platform';
+import {
+  bus,
+  ipc,
+  onSelect,
+  playNotificationSound,
+  playPeonSound,
+  toast,
+} from '@renderer/platform';
 import { limitPaces, recordLimits, type LimitHistories, type LimitPaces } from './pace';
 import { mergeRateLimits, withLimitHit } from '@shared/rateLimits';
 import { replaceEqualDeep } from '@renderer/lib';
@@ -203,7 +210,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
         return r;
       };
 
-      const unsub = ipc().onPtyActivity((newActivity) => {
+      const unsub = bus.on('pty:activity', (newActivity) => {
         const sound = useSettings.getState().notificationSound;
         const { finished, started } = observe(newActivity);
         // Peon mode: an idle → busy transition (the user submitted a prompt).
@@ -254,7 +261,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
           return { statusLine, contextUsage, rateLimits, shownLimits, limitHistories, paces };
         });
       };
-      add(ipc().onPtyStatusLine(receive));
+      add(bus.on('pty:statusLine', receive));
       ipc()
         .ptyGetAllStatusLine()
         .then((resp) => {
@@ -273,7 +280,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
             withLimitHit(s.rateLimits, usageLimit, Date.now()),
           ),
         }));
-      add(ipc().onUsageLimit(receive));
+      add(bus.on('pty:usageLimit', receive));
       ipc()
         .ptyGetUsageLimit()
         .then((resp) => {
@@ -286,7 +293,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
     {
       const receive = (rows: SupervisorSession[]) =>
         set((s) => ({ supervisorSessions: replaceEqualDeep(s.supervisorSessions, rows) }));
-      add(ipc().onSessionList(receive));
+      add(bus.on('session:list', receive));
       void ipc()
         .sessionList()
         .then((resp) => {
@@ -296,7 +303,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── Remote control ─────────────────────────────────────
     {
-      const unsub = ipc().onRemoteControlStateChanged(({ ptyId, state }) => {
+      const unsub = bus.on('rc:stateChanged', ({ ptyId, state }) => {
         set((s) => {
           if (!state) {
             const next = { ...s.remoteControlStates };
@@ -329,7 +336,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── Token stats: write per-task rollups back into projectsStore ─
     {
-      const unsub = ipc().onTokenStatsUpdated((update) => {
+      const unsub = bus.on('tokenStats:updated', (update) => {
         useProjects.getState().applyTokenStats(update);
         void get().refreshTokenRollups();
       });
@@ -338,7 +345,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── New-memory badges (main watches every project's memory folder) ─
     {
-      const unsub = ipc().onMemoryNewCount(({ projectId, count }) =>
+      const unsub = bus.on('memory:newCount', ({ projectId, count }) =>
         set((s) => ({ newMemoryCounts: { ...s.newMemoryCounts, [projectId]: count } })),
       );
       add(unsub);
@@ -349,7 +356,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── Auto-update ────────────────────────────────────────
     {
-      const unsub = ipc().onAutoUpdateStatus((next) => set({ updateStatus: next }));
+      const unsub = bus.on('autoUpdate:status', (next) => set({ updateStatus: next }));
       add(unsub);
       void ipc()
         .autoUpdateGetStatus()
@@ -360,7 +367,7 @@ export const useRuntime = create<RuntimeStore>((set, get) => ({
 
     // ── Claude Code update (live sessions on an older CLI) ─
     {
-      const unsub = ipc().onClaudeUpdateState((next) => set({ claudeUpdate: next }));
+      const unsub = bus.on('claudeUpdate:state', (next) => set({ claudeUpdate: next }));
       add(unsub);
       void ipc()
         .claudeUpdateGetState()

@@ -10,7 +10,7 @@ export interface SendMap {
   'app:clipboardWriteText': { method: 'clipboardWriteText'; args: [text: string] };
   /** Reveal an absolute path in the OS file manager (Finder on macOS). */
   'app:showItemInFolder': { method: 'showItemInFolder'; args: [path: string] };
-  /** The person's Allow / Deny for an `onOrchestratorAccessRequest`. */
+  /** The person's Allow / Deny for an `app:orchestratorAccessRequest`. */
   'app:orchestratorAccessAnswer': {
     method: 'answerOrchestratorAccess';
     args: [answer: { id: string; allowed: boolean }];

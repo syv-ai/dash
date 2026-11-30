@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { LspServerStatus, LspStatusEvent } from '@shared/lsp';
-import { createWatch, ipc, useWatch } from '@renderer/platform';
+import { bus, createWatch, ipc, useWatch } from '@renderer/platform';
 
 interface LspStatusState {
   /** Per worktree path, the language servers main runs for it. */
@@ -16,7 +16,7 @@ export const useLspStatus = create<LspStatusState>((set) => ({
 
 /** Follow main's status pushes (once, for the window's lifetime). */
 export function startLspStatusFeed(): () => void {
-  return ipc().onLspStatus((event) => useLspStatus.getState().apply(event));
+  return bus.on('lsp:status', (event) => useLspStatus.getState().apply(event));
 }
 
 /** Ask main for a worktree's servers (a push only comes on a change). */

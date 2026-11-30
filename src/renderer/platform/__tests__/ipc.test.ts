@@ -112,8 +112,6 @@ describe('installElectronApiStub', () => {
       code: 'UNKNOWN',
     });
     expect(ipc().getPlatform()).toBe('');
-    const off = ipc().onTasksChanged(() => {});
-    expect(off()).toBeUndefined();
     expect(ipc().on('tasks:changed', () => {})()).toBeUndefined();
   });
 

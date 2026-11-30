@@ -75,7 +75,7 @@ export function installElectronApiStub(): void {
     get: (_target, name) => {
       // Not a thenable: awaiting the bridge (or resolving a promise with it) must not call it.
       if (typeof name !== 'string' || name === 'then') return undefined;
-      if (name === 'on' || /^on[A-Z]/.test(name)) return () => () => {};
+      if (name === 'on') return () => () => {};
       return LOCAL[name] ?? (() => Promise.resolve(NO_MAIN));
     },
   });

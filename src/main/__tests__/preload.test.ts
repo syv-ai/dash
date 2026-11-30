@@ -24,9 +24,7 @@ vi.mock('electron', () => {
 type Unsub = () => void;
 const api = () =>
   exposed.electronAPI as {
-    onTasksChanged: (cb: (d: { projectId: string }) => void) => Unsub;
-    onProjectsChanged: (cb: () => void) => Unsub;
-    onPtyData: (id: string, cb: (d: string) => void) => Unsub;
+    on: (channel: string, handler: (...args: unknown[]) => void) => Unsub;
   };
 
 describe('preload listen', () => {
@@ -36,7 +34,7 @@ describe('preload listen', () => {
 
   it('forwards the payload without the IPC event, and unsubscribes', () => {
     const cb = vi.fn();
-    const off = api().onTasksChanged(cb);
+    const off = api().on('tasks:changed', cb);
     ipc.current.emit('tasks:changed', {}, { projectId: 'p1' });
     expect(cb).toHaveBeenCalledWith({ projectId: 'p1' });
     off();
@@ -47,7 +45,7 @@ describe('preload listen', () => {
 
   it('works for payload-less channels', () => {
     const cb = vi.fn();
-    const off = api().onProjectsChanged(cb);
+    const off = api().on('projects:changed', cb);
     ipc.current.emit('projects:changed', {});
     expect(cb).toHaveBeenCalledOnce();
     off();
@@ -56,13 +54,18 @@ describe('preload listen', () => {
   it('keeps per-id channels separate', () => {
     const a = vi.fn();
     const b = vi.fn();
-    const offA = api().onPtyData('a', a);
-    const offB = api().onPtyData('b', b);
+    const offA = api().on('pty:data:a', a);
+    const offB = api().on('pty:data:b', b);
     ipc.current.emit('pty:data:a', {}, 'hello');
     expect(a).toHaveBeenCalledWith('hello');
     expect(b).not.toHaveBeenCalled();
     offA();
     offB();
     expect(ipc.current.listenerCount('pty:data:a')).toBe(0);
+  });
+
+  it('refuses a channel main never sends', () => {
+    expect(() => api().on('db:getProjects', vi.fn())).toThrow(/Not a channel main sends/);
+    expect(ipc.current.listenerCount('db:getProjects')).toBe(0);
   });
 });
