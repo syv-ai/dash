@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LinkOutcome } from '@shared/links';
 import { createLinkOpener, type LinkOpenerDeps } from '../linkOpener';
 
@@ -44,13 +44,16 @@ describe('open: web links', () => {
     expect(calls).toEqual([['openExternal', 'https://example.com/']]);
   });
 
-  it('answers a failed open with an error', async () => {
+  it("answers the OS's refusal as unavailable, not as an exception", async () => {
     const { opener } = harness({
       openExternal: async () => {
         throw new Error('no browser');
       },
     });
-    await expect(opener.open({ url: 'https://example.com' })).rejects.toThrow('no browser');
+    await expect(opener.open({ url: 'https://example.com' })).rejects.toMatchObject({
+      message: 'no browser',
+      code: 'UNAVAILABLE',
+    });
   });
 });
 
@@ -85,6 +88,19 @@ describe('open: app links', () => {
       status: 'opened',
     });
     expect(calls).toEqual([['openExternal', 'slack://channel?team=T1']]);
+  });
+
+  it("answers the OS's refusal of a confirmed link as unavailable", async () => {
+    const { opener } = harness({
+      openExternal: async () => {
+        throw new Error('no app for slack:');
+      },
+    });
+    const outcome = await opener.open({ url: 'slack://x' });
+    await expect(opener.confirm({ ticket: ticketOf(outcome) })).rejects.toMatchObject({
+      message: 'no app for slack:',
+      code: 'UNAVAILABLE',
+    });
   });
 
   it('opens a remembered scheme without asking', async () => {
@@ -373,6 +389,23 @@ describe('fromWindow', () => {
     opener.fromWindow('https://example.com/a', WIN);
     await Promise.resolve();
     expect(calls).toEqual([['openExternal', 'https://example.com/a']]);
+  });
+
+  it("logs the OS's refusal, leaving no unhandled rejection", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { opener } = harness({
+      openExternal: async () => {
+        throw new Error('no browser');
+      },
+    });
+    opener.fromWindow('https://example.com/a', WIN);
+    await vi.waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        '[links] opening a new-window link failed',
+        expect.objectContaining({ code: 'UNAVAILABLE' }),
+      ),
+    );
+    warn.mockRestore();
   });
 
   it('drops about:blank', () => {

@@ -92,8 +92,14 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
     });
 
   async function run(action: Action): Promise<LinkOutcome> {
-    if (action.kind === 'external') await deps.openExternal(action.url);
-    else if (action.kind === 'reveal') deps.showItemInFolder(action.path);
+    if (action.kind === 'external') {
+      try {
+        await deps.openExternal(action.url);
+      } catch (err) {
+        // Expected (no browser, no app for the scheme), so an answer, not an exception for telemetry.
+        throw new IpcError(err instanceof Error ? err.message : String(err), 'UNAVAILABLE');
+      }
+    } else if (action.kind === 'reveal') deps.showItemInFolder(action.path);
     else {
       // The path was resolved just now; a swap between that and the OS opening it can't be closed
       // through `shell.openPath`, which takes a path, not an open file.
@@ -197,7 +203,8 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
     fromWindow(url, win) {
       const verdict = classify(url, []);
       if (verdict.kind === 'web') {
-        deps.openExternal(verdict.url).catch((err: unknown) => {
+        // No one awaits a window-open's answer, so a refusal is logged here, never left unhandled.
+        run({ kind: 'external', url: verdict.url }).catch((err: unknown) => {
           console.warn('[links] opening a new-window link failed', err);
         });
       } else if (!(verdict.kind === 'refused' && verdict.scheme === 'about')) {
@@ -209,12 +216,7 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
     async openWeb(url) {
       const verdict = classify(url, []);
       if (verdict.kind !== 'web') throw new IpcError('Not a web link', 'VALIDATION');
-      try {
-        await deps.openExternal(verdict.url);
-      } catch (err) {
-        // Expected (no browser, say), so an answer, not an exception for telemetry.
-        throw new IpcError(err instanceof Error ? err.message : String(err), 'UNAVAILABLE');
-      }
+      await run({ kind: 'external', url: verdict.url });
     },
 
     setSettings(raw) {
