@@ -661,11 +661,6 @@ export class DatabaseService {
     return DatabaseService.getTaskPorts(taskId);
   }
 
-  static deleteTaskPorts(taskId: string): void {
-    const db = getDb();
-    db.delete(taskPorts).where(eq(taskPorts.taskId, taskId)).run();
-  }
-
   /** Host ports other tasks claim, for the allocator's collision probe. Archived
    *  tasks' ports are free to re-issue. */
   static getTakenHostPorts(excludeTaskId?: string): Set<number> {

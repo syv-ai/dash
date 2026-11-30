@@ -127,40 +127,6 @@ export const conversations = sqliteTable(
   }),
 );
 
-export const diffEditorComments = sqliteTable(
-  'diff_editor_comments',
-  {
-    id: text('id').primaryKey(),
-    taskId: text('task_id')
-      .notNull()
-      .references(() => tasks.id, { onDelete: 'cascade' }),
-    filePath: text('file_path').notNull(),
-    startLine: integer('start_line').notNull(),
-    endLine: integer('end_line').notNull(),
-    text: text('text').notNull(),
-    sent: integer('sent', { mode: 'boolean' }).notNull().default(false),
-    /** Diff state the comment is anchored to: 'live' (working/branch views,
-     *  which share the working file) or 'commit:<hash>' for a frozen commit. */
-    viewScope: text('view_scope').notNull().default('live'),
-    /** PR review drafts: the diff side, the remote thread a reply answers, and
-     *  who wrote it ('user' | 'agent'). */
-    side: text('side').notNull().default('RIGHT'),
-    replyTo: text('reply_to'),
-    author: text('author').notNull().default('user'),
-    /** PR line drafts: the PR head commit their lines are in. */
-    commitSha: text('commit_sha'),
-    /** 'note' (local, for the agent) or 'comment' (a PR review draft). */
-    kind: text('kind').notNull().default('note'),
-    /** Its version: 1 when written, one more with every write of it (D100). */
-    revision: integer('revision').notNull().default(1),
-    createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
-    updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
-  },
-  (table) => ({
-    taskFileIdx: index('idx_diff_editor_comments_task_file').on(table.taskId, table.filePath),
-  }),
-);
-
 // Drawer tabs per task, so main can change the tab list (add the ports TUI tab)
 // without the renderer. `id` matches the PTY id when the tab owns one.
 export const drawerTabs = sqliteTable(
@@ -224,60 +190,6 @@ export const featureDismissals = sqliteTable(
   },
   (table) => ({
     pk: primaryKey({ columns: [table.projectId, table.featureId] }),
-  }),
-);
-
-// A task's draft summary for a PR (the review's PR-level comment), until Submit.
-export const prReviewSummaries = sqliteTable(
-  'pr_review_summaries',
-  {
-    taskId: text('task_id')
-      .notNull()
-      .references(() => tasks.id, { onDelete: 'cascade' }),
-    provider: text('provider').notNull(),
-    number: integer('number').notNull(),
-    body: text('body').notNull(),
-    /** 'user' | 'agent': who last wrote it. */
-    author: text('author').notNull().default('user'),
-    updatedAt: text('updated_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-  },
-  (table) => ({
-    pk: primaryKey({ columns: [table.taskId, table.provider, table.number] }),
-  }),
-);
-
-// The PR a task is in review mode for (spec Revision 3). The table keeps its
-// first name; renaming it would need a migration for nothing.
-export const taskReviewModes = sqliteTable('task_review_targets', {
-  taskId: text('task_id')
-    .primaryKey()
-    .references(() => tasks.id, { onDelete: 'cascade' }),
-  provider: text('provider').notNull(),
-  number: integer('number').notNull(),
-  setAt: text('set_at')
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP`),
-});
-
-// PR files marked viewed in a task, with the head blob they were viewed at.
-export const prViewedFiles = sqliteTable(
-  'pr_viewed_files',
-  {
-    taskId: text('task_id')
-      .notNull()
-      .references(() => tasks.id, { onDelete: 'cascade' }),
-    provider: text('provider').notNull(),
-    number: integer('number').notNull(),
-    path: text('path').notNull(),
-    blob: text('blob').notNull(),
-    viewedAt: text('viewed_at')
-      .notNull()
-      .default(sql`CURRENT_TIMESTAMP`),
-  },
-  (table) => ({
-    pk: primaryKey({ columns: [table.taskId, table.provider, table.number, table.path] }),
   }),
 );
 
