@@ -35,6 +35,8 @@ describe('platform/only', () => {
     'window[`sessionStorage`].clear();',
     "globalThis['setInterval'](tick, 50);",
     'const s = { localStorage };',
+    'const { localStorage: ls } = window;',
+    'const { setInterval: tick } = globalThis;',
   ])('flags Web Storage or an interval: %s', (code) => {
     expect(findings(code)).toBe(1);
   });

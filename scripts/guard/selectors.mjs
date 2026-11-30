@@ -49,7 +49,7 @@ export const BRIDGE_METHOD_VALUE_RULES = [
  */
 const named = (pattern) =>
   [
-    `Identifier[name=${pattern}]:not(Property[computed=false] > Identifier.key)`,
+    `Identifier[name=${pattern}]:not(ObjectExpression > Property[computed=false] > Identifier.key)`,
     `MemberExpression[computed=true] > Literal.property[value=${pattern}]`,
     `MemberExpression[computed=true] > TemplateLiteral.property[expressions.length=0] > TemplateElement[value.cooked=${pattern}]`,
   ].join(', ');
