@@ -99,7 +99,8 @@ describe('open: app links', () => {
   it.each([
     ['a .desktop file name', 'slack.desktop', 'slack'],
     ['control and bidi characters', 'Sl\u202Eack\u0007\u2066', 'Slack'],
-    ['a long name, capped', 'S'.repeat(80), 'S'.repeat(60)],
+    ['a long name, capped', 'S'.repeat(80), `${'S'.repeat(60)}…`],
+    ['invisible letters', 'Sl\u3164ack\u2800', 'Slack'],
   ])('shows the handler name cleaned of %s', async (_, raw, shown) => {
     const { opener } = harness({ appNames: { 'slack://': raw } });
     const outcome = await opener.open({ url: 'slack://x' });
@@ -183,13 +184,36 @@ describe('tickets', () => {
     ]);
   });
 
-  it('run the verdict they were issued for, not the settings at redemption', async () => {
+  it('refuse as changed once the settings no longer allow what was asked', async () => {
     const { opener, calls } = harness();
     opener.setSettings({ schemes: ['foo'] });
     const ticket = ticketOf(await opener.open({ url: 'foo://x' }));
     opener.setSettings({});
+    await expect(opener.confirm({ ticket })).resolves.toEqual({
+      status: 'refused',
+      reason: 'changed',
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('still run when the person remembered the scheme while confirming', async () => {
+    const { opener, calls } = harness();
+    const ticket = ticketOf(await opener.open({ url: 'slack://x' }));
+    opener.setSettings({ alwaysOpenSchemes: ['slack'] });
     await expect(opener.confirm({ ticket })).resolves.toEqual({ status: 'opened' });
-    expect(calls).toEqual([['openExternal', 'foo://x']]);
+    expect(calls).toEqual([['openExternal', 'slack://x']]);
+  });
+
+  it('refuse as changed when the file now resolves elsewhere', async () => {
+    let target = '/tmp/r.pdf';
+    const { opener, calls } = harness({ realpath: (p) => (p === '/tmp/r.pdf' ? target : p) });
+    const ticket = ticketOf(await opener.open({ url: 'file:///tmp/r.pdf' }));
+    target = '/tmp/other.pdf';
+    await expect(opener.confirm({ ticket })).resolves.toEqual({
+      status: 'refused',
+      reason: 'changed',
+    });
+    expect(calls).toEqual([]);
   });
 });
 
@@ -263,6 +287,14 @@ describe('open: file links', () => {
       status: 'opened',
     });
     expect(calls).toEqual([['showItemInFolder', '/tmp/run.command']]);
+  });
+
+  it('shows a file’s name and path without the characters that could disguise them', async () => {
+    const { opener } = harness();
+    const outcome = await opener.open({ url: 'file:///tmp/inv%E2%80%AEfdp.html' });
+    expect(outcome).toMatchObject({
+      ask: { kind: 'file', name: 'invfdp.html', path: '/tmp/invfdp.html', ext: 'html' },
+    });
   });
 
   it('names a Windows file by its last segment', async () => {

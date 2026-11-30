@@ -53,7 +53,8 @@ export type LinkOutcome =
   | { status: 'inDash'; taskId: string; path: string; line?: number; col?: number }
   | { status: 'confirm'; ticket: string; ask: LinkAsk }
   | { status: 'noHandler'; scheme: string }
-  | ({ status: 'refused' } & Omit<Refused, 'kind'>);
+  /** `changed`: a confirmed link no longer leads where the person agreed to go. */
+  | { status: 'refused'; reason: Refused['reason'] | 'changed'; scheme?: string };
 
 /** App schemes Dash opens after a confirm that names the app; fixed, not user-editable (D167). */
 export const BUILTIN_APP_SCHEMES: readonly string[] = Object.freeze([

@@ -1,5 +1,6 @@
 import type { IBuffer, IBufferCell, IBufferRange } from '@xterm/xterm';
 import { confirm, ipc } from '@renderer/platform';
+import { visibleText } from '@shared/visibleText';
 
 /*
  * A link a program prints with OSC 8 shows one text and opens another URL
@@ -33,10 +34,6 @@ export function linkTextIsTarget(text: string, uri: string): boolean {
   return read !== null && read.href === target.href;
 }
 
-/** Control and format characters (bidi marks and overrides among them) and
- *  line and paragraph separators: they can make a text read as something it
- *  isn't. */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 /** How much of a link's text the confirm shows. */
 const SHOWN_MAX = 200;
 
@@ -46,9 +43,7 @@ const SHOWN_MAX = 200;
  *  disguise it and cut to SHOWN_MAX, and the whole URL. */
 export function linkConfirm(text: string, uri: string): { title: string; message: string } {
   const url = parse(uri);
-  const chars = [...text.trim().replace(UNSEEN, '')];
-  const shown =
-    chars.length > SHOWN_MAX ? `${chars.slice(0, SHOWN_MAX).join('')}…` : chars.join('');
+  const shown = visibleText(text, SHOWN_MAX);
   return {
     title: `Open a page on\n${url?.hostname ?? uri}?`,
     message: `The link reads “${shown}”, but it goes to ${url?.href ?? uri}`,

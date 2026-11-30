@@ -47,6 +47,7 @@ const opener = () =>
 
 describe('linkOpenerDeps', () => {
   it('resolves through the native realpath, a missing file by its nearest existing ancestor', () => {
+    // Native resolution is a contract (D170) macOS can't show: only it turns a mapped Windows drive into UNC.
     const native = vi.spyOn(fs.realpathSync, 'native');
     const { realpath } = linkOpenerDeps({ taskRoot: () => undefined, forward: () => {} });
     expect(realpath(path.join(root, 'link', 'missing', 'a.pdf'))).toBe(
@@ -72,6 +73,23 @@ describe('linkOpenerDeps', () => {
     await expect(opener().open({ url, taskId: 't1' })).resolves.toMatchObject({
       status: 'confirm',
       ask: { kind: 'file', path: fs.realpathSync.native(path.join(outside, 'r.pdf')) },
+    });
+    expect(shellCalls).toEqual([]);
+  });
+
+  it('refuses as changed when a file becomes a symlink to an executable before the confirm', async () => {
+    const pdf = path.join(outside, 'r.pdf');
+    fs.writeFileSync(pdf, '');
+    fs.writeFileSync(path.join(outside, 'x.command'), '');
+    const links = opener();
+    const outcome = await links.open({ url: pathToFileURL(pdf).href });
+    if (outcome.status !== 'confirm') throw new Error(`expected a confirm, got ${outcome.status}`);
+    expect(outcome.ask).toMatchObject({ action: 'open' });
+    fs.rmSync(pdf);
+    fs.symlinkSync(path.join(outside, 'x.command'), pdf);
+    await expect(links.confirm({ ticket: outcome.ticket })).resolves.toEqual({
+      status: 'refused',
+      reason: 'changed',
     });
     expect(shellCalls).toEqual([]);
   });
