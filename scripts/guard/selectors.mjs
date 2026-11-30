@@ -61,6 +61,82 @@ export const rawElementRule = (element) => {
   };
 };
 
+/**
+ * Each widget role and what renders it: a primitive on Radix (which sets the
+ * role itself), or the one file that owns a widget Radix doesn't have. An
+ * element given one of these roles anywhere else is a hand-made control.
+ */
+export const WIDGET_ROLE_OWNERS = {
+  button: { roles: ['button'], use: 'Button', file: null },
+  link: { roles: ['link'], use: 'TextLink', file: null },
+  checkbox: { roles: ['checkbox'], use: 'Checkbox', file: null },
+  radio: { roles: ['radio', 'radiogroup'], use: 'Segmented or ToggleGroup', file: null },
+  switch: { roles: ['switch'], use: 'Switch', file: null },
+  tab: { roles: ['tab', 'tablist'], use: 'Tabs', file: null },
+  menu: {
+    roles: ['menu', 'menubar', 'menuitem', 'menuitemcheckbox', 'menuitemradio'],
+    use: 'DropdownMenu or ContextMenu',
+    file: null,
+  },
+  combobox: { roles: ['combobox'], use: 'Combobox', file: null },
+  slider: { roles: ['slider', 'spinbutton'], use: 'Slider', file: null },
+  textbox: { roles: ['textbox', 'searchbox'], use: 'Input or Textarea', file: null },
+  grid: { roles: ['grid', 'treegrid', 'gridcell'], use: 'Tree or a list of ListRows', file: null },
+  // Radix has no tree or combobox listbox: these two own theirs.
+  tree: { roles: ['tree', 'treeitem'], use: 'Tree', file: 'src/renderer/ui/blocks/Tree.tsx' },
+  listbox: {
+    roles: ['listbox', 'option'],
+    use: 'Select, Command or SuggestionMenu',
+    file: 'src/renderer/ui/components/SuggestionMenu.tsx',
+  },
+};
+
+/** A widget's roles set on any element (an intrinsic one or a component's
+ *  `role` prop), as a string or a branch of an expression. */
+export const widgetRoleRule = (widget) => {
+  const { roles, use } = WIDGET_ROLE_OWNERS[widget];
+  return {
+    selector: `JSXAttribute[name.name='role'] Literal[value=/^(${roles.join('|')})$/]`,
+    message: `[role] A role="${roles.join('|')}" is a hand-made control: use ${use}.`,
+  };
+};
+
+/** An intrinsic element that is no control (a `div`, `span`, `li`, `svg`…);
+ *  the raw controls themselves are `RAW_ELEMENT_OWNERS`'. */
+const NON_CONTROL = `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(?!(a|button|input|textarea|select|option|summary)$)[a-z]/]`;
+
+/**
+ * A press on an element that is no control: an action a mouse reaches and
+ * Tab, Enter and Space don't. A double click isn't here: it is an
+ * accelerator for an action a control also offers (a comment's Edit).
+ */
+export const CLICK_TARGET_RULE = {
+  selector: `${NON_CONTROL} > JSXAttribute[name.name=/^on(Click|MouseDown|MouseUp|PointerDown|PointerUp)$/]`,
+  message:
+    '[click] A press on a non-control reaches no keyboard: make the action a Button (variant="bare", asChild, or `stretched` inside a `stretchHost` when the surface holds other controls).',
+};
+
+/** Keys on an element made focusable by hand: a control of its own. Keys
+ *  on a container (bubbling from its controls) are fine. */
+export const KEY_TARGET_RULE = {
+  selector: `${NON_CONTROL}:has(> JSXAttribute[name.name='tabIndex']) > JSXAttribute[name.name=/^onKey(Down|Up|Press)$/]`,
+  message:
+    '[keys] A focusable non-control with its own keys is a hand-made control: use the primitive for the widget (Button, Tabs, Tree…).',
+};
+
+/**
+ * The files where a press on a non-control is no action, each with its
+ * reason; a file joins only with one.
+ */
+export const CLICK_TARGET_EXEMPT = {
+  // Its click is only prevented, so the label it sits in doesn't toggle its
+  // control: the ⓘ is a span because a button would become that control.
+  'src/renderer/ui/components/InfoTip.tsx': 'stops the label around it',
+  // Its options pick on pointer down (a click would blur the field first);
+  // the field's keys drive the list (aria-activedescendant).
+  'src/renderer/ui/components/SuggestionMenu.tsx': "the field's listbox",
+};
+
 /** bus.emit is for tests; production code receives events, it does not fake them. */
 export const BUS_EMIT_RULE = {
   selector: "CallExpression[callee.object.name='bus'][callee.property.name='emit']",
@@ -143,4 +219,15 @@ export const RENDERER_RULES = {
       { rule: rawElementRule(element), ignores: [...(file ? [file] : []), ...TESTS] },
     ]),
   ),
+  ...Object.fromEntries(
+    Object.entries(WIDGET_ROLE_OWNERS).map(([widget, { file }]) => [
+      `role-${widget}`,
+      { rule: widgetRoleRule(widget), ignores: [...(file ? [file] : []), ...TESTS] },
+    ]),
+  ),
+  'click-target': {
+    rule: CLICK_TARGET_RULE,
+    ignores: [...Object.keys(CLICK_TARGET_EXEMPT), ...TESTS],
+  },
+  'key-target': { rule: KEY_TARGET_RULE, ignores: TESTS },
 };
