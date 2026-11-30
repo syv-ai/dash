@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
     unstageFiles: vi.fn(),
     unstageAll: vi.fn(),
     discardFiles: vi.fn(),
-    commit: vi.fn(),
     commitStreamed: vi.fn(),
     addToGitignore: vi.fn(),
     push: vi.fn(),
@@ -79,7 +78,6 @@ describe('git IPC registration', () => {
         .mock.calls.map(([ch]) => ch)
         .sort(),
     ).toEqual([
-      'git:commit',
       'git:commitCancel',
       'git:commitLinks',
       'git:commitStart',
@@ -112,7 +110,6 @@ describe('malformed arguments', () => {
     ['git:unstageFiles', { cwd: '/r', filePaths: [1] }],
     ['git:unstageAll', {}],
     ['git:discardFiles', { filePaths: ['a.ts'] }],
-    ['git:commit', { cwd: '/r' }],
     ['git:commitStart', { cwd: '/r', message: 'm', allowEmpty: 'no' }],
     ['git:gitignoreAdd', { cwd: '/r', filePath: 3 }],
     ['git:push', ['/r']],
@@ -235,14 +232,6 @@ describe('delegation', () => {
       method: 'discardFiles',
       raw: { cwd: '/r', filePaths: ['a.ts'] },
       callArgs: ['/r', ['a.ts']],
-      result: undefined,
-      response: { success: true },
-    },
-    {
-      channel: 'git:commit',
-      method: 'commit',
-      raw: { cwd: '/r', message: 'msg', allowEmpty: true },
-      callArgs: ['/r', 'msg', { allowEmpty: true }],
       result: undefined,
       response: { success: true },
     },

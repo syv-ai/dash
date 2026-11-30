@@ -70,18 +70,6 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
   );
 
   handle(
-    'wizard:active',
-    [z.looseObject({ featureId: z.string(), taskId: z.string() })],
-    async (_e, q) => {
-      await getTuiHost().reloadSettled();
-      return {
-        success: true as const,
-        data: getTuiHost().isActive(q.featureId, q.taskId),
-      };
-    },
-  );
-
-  handle(
     'wizard:completed',
     [z.looseObject({ featureId: z.string(), cwd: z.string() })],
     async (_e, q) => {

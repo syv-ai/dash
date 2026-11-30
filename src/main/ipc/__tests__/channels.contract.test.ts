@@ -6,14 +6,18 @@ import { join } from 'node:path';
 // The IPC channel set, pinned before it is typed (plan 0.7, P4). The preload
 // runs against a recording ipcRenderer; every handler registers against a
 // recording ipcMain. Every channel the renderer invokes or sends must have a
-// handler, and both sets are snapshotted, so a channel that appears,
-// disappears or is renamed shows in review. The events main sends are typed by
-// MainEvents, and the preload fails to compile when its list leaves one out.
+// handler (an invoke channel exactly one: Electron throws on a second), and
+// both sets are snapshotted, so a channel that appears, disappears or is
+// renamed shows in review. The preload is typed against the maps
+// (InvokeBridge), so every channel in them is invoked here. The events main
+// sends are typed by MainEvents, and the preload fails to compile when its list
+// leaves one out.
 
 const rec = vi.hoisted(() => ({
   invoked: new Set<string>(),
   sent: new Set<string>(),
   handled: new Set<string>(),
+  handledTwice: new Set<string>(),
   mainOn: new Set<string>(),
   exposed: {} as Record<string, unknown>,
   userData: '',
@@ -38,7 +42,10 @@ vi.mock('electron', () => {
     removeAllListeners: () => undefined,
   };
   const ipcMain = {
-    handle: (channel: string) => rec.handled.add(channel),
+    handle: (channel: string) => {
+      if (rec.handled.has(channel)) rec.handledTwice.add(channel);
+      rec.handled.add(channel);
+    },
     on: (channel: string) => rec.mainOn.add(channel),
     removeHandler: () => undefined,
     removeListener: () => undefined,
@@ -162,6 +169,10 @@ describe('IPC channel set', () => {
     expect(sorted(rec.invoked).filter((c) => !rec.handled.has(c))).toEqual([]);
   });
 
+  it('registers each invoke channel once', () => {
+    expect(sorted(rec.handledTwice)).toEqual([]);
+  });
+
   it('has a listener for every channel the renderer sends', () => {
     expect(sorted(rec.sent).filter((c) => !rec.mainOn.has(c))).toEqual([]);
   });
@@ -258,7 +269,6 @@ describe('IPC channel set', () => {
           "editor:unwatchTree",
           "editor:watchTree",
           "editor:writeWorking",
-          "git:commit",
           "git:commitCancel",
           "git:commitLinks",
           "git:commitStart",
@@ -361,7 +371,6 @@ describe('IPC channel set', () => {
           "telemetry:setEnabled",
           "tokenStats:getGlobal",
           "tokenStats:getProject",
-          "wizard:active",
           "wizard:completed",
           "wizard:requestStart",
           "workspaceConfig:read",

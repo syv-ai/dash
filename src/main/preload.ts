@@ -102,7 +102,6 @@ const invoke = {
   drawerTabsUnsubscribe: call('drawerTabs:unsubscribe'),
 
   requestWizard: call('wizard:requestStart'),
-  wizardActive: call('wizard:active'),
   wizardCompleted: call('wizard:completed'),
 
   ptyGetAllActivity: call('pty:activity:getAll'),
@@ -177,7 +176,6 @@ const invoke = {
   gitUnstageAll: call('git:unstageAll'),
   gitDiscardFiles: call('git:discardFiles'),
   gitignoreAdd: call('git:gitignoreAdd'),
-  gitCommit: call('git:commit'),
   gitCommitStart: call('git:commitStart'),
   gitCommitCancel: (requestId) => wire('git:commitCancel', { requestId }),
   gitPush: call('git:push'),

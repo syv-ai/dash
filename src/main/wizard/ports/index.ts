@@ -154,7 +154,7 @@ async function handleMigrate(args: {
   }
 
   // Started synchronously so the host's pending set holds the new task before
-  // the renderer hears of it (its requestStart effect checks wizard:active);
+  // the renderer hears of it (wizard:requestStart checks the host's isActive);
   // awaited after, so failures reach migrate()'s caller.
   const spawnPromise = getTuiHost().spawn(
     setupSpawn({

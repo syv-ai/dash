@@ -23,7 +23,6 @@ const requests = () => api.requestWizard!.mock.calls.map(([r]) => `${r.featureId
 beforeEach(() => {
   api = makeElectronApiMock() as typeof api;
   api.requestWizard = vi.fn(() => Promise.resolve({ success: true }));
-  api.wizardActive = vi.fn(() => Promise.resolve({ success: true, data: false }));
   installWindow(api);
   useProjects.setState({
     projects: [proj('p1')],
@@ -52,11 +51,6 @@ describe('kickWizards', () => {
     useProjects.setState({ projects: [proj('p1', 'renamed')] });
     useProjects.setState({ projects: [proj('p1', 'again')] });
     expect(requests()).toHaveLength(TUI_FEATURE_IDS.length);
-  });
-
-  it('asks main without a wizardActive check first: main decides', () => {
-    useProjects.setState({ activeTaskId: 't1' });
-    expect(api.wizardActive).not.toHaveBeenCalled();
   });
 
   it('two activations in a row do not double-request', () => {

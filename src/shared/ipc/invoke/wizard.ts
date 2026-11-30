@@ -18,11 +18,6 @@ export interface WizardInvoke {
     ],
     IpcResponse<{ started: boolean; reason?: string }>
   >;
-  'wizard:active': Direct<
-    'wizardActive',
-    [q: { featureId: string; taskId: string }],
-    IpcResponse<boolean>
-  >;
   'wizard:completed': Direct<
     'wizardCompleted',
     [q: { featureId: string; cwd: string }],

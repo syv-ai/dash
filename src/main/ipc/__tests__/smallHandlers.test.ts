@@ -342,7 +342,6 @@ describe('validation', () => {
     ['drawerTabs:setActive', ['t1', 2]],
     ['drawerTabs:subscribe', [undefined]],
     ['drawerTabs:unsubscribe', [{}]],
-    ['wizard:active', [{ featureId: 'ports' }]],
     ['wizard:completed', [{ featureId: 'ports', cwd: 1 }]],
   ];
 

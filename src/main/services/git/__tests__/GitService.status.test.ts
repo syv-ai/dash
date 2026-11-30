@@ -145,7 +145,7 @@ describe('GitService.stageFiles', () => {
   });
 });
 
-describe('GitService.commit', () => {
+describe('GitService.commitStreamed', () => {
   it("runs the repo's hooks without the reads' lock and refresh settings", async () => {
     const seen = path.join(root, 'hook-env');
     const hook = path.join(clone, '.git', 'hooks', 'pre-commit');
@@ -156,7 +156,16 @@ describe('GitService.commit', () => {
     );
     try {
       await GitService.getStatus(clone);
-      await GitService.commit(clone, 'hooked', { allowEmpty: true });
+      const exit = await new Promise<number | null>((resolve) =>
+        GitService.commitStreamed(
+          clone,
+          'hooked',
+          { allowEmpty: true },
+          () => {},
+          ({ exitCode }) => resolve(exitCode),
+        ),
+      );
+      expect(exit).toBe(0);
       expect(fs.readFileSync(seen, 'utf8')).toBe('|');
     } finally {
       fs.rmSync(hook);

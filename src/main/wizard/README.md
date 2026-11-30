@@ -17,7 +17,7 @@ The guided setup **flow**: orchestration (`WizardOrchestrator`), the registry
 (`wizardRegistry`), the start gate (`decideWizardStart`), and per-feature wizard
 implementations (`ports/`). A wizard decides _whether_ to run (relevance /
 completion gates) and _what_ to render, then drives the toast transport below.
-IPC: `wizard:requestStart` / `wizard:active` / `wizard:completed`. The drawer
+IPC: `wizard:requestStart` / `wizard:completed`. The drawer
 "+" menu is `src/shared/wizards.ts`.
 
 ## 3. Toast transport — `WizardHost` + the renderer toast

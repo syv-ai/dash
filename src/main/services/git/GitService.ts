@@ -740,18 +740,6 @@ export class GitService {
     }
   }
 
-  /** Commit staged changes. */
-  static async commit(
-    cwd: string,
-    message: string,
-    options: { allowEmpty?: boolean } = {},
-  ): Promise<void> {
-    const args = ['commit'];
-    if (options.allowEmpty) args.push('--allow-empty');
-    args.push('-m', message);
-    await git(cwd, args);
-  }
-
   /** Append a path to the root `.gitignore` unless it is already listed. */
   static async addToGitignore(cwd: string, relPath: string): Promise<void> {
     const gitignorePath = join(cwd, '.gitignore');

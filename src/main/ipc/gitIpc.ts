@@ -60,21 +60,6 @@ export function registerGitIpc(): void {
     },
   );
 
-  handle(
-    'git:commit',
-    [
-      z.looseObject({
-        cwd: z.string(),
-        message: z.string(),
-        allowEmpty: z.boolean().optional(),
-      }),
-    ],
-    async (_event, args) => {
-      await GitService.commit(args.cwd, args.message, { allowEmpty: args.allowEmpty });
-      return { success: true };
-    },
-  );
-
   // Start a streamed commit run. Parsed pre-commit/prek events arrive on
   // `git:commitEvent` keyed by requestId; the final event has `type: 'close'`.
   handle(

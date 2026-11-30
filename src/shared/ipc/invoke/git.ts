@@ -40,11 +40,6 @@ export interface GitInvoke {
     [args: { cwd: string; filePath: string }],
     IpcResponse<void>
   >;
-  'git:commit': Direct<
-    'gitCommit',
-    [args: { cwd: string; message: string; allowEmpty?: boolean }],
-    IpcResponse<void>
-  >;
   'git:commitStart': Direct<
     'gitCommitStart',
     [args: { cwd: string; message: string; allowEmpty?: boolean }],
