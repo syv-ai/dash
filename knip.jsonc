@@ -36,8 +36,10 @@
     "src/main/linkOpenerDeps.ts",
   ],
   "ignoreIssues": {
-    // The renderer's settings use links.ts; classifyLink and LinkOutcome wait
-    // for the opener above, which links step 4 wires. That step removes this.
+    // Hides every unused export and type in links.ts, not only the known ones:
+    // classifyLink and LinkOutcome wait for links step 4 to wire the opener,
+    // the mutators for the renderer's link flow (step 6) and Settings › Links
+    // (step 10). Remove it once all of them have production callers.
     "src/shared/links.ts": ["exports", "types"],
   },
   "ignoreDependencies": [

@@ -68,6 +68,11 @@ describe('json codec', () => {
     expect(v.decode('{"p":"ok"}')).toEqual({ p: 'ok' });
     expect(v.decode('{"p":123}')).toEqual({ p: '' });
   });
+
+  it('falls back when the validator throws', () => {
+    const v = json<{ p: string }>({ p: '' }, (x) => (x as { p: string }).p.length > 0);
+    expect(v.decode('null')).toEqual({ p: '' });
+  });
 });
 
 describe('jsonParsed codec', () => {
@@ -76,6 +81,12 @@ describe('jsonParsed codec', () => {
   it('hands parse undefined for an absent key', () => expect(c.decode(null)).toBe(0));
   it('hands parse undefined for invalid JSON', () => expect(c.decode('{bad')).toBe(0));
   it('round-trips a value parse keeps', () => expect(c.decode(c.encode(7))).toBe(7));
+  it('lets a throwing parse surface', () => {
+    const throwing = jsonParsed(() => {
+      throw new Error('bad');
+    });
+    expect(() => throwing.decode('1')).toThrow('bad');
+  });
 });
 
 describe('stringSet codec', () => {

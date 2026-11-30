@@ -1,5 +1,13 @@
 import { beforeEach, describe, it, expect } from 'vitest';
-import { NO_LINK_SETTINGS } from '@shared/links';
+import {
+  NO_LINK_SETTINGS,
+  addScheme,
+  forgetFileType,
+  forgetScheme,
+  rememberFileType,
+  rememberScheme,
+  removeScheme,
+} from '@shared/links';
 import { useSettings } from '../settingsStore';
 
 describe('settingsStore generated actions', () => {
@@ -55,42 +63,55 @@ describe('terminalsKeptReady setting', () => {
   });
 });
 
-describe('link settings actions', () => {
+describe('setLinks', () => {
   const links = () => useSettings.getState().links;
-  beforeEach(() => useSettings.getState().setLinks(NO_LINK_SETTINGS));
+  const { setLinks } = useSettings.getState();
+  beforeEach(() => setLinks(NO_LINK_SETTINGS));
 
-  it('adds a scheme, and leaves the settings as they were for one it refuses', () => {
-    const s = useSettings.getState();
-    s.addLinkScheme('Acme:');
+  it('stores a value sanitised: no denied scheme, no executable type', () => {
+    setLinks({
+      schemes: ['javascript', 'Acme:'],
+      alwaysOpenSchemes: ['ssh', 'acme'],
+      alwaysOpenFileTypes: ['exe', '.PDF'],
+    });
+    expect(links()).toEqual({
+      schemes: ['acme'],
+      alwaysOpenSchemes: ['acme'],
+      alwaysOpenFileTypes: ['pdf'],
+    });
+  });
+
+  it('sanitises what an updater returns', () => {
+    setLinks((l) => ({ ...l, alwaysOpenFileTypes: ['sh', 'pdf'] }));
+    expect(links().alwaysOpenFileTypes).toEqual(['pdf']);
+  });
+
+  it('adds a scheme, and keeps the settings, same reference, for one it refuses', () => {
+    setLinks((l) => addScheme(l, 'acme'));
     expect(links().schemes).toEqual(['acme']);
-    s.addLinkScheme('javascript');
-    s.addLinkScheme('slack');
-    expect(links().schemes).toEqual(['acme']);
+    const before = links();
+    setLinks((l) => addScheme(l, 'javascript'));
+    setLinks((l) => addScheme(l, 'slack'));
+    expect(links()).toBe(before);
   });
 
   it('removes a scheme with its "open without asking"', () => {
-    const s = useSettings.getState();
-    s.addLinkScheme('acme');
-    s.rememberLinkScheme('acme');
-    s.removeLinkScheme('acme');
+    setLinks((l) => rememberScheme(addScheme(l, 'acme'), 'acme'));
+    setLinks((l) => removeScheme(l, 'acme'));
     expect(links()).toEqual(NO_LINK_SETTINGS);
   });
 
   it('remembers and forgets a built-in or added scheme, never an unknown one', () => {
-    const s = useSettings.getState();
-    s.rememberLinkScheme('slack');
-    s.rememberLinkScheme('nope');
+    setLinks((l) => rememberScheme(rememberScheme(l, 'slack'), 'nope'));
     expect(links().alwaysOpenSchemes).toEqual(['slack']);
-    s.forgetLinkScheme('slack');
+    setLinks((l) => forgetScheme(l, 'slack'));
     expect(links().alwaysOpenSchemes).toEqual([]);
   });
 
   it('remembers and forgets a file type, never an executable one', () => {
-    const s = useSettings.getState();
-    s.rememberLinkFileType('.PDF');
-    s.rememberLinkFileType('exe');
+    setLinks((l) => rememberFileType(rememberFileType(l, '.PDF'), 'exe'));
     expect(links().alwaysOpenFileTypes).toEqual(['pdf']);
-    s.forgetLinkFileType('pdf');
+    setLinks((l) => forgetFileType(l, 'pdf'));
     expect(links().alwaysOpenFileTypes).toEqual([]);
   });
 });

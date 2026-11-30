@@ -96,7 +96,7 @@ export interface SettingsState {
   systemHealthIcon: boolean;
   /** Put a session to sleep once it has rested, seen, this long (autoSleep.ts). Off by default. */
   autoSleepAfter: AutoSleepAfter;
-  /** Added link schemes and what opens without asking (D167); change it through the link actions. */
+  /** Added link schemes and what opens without asking (D167); change it through `setLinks`. */
   links: LinkSettings;
 }
 
