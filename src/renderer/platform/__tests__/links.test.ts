@@ -8,11 +8,11 @@ afterEach(() => {
 });
 
 describe('the openLink port', () => {
-  it('hands a link to the handler set', async () => {
-    const handler = vi.fn(async () => {});
+  it('hands a link to the handler set, with the text it showed', async () => {
+    const handler = vi.fn(async (_url: string, _options?: { text?: string }) => {});
     releases.push(setLinkHandler(handler));
-    await openLink('slack://x');
-    expect(handler).toHaveBeenCalledWith('slack://x');
+    await openLink('slack://x', { text: 'docs' });
+    expect(handler).toHaveBeenCalledWith('slack://x', { text: 'docs' });
   });
 
   it('warns about a link opened before a handler is set', async () => {

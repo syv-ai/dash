@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import type { BrowserWindow } from 'electron';
 import {
   classifyLink,
@@ -49,6 +50,8 @@ export interface LinkOpener {
 interface LinkRequest {
   url: string;
   taskId?: string;
+  /** What the link showed (an OSC 8 link's text), checked against where it goes (D184). */
+  text?: string;
 }
 
 /** What a link does once allowed; only these reach the OS, never the link as given. */
@@ -66,6 +69,12 @@ const MAX_PENDING_TICKETS = 20;
 const MAX_APP_NAME = 60;
 /** The whole path is shown; this only bounds a pathological one. */
 const MAX_SHOWN_PATH = 1024;
+/** How much of a link's text, or a mail's recipient, a question shows. */
+const MAX_SHOWN_TEXT = 200;
+/** The schemes whose link a text may name without its scheme (`e.com/a`, `a@b.dk`, `/tmp/a.pdf`): an
+ *  app link's text must name its scheme, so it always says which app runs it (D184). */
+const SCHEMELESS_TEXT = new Set(['http:', 'https:', 'mailto:', 'file:']);
+const NAMES_SCHEME = /^[a-z][a-z\d+.-]*:\/\/|^mailto:/i;
 
 const OPENED: LinkOutcome = { status: 'opened' };
 const MALFORMED: LinkOutcome = { status: 'refused', reason: 'malformed' };
@@ -76,6 +85,40 @@ const handlerOf = (a: Action): string | undefined =>
   a.kind === 'external' ? a.appName : undefined;
 const sameAction = (a: Action, b: Action): boolean =>
   a.kind === b.kind && actionTarget(a) === actionTarget(b) && handlerOf(a) === handlerOf(b);
+
+const parse = (s: string): URL | null => {
+  try {
+    return new URL(s);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The text is the link it opens: the same URL once both are parsed (so host case, a bare host's
+ * slash, IDN against punycode don't count), or, for a page, a mail or a file, that URL without its
+ * scheme. A URL with a user name always asks: `https://bank.com@evil.com` goes to evil.com.
+ */
+function textIsTarget(text: string, target: URL): boolean {
+  const shown = text.trim();
+  if (!shown || target.username || target.password) return false;
+  const readings = [shown];
+  if (SCHEMELESS_TEXT.has(target.protocol) && !NAMES_SCHEME.test(shown))
+    readings.push(
+      target.protocol === 'mailto:' ? `mailto:${shown}` : `${target.protocol}//${shown}`,
+    );
+  return readings.some((r) => parse(r)?.href === target.href);
+}
+
+/** A mail link's recipient as the person reads it, decoded and cleaned. */
+function recipient(url: URL): string {
+  try {
+    return visibleText(decodeURIComponent(url.pathname), MAX_SHOWN_TEXT);
+  } catch {
+    // classifyLink refuses an undecodable address; shown as it is otherwise.
+    return visibleText(url.pathname, MAX_SHOWN_TEXT);
+  }
+}
 
 export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
   // Fails closed until the renderer's first push: no user scheme, nothing remembered (D167).
@@ -127,7 +170,34 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
     return visibleText(visibleText(raw).replace(/\.desktop$/i, ''), MAX_APP_NAME);
   }
 
-  function plan({ url, taskId }: LinkRequest): Plan {
+  /** What a plan that asks nothing asks once its link's text names another target (D184). */
+  function textAsk(text: string, action: Action): LinkAsk | undefined {
+    if (action.kind === 'reveal') return undefined;
+    const windows = deps.platform === 'win32';
+    const target =
+      action.kind === 'open' ? pathToFileURL(action.path, { windows }) : parse(action.url)!;
+    if (textIsTarget(text, target)) return undefined;
+    const shown = visibleText(text, MAX_SHOWN_TEXT);
+    if (action.kind === 'open') {
+      const file = visibleText(action.path, MAX_SHOWN_PATH);
+      return { kind: 'text', text: shown, goesTo: 'file', to: file, target: file };
+    }
+    const href = visibleText(action.url);
+    if (action.appName)
+      return { kind: 'text', text: shown, goesTo: 'app', to: action.appName, target: href };
+    return target.protocol === 'mailto:'
+      ? { kind: 'text', text: shown, goesTo: 'mail', to: recipient(target), target: href }
+      : { kind: 'text', text: shown, goesTo: 'page', to: target.hostname, target: href };
+  }
+
+  function plan(request: LinkRequest): Plan {
+    const next = classified(request);
+    if (!('action' in next) || next.ask || request.text === undefined) return next;
+    const ask = textAsk(request.text, next.action);
+    return ask ? { action: next.action, ask } : next;
+  }
+
+  function classified({ url, taskId }: LinkRequest): Plan {
     const root = taskId === undefined ? undefined : deps.taskRoot(taskId);
     const verdict = classify(url, root === undefined ? [] : [root]);
     switch (verdict.kind) {

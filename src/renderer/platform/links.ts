@@ -3,7 +3,12 @@
  * so a primitive or engine that shows a link needn't import the feature (and
  * the editor and stores behind it) to open one.
  */
-export type LinkHandler = (url: string) => Promise<void>;
+export type LinkHandler = (url: string, options?: LinkOptions) => Promise<void>;
+
+export interface LinkOptions {
+  /** What the link showed, where it isn't its URL (an OSC 8 link's text); main asks when it names another target (D184). */
+  text?: string;
+}
 
 let handler: LinkHandler | null = null;
 
@@ -16,8 +21,8 @@ export function setLinkHandler(next: LinkHandler): () => void {
 }
 
 /** Opens `url` through main's link opener (D167): the port every link in the renderer opens through. */
-export function openLink(url: string): Promise<void> {
-  if (handler) return handler(url);
+export function openLink(url: string, options?: LinkOptions): Promise<void> {
+  if (handler) return handler(url, options);
   console.warn('[links] a link was clicked before the links module set its handler');
   return Promise.resolve();
 }

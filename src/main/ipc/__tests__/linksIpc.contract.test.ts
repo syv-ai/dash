@@ -31,6 +31,8 @@ describe('links:open', () => {
     ['a bare string', 'https://example.com'],
     ['a url that is not a string', { url: 42 }],
     ['a taskId that is not a string', { url: 'https://example.com', taskId: 7 }],
+    ['a text that is not a string', { url: 'https://example.com', text: 7 }],
+    ['a text longer than a link', { url: 'https://example.com', text: 'x'.repeat(8193) }],
   ])('rejects %s and opens nothing', async (_name, raw) => {
     expect(await invoke('links:open', raw)).toEqual(validation);
     expect(m.open).not.toHaveBeenCalled();
@@ -48,6 +50,14 @@ describe('links:open', () => {
       data: confirm,
     });
     expect(m.open).toHaveBeenCalledExactlyOnceWith({ url: 'slack://x' });
+  });
+
+  it('passes the text the link showed on, up to the length of a link', async () => {
+    await invoke('links:open', { url: 'https://example.com', text: 'x'.repeat(8192) });
+    expect(m.open).toHaveBeenCalledExactlyOnceWith({
+      url: 'https://example.com',
+      text: 'x'.repeat(8192),
+    });
   });
 
   it('passes the task on as an id only, never a root the renderer names', async () => {

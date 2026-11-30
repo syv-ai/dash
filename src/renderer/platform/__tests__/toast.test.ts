@@ -109,7 +109,7 @@ describe('platform toast', () => {
     const [shown] = host.shown();
     expect(shown!.action).toMatchObject({ label: 'Open PR' });
     shown!.action!.onClick();
-    expect(opened).toHaveBeenCalledWith('https://example.com/pr/1');
+    expect(opened).toHaveBeenCalledWith('https://example.com/pr/1', undefined);
     release();
   });
 });

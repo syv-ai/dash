@@ -23,7 +23,9 @@ const ok = (data: LinkOutcome): Promise<IpcResponse<LinkOutcome>> =>
 /** The bridge methods the flow calls; the rest of the bridge is the shared mock. */
 function linkBridge() {
   return {
-    linksOpen: vi.fn((_args: { url: string; taskId?: string }) => ok({ status: 'opened' })),
+    linksOpen: vi.fn((_args: { url: string; taskId?: string; text?: string }) =>
+      ok({ status: 'opened' }),
+    ),
     linksConfirm: vi.fn((_args: { ticket: string }) => ok({ status: 'opened' })),
     openInEditor: vi.fn((_args: unknown) => Promise.resolve<IpcResponse<void>>({ success: true })),
   };
@@ -102,6 +104,40 @@ describe('openLink', () => {
     await platform.openLink('https://example.com');
     expect(api.linksOpen).toHaveBeenCalledWith({ url: 'https://example.com', taskId: 't1' });
     expect(toasts).toEqual([]);
+  });
+
+  it("passes the link's text to main and asks its text question, with nothing to remember", async () => {
+    api.linksOpen.mockReturnValueOnce(
+      ok({
+        status: 'confirm',
+        ticket: 'k3',
+        ask: {
+          kind: 'text',
+          text: 'bank.com',
+          goesTo: 'page',
+          to: 'evil.example',
+          target: 'https://evil.example/',
+        },
+      }),
+    );
+    const done = platform.openLink('https://evil.example/', { text: 'bank.com' });
+    await vi.waitFor(() => expect(platform.confirmQueue.pending()).not.toBeNull());
+    const asked = platform.confirmQueue.pending()!;
+    expect(asked).toMatchObject({
+      title: 'Open a page on\nevil.example?',
+      message: 'The link reads “bank.com”, but it goes to https://evil.example/',
+      focusCancel: true,
+    });
+    expect(asked.checkbox).toBeUndefined();
+    asked.settle({ confirmed: true, checked: false });
+    asked.close();
+    await done;
+    expect(api.linksOpen).toHaveBeenCalledWith({
+      url: 'https://evil.example/',
+      taskId: 't1',
+      text: 'bank.com',
+    });
+    expect(api.linksConfirm).toHaveBeenCalledWith({ ticket: 'k3' });
   });
 
   it('a ticked Open on an app link redeems the ticket and remembers the scheme', async () => {

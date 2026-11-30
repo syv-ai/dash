@@ -629,81 +629,21 @@ describe('TerminalSessionManager: OSC 8 links', () => {
   /** The links port's handler, as the links module sets it at boot. */
   const linkPort = async () => {
     const { setLinkHandler } = await import('@renderer/platform');
-    const opened = vi.fn(async (_url: string) => {});
+    const opened = vi.fn(async (_url: string, _options?: { text?: string }) => {});
     setLinkHandler(opened);
     return opened;
   };
 
-  it('opens one whose text is its URL at once', async () => {
-    const { confirmQueue } = await import('@renderer/platform');
-    const opened = await linkPort();
-    shell();
-    click('example.com/docs', 'https://example.com/docs');
-    await flush();
-    expect(confirmQueue.pending()).toBeNull();
-    expect(opened).toHaveBeenCalledWith('https://example.com/docs');
-  });
-
-  it('asks first for one whose text says something else, showing where it goes', async () => {
-    const { confirmQueue } = await import('@renderer/platform');
-    const opened = await linkPort();
-    shell();
-    click('https://bank.com', 'https://evil.example/login');
-    await flush();
-    const ask = confirmQueue.pending()!;
-    expect(ask).toMatchObject({ title: 'Open a page on\nevil.example?', focusCancel: true });
-    expect(ask.message).toContain('https://evil.example/login');
-    expect(opened).not.toHaveBeenCalled();
-    ask.settle({ confirmed: false, checked: false });
-    ask.close();
-    await flush();
-    expect(opened).not.toHaveBeenCalled();
-
-    click('the docs', 'https://example.com/docs');
-    await flush();
-    const again = confirmQueue.pending()!;
-    again.settle({ confirmed: true, checked: false });
-    again.close();
-    await flush();
-    expect(opened).toHaveBeenCalledWith('https://example.com/docs');
-  });
-
-  it('takes any scheme, and hands one main asks about or refuses to the opener unasked', async () => {
-    const { confirmQueue } = await import('@renderer/platform');
+  it('takes any scheme and hands each link to the opener with the text it shows (D184)', async () => {
     const opened = await linkPort();
     shell();
     expect(term().options.linkHandler).toMatchObject({ allowNonHttpProtocols: true });
-    const uris = ['slack://channel?id=1', 'file:///etc/hosts', 'javascript:alert(1)'];
-    for (const uri of uris) click('docs', uri);
-    await flush();
-    expect(confirmQueue.pending()).toBeNull();
-    expect(opened.mock.calls.map(([url]) => url)).toEqual(uris);
-  });
-
-  it("asks first where main won't: a mail, an app link whose scheme opens unasked (D182)", async () => {
-    const { confirmQueue } = await import('@renderer/platform');
-    const { useSettings } = await import('@renderer/state/settings');
-    const links = useSettings.getState().links;
-    useSettings.getState().setLinks({ ...links, alwaysOpenSchemes: ['slack'] });
-    const opened = await linkPort();
-    shell();
+    click('https://bank.com', 'https://evil.example/login');
     click('docs', 'slack://channel?id=1');
-    await flush();
-    const app = confirmQueue.pending()!;
-    expect(app).toMatchObject({ title: 'Open a slack: link?', focusCancel: true });
-    app.settle({ confirmed: true, checked: false });
-    app.close();
-    await flush();
-    expect(opened).toHaveBeenCalledWith('slack://channel?id=1');
-
-    click('support', 'mailto:a@b.dk');
-    await flush();
-    const mail = confirmQueue.pending()!;
-    expect(mail.title).toBe('Write to\na@b.dk?');
-    mail.settle({ confirmed: false, checked: false });
-    mail.close();
-    await flush();
-    expect(opened).toHaveBeenCalledTimes(1);
+    expect(opened.mock.calls).toEqual([
+      ['https://evil.example/login', { text: 'https://bank.com' }],
+      ['slack://channel?id=1', { text: 'docs' }],
+    ]);
   });
 });
 
@@ -727,7 +667,7 @@ describe('TerminalSessionManager: scheme links', () => {
     const [link] = shownLinks();
     expect(link!.text).toBe('slack://channel?id=1');
     link!.activate({} as MouseEvent, link!.text);
-    expect(opened).toHaveBeenCalledWith('slack://channel?id=1');
+    expect(opened).toHaveBeenCalledWith('slack://channel?id=1', undefined);
   });
 
   it('links a scheme only once the person added it', async () => {

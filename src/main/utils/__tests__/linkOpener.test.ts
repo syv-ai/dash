@@ -1,4 +1,7 @@
 import type { BrowserWindow } from 'electron';
+import { mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import type { LinkOutcome } from '@shared/links';
 import { createLinkOpener, type LinkOpenerDeps } from '../linkOpener';
@@ -380,6 +383,110 @@ describe('open: file links', () => {
       reason: 'remote-file',
     });
     expect(calls).toEqual([]);
+  });
+});
+
+describe('open: a link whose text names another target (D184)', () => {
+  /** The text question a link would get, or its outcome when there is none. */
+  const textAsk = (outcome: LinkOutcome) =>
+    outcome.status === 'confirm' && outcome.ask.kind === 'text' ? outcome.ask : outcome;
+
+  it('asks before a page, naming its host, and the ticket opens that page only', async () => {
+    const { opener, calls } = harness();
+    const outcome = await opener.open({ url: 'https://evil.example/login', text: 'bank.com' });
+    expect(textAsk(outcome)).toEqual({
+      kind: 'text',
+      text: 'bank.com',
+      goesTo: 'page',
+      to: 'evil.example',
+      target: 'https://evil.example/login',
+    });
+    expect(calls).toEqual([]);
+    await opener.confirm({ ticket: ticketOf(outcome) });
+    expect(calls).toEqual([['openExternal', 'https://evil.example/login']]);
+  });
+
+  it('asks before a remembered app link, naming its handler', async () => {
+    const { opener } = harness();
+    opener.setSettings({ alwaysOpenSchemes: ['slack'] });
+    const ask = textAsk(await opener.open({ url: 'slack://channel?id=1', text: 'docs' }));
+    expect(ask).toMatchObject({ kind: 'text', goesTo: 'app', to: 'Slack' });
+  });
+
+  it('asks when an app link’s text leaves out its scheme', async () => {
+    const { opener } = harness();
+    opener.setSettings({ alwaysOpenSchemes: ['slack'] });
+    const outcome = await opener.open({ url: 'slack://channel?id=1', text: 'channel?id=1' });
+    expect(textAsk(outcome)).toMatchObject({ kind: 'text', goesTo: 'app' });
+  });
+
+  it('asks before a remembered file type on this machine’s host, naming its path', async () => {
+    const { opener } = harness();
+    opener.setSettings({ alwaysOpenFileTypes: ['pdf'] });
+    const url = 'file://mymac/Users/me/Downloads/x.pdf';
+    expect(textAsk(await opener.open({ url, text: 'report' }))).toMatchObject({
+      kind: 'text',
+      goesTo: 'file',
+      to: '/Users/me/Downloads/x.pdf',
+    });
+  });
+
+  it('asks when a link’s own name is a symlink to a remembered type elsewhere', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'dash-links-')));
+    writeFileSync(join(dir, 'x.pdf'), '');
+    symlinkSync(join(dir, 'x.pdf'), join(dir, 'notes.txt'));
+    const { opener, calls } = harness({ realpath: (p) => realpathSync.native(p) });
+    opener.setSettings({ alwaysOpenFileTypes: ['pdf'] });
+    const notes = join(dir, 'notes.txt');
+    const outcome = await opener.open({ url: `file://${notes}`, text: notes });
+    expect(textAsk(outcome)).toMatchObject({
+      kind: 'text',
+      goesTo: 'file',
+      to: join(dir, 'x.pdf'),
+    });
+    await opener.confirm({ ticket: ticketOf(outcome) });
+    expect(calls).toEqual([['openPath', join(dir, 'x.pdf')]]);
+  });
+
+  it.each([
+    ['its URL', 'https://example.com/a', 'https://example.com/a'],
+    ['its URL without the scheme', 'https://example.com/a', 'example.com/a'],
+    ['an IDN host for its punycode', 'https://xn--bcher-kva.de/', 'bücher.de'],
+    ['a mail address', 'mailto:a@b.dk', 'a@b.dk'],
+    ['a file’s path', 'file:///tmp/a.pdf', '/tmp/a.pdf'],
+    ['an app link with its scheme', 'slack://channel?id=1', 'slack://channel?id=1'],
+  ])('opens unasked when the text is %s', async (_name, url, text) => {
+    const { opener } = harness();
+    opener.setSettings({ alwaysOpenSchemes: ['slack'], alwaysOpenFileTypes: ['pdf'] });
+    await expect(opener.open({ url, text })).resolves.toEqual({ status: 'opened' });
+  });
+
+  it.each([
+    ['https text on an http link', 'http://example.com/', 'https://example.com'],
+    ['a user name before the host', 'https://bank.com@evil.com/', 'https://bank.com@evil.com/'],
+    ['another recipient', 'mailto:evil@x.dk', 'boss@bank.dk'],
+  ])('asks for %s', async (_name, url, text) => {
+    const { opener } = harness();
+    expect(textAsk(await opener.open({ url, text }))).toMatchObject({ kind: 'text' });
+  });
+
+  it('names a mail’s recipient, and shows the text without what could disguise it', async () => {
+    const { opener } = harness();
+    const rlo = String.fromCharCode(0x202e);
+    const ask = textAsk(await opener.open({ url: 'mailto:evil@x.dk', text: `bo${rlo}ss` }));
+    expect(ask).toMatchObject({ goesTo: 'mail', to: 'evil@x.dk', text: 'boss' });
+    const long = textAsk(await opener.open({ url: 'https://e.com/', text: 'x'.repeat(5000) }));
+    expect(long).toMatchObject({ text: `${'x'.repeat(200)}…` });
+  });
+
+  it('leaves a file in the task to Dash, and an app link main asks about to that question', async () => {
+    const { opener } = harness();
+    await expect(
+      opener.open({ url: 'file:///p/a.ts', taskId: 't1', text: 'README' }),
+    ).resolves.toMatchObject({ status: 'inDash' });
+    expect(await opener.open({ url: 'slack://x', text: 'docs' })).toMatchObject({
+      ask: { kind: 'app' },
+    });
   });
 });
 

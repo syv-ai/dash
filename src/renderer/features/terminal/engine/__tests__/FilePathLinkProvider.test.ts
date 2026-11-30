@@ -18,7 +18,36 @@ const cells = (y: number, from: number, to: number) => ({
   end: { x: to, y },
 });
 
+/** The rows a provider read to answer for `row`: the terminal's buffer, counting. */
+async function rowsRead(text: string, row: number, cols = 80) {
+  const term = new Terminal({ cols, rows: 10, scrollback: 20_000, allowProposedApi: true });
+  await new Promise<void>((resolve) => term.write(text, resolve));
+  const read = new Set<number>();
+  const active = term.buffer.active;
+  const counting = new Proxy(active, {
+    get: (target, key) =>
+      key === 'getLine'
+        ? (y: number) => (read.add(y), target.getLine(y))
+        : Reflect.get(target, key, target),
+  });
+  const shim = { cols, buffer: { active: counting } } as unknown as XTerm;
+  let out: ILink[] | undefined;
+  new FilePathLinkProvider(shim, () => {}).provideLinks(row, (l) => (out = l));
+  return { read: read.size, links: out ?? [] };
+}
+
 describe('FilePathLinkProvider', () => {
+  it('reads only the rows a path could span from the row asked, over minified output', async () => {
+    // One line over 15,000 rows; a path is at most 4096 characters, 52 rows of 80 either side.
+    const { read } = await rowsRead('x'.repeat(80 * 15_000), 7_500);
+    expect(read).toBeLessThanOrEqual(2 * 52 + 3);
+  });
+
+  it('drops a path the window cut, which goes on past where it was read', async () => {
+    const { links } = await rowsRead(`src/${'a.ts/'.repeat(1000)}b.ts`, 1);
+    expect(links).toEqual([]);
+  });
+
   it('links a path with its line and column, and opens it there', async () => {
     const { links, found, open } = await linksOn('at src/a.ts:3:4 now');
     expect(links).toEqual([['src/a.ts:3:4', cells(1, 4, 15)]]);

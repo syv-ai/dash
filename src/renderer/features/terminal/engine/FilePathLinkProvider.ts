@@ -1,5 +1,8 @@
 import type { Terminal, ILinkProvider, ILink } from '@xterm/xterm';
-import { readRun } from './bufferRun';
+import { readAround } from './bufferRun';
+
+/** The longest path worth linking: Linux's PATH_MAX (macOS's is 1024). */
+const PATH_MAX = 4096;
 
 // A known extension: the strong false-positive guard
 const EXTENSIONS =
@@ -16,6 +19,15 @@ const FILE_PATH_RE = new RegExp(
     `(?::(\\d+)(?::(\\d+))?)?)`, // optional :line:col
   'gi',
 );
+
+const PATH_CHAR = /[\w.@/\\:-]/;
+
+/** Where the path characters a match ends in run out. */
+function pathEnd(text: string, from: number): number {
+  let end = from;
+  while (end < text.length && PATH_CHAR.test(text[end]!)) end++;
+  return end;
+}
 
 interface ParsedLink {
   text: string;
@@ -63,17 +75,13 @@ export class FilePathLinkProvider implements ILinkProvider {
 
   provideLinks(row: number, callback: (links: ILink[] | undefined) => void): void {
     const buffer = this.terminal.buffer.active;
-    const y = row - 1;
-    if (!buffer.getLine(y)) return callback(undefined);
-
-    // The whole wrapped run this row is part of, so a path is found from any of its rows.
-    let first = y;
-    while (first > 0 && buffer.getLine(first)?.isWrapped) first--;
-    let last = y;
-    while (buffer.getLine(last + 1)?.isWrapped) last++;
-    const run = readRun(buffer, first, last);
+    if (!buffer.getLine(row - 1)) return callback(undefined);
+    const run = readAround(buffer, row, this.terminal.cols, PATH_MAX);
 
     const links: ILink[] = parseLinksFromText(run.text)
+      // Part of a path the window cut (the match may stop at an inner `.ts/`): longer than any
+      // path a file has, or a prefix of one.
+      .filter((p) => !run.cut(p.startIndex, pathEnd(run.text, p.endIndex)))
       .map((p) => ({
         range: run.range(p.startIndex, p.endIndex),
         text: p.text,

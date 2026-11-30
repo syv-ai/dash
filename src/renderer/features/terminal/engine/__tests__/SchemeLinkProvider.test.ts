@@ -109,6 +109,25 @@ describe('SchemeLinkProvider: links a scheme:// token Dash can open', () => {
   });
 });
 
+describe('SchemeLinkProvider: the scrollback', () => {
+  it('links nothing from a token whose start scrolled out of it', async () => {
+    const term = new Terminal({ cols: 20, rows: 3, scrollback: 0, allowProposedApi: true });
+    await new Promise<void>((resolve) =>
+      term.write(`${'a'.repeat(20)}slack://y\r\n\r\nb`, resolve),
+    );
+    expect([
+      term.buffer.active.getLine(0)?.isWrapped,
+      term.buffer.active.getLine(0)?.translateToString(true),
+    ]).toEqual([true, 'slack://y']);
+    const provider = new SchemeLinkProvider(
+      term as unknown as XTerm,
+      (url) => classifyLink(url, { platform: 'darwin', settings: NO_LINK_SETTINGS, roots: [] }),
+      () => {},
+    );
+    expect(linksOf(provider, 1)).toEqual([]);
+  });
+});
+
 describe('SchemeLinkProvider: a range covers the cells its text is in', () => {
   const rangeOf = async (text: string, cols = 120, row = 1) =>
     (await shown(text, NO_LINK_SETTINGS, cols)).links(row).map((l) => [l.text, l.range]);

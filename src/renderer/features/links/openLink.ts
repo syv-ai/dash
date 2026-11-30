@@ -6,6 +6,7 @@ import {
   toast,
   unwrap,
   type ConfirmOptions,
+  type LinkOptions,
 } from '@renderer/platform';
 import { selectActiveTask, selectTaskById, useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
@@ -28,11 +29,11 @@ const MAX_SHOWN_SCHEME = 40;
  * and this asks the person, says why nothing opened, or opens a task's file in
  * Dash.
  */
-export async function openLink(url: string): Promise<void> {
+export async function openLink(url: string, { text }: LinkOptions = {}): Promise<void> {
   if (stillAsking()) return;
   try {
     const taskId = selectActiveTask(useProjects.getState())?.id;
-    await settle(unwrap(await ipc().linksOpen({ url, taskId })));
+    await settle(unwrap(await ipc().linksOpen({ url, taskId, text })));
   } catch (error) {
     toast.error("Couldn't open the link", {
       description: error instanceof Error ? error.message : String(error),
@@ -79,7 +80,24 @@ function stillAsking(): boolean {
   return true;
 }
 
+/** A text question's title, by what the link opens. */
+const TEXT_TITLE = {
+  page: (to: string) => `Open a page on\n${to}?`,
+  mail: (to: string) => `Write to\n${to}?`,
+  app: (to: string) => `Open in ${to}?`,
+  file: (to: string) => `Open\n${to}?`,
+};
+
 function question(request: LinkAsk): ConfirmOptions {
+  if (request.kind === 'text') {
+    // The target on a line of its own, so a host's registrable domain stays in view however long.
+    return {
+      title: TEXT_TITLE[request.goesTo](request.to),
+      message: `The link reads “${request.text}”, but it goes to ${request.target}`,
+      confirmLabel: 'Open link',
+      focusCancel: true,
+    };
+  }
   if (request.kind === 'app') {
     return {
       title: `Open in ${request.appName}?`,
@@ -107,9 +125,10 @@ function question(request: LinkAsk): ConfirmOptions {
 }
 
 function remember(request: LinkAsk): (links: LinkSettings) => LinkSettings {
-  return request.kind === 'app'
-    ? (links) => rememberScheme(links, request.scheme)
-    : (links) => rememberFileType(links, request.ext);
+  if (request.kind === 'app') return (links) => rememberScheme(links, request.scheme);
+  if (request.kind === 'file') return (links) => rememberFileType(links, request.ext);
+  // A text question offers nothing to remember.
+  return (links) => links;
 }
 
 function refused({ reason, scheme }: Extract<LinkOutcome, { status: 'refused' }>): void {

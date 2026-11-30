@@ -7,7 +7,7 @@ import type { WebglAddon } from '@xterm/addon-webgl';
 import { Utf8Base64 } from './Utf8Base64';
 import type { PermissionMode } from '@shared/types';
 import { openTerminalFileLink } from './fileLinkOpener';
-import { linkText, openOscLink } from './oscLink';
+import { linkText } from './oscLink';
 import { FilePathLinkProvider } from './FilePathLinkProvider';
 import { SchemeLinkProvider } from './SchemeLinkProvider';
 import { terminalLinkVerdict } from './linkVerdict';
@@ -178,12 +178,12 @@ export class TerminalSessionManager {
       allowTransparency: this.shellOnly,
       theme: this.effectiveTheme(resolveTheme(this.themeId, this.isDark)),
       cursorBlink: !this.pinnedTui,
-      // OSC 8 links of any scheme: a page whose text isn't its URL asks
-      // first, the opener decides the rest (oscLink).
+      // OSC 8 links of any scheme go to the opener with the text they show:
+      // main asks when that text names another target (D184).
       linkHandler: {
         allowNonHttpProtocols: true,
         activate: (_event, uri, range) => {
-          void openOscLink(linkText(this.terminal.buffer.active, range), uri);
+          void openLink(uri, { text: linkText(this.terminal.buffer.active, range) });
         },
       },
     });

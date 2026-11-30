@@ -57,6 +57,17 @@ export type LinkAsk =
       action: 'open' | 'reveal';
       /** "Don't ask again" may be offered: `ext` is a type the settings can hold. */
       rememberable: boolean;
+    }
+  /**
+   * The link's shown text isn't where it goes, and nothing else would ask (D184). `to` names the
+   * target (a page's host, a mail's recipient, the app, a file's path); `target` is all of it.
+   */
+  | {
+      kind: 'text';
+      text: string;
+      goesTo: 'page' | 'mail' | 'app' | 'file';
+      to: string;
+      target: string;
     };
 
 /** What main did with a link, or what it needs from the person first (D167). */
