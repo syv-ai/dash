@@ -362,8 +362,8 @@ function indexFileOf(name) {
 }
 /**
  * `no-orphan-index`: the index.ts of every layer another imports through its
- * index. A filesystem fact, not an edge, so layers.test.ts checks it, not
- * dependency-cruiser.
+ * index. A filesystem fact, not an edge, so scripts/guard/indexes.mjs checks
+ * it in `pnpm lint:boundaries`, not dependency-cruiser.
  */
 function requiredIndexes() {
   const indexed = new Set(

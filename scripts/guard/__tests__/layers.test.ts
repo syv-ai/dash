@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(__dirname, '../../..');
@@ -13,7 +12,6 @@ const layers = require('../layers.cjs') as {
     to: string,
     opts?: { typeOnly?: boolean },
   ): { ok: true } | { ok: false; rule: string; hint: string };
-  requiredIndexes(): { layer: string; file: string | null }[];
   toDepcruiseRules(): { name: string }[];
   TYPE_DEPS: string[];
 };
@@ -55,15 +53,6 @@ describe('classify', () => {
       .filter((f) => /\.[cm]?[jt]sx?$/.test(f));
     expect(files.length).toBeGreaterThan(1000);
     expect(files.filter((f) => classify(f) === null)).toEqual([]);
-  });
-});
-
-describe('no-orphan-index', () => {
-  it('finds an index.ts for every module imported through its index', () => {
-    const required = layers.requiredIndexes();
-    expect(required.length).toBeGreaterThan(40);
-    const missing = required.filter(({ file }) => file === null || !existsSync(join(ROOT, file)));
-    expect(missing).toEqual([]);
   });
 });
 
