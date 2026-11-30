@@ -7,7 +7,7 @@ import { toastRenderer } from '@main/utils/toast';
 import type { WorktreeInfo, RemoveWorktreeOptions } from '@shared/types';
 import { branchSlug, slugify } from '@shared/slug';
 import { GithubService } from '@main/services/forge';
-import { GitService, remoteEnv, remoteFailure, WORKTREES_EXCLUDE_ENTRY } from '@main/services/git';
+import { GitService, remoteFailure, WORKTREES_EXCLUDE_ENTRY } from '@main/services/git';
 
 const execFileAsync = promisify(execFile);
 
@@ -59,7 +59,6 @@ export async function deleteOwnPushedBranch(
     ['push', `--force-with-lease=${ref}:${sha}`, 'origin', '--delete', ref],
     {
       cwd,
-      env: await remoteEnv(cwd),
     },
   );
 }
@@ -191,7 +190,6 @@ export class WorktreeService {
       const { stdout } = await execFileAsync('git', ['remote', 'show', 'origin'], {
         cwd: projectPath,
         timeout: 5000,
-        env: await remoteEnv(projectPath),
       });
       const match = stdout.match(/HEAD branch:\s*(\S+)/);
       if (match) return match[1]!;
@@ -299,13 +297,11 @@ export class WorktreeService {
   }
 
   private pushBranchAsync(cwd: string, branch: string): void {
-    void remoteEnv(cwd)
-      .then((env) => execFileAsync('git', ['push', '-u', 'origin', branch], { cwd, env }))
-      .catch((err: unknown) => {
-        // Best effort: no remote is fine, so it is only logged.
-        const why = remoteFailure(err)?.message ?? 'git said nothing';
-        console.warn(`[WorktreeService] pushing ${branch} failed: ${why}`);
-      });
+    execFileAsync('git', ['push', '-u', 'origin', branch], { cwd }).catch((err: unknown) => {
+      // Best effort: no remote is fine, so it is only logged.
+      const why = remoteFailure(err)?.message ?? 'git said nothing';
+      console.warn(`[WorktreeService] pushing ${branch} failed: ${why}`);
+    });
   }
 
   /** Create a git worktree for an existing branch. */

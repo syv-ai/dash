@@ -3,7 +3,6 @@ import { promisify } from 'util';
 import type { CheckoutVsHead, PrFile } from '@shared/types';
 import { prTaskBranch } from '@shared/prBranch';
 import { gitStderr } from './gitStderr';
-import { envForGit } from './remoteEnv';
 import { IpcError } from '@main/utils/errors';
 import { RemoteError, remoteFailure, type RemoteFailure } from './remoteFailure';
 
@@ -12,11 +11,8 @@ const execFileAsync = promisify(execFile);
 /** Runs git in `cwd` and returns stdout; rejects on a non-zero exit. */
 export type RunGit = (cwd: string, args: string[], timeoutMs: number) => Promise<string>;
 
-export const runGit: RunGit = async (cwd, args, timeout) => {
-  const env = await envForGit(cwd, args);
-  return (await execFileAsync('git', args, { cwd, timeout, maxBuffer: 16 * 1024 * 1024, env }))
-    .stdout;
-};
+export const runGit: RunGit = async (cwd, args, timeout) =>
+  (await execFileAsync('git', args, { cwd, timeout, maxBuffer: 16 * 1024 * 1024 })).stdout;
 
 /** The URL git would use for `remote` (the current branch's remote when
  *  omitted), with no network call; undefined when git can't say. */

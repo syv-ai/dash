@@ -125,11 +125,7 @@ describe('projectSourceIpc contract', () => {
     expect(mocks.execFile).toHaveBeenCalledWith(
       'git',
       ['clone', url, 'dest'],
-      expect.objectContaining({
-        timeout: 120000,
-        maxBuffer: 10 * 1024 * 1024,
-        env: expect.objectContaining({ GIT_TERMINAL_PROMPT: '0' }),
-      }),
+      { timeout: 120000, maxBuffer: 10 * 1024 * 1024 },
       expect.any(Function),
     );
   });
