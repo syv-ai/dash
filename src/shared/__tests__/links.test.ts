@@ -99,6 +99,13 @@ describe('classifyLink: web', () => {
     'mailto:a@b&attach=/x',
     'mailto:a@b%3Fattach=/x',
     'mailto:a@b;attach=/x',
+    'mailto:a@b%23x',
+    'mailto:a@b%0D%0Aattach:/etc/passwd',
+    'mailto:a@b%0Abcc:c@d',
+    'mailto:a@b?subject=x%0D%0Aattach:%20/etc/passwd',
+    'mailto:a@b?cc=x%0Aattach:y',
+    'mailto:a@b?to=c%26attach%3Dx@d',
+    'mailto:a@b?to=c%3Fattach%3Dx',
   ])('refuses a mailto that hides a header outside the query: %j', (raw) => {
     onEveryPlatform(raw, { kind: 'refused', reason: 'denied', scheme: 'mailto' });
   });
@@ -138,6 +145,15 @@ describe('classifyLink: malformed', () => {
 
   it.each([undefined, null, 42, {}])('refuses a non-string %j', (raw) => {
     expect(classifyLink(raw, ctx())).toEqual({ kind: 'refused', reason: 'malformed' });
+  });
+
+  it('keeps line breaks in a mailto body', () => {
+    onEveryPlatform('mailto:a@b?body=x%0D%0Ay', { kind: 'web', scheme: 'mailto' });
+  });
+
+  // A trailing backslash would escape the closing quote of `"%1"` on a Windows command line.
+  it.each(['mailto:a@b\\', 'slack://x?q=a\\'])('refuses a trailing backslash: %j', (raw) => {
+    onEveryPlatform(raw, { kind: 'refused', reason: 'malformed' });
   });
 
   it.each(['slack://x?q=a|b', "slack://x/it's", 'slack://x?q=a^b'])(
@@ -580,6 +596,14 @@ describe('classifyLink: outside files by their real path', () => {
     expect(verdict).toEqual({ kind: 'refused', reason });
   });
 
+  it.each(['C:\\tmp\\CON', 'C:\\tmp\\a.pdf:evil.exe'])('refuses a real path to %j', (target) => {
+    const verdict = classifyLink(
+      'file:///C:/tmp/a.pdf',
+      ctx({ platform: 'win32', roots: ['C:\\proj'], realpath: () => target }),
+    );
+    expect(verdict).toEqual({ kind: 'refused', reason: 'malformed' });
+  });
+
   it('fails closed when realpath throws', () => {
     const realpath = (): string => {
       throw new Error('EACCES');
@@ -596,6 +620,45 @@ describe('classifyLink: outside files by their real path', () => {
 });
 
 describe('classifyLink: editor wrappers', () => {
+  it.each([
+    'idea://open?file=%20%5C%5Cserver%5Cshare%5Ca.ts',
+    'idea://open?file=%09%5C%5Cserver%5Cshare',
+    'idea://open?file=%0A//server/share',
+    'idea://open?file=file://server/share/a.ts',
+    'idea://open?FILE=%5C%5Cserver%5Cshare',
+    'vscode://file/%20%5C%5Cserver%5Cshare',
+    'vscode://file/ //server/share',
+  ])('refuses a share hidden from the relative-path rule: %j', (raw) => {
+    onEveryPlatform(raw, { kind: 'refused', reason: 'remote-file' });
+  });
+
+  it.each(['idea://open?file=smb://evil/x', 'idea://open?file=https://example.com/a.ts'])(
+    'refuses a file value that is another kind of link: %j',
+    (raw) => {
+      onEveryPlatform(raw, { kind: 'refused', reason: 'malformed' });
+    },
+  );
+
+  it('reads a file value that is a file URL', () => {
+    expect(classifyLink('idea://open?file=file:///p/a.ts&line=3', ctx())).toMatchObject({
+      kind: 'project-file',
+      rel: 'a.ts',
+      line: 3,
+    });
+  });
+
+  it('reads the file and url keys in any case', () => {
+    expect(classifyLink('idea://open?File=/p/a.ts', ctx())).toMatchObject({ kind: 'project-file' });
+    expect(classifyLink('idea://open?file=/p/a.ts&FILE=//server/share', ctx())).toMatchObject({
+      kind: 'refused',
+      reason: 'malformed',
+    });
+    expect(classifyLink('txmt://open?URL=smb://evil/x', ctx())).toMatchObject({
+      kind: 'refused',
+      reason: 'denied',
+    });
+  });
+
   it.each([
     ['idea://open?file=/p/a.ts&file=/etc/x', 'darwin'],
     ['idea://open?file=C:/tmp/a.ts&file=\\\\server\\share\\a.ts', 'win32'],
@@ -712,6 +775,24 @@ describe('classifyLink: executable types', () => {
     'ppam',
     'ppsm',
     'sldm',
+    'doc',
+    'xls',
+    'ppt',
+    'dot',
+    'xlt',
+    'pot',
+    'xla',
+    'xlsb',
+    'one',
+    'onepkg',
+    'iqy',
+    'slk',
+    'plugin',
+    'saver',
+    'wdgt',
+    'appex',
+    'xpc',
+    'qlgenerator',
   ])('only reveals a .%s file', (ext) => {
     expect(classifyLink(`file:///tmp/a.${ext}`, ctx())).toMatchObject({
       kind: 'outside-file',

@@ -21,7 +21,10 @@ export interface LinkContext {
   roots: readonly string[];
   /** `file://<it>/path` is local (OSC 8 from ls, rg). POSIX only. */
   localHost?: string;
-  /** Resolves symlinks (nearest existing ancestor for a missing file). Main passes it. */
+  /**
+   * Resolves symlinks (nearest existing ancestor for a missing file). Main passes the native resolver
+   * (`fs.realpathSync.native`): only it turns a mapped network drive into its UNC path.
+   */
   realpath?: (absPath: string) => string;
 }
 
@@ -175,8 +178,10 @@ const EXECUTABLE_EXTENSIONS = new Set(
     // macOS.
     'command tool terminal workflow action scpt scptd applescript pkg mpkg dmg prefpane webloc',
     'inetloc fileloc osax kext mobileconfig bundle',
-    // Macro-enabled Office: a local file carries no mark-of-the-web, so its macros run unprompted.
-    'docm dotm xlsm xltm xlam pptm potm ppam ppsm sldm',
+    // Types that carry code (macros, plugins): remembering one must not skip the confirm, so they
+    // are shown rather than opened.
+    'docm dotm xlsm xltm xlam pptm potm ppam ppsm sldm doc xls ppt dot xlt pot xla xlsb one onepkg',
+    'iqy slk plugin saver wdgt appex xpc qlgenerator',
     // Linux.
     'desktop appimage run flatpakref flatpakrepo snap deb rpm',
     // Scripts.
@@ -213,8 +218,11 @@ const MAX_URL_LENGTH = 8192;
 const MAX_LIST_LENGTH = 200;
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{1,31}$/;
 const FILE_TYPE_PATTERN = /^[a-z0-9]{1,16}$/;
-/** Windows hands an app link to its handler on a command line; these could split or inject arguments. */
-const HANDLER_ARGUMENT_UNSAFE = /[\s"'`<>|^\p{Cc}]/u;
+/**
+ * Windows hands an app link to its handler on a command line; these could split or inject arguments,
+ * and a trailing backslash would escape the closing quote of `"%1"`.
+ */
+const HANDLER_ARGUMENT_UNSAFE = /[\s"'`<>|^\p{Cc}]|\\$/u;
 
 const MALFORMED: Refused = { kind: 'refused', reason: 'malformed' };
 const REMOTE_FILE: Refused = { kind: 'refused', reason: 'remote-file' };
@@ -222,6 +230,9 @@ const denied = (scheme: string): Refused => ({ kind: 'refused', reason: 'denied'
 
 /** RFC 6068 header names a mailto may carry; anything else (`attach`, client-specific extras) is refused. */
 const MAILTO_HEADERS = new Set(['to', 'cc', 'bcc', 'subject', 'body', 'in-reply-to']);
+const MAILTO_ADDRESS_HEADERS = new Set(['to', 'cc', 'bcc']);
+/** A decoded address that could smuggle a header past a client's own parser. */
+const MAILTO_ADDRESS_UNSAFE = /[&?;#\p{Cc}]/u;
 
 /** Decides what a link may do; main acts only on its own call, the renderer uses it for hints (D167). */
 export function classifyLink(raw: unknown, ctx: LinkContext): LinkVerdict {
@@ -259,13 +270,19 @@ function classifyMailto(url: URL): LinkVerdict {
   // An apostrophe is common in a valid address or subject; `%27` means the same to every mail client.
   const href = url.href.replace(/'/g, '%27');
   if (HANDLER_ARGUMENT_UNSAFE.test(href)) return MALFORMED;
-  // A client may still read a header hidden in the address (`a@b&attach=`) or a fragment.
+  // A client may still read a header hidden in an address (`a@b&attach=`, a CR/LF), a header value
+  // or a fragment; only the body may hold line breaks.
   const address = decodeOnce(url.pathname);
-  if (address === null || /[&?;]/.test(address) || href.includes('#')) return denied('mailto');
-  const allowed = [...url.searchParams.keys()].every(
-    (key) => /^[a-z-]+$/i.test(key) && MAILTO_HEADERS.has(key.toLowerCase()),
-  );
-  return allowed ? { kind: 'web', url: href, scheme: 'mailto' } : denied('mailto');
+  if (address === null || MAILTO_ADDRESS_UNSAFE.test(address) || href.includes('#'))
+    return denied('mailto');
+  for (const [key, value] of url.searchParams) {
+    const name = key.toLowerCase();
+    if (!/^[a-z-]+$/i.test(key) || !MAILTO_HEADERS.has(name)) return denied('mailto');
+    if (name !== 'body' && /\p{Cc}/u.test(value)) return denied('mailto');
+    if (MAILTO_ADDRESS_HEADERS.has(name) && MAILTO_ADDRESS_UNSAFE.test(value))
+      return denied('mailto');
+  }
+  return { kind: 'web', url: href, scheme: 'mailto' };
 }
 
 function classifyApp(url: URL, scheme: string, settings: LinkSettings): LinkVerdict {
@@ -303,28 +320,41 @@ function editorFileTarget(url: URL, scheme: string): FileTarget | Refused | null
   const byParam = FILE_PARAM_EDITORS.has(scheme);
   if (authority !== 'open' || !(byParam || FILE_URL_EDITORS.has(scheme))) return null;
   const params = url.searchParams;
+  // URLSearchParams has already percent-decoded each value once.
+  const files = paramValues(params, 'file');
+  const urls = paramValues(params, 'url');
   // Which of two values the editor reads is its own business; the one checked here might not be it.
-  if (params.getAll('file').length > 1 || params.getAll('url').length > 1) return MALFORMED;
+  if (files.length > 1 || urls.length > 1) return MALFORMED;
   const position = {
     line: positiveInt(params.get('line')),
     col: positiveInt(params.get('column')),
   };
+  const withPosition = (target: FileTarget | Refused): FileTarget | Refused =>
+    'kind' in target ? target : { ...target, ...position };
   if (byParam) {
-    // URLSearchParams has already percent-decoded the value once.
-    const path = params.get('file');
-    if (path === null) return null;
-    return path.includes('\0') ? MALFORMED : { host: '', path, ...position };
+    const path = files[0];
+    if (path === undefined) return null;
+    if (path.includes('\0')) return MALFORMED;
+    // A one-letter scheme is a drive (`C:\x`); a longer one makes the value a link, not a path.
+    const asUrl = parseUrl(path);
+    if (asUrl && asUrl.protocol.length > 2)
+      return asUrl.protocol === 'file:' ? withPosition(fileUrlTarget(asUrl)) : MALFORMED;
+    return { host: '', path, ...position };
   }
-  const innerRaw = params.get('url');
-  if (innerRaw === null) return null;
+  const innerRaw = urls[0];
+  if (innerRaw === undefined) return null;
   const inner = parseUrl(innerRaw);
   if (!inner) return MALFORMED;
   if (inner.protocol !== 'file:') {
     const innerScheme = inner.protocol.slice(0, -1);
     return isDenied(innerScheme) ? denied(innerScheme) : MALFORMED;
   }
-  const target = fileUrlTarget(inner);
-  return 'kind' in target ? target : { ...target, ...position };
+  return withPosition(fileUrlTarget(inner));
+}
+
+/** Every value of `name`, matched in any case, as an editor may. */
+function paramValues(params: URLSearchParams, name: string): string[] {
+  return [...params].filter(([key]) => key.toLowerCase() === name).map(([, value]) => value);
 }
 
 function fileUrlTarget(url: URL): FileTarget | Refused {
@@ -367,22 +397,28 @@ function classifyFile(target: FileTarget, ctx: LinkContext): LinkVerdict | null 
   const win = ctx.platform === 'win32';
   if (target.host && (win || target.host.toLowerCase() !== ctx.localHost?.toLowerCase()))
     return REMOTE_FILE;
-  const nonLocal = refuseNonLocal(target.path);
+  // An editor may trim whitespace among a path's leading slashes, leaving `\\server\share`.
+  const lead = /^[\s\p{Cc}\\/]*/u.exec(target.path)![0];
+  const nonLocal = refuseNonLocal(
+    lead.replace(/[\s\p{Cc}]/gu, '') + target.path.slice(lead.length),
+  );
   if (nonLocal) return nonLocal;
   const file = parseAbsolute(target.path, win);
   if (!file) return null;
   if (win && file.segments.some(isUnsafeWindowsName)) return MALFORMED;
   const real = resolveReal(file, ctx);
   if (real && 'kind' in real) return real;
-  if (real) {
-    for (const root of ctx.roots) {
-      const rel = relativeInside(file, real, root, ctx);
-      if (rel !== null)
-        return { kind: 'project-file', root, rel, line: target.line, col: target.col };
-    }
+  if (!real) {
+    // Dash can't tell what it would open, so it only shows it.
+    return outsideFile(file, win, 'reveal');
+  }
+  for (const root of ctx.roots) {
+    const rel = relativeInside(file, real, root, ctx);
+    if (rel !== null)
+      return { kind: 'project-file', root, rel, line: target.line, col: target.col };
   }
   // An outside file is judged, opened and named by what it really is (D167).
-  return outsideFile(real ?? file, win, ctx.settings, !real);
+  return outsideFile(real, win, openChoice(real, ctx.settings));
 }
 
 /**
@@ -447,7 +483,10 @@ function resolveReal(path: AbsPath, ctx: LinkContext): AbsPath | Refused | null 
   } catch {
     return null;
   }
-  return refuseNonLocal(resolved) ?? parseAbsolute(resolved, win);
+  const refused = refuseNonLocal(resolved);
+  if (refused) return refused;
+  const real = parseAbsolute(resolved, win);
+  return real && win && real.segments.some(isUnsafeWindowsName) ? MALFORMED : real;
 }
 
 /** `file`'s path below `root`, or null; strictly inside (the root itself is not a file), by name and by real path. */
@@ -476,26 +515,23 @@ function isStrictlyInside(file: AbsPath, root: AbsPath, win: boolean): boolean {
   );
 }
 
-function outsideFile(
-  file: AbsPath,
-  win: boolean,
-  settings: LinkSettings,
-  unresolved: boolean,
-): LinkVerdict {
-  const ext = extensionOf(file.segments.at(-1) ?? '');
+type OpenChoice = Extract<LinkVerdict, { kind: 'outside-file' }>['open'];
+
+function outsideFile(file: AbsPath, win: boolean, open: OpenChoice): LinkVerdict {
+  return { kind: 'outside-file', path: formatPath(file, win), ext: extensionOf(file), open };
+}
+
+function openChoice(file: AbsPath, settings: LinkSettings): OpenChoice {
+  const ext = extensionOf(file);
   // `x.{CLSID}` makes Explorer treat a folder as a shell object (Control Panel, a handler).
   const shellFolder = file.segments.some((s) => /\.\{[0-9a-f-]+\}$/i.test(s));
-  const open =
-    unresolved || shellFolder || !ext || EXECUTABLE_EXTENSIONS.has(ext)
-      ? 'reveal'
-      : settings.alwaysOpenFileTypes.includes(ext)
-        ? 'direct'
-        : 'ask';
-  return { kind: 'outside-file', path: formatPath(file, win), ext, open };
+  if (shellFolder || !ext || EXECUTABLE_EXTENSIONS.has(ext)) return 'reveal';
+  return settings.alwaysOpenFileTypes.includes(ext) ? 'direct' : 'ask';
 }
 
 /** Lowercased last extension; none for a dotfile or a name ending in a dot or space, which Windows strips. */
-function extensionOf(name: string): string {
+function extensionOf(file: AbsPath): string {
+  const name = file.segments.at(-1) ?? '';
   if (/[. ]$/.test(name)) return '';
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
