@@ -243,6 +243,9 @@ const invoke = {
   portsServiceStatus: call('ports:service:status'),
   portsServiceReleaseTab: call('ports:service:releaseTab'),
 
+  linksOpen: call('links:open'),
+  linksConfirm: call('links:confirm'),
+
   // Language servers (contract: src/main/ipc/lspIpc.ts)
   lspOpen: call('lsp:open'),
   lspRequest: call('lsp:request'),
@@ -285,6 +288,7 @@ const STATIC_EVENTS = [
   'editor:treeChanged',
   'git:commitEvent',
   'git:fileChanged',
+  'links:incoming',
   'lsp:diagnostics',
   'lsp:status',
   'memory:changed',

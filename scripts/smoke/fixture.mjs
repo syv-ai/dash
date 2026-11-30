@@ -99,6 +99,8 @@ export function fixtureEnv(plan, devUrl, adoOrigin, base = process.env) {
     DASH_USER_DATA_DIR: plan.userData,
     DASH_CLAUDE_BIN: plan.claudeBin,
     DASH_DEV_URL: devUrl,
+    // Links open no app; `dash-smoke:` has one to name (main's linkOpenerDeps).
+    DASH_LINKS_DRY_RUN: '1',
     // Claude Code's config root: Dash reads transcripts and jobs there, so not yours.
     CLAUDE_CONFIG_DIR: plan.claudeConfig,
   };

@@ -39,7 +39,7 @@ describe('fixtureEnv', () => {
     ELECTRON_RUN_AS_NODE: '1',
   };
 
-  it("keeps the instance off your own Dash, data, Claude config, gh and az logins and Azure DevOps, with the caller's env otherwise", () => {
+  it("keeps the instance off your own Dash, data, Claude config, gh and az logins, Azure DevOps and apps, with the caller's env otherwise", () => {
     expect(fixtureEnv(plan, 'http://localhost:5555', 'http://127.0.0.1:4100', callers)).toEqual({
       PATH: `/fx/cli-stubs${delimiter}/usr/bin`,
       DASH_ADO_ORIGIN: 'http://127.0.0.1:4100',
@@ -47,6 +47,7 @@ describe('fixtureEnv', () => {
       DASH_USER_DATA_DIR: '/fx/userdata',
       DASH_CLAUDE_BIN: '/fx/claude-stub.sh',
       DASH_DEV_URL: 'http://localhost:5555',
+      DASH_LINKS_DRY_RUN: '1',
       CLAUDE_CONFIG_DIR: '/fx/claude-config',
     });
   });

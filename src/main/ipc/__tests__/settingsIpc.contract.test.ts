@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   setDefaultEffort: vi.fn(),
   setOrchestratorAccess: vi.fn(),
   healthConfigure: vi.fn(),
+  setLinkSettings: vi.fn(),
 }));
 
 vi.mock('electron', () => ({
@@ -65,12 +66,14 @@ const services = () => [
   m.setDefaultEffort,
   m.setOrchestratorAccess,
   m.healthConfigure,
+  m.setLinkSettings,
 ];
 
 beforeAll(() => {
-  // The control API's port, as main.ts passes it.
+  // The ports main.ts passes: the control API and the link opener.
   registerSettingsIpc({
-    setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled),
+    control: { setOrchestratorAccess: async (enabled) => m.setOrchestratorAccess(enabled) },
+    links: { setSettings: m.setLinkSettings },
   });
   onCalls = [...vi.mocked(ipcMain.on).mock.calls];
 });
@@ -82,6 +85,7 @@ beforeEach(() => {
 });
 
 const health = { alerts: true, indicator: false, thresholdGb: 8 };
+const links = { schemes: ['foo'], alwaysOpenSchemes: ['foo'], alwaysOpenFileTypes: ['pdf'] };
 
 /** Each key: a well-formed patch, the call its service gets, and a malformed value. */
 const KEYS = [
@@ -94,6 +98,7 @@ const KEYS = [
   ['isDark', true, () => m.setAppIsDark, [true], 1],
   ['orchestratorAccess', true, () => m.setOrchestratorAccess, [true], 'on'],
   ['systemHealth', health, () => m.healthConfigure, [health], { ...health, thresholdGb: 1000 }],
+  ['links', links, () => m.setLinkSettings, [links], ['foo']],
 ] as const;
 
 describe('settings:push', () => {
@@ -113,6 +118,19 @@ describe('settings:push', () => {
     await settle();
     expect(m.setSyncShellEnv).toHaveBeenCalledExactlyOnceWith(true);
     expect(m.setAppIsDark).not.toHaveBeenCalled();
+  });
+
+  it('links reach the opener as sent, for its own sanitiser to judge each entry', () => {
+    const raw = { schemes: ['javascript', 'foo', 7], alwaysOpenSchemes: 'slack', extra: true };
+    push({ links: raw });
+    expect(m.setLinkSettings).toHaveBeenCalledExactlyOnceWith(raw);
+  });
+
+  it('malformed links drop only themselves', async () => {
+    push({ links: 'nope', syncShellEnv: true });
+    await settle();
+    expect(m.setLinkSettings).not.toHaveBeenCalled();
+    expect(m.setSyncShellEnv).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('a one-key patch reaches only its own service', async () => {

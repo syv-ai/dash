@@ -84,14 +84,26 @@ const booted = app.whenReady().then(async () => {
     console.error('[main] Control API failed to start:', err);
   }
 
+  // Main's one door from a link to the OS (D167).
+  const { createLinkOpener } = await import('./utils/linkOpener');
+  const { linkOpenerDeps } = await import('./linkOpenerDeps');
+  const { sendTo } = await import('./utils/broadcast');
+  const links = createLinkOpener(
+    linkOpenerDeps({
+      taskRoot: (taskId) => DatabaseService.getTask(taskId)?.path,
+      forward: (win, url) => void sendTo(win, 'links:incoming', { url }),
+    }),
+  );
+
   const { registerAllIpc } = await import('./ipc');
-  // Lazy, as the control API may have failed to load above.
   registerAllIpc({
+    // Lazy, as the control API may have failed to load above.
     control: {
       setOrchestratorAccess: async (enabled) =>
         (await import('./control')).setOrchestratorAccess(enabled),
       controlInfo: async () => (await import('./control')).controlInfo(),
     },
+    links,
   });
 
   // Watch every project's Claude memory for the project rows' "new memories" badge.

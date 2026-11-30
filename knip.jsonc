@@ -29,18 +29,12 @@
     "/*": ["src/renderer/*"],
   },
   "ignoreExportsUsedInFile": true,
-  "ignoreFiles": [
-    // Link schemes (D167): main's LinkOpener lands before main.ts wires it;
-    // links step 4 removes both entries.
-    "src/main/utils/linkOpener.ts",
-    "src/main/linkOpenerDeps.ts",
-  ],
   "ignoreIssues": {
-    // Hides every unused export and type in links.ts, not only the known ones:
-    // classifyLink and LinkOutcome wait for links step 4 to wire the opener,
-    // the mutators for the renderer's link flow (step 6) and Settings › Links
-    // (step 10). Remove it once all of them have production callers.
-    "src/shared/links.ts": ["exports", "types"],
+    // Hides every unused export in links.ts, not only the known ones (knip
+    // ignores by file): the mutators wait for the renderer's link flow (links
+    // step 6) and Settings › Links (step 10). Remove it once they have
+    // production callers.
+    "src/shared/links.ts": ["exports"],
   },
   "ignoreDependencies": [
     // Resolved at run time by src/main/lsp/serverRegistry.ts (the bundled

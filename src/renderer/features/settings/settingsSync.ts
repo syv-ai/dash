@@ -42,6 +42,8 @@ const SYNCED: { [K in SyncedKey]: (s: Settings) => MainSettings[K] } = {
     indicator: s.systemHealthIcon,
     thresholdGb: s.memoryWarningGb,
   }),
+  // Main fails closed until this first push (D167).
+  links: (s) => s.links,
 };
 
 const syncOne = <K extends SyncedKey>(key: K): Unsubscribe =>

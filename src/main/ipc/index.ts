@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
 import { TelemetryService } from '@main/services/telemetry';
 import { instrumentIpcHandlers } from './instrumentIpc';
 import { registerAppIpc } from './appIpc';
-import type { ControlPort } from './ports';
+import type { ControlPort, LinksPort } from './ports';
 import { registerDbIpc } from './dbIpc';
 import { registerSettingsIpc } from './settingsIpc';
 import { registerTaskIpc } from './taskIpc';
@@ -24,19 +24,20 @@ import { registerWorkspaceConfigIpc } from './workspaceConfigIpc';
 import { registerProjectSourceIpc } from './projectSourceIpc';
 import { registerMemoryIpc } from './memoryIpc';
 import { registerAgentIpc, scratchpadWatch } from './agentIpc';
+import { registerLinksIpc } from './linksIpc';
 import { registerLspIpc } from './lspIpc';
 import { registerSlashCommandIpc } from './slashCommandIpc';
 import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
 import { registerWatchIpc } from './watchIpc';
 
-export function registerAllIpc(ports: { control: ControlPort }): void {
+export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
   instrumentIpcHandlers(ipcMain, {
     failure: (channel, code) => TelemetryService.captureIpcFailure(channel, code),
     exception: (err, channel) => TelemetryService.captureException(err, { source: 'ipc', channel }),
   });
   registerAppIpc(ports.control);
-  registerSettingsIpc(ports.control);
+  registerSettingsIpc(ports);
   registerDbIpc();
   registerTaskIpc();
   registerPtyIpc();
@@ -57,6 +58,7 @@ export function registerAllIpc(ports: { control: ControlPort }): void {
   registerProjectSourceIpc();
   registerMemoryIpc();
   registerAgentIpc();
+  registerLinksIpc(ports.links);
   registerLspIpc();
   registerSlashCommandIpc();
   registerSystemHealthIpc();

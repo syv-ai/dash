@@ -133,6 +133,11 @@ async function registerMain() {
   const { registerAllIpc } = await import('../index');
   registerAllIpc({
     control: { setOrchestratorAccess: async () => {}, controlInfo: () => new Promise(() => {}) },
+    links: {
+      open: async () => ({ status: 'opened' }),
+      confirm: async () => ({ status: 'opened' }),
+      setSettings: () => {},
+    },
   });
   const { registerWizardIpc } = await import('../wizardIpc');
   registerWizardIpc({ getMainWindow: () => null });
@@ -283,6 +288,8 @@ describe('IPC channel set', () => {
           "git:remoteBranchExists",
           "github:check-available",
           "github:search-issues",
+          "links:confirm",
+          "links:open",
           "lsp:open",
           "lsp:request",
           "lsp:status",

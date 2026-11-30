@@ -1,5 +1,6 @@
 import { Notification, nativeTheme } from 'electron';
 import { z } from 'zod';
+import type { LinkSettings } from '@shared/links';
 import type { MainSettings, MainSettingsPatch } from '@shared/mainSettings';
 import { taskEffortSchema } from '@shared/schemas/task';
 import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHealth';
@@ -11,7 +12,7 @@ import {
   setDesktopNotification,
   setStopSessionsOnQuit,
 } from '@main/services/session';
-import type { ControlPort } from './ports';
+import type { ControlPort, LinksPort } from './ports';
 import { on } from './handle';
 
 interface Setting<T> {
@@ -31,7 +32,13 @@ function showTestNotification(): void {
   }
 }
 
-function settingsTable(control: Pick<ControlPort, 'setOrchestratorAccess'>): SettingsTable {
+/** What the settings reach beyond the services: ports main.ts sets. */
+interface SettingsPorts {
+  control: Pick<ControlPort, 'setOrchestratorAccess'>;
+  links: Pick<LinksPort, 'setSettings'>;
+}
+
+function settingsTable({ control, links }: SettingsPorts): SettingsTable {
   return {
     desktopNotification: {
       schema: z.boolean(),
@@ -67,12 +74,21 @@ function settingsTable(control: Pick<ControlPort, 'setOrchestratorAccess'>): Set
       }),
       apply: (config) => systemHealthService.configure(config),
     },
+    links: {
+      // Any object: the opener's sanitiser is the one rule, and drops an entry it
+      // refuses rather than the whole setting.
+      schema: z.custom<LinkSettings>(
+        (raw) => typeof raw === 'object' && raw !== null && !Array.isArray(raw),
+        'not an object',
+      ),
+      apply: (raw) => links.setSettings(raw),
+    },
   };
 }
 
 /** The settings main acts on, as the renderer pushes them. */
-export function registerSettingsIpc(control: Pick<ControlPort, 'setOrchestratorAccess'>): void {
-  const table = settingsTable(control);
+export function registerSettingsIpc(ports: SettingsPorts): void {
+  const table = settingsTable(ports);
   // Only the patch's shape is checked as one (unknown keys dropped); each value
   // is parsed by its own row below, so a malformed key drops only itself.
   const wire = z

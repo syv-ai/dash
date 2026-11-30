@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { useSettings } from '@renderer/state/settings';
 import { useProjects } from '@renderer/state/projects';
+import { addScheme } from '@shared/links';
 import {
   createMainBackedSetting,
   detectIdes,
@@ -25,6 +26,7 @@ const KEYS = [
   'orchestratorAccess',
   'claudeEnvVars',
   'systemHealth',
+  'links',
 ] as const;
 
 function deferred<T>() {
@@ -87,6 +89,16 @@ describe('syncSettings', () => {
     expect(api.pushSettings).toHaveBeenCalledWith({ commitAttribution: null });
     useSettings.getState().setCommitAttribution('Made by me');
     expect(api.pushSettings).toHaveBeenLastCalledWith({ commitAttribution: 'Made by me' });
+    stop();
+  });
+
+  it('a link type added pushes the links main opens by', () => {
+    const stop = started(syncSettings());
+    api.pushSettings!.mockClear();
+    useSettings.getState().setLinks((prev) => addScheme(prev, 'dash-smoke'));
+    expect(api.pushSettings).toHaveBeenCalledExactlyOnceWith({
+      links: { schemes: ['dash-smoke'], alwaysOpenSchemes: [], alwaysOpenFileTypes: [] },
+    });
     stop();
   });
 

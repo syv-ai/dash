@@ -9,6 +9,7 @@ import type { DrawerTabsInvoke } from './invoke/drawerTabs';
 import type { EditorInvoke } from './invoke/editor';
 import type { GitInvoke } from './invoke/git';
 import type { GithubInvoke } from './invoke/github';
+import type { LinksInvoke } from './invoke/links';
 import type { LspInvoke } from './invoke/lsp';
 import type { MemoryInvoke } from './invoke/memory';
 import type { PortsInvoke } from './invoke/ports';
@@ -45,6 +46,7 @@ export interface InvokeMap
     EditorInvoke,
     GitInvoke,
     GithubInvoke,
+    LinksInvoke,
     LspInvoke,
     MemoryInvoke,
     PortsInvoke,

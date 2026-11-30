@@ -8,13 +8,17 @@ import { linkOpenerDeps } from '../linkOpenerDeps';
 
 // Tests never reach the OS: Electron's shell and app are fakes that record.
 const shellCalls = vi.hoisted(() => [] as [string, string][]);
+const fakeApp = vi.hoisted(() => ({
+  isPackaged: false,
+  getApplicationNameForProtocol: (_protocol: string) => '',
+}));
 vi.mock('electron', () => ({
   shell: {
     openExternal: async (url: string) => void shellCalls.push(['openExternal', url]),
     openPath: async (p: string) => (shellCalls.push(['openPath', p]), ''),
     showItemInFolder: (p: string) => void shellCalls.push(['showItemInFolder', p]),
   },
-  app: { getApplicationNameForProtocol: () => '' },
+  app: fakeApp,
 }));
 
 let tmp: string;
@@ -34,6 +38,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  fakeApp.isPackaged = false;
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -106,5 +112,32 @@ describe('linkOpenerDeps', () => {
     expect(shellCalls).toEqual([
       ['showItemInFolder', fs.realpathSync.native(path.join(outside, 'x.command'))],
     ]);
+  });
+});
+
+describe('DASH_LINKS_DRY_RUN', () => {
+  const smokeLinks = async () => {
+    const links = opener();
+    links.setSettings({ schemes: ['dash-smoke'], alwaysOpenSchemes: ['dash-smoke'] });
+    return [
+      await links.open({ url: 'https://example.com/' }),
+      await links.open({ url: 'dash-smoke://x' }),
+    ];
+  };
+
+  it('in a dev build, opens nothing and names an app for dash-smoke:', async () => {
+    vi.stubEnv('DASH_LINKS_DRY_RUN', '1');
+    expect(await smokeLinks()).toEqual([{ status: 'opened' }, { status: 'opened' }]);
+    expect(shellCalls).toEqual([]);
+  });
+
+  it('a packaged build ignores it: its links reach the OS', async () => {
+    vi.stubEnv('DASH_LINKS_DRY_RUN', '1');
+    fakeApp.isPackaged = true;
+    expect(await smokeLinks()).toEqual([
+      { status: 'opened' },
+      { status: 'noHandler', scheme: 'dash-smoke' },
+    ]);
+    expect(shellCalls).toEqual([['openExternal', 'https://example.com/']]);
   });
 });

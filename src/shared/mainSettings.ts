@@ -1,4 +1,5 @@
 import type { TaskEffort } from './types';
+import type { LinkSettings } from './links';
 import type { SystemHealthConfig } from './systemHealth';
 
 /**
@@ -24,6 +25,8 @@ export interface MainSettings {
   /** "Let other agents control Dash": gates orchestrator calls to the control API. */
   orchestratorAccess: boolean;
   systemHealth: SystemHealthConfig;
+  /** Settings › Links: the link types the person added or stopped being asked about. */
+  links: LinkSettings;
 }
 
 /** What one `settings:push` carries: any subset of the settings. */
