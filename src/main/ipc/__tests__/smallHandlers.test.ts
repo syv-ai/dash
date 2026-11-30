@@ -197,7 +197,12 @@ describe('what the handlers make of the wire', () => {
     expect(m.db.setProjectArchived).toHaveBeenCalledWith('p1', true);
   });
 
-  it('telemetry:capture drops an event the renderer may not send', async () => {
+  it('telemetry:capture sends an event the renderer may send, with its properties, and drops any other', async () => {
+    expect(
+      await invoke('telemetry:capture', { event: 'file_opened', properties: { n: 1 } }),
+    ).toEqual(ok());
+    expect(m.telemetry.capture).toHaveBeenCalledWith('file_opened', { n: 1 });
+    m.telemetry.capture.mockClear();
     await invoke('telemetry:capture', { event: 'made_up' });
     expect(m.telemetry.capture).not.toHaveBeenCalled();
   });
