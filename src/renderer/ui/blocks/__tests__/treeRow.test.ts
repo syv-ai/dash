@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { focusRing } from '@renderer/ui/primitives';
 import { root } from '@renderer/ui/__tests__/helpers/markup';
 import { TreeRow, type TreeRowContext, type TreeRowProps } from '../Tree';
@@ -27,13 +27,7 @@ describe('TreeRow', () => {
   });
 
   it('takes its press through onActivate, which Enter and Space share', () => {
-    const props: TreeRowProps = {
-      ctx: ctx(false),
-      onActivate: () => {},
-      // @ts-expect-error a click of its own would skip the keys
-      onClick: () => {},
-      children: 'a',
-    };
-    expect(props.ctx.tabStop).toBe(false);
+    // A click of its own would skip the keys: the props have none.
+    expectTypeOf<TreeRowProps>().not.toHaveProperty('onClick');
   });
 });

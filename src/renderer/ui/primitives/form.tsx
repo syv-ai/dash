@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Slot } from 'radix-ui';
 import { IS_MAC } from '@renderer/lib';
 
 /** The button Enter in a text field submits by: the form's first submit button. */
@@ -36,7 +35,8 @@ export function Form({ onKeyDownCapture, ...props }: React.ComponentProps<'form'
  *  child takes the label's `id`, so the label names it and a click on the
  *  label reaches it, while what sits beside the label (an ⓘ) stays out of
  *  its name. `describedBy` (a note, an error) joins any description the
- *  child has of its own. */
+ *  child has of its own; both are set on the child itself, as a Slot would
+ *  let the child's own props win. */
 export function FormControl({
   id,
   describedBy,
@@ -44,13 +44,9 @@ export function FormControl({
 }: {
   id: string;
   describedBy?: string;
-  children: React.ReactElement<{ 'aria-describedby'?: string }>;
+  children: React.ReactElement<{ id?: string; 'aria-describedby'?: string }>;
 }) {
   const described =
     [children.props['aria-describedby'], describedBy].filter(Boolean).join(' ') || undefined;
-  // Slot lets the child's own props win, so the description is joined on
-  // the child itself.
-  return (
-    <Slot.Root id={id}>{React.cloneElement(children, { 'aria-describedby': described })}</Slot.Root>
-  );
+  return React.cloneElement(children, { id, 'aria-describedby': described });
 }

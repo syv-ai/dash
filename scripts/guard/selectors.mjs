@@ -30,6 +30,33 @@ export const RAW_ELEMENT_OWNERS = {
 };
 
 /**
+ * The components that render a control, so a control lent by `asChild`
+ * (`<DropdownMenuTrigger asChild><IconButton/>`) lands on one. `ListRow` is
+ * one only in its button form (no `as`, no `labelButton`), which the rule
+ * tells from the attributes written on it.
+ */
+export const CONTROL_COMPONENTS = [
+  'Button',
+  'IconButton',
+  'BadgeButton',
+  'CopyButton',
+  'DisclosureButton',
+  'TextLink',
+  'Input',
+  'Textarea',
+  'Select',
+  'SelectTrigger',
+  'Checkbox',
+  'Switch',
+  'Slider',
+  'Tab',
+  'TabsTrigger',
+  'PillTab',
+  'FolderTab',
+  'RailItem',
+];
+
+/**
  * A binding JSX can render as an element type: a capitalised name, not an
  * ALL_CAPS constant (`const Comp = 'button'`, `{ as: Tag = 'a' }`).
  */
@@ -92,9 +119,6 @@ export const WIDGET_ROLE_OWNERS = {
   },
 };
 
-/** The files that own a widget Radix doesn't have. */
-const WIDGET_FILES = Object.values(WIDGET_ROLE_OWNERS).flatMap(({ file }) => (file ? [file] : []));
-
 /** Where a role's value sits: the attribute's own value, or what an
  *  expression gives (a branch, a fallback), not what it compares. */
 const roleValues = (holder, literal) => [
@@ -134,16 +158,28 @@ export const widgetRoleRule = (widget) => {
 /** An intrinsic element that is no control (a `div`, `span`, `li`, `svg`…);
  *  the raw controls themselves are `RAW_ELEMENT_OWNERS`'. */
 const NON_CONTROL_NAME = `[name.type='JSXIdentifier'][name.name=/^(?!(a|button|input|textarea|select|option|summary)$)[a-z]/]`;
-const NON_CONTROL = `JSXOpeningElement${NON_CONTROL_NAME}`;
+/** The roles of a widget Radix doesn't have (a tree's items, a suggestion
+ *  list's options), which the role rules confine to their owner. */
+const OWNED_ROLES = Object.values(WIDGET_ROLE_OWNERS).flatMap(({ roles, file }) =>
+  file ? roles : [],
+);
+/** An element of such a widget: its role says what it is, and its owner
+ *  gives it its press and keys. */
+const OWNED_ITEM = `:has(> JSXAttribute[name.name='role'][value.value=/^(${OWNED_ROLES.join('|')})$/])`;
+const NON_CONTROL = `JSXOpeningElement${NON_CONTROL_NAME}:not(${OWNED_ITEM})`;
 
 /** What lends a control's behaviour to its child (`asChild`): a button, or
  *  a Radix trigger. A context menu's trigger is a region, not a control. */
 const LENDS_CONTROL = `JSXElement:has(> JSXOpeningElement[name.name=/^(Button|IconButton|BadgeButton|(?!ContextMenu)[A-Za-z]*Trigger)$/]:has(> JSXAttribute[name.name='asChild']))`;
 
-/** What can take a lent control's behaviour: an intrinsic control, or a
- *  component named for one (`IconButton`, `TextLink`, `SelectTrigger`,
- *  `ListRow`, `FolderTab`…). Anything else (a `div`, a `Card`) is none. */
-const LENT_TO_NON_CONTROL = `JSXOpeningElement[name.type='JSXIdentifier'][name.name=/^(?!(a|button|input|textarea|select|option|summary)$)(?![A-Za-z]*(Button|Link|Trigger|Row|Tab|Input|Textarea|Select|Checkbox|Switch|Slider|Item)$)[A-Za-z]/]`;
+/** What can't take a lent control's behaviour: anything but an intrinsic
+ *  control, a `CONTROL_COMPONENTS` one, or `ListRow` as a button (a `div`,
+ *  a `Card`, a `SettingRow`, a `ListRow` with `as` or `labelButton`). */
+const LENT_TO_NON_CONTROL = [
+  `JSXOpeningElement[name.type='JSXIdentifier']`,
+  `:not([name.name=/^(a|button|input|textarea|select|option|summary|${CONTROL_COMPONENTS.join('|')})$/])`,
+  `:not([name.name='ListRow']:not(:has(> JSXAttribute[name.name=/^(as|labelButton)$/])))`,
+].join('');
 
 /** The child a control is lent to: written in place, or one branch of a
  *  condition. A child passed in a variable (`{children}`, `{row}`) is
@@ -268,10 +304,6 @@ export const RENDERER_RULES = {
       { rule: widgetRoleRule(widget), ignores: [...(file ? [file] : []), ...TESTS] },
     ]),
   ),
-  // The owner of a widget's roles owns the presses and keys on its items.
-  'click-target': {
-    rule: CLICK_TARGET_RULE,
-    ignores: [...WIDGET_FILES, ...TESTS],
-  },
-  'key-target': { rule: KEY_TARGET_RULE, ignores: [...WIDGET_FILES, ...TESTS] },
+  'click-target': { rule: CLICK_TARGET_RULE, ignores: TESTS },
+  'key-target': { rule: KEY_TARGET_RULE, ignores: TESTS },
 };

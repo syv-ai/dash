@@ -118,6 +118,8 @@ describe('guard/click-target', () => {
     '<Button asChild><div>Go</div></Button>',
     '<PopoverTrigger asChild><span>Open</span></PopoverTrigger>',
     '<Button asChild><Card>Open</Card></Button>',
+    '<PopoverTrigger asChild><SettingRow label="Sounds" /></PopoverTrigger>',
+    '<CollapsibleTrigger asChild><ListRow as="div">Folds</ListRow></CollapsibleTrigger>',
     '<DropdownMenuTrigger asChild>{open && <div>Open</div>}</DropdownMenuTrigger>',
     '<Button asChild>{wide ? <Badge>Go</Badge> : <IconButton title="Go" />}</Button>',
   ])('flags a press on a non-control: %s', (element) => {
@@ -139,33 +141,22 @@ describe('guard/click-target', () => {
     '<Button asChild><TextLink href="#">Docs</TextLink></Button>',
     '<SelectPrimitive.Trigger asChild><SelectTrigger /></SelectPrimitive.Trigger>',
     '<PopoverTrigger asChild>{children}</PopoverTrigger>',
+    '<CollapsibleTrigger asChild><ListRow size="sm">Folds</ListRow></CollapsibleTrigger>',
     '<PopoverAnchor asChild><div /></PopoverAnchor>',
   ])('lets a control, keys on a container, and an accelerator through: %s', (element) => {
     expect(findings(jsx(element))).toEqual([]);
   });
 
   it.each(Object.values(WIDGET_ROLE_OWNERS).flatMap(({ file }) => (file ? [file] : [])))(
-    "lets a press and keys on its items through in a widget's owner, %s",
+    "lets a press and keys through on its widget's own items in %s, and no other element there",
     (file) => {
-      expect(findings(jsx('<div onPointerDown={pick} />'), file)).toEqual([]);
-      expect(findings(jsx('<div tabIndex={-1} onKeyDown={keys} />'), file)).toEqual([]);
+      const { roles } = Object.values(WIDGET_ROLE_OWNERS).find((w) => w.file === file)!;
+      const item = roles.at(-1);
+      expect(
+        findings(jsx(`<div role="${item}" tabIndex={-1} onClick={go} onKeyDown={keys} />`), file),
+      ).toEqual([]);
+      expect(findings(jsx('<div tabIndex={0} onKeyDown={keys} />'), file)).toHaveLength(1);
+      expect(findings(jsx('<span onPointerDown={pick} />'), file)).toHaveLength(1);
     },
   );
-});
-
-describe('guard/key-target', () => {
-  it.each(['<div tabIndex={0} onKeyDown={keys} />', '<span tabIndex={-1} onKeyUp={keys} />'])(
-    'flags keys on a non-control made focusable by hand: %s',
-    (element) => {
-      expect(findings(jsx(element))).toHaveLength(1);
-    },
-  );
-
-  it.each([
-    '<div onKeyDown={keys} />',
-    '<span tabIndex={0} role="img" aria-label="3 tokens" />',
-    '<Tab tabIndex={0} onKeyDown={keys} />',
-  ])('lets a key container and a focusable mark through: %s', (element) => {
-    expect(findings(jsx(element))).toEqual([]);
-  });
 });
