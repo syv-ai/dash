@@ -47,12 +47,13 @@ export function parseReleaseNote(version: string, raw: string): ReleaseNote {
   const fail = (why: string): never => {
     throw new Error(`release-notes/${version}.md ${why}`);
   };
-  // A Windows checkout may carry CRLF.
-  const source = raw.replace(/\r\n/g, '\n');
+  // A Windows checkout may carry CRLF, and an editor a byte-order mark.
+  const source = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const front = FRONT_MATTER.exec(source) ?? fail('has no front matter (--- headline: … ---)');
   const fields = new Map<string, string>();
   for (const line of front[1]!.split('\n')) {
     const [, key, value] = FIELD.exec(line) ?? fail(`has "${line}" in its front matter`);
+    if (fields.has(key!)) fail(`has more than one ${key}:`);
     fields.set(key!, value!.trim());
   }
   const headline = fields.get('headline') || fail('has no headline');
@@ -76,12 +77,17 @@ export function parseReleaseNote(version: string, raw: string): ReleaseNote {
   const stepsAt = tokens.findIndex(
     (t) => t.type === 'heading' && (t as Tokens.Heading).text === STEPS_HEADING,
   );
+  if (stepsAt >= 0 && (tokens[stepsAt] as Tokens.Heading).depth !== 2) {
+    fail(`needs "${STEPS_HEADING}" as a ## heading`);
+  }
   const section = stepsAt < 0 ? [] : content(stepsAt + 1, headingFrom(stepsAt + 1));
-  if (section.length > 1 || (section[0] && section[0].type !== 'list')) {
+  const list = section[0] as Tokens.List | undefined;
+  if (section.length > 1 || (list && (list.type !== 'list' || list.ordered))) {
     fail(`needs only a bullet list under "${STEPS_HEADING}"`);
   }
-  const items = (section[0] as Tokens.List | undefined)?.items ?? [];
-  const steps = items.map((item) => {
+  const steps = (list?.items ?? []).map((item) => {
+    if (item.tokens.some((t) => t.type === 'list'))
+      fail(`has a list inside a step: "${item.text}"`);
     const [, area, text] =
       STEP.exec(item.text.trim()) ?? fail(`has a step without its **Area:**: "${item.text}"`);
     return { area: area!, text: oneLine(text!) };

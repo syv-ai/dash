@@ -102,8 +102,8 @@ describe('parseReleaseNote', () => {
     });
   });
 
-  it('reads a CRLF checkout, and a note without a scene or steps', () => {
-    const raw = file('headline: Small fixes', 'Fixes.\n').replace(/\n/g, '\r\n');
+  it('reads a CRLF checkout with a byte-order mark, and a note without a scene or steps', () => {
+    const raw = `\uFEFF${file('headline: Small fixes', 'Fixes.\n').replace(/\n/g, '\r\n')}`;
     expect(parseReleaseNote('0.26.1', raw)).toEqual({
       version: '0.26.1',
       headline: 'Small fixes',
@@ -126,6 +126,22 @@ describe('parseReleaseNote', () => {
       file('headline: A', `${SUMMARY}## What you do now\n\nDo these:\n\n- **Git:** Update.\n`),
       /only a bullet list/,
     ],
+    ['two headlines', file('headline: A\nheadline: B', SUMMARY), /more than one headline:/],
+    [
+      'a list inside a step',
+      file('headline: A', `${SUMMARY}## What you do now\n\n- **Git:** Update.\n  - Then this.\n`),
+      /a list inside a step/,
+    ],
+    [
+      'numbered steps',
+      file('headline: A', `${SUMMARY}## What you do now\n\n1. **Git:** Update.\n`),
+      /only a bullet list/,
+    ],
+    [
+      'the steps under a ### heading',
+      file('headline: A', `${SUMMARY}### What you do now\n\n- **Git:** Update.\n`),
+      /as a ## heading/,
+    ],
   ])('refuses a file with %s, naming it', (_, raw, why) => {
     expect(() => parseReleaseNote('9.9.9', raw)).toThrow(/release-notes\/9\.9\.9\.md/);
     expect(() => parseReleaseNote('9.9.9', raw)).toThrow(why);
@@ -139,12 +155,27 @@ const SUMMARY_MAX = 280;
 const SUMMARY_SENTENCES = 3;
 const STEP_MAX = 90;
 
-/** Sentences in Markdown prose; a dot in inline code (`v0.16`) ends none. */
+/** Sentences in Markdown prose; a dot in inline code (`v0.16`) or in an
+ *  e.g./i.e. ends none. */
 const sentences = (markdown: string) =>
   markdown
     .replace(/`[^`]*`/g, 'code')
+    .replace(/\b(e\.g|i\.e)\./gi, 'eg')
     .split(/[.!?](?:\s+|$)/)
     .filter((s) => s.trim()).length;
+/** The length a reader sees: inline code's backticks don't show. */
+const shown = (markdown: string) => markdown.replace(/`/g, '').length;
+
+describe('the length rules', () => {
+  it('count sentences past inline code and e.g./i.e.', () => {
+    expect(sentences('Run `a.b` on v0.16, e.g. with `x`, i.e. once.')).toBe(1);
+    expect(sentences('One. Two? Three!')).toBe(3);
+  });
+
+  it('measure the text without its code marks', () => {
+    expect(shown('Run `gh auth login`.')).toBe('Run gh auth login.'.length);
+  });
+});
 
 describe('the bundled notes', () => {
   it('are only the version-named files, never unreleased.md', () => {
@@ -163,13 +194,13 @@ describe('the bundled notes', () => {
 
   it('keep the headline to a line, the summary to three sentences and each step to one', () => {
     const tooLong = bundledNotes.flatMap(({ version, headline, summary, steps }) => [
-      ...(headline.length > HEADLINE_MAX ? [`${version} headline: ${headline.length} chars`] : []),
-      ...(summary.length > SUMMARY_MAX || sentences(summary) > SUMMARY_SENTENCES
-        ? [`${version} summary: ${summary.length} chars, ${sentences(summary)} sentences`]
+      ...(shown(headline) > HEADLINE_MAX ? [`${version} headline: ${shown(headline)} chars`] : []),
+      ...(shown(summary) > SUMMARY_MAX || sentences(summary) > SUMMARY_SENTENCES
+        ? [`${version} summary: ${shown(summary)} chars, ${sentences(summary)} sentences`]
         : []),
       ...steps
-        .filter(({ text }) => text.length > STEP_MAX || sentences(text) > 1)
-        .map(({ area, text }) => `${version} ${area}: ${text.length} chars, ${sentences(text)}`),
+        .filter(({ text }) => shown(text) > STEP_MAX || sentences(text) > 1)
+        .map(({ area, text }) => `${version} ${area}: ${shown(text)} chars, ${sentences(text)}`),
     ]);
     expect(tooLong).toEqual([]);
   });

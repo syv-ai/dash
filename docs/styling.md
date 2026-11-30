@@ -61,3 +61,13 @@ Motion is calm (U6): use the motion tokens, never ad-hoc durations (`index.css`,
 - Curves: `ease-settle` (gentle ease-out) and `ease-calm` (ease-in-out, for travel and exits).
 
 No bounce, small distances, and the editor's code never slides sideways. Every motion skips under reduced motion.
+
+## What's-new scenes
+
+The What's-new dialog's hero drawings (`features/notifications/whatsNewScenes`, styled by the `scene-*` classes in `index.css`) are illustrations, not UI, and keep three logged exceptions:
+
+- Their ink is `ink` at three strengths, `--scene-faint`, `--scene-mid` and `--scene-strong`: a drawing needs tiers between the outline and the glyphs that no role token (`line`, `select`, `shade`) spaces evenly in both themes.
+- The keyboard scene's focus ring is `focus`: it draws a focus ring, which is that role's meaning. No other colour, and `state-*` only where a scene draws an agent's state.
+- Their SVG text (`.scene-keytext`, `.scene-version`) takes the type scale's sizes (`--text-base`, `--text-lg`), not a type role: it is in the drawing's own units and scales with it.
+
+A scene's motion plays once after the dialog's reveal and rests on its last frame; its lengths are motion-token multiples, so reduced motion lands there at once.

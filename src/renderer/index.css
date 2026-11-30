@@ -157,18 +157,6 @@
      holds still. Endless only because a skeleton unmounts once its content
      arrives or its wait gives up. */
   --animate-skeleton: skeleton calc(var(--motion-slow) * 4) var(--ease-calm) infinite;
-  /* `animate-reveal`: the What's-new dialog's blocks rising in after its
-     card, a `quick`-based stagger apart by their place (`--i`, on `style`).
-     Every length is a token multiple, so reduced motion lands on the last
-     frame. */
-  --animate-reveal: reveal var(--motion-calm) var(--ease-settle)
-    calc(var(--motion-calm) * 0.6 + var(--motion-quick) * 0.4 * var(--i, 0)) both;
-  @keyframes reveal {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
   @keyframes skeleton {
     50% {
       opacity: 0.5;
@@ -808,22 +796,47 @@
   animation: drawerTabIn var(--motion-calm) var(--ease-settle);
 }
 
+/* `animate-reveal`: the What's-new dialog's blocks rising in after its card,
+   a `quick`-based stagger apart by their place (`--i`, on `style`). A
+   utility, not a `@theme` animation: `@theme` resolves its `var()`s on
+   `:root`, where `--i` is unset, and every block would rise at once. Every
+   length is a token multiple, so reduced motion lands on the last frame. */
+@utility animate-reveal {
+  animation: reveal var(--motion-calm) var(--ease-settle)
+    calc(var(--motion-calm) * 0.6 + var(--motion-quick) * 0.4 * var(--i, 0)) both;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 /* ── What's-new scenes (features/notifications/whatsNewScenes) ──
-   Neutral inks; the keyboard scene's ring is the `focus` role drawn as
-   itself. Each plays once after the dialog's reveal and rests on its last
-   frame; every length is a token multiple, so reduced motion lands there at
-   once. */
+   Neutral inks at three strengths (`--scene-*`, alphas over `ink`, which
+   flips with the theme); the keyboard scene's ring is the `focus` role drawn
+   as itself (docs/styling.md, What's-new scenes). Each plays once after the
+   dialog's reveal and rests on its last frame; every length is a token
+   multiple, so reduced motion lands there at once. */
+:root {
+  /* Resting keys, the orbit's track. */
+  --scene-faint: 0.12;
+  /* Bars, the panel's outline, a pressed key. */
+  --scene-mid: 0.22;
+  /* Glyphs, the orbit drawing itself. */
+  --scene-strong: 0.36;
+}
 .scene-panel {
   fill: hsl(var(--dialog));
-  stroke: hsl(var(--ink) / 0.22);
+  stroke: hsl(var(--ink) / var(--scene-mid));
   stroke-dasharray: 1;
   animation: scene-draw var(--motion-slow) var(--ease-settle) var(--motion-calm) both;
 }
 .scene-bar {
-  fill: hsl(var(--ink) / 0.2);
+  fill: hsl(var(--ink) / var(--scene-mid));
 }
 .scene-glyph {
-  fill: hsl(var(--ink) / 0.34);
+  fill: hsl(var(--ink) / var(--scene-strong));
 }
 .scene-row {
   animation: fadeIn var(--motion-calm) var(--ease-settle)
@@ -834,11 +847,11 @@
 }
 .scene-key {
   fill: hsl(var(--ink));
-  fill-opacity: 0.11;
+  fill-opacity: var(--scene-faint);
 }
 .scene-keytext {
   fill: hsl(var(--ink-2));
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 500;
   text-anchor: middle;
 }
@@ -869,7 +882,7 @@
 }
 .scene-orbit {
   fill: none;
-  stroke: hsl(var(--ink) / 0.4);
+  stroke: hsl(var(--ink) / var(--scene-strong));
   stroke-width: 1.5;
   stroke-dasharray: 1;
   stroke-linecap: round;
@@ -877,12 +890,12 @@
 }
 .scene-orbit-faint {
   fill: none;
-  stroke: hsl(var(--ink) / 0.14);
+  stroke: hsl(var(--ink) / var(--scene-faint));
   stroke-width: 1.5;
 }
 .scene-version {
   fill: hsl(var(--ink));
-  font-size: 16px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.025em;
   text-anchor: middle;
@@ -959,13 +972,13 @@
   44%,
   63%,
   100% {
-    fill-opacity: 0.11;
+    fill-opacity: var(--scene-faint);
   }
   19%,
   26%,
   49%,
   56% {
-    fill-opacity: 0.24;
+    fill-opacity: var(--scene-mid);
   }
 }
 @keyframes scene-key-tab {
@@ -973,11 +986,11 @@
   74%,
   94%,
   100% {
-    fill-opacity: 0.11;
+    fill-opacity: var(--scene-faint);
   }
   79%,
   86% {
-    fill-opacity: 0.24;
+    fill-opacity: var(--scene-mid);
   }
 }
 @keyframes scene-actions-in {
