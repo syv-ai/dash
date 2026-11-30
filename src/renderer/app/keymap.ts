@@ -19,11 +19,11 @@ import { openNewTask } from './newTask';
  * The app's global keyboard handling: one keydown listener (`keymapModule`)
  * whose context reads the stores at the key and runs their actions, the
  * shell's panels included (the layout's, which hold their handles). The
- * decisions are `handleGlobalKey`'s, pinned in Node.
+ * decisions are `handleGlobalKey`'s.
  */
 
 /** What the global handler reads of a key event. */
-export type GlobalKeyEvent = Pick<
+type GlobalKeyEvent = Pick<
   KeyboardEvent,
   | 'ctrlKey'
   | 'metaKey'
@@ -39,7 +39,7 @@ export type GlobalKeyEvent = Pick<
 };
 
 /** App's state and actions, as the global key handler sees them. */
-export interface GlobalKeyContext {
+interface GlobalKeyContext {
   isMac: boolean;
   keybindings: KeyBindingMap;
   cycleRotation: (direction: 1 | -1) => void;
@@ -83,7 +83,7 @@ export interface GlobalKeyContext {
 }
 
 /** App's window keydown handler. */
-export function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void {
+function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void {
   const { keybindings } = ctx;
   // Ctrl+Tab / Ctrl+Shift+Tab — MRU walk, from the terminal too. Auto-repeat is
   // ignored: one step per physical press, like OS alt-tab; Ctrl's release commits.
@@ -215,7 +215,7 @@ export function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void 
  * holding Ctrl and tapping Tab walks a frozen snapshot, and releasing Ctrl
  * commits the landing task to the front.
  */
-export class TaskCycle {
+class TaskCycle {
   private mru: string[] = [];
   private walk: { snapshot: string[]; pointer: number } | null = null;
 
@@ -269,7 +269,7 @@ export class TaskCycle {
 }
 
 /** Commits a walk when Ctrl is released or the window loses focus. */
-export function bindCycleCommit(
+function bindCycleCommit(
   target: Pick<Window, 'addEventListener' | 'removeEventListener'>,
   commit: () => void,
 ): () => void {
@@ -285,11 +285,7 @@ export function bindCycleCommit(
 }
 
 /** The context `handleGlobalKey` reads: built once, every field read at the key. */
-export function keyContext(
-  isMac: boolean,
-  cycle: TaskCycle,
-  layout: LayoutActions,
-): GlobalKeyContext {
+function keyContext(isMac: boolean, cycle: TaskCycle, layout: LayoutActions): GlobalKeyContext {
   const projects = () => useProjects.getState();
   const gitTask = () => {
     const task = selectActiveTask(projects());
