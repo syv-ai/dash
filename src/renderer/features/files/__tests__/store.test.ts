@@ -12,15 +12,15 @@ let platform: Platform;
 
 const ok = () => Promise.resolve({ success: true as const, data: undefined });
 let api: {
-  editorWatchTree: ReturnType<typeof vi.fn>;
-  editorUnwatchTree: ReturnType<typeof vi.fn>;
+  watchHold: ReturnType<typeof vi.fn>;
+  watchRelease: ReturnType<typeof vi.fn>;
   on: ReturnType<typeof vi.fn>;
 };
 const stops: Array<() => void> = [];
 
 beforeEach(async () => {
   vi.resetModules();
-  api = { editorWatchTree: vi.fn(ok), editorUnwatchTree: vi.fn(ok), on: vi.fn(() => () => {}) };
+  api = { watchHold: vi.fn(ok), watchRelease: vi.fn(ok), on: vi.fn(() => () => {}) };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
   platform = await import('@renderer/platform');
   store = await import('../store');
@@ -38,21 +38,21 @@ describe('files store: the tree watch', () => {
     const a = store.treeWatch.acquire('/r');
     const b = store.treeWatch.acquire('/r');
     await settle();
-    expect(api.editorWatchTree.mock.calls).toEqual([[{ cwd: '/r' }]]);
+    expect(api.watchHold.mock.calls).toEqual([[{ kind: 'tree', cwd: '/r' }]]);
     a();
     await settle();
-    expect(api.editorUnwatchTree).not.toHaveBeenCalled();
+    expect(api.watchRelease).not.toHaveBeenCalled();
     b();
     await settle();
-    expect(api.editorUnwatchTree.mock.calls).toEqual([[{ cwd: '/r' }]]);
+    expect(api.watchRelease.mock.calls).toEqual([[{ kind: 'tree', cwd: '/r' }]]);
   });
 
   it('a remount in the same tick keeps the watch', async () => {
     store.treeWatch.acquire('/r')();
     store.treeWatch.acquire('/r');
     await settle();
-    expect(api.editorWatchTree).toHaveBeenCalledTimes(1);
-    expect(api.editorUnwatchTree).not.toHaveBeenCalled();
+    expect(api.watchHold).toHaveBeenCalledTimes(1);
+    expect(api.watchRelease).not.toHaveBeenCalled();
   });
 
   it('teardown drops the subscription', () => {

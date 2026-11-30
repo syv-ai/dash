@@ -9,7 +9,7 @@ import type {
 } from '../../types';
 import type { Direct } from '../contract';
 
-/** Git operations: status and diff, staging, commit (with live hook events), push, branches, the commit graph and the file watcher. */
+/** Git operations: status and diff, staging, commit (with live hook events), push, branches and the commit graph. */
 export interface GitInvoke {
   'git:getStatus': Direct<'gitGetStatus', [cwd: string], IpcResponse<GitStatus>>;
   /** HEAD's unpushed commits and the upstream's tip (what "n ahead" / "m behind" count). */
@@ -76,6 +76,4 @@ export interface GitInvoke {
     [args: { cwd: string; hash: string }],
     IpcResponse<CommitLinks>
   >;
-  'git:watch': Direct<'gitWatch', [args: { id: string; cwd: string }], IpcResponse<void>>;
-  'git:unwatch': Direct<'gitUnwatch', [id: string], IpcResponse<void>>;
 }

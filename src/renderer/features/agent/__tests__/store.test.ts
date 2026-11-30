@@ -17,18 +17,15 @@ function later<T>() {
   return { promise, resolve };
 }
 
-let api: Record<
-  'agentScratchpad' | 'agentWatchScratchpad' | 'agentUnwatchScratchpad' | 'on',
-  ReturnType<typeof vi.fn>
->;
+let api: Record<'agentScratchpad' | 'watchHold' | 'watchRelease' | 'on', ReturnType<typeof vi.fn>>;
 const stops: Array<() => void> = [];
 
 beforeEach(async () => {
   vi.resetModules();
   api = {
     agentScratchpad: vi.fn(({ taskId }: { taskId: string }) => ok(pad(`/pad/${taskId}`))),
-    agentWatchScratchpad: vi.fn(() => ok(null)),
-    agentUnwatchScratchpad: vi.fn(() => ok(null)),
+    watchHold: vi.fn(() => ok(null)),
+    watchRelease: vi.fn(() => ok(null)),
     on: vi.fn(() => () => {}),
   };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
@@ -50,13 +47,13 @@ describe('agent store', () => {
     const a = store.scratchpadWatch.acquire('t1');
     const b = store.scratchpadWatch.acquire('t1');
     await settle();
-    expect(api.agentWatchScratchpad.mock.calls).toEqual([[{ taskId: 't1' }]]);
+    expect(api.watchHold.mock.calls).toEqual([[{ kind: 'scratchpad', taskId: 't1' }]]);
     a();
     await settle();
-    expect(api.agentUnwatchScratchpad).not.toHaveBeenCalled();
+    expect(api.watchRelease).not.toHaveBeenCalled();
     b();
     await settle();
-    expect(api.agentUnwatchScratchpad.mock.calls).toEqual([[{ taskId: 't1' }]]);
+    expect(api.watchRelease.mock.calls).toEqual([[{ kind: 'scratchpad', taskId: 't1' }]]);
   });
 
   it('a change reads the task again; another task’s change does not', async () => {
@@ -71,7 +68,7 @@ describe('agent store', () => {
 
   it('once the watch is up it reads again, for a change made before main watched', async () => {
     const watch = later<{ success: true; data: null }>();
-    api.agentWatchScratchpad.mockReturnValue(watch.promise);
+    api.watchHold.mockReturnValue(watch.promise);
     hold('t1');
     store.scratchpadWatch.acquire('t1');
     await settle();

@@ -81,8 +81,6 @@ const invoke = {
 
   // The task sidebar's Agent tab
   agentScratchpad: call('agent:scratchpad'),
-  agentWatchScratchpad: call('agent:watchScratchpad'),
-  agentUnwatchScratchpad: call('agent:unwatchScratchpad'),
 
   ptyStartDirect: call('pty:startDirect'),
   ptyTrustWorkspace: call('pty:trustWorkspace'),
@@ -99,8 +97,6 @@ const invoke = {
   drawerTabsEnsureShell: call('drawerTabs:ensureShell'),
   drawerTabsClose: call('drawerTabs:close'),
   drawerTabsSetActive: call('drawerTabs:setActive'),
-  drawerTabsSubscribe: call('drawerTabs:subscribe'),
-  drawerTabsUnsubscribe: call('drawerTabs:unsubscribe'),
 
   requestWizard: call('wizard:requestStart'),
   wizardCompleted: call('wizard:completed'),
@@ -191,9 +187,9 @@ const invoke = {
   gitGetCommitDetail: call('git:getCommitDetail'),
   gitCommitLinks: call('git:commitLinks'),
 
-  // File watcher
-  gitWatch: call('git:watch'),
-  gitUnwatch: call('git:unwatch'),
+  // What main watches while the page holds it
+  watchHold: call('watch:hold'),
+  watchRelease: call('watch:release'),
 
   // Diff editor
   editorReadWorking: call('editor:readWorking'),
@@ -203,8 +199,6 @@ const invoke = {
   editorListFilesInCommit: call('editor:listFilesInCommit'),
   editorListRepoFiles: call('editor:listRepoFiles'),
   editorListDir: call('editor:listDir'),
-  editorWatchTree: call('editor:watchTree'),
-  editorUnwatchTree: call('editor:unwatchTree'),
   editorReadImages: call('editor:readImages'),
   editorReadAgainstBase: call('editor:readAgainstBase'),
   editorBlame: call('editor:blame'),
@@ -243,8 +237,6 @@ const invoke = {
   portsList: call('ports:list'),
   portsRefresh: call('ports:refresh'),
   portsLivenessGet: call('ports:liveness:get'),
-  portsWatch: call('ports:watch'),
-  portsUnwatch: call('ports:unwatch'),
   portsOpenUrl: call('ports:openUrl'),
   portsServiceStart: call('ports:service:start'),
   portsServiceStop: call('ports:service:stop'),
@@ -282,7 +274,6 @@ const send = {
   scaffoldResize: post('scaffold:resize'),
   scaffoldKill: post('scaffold:kill'),
   systemHealthConfigure: post('systemHealth:configure'),
-  systemHealthSetLive: post('systemHealth:live'),
   lspChange: post('lsp:change'),
   lspClose: post('lsp:close'),
   lspCancel: post('lsp:cancel'),

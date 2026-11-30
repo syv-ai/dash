@@ -95,7 +95,7 @@ export interface MainEvents {
 
   // Git, editor and review
   'git:commitEvent': { requestId: string; event: CommitStreamEvent };
-  /** The id of the `git:watch` whose files changed. */
+  /** The id of the git hold (`watch:hold`) whose files changed. */
   'git:fileChanged': string;
   /** A file or folder under a watched `cwd` came, went or was renamed. */
   'editor:treeChanged': { cwd: string };

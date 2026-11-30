@@ -23,6 +23,4 @@ export interface DrawerTabsInvoke {
     [taskId: string, tabId: string],
     IpcResponse<void>
   >;
-  'drawerTabs:subscribe': Direct<'drawerTabsSubscribe', [taskId: string], IpcResponse<void>>;
-  'drawerTabs:unsubscribe': Direct<'drawerTabsUnsubscribe', [taskId: string], IpcResponse<void>>;
 }

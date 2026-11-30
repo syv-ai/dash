@@ -10,15 +10,4 @@ export interface AgentInvoke {
     [args: { taskId: string }],
     IpcResponse<TaskScratchpad | null>
   >;
-  /** Hear of changes to the task's scratchpad (its files, or a new session's folder) until unwatched. */
-  'agent:watchScratchpad': Direct<
-    'agentWatchScratchpad',
-    [args: { taskId: string }],
-    IpcResponse<null>
-  >;
-  'agent:unwatchScratchpad': Direct<
-    'agentUnwatchScratchpad',
-    [args: { taskId: string }],
-    IpcResponse<null>
-  >;
 }

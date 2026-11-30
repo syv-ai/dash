@@ -1,15 +1,15 @@
 import { handle } from './handle';
 import { shell } from 'electron';
 import { z } from 'zod';
-import { ipcError } from './validate';
+import { IpcError, ipcError } from './validate';
+import type { WatchTopicDef } from './watchIpc';
 import {
   WorkspacePortsRuntime,
   portLivenessService,
   ensureWatching as ensurePortsConfigWatch,
 } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
-
-import { isWatched, release, watchFor } from '@main/utils/senderWatches';
+import { isWatched } from '@main/utils/senderWatches';
 
 const watchKey = (taskId: string) => `ports:${taskId}`;
 
@@ -21,6 +21,26 @@ function rearm(taskId: string, ports: { hostPort: number }[]): void {
     ports.map((p) => p.hostPort),
   );
 }
+
+/**
+ * The task's port liveness, probed while the page holds it. Every hold arms the
+ * task's .dash/ports.json watch, as .dash/ may appear late.
+ */
+export const portsWatch: WatchTopicDef<'ports'> = {
+  key: ({ taskId }) => watchKey(taskId),
+  admit: ({ taskId }) => {
+    const task = DatabaseService.getTask(taskId);
+    if (!task) throw new IpcError(`Task ${taskId} not found`, 'NOT_FOUND');
+    ensurePortsConfigWatch(taskId, task.path);
+  },
+  start: ({ taskId }) => {
+    portLivenessService.watchTask(
+      taskId,
+      WorkspacePortsRuntime.getPortsForTask(taskId).map((p) => p.hostPort),
+    );
+    return () => portLivenessService.unwatchTask(taskId);
+  },
+};
 
 export function registerPortsIpc(): void {
   handle('ports:list', [z.string()], (_event, taskId) => {
@@ -47,27 +67,6 @@ export function registerPortsIpc(): void {
   // a renderer reload without waiting for the next 2s tick.
   handle('ports:liveness:get', [z.string()], (_event, taskId) => {
     return { success: true, data: portLivenessService.getStates(taskId) };
-  });
-
-  // Probe its ports' liveness until the page lets go (`senderWatches`), and arm
-  // the task's .dash/ports.json watch on every watch, as .dash/ may appear late.
-  handle('ports:watch', [z.string()], (event, taskId) => {
-    const task = DatabaseService.getTask(taskId);
-    if (!task) return ipcError(`Task ${taskId} not found`, 'NOT_FOUND');
-    ensurePortsConfigWatch(taskId, task.path);
-    watchFor(event.sender, watchKey(taskId), () => {
-      portLivenessService.watchTask(
-        taskId,
-        WorkspacePortsRuntime.getPortsForTask(taskId).map((p) => p.hostPort),
-      );
-      return () => portLivenessService.unwatchTask(taskId);
-    });
-    return { success: true };
-  });
-
-  handle('ports:unwatch', [z.string()], (event, taskId) => {
-    release(event.sender, watchKey(taskId));
-    return { success: true };
   });
 
   handle('ports:openUrl', [z.number()], (_event, port) => {

@@ -36,8 +36,8 @@ function makeApi(rows: Tab[] = []) {
     }),
     drawerTabsSetActive: vi.fn(async () => ({ success: true })),
     drawerTabsClose: vi.fn(async () => ({ success: true })),
-    drawerTabsSubscribe: vi.fn(async () => ({ success: true })),
-    drawerTabsUnsubscribe: vi.fn(async () => ({ success: true })),
+    watchHold: vi.fn(async () => ({ success: true })),
+    watchRelease: vi.fn(async () => ({ success: true })),
     portsServiceReleaseTab: vi.fn(async () => ({ success: true })),
     on: vi.fn(() => () => {}),
   };
@@ -96,16 +96,16 @@ describe('drawerTabs: what loads', () => {
 });
 
 describe('drawerTabs: the feed', () => {
-  it('subscribes main once per task however many drawers hold it, and unsubscribes after the last', async () => {
+  it("holds main's feed once per task however many drawers hold it, and releases it after the last", async () => {
     const a = store.drawerTabsFeed.acquire('t1');
     const b = store.drawerTabsFeed.acquire('t1');
-    expect(api.drawerTabsSubscribe).toHaveBeenCalledTimes(1);
+    expect(api.watchHold).toHaveBeenCalledTimes(1);
     a();
     await settle();
-    expect(api.drawerTabsUnsubscribe).not.toHaveBeenCalled();
+    expect(api.watchRelease).not.toHaveBeenCalled();
     b();
     await settle();
-    expect(api.drawerTabsUnsubscribe).toHaveBeenCalledWith('t1');
+    expect(api.watchRelease).toHaveBeenCalledWith({ kind: 'drawerTabs', taskId: 't1' });
   });
 
   it("main's change for the task refetches it; another task's does not", async () => {

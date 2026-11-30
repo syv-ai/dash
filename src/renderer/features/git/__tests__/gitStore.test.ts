@@ -335,7 +335,7 @@ describe('gitStore.watchActiveTask', () => {
     const { useGit } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
 
-    expect(api.gitWatch).toHaveBeenCalledWith({ id: 't1', cwd: '/wt/t1' });
+    expect(api.watchHold).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1); // immediate refresh
 
     await vi.advanceTimersByTimeAsync(5000);
@@ -397,7 +397,7 @@ describe('gitStore.watchActiveTask', () => {
     useGit.getState().watchActiveTask(task('t1', 'p1'));
     useGit.getState().watchActiveTask(null);
 
-    expect(api.gitUnwatch).toHaveBeenCalledWith('t1');
+    expect(api.watchRelease).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
     api.gitGetStatus.mockClear();
     await vi.advanceTimersByTimeAsync(5000);
     expect(api.gitGetStatus).not.toHaveBeenCalled(); // poll stopped
@@ -407,7 +407,7 @@ describe('gitStore.watchActiveTask', () => {
     const { useGit } = await freshStores();
     useGit.getState().watchActiveTask(task('t1', 'p1'));
     useGit.getState().stopWatch();
-    expect(api.gitUnwatch).toHaveBeenCalledWith('t1');
+    expect(api.watchRelease).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
   });
 });
 

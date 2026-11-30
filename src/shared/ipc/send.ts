@@ -63,7 +63,6 @@ export interface SendMap {
   'pty:resize': { method: 'ptyResize'; args: [args: { id: string; cols: number; rows: number }] };
   'pty:kill': { method: 'ptyKill'; args: [id: string] };
   'systemHealth:configure': { method: 'systemHealthConfigure'; args: [config: SystemHealthConfig] };
-  'systemHealth:live': { method: 'systemHealthSetLive'; args: [live: boolean] };
   /** Wizard toast channel: main pushes screen state, renderer sends choices back. */
   'wizard:message': {
     method: 'wizardMessage';

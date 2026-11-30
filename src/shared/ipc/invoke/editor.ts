@@ -69,10 +69,6 @@ export interface EditorInvoke {
     [args: { cwd: string; dirPath: string }],
     IpcResponse<DirEntry[]>
   >;
-  /** Watch `cwd`'s files while the all-files tree shows them (ref-counted:
-   *  pair each call with `editorUnwatchTree`). */
-  'editor:watchTree': Direct<'editorWatchTree', [args: { cwd: string }], IpcResponse<void>>;
-  'editor:unwatchTree': Direct<'editorUnwatchTree', [args: { cwd: string }], IpcResponse<void>>;
   /** The images a rendered preview names, each `paths` entry resolved from the
    *  document's folder (repo-relative, or absolute in a task's outside
    *  folder), as `data:` URIs or refusals, in order (`previewImages.ts`). */

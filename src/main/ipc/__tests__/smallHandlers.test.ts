@@ -85,18 +85,19 @@ vi.mock('@main/wizard', () => ({
 }));
 
 import { ipcMain } from 'electron';
-import { registerAgentIpc } from '../agentIpc';
+import { registerAgentIpc, scratchpadWatch } from '../agentIpc';
 import { registerAutoUpdateIpc } from '../autoUpdateIpc';
 import { registerClaudeUpdateIpc } from '../claudeUpdateIpc';
 import { registerDbIpc } from '../dbIpc';
 import { registerDiffCommentsIpc } from '../diffCommentsIpc';
-import { registerDrawerTabsIpc } from '../drawerTabsIpc';
+import { drawerTabsWatch, registerDrawerTabsIpc } from '../drawerTabsIpc';
 import { registerGithubIpc } from '../githubIpc';
 import { registerSlashCommandIpc } from '../slashCommandIpc';
-import { registerSystemHealthIpc } from '../systemHealthIpc';
+import { healthWatch, registerSystemHealthIpc } from '../systemHealthIpc';
 import { registerTelemetryIpc } from '../telemetryIpc';
 import { registerTokenStatsIpc } from '../tokenStatsIpc';
 import { registerWizardIpc } from '../wizardIpc';
+import { registerWatchTopics } from './helpers/watchTopics';
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
 const sender = Object.assign(new EventEmitter(), { id: 7 });
@@ -117,6 +118,11 @@ for (const register of [
   register();
 }
 registerWizardIpc({ getMainWindow: () => null });
+registerWatchTopics({
+  scratchpad: scratchpadWatch,
+  drawerTabs: drawerTabsWatch,
+  health: healthWatch,
+});
 const handlers = new Map(
   vi.mocked(ipcMain.handle).mock.calls.map(([ch, fn]) => [ch, fn as Listener]),
 );
@@ -219,23 +225,41 @@ describe('what the handlers make of the wire', () => {
     m.db.getTask.mockReturnValue({ id: 't1' });
     m.claude.readTaskScratchpad.mockResolvedValue(row);
     expect(await invoke('agent:scratchpad', { taskId: 't1' })).toEqual(ok(row));
-    expect(await invoke('agent:watchScratchpad', { taskId: 't1' })).toEqual(ok(null));
+    expect(await invoke('watch:hold', { kind: 'scratchpad', taskId: 't1' })).toEqual(ok());
     expect(m.claude.watchTaskScratchpad).toHaveBeenCalledWith('t1');
-    expect(await invoke('agent:unwatchScratchpad', { taskId: 't1' })).toEqual(ok(null));
+    expect(await invoke('watch:release', { kind: 'scratchpad', taskId: 't1' })).toEqual(ok());
     expect(m.claude.unwatchTaskScratchpad).toHaveBeenCalledWith('t1');
 
     m.db.getTask.mockReturnValue(undefined);
     expect(await invoke('agent:scratchpad', { taskId: 'nope' })).toMatchObject(validation);
-    expect(await invoke('agent:watchScratchpad', { taskId: 'nope' })).toMatchObject(validation);
+    expect(await invoke('watch:hold', { kind: 'scratchpad', taskId: 'nope' })).toMatchObject(
+      validation,
+    );
+  });
+
+  it("a deleted task's scratchpad watch still closes", async () => {
+    m.db.getTask.mockReturnValue({ id: 't8' });
+    await invoke('watch:hold', { kind: 'scratchpad', taskId: 't8' });
+    m.db.getTask.mockReturnValue(undefined);
+    expect(await invoke('watch:release', { kind: 'scratchpad', taskId: 't8' })).toEqual(ok());
+    expect(m.claude.unwatchTaskScratchpad.mock.calls).toEqual([['t8']]);
+  });
+
+  it('a hold of a kind main does not know answers VALIDATION and starts nothing', async () => {
+    m.db.getTask.mockReturnValue({ id: 't1' });
+    expect(await invoke('watch:hold', { kind: 'nope', taskId: 't1' })).toMatchObject(validation);
+    expect(m.claude.watchTaskScratchpad).not.toHaveBeenCalled();
+    expect(m.tabs.onChange).not.toHaveBeenCalled();
+    expect(m.health.setLive).not.toHaveBeenCalled();
   });
 
   it('scratchpad watch is held once per page and released when the page reloads', async () => {
     m.db.getTask.mockReturnValue({ id: 't9' });
     const page = Object.assign(new EventEmitter(), { id: 8 });
-    const from = (channel: InvokeChannel) =>
-      handlers.get(channel)!({ sender: page }, { taskId: 't9' });
-    await from('agent:watchScratchpad');
-    await from('agent:watchScratchpad');
+    const hold = () =>
+      handlers.get('watch:hold')!({ sender: page }, { kind: 'scratchpad', taskId: 't9' });
+    await hold();
+    await hold();
     expect(m.claude.watchTaskScratchpad.mock.calls).toEqual([['t9']]);
     page.emit('did-navigate');
     expect(m.claude.unwatchTaskScratchpad.mock.calls).toEqual([['t9']]);
@@ -254,18 +278,33 @@ describe('what the handlers make of the wire', () => {
     expect(await invoke('agents:list', { projectPath: '/other' })).toMatchObject(validation);
   });
 
-  it('drawerTabs:subscribe sends the task its changes once per window, until unsubscribed', async () => {
+  it("a drawerTabs hold sends the task's changes once per window, until released", async () => {
     const unsubscribe = vi.fn();
     m.tabs.onChange.mockReturnValue(unsubscribe);
-    expect(await invoke('drawerTabs:subscribe', 't1')).toEqual(ok());
-    expect(await invoke('drawerTabs:subscribe', 't1')).toEqual(ok());
+    const feed = { kind: 'drawerTabs', taskId: 't1' };
+    expect(await invoke('watch:hold', feed)).toEqual(ok());
+    expect(await invoke('watch:hold', feed)).toEqual(ok());
     expect(m.tabs.onChange).toHaveBeenCalledOnce();
 
     const onChange = m.tabs.onChange.mock.calls[0]![1] as (taskId: string) => void;
     onChange('t1');
     expect(m.sendTo).toHaveBeenCalledWith(sender, 'drawerTabs:changed', 't1');
 
-    expect(await invoke('drawerTabs:unsubscribe', 't1')).toEqual(ok());
+    expect(await invoke('watch:release', feed)).toEqual(ok());
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("each window holds its own drawerTabs feed, and a reload ends the old page's", async () => {
+    const unsubscribe = vi.fn();
+    m.tabs.onChange.mockReturnValue(unsubscribe);
+    const page = Object.assign(new EventEmitter(), { id: 10 });
+    const other = Object.assign(new EventEmitter(), { id: 11 });
+    const hold = (from: EventEmitter) =>
+      handlers.get('watch:hold')!({ sender: from }, { kind: 'drawerTabs', taskId: 't2' });
+    await hold(page);
+    await hold(other);
+    expect(m.tabs.onChange).toHaveBeenCalledTimes(2);
+    page.emit('did-navigate');
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
@@ -280,31 +319,32 @@ describe('what the handlers make of the wire', () => {
     expect(m.tuiHost.routeMessage).toHaveBeenCalledOnce();
   });
 
-  it('the systemHealth sends reach the service only when well formed', () => {
+  it('systemHealth:configure reaches the service only when well formed', () => {
     const config = { alerts: true, indicator: false, thresholdGb: 8 };
     send('systemHealth:configure', config);
     expect(m.health.configure).toHaveBeenCalledWith(config);
-    send('systemHealth:live', true);
-    expect(m.health.setLive).toHaveBeenCalledWith(true);
 
     vi.spyOn(console, 'error').mockImplementation(() => {});
     send('systemHealth:configure', { alerts: 'yes' });
-    send('systemHealth:live', 'yes');
     expect(m.health.configure).toHaveBeenCalledOnce();
-    expect(m.health.setLive).toHaveBeenCalledOnce();
-    send('systemHealth:live', false);
+  });
+
+  it('a health hold turns live mode on, and its release off', async () => {
+    expect(await invoke('watch:hold', { kind: 'health' })).toEqual(ok());
+    expect(m.health.setLive).toHaveBeenCalledWith(true);
+    expect(await invoke('watch:release', { kind: 'health' })).toEqual(ok());
     expect(m.health.setLive).toHaveBeenLastCalledWith(false);
   });
 
-  it('health live mode is held per page: a second open starts nothing, a reload ends it', () => {
+  it('health live mode is held per page: a second open starts nothing, a reload ends it', async () => {
     const page = Object.assign(new EventEmitter(), { id: 9 });
-    const from = (live: boolean) => listeners.get('systemHealth:live')!({ sender: page }, live);
-    from(true);
-    from(true);
+    const hold = () => handlers.get('watch:hold')!({ sender: page }, { kind: 'health' });
+    await hold();
+    await hold();
     expect(m.health.setLive.mock.calls).toEqual([[true]]);
     page.emit('did-navigate');
     expect(m.health.setLive.mock.calls).toEqual([[true], [false]]);
-    from(true);
+    await hold();
     page.emit('render-process-gone');
     expect(m.health.setLive.mock.calls).toEqual([[true], [false], [true], [false]]);
   });
@@ -330,7 +370,7 @@ describe('validation', () => {
     ['db:saveTask', [{ id: 't1' }]],
     ['db:reorderTasks', [{ projectId: 'p1' }]],
     ['tokenStats:getProject', [1]],
-    ['agent:unwatchScratchpad', [{ taskId: '' }]],
+    ['watch:release', [{ kind: 'scratchpad', taskId: '' }]],
     // These six threw (a rejected invoke) until handle parsed their arguments.
     ['autoUpdate:setEnabled', ['yes']],
     ['telemetry:setEnabled', [1]],
@@ -340,8 +380,8 @@ describe('validation', () => {
     ['drawerTabs:add', ['t1', { kind: 'nope' }]],
     ['drawerTabs:close', [1]],
     ['drawerTabs:setActive', ['t1', 2]],
-    ['drawerTabs:subscribe', [undefined]],
-    ['drawerTabs:unsubscribe', [{}]],
+    ['watch:hold', [{ kind: 'drawerTabs' }]],
+    ['watch:release', [{}]],
     ['wizard:completed', [{ featureId: 'ports', cwd: 1 }]],
   ];
 

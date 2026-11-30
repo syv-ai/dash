@@ -10,10 +10,10 @@ import { bus, createWatch, ipc, useWatch, type StoreModule } from '@renderer/pla
 export const treeWatch = createWatch<string>({
   key: (cwd) => cwd,
   start: async (cwd) => {
-    await ipc().editorWatchTree({ cwd });
+    await ipc().watchHold({ kind: 'tree', cwd });
     return () =>
       void ipc()
-        .editorUnwatchTree({ cwd })
+        .watchRelease({ kind: 'tree', cwd })
         .catch(() => {});
   },
 });

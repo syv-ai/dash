@@ -21,18 +21,27 @@ vi.mock('@main/services/ports', () => ({
 vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 
 import { ipcMain } from 'electron';
-import { registerPortsIpc } from '../portsIpc';
+import { instrumentIpcHandlers } from '../instrumentIpc';
+import { portsWatch, registerPortsIpc } from '../portsIpc';
+import { registerWatchTopics } from './helpers/watchTopics';
 
 type Listener = (event: unknown, ...args: unknown[]) => unknown;
+const registered = vi.mocked(ipcMain.handle);
+const sink = { failure: vi.fn(), exception: vi.fn() };
+// As main does (ipc/index.ts): the handlers report their failures by their report key.
+instrumentIpcHandlers(ipcMain, sink);
 registerPortsIpc();
-const handlers = new Map(
-  vi.mocked(ipcMain.handle).mock.calls.map(([ch, fn]) => [ch, fn as Listener]),
-);
+registerWatchTopics({ ports: portsWatch });
+const handlers = new Map(registered.mock.calls.map(([ch, fn]) => [ch, fn as Listener]));
 
 let nextId = 100;
 const page = () => Object.assign(new EventEmitter(), { id: nextId++ });
 const invoke = (sender: EventEmitter, channel: InvokeChannel, ...args: unknown[]) =>
   handlers.get(channel)!({ sender }, ...args);
+const hold = (sender: EventEmitter, taskId: string) =>
+  invoke(sender, 'watch:hold', { kind: 'ports', taskId });
+const letGo = (sender: EventEmitter, taskId: string) =>
+  invoke(sender, 'watch:release', { kind: 'ports', taskId });
 
 const ports = (...hostPorts: number[]) => hostPorts.map((hostPort) => ({ label: 'x', hostPort }));
 
@@ -47,52 +56,58 @@ beforeEach(() => {
   m.runtime.setupTask.mockReturnValue(ports(3000, 3001));
 });
 
-describe('ports:watch', () => {
+describe('a ports hold', () => {
   it("arms the task's liveness and its config watch", async () => {
-    expect(await invoke(page(), 'ports:watch', task)).toEqual({ success: true });
+    expect(await hold(page(), task)).toEqual({ success: true });
     expect(m.liveness.watchTask).toHaveBeenCalledWith(task, [3000]);
     expect(m.ensureConfigWatch).toHaveBeenCalledWith(task, `/w/${task}`);
   });
 
   it('a second watch from the same page arms nothing more', async () => {
     const p = page();
-    await invoke(p, 'ports:watch', task);
-    await invoke(p, 'ports:watch', task);
+    await hold(p, task);
+    await hold(p, task);
     expect(m.liveness.watchTask).toHaveBeenCalledTimes(1);
   });
 
-  it('ports:unwatch drops the liveness watch', async () => {
+  it('a release drops the liveness watch', async () => {
     const p = page();
-    await invoke(p, 'ports:watch', task);
-    expect(await invoke(p, 'ports:unwatch', task)).toEqual({ success: true });
+    await hold(p, task);
+    expect(await letGo(p, task)).toEqual({ success: true });
     expect(m.liveness.unwatchTask).toHaveBeenCalledWith(task);
   });
 
   it('a reload drops the old page’s watch, and the new page arms it once', async () => {
     const p = page();
-    await invoke(p, 'ports:watch', task);
+    await hold(p, task);
     p.emit('did-navigate');
     expect(m.liveness.unwatchTask).toHaveBeenCalledWith(task);
-    await invoke(p, 'ports:watch', task);
-    await invoke(p, 'ports:unwatch', task);
+    await hold(p, task);
+    await letGo(p, task);
     expect(m.liveness.watchTask).toHaveBeenCalledTimes(2);
     expect(m.liveness.unwatchTask).toHaveBeenCalledTimes(2);
   });
 
   it('an unknown task is NOT_FOUND and watches nothing', async () => {
     m.db.getTask.mockReturnValue(undefined);
-    expect(await invoke(page(), 'ports:watch', task)).toMatchObject({
+    expect(await hold(page(), task)).toMatchObject({
       success: false,
       code: 'NOT_FOUND',
     });
     expect(m.liveness.watchTask).not.toHaveBeenCalled();
+  });
+
+  it('a failed hold reports as watch:hold#ports', async () => {
+    m.db.getTask.mockReturnValue(undefined);
+    await hold(page(), task);
+    expect(sink.failure).toHaveBeenCalledWith('watch:hold#ports', 'NOT_FOUND');
   });
 });
 
 describe('the list re-arms the liveness ports only while watched', () => {
   it('ports:list of a watched task probes its current ports', async () => {
     const p = page();
-    await invoke(p, 'ports:watch', task);
+    await hold(p, task);
     m.runtime.getPortsForTask.mockReturnValue(ports(4000));
     expect(await invoke(p, 'ports:list', task)).toEqual({ success: true, data: ports(4000) });
     expect(m.liveness.watchTask).toHaveBeenLastCalledWith(task, [4000]);
@@ -112,7 +127,7 @@ describe('the list re-arms the liveness ports only while watched', () => {
     expect(m.ensureConfigWatch).toHaveBeenCalledWith(task, `/w/${task}`);
 
     const p = page();
-    await invoke(p, 'ports:watch', task);
+    await hold(p, task);
     await invoke(p, 'ports:refresh', task);
     expect(m.liveness.watchTask).toHaveBeenLastCalledWith(task, [3000, 3001]);
   });

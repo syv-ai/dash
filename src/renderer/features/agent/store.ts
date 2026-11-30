@@ -29,11 +29,11 @@ export const scratchpad = createResource<string, TaskScratchpad | null>({
 export const scratchpadWatch = createWatch<string>({
   key: (taskId) => taskId,
   start: async (taskId) => {
-    await ipc().agentWatchScratchpad({ taskId });
+    await ipc().watchHold({ kind: 'scratchpad', taskId });
     scratchpad.invalidate(taskId);
     return () =>
       void ipc()
-        .agentUnwatchScratchpad({ taskId })
+        .watchRelease({ kind: 'scratchpad', taskId })
         .catch(() => {});
   },
 });

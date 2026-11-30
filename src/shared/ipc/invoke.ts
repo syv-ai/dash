@@ -22,6 +22,7 @@ import type { SystemHealthInvoke } from './invoke/systemHealth';
 import type { TaskInvoke } from './invoke/task';
 import type { TelemetryInvoke } from './invoke/telemetry';
 import type { TokenStatsInvoke } from './invoke/tokenStats';
+import type { WatchInvoke } from './invoke/watch';
 import type { WizardInvoke } from './invoke/wizard';
 import type { WorkspaceConfigInvoke } from './invoke/workspaceConfig';
 
@@ -57,6 +58,7 @@ export interface InvokeMap
     TaskInvoke,
     TelemetryInvoke,
     TokenStatsInvoke,
+    WatchInvoke,
     WizardInvoke,
     WorkspaceConfigInvoke {}
 

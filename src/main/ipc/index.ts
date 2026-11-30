@@ -5,26 +5,27 @@ import { registerAppIpc, type AppControlPort } from './appIpc';
 import { registerDbIpc } from './dbIpc';
 import { registerTaskIpc } from './taskIpc';
 import { registerPtyIpc } from './ptyIpc';
-import { registerGitIpc } from './gitIpc';
+import { gitWatch, registerGitIpc } from './gitIpc';
 import { registerGithubIpc } from './githubIpc';
 import { registerAutoUpdateIpc } from './autoUpdateIpc';
 import { registerClaudeUpdateIpc } from './claudeUpdateIpc';
 import { registerAzureDevOpsIpc } from './azureDevOpsIpc';
 import { registerTelemetryIpc } from './telemetryIpc';
 import { registerSessionIpc } from './sessionIpc';
-import { registerEditorIpc } from './editorIpc';
+import { registerEditorIpc, treeWatch } from './editorIpc';
 import { registerDiffCommentsIpc } from './diffCommentsIpc';
 import { registerReviewIpc } from './reviewIpc';
 import { registerTokenStatsIpc } from './tokenStatsIpc';
-import { registerPortsIpc } from './portsIpc';
-import { registerDrawerTabsIpc } from './drawerTabsIpc';
+import { portsWatch, registerPortsIpc } from './portsIpc';
+import { drawerTabsWatch, registerDrawerTabsIpc } from './drawerTabsIpc';
 import { registerWorkspaceConfigIpc } from './workspaceConfigIpc';
 import { registerProjectSourceIpc } from './projectSourceIpc';
 import { registerMemoryIpc } from './memoryIpc';
-import { registerAgentIpc } from './agentIpc';
+import { registerAgentIpc, scratchpadWatch } from './agentIpc';
 import { registerLspIpc } from './lspIpc';
 import { registerSlashCommandIpc } from './slashCommandIpc';
-import { registerSystemHealthIpc } from './systemHealthIpc';
+import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
+import { registerWatchIpc } from './watchIpc';
 
 export function registerAllIpc(ports: { control: AppControlPort }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
@@ -56,6 +57,14 @@ export function registerAllIpc(ports: { control: AppControlPort }): void {
   registerLspIpc();
   registerSlashCommandIpc();
   registerSystemHealthIpc();
+  registerWatchIpc({
+    scratchpad: scratchpadWatch,
+    git: gitWatch,
+    tree: treeWatch,
+    ports: portsWatch,
+    drawerTabs: drawerTabsWatch,
+    health: healthWatch,
+  });
 }
 export type { AppControlPort } from './appIpc';
 export { registerServicesIpc } from './servicesIpc';

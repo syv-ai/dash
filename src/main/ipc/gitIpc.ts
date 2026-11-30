@@ -4,11 +4,23 @@ import { z } from 'zod';
 import { errorResponse, ipcError } from './validate';
 import { randomBytes } from 'crypto';
 import { GitService, isWatching, startWatching, stopWatching } from '@main/services/git';
-import { release, watchFor } from '@main/utils/senderWatches';
+import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
 import type { ParserEvent } from '@main/services/git';
 
 const activeCommits = new Map<string, { cancel: () => void }>();
+
+/** A checkout's git internals, watched while the page holds them. */
+export const gitWatch: WatchTopicDef<'git'> = {
+  key: ({ id }) => `git:${id}`,
+  start: ({ id, cwd }) => {
+    startWatching(id, cwd);
+    return () => stopWatching(id);
+  },
+  // A plain folder arms nothing: hold nothing, so the hold the page sends
+  // once it has git starts it.
+  settled: ({ id }) => isWatching(id),
+};
 
 export function registerGitIpc(): void {
   handle('git:getStatus', [z.string()], async (_event, cwd) => {
@@ -178,23 +190,4 @@ export function registerGitIpc(): void {
       return { success: true, data: await commitLinks(args.cwd, args.hash) };
     },
   );
-
-  // Watch a checkout's git internals for the page until it unwatches,
-  // reloads or closes (`senderWatches`).
-  handle('git:watch', [z.looseObject({ id: z.string(), cwd: z.string() })], async (event, args) => {
-    const key = `git:${args.id}`;
-    watchFor(event.sender, key, () => {
-      startWatching(args.id, args.cwd);
-      return () => stopWatching(args.id);
-    });
-    // A plain folder arms nothing: hold nothing, so the watch the page
-    // sends once it has git starts it.
-    if (!isWatching(args.id)) release(event.sender, key);
-    return { success: true };
-  });
-
-  handle('git:unwatch', [z.string()], async (event, id) => {
-    release(event.sender, `git:${id}`);
-    return { success: true };
-  });
 }

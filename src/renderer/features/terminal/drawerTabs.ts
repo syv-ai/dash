@@ -115,7 +115,7 @@ export function onDrawerFocusRequest(
 export const drawerTabsFeed = createWatch<string>({
   key: (taskId) => taskId,
   start(taskId): Release {
-    void ipc().drawerTabsSubscribe(taskId);
+    void ipc().watchHold({ kind: 'drawerTabs', taskId });
     const refetch = () => drawerTabs.invalidate(taskId);
     const offs = [
       bus.on('drawerTabs:changed', (id) => {
@@ -134,7 +134,7 @@ export const drawerTabsFeed = createWatch<string>({
     void seedShellTab(taskId);
     return () => {
       for (const off of offs) off();
-      void ipc().drawerTabsUnsubscribe(taskId);
+      void ipc().watchRelease({ kind: 'drawerTabs', taskId });
     };
   },
 });

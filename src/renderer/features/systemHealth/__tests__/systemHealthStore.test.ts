@@ -28,14 +28,16 @@ function later<T>() {
 }
 
 let api: {
-  systemHealthSetLive: ReturnType<typeof vi.fn>;
+  watchHold: ReturnType<typeof vi.fn>;
+  watchRelease: ReturnType<typeof vi.fn>;
   systemHealthHistory: ReturnType<typeof vi.fn>;
 };
 
 beforeEach(async () => {
   vi.resetModules();
   api = {
-    systemHealthSetLive: vi.fn(),
+    watchHold: vi.fn(() => Promise.resolve({ success: true })),
+    watchRelease: vi.fn(() => Promise.resolve({ success: true })),
     systemHealthHistory: vi.fn(() => Promise.resolve([] as HealthPoint[])),
   };
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
@@ -101,12 +103,13 @@ describe('systemHealthStore: live mode', () => {
   it('health live mode is acquired while the popover is open', async () => {
     api.systemHealthHistory.mockResolvedValue([pt(5)]);
     const release = store.healthLive.acquire('popover');
-    expect(api.systemHealthSetLive.mock.calls).toEqual([[true]]);
+    expect(api.watchHold.mock.calls).toEqual([[{ kind: 'health' }]]);
     await settle();
     expect(times()).toEqual([5]);
+    expect(api.watchRelease).not.toHaveBeenCalled();
     release();
     await settle();
-    expect(api.systemHealthSetLive.mock.calls).toEqual([[true], [false]]);
+    expect(api.watchRelease.mock.calls).toEqual([[{ kind: 'health' }]]);
   });
 
   it('history load after close is dropped', async () => {

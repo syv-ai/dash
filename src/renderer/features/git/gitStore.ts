@@ -201,7 +201,7 @@ export const useGit = create<GitStore>((set, get) => ({
     // place. `invalidate` reads a key someone holds already; else read it here.
     gitStatus.invalidate(cwd);
     if (!gitStatus.fetching(cwd)) void gitStatus.refresh(cwd);
-    void ipc().gitWatch({ id, cwd });
+    void ipc().watchHold({ kind: 'git', id, cwd });
     const offGit = bus.on('git:fileChanged', (changedId) => {
       if (changedId === id) readAgain(cwd);
     });
@@ -221,7 +221,7 @@ export const useGit = create<GitStore>((set, get) => ({
       offGit();
       offTree();
       readAfter.delete(cwd);
-      void ipc().gitUnwatch(id);
+      void ipc().watchRelease({ kind: 'git', id, cwd });
       stopPoll();
     };
   },

@@ -1,7 +1,7 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
-import { release, watchFor } from '@main/utils/senderWatches';
+import type { WatchTopicDef } from './watchIpc';
 import { DatabaseService } from '@main/db';
 import {
   readTaskScratchpad,
@@ -19,26 +19,20 @@ function knownTask(channel: string, taskId: string): string {
   return taskId;
 }
 
+/** The task session's scratchpad, watched while the page holds it. Release skips `admit`: a deleted task's watch must still close. */
+export const scratchpadWatch: WatchTopicDef<'scratchpad'> = {
+  key: ({ taskId }) => `scratchpad:${taskId}`,
+  admit: ({ taskId }) => void knownTask('watch:hold', taskId),
+  start: ({ taskId }) => {
+    watchTaskScratchpad(taskId);
+    return () => unwatchTaskScratchpad(taskId);
+  },
+};
+
 /** The task sidebar's Agent tab: the task session's scratchpad. */
 export function registerAgentIpc(): void {
   handle('agent:scratchpad', [taskArgsSchema], async (_event, { taskId }) => ({
     success: true,
     data: await readTaskScratchpad(knownTask('agent:scratchpad', taskId)),
   }));
-
-  // Held per page (`senderWatches`): a reload or a closed window lets go.
-  handle('agent:watchScratchpad', [taskArgsSchema], (event, { taskId }) => {
-    const known = knownTask('agent:watchScratchpad', taskId);
-    watchFor(event.sender, `scratchpad:${known}`, () => {
-      watchTaskScratchpad(known);
-      return () => unwatchTaskScratchpad(known);
-    });
-    return { success: true, data: null };
-  });
-
-  // Not checked against the DB: a deleted task's watch must still close.
-  handle('agent:unwatchScratchpad', [taskArgsSchema], (event, { taskId }) => {
-    release(event.sender, `scratchpad:${taskId}`);
-    return { success: true, data: null };
-  });
 }

@@ -2,6 +2,7 @@ import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { initDrawerTabsService } from '@main/services/session';
+import type { WatchTopicDef } from './watchIpc';
 
 const tabKindSchema = z.enum(['shell', 'tui', 'service']);
 
@@ -11,6 +12,17 @@ const addTabOptsSchema = z.looseObject({
   featureId: z.string().optional(),
   id: z.string().optional(),
 });
+
+/**
+ * The task's tab changes, sent to the page as `drawerTabs:changed` while it holds
+ * them. Keyed per page: each window needs its own feed.
+ */
+export const drawerTabsWatch: WatchTopicDef<'drawerTabs'> = {
+  key: ({ taskId }, senderId) => `drawerTabs:${senderId}:${taskId}`,
+  // sendTo skips a destroyed sender itself.
+  start: ({ taskId }, sender) =>
+    initDrawerTabsService().onChange(taskId, (id) => sendTo(sender, 'drawerTabs:changed', id)),
+};
 
 export function registerDrawerTabsIpc(): void {
   const svc = initDrawerTabsService();
@@ -42,30 +54,6 @@ export function registerDrawerTabsIpc(): void {
 
   handle('drawerTabs:setActive', [z.string(), z.string()], (_e, taskId, tabId) => {
     svc.setActive(taskId, tabId);
-    return { success: true as const };
-  });
-
-  // Push-channel: renderer calls drawerTabs:subscribe(taskId); main forwards
-  // every onChange for that task back as 'drawerTabs:changed'. Multiple
-  // BrowserWindows / WebContents may subscribe simultaneously.
-  const subscriptions = new Map<string, () => void>(); // key = `${webContentsId}:${taskId}`
-
-  handle('drawerTabs:subscribe', [z.string()], (e, taskId) => {
-    const key = `${e.sender.id}:${taskId}`;
-    if (subscriptions.has(key)) return { success: true as const };
-    // sendTo skips a destroyed sender itself.
-    const unsub = svc.onChange(taskId, (tid) => sendTo(e.sender, 'drawerTabs:changed', tid));
-    subscriptions.set(key, unsub);
-    return { success: true as const };
-  });
-
-  handle('drawerTabs:unsubscribe', [z.string()], (e, taskId) => {
-    const key = `${e.sender.id}:${taskId}`;
-    const unsub = subscriptions.get(key);
-    if (unsub) {
-      unsub();
-      subscriptions.delete(key);
-    }
     return { success: true as const };
   });
 }

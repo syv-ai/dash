@@ -17,15 +17,20 @@ vi.mock('@main/services/git/WorkingTreeWatcher', () => ({
 }));
 
 import { ipcMain } from 'electron';
-import { registerEditorIpc } from '../editorIpc';
+import { registerEditorIpc, treeWatch } from '../editorIpc';
+import { registerWatchTopics } from './helpers/watchTopics';
 
 let nextId = 1;
 const page = () => Object.assign(new EventEmitter(), { id: nextId++ });
 registerEditorIpc();
+registerWatchTopics({ tree: treeWatch });
 const handlers = new Map(vi.mocked(ipcMain.handle).mock.calls);
-const invoke = (sender: EventEmitter, channel: string, args: unknown) =>
+const invoke = (sender: EventEmitter, channel: string, cwd: string) =>
   Promise.resolve(
-    handlers.get(channel)!({ sender } as unknown as Electron.IpcMainInvokeEvent, args),
+    handlers.get(channel)!({ sender } as unknown as Electron.IpcMainInvokeEvent, {
+      kind: 'tree',
+      cwd,
+    }),
   );
 
 beforeEach(() => vi.clearAllMocks());
@@ -33,14 +38,14 @@ beforeEach(() => vi.clearAllMocks());
 let n = 0;
 const folder = () => `/repo${++n}`;
 
-describe('editor:watchTree', () => {
-  it('watches the folder once per page, and unwatch stops it', async () => {
+describe('a tree hold', () => {
+  it('watches the folder once per page, and a release stops it', async () => {
     const p = page();
     const cwd = folder();
-    expect(await invoke(p, 'editor:watchTree', { cwd })).toEqual({ success: true });
-    await invoke(p, 'editor:watchTree', { cwd });
+    expect(await invoke(p, 'watch:hold', cwd)).toEqual({ success: true });
+    await invoke(p, 'watch:hold', cwd);
     expect(m.watch.mock.calls).toEqual([[cwd]]);
-    expect(await invoke(p, 'editor:unwatchTree', { cwd })).toEqual({ success: true });
+    expect(await invoke(p, 'watch:release', cwd)).toEqual({ success: true });
     expect(m.unwatch.mock.calls).toEqual([[cwd]]);
   });
 
@@ -48,8 +53,8 @@ describe('editor:watchTree', () => {
     const p = page();
     const one = folder();
     const two = folder();
-    await invoke(p, 'editor:watchTree', { cwd: one });
-    await invoke(p, 'editor:watchTree', { cwd: two });
+    await invoke(p, 'watch:hold', one);
+    await invoke(p, 'watch:hold', two);
     p.emit('did-navigate');
     expect(m.unwatch.mock.calls).toEqual([[one], [two]]);
   });
@@ -58,9 +63,9 @@ describe('editor:watchTree', () => {
     const a = page();
     const b = page();
     const cwd = folder();
-    await invoke(a, 'editor:watchTree', { cwd });
-    await invoke(b, 'editor:watchTree', { cwd });
-    await invoke(a, 'editor:unwatchTree', { cwd });
+    await invoke(a, 'watch:hold', cwd);
+    await invoke(b, 'watch:hold', cwd);
+    await invoke(a, 'watch:release', cwd);
     expect(m.unwatch).not.toHaveBeenCalled();
     b.emit('destroyed');
     expect(m.unwatch.mock.calls).toEqual([[cwd]]);

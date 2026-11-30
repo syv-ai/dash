@@ -5,7 +5,7 @@ import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
 import { IpcError } from './validate';
-import { release, watchFor } from '@main/utils/senderWatches';
+import type { WatchTopicDef } from './watchIpc';
 import {
   parseBlameIncremental,
   unwatchWorkingTree,
@@ -381,6 +381,15 @@ async function readWorkingFile(abs: string, filePath: string): Promise<WorkingFi
   return file;
 }
 
+/** Entries under `cwd` coming, going or renamed (`editor:treeChanged`), watched while the page holds the folder. */
+export const treeWatch: WatchTopicDef<'tree'> = {
+  key: ({ cwd }) => `tree:${cwd}`,
+  start: ({ cwd }) => {
+    watchWorkingTree(cwd);
+    return () => unwatchWorkingTree(cwd);
+  },
+};
+
 export function registerEditorIpc(): void {
   handle(
     'editor:readWorking',
@@ -678,20 +687,6 @@ export function registerEditorIpc(): void {
       return { success: true, data: await readPreviewImages(args.cwd, args.paths, outside) };
     },
   );
-
-  // 'editor:treeChanged' tells the all-files tree when an entry under `cwd` comes,
-  // goes or is renamed. Held per page (`senderWatches`), so a reload lets go.
-  handle('editor:watchTree', [z.looseObject({ cwd: z.string() })], (event, args) => {
-    watchFor(event.sender, `tree:${args.cwd}`, () => {
-      watchWorkingTree(args.cwd);
-      return () => unwatchWorkingTree(args.cwd);
-    });
-    return { success: true };
-  });
-  handle('editor:unwatchTree', [z.looseObject({ cwd: z.string() })], (event, args) => {
-    release(event.sender, `tree:${args.cwd}`);
-    return { success: true };
-  });
 
   // One directory's entries, when the tree expands a folder git lists as one
   // entry (ignored, or a symlink).
