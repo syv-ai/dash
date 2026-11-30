@@ -1,15 +1,24 @@
 import { vi } from 'vitest';
 import { createMemoryStorage, type StorageLike } from '../../storage';
 import type { ElectronAPI } from '../..';
-import type { SnapshotEvent } from '@shared/ipc';
+import type { MainEvents, SnapshotEvent } from '@shared/ipc';
 
-/** What main holds before anything happened, per snapshot event. */
-const EMPTY_SNAPSHOTS: Record<SnapshotEvent, unknown> = {
+/** What main holds before anything happened, per snapshot event: a dev build's updater, no probe yet. */
+const EMPTY_SNAPSHOTS: { [K in SnapshotEvent]: MainEvents[K] } = {
   'pty:activity': {},
   'pty:statusLine': {},
   'pty:usageLimit': null,
-  'autoUpdate:status': null,
-  'claudeUpdate:state': null,
+  'autoUpdate:status': {
+    state: 'idle',
+    availableVersion: null,
+    releaseNotes: null,
+    percent: null,
+    lastCheckAt: null,
+    checkStartedAt: null,
+    lastError: null,
+    initialized: false,
+  },
+  'claudeUpdate:state': { installedVersion: null, outdated: [], restart: { phase: 'none' } },
 };
 
 /** `eventSnapshot`: what main holds per event, empty unless `held` names it. */

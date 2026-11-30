@@ -16,7 +16,19 @@ const SNAPSHOTS = {
   'claudeUpdate:state': () => claudeUpdateService.getState(),
 } satisfies { [K in SnapshotEvent]: () => MainEvents[K] };
 
-const channelSchema = z.enum(Object.keys(SNAPSHOTS) as [SnapshotEvent, ...SnapshotEvent[]]);
+const CHANNELS = [
+  'pty:activity',
+  'pty:statusLine',
+  'pty:usageLimit',
+  'autoUpdate:status',
+  'claudeUpdate:state',
+] as const;
+
+// Both ways: a name missing from the list, or one outside SnapshotEvent, fails the type-check.
+CHANNELS satisfies readonly SnapshotEvent[];
+({}) as Record<(typeof CHANNELS)[number], true> satisfies Record<SnapshotEvent, true>;
+
+const channelSchema = z.enum(CHANNELS);
 
 /** `events:snapshot`: a first read of an event that carries whole state. */
 export function registerSnapshotIpc(): void {

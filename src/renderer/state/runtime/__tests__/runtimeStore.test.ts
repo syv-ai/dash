@@ -229,6 +229,35 @@ describe('runtimeStore.init — snapshots', () => {
     ]);
     cleanup();
   });
+  it('leaves the store as it was and only warns when a snapshot fails', async () => {
+    const { toast } = await import('@renderer/platform');
+    vi.mocked(toast.error).mockClear();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    api = makeElectronApiMock();
+    api.eventSnapshot.mockRejectedValue(new Error('main went away'));
+    installWindow(api);
+    const { useRuntime } = await freshStores();
+    const before = useRuntime.getState();
+    const cleanup = runInit(useRuntime.getState().init);
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(5));
+
+    const s = useRuntime.getState();
+    expect(s.taskActivity).toBe(before.taskActivity);
+    expect(s.statusLine).toBe(before.statusLine);
+    expect(s.usageLimit).toBeNull();
+    expect(s.updateStatus).toBeNull();
+    expect(s.claudeUpdate).toBeNull();
+    expect(warn.mock.calls.map(([message]) => message).sort()).toEqual([
+      '[autoUpdate:status] snapshot failed:',
+      '[claudeUpdate:state] snapshot failed:',
+      '[pty:activity] snapshot failed:',
+      '[pty:statusLine] snapshot failed:',
+      '[pty:usageLimit] snapshot failed:',
+    ]);
+    expect(toast.error).not.toHaveBeenCalled();
+    cleanup();
+    warn.mockRestore();
+  });
 });
 
 describe('runtimeStore.init — structural sharing', () => {
