@@ -1,0 +1,2560 @@
+<title>Dash Design Deck</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<style>
+  /* VOICE:   a colleague walking you through Dash's design, one claim at a time; plain, short, no pitch.
+   IDEA:    one card, one claim, one verdict. Nothing else on screen competes with the card.
+   PICTURE: a sheet of paper on a desk: it follows the finger, leaves sideways when judged, and turns its own pages before the next sheet.
+   COLOUR:  Dash's neutral roles (ground, well, raised, line, ink tiers); colour only for a verdict: done-green accepts, needs-purple disagrees.
+   TYPE:    system sans throughout, six fixed roles (title 22, eli5 15, body 13, caption 11, figure 36, control 13); no mono.
+   LAYOUT:  phone-sized column (max 420 x 880), fixed top line and control row, the card takes the rest; bodies flex inside a computed budget. */
+  :root {
+    --ground: hsl(225 16% 92.5%);
+    --well: hsl(0 0% 100%);
+    --raised: hsl(0 0% 100%);
+    --fill: hsl(225 20% 20% / 0.05);
+    --line: hsl(225 20% 20% / 0.1);
+    --line-2: hsl(225 14% 20% / 0.3);
+    --ink: hsl(225 14% 20%);
+    --ink-2: hsl(222 9% 36%);
+    --ink-3: hsl(222 6% 45%);
+    --btn: hsl(225 14% 20%);
+    --btn-ink: hsl(0 0% 100%);
+    --accept: hsl(152 46% 31%);
+    --accept-tint: hsl(152 42% 38% / 0.12);
+    --disagree: hsl(278 48% 47%);
+    --disagree-tint: hsl(278 48% 50% / 0.1);
+    --focus: hsl(212 58% 50%);
+    --scrim: hsl(225 20% 12% / 0.3);
+
+    --quick: 150ms;
+    --calm: 320ms;
+    --slow: 480ms;
+    --settle: cubic-bezier(0.33, 1, 0.68, 1);
+    --ease-calm: cubic-bezier(0.4, 0, 0.2, 1);
+
+    --font:
+      -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, 'Helvetica Neue', Arial,
+      sans-serif;
+    --pad: 20px;
+    --kb: 0px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --ground: hsl(220 6% 3.5%);
+      --well: hsl(220 5% 8%);
+      --raised: hsl(220 5% 12.5%);
+      --fill: hsl(0 0% 100% / 0.055);
+      --line: hsl(0 0% 100% / 0.08);
+      --line-2: hsl(0 0% 100% / 0.3);
+      --ink: hsl(220 6% 91%);
+      --ink-2: hsl(220 5% 81%);
+      --ink-3: hsl(220 4% 69%);
+      --btn: hsl(220 6% 91%);
+      --btn-ink: hsl(220 6% 8%);
+      --accept: hsl(150 40% 58%);
+      --accept-tint: hsl(150 40% 55% / 0.14);
+      --disagree: hsl(276 68% 76%);
+      --disagree-tint: hsl(276 68% 74% / 0.14);
+      --focus: hsl(214 65% 68%);
+      --scrim: hsl(0 0% 0% / 0.55);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --ground: hsl(220 6% 3.5%);
+    --well: hsl(220 5% 8%);
+    --raised: hsl(220 5% 12.5%);
+    --fill: hsl(0 0% 100% / 0.055);
+    --line: hsl(0 0% 100% / 0.08);
+    --line-2: hsl(0 0% 100% / 0.3);
+    --ink: hsl(220 6% 91%);
+    --ink-2: hsl(220 5% 81%);
+    --ink-3: hsl(220 4% 69%);
+    --btn: hsl(220 6% 91%);
+    --btn-ink: hsl(220 6% 8%);
+    --accept: hsl(150 40% 58%);
+    --accept-tint: hsl(150 40% 55% / 0.14);
+    --disagree: hsl(276 68% 76%);
+    --disagree-tint: hsl(276 68% 74% / 0.14);
+    --focus: hsl(214 65% 68%);
+    --scrim: hsl(0 0% 0% / 0.55);
+    color-scheme: dark;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font: 400 13px/18px var(--font);
+    overflow: hidden;
+    overscroll-behavior: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h2,
+  h3,
+  p {
+    margin: 0;
+    font: inherit;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  svg.i {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+
+  /* ── Frame ───────────────────────────────────────────── */
+  .app {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    height: 100%;
+    max-height: 880px;
+    display: flex;
+    flex-direction: column;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .top {
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: 44px;
+  }
+  .where {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+  }
+  .where span {
+    color: var(--ink-2);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .mock {
+    font-size: 11px;
+    line-height: 16px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .ib {
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    display: inline-grid;
+    place-items: center;
+    color: var(--ink-2);
+    position: relative;
+    transition:
+      background var(--quick) var(--settle),
+      color var(--quick) var(--settle);
+  }
+  .ib:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+  .top .ib {
+    justify-self: end;
+    margin-right: -10px;
+  }
+  .segs {
+    flex: none;
+    display: flex;
+    gap: 2px;
+    height: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .seg {
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--line-2);
+    opacity: 0.5;
+    transition:
+      height var(--calm) var(--settle),
+      background var(--calm) var(--settle),
+      opacity var(--calm) var(--settle);
+  }
+  .seg.accept {
+    background: var(--accept);
+    opacity: 1;
+  }
+  .seg.disagree {
+    background: var(--disagree);
+    opacity: 1;
+  }
+  .seg.cur {
+    height: 6px;
+    opacity: 1;
+  }
+  .seg.cur:not(.accept):not(.disagree) {
+    background: var(--ink);
+  }
+
+  /* ── Stage and card ──────────────────────────────────── */
+  .stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    container: stage / size;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .card {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 4px;
+    bottom: 8px;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    padding: var(--pad);
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    transition: border-color var(--quick) var(--settle);
+    will-change: transform;
+    outline-offset: -2px;
+  }
+  .card.armed-accept {
+    border-color: var(--accept);
+  }
+  .card.armed-disagree {
+    border-color: var(--disagree);
+  }
+  .page {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* A card's pages, as dots down its right edge: the card goes on downward. */
+  .dots {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    translate: 0 -50%;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .dots i {
+    width: 5px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line-2);
+    transition:
+      height var(--calm) var(--settle),
+      background var(--calm) var(--settle);
+  }
+  .dots i.on {
+    height: 14px;
+    background: var(--ink);
+  }
+
+  .eyebrow {
+    flex: none;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    height: 16px;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--ink-3);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .crumb {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .crumb em {
+    font-style: normal;
+    color: var(--ink-2);
+  }
+  .vmark {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 500;
+  }
+  .vmark svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2.2;
+  }
+  .vmark.accept {
+    color: var(--accept);
+  }
+  .vmark.disagree {
+    color: var(--disagree);
+  }
+  .title {
+    flex: none;
+    margin-top: 8px;
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  .eli5 {
+    flex: none;
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 21px;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  /* Spare height goes 2:3 above and below the body, so it sits nearer the claim it backs. */
+  .body {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 20px 0 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .body::before {
+    content: '';
+    flex: 2 1 0;
+  }
+  .body::after {
+    content: '';
+    flex: 3 1 0;
+  }
+  .body > * {
+    flex-shrink: 1;
+  }
+  .foot {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 16px;
+  }
+  .refs {
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .pager {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    border: 1px solid var(--line-2);
+    border-radius: 16px;
+    font-weight: 500;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .pager button {
+    position: relative;
+    height: 100%;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border-radius: 16px;
+    transition:
+      background var(--quick) var(--settle),
+      color var(--quick) var(--settle);
+  }
+  .pager button::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+  .pager button:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+  .pager span {
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  .pager svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  @container stage (max-height: 560px) {
+    .card {
+      --pad: 16px;
+    }
+    .title {
+      font-size: 20px;
+      line-height: 26px;
+    }
+    .eli5 {
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .body {
+      margin: 16px 0 12px;
+    }
+  }
+
+  /* Swipe labels sit behind the card; the card uncovers them. */
+  .hint {
+    position: absolute;
+    top: 50%;
+    z-index: 0;
+    translate: 0 -50%;
+    opacity: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 72px;
+    font-weight: 500;
+    color: var(--ink-3);
+    transition: color var(--quick) var(--settle);
+  }
+  .hint svg {
+    width: 22px;
+    height: 22px;
+  }
+  .hint.accept {
+    right: 6px;
+  }
+  .hint.disagree {
+    left: 6px;
+  }
+  .hint.accept.armed {
+    color: var(--accept);
+  }
+  .hint.disagree.armed {
+    color: var(--disagree);
+  }
+
+  /* ── Body kinds ──────────────────────────────────────── */
+  .viz {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .cap {
+    flex: none;
+    margin-top: 8px;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--ink-3);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px 16px;
+  }
+  .stat {
+    min-width: 0;
+  }
+  .stat b {
+    display: block;
+    font-size: 36px;
+    line-height: 40px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat span {
+    display: block;
+    margin-top: 4px;
+    font-size: 12.5px;
+    line-height: 17px;
+    color: var(--ink-3);
+  }
+  .stats.n3 .stat:first-child {
+    grid-column: 1 / -1;
+  }
+  .stats.n3 .stat:first-child b {
+    font-size: 48px;
+    line-height: 52px;
+  }
+
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+  }
+  .tbl th {
+    height: 28px;
+    padding: 0 8px 0 0;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .tbl td {
+    height: 34px;
+    padding: 0 8px 0 0;
+    border-top: 1px solid var(--line);
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tbl td:first-child {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .layers {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    gap: 10px;
+  }
+  .lay-arrow {
+    flex: none;
+    width: 8px;
+    position: relative;
+    margin: 6px 0;
+  }
+  .lay-arrow::before {
+    content: '';
+    position: absolute;
+    left: 3.25px;
+    top: 0;
+    bottom: 1px;
+    width: 1.5px;
+    background: var(--line-2);
+  }
+  .lay-arrow::after {
+    content: '';
+    position: absolute;
+    left: 0.5px;
+    bottom: 1px;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--ink-3);
+    border-bottom: 1.5px solid var(--ink-3);
+    transform: rotate(45deg);
+  }
+  .lay-stack {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .layer {
+    flex: 0 1 46px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: var(--fill);
+    border: 1px solid transparent;
+  }
+  .layer.on {
+    background: transparent;
+    border-color: var(--line-2);
+  }
+  .layer b {
+    flex: none;
+    width: 88px;
+    font-weight: 500;
+  }
+  .layer span {
+    min-width: 0;
+    font-size: 12px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .flow.has-back {
+    padding-right: 44px;
+  }
+  .flow-span {
+    flex: 0 1 auto;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .node {
+    flex: 0 1 44px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+  }
+  .node b {
+    flex: none;
+    font-weight: 500;
+  }
+  .node span {
+    min-width: 0;
+    font-size: 11px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .edge {
+    flex: 0 1 28px;
+    min-height: 20px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-left: 38px;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .edge::before {
+    content: '';
+    position: absolute;
+    left: 22px;
+    top: 0;
+    bottom: 2px;
+    width: 1.5px;
+    background: var(--line-2);
+  }
+  .edge::after {
+    content: '';
+    position: absolute;
+    left: 19.25px;
+    bottom: 2px;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--ink-3);
+    border-bottom: 1.5px solid var(--ink-3);
+    transform: rotate(45deg);
+  }
+  .rail {
+    position: absolute;
+    left: 100%;
+    top: 16px;
+    bottom: 16px;
+    width: 30px;
+    border: 1.5px solid var(--line-2);
+    border-left: 0;
+    border-radius: 0 10px 10px 0;
+  }
+  .rail::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    width: 7px;
+    height: 7px;
+    border-left: 1.5px solid var(--ink-3);
+    border-bottom: 1.5px solid var(--ink-3);
+    transform: rotate(45deg);
+  }
+  .rail.to-top::before {
+    top: -4.25px;
+  }
+  .rail.to-bottom::before {
+    bottom: -4.25px;
+  }
+  .rail span {
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    translate: -50% -50%;
+    writing-mode: vertical-rl;
+    padding: 6px 0;
+    background: var(--well);
+    font-size: 11px;
+    line-height: 14px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .tree-row {
+    flex: 0 1 30px;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tree-row i {
+    flex: none;
+    align-self: stretch;
+    width: 8px;
+    margin-left: 6px;
+    border-left: 1px solid var(--line-2);
+  }
+  .tree-row b {
+    flex: none;
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .tree-row.dir b {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .tree-row span {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-size: 12px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .side {
+    min-width: 0;
+    padding: 12px 10px;
+    border-radius: 8px;
+    background: var(--fill);
+    border: 1px solid transparent;
+    color: var(--ink-3);
+  }
+  .side.after {
+    background: transparent;
+    border-color: var(--line-2);
+    color: var(--ink);
+  }
+  .side h3 {
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 8px;
+  }
+  .side ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 17px;
+  }
+
+  /* ── Controls ────────────────────────────────────────── */
+  .controls {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 10px 0 14px;
+    margin: 0 -6px;
+  }
+  .pill {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+    color: var(--ink-2);
+    border: 1px solid var(--line-2);
+    transition:
+      background var(--quick) var(--settle),
+      color var(--quick) var(--settle),
+      border-color var(--quick) var(--settle);
+  }
+  .pill:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+  .pill.yes[aria-pressed='true'] {
+    background: var(--accept-tint);
+    color: var(--accept);
+    border-color: var(--accept);
+  }
+  .pill.no[aria-pressed='true'] {
+    background: var(--disagree-tint);
+    color: var(--disagree);
+    border-color: var(--disagree);
+  }
+  .ib.has-comment::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ink);
+  }
+  .ib:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .keys {
+    display: none;
+    flex: none;
+    padding-bottom: 14px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--ink-3);
+  }
+  @media (hover: hover) and (min-width: 700px) and (min-height: 760px) {
+    .keys {
+      display: block;
+    }
+  }
+  /* Touch swipes between cards; the arrows are for a fine pointer. */
+  @media (pointer: coarse) {
+    #prevBtn,
+    #nextBtn {
+      display: none;
+    }
+    .controls {
+      justify-content: center;
+      gap: 10px;
+    }
+  }
+
+  /* ── Comment sheet ───────────────────────────────────── */
+  .scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: var(--scrim);
+    opacity: 0;
+    transition: opacity var(--calm) var(--settle);
+  }
+  .scrim.open {
+    opacity: 1;
+  }
+  .sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--kb);
+    z-index: 21;
+    padding: 16px max(16px, env(safe-area-inset-right, 0px))
+      calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity var(--calm) var(--settle),
+      transform var(--calm) var(--settle);
+  }
+  .sheet.open {
+    opacity: 1;
+    transform: none;
+  }
+  .sheet > * {
+    flex: none;
+  }
+  .sheet textarea {
+    flex: 1 1 132px;
+    min-height: 44px;
+    max-height: 176px;
+  }
+  /* A card's ready-made objections: one tap records one. The field under them stays for your own words. */
+  .reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .reason {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    text-align: left;
+    line-height: 18px;
+    color: var(--ink-2);
+    transition:
+      background var(--quick) var(--settle),
+      color var(--quick) var(--settle),
+      border-color var(--quick) var(--settle);
+  }
+  .reason:hover {
+    background: var(--fill);
+    color: var(--ink);
+  }
+  .reason[aria-pressed='true'] {
+    border-color: var(--ink);
+    background: var(--fill);
+    color: var(--ink);
+  }
+  .sheet.has-reasons textarea {
+    flex-basis: 66px;
+  }
+  /* Touch: the sheet hangs from the top of what is visible, so the field is already above the
+   on-screen keyboard when it opens and takes the height the keyboard leaves (fitSheet). */
+  @media (pointer: coarse) {
+    .sheet {
+      top: var(--vt, 0px);
+      bottom: auto;
+      max-height: calc(var(--vvh, 100%) - 8px);
+      padding-bottom: 16px;
+      border: 1px solid var(--line);
+      border-top: 0;
+      border-radius: 0 0 14px 14px;
+      transform: translateY(-16px);
+    }
+  }
+  .sheet-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .sheet-title {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+  }
+  .sheet-title.disagree {
+    color: var(--disagree);
+  }
+  .sheet-card {
+    margin-top: 2px;
+    color: var(--ink-3);
+  }
+  .sheet .ib {
+    margin: -8px -8px 0 0;
+  }
+  textarea {
+    width: 100%;
+    resize: none;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font: 400 16px/22px var(--font);
+    color: var(--ink);
+    background: var(--fill);
+    border: 1px solid var(--line);
+  }
+  textarea::placeholder {
+    color: var(--ink-3);
+  }
+  textarea:focus-visible {
+    outline-offset: 0;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .btn {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font-weight: 500;
+    background: var(--btn);
+    color: var(--btn-ink);
+    transition: opacity var(--quick) var(--settle);
+  }
+  .btn:hover {
+    opacity: 0.88;
+  }
+  .txt {
+    height: 40px;
+    padding: 0 4px;
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .txt:hover {
+    color: var(--ink);
+  }
+
+  /* ── Menu ────────────────────────────────────────────── */
+  .menu {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    padding: 0 max(16px, env(safe-area-inset-right, 0px))
+      calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    background: var(--ground);
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity var(--calm) var(--settle),
+      transform var(--calm) var(--settle);
+  }
+  .menu.open {
+    opacity: 1;
+    transform: none;
+  }
+  .menu-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    height: 60px;
+  }
+  .menu-head h2 {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+  }
+  .menu-head p {
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .menu-head .ib {
+    margin-right: -10px;
+  }
+  .menu-list,
+  .menu-export {
+    flex: 1;
+    min-height: 0;
+  }
+  .menu-list {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0 -8px;
+    padding: 0 8px 8px;
+  }
+  .group {
+    margin: 14px 0 4px;
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .row {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    margin: 0 -8px;
+    width: calc(100% + 16px);
+    border-radius: 8px;
+    text-align: left;
+    transition: background var(--quick) var(--settle);
+  }
+  .row:hover {
+    background: var(--fill);
+  }
+  .row[aria-current='true'] {
+    background: var(--well);
+  }
+  .mark {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+  }
+  .mark svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 2;
+  }
+  .mark.accept {
+    color: var(--accept);
+  }
+  .mark.disagree {
+    color: var(--disagree);
+  }
+  .mark .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ink);
+  }
+  .mark .ring {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    border: 1.5px solid var(--ink-3);
+  }
+  .row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .row-pages {
+    flex: none;
+    font-size: 12px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .row-title {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+  }
+  .row-note {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .menu-export {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+  .menu-export textarea {
+    flex: 1;
+    min-height: 0;
+    font-size: 13px;
+    line-height: 19px;
+    background: var(--well);
+  }
+  .menu-foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .warn {
+    color: var(--ink-3);
+    font-size: 11px;
+  }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 84px;
+    z-index: 40;
+    translate: -50% 0;
+    max-width: calc(100% - 48px);
+    padding: 8px 14px;
+    border-radius: 18px;
+    background: var(--btn);
+    color: var(--btn-ink);
+    font-weight: 500;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(6px);
+    pointer-events: none;
+    transition:
+      opacity var(--calm) var(--settle),
+      transform var(--calm) var(--settle);
+  }
+  .toast.open {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+    .sheet,
+    .menu,
+    .toast {
+      transform: none !important;
+    }
+    .hint {
+      z-index: 5;
+      padding: 10px 0;
+      border-radius: 12px;
+      background: var(--raised);
+      border: 1px solid var(--line-2);
+    }
+  }
+</style>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="where"><span id="count"></span></div>
+    <span class="mock">Design mock</span>
+    <button class="ib" id="menuBtn" type="button" aria-label="All cards" title="All cards (M)">
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+      </svg>
+    </button>
+  </header>
+  <div class="segs" id="segs" aria-hidden="true"></div>
+
+  <main class="stage" id="stage" aria-live="polite">
+    <div class="hint disagree" id="hintNo" aria-hidden="true">
+      <svg class="i" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg>Disagree
+    </div>
+    <div class="hint accept" id="hintYes" aria-hidden="true">
+      <svg class="i" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5" /></svg>Accept
+    </div>
+  </main>
+
+  <nav class="controls" aria-label="Card actions">
+    <button
+      class="ib"
+      id="prevBtn"
+      type="button"
+      aria-label="Previous page or card"
+      title="Back (↑)"
+    >
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" /></svg>
+    </button>
+    <button class="pill yes" id="yesBtn" type="button" aria-pressed="false" title="Accept (←)">
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5" /></svg
+      >Accept
+    </button>
+    <button
+      class="ib"
+      id="commentBtn"
+      type="button"
+      aria-label="Comment"
+      title="Comment (C or Enter)"
+    >
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z" />
+      </svg>
+    </button>
+    <button class="pill no" id="noBtn" type="button" aria-pressed="false" title="Disagree (→)">
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg
+      >Disagree
+    </button>
+    <button class="ib" id="nextBtn" type="button" aria-label="Next page or card" title="On (↓)">
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+    </button>
+  </nav>
+  <p class="keys" aria-hidden="true">
+    ↓ ↑ read on, go back · ← accept · → disagree · C comment · M all cards
+  </p>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <section
+    class="sheet"
+    id="sheet"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="sheetTitle"
+    hidden
+  >
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title" id="sheetTitle">Comment</h2>
+        <p class="sheet-card" id="sheetCard"></p>
+      </div>
+      <button class="ib" id="sheetClose" type="button" aria-label="Close">
+        <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </div>
+    <div class="reasons" id="reasons" role="group" aria-label="Pick a reason" hidden></div>
+    <label class="vh" for="comment">Comment</label>
+    <textarea
+      id="comment"
+      rows="4"
+      maxlength="600"
+      placeholder="What would you change, and why?"
+    ></textarea>
+    <div class="actions">
+      <button class="txt" id="clearBtn" type="button">Clear verdict</button>
+      <button class="btn" id="saveBtn" type="button">Save</button>
+    </div>
+  </section>
+
+  <section
+    class="menu"
+    id="menu"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="menuTitle"
+    hidden
+  >
+    <div class="menu-head">
+      <div>
+        <h2 id="menuTitle">All cards</h2>
+        <p id="tally"></p>
+      </div>
+      <button class="ib" id="menuClose" type="button" aria-label="Close">
+        <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </div>
+    <div class="menu-list" id="menuList"></div>
+    <div class="menu-export" id="exportPane" hidden>
+      <label class="vh" for="exportText">Your verdicts and comments</label>
+      <textarea id="exportText" readonly></textarea>
+    </div>
+    <div class="menu-foot">
+      <button class="txt" id="resetBtn" type="button">Reset</button>
+      <span class="warn" id="warn"></span>
+      <button class="btn" id="exportBtn" type="button">Export verdicts</button>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+  /* ──────────────────────────────────────────────────────────────────────────
+   DECK SCHEMA (content agents: fill DECK, touch nothing else)
+
+   DECK     = Section[]
+   Section  = { section: string (≤ 16 chars), cards: Card[] }
+   Card     = {
+     id:    string, unique across the whole deck, kebab-case, stable (verdicts are keyed by it)
+     title: string, ≤ 40 chars
+     eli5?: string, ≤ 100 chars, one sentence a newcomer follows
+     body:  Body
+     refs?: string[], ≤ 3 entries, ≤ 56 chars in total (decision IDs like "D90", or file paths)
+     pages?: Page[]  ≤ 2 further pages of the same card, read by swiping on; the card is page 1
+     objections?: string[]  exactly 3, each ≤ 60 chars: reasons a reader might disagree. The comment
+                     sheet offers them as one-tap choices; the one picked is saved as the comment.
+   }
+   Page     = { title, eli5?, body, refs? }   same limits as a card; no id, no pages of its own.
+              A verdict and a comment belong to the card as a whole, never to one page.
+
+   Body is one of (every limit is checked by validate(), which warns in the console and the menu):
+
+   { kind: 'stats', items: [{ value, label }] }
+       2–4 items; value ≤ 6 chars; label ≤ 28 chars. With 3 items the first is the lead figure.
+
+   { kind: 'table', head: string[], rows: string[][] }
+       2–3 columns, ≤ 5 rows; a cell ≤ 12 chars with 3 columns, ≤ 18 with 2; head cells ≤ 12.
+
+   { kind: 'layers', layers: [{ name, note?, mark? }], caption? }
+       Top of the stack first. 2–6 layers; name ≤ 12; note ≤ 28; caption ≤ 44.
+       mark: true outlines the layer the card is about. The arrow always points down.
+
+   { kind: 'flow', nodes: [{ label, note?, via? }], back? }
+       Read top to bottom. 2–5 nodes; label ≤ 16; note ≤ 18; via ≤ 24 labels the arrow
+       from this node to the next. back: { from, to, label ≤ 18 } draws one return path
+       beside the chain (node indexes, at least 2 apart).
+
+   { kind: 'tree', rows: [{ depth, name, note?, dir? }] }
+       ≤ 8 rows; depth 0–3; depth * 2 + name + note ≤ 40 chars; dir: true for a folder.
+
+   { kind: 'compare', before: { label, items }, after: { label, items } }
+       label ≤ 12; ≤ 4 items a side, each ≤ 32 chars.
+
+   STATE (one object, saved to localStorage when it lets us)
+     { v: 2, pos: Card.id on show, page: index of the page on show, hinted: boolean,
+       cards: { [Card.id]: { verdict?: 'accept' | 'disagree', comment?: string, seen?: true } } }
+   ────────────────────────────────────────────────────────────────────────── */
+  const DECK = [
+    {
+      section: 'Architecture',
+      cards: [
+        {
+          id: 'renderer-layers',
+          title: 'Renderer imports only point downward',
+          eli5: 'Each folder may use only the ones under it. A guard fails the check when an import points up.',
+          body: {
+            kind: 'layers',
+            caption: 'A layer imports only from the layers below',
+            layers: [
+              { name: 'app', note: 'the shell and boot' },
+              { name: 'features', note: 'one folder per feature' },
+              { name: 'state', note: 'stores features share' },
+              { name: 'ui', note: 'the design system', mark: true },
+              { name: 'platform', note: 'the way out to main' },
+              { name: 'lib', note: 'pure helpers, no React' },
+            ],
+          },
+          refs: ['scripts/guard/layers.cjs', 'src/renderer/CLAUDE.md'],
+          pages: [
+            {
+              title: 'ui/ is four layers of its own',
+              eli5: 'A component is built from primitives only, never from another component.',
+              body: {
+                kind: 'layers',
+                caption: 'Each is imported through its index',
+                layers: [
+                  { name: 'blocks', note: 'components and primitives' },
+                  { name: 'components', note: 'primitives only, one a file', mark: true },
+                  { name: 'primitives', note: "Dash's wrappers on Radix" },
+                  { name: 'hooks', note: 'React and DOM hooks' },
+                ],
+              },
+              refs: ['D85', 'D89'],
+            },
+            {
+              title: 'What lint enforces inside ui/',
+              body: {
+                kind: 'table',
+                head: ['Rule', 'Allowed in'],
+                rows: [
+                  ['Raw <button>', 'primitives/ only'],
+                  ['A Radix import', 'primitives/ only'],
+                  ['Nested components', 'never (sealed)'],
+                  ['Arbitrary values', 'flagged everywhere'],
+                ],
+              },
+              refs: ['docs/styling.md', 'U-D14'],
+            },
+          ],
+        },
+        {
+          id: 'ipc-flow',
+          title: 'A renderer call makes three typed stops',
+          eli5: 'Add the channel to the shared map first. The compiler fails until main and preload match.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              { label: 'Renderer', note: 'unwrap(ipc().x())', via: 'a channel in InvokeMap' },
+              { label: 'Preload', note: 'adds the method', via: 'invoke' },
+              { label: 'ipc/handle.ts', note: 'zod per argument', via: 'the package index' },
+              { label: 'Service', note: 'services/<pkg>/' },
+            ],
+            back: { from: 3, to: 0, label: 'broadcast → bus.on' },
+          },
+          refs: ['src/shared/ipc/', 'src/main/CLAUDE.md'],
+          objections: [
+            'Three files per channel is too much ceremony',
+            'zod on every argument costs more than it catches',
+            'The preload step should be generated, not written',
+          ],
+        },
+        {
+          id: 'service-tiers',
+          title: 'Main and renderer are both made of tiers',
+          eli5: 'A package imports only the index of a package in a lower tier.',
+          body: {
+            kind: 'stats',
+            items: [
+              { value: '17', label: 'service packages in main' },
+              { value: '8', label: 'service tiers' },
+              { value: '20', label: 'renderer features' },
+              { value: '10', label: 'feature tiers' },
+            ],
+          },
+          refs: ['scripts/guard/layers.cjs'],
+        },
+        {
+          id: 'main-tree',
+          title: 'Where things live in the main process',
+          body: {
+            kind: 'tree',
+            rows: [
+              { depth: 0, name: 'src/main/', dir: true },
+              { depth: 1, name: 'main.ts', note: 'composition root' },
+              { depth: 1, name: 'ipc/', note: 'one file per domain', dir: true },
+              { depth: 1, name: 'control/', note: 'the dashctl API', dir: true },
+              { depth: 1, name: 'services/', note: '17 packages', dir: true },
+              { depth: 2, name: 'telemetry/', note: 'lowest tier', dir: true },
+              { depth: 2, name: 'tasks/', note: 'highest tier', dir: true },
+              { depth: 1, name: 'claudeContract/', note: 'schemas, a leaf', dir: true },
+            ],
+          },
+          refs: ['src/main/CLAUDE.md'],
+        },
+      ],
+    },
+    {
+      section: 'Decisions',
+      cards: [
+        {
+          id: 'd90-radix',
+          title: 'Every primitive is a wrapper on Radix',
+          eli5: 'Structure and simplicity are the measure, not line count.',
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: [
+                'Segmented, ViewTabs hand-rolled',
+                'Seven @radix-ui packages',
+                'A mixed ui/ folder, 85 files',
+              ],
+            },
+            after: {
+              label: 'After D90',
+              items: [
+                'Every primitive on Radix',
+                'One radix-ui package',
+                'primitives, components, blocks',
+              ],
+            },
+          },
+          refs: ['D90', 'D128'],
+          objections: [
+            "A wrapper per primitive hides Radix's own API",
+            "Bundled Radix upgrades are a risk we don't control",
+            'Line count still matters, and this pass added lines',
+          ],
+        },
+        {
+          id: 'roving-focus',
+          title: 'A lost row focus resolves at the detach',
+          eli5: 'When the focused row leaves a list, focus moves to its neighbour right after React commits.',
+          body: {
+            kind: 'flow',
+            nodes: [
+              { label: 'Focused row', note: 'leaves the list', via: 'detach' },
+              { label: 'Roving hook', note: 'sees the detach', via: 'microtask, after commit' },
+              { label: 'Neighbour row', note: 'takes the focus' },
+            ],
+          },
+          refs: ['D143', 'D147'],
+        },
+        {
+          id: 'f5-index-lock',
+          title: 'Space did nothing: git held index.lock',
+          eli5: "Reading the working tree no longer takes git's index lock, and a busy index tells you.",
+          body: {
+            kind: 'compare',
+            before: {
+              label: 'Before',
+              items: [
+                'git status took index.lock',
+                'A failed stage was dropped',
+                'Space sometimes did nothing',
+              ],
+            },
+            after: {
+              label: 'After F5',
+              items: [
+                'Reads use --no-optional-locks',
+                'A busy index is BUSY, in a toast',
+                'Smoke: 4 of 4 runs passed',
+              ],
+            },
+          },
+          refs: ['D147', 'D154'],
+        },
+        {
+          id: 'strict-guard',
+          title: 'After P11 the guard takes no exceptions',
+          eli5: 'No allow-list and no ratchet: a breach fails the check, every time.',
+          body: {
+            kind: 'stats',
+            items: [
+              { value: '0', label: 'warnings, all rules at error' },
+              { value: '0', label: 'known-violations files' },
+              { value: '4934', label: 'tests at the merge' },
+            ],
+          },
+          refs: ['D148'],
+        },
+        {
+          id: 'motion-tokens',
+          title: 'Motion: four durations, two curves, calm',
+          eli5: 'Longer than you would expect, small distances, no bounce.',
+          body: {
+            kind: 'table',
+            head: ['Token', 'Lasts', 'For'],
+            rows: [
+              ['quick', '150 ms', 'hover, press'],
+              ['tooltip', '240 ms', 'arrival only'],
+              ['calm', '320 ms', 'most moves'],
+              ['slow', '480 ms', 'big reveals'],
+            ],
+          },
+          refs: ['U6', 'docs/styling.md'],
+        },
+      ],
+    },
+  ];
+
+  const LIMITS = {
+    section: 16,
+    title: 40,
+    eli5: 100,
+    refs: 3,
+    refsChars: 56,
+    pages: 2,
+    objections: 3,
+    objection: 60,
+    stats: { min: 2, max: 4, value: 6, label: 28 },
+    table: { cols: [2, 3], rows: 5, cell3: 12, cell2: 18, head: 12 },
+    layers: { min: 2, max: 6, name: 12, note: 28, caption: 44 },
+    flow: { min: 2, max: 5, label: 16, note: 18, via: 24, back: 18 },
+    tree: { rows: 8, depth: 3, line: 40 },
+    compare: { label: 12, items: 4, item: 32 },
+  };
+
+  /** Every limit the layout relies on; returns one line per breach. */
+  function validate(deck) {
+    const out = [];
+    const ids = new Set();
+    const len = (s) => (s == null ? 0 : String(s).length);
+    const over = (id, what, s, max) => {
+      if (len(s) > max) out.push(`${id}: ${what} is ${len(s)} chars (max ${max})`);
+    };
+    const count = (id, what, n, min, max) => {
+      if (n < min || n > max) out.push(`${id}: ${n} ${what} (${min}–${max})`);
+    };
+    const card = (c) => {
+      if (!c.id || ids.has(c.id)) out.push(`${c.id || '(no id)'}: id missing or not unique`);
+      ids.add(c.id);
+      const more = c.pages || [];
+      if (more.length > LIMITS.pages)
+        out.push(`${c.id}: ${more.length} further pages (max ${LIMITS.pages})`);
+      if (c.objections) {
+        if (c.objections.length !== LIMITS.objections)
+          out.push(`${c.id}: ${c.objections.length} objections (exactly ${LIMITS.objections})`);
+        c.objections.forEach((o) => over(c.id, 'objection', o, LIMITS.objection));
+      }
+      [c].concat(more).forEach((pg, i) => page(pg, i ? `${c.id} page ${i + 1}` : String(c.id)));
+    };
+    const page = (c, id) => {
+      over(id, 'title', c.title, LIMITS.title);
+      over(id, 'eli5', c.eli5, LIMITS.eli5);
+      const refs = c.refs || [];
+      if (refs.length > LIMITS.refs) out.push(`${id}: ${refs.length} refs (max ${LIMITS.refs})`);
+      over(id, 'refs together', refs.join(''), LIMITS.refsChars);
+      const b = c.body || {};
+      const L = LIMITS[b.kind];
+      if (b.kind === 'stats') {
+        count(id, 'stats', b.items.length, L.min, L.max);
+        b.items.forEach((s) => {
+          over(id, 'stat value', s.value, L.value);
+          over(id, 'stat label', s.label, L.label);
+        });
+      } else if (b.kind === 'table') {
+        const cols = b.head.length;
+        count(id, 'table columns', cols, L.cols[0], L.cols[1]);
+        count(id, 'table rows', b.rows.length, 1, L.rows);
+        b.head.forEach((h) => over(id, 'table head', h, L.head));
+        b.rows.forEach((r) => {
+          if (r.length !== cols) out.push(`${id}: a row has ${r.length} cells, the head ${cols}`);
+          r.forEach((cell) => over(id, 'table cell', cell, cols === 3 ? L.cell3 : L.cell2));
+        });
+      } else if (b.kind === 'layers') {
+        count(id, 'layers', b.layers.length, L.min, L.max);
+        over(id, 'caption', b.caption, L.caption);
+        b.layers.forEach((l) => {
+          over(id, 'layer name', l.name, L.name);
+          over(id, 'layer note', l.note, L.note);
+        });
+      } else if (b.kind === 'flow') {
+        count(id, 'flow nodes', b.nodes.length, L.min, L.max);
+        b.nodes.forEach((n) => {
+          over(id, 'node label', n.label, L.label);
+          over(id, 'node note', n.note, L.note);
+          over(id, 'via', n.via, L.via);
+        });
+        if (b.back) {
+          over(id, 'back label', b.back.label, L.back);
+          if (Math.abs(b.back.from - b.back.to) < 2)
+            out.push(`${id}: back path must span at least 3 nodes`);
+        }
+      } else if (b.kind === 'tree') {
+        count(id, 'tree rows', b.rows.length, 1, L.rows);
+        b.rows.forEach((r) => {
+          if (r.depth > L.depth) out.push(`${id}: tree depth ${r.depth} (max ${L.depth})`);
+          const n = r.depth * 2 + len(r.name) + len(r.note);
+          if (n > L.line) out.push(`${id}: tree row "${r.name}" is ${n} wide (max ${L.line})`);
+        });
+      } else if (b.kind === 'compare') {
+        ['before', 'after'].forEach((k) => {
+          over(id, `${k} label`, b[k].label, L.label);
+          count(id, `${k} items`, b[k].items.length, 1, L.items);
+          b[k].items.forEach((it) => over(id, `${k} item`, it, L.item));
+        });
+      } else {
+        out.push(`${id}: unknown body kind "${b.kind}"`);
+      }
+    };
+    deck.forEach((s) => {
+      over(s.section, 'section', s.section, LIMITS.section);
+      s.cards.forEach(card);
+    });
+    return out;
+  }
+  // ── UI ──────────────────────────────────────────────────────────────────────
+
+  /* Gesture thresholds and motion, in one place. Durations mirror the CSS tokens. */
+  const SLOP = 10; // px before a drag picks its axis
+  const COMMIT_X = 96; // px sideways to accept (left) or disagree (right)
+  const COMMIT_Y = 72; // px of finger travel to turn the page or change card
+  const FLICK = 0.5; // px/ms; a flick commits from FLICK_X / FLICK_Y px
+  const FLICK_X = 40;
+  const FLICK_Y = 32;
+  const FOLLOW_Y = 0.6; // the card moves this share of a vertical drag
+  const END_Y = 0.2; // and this share when there is nothing that way
+  const TILT = 0.025; // degrees per px sideways, capped at MAX_TILT
+  const MAX_TILT = 4;
+  const QUICK = 150,
+    TURN = 180,
+    EXIT = 220,
+    CALM = 320;
+  const SETTLE = 'cubic-bezier(0.33, 1, 0.68, 1)';
+  const EASE_CALM = 'cubic-bezier(0.4, 0, 0.2, 1)';
+  const STORE_KEY = 'dash-design-deck:v2';
+
+  const $ = (id) => document.getElementById(id);
+  const app = $('app'),
+    stage = $('stage');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const esc = (s) =>
+    String(s).replace(
+      /[&<>"]/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+    );
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduced.matches ? 0 : ms));
+  const ICON = {
+    check:
+      '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>',
+    cross:
+      '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+    note: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z"/></svg>',
+    up: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>',
+    down: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>',
+  };
+
+  /* ── Index: cards in order, each with its section; a card is its own first page ── */
+  const TOP = [];
+  const BYID = {};
+  DECK.forEach((s) =>
+    s.cards.forEach((c) => {
+      BYID[c.id] = { card: c, section: s.section, top: TOP.length };
+      TOP.push(c);
+    }),
+  );
+  const pagesOf = (card) => [card].concat(card.pages || []);
+  const WARNINGS = validate(DECK);
+  WARNINGS.forEach((w) => console.warn('[deck]', w));
+
+  /* ── State ── */
+  const freshState = () => ({ v: 2, pos: TOP[0].id, page: 0, hinted: false, cards: {} });
+  let state = freshState();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && saved.v === 2 && saved.cards) state = Object.assign(freshState(), saved);
+  } catch (e) {
+    /* storage is a convenience */
+  }
+  const save = () => {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch (e) {
+      /* same */
+    }
+  };
+  const entry = (id) => state.cards[id] || (state.cards[id] = {});
+  const verdictOf = (id) => (state.cards[id] || {}).verdict || null;
+  const commentOf = (id) => (state.cards[id] || {}).comment || '';
+  const setVerdict = (id, v) => {
+    const e = entry(id);
+    if (v) e.verdict = v;
+    else delete e.verdict;
+    save();
+  };
+
+  let idx = BYID[state.pos] ? BYID[state.pos].top : 0;
+  let page = Math.min(state.page || 0, pagesOf(TOP[idx]).length - 1);
+  let busy = false;
+  let overlay = null;
+
+  const current = () => TOP[idx];
+  const topEl = () => stage.querySelector('.card');
+  const atStart = () => idx === 0 && page === 0;
+  const atEnd = () => idx === TOP.length - 1 && page === pagesOf(TOP[idx]).length - 1;
+
+  /* ── Body kinds ── */
+  const BODY = {
+    stats: (b) =>
+      `<div class="viz stats n${b.items.length}">${b.items
+        .map((s) => `<div class="stat"><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`)
+        .join('')}</div>`,
+
+    table: (b) =>
+      `<table class="tbl"><thead><tr>${b.head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
+        .map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`)
+        .join('')}</tbody></table>`,
+
+    layers: (b) =>
+      `<div class="viz"><div class="layers"><div class="lay-arrow"></div><div class="lay-stack">${b.layers
+        .map(
+          (l) =>
+            `<div class="layer${l.mark ? ' on' : ''}"><b>${esc(l.name)}</b>${l.note ? `<span>${esc(l.note)}</span>` : ''}</div>`,
+        )
+        .join('')}</div></div>${b.caption ? `<p class="cap">${esc(b.caption)}</p>` : ''}</div>`,
+
+    flow: (b) => {
+      const piece = (n, i) =>
+        `<div class="node"><b>${esc(n.label)}</b>${n.note ? `<span>${esc(n.note)}</span>` : ''}</div>${
+          i < b.nodes.length - 1 ? `<div class="edge">${n.via ? esc(n.via) : ''}</div>` : ''
+        }`;
+      if (!b.back) return `<div class="viz flow">${b.nodes.map(piece).join('')}</div>`;
+      const a = Math.min(b.back.from, b.back.to),
+        z = Math.max(b.back.from, b.back.to);
+      const inside = b.nodes
+        .slice(a, z + 1)
+        .map((n, i) => piece(n, a + i))
+        .join('');
+      // The span ends on a node, so drop the edge its last piece carries and put it after the span.
+      const lastEdge =
+        z < b.nodes.length - 1
+          ? `<div class="edge">${b.nodes[z].via ? esc(b.nodes[z].via) : ''}</div>`
+          : '';
+      const span =
+        `<div class="flow-span">${lastEdge ? inside.slice(0, inside.lastIndexOf('<div class="edge">')) : inside}` +
+        `<div class="rail ${b.back.to < b.back.from ? 'to-top' : 'to-bottom'}"><span>${esc(b.back.label)}</span></div></div>`;
+      return `<div class="viz flow has-back">${b.nodes.slice(0, a).map(piece).join('')}${span}${lastEdge}${b.nodes
+        .slice(z + 1)
+        .map((n, i) => piece(n, z + 1 + i))
+        .join('')}</div>`;
+    },
+
+    tree: (b) =>
+      `<div class="viz tree">${b.rows
+        .map(
+          (r) =>
+            `<div class="tree-row${r.dir ? ' dir' : ''}">${'<i></i>'.repeat(r.depth)}<b>${esc(r.name)}</b>${r.note ? `<span>${esc(r.note)}</span>` : ''}</div>`,
+        )
+        .join('')}</div>`,
+
+    compare: (b) =>
+      `<div class="viz compare">${['before', 'after']
+        .map(
+          (k) =>
+            `<div class="side ${k}"><h3>${esc(b[k].label)}</h3><ul>${b[k].items.map((it) => `<li>${esc(it)}</li>`).join('')}</ul></div>`,
+        )
+        .join('')}</div>`,
+  };
+
+  /* ── Card ── */
+  const verdictMark = (id) => {
+    const v = verdictOf(id);
+    if (v === 'accept') return `<span class="vmark accept">${ICON.check}Accepted</span>`;
+    if (v === 'disagree') return `<span class="vmark disagree">${ICON.cross}Disagreed</span>`;
+    return commentOf(id) ? `<span class="vmark">${ICON.note}Comment</span>` : '';
+  };
+
+  /** The pager says in words that the card goes on, and is the way back too. */
+  function pagerHTML(p, n) {
+    if (n < 2) return '';
+    const count = `<span>${p + 1} / ${n}</span>`;
+    if (p === 0)
+      return `<div class="pager"><button type="button" data-act="next">More ${count}${ICON.down}</button></div>`;
+    if (p === n - 1)
+      return `<div class="pager"><button type="button" data-act="prev">${ICON.up}Back ${count}</button></div>`;
+    return (
+      `<div class="pager"><button type="button" data-act="prev" aria-label="Previous page">${ICON.up}</button>${count}` +
+      `<button type="button" data-act="next" aria-label="Next page">${ICON.down}</button></div>`
+    );
+  }
+
+  function pageHTML(card, p) {
+    const all = pagesOf(card),
+      pg = all[p],
+      n = all.length;
+    const crumb = esc(BYID[card.id].section) + (p > 0 ? ` <em>· page ${p + 1} of ${n}</em>` : '');
+    return (
+      `<div class="eyebrow"><span class="crumb">${crumb}</span><span class="vslot">${verdictMark(card.id)}</span></div>` +
+      `<h2 class="title">${esc(pg.title)}</h2>` +
+      (pg.eli5 ? `<p class="eli5">${esc(pg.eli5)}</p>` : '') +
+      `<div class="body">${(BODY[pg.body.kind] || (() => ''))(pg.body)}</div>` +
+      `<div class="foot"><p class="refs">${(pg.refs || []).map(esc).join(' · ')}</p>${pagerHTML(p, n)}</div>`
+    );
+  }
+
+  const dotsHTML = (n, p) =>
+    n < 2
+      ? ''
+      : Array.from({ length: n }, (_, i) => `<i${i === p ? ' class="on"' : ''}></i>`).join('');
+
+  function cardEl(card, p) {
+    const el = document.createElement('article');
+    el.className = 'card';
+    el.dataset.id = card.id;
+    el.tabIndex = -1;
+    el.setAttribute('aria-label', pagesOf(card)[p].title);
+    el.innerHTML = `<div class="page">${pageHTML(card, p)}</div><div class="dots" aria-hidden="true">${dotsHTML(pagesOf(card).length, p)}</div>`;
+    return el;
+  }
+
+  /* ── Movement ── */
+  function place(el, { x = 0, y = 0, r = 0, o = 1 }) {
+    el.style.transition = 'none';
+    el.style.transform = reduced.matches ? '' : `translate3d(${x}px, ${y}px, 0) rotate(${r}deg)`;
+    el.style.opacity = o;
+    el._x = x;
+    el._y = y;
+    void el.offsetWidth;
+  }
+  function move(el, { x = 0, y = 0, r = 0, o = 1 }, ms, ease) {
+    if (reduced.matches) {
+      place(el, { o });
+      return Promise.resolve();
+    }
+    el.style.transition = `transform ${ms}ms ${ease}, opacity ${ms}ms ${ease}, border-color ${QUICK}ms ${SETTLE}`;
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${r}deg)`;
+    el.style.opacity = o;
+    el._x = x;
+    el._y = y;
+    return wait(ms);
+  }
+  const rest = (el) => {
+    el.style.transition = '';
+    el.style.transform = '';
+    el.style.opacity = '';
+    el._x = 0;
+    el._y = 0;
+  };
+  const settle = (el) => move(el, {}, CALM, SETTLE).then(() => rest(el));
+
+  /** Left accepts, right disagrees; each label waits on the side the card uncovers. */
+  function setHints(dx) {
+    const yes = $('hintYes'),
+      no = $('hintNo'),
+      el = topEl();
+    const show = Math.max(0, Math.min(1, (Math.abs(dx) - 16) / (COMMIT_X - 16)));
+    yes.style.opacity = dx < 0 ? show : 0;
+    no.style.opacity = dx > 0 ? show : 0;
+    yes.classList.toggle('armed', dx <= -COMMIT_X);
+    no.classList.toggle('armed', dx >= COMMIT_X);
+    if (el) {
+      el.classList.toggle('armed-accept', dx <= -COMMIT_X);
+      el.classList.toggle('armed-disagree', dx >= COMMIT_X);
+    }
+  }
+
+  /* ── Chrome ── */
+  function chrome() {
+    const card = current();
+    state.pos = card.id;
+    state.page = page;
+    entry(card.id).seen = true;
+    save();
+    $('count').textContent = `${idx + 1} / ${TOP.length}`;
+    $('segs').innerHTML = TOP.map(
+      (c, i) => `<i class="seg ${verdictOf(c.id) || ''}${i === idx ? ' cur' : ''}"></i>`,
+    ).join('');
+    const v = verdictOf(card.id);
+    $('yesBtn').setAttribute('aria-pressed', String(v === 'accept'));
+    $('noBtn').setAttribute('aria-pressed', String(v === 'disagree'));
+    $('commentBtn').classList.toggle('has-comment', !!commentOf(card.id));
+    $('prevBtn').disabled = atStart();
+    $('nextBtn').disabled = atEnd();
+    const el = topEl();
+    if (el) {
+      el.querySelector('.vslot').innerHTML = verdictMark(card.id);
+      el.setAttribute('aria-label', pagesOf(card)[page].title);
+    }
+  }
+
+  function mount() {
+    const old = topEl();
+    if (old) old.remove();
+    stage.append(cardEl(current(), page));
+    chrome();
+  }
+
+  let toastTimer = 0;
+  function toast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.add('open');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('open'), 2400);
+  }
+
+  /* ── Navigation ── */
+  async function enter(fromY) {
+    const el = topEl();
+    place(el, { y: fromY, o: 0 });
+    await move(el, { o: 1 }, CALM, SETTLE);
+    rest(el);
+  }
+
+  /** A page turn: the card stays where it is and only what is on it changes. */
+  async function turn(to, dir) {
+    const el = topEl(),
+      pg = el.querySelector('.page');
+    const moving = !reduced.matches;
+    if (moving) {
+      pg.style.transition = `transform ${TURN}ms ${EASE_CALM}, opacity ${TURN}ms ${EASE_CALM}`;
+      pg.style.transform = `translateY(${-dir * 16}px)`;
+      pg.style.opacity = 0;
+      await wait(TURN);
+    }
+    page = to;
+    pg.innerHTML = pageHTML(current(), page);
+    el.querySelector('.dots').innerHTML = dotsHTML(pagesOf(current()).length, page);
+    chrome();
+    if (moving) {
+      pg.style.transition = 'none';
+      pg.style.transform = `translateY(${dir * 16}px)`;
+      void pg.offsetWidth;
+      pg.style.transition = `transform ${CALM}ms ${SETTLE}, opacity ${CALM}ms ${SETTLE}`;
+      pg.style.transform = '';
+      pg.style.opacity = '';
+      await wait(CALM);
+      pg.style.transition = '';
+    }
+  }
+
+  /** One step down (dir 1) or up (dir -1): the card's next page first, then the next card. */
+  async function step(dir) {
+    if (busy) return;
+    const el = topEl();
+    const to = page + dir;
+    if (to >= 0 && to < pagesOf(current()).length) {
+      busy = true;
+      settle(el);
+      await turn(to, dir);
+      busy = false;
+      return;
+    }
+    const next = idx + dir;
+    if (next < 0 || next >= TOP.length) {
+      await settle(el);
+      toast(
+        dir > 0
+          ? 'That was the last card. Export your verdicts from the menu.'
+          : 'This is the first card.',
+      );
+      return;
+    }
+    busy = true;
+    await move(el, { x: el._x || 0, y: (el._y || 0) - dir * 48, o: 0 }, EXIT, EASE_CALM);
+    idx = next;
+    page = dir > 0 ? 0 : pagesOf(TOP[idx]).length - 1;
+    mount();
+    await enter(dir * 32);
+    busy = false;
+  }
+
+  /** After a verdict the next card arrives, whichever page the verdict was given on. */
+  async function advance() {
+    page = 0;
+    if (idx < TOP.length - 1) {
+      idx += 1;
+      mount();
+      await enter(32);
+    } else {
+      mount();
+      await enter(0);
+      toast('That was the last card. Export your verdicts from the menu.');
+    }
+    busy = false;
+  }
+
+  /* ── Verdicts ── */
+  async function accept(toggle) {
+    if (busy) return;
+    const card = current(),
+      el = topEl();
+    setHints(0);
+    if (toggle && verdictOf(card.id) === 'accept') {
+      setVerdict(card.id, null);
+      chrome();
+      toast('Verdict cleared');
+      return;
+    }
+    setVerdict(card.id, 'accept');
+    chrome();
+    busy = true;
+    await move(el, { x: (el._x || 0) - 140, y: el._y || 0, r: -MAX_TILT, o: 0 }, EXIT, EASE_CALM);
+    await advance();
+  }
+
+  function disagree() {
+    if (busy) return;
+    const card = current(),
+      el = topEl();
+    setHints(0);
+    setVerdict(card.id, 'disagree');
+    chrome();
+    settle(el);
+    openSheet('disagree');
+  }
+
+  /* ── Overlays ── */
+  let sheetMode = 'comment';
+  let returnFocus = null;
+
+  function show(el) {
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add('open');
+  }
+  function hide(el) {
+    el.classList.remove('open');
+    return wait(CALM).then(() => {
+      if (!el.classList.contains('open')) el.hidden = true;
+    });
+  }
+
+  /* The sheet keeps to what is visible. On touch it hangs from the top of the visual viewport, so the
+   field is above the on-screen keyboard before it opens and nothing has to scroll to show it (and it
+   holds inside a frame, where visualViewport never hears of the keyboard). With a fine pointer it
+   sits on the visual viewport's bottom. offsetTop covers iOS panning the viewport; Android resizing
+   the layout viewport shrinks the app itself, and both offsets come out 0. */
+  function fitSheet() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    if (overlay === 'sheet' && window.scrollY) window.scrollTo(0, 0);
+    const r = app.getBoundingClientRect();
+    const top = Math.max(r.top, vv.offsetTop),
+      bottom = Math.min(r.bottom, vv.offsetTop + vv.height);
+    app.style.setProperty('--vt', `${Math.max(0, top - r.top)}px`);
+    app.style.setProperty('--kb', `${Math.max(0, r.bottom - bottom)}px`);
+    app.style.setProperty('--vvh', `${Math.max(160, bottom - top)}px`);
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitSheet);
+    window.visualViewport.addEventListener('scroll', fitSheet);
+    window.addEventListener('resize', fitSheet);
+  }
+
+  function openSheet(mode) {
+    if (overlay) return;
+    const card = current();
+    overlay = 'sheet';
+    sheetMode = mode;
+    returnFocus = document.activeElement;
+    const title = $('sheetTitle');
+    title.textContent = mode === 'disagree' ? 'Disagreed' : 'Comment';
+    title.classList.toggle('disagree', mode === 'disagree');
+    $('sheetCard').textContent = card.title;
+    $('comment').value = commentOf(card.id);
+    const reasons = card.objections || [];
+    $('reasons').hidden = !reasons.length;
+    $('reasons').innerHTML = reasons
+      .map(
+        (r) =>
+          `<button class="reason" type="button" aria-pressed="${r === commentOf(card.id)}">${esc(r)}</button>`,
+      )
+      .join('');
+    $('sheet').classList.toggle('has-reasons', reasons.length > 0);
+    $('comment').placeholder = reasons.length
+      ? 'Or write your own'
+      : mode === 'disagree'
+        ? 'What would you change, and why?'
+        : 'Anything to add?';
+    $('clearBtn').hidden = !verdictOf(card.id);
+    fitSheet();
+    show($('scrim'));
+    show($('sheet'));
+    // With reasons on offer the field waits for a tap, so the on-screen keyboard stays down until it is wanted.
+    const first =
+      $('reasons').querySelector('[aria-pressed="true"]') || $('reasons').querySelector('.reason');
+    (first || $('comment')).focus({ preventScroll: true });
+  }
+
+  function closeSheet() {
+    if (overlay !== 'sheet') return Promise.resolve();
+    overlay = null;
+    $('comment').blur();
+    hide($('scrim'));
+    const done = hide($('sheet'));
+    (returnFocus && returnFocus.isConnected ? returnFocus : topEl()).focus({ preventScroll: true });
+    return done;
+  }
+
+  async function saveComment() {
+    const card = current();
+    const text = $('comment').value.trim();
+    const e = entry(card.id);
+    if (text) e.comment = text;
+    else delete e.comment;
+    save();
+    chrome();
+    const wasDisagree = sheetMode === 'disagree';
+    await closeSheet();
+    if (!wasDisagree) {
+      toast(text ? 'Comment saved' : 'Comment removed');
+      return;
+    }
+    busy = true;
+    await move(topEl(), { x: 140, r: MAX_TILT, o: 0 }, EXIT, EASE_CALM);
+    await advance();
+  }
+
+  function clearVerdict() {
+    setVerdict(current().id, null);
+    chrome();
+    closeSheet();
+    toast('Verdict cleared');
+  }
+
+  const MARK = {
+    accept: `<span class="mark accept" title="Accepted">${ICON.check}</span>`,
+    disagree: `<span class="mark disagree" title="Disagreed">${ICON.cross}</span>`,
+    seen: '<span class="mark" title="Seen, no verdict"><i class="ring"></i></span>',
+    unseen: '<span class="mark" title="Not seen yet"><i class="dot"></i></span>',
+  };
+  const markOf = (id) => MARK[verdictOf(id) || ((state.cards[id] || {}).seen ? 'seen' : 'unseen')];
+
+  function tally() {
+    const n = (v) => TOP.filter((c) => verdictOf(c.id) === v).length;
+    const a = n('accept'),
+      d = n('disagree');
+    return { a, d, open: TOP.length - a - d, total: TOP.length };
+  }
+
+  function renderMenu() {
+    const t = tally();
+    $('tally').textContent = `${t.a} accepted · ${t.d} disagreed · ${t.open} open`;
+    const cur = current().id;
+    const row = (c) => {
+      const note = commentOf(c.id),
+        n = pagesOf(c).length;
+      return (
+        `<button class="row" type="button" data-id="${esc(c.id)}"${c.id === cur ? ' aria-current="true"' : ''}>` +
+        `${markOf(c.id)}<span class="row-text"><span class="row-title">${esc(c.title)}</span>${note ? `<span class="row-note">${esc(note)}</span>` : ''}</span>` +
+        `${n > 1 ? `<span class="row-pages">${n} pages</span>` : ''}</button>`
+      );
+    };
+    $('menuList').innerHTML = DECK.map(
+      (s) => `<h3 class="group">${esc(s.section)}</h3>${s.cards.map(row).join('')}`,
+    ).join('');
+    $('warn').textContent = WARNINGS.length
+      ? `${WARNINGS.length} content warning${WARNINGS.length > 1 ? 's' : ''}, see console`
+      : '';
+  }
+
+  function exportText() {
+    const t = tally();
+    const lines = [
+      `Dash design deck, verdicts ${new Date().toISOString().slice(0, 10)}`,
+      `${t.a} accepted, ${t.d} disagreed, ${t.open} open of ${t.total}`,
+    ];
+    const word = { accept: 'ACCEPT  ', disagree: 'DISAGREE' };
+    DECK.forEach((s) => {
+      lines.push('', s.section.toUpperCase());
+      s.cards.forEach((c) => {
+        lines.push(`${word[verdictOf(c.id)] || 'OPEN    '}  ${c.title}  [${c.id}]`);
+        if (commentOf(c.id)) lines.push(`          > ${commentOf(c.id).replace(/\n+/g, ' ')}`);
+      });
+    });
+    return lines.join('\n');
+  }
+
+  let resetArmed = false;
+  function setExport(on) {
+    $('exportPane').hidden = !on;
+    $('menuList').hidden = on;
+    $('menuTitle').textContent = on ? 'Your verdicts' : 'All cards';
+    $('exportBtn').textContent = on ? 'Copy' : 'Export verdicts';
+    $('resetBtn').textContent = on ? 'Back to cards' : 'Reset';
+    resetArmed = false;
+    if (on) $('exportText').value = exportText();
+  }
+
+  function openMenu() {
+    if (overlay || busy) return;
+    overlay = 'menu';
+    returnFocus = document.activeElement;
+    setExport(false);
+    renderMenu();
+    show($('menu'));
+    const cur = $('menuList').querySelector('[aria-current]');
+    if (cur) {
+      cur.scrollIntoView({ block: 'center' });
+      cur.focus({ preventScroll: true });
+    }
+  }
+
+  function closeMenu() {
+    if (overlay !== 'menu') return;
+    overlay = null;
+    hide($('menu'));
+    topEl().focus({ preventScroll: true });
+  }
+
+  async function copyExport() {
+    const box = $('exportText');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(box.value);
+      ok = true;
+    } catch (e) {
+      /* fall through */
+    }
+    if (!ok) {
+      box.focus();
+      box.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+    }
+    toast(ok ? 'Copied' : 'Selected. Copy it from here.');
+  }
+
+  function reset() {
+    if (!$('exportPane').hidden) {
+      setExport(false);
+      return;
+    }
+    if (!resetArmed) {
+      resetArmed = true;
+      $('resetBtn').textContent = 'Tap again to clear everything';
+      setTimeout(() => {
+        if (resetArmed) {
+          resetArmed = false;
+          $('resetBtn').textContent = 'Reset';
+        }
+      }, 4000);
+      return;
+    }
+    resetArmed = false;
+    state = Object.assign(freshState(), { hinted: true });
+    idx = 0;
+    page = 0;
+    save();
+    mount();
+    $('resetBtn').textContent = 'Reset';
+    renderMenu();
+    toast('Verdicts and comments cleared');
+  }
+
+  function jump(id, p) {
+    const m = BYID[id];
+    if (!m) return;
+    idx = m.top;
+    page = Math.max(0, Math.min(p || 0, pagesOf(m.card).length - 1));
+    mount();
+    closeMenu();
+    enter(0);
+  }
+
+  /* ── Pointer ── */
+  let drag = null;
+  stage.addEventListener('pointerdown', (e) => {
+    if (busy || overlay || drag || e.button > 0 || e.target.closest('button')) return;
+    const el = topEl();
+    if (!el) return;
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      lx: e.clientX,
+      ly: e.clientY,
+      t: e.timeStamp,
+      vx: 0,
+      vy: 0,
+      dx: 0,
+      dy: 0,
+      axis: null,
+      el,
+    };
+    try {
+      stage.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* a synthetic pointer has nothing to capture */
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    d.dx = e.clientX - d.x;
+    d.dy = e.clientY - d.y;
+    const dt = Math.max(1, e.timeStamp - d.t);
+    d.vx = 0.7 * ((e.clientX - d.lx) / dt) + 0.3 * d.vx;
+    d.vy = 0.7 * ((e.clientY - d.ly) / dt) + 0.3 * d.vy;
+    d.lx = e.clientX;
+    d.ly = e.clientY;
+    d.t = e.timeStamp;
+    if (!d.axis) {
+      if (Math.max(Math.abs(d.dx), Math.abs(d.dy)) < SLOP) return;
+      d.axis = Math.abs(d.dx) > Math.abs(d.dy) ? 'x' : 'y';
+    }
+    if (d.axis === 'x') {
+      const r = Math.max(-MAX_TILT, Math.min(MAX_TILT, d.dx * TILT));
+      place(d.el, { x: d.dx, r });
+      setHints(d.dx);
+    } else {
+      const blocked = d.dy < 0 ? atEnd() : atStart();
+      place(d.el, { y: d.dy * (blocked ? END_Y : FOLLOW_Y) });
+    }
+  });
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    const el = d.el;
+    if (!d.axis || e.type === 'pointercancel') {
+      setHints(0);
+      settle(el);
+      return;
+    }
+    if (d.axis === 'x') {
+      const far = Math.abs(d.dx) >= COMMIT_X;
+      const flick =
+        Math.abs(d.vx) >= FLICK && Math.abs(d.dx) >= FLICK_X && Math.sign(d.vx) === Math.sign(d.dx);
+      if (far || flick) {
+        if (d.dx < 0) accept(false);
+        else disagree();
+        return;
+      }
+      setHints(0);
+      settle(el);
+      return;
+    }
+    const far = Math.abs(d.dy) >= COMMIT_Y;
+    const flick =
+      Math.abs(d.vy) >= FLICK && Math.abs(d.dy) >= FLICK_Y && Math.sign(d.vy) === Math.sign(d.dy);
+    if (far || flick) step(d.dy < 0 ? 1 : -1);
+    else settle(el);
+  }
+  stage.addEventListener('pointerup', release);
+  stage.addEventListener('pointercancel', release);
+
+  /* ── Buttons ── */
+  stage.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (b) step(b.dataset.act === 'next' ? 1 : -1);
+  });
+  $('prevBtn').addEventListener('click', () => step(-1));
+  $('nextBtn').addEventListener('click', () => step(1));
+  $('yesBtn').addEventListener('click', () => accept(true));
+  $('noBtn').addEventListener('click', () => disagree());
+  $('commentBtn').addEventListener('click', () => {
+    if (!busy) openSheet('comment');
+  });
+  $('menuBtn').addEventListener('click', openMenu);
+  $('menuClose').addEventListener('click', closeMenu);
+  $('sheetClose').addEventListener('click', closeSheet);
+  $('scrim').addEventListener('click', closeSheet);
+  $('saveBtn').addEventListener('click', saveComment);
+  $('clearBtn').addEventListener('click', clearVerdict);
+  $('reasons').addEventListener('click', (e) => {
+    const r = e.target.closest('.reason');
+    if (!r) return;
+    $('comment').value = r.textContent;
+    saveComment();
+  });
+  $('resetBtn').addEventListener('click', reset);
+  $('exportBtn').addEventListener('click', () =>
+    $('exportPane').hidden ? setExport(true) : copyExport(),
+  );
+  $('menuList').addEventListener('click', (e) => {
+    const r = e.target.closest('.row');
+    if (r) jump(r.dataset.id, 0);
+  });
+
+  /* ── Keyboard ── */
+  function trap(e, root) {
+    const f = Array.from(root.querySelectorAll('button, textarea')).filter(
+      (n) => !n.hidden && !n.closest('[hidden]') && !n.disabled,
+    );
+    if (!f.length) return;
+    const first = f[0],
+      last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (overlay) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (overlay === 'sheet') closeSheet();
+        else closeMenu();
+      } else if (e.key === 'Tab') trap(e, overlay === 'sheet' ? $('sheet') : $('menu'));
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && overlay === 'sheet') {
+        e.preventDefault();
+        saveComment();
+      }
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const onButton = e.target.closest && e.target.closest('button');
+    const act = {
+      ArrowDown: () => step(1),
+      ArrowUp: () => step(-1),
+      ArrowLeft: () => accept(false),
+      ArrowRight: () => disagree(),
+      Enter: () => {
+        if (!onButton && !busy) openSheet('comment');
+        else return false;
+      },
+      c: () => {
+        if (!busy) openSheet('comment');
+      },
+      m: () => openMenu(),
+    }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (act && act() !== false) e.preventDefault();
+  });
+
+  mount();
+  if (!state.hinted) {
+    state.hinted = true;
+    save();
+    setTimeout(() => toast('Swipe up to read on, left to accept, right to disagree'), 600);
+  }
+</script>
