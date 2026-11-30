@@ -1,6 +1,7 @@
 /*
  * An in-app confirm, awaited like `window.confirm` without its native dialog:
- * `if (!(await confirm({ ... }))) return;`. A queue of one (refactor plan D19): the one
+ * `if (!(await confirm({ ... }))) return;`, or `confirmWith` for one with a
+ * checkbox. A queue of one (refactor plan D19): the one
  * `app/hosts/ConfirmHost`, mounted after the app's other modals, shows the pending
  * ask over them and answers it.
  */
@@ -15,13 +16,25 @@ export interface ConfirmOptions {
   /** Cancel has the focus, so Enter says no: a confirm whose safe answer is
    *  no (a link that may not go where it says). */
   focusCancel?: boolean;
+  /** A checkbox under the message, unticked; its state comes back through
+   *  `confirmWith`. */
+  checkbox?: string;
 }
+
+/** A confirm's answer: the button chosen, and the checkbox as it was then
+ *  (false when there is none). A ticked Cancel reports `checked: true`; the
+ *  asker decides what that means. */
+export interface ConfirmAnswer {
+  confirmed: boolean;
+  checked: boolean;
+}
+
+const UNANSWERED: ConfirmAnswer = { confirmed: false, checked: false };
 
 export interface PendingConfirm extends ConfirmOptions {
   id: number;
-  /** The host's answer, as it is chosen: true on confirm, false on cancel.
-   *  The first answer holds. */
-  settle: (confirmed: boolean) => void;
+  /** The host's answer, as it is chosen. The first answer holds. */
+  settle: (answer: ConfirmAnswer) => void;
   /** The host is done showing it (its exit has run): off the queue. */
   close: () => void;
 }
@@ -35,12 +48,12 @@ function set(next: PendingConfirm | null): void {
   for (const listener of listeners) listener();
 }
 
-/** Ask; resolves true on confirm, false on cancel. A newer ask cancels an
- *  unanswered one and takes the host from one still closing; an answered one
- *  keeps its answer. */
-export function confirm(options: ConfirmOptions): Promise<boolean> {
+/** Ask; resolves with the button chosen and the checkbox's state. A newer
+ *  ask cancels an unanswered one (unticked) and takes the host from one still
+ *  closing; an answered one keeps its answer. */
+export function confirmWith(options: ConfirmOptions): Promise<ConfirmAnswer> {
   return new Promise((resolve) => {
-    pending?.settle(false);
+    pending?.settle(UNANSWERED);
     const id = ++nextId;
     set({
       ...options,
@@ -51,6 +64,12 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
       },
     });
   });
+}
+
+/** Ask; resolves true on confirm, false on cancel (`confirmWith`, without
+ *  the checkbox). */
+export function confirm(options: ConfirmOptions): Promise<boolean> {
+  return confirmWith(options).then((answer) => answer.confirmed);
 }
 
 /** What the host reads: the pending ask, and a subscription to its changes

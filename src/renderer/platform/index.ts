@@ -29,7 +29,7 @@ export {
 export { platformModule, runInit } from './module';
 export type { InitScope, StoreModule, Teardown } from './module';
 export { reportError } from './telemetry';
-export { confirm, confirmQueue } from './confirm';
+export { confirm, confirmQueue, confirmWith } from './confirm';
 export type { ConfirmOptions } from './confirm';
 export { setToastPolicy, toast } from './toast';
 /** @internal Test seam: other modules' tests capture the toasts they raise. */

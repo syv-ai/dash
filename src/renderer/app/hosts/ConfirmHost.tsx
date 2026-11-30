@@ -16,8 +16,9 @@ export function ConfirmHost() {
       confirmLabel={pending.confirmLabel}
       destructive={pending.destructive}
       focusCancel={pending.focusCancel}
-      onConfirm={() => pending.settle(true)}
-      onCancel={() => pending.settle(false)}
+      checkbox={pending.checkbox}
+      onConfirm={(checked) => pending.settle({ confirmed: true, checked })}
+      onCancel={(checked) => pending.settle({ confirmed: false, checked })}
       onClose={pending.close}
     />
   );

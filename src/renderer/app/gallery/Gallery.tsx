@@ -121,7 +121,7 @@ import {
 } from '@renderer/features/review/views';
 import { DeleteTaskModal, MainRepoBadge } from '@renderer/features/tasks/views';
 import { usageColor } from '@renderer/features/usage';
-import { confirm, toast } from '@renderer/platform';
+import { confirm, confirmWith, toast } from '@renderer/platform';
 
 type Theme = 'dark' | 'light';
 
@@ -1286,9 +1286,10 @@ function Menus({ pinned }: { pinned: boolean }) {
  * A live dialog with one of each thing its behaviours concern: a popover, a
  * field that owns Esc, a hold on closing, a dialog and a confirm over it, a
  * toast, a `Movable` whose portal sits outside the dialog; and beside it a
- * select whose pick asks the app's `confirm()` (a restart). The smoke run's
- * dialog checks (scripts/smoke/dialogs.mjs) drive it by these labels and read
- * what happened from the log line.
+ * select whose pick asks the app's `confirm()` (a restart), and an app link's
+ * `confirmWith()` with a checkbox. The smoke run's dialog checks
+ * (scripts/smoke/dialogs.mjs, confirmCheckbox.mjs) drive it by these labels
+ * and read what happened from the log line.
  */
 function Dialogs() {
   const [open, setOpen] = React.useState(false);
@@ -1343,6 +1344,21 @@ function Dialogs() {
             { value: 'high', label: 'High' },
           ]}
         />
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() =>
+            void confirmWith({
+              title: 'Open in Smoke App?',
+              message: `dash-smoke://open/${'a-long-path-segment/'.repeat(8)}?ref=gallery`,
+              confirmLabel: 'Open',
+              checkbox: "Don't ask again for dash-smoke: links",
+              focusCancel: true,
+            }).then((answer) => note(`link ${JSON.stringify(answer)}`))
+          }
+        >
+          Open app link
+        </Button>
         <Button size="sm" variant="secondary" onClick={() => setDeleting(true)}>
           Delete task
         </Button>

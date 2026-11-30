@@ -620,7 +620,7 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     expect(ask).toMatchObject({ title: 'Open a page on\nevil.example?', focusCancel: true });
     expect(ask.message).toContain('https://evil.example/login');
     expect(api.openExternal).not.toHaveBeenCalled();
-    ask.settle(false);
+    ask.settle({ confirmed: false, checked: false });
     ask.close();
     await flush();
     expect(api.openExternal).not.toHaveBeenCalled();
@@ -628,7 +628,7 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     click('the docs', 'https://example.com/docs');
     await flush();
     const again = confirmQueue.pending()!;
-    again.settle(true);
+    again.settle({ confirmed: true, checked: false });
     again.close();
     await flush();
     expect(api.openExternal).toHaveBeenCalledWith('https://example.com/docs');

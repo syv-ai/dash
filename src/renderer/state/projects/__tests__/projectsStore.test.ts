@@ -441,7 +441,7 @@ describe('projectsStore archive/restore/close/update', () => {
     expect(asked).not.toBeNull();
     await useProjects.getState().archiveTask('t1');
     expect(confirmQueue.pending()).toBe(asked);
-    asked!.settle(false);
+    asked!.settle({ confirmed: false, checked: false });
     await first;
     expect(api.archiveTask).not.toHaveBeenCalled();
     expect(useProjects.getState().archivingTaskIds).toEqual({});

@@ -54,6 +54,7 @@ import {
   galleryConnectForgeChecks,
 } from './connectForge.mjs';
 import { comboboxChecks } from './combobox.mjs';
+import { galleryConfirmCheckboxChecks } from './confirmCheckbox.mjs';
 import { galleryStretchedChecks, noHandMadeControlChecks, taskCardChecks } from './controls.mjs';
 import { commitGraphChecks } from './commitGraph.mjs';
 import { galleryPrMenuChecks } from './menus.mjs';
@@ -473,6 +474,7 @@ async function run() {
     await galleryPrMenuChecks({ send: cdp.send, inPage, check });
     await galleryConnectForgeChecks({ inPage, check });
     await galleryStretchedChecks({ send: cdp.send, inPage, check });
+    await galleryConfirmCheckboxChecks({ send: cdp.send, inPage, until, check });
     await noHandMadeControlChecks({ inPage, check }, 'the gallery');
   }
 

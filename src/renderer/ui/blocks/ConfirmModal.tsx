@@ -8,6 +8,7 @@ import {
   AlertDialogTitle,
   Button,
 } from '@renderer/ui/primitives';
+import { CheckboxField } from '@renderer/ui/components';
 import { DialogFooter } from './Dialog';
 
 /** A confirmation with Cancel / confirm buttons, over whatever asked (task
@@ -23,6 +24,7 @@ export function ConfirmModal({
   cancelLabel = 'Cancel',
   destructive = false,
   focusCancel = false,
+  checkbox,
   onConfirm,
   onCancel,
   onClose,
@@ -35,14 +37,17 @@ export function ConfirmModal({
   destructive?: boolean;
   /** Cancel has the focus on open, not the confirm button. */
   focusCancel?: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
+  /** A checkbox's label, under the message. */
+  checkbox?: string;
+  onConfirm: (checked: boolean) => void;
+  onCancel: (checked: boolean) => void;
   onClose: () => void;
 }) {
   const confirmed = React.useRef(false);
+  const [checked, setChecked] = React.useState(false);
   return (
     <AlertDialog
-      onClosing={() => (confirmed.current ? onConfirm() : onCancel())}
+      onClosing={() => (confirmed.current ? onConfirm(checked) : onCancel(checked))}
       onClose={onClose}
       focusCancel={focusCancel}
     >
@@ -67,6 +72,15 @@ export function ConfirmModal({
             </AlertDialogTitle>
           )}
         </div>
+        {/* Outside the scroll, so a long message never hides the choice. */}
+        {checkbox && (
+          <CheckboxField
+            className="mx-5 my-2"
+            label={checkbox}
+            checked={checked}
+            onCheckedChange={setChecked}
+          />
+        )}
         <DialogFooter>
           <AlertDialogCancel>
             <Button variant="ghost">{cancelLabel}</Button>
