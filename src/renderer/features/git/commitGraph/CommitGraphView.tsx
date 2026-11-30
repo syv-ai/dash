@@ -175,7 +175,7 @@ export function CommitGraphView({
             className="flex-1 min-w-0"
             style={{ '--commit-row': `${ROW_HEIGHT}px` } as React.CSSProperties}
           >
-            <div role="list" aria-label="Commits" onKeyDown={roving.onKeyDown}>
+            <div ref={roving.listRef} role="list" aria-label="Commits" onKeyDown={roving.onKeyDown}>
               {graphData.commits.map((gc, row) => {
                 const key = gc.commit.hash;
                 return (

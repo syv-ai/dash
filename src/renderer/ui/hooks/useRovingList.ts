@@ -3,6 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
 import { RowFocus } from './rowFocus';
 
+/** A focus trap around the list. */
+const DIALOG = '[role=dialog], [role=alertdialog]';
+
 /** Frames a row `focusRow` scrolled to has to render before the wait ends. */
 const PENDING_FRAMES = 3;
 
@@ -16,7 +19,7 @@ const PENDING_FRAMES = 3;
  *   focuses it, as it renders if it isn't yet; `scrollTo(index)` only scrolls.
  * - A row takes `rowRef(key)`, `data-key={key}`, tabIndex 0 when it is
  *   `tabStop` (else -1), and calls `focused(key)` as it takes the focus; the
- *   list takes `onKeyDown`.
+ *   list takes `onKeyDown` and `listRef`.
  * - When the focused row leaves the list (Space stages a file, a discard, a
  *   task deleted), the focus would fall to the page, where the arrows reach
  *   nothing: it goes to the row now in its place (`RowFocus`).
@@ -46,6 +49,7 @@ export function useRovingList({
     committed.current = { nodes, scrollToIndex };
   }, [nodes, scrollToIndex]);
 
+  const listEl = useRef<HTMLElement | null>(null);
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
@@ -67,9 +71,13 @@ export function useRovingList({
     };
     const rows = new RowFocus({
       active: () => document.activeElement,
-      onPage: (list) => {
+      onPage: () => {
         const at = document.activeElement;
-        return at === document.body || (list instanceof Node && !!at?.contains(list));
+        if (at === document.body) return true;
+        // Radix's FocusScope sees the focused row go (a MutationObserver) and
+        // moves the focus to its dialog, sometimes before `later` runs.
+        const list = listEl.current;
+        return !!at && !!list && at.contains(list) && at.matches(DIALOG);
       },
       nodes: () => committed.current.nodes,
       later: (run) => queueMicrotask(run),
@@ -89,9 +97,12 @@ export function useRovingList({
       }
       return ref;
     };
-    return { focusRow, scrollTo, rowRef, refs };
+    const listRef = (el: HTMLElement | null) => {
+      listEl.current = el;
+    };
+    return { focusRow, scrollTo, rowRef, listRef, refs };
   });
-  const { focusRow, scrollTo, rowRef, refs } = list;
+  const { focusRow, scrollTo, rowRef, listRef, refs } = list;
   useEffect(() => {
     const keys = new Set(nodes.map((n) => n.key));
     for (const key of refs.keys()) if (!keys.has(key)) refs.delete(key);
@@ -107,5 +118,5 @@ export function useRovingList({
     else onToggle?.(action.toggle);
   };
 
-  return { tabStop, focusRow, scrollTo, rowRef, focused: setFocusKey, onKeyDown };
+  return { tabStop, focusRow, scrollTo, rowRef, listRef, focused: setFocusKey, onKeyDown };
 }

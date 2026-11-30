@@ -13,9 +13,6 @@ import { RowFocus, type RowElement } from '../rowFocus';
 const node = (key: string, focusable = true): TreeNode => ({ key, depth: 0, focusable });
 const list = (...keys: string[]) => keys.map((k) => node(k));
 
-/** The list every fake row is in. */
-const LIST = { list: true };
-
 type Fake = RowElement & { name: string };
 
 /** A page: which element has the focus, the rows' fake elements, the list as committed. */
@@ -28,7 +25,7 @@ function page(initial: readonly TreeNode[]) {
     const e: Fake = {
       name,
       focus: () => void (active = e),
-      closest: (sel: string) => (sel === '[data-ghost]' ? (ghost ? {} : null) : LIST), // a row's list
+      closest: (sel: string) => (sel === '[data-ghost]' && ghost ? {} : null),
       contains: (other) => other === e || inside.includes(other as Fake),
     };
     return e;
@@ -37,7 +34,7 @@ function page(initial: readonly TreeNode[]) {
   const rows = new RowFocus({
     active: () => active,
     // A dialog around the list: its focus trap may hold the focus by then.
-    onPage: (around) => active === 'body' || (active === 'dialog' && around === LIST),
+    onPage: () => active === 'body' || active === 'dialog',
     nodes: () => nodes,
     later: (run) => queue.push(run),
     refocus: (index) => refocused.push(index),

@@ -297,6 +297,7 @@ export function VirtualList({
   children,
   className,
   handleRef,
+  ref,
   gapAbove = false,
   gap,
   ...props
@@ -307,6 +308,8 @@ export function VirtualList({
   children: (index: number) => React.ReactNode;
   className?: string;
   handleRef?: React.Ref<VirtualListHandle>;
+  /** The scroller element. */
+  ref?: React.Ref<HTMLDivElement>;
   /** 8px above the first item, when nothing heads the list. */
   gapAbove?: boolean;
   /** Pixels between items. */
@@ -324,6 +327,7 @@ export function VirtualList({
     measureElement: measureShown,
     observeElementOffset: observeOffsetAndSize,
   });
+  React.useImperativeHandle(ref, () => scrollRef.current!, []);
   React.useImperativeHandle(
     handleRef,
     () => ({ scrollToIndex: (index) => virtualizer.scrollToIndex(index, { align: 'auto' }) }),

@@ -103,6 +103,7 @@ export function Tree<R>({
       role="tree"
       aria-label={ariaLabel}
       handleRef={listRef}
+      ref={roving.listRef}
       onKeyDown={roving.onKeyDown}
       className={cn(treePadding({ variant }), className)}
       gapAbove={gapAbove}

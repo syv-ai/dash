@@ -7,19 +7,16 @@ export interface RowElement {
   contains(other: unknown): boolean;
 }
 
-/** A row's list, which stays as the row goes. */
-const LIST = '[role=tree], [role=list]';
-
 /** What `RowFocus` reads of the page and the list, and how it acts on them. */
 export interface RowFocusHost {
   /** The element with the focus now. */
   active(): unknown;
   /**
-   * The focus is nowhere in particular: on the page, or on an element around
-   * `list` (a dialog's focus trap takes it there as a focused row goes,
-   * sometimes before `later` runs).
+   * The focus is nowhere in particular: on the page, or on a dialog around
+   * the list (its focus trap takes it there as a focused row goes, sometimes
+   * before `later` runs).
    */
-  onPage(list: unknown): boolean;
+  onPage(): boolean;
   /** The rows as last committed. */
   nodes(): readonly TreeNode[];
   /**
@@ -68,7 +65,7 @@ export class RowFocus {
   detach(key: string, el: RowElement): void {
     if (this.elements.get(key) !== el) return;
     this.elements.delete(key);
-    if (el.contains(this.host.active())) this.lost(key, el.closest(LIST));
+    if (el.contains(this.host.active())) this.lost(key);
   }
 
   /** Focus the row for `key`; the token of the wait when it isn't rendered, else null. */
@@ -88,12 +85,12 @@ export class RowFocus {
     if (this.pending?.token === token) this.pending = null;
   }
 
-  private lost(key: string, list: unknown): void {
+  private lost(key: string): void {
     // Detached in the commit, so `nodes()` is still the list the row was in.
     const index = this.host.nodes().findIndex((n) => n.key === key);
     this.host.later(() => {
       const nodes = this.host.nodes();
-      if (nodes.some((n) => n.key === key) || !this.host.onPage(list)) return;
+      if (nodes.some((n) => n.key === key) || !this.host.onPage()) return;
       const at = nearestFocusable(nodes, index);
       if (at >= 0) this.host.refocus(at);
     });
