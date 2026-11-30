@@ -5,7 +5,8 @@
  * folder's status again through `gitStatus`, so the read is ordered with the
  * poll's.
  */
-import { ipc } from '@renderer/platform';
+import type { IpcResponse } from '@shared/types';
+import { ipc, toast } from '@renderer/platform';
 import { gitStatus } from './gitStore';
 
 /** `git init` in a folder; throws with main's error. */
@@ -21,32 +22,43 @@ const reread = (cwd: string): Promise<void> =>
     () => {},
   );
 
+/** Run a stage, unstage or discard and reread `cwd`; a failure says so in a toast. */
+async function act(
+  cwd: string,
+  verb: string,
+  what: string,
+  run: Promise<IpcResponse<unknown>>,
+): Promise<void> {
+  const res = await run;
+  if (!res.success) toast.error(`Couldn’t ${verb} ${what}`, { description: res.error });
+  await reread(cwd);
+}
+
+/** "app.ts", or "3 files". */
+const named = ([first, ...rest]: readonly string[]) =>
+  rest.length ? `${rest.length + 1} files` : first!.slice(first!.lastIndexOf('/') + 1);
+
 export async function stageFiles(cwd: string, filePaths: string[]): Promise<void> {
   if (filePaths.length === 0) return;
-  await ipc().gitStageFiles({ cwd, filePaths });
-  await reread(cwd);
+  await act(cwd, 'stage', named(filePaths), ipc().gitStageFiles({ cwd, filePaths }));
 }
 
 export async function unstageFiles(cwd: string, filePaths: string[]): Promise<void> {
   if (filePaths.length === 0) return;
-  await ipc().gitUnstageFiles({ cwd, filePaths });
-  await reread(cwd);
+  await act(cwd, 'unstage', named(filePaths), ipc().gitUnstageFiles({ cwd, filePaths }));
 }
 
 export async function stageAll(cwd: string): Promise<void> {
-  await ipc().gitStageAll(cwd);
-  await reread(cwd);
+  await act(cwd, 'stage', 'the changes', ipc().gitStageAll(cwd));
 }
 
 export async function unstageAll(cwd: string): Promise<void> {
-  await ipc().gitUnstageAll(cwd);
-  await reread(cwd);
+  await act(cwd, 'unstage', 'the changes', ipc().gitUnstageAll(cwd));
 }
 
 export async function discardFiles(cwd: string, filePaths: string[]): Promise<void> {
   if (filePaths.length === 0) return;
-  await ipc().gitDiscardFiles({ cwd, filePaths });
-  await reread(cwd);
+  await act(cwd, 'discard', named(filePaths), ipc().gitDiscardFiles({ cwd, filePaths }));
 }
 
 export async function addToGitignore(cwd: string, filePath: string): Promise<void> {

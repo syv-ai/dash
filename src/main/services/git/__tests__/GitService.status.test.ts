@@ -78,6 +78,16 @@ describe('GitService.getStatus', () => {
     fs.rmSync(path.join(clone, 'new.txt'));
   });
 
+  it('leaves the index alone, so a stage beside it never meets index.lock', async () => {
+    // A touched file's stale stat is what a plain `git status` writes back.
+    const index = path.join(clone, '.git', 'index');
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(path.join(clone, 'a.txt'), later, later);
+    const before = fs.readFileSync(index);
+    await GitService.getStatus(clone);
+    expect(fs.readFileSync(index).equals(before)).toBe(true);
+  });
+
   it('reads a linked worktree, whose branch tracks nothing', async () => {
     const wt = path.join(root, 'wt');
     git(clone, 'worktree', 'add', '-q', '-b', 'side', wt);
@@ -113,5 +123,21 @@ describe('GitService.getStatus', () => {
       files: [],
     });
     fs.rmSync(plain, { recursive: true, force: true });
+  });
+});
+
+describe('GitService.stageFiles', () => {
+  it("fails with git's reason when the index is locked", async () => {
+    write('a.txt', lines(4));
+    const lock = path.join(clone, '.git', 'index.lock');
+    fs.writeFileSync(lock, '');
+    try {
+      await expect(GitService.stageFiles(clone, ['a.txt'])).rejects.toThrow(
+        /^Unable to create '.*index\.lock': File exists\.$/,
+      );
+    } finally {
+      fs.rmSync(lock);
+      git(clone, 'checkout', '--', 'a.txt');
+    }
   });
 });

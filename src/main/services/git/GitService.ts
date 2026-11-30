@@ -32,10 +32,16 @@ const MAX_DIFF_SIZE = 1024 * 1024; // 1MB max diff output
 /** A commit as `parseCommit` reads it: hash, short hash, parents, author, time, subject, refs. */
 const COMMIT_FORMAT = '%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D';
 
+const READ_ONLY_INDEX = ['--no-optional-locks', '-c', 'diff.autoRefreshIndex=false'];
+
 /** Run git in `cwd`; a folder in no repository throws `NotAGitRepoError` with nothing spawned. */
 async function git(cwd: string, args: string[]): Promise<string> {
   if (!withinGitRepo(cwd)) throw new NotAGitRepoError(cwd);
-  const { stdout } = await execFileAsync('git', args, {
+  // A background `git status` or `git diff` would write the index's
+  // refreshed stats back under index.lock, and a stage or unstage in that
+  // moment fails ("index.lock exists"). `git diff` ignores
+  // --no-optional-locks, hence its own switch. Writes take their own locks.
+  const { stdout } = await execFileAsync('git', [...READ_ONLY_INDEX, ...args], {
     cwd,
     maxBuffer: MAX_DIFF_SIZE * 2,
     timeout: 15000,
@@ -59,6 +65,23 @@ function wrapGitError(message: string, cause: unknown): Error {
   // ES2022 has Error.cause built-in, but we target ES2020 — assign manually.
   (err as Error & { cause?: unknown }).cause = cause;
   return err;
+}
+
+/**
+ * Run a git write whose failure the person reads (a stage, a discard): it
+ * throws with git's own reason ("Unable to create '…/index.lock': File
+ * exists."), not the command line execFile leads with.
+ */
+async function gitWrite(cwd: string, args: string[]): Promise<void> {
+  try {
+    await git(cwd, args);
+  } catch (error) {
+    const reason = gitStderr(error)
+      .split('\n')
+      .map((line) => /^(?:fatal|error): (.+)/.exec(line)?.[1])
+      .find(Boolean);
+    throw reason ? wrapGitError(reason, error) : error;
+  }
 }
 
 function statusFromChar(c: string): FileChangeStatus {
@@ -660,23 +683,23 @@ export class GitService {
   /** Stage files in one git call: all or none, and no race on `.git/index.lock`. */
   static async stageFiles(cwd: string, filePaths: string[]): Promise<void> {
     if (filePaths.length === 0) return;
-    await git(cwd, ['add', '--', ...filePaths]);
+    await gitWrite(cwd, ['add', '--', ...filePaths]);
   }
 
   /** Stage every changed file. */
   static async stageAll(cwd: string): Promise<void> {
-    await git(cwd, ['add', '-A']);
+    await gitWrite(cwd, ['add', '-A']);
   }
 
   /** Unstage files in one git call. */
   static async unstageFiles(cwd: string, filePaths: string[]): Promise<void> {
     if (filePaths.length === 0) return;
-    await git(cwd, ['reset', 'HEAD', '--', ...filePaths]);
+    await gitWrite(cwd, ['reset', 'HEAD', '--', ...filePaths]);
   }
 
   /** Unstage everything. */
   static async unstageAll(cwd: string): Promise<void> {
-    await git(cwd, ['reset', 'HEAD']);
+    await gitWrite(cwd, ['reset', 'HEAD']);
   }
 
   /** Discard changes to files: one `git checkout` for the tracked, unlinks for the untracked. */
@@ -693,7 +716,7 @@ export class GitService {
     }
     const tracked = filePaths.filter((p) => !untracked.has(p));
     if (tracked.length > 0) {
-      await git(cwd, ['checkout', 'HEAD', '--', ...tracked]);
+      await gitWrite(cwd, ['checkout', 'HEAD', '--', ...tracked]);
     }
     for (const p of untracked) {
       try {
