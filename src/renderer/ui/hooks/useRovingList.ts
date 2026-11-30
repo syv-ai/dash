@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tabStopKey, treeKey, type TreeNode } from '@renderer/lib';
-import { RowFocus } from './rowFocus';
+import { RowFocus, type RowAnchor } from './rowFocus';
 
 /** A focus trap around the list. */
 const DIALOG = '[role=dialog], [role=alertdialog]';
@@ -22,13 +22,14 @@ const PENDING_FRAMES = 3;
  *   list takes `onKeyDown` and `listRef`.
  * - When the focused row leaves the list (Space stages a file, a discard, a
  *   task deleted), the focus would fall to the page, where the arrows reach
- *   nothing: it goes to the row now in its place (`RowFocus`).
+ *   nothing: it goes to the row `anchor` names (`RowFocus`).
  */
 export function useRovingList({
   nodes,
   selectedIndex,
   scrollToIndex,
   onToggle,
+  anchor = 'index',
 }: {
   /** Every row as the keys see it, in order. */
   nodes: readonly TreeNode[];
@@ -38,6 +39,8 @@ export function useRovingList({
   scrollToIndex?: (index: number) => void;
   /** Open or close a branch (Right, Left). */
   onToggle?: (index: number) => void;
+  /** Where a gone row's focus goes; read once, as the list mounts. */
+  anchor?: RowAnchor;
 }) {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const tabStop = tabStopKey(nodes, focusKey, selectedIndex);
@@ -69,20 +72,23 @@ export function useRovingList({
       };
       frame.current = requestAnimationFrame(tick);
     };
-    const rows = new RowFocus({
-      active: () => document.activeElement,
-      onPage: () => {
-        const at = document.activeElement;
-        if (at === document.body) return true;
-        // Radix's FocusScope sees the focused row go (a MutationObserver) and
-        // moves the focus to its dialog, sometimes before `later` runs.
-        const list = listEl.current;
-        return !!at && !!list && at.contains(list) && at.matches(DIALOG);
+    const rows = new RowFocus(
+      {
+        active: () => document.activeElement,
+        onPage: () => {
+          const at = document.activeElement;
+          if (at === document.body) return true;
+          // Radix's FocusScope sees the focused row go (a MutationObserver) and
+          // moves the focus to its dialog, sometimes before `later` runs.
+          const list = listEl.current;
+          return !!at && !!list && at.contains(list) && at.matches(DIALOG);
+        },
+        nodes: () => committed.current.nodes,
+        later: (run) => queueMicrotask(run),
+        refocus: focusRow,
       },
-      nodes: () => committed.current.nodes,
-      later: (run) => queueMicrotask(run),
-      refocus: focusRow,
-    });
+      anchor,
+    );
     // One callback per key, so a render hands React the same ref and only a
     // row's mount and unmount reach `rows`.
     const refs = new Map<string, React.RefCallback<HTMLElement>>();

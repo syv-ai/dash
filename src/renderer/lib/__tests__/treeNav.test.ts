@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nearestFocusable, tabStopKey, treeKey, type TreeNode } from '../treeNav';
+import { nearestFocusable, nearestSurvivor, tabStopKey, treeKey, type TreeNode } from '../treeNav';
 
 const branch = (key: string, depth: number, open: boolean): TreeNode => ({
   key,
@@ -80,5 +80,26 @@ describe('nearestFocusable', () => {
     expect(nearestFocusable(rows.slice(0, 5), 4)).toBe(3);
     expect(nearestFocusable([heading('A')], 0)).toBe(-1);
     expect(nearestFocusable([], 0)).toBe(-1);
+  });
+});
+
+describe('nearestSurvivor', () => {
+  // Changed-only Files: staging app.ts puts Staged (and app.ts in it) above.
+  const before = [heading('U'), leaf('u:app', 0), leaf('u:util', 0), leaf('u:z', 0)];
+  const staged = [heading('S'), leaf('s:app', 0), heading('U'), leaf('u:util', 0), leaf('u:z', 0)];
+
+  it('takes the row that was below the gone one, wherever it is now', () => {
+    expect(nearestSurvivor(before, 1, staged)).toBe(3);
+  });
+
+  it('else the nearest above it; none left, -1', () => {
+    const last = [heading('S'), leaf('s:z', 0), heading('U'), leaf('u:app', 0), leaf('u:util', 0)];
+    expect(nearestSurvivor(before, 3, last)).toBe(4);
+    expect(nearestSurvivor(before, 1, [heading('S'), leaf('s:app', 0)])).toBe(-1);
+  });
+
+  it('passes over a row that is there but not focusable', () => {
+    const after = [heading('U'), leaf('u:z', 0), { key: 'u:util', depth: 0, focusable: false }];
+    expect(nearestSurvivor(before, 1, after)).toBe(1);
   });
 });

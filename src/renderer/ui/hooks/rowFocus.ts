@@ -1,4 +1,4 @@
-import { nearestFocusable, type TreeNode } from '@renderer/lib';
+import { nearestFocusable, nearestSurvivor, type TreeNode } from '@renderer/lib';
 
 /** What `RowFocus` needs of a row's element. */
 export interface RowElement {
@@ -6,6 +6,14 @@ export interface RowElement {
   closest(selector: string): unknown;
   contains(other: unknown): boolean;
 }
+
+/**
+ * Where a gone row's focus goes: `index`, the row now at its place (a
+ * commit's amend takes the gone commit's place); `neighbour`, the row that
+ * was next to it (below, else above), wherever rows put in since moved it
+ * (staging a file puts Staged above).
+ */
+export type RowAnchor = 'index' | 'neighbour';
 
 /** What `RowFocus` reads of the page and the list, and how it acts on them. */
 export interface RowFocusHost {
@@ -43,7 +51,7 @@ export interface RowFocusHost {
  *   that never renders can't take the focus from elsewhere later.
  * - A row going while the focus is in it is a loss, resolved after the
  *   commit: when the row left the list (staged, discarded, deleted) and the
- *   focus fell to the page (`onPage`), the row now at its place takes it. A
+ *   focus fell to the page (`onPage`), the row its `RowAnchor` names takes it. A
  *   row that only scrolled out of a windowed list's window is still in
  *   `nodes()`: the loss ends there, and its later removal grabs nothing.
  */
@@ -52,7 +60,10 @@ export class RowFocus {
   private pending: { key: string; token: number } | null = null;
   private tokens = 0;
 
-  constructor(private readonly host: RowFocusHost) {}
+  constructor(
+    private readonly host: RowFocusHost,
+    private readonly anchor: RowAnchor = 'index',
+  ) {}
 
   attach(key: string, el: RowElement): void {
     if (el.closest('[data-ghost]')) return;
@@ -87,11 +98,13 @@ export class RowFocus {
 
   private lost(key: string): void {
     // Detached in the commit, so `nodes()` is still the list the row was in.
-    const index = this.host.nodes().findIndex((n) => n.key === key);
+    const before = this.host.nodes();
+    const index = before.findIndex((n) => n.key === key);
     this.host.later(() => {
       const nodes = this.host.nodes();
       if (nodes.some((n) => n.key === key) || !this.host.onPage()) return;
-      const at = nearestFocusable(nodes, index);
+      const near = this.anchor === 'neighbour' ? nearestSurvivor(before, index, nodes) : -1;
+      const at = near >= 0 ? near : nearestFocusable(nodes, index);
       if (at >= 0) this.host.refocus(at);
     });
   }

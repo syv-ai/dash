@@ -19,7 +19,7 @@ export {
 } from './format';
 export { bindingFromEvent, formatBinding, getBindingKeys, matchesBinding } from './keys';
 export type { KeyBinding } from './keys';
-export { nearestFocusable, tabStopKey, treeKey } from './treeNav';
+export { nearestFocusable, nearestSurvivor, tabStopKey, treeKey } from './treeNav';
 export type { TreeNode } from './treeNav';
 export type { TextRange } from './textRange';
 export { hslChannelsToHex } from './color';

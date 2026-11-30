@@ -138,47 +138,85 @@ export async function treeFocusChecks({ inPage, check, send }) {
     `);
   }
 
-  // Space stages or unstages the focused file: its row leaves its section,
-  // and the focus stays in the tree, on the row now at its place. Staging
-  // src/app.ts adds Staged above, so the place holds its own staged row;
-  // with both staged, unstaging app.ts leaves src/util.ts, below it, there.
-  // Unstaging util.ts last leaves the files as the fixture made them.
+  // Space stages or unstages the focused file, and the focus walks down the
+  // list: it goes to the row that was below the file (else above it), not to
+  // the row now at its index. Staging src/app.ts puts Staged above, with
+  // app.ts in it, where the index would land and a second Space undo it. Its
+  // Stage button does the same. The run leaves the files as the fixture made
+  // them.
   const fileRow = (section, file) =>
     `rows().find((r) => r.dataset.key === '${section}:f:src/${file}')`;
-  /** Focus `section`'s `file`, press Space, and wait for it to land in `to`. */
-  const space = async (section, file, to) => {
-    const before = await run(`
+  const ENTER = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' };
+  /** Focus `section`'s `file` (or its Stage button), press Space (Enter), and wait for it to land in `to`. */
+  const act = async (section, file, to, button = false) => {
+    const centre = await run(`
       allFiles(false);
       if (!(await until(() => ${fileRow(section, file)}))) return null;
-      const row = ${fileRow(section, file)};
-      row.focus();
-      return { index: rows().indexOf(row), at: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
+      const box = ${fileRow(section, file)}.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     `);
-    if (!before) return { before };
-    await press(KEY.space);
+    if (!centre) return { before: centre };
+    // A row's actions show while it is hovered or keyboard-focused
+    // (HoverSwapSlot). Focus going from the row to one of them passes
+    // through nothing focused, which hides them and drops the focus, so the
+    // pointer holds them shown.
+    if (button) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...centre });
+    const before = await run(`
+      const row = ${fileRow(section, file)};
+      if (${button}) {
+        const stage = () => row.querySelector('[aria-label=Stage]');
+        await until(() => stage()?.checkVisibility());
+        stage()?.focus();
+      } else row.focus();
+      const a = document.activeElement;
+      return { index: rows().indexOf(row), at: a?.dataset.key ?? a?.ariaLabel ?? null, keys: rows().map((r) => r.dataset.key) };
+    `);
+    await press(button ? ENTER : KEY.space);
     const after = await run(`
       await until(() => !${fileRow(section, file)} && ${fileRow(to, file)});
       await wait(400);
-      const a = document.activeElement;
-      return { focused: a?.dataset.key ?? null, index: rows().indexOf(a), keys: rows().map((r) => r.dataset.key) };
+      return { focused: document.activeElement?.dataset.key ?? null, keys: rows().map((r) => r.dataset.key) };
     `);
+    if (button) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
     return { before, after };
   };
-  const stageApp = await space('unstaged', 'app.ts', 'staged');
+  /** The row of the list before that stood nearest the file and is still listed. */
+  const neighbour = ({ before, after }) => {
+    if (!before || !after) return undefined;
+    const listed = new Set(after.keys);
+    const below = before.keys.slice(before.index + 1).find((k) => listed.has(k));
+    return (
+      below ??
+      before.keys
+        .slice(0, before.index)
+        .reverse()
+        .find((k) => listed.has(k))
+    );
+  };
+  const said = (v) => JSON.stringify(v);
+  const stageApp = await act('unstaged', 'app.ts', 'staged');
   check(
-    stageApp.after?.index === stageApp.before?.index &&
-      stageApp.after?.focused === stageApp.after?.keys[stageApp.before?.index],
-    `tree: Space staging the focused file focuses the row now at its place (${JSON.stringify(stageApp)})`,
+    stageApp.after?.focused === 'unstaged:f:src/util.ts',
+    `tree: Space staging the focused file walks down to the file below it, past Staged put in above (${said(stageApp)})`,
   );
-  await space('unstaged', 'util.ts', 'staged');
-  const unstageApp = await space('staged', 'app.ts', 'unstaged');
+  const stageUtil = await act('unstaged', 'util.ts', 'staged');
+  const unstageApp = await act('staged', 'app.ts', 'unstaged');
   check(
-    unstageApp.after?.index === unstageApp.before?.index &&
-      unstageApp.before?.keys[unstageApp.before.index + 1] === 'staged:f:src/util.ts' &&
-      unstageApp.after?.focused === 'staged:f:src/util.ts',
-    `tree: Space unstaging the focused file focuses the file below it, now at its place (${JSON.stringify(unstageApp)})`,
+    unstageApp.after?.focused === 'staged:f:src/util.ts',
+    `tree: Space unstaging the focused file walks down to the file below it (${said(unstageApp)})`,
   );
-  await space('staged', 'util.ts', 'unstaged');
+  const unstageUtil = await act('staged', 'util.ts', 'unstaged');
+  const button = await act('unstaged', 'app.ts', 'staged', true);
+  check(
+    button.before?.at === 'Stage' && button.after?.focused === 'unstaged:f:src/util.ts',
+    `tree: a file's Stage button, pressed from the keyboard, hands the focus to the file below it (${said(button)})`,
+  );
+  const restore = await act('staged', 'app.ts', 'unstaged');
+  const rest = [stageUtil, unstageUtil, restore];
+  check(
+    rest.every((s) => s.after?.focused && s.after.focused === neighbour(s)),
+    `tree: with no file below, Space lands on the nearest row left of those around it (${said(rest)})`,
+  );
   await run(`
     allFiles(true);
     await until(() => folder());

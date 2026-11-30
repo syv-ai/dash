@@ -95,6 +95,9 @@ export function Tree<R>({
     selectedIndex,
     scrollToIndex: (index) => listRef.current?.scrollToIndex(index),
     onToggle: (index) => onToggle(rows[index]!, index),
+    // Rows come in above as one goes (a staged file and its Staged heading;
+    // a task gone active, in the sidebar): the row beside it is the place.
+    anchor: 'neighbour',
   });
   useReveal({ rows, reveal, list: roving });
 

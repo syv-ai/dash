@@ -78,3 +78,24 @@ export function nearestFocusable(rows: readonly TreeNode[], index: number): numb
   for (let i = Math.min(index, rows.length) - 1; i >= 0; i--) if (rows[i]!.focusable) return i;
   return -1;
 }
+
+/** The focusable row of `after` that stood nearest `before[index]` (a row
+ *  that went): the first of the rows below it still there, else the last of
+ *  those above it; -1 when none is. Rows put in meanwhile don't count. */
+export function nearestSurvivor(
+  before: readonly TreeNode[],
+  index: number,
+  after: readonly TreeNode[],
+): number {
+  const at = new Map<string, number>();
+  after.forEach((row, i) => row.focusable && at.set(row.key, i));
+  for (let i = index + 1; i < before.length; i++) {
+    const found = at.get(before[i]!.key);
+    if (found !== undefined) return found;
+  }
+  for (let i = Math.min(index, before.length) - 1; i >= 0; i--) {
+    const found = at.get(before[i]!.key);
+    if (found !== undefined) return found;
+  }
+  return -1;
+}

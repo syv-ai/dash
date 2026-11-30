@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeNode } from '@renderer/lib';
-import { RowFocus, type RowElement } from '../rowFocus';
+import { RowFocus, type RowAnchor, type RowElement } from '../rowFocus';
 
 /*
  * The roving list's focus between its row elements, in Node: what a row's
@@ -16,7 +16,7 @@ const list = (...keys: string[]) => keys.map((k) => node(k));
 type Fake = RowElement & { name: string };
 
 /** A page: which element has the focus, the rows' fake elements, the list as committed. */
-function page(initial: readonly TreeNode[]) {
+function page(initial: readonly TreeNode[], anchor?: RowAnchor) {
   let active: unknown = 'body';
   let nodes = initial;
   const queue: (() => void)[] = [];
@@ -31,14 +31,17 @@ function page(initial: readonly TreeNode[]) {
     return e;
   };
   const mounted = new Map<string, Fake>();
-  const rows = new RowFocus({
-    active: () => active,
-    // A dialog around the list: its focus trap may hold the focus by then.
-    onPage: () => active === 'body' || active === 'dialog',
-    nodes: () => nodes,
-    later: (run) => queue.push(run),
-    refocus: (index) => refocused.push(index),
-  });
+  const rows = new RowFocus(
+    {
+      active: () => active,
+      // A dialog around the list: its focus trap may hold the focus by then.
+      onPage: () => active === 'body' || active === 'dialog',
+      nodes: () => nodes,
+      later: (run) => queue.push(run),
+      refocus: (index) => refocused.push(index),
+    },
+    anchor,
+  );
   /** A row's element mounts (its ref). */
   const mount = (key: string, e: Fake) => {
     mounted.set(key, e);
@@ -162,6 +165,28 @@ describe('RowFocus: the focused row leaving the list', () => {
     expect(p.refocused).toEqual([0]);
     expect(p.rows.focus('a')).not.toBeNull(); // no element for a: the ghost wasn't kept
     expect(p.active()).toBe('body');
+  });
+});
+
+describe("RowFocus: a gone row's neighbour", () => {
+  // Changed-only Files: staging app puts Staged, with app in it, above.
+  const unstaged = [node('U', false), node('u:app'), node('u:util')];
+  const staged = [node('S', false), node('s:app'), node('U', false), node('u:util')];
+
+  it('takes the focus wherever rows put in above moved it', () => {
+    const p = page(unstaged, 'neighbour');
+    p.mount('u:app', p.el('u:app'));
+    p.rows.focus('u:app');
+    p.commit({ detach: ['u:app'], next: staged });
+    expect(p.refocused).toEqual([3]);
+  });
+
+  it('by index, the row now at the place takes it (the same file, staged)', () => {
+    const p = page(unstaged);
+    p.mount('u:app', p.el('u:app'));
+    p.rows.focus('u:app');
+    p.commit({ detach: ['u:app'], next: staged });
+    expect(p.refocused).toEqual([1]);
   });
 });
 
