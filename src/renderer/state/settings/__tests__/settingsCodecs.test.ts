@@ -17,31 +17,34 @@ describe('str codec', () => {
   it('encodes back to the raw string', () => expect(c.encode('light')).toBe('light'));
 });
 
-describe('boolDefaultTrue codec', () => {
-  const c = boolDefaultTrue();
-  it('absent key means true', () => expect(c.decode(null)).toBe(true));
-  it("'false' means false", () => expect(c.decode('false')).toBe(false));
-  it("'true' means true", () => expect(c.decode('true')).toBe(true));
-  it('encodes booleans as the legacy string', () => {
-    expect(c.encode(true)).toBe('true');
-    expect(c.encode(false)).toBe('false');
+describe('boolean codecs', () => {
+  const codecs = { boolDefaultTrue, boolDefaultFalse, boolNotFalse };
+
+  // 'yes' (a hand-edited store) is where boolDefaultTrue and boolNotFalse part.
+  it.each([
+    ['boolDefaultTrue', null, true],
+    ['boolDefaultTrue', 'true', true],
+    ['boolDefaultTrue', 'false', false],
+    ['boolDefaultTrue', 'yes', false],
+    ['boolDefaultFalse', null, false],
+    ['boolDefaultFalse', 'true', true],
+    ['boolDefaultFalse', 'false', false],
+    ['boolDefaultFalse', 'yes', false],
+    ['boolNotFalse', null, true],
+    ['boolNotFalse', 'true', true],
+    ['boolNotFalse', 'false', false],
+    ['boolNotFalse', 'yes', true],
+  ] as const)('%s decodes %s as %s', (codec, raw, expected) => {
+    expect(codecs[codec]().decode(raw)).toBe(expected);
   });
-});
 
-describe('boolDefaultFalse codec', () => {
-  const c = boolDefaultFalse();
-  it('absent key means false', () => expect(c.decode(null)).toBe(false));
-  it("'true' means true", () => expect(c.decode('true')).toBe(true));
-  it('any other string means false', () => expect(c.decode('false')).toBe(false));
-  it('encodes as legacy string', () => expect(c.encode(true)).toBe('true'));
-});
-
-describe('boolNotFalse codec', () => {
-  const c = boolNotFalse();
-  it('absent key means true', () => expect(c.decode(null)).toBe(true));
-  it("'false' means false", () => expect(c.decode('false')).toBe(false));
-  it("anything but 'false' means true", () => expect(c.decode('true')).toBe(true));
-  it('encodes as legacy string', () => expect(c.encode(false)).toBe('false'));
+  it.each(Object.keys(codecs) as (keyof typeof codecs)[])(
+    '%s encodes a boolean as its string',
+    (codec) => {
+      expect(codecs[codec]().encode(true)).toBe('true');
+      expect(codecs[codec]().encode(false)).toBe('false');
+    },
+  );
 });
 
 describe('strEnum codec', () => {
