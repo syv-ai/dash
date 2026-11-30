@@ -5,6 +5,7 @@ import { hasGit, NotAGitRepoError, withinGitRepo } from './gitPresence';
 import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
 import { promisify } from 'util';
+import { IpcError } from '@main/utils/errors';
 import type {
   FileChange,
   FileChangeStatus,
@@ -32,21 +33,30 @@ const MAX_DIFF_SIZE = 1024 * 1024; // 1MB max diff output
 /** A commit as `parseCommit` reads it: hash, short hash, parents, author, time, subject, refs. */
 const COMMIT_FORMAT = '%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D';
 
-const READ_ONLY_INDEX = ['--no-optional-locks', '-c', 'diff.autoRefreshIndex=false'];
-
 /** Run git in `cwd`; a folder in no repository throws `NotAGitRepoError` with nothing spawned. */
 async function git(cwd: string, args: string[]): Promise<string> {
   if (!withinGitRepo(cwd)) throw new NotAGitRepoError(cwd);
-  // A background `git status` or `git diff` would write the index's
-  // refreshed stats back under index.lock, and a stage or unstage in that
-  // moment fails ("index.lock exists"). `git diff` ignores
-  // --no-optional-locks, hence its own switch. Writes take their own locks.
-  const { stdout } = await execFileAsync('git', [...READ_ONLY_INDEX, ...args], {
+  const { stdout } = await execFileAsync('git', args, {
     cwd,
     maxBuffer: MAX_DIFF_SIZE * 2,
     timeout: 15000,
   });
   return stdout;
+}
+
+/**
+ * `git` for a read of the working tree (status, diff) that leaves the index
+ * alone. Plain, `git status` and `git diff` write the index's refreshed stats
+ * back under index.lock, and a stage or unstage in that moment fails
+ * ("index.lock exists"); `git diff` ignores --no-optional-locks (git 2.15+),
+ * hence its own switch. A file whose stat alone changed then counts as
+ * changed: `--numstat` reads its content and prints nothing for it, but
+ * `--name-*` or `--raw` here would list it. Only for reads: git passes both settings on to
+ * hooks (GIT_OPTIONAL_LOCKS, GIT_CONFIG_PARAMETERS), so a write's would run
+ * under them.
+ */
+function gitRead(cwd: string, args: string[]): Promise<string> {
+  return git(cwd, ['--no-optional-locks', '-c', 'diff.autoRefreshIndex=false', ...args]);
 }
 
 /** Pull stderr off a node child-process error, falling back to message. */
@@ -70,7 +80,9 @@ function wrapGitError(message: string, cause: unknown): Error {
 /**
  * Run a git write whose failure the person reads (a stage, a discard): it
  * throws with git's own reason ("Unable to create '…/index.lock': File
- * exists."), not the command line execFile leads with.
+ * exists."), not the command line execFile leads with. Another git holding
+ * the index is expected, not a fault: an `IpcError` (`BUSY`), which
+ * `handle` answers without reporting it.
  */
 async function gitWrite(cwd: string, args: string[]): Promise<void> {
   try {
@@ -80,6 +92,7 @@ async function gitWrite(cwd: string, args: string[]): Promise<void> {
       .split('\n')
       .map((line) => /^(?:fatal|error): (.+)/.exec(line)?.[1])
       .find(Boolean);
+    if (reason && /index\.lock'?: File exists/.test(reason)) throw new IpcError(reason, 'BUSY');
     throw reason ? wrapGitError(reason, error) : error;
   }
 }
@@ -450,7 +463,7 @@ export class GitService {
   static async getStatus(cwd: string): Promise<GitStatus> {
     let raw: string;
     try {
-      raw = await git(cwd, [
+      raw = await gitRead(cwd, [
         'status',
         '--porcelain=v2',
         '--branch',
@@ -658,8 +671,8 @@ export class GitService {
   private static async enrichWithNumstat(cwd: string, files: FileChange[]): Promise<void> {
     // Staged and unstaged numstat; both only read, so they run side by side.
     const [stagedOut, unstagedOut] = await Promise.all([
-      git(cwd, ['diff', '--cached', '--numstat']).catch(() => ''),
-      git(cwd, ['diff', '--numstat']).catch(() => ''),
+      gitRead(cwd, ['diff', '--cached', '--numstat']).catch(() => ''),
+      gitRead(cwd, ['diff', '--numstat']).catch(() => ''),
     ]);
     this.applyNumstat(stagedOut, files, true);
     this.applyNumstat(unstagedOut, files, false);
@@ -707,7 +720,7 @@ export class GitService {
     if (filePaths.length === 0) return;
     // `-z`: verbatim paths (core.quotePath would quote unusual ones and break
     // the match against filePaths).
-    const statusOut = await git(cwd, ['status', '--porcelain', '-z', '--', ...filePaths]);
+    const statusOut = await gitRead(cwd, ['status', '--porcelain', '-z', '--', ...filePaths]);
     const untracked = new Set<string>();
     for (const entry of statusOut.split('\0')) {
       if (entry.startsWith('?? ')) {

@@ -330,6 +330,8 @@ export interface TokenStatsRollup {
  *   the renderer offers `gh auth login`.
  * - `GH_MISSING`: the same, with the GitHub CLI not on Dash's PATH; the
  *   renderer offers to install it.
+ * - `BUSY`: another process holds what the request needs (a git command
+ *   holding the repository's index); trying again later may work.
  * - `UNKNOWN`: any other caught error (the default).
  */
 export type IpcErrorCode =
@@ -349,6 +351,7 @@ export type IpcErrorCode =
   | 'UNAUTHORIZED'
   | 'GH_SIGNED_OUT'
   | 'GH_MISSING'
+  | 'BUSY'
   | 'UNKNOWN';
 
 /** Result of the startup `claude --version` probe, as exposed to the renderer. */

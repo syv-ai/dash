@@ -132,12 +132,34 @@ describe('GitService.stageFiles', () => {
     const lock = path.join(clone, '.git', 'index.lock');
     fs.writeFileSync(lock, '');
     try {
-      await expect(GitService.stageFiles(clone, ['a.txt'])).rejects.toThrow(
-        /^Unable to create '.*index\.lock': File exists\.$/,
-      );
+      // An IpcError: expected contention, which `handle` doesn't report.
+      await expect(GitService.stageFiles(clone, ['a.txt'])).rejects.toMatchObject({
+        name: 'IpcError',
+        code: 'BUSY',
+        message: expect.stringMatching(/^Unable to create '.*index\.lock': File exists\.$/),
+      });
     } finally {
       fs.rmSync(lock);
       git(clone, 'checkout', '--', 'a.txt');
+    }
+  });
+});
+
+describe('GitService.commit', () => {
+  it("runs the repo's hooks without the reads' lock and refresh settings", async () => {
+    const seen = path.join(root, 'hook-env');
+    const hook = path.join(clone, '.git', 'hooks', 'pre-commit');
+    fs.writeFileSync(
+      hook,
+      `#!/bin/sh\nprintf '%s|%s' "$GIT_OPTIONAL_LOCKS" "$GIT_CONFIG_PARAMETERS" > '${seen}'\n`,
+      { mode: 0o755 },
+    );
+    try {
+      await GitService.getStatus(clone);
+      await GitService.commit(clone, 'hooked', { allowEmpty: true });
+      expect(fs.readFileSync(seen, 'utf8')).toBe('|');
+    } finally {
+      fs.rmSync(hook);
     }
   });
 });
