@@ -11,7 +11,7 @@
 Outside `services/`:
 
 - `main.ts`: the composition root. It sets the ports a lower package calls upward through. `entry.ts`, `boot.ts`, `window.ts` and `preload.ts` sit beside it.
-- `utils/`: helpers that know no service.
+- `utils/`: helpers that know no service. It has no index: import each file by its path.
 - `db/`: the SQLite database.
 - `claudeContract/`: the schemas for what Dash reads from Claude Code.
 - `lsp/`: the language servers.
@@ -19,7 +19,7 @@ Outside `services/`:
 - `control/`: the control API (`dashctl`).
 - `ipc/`: the IPC handlers, one `<domain>Ipc.ts` per domain.
 
-Each is imported through its `index.ts`. What each may import is in the table in the root `CLAUDE.md`; `scripts/guard/layers.cjs` is the source.
+Every folder here but `utils/`, and each service package, is imported through its `index.ts`.
 
 The 17 service packages (`services/<pkg>/`):
 
@@ -41,4 +41,4 @@ The 17 service packages (`services/<pkg>/`):
 - `claude/update`: updating Claude Code.
 - `tasks`: `TaskService` (the task lifecycle), task events, notices and focus.
 
-Package order, lowest first; a package imports only the index of one in a lower tier (`SERVICE_TIERS` in `layers.cjs`): `telemetry` → `appUpdate`, `git` → `projects`, `forge`, `comments`, `ports` → `review`, `claude` → `memory` → `editor`, `session` → `worktree`, `usage`, `health`, `claude/update` → `tasks`. A call to a higher package, or into `lsp`, `wizard` or `control`, goes through a port that `main.ts` sets (`setTaskLifecyclePort`, for one).
+A package imports only the index of one in a lower tier; the tiers are `SERVICE_TIERS` in `scripts/guard/layers.cjs`. A call to a higher package, or into `lsp`, `wizard` or `control`, goes through a port that `main.ts` sets (`setTaskLifecyclePort`, for one).
