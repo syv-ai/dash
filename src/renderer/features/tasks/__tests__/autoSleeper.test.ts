@@ -3,34 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /*
  * Auto-sleep as the tasks module starts it:
  * the clock, the rest rules and the stores it follows. The three stores are
- * vanilla Zustand stores read through the hook harness.
+ * vanilla Zustand stores.
  */
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
-  const { harnessedStore } = await import('@renderer/platform/__tests__/helpers/hookHarness');
   const closeTask = vi.fn(async () => {});
   return {
     closeTask,
-    useProjects: harnessedStore(
-      createStore(() => ({
-        activeTaskId: null as string | null,
-        tasksByProject: {} as Record<string, Array<{ id: string; protected?: boolean }>>,
-        closeTask,
-      })),
-    ),
-    useRuntime: harnessedStore(
-      createStore(() => ({
-        taskActivity: {} as Record<string, { state: string; compacting?: boolean }>,
-        remoteControlStates: {} as Record<string, unknown>,
-      })),
-    ),
-    useSettings: harnessedStore(
-      createStore(() => ({
-        autoSleepAfter: 'off' as string,
-        unseenTaskIds: new Set<string>(),
-      })),
-    ),
+    useProjects: createStore(() => ({
+      activeTaskId: null as string | null,
+      tasksByProject: {} as Record<string, Array<{ id: string; protected?: boolean }>>,
+      closeTask,
+    })),
+    useRuntime: createStore(() => ({
+      taskActivity: {} as Record<string, { state: string; compacting?: boolean }>,
+      remoteControlStates: {} as Record<string, unknown>,
+    })),
+    useSettings: createStore(() => ({
+      autoSleepAfter: 'off' as string,
+      unseenTaskIds: new Set<string>(),
+    })),
   };
 });
 

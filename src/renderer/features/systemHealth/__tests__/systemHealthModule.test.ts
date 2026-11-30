@@ -10,7 +10,6 @@ import type { MemoryAlert } from '@shared/systemHealth';
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
-  const { harnessedStore } = await import('@renderer/platform/__tests__/helpers/hookHarness');
   const setSnapshot = vi.fn();
   return {
     toast: { offer: vi.fn(), warning: vi.fn() },
@@ -19,9 +18,11 @@ const s = await vi.hoisted(async () => {
     sleepIdleTasks: vi.fn(() => 2),
     setSnapshot,
     useSystemHealthStore: { getState: () => ({ setSnapshot }) },
-    useSettings: harnessedStore(
-      createStore(() => ({ memoryWarning: true, systemHealthIcon: true, memoryWarningGb: 8 })),
-    ),
+    useSettings: createStore(() => ({
+      memoryWarning: true,
+      systemHealthIcon: true,
+      memoryWarningGb: 8,
+    })),
   };
 });
 

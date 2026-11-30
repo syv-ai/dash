@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import type { DiffComment, FileChange, PrRef } from '@shared/types';
-import { needsAttention } from '@shared/diffComments';
 import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
 import type { EditorView } from './types';
 import { useEditorViewData, type EditorViewData } from './data/useEditorViewData';
 import type { EditorLayout, GroupIndex } from './tabs/editorLayout';
-import { commentBadge, type FileBadges, type OpenOptions } from '@renderer/features/files';
+import type { FileBadges, OpenOptions } from '@renderer/features/files';
+import { fileBadges, shownView } from './workspaceView';
 import { editorWorkspace, useWorkspace, useWorkspaceHost } from './workspace';
 
 const NO_COMMENTS: Readonly<Record<string, DiffComment[]>> = {};
@@ -116,16 +116,12 @@ export function useEditorWorkspace({
   const layout = useEditorTabs(selectLayout(tabsKey));
   const actions = useMemo(() => actionsOf(tabsKey), [tabsKey]);
 
-  // ── View ── A PR's view is picked at its head and shown live or not as
-  // `prLive` says.
+  // ── View ── A PR's view is picked at its head.
   const picked = useWorkspace((s) => (s.current?.key === tabsKey ? s.current.picked : WORKING));
   const revealCommentId = useWorkspace((s) =>
     s.current?.key === tabsKey ? s.current.revealCommentId : null,
   );
-  const view = useMemo<EditorView>(
-    () => (picked.kind === 'pr' && !!picked.live !== prLive ? { ...picked, live: prLive } : picked),
-    [picked, prLive],
-  );
+  const view = useMemo(() => shownView(picked, prLive), [picked, prLive]);
 
   // What the features above the editor hold (git, comments, review), through
   // the workspace's port: the task's own only, in its own folder only.
@@ -150,24 +146,11 @@ export function useEditorWorkspace({
     },
   );
 
-  // Your notes and comments in this view, and in a PR view its unresolved
-  // threads too. Already-sent comments don't need attention.
-  const badgeCounts = useMemo(() => {
-    const map = new Map<string, FileBadges>();
-    if (!host) return map;
-    const at = (path: string) => {
-      let b = map.get(path);
-      if (!b) map.set(path, (b = { comments: 0, threads: 0 }));
-      return b;
-    };
-    const scope = host.scopeOf(view);
-    for (const [path, list] of Object.entries(commentsByFile)) {
-      const badge = commentBadge(list.filter((c) => c.viewScope === scope && needsAttention(c)));
-      if (badge) Object.assign(at(path), badge);
-    }
-    if (viewReview) for (const t of host.unresolved(viewReview)) at(t.path).threads++;
-    return map;
-  }, [host, commentsByFile, view, viewReview]);
+  const badgeCounts = useMemo(
+    () =>
+      host ? fileBadges(host, view, commentsByFile, viewReview) : new Map<string, FileBadges>(),
+    [host, commentsByFile, view, viewReview],
+  );
 
   const commentCountByScope = useMemo(
     () => host?.countsByScope(commentsByFile) ?? NO_COUNTS,

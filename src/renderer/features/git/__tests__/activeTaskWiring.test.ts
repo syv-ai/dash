@@ -9,7 +9,6 @@ import { runInit } from '@renderer/platform';
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
-  const { harnessedStore } = await import('@renderer/platform/__tests__/helpers/hookHarness');
   type P = { id: string; isGitRepo?: boolean };
   type T = { id: string; projectId: string; path: string };
   const log: string[] = [];
@@ -41,9 +40,9 @@ const s = await vi.hoisted(async () => {
     offInit,
     runtime,
     git,
-    useProjects: harnessedStore(projects),
-    useGit: harnessedStore(gitStore),
-    useRuntime: harnessedStore(runtimeStore),
+    useProjects: projects,
+    useGit: gitStore,
+    useRuntime: runtimeStore,
   };
 });
 

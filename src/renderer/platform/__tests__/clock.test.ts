@@ -190,6 +190,20 @@ describe('clock.every', () => {
 });
 
 describe('clock', () => {
+  it('everyMinute runs as each minute turns, not 60 s from the call, until stopped', () => {
+    vi.setSystemTime(new Date('2026-01-01T10:00:20Z'));
+    const fn = vi.fn();
+    const stop = clock.everyMinute(fn);
+    vi.advanceTimersByTime(39_999);
+    expect(fn).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(fn).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(60_000);
+    expect(fn).toHaveBeenCalledTimes(2);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('after runs once, unless cancelled', () => {
     const ran = vi.fn();
     const cancelled = vi.fn();

@@ -7,16 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const s = await vi.hoisted(async () => {
   const { createStore } = await import('zustand/vanilla');
-  const { harnessedStore } = await import('@renderer/platform/__tests__/helpers/hookHarness');
   return {
     setKeptReady: vi.fn(),
-    useSettings: harnessedStore(createStore(() => ({ terminalsKeptReady: 5 }))),
-    useRuntime: harnessedStore(
-      createStore(() => ({
-        remoteControlStates: {} as Record<string, unknown>,
-        taskActivity: {} as Record<string, unknown>,
-      })),
-    ),
+    useSettings: createStore(() => ({ terminalsKeptReady: 5 })),
+    useRuntime: createStore(() => ({
+      remoteControlStates: {} as Record<string, unknown>,
+      taskActivity: {} as Record<string, unknown>,
+    })),
   };
 });
 

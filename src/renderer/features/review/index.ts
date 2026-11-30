@@ -3,6 +3,7 @@
 export { plural } from './labels';
 export { prsTabShown, shownPrState, taskPrList } from './prList';
 export { useBranchPrs, usePrDetails, usePrReview, useProjectPrList, useTaskPrs } from './prHooks';
+export type { TaskPrsView } from './prHooks';
 export type { ProjectPrListing } from './prHooks';
 export {
   ensurePrReview,

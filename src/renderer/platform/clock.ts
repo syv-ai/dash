@@ -32,6 +32,11 @@ export interface Clock {
   every(periodMs: number, fn: () => void, options?: EveryOptions): Unsubscribe;
   /** Run `fn` once after `delayMs`, unless cancelled first. */
   after(delayMs: number, fn: () => void): Unsubscribe;
+  /**
+   * Run `fn` as each wall-clock minute turns, not every 60 s from the call, so
+   * text that counts down in minutes stays in step with the clock it is read against.
+   */
+  everyMinute(fn: () => void): Unsubscribe;
 }
 
 /** What the clock reads of the window: the browser's, or a test's. */
@@ -125,6 +130,21 @@ export function createClock(activity: WindowActivity): Clock {
 
     after(delayMs, fn) {
       const timer = setTimeout(fn, delayMs);
+      return () => clearTimeout(timer);
+    },
+
+    everyMinute(fn) {
+      let timer: ReturnType<typeof setTimeout>;
+      const schedule = () => {
+        timer = setTimeout(
+          () => {
+            schedule();
+            fn();
+          },
+          60_000 - (Date.now() % 60_000),
+        );
+      };
+      schedule();
       return () => clearTimeout(timer);
     },
   };

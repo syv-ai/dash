@@ -14,6 +14,7 @@ import {
   threadRange,
   useTaskPrs,
   shownPrState,
+  type TaskPrsView,
 } from '@renderer/features/review';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { PrEntry } from '@renderer/features/git/views';
@@ -67,6 +68,22 @@ export interface ReviewMode {
   navigate: (scope: string, path: string, commentId: string) => void;
 }
 
+/** What review mode reads of the PR cache and the checkout, each render. */
+export interface ReviewModeReads {
+  taskPrs: TaskPrsView;
+  /** The mode's PR's review; null in normal mode and until fetched. */
+  review: PrReview | null;
+  /** The branch's own PR (`branchPr`), and its review. */
+  ownPr: BranchPr | null;
+  ownReview: PrReview | null;
+  /** The commits of the review's base..head. */
+  prCommits: { commits: CommitSummary[]; loading: boolean };
+}
+
+/** The review's range for History's commits; null with no review. */
+const rangeOf = (review: PrReview | null) =>
+  review ? { number: review.number, base: review.base, head: review.head } : null;
+
 /**
  * Review mode in the task sidebar (spec Revision 3): entering, exiting and the jumps, the
  * branch's own PR (the rail's badge and History's row) and the PR's commits for History.
@@ -79,17 +96,34 @@ export function useReviewMode(
 ): ReviewMode {
   const taskPrs = useTaskPrs(task);
   const mode = taskPrs.mode ?? null;
-  const reviewing = mode !== null;
   const { projectId, path: cwd } = task;
   const review = usePrReview(mode ? { projectId, cwd, number: mode.number } : null);
-  const { currentView, selectView } = ws;
-
-  // ── The branch's own PR: the rail's PRs badge and History's row ──
   const detected = useBranchPrs(task.id)?.current;
   const ownPr = branchPr(taskPrs.relevant, detected);
   // Reading its review fetches it once if nothing has yet (D123).
+  const ownReview = usePrReview(ownPr ? { projectId, cwd, number: ownPr.number } : null);
+  const prRange = useMemo(() => rangeOf(review), [review]);
+  const prCommits = usePrCommits(task.path, prRange);
+  return reviewMode({ taskPrs, review, ownPr, ownReview, prCommits }, task, ws, sidebar);
+}
+
+/**
+ * `useReviewMode` over what it read.
+ * @internal Test seam: useReviewMode.test.ts drives review mode on the real mode store without React.
+ */
+export function reviewMode(
+  { taskPrs, review, ownPr, ownReview, prCommits }: ReviewModeReads,
+  task: Pick<Task, 'id' | 'path' | 'projectId'>,
+  ws: Pick<EditorWorkspace, 'currentView' | 'selectView' | 'revealComment'>,
+  sidebar: ReviewModeSidebar,
+): ReviewMode {
+  const mode = taskPrs.mode ?? null;
+  const reviewing = mode !== null;
+  const { projectId, path: cwd } = task;
+  const { currentView, selectView } = ws;
+
+  // ── The branch's own PR: the rail's PRs badge and History's row ──
   const ownTarget = ownPr ? { projectId, cwd, number: ownPr.number } : null;
-  const ownReview = usePrReview(ownTarget);
   const ownThreads = ownReview ? unresolvedThreads(ownReview).length : 0;
 
   const modes = () => useReviewModes.getState();
@@ -101,13 +135,6 @@ export function useReviewMode(
     showModePr();
     sidebar.openFile(path, opts ?? { preview: true });
   };
-
-  // History: in review mode the PR's commits (base..head, read from the checkout).
-  const prRange = useMemo(
-    () => (review ? { number: review.number, base: review.base, head: review.head } : null),
-    [review],
-  );
-  const prCommits = usePrCommits(task.path, prRange);
 
   const historyPr: HistoryPr | null =
     !reviewing && ownPr
@@ -134,7 +161,8 @@ export function useReviewMode(
     refreshPrs: taskPrs.refresh,
     own: ownPr && { ...ownPr, threads: ownThreads },
     historyPr,
-    commits: prRange ? prCommits : null,
+    // History: in review mode the PR's commits (base..head, read from the checkout).
+    commits: review ? prCommits : null,
     enter,
     exit,
     openFile,

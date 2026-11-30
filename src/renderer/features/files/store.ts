@@ -18,7 +18,10 @@ export const treeWatch = createWatch<string>({
   },
 });
 
-const useVersions = create<{ byCwd: Readonly<Record<string, number>> }>(() => ({ byCwd: {} }));
+/** @internal Test seam: store.version.test.ts reads the versions a tree change moves. */
+export const useVersions = create<{ byCwd: Readonly<Record<string, number>> }>(() => ({
+  byCwd: {},
+}));
 
 /**
  * A count that moves each time a file or folder under `cwd` comes, goes or is

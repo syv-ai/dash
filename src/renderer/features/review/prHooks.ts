@@ -15,7 +15,7 @@ import type {
   Task,
 } from '@shared/types';
 import { groupProjectPrs, type ProjectPrGroups } from '@shared/projectPrs';
-import { useResource } from '@renderer/platform';
+import { useResource, type ResourceState } from '@renderer/platform';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import {
   branchPrs,
@@ -24,13 +24,20 @@ import {
   prReviews,
   taskRelevant,
   type BranchPrs,
+  type ProjectPrsListed,
   type PrTarget,
 } from './prStore';
 import { useReviewModes } from './reviewMode';
 import { reviewKey, useReviewSession } from './reviewSession';
 
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/**
+ * Why a resource's last fetch failed, as text; null after a good one.
+ * @internal Test seam: prHooks.test.ts checks the readers' rules without React.
+ */
+export function failure(state: Pick<ResourceState<unknown>, 'status' | 'error'>): string | null {
+  if (state.status !== 'error') return null;
+  return state.error instanceof Error ? state.error.message : String(state.error);
+}
 
 /** The PRs from the task's branch (`current`: the ones standing for it now); undefined until looked up. */
 export function useBranchPrs(taskId: string | null): BranchPrs | undefined {
@@ -96,8 +103,7 @@ export function useReviewData({
   const { provider, number } = target;
   const state = useResource(prReviews, { projectId, cwd, number });
   const marks = useReviewSession((s) => s.viewed[reviewKey(taskId, provider, number)] ?? NO_MARKS);
-  const error = state.status === 'error' ? errorText(state.error) : null;
-  return { review: state.data ?? null, marks, error };
+  return { review: state.data ?? null, marks, error: failure(state) };
 }
 
 /** A project's open PRs as last listed (see `groupProjectPrs`). */
@@ -109,6 +115,22 @@ export interface ProjectPrListing {
   error: string | null;
   /** Set, with no PRs, when the project's forge connection is missing or refused. */
   unreachable: ConnectionNeeded | null;
+}
+
+/**
+ * A project's listing as its resource holds it: undefined until the first
+ * answer, no PRs and the reason when the forge connection is missing or
+ * refused, the PRs listed before (none until one succeeds) beside a failure.
+ * @internal Test seam: prHooks.test.ts checks the readers' rules without React.
+ */
+export function projectPrListing(
+  state: ResourceState<ProjectPrsListed>,
+): ProjectPrListing | undefined {
+  if (state.status === 'idle' || state.status === 'loading') return undefined;
+  const error = failure(state);
+  const data = state.data;
+  if (data && 'unreachable' in data) return { prs: [], error, unreachable: data.unreachable };
+  return { prs: data === undefined ? [] : data, error, unreachable: null };
 }
 
 /**
@@ -124,13 +146,7 @@ export function useProjectPrList(projectId: string): {
   const tasks = useProjects((s) => s.tasksByProject[projectId]);
   const hasGit = useProjects((s) => selectProjectHasGit(s, projectId));
   const state = useResource(projectPrList, hasGit ? projectId : null);
-  const listing = useMemo<ProjectPrListing | undefined>(() => {
-    if (state.status === 'idle' || state.status === 'loading') return undefined;
-    const error = state.status === 'error' ? errorText(state.error) : null;
-    const data = state.data;
-    if (data && 'unreachable' in data) return { prs: [], error, unreachable: data.unreachable };
-    return { prs: data === undefined ? [] : data, error, unreachable: null };
-  }, [state]);
+  const listing = useMemo(() => projectPrListing(state), [state]);
   const groups = useMemo(
     () => (listing?.prs ? groupProjectPrs(listing.prs, tasks ?? []) : null),
     [listing, tasks],
@@ -159,6 +175,6 @@ export function usePrDetails(
   const state = useResource(prDetails, pr ? { projectId, number: pr.number } : null);
   return {
     details: state.data ?? null,
-    error: state.status === 'error' ? errorText(state.error) : null,
+    error: failure(state),
   };
 }

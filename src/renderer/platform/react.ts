@@ -77,8 +77,7 @@ export function useStartupWindow(windowMs: number): boolean {
   const [open, setOpen] = useState(() => performance.now() < windowMs);
   useEffect(() => {
     if (!open) return;
-    const timer = setTimeout(() => setOpen(false), Math.max(0, windowMs - performance.now()));
-    return () => clearTimeout(timer);
+    return clock.after(Math.max(0, windowMs - performance.now()), () => setOpen(false));
   }, [open, windowMs]);
   return open;
 }
@@ -96,27 +95,10 @@ export function useToastHost(draw: ToastHost): void {
   useEffect(() => attachToastHost((command) => drawRef.current(command)), []);
 }
 
-/**
- * The time now (epoch ms), updated as each minute turns, for text that counts
- * down in minutes ("in 3h 12m"). Ticking on the minute, not every 60 s from
- * mount, keeps it in step with the clock it is read against.
- */
+/** The time now (epoch ms), read again as each minute turns (`clock.everyMinute`), for text that counts down in minutes ("in 3h 12m"). */
 export function useMinuteClock(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
-      timer = setTimeout(
-        () => {
-          setNow(Date.now());
-          schedule();
-        },
-        60_000 - (Date.now() % 60_000),
-      );
-    };
-    schedule();
-    return () => clearTimeout(timer);
-  }, []);
+  const [now, setNow] = useState(() => clock.now());
+  useEffect(() => clock.everyMinute(() => setNow(clock.now())), []);
   return now;
 }
 

@@ -2,17 +2,23 @@ import { useSettings } from '@renderer/state/settings';
 import { useProjects } from '@renderer/state/projects';
 
 /**
- * The IDE "Open in IDE" will launch: an explicit preference wins; `auto`
- * opens the first detected IDE (main's detection order), so show that one;
- * `custom` or nothing detected has no known mark.
+ * The IDE "Open in IDE" will launch, and its label: an explicit preference
+ * wins; `auto` opens the first detected IDE (main's detection order), so name
+ * that one; `custom` or nothing detected has no known mark.
+ * @internal Test seam: preferredIde.test.ts checks the rules without React.
  */
-export function resolveIdeId(
+export function preferredIde(
   preferred: string,
-  available: ReadonlyArray<{ id: string }>,
-): string | null {
-  if (preferred === 'custom') return null;
-  if (preferred && preferred !== 'auto') return preferred;
-  return available[0]?.id ?? null;
+  available: ReadonlyArray<{ id: string; label: string }>,
+): { ideId: string | null; openLabel: string } {
+  const ideId =
+    preferred === 'custom'
+      ? null
+      : preferred && preferred !== 'auto'
+        ? preferred
+        : (available[0]?.id ?? null);
+  const name = available.find((i) => i.id === ideId)?.label;
+  return { ideId, openLabel: name ? `Open in ${name}` : 'Open in IDE' };
 }
 
 /**
@@ -22,7 +28,5 @@ export function resolveIdeId(
 export function usePreferredIde(): { ideId: string | null; openLabel: string } {
   const preferredIDE = useSettings((s) => s.preferredIDE);
   const availableIDEs = useProjects((s) => s.availableIDEs);
-  const ideId = resolveIdeId(preferredIDE, availableIDEs);
-  const name = availableIDEs.find((i) => i.id === ideId)?.label;
-  return { ideId, openLabel: name ? `Open in ${name}` : 'Open in IDE' };
+  return preferredIde(preferredIDE, availableIDEs);
 }
