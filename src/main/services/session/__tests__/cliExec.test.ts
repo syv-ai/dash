@@ -6,7 +6,7 @@ const spawned = vi.hoisted(() => [] as Spawned[]);
 vi.mock('child_process', () => ({
   execFile: (file: string, args: string[], opts: Record<string, unknown>, done: Done) => {
     spawned.push({ file, args, opts, done });
-    return { pid: 4242 };
+    return { pid: 4242, exitCode: null, signalCode: null };
   },
 }));
 
