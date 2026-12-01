@@ -13,7 +13,6 @@ vi.mock('@main/services/review', () => ({
   prContextFor: () => ({ provider: 'github', adapter: { replyGeneral: m.replyGeneral }, ctx: {} }),
   prContextForProject: vi.fn(),
   UnsupportedForgeError: class extends Error {},
-  appPrContextDeps: {},
   appSetReviewMode: vi.fn(),
   appTaskPrs: vi.fn(),
   loadPrDetails: vi.fn(),

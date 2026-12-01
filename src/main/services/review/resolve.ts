@@ -6,7 +6,7 @@ import { adoProvider } from './ado';
 import { AdoTokenUnreadableError } from './forgeErrors';
 import type { PrContext, ForgeProvider } from './types';
 
-/** Lookups the resolver needs; the IPC layer passes the app's (DatabaseService, ConnectionConfigService). */
+/** Lookups the resolver needs; `appDeps` binds the app's (DatabaseService, ConnectionConfigService). */
 export interface PrContextDeps {
   getProject(id: string): Project | undefined;
   /** Null on an Azure DevOps remote only when its saved PAT can't be read
@@ -38,7 +38,7 @@ export function forgeForRemote(remote: string | null): ForgeProvider | null {
 }
 
 /** The provider a project's PRs live on, its adapter, and the context to call it with. */
-export function prContextFor(
+export function prContextWith(
   projectId: string,
   cwd: string,
   deps: PrContextDeps,
@@ -59,13 +59,13 @@ export function prContextFor(
   return { provider, adapter: adapters[provider], ctx };
 }
 
-/** `prContextFor` at the project's own checkout, for what belongs to the
+/** `prContextWith` at the project's own checkout, for what belongs to the
  *  project rather than a task (its PR list). */
-export function prContextForProject(
+export function prContextForProjectWith(
   projectId: string,
   deps: PrContextDeps,
-): ReturnType<typeof prContextFor> {
+): ReturnType<typeof prContextWith> {
   const project = deps.getProject(projectId);
   if (!project) throw new Error('Unknown project');
-  return prContextFor(projectId, project.path, deps);
+  return prContextWith(projectId, project.path, deps);
 }

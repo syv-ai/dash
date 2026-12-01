@@ -5,7 +5,6 @@ import {
   prContextFor,
   prContextForProject,
   UnsupportedForgeError,
-  appPrContextDeps as appDeps,
   appSetReviewMode,
   appTaskPrs,
   loadPrDetails,
@@ -50,7 +49,7 @@ export function registerReviewIpc(): void {
     [z.looseObject({ ...where, defaultBranch: z.string() })],
     async (_e, args) => {
       try {
-        const forge = () => prContextFor(args.projectId, args.cwd, appDeps);
+        const forge = () => prContextFor(args.projectId, args.cwd);
         return { success: true, data: await prsForCheckout(args.cwd, args.defaultBranch, forge) };
       } catch (err) {
         // A forge Dash has no provider for has no PRs to show, rather than a failed lookup.
@@ -62,7 +61,7 @@ export function registerReviewIpc(): void {
 
   /** The repo's open PRs, to start a task on. */
   handle('pr:listOpen', [z.looseObject(where)], async (_e, args) => {
-    const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+    const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
     return { success: true, data: await adapter.listOpen(ctx) };
   });
 
@@ -71,7 +70,7 @@ export function registerReviewIpc(): void {
     'pr:prepareBranch',
     [z.looseObject({ ...where, number: z.number(), headRefName: z.string().min(1) })],
     async (_e, args) => {
-      const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
       const branch = await adapter.prepareBranch(ctx, args);
       // The head may already be checked out (a prior task on this PR). The
       // modal blocks a worktree-existing checkout on it, same as any branch.
@@ -92,7 +91,7 @@ export function registerReviewIpc(): void {
       }),
     ],
     async (_e, args) => {
-      const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
       const { number, url, headSha } = args;
       return { success: true, data: await writeCiReport(adapter, ctx, { number, url, headSha }) };
     },
@@ -102,7 +101,7 @@ export function registerReviewIpc(): void {
    *  on a forge Dash has no provider for. `pr:listOpen` lists less of each PR. */
   handle('pr:listProject', [z.looseObject({ projectId: z.string() })], async (_e, args) => {
     try {
-      const { adapter, ctx } = prContextForProject(args.projectId, appDeps);
+      const { adapter, ctx } = prContextForProject(args.projectId);
       return { success: true, data: await adapter.list(ctx) };
     } catch (err) {
       if (err instanceof UnsupportedForgeError) return { success: true, data: null };
@@ -116,13 +115,13 @@ export function registerReviewIpc(): void {
     'pr:details',
     [z.looseObject({ projectId: z.string(), number: z.number() })],
     async (_e, args) => {
-      const { adapter, ctx } = prContextForProject(args.projectId, appDeps);
+      const { adapter, ctx } = prContextForProject(args.projectId);
       return { success: true, data: await loadPrDetails(adapter, ctx, args.number) };
     },
   );
 
   handle('prReview:load', [z.looseObject({ ...where, number: z.number() })], async (_e, args) => {
-    const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+    const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
     return { success: true, data: await loadPrReview(adapter, ctx, args.number) };
   });
 
@@ -137,14 +136,14 @@ export function registerReviewIpc(): void {
       }),
     ],
     async (_e, args) => {
-      const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
       await adapter.setResolved(ctx, args.number, args.threadId, args.resolved);
       return { success: true };
     },
   );
 
-  /** Give or take back the viewer's reaction on a comment, at once (posts on
-   *  the click, PR-review log D194). */
+  /** Give or take back the viewer's reaction on a comment, posted on the
+   *  click like Resolve; the renderer undoes it if the forge refuses. */
   handle(
     'prReview:react',
     [
@@ -157,7 +156,7 @@ export function registerReviewIpc(): void {
       }),
     ],
     async (_e, args) => {
-      const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
       await adapter.react(ctx, args.number, args.commentId, args.content, args.on);
       return { success: true };
     },
@@ -246,7 +245,7 @@ export function registerReviewIpc(): void {
       }),
     ],
     async (_e, args) => {
-      const { provider, adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      const { provider, adapter, ctx } = prContextFor(args.projectId, args.cwd);
       const result = await taskReviews().submit(
         args.taskId,
         { provider, number: args.number },
@@ -273,7 +272,7 @@ export function registerReviewIpc(): void {
       }),
     ],
     async (_e, args) => {
-      const { provider, adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      const { provider, adapter, ctx } = prContextFor(args.projectId, args.cwd);
       const posted = await taskReviews().reply(
         args.taskId,
         { provider, number: args.number },
@@ -297,7 +296,7 @@ export function registerReviewIpc(): void {
       }),
     ],
     async (_e, args) => {
-      const { adapter, ctx } = prContextFor(args.projectId, args.cwd, appDeps);
+      const { adapter, ctx } = prContextFor(args.projectId, args.cwd);
       return {
         success: true,
         data: await adapter.replyGeneral(ctx, args.number, args.to, args.body),

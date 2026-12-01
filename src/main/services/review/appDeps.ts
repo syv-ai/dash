@@ -1,18 +1,37 @@
-import type { PrRef, RelevantPrs, TaskPrs } from '@shared/types';
+import type { PrProvider, PrRef, RelevantPrs, TaskPrs } from '@shared/types';
 import { DatabaseService } from '@main/db';
 import { TelemetryService } from '@main/services/telemetry';
 import { ConnectionConfigService } from '@main/services/forge';
 import { GitService, hasGit } from '@main/services/git';
 import { taskReviewModesRepo } from './taskReviewModesRepo';
-import { prContextFor, type PrContextDeps } from './resolve';
+import {
+  prContextForProjectWith,
+  prContextWith,
+  prProviderFor,
+  type PrContextDeps,
+} from './resolve';
 import { listRelevantPrs } from './relevantPrs';
 import { defaultReviewPr, settleReviewMode, type ReviewModeDeps } from './reviewMode';
 
-/** The app's lookups for picking a project's PR provider. */
-export const appPrContextDeps: PrContextDeps = {
+const appPrContextDeps: PrContextDeps = {
   getProject: (id) => DatabaseService.getProjects().find((p) => p.id === id),
   getAdoAccess: (projectId, remote) => ConnectionConfigService.getAdoAccess(projectId, remote),
 };
+
+/** The forge adapter and context for project `projectId`'s PRs, called from checkout `cwd`. */
+export function prContextFor(projectId: string, cwd: string): ReturnType<typeof prContextWith> {
+  return prContextWith(projectId, cwd, appPrContextDeps);
+}
+
+/** {@link prContextFor} at the project's own checkout. */
+export function prContextForProject(projectId: string): ReturnType<typeof prContextWith> {
+  return prContextForProjectWith(projectId, appPrContextDeps);
+}
+
+/** The provider project `projectId`'s PRs live on; null for an unknown project or forge. */
+export function prProviderForProject(projectId: string): PrProvider | null {
+  return prProviderFor(appPrContextDeps.getProject(projectId) ?? { gitRemote: null });
+}
 
 /** The open PRs from and into the branch task `taskId`'s checkout is on now
  *  (see `listRelevantPrs`); none, with no forge asked, for a plain folder. */
@@ -22,7 +41,7 @@ async function appRelevantPrs(taskId: string): Promise<RelevantPrs> {
   const branch = hasGit(task.path)
     ? ((await GitService.getBranch(task.path)) ?? task.branch)
     : null;
-  const { adapter, ctx } = prContextFor(task.projectId, task.path, appPrContextDeps);
+  const { adapter, ctx } = prContextFor(task.projectId, task.path);
   return listRelevantPrs((filter) => adapter.list(ctx, filter), branch);
 }
 

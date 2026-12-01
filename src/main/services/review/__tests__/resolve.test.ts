@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { Project } from '@shared/types';
 import type { AdoAccess } from '@main/services/forge';
 import {
-  prContextFor,
-  prContextForProject,
+  prContextWith,
+  prContextForProjectWith,
   UnsupportedForgeError,
   type PrContextDeps,
 } from '../resolve';
@@ -32,22 +32,22 @@ const deps = (remote: string | null, access: AdoAccess | null = ado): PrContextD
   getAdoAccess: () => access,
 });
 
-describe('prContextFor', () => {
+describe('prContextWith', () => {
   it('uses GitHub for a GitHub remote', () => {
     const remote = 'git@github.com:o/r.git';
-    const r = prContextFor('p1', '/wt', deps(remote));
+    const r = prContextWith('p1', '/wt', deps(remote));
     expect(r.provider).toBe('github');
     expect(r.ctx).toEqual({ cwd: '/wt', projectId: 'p1', remote });
   });
 
   it('refuses a project without a remote, or on a forge without a provider', () => {
     for (const remote of [null, 'git@gitlab.com:o/r.git']) {
-      expect(() => prContextFor('p1', '/wt', deps(remote))).toThrow(UnsupportedForgeError);
+      expect(() => prContextWith('p1', '/wt', deps(remote))).toThrow(UnsupportedForgeError);
     }
   });
 
   it('needs a repository for an ADO remote', () => {
-    expect(() => prContextFor('p1', '/wt', deps('https://dev.azure.com/org/Proj'))).toThrow(
+    expect(() => prContextWith('p1', '/wt', deps('https://dev.azure.com/org/Proj'))).toThrow(
       'Could not determine repository from remote',
     );
   });
@@ -55,29 +55,29 @@ describe('prContextFor', () => {
   it('asks to reconnect a connection whose token Dash cannot read', () => {
     const remote = 'git@ssh.dev.azure.com:v3/org/Proj/repo';
     const unreadable = deps(remote, null);
-    expect(() => prContextFor('p1', '/wt', unreadable)).toThrow(AdoTokenUnreadableError);
+    expect(() => prContextWith('p1', '/wt', unreadable)).toThrow(AdoTokenUnreadableError);
     // The code the renderer offers to reconnect on (`UNAUTHORIZED`).
-    expect(() => prContextFor('p1', '/wt', unreadable)).toThrow(
+    expect(() => prContextWith('p1', '/wt', unreadable)).toThrow(
       expect.objectContaining({ code: 'UNAUTHORIZED' }),
     );
   });
 
   it('passes an ADO remote its access and repository', () => {
     const remote = 'git@ssh.dev.azure.com:v3/org/Proj/repo';
-    const r = prContextFor('p1', '/wt', deps(remote));
+    const r = prContextWith('p1', '/wt', deps(remote));
     expect(r.provider).toBe('ado');
     expect(r.ctx.ado).toEqual({ ...ado, repository: 'repo' });
   });
 
   it('refuses an unknown project', () => {
-    expect(() => prContextFor('nope', '/wt', deps(null))).toThrow('Unknown project');
+    expect(() => prContextWith('nope', '/wt', deps(null))).toThrow('Unknown project');
   });
 });
 
-describe('prContextForProject', () => {
+describe('prContextForProjectWith', () => {
   it("runs at the project's own checkout", () => {
     const remote = 'git@github.com:o/r.git';
-    expect(prContextForProject('p1', deps(remote)).ctx).toEqual({
+    expect(prContextForProjectWith('p1', deps(remote)).ctx).toEqual({
       cwd: '/repo',
       projectId: 'p1',
       remote,
@@ -85,6 +85,6 @@ describe('prContextForProject', () => {
   });
 
   it('refuses a project it does not know', () => {
-    expect(() => prContextForProject('nope', deps(null))).toThrow('Unknown project');
+    expect(() => prContextForProjectWith('nope', deps(null))).toThrow('Unknown project');
   });
 });

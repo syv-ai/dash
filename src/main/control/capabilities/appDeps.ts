@@ -61,15 +61,14 @@ import {
   SummaryConflictError,
   taskReviews,
   prContextFor,
-  prProviderFor,
-  appPrContextDeps,
+  prProviderForProject,
   appDefaultReviewPr,
   loadPrReview,
 } from '@main/services/review';
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
-import { linkedAdoWorkItem, linkedGithubIssue } from '../../../shared/taskContext';
-import { broadcast } from '../../utils/broadcast';
-import type { HeldTaskNotice } from '../../../shared/types';
+import { linkedAdoWorkItem, linkedGithubIssue } from '@shared/taskContext';
+import { broadcast } from '@main/utils/broadcast';
+import type { HeldTaskNotice } from '@shared/types';
 
 /** Kept apart from the capability modules so their tests run on fakes without electron. */
 
@@ -268,15 +267,14 @@ export function serviceDeps(): ServiceCapabilityDeps {
 
 export function reviewDeps(): ReviewCapabilityDeps {
   return {
-    providerFor: (projectId) =>
-      prProviderFor(appPrContextDeps.getProject(projectId) ?? { gitRemote: null }),
+    providerFor: prProviderForProject,
     getTask: (id) => DatabaseService.getTask(id),
     prHead: async (task, number) => {
-      const { adapter, ctx } = prContextFor(task.projectId, task.path, appPrContextDeps);
+      const { adapter, ctx } = prContextFor(task.projectId, task.path);
       return adapter.head(ctx, number);
     },
     replyThread: async (task, number, ref) => {
-      const { adapter, ctx } = prContextFor(task.projectId, task.path, appPrContextDeps);
+      const { adapter, ctx } = prContextFor(task.projectId, task.path);
       return adapter.replyThread(ctx, number, ref);
     },
     openPr: (task, pr) => {
@@ -291,7 +289,7 @@ export function reviewDeps(): ReviewCapabilityDeps {
     isSummaryConflict: (err): err is SummaryConflictError => err instanceof SummaryConflictError,
     defaultPr: appDefaultReviewPr,
     async loadReview(task, pr) {
-      const { provider, adapter, ctx } = prContextFor(task.projectId, task.path, appPrContextDeps);
+      const { provider, adapter, ctx } = prContextFor(task.projectId, task.path);
       if (provider !== pr.provider) {
         throw new ControlError(400, `this project's PRs are on ${provider}`);
       }
