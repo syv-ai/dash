@@ -44,7 +44,7 @@ export interface ProjectsState {
   archivedProjects: Project[];
   tasksByProject: Record<string, Task[]>;
   /** Each task's token totals by task id, kept off its Task so a recompute
-   *  re-renders only the views that show them (D203). */
+   *  re-renders only the views that show them. */
   tokenTotals: Record<string, TaskTokenTotals>;
   activeProjectId: string | null;
   activeTaskId: string | null;
