@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -23,13 +23,9 @@ import { RemoteControlHost } from './hosts/RemoteControlHost';
 import { CommitGraphHost } from './hosts/CommitGraphHost';
 import { LeftSidebar } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
-import { useIsDark } from '@renderer/features/settings';
-import { openTaskSettings } from '@renderer/features/tasks';
-import { RightInspector } from '@renderer/features/inspector/views';
+import { ActiveTaskInspector } from './ActiveTaskInspector';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
-import { resolveTheme } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
-import { useEditors } from '@renderer/features/editor';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
 import { WhatsNewHost } from '@renderer/features/notifications/views';
 import { useProjects, selectActiveTask } from '@renderer/state/projects';
@@ -52,11 +48,6 @@ const newTaskIn = (projectId: string) => void openNewTask(projectId);
 
 export function App() {
   const activeProjectId = useProjects((s) => s.activeProjectId);
-  const isDark = useIsDark();
-  const terminalTheme = useSettings((s) => s.terminalTheme);
-
-  const editors = useEditors((s) => s.byCwd);
-
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const changesPanelCollapsed = useSettings((s) => s.changesPanelCollapsed);
 
@@ -68,7 +59,6 @@ export function App() {
     return { sidebar: sidebarCollapsed, inspector: changesPanelCollapsed };
   });
   const { refs, actions } = layout;
-  const expanded = useLayout((s) => s.expanded);
   const sidebarMotion = useLayout((s) => s.motion);
   const leftHold = useLayout((s) => s.leftHold);
   const motionPhase = useLayout((s) => s.motionPhase);
@@ -76,28 +66,8 @@ export function App() {
   const changesAnimating = useLayout((s) => s.changesAnimating);
   const sidebarMinPx = useLayout(sidebarMinSize);
   const inspectorMinPx = useLayout(inspectorMinSize);
-  // So the editor's Monaco view matches the terminal.
-  const resolvedTerminalTheme = useMemo(
-    () => resolveTheme(terminalTheme, isDark),
-    [terminalTheme, isDark],
-  );
-
-  const activeTask = useProjects(selectActiveTask);
-
-  // Each task's editor lives in its sidebar (expanded while shown, kept out
-  // of sight while narrow), Claude's own folders for the task included (A10).
-  const inlineEditor = activeTask ? (editors[activeTask.path] ?? null) : null;
-
-  function handleViewDiff(filePath: string, staged: boolean) {
-    if (!activeTask) return;
-    // Pin the working view, so a clicked file shows its working diff rather
-    // than the editor's last (possibly commit/branch) view.
-    useEditors.getState().open({
-      cwd: activeTask.path,
-      filePath,
-      initialView: { kind: 'working', ref: staged ? 'index' : 'HEAD' },
-    });
-  }
+  // Only the id: the task's own updates (its token stats) re-render what shows it, not the shell.
+  const activeTaskId = useProjects((s) => selectActiveTask(s)?.id ?? null);
 
   // The left sidebar shows its collapsed rail once its panel is there: while
   // the task sidebar's motion collapses or restores it (PR-review log D259), it keeps its
@@ -125,7 +95,7 @@ export function App() {
         className="flex-1"
         autoSaveId="shell"
         storage={storage.byName}
-        panelIds={activeTask ? SHELL_PANELS_TASK : SHELL_PANELS}
+        panelIds={activeTaskId ? SHELL_PANELS_TASK : SHELL_PANELS}
       >
         <ResizablePanel
           id="sidebar"
@@ -158,12 +128,12 @@ export function App() {
           animate={sidebarAnimating || changesAnimating}
           minSize={MAIN_MIN_PX}
         >
-          <ErrorBoundary area="This view" resetKey={activeTask?.id ?? activeProjectId}>
+          <ErrorBoundary area="This view" resetKey={activeTaskId ?? activeProjectId}>
             <MainContent />
           </ErrorBoundary>
         </ResizablePanel>
 
-        {activeTask && (
+        {activeTaskId && (
           <>
             <ResizableHandle />
             <ResizablePanel
@@ -190,27 +160,8 @@ export function App() {
                 railed={taskRailed}
                 bodyRef={refs.inspectorBody}
               >
-                <ErrorBoundary key={activeTask.id} area="The task sidebar">
-                  <RightInspector
-                    task={activeTask}
-                    diff={inlineEditor?.target ?? null}
-                    expanded={expanded}
-                    motion={sidebarMotion}
-                    terminalTheme={resolvedTerminalTheme}
-                    isDark={isDark}
-                    onViewDiff={handleViewDiff}
-                    onOpenEditor={() => {
-                      useEditors.getState().open({ cwd: activeTask.path, filePath: '' });
-                    }}
-                    onNarrow={actions.narrowEditor}
-                    onCloseDiff={() => actions.closeEditor(activeTask.path)}
-                    shellDrawerRef={refs.shellDrawerPanel}
-                    onTuiActiveChange={actions.tuiPanelActive}
-                    onTaskSettings={() => openTaskSettings(activeTask.id)}
-                    onTabsMinWidth={actions.setInspectorTabsPx}
-                    railed={taskRailed}
-                    onShow={actions.showInspectorNarrow}
-                  />
+                <ErrorBoundary key={activeTaskId} area="The task sidebar">
+                  <ActiveTaskInspector railed={taskRailed} />
                 </ErrorBoundary>
               </HeldFrame>
             </ResizablePanel>
