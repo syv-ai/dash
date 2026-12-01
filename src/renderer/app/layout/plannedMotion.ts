@@ -44,7 +44,8 @@ export interface PlannedMotion {
   stop(): void;
   /** Ends the running motion at once, its layout kept: a move it still owes
    *  lands, unheld and without the ease, and its `done` runs (a task switch
-   *  that keeps the shell's state, D199). Nothing running: nothing to do. */
+   *  that keeps the shell's state, D199, D201), every `animate` flag
+   *  cleared. Nothing running: nothing to do. */
   finish(): void;
   /** The ease in force, for clearing panels' `animate` flags: the slower
    *  one while a motion runs, so no panel's flag clears mid-ease. */
@@ -98,7 +99,7 @@ export function createPlannedMotion({
     easeNow: () => panelEaseMs(running ? EXPAND_EASE_MS : undefined),
     stop: () => end(),
     finish() {
-      if (running) end('finish');
+      if (running) end('finish', true);
     },
     land(plan) {
       end('drop', true);

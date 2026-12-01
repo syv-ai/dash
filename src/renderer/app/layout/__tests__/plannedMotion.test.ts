@@ -116,6 +116,26 @@ describe('finish', () => {
     expect(states.at(-1)).toBeNull();
   });
 
+  it('while frames settle lands the owed move once, its ease never starting', async () => {
+    const plan = { hold: { width: 400, to: 'narrow' as const }, move: vi.fn(), done: vi.fn() };
+    motion.run(plan);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(states.at(-1)?.phase).toBe('held');
+    motion.finish();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(plan.move).toHaveBeenCalledTimes(1);
+    expect(plan.done).toHaveBeenCalledTimes(1);
+    expect(flags).toEqual({ changes: false, sidebar: false });
+    expect(states.at(-1)).toBeNull();
+  });
+
+  it("clears a flag another ease set, so the landed move doesn't ease", async () => {
+    motion.run({ move: vi.fn() });
+    flags.changes = true;
+    motion.finish();
+    expect(flags.changes).toBe(false);
+  });
+
   it('does nothing with no motion running', () => {
     motion.finish();
     expect(states).toEqual([]);

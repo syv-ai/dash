@@ -414,6 +414,47 @@ describe('a task switch', () => {
     expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
   });
 
+  it("during the rail's terminal show: the show lands, and focuses no terminal of the task left", async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    mount({ inspectorCollapsed: true });
+    const focus = vi.fn();
+    layout.refs.inspectorBody.current = {
+      ...body(() => undefined),
+      querySelector: (sel: string) => (sel.includes('xterm') ? { focus } : null),
+    } as unknown as HTMLDivElement;
+    layout.refs.shellDrawerPanel.current = new FakePanel(40, true).handle;
+    layout.actions.showInspectorNarrow({ terminal: true });
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(inspector.collapsed).toBe(false);
+    await settle();
+    expect(focus).not.toHaveBeenCalled();
+    // Unswitched, the show focuses its terminal once it is over.
+    layout.actions.toggleInspector();
+    await settle();
+    layout.actions.showInspectorNarrow({ terminal: true });
+    await settle();
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('A → B → C in quick succession lands each, ending where C is', async () => {
+    const third = { id: 't3', projectId: 'p1', name: 't3', path: '/w/t3' } as Task;
+    useProjects.setState({ tasksByProject: { p1: [task, other, third] } });
+    useEditors.getState().open({ cwd: third.path, filePath: 'c.ts' });
+    mount();
+    openFile();
+    await settle();
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(inspector.pct).toBeCloseTo(26, 5);
+    useProjects.setState({ activeTaskId: 't3' });
+    landed();
+    expect(inspector.pct).toBeGreaterThan(26);
+    expect(left.collapsed).toBe(true);
+    await settle();
+    landed();
+  });
+
   it('to an expanded task behind the rail gives back the left sidebar at once', async () => {
     useProjects.setState({ tasksByProject: { p1: [task, other] } });
     mount();

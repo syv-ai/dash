@@ -222,6 +222,9 @@ export function createLayout() {
         widths,
         narrowMax: TUI_PANEL_MAX_PCT,
       }) ?? restored;
+    // A switch finishes the show before React swaps the task in (D201): the
+    // terminal it focuses would be the outgoing task's.
+    const taskId = useProjects.getState().activeTaskId;
     runMotion({
       hold: { width: Math.round((groupPx * pct) / 100), to: 'shown' },
       // Once the held layout has laid out: the drawer's group, hidden
@@ -243,10 +246,12 @@ export function createLayout() {
         return Math.round((groupPx * panel.getSize().asPercentage) / 100);
       },
       done: withTerminal
-        ? () =>
+        ? () => {
+            if (useProjects.getState().activeTaskId !== taskId) return;
             inspectorBody.current
               ?.querySelector<HTMLElement>('.terminal-drawer .xterm-helper-textarea')
-              ?.focus()
+              ?.focus();
+          }
         : undefined,
     });
   };
@@ -402,7 +407,7 @@ export function createLayout() {
     if (expanded === prev?.expanded) {
       // A switch mid-way through the user's own move keeps that move's
       // layout, landed now: the next task's sidebar never mounts inside the
-      // last one's hold (D199).
+      // last one's hold (D199, D201).
       if (switched) motion.finish();
       return;
     }
@@ -671,7 +676,7 @@ export function createLayout() {
       }
       if (inspectorRailed()) actions.showInspectorNarrow({ terminal: false });
       // An agent's show is an editor open, so it keeps the planned motion even
-      // right after a switch landed narrow (D199's exception).
+      // right after a switch landed narrow (D199's exception, D201).
       useEditors.getState().open({ cwd, filePath: '' });
     });
 
