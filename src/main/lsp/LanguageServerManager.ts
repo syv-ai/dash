@@ -3,6 +3,7 @@ import * as path from 'path';
 import { CancellationTokenSource } from 'vscode-jsonrpc/node';
 import type { Diagnostic, TextDocumentItem } from 'vscode-languageserver-protocol';
 import { URI } from 'vscode-uri';
+import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { IpcError } from '@main/utils/errors';
 import type { LspDiagnosticsEvent, LspServerStatus } from '@shared/lsp';
 import { LanguageServer, type RestartPolicy } from './LanguageServer';
@@ -236,6 +237,13 @@ export class LanguageServerManager {
     await Promise.all([...this.entries.values()].map((e) => this.stopEntry(e)));
   }
 
+  /** Running servers and open documents (the dev memory log). */
+  stats(): { servers: number; docs: number } {
+    let servers = 0;
+    for (const entry of this.entries.values()) if (entry.server) servers++;
+    return { servers, docs: this.docs.size };
+  }
+
   /** Synchronous last resort (process exit): kill whatever is still running. */
   killAll(): void {
     for (const entry of this.entries.values()) entry.server?.kill();
@@ -323,6 +331,7 @@ export class LanguageServerManager {
     this.entries.set(key, entry);
     this.touch(entry);
     entry.server.start();
+    devMemoryLog.event('lsp.started', { server: spec.id });
     return entry;
   }
 
@@ -358,8 +367,10 @@ export class LanguageServerManager {
     entry.idleTimer = null;
     if (this.entries.get(entry.key) === entry) this.entries.delete(entry.key);
     // A server reports its own `stopped`; an unavailable entry has none to.
-    if (entry.server) await entry.server.dispose();
-    else this.emitStatus(entry);
+    if (entry.server) {
+      devMemoryLog.event('lsp.stopped', { server: entry.spec.id });
+      await entry.server.dispose();
+    } else this.emitStatus(entry);
   }
 
   private routeDiagnostics(

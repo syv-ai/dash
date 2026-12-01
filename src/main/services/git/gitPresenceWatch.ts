@@ -9,6 +9,11 @@ type WatchedProject = Pick<Project, 'id' | 'path' | 'archivedAt'>;
 const watches = new Map<string, { path: string; close: () => void }>();
 let onChange: ((projectId: string) => void) | null = null;
 
+/** How many project folders are watched for `.git` (the dev memory log). */
+export function gitPresenceWatchCount(): number {
+  return watches.size;
+}
+
 /**
  * Follow whether each unarchived project's folder holds `.git` while Dash runs:
  * one non-recursive `fs.watch` per project, telling `handler` when `.git` comes

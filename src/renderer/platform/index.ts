@@ -27,6 +27,7 @@ export {
   useWatch,
 } from './react';
 export { platformModule, runInit } from './module';
+export { devMemoryEvent, devMemoryProbe } from './devMemory';
 export type { InitScope, StoreModule, Teardown } from './module';
 export { reportError } from './telemetry';
 export { confirm, confirmQueue, confirmWith } from './confirm';

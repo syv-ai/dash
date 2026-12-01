@@ -16,6 +16,7 @@
  * 8. A throw does not stop the app: boot reports it and carries on.
  */
 import { clock } from './clock';
+import { noteMeasuresCleared, startDevMemory } from './devMemory';
 import { installErrorReporting } from './telemetry';
 
 export type Teardown = () => void;
@@ -58,7 +59,7 @@ export function runInit(init: (scope: InitScope) => void): Teardown {
   return stop;
 }
 
-/** First in every boot: from here on an uncaught error or rejection is reported, and in dev React's performance measures are cleared every minute. */
+/** First in every boot: from here on an uncaught error or rejection is reported; in dev React's performance measures are cleared every minute and the memory log's reports start (D205). */
 export const platformModule: StoreModule = {
   name: 'platform',
   init: ({ add }) => {
@@ -67,7 +68,12 @@ export const platformModule: StoreModule = {
     // them, so the renderer grows ~120 MB an hour. Not paused while hidden: a
     // night in the background would pile up hours of them before the catch-up.
     if (import.meta.env.DEV) {
-      add(clock.every(60_000, () => performance.clearMeasures(), { pauseWhen: 'never' }));
+      const clear = () => {
+        noteMeasuresCleared(performance.getEntriesByType('measure').length);
+        performance.clearMeasures();
+      };
+      add(clock.every(60_000, clear, { pauseWhen: 'never' }));
+      add(startDevMemory());
     }
   },
 };

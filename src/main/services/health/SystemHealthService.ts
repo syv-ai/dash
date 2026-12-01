@@ -4,6 +4,7 @@ import os from 'os';
 import { promisify } from 'util';
 import { app, BrowserWindow, Notification } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
+import { devMemoryLog } from '@main/utils/devMemoryLog';
 import {
   BYTES_PER_GB,
   HEALTH_HISTORY_MS,
@@ -46,6 +47,7 @@ import {
   stepAlert,
   type AlertState,
 } from './memoryAlertState';
+import { buildMemoryRecord, type MainCounts, type MemoryMetric } from './memoryRecord';
 
 const execFileAsync = promisify(execFile);
 
@@ -63,12 +65,11 @@ const FIRST_SAMPLE_MS = 5_000;
 const EXEC_TIMEOUT_MS = 5_000;
 const TOP_TASKS = 3;
 
+/** The dev memory log's cadence (D205), whatever the settings and the window. */
+const MEMORY_LOG_MS = 60_000;
+
 /** The key of Dash's main process in the tree walk (task keys are task ids). */
 const DASH_ROOT = Symbol('dash');
-
-/** What a byte count means, sent with the warning's telemetry so dashboards
- *  split across the switch from RSS. */
-type MemoryMetric = 'footprint' | 'rss' | 'working_set';
 
 interface Sample {
   at: number;
@@ -79,13 +80,15 @@ interface Sample {
   tasks: TaskMemory[];
 }
 
-async function listProcesses(): Promise<ProcRow[]> {
+/** Every process, with its command line when the memory log asks for it. */
+async function listProcesses(withCommands: boolean): Promise<ProcRow[]> {
   // No `ps` on Windows: there only Electron's own processes count.
   if (process.platform === 'win32') return [];
+  const columns = withCommands ? 'pid=,ppid=,rss=,args=' : 'pid=,ppid=,rss=';
   try {
-    const { stdout } = await execFileAsync('ps', ['-A', '-o', 'pid=,ppid=,rss='], {
+    const { stdout } = await execFileAsync('ps', ['-A', '-o', columns], {
       timeout: EXEC_TIMEOUT_MS,
-      maxBuffer: 4 * 1024 * 1024,
+      maxBuffer: 16 * 1024 * 1024,
     });
     return parsePs(String(stdout));
   } catch (err) {
@@ -125,6 +128,16 @@ function onScreen(): boolean {
 interface SystemMemory {
   pressure: MemoryPressure | null;
   machine: MachineMemory | null;
+}
+
+/** One reading of every process Dash holds, before it is summed. */
+interface Measurement extends SystemMemory {
+  metric: MemoryMetric;
+  rows: ProcRow[];
+  metrics: Electron.ProcessMetric[];
+  bytesByPid: Map<number, number>;
+  /** Live task sessions, by their supervisor pid. */
+  sessions: { taskId: string; name: string; pid: number; startedAt?: number }[];
 }
 
 /** The OS's memory pressure (macOS only: `kern.memorystatus_vm_pressure_level`,
@@ -186,6 +199,7 @@ class SystemHealthServiceImpl {
   private readonly history = new HealthHistory(HEALTH_HISTORY_POINTS, HEALTH_HISTORY_MS);
   private loggedSource = false;
   private watchingFocus = false;
+  private logTimer: ReturnType<typeof setInterval> | null = null;
 
   private get active(): boolean {
     return this.config.alerts || this.config.indicator;
@@ -245,6 +259,42 @@ class SystemHealthServiceImpl {
   stop(): void {
     this.config = { ...this.config, alerts: false, indicator: false };
     this.clearTimer();
+    if (this.logTimer) clearInterval(this.logTimer);
+    this.logTimer = null;
+  }
+
+  /** Dev runs only (D205): a sample to `devMemoryLog` every minute, with
+   *  each process's command and main's own `counts`. */
+  startMemoryLog(counts: () => MainCounts): void {
+    if (this.logTimer) return;
+    this.logTimer = setInterval(() => void this.logSample(counts), MEMORY_LOG_MS);
+    this.logTimer.unref?.();
+  }
+
+  private async logSample(counts: () => MainCounts): Promise<void> {
+    try {
+      const m = await this.measure(true);
+      devMemoryLog.sample(
+        buildMemoryRecord({
+          now: Date.now(),
+          uptimeS: Math.round(process.uptime()),
+          version: app.getVersion(),
+          metric: m.metric,
+          mainPid: process.pid,
+          rows: m.rows,
+          electron: m.metrics,
+          sessions: m.sessions,
+          bytesByPid: m.bytesByPid,
+          machine: m.machine,
+          pressure: m.pressure,
+          memoryUsage: process.memoryUsage(),
+          counts: counts(),
+          renderer: devMemoryLog.rendererReport(),
+        }),
+      );
+    } catch (err) {
+      console.warn('[SystemHealth] memory log sample failed:', err);
+    }
   }
 
   private clearTimer(): void {
@@ -317,30 +367,44 @@ class SystemHealthServiceImpl {
     sendTo(win, 'systemHealth:snapshot', snapshot);
   }
 
+  /** Every process Dash holds and its memory, read once. */
+  private async measure(withCommands: boolean): Promise<Measurement> {
+    const metrics = app.getAppMetrics();
+    const [rows, { pressure, machine }] = await Promise.all([
+      listProcesses(withCommands),
+      readSystemMemory(),
+    ]);
+
+    const byJob = new Map<string, { pid: number; startedAt: number }>();
+    for (const s of supervisorService.getSessions()) {
+      if (s.id && s.pid !== undefined) byJob.set(s.id, { pid: s.pid, startedAt: s.startedAt });
+    }
+    const sessions: Measurement['sessions'] = [];
+    for (const task of DatabaseService.getTasksWithSessions()) {
+      const job = task.jobId ? byJob.get(task.jobId) : undefined;
+      if (job === undefined || task.shelved) continue;
+      sessions.push({ taskId: task.id, name: task.name, pid: job.pid, startedAt: job.startedAt });
+    }
+    const roots = [process.pid, ...sessions.map((s) => s.pid), ...metrics.map((m) => m.pid)];
+    const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
+    return { metric, rows, metrics, bytesByPid, pressure, machine, sessions };
+  }
+
   private async sample(): Promise<Sample> {
     const startedAt = performance.now();
-    const metrics = app.getAppMetrics();
-    const [rows, { pressure, machine }] = await Promise.all([listProcesses(), readSystemMemory()]);
-
-    const pidByJob = new Map<string, number>();
-    for (const s of supervisorService.getSessions()) {
-      if (s.id && s.pid !== undefined) pidByJob.set(s.id, s.pid);
-    }
-    const names = new Map<string, string>();
-    const roots: TreeRoot<string | typeof DASH_ROOT>[] = [];
-    for (const task of DatabaseService.getTasksWithSessions()) {
-      const pid = task.jobId ? pidByJob.get(task.jobId) : undefined;
-      if (pid === undefined || task.shelved) continue;
-      names.set(task.id, task.name);
-      roots.push({ key: task.id, pid });
-    }
+    const { metric, rows, metrics, bytesByPid, pressure, machine, sessions } =
+      await this.measure(false);
+    const roots: TreeRoot<string | typeof DASH_ROOT>[] = sessions.map((s) => ({
+      key: s.taskId,
+      pid: s.pid,
+    }));
     // Last, so a session that runs under main still counts as its task. Then
     // Electron's own processes, for any outside main's tree (all of them on
     // Windows, where there is no tree).
     roots.push({ key: DASH_ROOT, pid: process.pid });
     for (const m of metrics) roots.push({ key: DASH_ROOT, pid: m.pid });
+    const names = new Map(sessions.map((s) => [s.taskId, s.name]));
 
-    const { metric, bytesByPid } = await this.readMemory(rows, roots, metrics);
     const bytes = subtreeBytes(rows, roots, bytesByPid);
     let totalBytes = 0;
     const tasks: TaskMemory[] = [];
@@ -369,7 +433,7 @@ class SystemHealthServiceImpl {
   /** Each process's memory (see the class doc), RSS when the footprint read fails. */
   private async readMemory(
     rows: readonly ProcRow[],
-    roots: readonly TreeRoot<unknown>[],
+    rootPids: readonly number[],
     metrics: Electron.ProcessMetric[],
   ): Promise<{ metric: MemoryMetric; bytesByPid: Map<number, number> }> {
     if (rows.length === 0) {
@@ -378,10 +442,7 @@ class SystemHealthServiceImpl {
       return { metric: 'working_set', bytesByPid };
     }
     if (process.platform === 'darwin') {
-      const pids = subtreePids(
-        rows,
-        roots.map((r) => r.pid),
-      );
+      const pids = subtreePids(rows, rootPids);
       const footprints = await readFootprints(pids);
       if (footprints) return { metric: 'footprint', bytesByPid: footprintOrRss(rows, footprints) };
     }

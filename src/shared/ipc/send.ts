@@ -1,5 +1,6 @@
 import type { PortsTuiToMain } from '../portsTuiProtocol';
 import type { MainSettingsPatch } from '../mainSettings';
+import type { DevMemoryEvent, RendererMemoryReport } from '../devMemory';
 
 /**
  * Every channel the renderer sends main without awaiting an answer: the bridge
@@ -49,6 +50,10 @@ export interface SendMap {
     method: 'wizardMessage';
     args: [p: { featureId: string; taskId: string; msg: PortsTuiToMain }];
   };
+  /** Dev runs only (D205): the renderer's figures for the memory log, once a minute. */
+  'devMemory:report': { method: 'devMemoryReport'; args: [report: RendererMemoryReport] };
+  /** Dev runs only (D205): a renderer event for the memory log. */
+  'devMemory:event': { method: 'devMemoryEvent'; args: [event: DevMemoryEvent] };
 }
 
 export type SendChannel = keyof SendMap;

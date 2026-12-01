@@ -1,22 +1,27 @@
-/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=` listing; pure, so
- *  SystemHealthService's sampling stays a thin shell. */
+/** Process-tree memory from one `ps -A -o pid=,ppid=,rss=[,args=]` listing;
+ *  pure, so SystemHealthService's sampling stays a thin shell. */
 
 export interface ProcRow {
   pid: number;
   ppid: number;
   /** Resident set size in KiB, as `ps` prints it. */
   rssKb: number;
+  /** The command line, when the listing asked for `args=` (the dev memory log). */
+  command?: string;
 }
 
-/** Parse `ps -A -o pid=,ppid=,rss=` output. Lines that aren't three whole numbers are skipped. */
+/** Parse `ps -A -o pid=,ppid=,rss=[,args=]` output. Lines that don't start
+ *  with three whole numbers are skipped; the rest of a line is its command. */
 export function parsePs(stdout: string): ProcRow[] {
   const rows: ProcRow[] = [];
   for (const line of stdout.split('\n')) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s*$/.exec(line);
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)(?:\s+(.*?))?\s*$/.exec(line);
     if (!m) continue;
     const pid = Number(m[1]);
     if (pid <= 0) continue;
-    rows.push({ pid, ppid: Number(m[2]), rssKb: Number(m[3]) });
+    const row: ProcRow = { pid, ppid: Number(m[2]), rssKb: Number(m[3]) };
+    if (m[4]) row.command = m[4];
+    rows.push(row);
   }
   return rows;
 }

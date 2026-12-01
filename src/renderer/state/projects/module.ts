@@ -1,4 +1,13 @@
-import { bus, ipc, onSelect, shallowEqual, storage, type StoreModule } from '@renderer/platform';
+import {
+  bus,
+  devMemoryEvent,
+  devMemoryProbe,
+  ipc,
+  onSelect,
+  shallowEqual,
+  storage,
+  type StoreModule,
+} from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 import {
   ACTIVE_PROJECT_ID,
@@ -50,6 +59,25 @@ function pruneRotationOrder(): () => void {
       if (pruned) settings.setRotationOrder(pruned);
     },
   );
+}
+
+/** The dev memory log's view (D205): each task switch, and how many tasks the lists hold. */
+function reportToMemoryLog(): () => void {
+  const switches = onSelect(
+    useProjects,
+    (s) => s.activeTaskId,
+    (taskId) => devMemoryEvent('task.selected', { taskId: taskId ?? '' }),
+  );
+  const probe = devMemoryProbe('tasks', () => {
+    const { projects, tasksByProject } = useProjects.getState();
+    let tasks = 0;
+    for (const list of Object.values(tasksByProject)) tasks += list.length;
+    return { projects: projects.length, count: tasks };
+  });
+  return () => {
+    switches();
+    probe();
+  };
 }
 
 /** A selected task that was deleted or archived is deselected, once every project has loaded. */
@@ -139,6 +167,7 @@ export const projectsModule: StoreModule = {
     add(pruneRotationOrder());
     add(deselectVanishedTask());
     add(prefetchForActiveProject());
+    add(reportToMemoryLog());
 
     void useProjects.getState().loadProjects();
     // Warmed once so the task dialog reads it at once.

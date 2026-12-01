@@ -1,4 +1,4 @@
-import { onSelect, type StoreModule } from '@renderer/platform';
+import { devMemoryEvent, devMemoryProbe, onSelect, type StoreModule } from '@renderer/platform';
 import { onTaskFolderReleased, selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditors } from './editorsStore';
 import { restoreTreeCollapsed } from './editorTabsStore';
@@ -24,5 +24,13 @@ export const editorModule: StoreModule = {
         },
       ),
     );
+    // The dev memory log (D205): open editors, a count only, never a path.
+    const openEditors = (s: { byCwd: Record<string, unknown> }) => Object.keys(s.byCwd).length;
+    add(
+      onSelect(useEditors, openEditors, (open, prev = 0) =>
+        devMemoryEvent(open > prev ? 'editor.opened' : 'editor.closed', { open }),
+      ),
+    );
+    add(devMemoryProbe('editors', () => ({ open: openEditors(useEditors.getState()) })));
   },
 };

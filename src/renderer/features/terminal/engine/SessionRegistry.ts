@@ -4,7 +4,7 @@ import type { PermissionMode } from '@shared/types';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
 import { taskShellId } from './shellIds';
-import { ipc } from '@renderer/platform';
+import { devMemoryEvent, ipc } from '@renderer/platform';
 
 interface AttachOptions {
   id: string;
@@ -52,6 +52,7 @@ class SessionRegistryImpl {
   attach(opts: AttachOptions): TerminalSessionManager {
     const session = this.getOrCreate(opts);
     void session.attach(opts.container);
+    devMemoryEvent('terminal.attached', { id: opts.id });
     return session;
   }
 
@@ -59,6 +60,7 @@ class SessionRegistryImpl {
     const session = this.sessions.get(id);
     if (session) {
       session.detach();
+      devMemoryEvent('terminal.released', { id });
     }
   }
 
@@ -118,8 +120,21 @@ class SessionRegistryImpl {
 
   private drop(id: string, session: TerminalSessionManager): void {
     session.dispose();
+    devMemoryEvent('terminal.disposed', { id });
     this.sessions.delete(id);
     this.recent = this.recent.filter((x) => x !== id);
+  }
+
+  /** Live terminals, their scrollback lines and WebGL contexts (the dev memory log). */
+  memoryStats(): { count: number; bufferLines: number; webgl: number } {
+    let bufferLines = 0;
+    let webgl = 0;
+    for (const session of this.sessions.values()) {
+      const stats = session.memoryStats();
+      bufferLines += stats.bufferLines;
+      if (stats.webgl) webgl++;
+    }
+    return { count: this.sessions.size, bufferLines, webgl };
   }
 
   async disposeByPrefix(prefix: string): Promise<void> {

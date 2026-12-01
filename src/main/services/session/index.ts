@@ -9,6 +9,7 @@ export {
   killAll,
   killByOwner,
   persistAllMirrors,
+  ptyCounts,
   killPtyAwait,
   listForTask,
   recheckWorkspaceTrust,

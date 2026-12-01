@@ -255,6 +255,8 @@ const send = {
   lspChange: post('lsp:change'),
   lspClose: post('lsp:close'),
   lspCancel: post('lsp:cancel'),
+  devMemoryReport: post('devMemory:report'),
+  devMemoryEvent: post('devMemory:event'),
 } satisfies SendBridge;
 
 // ── Events (main → renderer) ────────────────────────────────────────────────

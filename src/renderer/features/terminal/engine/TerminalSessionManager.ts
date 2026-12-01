@@ -660,6 +660,11 @@ export class TerminalSessionManager {
     return this.lifecycle.ptyStarted && !this.lifecycle.disposed;
   }
 
+  /** Its scrollback's lines and whether it holds a WebGL context (the dev memory log). */
+  memoryStats(): { bufferLines: number; webgl: boolean } {
+    return { bufferLines: this.terminal.buffer.normal.length, webgl: this.gpu?.loaded ?? false };
+  }
+
   /** A task's agent pane: not a drawer shell, side-car TUI, service tab or
    *  foreign session. Only these are kept or disposed by recency. */
   get isTaskPane(): boolean {

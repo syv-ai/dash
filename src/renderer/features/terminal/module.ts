@@ -1,4 +1,4 @@
-import { bus, type StoreModule } from '@renderer/platform';
+import { bus, devMemoryProbe, type StoreModule } from '@renderer/platform';
 import { onTaskTerminalsReleased } from '@renderer/state/projects';
 import { sessionRegistry } from './engine/SessionRegistry';
 import { syncKeptTerminals } from './engine/keptTerminalsSync';
@@ -21,5 +21,6 @@ export const terminalModule: StoreModule = {
     );
     add(syncKeptTerminals());
     add(bus.on('ports:restart-task', (taskId) => void sessionRegistry.restartAllForTask(taskId)));
+    add(devMemoryProbe('terminals', () => sessionRegistry.memoryStats()));
   },
 };

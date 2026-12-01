@@ -25,6 +25,11 @@ const bySender = new Map<number, Set<string>>();
 
 const debug = Boolean(process.env.DASH_DEBUG_WATCHES);
 
+/** How many watches pages hold (the dev memory log). */
+export function heldWatchCount(): number {
+  return held.size;
+}
+
 function log(what: string, key: string): void {
   if (debug) console.log(`[senderWatches] ${what} ${key} (${held.size} live)`);
 }

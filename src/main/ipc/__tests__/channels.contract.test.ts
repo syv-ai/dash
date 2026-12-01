@@ -371,6 +371,8 @@ describe('IPC channel set', () => {
           "app:clipboardWriteText",
           "app:orchestratorAccessAnswer",
           "app:showItemInFolder",
+          "devMemory:event",
+          "devMemory:report",
           "lsp:cancel",
           "lsp:change",
           "lsp:close",

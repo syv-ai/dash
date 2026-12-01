@@ -27,6 +27,11 @@ interface WatcherEntry {
 
 const entries = new Map<string, WatcherEntry>();
 
+/** How many folders' git internals are watched (the dev memory log). */
+export function gitWatchCount(): number {
+  return entries.size;
+}
+
 /** Watch a directory's .git internals; sends 'git:fileChanged' to every window on a change. */
 export function startWatching(id: string, cwd: string): void {
   // A plain folder has no git to watch (the project's git presence watch

@@ -22,6 +22,11 @@ export function isUnwatchedPath(relPath: string): boolean {
 
 const watches = new Map<string, () => void>();
 
+/** How many working trees are watched (the dev memory log). */
+export function workingTreeWatchCount(): number {
+  return watches.size;
+}
+
 /**
  * Tell the all-files tree (`editor:treeChanged`) when anything under `cwd` is
  * created, deleted or renamed: git's own signals say nothing about untracked or

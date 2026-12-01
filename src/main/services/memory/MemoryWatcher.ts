@@ -32,6 +32,11 @@ let started = false;
 
 let notify: (projectId: string, memoryDir: string) => void = () => {};
 
+/** How many projects' memory folders are watched (the dev memory log). */
+export function memoryWatchCount(): number {
+  return watches.size;
+}
+
 /** Who hears that a project's memory folder changed (memoryIpc broadcasts the new count). */
 export function setMemoryChangeNotifier(fn: (projectId: string, memoryDir: string) => void): void {
   notify = fn;

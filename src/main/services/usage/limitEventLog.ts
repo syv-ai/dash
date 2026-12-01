@@ -1,7 +1,7 @@
-import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { app } from 'electron';
+import { appendRotating } from '@main/utils/rotatingLog';
 import type { RateLimits } from '@shared/types';
 
 /**
@@ -75,10 +75,12 @@ export function logLimitEvent(e: LimitEvent): void {
   const dir = logDir();
   if (!dir) return;
   try {
-    const file = path.join(dir, LIMIT_LOG_FILE);
-    const size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
-    if (size > MAX_LOG_BYTES) fs.renameSync(file, path.join(dir, LIMIT_LOG_ROTATED_FILE));
-    fs.appendFileSync(file, `${limitEventLine(e, new Date())}\n`);
+    appendRotating(
+      path.join(dir, LIMIT_LOG_FILE),
+      path.join(dir, LIMIT_LOG_ROTATED_FILE),
+      MAX_LOG_BYTES,
+      `${limitEventLine(e, new Date())}\n`,
+    );
   } catch (err) {
     console.warn('[limitEventLog] writing the log failed:', err);
   }

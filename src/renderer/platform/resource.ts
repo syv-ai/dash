@@ -132,12 +132,23 @@ interface Entry<K, T extends Loaded> {
   subscribe: (listener: () => void) => Unsubscribe;
 }
 
+/** Every resource's cache, for the dev memory log's count (resources live as long as the page). */
+const caches = new Set<ReadonlyMap<string, unknown>>();
+
+/** How many keys every resource holds, subscribed or kept (the dev memory log). */
+export function resourceEntryCount(): number {
+  let n = 0;
+  for (const cache of caches) n += cache.size;
+  return n;
+}
+
 export function createResource<K, T extends Loaded>(
   options: ResourceOptions<K, T>,
 ): Resource<K, T> {
   const { name, staleMs = Infinity, keep = 32 } = options;
   /** In use order: the least recently used first. */
   const entries = new Map<string, Entry<K, T>>();
+  caches.add(entries);
   const watchers = new Set<(key: K, state: ResourceState<T>, before: ResourceState<T>) => void>();
 
   function entryOf(key: K): Entry<K, T> {

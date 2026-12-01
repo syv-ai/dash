@@ -27,6 +27,7 @@
     "fix": "node scripts/hooks/fix.mjs",
     "smoke": "node scripts/smoke/cdp.mjs",
     "smoke:fixture": "node scripts/smoke/instance.mjs",
+    "memlog": "node scripts/memlog.mjs",
     "verify": "pnpm type-check && pnpm lint && pnpm test --coverage",
     "prepare": "husky && git config merge.baseline.driver \"node scripts/guard/baselineMerge.mjs %O %A %B\"",
     "postinstall": "node scripts/sign-dev-electron.mjs && pnpm run rebuild"

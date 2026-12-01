@@ -26,6 +26,17 @@ describe('parsePs', () => {
       { pid: 42, ppid: 1, rssKb: 3000 },
     ]);
   });
+
+  it('keeps the rest of a line as the command, spaces and all', () => {
+    const out = [
+      '  9  1  2048 /Applications/Dash Helper (GPU).app/x --type=gpu  ',
+      '  8  1  10',
+    ].join('\n');
+    expect(parsePs(out)).toEqual([
+      { pid: 9, ppid: 1, rssKb: 2048, command: '/Applications/Dash Helper (GPU).app/x --type=gpu' },
+      { pid: 8, ppid: 1, rssKb: 10 },
+    ]);
+  });
 });
 
 // 1 (launchd)

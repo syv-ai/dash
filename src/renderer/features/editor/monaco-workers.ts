@@ -9,6 +9,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import { OverviewRulerFeature } from 'monaco-editor/esm/vs/editor/browser/widget/diffEditor/features/overviewRulerFeature';
 import { loader } from '@monaco-editor/react';
+import { devMemoryProbe } from '@renderer/platform';
 
 // Slim the diff editor's overview ruler (15px per side by default). The
 // class's static constants are read on every layout pass, so overwriting them
@@ -61,6 +62,12 @@ if (!w.__dashMonacoWorkerInstalled) {
     },
   };
   loader.config({ monaco: monaco as unknown as Parameters<typeof loader.config>[0]['monaco'] });
+  // The dev memory log's Monaco figures (D205), from the moment it loads.
+  devMemoryProbe('monaco', () => ({
+    models: monaco.editor.getModels().length,
+    editors: monaco.editor.getEditors().length,
+    diffEditors: monaco.editor.getDiffEditors().length,
+  }));
   w.__dashMonacoWorkerInstalled = true;
 }
 

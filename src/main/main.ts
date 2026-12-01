@@ -195,6 +195,9 @@ const booted = app.whenReady().then(async () => {
   const { registerServicesIpc } = await import('./ipc');
   registerServicesIpc();
 
+  // D205: the memory log is a dev tool, never in a packaged build.
+  if (!app.isPackaged) (await import('./devMemory')).startDevMemoryLog();
+
   // Crash resilience: persist terminal mirrors every 60s (quit and kill
   // paths persist too — this only bounds what a hard crash can lose).
   setInterval(() => {

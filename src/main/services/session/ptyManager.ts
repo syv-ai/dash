@@ -22,6 +22,7 @@ import {
 import { loadWorkspaceConfig } from '@main/services/projects';
 import { app, type WebContents } from 'electron';
 import { sendTo } from '@main/utils/broadcast';
+import { devMemoryLog } from '@main/utils/devMemoryLog';
 import { IpcError } from '@main/utils/errors';
 import { TelemetryService } from '@main/services/telemetry';
 import { activityMonitor } from './ActivityMonitor';
@@ -291,6 +292,13 @@ export function setDesktopNotification(opts: { enabled: boolean }): void {
   hookServer.setDesktopNotification(opts);
 }
 
+/** Live PTYs by kind (the dev memory log). */
+export function ptyCounts(): Record<PtyKind, number> {
+  const counts: Record<PtyKind, number> = { agent: 0, shell: 0, tui: 0, service: 0 };
+  for (const record of ptys.values()) counts[record.kind] += 1;
+  return counts;
+}
+
 export function hasPty(id: string): boolean {
   return ptys.has(id);
 }
@@ -440,6 +448,7 @@ async function ensureTaskSession(opts: {
           throw unwantedError(opts.id, opts.signal);
         }
         TelemetryService.capture('session_woken');
+        devMemoryLog.event('session.woke', { taskId: opts.id });
       }
       return opts.jobId;
     }
@@ -526,6 +535,7 @@ async function ensureTaskSession(opts: {
     throw unwantedError(opts.id, opts.signal);
   }
   const extra = validateExtraArgs(opts.extraArgs);
+  devMemoryLog.event('session.started', { taskId: opts.id, resumed: Boolean(resumeSessionId) });
   TelemetryService.capture('session_started', {
     resumed: Boolean(resumeSessionId),
     model: opts.model ?? 'default',
@@ -598,6 +608,7 @@ function spawnAttach(options: {
     void endPty(previous);
   }
   ptys.set(options.id, record);
+  devMemoryLog.event('attach.spawned', { id: options.id });
   // A client being killed (hibernated, replaced) can still print while it
   // exits; that output must not reach the pane's next client.
   const output = (record.output = outputFor(options.id, record, { onlyWhileCurrent: true }));
@@ -615,6 +626,7 @@ function spawnAttach(options: {
 
   proc.onExit(({ exitCode, signal }: { exitCode: number; signal?: number }) => {
     // Skip if this PTY was replaced by a new attach (kill+restart on reattach)
+    devMemoryLog.event('attach.exited', { id: options.id, exitCode });
     if (ptys.get(options.id) !== record) return;
     // The attach client exited (Esc out of agent view, Ctrl+Z, or the session
     // process went away). The session and its activity entry live on; only
@@ -1034,6 +1046,7 @@ async function stopTaskSessionNow(taskId: string, reason: SleepReason): Promise<
   await supervisorService.stop(task.jobId);
   DatabaseService.markTaskSessionStopped(taskId);
   TelemetryService.capture('session_slept', { reason });
+  devMemoryLog.event('session.slept', { taskId, reason });
 }
 
 /**
