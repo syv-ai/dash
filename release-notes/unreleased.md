@@ -34,3 +34,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Ports:** on Windows, a service's run, stop and logs commands now run in cmd, and Stop without a stop command ends what listens on the port with every process under it; it leaves Docker's and WSL's port proxies alone and asks for a stop command instead. Stop now ends only the process listening on the port, never a client of it such as your browser. Nothing to do.
 - **Git:** on Windows, cancelling a commit now stops its pre-commit hooks too, and shows as cancelled. Nothing to do.
 - **Projects:** quitting Dash now stops a project generator still running from New project, instead of leaving it behind. Nothing to do.
+- **Terminal:** a task's terminal now holds GPU memory only while it's on screen, so Dash uses about 150 MB less of it with several tasks open. Nothing to do.
