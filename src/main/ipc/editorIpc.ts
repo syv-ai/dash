@@ -264,7 +264,10 @@ export async function listDirectory(cwd: string, dirPath: string): Promise<DirEn
   return listed.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+/** A commit the checkout no longer has lists no files: an answer, which the
+ *  renderer drops a restored view on. Any other failure stays a failure. */
 async function listCommitRepoFiles(cwd: string, hash: string): Promise<RepoListing> {
+  if (!(await hasCommit(cwd, hash))) return { files: [], dirs: [] };
   const out = (
     await execFileAsync('git', ['ls-tree', '-r', '-z', '--name-only', hash], {
       cwd,
@@ -274,6 +277,21 @@ async function listCommitRepoFiles(cwd: string, hash: string): Promise<RepoListi
   ).stdout;
   // A commit's symlinks are blobs (their target path): files here.
   return { files: out.split('\0').filter(Boolean).sort(), dirs: [] };
+}
+
+/** `rev-parse --verify --quiet` exits 1, silently, only for a revision that
+ *  names no commit; 128 is git failing (not a repository, a lock). */
+async function hasCommit(cwd: string, hash: string): Promise<boolean> {
+  try {
+    await execFileAsync('git', ['rev-parse', '--verify', '--quiet', `${hash}^{commit}`], {
+      cwd,
+      timeout: 5000,
+    });
+    return true;
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 1) return false;
+    throw error;
+  }
 }
 
 /** `git log --numstat`'s format for `parseCommitLog`: each commit opens with

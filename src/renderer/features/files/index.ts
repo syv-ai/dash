@@ -10,7 +10,7 @@ export type {
   TreeSelection,
 } from './model';
 export { treeOrder } from './treeOrder';
-export { filesModule, useTreeVersion } from './store';
+export { filesModule, onTreeChanged, useTreeVersion, useTreeWatch } from './store';
 export { absolutePath, fileRef, isOutsideWorktree } from './fileRef';
 export type { LineRange } from './fileRef';
 export type { OpenOptions } from './openOptions';

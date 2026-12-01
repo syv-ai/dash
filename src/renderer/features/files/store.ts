@@ -2,10 +2,19 @@
  * The files feature's main-side state: the working-tree watch behind the
  * all-files tree (and the editor's disk-backed views), ref-counted per folder
  * across everything that shows it, and the version that moves on each change
- * main reports (`editor:treeChanged`), which a listing keys on to reload.
+ * main reports (`editor:treeChanged`). The one listener on that event: a
+ * listing keyed on the version reloads, and a store follows it with
+ * `onTreeChanged`.
  */
 import { create } from 'zustand';
-import { bus, createWatch, ipc, useWatch, type StoreModule } from '@renderer/platform';
+import {
+  bus,
+  createWatch,
+  ipc,
+  useWatch,
+  type StoreModule,
+  type Unsubscribe,
+} from '@renderer/platform';
 
 export const treeWatch = createWatch<string>({
   key: (cwd) => cwd,
@@ -33,8 +42,22 @@ export const treeVersion = (cwd: string): number => useVersions.getState().byCwd
  * all-files tree shows too.
  */
 export function useTreeVersion(cwd: string, enabled: boolean): number {
-  useWatch(treeWatch, enabled && cwd ? cwd : null);
+  useTreeWatch(cwd, enabled);
   return useVersions((s) => s.byCwd[cwd] ?? 0);
+}
+
+/** Hold main's watch on `cwd` while `enabled`, for a store that follows it
+ *  with `onTreeChanged` rather than keying a read on the version. */
+export function useTreeWatch(cwd: string, enabled: boolean): void {
+  useWatch(treeWatch, enabled && cwd ? cwd : null);
+}
+
+/** Hear each folder whose files came, went or were renamed, while someone
+ *  holds its watch. */
+export function onTreeChanged(listener: (cwd: string) => void): Unsubscribe {
+  return useVersions.subscribe(({ byCwd }, prev) => {
+    for (const cwd of Object.keys(byCwd)) if (byCwd[cwd] !== prev.byCwd[cwd]) listener(cwd);
+  });
 }
 
 export const filesModule: StoreModule = {

@@ -40,7 +40,8 @@ vi.mock('@renderer/platform', async (actual) => ({
   confirm: h.confirm,
 }));
 
-const { runInit } = await import('@renderer/platform');
+const { bus, runInit } = await import('@renderer/platform');
+const { filesModule } = await import('@renderer/features/files');
 const { useProjects } = await import('@renderer/state/projects');
 const { useEditors } = await import('../editorsStore');
 const { useEditorTabs, selectLayout } = await import('../editorTabsStore');
@@ -63,6 +64,8 @@ let key: string;
 let cwd: string;
 let stop: () => void;
 let listings: Record<string, string[]>;
+/** The trees whose listing fails to read. */
+let failing: Set<string>;
 let changes: Record<string, FileChange[]>;
 const host = {
   reviewOf: vi.fn<() => PrReview | null>(() => null),
@@ -116,6 +119,7 @@ function boot(active = true) {
     activeTaskId: active ? key : null,
   });
   stop = runInit((scope) => {
+    filesModule.init(scope);
     editorWorkspaceModule.init(scope);
     scope.add(connectWorkspaceHost(host));
   });
@@ -125,6 +129,7 @@ beforeEach(() => {
   key = `t${++n}`;
   cwd = `/w${n}`;
   listings = { working: ['README.md', 'a.ts', 'b.ts'], abc: ['a.ts', 'c.ts'] };
+  failing = new Set();
   changes = { abc: [file('c.ts'), file('a.ts')], h1: [file('a.ts')] };
   h.dirty.clear();
   host.reviewOf.mockReturnValue(null);
@@ -132,12 +137,14 @@ beforeEach(() => {
   host.loadReview.mockResolvedValue({ ok: false, error: 'offline' });
   installWindow(
     makeElectronApiMock({
-      editorListRepoFiles: vi.fn(({ source }: { source: { kind: string; hash?: string } }) =>
-        Promise.resolve({
-          success: true,
-          data: { files: listings[source.hash ?? 'working'] ?? [], dirs: [] },
-        }),
-      ),
+      editorListRepoFiles: vi.fn(({ source }: { source: { kind: string; hash?: string } }) => {
+        const tree = source.hash ?? 'working';
+        return Promise.resolve(
+          failing.has(tree)
+            ? { success: false, error: 'git timed out' }
+            : { success: true, data: { files: listings[tree] ?? [], dirs: [] } },
+        );
+      }),
       editorListFilesInCommit: vi.fn(({ hash }: { hash: string }) =>
         Promise.resolve({ success: true, data: changes[hash] ?? [] }),
       ),
@@ -278,6 +285,15 @@ describe('a view restored from the last session', () => {
     await showFiles('abc');
     expect(picked()).toEqual(COMMIT);
   });
+
+  it('stays on its commit when the listing fails to read: the next read may pass', async () => {
+    failing.add('abc');
+    boot();
+    openEditor({ initialView: COMMIT });
+    await showFiles('abc');
+    expect(picked()).toEqual(COMMIT);
+    expect(host.viewDropped).not.toHaveBeenCalled();
+  });
 });
 
 describe('a target', () => {
@@ -332,6 +348,16 @@ describe('the task’s comments', () => {
       key,
       new Set(['README.md', 'a.ts', 'b.ts']),
     );
+  });
+
+  it('are pruned again when the working tree’s files change on disk', async () => {
+    boot();
+    openEditor();
+    await showFiles();
+    listings.working = ['a.ts'];
+    bus.emit('editor:treeChanged', { cwd });
+    await settle();
+    expect(host.pruneComments).toHaveBeenLastCalledWith(key, new Set(['a.ts']));
   });
 
   it('are left alone while the listing is empty', async () => {

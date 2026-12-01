@@ -1,18 +1,15 @@
 import type { FileChange, RepoListing } from '@shared/types';
-import { createResource, ipc } from '@renderer/platform';
+import { createResource, ipc, unwrap } from '@renderer/platform';
 import { frozenCommit, type CommitSummary, type EditorView } from '../types';
 
 /*
  * The view-dependent git reads, as resources: a commit's or PR's changed
  * files, a tree's paths, a branch's commits. Components read them with
  * `useResource` (`useEditorViewData`); the workspace store follows them for
- * what it does once a view's files are in (`workspace.ts`). A read git cannot
- * answer lands as nothing, never as an error.
+ * what it does once a view's files are in (`workspace.ts`). A failed read is
+ * the resource's error, never empty data: empty is an answer (a commit main
+ * no longer has lists no files), a failure may be gone on the next read.
  */
-
-const NO_FILES: FileChange[] = [];
-const NO_LISTING: RepoListing = { files: [], dirs: [] };
-const NO_COMMITS: CommitSummary[] = [];
 
 /** The files a commit changed against `base` (absent: its parent). */
 export interface CommitFilesKey {
@@ -25,8 +22,7 @@ export const commitFiles = createResource<CommitFilesKey, FileChange[]>({
   name: 'editor.commitFiles',
   key: ({ cwd, hash, base }) => JSON.stringify([cwd, hash, base ?? null]),
   fetch: async ({ cwd, hash, base }) => {
-    const r = await ipc().editorListFilesInCommit({ cwd, hash, base });
-    return r.success && r.data ? r.data : NO_FILES;
+    return unwrap(await ipc().editorListFilesInCommit({ cwd, hash, base }));
   },
 });
 
@@ -45,8 +41,7 @@ export const repoListing = createResource<RepoListingKey, RepoListing>({
   fetch: async ({ cwd, hash }) => {
     const source =
       hash === null ? ({ kind: 'working' } as const) : ({ kind: 'commit', hash } as const);
-    const r = await ipc().editorListRepoFiles({ cwd, source });
-    return r.success && r.data ? r.data : NO_LISTING;
+    return unwrap(await ipc().editorListRepoFiles({ cwd, source }));
   },
 });
 
@@ -66,8 +61,7 @@ export const commitList = createResource<CommitsKey, CommitSummary[]>({
     JSON.stringify([cwd, limit, headSha ?? null, range?.base ?? null, range?.head ?? null]),
   staleMs: 0,
   fetch: async ({ cwd, limit, range }) => {
-    const r = await ipc().editorListCommits({ cwd, limit, range });
-    return r.success && r.data ? r.data : NO_COMMITS;
+    return unwrap(await ipc().editorListCommits({ cwd, limit, range }));
   },
 });
 

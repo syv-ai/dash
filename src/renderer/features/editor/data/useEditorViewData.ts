@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { FileChange, RepoListing } from '@shared/types';
-import { useTreeVersion } from '@renderer/features/files';
+import { useTreeWatch } from '@renderer/features/files';
 import { useResource, type ShownState } from '@renderer/platform';
 import { frozenCommit, type CommitSummary, type EditorView } from '../types';
 import {
@@ -66,8 +66,8 @@ export function useEditorViewData(
   // The working tree's listing follows the disk: a file made, deleted or
   // moved out by anyone reloads it (git status alone misses a listed path
   // going away, and ignored files entirely). This holds the folder's watch;
-  // the editor's module reads the listing again on each change.
-  useTreeVersion(cwd, enabled.files && !frozen);
+  // the workspace's module reads the listing again on each change.
+  useTreeWatch(cwd, enabled.files && !frozen);
   const listing = useResource(repoListing, enabled.files ? repoListingKey(cwd, view) : null, {
     keepPrevious: true,
   });

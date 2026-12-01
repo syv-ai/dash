@@ -1,10 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import type { FixPage } from '@shared/fixPages';
-import type { DiffComment, FileChange, GitStatus, PrRef, PrReview } from '@shared/types';
-import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
+import type {
+  DiffComment,
+  FileChange,
+  GitStatus,
+  PrRef,
+  PrReview,
+  RepoListing,
+} from '@shared/types';
+import { absolutePath, isOutsideWorktree, onTreeChanged } from '@renderer/features/files';
 import {
-  bus,
   confirm,
   onSelect,
   toast,
@@ -14,6 +20,7 @@ import {
   type StoreModule,
 } from '@renderer/platform';
 import { selectActiveTask, selectTaskByPath, useProjects } from '@renderer/state/projects';
+import { createSignal } from './binding/signal';
 import { addCloseGuard } from './closeGuard';
 import { readStoredView, writeStoredView } from './data/viewPersistence';
 import { commitFiles, commitFilesKey, repoListing, repoListingKey } from './data/viewResources';
@@ -116,8 +123,10 @@ const idle = (): Pending => ({
 });
 
 let wait = idle();
-let host: WorkspaceHost | null = null;
-const hostListeners = new Set<() => void>();
+/** The host connected, as of the last change it reported: a new object each
+ *  time, so the signal tells `useWorkspaceHost` to read again. */
+const connected = createSignal<{ readonly host: WorkspaceHost | null }>({ host: null });
+const host = (): WorkspaceHost | null => connected.get().host;
 
 const workspace = (key: string): Workspace | null => {
   const ws = useWorkspace.getState().current;
@@ -145,7 +154,7 @@ function showHeldReveal(): void {
   const held = wait.reveal;
   wait.reveal = null;
   const ws = useWorkspace.getState().current;
-  if (!held || !ws || host?.scopeOf(ws.picked) !== held.scope) return;
+  if (!held || !ws || host()?.scopeOf(ws.picked) !== held.scope) return;
   useEditorTabs.getState().open(ws.key, held.path);
   patch({ revealCommentId: held.commentId });
 }
@@ -179,10 +188,9 @@ function read<K, T extends Loaded>(
   return state;
 }
 
-function listedPaths(cwd: string, view: EditorView, fetch: boolean): readonly string[] | null {
-  const state = read(repoListing, repoListingKey(cwd, view), fetch);
-  return answered(state) ? (state.data?.files ?? NO_PATHS) : null;
-}
+/** A listing's paths once its read answered; a failed one answers with what it had. */
+const pathsOf = (state: ResourceState<RepoListing>): readonly string[] | null =>
+  answered(state) ? (state.data?.files ?? NO_PATHS) : null;
 
 /**
  * Bring the workspace up to what its stores now say. Idempotent: every event
@@ -199,15 +207,17 @@ function reconcile(): void {
   // Closed, the editor loads no files: what it waits on is read once it opens.
   const open = editor !== null;
   const view = ws.picked;
-  const paths = listedPaths(ws.cwd, view, open);
+  const listing = read(repoListing, repoListingKey(ws.cwd, view), open);
+  const paths = pathsOf(listing);
   const taskId = workspaceTaskId(ws);
 
   // Once the working tree's files are known, hard-delete the task's
   // persisted comments whose path no longer exists.
-  const working = listedPaths(ws.cwd, WORKING, false);
-  if (taskId && host && working && working.length > 0 && wait.prunedFor !== working) {
+  const working = pathsOf(repoListing.get(repoListingKey(ws.cwd, WORKING)));
+  const port = host();
+  if (taskId && port && working && working.length > 0 && wait.prunedFor !== working) {
     wait.prunedFor = working;
-    host.pruneComments(taskId, new Set(working));
+    port.pruneComments(taskId, new Set(working));
   }
 
   if (wait.wantReadme && paths && paths.length > 0) {
@@ -222,7 +232,7 @@ function reconcile(): void {
   // task's, R313), none in a folder that is no task's worktree.
   const filesKey = commitFilesKey(ws.cwd, view);
   const changedState = filesKey ? read(commitFiles, filesKey, true) : null;
-  const status = !filesKey && taskId ? (host?.gitStatus(ws.cwd) ?? null) : null;
+  const status = !filesKey && taskId ? (host()?.gitStatus(ws.cwd) ?? null) : null;
   const changedFiles: readonly FileChange[] | null = changedState
     ? answered(changedState)
       ? (changedState.data ?? NO_FILES)
@@ -234,14 +244,15 @@ function reconcile(): void {
 
   // Validate a restored commit view once the editor opens: a commit's tree
   // lists every file, so an empty listing means the sha is gone → working.
+  // Only a listing read says so: a failed read may pass, so the view stays.
   // (A PR's view is never restored: review mode shows it afresh.)
   if (!wait.validated) {
     if (view.kind !== 'commit') wait.validated = true;
-    else if (settled) {
+    else if (settled && listing.status === 'ready') {
       wait.validated = true;
       if (paths.length === 0) {
         setView(WORKING);
-        host?.viewDropped(key);
+        host()?.viewDropped(key);
         return reconcile();
       }
     }
@@ -389,11 +400,12 @@ export const editorWorkspace = {
    */
   async showPr(key: string, { provider, number }: PrRef, signal?: AbortSignal): Promise<boolean> {
     const ws = workspace(key);
-    if (!ws?.projectId || !host) return false;
+    const port = host();
+    if (!ws?.projectId || !port) return false;
     const opened = wait;
-    let review = host.reviewOf(ws.projectId, ws.cwd, { provider, number });
+    let review = port.reviewOf(ws.projectId, ws.cwd, { provider, number });
     if (!review) {
-      const loaded = await host.loadReview(ws.projectId, ws.cwd, number);
+      const loaded = await port.loadReview(ws.projectId, ws.cwd, number);
       if (signal?.aborted || wait !== opened) return false;
       if (!loaded.ok) {
         toast.error(`Could not load PR #${number}`, {
@@ -425,7 +437,7 @@ export const editorWorkspace = {
     const ws = workspace(key);
     if (!ws) return;
     wait.reveal = { path, commentId, scope };
-    if (host?.scopeOf(ws.picked) === scope) showHeldReveal();
+    if (host()?.scopeOf(ws.picked) === scope) showHeldReveal();
   },
 
   clearReveal(key: string): void {
@@ -438,30 +450,22 @@ export const editorWorkspace = {
 /** Connect the editor's port onto the features above it; returns the disconnect. */
 export function connectWorkspaceHost(next: WorkspaceHost): () => void {
   const changed = () => {
-    for (const listener of [...hostListeners]) listener();
+    connected.set({ host: next });
     reconcile();
   };
-  host = next;
   const unsubscribe = next.subscribe(changed);
   changed();
   return () => {
     unsubscribe();
-    if (host !== next) return;
-    host = null;
-    for (const listener of [...hostListeners]) listener();
+    if (host() === next) connected.set({ host: null });
   };
 }
-
-const subscribeHost = (listener: () => void) => {
-  hostListeners.add(listener);
-  return () => void hostListeners.delete(listener);
-};
 
 /** One read through the port (null while nothing is connected), rendering
  *  again when its answer is another. Answer with what the host holds, not a
  *  new object each time. */
 export function useWorkspaceHost<T>(read: (host: WorkspaceHost | null) => T): T {
-  return useSyncExternalStore(subscribeHost, () => read(host));
+  return useSyncExternalStore(connected.subscribe, () => read(host()));
 }
 
 /**
@@ -509,9 +513,7 @@ export const editorWorkspaceModule: StoreModule = {
     add(subscribeDirty(reconcile));
     // The working tree's listing follows the disk (while someone watches it).
     add(
-      bus.on('editor:treeChanged', ({ cwd }) =>
-        repoListing.invalidate((key) => key.cwd === cwd && key.hash === null),
-      ),
+      onTreeChanged((cwd) => repoListing.invalidate((key) => key.cwd === cwd && key.hash === null)),
     );
     add(close);
   },

@@ -74,4 +74,15 @@ describe('editor channels that name a revision', () => {
       data: { originalContent: 'one\n', modifiedContent: 'two\n' },
     });
   });
+
+  it("a commit the checkout doesn't have lists no files; a git that fails is a failure", async () => {
+    const gone = { kind: 'commit', hash: '0'.repeat(40) };
+    expect(await invoke('editor:listRepoFiles', { cwd, source: gone })).toEqual({
+      success: true,
+      data: { files: [], dirs: [] },
+    });
+    expect(await invoke('editor:listRepoFiles', { cwd: tmp, source: gone })).toMatchObject({
+      success: false,
+    });
+  });
 });
