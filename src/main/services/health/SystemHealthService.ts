@@ -275,7 +275,11 @@ class SystemHealthServiceImpl {
 
   private async logSample(counts: () => MainCounts): Promise<void> {
     try {
-      // Asked now, so the renderer's figures are of this sample's moment.
+      // Main's own figures and the renderer's request first, so the whole
+      // sample is of one moment.
+      const now = Date.now();
+      const memoryUsage = process.memoryUsage();
+      const mainCounts = counts();
       const [m, renderer] = await Promise.all([
         this.measure(true),
         devMemoryLog.requestRenderer(
@@ -285,7 +289,7 @@ class SystemHealthServiceImpl {
       ]);
       devMemoryLog.sample(
         buildMemoryRecord({
-          now: Date.now(),
+          now,
           uptimeS: Math.round(process.uptime()),
           version: app.getVersion(),
           metric: m.metric,
@@ -296,8 +300,8 @@ class SystemHealthServiceImpl {
           bytesByPid: m.bytesByPid,
           machine: m.machine,
           pressure: m.pressure,
-          memoryUsage: process.memoryUsage(),
-          counts: counts(),
+          memoryUsage,
+          counts: mainCounts,
           renderer,
         }),
       );

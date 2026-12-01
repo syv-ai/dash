@@ -28,19 +28,13 @@ export class DevMemoryLog {
     this.dir = dir;
   }
 
-  get on(): boolean {
-    return this.dir !== null;
-  }
-
   event(name: string, fields?: DevMemoryFields): void {
-    if (!this.on) return;
-    this.write({ ...fields, t: this.iso(), type: 'event', name });
+    if (this.dir) this.write(this.dir, { ...fields, t: this.iso(), type: 'event', name });
   }
 
   /** One sample's line: `buildMemoryRecord`'s record (services/health). */
   sample(record: object): void {
-    if (!this.on) return;
-    this.write({ t: this.iso(), type: 'sample', ...record });
+    if (this.dir) this.write(this.dir, { t: this.iso(), type: 'sample', ...record });
   }
 
   /**
@@ -75,11 +69,11 @@ export class DevMemoryLog {
     return new Date(this.now()).toISOString();
   }
 
-  private write(line: object): void {
+  private write(dir: string, line: object): void {
     try {
       appendRotating(
-        path.join(this.dir!, MEMORY_LOG_FILE),
-        path.join(this.dir!, MEMORY_LOG_ROTATED_FILE),
+        path.join(dir, MEMORY_LOG_FILE),
+        path.join(dir, MEMORY_LOG_ROTATED_FILE),
         MAX_LOG_BYTES,
         `${JSON.stringify(line)}\n`,
       );
