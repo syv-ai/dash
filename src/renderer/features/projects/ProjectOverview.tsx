@@ -27,7 +27,7 @@ import {
   Button,
   Collapsible,
   CollapsibleContent,
-  Kbd,
+  Keys,
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
@@ -253,13 +253,7 @@ export function ProjectOverview({
                   <p className="text-base text-ink-2 mb-4">
                     No tasks yet — create one to start a Claude session.
                   </p>
-                  {newTaskBinding && (
-                    <div className="inline-flex items-center gap-0.5">
-                      {getBindingKeys(newTaskBinding).map((key, i) => (
-                        <Kbd key={i}>{key}</Kbd>
-                      ))}
-                    </div>
-                  )}
+                  {newTaskBinding && <Keys keys={getBindingKeys(newTaskBinding)} />}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">

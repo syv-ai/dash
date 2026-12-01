@@ -12,13 +12,11 @@ export function ProjectSettingsHost() {
     <ProjectSettingsModal
       project={project}
       onClose={() => setTarget(null)}
-      onRename={(id, newName) => {
+      onRename={async (id, newName) => {
         const proj = useProjects.getState().projects.find((p) => p.id === id);
-        if (!proj) return;
-        void (async () => {
-          if (!(await renameProject(proj, newName))) return;
-          setTarget((prev) => (prev?.id === id ? { ...prev, name: newName } : prev));
-        })();
+        if (!proj || !(await renameProject(proj, newName))) return false;
+        setTarget((prev) => (prev?.id === id ? { ...prev, name: newName } : prev));
+        return true;
       }}
     />
   );

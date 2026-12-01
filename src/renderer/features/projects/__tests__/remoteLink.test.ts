@@ -24,7 +24,14 @@ describe('remoteLink', () => {
       label: 'git@git.example.com:team/app',
     });
     expect(remoteLink('https://git.example.com/team/app.git')).toEqual({
-      href: 'https://git.example.com/team/app.git',
+      href: 'https://git.example.com/team/app',
+      label: 'git.example.com/team/app',
+    });
+  });
+
+  it('never links or shows an https remote’s userinfo', () => {
+    expect(remoteLink('https://me:s3cret@git.example.com/team/app.git/')).toEqual({
+      href: 'https://git.example.com/team/app',
       label: 'git.example.com/team/app',
     });
   });

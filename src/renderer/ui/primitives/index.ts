@@ -53,7 +53,7 @@ export { EmptyState } from './empty';
 export { Form, FormControl } from './form';
 export { HoverCard } from './hover-card';
 export { Input } from './input';
-export { Kbd } from './kbd';
+export { Kbd, Keys } from './kbd';
 export { Label } from './label';
 export { Popover, PopoverAnchor, PopoverArrow, PopoverContent, PopoverTrigger } from './popover';
 export { Meter, clampPercent } from './progress';

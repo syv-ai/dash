@@ -16,24 +16,25 @@ const CONFIG_FILE = 'config.json';
 const LOCAL_CONFIG_FILE = 'config.local.json';
 
 /**
- * `.dash/<file>`'s JSON object, or undefined when there is none. A file that
- * isn't a JSON object throws: an editor that read it as empty would save its
- * defaults over what the person wrote.
+ * `.dash/<file>`'s JSON object, or undefined when there is none (or it is
+ * empty). A file that can't be read or isn't a JSON object throws: an editor
+ * that read it as empty would save its defaults over what the person wrote.
  */
 function readObject(projectPath: string, file: string): Record<string, unknown> | undefined {
   const filePath = path.join(projectPath, DASH_DIR, file);
   if (!fs.existsSync(filePath)) return undefined;
   const name = `${DASH_DIR}/${file}`;
-  const text = fs.readFileSync(filePath, 'utf-8');
   let parsed: unknown;
   try {
+    const text = fs.readFileSync(filePath, 'utf-8');
+    if (!text.trim()) return undefined;
     parsed = JSON.parse(text);
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
-    throw new IpcError(`${name} isn't valid JSON (${why}).`, 'CONFLICT');
+    throw new IpcError(`${name} can't be read as JSON (${why}).`, 'VALIDATION');
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new IpcError(`${name} isn't a JSON object.`, 'CONFLICT');
+    throw new IpcError(`${name} isn't a JSON object.`, 'VALIDATION');
   }
   return parsed as Record<string, unknown>;
 }

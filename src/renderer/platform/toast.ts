@@ -1,8 +1,9 @@
 /**
  * The app's toasts, as a queue here so stores and boot modules can toast
  * without importing ui. Every toast is a `ToastView` on the Toaster's surface:
- * `app/hosts/ToastHost` is the one host, and it draws what this queue hands it. Durations, dedupe and the focus gate come from
- * `toastPolicy`; no caller passes a duration.
+ * `app/hosts/ToastHost` is the one host, and it draws what this queue hands
+ * it. Durations, dedupe and the focus gate come from `toastPolicy`; no caller
+ * passes a duration.
  *
  * Same kind and title (or the same `key`) → one toast, updated in place, its
  * countdown restarted: an IPC failing in a loop gives one toast, not a stack.

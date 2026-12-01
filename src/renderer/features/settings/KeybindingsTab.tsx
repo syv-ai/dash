@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { DEFAULT_KEYBINDINGS, groupByCategory, useSettings } from '@renderer/state/settings';
-import { Badge, Button, Kbd } from '@renderer/ui/primitives';
+import { Badge, Button, Keys } from '@renderer/ui/primitives';
 import { FormSection, SettingRow } from '@renderer/ui/blocks';
 import { IconButton } from '@renderer/ui/components';
 import { useDomEvent } from '@renderer/ui/hooks';
@@ -95,16 +95,6 @@ export function KeybindingsTab() {
         ))}
       </FormSection>
     </>
-  );
-}
-
-function Keys({ keys }: { keys: string[] }) {
-  return (
-    <span className="flex items-center gap-0.5">
-      {keys.map((k, i) => (
-        <Kbd key={i}>{k}</Kbd>
-      ))}
-    </span>
   );
 }
 

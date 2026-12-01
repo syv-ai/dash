@@ -86,9 +86,18 @@ describe('a config file that is not a JSON object', () => {
   it('is refused by the shared read, apart from a missing one', () => {
     expect(loadSharedWorkspaceConfig(tmpDir)).toBeNull();
     writeRaw('.dash/config.json', '{ nope');
-    expect(() => loadSharedWorkspaceConfig(tmpDir)).toThrow(/config\.json isn't valid JSON/);
+    expect(() => loadSharedWorkspaceConfig(tmpDir)).toThrow(/config\.json can't be read as JSON/);
     writeRaw('.dash/config.json', '[1]');
     expect(() => loadSharedWorkspaceConfig(tmpDir)).toThrow(/config\.json isn't a JSON object/);
+  });
+
+  it('reads as none when it is empty, and is written then', () => {
+    writeRaw('.dash/config.json', '  \n');
+    expect(loadSharedWorkspaceConfig(tmpDir)).toBeNull();
+    writeRaw('.dash/config.local.json', '');
+    expect(loadLocalTaskDefaults(tmpDir)).toEqual({});
+    writeWorkspaceConfig(tmpDir, { taskDefaults: { useWorktree: false } });
+    expect(loadSharedWorkspaceConfig(tmpDir)).toEqual({ taskDefaults: { useWorktree: false } });
   });
 
   it('is never written over with defaults', () => {

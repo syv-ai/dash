@@ -13,3 +13,14 @@ export function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
     />
   );
 }
+
+/** A shortcut as its keycaps in a row, in order: `['⌘', 'W']` (`getBindingKeys` gives them). */
+export function Keys({ keys, className }: { keys: readonly string[]; className?: string }) {
+  return (
+    <span className={cn('inline-flex items-center gap-0.5', className)}>
+      {keys.map((key, i) => (
+        <Kbd key={i}>{key}</Kbd>
+      ))}
+    </span>
+  );
+}

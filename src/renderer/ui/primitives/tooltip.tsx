@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Tooltip as TooltipPrimitive } from 'radix-ui';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@renderer/lib';
-import { Kbd } from './kbd';
+import { Keys } from './kbd';
 
 /** The window's top strip doubles as the macOS titlebar drag region; keep
  *  tooltips out of it so a header button's tooltip flips below. */
@@ -111,11 +111,7 @@ export function TooltipCard({ title, icon: Icon, shortcut, body, rows }: RichToo
         {Icon && <Icon size={14} strokeWidth={1.8} className="shrink-0 text-icon" />}
         <span className="min-w-0 type-heading">{title}</span>
         {shortcut && shortcut.length > 0 && (
-          <span className="ml-auto flex shrink-0 gap-0.5 pl-2">
-            {shortcut.map((key, i) => (
-              <Kbd key={i}>{key}</Kbd>
-            ))}
-          </span>
+          <Keys keys={shortcut} className="ml-auto shrink-0 pl-2" />
         )}
       </div>
       {body !== undefined && body !== null && body !== '' && (

@@ -97,9 +97,9 @@ describe('projectSettings', () => {
   });
 
   it("fails with main's reason for a file it can't read, never seeding defaults over it", async () => {
-    const error = ".dash/config.json isn't valid JSON (Unexpected token).";
+    const error = ".dash/config.json can't be read as JSON (Unexpected token).";
     api.readWorkspaceConfig = vi.fn(() =>
-      Promise.resolve({ success: false, error, code: 'CONFLICT' }),
+      Promise.resolve({ success: false, error, code: 'VALIDATION' }),
     );
     api.readLocalTaskDefaults = vi.fn(() => ok({}));
     await expect(projectSettings.ensure({ path: '/p', opening: 2 })).rejects.toThrow(error);

@@ -246,15 +246,13 @@ function ScratchpadPane({
     [scratchpad],
   );
   if (scratchpad === undefined) {
-    return (
-      error && (
-        <EmptyState
-          illustration={FolderOpen}
-          title="Could not read the scratchpad"
-          description={error}
-        />
-      )
-    );
+    return error ? (
+      <EmptyState
+        illustration={FolderOpen}
+        title="Could not read the scratchpad"
+        description={error}
+      />
+    ) : null;
   }
   if (!scratchpad?.exists) {
     return (

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { AdoConnectionForm } from './vcs/ado/AdoConnectionForm';
 import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
@@ -16,13 +17,14 @@ import {
   type LocalValues,
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
-import { ipc, problemOf, toast, useResource, type Problem } from '@renderer/platform';
+import { ipc, problemOf, toast, unwrap, useResource, type Problem } from '@renderer/platform';
 import { nextOpening, projectSettings, type ProjectSettingsLoad } from './resources';
 
 interface ProjectSettingsModalProps {
   project: Project;
   onClose: () => void;
-  onRename: (id: string, name: string) => void;
+  /** Resolves false when the rename failed (which has been said): the save stops there. */
+  onRename: (id: string, name: string) => Promise<boolean>;
 }
 
 export function ProjectSettingsModal({ project, onClose, onRename }: ProjectSettingsModalProps) {
@@ -76,23 +78,28 @@ function ProjectSettingsForm({
   async function save(next: ConfigureValues, own: LocalValues) {
     setSaving(true);
     try {
-      if (next.name.trim() && next.name.trim() !== project.name) {
-        onRename(project.id, next.name.trim());
-      }
-      const resp = await ipc().writeWorkspaceConfig({
-        projectPath: project.path,
-        config: valuesToConfig(next),
-      });
-      if (!resp.success) {
-        toast.error(resp.error || 'Failed to save project config');
+      const name = next.name.trim();
+      if (name && name !== project.name && !(await onRename(project.id, name))) return;
+      try {
+        unwrap(
+          await ipc().writeWorkspaceConfig({
+            projectPath: project.path,
+            config: valuesToConfig(next),
+          }),
+        );
+      } catch (error) {
+        toast.failure('Couldn’t save the project settings', error);
         return;
       }
-      const localResp = await ipc().writeLocalTaskDefaults({
-        projectPath: project.path,
-        defaults: valuesToLocal(own),
-      });
-      if (!localResp.success) {
-        toast.error(localResp.error || 'Failed to save your own project settings');
+      try {
+        unwrap(
+          await ipc().writeLocalTaskDefaults({
+            projectPath: project.path,
+            defaults: valuesToLocal(own),
+          }),
+        );
+      } catch (error) {
+        toast.failure('Couldn’t save your own project settings', error);
         return;
       }
       toast.success('Project settings saved');
@@ -117,11 +124,14 @@ function ProjectSettingsForm({
       <DialogFooter
         status={
           unreadable && (
-            <p className="text-xs break-words text-state-fail">
-              <ProblemText
-                {...unreadable}
-                message={`${unreadable.message} Fix it, then open Project settings again: saving now would write over it.`}
-              />
+            <p className="flex items-start gap-1.5 type-caption break-words">
+              <CircleAlert size={14} strokeWidth={1.8} className="shrink-0 text-state-fail" />
+              <span>
+                <ProblemText
+                  {...unreadable}
+                  message={`${unreadable.message} Fix it, then open Project settings again.`}
+                />
+              </span>
             </p>
           )
         }
