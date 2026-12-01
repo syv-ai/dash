@@ -12,7 +12,7 @@ import type {
 import { createResource, ipc, unwrap } from '@renderer/platform';
 
 /** Commits per page of the commit graph. */
-export const COMMIT_PAGE_SIZE = 150;
+const COMMIT_PAGE_SIZE = 150;
 
 const readPage = async (cwd: string, skip: number): Promise<CommitGraphData> =>
   unwrap(await ipc().gitGetCommitGraph({ cwd, limit: COMMIT_PAGE_SIZE, skip }));

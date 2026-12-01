@@ -14,7 +14,7 @@ const HINT =
 
 /** The custom agents a session in `projectPath` can run as, the plugins of
  *  `extraArgs`' `--plugin-dir` folders included; [] until read or on error. */
-export function useAgents(projectPath: string, extraArgs?: string): AgentDefinition[] {
+function useAgents(projectPath: string, extraArgs?: string): AgentDefinition[] {
   return useResource(customAgents, { projectPath, extraArgs }).data ?? NO_AGENTS;
 }
 
