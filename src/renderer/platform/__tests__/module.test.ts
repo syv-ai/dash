@@ -23,4 +23,20 @@ describe('platformModule', () => {
     vi.advanceTimersByTime(60_000);
     expect(clearMeasures).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps clearing while the window is hidden', () => {
+    vi.stubGlobal('document', {
+      hidden: true,
+      visibilityState: 'hidden',
+      hasFocus: () => false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    const clearMeasures = vi.spyOn(performance, 'clearMeasures');
+    const stop = runInit(platformModule.init);
+
+    vi.advanceTimersByTime(60_000);
+    expect(clearMeasures).toHaveBeenCalledTimes(1);
+    stop();
+  });
 });

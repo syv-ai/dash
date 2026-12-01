@@ -58,7 +58,7 @@ export function runInit(init: (scope: InitScope) => void): Teardown {
   return stop;
 }
 
-/** First in every boot: from here on an uncaught error or rejection is reported. */
+/** First in every boot: from here on an uncaught error or rejection is reported, and in dev React's performance measures are cleared every minute. */
 export const platformModule: StoreModule = {
   name: 'platform',
   init: ({ add }) => {
