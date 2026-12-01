@@ -1,101 +1,79 @@
-import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
+import { DatabaseService } from '@main/db';
 import { broadcast } from '@main/utils/broadcast';
-import { watchDir } from '@main/utils/watchDir';
+import { watchFolder } from '@main/utils/watchFolder';
 import { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
 
-/** In-process bus for main-side consumers (PortsSetupWizard), a copy of the
- *  renderer's notifications: 'ports:config' ({ taskId }) on a valid ports.json,
- *  'ports:configError' ({ taskId, errors }) on an invalid one. */
-export const events = new EventEmitter();
+/** What the ports config bus carries, by event name. */
+export interface PortsConfigEventMap {
+  /** A valid ports.json was applied. */
+  'ports:config': [{ taskId: string }];
+  /** An invalid ports.json was read; nothing was applied. */
+  'ports:configError': [{ taskId: string; errors: string[] }];
+}
+
+/** In-process bus for main-side consumers (PortsSetupWizard), a copy of the renderer's notifications. */
+export const portsConfigEvents = new EventEmitter<PortsConfigEventMap>();
 
 // ports.json changes rarely; this also absorbs editors' several events per save.
 const DEBOUNCE_MS = 2000;
 const DASH_DIR = '.dash';
 const PORTS_FILE = 'ports.json';
 
-interface WatcherEntry {
-  // null when armed before .dash/ existed; the next ensureWatching retries.
-  close: (() => void) | null;
-  worktreePath: string;
-}
-
-const entries = new Map<string, WatcherEntry>();
+const watches = new Map<string, () => void>();
 
 /**
- * Watch the task's `.dash/` for `ports.json` and the setup sentinel: on any
- * change, debounced, re-run setupTask and broadcast `ports:configChanged`.
- * Idempotent; a watcher lives for its task (`stop` on deletion, `stopAll` at
- * quit), so agent edits keep SQLite fresh with no drawer open.
- *
- * The directory, not the file: fs.watch on a missing file errors, and an atomic
- * save (tmp → rename) leaves a file watch on the deleted inode on macOS.
+ * Watch the task's `.dash/ports.json`: on a change, debounced, re-run
+ * setupTask and broadcast `ports:configChanged`. Idempotent; a watch lives for
+ * its task (forgotten on deletion, all closed at quit), so agent edits keep
+ * SQLite fresh with no drawer open. A `.dash/` that doesn't exist yet is
+ * waited for.
  */
-export function ensureWatching(taskId: string, worktreePath: string): void {
-  let entry = entries.get(taskId);
-  if (!entry) {
-    entry = { close: null, worktreePath };
-    entries.set(taskId, entry);
-  }
-  if (!entry.close) armWatcher(entry, taskId);
+export function watchPortsConfig(taskId: string, worktreePath: string): void {
+  if (watches.has(taskId)) return;
+  const close = watchFolder(path.join(worktreePath, DASH_DIR), {
+    debounceMs: DEBOUNCE_MS,
+    ignore: (rel) => rel !== PORTS_FILE,
+    onChange: () => applyConfig(taskId, worktreePath),
+  });
+  watches.set(taskId, close);
 }
 
-function armWatcher(entry: WatcherEntry, taskId: string): void {
-  const dashDir = path.join(entry.worktreePath, DASH_DIR);
-  // Deferred until .dash/ exists — ensureWatching retries the arm on its next call.
-  if (!fs.existsSync(dashDir)) return;
+/** At startup: watch every live worktree task's ports config, as the watches don't outlive a run. */
+export function startPortsConfigWatches(): void {
+  for (const project of DatabaseService.getProjects()) {
+    if (project.archivedAt) continue;
+    for (const task of DatabaseService.getTasks(project.id)) {
+      if (task.useWorktree && !task.archivedAt) watchPortsConfig(task.id, task.path);
+    }
+  }
+}
 
+/** Close the task's watch (task deletion). */
+export function stopPortsConfigWatch(taskId: string): void {
+  watches.get(taskId)?.();
+  watches.delete(taskId);
+}
+
+/** Close every watch (quit). */
+export function stopPortsConfigWatches(): void {
+  for (const close of watches.values()) close();
+  watches.clear();
+}
+
+function applyConfig(taskId: string, worktreePath: string): void {
+  const errors: string[] = [];
   try {
-    // .dash dir may vanish if the user deletes the worktree out from under us;
-    // watchDir suppresses the unhandled-error logs in that case.
-    entry.close = watchDir(dashDir, {
-      filter: (filename) => filename === PORTS_FILE,
-      debounceMs: DEBOUNCE_MS,
-      onChange: () => {
-        if (!entries.has(taskId)) return;
-        const errors: string[] = [];
-        try {
-          WorkspacePortsRuntime.setupTask({ taskId, worktreePath: entry.worktreePath }, errors);
-        } catch (err) {
-          console.error('[PortsConfigWatcher] setupTask failed', taskId, err);
-          errors.push(err instanceof Error ? err.message : String(err));
-        }
-        notifyConfigChanged(taskId, errors);
-      },
-    });
+    WorkspacePortsRuntime.setupTask({ taskId, worktreePath }, errors);
   } catch (err) {
-    console.error('[PortsConfigWatcher] fs.watch failed', taskId, err);
+    console.error('[PortsConfigWatcher] setupTask failed', taskId, err);
+    errors.push(err instanceof Error ? err.message : String(err));
   }
-}
-
-/** Close the watcher and drop the entry (task deletion). */
-export function stop(taskId: string): void {
-  const entry = entries.get(taskId);
-  if (!entry) return;
-  closeEntry(entry);
-  entries.delete(taskId);
-}
-
-export function stopAll(): void {
-  for (const [taskId, entry] of Array.from(entries.entries())) {
-    closeEntry(entry);
-    entries.delete(taskId);
-  }
-}
-
-function closeEntry(entry: WatcherEntry): void {
-  entry.close?.();
-}
-
-function notifyConfigChanged(taskId: string, errors: string[]): void {
   // The panel reads the DB, which setupTask just re-applied or cleared.
   broadcast('ports:configChanged', { taskId });
-  // In-process: a valid config advances the setup wizard; an invalid one keeps
-  // it waiting and shows the errors, so a corrected rewrite re-advances it.
-  if (errors.length > 0) {
-    events.emit('ports:configError', { taskId, errors });
-  } else {
-    events.emit('ports:config', { taskId });
-  }
+  // A valid config advances the setup wizard; an invalid one keeps it waiting
+  // and shows the errors, so a corrected rewrite re-advances it.
+  if (errors.length > 0) portsConfigEvents.emit('ports:configError', { taskId, errors });
+  else portsConfigEvents.emit('ports:config', { taskId });
 }

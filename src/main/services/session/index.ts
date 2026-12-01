@@ -1,10 +1,14 @@
+import { discardInitialPrompt } from './ptyManager';
+import { removeShellHistory } from './ptyShellConfig';
+import { forgetInbox } from './taskInbox';
+import { removeTaskSettings } from './taskSettings';
+
 export { activityEvents, activityMonitor } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
 export { isHookTarget } from './hookTarget';
 export {
   FOREIGN_SESSION_PTY_PREFIX,
   UntrustedWorkspaceError,
-  discardInitialPrompt,
   getUntrustedRoot,
   killAll,
   killByOwner,
@@ -34,14 +38,12 @@ export {
   writePty,
 } from './ptyManager';
 export type { SessionAccess, SessionAccessPort } from './ptyManager';
-export { removeShellHistory } from './ptyShellConfig';
 export { getServiceRunner, initDrawerTabsService } from './serviceRunner';
 export { remoteControlService } from './remoteControlService';
 export { supervisorService } from './SupervisorService';
 export {
   InboxWriteError,
   dropTaskInbox,
-  forgetTask,
   getTaskInbox,
   postToInbox,
   setTaskInbox,
@@ -52,5 +54,16 @@ export type { TaskInbox, TaskMessageLog } from './taskInbox';
 /** @internal Test seam: the control tests' fixtures build a message log. */
 export type { TaskMessageRecord } from './taskInbox';
 export { TerminalMirror } from './TerminalMirror';
-export { removeTaskSettings } from './taskSettings';
 export { terminalSnapshotService } from './TerminalSnapshotService';
+
+/** Drop what session holds for a deleted task: its inbox, unsent first prompt, shell history and settings file. */
+export function forgetSessionTask(taskId: string): void {
+  forgetInbox(taskId);
+  discardInitialPrompt(taskId);
+  removeShellHistory(taskId);
+  try {
+    removeTaskSettings(taskId);
+  } catch (err) {
+    console.warn('[session] forget: settings file removal failed:', taskId, err);
+  }
+}

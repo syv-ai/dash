@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { EventEmitter } from 'events';
 import { PortsSetupWizard } from '../PortsSetupWizard';
+import type { PortsConfigEventMap } from '@main/services/ports';
 import type { PortsMainToTui } from '../../../../shared/portsTuiProtocol';
 
 class FakeSocket {
@@ -28,12 +29,12 @@ class FakeSocket {
 }
 
 let sock: FakeSocket;
-let portsEvents: EventEmitter;
+let portsEvents: EventEmitter<PortsConfigEventMap>;
 let services: ReturnType<typeof makeServices>;
 let onTeardown: Mock<(reason: string | null) => void>;
 
 function makeServices() {
-  portsEvents = new EventEmitter();
+  portsEvents = new EventEmitter<PortsConfigEventMap>();
   return {
     portsEvents,
     getPortCount: vi.fn(async () => 8),

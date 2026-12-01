@@ -1,12 +1,12 @@
 import type { EventEmitter } from 'events';
+import type { PortsConfigEventMap } from '@main/services/ports';
 import { WizardOrchestrator, type WizardIo } from '../WizardOrchestrator';
 import type { PortsShow, PortsChoice, ExitReason } from '../../../shared/portsTuiProtocol';
 
 const PORTS_JSON_TIMEOUT_MS = 30 * 60_000; // cap waiting for ports.json
 
 export interface SetupServices {
-  /** Emits 'ports:config' and 'ports:configError' with { taskId } payloads. */
-  portsEvents: EventEmitter;
+  portsEvents: EventEmitter<PortsConfigEventMap>;
   /**
    * Read-only: the watcher already re-ran WorkspacePortsRuntime.setupTask
    * before emitting 'ports:config'; only the resulting count is displayed.

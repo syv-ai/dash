@@ -3,11 +3,7 @@ import { z } from 'zod';
 import { IpcError, ipcError } from './validate';
 import type { LinksPort } from './ports';
 import type { WatchTopicDef } from './watchIpc';
-import {
-  WorkspacePortsRuntime,
-  portLivenessService,
-  ensureWatching as ensurePortsConfigWatch,
-} from '@main/services/ports';
+import { WorkspacePortsRuntime, portLivenessService, watchPortsConfig } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
 import { isWatched } from '@main/utils/senderWatches';
 
@@ -22,16 +18,13 @@ function rearm(taskId: string, ports: { hostPort: number }[]): void {
   );
 }
 
-/**
- * The task's port liveness, probed while the page holds it. Every hold arms the
- * task's .dash/ports.json watch, as .dash/ may appear late.
- */
+/** The task's port liveness, probed while the page holds it. Every hold arms the task's .dash/ports.json watch. */
 export const portsWatch: WatchTopicDef<'ports'> = {
   key: ({ taskId }) => watchKey(taskId),
   admit: ({ taskId }) => {
     const task = DatabaseService.getTask(taskId);
     if (!task) throw new IpcError(`Task ${taskId} not found`, 'NOT_FOUND');
-    ensurePortsConfigWatch(taskId, task.path);
+    watchPortsConfig(taskId, task.path);
   },
   start: ({ taskId }) => {
     portLivenessService.watchTask(
@@ -58,8 +51,6 @@ export function registerPortsIpc(links: Pick<LinksPort, 'openWeb'>): void {
       worktreePath: task.path,
     });
     rearm(taskId, data);
-    // .dash/ may have just appeared (post-onboarding agent write); idempotent.
-    ensurePortsConfigWatch(taskId, task.path);
     return { success: true, data };
   });
 

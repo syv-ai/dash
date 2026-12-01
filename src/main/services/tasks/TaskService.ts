@@ -16,27 +16,19 @@ import { worktreeService } from '@main/services/worktree';
 import { GitService } from '@main/services/git';
 import { GithubService, AzureDevOpsService, ConnectionConfigService } from '@main/services/forge';
 import { TelemetryService } from '@main/services/telemetry';
-import {
-  WorkspacePortsRuntime,
-  ensureWatching as ensurePortsConfigWatch,
-  stop as stopPortsConfigWatch,
-  portLivenessService,
-} from '@main/services/ports';
+import { WorkspacePortsRuntime, forgetPortsTask, watchPortsConfig } from '@main/services/ports';
 import { loadWorkspaceConfig } from '@main/services/projects';
 import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import { normalizeAddDirs } from '@shared/addDirs';
 import { launchOptionsProblem } from '@shared/launchOptions';
 import {
   setInitialPrompt,
-  discardInitialPrompt,
   startTaskSession,
   stopTaskSession,
   removeTaskSession,
   listForTask,
   killPtyAwait,
-  removeShellHistory,
-  removeTaskSettings,
-  forgetTask as forgetTaskInbox,
+  forgetSessionTask,
 } from '@main/services/session';
 import { taskEvents } from './taskEvents';
 import { taskLifecycle } from './taskLifecyclePort';
@@ -145,64 +137,67 @@ export class TaskService {
             '';
     const branch = worktreeInfo?.branch ?? fallbackBranch;
 
-    const task = DatabaseService.saveTask({
-      projectId: project.id,
-      name,
-      branch,
-      path: worktreeInfo?.path ?? project.path,
-      useWorktree,
-      permissionMode: input.permissionMode,
-      model: input.model,
-      // Only Dash-created branches should be auto-deleted on task removal.
-      branchCreatedByDash: input.kind === 'worktree-new-branch' && !!worktreeInfo,
-      linkedItems: linkedItems ?? null,
-      contextPrompt: contextPrompt ?? null,
-      dashAccess: input.dashAccess ?? projectDefaults?.dashAccess ?? false,
-      extraArgs: extraArgs?.trim() || null,
-      addDirs,
-      effort: input.effort ?? null,
-      agent: input.agent?.trim() || null,
-      env: input.env,
-      denyInsteadOfPrompting: input.denyInsteadOfPrompting ?? false,
-      protected: input.protected ?? false,
-      parentTaskId: input.parentTaskId ?? null,
-    });
+    let task: StoredTask | undefined;
+    try {
+      task = DatabaseService.saveTask({
+        projectId: project.id,
+        name,
+        branch,
+        path: worktreeInfo?.path ?? project.path,
+        useWorktree,
+        permissionMode: input.permissionMode,
+        model: input.model,
+        // Only Dash-created branches should be auto-deleted on task removal.
+        branchCreatedByDash: input.kind === 'worktree-new-branch' && !!worktreeInfo,
+        linkedItems: linkedItems ?? null,
+        contextPrompt: contextPrompt ?? null,
+        dashAccess: input.dashAccess ?? projectDefaults?.dashAccess ?? false,
+        extraArgs: extraArgs?.trim() || null,
+        addDirs,
+        effort: input.effort ?? null,
+        agent: input.agent?.trim() || null,
+        env: input.env,
+        denyInsteadOfPrompting: input.denyInsteadOfPrompting ?? false,
+        protected: input.protected ?? false,
+        parentTaskId: input.parentTaskId ?? null,
+      });
 
-    // SQLite is the only record of which ports are taken; the agent's spawn reads
-    // its env from there. In-place tasks share the project dir and get none.
-    if (task.useWorktree) {
-      try {
-        WorkspacePortsRuntime.setupTask({ taskId: task.id, worktreePath: task.path });
-        // Armed before .dash/ exists: ensureWatching retries, so it attaches once
-        // the agent creates it. It lives until the task is deleted.
-        ensurePortsConfigWatch(task.id, task.path);
-      } catch (err) {
-        console.error('[TaskService] setupTask ports allocation failed:', err);
+      // SQLite is the only record of which ports are taken; the agent's spawn
+      // reads its env from there. In-place tasks share the project dir and get none.
+      if (task.useWorktree) {
+        try {
+          WorkspacePortsRuntime.setupTask({ taskId: task.id, worktreePath: task.path });
+          watchPortsConfig(task.id, task.path);
+        } catch (err) {
+          console.error('[TaskService] setupTask ports allocation failed:', err);
+        }
       }
+
+      const context = buildTaskContext(contextPrompt, linkedItems);
+      const prompt = [context, input.initialPrompt?.trim()].filter(Boolean).join('\n\n');
+      // An API-created task may have no person watching it.
+      const firstMessage =
+        prompt && opts.source === 'api' ? `${UNATTENDED_INSTRUCTION}\n\n${prompt}` : prompt;
+      if (firstMessage) {
+        // Submitted as the first message of the first dispatch, so the agent acts
+        // on it instead of only receiving silent SessionStart context.
+        setInitialPrompt(task.id, firstMessage);
+      }
+      if (context) {
+        // The context (not the one-shot instruction) is also persisted so the
+        // SessionStart hook re-injects it on /clear and /compact (which drop it
+        // from history).
+        DatabaseService.setTaskContextPrompt(task.id, context);
+      }
+
+      DatabaseService.getOrCreateDefaultConversation(task.id);
+    } catch (err) {
+      await discardFailedCreate(project.path, input.kind, worktreeInfo, task?.id);
+      throw err;
     }
 
     TelemetryService.capture('task_created', { kind: input.kind, source: opts.source });
     taskEvents.emitCreated(task.id);
-
-    const context = buildTaskContext(contextPrompt, linkedItems);
-    const prompt = [context, input.initialPrompt?.trim()].filter(Boolean).join('\n\n');
-    // An API-created task may have no person watching it.
-    const firstMessage =
-      prompt && opts.source === 'api' ? `${UNATTENDED_INSTRUCTION}\n\n${prompt}` : prompt;
-    if (firstMessage) {
-      // Submitted as the first message of the first dispatch, so the agent acts
-      // on it instead of only receiving silent SessionStart context.
-      setInitialPrompt(task.id, firstMessage);
-    }
-    if (context) {
-      // The context (not the one-shot instruction) is also persisted so the
-      // SessionStart hook re-injects it on /clear and /compact (which drop it
-      // from history).
-      DatabaseService.setTaskContextPrompt(task.id, context);
-    }
-
-    DatabaseService.getOrCreateDefaultConversation(task.id);
-
     postBranchComments(project, task, ghIssueNumbers, adoItems);
 
     let session: CreateTaskResult['session'] = 'deferred';
@@ -302,19 +297,11 @@ export class TaskService {
     }
 
     DatabaseService.deleteTask(id);
-    stopPortsConfigWatch(id);
-    portLivenessService.forgetTask(id);
-    forgetTaskInbox(id);
+    forgetPortsTask(id);
+    forgetSessionTask(id);
     forgetTaskNotices(id);
-    discardInitialPrompt(id);
-    removeShellHistory(id);
     void taskLifecycle().cancelWizards(id);
     TelemetryService.capture('task_deleted');
-    try {
-      removeTaskSettings(id);
-    } catch (err) {
-      console.warn('[TaskService] delete: settings file removal failed:', err);
-    }
     taskEvents.emitChanged(task.projectId);
   }
 
@@ -326,6 +313,37 @@ export class TaskService {
     DatabaseService.deleteProject(projectId);
     ConnectionConfigService.removeAdoConfig(projectId);
     TelemetryService.capture('project_deleted');
+  }
+}
+
+/**
+ * Undo a create that failed after its folder was set up, so no row, worktree or
+ * branch Dash made outlives it; the failure itself is the caller's to rethrow.
+ * A worktree is removed with its branches only when Dash made them.
+ */
+async function discardFailedCreate(
+  projectPath: string,
+  kind: CreateTaskInput['kind'],
+  worktree: { branch: string; path: string } | null,
+  taskId: string | undefined,
+): Promise<void> {
+  const own = kind === 'worktree-new-branch';
+  try {
+    if (taskId) {
+      await TaskService.delete(taskId, {
+        deleteWorktreeDir: true,
+        deleteLocalBranch: own,
+        deleteRemoteBranch: own,
+      });
+    } else if (worktree) {
+      await worktreeService.removeWorktree(projectPath, worktree.path, worktree.branch, {
+        deleteWorktreeDir: true,
+        deleteLocalBranch: own,
+        deleteRemoteBranch: own,
+      });
+    }
+  } catch (err) {
+    console.error('[TaskService] create: rollback failed:', err);
   }
 }
 

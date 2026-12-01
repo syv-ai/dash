@@ -4,11 +4,25 @@ vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }));
 vi.mock('../WorkspacePortsRuntime', () => ({
   WorkspacePortsRuntime: { setupTask: vi.fn(() => []) },
 }));
+const db = vi.hoisted(() => ({ projects: [] as unknown[], tasks: [] as unknown[] }));
+vi.mock('@main/db', () => ({
+  DatabaseService: {
+    getProjects: () => db.projects,
+    getTasks: (projectId: string) =>
+      (db.tasks as { projectId: string }[]).filter((t) => t.projectId === projectId),
+  },
+}));
 
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { ensureWatching, stop, stopAll, events } from '../PortsConfigWatcher';
+import {
+  portsConfigEvents as events,
+  startPortsConfigWatches,
+  stopPortsConfigWatch,
+  stopPortsConfigWatches,
+  watchPortsConfig,
+} from '../PortsConfigWatcher';
 
 // Real timers + real fs.watch — the 2s debounce makes these tests slow by
 // design; they cover arming/teardown semantics that only manifest through
@@ -66,30 +80,64 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  stopAll();
+  stopPortsConfigWatches();
+  db.projects = [];
+  db.tasks = [];
   fs.rmSync(worktree, { recursive: true, force: true });
 });
 
 describe('PortsConfigWatcher lifecycle', () => {
-  it('ensureWatching retries a deferred arm once .dash/ exists', async () => {
-    // .dash/ doesn't exist yet — the fs.watch is deferred but the entry is kept.
-    ensureWatching('tA', worktree);
-    const dashDir = path.join(worktree, '.dash');
-    fs.mkdirSync(dashDir);
-    ensureWatching('tA', worktree); // retries the arm
-
+  it('hears a ports.json written into a .dash/ that appeared after the watch began', async () => {
+    watchPortsConfig('tA', worktree);
     await settleWatch();
     const wait = waitForConfigEvent('tA', 7000);
+    const dashDir = path.join(worktree, '.dash');
+    fs.mkdirSync(dashDir);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     expect(await wait).toBe(true);
   }, 15_000);
 
-  it('ensureWatching is idempotent — repeated calls emit one event per write', async () => {
+  it('arms every live worktree task at startup, and no archived or in-place one', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    ensureWatching('tB', worktree);
-    ensureWatching('tB', worktree);
-    ensureWatching('tB', worktree);
+    db.projects = [
+      { id: 'p1', archivedAt: null },
+      { id: 'p2', archivedAt: 'then' },
+    ];
+    db.tasks = [
+      { id: 'live', projectId: 'p1', path: worktree, useWorktree: true, archivedAt: null },
+      { id: 'archived', projectId: 'p1', path: worktree, useWorktree: true, archivedAt: 'then' },
+      { id: 'inPlace', projectId: 'p1', path: worktree, useWorktree: false, archivedAt: null },
+      { id: 'shelved', projectId: 'p2', path: worktree, useWorktree: true, archivedAt: null },
+    ];
+    startPortsConfigWatches();
+    await settleWatch();
+
+    const heard: string[] = [];
+    const handler = (payload: { taskId: string }) => heard.push(payload.taskId);
+    events.on('ports:config', handler);
+    fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
+    await new Promise((r) => setTimeout(r, DEBOUNCE_MARGIN_MS));
+    events.off('ports:config', handler);
+    expect(heard).toEqual(['live']);
+  }, 15_000);
+
+  it('ignores other files in .dash/', async () => {
+    const dashDir = path.join(worktree, '.dash');
+    fs.mkdirSync(dashDir);
+    watchPortsConfig('tE', worktree);
+    await settleWatch();
+    const wait = waitForConfigEvent('tE', 2600);
+    fs.writeFileSync(path.join(dashDir, 'config.json'), '{}');
+    expect(await wait).toBe(false);
+  }, 15_000);
+
+  it('is idempotent: repeated calls emit one event per write', async () => {
+    const dashDir = path.join(worktree, '.dash');
+    fs.mkdirSync(dashDir);
+    watchPortsConfig('tB', worktree);
+    watchPortsConfig('tB', worktree);
+    watchPortsConfig('tB', worktree);
     await settleWatch();
 
     let count = 0;
@@ -113,11 +161,11 @@ describe('PortsConfigWatcher lifecycle', () => {
     );
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    ensureWatching('tD', worktree);
+    watchPortsConfig('tD', worktree);
     await settleWatch();
 
     // The valid-config event must NOT also fire for the same (invalid) write.
-    // Both emit synchronously in notifyConfigChanged, so a flag is sufficient.
+    // Both emit synchronously after setupTask, so a flag is sufficient.
     let configFired = false;
     const configFlag = (p: { taskId: string }) => {
       if (p.taskId === 'tD') configFired = true;
@@ -131,18 +179,18 @@ describe('PortsConfigWatcher lifecycle', () => {
     expect(configFired).toBe(false);
   }, 15_000);
 
-  it('stop closes the watcher; no events after', async () => {
+  it('stopping closes the watch; no events after', async () => {
     const dashDir = path.join(worktree, '.dash');
     fs.mkdirSync(dashDir);
-    ensureWatching('tC', worktree);
-    stop('tC');
+    watchPortsConfig('tC', worktree);
+    stopPortsConfigWatch('tC');
 
     const wait = waitForConfigEvent('tC', 2600);
     fs.writeFileSync(path.join(dashDir, 'ports.json'), '{"ports":[]}');
     expect(await wait).toBe(false);
 
-    // stop is idempotent.
-    stop('tC');
-    stop('tC');
+    // Stopping is idempotent.
+    stopPortsConfigWatch('tC');
+    stopPortsConfigWatch('tC');
   }, 15_000);
 });

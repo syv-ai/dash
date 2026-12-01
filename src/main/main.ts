@@ -138,6 +138,9 @@ const booted = app.whenReady().then(async () => {
   // Follow each project's folder gaining or losing git while Dash runs.
   const { startProjectGitWatches } = await import('@main/services/projects');
   startProjectGitWatches();
+  // Keep each live worktree task's ports in step with its .dash/ports.json.
+  const { startPortsConfigWatches } = await import('@main/services/ports');
+  startPortsConfigWatches();
 
   // The app menu, with Dash's zoom items.
   const { installAppMenu } = await import('./zoom');

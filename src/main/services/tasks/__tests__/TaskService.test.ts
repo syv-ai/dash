@@ -10,6 +10,7 @@ const db: { projects: Project[]; tasks: Task[]; contextPrompts: Record<string, s
   contextPrompts: {},
 };
 const conversationsFor: string[] = [];
+const fail = { saveTask: false, conversation: false };
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => db.projects,
@@ -19,6 +20,7 @@ vi.mock('@main/db/DatabaseService', () => ({
       db.projects = db.projects.filter((p) => p.id !== id);
     },
     saveTask: (data: Partial<Task> & { projectId: string; name: string }) => {
+      if (fail.saveTask) throw new Error('disk full');
       const t = {
         id: `t${db.tasks.length + 1}`,
         status: 'idle',
@@ -34,6 +36,7 @@ vi.mock('@main/db/DatabaseService', () => ({
       db.contextPrompts[id] = prompt;
     },
     getOrCreateDefaultConversation: (taskId: string) => {
+      if (fail.conversation) throw new Error('disk full');
       conversationsFor.push(taskId);
       return { id: 'c1', taskId };
     },
@@ -103,8 +106,11 @@ vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
   WorkspacePortsRuntime: { setupTask: vi.fn() },
 }));
 vi.mock('@main/services/ports/PortsConfigWatcher', () => ({
-  ensureWatching: vi.fn(),
-  stop: vi.fn(),
+  portsConfigEvents: {},
+  startPortsConfigWatches: vi.fn(),
+  stopPortsConfigWatch: vi.fn(),
+  stopPortsConfigWatches: vi.fn(),
+  watchPortsConfig: vi.fn(),
 }));
 const captured: Array<[string, unknown]> = [];
 vi.mock('@main/services/telemetry/TelemetryService', () => ({
@@ -171,6 +177,8 @@ beforeEach(() => {
   db.tasks = [];
   db.contextPrompts = {};
   conversationsFor.length = 0;
+  fail.saveTask = false;
+  fail.conversation = false;
   captured.length = 0;
   githubComments.length = 0;
   for (const k of Object.keys(initialPrompts)) delete initialPrompts[k];
@@ -411,6 +419,50 @@ describe('TaskService.create', () => {
     startTaskSession.mockResolvedValueOnce({ needsTrust: '/repo/app' });
     const untrusted = await TaskService.create(newBranchInput(), api);
     expect(untrusted.session).toBe('needs-trust');
+  });
+});
+
+describe('TaskService.create rollback', () => {
+  it('removes a new worktree and its branches when the row cannot be saved', async () => {
+    fail.saveTask = true;
+    await expect(TaskService.create(newBranchInput(), UI)).rejects.toThrow('disk full');
+    expect(worktree.removeWorktree).toHaveBeenCalledWith(
+      '/repo/app',
+      '/wt/fix-login-new',
+      'fix-login-new',
+      { deleteWorktreeDir: true, deleteLocalBranch: true, deleteRemoteBranch: true },
+    );
+  });
+
+  it('keeps an existing branch when removing its worktree', async () => {
+    fail.saveTask = true;
+    const input = {
+      kind: 'worktree-existing',
+      projectId: 'p1',
+      name: 'review',
+      branch: 'feature/x',
+      permissionMode: 'default',
+      model: 'default',
+    } as CreateTaskInput;
+    await expect(TaskService.create(input, UI)).rejects.toThrow('disk full');
+    expect(worktree.removeWorktree).toHaveBeenCalledWith('/repo/app', '/wt/review', 'feature/x', {
+      deleteWorktreeDir: true,
+      deleteLocalBranch: false,
+      deleteRemoteBranch: false,
+    });
+  });
+
+  it('deletes the saved row with its worktree when a later step fails, and announces nothing', async () => {
+    fail.conversation = true;
+    await expect(TaskService.create(newBranchInput(), UI)).rejects.toThrow('disk full');
+    expect(db.tasks).toEqual([]);
+    expect(worktree.removeWorktree).toHaveBeenCalledWith(
+      '/repo/app',
+      '/wt/fix-login-new',
+      'fix-login-new',
+      expect.objectContaining({ deleteWorktreeDir: true, deleteLocalBranch: true }),
+    );
+    expect(captured.map(([event]) => event)).not.toContain('task_created');
   });
 });
 

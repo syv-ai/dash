@@ -70,7 +70,7 @@ export class InboxWriteError extends Error {
 }
 
 /** The bytes one message is: the auth line, then the user line. */
-export function inboxLines(token: string, text: string): string {
+function inboxLines(token: string, text: string): string {
   return (
     JSON.stringify({ type: 'auth', token }) +
     '\n' +
@@ -161,8 +161,8 @@ export function taskMessages(taskId: string): readonly TaskMessageRecord[] {
 export const taskMessageLog = { recordTaskMessage, findTaskMessage, taskMessages };
 export type TaskMessageLog = typeof taskMessageLog;
 
-/** Forget a task: its inbox and its messages (task archived or deleted). */
-export function forgetTask(taskId: string): void {
+/** Forget a task's inbox and its messages (task deleted). */
+export function forgetInbox(taskId: string): void {
   inboxes.delete(taskId);
   messages.delete(taskId);
 }

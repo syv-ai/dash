@@ -8,7 +8,7 @@ import type { InvokeChannel } from '@shared/ipc';
 const m = vi.hoisted(() => ({
   liveness: { watchTask: vi.fn(), unwatchTask: vi.fn(), getStates: vi.fn(() => ({})) },
   runtime: { getPortsForTask: vi.fn(), setupTask: vi.fn() },
-  ensureConfigWatch: vi.fn(),
+  watchConfig: vi.fn(),
   db: { getTask: vi.fn() },
 }));
 
@@ -16,7 +16,7 @@ vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() }, shell: {
 vi.mock('@main/services/ports', () => ({
   WorkspacePortsRuntime: m.runtime,
   portLivenessService: m.liveness,
-  ensureWatching: m.ensureConfigWatch,
+  watchPortsConfig: m.watchConfig,
 }));
 vi.mock('@main/db', () => ({ DatabaseService: m.db }));
 
@@ -77,7 +77,7 @@ describe('a ports hold', () => {
   it("arms the task's liveness and its config watch", async () => {
     expect(await hold(page(), task)).toEqual({ success: true });
     expect(m.liveness.watchTask).toHaveBeenCalledWith(task, [3000]);
-    expect(m.ensureConfigWatch).toHaveBeenCalledWith(task, `/w/${task}`);
+    expect(m.watchConfig).toHaveBeenCalledWith(task, `/w/${task}`);
   });
 
   it('a second watch from the same page arms nothing more', async () => {
@@ -141,7 +141,6 @@ describe('the list re-arms the liveness ports only while watched', () => {
       data: ports(3000, 3001),
     });
     expect(m.liveness.watchTask).not.toHaveBeenCalled();
-    expect(m.ensureConfigWatch).toHaveBeenCalledWith(task, `/w/${task}`);
 
     const p = page();
     await hold(p, task);

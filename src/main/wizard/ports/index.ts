@@ -11,8 +11,8 @@ import {
   detectPortsNeed,
   buildPortsSetupPrompt,
   WorkspacePortsRuntime,
-  events as portsConfigEvents,
-  ensureWatching as ensurePortsConfigWatch,
+  portsConfigEvents,
+  watchPortsConfig,
 } from '@main/services/ports';
 import { DatabaseService } from '@main/db';
 import { worktreeService } from '@main/services/worktree';
@@ -117,13 +117,9 @@ async function handleMigrate(args: {
     branchCreatedByDash: true,
   });
 
-  // `.dash/` made eagerly so `fs.watch` attaches now; ensureWatching would retry
-  // later, but the agent may write ports.json before anything re-ensures it.
   try {
-    const dashDir = path.join(task.path, '.dash');
-    if (!fs.existsSync(dashDir)) fs.mkdirSync(dashDir, { recursive: true });
     WorkspacePortsRuntime.setupTask({ taskId: task.id, worktreePath: task.path });
-    ensurePortsConfigWatch(task.id, task.path);
+    watchPortsConfig(task.id, task.path);
   } catch (err) {
     console.error('[ports] migrate bootstrap failed', err);
   }

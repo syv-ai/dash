@@ -6,7 +6,7 @@ import * as path from 'path';
 import {
   InboxWriteError,
   findTaskMessage,
-  forgetTask,
+  forgetInbox,
   dropTaskInbox,
   getTaskInbox,
   postToInbox,
@@ -99,7 +99,7 @@ describe('inbox and message store', () => {
       noReply: false,
       transcriptPath: null,
     });
-    forgetTask('t');
+    forgetInbox('t');
     expect(getTaskInbox('t', '/s')).toBeUndefined();
     expect(findTaskMessage('t', 'm_1')).toBeUndefined();
   });
