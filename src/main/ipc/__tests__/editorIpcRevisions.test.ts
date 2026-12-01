@@ -81,6 +81,13 @@ describe('editor channels that name a revision', () => {
       success: true,
       data: { files: [], dirs: [] },
     });
+    expect(await invoke('editor:listFilesInCommit', { cwd, hash: gone.hash })).toEqual({
+      success: true,
+      data: [],
+    });
+    expect(await invoke('editor:listFilesInCommit', { cwd: tmp, hash: gone.hash })).toMatchObject({
+      success: false,
+    });
     expect(await invoke('editor:listRepoFiles', { cwd: tmp, source: gone })).toMatchObject({
       success: false,
     });

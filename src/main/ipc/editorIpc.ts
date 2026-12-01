@@ -632,13 +632,19 @@ export function registerEditorIpc(): void {
         }
       }
 
-      const nameStatusOut = (
-        await execFileAsync(
+      let nameStatusOut: string;
+      try {
+        ({ stdout: nameStatusOut } = await execFileAsync(
           'git',
           ['diff-tree', '--no-commit-id', '-r', '--name-status', base, args.hash],
           { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
-        )
-      ).stdout;
+        ));
+      } catch (error) {
+        // A commit the checkout no longer has changed nothing: an answer, as
+        // its listing is, which the renderer drops a restored view on.
+        if (!(await hasCommit(args.cwd, args.hash))) return { success: true, data: [] };
+        throw error;
+      }
 
       const numStatOut = (
         await execFileAsync(

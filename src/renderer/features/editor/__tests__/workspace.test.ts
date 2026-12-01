@@ -145,11 +145,15 @@ beforeEach(() => {
             : { success: true, data: { files: listings[tree] ?? [], dirs: [] } },
         );
       }),
+      // As main answers: a gone commit changed nothing; any other unknown
+      // hash, or one set to fail, is git failing.
       editorListFilesInCommit: vi.fn(({ hash }: { hash: string }) =>
         Promise.resolve(
-          failing.has(`files:${hash}`)
-            ? { success: false, error: 'git timed out' }
-            : { success: true, data: changes[hash] ?? [] },
+          hash === 'gone'
+            ? { success: true, data: [] }
+            : failing.has(`files:${hash}`) || !changes[hash]
+              ? { success: false, error: 'git timed out' }
+              : { success: true, data: changes[hash] },
         ),
       ),
     }),
