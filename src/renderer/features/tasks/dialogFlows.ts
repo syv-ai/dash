@@ -1,6 +1,18 @@
 import type { DeleteTaskOptions, Task } from '@shared/types';
-import { useProjects } from '@renderer/state/projects';
+import { selectTaskById, useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
+
+/** Open the delete-task dialog on the task `id`. */
+export function askDeleteTask(id: string): void {
+  const task = selectTaskById(useProjects.getState(), id);
+  if (task) useUi.getState().setDeleteTaskTarget(task);
+}
+
+/** Open the task settings dialog on the task `id`. */
+export function openTaskSettings(id: string): void {
+  const task = selectTaskById(useProjects.getState(), id);
+  if (task) useUi.getState().setTaskSettingsTarget(task);
+}
 
 /**
  * The delete-task dialog's confirm: delete the task it shows, then close it.
