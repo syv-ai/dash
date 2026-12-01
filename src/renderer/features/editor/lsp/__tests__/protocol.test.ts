@@ -20,6 +20,10 @@ describe('worktreeFor', () => {
     expect(worktreeFor('/repository/a.ts', roots)).toBeNull();
     expect(worktreeFor('/repo', roots)).toBeNull();
   });
+
+  it('finds a Windows file by either separator', () => {
+    expect(worktreeFor('c:\\repo\\src\\a.ts', ['C:\\repo\\'])).toBe('C:\\repo');
+  });
 });
 
 describe('isStale', () => {

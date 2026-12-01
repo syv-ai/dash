@@ -130,6 +130,8 @@ describe('classifySource: paths', () => {
   it('waits for the facts of the path typed', () => {
     expect(isPathInput('~/code/x')).toBe(true);
     expect(isPathInput('/tmp')).toBe(true);
+    expect(isPathInput('C:\\code\\x')).toBe(true);
+    expect(isPathInput('~\\code')).toBe(true);
     expect(isPathInput('octocat/x')).toBe(false);
     expect(classifySource('~/code/x', null)).toEqual({ kind: 'checking' });
     // Facts for an earlier input are stale.
