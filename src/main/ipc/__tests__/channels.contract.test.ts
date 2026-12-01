@@ -283,7 +283,7 @@ describe('IPC channel set', () => {
           "git:index",
           "git:init",
           "git:listBranches",
-          "git:listLocalBranches",
+          "git:listKnownBranches",
           "git:push",
           "git:remoteBranchExists",
           "github:check-available",

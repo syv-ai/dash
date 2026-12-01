@@ -55,7 +55,7 @@ import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
 import { toast, useResource } from '@renderer/platform';
 import { branchList, failureText } from './resources';
-import { defaultBranch, withPrBranches } from './branchChoice';
+import { resolveBranch, withPrBranches } from './branchChoice';
 import { usePrPick } from './prPick';
 import type { TaskEffort } from '@shared/effort';
 
@@ -164,8 +164,9 @@ function TaskModalBody({
   // Whether to fast-forward a branch behind its upstream before creating the task.
   const [updateFromRemote, setUpdateFromRemote] = useState(false);
 
-  // Fetched on every open (D191); the project's local listing stands in
-  // meanwhile, so the dialog paints at its final height and the picker is usable.
+  // Fetched on every open (D191). Until it lands, the last open's fetched list
+  // (still cached) or else the project's known branches (ahead/behind on the
+  // first, the default) stand in: the dialog paints at its final layout, usable.
   const fetchedBranches = useResource(branchList, gitReady ? projectPath : null);
   const listedBranches = fetchedBranches.data ?? initialBranches ?? NO_BRANCHES;
   // PR heads fetched from the picker, listed first.
@@ -183,11 +184,18 @@ function TaskModalBody({
     fetchedBranches.status === 'ready' ||
     fetchedBranches.status === 'error';
   const [chosenBranch, setSelectedBranch] = useState<BranchInfo | null>(null);
-  // Picked from the stand-in list, a branch is read again from the fetched one:
-  // its ahead/behind arrives only with the fetch.
-  const selectedBranch = chosenBranch
-    ? (listedBranches.find((b) => b.ref === chosenBranch.ref) ?? chosenBranch)
-    : defaultBranch(listedBranches, taskDefaults?.baseRef);
+  // The default first shown, kept when the fetch puts a newer branch first.
+  const [shownDefaultRef, setShownDefaultRef] = useState<string | null>(null);
+  const selectedBranch = resolveBranch({
+    listed: listedBranches,
+    prBranches,
+    pick: chosenBranch,
+    shownDefaultRef,
+    baseRef: taskDefaults?.baseRef,
+  });
+  if (shownDefaultRef === null && !chosenBranch && selectedBranch) {
+    setShownDefaultRef(selectedBranch.ref);
+  }
   // Issue/work item selection: only what the remote's forge links tasks to.
   const linkedItems = forgeCapabilitiesFor(gitRemote)?.linkedItems;
   const [selectedIssues, setSelectedIssues] = useState<GithubIssue[]>([]);

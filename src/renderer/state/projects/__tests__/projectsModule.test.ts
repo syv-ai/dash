@@ -35,7 +35,7 @@ let api: Record<
   | 'getTasks'
   | 'adoCheckConfigured'
   | 'gitListBranches'
-  | 'gitListLocalBranches'
+  | 'gitListKnownBranches'
   | 'githubCheckAvailable',
   Fn
 >;
@@ -68,7 +68,7 @@ beforeEach(() => {
   api.getTasks = vi.fn((id: string) => Promise.resolve({ success: true, data: tasks[id] ?? [] }));
   api.adoCheckConfigured = vi.fn(() => Promise.resolve({ success: true, data: false }));
   api.gitListBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
-  api.gitListLocalBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
+  api.gitListKnownBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
   api.githubCheckAvailable = vi.fn(() => Promise.resolve({ success: true, data: true }));
   installWindow(api as unknown as ReturnType<typeof makeElectronApiMock>);
 });
@@ -196,7 +196,7 @@ describe('projectsModule', () => {
     const { useProjects } = await boot();
     useProjects.getState().setActiveProject('p2');
     expect(api.adoCheckConfigured).toHaveBeenLastCalledWith('p2', false);
-    expect(api.gitListLocalBranches).toHaveBeenLastCalledWith('/p/p2');
+    expect(api.gitListKnownBranches).toHaveBeenLastCalledWith('/p/p2');
     expect(api.gitListBranches).not.toHaveBeenCalled();
   });
 

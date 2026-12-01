@@ -336,13 +336,16 @@ export class GitService {
   /**
    * The branches the repo already knows, most recent commit first: origin's
    * remote-tracking refs, or the local branches without an origin. Never
-   * fetches or packs refs, and leaves out ahead/behind (D191).
+   * fetches or packs refs (D191). Ahead/behind only for the first, New task's
+   * default, so its notices are there before the dialog's own fetch lands.
    */
-  static async listBranches(cwd: string): Promise<BranchInfo[]> {
-    return this.listBranchRefs(cwd, await hasOrigin(cwd));
+  static async listKnownBranches(cwd: string): Promise<BranchInfo[]> {
+    const branches = await this.listBranchRefs(cwd, await hasOrigin(cwd));
+    await this.enrichBranchesWithAheadBehind(cwd, branches, 1);
+    return branches;
   }
 
-  /** Fetch from origin, then list as `listBranches` does, with ahead/behind. */
+  /** Fetch from origin, then list as `listKnownBranches` does, with ahead/behind. */
   static async fetchAndListBranches(cwd: string): Promise<BranchInfo[]> {
     const origin = await hasOrigin(cwd);
     // A failed fetch still lists the local remote-tracking refs; its error

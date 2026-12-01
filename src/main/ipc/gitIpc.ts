@@ -147,8 +147,8 @@ export function registerGitIpc(): void {
     }
   });
 
-  handle('git:listLocalBranches', [z.string()], async (_event, cwd) => {
-    return { success: true, data: await GitService.listBranches(cwd) };
+  handle('git:listKnownBranches', [z.string()], async (_event, cwd) => {
+    return { success: true, data: await GitService.listKnownBranches(cwd) };
   });
 
   handle(

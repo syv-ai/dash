@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BranchInfo } from '@shared/types';
-import { defaultBranch, withPrBranches } from '../branchChoice';
+import { defaultBranch, resolveBranch, withPrBranches } from '../branchChoice';
 
 const branch = (name: string, ref = name): BranchInfo =>
   ({ name, ref, shortHash: '', relativeDate: '', checkedOut: false }) as BranchInfo;
@@ -43,5 +43,37 @@ describe('withPrBranches', () => {
     const after = withPrBranches([pr7], [main, dev]);
     expect(before).toContain(pr7);
     expect(after).toEqual([pr7, main, dev]);
+  });
+});
+
+describe('resolveBranch', () => {
+  const pushed = branch('just-pushed', 'origin/just-pushed');
+  const none = { prBranches: [], pick: null, shownDefaultRef: null };
+
+  it('keeps the default first shown when a fetch lists a newer branch first', () => {
+    expect(resolveBranch({ ...none, listed: [pushed, main], shownDefaultRef: 'main' })).toBe(main);
+  });
+
+  it('falls back to the default when the one first shown is gone', () => {
+    expect(resolveBranch({ ...none, listed: [dev], shownDefaultRef: 'main' })).toBe(dev);
+  });
+
+  it("starts on the project's base branch", () => {
+    expect(resolveBranch({ ...none, listed: [main, dev], baseRef: 'develop' })).toBe(dev);
+  });
+
+  it('reads a pick again from the fetched list, for its ahead/behind', () => {
+    const fetched: BranchInfo = { ...dev, upstream: { ahead: 0, behind: 2 } };
+    expect(resolveBranch({ ...none, listed: [main, fetched], pick: dev })).toBe(fetched);
+  });
+
+  it('drops a pick the fetch pruned, back to the default', () => {
+    expect(resolveBranch({ ...none, listed: [main], pick: dev, shownDefaultRef: 'main' })).toBe(
+      main,
+    );
+  });
+
+  it('keeps a picked PR head, which the listing never has', () => {
+    expect(resolveBranch({ ...none, listed: [main], prBranches: [pr7], pick: pr7 })).toBe(pr7);
   });
 });
