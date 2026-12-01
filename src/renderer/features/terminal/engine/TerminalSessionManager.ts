@@ -492,13 +492,15 @@ export class TerminalSessionManager {
       }
       await this.gpu?.attach();
     } else {
+      // Reload the WebGL addon detach released, before the element joins the
+      // page: otherwise a frame can paint the DOM renderer's rows, whose
+      // glyphs sit at the font's advance, not the grid's. Swapping renderers
+      // repaints every row, and the fit below re-reads the cell size.
+      await this.gpu?.attach();
       const xtermEl = this.terminal.element;
       if (xtermEl && xtermEl.parentElement !== container) {
         container.appendChild(xtermEl);
       }
-      // Reload the WebGL addon detach released. Swapping renderers repaints
-      // every row, and the fit below re-reads the cell size.
-      await this.gpu?.attach();
     }
   }
 
