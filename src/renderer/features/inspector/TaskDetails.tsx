@@ -11,7 +11,7 @@ import {
   useProjects,
 } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { ipc, useMinuteClock, useNow, useResource } from '@renderer/platform';
+import { ipc, useNow, useResource } from '@renderer/platform';
 import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 import { Markdown } from '@renderer/ui/components';
@@ -37,7 +37,7 @@ interface TaskDetailsProps {
   syncLinks: SyncLinks;
 }
 
-/** How often "4 minutes ago" ages. */
+/** How often Details' ages ("4 minutes ago", the last commit's "3d") read the time. */
 const AGE_TICK_MS = 30_000;
 
 /**
@@ -182,7 +182,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
             )}
             {lastCommit && (
               <DetailItem label="Last commit" copy={lastCommit.shortHash}>
-                <LastCommit commit={lastCommit} cwd={task.path} onOpen={onOpenCommit} />
+                <LastCommit commit={lastCommit} cwd={task.path} onOpen={onOpenCommit} now={now} />
               </DetailItem>
             )}
             {task.useWorktree && (
@@ -312,13 +312,15 @@ function LastCommit({
   commit,
   cwd,
   onOpen,
+  now,
 }: {
   commit: EditorCommitListItem;
   cwd: string;
   onOpen: (hash: string) => void;
+  /** Details' one clock, which "last active" ages by too. */
+  now: number;
 }) {
   const links = useCommitLinks(cwd, commit.hash, true);
-  const now = useMinuteClock();
   // The subject gives way to the hash and age, which always show.
   return (
     <span className="flex min-w-0 items-baseline gap-1.5">

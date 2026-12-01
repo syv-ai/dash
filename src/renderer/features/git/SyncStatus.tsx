@@ -162,8 +162,8 @@ export function SyncTextLeast({ status }: { status: Sync }) {
 /**
  * "3 commits ahead, 1 behind", for a branch and upstream that have moved apart
  * (`isOutOfSync`): Files' top row, always. Secondary ink, the counts green and
- * red, each part a link to those commits that keeps that ink (an exception
- * to the link colour the user asked for); it inherits size. Where the words don't fit (`fitSync`) it reads "↑3 ↓1".
+ * red, each part a link to those commits that keeps that ink (one of the
+ * link exceptions logged in docs/styling.md); it inherits size. Where the words don't fit (`fitSync`) it reads "↑3 ↓1".
  */
 export function SyncText({ status, links }: { status: Sync; links: SyncLinks }) {
   const { rootRef, sizerRef, density } = useFittedDensity<SyncDensity>(

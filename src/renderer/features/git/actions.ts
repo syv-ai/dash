@@ -32,7 +32,8 @@ async function act(
   try {
     unwrap(await run);
   } catch (error) {
-    toast.error(failed, { description: problemOf(error).message });
+    const { message, link } = problemOf(error);
+    toast.error(failed, { description: message, link });
     done = false;
   }
   await reread(cwd);

@@ -186,7 +186,8 @@ function readAgain(cwd: string): void {
  * shown, stale, while it is read again in place.
  */
 export const statusWatch = createWatch<{ id: string; cwd: string }>({
-  key: ({ id, cwd }) => `${id}\0${cwd}`,
+  // As main keys its git watch: one per task.
+  key: ({ id }) => id,
   start: ({ id, cwd }) => {
     // `invalidate` reads a key someone holds already; else read it here.
     gitStatus.invalidate(cwd);

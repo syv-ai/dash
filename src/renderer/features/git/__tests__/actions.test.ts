@@ -52,4 +52,14 @@ describe('git actions', () => {
     });
     expect(h.refresh).toHaveBeenCalledWith('/wt');
   });
+
+  it("carry main's fix page to the toast", async () => {
+    const link = 'https://aka.ms/ado-ssh-public-key-expired';
+    h.api.gitIndex.mockResolvedValue({ success: false, error: 'key expired', link });
+    await stageFiles('/wt', ['a.ts']);
+    expect(h.toastError).toHaveBeenCalledWith('Couldn’t stage a.ts', {
+      description: 'key expired',
+      link,
+    });
+  });
 });
