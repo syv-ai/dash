@@ -23,7 +23,7 @@ Two sanctioned uses of the state colours beyond agents, both a process's outcome
 Nine logged exceptions; everything else is neutral:
 
 1. PR state (D133); in a menu, a PR's state icon keeps it by colouring itself (a menu row's icons default to `icon` at zero specificity, `menuItem`).
-2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too, D191, D272), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, D274); no others.
+2. Links, all in one look (`link`, via `TextLink`, which `Markdown` uses too, PR-review log D191, D272), but for three named ones that keep their text's ink and underline on hover (`TextLink`'s `inkAt`: the review header's PR title, Files' "n commits ahead, m behind" and the task header's branch, PR-review log D274); no others.
 3. Inline code (`code-ink`, via `ui/primitives/code`/`Markdown`, D271).
 4. A comment author's role badge (`Badge` tones `link`/`merged`, D223).
 5. A changed file's name in the file trees (`changed`, via `ListRow`'s `changed`, G1).
