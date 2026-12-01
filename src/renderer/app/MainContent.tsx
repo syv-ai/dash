@@ -10,9 +10,15 @@ import { useResource } from '@renderer/platform';
 import { openInIde } from '@renderer/features/ide';
 import { askDeleteProject, openProjectSettings } from '@renderer/features/projects';
 import { useIsDark } from '@renderer/features/settings';
-import { askDeleteTask, openTaskSettings } from '@renderer/features/tasks';
+import {
+  archiveTask,
+  askDeleteTask,
+  closeTask,
+  openTaskSettings,
+  restoreTask,
+  showCommitGraph,
+} from '@renderer/features/tasks';
 import { resolveTheme } from '@renderer/features/terminal';
-import { useGit } from '@renderer/features/git';
 import { claudeCli } from '@renderer/state/runtime';
 import {
   selectActiveProject,
@@ -28,11 +34,7 @@ import { openNewTask } from './newTask';
 
 // Module-level, so the views below get the same callbacks on every render.
 const projectsStore = () => useProjects.getState();
-const selectTask = (id: string) => projectsStore().setActiveTask(id);
-const showCommitGraph = () => useGit.getState().setShowCommitGraph(true);
-const closeTask = (id: string) => void projectsStore().closeTask(id);
-const archiveTask = (id: string) => void projectsStore().archiveTask(id);
-const restoreTask = (id: string) => void projectsStore().restoreTask(id);
+const activateTask = (id: string) => projectsStore().setActiveTask(id);
 const onActiveProject = (act: (id: string) => unknown) => () => {
   const id = projectsStore().activeProjectId;
   if (id) void act(id);
@@ -43,6 +45,7 @@ const newTask = (fromPr?: TaskFromPr) => {
 };
 const projectSettings = onActiveProject(openProjectSettings);
 const deleteProject = onActiveProject(askDeleteProject);
+const showActiveCommitGraph = onActiveProject(showCommitGraph);
 
 /**
  * The centre of the shell: a rounded sheet on the chrome, 8px clear of it,
@@ -111,10 +114,10 @@ export function MainContent() {
             project={activeProject}
             tasks={tasks}
             archivedTasks={archivedTasks}
-            onSelectTask={selectTask}
+            onSelectTask={activateTask}
             onNewTask={newTask}
             onProjectSettings={projectSettings}
-            onShowCommitGraph={showCommitGraph}
+            onShowCommitGraph={showActiveCommitGraph}
             onDeleteProject={deleteProject}
             onCloseTask={closeTask}
             onTaskSettings={openTaskSettings}
@@ -136,7 +139,7 @@ export function MainContent() {
           onToggleSidebar={layout.actions.toggleSidebar}
           onToggleInspector={layout.actions.toggleInspector}
           onOpenIde={() => void openInIde(activeTask.path)}
-          onShowCommitGraph={showCommitGraph}
+          onShowCommitGraph={showActiveCommitGraph}
           onEnableRemoteControl={() => useUi.getState().setRemoteControlModalPtyId(activeTask.id)}
           onTaskSettings={() => openTaskSettings(activeTask.id)}
           onArchiveTask={() => archiveTask(activeTask.id)}

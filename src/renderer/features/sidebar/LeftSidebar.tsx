@@ -1,9 +1,16 @@
 import { Plus, Search, Settings } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
-import { useGit } from '@renderer/features/git';
 import { askDeleteProject, openProjectSettings } from '@renderer/features/projects';
-import { askDeleteTask, openTaskSettings } from '@renderer/features/tasks';
+import {
+  archiveTask,
+  askDeleteTask,
+  closeTask,
+  openTaskSettings,
+  restoreTask,
+  selectTask,
+  showCommitGraph,
+} from '@renderer/features/tasks';
 import { SystemHealthButton } from '@renderer/features/systemHealth/views';
 import { ipc } from '@renderer/platform';
 import { IconButton } from '@renderer/ui/components';
@@ -31,18 +38,9 @@ const selectProject = (id: string) => {
   projectsStore().setActiveProject(id);
   projectsStore().setActiveTask(null);
 };
-const selectTask = (projectId: string, taskId: string) =>
-  projectsStore().selectTask(projectId, taskId);
 const openFolder = () => useUi.getState().setShowAddProjectModal(true);
 const openSettings = () => useUi.getState().openSettings();
 const deleteProject = (id: string) => void askDeleteProject(id);
-const showCommitGraph = (projectId: string) => {
-  projectsStore().setActiveProject(projectId);
-  useGit.getState().setShowCommitGraph(true);
-};
-const archiveTask = (id: string) => void projectsStore().archiveTask(id);
-const restoreTask = (id: string) => void projectsStore().restoreTask(id);
-const closeTask = (id: string) => void projectsStore().closeTask(id);
 const reorderProjects = (reordered: Project[]) => projectsStore().reorderProjects(reordered);
 const reorderTasks = (projectId: string, reordered: Task[]) =>
   projectsStore().reorderTasks(projectId, reordered);
