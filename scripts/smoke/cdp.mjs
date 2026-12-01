@@ -30,7 +30,8 @@
 // focus. Exit 0, or 1 with the list of failed checks. No dependencies: Node's
 // built-in WebSocket and fetch.
 //
-// A step that adds a boot module or a bus channel adds it to the lists below.
+// A step that adds a boot module adds it to the lists below; a bus channel goes
+// in channels.mjs.
 // The Select's keys, pointer and Esc checks are in select.mjs; the option
 // pickers' in optionPicker.mjs; Segmented's and the tab strips' in tabs.mjs;
 // the issue picker's in combobox.mjs; a disabled IconButton's in buttons.mjs;
@@ -49,6 +50,7 @@ import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { galleryIconButtonChecks } from './buttons.mjs';
+import { CHANNELS, DRAWER, GIT_WATCH, LSP, PER_ID } from './channels.mjs';
 import {
   appAzureCliChecks,
   appSignedOutGithubChecks,
@@ -115,55 +117,6 @@ const BOOT = [
 ];
 /** The gallery's (GALLERY_ORDER). */
 const GALLERY_BOOT = ['platform', 'settings'];
-/** Every bus channel that has handlers while the app idles, with how many. Exactly these. */
-const CHANNELS = {
-  'agent:scratchpadChanged': 1,
-  'app:focusTask': 1,
-  'app:openPr': 1,
-  'app:orchestratorAccessRequest': 1,
-  'app:orchestratorAccessRequestEnded': 1,
-  'app:showFile': 1,
-  'app:toast': 1,
-  // The runtime store's feeds.
-  'autoUpdate:status': 1,
-  'claudeUpdate:state': 1,
-  // The dev memory log's report request (D206); smoke runs a dev build.
-  'devMemory:requestReport': 1,
-  'memory:newCount': 1,
-  'pty:activity': 1,
-  'pty:statusLine': 1,
-  'pty:usageLimit': 1,
-  'rc:stateChanged': 1,
-  'session:list': 1,
-  'tokenStats:updated': 1,
-  // The comments store's reload and review's summaries.
-  'diffComments:changed': 2,
-  // The files' tree version and the editor workspace's listing.
-  'editor:treeChanged': 2,
-  // The commit run's store.
-  'git:commitEvent': 1,
-  // A link a page sent to a new window.
-  'links:incoming': 1,
-  'memory:changed': 1,
-  'ports:configChanged': 1,
-  'ports:liveness': 1,
-  'ports:restart-task': 1,
-  'ports:service:changed': 1,
-  'ports:tui:migrated': 1,
-  'projects:changed': 1,
-  'systemHealth:alert': 1,
-  'systemHealth:snapshot': 1,
-  'tasks:changed': 1,
-  'tasks:noticeHeld': 1,
-  'wizard:dismiss': 1,
-  'wizard:show': 1,
-};
-/** What a shown task's terminal drawer adds on top: its one tab feed (drawerTabsFeed), however often it was switched to. */
-const DRAWER = { 'drawerTabs:changed': 1, 'ports:service:changed': 1, 'ports:service:focusTab': 1 };
-/** What the active task's git status watch adds when its project has git: it hears git's changes and the tree's. */
-const GIT_WATCH = { 'editor:treeChanged': 1, 'git:fileChanged': 1 };
-/** What the editor's code intelligence adds once an editor has loaded (installLsp), for the page's life. */
-const LSP = { 'lsp:diagnostics': 1, 'lsp:status': 1 };
 /** `expected` plus each overlay's handlers, channel by channel. */
 const plus = (expected, ...overlays) =>
   Object.fromEntries(
@@ -172,8 +125,6 @@ const plus = (expected, ...overlays) =>
       [expected, ...overlays].reduce((sum, counts) => sum + (counts[channel] ?? 0), 0),
     ]),
   );
-/** Per-id channel families, whose handlers come and go with what is open. */
-const PER_ID = [/^pty:(data|exit):/];
 
 const TASK_SWITCHES = 5;
 const WAIT_MS = 15_000;
