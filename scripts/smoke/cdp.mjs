@@ -127,6 +127,8 @@ const CHANNELS = {
   // The runtime store's feeds.
   'autoUpdate:status': 1,
   'claudeUpdate:state': 1,
+  // The dev memory log's report request (D206); smoke runs a dev build.
+  'devMemory:requestReport': 1,
   'memory:newCount': 1,
   'pty:activity': 1,
   'pty:statusLine': 1,
@@ -468,7 +470,8 @@ async function run() {
       !document.querySelector('[data-testid=sidebar]'),
   );
   check(gallery, 'the gallery loads');
-  await checkBus('in the gallery', {});
+  // The gallery boots platform too, which answers the dev memory log (D206).
+  await checkBus('in the gallery', { 'devMemory:requestReport': 1 });
   await galleryFolds();
   if (gallery) {
     await gallerySelectChecks({ inPage, check });
