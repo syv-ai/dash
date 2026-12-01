@@ -12,10 +12,12 @@ const runner = vi.hoisted(() => ({
   findPort: vi.fn(),
 }));
 const getTask = vi.hoisted(() => vi.fn());
+const toastRenderer = vi.hoisted(() => vi.fn());
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/session', () => ({ getServiceRunner: () => runner }));
 vi.mock('@main/db', () => ({ DatabaseService: { getTask } }));
+vi.mock('@main/utils/toast', () => ({ toastRenderer }));
 
 import { ipcMain } from 'electron';
 import { registerServicesIpc } from '../servicesIpc';
@@ -59,6 +61,7 @@ beforeAll(() => {
 beforeEach(() => {
   for (const fn of Object.values(runner)) fn.mockReset();
   for (const fn of Object.values(sink)) fn.mockReset();
+  toastRenderer.mockReset();
   getTask.mockReset().mockImplementation((id: string) => (id === 't1' ? { id } : undefined));
   runner.findPort.mockImplementation((taskId: string, label: string) =>
     taskId === port.taskId && label === port.label ? port : undefined,
@@ -75,11 +78,14 @@ describe('ports:service:run', () => {
       expect(runner[op]).toHaveBeenCalledWith('t1', port);
     });
 
-    it(`${op} of a service the task doesn't have runs nothing`, async () => {
+    it(`${op} of a service the task doesn't have runs nothing, and says so`, async () => {
       expect(await invoke('ports:service:run', { taskId: 't1', op, label: 'api' })).toEqual(
         notFound,
       );
       expect(runner[op]).not.toHaveBeenCalled();
+      expect(toastRenderer).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'error', key: 'service:api' }),
+      );
     });
 
     it(`${op} never runs a command the renderer sends`, async () => {

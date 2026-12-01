@@ -248,7 +248,7 @@ describe('ports store: service actions', () => {
     ]);
   });
 
-  it('says in a toast why main refused one, or the browser wouldn’t open', async () => {
+  it('leaves a refused service op to main’s toast, and says why the browser wouldn’t open', async () => {
     const commands: import('@renderer/platform').ToastCommand[] = [];
     stops.push(platform.attachToastHost((c) => commands.push(c)));
     const refuse = (error: string) => Promise.resolve({ success: false, error }) as never;
@@ -258,7 +258,6 @@ describe('ports store: service actions', () => {
     store.openPortInBrowser(3000);
     await settle();
     expect(commands.flatMap((c) => (c.type === 'show' ? [c.toast] : []))).toMatchObject([
-      { kind: 'error', title: 'Couldn’t start web', description: 'No run command' },
       { kind: 'error', title: 'Couldn’t open localhost:3000', description: 'No browser' },
     ]);
   });

@@ -5,7 +5,7 @@
  * page, and the probing it started is what the liveness reads.
  */
 import { create } from 'zustand';
-import type { IpcResponse, PortLiveness, PortsServiceRequest, TaskPort } from '@shared/types';
+import type { PortLiveness, PortsServiceRequest, TaskPort } from '@shared/types';
 import {
   bus,
   createResource,
@@ -94,48 +94,43 @@ export async function refreshPorts(taskId: string): Promise<void> {
 }
 
 // What a row and the drawer's header ask of main. Main pushes the outcome
-// (`ports:service:changed`, `ports:liveness`), so each only waits for the
-// call, and a refusal is said in a toast: neither has a place to show it.
+// (`ports:service:changed`, `ports:liveness`) and toasts a service op's
+// failure itself, so each only waits for the call.
 
-async function ask(failure: string, call: Promise<IpcResponse<void>>): Promise<void> {
-  try {
-    unwrap(await call);
-  } catch (error) {
-    toast.failure(failure, error);
-  }
-}
-
-const serviceRun = (req: PortsServiceRequest) => ipc().portsServiceRun(req);
+const serviceRun = async (req: PortsServiceRequest): Promise<void> => {
+  await ipc().portsServiceRun(req);
+};
 
 export function startService(taskId: string, port: TaskPort): Promise<void> {
-  return ask(
-    `Couldn’t start ${port.label}`,
-    serviceRun({ taskId, op: 'start', label: port.label }),
-  );
+  return serviceRun({ taskId, op: 'start', label: port.label });
 }
 
 export function stopService(taskId: string, port: TaskPort): Promise<void> {
-  return ask(`Couldn’t stop ${port.label}`, serviceRun({ taskId, op: 'stop', label: port.label }));
+  return serviceRun({ taskId, op: 'stop', label: port.label });
 }
 
 export function startAllServices(taskId: string): Promise<void> {
-  return ask('Couldn’t start the services', serviceRun({ taskId, op: 'startAll' }));
+  return serviceRun({ taskId, op: 'startAll' });
 }
 
 export function stopAllServices(taskId: string): Promise<void> {
-  return ask('Couldn’t stop the services', serviceRun({ taskId, op: 'stopAll' }));
+  return serviceRun({ taskId, op: 'stopAll' });
 }
 
 /** The service's terminal if Dash runs it, else its logs command. */
 export function showServiceLogs(taskId: string, port: TaskPort): void {
-  void ask(
-    `Couldn’t show ${port.label}’s logs`,
-    serviceRun({ taskId, op: 'logs', label: port.label }),
-  );
+  void serviceRun({ taskId, op: 'logs', label: port.label });
 }
 
+/** Main doesn't say when the browser won't open: a refusal is toasted here. */
 export function openPortInBrowser(hostPort: number): void {
-  void ask(`Couldn’t open localhost:${hostPort}`, ipc().portsOpenUrl(hostPort));
+  void (async () => {
+    try {
+      unwrap(await ipc().portsOpenUrl(hostPort));
+    } catch (error) {
+      toast.failure(`Couldn’t open localhost:${hostPort}`, error);
+    }
+  })();
 }
 
 const NO_PORTS: TaskPort[] = [];

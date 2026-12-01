@@ -135,10 +135,28 @@ describe('start', () => {
     expect(deps.focusTab).toHaveBeenCalledWith('t1', 'service:t1:web', { reset: true });
   });
 
-  it('no run command -> error result, no spawn', async () => {
+  it('no run command -> error result and toast, no spawn', async () => {
     const r = await runner.start('t1', port({}));
-    expect(r.ok).toBe(false);
+    expect(r).toEqual({ ok: false, message: 'Web has no run command' });
     expect(deps.startPty).not.toHaveBeenCalled();
+    expect(deps.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'error',
+        title: "Couldn't start Web",
+        description: 'Web has no run command',
+        key: 'service:Web',
+      }),
+    );
+  });
+
+  it('a task gone from under a stop or logs says so in a toast', async () => {
+    deps.getTaskPath.mockReturnValue(undefined);
+    await runner.stop('t1', port({ stopCommand: 'make down' }));
+    await runner.logs('t1', port({ logsCommand: 'tail -f log' }));
+    expect(deps.toast.mock.calls.map(([t]) => t.title)).toEqual([
+      "Couldn't stop Web",
+      "Couldn't open logs for Web",
+    ]);
   });
 });
 

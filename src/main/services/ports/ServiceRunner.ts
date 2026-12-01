@@ -88,6 +88,12 @@ export class ServiceRunner {
     return tabId;
   }
 
+  /** Say in the service's toast why an op didn't run; the result carries it too, for dashctl. */
+  private refuse(port: TaskPort, title: string, reason: string): OpResult {
+    this.deps.toast(serviceError(port, title, reason));
+    return { ok: false, message: reason };
+  }
+
   /** The task's port entry for a service label (the control API names services by label). */
   findPort(taskId: string, label: string): TaskPort | undefined {
     return this.deps.getPorts(taskId).find((p) => p.label === label);
@@ -131,9 +137,10 @@ export class ServiceRunner {
   }
 
   async start(taskId: string, port: TaskPort): Promise<OpResult> {
-    if (!port.runCommand) return { ok: false, message: `${port.label} has no run command` };
+    const refused = `Couldn't start ${port.label}`;
+    if (!port.runCommand) return this.refuse(port, refused, `${port.label} has no run command`);
     const taskPath = this.deps.getTaskPath(taskId);
-    if (!taskPath) return { ok: false, message: `task ${taskId} not found` };
+    if (!taskPath) return this.refuse(port, refused, `task ${taskId} not found`);
 
     const tabId = `service:${taskId}:${slug(port.label)}`;
     if (this.owned.get(this.key(taskId, port.label))) {
@@ -205,7 +212,8 @@ export class ServiceRunner {
     //    stop command is a signal to fix, not bypass.
     if (port.stopCommand) {
       const taskPath = this.deps.getTaskPath(taskId);
-      if (!taskPath) return { ok: false, message: `task ${taskId} not found` };
+      if (!taskPath)
+        return this.refuse(port, `Couldn't stop ${port.label}`, `task ${taskId} not found`);
       const cwd = port.cwd ? path.join(taskPath, port.cwd) : taskPath;
       const { code, stderrTail } = await this.deps.exec(port.stopCommand, cwd);
       if (code !== 0) {
@@ -258,9 +266,10 @@ export class ServiceRunner {
       this.deps.focusTab(taskId, ownedTab);
       return { ok: true };
     }
-    if (!port.logsCommand) return { ok: false, message: `${port.label} has no logs command` };
+    const refused = `Couldn't open logs for ${port.label}`;
+    if (!port.logsCommand) return this.refuse(port, refused, `${port.label} has no logs command`);
     const taskPath = this.deps.getTaskPath(taskId);
-    if (!taskPath) return { ok: false, message: `task ${taskId} not found` };
+    if (!taskPath) return this.refuse(port, refused, `task ${taskId} not found`);
     const tabId = `service:${taskId}:${slug(port.label)}:logs`;
     try {
       // Logs tabs are NOT ownership — closing one just kills the tail.

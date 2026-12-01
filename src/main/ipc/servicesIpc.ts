@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getServiceRunner } from '@main/services/session';
 import { IpcError } from './validate';
 import { knownTask } from './known';
+import { toastRenderer } from '@main/utils/toast';
 
 const serviceRequestSchema = z.discriminatedUnion('op', [
   z.object({ taskId: z.string(), op: z.enum(['start', 'stop', 'logs']), label: z.string() }),
@@ -16,13 +17,18 @@ export function registerServicesIpc(): void {
     switch (req.op) {
       case 'startAll':
       case 'stopAll':
-        // The runner toasts a run-all's failures itself.
+        // The runner toasts every failure itself, a run-all's too.
         await runner[req.op](req.taskId);
         return { success: true as const };
       default: {
         // The row, not the renderer's copy of it: its commands are what runs.
         const port = runner.findPort(req.taskId, req.label);
-        if (!port) throw new IpcError(`No service ${req.label} in task ${req.taskId}`, 'NOT_FOUND');
+        if (!port) {
+          // The runner toasts its own refusals; this one comes before it.
+          const message = `No service ${req.label} in task ${req.taskId}`;
+          toastRenderer({ kind: 'error', title: message, key: `service:${req.label}` });
+          throw new IpcError(message, 'NOT_FOUND');
+        }
         const r = await runner[req.op](req.taskId, port);
         return r.ok
           ? { success: true as const }
