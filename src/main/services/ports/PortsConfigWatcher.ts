@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import { EventEmitter } from 'events';
 import { DatabaseService } from '@main/db';
@@ -35,17 +36,21 @@ export function watchPortsConfig(taskId: string, worktreePath: string): void {
   const close = watchFolder(path.join(worktreePath, DASH_DIR), {
     debounceMs: DEBOUNCE_MS,
     ignore: (rel) => rel !== PORTS_FILE,
+    // A deleted worktree's task is on its way out; nothing above it is its config.
+    root: worktreePath,
     onChange: () => applyConfig(taskId, worktreePath),
   });
   watches.set(taskId, close);
 }
 
-/** At startup: watch every live worktree task's ports config, as the watches don't outlive a run. */
+/** At startup: watch the ports config of every live worktree task whose folder is there, as the watches don't outlive a run. */
 export function startPortsConfigWatches(): void {
   for (const project of DatabaseService.getProjects()) {
     if (project.archivedAt) continue;
     for (const task of DatabaseService.getTasks(project.id)) {
-      if (task.useWorktree && !task.archivedAt) watchPortsConfig(task.id, task.path);
+      if (task.useWorktree && !task.archivedAt && fs.existsSync(task.path)) {
+        watchPortsConfig(task.id, task.path);
+      }
     }
   }
 }

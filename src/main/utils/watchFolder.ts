@@ -1,17 +1,18 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-/** The folder itself, or its nearest existing ancestor; null when none exists. */
-export function nearestExisting(dir: string): string | null {
+/** The folder itself, or its nearest existing ancestor no higher than `root`; null when none exists. */
+function nearestExisting(dir: string, root: string | undefined): string | null {
   for (let d = dir; ; d = path.dirname(d)) {
     if (fs.existsSync(d)) return d;
-    if (path.dirname(d) === d) return null;
+    if (d === root || path.dirname(d) === d) return null;
   }
 }
 
 /**
- * Which folder sits at `dir`: a recreated folder can reuse the inode, but not
- * the birth time. Null when nothing is there.
+ * Which folder sits at `dir`, or null when nothing is there. macOS reports a
+ * folder's creation made just before the watch began; an unchanged identity
+ * tells that replay from a folder replaced at the path.
  */
 function folderIdentity(dir: string): string | null {
   try {
@@ -22,23 +23,29 @@ function folderIdentity(dir: string): string | null {
   }
 }
 
+export interface WatchFolderOptions {
+  debounceMs: number;
+  onChange: () => void;
+  /** Drops events for paths under the folder (relative to it) that don't count. */
+  ignore?: (relPath: string) => boolean;
+  /** The highest folder a missing `dir` is waited for from; above it, nothing is watched. */
+  root?: string;
+}
+
 /**
  * Watch a folder and everything under it, calling `onChange` once events
  * settle. A folder that doesn't exist yet (or is deleted) is waited for: its
- * nearest existing ancestor is watched, without recursion, until it appears,
- * which counts as a change. `ignore` drops events for paths under the folder
- * (relative to it) that don't count. Never throws; returns `close`
+ * nearest existing ancestor (up to `root`) is watched, without recursion,
+ * until it appears, which counts as a change. Never throws; returns `close`
  * (idempotent).
  */
-export function watchFolder(
-  dir: string,
-  opts: { debounceMs: number; onChange: () => void; ignore?: (relPath: string) => boolean },
-): () => void {
+export function watchFolder(dir: string, opts: WatchFolderOptions): () => void {
   let watcher: fs.FSWatcher | null = null;
   let watched: string | null = null;
   let identity: string | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
+  const name = path.basename(dir);
 
   const schedule = () => {
     if (timer) clearTimeout(timer);
@@ -56,27 +63,33 @@ export function watchFolder(
     watcher = null;
     watched = null;
   };
+  // An event naming the folder itself: was it replaced (or removed)? A watch
+  // on a replaced folder may never fire again, even when the new one reuses
+  // its inode. On macOS only an identity change counts, as it replays the
+  // folder's own creation; elsewhere birth times can be 0 (tmpfs, NFS), so any
+  // rename of it does.
+  const replacedBy = (event: fs.WatchEventType) =>
+    process.platform === 'darwin' ? folderIdentity(dir) !== identity : event === 'rename';
   // Point the watch at the folder or its nearest ancestor. A rename is the
   // folder appearing or going: re-point, since a deleted folder's watch never
-  // fires again. A folder replaced at the same path re-opens too: a watch on
-  // the old one may never fire again, even when the new one reuses its inode.
+  // fires again.
   const arm = (force: boolean) => {
     if (closed) return;
-    const target = nearestExisting(dir);
+    const target = nearestExisting(dir, opts.root);
     if (!target || (!force && target === watched)) return;
     disarm();
     const own = target === dir;
     try {
       watcher = fs.watch(target, { recursive: own }, (event, filename) => {
-        // An event on the folder's own name may be its creation just before
-        // the watch (macOS reports it): only another folder there re-opens.
-        const replaced = own && filename === path.basename(dir) && folderIdentity(dir) !== identity;
+        const self = own && (!filename || filename === name);
+        const replaced = self && replacedBy(event);
         if (own && !replaced && filename && opts.ignore?.(filename)) return;
         const before = watched;
         if (!own || replaced || event === 'rename') arm(replaced);
         if (own || watched !== before) schedule();
       });
-      watcher.on('error', () => {
+      watcher.on('error', (err) => {
+        console.warn('[watchFolder] watch lost; re-arming', target, err);
         disarm();
         arm(true);
         schedule();
