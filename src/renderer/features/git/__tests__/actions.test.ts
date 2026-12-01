@@ -4,14 +4,19 @@ const h = vi.hoisted(() => ({
   api: {
     gitIndex: vi.fn(),
     gitDiscardFiles: vi.fn(),
+    gitignoreAdd: vi.fn(),
   },
   toastError: vi.fn(),
   refresh: vi.fn(() => Promise.resolve()),
 }));
-vi.mock('@renderer/platform', () => ({ ipc: () => h.api, toast: { error: h.toastError } }));
+vi.mock('@renderer/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@renderer/platform')>()),
+  ipc: () => h.api,
+  toast: { error: h.toastError },
+}));
 vi.mock('../gitStore', () => ({ gitStatus: { refresh: h.refresh } }));
 
-const { discardFiles, stageFiles } = await import('../actions');
+const { addToGitignore, discardFiles, stageFiles } = await import('../actions');
 
 const locked = { success: false, error: "Unable to create '/wt/.git/index.lock': File exists." };
 
@@ -37,5 +42,14 @@ describe('git actions', () => {
     h.api.gitIndex.mockResolvedValue({ success: true });
     await stageFiles('/wt', ['a.ts']);
     expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it('say a failed .gitignore add, and read the status again', async () => {
+    h.api.gitignoreAdd.mockResolvedValue({ success: false, error: 'read-only file system' });
+    await addToGitignore('/wt', 'build/out.log');
+    expect(h.toastError).toHaveBeenCalledWith('Couldn’t add out.log to .gitignore', {
+      description: 'read-only file system',
+    });
+    expect(h.refresh).toHaveBeenCalledWith('/wt');
   });
 });

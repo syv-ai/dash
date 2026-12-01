@@ -7,7 +7,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { CommitStreamEvent } from '@shared/commitStream';
-import { bus, clock, ipc, type Unsubscribe } from '@renderer/platform';
+import { bus, clock, ipc, unwrap, type Unsubscribe } from '@renderer/platform';
 import { commitRunReducer, initialRunningState, type CommitRunState } from './commitRunReducer';
 import { stageFiles } from './actions';
 import { gitStatus } from './gitStore';
@@ -57,13 +57,10 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
 
   const begin = async (cwd: string): Promise<void> => {
     const run = get().byCwd[cwd]!;
-    const res = await ipc().gitCommitStart({
-      cwd,
-      message: run.message,
-      allowEmpty: run.allowEmpty,
-    });
-    if (!res.success || !res.data) throw new Error(res.error || 'Commit failed');
-    put(cwd, { state: initialRunningState(res.data.requestId) });
+    const { requestId } = unwrap(
+      await ipc().gitCommitStart({ cwd, message: run.message, allowEmpty: run.allowEmpty }),
+    );
+    put(cwd, { state: initialRunningState(requestId) });
   };
 
   /** After success: the checkout's status is read again, and the success shows a moment. */

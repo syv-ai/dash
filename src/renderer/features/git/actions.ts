@@ -6,13 +6,12 @@
  * poll's.
  */
 import type { GitIndexOp, GitIndexRequest, IpcResponse } from '@shared/types';
-import { ipc, toast, unwrap } from '@renderer/platform';
+import { ipc, problemOf, toast, unwrap } from '@renderer/platform';
 import { gitStatus } from './gitStore';
 
-/** `git init` in a folder; throws with main's error. */
+/** `git init` in a folder; throws main's failure. */
 export async function initGitRepo(path: string): Promise<void> {
-  const resp = await ipc().gitInit(path);
-  if (!resp.success) throw new Error(resp.error || 'git init failed');
+  unwrap(await ipc().gitInit(path));
 }
 
 /** Read `cwd`'s status after an action; its failure is the status's to carry. */
@@ -22,17 +21,22 @@ const reread = (cwd: string): Promise<void> =>
     () => {},
   );
 
-/** Run a stage, unstage or discard and reread `cwd`; a failure says so in a toast and answers false. */
+/** Run a change to `cwd`'s files and reread it; a failure says so in a toast
+ *  titled `failed` and answers false. */
 async function act(
   cwd: string,
-  verb: string,
-  what: string,
+  failed: string,
   run: Promise<IpcResponse<unknown>>,
 ): Promise<boolean> {
-  const res = await run;
-  if (!res.success) toast.error(`Couldn’t ${verb} ${what}`, { description: res.error });
+  let done = true;
+  try {
+    unwrap(await run);
+  } catch (error) {
+    toast.error(failed, { description: problemOf(error).message });
+    done = false;
+  }
   await reread(cwd);
-  return res.success;
+  return done;
 }
 
 /** "app.ts", or "3 files". */
@@ -42,7 +46,7 @@ const named = ([first, ...rest]: readonly string[]) =>
 /** Stage or unstage `paths` ('all' for every change) and reread `cwd`. */
 function index(cwd: string, op: GitIndexOp, paths: GitIndexRequest['paths']): Promise<boolean> {
   const what = paths === 'all' ? 'the changes' : named(paths);
-  return act(cwd, op, what, ipc().gitIndex({ cwd, op, paths }));
+  return act(cwd, `Couldn’t ${op} ${what}`, ipc().gitIndex({ cwd, op, paths }));
 }
 
 /** False when git refused, which the toast has said; no files is nothing refused. */
@@ -64,13 +68,15 @@ export async function unstageAll(cwd: string): Promise<void> {
 
 export async function discardFiles(cwd: string, filePaths: string[]): Promise<void> {
   if (filePaths.length === 0) return;
-  await act(cwd, 'discard', named(filePaths), ipc().gitDiscardFiles({ cwd, filePaths }));
+  await act(cwd, `Couldn’t discard ${named(filePaths)}`, ipc().gitDiscardFiles({ cwd, filePaths }));
 }
 
 export async function addToGitignore(cwd: string, filePath: string): Promise<void> {
-  const res = await ipc().gitignoreAdd({ cwd, filePath });
-  if (!res.success) console.error('[gitignore] add failed', res.error);
-  await reread(cwd);
+  await act(
+    cwd,
+    `Couldn’t add ${named([filePath])} to .gitignore`,
+    ipc().gitignoreAdd({ cwd, filePath }),
+  );
 }
 
 /** Push `cwd`'s branch; throws main's failure (an `IpcFailure`, with its `link`). */
