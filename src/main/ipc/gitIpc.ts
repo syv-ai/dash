@@ -2,6 +2,7 @@ import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
 import { errorResponse, ipcError } from './validate';
+import { shaSchema } from './schemas';
 import { randomBytes } from 'crypto';
 import { GitService, isWatching, startWatching, stopWatching } from '@main/services/git';
 import type { WatchTopicDef } from './watchIpc';
@@ -170,7 +171,7 @@ export function registerGitIpc(): void {
 
   handle(
     'git:getCommitDetail',
-    [z.looseObject({ cwd: z.string(), hash: z.string() })],
+    [z.looseObject({ cwd: z.string(), hash: shaSchema })],
     async (_event, args) => {
       const data = await GitService.getCommitDetail(args.cwd, args.hash);
       return { success: true, data };
@@ -180,7 +181,7 @@ export function registerGitIpc(): void {
   // A commit's forge pages (commit, author): cached once pushed.
   handle(
     'git:commitLinks',
-    [z.looseObject({ cwd: z.string(), hash: z.string() })],
+    [z.looseObject({ cwd: z.string(), hash: shaSchema })],
     async (_event, args) => {
       return { success: true, data: await commitLinks(args.cwd, args.hash) };
     },

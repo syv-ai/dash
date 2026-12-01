@@ -5,6 +5,7 @@ import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
 import { IpcError } from './validate';
+import { shaSchema } from './schemas';
 import type { WatchTopicDef } from './watchIpc';
 import {
   parseBlameIncremental,
@@ -132,12 +133,10 @@ export async function splitDirectories(cwd: string, paths: string[]): Promise<Re
 
 const SYMLINK_MODE = '120000';
 
-const shaSchema = z.string().regex(/^[0-9a-f]{4,64}$/i);
-
 /** Which tree `editor:listRepoFiles` lists: the working copy or a commit's. */
 const repoSourceSchema = z.discriminatedUnion('kind', [
   z.looseObject({ kind: z.literal('working') }),
-  z.looseObject({ kind: z.literal('commit'), hash: z.string() }),
+  z.looseObject({ kind: z.literal('commit'), hash: shaSchema }),
 ]);
 
 /** Parse `git ls-files -s -z` (`<mode> <object> <stage>\t<path>\0`): each
@@ -432,8 +431,8 @@ export function registerEditorIpc(): void {
       z.looseObject({
         cwd: z.string(),
         filePath: z.string(),
-        hash: z.string(),
-        base: z.string().optional(),
+        hash: shaSchema,
+        base: shaSchema.optional(),
       }),
     ],
     async (_event, args) => {
@@ -469,7 +468,7 @@ export function registerEditorIpc(): void {
       z.looseObject({
         cwd: z.string(),
         filePath: z.string(),
-        ref: z.string().nullable(),
+        ref: shaSchema.nullable(),
       }),
     ],
     async (_event, args) => {
@@ -589,7 +588,7 @@ export function registerEditorIpc(): void {
 
   handle(
     'editor:listFilesInCommit',
-    [z.looseObject({ cwd: z.string(), hash: z.string(), base: z.string().optional() })],
+    [z.looseObject({ cwd: z.string(), hash: shaSchema, base: shaSchema.optional() })],
     async (_event, args) => {
       // Against `base` when given (a PR's merge-base), else the parent.
       let base = args.base ?? `${args.hash}~1`;
@@ -694,7 +693,7 @@ export function registerEditorIpc(): void {
   // the right side go through editor:writeWorking unchanged.
   handle(
     'editor:readAgainstBase',
-    [z.looseObject({ cwd: z.string(), filePath: z.string(), base: z.string() })],
+    [z.looseObject({ cwd: z.string(), filePath: z.string(), base: shaSchema })],
     async (_event, args) => {
       const abs = resolveReadableInsideCwd(args.cwd, args.filePath);
       const relForGit = gitRelativePath(args.cwd, abs);

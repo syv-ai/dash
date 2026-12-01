@@ -14,6 +14,11 @@ import type { PortsTuiToMain } from '@shared/portsTuiProtocol';
  * silently dropped. One-off argument shapes live inline in each handler module.
  */
 
+/** A commit id, full or abbreviated. Hex only: a revision reaches git as a
+ *  positional argument, where one starting with `-` would be read as an option
+ *  (`diff-tree --output=<path>` writes a file). */
+export const shaSchema = z.string().regex(/^[0-9a-f]{4,64}$/i);
+
 /** A single linked issue / work item (`LinkedItem`). Passthrough: the
  *  provider-specific extras are renderer-built and reflected back as-is. */
 const linkedItemCommon = { id: z.number(), title: z.string(), url: z.string() };

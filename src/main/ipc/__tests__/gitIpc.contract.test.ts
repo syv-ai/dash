@@ -131,6 +131,8 @@ describe('malformed arguments', () => {
     ['git:getCommitGraph', { cwd: '/r', limit: '10' }],
     ['git:getCommitDetail', { cwd: '/r' }],
     ['git:commitLinks', { hash: 'abc' }],
+    ['git:getCommitDetail', { cwd: '/r', hash: '--output=/tmp/x' }],
+    ['git:commitLinks', { cwd: '/r', hash: '--output=/tmp/x' }],
     ['watch:hold', { kind: 'git', id: 't1' }],
     ['watch:release', { kind: 'git', id: 5, cwd: '/r' }],
   ];
@@ -370,11 +372,11 @@ describe('delegation', () => {
 
   it('git:commitLinks delegates to commitLinks', async () => {
     mocks.commitLinks.mockResolvedValue({ commit: 'https://x/c/abc' });
-    expect(await invoke('git:commitLinks', { cwd: '/r', hash: 'abc' })).toEqual({
+    expect(await invoke('git:commitLinks', { cwd: '/r', hash: 'abc1' })).toEqual({
       success: true,
       data: { commit: 'https://x/c/abc' },
     });
-    expect(mocks.commitLinks).toHaveBeenCalledWith('/r', 'abc');
+    expect(mocks.commitLinks).toHaveBeenCalledWith('/r', 'abc1');
   });
 
   it('a git hold delegates to FileWatcherService.startWatching', async () => {
