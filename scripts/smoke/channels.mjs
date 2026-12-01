@@ -27,8 +27,8 @@ export const CHANNELS = {
   'tokenStats:updated': 1,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
-  // The files' tree version and the editor workspace's listing.
-  'editor:treeChanged': 2,
+  // The files' tree version, which the editor workspace's listing follows.
+  'editor:treeChanged': 1,
   // The commit run's store.
   'git:commitEvent': 1,
   // A link a page sent to a new window.
