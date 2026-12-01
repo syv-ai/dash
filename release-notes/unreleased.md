@@ -35,9 +35,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Git:** on Windows, cancelling a commit now stops its pre-commit hooks too, and shows as cancelled. Nothing to do.
 - **Projects:** quitting Dash now stops a project generator still running from New project, instead of leaving it behind. Nothing to do.
 - **Terminal:** a task's terminal now holds GPU memory only while it's on screen, so Dash uses about 150 MB less of it with several tasks open. Nothing to do.
-- **Editor:** "Open in editor" now runs `$VISUAL` or `$EDITOR` with its arguments (`code --wait`, say) instead of failing, and picks up a changed editor without a restart. Nothing to do.
-- **Startup:** Dash now finds programs on the PATH your own login shell sets up, bash and fish included, on Linux too. Nothing to do.
-- **Editor:** "Open in editor" now runs `$VISUAL` or `$EDITOR` as your shell would, arguments included (`code --wait`, say), instead of failing. Nothing to do.
-- **Startup:** Dash now takes PATH, `$VISUAL` and `$EDITOR` from your own login shell, bash and fish included, on Linux too, with the shell's PATH ahead of the system's. Nothing to do.
 - **Editor:** "Open in editor" now runs `$VISUAL` or `$EDITOR` as your shell would, arguments included (`code --wait`, say), instead of failing, and passes over a terminal editor such as vim for Cursor, VS Code or Zed. Nothing to do.
 - **Startup:** Dash now takes PATH and `$VISUAL` from your own login shell, bash and fish included, on Linux too, with the shell's PATH ahead of the system's. Nothing to do.
