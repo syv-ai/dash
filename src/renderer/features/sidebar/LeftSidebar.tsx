@@ -1,6 +1,9 @@
 import { Plus, Search, Settings } from 'lucide-react';
 import type { Project, Task } from '@shared/types';
 import { ClaudeUpdateButton } from '@renderer/features/claudeUpdate/views';
+import { useGit } from '@renderer/features/git';
+import { askDeleteProject, openProjectSettings } from '@renderer/features/projects';
+import { askDeleteTask, openTaskSettings } from '@renderer/features/tasks';
 import { SystemHealthButton } from '@renderer/features/systemHealth/views';
 import { ipc } from '@renderer/platform';
 import { IconButton } from '@renderer/ui/components';
@@ -11,35 +14,40 @@ import { TaskStateList } from './TaskStateList';
 import { UpdateBanner } from './UpdateBanner';
 import { useTaskStateList } from './useTaskStateList';
 import { liveRows } from './taskStates';
+import { useProjects } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
 
 interface LeftSidebarProps {
-  projects: Project[];
-  activeProjectId: string | null;
-  onSelectProject: (id: string) => void;
-  onOpenFolder: () => void;
-  onDeleteProject: (id: string) => void;
-  onProjectSettings: (id: string) => void;
-  tasksByProject: Record<string, Task[]>;
-  activeTaskId: string | null;
-  onSelectTask: (projectId: string, taskId: string) => void;
   onNewTask: (projectId: string) => void;
-  onDeleteTask: (id: string) => void;
-  onArchiveTask: (id: string) => void;
-  onRestoreTask: (id: string) => void;
-  onCloseTask: (id: string) => void;
-  onTaskSettings: (id: string) => void;
-  onOpenSettings: () => void;
-  onShowCommitGraph: (projectId: string) => void;
   collapsed: boolean;
-  unseenTaskIds?: Set<string>;
-  onReorderProjects?: (reordered: Project[]) => void;
-  onReorderTasks?: (projectId: string, reordered: Task[]) => void;
-  onReorderTasksCommit?: (projectId: string, reordered: Task[]) => void;
   /** The view tabs' least width (px), once measured (`leftSidebarMinPx`). */
   onTabsMinWidth?: (px: number) => void;
 }
+
+// Module-level, so the lists below get the same callbacks on every render.
+const projectsStore = () => useProjects.getState();
+const selectProject = (id: string) => {
+  projectsStore().setActiveProject(id);
+  projectsStore().setActiveTask(null);
+};
+const selectTask = (projectId: string, taskId: string) =>
+  projectsStore().selectTask(projectId, taskId);
+const openFolder = () => useUi.getState().setShowAddProjectModal(true);
+const openSettings = () => useUi.getState().openSettings();
+const deleteProject = (id: string) => void askDeleteProject(id);
+const showCommitGraph = (projectId: string) => {
+  projectsStore().setActiveProject(projectId);
+  useGit.getState().setShowCommitGraph(true);
+};
+const archiveTask = (id: string) => void projectsStore().archiveTask(id);
+const restoreTask = (id: string) => void projectsStore().restoreTask(id);
+const closeTask = (id: string) => void projectsStore().closeTask(id);
+const reorderProjects = (reordered: Project[]) => projectsStore().reorderProjects(reordered);
+const reorderTasks = (projectId: string, reordered: Task[]) =>
+  projectsStore().reorderTasks(projectId, reordered);
+const commitTaskReorder = (projectId: string, reordered: Task[]) =>
+  void projectsStore().commitTaskReorder(projectId, reordered);
 
 /** Read when rendered, not at import: the gallery installs its bridge stub after imports. */
 const isMac = () => ipc().getPlatform() === 'darwin';
@@ -50,7 +58,12 @@ const isMac = () => ipc().getPlatform() === 'darwin';
  * the tasks with a live session (`SessionRail`).
  */
 export function LeftSidebar(props: LeftSidebarProps) {
-  const { projects, activeProjectId, tasksByProject, activeTaskId, collapsed } = props;
+  const { collapsed } = props;
+  const projects = useProjects((s) => s.projects);
+  const tasksByProject = useProjects((s) => s.tasksByProject);
+  const activeProjectId = useProjects((s) => s.activeProjectId);
+  const activeTaskId = useProjects((s) => s.activeTaskId);
+  const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
   const rows = useTaskStateList();
   const view = useSettings((s) => s.sidebarView);
   const setView = useSettings((s) => s.setSidebarView);
@@ -58,7 +71,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
   const setTaskFinderOpen = useUi((s) => s.setTaskFinderOpen);
 
   const settingsButton = (
-    <IconButton title="Settings" shortcut={keybindings.openSettings} onClick={props.onOpenSettings}>
+    <IconButton title="Settings" shortcut={keybindings.openSettings} onClick={openSettings}>
       <Settings size={14} strokeWidth={1.8} />
     </IconButton>
   );
@@ -67,13 +80,9 @@ export function LeftSidebar(props: LeftSidebarProps) {
     return (
       <div className="flex h-full flex-col items-center bg-ground pb-3">
         <div className={isMac() ? 'titlebar-drag h-11 w-full shrink-0' : 'h-2 w-full shrink-0'} />
-        <SessionRail
-          rows={liveRows(rows)}
-          activeTaskId={activeTaskId}
-          onSelectTask={props.onSelectTask}
-        />
+        <SessionRail rows={liveRows(rows)} activeTaskId={activeTaskId} onSelectTask={selectTask} />
         <ClaudeUpdateButton />
-        <SystemHealthButton rail onSelectTask={props.onSelectTask} />
+        <SystemHealthButton rail onSelectTask={selectTask} />
         {settingsButton}
       </div>
     );
@@ -115,7 +124,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
             project); the Tasks view keeps the slot empty, so the row is the
             same in both views. */}
         {projectsView ? (
-          <IconButton size="sm" title="Create project" onClick={props.onOpenFolder}>
+          <IconButton size="sm" title="Create project" onClick={openFolder}>
             <Plus size={14} strokeWidth={1.8} />
           </IconButton>
         ) : (
@@ -143,34 +152,34 @@ export function LeftSidebar(props: LeftSidebarProps) {
             activeProjectId={activeProjectId}
             tasksByProject={tasksByProject}
             activeTaskId={activeTaskId}
-            unseenTaskIds={props.unseenTaskIds}
-            onSelectProject={props.onSelectProject}
-            onOpenFolder={props.onOpenFolder}
-            onDeleteProject={props.onDeleteProject}
-            onProjectSettings={props.onProjectSettings}
-            onShowCommitGraph={props.onShowCommitGraph}
-            onSelectTask={props.onSelectTask}
+            unseenTaskIds={unseenTaskIds}
+            onSelectProject={selectProject}
+            onOpenFolder={openFolder}
+            onDeleteProject={deleteProject}
+            onProjectSettings={openProjectSettings}
+            onShowCommitGraph={showCommitGraph}
+            onSelectTask={selectTask}
             onNewTask={props.onNewTask}
-            onDeleteTask={props.onDeleteTask}
-            onArchiveTask={props.onArchiveTask}
-            onRestoreTask={props.onRestoreTask}
-            onCloseTask={props.onCloseTask}
-            onTaskSettings={props.onTaskSettings}
-            onReorderProjects={props.onReorderProjects}
-            onReorderTasks={props.onReorderTasks}
-            onReorderTasksCommit={props.onReorderTasksCommit}
+            onDeleteTask={askDeleteTask}
+            onArchiveTask={archiveTask}
+            onRestoreTask={restoreTask}
+            onCloseTask={closeTask}
+            onTaskSettings={openTaskSettings}
+            onReorderProjects={reorderProjects}
+            onReorderTasks={reorderTasks}
+            onReorderTasksCommit={commitTaskReorder}
           />
         ) : (
           <TaskStateList
             rows={rows}
             projects={projects}
             activeTaskId={activeTaskId}
-            onOpenFolder={props.onOpenFolder}
-            onSelectTask={props.onSelectTask}
-            onCloseTask={props.onCloseTask}
-            onTaskSettings={props.onTaskSettings}
-            onArchiveTask={props.onArchiveTask}
-            onDeleteTask={props.onDeleteTask}
+            onOpenFolder={openFolder}
+            onSelectTask={selectTask}
+            onCloseTask={closeTask}
+            onTaskSettings={openTaskSettings}
+            onArchiveTask={archiveTask}
+            onDeleteTask={askDeleteTask}
           />
         )}
       </ViewPanel>
@@ -178,7 +187,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
       <UpdateBanner />
       <div className="flex shrink-0 items-center gap-0.5 px-2 pt-1 pb-3">
         {settingsButton}
-        <SystemHealthButton onSelectTask={props.onSelectTask} />
+        <SystemHealthButton onSelectTask={selectTask} />
         <ClaudeUpdateButton />
       </div>
     </div>

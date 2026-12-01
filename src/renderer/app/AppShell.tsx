@@ -58,20 +58,15 @@ import { openNewTask } from './newTask';
 const SHELL_PANELS = ['sidebar', 'main'];
 const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
 
+const newTaskIn = (projectId: string) => void openNewTask(projectId);
+
 export function App() {
-  const projects = useProjects((s) => s.projects);
   const tasksByProject = useProjects((s) => s.tasksByProject);
   const activeProjectId = useProjects((s) => s.activeProjectId);
-  const activeTaskId = useProjects((s) => s.activeTaskId);
-  const setActiveProjectId = useProjects((s) => s.setActiveProject);
   const setActiveTaskId = useProjects((s) => s.setActiveTask);
-  const setShowAddProjectModal = useUi((s) => s.setShowAddProjectModal);
-  const openSettings = useUi((s) => s.openSettings);
   const setRemoteControlModalPtyId = useUi((s) => s.setRemoteControlModalPtyId);
   const isDark = useIsDark();
   const terminalTheme = useSettings((s) => s.terminalTheme);
-
-  const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
 
   // ── Git state (gitStore) ─────────────────────────────────
   const editors = useEditors((s) => s.byCwd);
@@ -120,16 +115,12 @@ export function App() {
 
   // ── Data Loading (projectsStore actions) ─────────────────
 
-  const handleReorderProjects = useProjects((s) => s.reorderProjects);
-  const handleReorderTasks = useProjects((s) => s.reorderTasks);
-  const handleReorderTasksCommit = useProjects((s) => s.commitTaskReorder);
   const handleArchiveTask = useProjects((s) => s.archiveTask);
   const handleRestoreTask = useProjects((s) => s.restoreTask);
   const handleCloseTask = useProjects((s) => s.closeTask);
 
   // ── Handlers ─────────────────────────────────────────────
 
-  const handleSelectTask = useProjects((s) => s.selectTask);
   const handleDeleteProject = (id: string) => void askDeleteProject(id);
 
   // ── Git Handlers ─────────────────────────────────────────
@@ -190,42 +181,8 @@ export function App() {
           <HeldFrame held={leftHold} railed={sidebarRail} bodyRef={refs.sidebarBody}>
             <ErrorBoundary area="The sidebar">
               <LeftSidebar
-                projects={projects}
-                activeProjectId={activeProjectId}
-                onSelectProject={(id) => {
-                  setActiveProjectId(id);
-                  setActiveTaskId(null);
-                }}
-                onOpenFolder={() => {
-                  setShowAddProjectModal(true);
-                }}
-                onDeleteProject={handleDeleteProject}
-                onProjectSettings={openProjectSettings}
-                tasksByProject={tasksByProject}
-                activeTaskId={activeTaskId}
-                onSelectTask={handleSelectTask}
-                onNewTask={(id) => void openNewTask(id)}
-                onDeleteTask={askDeleteTask}
-                onArchiveTask={(id) => {
-                  void handleArchiveTask(id);
-                }}
-                onRestoreTask={(id) => {
-                  void handleRestoreTask(id);
-                }}
-                onCloseTask={(id) => void handleCloseTask(id)}
-                onTaskSettings={openTaskSettings}
-                onOpenSettings={() => openSettings()}
-                onShowCommitGraph={(projectId) => {
-                  setActiveProjectId(projectId);
-                  setShowCommitGraph(true);
-                }}
                 collapsed={sidebarRail}
-                unseenTaskIds={unseenTaskIds}
-                onReorderProjects={handleReorderProjects}
-                onReorderTasks={handleReorderTasks}
-                onReorderTasksCommit={(projectId, reordered) => {
-                  void handleReorderTasksCommit(projectId, reordered);
-                }}
+                onNewTask={newTaskIn}
                 onTabsMinWidth={actions.setSidebarTabsPx}
               />
             </ErrorBoundary>
