@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { errorResponse } from './validate';
 import { decideWizardStart, getTuiHost, getWizard } from '@main/wizard';
 import { DatabaseService } from '@main/db';
-import { initDrawerTabsService } from '@main/services/session';
+import { getDrawerTabs } from '@main/services/session';
 import { portsTuiToMainSchema } from './schemas';
 
 export function registerWizardIpc(): void {
@@ -86,7 +86,7 @@ export function registerWizardIpc(): void {
  *  next add's INSERT. */
 export function cleanupWizardsAtBoot(): void {
   try {
-    initDrawerTabsService().sweepEphemeralTabs();
+    getDrawerTabs().sweepEphemeralTabs();
   } catch (err) {
     console.warn('[wizardIpc] sweepEphemeralTabs failed:', err);
   }

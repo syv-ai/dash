@@ -1,5 +1,7 @@
 import path from 'path';
+import type { WebContents } from 'electron';
 import type { TaskPort, PortLiveness } from '@shared/types';
+import type { AddTabOpts } from '@shared/drawerTabs';
 import type { ToastPayload } from '@shared/toast';
 // Service tab ids derive from the label via the shared slugifier (50-char cap is
 // inconsequential for short port labels and keeps tabId/ownership in lockstep).
@@ -15,10 +17,7 @@ export interface RunnerDeps {
   /** Drop a tab's terminal snapshot: service tabs reuse their ids, so a fresh
    *  run would otherwise replay the previous run's output. */
   clearSnapshot(tabId: string): void;
-  drawerTabsAdd(
-    taskId: string,
-    opts: { kind: 'service'; label: string; featureId: 'ports'; id: string },
-  ): { id: string };
+  drawerTabsAdd(taskId: string, opts: AddTabOpts): { id: string };
   /** Close a drawer tab if it exists (DrawerTabsService.close is a no-op for missing ids). */
   drawerTabsCloseIfExists(tabId: string): void;
   startPty(opts: {
@@ -29,7 +28,7 @@ export interface RunnerDeps {
     cols: number;
     rows: number;
     env: Record<string, string>;
-    owner: unknown;
+    owner: WebContents | null;
     taskId: string;
     featureId: string;
     kind: 'service';
@@ -40,7 +39,10 @@ export interface RunnerDeps {
   ptyAlive(id: string): boolean;
   /** Run a short-lived command via the user's shell; resolves with exit code + stderr tail. */
   exec(command: string, cwd: string): Promise<{ code: number; stderrTail: string }>;
-  lsofPids(port: number): Promise<number[]>;
+  /** How to run a command line in the user's shell on this platform. */
+  commandShell(command: string): { file: string; args: string[] };
+  listeningPids(port: number): Promise<number[]>;
+  /** End a process (and, on Windows, its children) Dash didn't start. */
   killPid(pid: number): void;
   liveness(taskId: string, hostPort: number): PortLiveness;
   notifyChanged(taskId: string): void;
@@ -49,7 +51,6 @@ export interface RunnerDeps {
    *  id (Run again), so the renderer re-links its cached session instead of
    *  showing the dead one. */
   focusTab(taskId: string, tabId: string, opts?: { reset?: boolean }): void;
-  shell: string;
   sleep(ms: number): Promise<void>;
   /** Plain text of a PTY's mirror (readPtyText); null when it is gone. */
   ptyText(id: string, lines: number): Promise<string | null>;
@@ -109,10 +110,11 @@ export class ServiceRunner {
     taskId: string,
     opts: { id: string; cwd: string; shellCommand: string; onExit?: () => void },
   ): Promise<unknown> {
+    const shell = this.deps.commandShell(opts.shellCommand);
     return this.deps.startPty({
       id: opts.id,
-      command: this.deps.shell,
-      args: ['-lc', opts.shellCommand],
+      command: shell.file,
+      args: shell.args,
       cwd: opts.cwd,
       cols: 120,
       rows: 30,
@@ -210,10 +212,10 @@ export class ServiceRunner {
       }
       return { ok: true };
     }
-    // 3. Last resort: SIGTERM whatever listens on the port. Best-effort —
+    // 3. Last resort: end whatever listens on the port. Best-effort —
     //    correct for plain processes, useless for container-published ports
     //    (the agent's stop command is the right path for those).
-    const pids = await this.deps.lsofPids(port.hostPort);
+    const pids = await this.deps.listeningPids(port.hostPort);
     if (pids.length === 0) {
       const message = `Nothing listening on :${port.hostPort}`;
       this.deps.toast(serviceError(port, message));
@@ -222,7 +224,7 @@ export class ServiceRunner {
     for (const pid of pids) this.deps.killPid(pid);
     this.deps.toast({
       kind: 'info',
-      title: `Sent SIGTERM to ${pids.map((p) => `PID ${p}`).join(', ')} (:${port.hostPort})`,
+      title: `Stopping ${pids.map((p) => `PID ${p}`).join(', ')} (:${port.hostPort})`,
     });
     return { ok: true };
   }
@@ -284,7 +286,7 @@ export class ServiceRunner {
     for (const p of this.deps.getPorts(taskId)) {
       // Only touch services that are actually running — Dash-owned (live PTY)
       // or listening on the port. Skip the rest so stop-all stays a no-op on
-      // idle services rather than firing stray stop commands / SIGTERMs.
+      // idle services rather than firing stray stop commands or kills.
       const running =
         this.ownedTabId(taskId, p.label) !== null ||
         this.deps.liveness(taskId, p.hostPort) === 'up';

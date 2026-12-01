@@ -15,6 +15,7 @@ import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
 import { promisify } from 'util';
 import { IpcError } from '@main/utils/errors';
+import { killTree } from '@main/utils/killTree';
 import { defaultBranch } from '@shared/newTaskBranch';
 import type {
   FileChange,
@@ -752,7 +753,7 @@ export class GitService {
 
   /**
    * Spawn `git commit` and stream parsed pre-commit/prek events. Returns a
-   * cancel (SIGTERM); `onClose` runs once after the child exits.
+   * cancel (the process tree); `onClose` runs once after the child exits.
    */
   static commitStreamed(
     cwd: string,
@@ -796,11 +797,8 @@ export class GitService {
 
     return {
       cancel: () => {
-        try {
-          child.kill('SIGTERM');
-        } catch {
-          // Process may already be gone; close handler will fire regardless.
-        }
+        // The whole tree: on Windows a kill of git.exe leaves its hooks running.
+        killTree(child);
       },
     };
   }

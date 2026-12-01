@@ -75,7 +75,7 @@ vi.mock('@main/services/claude', () => m.claude);
 vi.mock('@main/services/health', () => ({ systemHealthService: m.health }));
 vi.mock('@main/services/session', () => ({
   stopTaskSession: m.stopTaskSession,
-  initDrawerTabsService: () => m.tabs,
+  getDrawerTabs: () => m.tabs,
 }));
 vi.mock('@main/services/tasks', () => ({ TaskService: { deleteProject: m.deleteProject } }));
 vi.mock('@main/wizard', () => ({

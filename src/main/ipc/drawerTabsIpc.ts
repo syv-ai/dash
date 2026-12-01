@@ -1,7 +1,7 @@
 import { handle } from './handle';
 import { sendTo } from '@main/utils/broadcast';
 import { z } from 'zod';
-import { initDrawerTabsService } from '@main/services/session';
+import { getDrawerTabs } from '@main/services/session';
 import type { WatchTopicDef } from './watchIpc';
 
 const tabKindSchema = z.enum(['shell', 'tui', 'service']);
@@ -21,11 +21,11 @@ export const drawerTabsWatch: WatchTopicDef<'drawerTabs'> = {
   key: ({ taskId }, senderId) => `drawerTabs:${senderId}:${taskId}`,
   // sendTo skips a destroyed sender itself.
   start: ({ taskId }, sender) =>
-    initDrawerTabsService().onChange(taskId, (id) => sendTo(sender, 'drawerTabs:changed', id)),
+    getDrawerTabs().onChange(taskId, (id) => sendTo(sender, 'drawerTabs:changed', id)),
 };
 
 export function registerDrawerTabsIpc(): void {
-  const svc = initDrawerTabsService();
+  const svc = getDrawerTabs();
 
   handle('drawerTabs:list', [z.string()], (_e, taskId) => {
     return { success: true as const, data: svc.list(taskId) };

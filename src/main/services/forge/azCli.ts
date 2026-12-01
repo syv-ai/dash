@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import * as os from 'os';
+import { killTree } from '@main/utils/killTree';
 
 /** Azure DevOps' Entra resource id: a token for it is what its REST API takes as a Bearer. */
 const ADO_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798';
@@ -91,17 +92,6 @@ const SIGNED_OUT_SAYING = /az login|AADSTS\d+|interaction_required/i;
 /** How much of az's stderr is read: enough for its error line. */
 const STDERR_LIMIT = 8 * 1024;
 
-/** Stop the az process (and on Windows the Python under cmd.exe, which a
- *  kill of cmd.exe alone would leave running). */
-function stop(child: ReturnType<typeof spawn>): void {
-  if (process.platform === 'win32' && child.pid) {
-    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    }).on('error', () => child.kill());
-  } else child.kill();
-}
-
 /** One `az account get-access-token` for Azure DevOps: a token, or why
  *  there is none, from its exit and what it says (`SIGNED_OUT_SAYING`). */
 function runAz(tenant: string | null): Promise<AzToken> {
@@ -127,7 +117,8 @@ function runAz(tenant: string | null): Promise<AzToken> {
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
-      stop(child);
+      // The whole tree: on Windows az's Python runs under cmd.exe.
+      killTree(child);
     }, TIMEOUT_MS);
     let stdout = '';
     let stderr = '';

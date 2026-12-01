@@ -1,4 +1,5 @@
 import { execFile } from 'child_process';
+import { killTree } from '@main/utils/killTree';
 
 export interface CliExecOptions {
   cwd?: string;
@@ -47,17 +48,11 @@ export function execCli(
       },
     );
     if (!killsTree) return;
-    const killTree = () => {
-      if (child.pid === undefined) return;
-      execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, () => {
-        // Best effort: the tree may already be gone.
-      });
-    };
     const timer = setTimeout(() => {
       timedOut = true;
-      killTree();
+      killTree(child);
     }, opts.timeout);
-    const onAbort = () => killTree();
+    const onAbort = () => killTree(child);
     opts.signal?.addEventListener('abort', onAbort, { once: true });
     release = () => {
       clearTimeout(timer);

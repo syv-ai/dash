@@ -31,3 +31,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Ports:** after a restart, an edit to a task's `.dash/ports.json` is picked up again without opening the Ports drawer first. Nothing to do.
 - **Tasks:** a task whose creation fails after its worktree was made no longer leaves the worktree or the branch Dash made behind. Nothing to do.
 - **Editor:** the first HTML or Markdown preview after Dash starts no longer stays blank, with links that don't open. Nothing to do.
+- **Ports:** on Windows, a service's run, stop and logs commands now run in PowerShell, and Stop without a stop command ends what listens on the port and every process under it. Stop now ends only the process listening on the port, never a client connected to it, such as your browser.

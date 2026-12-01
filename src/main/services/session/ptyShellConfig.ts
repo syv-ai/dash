@@ -47,6 +47,18 @@ $ "
 RPROMPT=""
 `;
 
+/**
+ * How to run one command line in the user's shell: a login `$SHELL -lc` on
+ * POSIX, so it sees the PATH their terminal does, and PowerShell on Windows,
+ * as the drawer's shells there are.
+ */
+export function commandShell(command: string): { file: string; args: string[] } {
+  if (process.platform === 'win32') {
+    return { file: 'powershell.exe', args: ['-NoLogo', '-NoProfile', '-Command', command] };
+  }
+  return { file: process.env.SHELL || '/bin/sh', args: ['-lc', command] };
+}
+
 let shellConfigDir: string | null = null;
 
 /** Write Dash's zsh config dir (userData/shell) when changed and return it, for ZDOTDIR. */

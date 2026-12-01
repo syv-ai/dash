@@ -32,13 +32,13 @@ let deps: {
   killPty: ReturnType<typeof vi.fn>;
   ptyAlive: ReturnType<typeof vi.fn>;
   exec: ReturnType<typeof vi.fn>;
-  lsofPids: ReturnType<typeof vi.fn>;
+  commandShell: ReturnType<typeof vi.fn>;
+  listeningPids: ReturnType<typeof vi.fn>;
   killPid: ReturnType<typeof vi.fn>;
   liveness: ReturnType<typeof vi.fn>;
   notifyChanged: ReturnType<typeof vi.fn>;
   toast: ReturnType<typeof vi.fn>;
   focusTab: ReturnType<typeof vi.fn>;
-  shell: string;
   sleep: ReturnType<typeof vi.fn>;
   ptyText: ReturnType<typeof vi.fn>;
 };
@@ -56,13 +56,13 @@ beforeEach(() => {
     killPty: vi.fn(),
     ptyAlive: vi.fn(() => true),
     exec: vi.fn(async () => ({ code: 0, stderrTail: '' })),
-    lsofPids: vi.fn(async () => [] as number[]),
+    commandShell: vi.fn((cmd: string) => ({ file: '/bin/zsh', args: ['-lc', cmd] })),
+    listeningPids: vi.fn(async () => [] as number[]),
     killPid: vi.fn(),
     liveness: vi.fn(() => 'down' as const),
     notifyChanged: vi.fn(),
     toast: vi.fn(),
     focusTab: vi.fn(),
-    shell: '/bin/zsh',
     sleep: vi.fn(async () => {}),
     ptyText: vi.fn(async () => 'server log'),
   };
@@ -131,7 +131,7 @@ describe('stop chain', () => {
     await runner.stop('t1', port({ runCommand: 'pnpm dev' }));
     expect(deps.killPty).toHaveBeenCalledWith('service:t1:web');
     expect(deps.exec).not.toHaveBeenCalled();
-    expect(deps.lsofPids).not.toHaveBeenCalled();
+    expect(deps.listeningPids).not.toHaveBeenCalled();
   });
 
   it('not owned + stop command -> exec; failure does NOT fall through to PID kill', async () => {
@@ -139,16 +139,16 @@ describe('stop chain', () => {
     const r = await runner.stop('t1', port({ stopCommand: 'docker compose stop web' }));
     expect(deps.exec).toHaveBeenCalledWith('docker compose stop web', '/wt');
     expect(r.ok).toBe(false);
-    expect(deps.lsofPids).not.toHaveBeenCalled();
+    expect(deps.listeningPids).not.toHaveBeenCalled();
     expect(deps.toast).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'error', key: 'service:Web', description: 'boom' }),
     );
   });
 
-  it('not owned, no stop command -> SIGTERMs PIDs on the port', async () => {
-    deps.lsofPids.mockResolvedValueOnce([4242]);
+  it('not owned, no stop command -> kills the PIDs listening on the port', async () => {
+    deps.listeningPids.mockResolvedValueOnce([4242]);
     const r = await runner.stop('t1', port({}));
-    expect(deps.lsofPids).toHaveBeenCalledWith(3100);
+    expect(deps.listeningPids).toHaveBeenCalledWith(3100);
     expect(deps.killPid).toHaveBeenCalledWith(4242);
     expect(r.ok).toBe(true);
     expect(deps.toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'info' }));

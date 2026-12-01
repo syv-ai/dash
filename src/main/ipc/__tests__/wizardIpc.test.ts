@@ -40,7 +40,7 @@ vi.mock('@main/wizard', async (importActual) => ({
   }),
 }));
 vi.mock('@main/db', () => ({ DatabaseService: { isFeatureDismissed: () => false } }));
-vi.mock('@main/services/session', () => ({ initDrawerTabsService: vi.fn() }));
+vi.mock('@main/services/session', () => ({ getDrawerTabs: vi.fn() }));
 
 import { ipcMain } from 'electron';
 import { registerWizardIpc } from '../wizardIpc';
