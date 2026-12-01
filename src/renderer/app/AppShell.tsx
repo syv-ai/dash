@@ -473,6 +473,7 @@ export function App() {
             : [];
           return (
             <TaskModal
+              key={modalProjectId}
               projectPath={modalProject?.path ?? ''}
               projectId={modalProjectId || undefined}
               isGitRepo={modalProject?.isGitRepo ?? false}

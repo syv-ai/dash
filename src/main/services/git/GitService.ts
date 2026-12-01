@@ -9,6 +9,7 @@ import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
 import { promisify } from 'util';
 import { IpcError } from '@main/utils/errors';
+import { defaultBranch } from '@shared/newTaskBranch';
 import type {
   FileChange,
   FileChangeStatus,
@@ -336,12 +337,14 @@ export class GitService {
   /**
    * The branches the repo already knows, most recent commit first: origin's
    * remote-tracking refs, or the local branches without an origin. Never
-   * fetches or packs refs (D191). Ahead/behind only for the first, New task's
-   * default, so its notices are there before the dialog's own fetch lands.
+   * fetches or packs refs (D191). Ahead/behind only for New task's default
+   * (the project's `baseRef` when listed), so its notices are there before the
+   * dialog's own fetch lands.
    */
-  static async listKnownBranches(cwd: string): Promise<BranchInfo[]> {
+  static async listKnownBranches(cwd: string, baseRef?: string): Promise<BranchInfo[]> {
     const branches = await this.listBranchRefs(cwd, await hasOrigin(cwd));
-    await this.enrichBranchesWithAheadBehind(cwd, branches, 1);
+    const shown = defaultBranch(branches, baseRef);
+    await this.enrichBranchesWithAheadBehind(cwd, shown ? [shown] : []);
     return branches;
   }
 
@@ -377,7 +380,7 @@ export class GitService {
 
     const branches = await this.listBranchRefs(cwd, origin);
     if (fetchError && branches.length === 0) throw fetchError;
-    await this.enrichBranchesWithAheadBehind(cwd, branches, 20);
+    await this.enrichBranchesWithAheadBehind(cwd, branches.slice(0, 20));
     return branches;
   }
 
@@ -857,10 +860,10 @@ export class GitService {
   private static async enrichBranchesWithAheadBehind(
     cwd: string,
     branches: BranchInfo[],
-    limit: number,
   ): Promise<void> {
+    if (branches.length === 0) return;
     const localNames = await this.getLocalBranchNames(cwd);
-    const slice = branches.slice(0, limit).filter((b) => localNames.has(b.name));
+    const slice = branches.filter((b) => localNames.has(b.name));
     const results = await Promise.allSettled(
       slice.map((b) => this.getBranchAheadBehind(cwd, b.name)),
     );

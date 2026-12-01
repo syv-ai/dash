@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
     getCommitDetail: vi.fn(),
   },
   commitLinks: vi.fn(),
+  loadWorkspaceConfig: vi.fn(() => ({ taskDefaults: { baseRef: 'origin/main' } })),
   startWatching: vi.fn(),
   stopWatching: vi.fn(),
   isWatching: vi.fn(() => true),
@@ -29,6 +30,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
 vi.mock('@main/services/git/GitService', () => ({ GitService: mocks.git }));
 vi.mock('@main/services/review/commitLinks', () => ({ commitLinks: mocks.commitLinks }));
+vi.mock('@main/services/projects/WorkspaceConfigService', () => ({
+  loadWorkspaceConfig: mocks.loadWorkspaceConfig,
+}));
 vi.mock('@main/services/git/FileWatcherService', () => ({
   startWatching: mocks.startWatching,
   stopWatching: mocks.stopWatching,
@@ -288,7 +292,8 @@ describe('delegation', () => {
       channel: 'git:listKnownBranches',
       method: 'listKnownBranches',
       raw: '/r',
-      callArgs: ['/r'],
+      // The project's default base, from its workspace config.
+      callArgs: ['/r', 'origin/main'],
       result: ['main'],
       response: { success: true, data: ['main'] },
     },

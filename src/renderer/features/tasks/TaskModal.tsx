@@ -55,7 +55,7 @@ import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
 import { toast, useResource } from '@renderer/platform';
 import { branchList, failureText } from './resources';
-import { resolveBranch, withPrBranches } from './branchChoice';
+import { readPick, shownDefault, withPrBranches } from './branchChoice';
 import { usePrPick } from './prPick';
 import type { TaskEffort } from '@shared/effort';
 
@@ -186,14 +186,12 @@ function TaskModalBody({
   const [chosenBranch, setSelectedBranch] = useState<BranchInfo | null>(null);
   // The default first shown, kept when the fetch puts a newer branch first.
   const [shownDefaultRef, setShownDefaultRef] = useState<string | null>(null);
-  const selectedBranch = resolveBranch({
-    listed: listedBranches,
-    prBranches,
-    pick: chosenBranch,
-    shownDefaultRef,
-    baseRef: taskDefaults?.baseRef,
-  });
-  if (shownDefaultRef === null && !chosenBranch && selectedBranch) {
+  const pickedBranch = readPick(chosenBranch, listedBranches, prBranches);
+  // Pruned by the fetch: forgotten, so a later list naming it again doesn't jump back.
+  if (chosenBranch && !pickedBranch) setSelectedBranch(null);
+  const selectedBranch =
+    pickedBranch ?? shownDefault(listedBranches, shownDefaultRef, taskDefaults?.baseRef);
+  if (shownDefaultRef === null && !pickedBranch && selectedBranch) {
     setShownDefaultRef(selectedBranch.ref);
   }
   // Issue/work item selection: only what the remote's forge links tasks to.

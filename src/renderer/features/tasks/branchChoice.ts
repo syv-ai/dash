@@ -1,35 +1,35 @@
+import { defaultBranch } from '@shared/newTaskBranch';
 import type { BranchInfo } from '@shared/types';
 
-/** The branch New task starts on: the project's default base (`baseRef`) when listed, else the first. */
-export function defaultBranch(
-  branches: readonly BranchInfo[],
-  baseRef?: string,
-): BranchInfo | null {
-  const base = baseRef ? branches.find((b) => b.ref === baseRef || b.name === baseRef) : undefined;
-  return base ?? branches[0] ?? null;
-}
+/*
+ * New task's branch as its list changes under it: the known branches, then
+ * the fetched ones (D191).
+ */
 
 /**
- * The branch New task works on, as `listed` changes under it (the known
- * branches, then the fetched ones). A pick is read again from the list, for
- * the fetch's ahead/behind, and dropped once the list no longer has it (pruned);
- * a picked PR head stays. Without a pick, the default first shown stays put.
+ * The picked branch, read again from the list for the fetch's ahead/behind;
+ * null once the list no longer has it (the fetch pruned it). A picked PR head
+ * stays: the listing never has it.
  */
-export function resolveBranch(o: {
-  listed: readonly BranchInfo[];
-  prBranches: readonly BranchInfo[];
-  pick: BranchInfo | null;
-  shownDefaultRef: string | null;
-  baseRef?: string;
-}): BranchInfo | null {
-  const { listed, pick } = o;
-  if (pick) {
-    if (o.prBranches.some((p) => p.ref === pick.ref)) return pick;
-    const current = listed.find((b) => b.ref === pick.ref);
-    if (current) return current;
-  }
-  const shown = o.shownDefaultRef ? listed.find((b) => b.ref === o.shownDefaultRef) : undefined;
-  return shown ?? defaultBranch(listed, o.baseRef);
+export function readPick(
+  pick: BranchInfo | null,
+  listed: readonly BranchInfo[],
+  prBranches: readonly BranchInfo[],
+): BranchInfo | null {
+  if (!pick) return null;
+  if (prBranches.some((p) => p.ref === pick.ref)) return pick;
+  return listed.find((b) => b.ref === pick.ref) ?? null;
+}
+
+/** The branch shown without a pick: the default first shown while listed, so a fetch
+ *  putting a newer branch first doesn't move it; else the default. */
+export function shownDefault(
+  listed: readonly BranchInfo[],
+  shownDefaultRef: string | null,
+  baseRef?: string,
+): BranchInfo | null {
+  const shown = shownDefaultRef ? listed.find((b) => b.ref === shownDefaultRef) : undefined;
+  return shown ?? defaultBranch(listed, baseRef);
 }
 
 /** The picker's list: PR heads fetched in the dialog first, unless the list has them already. */

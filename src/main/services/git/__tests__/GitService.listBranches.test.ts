@@ -8,8 +8,18 @@ import { GitService } from '../GitService';
 let root: string;
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-const commit = (cwd: string) =>
-  git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a');
+/** An empty commit; `date` pins its committer date, for the listing's newest-first order. */
+const commit = (cwd: string, date?: string) =>
+  execFileSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'a'],
+    {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: date ? { ...process.env, GIT_COMMITTER_DATE: date } : process.env,
+    },
+  );
 
 /** Real git: an origin with one commit on main, and its clone (so origin/HEAD exists beside origin/main). */
 function cloned(name: string): { origin: string; clone: string } {
@@ -59,5 +69,18 @@ describe('GitService.listKnownBranches', () => {
     const [first] = await GitService.listKnownBranches(clone);
 
     expect(first?.upstream).toEqual({ ahead: 1, behind: 0 });
+  });
+
+  it("counts the project's base branch when it is not the newest", async () => {
+    const { origin, clone } = cloned('base');
+    commit(clone);
+    git(origin, 'checkout', '-q', '-b', 'feature');
+    commit(origin, '@4102444800 +0000');
+    git(clone, 'fetch', '-q');
+
+    const branches = await GitService.listKnownBranches(clone, 'origin/main');
+
+    expect(branches.map((b) => b.name)).toEqual(['feature', 'main']);
+    expect(branches[1]?.upstream).toEqual({ ahead: 1, behind: 0 });
   });
 });
