@@ -1,11 +1,13 @@
 import * as path from 'path';
 import * as os from 'os';
 import { installGlobalErrorHandlers } from '@main/services/telemetry';
+import { loginShellPath } from '@main/utils/loginShellPath';
 
 /**
  * What runs before main.ts loads (entry.ts requires this first): the guards
  * and the PATH every later module, and every child process, relies on. It
- * imports only telemetry, so the PATH fix doesn't wait on main's modules.
+ * imports only telemetry and one helper from utils, so the PATH fix doesn't
+ * wait on main's modules.
  */
 
 // ── Stderr EPIPE Guard ───────────────────────────────────────
@@ -36,22 +38,9 @@ function fixPath(): void {
       '/usr/sbin',
       '/sbin',
     );
-    try {
-      const { execSync } = require('child_process');
-      const shellPath = execSync('zsh -ilc "echo $PATH"', {
-        encoding: 'utf-8',
-        timeout: 3000,
-      }).trim();
-      if (shellPath) {
-        additions.push(...shellPath.split(':'));
-      }
-    } catch {
-      // Ignore — best effort
-    }
   } else if (process.platform === 'linux') {
     const home = os.homedir();
     additions.push(
-      path.join(home, '.nvm/versions/node/*/bin'),
       path.join(home, '.npm-global/bin'),
       path.join(home, '.local/bin'),
       '/usr/local/bin',
@@ -73,6 +62,10 @@ function fixPath(): void {
     if (process.env.NVM_HOME) additions.push(process.env.NVM_HOME);
     if (process.env.FNM_DIR) additions.push(path.join(process.env.FNM_DIR, 'aliases', 'default'));
     if (process.env.VOLTA_HOME) additions.push(path.join(process.env.VOLTA_HOME, 'bin'));
+  }
+
+  if (process.platform !== 'win32') {
+    additions.push(...(loginShellPath()?.split(':') ?? []));
   }
 
   const pathSep = process.platform === 'win32' ? ';' : ':';

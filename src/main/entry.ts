@@ -2,7 +2,7 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import { resolveAlias } from './aliasResolve';
-import { canonicalDir, dataFolder } from './userDataDir';
+import { canonicalDir, dataFolder, lockHeldMessage } from './userDataDir';
 import { realData, setRealData } from './utils/realData';
 
 // 1. Set app name BEFORE any app.getPath() calls
@@ -44,21 +44,18 @@ function installAliases(): void {
 }
 
 // 2. One Dash per data folder (the lock lives in userData, so after it is
-// set): a second instance hands off to the first (its 'second-instance',
-// main.ts) and exits before boot's PATH fix spawns a login shell. A dev run
-// on the installed app's data says why it stopped: the lock is per folder, so
-// it is what keeps two Dashes off one database, control socket and hook port.
+// set): a second instance exits before boot's PATH fix spawns a login shell.
+// A packaged one hands off to the first (its 'second-instance', main.ts); a
+// dev run says why it stopped. The lock is per folder, so it is what keeps two
+// Dashes off one database, control socket and hook port.
 // A refusal comes first: the lock would create the folder it refused.
 if ('refusal' in folder) {
   console.error(`[dash] ${folder.refusal}`);
   app.exit(1);
 } else if (!app.requestSingleInstanceLock()) {
-  if (realData() !== 'off') {
-    console.error(
-      `[dash] Dash is already running on ${app.getPath('userData')}. Quit it, then start this run again.`,
-    );
-  }
-  app.exit(realData() === 'off' ? 0 : 1);
+  const message = lockHeldMessage(app.isPackaged, realData(), app.getPath('userData'));
+  if (message) console.error(`[dash] ${message}`);
+  app.exit(message ? 1 : 0);
 } else {
   installAliases();
   // 3. The stderr guard, the last-resort error handlers and the PATH fix (boot.ts)

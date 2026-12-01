@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canonicalDir, dataFolder } from '../userDataDir';
+import { canonicalDir, dataFolder, lockHeldMessage } from '../userDataDir';
 
 const appData = '/Users/x/Library/Application Support';
 const installed = path.join(appData, 'Dash');
@@ -124,6 +124,27 @@ describe("dataFolder on another spelling of the installed app's folder", () => {
   it('keeps case on Linux, whose volumes tell cases apart', () => {
     expect(canonicalDir('/nowhere/Dash', 'linux')).toBe('/nowhere/Dash');
     expect(canonicalDir('/nowhere/Dash', 'darwin')).toBe('/nowhere/dash');
+  });
+});
+
+describe('lockHeldMessage', () => {
+  const dir = path.join(appData, 'Dash-dev');
+
+  it('says nothing for a packaged run, which hands off to the first', () => {
+    expect(lockHeldMessage(true, 'off', dir)).toBeNull();
+  });
+
+  it('names the folder and how to run a second dev instance beside the first', () => {
+    const message = lockHeldMessage(false, 'off', dir);
+    expect(message).toContain(dir);
+    expect(message).toContain('DASH_USER_DATA_DIR');
+    expect(message).toContain('DASH_DEV_URL');
+  });
+
+  it('asks a real-data run to quit the installed Dash', () => {
+    expect(lockHeldMessage(false, 'on', installed)).toBe(
+      `Dash is already running on ${installed}. Quit it, then start this run again.`,
+    );
   });
 });
 

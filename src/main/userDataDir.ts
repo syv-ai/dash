@@ -67,3 +67,26 @@ export function dataFolder({
   }
   return { dir, realData: argv.includes('--migrate') ? 'migrate' : 'on' };
 }
+
+/**
+ * What a run that finds another Dash holding its data folder's lock says
+ * before it exits, or null for a packaged run, whose second launch hands off
+ * to the first in silence. An unpackaged run fails loudly, so `pnpm dev`
+ * reports it instead of a quiet exit.
+ */
+export function lockHeldMessage(
+  isPackaged: boolean,
+  realData: RealData,
+  userData: string,
+): string | null {
+  if (isPackaged) return null;
+  if (realData !== 'off') {
+    return `Dash is already running on ${userData}. Quit it, then start this run again.`;
+  }
+  return (
+    `Another dev Dash is running on ${userData}. To run a second one beside it, give it ` +
+    'its own data folder and Vite server: DASH_USER_DATA_DIR=<another folder> ' +
+    'DASH_DEV_URL=http://localhost:<its Vite port> pnpm dev (Vite takes the next free ' +
+    'port, 3001 beside a single run, and prints it).'
+  );
+}
