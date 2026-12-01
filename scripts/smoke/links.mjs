@@ -1,7 +1,8 @@
-// Links from the app's own UI reach main's link opener (D167): a toast's link,
-// the kind main raises, an app link a terminal prints, a Markdown link
-// (TextLink), a link in an HTML preview, which both leave through the window's
-// open handler, and a link through Monaco's own opener service (D185).
+// Links from the app's own UI reach main's link opener, the only door to the
+// OS, which classifies each again: a toast's link, the kind main raises, an
+// app link a terminal prints, a Markdown link (TextLink), a link in an HTML
+// preview, which both leave through the window's open handler, and a link
+// through Monaco's own opener service.
 // Settings › Links adds `dash-smoke`, remembers it and forgets it, and a toast's
 // Settings action turns an open Settings to Links. The fixture runs with
 // DASH_LINKS_DRY_RUN=1, so an https link opens nothing and says nothing, and
@@ -159,14 +160,23 @@ async function showRendered(id, path) {
 }
 
 /**
- * Where the HTML preview's three bands are in the window, once it holds `href`
- * and nothing covers them (a toast, say); else null, or with `why` what covers
- * a band.
+ * Where the HTML preview's three bands are in the window, once task `id` has
+ * its shown file on screen, the frame holds `href`, it sits where the last
+ * read left it, and nothing covers the bands (a toast, say); else null, or
+ * with `why` what is missing. Showing a file expands the editor and then folds
+ * the list column beside it, so the frame moves after it mounts; under load
+ * the fold lands seconds late, and a point read before it misses the frame.
  */
-function previewBands(href, why) {
+async function previewBands(id, href, why) {
+  const { useEditorTabs } = await import('/features/editor/index.ts');
   const frame = document.querySelector('iframe[title="HTML preview"]');
   const r = frame?.getBoundingClientRect();
-  if (!r || r.width === 0 || !frame.getAttribute('srcdoc')?.includes(href)) return null;
+  const at = r && [r.x, r.y, r.width, r.height].join();
+  const settled = at === window.__smokePreviewAt;
+  window.__smokePreviewAt = at;
+  const onScreen = Boolean(useEditorTabs.getState().shown[id]?.onScreen);
+  const holds = Boolean(r?.width && frame.getAttribute('srcdoc')?.includes(href));
+  if (!onScreen || !holds || !settled) return why ? { onScreen, holds, settled } : null;
   const bands = [1, 3, 5].map((sixth) => ({
     x: r.x + r.width / 2,
     y: r.y + (r.height * sixth) / 6,
@@ -179,20 +189,12 @@ function previewBands(href, why) {
   return why ? { covers } : null;
 }
 
-/**
- * Loads the preview's document again. The frame sometimes mounts blank on a
- * show (its srcdoc set, its document empty), which the page can't see into.
- */
-function reloadPreview() {
-  const frame = document.querySelector('iframe[title="HTML preview"]');
-  if (frame) frame.srcdoc = frame.getAttribute('srcdoc') ?? '';
-}
-
-/** The task's active editor file. */
-async function activeFile(id) {
+/** The task's active editor file; with `want`, that file once it is active (else null). */
+async function activeFile(id, want) {
   const { useEditorTabs } = await import('/features/editor/index.ts');
   const layout = useEditorTabs.getState().layouts[id];
-  return layout?.groups[layout.focused]?.active ?? null;
+  const active = layout?.groups[layout.focused]?.active ?? null;
+  return want === undefined || active === want ? active : null;
 }
 
 /** A page of links, each filling a band of the preview, so a press at a known point hits it. */
@@ -305,33 +307,25 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       ]),
     );
     await inPage(showRendered, task.id, PREVIEW_PAGE);
-    const bands = await until(previewBands, app, false);
+    /** Presses band `i` where it is now: a confirm's exit or a late fold can move the frame between presses. */
+    const pressBand = async (i) => {
+      const bands = await until(previewBands, task.id, app, false);
+      if (bands) await press(bands[i]);
+      return Boolean(bands);
+    };
     if (
       !check(
-        bands,
-        `links: the HTML preview shows its links, uncovered (${said(await inPage(previewBands, app, true))})`,
+        await pressBand(0),
+        `links: the HTML preview shows its links, settled and uncovered (${said(await inPage(previewBands, task.id, app, true))})`,
       )
     )
       return;
-    const [appBand, fileBand, editorBand] = bands;
-
-    await press(appBand);
-    let retried = false;
-    if (!(await within(3000, confirmUp, CONFIRM))) {
-      retried = true;
-      await inPage(reloadPreview);
-      await sleep(1000);
-      await press(appBand);
-    }
-    check(
-      await until(confirmUp, CONFIRM),
-      `links: a preview's dash-smoke: link asks "${CONFIRM}"${retried ? ' (the frame mounted blank; reloaded once)' : ''}`,
-    );
+    check(await until(confirmUp, CONFIRM), `links: a preview's dash-smoke: link asks "${CONFIRM}"`);
     await inPage(cancelConfirm);
     await until(() => !document.querySelector('[role=alertdialog]'));
 
     // Chromium drops a file: popup from the frame's opaque origin before main's open handler sees it.
-    await press(fileBand);
+    await pressBand(1);
     await sleep(1500);
     const dropped = {
       ...(await inPage(
@@ -348,22 +342,11 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       `links: a preview's file: link opens nothing, Chromium blocking it (${said(dropped)})`,
     );
 
-    // A press can land while the frame is still taking the last one's popup
-    // (D188: one miss in three runs); opening README.md twice is harmless, so
-    // a missed press is pressed again rather than waited out.
-    let opened = null;
-    let presses = 0;
-    while (opened !== 'README.md' && presses < 3) {
-      presses++;
-      await press(editorBand);
-      for (let i = 0; i < 8 && opened !== 'README.md'; i++) {
-        await sleep(250);
-        opened = await inPage(activeFile, task.id);
-      }
-    }
+    await pressBand(2);
+    const opened = await until(activeFile, task.id, 'README.md');
     check(
-      opened === 'README.md',
-      `links: a preview's editor link to the task's README.md opens it in Dash's editor (${opened}; ${presses} press${presses === 1 ? '' : 'es'})`,
+      opened,
+      `links: a preview's editor link to the task's README.md opens it in Dash's editor (${opened ?? (await inPage(activeFile, task.id))})`,
     );
 
     await openFileRevealCheck({ inPage, until, check }, pathToFileURL(readme).href);
@@ -566,7 +549,7 @@ function clickButton(label) {
 /**
  * Settings › Links refuses a denied link type and adds one, a ticked "Don't ask
  * again" is kept only on Open and removed there, and a toast's Settings action
- * turns an open Settings to Links (D167). Leaves Settings shut.
+ * turns an open Settings to Links. Leaves Settings shut.
  */
 async function linkSettingsChecks({ inPage, until, within, check }) {
   const said = (v) => JSON.stringify(v);
@@ -674,8 +657,9 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
 
 /**
  * Monaco's opener service, as the editor's text, hovers and diagnostics call it,
- * hands Dash's link port the link verbatim, and a `command:` link is refused
- * (D183, D185): a guard against a Monaco upgrade moving the opener.
+ * hands Dash's link port the link verbatim (Monaco's public opener re-encodes a
+ * query), and a `command:` link is refused (a language server's link could
+ * run any editor command): a guard against a Monaco upgrade moving the opener.
  */
 async function monacoOpenerChecks({ inPage, until, check }) {
   const said = (v) => JSON.stringify(v);
