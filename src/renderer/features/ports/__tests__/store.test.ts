@@ -33,7 +33,8 @@ function makeApi() {
     watchHold: vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
     watchRelease: vi.fn((_topic: { kind: 'ports'; taskId: string }) => ok(undefined)),
     portsRefresh: vi.fn((_t: string) => ok([] as TaskPort[])),
-    portsServiceRun: vi.fn((_req: PortsServiceRequest) => ok(undefined)),
+    portsServiceRun: vi.fn((_req: PortsServiceRequest) => ok<unknown>(undefined)),
+    portsOpenUrl: vi.fn((_port: number) => ok<unknown>(undefined)),
     on: vi.fn(() => () => {}),
   };
 }
@@ -244,6 +245,21 @@ describe('ports store: service actions', () => {
       [{ taskId: 't1', op: 'logs', label: 'web' }],
       [{ taskId: 't1', op: 'startAll' }],
       [{ taskId: 't1', op: 'stopAll' }],
+    ]);
+  });
+
+  it('says in a toast why main refused one, or the browser wouldn’t open', async () => {
+    const commands: import('@renderer/platform').ToastCommand[] = [];
+    stops.push(platform.attachToastHost((c) => commands.push(c)));
+    const refuse = (error: string) => Promise.resolve({ success: false, error }) as never;
+    api.portsServiceRun.mockReturnValueOnce(refuse('No run command'));
+    api.portsOpenUrl.mockReturnValueOnce(refuse('No browser'));
+    await store.startService('t1', port('web', 3000));
+    store.openPortInBrowser(3000);
+    await settle();
+    expect(commands.flatMap((c) => (c.type === 'show' ? [c.toast] : []))).toMatchObject([
+      { kind: 'error', title: 'Couldn’t start web', description: 'No run command' },
+      { kind: 'error', title: 'Couldn’t open localhost:3000', description: 'No browser' },
     ]);
   });
 });

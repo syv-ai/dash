@@ -82,7 +82,7 @@ export function AgentView({
   /** Open a file in the task's editor (expanding the sidebar): worktree-relative or absolute. */
   onOpenFile: (path: string) => void;
 }) {
-  const scratchpad = useTaskScratchpad(task.id);
+  const { scratchpad, error: scratchpadError } = useTaskScratchpad(task.id);
   const project = useProjects((s) => s.projects.find((p) => p.id === task.projectId) ?? null);
   // Read on either pane: the Memory tab counts the memories.
   const { memory, error } = useProjectMemory(project?.path ?? null);
@@ -147,6 +147,7 @@ export function AgentView({
             {scratchpad && <PaneScope {...scratchpadScope(task, scratchpad, homeDir())} />}
             <ScratchpadPane
               scratchpad={scratchpad}
+              error={scratchpadError}
               activePath={activePath}
               onOpenFile={onOpenFile}
             />
@@ -220,10 +221,12 @@ function PaneScope({ text, tooltip }: { text: string; tooltip: string }) {
 
 function ScratchpadPane({
   scratchpad,
+  error,
   activePath,
   onOpenFile,
 }: {
   scratchpad: TaskScratchpad | null | undefined;
+  error: string | null;
   activePath: string | null;
   onOpenFile: (path: string) => void;
 }) {
@@ -242,7 +245,17 @@ function ScratchpadPane({
         : [],
     [scratchpad],
   );
-  if (scratchpad === undefined) return null;
+  if (scratchpad === undefined) {
+    return (
+      error && (
+        <EmptyState
+          illustration={FolderOpen}
+          title="Could not read the scratchpad"
+          description={error}
+        />
+      )
+    );
+  }
   if (!scratchpad?.exists) {
     return (
       <EmptyState

@@ -5,12 +5,13 @@
  * page, and the probing it started is what the liveness reads.
  */
 import { create } from 'zustand';
-import type { PortLiveness, TaskPort } from '@shared/types';
+import type { IpcResponse, PortLiveness, PortsServiceRequest, TaskPort } from '@shared/types';
 import {
   bus,
   createResource,
   createWatch,
   ipc,
+  toast,
   unwrap,
   type ShownState,
   type StoreModule,
@@ -93,31 +94,48 @@ export async function refreshPorts(taskId: string): Promise<void> {
 }
 
 // What a row and the drawer's header ask of main. Main pushes the outcome
-// (`ports:service:changed`, `ports:liveness`), so each only waits for the call.
+// (`ports:service:changed`, `ports:liveness`), so each only waits for the
+// call, and a refusal is said in a toast: neither has a place to show it.
 
-export async function startService(taskId: string, port: TaskPort): Promise<void> {
-  await ipc().portsServiceRun({ taskId, op: 'start', label: port.label });
+async function ask(failure: string, call: Promise<IpcResponse<void>>): Promise<void> {
+  try {
+    unwrap(await call);
+  } catch (error) {
+    toast.failure(failure, error);
+  }
 }
 
-export async function stopService(taskId: string, port: TaskPort): Promise<void> {
-  await ipc().portsServiceRun({ taskId, op: 'stop', label: port.label });
+const serviceRun = (req: PortsServiceRequest) => ipc().portsServiceRun(req);
+
+export function startService(taskId: string, port: TaskPort): Promise<void> {
+  return ask(
+    `Couldn’t start ${port.label}`,
+    serviceRun({ taskId, op: 'start', label: port.label }),
+  );
 }
 
-export async function startAllServices(taskId: string): Promise<void> {
-  await ipc().portsServiceRun({ taskId, op: 'startAll' });
+export function stopService(taskId: string, port: TaskPort): Promise<void> {
+  return ask(`Couldn’t stop ${port.label}`, serviceRun({ taskId, op: 'stop', label: port.label }));
 }
 
-export async function stopAllServices(taskId: string): Promise<void> {
-  await ipc().portsServiceRun({ taskId, op: 'stopAll' });
+export function startAllServices(taskId: string): Promise<void> {
+  return ask('Couldn’t start the services', serviceRun({ taskId, op: 'startAll' }));
+}
+
+export function stopAllServices(taskId: string): Promise<void> {
+  return ask('Couldn’t stop the services', serviceRun({ taskId, op: 'stopAll' }));
 }
 
 /** The service's terminal if Dash runs it, else its logs command. */
 export function showServiceLogs(taskId: string, port: TaskPort): void {
-  void ipc().portsServiceRun({ taskId, op: 'logs', label: port.label });
+  void ask(
+    `Couldn’t show ${port.label}’s logs`,
+    serviceRun({ taskId, op: 'logs', label: port.label }),
+  );
 }
 
 export function openPortInBrowser(hostPort: number): void {
-  void ipc().portsOpenUrl(hostPort);
+  void ask(`Couldn’t open localhost:${hostPort}`, ipc().portsOpenUrl(hostPort));
 }
 
 const NO_PORTS: TaskPort[] = [];

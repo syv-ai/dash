@@ -1,7 +1,7 @@
 /**
- * The app's toasts, as a queue (refactor plan D19). Every toast is a `ToastView` on the
- * Toaster's surface: `app/hosts/ToastHost` is the one host, and it draws what this
- * queue hands it. Durations, dedupe and the focus gate come from
+ * The app's toasts, as a queue here so stores and boot modules can toast
+ * without importing ui. Every toast is a `ToastView` on the Toaster's surface:
+ * `app/hosts/ToastHost` is the one host, and it draws what this queue hands it. Durations, dedupe and the focus gate come from
  * `toastPolicy`; no caller passes a duration.
  *
  * Same kind and title (or the same `key`) → one toast, updated in place, its
@@ -15,6 +15,7 @@ import type { ReactElement } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { FixPage } from '@shared/fixPages';
 import type { ToastKind, ToastPayload } from '@shared/toast';
+import { problemOf } from './ipc';
 import { openLink } from './links';
 import {
   LASTING_TOAST_DURATION,
@@ -146,6 +147,13 @@ export const toast = {
   success: simple('success'),
   warning: simple('warning'),
   error: simple('error'),
+
+  /** `title` for something that didn't happen, with the caught error's
+   *  message and fix page (`problemOf`) under it. */
+  failure(title: string, error: unknown): string {
+    const { message, link } = problemOf(error);
+    return toast.error(title, { description: message, ...(link ? { link } : {}) });
+  },
 
   /** "Copied <what>", for a copy from a menu or shortcut (a copy button
    *  confirms in place instead). */

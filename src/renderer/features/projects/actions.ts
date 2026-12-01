@@ -60,7 +60,15 @@ export async function refreshProjectGit(project: Project): Promise<void> {
   }
 }
 
-export async function renameProject(project: Project, name: string): Promise<void> {
-  await ipc().saveProject({ ...project, name });
+/** Rename the project and reload the list. Never rejects: resolves false when
+ *  main refused, which a toast has said. */
+export async function renameProject(project: Project, name: string): Promise<boolean> {
+  try {
+    unwrap(await ipc().saveProject({ ...project, name }));
+  } catch (error) {
+    toast.failure('Couldn’t rename the project', error);
+    return false;
+  }
   await useProjects.getState().loadProjects();
+  return true;
 }

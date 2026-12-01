@@ -11,19 +11,18 @@ import {
   createResource,
   createWatch,
   ipc,
+  problemOf,
+  unwrap,
   useResource,
   useWatch,
   type StoreModule,
 } from '@renderer/platform';
 
-/** Null when the task has had no session (or main could not say). */
+/** Null when the task has had no session. */
 export const scratchpad = createResource<string, TaskScratchpad | null>({
   name: 'agent.scratchpad',
   key: (taskId) => taskId,
-  fetch: async (taskId) => {
-    const res = await ipc().agentScratchpad({ taskId });
-    return res.success ? (res.data ?? null) : null;
-  },
+  fetch: async (taskId) => unwrap(await ipc().agentScratchpad({ taskId })) ?? null,
 });
 
 export const scratchpadWatch = createWatch<string>({
@@ -40,11 +39,19 @@ export const scratchpadWatch = createWatch<string>({
 
 /**
  * The task's scratchpad while mounted: undefined until the first read lands
- * (never another task's: `keepPrevious` off), null with no session yet.
+ * (never another task's: `keepPrevious` off), null with no session yet; with
+ * why the last read failed, if it did.
  */
-export function useTaskScratchpad(taskId: string): TaskScratchpad | null | undefined {
+export function useTaskScratchpad(taskId: string): {
+  scratchpad: TaskScratchpad | null | undefined;
+  error: string | null;
+} {
   useWatch(scratchpadWatch, taskId);
-  return useResource(scratchpad, taskId).data;
+  const state = useResource(scratchpad, taskId);
+  return {
+    scratchpad: state.data,
+    error: state.status === 'error' ? problemOf(state.error).message : null,
+  };
 }
 
 export const agentModule: StoreModule = {

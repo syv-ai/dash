@@ -16,7 +16,7 @@ export function ProjectSettingsHost() {
         const proj = useProjects.getState().projects.find((p) => p.id === id);
         if (!proj) return;
         void (async () => {
-          await renameProject(proj, newName);
+          if (!(await renameProject(proj, newName))) return;
           setTarget((prev) => (prev?.id === id ? { ...prev, name: newName } : prev));
         })();
       }}

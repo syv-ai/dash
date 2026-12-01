@@ -35,6 +35,19 @@ describe('platform toast', () => {
     expect(STICKY_OFFER_DURATION).toBe(Infinity);
   });
 
+  it('says a failure with its error under the title, and the fix page main named', async () => {
+    host = recordingHost();
+    const { IpcFailure } = await import('../ipc');
+    toast.failure('Couldn’t start web', new Error('port taken'));
+    const page = 'https://aka.ms/ado-ssh-public-key-expired' as const;
+    toast.failure('Couldn’t push', new IpcFailure('key expired', 'REMOTE', page));
+    expect(host.shown()).toMatchObject([
+      { kind: 'error', title: 'Couldn’t start web', description: 'port taken' },
+      { kind: 'error', title: 'Couldn’t push', description: 'key expired', link: page },
+    ]);
+    expect(host.shown()[0]).not.toHaveProperty('link');
+  });
+
   it('hands the host the onDismiss, under the key it collapses by', () => {
     host = recordingHost();
     const onDismiss = vi.fn();

@@ -90,10 +90,12 @@ describe('agent store', () => {
     expect(dirOf('t1')).toBe('/pad/t1');
   });
 
-  it('a failed read is no scratchpad', async () => {
-    api.agentScratchpad.mockResolvedValue({ success: false, error: 'x' });
+  it('a failed read carries main’s error, never reading as no session', async () => {
+    api.agentScratchpad.mockResolvedValue({ success: false, error: 'Unknown task' });
     hold('t1');
     await settle();
-    expect(store.scratchpad.get('t1').data).toBeNull();
+    const state = store.scratchpad.get('t1');
+    expect(state).toMatchObject({ status: 'error', data: undefined });
+    expect((state.error as Error).message).toBe('Unknown task');
   });
 });
