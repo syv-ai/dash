@@ -41,8 +41,9 @@ function readOrNull(file: string): string | null {
  * The git directories of the checkout `dir` is in, found as git finds them
  * (`.git` a folder, or a worktree's `gitdir:` file, then its `commondir`) but
  * by reading files, so a task switch spawns no git for them (perf deep-dive F3).
- * Null outside a repository, for a folder that is gone, or a `.git` file git
- * couldn't read either. Ignores GIT_DIR and GIT_COMMON_DIR, as `withinGitRepo` does.
+ * Null outside a repository, for a folder that is gone, a `.git` file git
+ * couldn't read either, or a git folder without HEAD (a pruned worktree's).
+ * Ignores GIT_DIR and GIT_COMMON_DIR, as `withinGitRepo` does.
  */
 export function gitDirs(dir: string): GitDirs | null {
   const start = path.resolve(dir);
@@ -57,6 +58,10 @@ export function gitDirs(dir: string): GitDirs | null {
         if (!target) return null;
         gitDir = path.resolve(d, target);
       }
+      // Close to git's is_git_directory: a pruned worktree's gitdir is gone,
+      // where git fails and a write must not plant a stub; a `.git` folder
+      // without HEAD git would walk past, so leave that to git too.
+      if (!statSync(path.join(gitDir, 'HEAD'), { throwIfNoEntry: false })?.isFile()) return null;
       const common = readOrNull(path.join(gitDir, 'commondir'))?.trim();
       return { gitDir, commonDir: common ? path.resolve(gitDir, common) : gitDir };
     }
@@ -71,7 +76,8 @@ const HEADS = 'refs/heads/';
  * (null: a detached HEAD or a symref outside refs/heads), read from HEAD's
  * file. Undefined where the files can't tell and git must answer: no
  * repository found, a reftable repository (its HEAD names `.invalid`), or a
- * branch that is itself a symbolic ref.
+ * branch that is itself a symbolic ref. Unlike git, it doesn't refuse a
+ * repository of "dubious ownership" (safe.directory): fine for a branch label.
  */
 export function readHeadBranch(dir: string): string | null | undefined {
   const dirs = gitDirs(dir);

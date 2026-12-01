@@ -49,6 +49,16 @@ describe('syncTaskSkills', () => {
     ).toBe('');
   });
 
+  it('writes no excludes for a pruned worktree, whose git folder is gone', () => {
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one');
+    git('worktree', 'add', '-q', '-b', 'task', '.claude/worktrees/task');
+    const worktree = path.join(repo, '.claude', 'worktrees', 'task');
+    const gitDir = path.join(repo, '.git', 'worktrees', 'task');
+    fs.rmSync(gitDir, { recursive: true, force: true });
+    syncTaskSkills(worktree, { dashAccess: true, dashctl: null, dashVersion: '0.19.0' });
+    expect(fs.existsSync(gitDir)).toBe(false);
+  });
+
   it('gives every task the feedback skill, Dash access or not', () => {
     sync(false);
     expect(fs.existsSync(skill())).toBe(false);
