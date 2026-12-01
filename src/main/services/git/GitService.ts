@@ -3,7 +3,13 @@ import { createParser, type ParserEvent } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
 import { hasGit, NotAGitRepoError, readHeadBranch, withinGitRepo } from './gitPresence';
 import { gitStderr } from './gitStderr';
-import { pushUrl, remoteUrl, runGit } from './localCommits';
+import {
+  GIT_LOCAL_TIMEOUT_MS,
+  GIT_PUSH_TIMEOUT_MS,
+  pushUrl,
+  remoteUrl,
+  runGit,
+} from './localCommits';
 import { RemoteError } from './remoteFailure';
 import { unlinkSync, promises as fsPromises } from 'fs';
 import { isAbsolute, join } from 'path';
@@ -34,12 +40,11 @@ export interface GitDetection {
 }
 
 const MAX_DIFF_SIZE = 1024 * 1024; // 1MB max diff output
-const PUSH_TIMEOUT_MS = 10 * 60_000;
 /** A commit as `parseCommit` reads it: hash, short hash, parents, author, time, subject, refs. */
 const COMMIT_FORMAT = '%H%x00%h%x00%P%x00%an%x00%at%x00%s%x00%D';
 
 /** Run git in `cwd`; a folder in no repository throws `NotAGitRepoError` with nothing spawned. */
-async function git(cwd: string, args: string[], timeout = 15000): Promise<string> {
+async function git(cwd: string, args: string[], timeout = GIT_LOCAL_TIMEOUT_MS): Promise<string> {
   if (!withinGitRepo(cwd)) throw new NotAGitRepoError(cwd);
   const { stdout } = await execFileAsync('git', args, {
     cwd,
@@ -804,7 +809,7 @@ export class GitService {
    *  usual 15 s: a pre-push hook may run a project's tests or build first. */
   static async push(cwd: string): Promise<void> {
     try {
-      await git(cwd, ['push'], PUSH_TIMEOUT_MS);
+      await git(cwd, ['push'], GIT_PUSH_TIMEOUT_MS);
     } catch (err) {
       const remote = await pushUrl(cwd, runGit);
       throw RemoteError.of('Could not push', err, { remote, op: 'push' });

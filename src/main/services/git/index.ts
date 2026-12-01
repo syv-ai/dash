@@ -24,6 +24,8 @@ export {
   fetchHeadInto,
   fetchOriginBranch,
   filesAtCommit,
+  GIT_LOCAL_TIMEOUT_MS,
+  GIT_PUSH_TIMEOUT_MS,
   localDiffStat,
   MissingCommitError,
   prLocalStats,

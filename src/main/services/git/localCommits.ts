@@ -11,6 +11,11 @@ const execFileAsync = promisify(execFile);
 /** Runs git in `cwd` and returns stdout; rejects on a non-zero exit. */
 export type RunGit = (cwd: string, args: string[], timeoutMs: number) => Promise<string>;
 
+/** A local git read or ref write. */
+export const GIT_LOCAL_TIMEOUT_MS = 15_000;
+/** A push runs the repository's pre-push hooks, which can take a while. */
+export const GIT_PUSH_TIMEOUT_MS = 10 * 60_000;
+
 export const runGit: RunGit = async (cwd, args, timeout) =>
   (await execFileAsync('git', args, { cwd, timeout, maxBuffer: 16 * 1024 * 1024 })).stdout;
 
