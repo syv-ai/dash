@@ -71,6 +71,7 @@ const worktree = vi.hoisted(() => ({
     path: `/wt/${name}`,
   })),
   removeWorktree: vi.fn(async () => {}),
+  publishBranch: vi.fn(),
 }));
 vi.mock('@main/services/worktree/WorktreeService', () => ({ worktreeService: worktree }));
 
@@ -105,10 +106,11 @@ vi.mock('@main/services/projects/WorkspaceConfigService', () => ({
 vi.mock('@main/services/ports/WorkspacePortsRuntime', () => ({
   WorkspacePortsRuntime: { setupTask: vi.fn() },
 }));
+const portsWatch = vi.hoisted(() => ({ stopPortsConfigWatch: vi.fn() }));
 vi.mock('@main/services/ports/PortsConfigWatcher', () => ({
   portsConfigEvents: {},
   startPortsConfigWatches: vi.fn(),
-  stopPortsConfigWatch: vi.fn(),
+  stopPortsConfigWatch: portsWatch.stopPortsConfigWatch,
   stopPortsConfigWatches: vi.fn(),
   watchPortsConfig: vi.fn(),
 }));
@@ -423,15 +425,18 @@ describe('TaskService.create', () => {
 });
 
 describe('TaskService.create rollback', () => {
-  it('removes a new worktree and its branches when the row cannot be saved', async () => {
+  it('removes a new worktree and its local branch, never published, when the row cannot be saved', async () => {
     fail.saveTask = true;
-    await expect(TaskService.create(newBranchInput(), UI)).rejects.toThrow('disk full');
+    await expect(
+      TaskService.create(newBranchInput({ pushRemote: true } as Partial<CreateTaskInput>), UI),
+    ).rejects.toThrow('disk full');
     expect(worktree.removeWorktree).toHaveBeenCalledWith(
       '/repo/app',
       '/wt/fix-login-new',
       'fix-login-new',
-      { deleteWorktreeDir: true, deleteLocalBranch: true, deleteRemoteBranch: true },
+      { deleteWorktreeDir: true, deleteLocalBranch: true, deleteRemoteBranch: false },
     );
+    expect(worktree.publishBranch).not.toHaveBeenCalled();
   });
 
   it('keeps an existing branch when removing its worktree', async () => {
@@ -454,15 +459,44 @@ describe('TaskService.create rollback', () => {
 
   it('deletes the saved row with its worktree when a later step fails, and announces nothing', async () => {
     fail.conversation = true;
-    await expect(TaskService.create(newBranchInput(), UI)).rejects.toThrow('disk full');
+    const changed: string[] = [];
+    const on = ({ projectId }: { projectId: string }) => changed.push(projectId);
+    taskEvents.on('tasks-changed', on);
+    try {
+      await expect(TaskService.create(newBranchInput(), UI)).rejects.toThrow('disk full');
+    } finally {
+      taskEvents.off('tasks-changed', on);
+    }
     expect(db.tasks).toEqual([]);
     expect(worktree.removeWorktree).toHaveBeenCalledWith(
       '/repo/app',
       '/wt/fix-login-new',
       'fix-login-new',
-      expect.objectContaining({ deleteWorktreeDir: true, deleteLocalBranch: true }),
+      { deleteWorktreeDir: true, deleteLocalBranch: true, deleteRemoteBranch: false },
     );
-    expect(captured.map(([event]) => event)).not.toContain('task_created');
+    expect(captured).toEqual([['worktree_created', undefined]]);
+    expect(changed).toEqual([]);
+  });
+});
+
+describe('TaskService.create publishing', () => {
+  it('publishes a new branch, with its linked issues, once the task exists', async () => {
+    worktree.publishBranch.mockImplementationOnce(() => {
+      expect(db.tasks).toHaveLength(1);
+    });
+    await TaskService.create(
+      newBranchInput({
+        pushRemote: true,
+        linkedItems: [{ provider: 'github', id: 7, title: 't', url: 'https://x/7', labels: [] }],
+      } as Partial<CreateTaskInput>),
+      UI,
+    );
+    expect(worktree.publishBranch).toHaveBeenCalledWith('/wt/fix-login-new', 'fix-login-new', [7]);
+  });
+
+  it('publishes nothing unless asked', async () => {
+    await TaskService.create(newBranchInput(), UI);
+    expect(worktree.publishBranch).not.toHaveBeenCalled();
   });
 });
 
@@ -533,6 +567,16 @@ describe('TaskService.delete', () => {
     expect(removeTaskSettings).toHaveBeenCalledWith('del');
     expect(db.tasks).toEqual([]);
     expect(seen).toEqual(['p1']);
+  });
+
+  it("closes the task's ports.json watch before removing the worktree", async () => {
+    seedTask();
+    let closedFirst = false;
+    worktree.removeWorktree.mockImplementationOnce(async () => {
+      closedFirst = portsWatch.stopPortsConfigWatch.mock.calls.some(([id]) => id === 'del');
+    });
+    await TaskService.delete('del', { deleteWorktreeDir: true });
+    expect(closedFirst).toBe(true);
   });
 
   it("kills the task's shell and service terminals before removing the worktree", async () => {

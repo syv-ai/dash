@@ -337,8 +337,8 @@ app.on('before-quit', (event) => {
 
     // Stop all ports.json watchers
     try {
-      const { stopAll: stopPortsConfigWatchers } = await import('@main/services/ports');
-      stopPortsConfigWatchers();
+      const { stopPortsConfigWatches } = await import('@main/services/ports');
+      stopPortsConfigWatches();
     } catch {
       // Best effort
     }

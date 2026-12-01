@@ -68,12 +68,7 @@ export class WorktreeService {
   async createWorktree(
     projectPath: string,
     taskName: string,
-    options: {
-      baseRef?: string;
-      projectId: string;
-      linkedIssueNumbers?: number[];
-      pushRemote?: boolean;
-    },
+    options: { baseRef?: string; projectId: string },
   ): Promise<WorktreeInfo> {
     // The branch keeps the name's slashes (`feature/foo-1nfe`); the folder is flat.
     const slug = this.slugify(taskName);
@@ -91,16 +86,6 @@ export class WorktreeService {
 
     await this.preserveFiles(projectPath, worktreePath);
 
-    const pushRemote = options.pushRemote ?? true;
-    if (pushRemote) {
-      // Link branch to issues before pushing (createLinkedBranch needs the branch to not exist)
-      if (options.linkedIssueNumbers && options.linkedIssueNumbers.length > 0) {
-        void this.linkAndPushAsync(worktreePath, branchName, options.linkedIssueNumbers);
-      } else {
-        this.pushBranchAsync(worktreePath, branchName);
-      }
-    }
-
     const id = this.stableIdFromPath(worktreePath);
     return {
       id,
@@ -111,6 +96,17 @@ export class WorktreeService {
       status: 'active',
       createdAt: new Date().toISOString(),
     };
+  }
+
+  /**
+   * Put a new task branch on origin, in the background: linked to each GitHub
+   * issue when there are any, else pushed. Kept out of createWorktree so a
+   * create that fails has only local state to undo.
+   */
+  publishBranch(worktreePath: string, branch: string, issueNumbers: number[]): void {
+    // createLinkedBranch needs the branch not to exist on the remote yet.
+    if (issueNumbers.length > 0) void this.linkAndPushAsync(worktreePath, branch, issueNumbers);
+    else this.pushBranchAsync(worktreePath, branch);
   }
 
   /** Remove a worktree and clean up branches. */

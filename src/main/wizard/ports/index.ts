@@ -104,7 +104,6 @@ async function handleMigrate(args: {
 
   const worktreeInfo = await worktreeService.createWorktree(project.path, 'port-setup', {
     projectId: args.currentProjectId,
-    pushRemote: false,
   });
 
   const task = DatabaseService.saveTask({

@@ -58,12 +58,18 @@ export { terminalSnapshotService } from './TerminalSnapshotService';
 
 /** Drop what session holds for a deleted task: its inbox, unsent first prompt, shell history and settings file. */
 export function forgetSessionTask(taskId: string): void {
-  forgetInbox(taskId);
-  discardInitialPrompt(taskId);
-  removeShellHistory(taskId);
-  try {
-    removeTaskSettings(taskId);
-  } catch (err) {
-    console.warn('[session] forget: settings file removal failed:', taskId, err);
+  const steps: readonly [string, (taskId: string) => void][] = [
+    ['inbox', forgetInbox],
+    ['initial prompt', discardInitialPrompt],
+    ['shell history', removeShellHistory],
+    ['settings file', removeTaskSettings],
+  ];
+  // One failing step must not keep the others from running.
+  for (const [what, forget] of steps) {
+    try {
+      forget(taskId);
+    } catch (err) {
+      console.warn(`[session] forgetting the ${what} of ${taskId} failed:`, err);
+    }
   }
 }

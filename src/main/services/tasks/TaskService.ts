@@ -7,6 +7,7 @@ import type {
   LinkedGithubIssue,
   LinkedItem,
   Project,
+  RemoveWorktreeOptions,
   StoredTask,
   Task,
 } from '@shared/types';
@@ -86,7 +87,6 @@ export class TaskService {
       linkedItems?.filter((i): i is LinkedGithubIssue => i.provider === 'github') ?? [];
     const adoItems = linkedItems?.filter((i): i is LinkedAdoWorkItem => i.provider === 'ado') ?? [];
     const ghIssueNumbers = ghItems.map((i) => i.id);
-    const linkedIssueNumbers = ghIssueNumbers.length > 0 ? ghIssueNumbers : undefined;
 
     let worktreeInfo: { branch: string; path: string } | null = null;
     switch (input.kind) {
@@ -94,8 +94,6 @@ export class TaskService {
         worktreeInfo = await worktreeService.createWorktree(project.path, name, {
           baseRef: input.baseRef,
           projectId: project.id,
-          linkedIssueNumbers,
-          pushRemote: input.pushRemote,
         });
         TelemetryService.capture('worktree_created');
         break;
@@ -192,10 +190,13 @@ export class TaskService {
 
       DatabaseService.getOrCreateDefaultConversation(task.id);
     } catch (err) {
-      await discardFailedCreate(project.path, input.kind, worktreeInfo, task?.id);
+      await discardFailedCreate(project.path, input.kind, worktreeInfo, task);
       throw err;
     }
 
+    if (input.kind === 'worktree-new-branch' && input.pushRemote && worktreeInfo) {
+      worktreeService.publishBranch(worktreeInfo.path, worktreeInfo.branch, ghIssueNumbers);
+    }
     TelemetryService.capture('task_created', { kind: input.kind, source: opts.source });
     taskEvents.emitCreated(task.id);
     postBranchComments(project, task, ghIssueNumbers, adoItems);
@@ -270,37 +271,12 @@ export class TaskService {
   static async delete(id: string, options: DeleteTaskOptions): Promise<void> {
     const task = DatabaseService.getTask(id);
     if (!task) return;
-    const project = DatabaseService.getProjects().find((p) => p.id === task.projectId);
-    // Shell and service terminals run in the worktree (and hold its ports);
-    // end them before it goes.
-    await stopTaskProcesses(id, 'delete');
-    // Forget the task's supervisor session (transcript kept) while the row
-    // still carries the job id, and before the worktree goes: the removal
-    // waits for a session start in flight, which must not run in a folder
-    // being deleted. The agent PTY goes with it.
-    await removeTaskSession(id).catch((err) =>
-      console.warn('[TaskService] delete: session removal failed:', err),
-    );
-    if (task.useWorktree && project) {
-      try {
-        await worktreeService.removeWorktree(project.path, task.path, task.branch, {
-          deleteWorktreeDir: options.deleteWorktreeDir === true,
-          deleteLocalBranch: options.deleteLocalBranch === true && task.branchCreatedByDash,
-          deleteRemoteBranch: options.deleteRemoteBranch === true && task.branchCreatedByDash,
-        });
-        TelemetryService.capture('worktree_removed');
-      } catch (err) {
-        // The row still goes: a task whose worktree is half-gone is worse
-        // than a leftover directory.
-        console.error(`[TaskService] worktree removal failed for ${task.name}:`, err);
-      }
-    }
-
-    DatabaseService.deleteTask(id);
-    forgetPortsTask(id);
-    forgetSessionTask(id);
-    forgetTaskNotices(id);
-    void taskLifecycle().cancelWizards(id);
+    const removed = await discardTask(task, {
+      deleteWorktreeDir: options.deleteWorktreeDir === true,
+      deleteLocalBranch: options.deleteLocalBranch === true && task.branchCreatedByDash,
+      deleteRemoteBranch: options.deleteRemoteBranch === true && task.branchCreatedByDash,
+    });
+    if (removed) TelemetryService.capture('worktree_removed');
     TelemetryService.capture('task_deleted');
     taskEvents.emitChanged(task.projectId);
   }
@@ -317,30 +293,63 @@ export class TaskService {
 }
 
 /**
- * Undo a create that failed after its folder was set up, so no row, worktree or
- * branch Dash made outlives it; the failure itself is the caller's to rethrow.
- * A worktree is removed with its branches only when Dash made them.
+ * Everything a delete does but announce it: end the task's processes and
+ * session, remove its worktree as `options` says, and drop its row and what
+ * each package holds for it. True when the worktree was removed.
+ */
+async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Promise<boolean> {
+  const project = DatabaseService.getProjects().find((p) => p.id === task.projectId);
+  // The ports.json watch holds .dash/ open (Windows refuses to delete it), and
+  // its debounced re-read must not run in a folder being deleted.
+  forgetPortsTask(task.id);
+  // Shell and service terminals run in the worktree (and hold its ports);
+  // end them before it goes.
+  await stopTaskProcesses(task.id, 'delete');
+  // Forget the task's supervisor session (transcript kept) while the row
+  // still carries the job id, and before the worktree goes: the removal
+  // waits for a session start in flight, which must not run in a folder
+  // being deleted. The agent PTY goes with it.
+  await removeTaskSession(task.id).catch((err) =>
+    console.warn('[TaskService] delete: session removal failed:', err),
+  );
+  let removed = false;
+  if (task.useWorktree && project) {
+    try {
+      await worktreeService.removeWorktree(project.path, task.path, task.branch, options);
+      removed = true;
+    } catch (err) {
+      // The row still goes: a task whose worktree is half-gone is worse
+      // than a leftover directory.
+      console.error(`[TaskService] worktree removal failed for ${task.name}:`, err);
+    }
+  }
+  DatabaseService.deleteTask(task.id);
+  forgetSessionTask(task.id);
+  forgetTaskNotices(task.id);
+  void taskLifecycle().cancelWizards(task.id);
+  return removed;
+}
+
+/**
+ * Undo a create that failed after its folder was set up, quietly, so no row,
+ * worktree or local branch Dash made outlives it; the failure itself is the
+ * caller's to rethrow. The branch isn't published until the create succeeds.
  */
 async function discardFailedCreate(
   projectPath: string,
   kind: CreateTaskInput['kind'],
   worktree: { branch: string; path: string } | null,
-  taskId: string | undefined,
+  task: StoredTask | undefined,
 ): Promise<void> {
-  const own = kind === 'worktree-new-branch';
+  const options: RemoveWorktreeOptions = {
+    deleteWorktreeDir: true,
+    deleteLocalBranch: kind === 'worktree-new-branch',
+    deleteRemoteBranch: false,
+  };
   try {
-    if (taskId) {
-      await TaskService.delete(taskId, {
-        deleteWorktreeDir: true,
-        deleteLocalBranch: own,
-        deleteRemoteBranch: own,
-      });
-    } else if (worktree) {
-      await worktreeService.removeWorktree(projectPath, worktree.path, worktree.branch, {
-        deleteWorktreeDir: true,
-        deleteLocalBranch: own,
-        deleteRemoteBranch: own,
-      });
+    if (task) await discardTask(task, options);
+    else if (worktree) {
+      await worktreeService.removeWorktree(projectPath, worktree.path, worktree.branch, options);
     }
   } catch (err) {
     console.error('[TaskService] create: rollback failed:', err);

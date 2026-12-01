@@ -5,8 +5,7 @@ export { portLivenessService } from './PortLivenessService';
 export {
   portsConfigEvents,
   startPortsConfigWatches,
-  // The name main.ts's quit block imports, until its one-dispose-per-package rewrite.
-  stopPortsConfigWatches as stopAll,
+  stopPortsConfigWatches,
   watchPortsConfig,
 } from './PortsConfigWatcher';
 export type { PortsConfigEventMap } from './PortsConfigWatcher';
