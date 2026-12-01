@@ -1,5 +1,5 @@
-import { DeleteTaskModal } from '@renderer/features/tasks/views';
-import { confirmDeleteTask } from '@renderer/features/tasks';
+import { DeleteTaskModal } from './DeleteTaskModal';
+import { confirmDeleteTask } from './dialogFlows';
 import { useUi } from '@renderer/state/ui';
 
 /** The delete-task dialog, on `deleteTaskTarget` (`askDeleteTask`). */

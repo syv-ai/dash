@@ -1,4 +1,4 @@
-import { TaskFinder } from '@renderer/features/sidebar/views';
+import { TaskFinder } from './TaskFinder';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 

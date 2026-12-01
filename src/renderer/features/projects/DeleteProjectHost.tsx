@@ -1,6 +1,6 @@
 import type { Project } from '@shared/types';
-import { DeleteProjectModal } from '@renderer/features/projects/views';
-import { confirmDeleteProject } from '@renderer/features/projects';
+import { DeleteProjectModal } from './DeleteProjectModal';
+import { confirmDeleteProject } from './dialogFlows';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 

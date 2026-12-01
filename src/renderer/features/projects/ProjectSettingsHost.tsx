@@ -1,5 +1,5 @@
-import { ProjectSettingsModal } from '@renderer/features/projects/views';
-import { renameProject } from '@renderer/features/projects';
+import { ProjectSettingsModal } from './ProjectSettingsModal';
+import { renameProject } from './actions';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 

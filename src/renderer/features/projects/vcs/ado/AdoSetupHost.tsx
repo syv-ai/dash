@@ -1,4 +1,4 @@
-import { AdoSetupModal } from '@renderer/features/projects/views';
+import { AdoSetupModal } from './AdoSetupModal';
 import { useUi } from '@renderer/state/ui';
 
 /** The Azure DevOps setup dialog, while one is offered (`offerAdoSetup`). */

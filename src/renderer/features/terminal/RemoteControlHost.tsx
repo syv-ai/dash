@@ -1,4 +1,4 @@
-import { RemoteControlModal } from '@renderer/features/terminal/views';
+import { RemoteControlModal } from './RemoteControlModal';
 import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 

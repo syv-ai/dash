@@ -1,6 +1,6 @@
 import type { Task } from '@shared/types';
-import { TaskSettingsModal } from '@renderer/features/tasks/views';
-import { changeSessionSetting } from '@renderer/features/tasks/browser';
+import { TaskSettingsModal } from './TaskSettingsModal';
+import { changeSessionSetting } from './changeSessionSetting';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 

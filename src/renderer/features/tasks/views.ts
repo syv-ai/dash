@@ -13,5 +13,7 @@ export { TaskContextMenu } from './TaskContextMenu';
 export type { MenuParts } from './TaskMenuItems';
 export { TaskModal } from './TaskModal';
 export { TaskSettingsModal } from './TaskSettingsModal';
+export { TaskSettingsHost } from './TaskSettingsHost';
+export { DeleteTaskHost } from './DeleteTaskHost';
 // Browser-only: it restarts sessions through xterm's registry.
 export { FavoriteStar } from './FavoriteStar';

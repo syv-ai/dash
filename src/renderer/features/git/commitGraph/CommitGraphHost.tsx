@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Project } from '@shared/types';
-import { CommitGraphModal } from '@renderer/features/git/views';
-import { useGit } from '@renderer/features/git';
+import { CommitGraphModal } from './CommitGraphModal';
+import { useGit } from '../gitStore';
 import { selectActiveProject, useProjects } from '@renderer/state/projects';
 
 /** The active project's commit graph while it is open. A plain folder has no commits to graph. */

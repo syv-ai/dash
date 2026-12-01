@@ -1,5 +1,5 @@
-import { NewProjectDialog } from '@renderer/features/projects/views';
-import { finishProjectCreation } from '@renderer/features/projects';
+import { NewProjectDialog } from './NewProjectDialog';
+import { finishProjectCreation } from '../dialogFlows';
 import { useUi } from '@renderer/state/ui';
 
 /** The new-project dialog while it is open. */

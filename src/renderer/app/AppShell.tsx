@@ -10,18 +10,18 @@ import { RAIL_PX, HeldFrame } from '@renderer/ui/components';
 import { ConfirmHost } from './hosts/ConfirmHost';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ToastHost } from './hosts/ToastHost';
-import { NewProjectHost } from './hosts/NewProjectHost';
 import { NewTaskHost } from './hosts/NewTaskHost';
-import { AdoSetupHost } from './hosts/AdoSetupHost';
-import { TaskSettingsHost } from './hosts/TaskSettingsHost';
-import { ProjectSettingsHost } from './hosts/ProjectSettingsHost';
-import { TaskFinderHost } from './hosts/TaskFinderHost';
 import { SettingsHost } from './hosts/SettingsHost';
-import { DeleteTaskHost } from './hosts/DeleteTaskHost';
-import { DeleteProjectHost } from './hosts/DeleteProjectHost';
-import { RemoteControlHost } from './hosts/RemoteControlHost';
-import { CommitGraphHost } from './hosts/CommitGraphHost';
-import { LeftSidebar } from '@renderer/features/sidebar/views';
+import { LeftSidebar, TaskFinderHost } from '@renderer/features/sidebar/views';
+import { DeleteTaskHost, TaskSettingsHost } from '@renderer/features/tasks/views';
+import {
+  AdoSetupHost,
+  DeleteProjectHost,
+  NewProjectHost,
+  ProjectSettingsHost,
+} from '@renderer/features/projects/views';
+import { CommitGraphHost } from '@renderer/features/git/views';
+import { RemoteControlHost } from '@renderer/features/terminal/views';
 import { MainContent } from './MainContent';
 import { ActiveTaskInspector } from './ActiveTaskInspector';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
