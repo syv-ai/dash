@@ -161,22 +161,36 @@ async function showRendered(id, path) {
 
 /**
  * Where the HTML preview's three bands are in the window, once task `id` has
- * its shown file on screen, the frame holds `href`, it sits where the last
- * read left it, and nothing covers the bands (a toast, say); else null, or
+ * its shown file on screen and the layout has come to rest, the frame has
+ * loaded `href`, and nothing covers the bands (a toast, say); else null, or
  * with `why` what is missing. Showing a file expands the editor and then folds
- * the list column beside it, so the frame moves after it mounts; under load
- * the fold lands seconds late, and a point read before it misses the frame.
+ * the list column beside it to its rail, so the frame moves after it mounts;
+ * under load the fold lands seconds late, and a point read before it misses
+ * the frame.
  */
 async function previewBands(id, href, why) {
   const { useEditorTabs } = await import('/features/editor/index.ts');
+  const { useLayout } = await import('/app/layout/layoutStore.ts');
+  const { RAIL_PX } = await import('/ui/components/Rail.tsx');
   const frame = document.querySelector('iframe[title="HTML preview"]');
   const r = frame?.getBoundingClientRect();
-  const at = r && [r.x, r.y, r.width, r.height].join();
-  const settled = at === window.__smokePreviewAt;
-  window.__smokePreviewAt = at;
   const onScreen = Boolean(useEditorTabs.getState().shown[id]?.onScreen);
-  const holds = Boolean(r?.width && frame.getAttribute('srcdoc')?.includes(href));
-  if (!onScreen || !holds || !settled) return why ? { onScreen, holds, settled } : null;
+  // At rest: the list column folded to its rail, no panel easing, no planned motion.
+  const list = document.querySelector('[data-slot=resizable-panel]#list');
+  const layout = useLayout.getState();
+  const atRest = {
+    railed: Math.round(list?.getBoundingClientRect().width ?? -1) === RAIL_PX,
+    easing: Boolean(document.querySelector('[data-slot=resizable-panel][data-animating]')),
+    motion: layout.motionPhase,
+  };
+  const settled = atRest.railed && !atRest.easing && atRest.motion === null;
+  // The frame is given one document at a time and is busy until it has loaded it.
+  const holds = Boolean(
+    r?.width &&
+    frame.getAttribute('srcdoc')?.includes(href) &&
+    frame.getAttribute('aria-busy') !== 'true',
+  );
+  if (!onScreen || !settled || !holds) return why ? { onScreen, atRest, holds } : null;
   const bands = [1, 3, 5].map((sixth) => ({
     x: r.x + r.width / 2,
     y: r.y + (r.height * sixth) / 6,
@@ -307,25 +321,26 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       ]),
     );
     await inPage(showRendered, task.id, PREVIEW_PAGE);
-    /** Presses band `i` where it is now: a confirm's exit or a late fold can move the frame between presses. */
-    const pressBand = async (i) => {
+    /**
+     * Presses band `i` where it is now (a confirm's exit or a late fold can
+     * move the frame between presses); whether the preview came to rest to
+     * press, checked as `what`.
+     */
+    const pressBand = async (i, what) => {
       const bands = await until(previewBands, task.id, app, false);
       if (bands) await press(bands[i]);
-      return Boolean(bands);
+      return check(
+        bands,
+        `links: the HTML preview is at rest and uncovered to press ${what} (${said(bands ?? (await inPage(previewBands, task.id, app, true)))})`,
+      );
     };
-    if (
-      !check(
-        await pressBand(0),
-        `links: the HTML preview shows its links, settled and uncovered (${said(await inPage(previewBands, task.id, app, true))})`,
-      )
-    )
-      return;
+    if (!(await pressBand(0, 'its dash-smoke: link'))) return;
     check(await until(confirmUp, CONFIRM), `links: a preview's dash-smoke: link asks "${CONFIRM}"`);
     await inPage(cancelConfirm);
     await until(() => !document.querySelector('[role=alertdialog]'));
 
     // Chromium drops a file: popup from the frame's opaque origin before main's open handler sees it.
-    await pressBand(1);
+    await pressBand(1, 'its file: link');
     await sleep(1500);
     const dropped = {
       ...(await inPage(
@@ -342,7 +357,7 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       `links: a preview's file: link opens nothing, Chromium blocking it (${said(dropped)})`,
     );
 
-    await pressBand(2);
+    await pressBand(2, 'its editor link');
     const opened = await until(activeFile, task.id, 'README.md');
     check(
       opened,
