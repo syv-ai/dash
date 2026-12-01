@@ -386,7 +386,7 @@ describe('commentsStore', () => {
 });
 
 /*
- * Where a file's unsaved edits moved its comments (D98): shown at once, kept
+ * Where a file's unsaved edits moved its comments: shown at once, kept
  * beside the buffer, written in one move when the buffer is saved, dropped
  * when its edits are given up.
  */
@@ -978,7 +978,7 @@ describe('commentsStore: comments moved by unsaved edits', () => {
     });
   });
 
-  describe('the tasks held beside the one shown (D100)', () => {
+  describe('the tasks held beside the one shown', () => {
     const listsByTask = (rows: Record<string, DiffComment[]>) => {
       api.diffCommentsList = vi.fn(({ taskId }: { taskId: string }) =>
         Promise.resolve({ success: true, data: rows[taskId] ?? [] }),
@@ -1093,7 +1093,7 @@ describe('commentsStore: a write that waits its turn', () => {
     return { rows, guards };
   }
 
-  it('a new comment answered in the millisecond it was written in, then sent, promoted and reworded: every write goes through, each from the revision the last one got (D100)', async () => {
+  it('a new comment answered in the millisecond it was written in, then sent, promoted and reworded: every write goes through, each from the revision the last one got', async () => {
     vi.useFakeTimers({ now: new Date(SAME_MS), toFake: ['Date'] });
     try {
       const { rows, guards } = main();
@@ -1196,7 +1196,7 @@ describe('commentsStore: a write that waits its turn', () => {
 
 /*
  * A list of a task's rows asked before the person's own write, or answered
- * before main had it, must not take that write back (N1, D104): main answers
+ * before main had it, must not take that write back: main answers
  * in the order it was asked, so the reply comes after the store showed the
  * write, without it.
  */

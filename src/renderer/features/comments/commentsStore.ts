@@ -7,7 +7,7 @@ import type {
   DiffCommentMove,
 } from '@shared/types';
 import { clearedBySent, linesOf, MAX_DIFF_COMMENT_MOVES, sameLines } from '@shared/diffComments';
-import { ipc, toast } from '@renderer/platform';
+import { ipc, keyedQueue, offerMine, toast, writeStamps } from '@renderer/platform';
 
 interface AddInput {
   filePath: string;
@@ -46,13 +46,14 @@ export interface BufferEdit {
 export interface CommentsState {
   taskId: string | null;
   /** The shown task's comments, each at its lines in its file's buffer: where
-   *  main has it, or where the buffer's unsaved edits moved it (D98). One
-   *  whose lines they deleted is left out: until an undo brings the lines
-   *  back or the edits are given up, and for good once they are saved. */
+   *  main has it, or where the buffer's unsaved edits moved it (main gets it
+   *  with the save, not as it is typed). One whose lines they deleted is left
+   *  out: until an undo brings the lines back or the edits are given up, and
+   *  for good once they are saved. */
   byFile: Record<string, DiffComment[]>;
   /** Every held task's comments, as `byFile` has the shown task's (it is
    *  `byTask[taskId]`): the shown task's, and those of every task whose
-   *  folder holds a working file open in the editor (`holdTasks`, D100). An
+   *  folder holds a working file open in the editor (`holdTasks`). An
    *  edit of a file moves the notes of each task that has the file, whichever
    *  task is shown. */
   byTask: Record<string, Record<string, DiffComment[]>>;
@@ -152,7 +153,7 @@ const shownOf = (taskId: string | null, byTask: ByTask) => ({
 });
 
 /** Comments store: the shown task's, and those of the tasks sharing a folder
- *  with an open working file (D100). Optimistic-applies mutations to local
+ *  with an open working file. Optimistic-applies mutations to local
  *  state, fires the IPC for persistence in the background, and ignores IPC
  *  errors (best-effort persistence; local state is the UI source of truth). */
 export const useCommentsStore = create<CommentsStore>((set, get) => {
@@ -164,19 +165,18 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    * - 'none': a new row, or the person putting their own text back;
    * - `{ after }`: the person putting a deleted draft back: a new row,
    *   written past the last revision the deleted one reached, so a write
-   *   from a read of that one is refused (D100).
+   *   from a read of that one is refused.
    * A refused write means the agent got there first.
    */
   type Guard = { since: number } | { after: number } | 'current' | 'none';
   type UpsertResponse = Awaited<ReturnType<ReturnType<typeof ipc>['diffCommentsUpsert']>>;
-  // One row's writes go one after another, so each builds on the revision the
-  // one before it got back.
-  const queues = new Map<string, Promise<unknown>>();
+  /** One row's writes, one after another. */
+  const rowWrites = keyedQueue();
 
   // The revisions the person's own writes took each row through, unbroken
   // (`from` … `at`): a change made at any of them is built on what the person
   // saw, so it is written from the last. Two numbers a row and no chain to
-  // follow: main's revisions only grow (D100).
+  // follow: main's revisions only grow.
   const own = new Map<string, { from: number; at: number }>();
   const pastOwn = (id: string, revision: number) => {
     const line = own.get(id);
@@ -204,7 +204,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   ): Promise<UpsertResponse | undefined> => {
     const { since: from, after }: { since?: number; after?: number } =
       guard === 'current' ? { since: row.revision } : guard === 'none' ? {} : guard;
-    const done = beginWrite(row.taskId);
+    const done = stamps.begin(row.taskId);
     const write = async (): Promise<UpsertResponse | undefined> => {
       // Past the person's own writes queued before this one.
       const since = from === undefined ? undefined : pastOwn(row.id, from);
@@ -257,16 +257,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       }
       return resp;
     };
-    // With nothing in flight for the row, write now; otherwise after the last one.
-    const prev = queues.get(row.id);
-    const queued = prev ? prev.then(write, write) : write();
-    queues.set(row.id, queued);
-    void queued
-      .finally(() => {
-        if (queues.get(row.id) === queued) queues.delete(row.id);
-      })
-      .catch(() => undefined);
-    return queued;
+    return rowWrites.run(row.id, write);
   };
 
   /** The agent changed or deleted a draft the person was editing: show it as
@@ -280,37 +271,33 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     await get()
       .reload(mine.taskId)
       .catch(() => undefined);
-    // Its ✕ keeps theirs (or lets a deleted draft go).
-    toast.offer(
+    // Its ✕ keeps theirs, or lets a deleted draft go.
+    offerMine(
       current
         ? 'The agent changed this draft while you were editing it.'
         : 'This draft was deleted while you were editing it (by the agent, or posted by a submit).',
       {
         key: `draft-conflict-${mine.id}`,
-        // The person's text lives only here until they choose.
-        sticky: true,
-        description: mine.text.length > 80 ? `${mine.text.slice(0, 80)}…` : mine.text,
-        action: {
-          label: current ? 'Use mine' : 'Restore mine',
-          onClick: () => {
-            if (current) {
-              get().updateText(mine.id, mine.text);
-            } else {
-              // A new row in place of the deleted one, not sent yet: of that
-              // one only its count of revisions goes on.
-              const restored = { ...mine, revision: last };
-              unsaved.delete(mine.id);
-              place(restored);
-              void persist(restored, {}, { after: last });
-            }
-          },
+        quote: mine.text,
+        label: current ? 'Use mine' : 'Restore mine',
+        use: () => {
+          if (current) {
+            get().updateText(mine.id, mine.text);
+          } else {
+            // A new row in place of the deleted one, not sent yet: of that
+            // one only its count of revisions goes on.
+            const restored = { ...mine, revision: last };
+            unsaved.delete(mine.id);
+            place(restored);
+            void persist(restored, {}, { after: last });
+          }
         },
       },
     );
   };
 
   /**
-   * What a buffer's unsaved edits did to a comment (D98, D99): kept here,
+   * What a buffer's unsaved edits did to a comment: kept here,
    * beside the buffer and whichever tasks the store holds, until main has the
    * comment where the file on disk does. Only the editor moves a working
    * file's comments (agents and dashctl write PR drafts), so main's lines
@@ -427,46 +414,16 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
     return project(rows);
   };
 
-  /**
-   * Per task, the person's writes (an upsert, a delete) against the lists
-   * asked of main (N1, D104): how many were made here, and how many main has
-   * not answered yet. Main answers in the order it is asked, so a list asked
-   * before a write, or answered while one waits its turn, may lack it while
-   * the store already shows it: that list is dropped and asked again once
-   * main has answered them all (`reask`).
-   */
-  interface Writes {
-    made: number;
-    open: number;
-    /** Called when `open` is back to 0. */
-    drained: Array<() => void>;
-    /** The one list asked again for the lists dropped, until it is answered. */
-    reask?: Promise<void>;
-    /** Whether a dropped list was asked `orNone`: the one asked again is too. */
-    orNone: boolean;
-  }
-  const writes = new Map<string, Writes>();
-  const writesOf = (taskId: string): Writes => {
-    let w = writes.get(taskId);
-    if (!w) writes.set(taskId, (w = { made: 0, open: 0, drained: [], orNone: false }));
-    return w;
-  };
-  /** A write of `taskId`'s begins; the returned call says main answered it. */
-  const beginWrite = (taskId: string) => {
-    const w = writesOf(taskId);
-    w.made += 1;
-    w.open += 1;
-    let answered = false;
-    return () => {
-      if (answered) return;
-      answered = true;
-      w.open -= 1;
-      if (w.open === 0) for (const resume of w.drained.splice(0)) resume();
-    };
-  };
+  /** Per task, the person's writes (an upsert, a delete) against the lists
+   *  asked of main: a list that may lack one is asked again (`reask`). */
+  const stamps = writeStamps();
+  /** Per task, the one list asked again for the lists dropped, until it is
+   *  answered, and whether a dropped one was asked `orNone` (it is too). */
+  type Reask = { asked: Promise<void>; orNone: boolean };
+  const reasks = new Map<string, Reask>();
   /** Delete row `id` of `taskId` in main, as one of the task's writes. */
   const deleteRow = (taskId: string, id: string) => {
-    const done = beginWrite(taskId);
+    const done = stamps.begin(taskId);
     // Sent now, in order with the store's other calls; a bridge that throws
     // at once rejects, and the write is answered still.
     void new Promise((resolve) => resolve(ipc().diffCommentsDelete({ id })))
@@ -486,7 +443,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    */
   const fetchTask = async (taskId: string, orNone = false): Promise<void> => {
     loading.add(taskId);
-    const asked = writesOf(taskId).made;
+    const asked = stamps.ask(taskId);
     let rows: DiffComment[] | undefined;
     try {
       const resp = await ipc().diffCommentsList({ taskId });
@@ -495,28 +452,29 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       loading.delete(taskId);
     }
     if (!isHeld(taskId)) return;
-    const w = writesOf(taskId);
-    if (rows && (w.made !== asked || w.open > 0)) return reask(taskId, orNone);
+    if (rows && stamps.stale(taskId, asked)) return reask(taskId, orNone);
     if (rows) setTask(taskId, listed(taskId, rows));
     else if (orNone && !(taskId in get().byTask)) setTask(taskId, NO_COMMENTS);
   };
   /** Ask for `taskId`'s rows again once main has answered its writes: one
    *  list however many were dropped, and the task loading until it is in. */
   const reask = (taskId: string, orNone: boolean): Promise<void> => {
-    const w = writesOf(taskId);
-    w.orNone ||= orNone;
     loading.add(taskId);
-    w.reask ??= new Promise<void>((resume) => {
-      if (w.open === 0) resume();
-      else w.drained.push(resume);
-    }).then(() => {
-      const none = w.orNone;
-      w.reask = undefined;
-      w.orNone = false;
-      loading.delete(taskId);
-      return isHeld(taskId) ? fetchTask(taskId, none) : undefined;
-    });
-    return w.reask;
+    const pending = reasks.get(taskId);
+    if (pending) {
+      pending.orNone ||= orNone;
+      return pending.asked;
+    }
+    const next: Reask = {
+      orNone,
+      asked: stamps.settled(taskId).then((): Promise<void> | undefined => {
+        reasks.delete(taskId);
+        loading.delete(taskId);
+        return isHeld(taskId) ? fetchTask(taskId, next.orNone) : undefined;
+      }),
+    };
+    reasks.set(taskId, next);
+    return next.asked;
   };
 
   /** A comment of a held task, shown or not. */
@@ -552,9 +510,9 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
       ),
     );
 
-  // One buffer's moves go to main one write after another: each is written
-  // from the lines the one before it left.
-  const flushes = new Map<string, Promise<void>>();
+  /** One buffer's moves, one write after another: each is written from the
+   *  lines the one before it left. */
+  const flushes = keyedQueue();
   /**
    * Tell main where `buffer`'s file has its comments, for each that main has
    * elsewhere: one write. A write that fails leaves them so, and the next
@@ -610,13 +568,10 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
           .catch(() => undefined);
       }
     };
-    const prev = flushes.get(buffer);
-    const queued = (prev ? prev.then(write) : write()).then(() => forgetSettled(buffer));
-    flushes.set(buffer, queued);
-    void queued.finally(() => {
-      if (flushes.get(buffer) === queued) flushes.delete(buffer);
+    return flushes.run(buffer, async () => {
+      await write();
+      forgetSettled(buffer);
     });
-    return queued;
   };
   /** Send again what an earlier write left unwritten. */
   const flushAll = () => {
@@ -667,7 +622,7 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
 
     loadForTask: async (taskId) => {
       // The tasks held beside it stay as they are: nothing of theirs waits
-      // on this load (D100).
+      // on this load.
       set((s) => ({ taskId, disabled: taskId === null, ...shownOf(taskId, s.byTask) }));
       setTasks(heldOnly);
       if (taskId) await fetchTask(taskId, true);

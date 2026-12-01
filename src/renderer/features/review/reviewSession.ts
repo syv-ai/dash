@@ -13,7 +13,7 @@ import type {
 } from '@shared/types';
 import { toggleReaction } from '@shared/prReactions';
 import { generalReplyBody } from '@shared/prGeneralReply';
-import { bus, ipc, toast } from '@renderer/platform';
+import { bus, ipc, keyedQueue, offerMine, writeStamps } from '@renderer/platform';
 import { editPrReview, prKey, reloadPrReview, type PrTarget } from './prStore';
 
 /** A general reply still posting (`replyGeneral`), shown before the PR has it. */
@@ -26,7 +26,7 @@ export const kindPickKey = (projectId: string, pr: PrRef): string =>
 
 /** The key of a task's review of a PR. */
 export const reviewKey = (taskId: string, provider: PrProvider, number: number): string =>
-  `${taskId}:${prKey(provider, number)}`;
+  `${taskId}\0${prKey(provider, number)}`;
 
 /** Where a reply on the own PR posts from: the task that drafted it, its
  *  project and checkout, and the PR. */
@@ -198,8 +198,21 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
     set({ posting });
   };
 
-  const putSummary = (key: string, summary: PrReviewSummary | null) =>
+  /** Per review key, the review a summary is held for: what a refresh refetches. */
+  const summaryTargets = new Map<
+    string,
+    { taskId: string; provider: PrProvider; number: number }
+  >();
+  const putSummary = (
+    taskId: string,
+    provider: PrProvider,
+    number: number,
+    summary: PrReviewSummary | null,
+  ) => {
+    const key = reviewKey(taskId, provider, number);
+    summaryTargets.set(key, { taskId, provider, number });
     set({ summaries: { ...get().summaries, [key]: summary } });
+  };
   // Saves waiting for the person to stop typing, per review key.
   const pendingSaves = new Map<string, ReturnType<typeof setTimeout>>();
   /** Per review, the stored summary's version ('' for none) the person's typing
@@ -209,9 +222,8 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
    *  replace it. */
   const unsaved = new Map<string, string>();
 
-  /** Per review, the save in flight: the next waits for it, so it builds on the
-   *  version the person's own save got back, not one it moved past. */
-  const summaryQueues = new Map<string, Promise<void>>();
+  /** Per review, the summary's saves, one after another. */
+  const summarySaves = keyedQueue();
   /** Per review, bumped by a conflict: a save queued before it was typed on
    *  the text the person has just been told was refused, so it is dropped. */
   const summaryEpochs = new Map<string, number>();
@@ -262,45 +274,32 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         summaryEpochs.set(key, epoch + 1);
         cancelPending();
         unsaved.delete(key);
-        putSummary(key, theirs);
+        putSummary(taskId, provider, number, theirs);
         summaryBase.set(key, theirs?.updatedAt ?? '');
-        toast.offer('The agent rewrote the review summary while you were writing it.', {
+        offerMine('The agent rewrote the review summary while you were writing it.', {
           key: `summary-conflict-${key}`,
-          sticky: true,
-          description: said
-            ? `Theirs: ${said.length > 80 ? `${said.slice(0, 80)}…` : said}`
-            : 'They cleared it.',
-          action: {
-            label: 'Use mine',
-            onClick: () => {
-              cancelPending();
-              unsaved.set(key, mine);
-              putSummary(key, { body: mine, author: 'user' });
-              // Over the version shown: an agent write since offers again.
-              void saveSummary(taskId, provider, number, mine, theirs?.updatedAt ?? '');
-            },
+          ...(said ? { quote: said, whose: 'Theirs' } : { quote: 'They cleared it.' }),
+          use: () => {
+            cancelPending();
+            unsaved.set(key, mine);
+            putSummary(taskId, provider, number, { body: mine, author: 'user' });
+            // Over the version shown: an agent write since offers again.
+            void saveSummary(taskId, provider, number, mine, theirs?.updatedAt ?? '');
           },
         });
       } catch {
         /* stays as typed; the next edit saves again */
       }
     };
-    // With nothing in flight for the review, write now; otherwise after the last one.
-    const prev = summaryQueues.get(key);
-    const queued = prev ? prev.then(write) : write();
-    summaryQueues.set(key, queued);
-    void queued.finally(() => {
-      if (summaryQueues.get(key) === queued) summaryQueues.delete(key);
-    });
-    return queued;
+    return summarySaves.run(key, write);
   };
 
   /** The review keys whose marks and summary came from main: apart from the
    *  ones present, which a mark or typing before a failed load also makes. */
   const loaded = { viewed: new Set<string>(), summaries: new Set<string>() };
-  /** Per review, how many marks the person made: stamps a read of the marks
-   *  asked before one (N2, D104), as review mode's `ask`/`settle` do. */
-  const marksMade = new Map<string, number>();
+  /** Per review, the person's marks against the reads of them: a read that
+   *  may lack one is asked again. */
+  const markWrites = writeStamps();
 
   const loadSummary = async (taskId: string, provider: PrProvider, number: number) => {
     const key = reviewKey(taskId, provider, number);
@@ -308,7 +307,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       const resp = await ipc().prReviewGetSummary({ taskId, provider, number });
       // An edit not yet saved wins over what main had.
       if (resp.success && !unsaved.has(key)) {
-        putSummary(key, resp.data ?? null);
+        putSummary(taskId, provider, number, resp.data ?? null);
         summaryBase.set(key, resp.data?.updatedAt ?? '');
         loaded.summaries.add(key);
       }
@@ -329,16 +328,15 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
     loadReview: (taskId, provider, number) => loadSummary(taskId, provider, number),
 
     refreshSummaries: async (taskId) => {
-      const loads = Object.keys(get().summaries).flatMap((key) => {
-        const [t, provider, number] = key.split(':');
-        return t === taskId ? [loadSummary(t, provider as PrProvider, Number(number))] : [];
-      });
+      const loads = [...summaryTargets.values()].flatMap((t) =>
+        t.taskId === taskId ? [loadSummary(t.taskId, t.provider, t.number)] : [],
+      );
       await Promise.all(loads);
     },
 
     setSummary: (taskId, provider, number, body) => {
       const key = reviewKey(taskId, provider, number);
-      putSummary(key, { body, author: 'user' });
+      putSummary(taskId, provider, number, { body, author: 'user' });
       unsaved.set(key, body);
       clearTimeout(pendingSaves.get(key));
       pendingSaves.set(
@@ -352,12 +350,13 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
 
     loadViewed: async (taskId, provider, number) => {
       const key = reviewKey(taskId, provider, number);
-      const asked = marksMade.get(key) ?? 0;
+      const asked = markWrites.ask(key);
       try {
         const resp = await ipc().prReviewViewed({ taskId, provider, number });
-        // Asked before a mark made since, so it may lack it: ask again. The
-        // mark's write went first, and main answers in the order asked.
-        if ((marksMade.get(key) ?? 0) !== asked) return get().loadViewed(taskId, provider, number);
+        if (markWrites.stale(key, asked)) {
+          await markWrites.settled(key);
+          return get().loadViewed(taskId, provider, number);
+        }
         if (resp.success && resp.data) {
           set({ viewed: { ...get().viewed, [key]: resp.data } });
           loaded.viewed.add(key);
@@ -378,11 +377,15 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       const marks = { ...get().viewed[key] };
       if (blob === null) delete marks[path];
       else marks[path] = blob;
-      marksMade.set(key, (marksMade.get(key) ?? 0) + 1);
+      const done = markWrites.begin(key);
       set({ viewed: { ...get().viewed, [key]: marks } });
-      void ipc()
-        .prReviewSetViewed({ taskId, provider, number, path, blob })
-        .catch(() => undefined);
+      // Sent now, in order with the store's other calls; a bridge that throws
+      // at once rejects, and the write is answered still.
+      void new Promise((resolve) =>
+        resolve(ipc().prReviewSetViewed({ taskId, provider, number, path, blob })),
+      )
+        .catch(() => undefined)
+        .finally(done);
     },
 
     setResolved: async (projectId, cwd, review, threadId, resolved) => {
@@ -520,7 +523,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           clearTimeout(pendingSaves.get(key));
           pendingSaves.delete(key);
           unsaved.delete(key);
-          putSummary(key, null);
+          putSummary(taskId, review.provider, review.number, null);
           summaryBase.set(key, '');
         }
         if (postedDraftIds.length > 0 || !error) {

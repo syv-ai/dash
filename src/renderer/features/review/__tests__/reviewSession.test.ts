@@ -319,7 +319,7 @@ describe('reviewSession viewed marks and a read in flight', () => {
   });
   afterEach(() => resetWindow());
 
-  it('a mark made while the marks are read is not taken back by the reply (N2)', async () => {
+  it('a mark made while the marks are read is not taken back by the reply', async () => {
     // Main's marks, each call answered in the order it was made.
     const marks: Record<string, string> = { 'a.ts': 'b1' };
     const calls: Array<() => void> = [];
