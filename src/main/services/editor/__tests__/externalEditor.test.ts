@@ -41,12 +41,24 @@ describe.skipIf(process.platform === 'win32')('openInEditor', () => {
     expect(await recorded()).toEqual(['--wait', '-g', `${file}:3:4`]);
   });
 
-  it('keeps a quoted word whole, and gives any other editor the file', async () => {
+  it('runs a value with quotes as a shell would, and gives any other editor the file', async () => {
     const editor = recorder(path.join(tmp, 'my editor', 'ed'));
     vi.stubEnv('VISUAL', '');
     vi.stubEnv('EDITOR', `'${editor}' -n`);
     await openInEditor(file, 3);
     expect(await recorded()).toEqual(['-n', file]);
+  });
+
+  it('runs a value naming a program whole, spaces and all', async () => {
+    const editor = recorder(path.join(tmp, 'my editor', 'ed'));
+    vi.stubEnv('VISUAL', editor);
+    await openInEditor(file);
+    expect(await recorded()).toEqual([file]);
+  });
+
+  it('fails when the editor exits with a failure at once', async () => {
+    vi.stubEnv('VISUAL', 'exit 3;');
+    await expect(openInEditor(file)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
   });
 
   it('refuses a file that is not there', async () => {

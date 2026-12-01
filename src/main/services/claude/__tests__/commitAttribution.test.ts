@@ -46,9 +46,13 @@ describe('readCommitAttribution', () => {
     expect(await readCommitAttribution(project)).toBeNull();
   });
 
-  it('fails on a settings file that is not JSON', async () => {
+  it('refuses a settings file that is not JSON, naming it', async () => {
     fs.mkdirSync(config, { recursive: true });
-    fs.writeFileSync(path.join(config, 'settings.json'), '{');
-    await expect(readCommitAttribution()).rejects.toThrow();
+    const file = path.join(config, 'settings.json');
+    fs.writeFileSync(file, '{');
+    await expect(readCommitAttribution()).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining(`Can't read ${file}`),
+    });
   });
 });

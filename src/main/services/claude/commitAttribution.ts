@@ -1,13 +1,20 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { IpcError } from '@main/utils/errors';
 import { claudeUserSettingsFile } from './claudePaths';
 
 async function readSettings(file: string): Promise<unknown> {
+  let text: string;
   try {
-    return JSON.parse(await fs.promises.readFile(file, 'utf-8')) as unknown;
+    text = await fs.promises.readFile(file, 'utf-8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    throw new IpcError(`Can't read ${file}: ${(error as Error).message}`, 'VALIDATION');
   }
 }
 

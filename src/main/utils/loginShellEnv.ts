@@ -1,0 +1,66 @@
+import { execFileSync } from 'child_process';
+import * as os from 'os';
+
+/** What Dash takes from the login shell's environment. */
+export interface LoginShellEnv {
+  PATH?: string;
+  VISUAL?: string;
+  EDITOR?: string;
+}
+
+const MARK = '__DASH_ENV__';
+const TAKEN = ['PATH', 'VISUAL', 'EDITOR'] as const;
+
+function userShell(): string | null {
+  if (process.env.SHELL) return process.env.SHELL;
+  try {
+    return os.userInfo().shell;
+  } catch {
+    return null;
+  }
+}
+
+const singleQuoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
+
+/**
+ * PATH, VISUAL and EDITOR as the user's login shell sets them up, or null
+ * when it can't be read. A GUI launch inherits only launchd's or the desktop
+ * session's environment, not the one the profile builds (Homebrew, nvm,
+ * ~/.local/bin, the editor). It runs interactive too, as many profiles set
+ * PATH only in the rc file. Electron's own Node prints the environment as
+ * JSON between markers (as VS Code does), so no shell's syntax matters and
+ * whatever the profile prints is skipped. SIGKILL, because an interactive
+ * bash or zsh ignores SIGTERM and the timeout would never end it.
+ * Synchronous, since PATH must be whole before any other module loads.
+ */
+export function loginShellEnv(
+  shell: string | null = userShell(),
+  node: string = process.execPath,
+): LoginShellEnv | null {
+  if (!shell) return null;
+  const script = `"${MARK}"+JSON.stringify(process.env)+"${MARK}"`;
+  try {
+    const out = execFileSync(
+      shell,
+      ['-i', '-l', '-c', `${singleQuoted(node)} -p ${singleQuoted(script)}`],
+      {
+        encoding: 'utf-8',
+        timeout: 3000,
+        killSignal: 'SIGKILL',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+      },
+    );
+    const [, json] = out.split(MARK);
+    if (!json) return null;
+    const env = JSON.parse(json) as Record<string, unknown>;
+    const taken: LoginShellEnv = {};
+    for (const key of TAKEN) {
+      const value = env[key];
+      if (typeof value === 'string' && value) taken[key] = value;
+    }
+    return taken;
+  } catch {
+    return null;
+  }
+}
