@@ -45,6 +45,7 @@ class SessionRegistryImpl {
         onShown: () => this.viewed(opts.id),
       });
       this.sessions.set(opts.id, session);
+      devMemoryEvent('terminal.created', { id: opts.id });
     }
     return session;
   }
@@ -52,7 +53,6 @@ class SessionRegistryImpl {
   attach(opts: AttachOptions): TerminalSessionManager {
     const session = this.getOrCreate(opts);
     void session.attach(opts.container);
-    devMemoryEvent('terminal.attached', { id: opts.id });
     return session;
   }
 

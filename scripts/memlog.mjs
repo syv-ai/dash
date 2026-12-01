@@ -219,7 +219,8 @@ export function formatSummary(s) {
       out.push(`  ${field.padEnd(width)}  ${cells}${unit(field)}`);
     }
   }
-  out.push('', 'Biggest movers (linear growth over the whole log)');
+  const short = s.to - s.from < HOUR_MS ? ' (under an hour of log: rates are noise)' : '';
+  out.push('', `Biggest movers (linear growth over the whole log)${short}`);
   if (s.movers.length === 0) out.push('  none');
   for (const m of s.movers.slice(0, 20)) {
     const rate = `${m.perHour >= 0 ? '+' : ''}${m.perHour.toFixed(1)}`;
