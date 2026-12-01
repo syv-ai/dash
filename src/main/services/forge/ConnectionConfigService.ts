@@ -64,7 +64,7 @@ export class ConnectionConfigService {
   private static writeConfig(config: StoredConfig): void {
     // A dev run on the installed app's data writes none of its tokens: this
     // build's safeStorage key isn't the installed app's, so a token it wrote
-    // would stop decrypting there (D136).
+    // would stop decrypting there.
     if (!this.writable()) {
       throw new IpcError(
         "A dev run on the installed app's data can't change its connections. Change them in the installed Dash.",

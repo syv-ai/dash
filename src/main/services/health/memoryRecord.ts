@@ -1,5 +1,5 @@
 /**
- * One dev memory-log sample (D205), built from what a health sample already
+ * One dev memory-log sample, built from what a health sample already
  * read: the `ps` tree with commands, Electron's own processes, the task
  * sessions and the machine. Pure, so the record's shape is tested without a
  * process table. Every figure is whole MB; what a platform can't know (no

@@ -17,7 +17,7 @@ export class AdoUnauthorizedError extends IpcError {
 }
 
 /** The project's saved PAT is one this Dash can't decrypt (written under
- *  another build's or machine's keychain, D136, or none here now). Like a
+ *  another build's or machine's keychain, or none here now). Like a
  *  refused PAT, the connection is there and only its token needs entering
  *  again, so it is `UNAUTHORIZED`, which the renderer offers to reconnect. */
 export class AdoTokenUnreadableError extends IpcError {

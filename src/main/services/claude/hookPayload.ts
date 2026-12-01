@@ -25,7 +25,7 @@ export function stopFailureText(payload: Record<string, unknown>): string | unde
 
 /**
  * What each Notification `notification_type` Dash registers means for the
- * task (H2; the types are listed at code.claude.com/docs/en/hooks):
+ * task (the types are listed at code.claude.com/docs/en/hooks):
  * `needs` it waits on the user, `answered` a wait ended and the work goes
  * on, `idle` it has sat at the prompt for a minute, `resumed` Claude Code
  * continued it on its own after a usage limit (auto-resume), `noted` nothing
@@ -77,7 +77,7 @@ export const NOTIFICATION_WAIT_KINDS: Readonly<Partial<Record<NotificationType, 
  * True for a hook fired inside a subagent: Claude Code sets `agent_id` only
  * there. A subagent's tool calls are not the task's own turn, so they don't
  * drive the main turn's state or tool label; SubagentStart/SubagentStop
- * track the subagents themselves (S3).
+ * track the subagents themselves.
  */
 export function isSubagentHook(payload: Record<string, unknown>): boolean {
   return typeof payload.agent_id === 'string' && payload.agent_id !== '';

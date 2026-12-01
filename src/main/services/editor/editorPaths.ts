@@ -14,7 +14,7 @@ export function safeRealpath(p: string): string {
 
 /**
  * The native real path, or for a missing file its nearest existing ancestor's plus the rest as named.
- * Native because only it turns a mapped Windows drive into its UNC path (D170).
+ * Native because only it turns a mapped Windows drive into its UNC path.
  */
 export function resolveTargetReal(target: string): string {
   try {

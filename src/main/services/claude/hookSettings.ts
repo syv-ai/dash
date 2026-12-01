@@ -147,7 +147,7 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
   const dashEntries: Partial<Record<DashHookEvent, HookEntry[]>> = {
     Stop: [{ matcher: '', hooks: [dashCmd('stop')] }],
     UserPromptSubmit: [{ matcher: '', hooks: [inboxCmd('busy')] }],
-    // One entry per type Dash acts on (H2); the rest never reach Dash.
+    // One entry per type Dash acts on; the rest never reach Dash.
     Notification: Object.keys(WAIT_NOTIFICATIONS).map((matcher) => ({
       matcher,
       hooks: [dashCmd('notification')],
@@ -160,19 +160,19 @@ export function writeHookSettings(cwd: string, ptyId: string): HookWriteResult {
     PostCompact: [{ matcher: '*', hooks: [dashCmd('compact-end', true)] }],
     StopFailure: [{ matcher: '*', hooks: [dashCmd('stop-failure')] }],
     SessionEnd: [{ matcher: '*', hooks: [dashCmd('session-end', true)] }],
-    // Background subagents keep the task working after its own turn ends
-    // (S3). Synchronous, so each lands before the turn its report starts.
+    // Background subagents keep the task working after its own turn ends.
+    // Synchronous, so each lands before the turn its report starts.
     // Both predate MIN_CLAUDE_VERSION.
     SubagentStart: [{ matcher: '', hooks: [dashCmd('subagent-start')] }],
     SubagentStop: [{ matcher: '', hooks: [dashCmd('subagent-stop')] }],
     // An MCP elicitation turns the task to needs at once (the
-    // elicitation_dialog notification waits ~6 s) and back when answered
-    // (H2). Async, so Claude Code ignores whatever the hook prints: it can
+    // elicitation_dialog notification waits ~6 s) and back when answered.
+    // Async, so Claude Code ignores whatever the hook prints: it can
     // never answer, decline or rewrite the elicitation for the user. Both
     // predate MIN_CLAUDE_VERSION.
     Elicitation: [{ matcher: '', hooks: [dashCmd('elicitation', true)] }],
     // A permission prompt turns the task to needs the moment it opens; the
-    // permission_prompt notification only comes ~6 s later (H3). Async, so
+    // permission_prompt notification only comes ~6 s later. Async, so
     // Claude Code reads no decision from it and the user's prompt decides.
     // It doesn't fire for calls a rule or mode allows (verified live).
     PermissionRequest: [{ matcher: '', hooks: [dashCmd('permission-request', true)] }],
