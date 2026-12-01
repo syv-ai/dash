@@ -239,9 +239,9 @@ describe('ports store: service actions', () => {
     await store.startAllServices('t1');
     await store.stopAllServices('t1');
     expect(api.portsServiceRun.mock.calls).toEqual([
-      [{ taskId: 't1', op: 'start', port: web }],
-      [{ taskId: 't1', op: 'stop', port: web }],
-      [{ taskId: 't1', op: 'logs', port: web }],
+      [{ taskId: 't1', op: 'start', label: 'web' }],
+      [{ taskId: 't1', op: 'stop', label: 'web' }],
+      [{ taskId: 't1', op: 'logs', label: 'web' }],
       [{ taskId: 't1', op: 'startAll' }],
       [{ taskId: 't1', op: 'stopAll' }],
     ]);

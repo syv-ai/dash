@@ -1,40 +1,29 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { getServiceRunner } from '@main/services/session';
-import type { PortSource } from '@shared/types';
-
-const taskPortSchema = z.looseObject({
-  id: z.string(),
-  taskId: z.string(),
-  label: z.string(),
-  envVar: z.string().nullable(),
-  defaultPort: z.number().nullable(),
-  hostPort: z.number(),
-  source: z.enum(['fixed', 'hash', 'override', 'probe'] satisfies PortSource[]),
-  runCommand: z.string().nullable(),
-  stopCommand: z.string().nullable(),
-  logsCommand: z.string().nullable(),
-  cwd: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
+import { IpcError } from './validate';
+import { knownTask } from './known';
 
 const serviceRequestSchema = z.discriminatedUnion('op', [
-  z.object({ taskId: z.string(), op: z.enum(['start', 'stop', 'logs']), port: taskPortSchema }),
+  z.object({ taskId: z.string(), op: z.enum(['start', 'stop', 'logs']), label: z.string() }),
   z.object({ taskId: z.string(), op: z.enum(['startAll', 'stopAll']) }),
 ]);
 
 export function registerServicesIpc(): void {
   handle('ports:service:run', [serviceRequestSchema], async (_e, req) => {
     const runner = getServiceRunner();
+    knownTask(req.taskId);
     switch (req.op) {
       case 'startAll':
       case 'stopAll':
-        // The runner toasts a run-all's failures itself (D166).
+        // The runner toasts a run-all's failures itself.
         await runner[req.op](req.taskId);
         return { success: true as const };
       default: {
-        const r = await runner[req.op](req.taskId, req.port);
+        // The row, not the renderer's copy of it: its commands are what runs.
+        const port = runner.findPort(req.taskId, req.label);
+        if (!port) throw new IpcError(`No service ${req.label} in task ${req.taskId}`, 'NOT_FOUND');
+        const r = await runner[req.op](req.taskId, port);
         return r.ok
           ? { success: true as const }
           : { success: false as const, error: r.message ?? `${req.op} failed` };

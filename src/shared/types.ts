@@ -1283,9 +1283,9 @@ export interface TaskPort {
   updatedAt: string;
 }
 
-/** What `ports:service:run` asks of the service runner: one service, or every service of the task. */
+/** What `ports:service:run` asks of the service runner: one service, by its label, or every service of the task. */
 export type PortsServiceRequest =
-  | { taskId: string; op: 'start' | 'stop' | 'logs'; port: TaskPort }
+  | { taskId: string; op: 'start' | 'stop' | 'logs'; label: string }
   | { taskId: string; op: 'startAll' | 'stopAll' };
 
 export type PortsServiceOp = PortsServiceRequest['op'];
