@@ -126,9 +126,7 @@ function HealthPanel({
 
   function openAutoSleep() {
     onOpenSettings();
-    const ui = useUi.getState();
-    ui.setSettingsInitialTab('performance#sessions');
-    ui.setShowSettings(true);
+    useUi.getState().openSettings('performance#sessions');
   }
 
   return (

@@ -40,7 +40,8 @@ export interface UiState {
   /** A task to show in review mode for a PR (`dashctl review open`); its
    *  sidebar takes it once it shows. */
   prRequest: { taskId: string; pr: PrRef } | null;
-  settingsInitialTab: string | undefined;
+  /** The page Settings shows: "tab", or "tab#section" to land on one section; unset is its first page. */
+  settingsPage: string | undefined;
   remoteControlModalPtyId: string | null;
   // The terminal drawer's animate flag (the shell's panels' are the layout store's)
   shellDrawerAnimating: boolean;
@@ -77,7 +78,9 @@ export interface UiActions {
   /** Ask `taskId`'s sidebar for Agent's Memory pane (null: the ask was taken). */
   setMemoryRequestTaskId: (v: string | null) => void;
   setPrRequest: (v: { taskId: string; pr: PrRef } | null) => void;
-  setSettingsInitialTab: (v: string | undefined) => void;
+  /** Opens Settings on `page` (its first page without one); an open Settings turns to it. */
+  openSettings: (page?: string) => void;
+  setSettingsPage: (v: string | undefined) => void;
   setRemoteControlModalPtyId: (v: string | null) => void;
   setShellDrawerAnimating: (v: boolean) => void;
   setDismissedUpdateVersion: (v: string | null) => void;
@@ -106,7 +109,7 @@ const initialState: UiState = {
   claudeUpdateOpen: false,
   memoryRequestTaskId: null,
   prRequest: null,
-  settingsInitialTab: undefined,
+  settingsPage: undefined,
   remoteControlModalPtyId: null,
   shellDrawerAnimating: false,
   dismissedUpdateVersion: null,
@@ -138,7 +141,8 @@ export const useUi = create<UiStore>((set) => ({
   setClaudeUpdateOpen: (v) => set({ claudeUpdateOpen: v }),
   setMemoryRequestTaskId: (v) => set({ memoryRequestTaskId: v }),
   setPrRequest: (v) => set({ prRequest: v }),
-  setSettingsInitialTab: (v) => set({ settingsInitialTab: v }),
+  openSettings: (page) => set({ showSettings: true, settingsPage: page }),
+  setSettingsPage: (v) => set({ settingsPage: v }),
   setRemoteControlModalPtyId: (v) => set({ remoteControlModalPtyId: v }),
   setShellDrawerAnimating: (v) => set({ shellDrawerAnimating: v }),
   setDismissedUpdateVersion: (v) => set({ dismissedUpdateVersion: v }),

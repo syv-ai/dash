@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useId } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -10,6 +10,7 @@ import {
   HeartPulse,
   Info,
   Keyboard,
+  Link2,
   Monitor,
   Moon,
   Palette,
@@ -43,6 +44,7 @@ import {
   useSettings,
 } from '@renderer/state/settings';
 import { useIsDark } from './useIsDark';
+import { useUi } from '@renderer/state/ui';
 import { claudeCli, useRuntime } from '@renderer/state/runtime';
 import {
   MEMORY_WARNING_MAX_GB,
@@ -73,6 +75,7 @@ import { useDraft } from '@renderer/ui/hooks';
 import { type NavDialogItem, NavDialogLayout } from './NavDialogLayout';
 import { SwatchStrip } from './SwatchStrip';
 import { ClaudeTab } from './ClaudeTab';
+import { LinksTab } from './LinksTab';
 import { dashVersion, setTelemetryEnabled, telemetryStatus } from './resources';
 import { KEYBINDINGS_HINT, KeybindingsTab, ResetAllKeybindings } from './KeybindingsTab';
 import { UsageTab } from '@renderer/features/usage/views';
@@ -88,6 +91,7 @@ type SettingsTab =
   | 'appearance'
   | 'notifications'
   | 'ide'
+  | 'links'
   | 'claude-code'
   | 'keybindings'
   | 'usage'
@@ -105,6 +109,7 @@ const SECTIONS: Record<SettingsTab, { label: string; icon: React.ReactNode }> = 
   appearance: { label: 'Appearance', icon: icon(Palette) },
   notifications: { label: 'Notifications', icon: icon(Bell) },
   ide: { label: 'Editor', icon: icon(Code2) },
+  links: { label: 'Links', icon: icon(Link2) },
   'claude-code': { label: 'Claude', icon: icon(Sparkles) },
   keybindings: { label: 'Keybindings', icon: icon(Keyboard) },
   usage: { label: 'Usage', icon: icon(Activity) },
@@ -116,18 +121,17 @@ const SECTIONS: Record<SettingsTab, { label: string; icon: React.ReactNode }> = 
 
 const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
   { label: 'Interface', ids: ['appearance', 'notifications', 'keybindings'] },
-  { label: 'Workflow', ids: ['claude-code', 'ide', 'usage'] },
+  { label: 'Workflow', ids: ['claude-code', 'ide', 'links', 'usage'] },
   { label: 'System', ids: ['performance', 'updates', 'telemetry', 'about'] },
 ];
 
 const isTab = (v: string | undefined): v is SettingsTab => !!v && v in SECTIONS;
 
-/** The ref of the section a link lands on (`initialTab` "performance#sessions"): one
+/** The ref of the section a link lands on (page "performance#sessions"): one
  *  function, so it runs once, as the section mounts. */
 const scrollToStart = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'start' });
 
 interface SettingsModalProps {
-  initialTab?: string;
   availableIDEs: Array<{ id: string; label: string }>;
   activeProjectPath?: string;
   latestRateLimits?: RateLimits;
@@ -137,7 +141,6 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({
-  initialTab,
   availableIDEs,
   activeProjectPath,
   latestRateLimits,
@@ -145,15 +148,12 @@ export function SettingsModal({
   onClose,
 }: SettingsModalProps) {
   const updateStatus = useRuntime((s) => s.updateStatus);
-  // "tab" or "tab#section": a link can land on one section of a page.
-  const [initialId, initialSection] = (initialTab ?? '').split('#');
-  const [tab, setTab] = useState<SettingsTab>(isTab(initialId) ? initialId : 'appearance');
-  // The section the dialog opened on, until the person picks another page.
-  const [landing, setLanding] = useState(initialSection);
-  const showTab = (to: SettingsTab) => {
-    setTab(to);
-    setLanding(undefined);
-  };
+  // The store holds the page, so a link opening Settings turns an open one to its page too.
+  const page = useUi((s) => s.settingsPage);
+  const showTab = useUi((s) => s.setSettingsPage);
+  // "tab" or "tab#section": a link can land on one section of a page, until another is picked.
+  const [id, landing] = (page ?? '').split('#');
+  const tab: SettingsTab = isTab(id) ? id : 'appearance';
   const claudeInfo = useResource(claudeCli, 'cli').data ?? null;
   const appVersion = useResource(dashVersion, 'app').data ?? '';
 
@@ -186,6 +186,7 @@ export function SettingsModal({
         {tab === 'appearance' && <AppearanceTab />}
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'ide' && <IdeTab availableIDEs={availableIDEs} />}
+        {tab === 'links' && <LinksTab />}
         {tab === 'claude-code' && (
           <ClaudeTab claudeInfo={claudeInfo} activeProjectPath={activeProjectPath} />
         )}

@@ -161,7 +161,5 @@ function shownScheme(scheme: string): string {
 
 /** Settings › Links, where the person adds a link type. */
 function showLinkSettings(): void {
-  const ui = useUi.getState();
-  ui.setSettingsInitialTab('links');
-  ui.setShowSettings(true);
+  useUi.getState().openSettings('links');
 }

@@ -344,7 +344,7 @@ function keyContext(isMac: boolean, cycle: TaskCycle, layout: LayoutActions): Gl
       if (task) void unstageAll(task.path);
     },
     toggleCommitGraph: () => repo().setShowCommitGraph((v) => !v),
-    toggleSettings: () => ui().setShowSettings((v) => !v),
+    toggleSettings: () => (ui().showSettings ? ui().setShowSettings(false) : ui().openSettings()),
     openFolder: () => ui().setShowAddProjectModal(true),
     get remoteControlOpen() {
       return !!ui().remoteControlModalPtyId;

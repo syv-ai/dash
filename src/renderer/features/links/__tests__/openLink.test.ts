@@ -341,9 +341,10 @@ describe('openLink', () => {
     );
     await platform.openLink('foo://x');
     expect(toasts.map((t) => t.title)).toEqual(["Dash doesn't open foo: links."]);
-    toasts[0]!.action!.onClick();
     const { useUi } = await import('@renderer/state/ui');
-    expect(useUi.getState()).toMatchObject({ showSettings: true, settingsInitialTab: 'links' });
+    useUi.getState().openSettings('ide');
+    toasts[0]!.action!.onClick();
+    expect(useUi.getState()).toMatchObject({ showSettings: true, settingsPage: 'links' });
   });
 
   it('a failed request says the link did not open', async () => {

@@ -645,18 +645,12 @@ function cleanList(value: unknown, clean: (s: string) => string | null): string[
   return [...out];
 }
 
-/**
- * Adds a user scheme; a scheme `validateUserScheme` refuses leaves the settings as they were.
- * @public Settings › Links calls it (D167).
- */
+/** Adds a user scheme; a scheme `validateUserScheme` refuses leaves the settings as they were. */
 export function addScheme(s: LinkSettings, scheme: string): LinkSettings {
   return sanitizeLinkSettings({ ...s, schemes: [...s.schemes, scheme] });
 }
 
-/**
- * Removes a user scheme, and with it any "open without asking" for it.
- * @public Settings › Links calls it (D167).
- */
+/** Removes a user scheme, and with it any "open without asking" for it. */
 export function removeScheme(s: LinkSettings, scheme: string): LinkSettings {
   const gone = normaliseScheme(scheme);
   if (!s.schemes.includes(gone)) return s;
@@ -672,10 +666,7 @@ export function rememberScheme(s: LinkSettings, scheme: string): LinkSettings {
   return sanitizeLinkSettings({ ...s, alwaysOpenSchemes: [...s.alwaysOpenSchemes, scheme] });
 }
 
-/**
- * Asks again before opening a scheme.
- * @public Settings › Links calls it (D167).
- */
+/** Asks again before opening a scheme. */
 export function forgetScheme(s: LinkSettings, scheme: string): LinkSettings {
   const gone = normaliseScheme(scheme);
   return { ...s, alwaysOpenSchemes: s.alwaysOpenSchemes.filter((x) => x !== gone) };
@@ -691,10 +682,7 @@ export function rememberFileType(s: LinkSettings, ext: string): LinkSettings {
   return sanitizeLinkSettings({ ...s, alwaysOpenFileTypes: [...s.alwaysOpenFileTypes, ext] });
 }
 
-/**
- * Asks again before opening files of this type.
- * @public Settings › Links calls it (D167).
- */
+/** Asks again before opening files of this type. */
 export function forgetFileType(s: LinkSettings, ext: string): LinkSettings {
   const gone = normaliseFileType(ext);
   return { ...s, alwaysOpenFileTypes: s.alwaysOpenFileTypes.filter((x) => x !== gone) };

@@ -83,6 +83,22 @@ describe('uiStore setters', () => {
     expect(useUi.getState().showSettings).toBe(false);
   });
 
+  it('openSettings shows the page asked for, even over another page already open', async () => {
+    const { useUi } = await freshStores();
+    useUi.getState().openSettings();
+    useUi.getState().setSettingsPage('ide');
+    useUi.getState().openSettings('links');
+    expect(useUi.getState()).toMatchObject({ showSettings: true, settingsPage: 'links' });
+  });
+
+  it('openSettings without a page opens on the first page, not the last one shown', async () => {
+    const { useUi } = await freshStores();
+    useUi.getState().openSettings('performance#sessions');
+    useUi.getState().setShowSettings(false);
+    useUi.getState().openSettings();
+    expect(useUi.getState()).toMatchObject({ showSettings: true, settingsPage: undefined });
+  });
+
   it('setProjectSettingsTarget accepts a functional updater', async () => {
     const { useUi } = await freshStores();
     const p = proj('p1');

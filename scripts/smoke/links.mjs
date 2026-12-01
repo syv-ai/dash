@@ -1,10 +1,12 @@
 // Links from the app's own UI reach main's link opener (D167): a toast's link,
 // the kind main raises, an app link a terminal prints, a Markdown link
-// (TextLink) and a link in an HTML preview, which both leave through the
-// window's open handler. The fixture runs with DASH_LINKS_DRY_RUN=1, so an
-// https link opens nothing and says nothing, and `dash-smoke:` names "Smoke
-// App" in its confirm. The settings it adds `dash-smoke` to are put back, and
-// the page it writes into the open task is removed.
+// (TextLink), a link in an HTML preview, which both leave through the window's
+// open handler, and a link through Monaco's own opener service (D185).
+// Settings › Links adds `dash-smoke`, remembers it and forgets it, and a toast's
+// Settings action turns an open Settings to Links. The fixture runs with
+// DASH_LINKS_DRY_RUN=1, so an https link opens nothing and says nothing, and
+// `dash-smoke:` names "Smoke App" in its confirm. The settings are put back,
+// and the page it writes into the open task is removed.
 
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -222,14 +224,30 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
   const before = await inPage(async () => {
     const { useSettings } = await import('/state/settings/index.ts');
     const links = useSettings.getState().links;
-    useSettings.getState().setLinks({ ...links, schemes: [...links.schemes, 'dash-smoke'] });
+    const other = (scheme) => scheme !== 'dash-smoke';
+    useSettings.getState().setLinks({
+      ...links,
+      schemes: links.schemes.filter(other),
+      alwaysOpenSchemes: links.alwaysOpenSchemes.filter(other),
+    });
     return links;
   });
-  // The settings push reaches main over IPC; give it a moment before a link needs it.
-  await sleep(300);
 
   let page = null;
   try {
+    await linkSettingsChecks({ inPage, until, within, check });
+    // Whatever the Settings checks left, the checks below need `dash-smoke` added and not remembered.
+    await inPage(async () => {
+      const { useSettings } = await import('/state/settings/index.ts');
+      useSettings.getState().setLinks((l) => ({
+        ...l,
+        schemes: [...l.schemes, 'dash-smoke'],
+        alwaysOpenSchemes: l.alwaysOpenSchemes.filter((scheme) => scheme !== 'dash-smoke'),
+      }));
+    });
+    // The settings push reaches main over IPC; give it a moment before a link needs it.
+    await sleep(300);
+
     const clicked = await inPage(clickToastLink, 'Smoke web link', 'https://example.com/smoke');
     await sleep(800);
     const quiet = await inPage(
@@ -330,18 +348,26 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
       `links: a preview's file: link opens nothing, Chromium blocking it (${said(dropped)})`,
     );
 
-    await press(editorBand);
+    // A press can land while the frame is still taking the last one's popup
+    // (D188: one miss in three runs); opening README.md twice is harmless, so
+    // a missed press is pressed again rather than waited out.
     let opened = null;
-    for (let i = 0; i < 20 && opened !== 'README.md'; i++) {
-      await sleep(250);
-      opened = await inPage(activeFile, task.id);
+    let presses = 0;
+    while (opened !== 'README.md' && presses < 3) {
+      presses++;
+      await press(editorBand);
+      for (let i = 0; i < 8 && opened !== 'README.md'; i++) {
+        await sleep(250);
+        opened = await inPage(activeFile, task.id);
+      }
     }
     check(
       opened === 'README.md',
-      `links: a preview's editor link to the task's README.md opens it in Dash's editor (${opened})`,
+      `links: a preview's editor link to the task's README.md opens it in Dash's editor (${opened}; ${presses} press${presses === 1 ? '' : 'es'})`,
     );
 
     await openFileRevealCheck({ inPage, until, check }, pathToFileURL(readme).href);
+    await monacoOpenerChecks({ inPage, until, check });
     await markdownLinkChecks({ inPage, until, check });
   } finally {
     if (page) rmSync(page, { force: true });
@@ -433,4 +459,224 @@ async function openFileRevealCheck({ inPage, until, check }, readmeUrl) {
     at,
     `links: a file: link (#L3,2) to the open README.md moves its editor to line 3, column 2 (${JSON.stringify(at ?? (await inPage(readmeSelection)))})`,
   );
+}
+
+/** Types `value` into Settings' "Link type" field and presses Add; whether both were there. */
+async function addLinkType(value) {
+  const input = document.querySelector('[role=dialog] input[aria-label="Link type"]');
+  if (!input) return false;
+  // React keeps its own copy of the value: set it as the native setter does, then say so.
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const add = [...document.querySelectorAll('[role=dialog] button')].find(
+    (b) => b.innerText.trim() === 'Add',
+  );
+  add?.click();
+  return Boolean(add);
+}
+
+/** Whether the Settings dialog's text holds `text` (`shown`), or doesn't. */
+function settingsShows(text, shown) {
+  return (document.querySelector('[role=dialog]')?.innerText ?? '').includes(text) === shown;
+}
+
+/** Whether the Settings dialog has a button named `label`. */
+function settingsHasButton(label) {
+  return Boolean(document.querySelector(`[role=dialog] button[aria-label="${label}"]`));
+}
+
+/** The names of the Settings dialog's labelled buttons (a row's remove). */
+function settingsButtons() {
+  return [...document.querySelectorAll('[role=dialog] button[aria-label]')].map((b) =>
+    b.getAttribute('aria-label'),
+  );
+}
+
+/** Opens a link through the app's link port, as any click in the app does. */
+async function openThroughPort(url) {
+  const { openLink } = await import('/platform/index.ts');
+  void openLink(url);
+}
+
+/** The link confirm up now: its text, whether it offers a checkbox, and the focused button. */
+function confirmShown() {
+  const dialog = document.querySelector('[role=alertdialog]');
+  if (!dialog) return null;
+  return {
+    text: dialog.innerText,
+    checkbox: Boolean(dialog.querySelector('[role=checkbox]')),
+    focused: document.activeElement?.innerText?.trim() ?? null,
+  };
+}
+
+/** Ticks the confirm's checkbox, then presses `label`; whether the button was there. */
+async function tickAndPress(label) {
+  const dialog = document.querySelector('[role=alertdialog]');
+  dialog?.querySelector('[role=checkbox]')?.click();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const button = [...(dialog?.querySelectorAll('button') ?? [])].find(
+    (b) => b.innerText.trim() === label,
+  );
+  button?.click();
+  return Boolean(button);
+}
+
+/** Whether `dash-smoke` opens without asking, in the store. */
+async function smokeRemembered() {
+  const { useSettings } = await import('/state/settings/index.ts');
+  return useSettings.getState().links.alwaysOpenSchemes.includes('dash-smoke');
+}
+
+/** Clicks the button whose text is `label`, anywhere in the window; whether there was one. */
+function clickButton(label) {
+  const button = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === label);
+  button?.click();
+  return Boolean(button);
+}
+
+/**
+ * Settings › Links refuses a denied link type and adds one, a ticked "Don't ask
+ * again" is kept only on Open and removed there, and a toast's Settings action
+ * turns an open Settings to Links (D167). Leaves Settings shut.
+ */
+async function linkSettingsChecks({ inPage, until, within, check }) {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const said = (v) => JSON.stringify(v);
+  const settle = async () => {
+    await inPage(cancelConfirm);
+    await until(() => !document.querySelector('[role=alertdialog]'));
+  };
+  await inPage(async () => {
+    const { useUi } = await import('/state/ui/index.ts');
+    useUi.getState().openSettings();
+  });
+  try {
+    await until(settingsShows, 'Theme', true);
+    await inPage(openThroughPort, 'foo://x');
+    const toasted = await until(() =>
+      [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Settings'),
+    );
+    const noDialog = !(await inPage(confirmShown));
+    await inPage(clickButton, 'Settings');
+    check(
+      toasted && noDialog && (await until(settingsShows, 'Your link types', true)),
+      "links: foo://x's toast action, Settings, turns an open Settings from Appearance to Links",
+    );
+
+    await inPage(addLinkType, 'ms-msdt');
+    check(
+      await until(settingsShows, 'Dash never opens these links', true),
+      'links: Settings › Links refuses ms-msdt inline',
+    );
+    await inPage(addLinkType, 'dash-smoke');
+    check(
+      await until(settingsHasButton, 'Remove dash-smoke:'),
+      `links: Settings › Links adds dash-smoke as a row (${said(await inPage(settingsButtons))})`,
+    );
+    // The settings push reaches main over IPC; give it a moment before a link needs it.
+    await sleep(300);
+
+    await inPage(openThroughPort, 'dash-smoke://x');
+    const asked = await until(confirmShown);
+    check(
+      asked?.text.includes(CONFIRM) && asked.checkbox && asked.focused === 'Cancel',
+      `links: dash-smoke://x asks "${CONFIRM}" with "Don't ask again", Cancel focused (${said(asked)})`,
+    );
+    await inPage(tickAndPress, 'Cancel');
+    await until(() => !document.querySelector('[role=alertdialog]'));
+    check(
+      !(await inPage(smokeRemembered)) && (await inPage(settingsShows, 'dash-smoke: links', false)),
+      `links: "Don't ask again" ticked, then Cancel, remembers nothing`,
+    );
+
+    await inPage(openThroughPort, 'dash-smoke://x');
+    await until(confirmShown);
+    await inPage(tickAndPress, 'Open');
+    check(
+      await until(settingsShows, 'dash-smoke: links', true),
+      `links: "Don't ask again" ticked, then Open, lists "dash-smoke: links" under Opens without asking`,
+    );
+    // The answered confirm stays in the DOM through its exit, where it would read as a new one.
+    await until(() => !document.querySelector('[role=alertdialog]'));
+    await sleep(300);
+    await inPage(openThroughPort, 'dash-smoke://y');
+    const quiet = !(await within(800, confirmShown));
+    check(quiet, 'links: a remembered dash-smoke://y opens with no question');
+    if (!quiet) await settle();
+
+    await inPage(() =>
+      document
+        .querySelector('[role=dialog] button[aria-label="Ask again about dash-smoke: links"]')
+        ?.click(),
+    );
+    await until(settingsShows, 'dash-smoke: links', false);
+    await sleep(300);
+    await inPage(openThroughPort, 'dash-smoke://z');
+    check(
+      (await until(confirmShown))?.text.includes(CONFIRM),
+      `links: removed from Opens without asking, dash-smoke://z asks "${CONFIRM}" again`,
+    );
+    await settle();
+
+    await inPage(openThroughPort, 'file:///etc/hosts');
+    const hosts = await until(confirmShown);
+    check(
+      hosts?.text.includes('Show hosts in') && !hosts.checkbox,
+      `links: file:///etc/hosts asks to show it in the file manager, with no "Don't ask again" (${said(hosts)})`,
+    );
+    if (hosts) await settle();
+  } finally {
+    await inPage(async () => {
+      const { useUi } = await import('/state/ui/index.ts');
+      useUi.getState().setShowSettings(false);
+    });
+    await until(() => !document.querySelector('[role=dialog]'));
+  }
+}
+
+/**
+ * Monaco's opener service, as the editor's text, hovers and diagnostics call it,
+ * hands Dash's link port the link verbatim, and a `command:` link is refused
+ * (D183, D185): a guard against a Monaco upgrade moving the opener.
+ */
+async function monacoOpenerChecks({ inPage, until, check }) {
+  const said = (v) => JSON.stringify(v);
+  const seen = await inPage(async () => {
+    // Monaco's internal service, through the module URLs Vite serves the
+    // editor's opener, so the page gets the instance the app holds.
+    const source = await (await fetch('/features/editor/linkOpener.ts')).text();
+    const url = (pattern) => source.match(new RegExp(`from ["']([^"']*${pattern}[^"']*)["']`))?.[1];
+    const servicesUrl = url('standaloneServices');
+    const openerUrl = url('opener[_/]common[_/]opener');
+    if (!servicesUrl || !openerUrl) return { why: 'linkOpener.ts no longer imports the service' };
+    const { StandaloneServices } = await import(servicesUrl);
+    const { IOpenerService } = await import(openerUrl);
+    const service = StandaloneServices.get(IOpenerService);
+    const { setLinkHandler } = await import('/platform/index.ts');
+    const { openLink } = await import('/features/links/openLink.ts');
+    const urls = [];
+    setLinkHandler(async (link) => void urls.push(link));
+    try {
+      await service.open('https://x/?a=1&b=2');
+    } finally {
+      // The links module's own handler back, so its release at teardown still matches it.
+      setLinkHandler(openLink);
+    }
+    await service.open('command:type');
+    return { urls };
+  });
+  check(
+    seen?.urls?.length === 1 && seen.urls[0] === 'https://x/?a=1&b=2',
+    `links: Monaco's opener service hands https://x/?a=1&b=2 to the link port verbatim (${said(seen)})`,
+  );
+  check(
+    await until(() => document.body.innerText.includes('Dash never opens command: links')),
+    "links: Monaco's opener service refuses command:type with a toast",
+  );
+  // The checks after this one read a refusal on screen as theirs.
+  await inPage(() =>
+    document.querySelectorAll('button[aria-label="Dismiss"]').forEach((b) => b.click()),
+  );
+  await until(() => !document.body.innerText.includes('Dash never opens command: links'));
 }

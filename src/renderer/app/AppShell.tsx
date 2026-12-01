@@ -102,8 +102,7 @@ export function App() {
   const taskFinderOpen = useUi((s) => s.taskFinderOpen);
   const setTaskFinderOpen = useUi((s) => s.setTaskFinderOpen);
   const setShowSettings = useUi((s) => s.setShowSettings);
-  const settingsInitialTab = useUi((s) => s.settingsInitialTab);
-  const setSettingsInitialTab = useUi((s) => s.setSettingsInitialTab);
+  const openSettings = useUi((s) => s.openSettings);
   const isDark = useIsDark();
   const terminalTheme = useSettings((s) => s.terminalTheme);
   const availableIDEs = useProjects((s) => s.availableIDEs);
@@ -329,10 +328,7 @@ export function App() {
                 }}
                 onCloseTask={(id) => void handleCloseTask(id)}
                 onTaskSettings={handleTaskSettings}
-                onOpenSettings={() => {
-                  setSettingsInitialTab(undefined);
-                  setShowSettings(true);
-                }}
+                onOpenSettings={() => openSettings()}
                 onShowCommitGraph={(projectId) => {
                   setActiveProjectId(projectId);
                   setShowCommitGraph(true);
@@ -546,7 +542,6 @@ export function App() {
 
       {showSettings && (
         <SettingsModal
-          initialTab={settingsInitialTab}
           activeProjectPath={activeProject?.path}
           availableIDEs={availableIDEs}
           latestRateLimits={latestRateLimits}
