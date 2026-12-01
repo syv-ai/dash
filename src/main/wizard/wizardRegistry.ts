@@ -1,4 +1,3 @@
-import type { BrowserWindow } from 'electron';
 import type { SpawnOpts } from './WizardHost';
 
 /** Payload of the wizard:requestStart IPC (minus featureId, which routes it). */
@@ -14,7 +13,7 @@ export interface Wizard {
   /** Feature id this wizard belongs to (routes the request, tags its tab). */
   id: string;
   /** Wire this wizard's orchestrator + env into a host SpawnOpts for the request path. */
-  buildSpawn(payload: RequestStartPayload, getMainWindow: () => BrowserWindow | null): SpawnOpts;
+  buildSpawn(payload: RequestStartPayload): SpawnOpts;
   /**
    * Cheap pre-spawn gate: false means the wizard has nothing to offer for
    * this task (e.g. ports onboarding when .dash/ports.json already exists).

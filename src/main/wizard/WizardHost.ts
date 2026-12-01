@@ -1,4 +1,4 @@
-import type { BrowserWindow } from 'electron';
+import { mainWindow } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import { IpcWizardChannel } from './WizardChannel';
 import { TUI_PROTOCOL_VERSION } from '../../shared/tuiProtocol';
@@ -23,7 +23,6 @@ export interface SpawnOpts {
   projectId: string;
   cwd: string;
   createWizard(wiring: WizardWiring): WizardHandle;
-  getMainWindow(): BrowserWindow | null;
 }
 
 /** One wizard's lifecycle within the host, one state per engagement:
@@ -77,7 +76,7 @@ export class WizardHost {
     this.engagements.set(key, { state: 'pending' });
 
     const channel: PortsChannel = new IpcWizardChannel((msg) => {
-      const win = opts.getMainWindow();
+      const win = mainWindow();
       if (win) sendTo(win, 'wizard:show', { featureId: opts.featureId, taskId: opts.taskId, msg });
     });
 
@@ -85,7 +84,7 @@ export class WizardHost {
       const wizard = opts.createWizard({
         socket: channel,
         onTeardown: (reason) => {
-          const win = opts.getMainWindow();
+          const win = mainWindow();
           if (win) {
             sendTo(win, 'wizard:dismiss', { featureId: opts.featureId, taskId: opts.taskId });
           }

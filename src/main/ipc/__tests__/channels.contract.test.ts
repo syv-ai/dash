@@ -141,7 +141,7 @@ async function registerMain() {
     },
   });
   const { registerWizardIpc } = await import('../wizardIpc');
-  registerWizardIpc({ getMainWindow: () => null });
+  registerWizardIpc();
   const { registerServicesIpc } = await import('../servicesIpc');
   registerServicesIpc();
   // A dev run's (D205), registered by main's devMemory.ts.

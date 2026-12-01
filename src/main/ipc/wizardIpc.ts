@@ -1,5 +1,4 @@
 import { handle, on } from './handle';
-import { type BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { errorResponse } from './validate';
 import { decideWizardStart, getTuiHost, getWizard } from '@main/wizard';
@@ -7,7 +6,7 @@ import { DatabaseService } from '@main/db';
 import { initDrawerTabsService } from '@main/services/session';
 import { portsTuiToMainSchema } from './schemas';
 
-export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | null }): void {
+export function registerWizardIpc(): void {
   handle(
     'wizard:requestStart',
     [
@@ -52,7 +51,7 @@ export function registerWizardIpc(opts: { getMainWindow: () => BrowserWindow | n
         };
       }
       try {
-        await host.spawn(wizard.buildSpawn(payload, opts.getMainWindow));
+        await host.spawn(wizard.buildSpawn(payload));
         return { success: true as const, data: { started: true as const } };
       } catch (err) {
         console.error('[wizardIpc] requestStart failed for', featureId, taskId, err);

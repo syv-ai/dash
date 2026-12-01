@@ -12,12 +12,22 @@ const links = app.whenReady().then(async () => {
   return createLinkOpener(linkOpenerDeps({ getTask: (taskId) => DatabaseService.getTask(taskId) }));
 });
 
+let opening: Promise<void> | null = null;
+
 /**
  * Open Dash's window with what each window needs of the services. Services
  * reach the renderer through broadcast, so a window reopened from the Dock
- * (macOS) needs nothing else.
+ * (macOS) needs nothing else. One at a time: a fast second Dock click, or one
+ * during boot, finds no window yet and would open another.
  */
-async function openWindow(): Promise<void> {
+function openWindow(): Promise<void> {
+  opening ??= createAppWindow().finally(() => {
+    opening = null;
+  });
+  return opening;
+}
+
+async function createAppWindow(): Promise<void> {
   const { createWindow } = await import('./window');
   const win = createWindow(await links);
   const { killByOwner, releasePageClients } = await import('@main/services/session');
@@ -177,13 +187,11 @@ const booted = app.whenReady().then(async () => {
     AutoUpdateService.initialize();
   }
 
-  // Needs the main window for feature broadcasts (ports:restart-task), which
-  // registerAllIpc doesn't have yet.
   const { registerWizardIpc, cleanupWizardsAtBoot } = await import('./ipc');
   const { registerPortsWizard } = await import('./wizard');
   registerPortsWizard();
   cleanupWizardsAtBoot();
-  registerWizardIpc({ getMainWindow: mainWindow });
+  registerWizardIpc();
   const { registerServicesIpc } = await import('./ipc');
   registerServicesIpc();
 

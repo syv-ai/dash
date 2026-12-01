@@ -4,11 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import type { Task } from '@shared/types';
 
-// No windows under test: activity, status-line and remote-control state broadcast to none.
-vi.mock('@main/utils/broadcast', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@main/utils/broadcast')>()),
-  broadcast: () => {},
-}));
+// No windows under test (utils/__mocks__/broadcast.ts).
+vi.mock('@main/utils/broadcast');
 
 const sup = vi.hoisted(() => {
   class DispatchError extends Error {

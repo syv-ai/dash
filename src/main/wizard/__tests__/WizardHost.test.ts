@@ -1,9 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { WizardHost, type WizardWiring } from '../WizardHost';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-// A fake BrowserWindow — WizardHost only calls isDestroyed() and
-// webContents.send() on it.
-const fakeWindow = { isDestroyed: () => false, webContents: { send: () => {} } };
+// A fake BrowserWindow: WizardHost only calls isDestroyed() and webContents.send() on it.
+const app = vi.hoisted(() => ({
+  window: { isDestroyed: () => false, webContents: { send: (..._a: unknown[]) => {} } },
+}));
+vi.mock('@main/utils/appWindow', () => ({ mainWindow: () => app.window }));
+
+import { WizardHost, type WizardWiring } from '../WizardHost';
 
 /**
  * Spawn a wizard whose teardown we can drive manually. Captures the host-side
@@ -17,7 +20,6 @@ async function spawnCapturing(
   await host.spawn({
     ...opts,
     cwd: '/tmp/x',
-    getMainWindow: () => fakeWindow as never,
     createWizard: (wiring: WizardWiring) => {
       capturedOnTeardown = wiring.onTeardown;
       return { async start() {}, async teardown() {} };
@@ -75,7 +77,7 @@ describe('WizardHost channel', () => {
   it('carries the ports protocol: show to the renderer, its choice back to the wizard', async () => {
     const host = new WizardHost();
     const sent: unknown[][] = [];
-    const window = {
+    app.window = {
       isDestroyed: () => false,
       webContents: { send: (...a: unknown[]) => void sent.push(a) },
     };
@@ -85,7 +87,6 @@ describe('WizardHost channel', () => {
       taskId: 't1',
       projectId: 'p1',
       cwd: '/tmp/x',
-      getMainWindow: () => window as never,
       createWizard: (wiring) => {
         socket = wiring.socket;
         return { async start() {}, async teardown() {} };

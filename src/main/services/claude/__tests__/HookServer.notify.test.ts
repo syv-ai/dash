@@ -18,13 +18,13 @@ vi.mock('electron', () => ({
   BrowserWindow: { getAllWindows: () => e.windows, getFocusedWindow: () => e.focused },
   Notification: class {
     static isSupported = () => true;
-    private click = () => {};
+    private handlers = new Map<string, () => void>();
     constructor(private opts: unknown) {}
-    on(_event: 'click', fn: () => void) {
-      this.click = fn;
+    on(event: string, fn: () => void) {
+      this.handlers.set(event, fn);
     }
     show() {
-      e.notifications.push({ opts: this.opts, click: () => this.click() });
+      e.notifications.push({ opts: this.opts, click: () => this.handlers.get('click')?.() });
     }
   },
 }));

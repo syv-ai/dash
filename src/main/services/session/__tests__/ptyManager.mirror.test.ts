@@ -1,11 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { __testReset, startCommandPty, startPty, killPty, readPtyText } from '../ptyManager';
 
-// No windows under test: activity, status-line and remote-control state broadcast to none.
-vi.mock('@main/utils/broadcast', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@main/utils/broadcast')>()),
-  broadcast: () => {},
-}));
+// No windows under test (utils/__mocks__/broadcast.ts).
+vi.mock('@main/utils/broadcast');
 
 // Real node-pty under Electron's Node ABI (same as production).
 

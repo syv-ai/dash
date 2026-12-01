@@ -1,4 +1,4 @@
-import type { BrowserWindow } from 'electron';
+import { mainWindow } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import path from 'path';
 import * as fs from 'fs';
@@ -34,7 +34,7 @@ function portsOnboardingRelevant(cwd: string): boolean {
 export function registerPortsWizard(): void {
   registerWizard({
     id: FEATURE_ID,
-    buildSpawn: (payload, getMainWindow) => onboardingSpawn(payload, getMainWindow),
+    buildSpawn: onboardingSpawn,
     // Only with no ports config yet and services the heuristic detects, or the
     // onboarding flow would start only to find nothing.
     isRelevant: (payload) =>
@@ -44,16 +44,12 @@ export function registerPortsWizard(): void {
 }
 
 /** Renderer-requested path: offer ports setup for the user's current task. */
-function onboardingSpawn(
-  payload: RequestStartPayload,
-  getMainWindow: () => BrowserWindow | null,
-): SpawnOpts {
+function onboardingSpawn(payload: RequestStartPayload): SpawnOpts {
   return {
     featureId: FEATURE_ID,
     taskId: payload.taskId,
     projectId: payload.projectId,
     cwd: payload.cwd,
-    getMainWindow,
     createWizard: (wiring) =>
       new PortsOnboardingWizard(payload.taskId, payload.projectId, wiring, {
         heuristic: async () => {
@@ -70,31 +66,24 @@ function onboardingSpawn(
             currentProjectId: payload.projectId,
             signals,
             guesses,
-            getMainWindow,
           }),
       }),
   };
 }
 
 /** Migrate-spawned path: drive the agent's setup run in the new task. */
-function setupSpawn(args: {
-  taskId: string;
-  projectId: string;
-  cwd: string;
-  getMainWindow: () => BrowserWindow | null;
-}): SpawnOpts {
+function setupSpawn(args: { taskId: string; projectId: string; cwd: string }): SpawnOpts {
   return {
     featureId: FEATURE_ID,
     taskId: args.taskId,
     projectId: args.projectId,
     cwd: args.cwd,
-    getMainWindow: args.getMainWindow,
     createWizard: (wiring) =>
       new PortsSetupWizard(args.taskId, args.projectId, wiring, {
         portsEvents: portsConfigEvents,
         getPortCount: async (tid: string) => WorkspacePortsRuntime.getPortsForTask(tid).length,
         restartAllForTask: async (tid: string) => {
-          const win = args.getMainWindow();
+          const win = mainWindow();
           if (win) sendTo(win, 'ports:restart-task', tid);
         },
       }),
@@ -109,7 +98,6 @@ async function handleMigrate(args: {
   currentProjectId: string;
   signals: string[];
   guesses: string[];
-  getMainWindow: () => BrowserWindow | null;
 }): Promise<void> {
   const project = DatabaseService.getProjects().find((p) => p.id === args.currentProjectId);
   if (!project) throw new Error(`project ${args.currentProjectId} not found`);
@@ -161,11 +149,10 @@ async function handleMigrate(args: {
       taskId: task.id,
       projectId: args.currentProjectId,
       cwd: task.path,
-      getMainWindow: args.getMainWindow,
     }),
   );
 
-  const win = args.getMainWindow();
+  const win = mainWindow();
   if (win) {
     sendTo(win, 'ports:tui:migrated', {
       fromTaskId: args.currentTaskId,

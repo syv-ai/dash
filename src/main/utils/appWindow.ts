@@ -34,6 +34,10 @@ export function bringToFront(opts: { steal?: boolean } = {}): BrowserWindow | nu
   return win;
 }
 
+/** Shown notifications until clicked or closed: one only the OS holds can be
+ *  collected, and its click then runs nothing. */
+const pending = new Set<Notification>();
+
 /**
  * Show a desktop notification; a click brings Dash to the front, then runs
  * `onClick`. Does nothing where the OS has none, and never throws.
@@ -43,9 +47,12 @@ export function notifyDesktop(n: { title: string; body: string; onClick?: () => 
     if (!Notification.isSupported()) return;
     const notification = new Notification({ title: n.title, body: n.body });
     notification.on('click', () => {
+      pending.delete(notification);
       bringToFront();
       n.onClick?.();
     });
+    notification.on('close', () => pending.delete(notification));
+    pending.add(notification);
     notification.show();
   } catch (err) {
     console.warn('[appWindow] desktop notification failed:', err);

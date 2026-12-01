@@ -118,7 +118,7 @@ for (const register of [
 ]) {
   register();
 }
-registerWizardIpc({ getMainWindow: () => null });
+registerWizardIpc();
 registerWatchTopics({
   scratchpad: scratchpadWatch,
   drawerTabs: drawerTabsWatch,

@@ -47,7 +47,7 @@ import { registerWizardIpc } from '../wizardIpc';
 
 describe('wizard:requestStart', () => {
   it('two requestStart calls for one task spawn once', async () => {
-    registerWizardIpc({ getMainWindow: () => null });
+    registerWizardIpc();
     const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === 'wizard:requestStart');
     const request = (raw: unknown) =>
       Promise.resolve(call![1]({} as Electron.IpcMainInvokeEvent, raw));
