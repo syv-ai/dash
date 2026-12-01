@@ -6,24 +6,25 @@
 import { create } from 'zustand';
 import type { AgentPane } from '@renderer/features/agent';
 import { modeOf } from '@renderer/features/review';
-import { segmentOnMode, type CodeSegment, type SidebarView } from './sidebarState';
+import { sidebarViewOnMode, type TabView, type SidebarView } from './sidebarState';
 
 interface TaskSidebarState {
   /** The task the views are of; null with no task open. */
   taskId: string | null;
   /** What the list shows: a view, or the task's details. */
-  segment: SidebarView;
-  lastCode: CodeSegment;
+  view: SidebarView;
+  /** The tab view leaving Details returns to. */
+  lastTab: TabView;
   /** Agent's pane: the session's scratchpad or the project's memory. */
   agentPane: AgentPane;
 }
 
 /** The view the task sidebar opens on: Overview for a task already in
  *  review mode (as far as the store knows), else Files. */
-export function initialSegment(taskId: string): 'overview' | 'files' {
+export function initialView(taskId: string): 'overview' | 'files' {
   const mode = modeOf(taskId);
-  return segmentOnMode({
-    segment: 'files',
+  return sidebarViewOnMode({
+    view: 'files',
     was: undefined,
     now: mode === undefined ? undefined : mode !== null,
   });
@@ -31,8 +32,8 @@ export function initialSegment(taskId: string): 'overview' | 'files' {
 
 export const useTaskSidebar = create<TaskSidebarState>(() => ({
   taskId: null,
-  segment: 'files',
-  lastCode: 'files',
+  view: 'files',
+  lastTab: 'files',
   agentPane: 'scratchpad',
 }));
 
@@ -41,24 +42,24 @@ const set = (patch: Partial<TaskSidebarState>) => useTaskSidebar.setState(patch)
 export const taskSidebar = {
   /** The task's sidebar starts over: on its first view, Agent on the scratchpad. */
   open(taskId: string | null): void {
-    const segment = taskId ? initialSegment(taskId) : 'files';
-    set({ taskId, segment, lastCode: segment, agentPane: 'scratchpad' });
+    const view = taskId ? initialView(taskId) : 'files';
+    set({ taskId, view, lastTab: view, agentPane: 'scratchpad' });
   },
 
   /** The view shown now, whoever has rendered it or not. */
   current(): SidebarView {
-    return useTaskSidebar.getState().segment;
+    return useTaskSidebar.getState().view;
   },
 
   /** Show a view, where Details returns to as well. */
-  show(next: CodeSegment): void {
-    const { segment, lastCode } = useTaskSidebar.getState();
-    if (segment !== next || lastCode !== next) set({ segment: next, lastCode: next });
+  show(next: TabView): void {
+    const { view, lastTab } = useTaskSidebar.getState();
+    if (view !== next || lastTab !== next) set({ view: next, lastTab: next });
   },
 
   /** Show the task's details; leaving them returns to the view before. */
   showDetails(): void {
-    set({ segment: 'details' });
+    set({ view: 'details' });
   },
 
   setAgentPane(agentPane: AgentPane): void {

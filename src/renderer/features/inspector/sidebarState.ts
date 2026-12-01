@@ -2,7 +2,7 @@
  * What the view switch does to the task sidebar's states (see CLAUDE.md).
  *
  * Normal mode's views are Files, History and Agent (spec Revision 5; Agent,
- * A1: the session's scratchpad and the project's memory, `agentTab`), and
+ * the session's scratchpad and the project's memory, `agentTab`), and
  * PRs while the branch has PRs from or into it (`prsTabShown`). Files
  * is one tree scoped by its "All files" switch (`filesScope`): the
  * changes (Staged / Unstaged, the commit footer) or the whole repo with them.
@@ -20,14 +20,14 @@ import type { ReviewLanding } from '@renderer/features/review';
 
 /** The view switch's views: normal mode's Files, History, Agent and PRs;
  *  review mode's Overview, Files, Threads and History. */
-export type CodeSegment = 'overview' | 'files' | 'threads' | 'history' | 'agent' | 'prs';
+export type TabView = 'overview' | 'files' | 'threads' | 'history' | 'agent' | 'prs';
 
 /** What the sidebar's list shows: a view, or the task's details (an icon
  *  toggle at the view row's end, read least often). */
-export type SidebarView = CodeSegment | 'details';
+export type SidebarView = TabView | 'details';
 
 /** What picking a view does to the sidebar. */
-export type SegmentPick =
+export type ViewPick =
   /** Go narrow, the editor kept out of sight (on the picked view). */
   | 'narrow'
   /** Expand on the narrow view's first file (`firstListedChange` or
@@ -44,7 +44,7 @@ export type SegmentPick =
 
 /** What picking a view does: only a double click on the current one (`reselect`)
  *  changes the state, and it never collapses; another view keeps the state. */
-export function pickSegment({
+export function pickView({
   current,
   next,
   reselect,
@@ -56,8 +56,8 @@ export function pickSegment({
   /** The current view was double-clicked (not a single click). */
   reselect: boolean;
   /** What shows now: a view, or the details (any view picked from them shows). */
-  current: CodeSegment | 'details';
-  next: CodeSegment;
+  current: TabView | 'details';
+  next: TabView;
   expanded: boolean;
   /** Files lists the working tree's changes alone (normal mode). */
   changesOnly: boolean;
@@ -65,7 +65,7 @@ export function pickSegment({
   listedChanges: number;
   /** Review mode's Threads has an open thread on the code to open at. */
   openThread: boolean;
-}): SegmentPick {
+}): ViewPick {
   if (next !== current) return 'select';
   if (!reselect) return 'none';
   if (expanded) return 'narrow';
@@ -111,27 +111,27 @@ export function firstChangedTreeFile(paths: readonly string[]): string | null {
 /**
  * The view to show as review mode becomes known, starts or ends (each
  * `undefined` until main has said): a task found in review mode, opened or
- * just entered, shows Overview (PR-review log D118), or the view it was entered on
+ * just entered, shows Overview, or the view it was entered on
  * (`landOn`); Overview and Threads are the mode's
  * alone, so ending it on either shows Files; Agent and PRs are normal mode's
  * alone, so reaching either in review mode shows Overview.
  */
-export function segmentOnMode<S extends CodeSegment | 'details', L extends ReviewLanding = never>({
-  segment,
+export function sidebarViewOnMode<S extends TabView | 'details', L extends ReviewLanding = never>({
+  view,
   was,
   now,
   landOn = null,
 }: {
-  segment: S;
+  view: S;
   was: boolean | undefined;
   now: boolean | undefined;
   /** The view review mode was just entered on, if any. */
   landOn?: L | null;
 }): S | 'overview' | 'files' | L {
   if (now && !was && landOn) return landOn;
-  if (now && (!was || segment === 'agent' || segment === 'prs')) return 'overview';
-  const reviewOnly = segment === 'overview' || segment === 'threads';
-  return reviewOnly && !now ? 'files' : segment;
+  if (now && (!was || view === 'agent' || view === 'prs')) return 'overview';
+  const reviewOnly = view === 'overview' || view === 'threads';
+  return reviewOnly && !now ? 'files' : view;
 }
 
 /** What the task has views for: git (a plain folder has none: no History,
@@ -142,7 +142,7 @@ export interface ViewsAvailable {
 }
 
 /** The views normal mode can show. */
-export type NormalView = Extract<CodeSegment, 'files' | 'history' | 'agent' | 'prs'>;
+export type NormalView = Extract<TabView, 'files' | 'history' | 'agent' | 'prs'>;
 
 /** Normal mode's views, in order: Files, History, Agent, then PRs while
  *  the branch has any; a plain folder's task has Files and Agent. */
@@ -154,26 +154,26 @@ export function normalViews({ git, prs }: ViewsAvailable): NormalView[] {
 /** The view to show once the one shown goes (PRs once the branch's last PR
  *  from or into it merged or closed; History and PRs once the folder has no
  *  git): Files. Any other view stays. */
-export function segmentAvailable<S extends CodeSegment | 'details'>(
-  segment: S,
+export function sidebarViewAvailable<S extends TabView | 'details'>(
+  view: S,
   has: ViewsAvailable,
 ): S | 'files' {
-  const gone = (segment === 'prs' && !(has.git && has.prs)) || (segment === 'history' && !has.git);
-  return gone ? 'files' : segment;
+  const gone = (view === 'prs' && !(has.git && has.prs)) || (view === 'history' && !has.git);
+  return gone ? 'files' : view;
 }
 
 /**
- * What picking a view does to the editor's view (PR-review log D2): leaving History drops
+ * What picking a view does to the editor's view: leaving History drops
  * the commit it showed, for the PR's view in review mode and the working
  * tree otherwise. Null: the view stays.
  */
-export function viewOnSegment({
+export function editorViewOnPick({
   reviewing,
   to,
   viewKind,
 }: {
   reviewing: boolean;
-  to: CodeSegment;
+  to: TabView;
   viewKind: 'working' | 'commit' | 'pr';
 }): 'pr' | 'working' | null {
   if (to === 'history' || viewKind !== 'commit') return null;

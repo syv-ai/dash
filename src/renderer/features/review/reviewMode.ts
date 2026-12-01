@@ -70,7 +70,7 @@ type ReviewModeEffect =
   /** The editor leaves the PR: `ended` when the mode ended just now. */
   | { type: 'showWorking'; ended: boolean }
   /** The sidebar's view as the mode starts (on `landOn`, if any) or ends. */
-  | { type: 'showSegment'; on: 'enter' | 'exit'; landOn: ReviewLanding | null }
+  | { type: 'showSidebarView'; on: 'enter' | 'exit'; landOn: ReviewLanding | null }
   /** Tell the person a change could not be saved, and that the mode is `held` still. */
   | { type: 'saveFailed'; error: string; held: Mode }
   /** The mode changed since: the failed save's toast goes. */
@@ -88,19 +88,19 @@ const ref = ({ provider, number }: PrRef): PrRef => ({ provider, number });
 
 /** What the surface does as the mode goes from `from` to `to`. */
 function shown(from: Mode, to: PrRef | null, landOn: ReviewLanding | null): ReviewModeEffect[] {
-  if (sameRef(from, to)) return landOn ? [{ type: 'showSegment', on: 'enter', landOn }] : [];
+  if (sameRef(from, to)) return landOn ? [{ type: 'showSidebarView', on: 'enter', landOn }] : [];
   if (!to) {
     // Unknown to normal: nothing was shown for a mode.
     if (!from) return [];
     return [
       { type: 'showWorking', ended: true },
-      { type: 'showSegment', on: 'exit', landOn: null },
+      { type: 'showSidebarView', on: 'exit', landOn: null },
     ];
   }
   const show: ReviewModeEffect = { type: 'showPr', pr: to, at: null, overCommit: false };
   // From another PR the sidebar stays where it is, unless a landing was asked for.
   if (from && !landOn) return [show];
-  return [{ type: 'showSegment', on: 'enter', landOn }, show];
+  return [{ type: 'showSidebarView', on: 'enter', landOn }, show];
 }
 
 /** `state` with main known to hold `pr`. */
@@ -215,7 +215,7 @@ export interface ReviewSurface {
   /** Out of review mode: never a PR's view, and back to the working tree when it `ended` just now. */
   showWorking(ended: boolean): void;
   /** The mode started (land on `landOn`, else where the sidebar's rules say) or ended. */
-  showSegment(on: 'enter' | 'exit', landOn: ReviewLanding | null): void;
+  showSidebarView(on: 'enter' | 'exit', landOn: ReviewLanding | null): void;
 }
 
 interface ReviewModes {
@@ -350,8 +350,8 @@ export const useReviewModes = create<ReviewModes>((set, get) => {
         showsOf(taskId).end();
         surface?.showWorking(effect.ended);
         return;
-      case 'showSegment':
-        surface?.showSegment(effect.on, effect.landOn);
+      case 'showSidebarView':
+        surface?.showSidebarView(effect.on, effect.landOn);
         return;
     }
   };

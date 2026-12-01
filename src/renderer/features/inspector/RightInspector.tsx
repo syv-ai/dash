@@ -1,6 +1,5 @@
 import {
   Suspense,
-  useCallback,
   useMemo,
   useRef,
   useState,
@@ -15,7 +14,6 @@ import {
   useCommitRun,
   viewOfSection,
   useUnpushedCommits,
-  upstreamCommits,
   useGit,
   useGitStatus,
   defaultFilesScope,
@@ -49,22 +47,15 @@ import type { SidebarMotion } from './sidebarMotion';
 import { TaskDetails } from './TaskDetails';
 import { AgentView } from '@renderer/features/agent/views';
 import { cn, matchesBinding, type KeyBinding } from '@renderer/lib';
-import { track, useSettledTrack } from '@renderer/platform';
+import { clock, track, useSettledTrack } from '@renderer/platform';
 import { commentScope } from '@renderer/features/comments';
 import { useTreePanel, EditorGroups } from '@renderer/features/editor/views';
 import { useEditorWorkspace } from '@renderer/features/editor/browser';
-import { activePath, useEditorTabs } from '@renderer/features/editor';
+import { activePath } from '@renderer/features/editor';
 import { type OpenOptions } from '@renderer/features/files';
-import {
-  firstListedChange,
-  firstTreeFile,
-  pickSegment,
-  normalViews,
-  type CodeSegment,
-  type NormalView,
-  type SidebarView,
-} from './sidebarState';
-import { LIST_DEFAULTS, loadListWidth, saveListWidth, type ListMode } from './inspectorWidths';
+import { normalViews, type NormalView, type SidebarView } from './sidebarState';
+import { useListColumnWidth } from './useListColumnWidth';
+import { useSidebarNavigation } from './useSidebarNavigation';
 import {
   PrStateIcon,
   PrsView,
@@ -77,16 +68,13 @@ import {
   prsTabShown,
   taskPrList,
   useReviewTally,
-  firstOpenThread,
 } from '@renderer/features/review';
-import { useReviewMode } from './useReviewMode';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
-import type { SyncLinks } from '@renderer/features/git/views';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { DiffFileTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
-import type { Task, UpstreamCommits } from '@shared/types';
+import type { Task } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
 function holdsSplit(motion: SidebarMotion | null): boolean {
@@ -143,7 +131,8 @@ interface RightInspectorProps {
   onShow: (opts: { terminal: boolean }) => void;
 }
 
-/** The list column's narrowest in review mode, in px (PR-review log D81). */
+/** The list column's narrowest in review mode, in px: its rows' counts and
+ *  actions, and its header, fit at that. */
 const REVIEW_LIST_MIN_PX = 320;
 
 /**
@@ -187,20 +176,6 @@ export function RightInspector({
     'mode',
     railed ? 'rail' : expandedProp ? 'expanded' : 'narrow',
   );
-  // The view shown, the open task's (`taskSidebar`): a task in review mode
-  // opens on Overview, and review mode moves it between renders.
-  const segment = useTaskSidebar((s) => s.segment);
-  const lastCodeSegment = useTaskSidebar((s) => s.lastCode);
-  const { show: showSegment, showDetails } = taskSidebar;
-  // Expanded, Details takes the whole body; the editor stays mounted out of
-  // sight, so leaving Details finds it as it was.
-  const split = expanded && segment !== 'details';
-  // Mounted split with no motion (a task switch lands its layout, D199): the
-  // editor fades in, this once; the user's own moves fade it themselves.
-  const [landedSplit, setLandedSplit] = useState(() => split && !motion && !railed);
-  if (landedSplit && (!split || motion)) setLandedSplit(false);
-  // Agent's pane: the session's scratchpad or the project's memory.
-  const agentPane = useTaskSidebar((s) => s.agentPane);
   // Files' scope: the user's pick for this task, else the changes when its
   // status first loads with any, else all files. Taken once, so the tree
   // doesn't swap under the user as changes come and go.
@@ -208,6 +183,7 @@ export function RightInspector({
   const hasGit = useProjects((s) => selectProjectHasGit(s, task.projectId));
   // The task's own status: none until it is in, never the last task's.
   const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
+  const files = gitStatus?.files ?? [];
   const [pickedScope, setPickedScope] = useState(() => loadFilesScope(task.id));
   const [firstScope, setFirstScope] = useState<FilesScope | null>(null);
   if (firstScope === null && gitStatus) setFirstScope(defaultFilesScope(gitStatus.files.length));
@@ -219,115 +195,56 @@ export function RightInspector({
   // The diff's right side in review mode: the live file when the checkout is
   // at the PR's head and clean, else the head read-only, with a notice why.
   const checkout = useReviewCheckout(task);
+  const sidebarView = useTaskSidebar((s) => s.view);
   const ws = useEditorWorkspace({
     tabsKey: task.id,
     cwd: task.path,
     projectId: task.projectId,
     editorOpen: editorMounted,
     // Agent lists the worktree's CLAUDE.md files, from the same listing.
-    treeShown: segment === 'files' || segment === 'agent',
-    historyShown: segment === 'history',
+    treeShown: sidebarView === 'files' || sidebarView === 'agent',
+    historyShown: sidebarView === 'history',
     prLive: checkout.live,
   });
   const { view, selectView } = ws;
-  // Expanded, the list column folds to the rail, never to nothing (T12).
+  // Expanded, Details takes the whole body; the editor stays mounted out of
+  // sight, so leaving Details finds it as it was.
+  const split = expanded && sidebarView !== 'details';
+  // Mounted split with no motion (a task switch lands its layout, which
+  // plans none): the editor fades in, this once; the user's own moves fade
+  // it themselves.
+  const [landedSplit, setLandedSplit] = useState(() => split && !motion && !railed);
+  if (landedSplit && (!split || motion)) setLandedSplit(false);
+  // Agent's pane: the session's scratchpad or the project's memory.
+  const agentPane = useTaskSidebar((s) => s.agentPane);
+  // Expanded, the list column folds to the rail, never to nothing.
   const { held: treeHeld, railed: treeRailed, ...treePanel } = useTreePanel(RAIL_PX);
-  const openEditor = () => {
-    if (!expanded) onOpenEditor();
-  };
-  const openFile = (path: string, opts?: OpenOptions) => {
-    ws.openFile(path, opts);
-    openEditor();
-  };
 
-  // ── Review mode: the PRs from and into the branch, and the one reviewed ──
-  const review = useReviewMode(task, ws, { openFile, openEditor });
+  const nav = useSidebarNavigation({
+    task,
+    ws,
+    expanded,
+    scope,
+    files,
+    onOpenEditor,
+    onNarrow,
+    onViewDiff,
+  });
+  const { review, openFile, pickTab, syncLinks } = nav;
   const { mode } = review;
   const reviewing = mode !== null;
   const tally = useReviewTally(task.id, review.review);
 
-  // Leaving History drops the commit it showed (PR-review log D2): for the PR's view in
-  // review mode, the working tree otherwise.
-  const selectSegment = (next: CodeSegment) => {
-    showSegment(next);
-    review.onSegment(next);
-    // PRs lists them again as it shows, as the forge may have moved on.
-    if (next === 'prs') review.refreshPrs();
-  };
-  // `reselect` goes narrow, never collapsed (that is the Hide control's, or
-  // ⌘⌥B's); narrow, it expands on the view's first file.
-  // Expanded with the tree folded away, picking another view unfolds it,
-  // easing as the tree toggle does; leaving Details keeps the fold as it was.
-  const onPickSegment = (next: CodeSegment, reselect: boolean) => {
-    const pick = pickSegment({
-      current: segment,
-      next,
-      reselect,
-      expanded,
-      changesOnly: !reviewing && scope === 'changed',
-      listedChanges: files.length,
-      openThread: !!review.review && firstOpenThread(review.review.threads) !== null,
-    });
-    if (pick === 'none') return;
-    if (pick === 'expand') {
-      useEditorTabs.getState().setTreeCollapsed(false);
-      expandOn(next);
-      return;
-    }
-    selectSegment(next);
-    if (pick === 'narrow') {
-      onNarrow();
-      return;
-    }
-    if (expanded) useEditorTabs.getState().setTreeCollapsed(false);
-  };
-  // Expanding on a narrow view, as clicking its first row does: Files' first
-  // change on its changes, else the last open file or the tree's first;
-  // History's commit (the one picked, else the newest), the editor then
-  // opening its first file. Review mode decides for its Overview, Files and
-  // Comments.
-  const expandOn = (on: CodeSegment) => {
-    if (review.expandOn(on)) return;
-    if (on === 'files' && scope === 'changed') {
-      const change = firstListedChange(files);
-      if (change) viewDiff(change.path, change.staged);
-      return;
-    }
-    if (on === 'history') {
-      const hash = view.kind === 'commit' ? view.hash : commits[0]?.hash;
-      if (hash) pickView({ kind: 'commit', hash });
-      else openEditor();
-      return;
-    }
-    if (on === 'files' && activePath(ws.layout)) {
-      openEditor();
-      return;
-    }
-    const path = firstTreeFile(ws.data.repoPaths);
-    if (path) openFile(path, { preview: true });
-    else openEditor();
-  };
-  // A view tab's own pick (a single click; `reselect`, the second of a
-  // double); Details is the row's end, not a tab.
-  const pickTab = (next: SidebarView, reselect = false) => {
-    if (next !== 'details') onPickSegment(next, reselect);
-  };
-  // A rail's click: Details, or the view tabs' own pick.
-  const pickFromRail = (on: RailShow['view']) => {
-    if (on === 'details') showDetails();
-    else if (on) pickTab(on);
-  };
   // The collapsed sidebar's rail: the pick, then show.
   const showFromRail = ({ view: on, terminal }: RailShow) => {
-    pickFromRail(on);
+    nav.pickFromRail(on);
     onShow({ terminal });
   };
   // The folded list column's rail: the pick, unfolding the column beside
   // the editor; the terminal opens its drawer under the editor.
   const columnRef = useRef<HTMLDivElement>(null);
   const unfoldFromRail = ({ view: on, terminal }: RailShow) => {
-    pickFromRail(on);
-    useEditorTabs.getState().setTreeCollapsed(false);
+    nav.unfoldFromRail(on);
     if (!terminal) return;
     const drawer = shellDrawerRef.current;
     if (drawer?.isCollapsed()) {
@@ -340,119 +257,29 @@ export function RightInspector({
         ?.focus(),
     );
   };
-  const toggleDetails = () => {
-    if (segment === 'details') selectSegment(lastCodeSegment);
-    else showDetails();
-  };
-  const viewDiff = (filePath: string, staged: boolean) => {
-    showSegment('files');
-    onViewDiff(filePath, staged);
-  };
-  const commits = review.commits ? review.commits.commits : ws.data.commits;
-  const showPrCommits = () => {
-    selectSegment('history');
-    if (expanded) useEditorTabs.getState().setTreeCollapsed(false);
-  };
-  // Expanding on History opens the editor on the commit it picks. A row's
-  // own click only picks it (unfolding its files): a file opens the editor.
-  const pickView = (next: typeof view) => {
-    selectView(next);
-    openEditor();
-  };
-  // Details' Last commit and the ahead count: History (its column unfolded),
-  // on that commit, its files unfolded. The workspace keeps the pick while
-  // the editor opens, and acts on it once the commit's files are in.
-  const openCommit = (hash: string) => {
-    showSegment('history');
-    useEditorTabs.getState().setTreeCollapsed(false);
-    selectView({ kind: 'commit', hash });
-    openEditor();
-  };
-  // The ahead / behind counts: History on the newest unpushed commit (they
-  // are marked there), and the commit graph on the upstream's tip.
   const unpushed = useUnpushedCommits(task.path);
-  // A fresh read (`staleMs` 0): the counts may have moved since the last.
-  const withUpstream = (show: (commits: UpstreamCommits) => void) => () => {
-    void upstreamCommits.ensure(task.path).then(show, () => {});
-  };
-  const syncLinks: SyncLinks = {
-    onShowUnpushed: withUpstream(({ unpushed: [newest] }) => newest && openCommit(newest)),
-    onShowUpstream: withUpstream(({ upstreamHead }) =>
-      upstreamHead
-        ? useGit.getState().openCommitGraphAtCommit(upstreamHead)
-        : useGit.getState().setShowCommitGraph(true),
-    ),
-  };
 
-  const files = gitStatus?.files ?? [];
   // Collapse/expand animates; the flag drops once the ease is over.
   const settleShellDrawer = (collapsed: boolean) => {
     setShellDrawerCollapsed(collapsed);
     if (!collapsed) track('terminal_drawer_opened');
-    setTimeout(() => setShellDrawerAnimating(false), panelEaseMs());
+    clock.after(panelEaseMs(), () => setShellDrawerAnimating(false));
   };
 
   // The commit actions, as Files' footer while it lists changes (review
   // mode's Files are the PR's).
   const commitBar = !reviewing &&
-    segment === 'files' &&
+    sidebarView === 'files' &&
     scope === 'changed' &&
     files.length > 0 && <CommitBar cwd={task.path} run={run} />;
 
-  // The list column's width while split: its mode's own (`loadListWidth`),
-  // taken as it splits and as the mode changes; kept only when the user
-  // sets it on the divider, so a clamp never overwrites it.
-  const listMode: ListMode = reviewing ? 'review' : 'normal';
-  const listDragged = useRef(false);
-  // A gesture on the divider: the layout change it makes is the user's. It
-  // lapses shortly after the pointer or key lets go (a press that moved
-  // nothing makes no change to claim).
-  const listGesture = useMemo(() => {
-    let lapse: ReturnType<typeof setTimeout> | undefined;
-    const end = () => {
-      clearTimeout(lapse);
-      lapse = setTimeout(() => (listDragged.current = false), 300);
-    };
-    return () => {
-      clearTimeout(lapse);
-      listDragged.current = true;
-      window.addEventListener('pointerup', end, { once: true, capture: true });
-      window.addEventListener('keyup', end, { once: true, capture: true });
-    };
-  }, []);
   const listPanelRef = treePanel.panelRef;
-  // Where the list splits: mid-motion (`motion.listPct`, PR-review log D258), as wide as
-  // the narrow column was, or (going narrow) where it was, so it doesn't
-  // move; otherwise the mode's own.
-  // Kept while split (`splitAt`): the library re-sizes a panel whose default
-  // changes, so the motion's end must not hand it another. The motion's
-  // width arrives with the render that splits (the layout store plans it as
-  // the editor's state changes) and wins.
-  const motionListPct = motion?.listPct;
-  const motionListPctRef = useRef(motionListPct);
-  motionListPctRef.current = motionListPct;
-  const [splitAt, setSplitAt] = useState<number | null>(null);
-  const listWidth = motionListPct ?? splitAt ?? loadListWidth(listMode);
-  if (!split && splitAt !== null) setSplitAt(null);
-  if (split && splitAt !== listWidth) setSplitAt(listWidth);
-  // As it splits, and as the mode changes while split, the column takes that
-  // width: its content's ref is the mode's, so React hands the element over
-  // again on each. The group registers its panels after this commit, so the resize
-  // waits a frame; a column folded to its rail keeps the width it unfolds to.
-  const listFrame = useRef(0);
-  const sizeListAtMode = useCallback(
-    (element: HTMLDivElement | null) => {
-      cancelAnimationFrame(listFrame.current);
-      if (!element) return;
-      listDragged.current = false;
-      listFrame.current = requestAnimationFrame(() => {
-        const panel = listPanelRef.current;
-        const pct = motionListPctRef.current ?? loadListWidth(listMode);
-        if (panel && !panel.isCollapsed()) panel.resize(`${pct}%`);
-      });
-    },
-    [listMode, listPanelRef],
-  );
+  const listColumn = useListColumnWidth({
+    split,
+    motionPct: motion?.listPct,
+    mode: reviewing ? 'review' : 'normal',
+    panelRef: listPanelRef,
+  });
 
   // The view tabs' labels, measured: the list column (narrow, the sidebar)
   // never goes narrower than they and the row's chrome need.
@@ -513,7 +340,7 @@ export function RightInspector({
         <ViewTabs<SidebarView>
           variant="folder"
           aria-label="Task sidebar view"
-          value={segment}
+          value={sidebarView}
           onChange={(v) => pickTab(v)}
           onReselect={(next) => pickTab(next, true)}
           onMinWidth={onTabsMeasured}
@@ -524,9 +351,9 @@ export function RightInspector({
         <div className={folderStripSlot}>
           <IconButton
             size="sm"
-            title={segment === 'details' ? 'Hide details' : 'Details'}
-            pressed={segment === 'details'}
-            onClick={toggleDetails}
+            title={sidebarView === 'details' ? 'Hide details' : 'Details'}
+            pressed={sidebarView === 'details'}
+            onClick={nav.toggleDetails}
           >
             <Info size={14} strokeWidth={1.8} />
           </IconButton>
@@ -546,7 +373,7 @@ export function RightInspector({
   const history = (
     <HistoryList
       cwd={task.path}
-      commits={commits}
+      commits={nav.commits}
       loading={review.commits ? review.commits.loading : ws.data.commitsLoading}
       view={view}
       onSelectView={selectView}
@@ -568,7 +395,7 @@ export function RightInspector({
     <TaskDetails
       task={task}
       onEditSettings={onTaskSettings}
-      onOpenCommit={openCommit}
+      onOpenCommit={nav.openCommit}
       syncLinks={syncLinks}
     />
   );
@@ -579,7 +406,7 @@ export function RightInspector({
   // as a preview like any file's.
   const openChange = (path: string, staged: boolean, opts?: OpenOptions) => {
     if (!expanded) {
-      viewDiff(path, staged);
+      nav.viewDiff(path, staged);
       return;
     }
     const next = viewOfSection(staged ? 'staged' : 'unstaged');
@@ -614,8 +441,8 @@ export function RightInspector({
   );
 
   // Agent (normal mode's): the session's scratchpad and the project's
-  // memory. Their files open here, in the task's editor, as Files' do
-  // (A10): a scratchpad or memory file by its absolute path, plain.
+  // memory. Their files open here, in the task's editor, as Files' do:
+  // a scratchpad or memory file by its absolute path, plain.
   const agentView = (
     <AgentView
       task={task}
@@ -630,12 +457,12 @@ export function RightInspector({
   // Review mode's column: the PR's header over the picked view; its Files
   // list every file at the PR's head (the editor's view) on "All files".
   // Agent, PRs and Details are no review mode's.
-  const reviewTab = segment !== 'details' && segment !== 'agent' && segment !== 'prs';
+  const reviewTab = sidebarView !== 'details' && sidebarView !== 'agent' && sidebarView !== 'prs';
   const reviewColumn = mode && reviewTab && (
     <ReviewView
       task={task}
       mode={mode}
-      tab={segment}
+      tab={sidebarView}
       repo={{
         paths: ws.data.repoPaths,
         dirs: ws.data.repoDirs,
@@ -646,8 +473,8 @@ export function RightInspector({
       activePath={activePath(ws.layout)}
       onOpenFile={review.openFile}
       canOpenToSide={ws.layout.groups.length < 2}
-      onShowCommits={showPrCommits}
-      onShowTab={selectSegment}
+      onShowCommits={nav.showPrCommits}
+      onShowTab={nav.selectTab}
       notice={checkout.notice}
       onNavigate={review.navigate}
       onExit={review.exit}
@@ -659,23 +486,23 @@ export function RightInspector({
 
   const tree =
     reviewColumn ||
-    (segment === 'history'
+    (sidebarView === 'history'
       ? history
-      : segment === 'agent'
+      : sidebarView === 'agent'
         ? agentView
-        : segment === 'prs'
+        : sidebarView === 'prs'
           ? prsView
           : filesView);
 
   // Narrow (and Details, expanded): the details, or the tree column alone.
-  const list = segment === 'details' ? details : tree;
+  const list = sidebarView === 'details' ? details : tree;
 
   // The view tabs' sheet: the list under them, as an open file under its
   // tab, over Files' commit actions.
   const onSheet = (content: ReactNode) => (
     <div className={cn('flex h-full flex-col', folderSheet)}>
       <ViewPanel
-        value={segment}
+        value={sidebarView}
         order={viewTabs.map((t) => t.value)}
         onChange={(v) => pickTab(v)}
         className="flex min-h-0 flex-1 flex-col"
@@ -699,7 +526,7 @@ export function RightInspector({
 
   // The column's top (usage, banner, view row) and its sheet move between
   // the one column (narrow) and the split's list column (expanded) without
-  // remounting (PR-review log D265): a remount re-measured them in the list panel before
+  // remounting: a remount re-measured them in the list panel before
   // it had a width (headers wrapping, usage dropping its rings), painting a
   // jump before the motion, and reset the tree's open folders and scroll.
   // Split, `list` is the tree.
@@ -734,13 +561,10 @@ export function RightInspector({
         <div className="min-h-0 flex-1">
           <ResizablePanelGroup
             orientation="horizontal"
-            defaultLayout={split ? { list: listWidth, main: 100 - listWidth } : undefined}
-            onLayoutChanged={(layout) => {
-              const panel = listPanelRef.current;
-              if (!listDragged.current || layout.list === undefined || !panel) return;
-              listDragged.current = false;
-              saveListWidth(listMode, panel);
-            }}
+            defaultLayout={
+              split ? { list: listColumn.width, main: 100 - listColumn.width } : undefined
+            }
+            onLayoutChanged={listColumn.onLayoutChanged}
           >
             {/* Mounted only while split, ahead of "main", which keeps its place
               in the tree either way: the terminals below never remount. */}
@@ -748,9 +572,9 @@ export function RightInspector({
               <>
                 <ResizablePanel
                   id="list"
-                  // Where it splits (`listWidth`); the divider's double click
+                  // Where it splits (`listColumn.width`); the divider's double click
                   // goes back to the mode's default.
-                  defaultSize={`${listWidth}%`}
+                  defaultSize={`${listColumn.width}%`}
                   // Review mode's header and rows need room for their counts and
                   // actions beside their text (the tree and commits do with less),
                   // and the view tabs need theirs in full.
@@ -765,7 +589,7 @@ export function RightInspector({
                   <HeldFrame held={treeHeld} railed={treeRailed}>
                     {treeRailed && <div className="h-full pr-2">{rail(unfoldFromRail)}</div>}
                     <div
-                      ref={sizeListAtMode}
+                      ref={listColumn.columnRef}
                       className={cn('flex h-full min-h-0 flex-col pr-2', treeRailed && 'hidden')}
                     >
                       <MovableSlot host={top.host} />
@@ -778,13 +602,10 @@ export function RightInspector({
                 {/* A press (a drag, the double click that resets) or a key on
                   it makes the width that follows the user's. */}
                 <ResizableHandle
-                  onPointerDown={listGesture}
-                  onKeyDown={listGesture}
+                  onPointerDown={listColumn.gesture}
+                  onKeyDown={listColumn.gesture}
                   // Back to the mode's default, kept as the user's choice.
-                  onDoubleClick={() => {
-                    listDragged.current = true;
-                    listPanelRef.current?.resize(`${LIST_DEFAULTS[listMode]}%`);
-                  }}
+                  onDoubleClick={listColumn.reset}
                 />
               </>
             )}

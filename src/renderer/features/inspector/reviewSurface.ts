@@ -1,7 +1,7 @@
 import type { ReviewSurface } from '@renderer/features/review';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import { WORKING_VIEW } from '@renderer/features/editor';
-import { segmentOnMode, viewForMode, type CodeSegment } from './sidebarState';
+import { sidebarViewOnMode, viewForMode, type TabView } from './sidebarState';
 
 /** The editor's view as review mode's surface moves it: read back at once. */
 export type SurfaceWorkspace = Pick<EditorWorkspace, 'currentView' | 'selectView' | 'showPr'>;
@@ -9,9 +9,9 @@ export type SurfaceWorkspace = Pick<EditorWorkspace, 'currentView' | 'selectView
 /** The sidebar's view as review mode's surface moves it: read back at once. */
 export interface SurfaceSidebar {
   /** The view the sidebar shows now, ahead of the render that shows it. */
-  currentSegment: () => CodeSegment | 'details';
+  currentView: () => TabView | 'details';
   /** Show a view (also where Details returns to). */
-  showSegment: (next: CodeSegment) => void;
+  showView: (next: TabView) => void;
 }
 
 /**
@@ -33,10 +33,11 @@ export function reviewSurface(ws: SurfaceWorkspace, sidebar: SurfaceSidebar): Re
         ws.selectView(WORKING_VIEW);
       }
     },
-    showSegment: (on, landOn) => {
-      const segment = sidebar.currentSegment();
-      const next = landOn ?? segmentOnMode({ segment, was: on === 'exit', now: on === 'enter' });
-      if (next !== segment && next !== 'details') sidebar.showSegment(next);
+    showSidebarView: (on, landOn) => {
+      const shown = sidebar.currentView();
+      const next =
+        landOn ?? sidebarViewOnMode({ view: shown, was: on === 'exit', now: on === 'enter' });
+      if (next !== shown && next !== 'details') sidebar.showView(next);
     },
   };
 }

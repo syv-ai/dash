@@ -211,7 +211,7 @@ describe('review modes', () => {
     expect(modeOf('t1')).toBeUndefined();
     expect(surface.calls.slice(-2)).toEqual([
       ['showWorking', true],
-      ['showSegment', 'exit', null],
+      ['showSidebarView', 'exit', null],
     ]);
     expect(toasts).toEqual([
       { type: 'show', toast: expect.objectContaining({ description: 'db locked' }) },
@@ -247,7 +247,7 @@ describe('review modes', () => {
     const surface = fakeSurface();
     attach('t1', {
       ...surface,
-      showSegment: () => {
+      showSidebarView: () => {
         throw new Error('sidebar gone');
       },
     });
@@ -309,10 +309,10 @@ describe('review modes', () => {
     setMode('t1', gh(4));
     expect(modeOf('t1')).toBeNull();
     expect(surface.calls).toEqual([
-      ['showSegment', 'enter', null],
+      ['showSidebarView', 'enter', null],
       ['showPr', 4, null],
       ['showWorking', true],
-      ['showSegment', 'exit', null],
+      ['showSidebarView', 'exit', null],
     ]);
     expect(surface.signals[0]!.aborted).toBe(true);
   });
@@ -330,8 +330,8 @@ describe('review modes', () => {
     await vi.waitFor(() => expect(modeOf('t1')).toEqual(gh(4)));
     expect(surface.calls).toEqual([
       ['showWorking', true],
-      ['showSegment', 'exit', null],
-      ['showSegment', 'enter', null],
+      ['showSidebarView', 'exit', null],
+      ['showSidebarView', 'enter', null],
       ['showPr', 4, null],
     ]);
   });
@@ -367,7 +367,8 @@ function fakeSurface() {
       signals.push(signal);
     },
     showWorking: (ended: boolean) => void calls.push(['showWorking', ended]),
-    showSegment: (on: string, landOn: unknown) => void calls.push(['showSegment', on, landOn]),
+    showSidebarView: (on: string, landOn: unknown) =>
+      void calls.push(['showSidebarView', on, landOn]),
   };
 }
 
@@ -394,11 +395,11 @@ describe("review mode's surface", () => {
     setMode('t1', null);
     setMode('t1', gh(4));
     expect(surface.calls).toEqual([
-      ['showSegment', 'enter', 'files'],
+      ['showSidebarView', 'enter', 'files'],
       ['showPr', 4, null],
       ['showWorking', true],
-      ['showSegment', 'exit', null],
-      ['showSegment', 'enter', null],
+      ['showSidebarView', 'exit', null],
+      ['showSidebarView', 'enter', null],
       ['showPr', 4, null],
     ]);
   });
@@ -423,7 +424,7 @@ describe("review mode's surface", () => {
     setMode('t1', gh(5), 'threads');
     setMode('t1', gh(6));
     expect(surface.calls).toEqual([
-      ['showSegment', 'enter', 'threads'],
+      ['showSidebarView', 'enter', 'threads'],
       ['showPr', 5, null],
       ['showPr', 6, null],
     ]);
@@ -438,7 +439,7 @@ describe("review mode's surface", () => {
     surface.calls.length = 0;
     setMode('t1', gh(4));
     setMode('t1', gh(4), 'history');
-    expect(surface.calls).toEqual([['showSegment', 'enter', 'history']]);
+    expect(surface.calls).toEqual([['showSidebarView', 'enter', 'history']]);
     expect(api.prReviewSetMode).toHaveBeenCalledTimes(1);
   });
 
@@ -454,11 +455,11 @@ describe("review mode's surface", () => {
     settle('t1', gh(5), ask('t1'));
     settle('t1', null, ask('t1'));
     expect(surface.calls).toEqual([
-      ['showSegment', 'enter', null],
+      ['showSidebarView', 'enter', null],
       ['showPr', 4, null],
       ['showPr', 5, null],
       ['showWorking', true],
-      ['showSegment', 'exit', null],
+      ['showSidebarView', 'exit', null],
     ]);
     expect(api.prReviewSetMode).not.toHaveBeenCalled();
   });

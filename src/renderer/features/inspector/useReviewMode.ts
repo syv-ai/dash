@@ -21,7 +21,7 @@ import type { PrEntry } from '@renderer/features/git/views';
 import type { CommitSummary } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { openFileAt, useRangeCommits, WORKING_VIEW } from '@renderer/features/editor';
-import { firstChangedTreeFile, viewOnSegment, type CodeSegment } from './sidebarState';
+import { firstChangedTreeFile, editorViewOnPick, type TabView } from './sidebarState';
 import type { ReviewLanding } from '@renderer/features/review';
 import { viewOfScope } from '@renderer/features/comments';
 
@@ -59,9 +59,9 @@ export interface ReviewMode {
   /** Expand on a re-picked narrow view, when review mode decides what opens
    *  (Overview and Files: the PR's first changed file; Threads: the first
    *  open thread's, at its line). False: it doesn't. */
-  expandOn: (on: CodeSegment) => boolean;
+  expandOn: (on: TabView) => boolean;
   /** What picking a view does to the editor's view (leaving History). */
-  onSegment: (to: CodeSegment) => void;
+  onPickView: (to: TabView) => void;
   /** Show a draft or note where it was written: a PR's in review mode for
    *  that PR (entering it), any other outside review mode (leaving it). */
   navigate: (scope: string, path: string, commentId: string) => void;
@@ -187,8 +187,8 @@ export function reviewMode(
       else sidebar.openEditor();
       return true;
     },
-    onSegment: (to) => {
-      const next = viewOnSegment({ reviewing, to, viewKind: currentView().kind });
+    onPickView: (to) => {
+      const next = editorViewOnPick({ reviewing, to, viewKind: currentView().kind });
       if (next === 'working') selectView(WORKING_VIEW);
       else if (next === 'pr') showModePr();
     },

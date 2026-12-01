@@ -88,18 +88,18 @@ afterEach(() => {
 describe('the task sidebar module', () => {
   it("each task opening starts its views over, on Overview when it's in review mode", async () => {
     const { useProjects, taskSidebar, view, settle } = await start();
-    expect(view()).toMatchObject({ taskId: 't1', segment: 'files', agentPane: 'scratchpad' });
+    expect(view()).toMatchObject({ taskId: 't1', view: 'files', agentPane: 'scratchpad' });
     taskSidebar.show('history');
     settle('t2', PR);
     useProjects.setState({ activeTaskId: 't2' });
-    expect(view()).toMatchObject({ taskId: 't2', segment: 'overview', lastCode: 'overview' });
+    expect(view()).toMatchObject({ taskId: 't2', view: 'overview', lastTab: 'overview' });
   });
 
   it("review mode moves the open task's views without a component: entering shows Overview and the PR", async () => {
     const { useReviewModes, view, settle } = await start();
     settle('t1', null);
     useReviewModes.getState().setMode('t1', PR);
-    expect(view().segment).toBe('overview');
+    expect(view().view).toBe('overview');
     expect(ws.showPr).toHaveBeenCalledWith('t1', PR, expect.any(AbortSignal));
   });
 
@@ -130,7 +130,7 @@ describe('the task sidebar module', () => {
     useUi.getState().setMemoryRequestTaskId('t1');
     expect(useUi.getState().memoryRequestTaskId).toBeNull();
     expect(modeOf('t1')).toBeNull();
-    expect(view()).toMatchObject({ segment: 'agent', agentPane: 'memory' });
+    expect(view()).toMatchObject({ view: 'agent', agentPane: 'memory' });
     expect(shell.showNarrow).toHaveBeenCalledTimes(1);
   });
 
@@ -138,10 +138,10 @@ describe('the task sidebar module', () => {
     const { useProjects, useUi, view } = await start();
     useUi.getState().setMemoryRequestTaskId('t2');
     expect(useUi.getState().memoryRequestTaskId).toBe('t2');
-    expect(view().segment).toBe('files');
+    expect(view().view).toBe('files');
     useProjects.setState({ activeTaskId: 't2' });
     expect(useUi.getState().memoryRequestTaskId).toBeNull();
-    expect(view()).toMatchObject({ taskId: 't2', segment: 'agent', agentPane: 'memory' });
+    expect(view()).toMatchObject({ taskId: 't2', view: 'agent', agentPane: 'memory' });
   });
 
   it('a PR ask enters review mode for it, on Overview, and shows the sidebar narrow', async () => {
@@ -150,7 +150,7 @@ describe('the task sidebar module', () => {
     useUi.getState().setPrRequest({ taskId: 't1', pr: PR });
     expect(useUi.getState().prRequest).toBeNull();
     expect(modeOf('t1')).toEqual(PR);
-    expect(view().segment).toBe('overview');
+    expect(view().view).toBe('overview');
     expect(shell.showNarrow).toHaveBeenCalledTimes(1);
   });
 
@@ -158,8 +158,8 @@ describe('the task sidebar module', () => {
     const { taskSidebar, view, listed } = await start();
     listed('t1', { branch: 'feat', from: [{ number: 7 }], into: [] } as unknown as RelevantPrs);
     taskSidebar.show('prs');
-    expect(view().segment).toBe('prs');
+    expect(view().view).toBe('prs');
     listed('t1', { branch: 'feat', from: [], into: [] } as RelevantPrs);
-    expect(view()).toMatchObject({ segment: 'files', lastCode: 'files' });
+    expect(view()).toMatchObject({ view: 'files', lastTab: 'files' });
   });
 });

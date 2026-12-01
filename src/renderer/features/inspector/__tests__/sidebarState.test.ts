@@ -4,19 +4,19 @@ import {
   firstListedChange,
   firstTreeFile,
   normalViews,
-  pickSegment,
-  segmentAvailable,
-  segmentOnMode,
+  pickView,
+  sidebarViewAvailable,
+  sidebarViewOnMode,
   viewForMode,
   viewOnExit,
-  viewOnSegment,
-  type CodeSegment,
+  editorViewOnPick,
+  type TabView,
 } from '../sidebarState';
 
-describe('pickSegment', () => {
+describe('pickView', () => {
   const pick = (
-    current: CodeSegment | 'details',
-    next: CodeSegment,
+    current: TabView | 'details',
+    next: TabView,
     expanded: boolean,
     {
       changesOnly = false,
@@ -29,7 +29,7 @@ describe('pickSegment', () => {
       openThread?: boolean;
       reselect?: boolean;
     } = {},
-  ) => pickSegment({ current, next, reselect, expanded, changesOnly, listedChanges, openThread });
+  ) => pickView({ current, next, reselect, expanded, changesOnly, listedChanges, openThread });
 
   it('does nothing on a single click of the current view', () => {
     expect(pick('files', 'files', true, { reselect: false })).toBe('none');
@@ -139,9 +139,9 @@ describe('firstChangedTreeFile', () => {
   });
 });
 
-describe('segmentOnMode', () => {
-  const on = (segment: CodeSegment | 'details', was?: boolean, now?: boolean) =>
-    segmentOnMode({ segment, was, now });
+describe('sidebarViewOnMode', () => {
+  const on = (view: TabView | 'details', was?: boolean, now?: boolean) =>
+    sidebarViewOnMode({ view, was, now });
 
   it('shows Overview for a task found in review mode, or one entering it', () => {
     expect(on('files', undefined, true)).toBe('overview');
@@ -151,7 +151,7 @@ describe('segmentOnMode', () => {
 
   it('shows the view review mode was entered on, only as it starts', () => {
     const land = (was: boolean | undefined, landOn: 'files' | 'threads' | 'history') =>
-      segmentOnMode({ segment: 'prs', was, now: true, landOn });
+      sidebarViewOnMode({ view: 'prs', was, now: true, landOn });
     expect(land(false, 'files')).toBe('files');
     expect(land(false, 'threads')).toBe('threads');
     expect(land(false, 'history')).toBe('history');
@@ -197,34 +197,34 @@ describe('normalViews', () => {
   });
 });
 
-describe('segmentAvailable', () => {
+describe('sidebarViewAvailable', () => {
   const git = { git: true, prs: true };
   it('leaves PRs for Files once the tab goes, and keeps any other view', () => {
-    expect(segmentAvailable('prs', { ...git, prs: false })).toBe('files');
-    expect(segmentAvailable('prs', git)).toBe('prs');
-    expect(segmentAvailable('history', { ...git, prs: false })).toBe('history');
-    expect(segmentAvailable('details', { ...git, prs: false })).toBe('details');
+    expect(sidebarViewAvailable('prs', { ...git, prs: false })).toBe('files');
+    expect(sidebarViewAvailable('prs', git)).toBe('prs');
+    expect(sidebarViewAvailable('history', { ...git, prs: false })).toBe('history');
+    expect(sidebarViewAvailable('details', { ...git, prs: false })).toBe('details');
   });
 
   it("leaves git's views for Files once the folder has no git", () => {
     const plain = { git: false, prs: true };
-    expect(segmentAvailable('history', plain)).toBe('files');
-    expect(segmentAvailable('prs', plain)).toBe('files');
-    expect(segmentAvailable('agent', plain)).toBe('agent');
-    expect(segmentAvailable('details', plain)).toBe('details');
+    expect(sidebarViewAvailable('history', plain)).toBe('files');
+    expect(sidebarViewAvailable('prs', plain)).toBe('files');
+    expect(sidebarViewAvailable('agent', plain)).toBe('agent');
+    expect(sidebarViewAvailable('details', plain)).toBe('details');
   });
 });
 
-describe('viewOnSegment', () => {
+describe('editorViewOnPick', () => {
   it("leaves History's commit for the PR in review mode, the working tree otherwise", () => {
-    expect(viewOnSegment({ reviewing: true, to: 'files', viewKind: 'commit' })).toBe('pr');
-    expect(viewOnSegment({ reviewing: false, to: 'files', viewKind: 'commit' })).toBe('working');
+    expect(editorViewOnPick({ reviewing: true, to: 'files', viewKind: 'commit' })).toBe('pr');
+    expect(editorViewOnPick({ reviewing: false, to: 'files', viewKind: 'commit' })).toBe('working');
   });
 
   it('keeps the view on History, and any view that is not a commit', () => {
-    expect(viewOnSegment({ reviewing: true, to: 'history', viewKind: 'commit' })).toBeNull();
-    expect(viewOnSegment({ reviewing: true, to: 'overview', viewKind: 'pr' })).toBeNull();
-    expect(viewOnSegment({ reviewing: false, to: 'files', viewKind: 'working' })).toBeNull();
+    expect(editorViewOnPick({ reviewing: true, to: 'history', viewKind: 'commit' })).toBeNull();
+    expect(editorViewOnPick({ reviewing: true, to: 'overview', viewKind: 'pr' })).toBeNull();
+    expect(editorViewOnPick({ reviewing: false, to: 'files', viewKind: 'working' })).toBeNull();
   });
 });
 

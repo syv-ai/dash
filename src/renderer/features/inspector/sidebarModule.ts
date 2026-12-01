@@ -9,7 +9,7 @@ import {
 import { anyOf, onSelect, type StoreModule } from '@renderer/platform';
 import { selectActiveTask, selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
-import { segmentAvailable } from './sidebarState';
+import { sidebarViewAvailable } from './sidebarState';
 import { taskSidebar, useTaskSidebar } from './taskSidebar';
 import { reviewSurface } from './reviewSurface';
 
@@ -48,8 +48,8 @@ export const sidebarModule = (shell: SidebarShell): StoreModule => ({
               showPr: (pr, signal) => editorWorkspace.showPr(taskId, pr, signal),
             },
             {
-              currentSegment: () => taskSidebar.current(),
-              showSegment: (next) => taskSidebar.show(next),
+              currentView: () => taskSidebar.current(),
+              showView: (next) => taskSidebar.show(next),
             },
           );
           detach = useReviewModes.getState().attach(taskId, surface);
@@ -60,7 +60,7 @@ export const sidebarModule = (shell: SidebarShell): StoreModule => ({
     add(() => detach?.());
 
     // ── Asked for the task's memory (a menu's "Memories", a project's
-    // count): Agent on its Memory pane, shown narrow if collapsed (A12).
+    // count): Agent on its Memory pane, shown narrow if collapsed.
     // Agent is normal mode's alone, so the ask ends review mode first. ──
     add(
       onSelect(
@@ -105,13 +105,13 @@ export const sidebarModule = (shell: SidebarShell): StoreModule => ({
     // leaves for Files. ──
     const keepAvailable = () => {
       const task = activeTask();
-      const { taskId, segment } = useTaskSidebar.getState();
+      const { taskId, view } = useTaskSidebar.getState();
       if (!task || task.id !== taskId) return;
       const available = {
         git: selectProjectHasGit(useProjects.getState(), task.projectId),
         prs: prsTabShown(heldRelevant(task.id)),
       };
-      if (segmentAvailable(segment, available) !== segment) taskSidebar.show('files');
+      if (sidebarViewAvailable(view, available) !== view) taskSidebar.show('files');
     };
     add(useTaskSidebar.subscribe(keepAvailable));
     add(useProjects.subscribe(keepAvailable));
