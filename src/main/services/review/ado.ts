@@ -159,11 +159,10 @@ export function latestIteration(iterations: unknown): {
   const its = list<RawIteration>(iterations).filter((i) => typeof i.id === 'number');
   if (its.length === 0) throw new Error('The pull request has no iterations');
   const last = its.reduce((a, b) => (b.id! > a.id! ? b : a));
-  return {
-    id: last.id!,
-    head: last.sourceRefCommit?.commitId ?? '',
-    base: last.commonRefCommit?.commitId ?? '',
-  };
+  const head = last.sourceRefCommit?.commitId;
+  const base = last.commonRefCommit?.commitId;
+  if (!head || !base) throw new Error("The pull request's latest iteration names no commits");
+  return { id: last.id!, head, base };
 }
 
 const prUrl = (ctx: AdoRepoContext, id: number) =>

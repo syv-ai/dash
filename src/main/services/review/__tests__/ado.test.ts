@@ -17,6 +17,7 @@ import {
   adoVote,
   adoWriteError,
   changeTrackingIds,
+  latestIteration,
   newestDate,
   makeAdoProvider,
   threadPaths,
@@ -34,6 +35,22 @@ const iterations = {
 const pr = prFixture;
 const checks = [{ name: 'CI', state: 'passing' as const, url: 'https://ci/1' }];
 const filesAtHead = new Set(['src/app/moved.ts', 'src/app/unmoved.ts']);
+
+describe('latestIteration', () => {
+  it('is the newest iteration, with its head and merge-base', () => {
+    expect(latestIteration(iterations)).toEqual({ id: 11, head: 'HEAD11', base: 'BASE11' });
+  });
+
+  it('refuses one without its commits, so no view diffs against an empty revision', () => {
+    for (const missing of ['sourceRefCommit', 'commonRefCommit'] as const) {
+      const partial = { ...iterations.value[1]!, [missing]: undefined };
+      expect(() => latestIteration({ value: [partial] }), missing).toThrow(/names no commits/);
+    }
+    expect(() =>
+      latestIteration({ value: [{ id: 2, sourceRefCommit: {}, commonRefCommit: {} }] }),
+    ).toThrow(/names no commits/);
+  });
+});
 
 describe('adoReviewFrom', () => {
   const review = adoReviewFrom(
