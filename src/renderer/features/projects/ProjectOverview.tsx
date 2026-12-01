@@ -18,6 +18,7 @@ import { agentState } from '@renderer/features/tasks';
 import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import { ProjectPrs, type ProjectPrActions } from './ProjectPrs';
 import { ActivityDot } from './ActivityDot';
+import { remoteLink } from './remoteLink';
 import { LinkedItemLinks, MainRepoBadge, TaskActions } from '@renderer/features/tasks/views';
 import { ago } from '@shared/time';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
@@ -33,7 +34,8 @@ import {
 import { TaskTokenBadge, TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { openInIde } from '@renderer/features/ide';
-import { plural } from '@renderer/lib';
+import { getBindingKeys, plural } from '@renderer/lib';
+import { useSettings } from '@renderer/state/settings';
 
 interface ProjectOverviewProps {
   project: Project;
@@ -56,12 +58,14 @@ interface ProjectOverviewProps {
 type ProjectView = 'tasks' | 'prs';
 const VIEWS: readonly ProjectView[] = ['tasks', 'prs'];
 
-function remoteDisplayName(remote: string): string {
-  return remote
-    .replace(/^https?:\/\//, '')
-    .replace(/\.git$/, '')
-    .replace(/^github\.com\//, '')
-    .replace(/^dev\.azure\.com\//, '');
+function RemoteLink({ remote }: { remote: string }) {
+  const { href, label } = remoteLink(remote);
+  if (!href) return <span title={remote}>{label}</span>;
+  return (
+    <TextLink href={href} title={remote}>
+      {label}
+    </TextLink>
+  );
 }
 
 /**
@@ -95,6 +99,7 @@ export function ProjectOverview({
   onRestoreTask,
 }: ProjectOverviewProps) {
   const taskActivity = useRuntime((s) => s.taskActivity);
+  const newTaskBinding = useSettings((s) => s.keybindings.newTask);
   const branchByTask = useGit((s) => s.branchByTask);
   const projectTokens = useRuntime((s) => s.projectTokenStats[project.id]);
   // A plain folder has no PRs: its page is its tasks, with no switch
@@ -143,9 +148,7 @@ export function ProjectOverview({
                   <span className="flex min-w-0 items-center gap-1">
                     <Globe size={11} strokeWidth={1.8} />
                     <span className="truncate max-w-50">
-                      <TextLink href={project.gitRemote} title={project.gitRemote}>
-                        {remoteDisplayName(project.gitRemote)}
-                      </TextLink>
+                      <RemoteLink remote={project.gitRemote} />
                     </span>
                   </span>
                 )}
@@ -250,11 +253,13 @@ export function ProjectOverview({
                   <p className="text-base text-ink-2 mb-4">
                     No tasks yet — create one to start a Claude session.
                   </p>
-                  <div className="type-caption inline-flex items-center gap-1.5">
-                    <Kbd>Cmd</Kbd>
-                    <span>+</span>
-                    <Kbd>N</Kbd>
-                  </div>
+                  {newTaskBinding && (
+                    <div className="inline-flex items-center gap-0.5">
+                      {getBindingKeys(newTaskBinding).map((key, i) => (
+                        <Kbd key={i}>{key}</Kbd>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
