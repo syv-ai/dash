@@ -8,6 +8,7 @@ import {
   prDateTime,
   reviewerRoster,
   threadsResolved,
+  writeErrorText,
 } from '../labels';
 
 describe('diffTotals', () => {
@@ -109,5 +110,18 @@ describe('commentRoleTip', () => {
 
   it('leaves the state out when the reviewer is not listed', () => {
     expect(commentRoleTip('Reviewer', 'eve', pr)).toBe('Requested reviewer');
+  });
+});
+
+describe('writeErrorText', () => {
+  it('says why a write failed, with the token’s fix unless it is shown apart', () => {
+    expect(writeErrorText({ kind: 'other', message: 'offline' })).toBe('offline');
+    expect(writeErrorText({ kind: 'scope', fix: 'gh auth refresh -s repo' })).toBe(
+      "the token can't write to this PR (gh auth refresh -s repo)",
+    );
+    expect(writeErrorText({ kind: 'scope', fix: 'gh auth refresh -s repo' }, false)).toBe(
+      "the token can't write to this PR",
+    );
+    expect(writeErrorText({ kind: 'pending-review' })).toMatch(/^you have a pending review/);
   });
 });

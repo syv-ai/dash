@@ -32,7 +32,7 @@ import {
   threadsLineShort,
   VERDICT_LABELS,
 } from './finishReview';
-import { diffTotals, providerName } from './labels';
+import { diffTotals, providerName, writeErrorText } from './labels';
 import { checksRollup, checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
 import { toast, writeClipboard } from '@renderer/platform';
@@ -279,7 +279,7 @@ function Sheet({
           </div>
         </section>
       </div>
-      <DialogFooter status={error && <WriteError {...error} provider={review.provider} />}>
+      <DialogFooter status={error && <WriteError {...error} />}>
         <Button variant="ghost" disabled={busy} onClick={close}>
           Cancel
         </Button>
@@ -295,11 +295,9 @@ function Sheet({
 /** Why the post failed, and what reached the PR before it did. */
 function WriteError({
   error,
-  provider,
   posted,
 }: {
   error: PrWriteError;
-  provider: PrReview['provider'];
   /** Drafts that reached the PR before the error; the rest are still drafts. */
   posted: number;
 }) {
@@ -308,25 +306,14 @@ function WriteError({
       ? `${posted} ${posted === 1 ? 'comment was' : 'comments were'} posted; the rest are kept as drafts.`
       : 'Your drafts are kept.';
   const [copied, flashCopied] = useFlash();
-  if (error.kind === 'pending-review') {
-    return (
-      <p className="text-xs text-state-fail">
-        You have a pending review on GitHub; submit or discard it there, then try again. {kept}
-      </p>
-    );
-  }
-  if (error.kind === 'other') {
-    return (
-      <p className="text-xs break-words text-state-fail">
-        {error.message} {posted > 0 ? kept : ''}
-      </p>
-    );
+  // The fix is shown below, to copy; a forge's message may end in its own stop.
+  const why = `Could not post the review: ${writeErrorText(error, false).replace(/[.\s]+$/, '')}. ${kept}`;
+  if (error.kind !== 'scope') {
+    return <p className="text-xs break-words text-state-fail">{why}</p>;
   }
   return (
     <div className="grid gap-1 text-xs">
-      <span className="text-state-fail">
-        {providerName(provider)} refused the write: the token can&apos;t write to this PR. {kept}
-      </span>
+      <span className="text-state-fail">{why}</span>
       <div className="flex items-center gap-1 rounded-md bg-well px-2 py-1">
         <span className="flex-1 font-mono break-words text-ink-2">{error.fix}</span>
         <IconButton

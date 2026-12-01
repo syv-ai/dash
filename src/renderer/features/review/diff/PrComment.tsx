@@ -3,7 +3,7 @@ import { Bot, ExternalLink, Pencil } from 'lucide-react';
 import { ago } from '@shared/time';
 import { isMoved, isPrComment } from '@shared/diffComments';
 import type { DiffComment, PrReactionContent, PrReviewComment } from '@shared/types';
-import { isPendingComment, type ReplyPoster } from '../reviewSession';
+import { isPendingComment } from '../reviewSession';
 import { DraftActions, DraftEditor } from '../DraftActions';
 import { commentRole, commentRoleTip, providerName } from '../labels';
 import { Avatar, Badge, TextLink, Tooltip } from '@renderer/ui/primitives';
@@ -59,8 +59,8 @@ export function CommentFrame({
   );
 }
 
-/** A role badge's colour (PR-review log D223): the author in the link blue, a reviewer in
- *  the merged-PR purple. */
+/** A role badge's colour, an exception logged in docs/styling.md: the author in the link
+ *  blue, a reviewer in the merged-PR purple. */
 const ROLE_TONES = { Author: 'link', Reviewer: 'merged' } as const;
 
 /** A comment on the forge: who wrote it (to their profile where the forge
@@ -141,14 +141,14 @@ export function PostedComment({
  */
 export function DraftComment({
   draft,
-  poster = null,
+  postReply = null,
   place,
   mentions,
   prHead,
 }: {
   draft: DiffComment;
   /** On the own PR, a reply's Post reply / Post & resolve. */
-  poster?: ReplyPoster | null;
+  postReply?: PrThreadContext['postReply'];
   /** Where it sits, for a draft listed off the code ("a.ts:3"). */
   place?: ReactNode;
   mentions?: readonly string[];
@@ -181,11 +181,11 @@ export function DraftComment({
         subtitle={place && own(place)}
         actions={own(<DraftActions comment={draft} onEdit={() => setEditing(true)} />)}
         footer={
-          poster &&
+          postReply &&
           draft.replyTo &&
           own(
             <div className="flex flex-wrap justify-end gap-1.5">
-              <PostReplyButtons draft={draft} poster={poster} />
+              <PostReplyButtons draft={draft} postReply={postReply} />
             </div>,
           )
         }

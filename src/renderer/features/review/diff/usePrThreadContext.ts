@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import type {
+  DiffComment,
   PrReactionContent,
   PrReview,
   PrReviewComment,
   PrReviewThread,
-  PrWriteError,
 } from '@shared/types';
-import { useReviewSession, type ReplyPoster } from '../reviewSession';
+import { useReviewSession } from '../reviewSession';
 import { buildReviewPrompt } from '../reviewPrompt';
+import { writeErrorText } from '../labels';
 import { mentionCandidates } from '@renderer/features/comments';
 import { toast } from '@renderer/platform';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
@@ -21,22 +22,22 @@ export interface PrThreadContext {
   draftScope: string | null;
   /** Why a thread can't take a draft reply now (no draft scope); null when it can. */
   replyBlocked: string | null;
-  /** On the own PR: where draft replies post from (Post reply / Post & resolve). */
-  replyPoster: ReplyPoster | null;
+  /** On the own PR: post a draft reply at once, and resolve its thread too
+   *  with `resolve` (Post reply / Post & resolve); null elsewhere. A refusal
+   *  toasts and keeps the draft. */
+  postReply: ((draft: DiffComment, resolve: boolean) => void) | null;
   /** Who `@` completes from in a reply. */
   mentions: string[];
   setResolved: (thread: PrReviewThread, resolved: boolean) => void;
   /** Type the thread into the task's prompt ("Ask agent"). */
   ask: (thread: PrReviewThread) => void;
   /** Reply to a general comment (the PR's conversation): posts at once, on
-   *  the person's Post reply (PR-review log D225). Answers whether it posted; a refusal toasts. */
+   *  the person's Post reply: no draft, since nothing else would send it. Answers
+   *  whether it posted; a refusal toasts. */
   replyGeneral: (comment: PrReviewComment, text: string) => Promise<boolean>;
-  /** Give or take back the viewer's reaction: posts at once (PR-review log D194). */
+  /** Give or take back the viewer's reaction: posts at once, like a resolve. */
   react: (comment: PrReviewComment, content: PrReactionContent, on: boolean) => void;
 }
-
-const why = (e: PrWriteError, fallback: string): string =>
-  e.kind === 'other' ? e.message : e.kind === 'scope' ? `the token can't (${e.fix})` : fallback;
 
 /**
  * The thread cards' context for a PR: null until its review has loaded or
@@ -67,8 +68,21 @@ export function usePrThreadContext({
         : taskId
           ? "The task's drafts are still loading"
           : 'Replies are drafted in a task; open this PR from one',
-      replyPoster:
-        review.viewerIsAuthor && draftScope && taskId ? { projectId, cwd, taskId, review } : null,
+      postReply:
+        review.viewerIsAuthor && draftScope && taskId
+          ? (draft, resolve) =>
+              void store()
+                .postReply({ projectId, cwd, taskId, review }, draft, resolve)
+                .then((r) => {
+                  if (r.ok)
+                    toast.success(resolve ? 'Reply posted; thread resolved' : 'Reply posted');
+                  else if (r.posted)
+                    toast.error(
+                      `Reply posted, but the thread wasn't resolved: ${writeErrorText(r.error)}`,
+                    );
+                  else toast.error(`Could not post the reply: ${writeErrorText(r.error)}`);
+                })
+          : null,
       mentions: mentionCandidates(review),
       setResolved: (thread, resolved) =>
         void store()
@@ -76,7 +90,7 @@ export function usePrThreadContext({
           .then((r) => {
             if (!r.ok)
               toast.error(
-                `Could not ${resolved ? 'resolve' : 'reactivate'} the thread: ${why(r.error, 'the PR refused the change')}`,
+                `Could not ${resolved ? 'resolve' : 'reactivate'} the thread: ${writeErrorText(r.error)}`,
               );
           }),
       ask: (thread) => {
@@ -85,7 +99,7 @@ export function usePrThreadContext({
       replyGeneral: async (comment, text) => {
         const r = await store().replyGeneral(projectId, cwd, review, comment, text);
         if (r.ok) toast.success('Reply posted');
-        else toast.error(`Could not post the reply: ${why(r.error, 'the PR refused it')}`);
+        else toast.error(`Could not post the reply: ${writeErrorText(r.error)}`);
         return r.ok;
       },
       react: (comment, content, on) =>
@@ -94,7 +108,7 @@ export function usePrThreadContext({
           .then((r) => {
             if (!r.ok)
               toast.error(
-                `Could not ${on ? 'add' : 'remove'} the reaction: ${why(r.error, 'the PR refused it')}`,
+                `Could not ${on ? 'add' : 'remove'} the reaction: ${writeErrorText(r.error)}`,
               );
           }),
     };

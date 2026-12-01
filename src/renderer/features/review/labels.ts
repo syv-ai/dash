@@ -6,11 +6,27 @@ import type {
   PrReviewThread,
   PrReviewer,
   PrState,
+  PrWriteError,
 } from '@shared/types';
 import { dateTime, type ClockOptions } from '@shared/time';
 
 /** The forge's name, as people say it. */
 export const providerName = (p: PrProvider): string => (p === 'ado' ? 'Azure DevOps' : 'GitHub');
+
+/** Why a write to the PR failed, as the clause after "Could not …: ". The
+ *  token's fix is left out (`withFix: false`) where it is shown on its own. */
+export function writeErrorText(error: PrWriteError, withFix = true): string {
+  switch (error.kind) {
+    case 'other':
+      return error.message;
+    case 'scope':
+      return withFix
+        ? `the token can't write to this PR (${error.fix})`
+        : "the token can't write to this PR";
+    case 'pending-review':
+      return 'you have a pending review on the PR; submit or discard it there, then try again';
+  }
+}
 
 /** A comment author's role badge: "Author" first, else "Reviewer", else nothing. Forge
  *  logins compare case-insensitively. */

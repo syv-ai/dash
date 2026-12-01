@@ -48,7 +48,7 @@ export function PrThreadCard({
   /** Opens its file at its line, from the named place (a thread on a line). */
   onOpenLocation?: () => void;
 }) {
-  const { draftScope, replyBlocked, replyPoster, mentions } = context;
+  const { draftScope, replyBlocked, postReply, mentions } = context;
   const [open, setOpen] = useState(defaultOpen);
   const [replying, setReplying] = useState(false);
   const drafts = useCommentsStore(
@@ -154,7 +154,7 @@ export function PrThreadCard({
             ))}
             {drafts.map((d) => (
               <div key={d.id} className="rounded-lg border border-line bg-well p-3">
-                <DraftComment draft={d} poster={replyPoster} mentions={mentions} />
+                <DraftComment draft={d} postReply={postReply} mentions={mentions} />
               </div>
             ))}
             {replying && (
