@@ -22,7 +22,7 @@ export const runGit: RunGit = async (cwd, args, timeout) =>
 /** The URL git would use for `remote` (the current branch's remote when
  *  omitted), with no network call; undefined when git can't say. */
 export const remoteUrl = (cwd: string, run: RunGit = runGit, remote?: string) =>
-  run(cwd, ['ls-remote', '--get-url', ...(remote ? [remote] : [])], 15_000).then(
+  run(cwd, ['ls-remote', '--get-url', ...(remote ? [remote] : [])], GIT_LOCAL_TIMEOUT_MS).then(
     (out) => out.trim() || undefined,
     () => undefined,
   );
@@ -35,7 +35,7 @@ export const remoteUrl = (cwd: string, run: RunGit = runGit, remote?: string) =>
  */
 export async function pushUrl(cwd: string, run: RunGit = runGit): Promise<string | undefined> {
   const read = (args: string[]) =>
-    run(cwd, args, 15_000).then(
+    run(cwd, args, GIT_LOCAL_TIMEOUT_MS).then(
       (out) => out.trim() || undefined,
       () => undefined,
     );
@@ -50,7 +50,7 @@ export async function pushUrl(cwd: string, run: RunGit = runGit): Promise<string
 }
 
 const has = (cwd: string, sha: string, run: RunGit) =>
-  run(cwd, ['cat-file', '-e', `${sha}^{commit}`], 15_000).then(
+  run(cwd, ['cat-file', '-e', `${sha}^{commit}`], GIT_LOCAL_TIMEOUT_MS).then(
     () => true,
     () => false,
   );
@@ -136,7 +136,7 @@ const isFastForwardConflict = (err: unknown): boolean =>
   /non-fast-forward|\[rejected\]|refusing to fetch into branch|checked out/i.test(gitStderr(err));
 
 const hasRef = (cwd: string, ref: string, run: RunGit) =>
-  run(cwd, ['rev-parse', '--verify', '--quiet', ref], 15_000).then(
+  run(cwd, ['rev-parse', '--verify', '--quiet', ref], GIT_LOCAL_TIMEOUT_MS).then(
     () => true,
     () => false,
   );
@@ -185,15 +185,20 @@ export async function fetchOriginBranch(
     throw RemoteError.of(`Could not fetch ${branch} from origin`, err, { remote: origin });
   }
   if (!(await hasRef(cwd, `refs/heads/${branch}`, run))) {
-    await run(cwd, ['branch', '--track', branch, remote], 15_000);
+    await run(cwd, ['branch', '--track', branch, remote], GIT_LOCAL_TIMEOUT_MS);
     return;
   }
   await fetchHeadInto(cwd, '.', `${remote}:refs/heads/${branch}`, branch, run);
-  const tracks = await run(cwd, ['config', '--get', `branch.${branch}.merge`], 15_000).then(
+  const tracks = await run(
+    cwd,
+    ['config', '--get', `branch.${branch}.merge`],
+    GIT_LOCAL_TIMEOUT_MS,
+  ).then(
     (out) => !!out.trim(),
     () => false,
   );
-  if (!tracks) await run(cwd, ['branch', `--set-upstream-to=${remote}`, branch], 15_000);
+  if (!tracks)
+    await run(cwd, ['branch', `--set-upstream-to=${remote}`, branch], GIT_LOCAL_TIMEOUT_MS);
 }
 
 /**
@@ -223,7 +228,7 @@ export async function localDiffStat(
 ): Promise<{ additions: number; deletions: number } | null> {
   if (!base || !head || !(await has(cwd, base, run)) || !(await has(cwd, head, run))) return null;
   try {
-    const out = await run(cwd, ['diff', '--shortstat', `${base}...${head}`], 15_000);
+    const out = await run(cwd, ['diff', '--shortstat', `${base}...${head}`], GIT_LOCAL_TIMEOUT_MS);
     const count = (what: string) => Number(new RegExp(`(\\d+) ${what}`).exec(out)?.[1] ?? 0);
     return { additions: count('insertion'), deletions: count('deletion') };
   } catch {
@@ -239,7 +244,11 @@ export async function filesAtCommit(
   run: RunGit = runGit,
 ): Promise<Set<string>> {
   if (paths.length === 0) return new Set();
-  const out = await run(cwd, ['ls-tree', '-r', '--name-only', sha, '--', ...paths], 15_000);
+  const out = await run(
+    cwd,
+    ['ls-tree', '-r', '--name-only', sha, '--', ...paths],
+    GIT_LOCAL_TIMEOUT_MS,
+  );
   return new Set(out.split('\n').filter(Boolean));
 }
 
@@ -303,9 +312,12 @@ export async function prLocalStats(
   const countOf = (out: string) => Number(out.trim()) || 0;
   const [diff, commits, behindBase] = await Promise.all([
     run(cwd, ['diff', '-z', '--raw', '--numstat', '-M', '--no-abbrev', base, head], 30_000),
-    run(cwd, ['rev-list', '--count', `${base}..${head}`], 15_000).then(countOf),
+    run(cwd, ['rev-list', '--count', `${base}..${head}`], GIT_LOCAL_TIMEOUT_MS).then(countOf),
     baseTip
-      ? run(cwd, ['rev-list', '--count', `${head}..${baseTip}`], 15_000).then(countOf, () => null)
+      ? run(cwd, ['rev-list', '--count', `${head}..${baseTip}`], GIT_LOCAL_TIMEOUT_MS).then(
+          countOf,
+          () => null,
+        )
       : Promise.resolve(null),
   ]);
   return { files: parseRawNumstat(diff), commits, behindBase };
@@ -324,8 +336,8 @@ export async function checkoutVsHead(
   if (!head || !(await has(cwd, head, run))) return null;
   try {
     const [sha, counts] = await Promise.all([
-      run(cwd, ['rev-parse', 'HEAD'], 15_000),
-      run(cwd, ['rev-list', '--left-right', '--count', `${head}...HEAD`], 15_000),
+      run(cwd, ['rev-parse', 'HEAD'], GIT_LOCAL_TIMEOUT_MS),
+      run(cwd, ['rev-list', '--left-right', '--count', `${head}...HEAD`], GIT_LOCAL_TIMEOUT_MS),
     ]);
     const [behind = 0, ahead = 0] = counts.trim().split(/\s+/).map(Number);
     return { atHead: sha.trim() === head, ahead, behind };
