@@ -633,7 +633,7 @@ describe('TerminalSessionManager: OSC 8 links', () => {
     return opened;
   };
 
-  it('takes any scheme and hands each link to the opener with the text it shows (D184)', async () => {
+  it('takes any scheme and hands each link to the opener with the text it shows', async () => {
     const opened = await linkPort();
     shell();
     expect(term().options.linkHandler).toMatchObject({ allowNonHttpProtocols: true });

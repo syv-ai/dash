@@ -1,5 +1,5 @@
 /**
- * Review mode, per task, as a state machine (D73). `reduceReviewMode` is the
+ * Review mode, per task, as a state machine. `reduceReviewMode` is the
  * whole rule set: what each event does to a task's mode, and what follows
  * from it (a save, the editor's view, the sidebar's view, a toast). The store
  * runs it: it keeps each task's state, sends the saves to main, and hands the

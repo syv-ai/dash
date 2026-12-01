@@ -26,7 +26,7 @@ import { visibleText } from '@shared/visibleText';
 const MAX_SHOWN_SCHEME = 40;
 
 /**
- * Opens a link through main's opener (D167): main decides what it may do,
+ * Opens a link through main's opener: main decides what it may do,
  * and this asks the person, says why nothing opened, or opens a task's file in
  * Dash.
  */
@@ -69,7 +69,7 @@ async function ask(ticket: string, request: LinkAsk): Promise<void> {
   const { confirmed, checked } = await confirmWith(question(request));
   if (!confirmed) return;
   const outcome = unwrap(await ipc().linksConfirm({ ticket }));
-  // A link that changed while asked (D171) isn't the one the person agreed never to be asked about.
+  // A link that changed while asked isn't the one the person agreed never to be asked about.
   const kept = checked && outcome.status === 'opened' ? remember(request) : null;
   if (kept) useSettings.getState().setLinks(kept);
   await settle(outcome);
@@ -93,7 +93,7 @@ const TEXT_TITLE = {
 function question(request: LinkAsk): ConfirmOptions {
   if (request.kind === 'text') {
     // The destination on a line of its own, so a host's registrable domain stays in view; the
-    // text on its own, outside any quote it could close to append its own words (D186).
+    // text on its own, outside any quote it could close to append its own words.
     return {
       title: TEXT_TITLE[request.destination](request.name),
       message: `The link reads:\n${request.text}\n\nIt goes to ${request.href}`,

@@ -37,7 +37,7 @@ let nextId = 0;
 /**
  * One file tree's lazy folders (ignored, or symlinks), read as they open.
  * Per tree, not shared: two trees on one folder open different folders.
- * Held per cwd (D103), so a read for one checkout never wipes another's,
+ * Held per cwd, so a read for one checkout never wipes another's,
  * and per disk version (`useTreeVersion`), so a change reads the open ones
  * again. Least recently held first out, and only once nobody holds it.
  */

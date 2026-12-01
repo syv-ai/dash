@@ -86,7 +86,7 @@ const NO_FILES: readonly FileChange[] = [];
 /**
  * Normal mode's Files: a top row with where the branch stands against its
  * upstream (while they differ; else the changes' tally, as review Files' row
- * has, PR-review log D269) and the "All files" switch, then one tree: the changes as staged
+ * has) and the "All files" switch, then one tree: the changes as staged
  * and unstaged sections (or the commit run, or "No changes"), or every file.
  * A plain folder (no git) has its files alone.
  */
