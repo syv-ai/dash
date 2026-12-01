@@ -12,7 +12,7 @@ type Model = monacoEditor.ITextModel;
 
 /** The revisions a view diffs: the original side's, and the modified side's
  *  (null: the working file itself). */
-export function viewRevisions(view: EditorView): { original: string; modified: string | null } {
+function viewRevisions(view: EditorView): { original: string; modified: string | null } {
   switch (view.kind) {
     case 'working':
       return { original: view.ref, modified: null };

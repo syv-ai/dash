@@ -81,7 +81,7 @@ interface EditorTabsState {
 }
 
 /** A workspace's stored tabs and groups; empty when nothing is stored or it does not parse. */
-export const editorTabsKey = (key: string): StorageKey<EditorLayout> => ({
+const editorTabsKey = (key: string): StorageKey<EditorLayout> => ({
   name: `dash:editor-tabs:${key}`,
   decode: (raw) => parseLayout(raw) ?? EMPTY_LAYOUT,
   encode: serializeLayout,
@@ -94,7 +94,7 @@ function writeStored(key: string, layout: EditorLayout): void {
 }
 
 /** The editor's file tree column is folded away ('1'), in every workspace. */
-export const EDITOR_TREE_COLLAPSED: StorageKey<boolean> = {
+const EDITOR_TREE_COLLAPSED: StorageKey<boolean> = {
   name: 'dash:editor-tree-collapsed',
   decode: (raw) => raw === '1',
   encode: (collapsed) => (collapsed ? '1' : '0'),

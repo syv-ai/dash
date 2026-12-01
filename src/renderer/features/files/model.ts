@@ -204,7 +204,7 @@ export function buildTree(changes: readonly FileChange[], repo?: RepoFiles): Tre
 
 /** A lazy folder's contents as read from disk: one level, its subfolders
  *  lazy in turn, quiet when it is. */
-export function listedFolder(folder: TreeFolder, entries: readonly DirEntry[]): TreeFolder {
+function listedFolder(folder: TreeFolder, entries: readonly DirEntry[]): TreeFolder {
   const node = newFolder(folder.name, folder.path, { ignored: folder.ignored });
   for (const e of entries) {
     const path = `${folder.path}/${e.name}`;
@@ -218,7 +218,7 @@ export function listedFolder(folder: TreeFolder, entries: readonly DirEntry[]): 
 }
 
 /** A folder's subfolders in display order. */
-export function sortedFolders(node: TreeFolder): TreeFolder[] {
+function sortedFolders(node: TreeFolder): TreeFolder[] {
   return [...node.folders.values()].sort((a, b) => folderOrder(a.name, b.name));
 }
 

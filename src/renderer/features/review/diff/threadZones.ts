@@ -10,7 +10,7 @@ import {
 import { prReviews, type PrTarget } from '../prStore';
 import { inlineThreads } from './prViewPolicy';
 
-export const THREAD_PAD_PX = 8;
+const THREAD_PAD_PX = 8;
 // Before a card is measured: close enough that the first paint barely shifts.
 const INITIAL_HEIGHT_PX = 120;
 // A resolved thread starts folded to its one-line header.

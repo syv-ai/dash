@@ -67,7 +67,7 @@ export function ReviewHeader({
  * title (to the forge, in the heading's ink: PR-review log D274) with its number; `lead`
  * before them (a card's fold), `action` at the row's end.
  */
-export function PrTitle({
+function PrTitle({
   review,
   lead,
   action,

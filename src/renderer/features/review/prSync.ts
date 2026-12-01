@@ -45,7 +45,7 @@ export const PR_POLL_MS = 30_000;
 /** How often the review-mode PR's review is reloaded (PR-review log D8). */
 export const REVIEW_POLL_MS = 60_000;
 /** How often every shown task's PRs are: as old as a shown one may get. */
-export const SWEEP_MS = BRANCH_PRS_FRESH_MS;
+const SWEEP_MS = BRANCH_PRS_FRESH_MS;
 
 /**
  * Whether the PR's head as last detected for the task (its badge's lookup,

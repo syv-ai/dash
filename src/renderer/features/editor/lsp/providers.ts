@@ -35,7 +35,7 @@ const COMPLETION_TRIGGERS: Record<string, string[]> = {
   rust: ['.', ':', "'"],
 };
 
-export const LSP_LANGUAGES = Object.keys(COMPLETION_TRIGGERS);
+const LSP_LANGUAGES = Object.keys(COMPLETION_TRIGGERS);
 
 const position = (doc: SyncedDocument, pos: Position) => ({
   textDocument: { uri: doc.uri },

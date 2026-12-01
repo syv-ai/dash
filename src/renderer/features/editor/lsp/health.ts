@@ -8,7 +8,7 @@ import type { LspServerState, LspServerStatus } from '@shared/lsp';
  */
 
 /** How long a server may sit in `starting` before it counts as a problem. */
-export const STARTING_GRACE_MS = 3000;
+const STARTING_GRACE_MS = 3000;
 
 const UNHEALTHY: ReadonlySet<LspServerState> = new Set(['restarting', 'failed', 'unavailable']);
 

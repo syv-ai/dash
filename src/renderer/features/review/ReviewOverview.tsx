@@ -45,7 +45,7 @@ function Person({ name, url }: { name: string; url: string | null }) {
 
 /** Each reviewer state's mark: neutral, as where a review stands is neither
  *  the PR's state (D133) nor an agent's; its word is the mark's label. */
-export const REVIEWER_STATE_ICONS: Record<PrReviewer['state'], LucideIcon> = {
+const REVIEWER_STATE_ICONS: Record<PrReviewer['state'], LucideIcon> = {
   approved: CircleCheck,
   approved_with_suggestions: CircleCheck,
   changes_requested: CircleX,
@@ -161,7 +161,7 @@ export function ReviewOverview({
  * files and threads (each a link where given), reviewers, assignees and issues. A review
  * read from the forge alone (the project page) has no files and no distance behind base.
  */
-export function PrAbout({
+function PrAbout({
   review,
   remote,
   assignees = review.assignees,

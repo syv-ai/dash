@@ -7,7 +7,7 @@ import { storage, track, type StorageKey } from '@renderer/platform';
 /** The PRs seen per task branch (`<task id>@<branch>`), so a launch tells a
  *  new PR from one it already counted. Nothing stored, or not an object: none
  *  seen, and the next launch looks at every branch afresh, saying nothing. */
-export const PR_OUTCOMES_SEEN: StorageKey<SeenBranchPrs> = {
+const PR_OUTCOMES_SEEN: StorageKey<SeenBranchPrs> = {
   name: 'prOutcomesSeen',
   decode: (raw) => {
     const parsed: unknown = JSON.parse(raw ?? '{}');

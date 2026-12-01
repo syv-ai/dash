@@ -4,8 +4,8 @@ import type { ITheme as XtermTheme } from '@xterm/xterm';
 // Bump the version suffix whenever defineMonacoThemeFromTerminal's output
 // changes: Monaco caches themes by name, and open editors re-apply only on a
 // new name.
-export const MONACO_THEME_DARK = 'dash-terminal-dark-v11';
-export const MONACO_THEME_LIGHT = 'dash-terminal-light-v11';
+const MONACO_THEME_DARK = 'dash-terminal-dark-v11';
+const MONACO_THEME_LIGHT = 'dash-terminal-light-v11';
 
 /** A role token (`--ink-3`, `--select`, …) as Monaco wants a colour, from the
  *  theme now on the page; `fallback` when it can't be read. */

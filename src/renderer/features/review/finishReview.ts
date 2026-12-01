@@ -99,7 +99,7 @@ export function postingItems(
 }
 
 /** What the person's own review said, as Finish review names it. */
-export const OWN_REVIEW_LABELS: Record<PrViewerReview['state'], string> = {
+const OWN_REVIEW_LABELS: Record<PrViewerReview['state'], string> = {
   approved: 'Approved',
   approved_with_suggestions: 'Approved with suggestions',
   changes_requested: 'Changes requested',
@@ -150,12 +150,11 @@ export function threadsLineShort(threads: readonly Pick<PrReviewThread, 'resolve
 
 /** The drafts a review would post: the comments and replies, and the
  *  summary when it has words. */
-export const draftCount = (drafts: number, summary: string): number =>
-  drafts + (summary.trim() ? 1 : 0);
+const draftCount = (drafts: number, summary: string): number => drafts + (summary.trim() ? 1 : 0);
 
 /** What Finish review's button says: its label, and what the person's last
  *  review was (its tooltip; null before one). */
-export interface FinishButton {
+interface FinishButton {
   label: string;
   title: string | null;
 }
