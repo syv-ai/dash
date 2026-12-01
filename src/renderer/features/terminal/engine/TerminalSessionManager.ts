@@ -1117,7 +1117,7 @@ export class TerminalSessionManager {
           clackBlock(
             'error',
             'Terminal failed to start: native module error.',
-            'Rebuild native modules with: pnpm rebuild',
+            'Reinstall Dash; in a dev build, run: pnpm run rebuild',
             ...(resp.error ? [resp.error] : []),
           ),
         );

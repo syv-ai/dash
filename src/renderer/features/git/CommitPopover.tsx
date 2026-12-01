@@ -16,11 +16,22 @@ import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
 import type { CommitRun } from './commitRun';
-import { plural } from '@renderer/lib';
+import { getBindingKeys, matchesBinding, plural, type KeyBinding } from '@renderer/lib';
+
+/** ⌘↵ in the message (Ctrl+↵ off macOS) commits. */
+const COMMIT_BINDING: KeyBinding = {
+  id: 'commit',
+  label: 'Commit',
+  category: 'Git',
+  mod: true,
+  shift: false,
+  alt: false,
+  key: 'Enter',
+};
 
 /**
  * The labelled Commit button and its message popover: commit the staged
- * files (⌘↵), or push what is already committed. The run itself is shown by
+ * files (`COMMIT_BINDING`), or push what is already committed. The run itself is shown by
  * the changes panel, through `run`. Both act in `cwd`, whose status it counts.
  */
 export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
@@ -139,7 +150,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
             }}
             onKeyDown={(e) => {
               if (e.key !== 'Escape') e.stopPropagation();
-              if (e.key === 'Enter' && e.metaKey) {
+              if (matchesBinding(e.nativeEvent, COMMIT_BINDING)) {
                 e.preventDefault();
                 void commit();
               }
@@ -159,8 +170,9 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
           />
           <div className="flex shrink-0 items-center gap-2">
             <span className="flex items-center gap-1 text-xs text-ink-3">
-              <Kbd>⌘</Kbd>
-              <Kbd>↵</Kbd>
+              {getBindingKeys(COMMIT_BINDING).map((key) => (
+                <Kbd key={key}>{key}</Kbd>
+              ))}
               <span className="ml-0.5">to commit</span>
             </span>
             <div className="ml-auto flex gap-1.5">
