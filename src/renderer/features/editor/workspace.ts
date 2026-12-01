@@ -244,7 +244,7 @@ function reconcile(): void {
 
   // Validate a restored commit view once the editor opens: a commit's tree
   // lists every file, so an empty listing means the sha is gone → working.
-  // Only a listing read says so: a failed read may pass, so the view stays.
+  // Only a listing that read says so: a failed read may pass next time.
   // (A PR's view is never restored: review mode shows it afresh.)
   if (!wait.validated) {
     if (view.kind !== 'commit') wait.validated = true;
