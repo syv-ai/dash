@@ -59,6 +59,27 @@ describe('WorktreeService.createWorktreeFromExistingBranch', () => {
     );
   });
 
+  it('checks out the local branch when origin has one of the same name', async () => {
+    const repo = cloneWithBranches();
+    git(repo, 'branch', 'feat/remote-only', 'origin/feat/remote-only');
+    git(repo, 'branch', '--unset-upstream', 'feat/remote-only');
+    git(repo, 'checkout', '-q', 'feat/remote-only');
+    fs.writeFileSync(path.join(repo, 'local.txt'), 'local\n');
+    git(repo, 'add', '.');
+    git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'local only');
+    const localTip = git(repo, 'rev-parse', 'HEAD');
+    git(repo, 'checkout', '-q', 'main');
+
+    const info = await worktreeService.createWorktreeFromExistingBranch(
+      repo,
+      'T',
+      'feat/remote-only',
+      { projectId: 'p' },
+    );
+    expect(git(info.path, 'rev-parse', 'HEAD')).toBe(localTip);
+    expect(() => git(repo, 'config', '--get', 'branch.feat/remote-only.merge')).toThrow();
+  });
+
   it('refuses a branch neither has, leaving no folder behind', async () => {
     const repo = cloneWithBranches();
     await expect(
@@ -66,5 +87,23 @@ describe('WorktreeService.createWorktreeFromExistingBranch', () => {
     ).rejects.toThrow("Branch 'nope' not found");
     const worktrees = path.join(repo, '.claude', 'worktrees');
     expect(fs.existsSync(worktrees) ? fs.readdirSync(worktrees) : []).toEqual([]);
+  });
+});
+
+describe('WorktreeService.createWorktree', () => {
+  it('undoes a failed add: no worktree, folder or new branch is left', async () => {
+    const repo = cloneWithBranches();
+    // git leaves the worktree and its branch in place when post-checkout fails.
+    const hook = path.join(repo, '.git', 'hooks', 'post-checkout');
+    fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const branchesBefore = git(repo, 'branch', '--list');
+
+    await expect(
+      worktreeService.createWorktree(repo, 'Half built', { baseRef: 'main', projectId: 'p' }),
+    ).rejects.toThrow();
+
+    expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain('.claude/worktrees');
+    expect(fs.readdirSync(path.join(repo, '.claude', 'worktrees'))).toEqual([]);
+    expect(git(repo, 'branch', '--list')).toBe(branchesBefore);
   });
 });

@@ -6,6 +6,8 @@ import type { WorktreeInfo, RemoveWorktreeOptions } from '@shared/types';
 import { branchSlug, slugify } from '@shared/slug';
 import { GithubService } from '@main/services/forge';
 import {
+  GIT_LOCAL_TIMEOUT_MS,
+  GIT_PUSH_TIMEOUT_MS,
   GitService,
   gitStderr,
   remoteFailure,
@@ -13,11 +15,8 @@ import {
   WORKTREES_EXCLUDE_ENTRY,
 } from '@main/services/git';
 
-const LOCAL_MS = 15_000;
 /** A checkout of the whole tree (`worktree add`) or its removal. */
 const CHECKOUT_MS = 5 * 60_000;
-/** A push runs the repository's pre-push hooks, which can take a while. */
-const PUSH_MS = 10 * 60_000;
 /** `remote show` asks the remote, so a slow network only delays a create. */
 const REMOTE_QUERY_MS = 5_000;
 
@@ -50,7 +49,7 @@ export async function ownPushedBranch(
     const sha = await runGit(
       cwd,
       ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}^{commit}`],
-      LOCAL_MS,
+      GIT_LOCAL_TIMEOUT_MS,
     );
     return { ref: `refs/heads/${branch}`, sha: sha.trim() };
   } catch {
@@ -67,7 +66,7 @@ export async function deleteOwnPushedBranch(
   await runGit(
     cwd,
     ['push', `--force-with-lease=${ref}:${sha}`, 'origin', '--delete', ref],
-    PUSH_MS,
+    GIT_PUSH_TIMEOUT_MS,
   );
 }
 
@@ -88,11 +87,21 @@ class WorktreeService {
 
     const worktreePath = path.join(worktreesDir, `${slug}-${hash}`);
 
-    await runGit(
-      projectPath,
-      ['worktree', 'add', '-b', branchName, worktreePath, baseRef],
-      CHECKOUT_MS,
-    );
+    // Refused up front, so a failed add below never deletes a branch it didn't make.
+    if ((await GitService.branchLocation(projectPath, branchName)) === 'local') {
+      throw new Error(`Branch '${branchName}' already exists`);
+    }
+    try {
+      await runGit(
+        projectPath,
+        ['worktree', 'add', '-b', branchName, worktreePath, baseRef],
+        CHECKOUT_MS,
+      );
+    } catch (error) {
+      // A timed-out add leaves a half-built worktree and its new branch behind.
+      await undoWorktreeAdd(projectPath, worktreePath, branchName);
+      throw error;
+    }
 
     await this.preserveFiles(projectPath, worktreePath);
 
@@ -138,7 +147,11 @@ class WorktreeService {
 
     if (deleteWorktreeDir) {
       try {
-        const stdout = await runGit(projectPath, ['worktree', 'list', '--porcelain'], LOCAL_MS);
+        const stdout = await runGit(
+          projectPath,
+          ['worktree', 'list', '--porcelain'],
+          GIT_LOCAL_TIMEOUT_MS,
+        );
         if (!stdout.includes(normalizedWorktree)) {
           // Not a registered worktree, just do filesystem cleanup
           if (fs.existsSync(normalizedWorktree)) {
@@ -160,7 +173,7 @@ class WorktreeService {
       }
 
       try {
-        await runGit(projectPath, ['worktree', 'prune'], LOCAL_MS);
+        await runGit(projectPath, ['worktree', 'prune'], GIT_LOCAL_TIMEOUT_MS);
       } catch {
         // Best effort
       }
@@ -172,7 +185,7 @@ class WorktreeService {
 
     if (deleteLocalBranch) {
       try {
-        await runGit(projectPath, ['branch', '-D', branch], LOCAL_MS);
+        await runGit(projectPath, ['branch', '-D', branch], GIT_LOCAL_TIMEOUT_MS);
       } catch {
         // May not exist
       }
@@ -246,7 +259,11 @@ class WorktreeService {
       // before any push: it fails for a branch already on the remote.
       await this.linkIssuesAsync(cwd, branch, issueNumbers);
       // The branch now exists on origin (via createLinkedBranch); set tracking.
-      await runGit(cwd, ['branch', '--set-upstream-to', `origin/${branch}`, branch], LOCAL_MS);
+      await runGit(
+        cwd,
+        ['branch', '--set-upstream-to', `origin/${branch}`, branch],
+        GIT_LOCAL_TIMEOUT_MS,
+      );
     } catch {
       // Fallback: just push normally if linking failed
       this.pushBranchAsync(cwd, branch);
@@ -273,7 +290,7 @@ class WorktreeService {
   }
 
   private pushBranchAsync(cwd: string, branch: string): void {
-    runGit(cwd, ['push', '-u', 'origin', branch], PUSH_MS).catch((err: unknown) => {
+    runGit(cwd, ['push', '-u', 'origin', branch], GIT_PUSH_TIMEOUT_MS).catch((err: unknown) => {
       // Best effort: no remote is fine, so it is only logged.
       const why = remoteFailure(err)?.message ?? 'git said nothing';
       console.warn(`[WorktreeService] pushing ${branch} failed: ${why}`);
@@ -302,7 +319,8 @@ class WorktreeService {
     }
 
     // `git worktree add <path> <branch>` needs a local branch; a remote-only one
-    // takes `-b <branch> --track origin/<branch>`.
+    // takes `-b <branch> --track origin/<branch>`. Origin is the only remote
+    // looked at, as in the branch list New task offers.
     const location = await GitService.branchLocation(projectPath, branch);
     if (!location) throw new Error(`Branch '${branch}' not found`);
 
@@ -322,7 +340,7 @@ class WorktreeService {
         worktreePath,
         stderr,
       });
-      if (/already checked out/i.test(stderr)) {
+      if (/already (checked out|used by worktree)/i.test(stderr)) {
         const err = new Error(`Branch '${branch}' is already checked out in another worktree`);
         (err as Error & { cause?: unknown }).cause = error;
         throw err;
@@ -400,6 +418,23 @@ class WorktreeService {
       );
     }
   }
+}
+
+/** Best effort: each step may find nothing to undo. */
+async function undoWorktreeAdd(
+  projectPath: string,
+  worktreePath: string,
+  newBranch: string,
+): Promise<void> {
+  const steps = [
+    ['worktree', 'remove', '--force', worktreePath],
+    ['worktree', 'prune'],
+    ['branch', '-D', newBranch],
+  ];
+  for (const args of steps) {
+    await runGit(projectPath, args, CHECKOUT_MS).catch(() => {});
+  }
+  fs.rmSync(worktreePath, { recursive: true, force: true });
 }
 
 /** Three hex characters that keep a task's branch and folder apart from a same-named one. */
