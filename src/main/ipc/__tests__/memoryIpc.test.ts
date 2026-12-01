@@ -10,8 +10,12 @@ vi.mock('electron', () => ({
 }));
 
 const knownProjects = vi.hoisted(() => ({ paths: [] as string[] }));
+const setMemorySeenAt = vi.hoisted(() => vi.fn());
 vi.mock('@main/db/DatabaseService', () => ({
-  DatabaseService: { getProjects: () => knownProjects.paths.map((path) => ({ path })) },
+  DatabaseService: {
+    getProjects: () => knownProjects.paths.map((path) => ({ id: `id:${path}`, path })),
+    setMemorySeenAt,
+  },
 }));
 
 import { ipcMain, shell } from 'electron';
@@ -90,13 +94,26 @@ describe('memory handlers', () => {
   it("refuses a folder that is not one of Dash's projects, on every channel", async () => {
     const stranger = path.join(tmp, 'stranger');
     fs.mkdirSync(await resolveMemoryDir(stranger), { recursive: true });
-    for (const channel of ['memory:get', 'memory:openDir']) {
-      expect(await invoke(channel, { projectPath: stranger }), channel).toMatchObject({
-        success: false,
-        code: 'VALIDATION',
-      });
+    for (const channel of ['memory:get', 'memory:openDir', 'memory:delete']) {
+      expect(await invoke(channel, { projectPath: stranger, file: 'a.md' }), channel).toMatchObject(
+        { success: false, code: 'NOT_FOUND' },
+      );
     }
     expect(shell.openPath).not.toHaveBeenCalled();
+  });
+
+  it("marks only one of Dash's projects seen", async () => {
+    setMemorySeenAt.mockReset();
+    expect(await invoke('memory:markSeen', { projectId: 'id:nope' })).toMatchObject({
+      success: false,
+      code: 'NOT_FOUND',
+    });
+    expect(setMemorySeenAt).not.toHaveBeenCalled();
+    expect(await invoke('memory:markSeen', { projectId: `id:${project}` })).toEqual({
+      success: true,
+      data: null,
+    });
+    expect(setMemorySeenAt).toHaveBeenCalledWith(`id:${project}`, expect.any(Number));
   });
 
   it("reads a project's memory through the handler", async () => {

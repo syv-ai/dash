@@ -135,6 +135,7 @@ const send = (channel: SendChannel, ...args: unknown[]) =>
   listeners.get(channel)!({ sender }, ...args);
 
 const validation = { success: false, code: 'VALIDATION' };
+const notFound = { success: false, code: 'NOT_FOUND' };
 const ok = (data?: unknown) => (data === undefined ? { success: true } : { success: true, data });
 
 beforeEach(() => {
@@ -243,9 +244,9 @@ describe('what the handlers make of the wire', () => {
     expect(m.claude.unwatchTaskScratchpad).toHaveBeenCalledWith('t1');
 
     m.db.getTask.mockReturnValue(undefined);
-    expect(await invoke('agent:scratchpad', { taskId: 'nope' })).toMatchObject(validation);
+    expect(await invoke('agent:scratchpad', { taskId: 'nope' })).toMatchObject(notFound);
     expect(await invoke('watch:hold', { kind: 'scratchpad', taskId: 'nope' })).toMatchObject(
-      validation,
+      notFound,
     );
   });
 
@@ -286,8 +287,8 @@ describe('what the handlers make of the wire', () => {
       await invoke('agents:list', { projectPath: '/p', extraArgs: '--plugin-dir /x' }),
     ).toEqual(ok([row]));
     expect(m.claude.listAgents).toHaveBeenCalledWith('/p', ['/x']);
-    expect(await invoke('slashCommands:list', { projectPath: '/other' })).toMatchObject(validation);
-    expect(await invoke('agents:list', { projectPath: '/other' })).toMatchObject(validation);
+    expect(await invoke('slashCommands:list', { projectPath: '/other' })).toMatchObject(notFound);
+    expect(await invoke('agents:list', { projectPath: '/other' })).toMatchObject(notFound);
   });
 
   it("a drawerTabs hold sends the task's changes once per window, until released", async () => {

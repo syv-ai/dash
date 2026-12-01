@@ -1,6 +1,7 @@
 import { handle } from './handle';
 import { z } from 'zod';
 import { IpcError } from './validate';
+import { knownTask } from './known';
 import { createTaskInputSchema, deleteTaskOptionsSchema } from './schemas';
 import { taskEffortSchema } from '@shared/schemas/task';
 import { TaskService, taskEvents } from '@main/services/tasks';
@@ -61,8 +62,7 @@ export function registerTaskIpc(): void {
 
   // Every check before any write, so a refused patch changes nothing.
   handle('task:update', [updateTaskInputSchema], (_event, { taskId, patch }) => {
-    const task = DatabaseService.getTask(taskId);
-    if (!task) throw new IpcError(`Task not found: ${taskId}`, 'NOT_FOUND');
+    const task = knownTask(taskId);
     if (Object.values(patch).every((value) => value === undefined)) {
       throw new IpcError('Nothing to update', 'VALIDATION');
     }
@@ -85,15 +85,13 @@ export function registerTaskIpc(): void {
 
   // When the task's conversation last changed: its transcript's mtime.
   handle('task:lastActive', [z.string()], (_event, id) => {
-    const task = DatabaseService.getTask(id);
-    if (!task) throw new IpcError(`Task not found: ${id}`, 'NOT_FOUND');
+    const task = knownTask(id);
     return { success: true, data: sessionLastActiveMs(task) };
   });
 
   // Read at the moment of copying: the socket changes whenever the session restarts.
   handle('task:messageAddresses', [z.string()], (_event, id) => {
-    const task = DatabaseService.getTask(id);
-    if (!task) throw new IpcError(`Task not found: ${id}`, 'NOT_FOUND');
+    const task = knownTask(id);
     return { success: true, data: messageAddresses(task.jobId) };
   });
 }

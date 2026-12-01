@@ -9,6 +9,7 @@ import {
   writeWorkspaceConfig,
 } from '@main/services/projects';
 import { GitService, LOCAL_CONFIG_EXCLUDE_ENTRY } from '@main/services/git';
+import { knownProject } from './known';
 
 const taskDefaultsSchema = z
   .object({
@@ -38,7 +39,7 @@ export function registerWorkspaceConfigIpc(): void {
     [z.string(), z.object({ shared: z.boolean().optional() }).optional()],
     (_event, projectPath, opts) => {
       const load = opts?.shared ? loadSharedWorkspaceConfig : loadWorkspaceConfig;
-      return { success: true, data: load(projectPath) };
+      return { success: true, data: load(knownProject({ path: projectPath }).path) };
     },
   );
 
@@ -46,24 +47,25 @@ export function registerWorkspaceConfigIpc(): void {
     'workspaceConfig:write',
     [z.looseObject({ projectPath: z.string(), config: configSchema })],
     (_event, args) => {
-      writeWorkspaceConfig(args.projectPath, args.config);
+      writeWorkspaceConfig(knownProject({ path: args.projectPath }).path, args.config);
       return { success: true };
     },
   );
 
   // The personal, local-only task defaults (`config.local.json`), alone.
   handle('workspaceConfig:readLocal', [z.string()], (_event, projectPath) => {
-    return { success: true, data: loadLocalTaskDefaults(projectPath) };
+    return { success: true, data: loadLocalTaskDefaults(knownProject({ path: projectPath }).path) };
   });
 
   handle(
     'workspaceConfig:writeLocal',
     [z.looseObject({ projectPath: z.string(), defaults: localTaskDefaultsSchema })],
     async (_event, args) => {
-      writeLocalTaskDefaults(args.projectPath, args.defaults);
+      const projectPath = knownProject({ path: args.projectPath }).path;
+      writeLocalTaskDefaults(projectPath, args.defaults);
       // The file is the person's own: keep it out of git (best effort, a
       // folder that isn't a repository has nothing to commit it to).
-      await GitService.ensureExcluded(args.projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
+      await GitService.ensureExcluded(projectPath, LOCAL_CONFIG_EXCLUDE_ENTRY).catch(() => {});
       return { success: true };
     },
   );
