@@ -175,7 +175,7 @@ let projectsLoadSeq = 0;
 let latestProjectsLoad: Promise<void> = Promise.resolve();
 
 /** A project's tasks, archived ones included, as main has them; none when the read fails. */
-export async function fetchProjectTasks(projectId: string): Promise<Task[]> {
+async function fetchProjectTasks(projectId: string): Promise<Task[]> {
   const resp = await ipc().getTasks(projectId);
   return resp.success && resp.data ? resp.data : [];
 }
