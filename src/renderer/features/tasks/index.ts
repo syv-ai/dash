@@ -1,5 +1,5 @@
 export { agentState } from './agentState';
-export { headerModelName } from './modelName';
+export { useTaskModelName } from './modelName';
 export { liveModelDiffers } from './sessionSettingChange';
 export { confirmDeleteTask } from './dialogFlows';
 export { startPrPick } from './prPick';

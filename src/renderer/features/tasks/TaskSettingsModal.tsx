@@ -28,11 +28,10 @@ import {
   sessionModelNote,
   type SessionSettingChange,
 } from './sessionSettingChange';
+import { useTaskModelName } from './modelName';
 
 interface TaskSettingsModalProps {
   task: Task;
-  /** The model the session's status line reports, if it has. */
-  liveModel: string | null;
   onClose: () => void;
   onRename: (id: string, name: string) => void;
   /** Confirms and restarts a session itself (changeSessionSetting). */
@@ -41,12 +40,12 @@ interface TaskSettingsModalProps {
 
 export function TaskSettingsModal({
   task,
-  liveModel,
   onClose,
   onRename,
   onSessionSettingChange,
 }: TaskSettingsModalProps) {
   const [name, setName] = useState(task.name);
+  const liveModel = useTaskModelName(task);
   const nameId = useId();
   const branch = useTaskBranch(task);
   const controlSupported = useControlInfo()?.supported ?? false;

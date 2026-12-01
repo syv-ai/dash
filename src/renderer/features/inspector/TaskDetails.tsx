@@ -11,6 +11,7 @@ import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 import { Markdown } from '@renderer/ui/components';
 import { useBranchPrs } from '@renderer/features/review';
+import { useTaskModelName } from '@renderer/features/tasks';
 import { ConnectForgeNote, PrRow } from '@renderer/features/review/views';
 import {
   SyncStatus,
@@ -24,8 +25,6 @@ import { taskLastActive } from './lastActive';
 
 interface TaskDetailsProps {
   task: Task;
-  /** The live model from the session's status line, if it has reported. */
-  modelName: string | null;
   contextUsage?: ContextUsage;
   onEditSettings: () => void;
   /** Open a commit in the sidebar's History (selected, its files unfolded). */
@@ -85,7 +84,6 @@ function Rows({ rows }: { rows: DetailRow[] }) {
 /** The Details tab: the task in calm sections, each shown only when it has something to say. */
 export function TaskDetails({
   task,
-  modelName,
   contextUsage,
   onEditSettings,
   onOpenCommit,
@@ -97,6 +95,7 @@ export function TaskDetails({
     task.parentTaskId ? (selectTaskById(s, task.parentTaskId)?.name ?? null) : null,
   );
   const showCost = useSettings((s) => s.showTaskCost);
+  const modelName = useTaskModelName(task);
   const activity = useRuntime((s) => s.taskActivity[task.id]?.state ?? null);
   const livePermissionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode ?? null);
   const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;

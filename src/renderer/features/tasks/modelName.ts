@@ -1,4 +1,5 @@
-import type { TaskModel } from '@shared/types';
+import type { Task, TaskModel } from '@shared/types';
+import { useRuntime } from '@renderer/state/runtime';
 
 /**
  * The model name the header shows for a task. The status line reports what
@@ -16,4 +17,10 @@ export function headerModelName(
   if (live) return live;
   if (!taskModel || taskModel === 'default') return null;
   return taskModel.charAt(0).toUpperCase() + taskModel.slice(1);
+}
+
+/** The model name the header shows for `task`, re-rendering only when its session's model changes. */
+export function useTaskModelName(task: Pick<Task, 'id' | 'model'>): string | null {
+  const live = useRuntime((s) => s.statusLine[task.id]?.model);
+  return headerModelName(live, task.model);
 }

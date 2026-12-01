@@ -25,8 +25,6 @@ interface MainContentProps {
   onToggleInspector: () => void;
   onSelectTask: (id: string) => void;
   onEnableRemoteControl: () => void;
-  /** The model the active task's session is running (live, from its status line). */
-  modelName: string | null;
   onOpenIde: () => void;
   onNewTask: (fromPr?: TaskFromPr) => void;
   onProjectSettings: () => void;
@@ -108,7 +106,6 @@ export function MainContent(props: MainContentProps) {
         <TaskHeader
           task={activeTask}
           project={activeProject}
-          modelName={props.modelName}
           sidebarCollapsed={sidebarCollapsed}
           inspectorCollapsed={props.inspectorCollapsed}
           onToggleSidebar={props.onToggleSidebar}

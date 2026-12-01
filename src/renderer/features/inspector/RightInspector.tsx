@@ -113,8 +113,6 @@ const openCommitInGraph = (shortSha: string) => useGit.getState().openCommitGrap
 
 interface RightInspectorProps {
   task: Task;
-  /** The model the task's session runs (live, from its status line). */
-  modelName: string | null;
   /** The account's limits; undefined until a session reports one. */
   rateLimits?: RateLimits;
   paces: LimitPaces;
@@ -160,7 +158,6 @@ const REVIEW_LIST_MIN_PX = 320;
  */
 export function RightInspector({
   task,
-  modelName,
   rateLimits,
   paces,
   contextUsage,
@@ -578,7 +575,6 @@ export function RightInspector({
   const details = (
     <TaskDetails
       task={task}
-      modelName={modelName}
       contextUsage={contextUsage}
       onEditSettings={onTaskSettings}
       onOpenCommit={openCommit}

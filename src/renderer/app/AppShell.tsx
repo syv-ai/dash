@@ -15,7 +15,7 @@ import { LeftSidebar, TaskFinder } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
 import { openInIde } from '@renderer/features/ide';
 import { useIsDark } from '@renderer/features/settings';
-import { confirmDeleteTask, headerModelName } from '@renderer/features/tasks';
+import { confirmDeleteTask } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
 import { CommitGraphModal } from '@renderer/features/git/views';
 import { TaskModal, DeleteTaskModal, TaskSettingsModal } from '@renderer/features/tasks/views';
@@ -119,14 +119,8 @@ export function App() {
 
   const latestRateLimits = useRuntime((s) => s.shownLimits);
   const paces = useRuntime((s) => s.paces);
-  const activeLiveModel = useRuntime((s) =>
-    activeTaskId ? s.statusLine[activeTaskId]?.model : undefined,
-  );
   const activeContextUsage = useRuntime((s) =>
     activeTaskId ? s.contextUsage[activeTaskId] : undefined,
-  );
-  const settingsTargetLiveModel = useRuntime((s) =>
-    taskSettingsTarget ? s.statusLine[taskSettingsTarget.id]?.model : undefined,
   );
 
   const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
@@ -366,7 +360,6 @@ export function App() {
               onToggleInspector={actions.toggleInspector}
               onSelectTask={setActiveTaskId}
               onEnableRemoteControl={() => activeTask && setRemoteControlModalPtyId(activeTask.id)}
-              modelName={activeTask ? headerModelName(activeLiveModel, activeTask.model) : null}
               onOpenIde={() => {
                 if (activeTask) void openInIde(activeTask.path);
               }}
@@ -428,7 +421,6 @@ export function App() {
                 <ErrorBoundary key={activeTask.id} area="The task sidebar">
                   <RightInspector
                     task={activeTask}
-                    modelName={headerModelName(activeLiveModel, activeTask.model)}
                     rateLimits={latestRateLimits}
                     paces={paces}
                     contextUsage={activeContextUsage}
@@ -506,7 +498,6 @@ export function App() {
       {taskSettingsTarget && (
         <TaskSettingsModal
           task={taskSettingsTarget}
-          liveModel={headerModelName(settingsTargetLiveModel, taskSettingsTarget.model)}
           onClose={() => setTaskSettingsTarget(null)}
           onRename={(id, newName) => {
             if (!taskSettingsTarget || taskSettingsTarget.id !== id) return;

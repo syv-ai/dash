@@ -24,6 +24,7 @@ import { useBranchPrs } from '@renderer/features/review';
 import { BranchPrLabel } from '@renderer/features/review/views';
 import { TokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../TaskMenuItems';
+import { useTaskModelName } from '../modelName';
 import { cn, formatBinding } from '@renderer/lib';
 import { LinkedItemLinks } from './LinkedItemLinks';
 import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './headerFit';
@@ -31,8 +32,6 @@ import { HEADER_LABELS, type HeaderLabel, fitTaskHeader, labelShows } from './he
 interface TaskHeaderProps {
   task: Task;
   project: Project;
-  /** The model the task's session runs (live, from its status line). */
-  modelName: string | null;
   sidebarCollapsed: boolean;
   inspectorCollapsed: boolean;
   onToggleSidebar: () => void;
@@ -53,7 +52,6 @@ interface TaskHeaderProps {
 export function TaskHeader({
   task,
   project,
-  modelName,
   sidebarCollapsed,
   inspectorCollapsed,
   onToggleSidebar,
@@ -66,6 +64,7 @@ export function TaskHeader({
   onDeleteTask,
 }: TaskHeaderProps) {
   const gitStatus = useGitStatus(project.isGitRepo ? task.path : null).data;
+  const modelName = useTaskModelName(task);
   const branchPrs = useBranchPrs(task.id);
   const remoteControlOn = useRuntime((s) => !!s.remoteControlStates[task.id]);
   const keybindings = useSettings((s) => s.keybindings);
