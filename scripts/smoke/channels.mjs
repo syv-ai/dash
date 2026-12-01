@@ -1,8 +1,8 @@
 // The bus channels the smoke run expects handlers on (cdp.mjs checkBus), and
 // the ones the renderer subscribes to that it never expects while the app
-// idles. __tests__/channels.test.ts holds both against MainEvents and the
-// renderer's `bus.on` calls, so a new subscriber fails `pnpm verify`, not
-// only the smoke run.
+// idles. __tests__/channels.test.ts holds both against the renderer's
+// `bus.on` calls, so a new subscriber fails `pnpm verify`, not only the smoke
+// run.
 
 /** Every bus channel that has handlers while the app idles, with how many. Exactly these. */
 export const CHANNELS = {
@@ -16,7 +16,7 @@ export const CHANNELS = {
   // The runtime store's feeds.
   'autoUpdate:status': 1,
   'claudeUpdate:state': 1,
-  // The dev memory log's report request (D206); smoke runs a dev build.
+  // The dev memory log's report request; smoke runs a dev build.
   'devMemory:requestReport': 1,
   'memory:newCount': 1,
   'pty:activity': 1,

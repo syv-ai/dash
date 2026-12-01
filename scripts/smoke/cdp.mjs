@@ -421,7 +421,7 @@ async function run() {
       !document.querySelector('[data-testid=sidebar]'),
   );
   check(gallery, 'the gallery loads');
-  // The gallery boots platform too, which answers the dev memory log (D206).
+  // The gallery boots platform too, which answers the dev memory log's report request in a dev build.
   await checkBus('in the gallery', { 'devMemory:requestReport': 1 });
   await galleryFolds();
   if (gallery) {
