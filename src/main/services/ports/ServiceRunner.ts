@@ -23,7 +23,8 @@ export interface RunnerDeps {
   startPty(opts: {
     id: string;
     command: string;
-    args: string[];
+    /** A string is the raw Windows command line (a verbatim shell's arguments, joined). */
+    args: string[] | string;
     cwd: string;
     cols: number;
     rows: number;
@@ -40,10 +41,12 @@ export interface RunnerDeps {
   /** Run a short-lived command via the user's shell; resolves with exit code + stderr tail. */
   exec(command: string, cwd: string): Promise<{ code: number; stderrTail: string }>;
   /** How to run a command line in the user's shell on this platform. */
-  commandShell(command: string): { file: string; args: string[] };
+  commandShell(command: string): { file: string; args: string[]; verbatim: boolean };
   listeningPids(port: number): Promise<number[]>;
-  /** End a process (and, on Windows, its children) Dash didn't start. */
-  killPid(pid: number): void;
+  /** A process's executable name; null when unknown. */
+  processName(pid: number): Promise<string | null>;
+  /** End a process Dash didn't start (on Windows, with its children); why it failed, or null. */
+  killPid(pid: number): Promise<string | null>;
   liveness(taskId: string, hostPort: number): PortLiveness;
   notifyChanged(taskId: string): void;
   toast(payload: ToastPayload): void;
@@ -114,7 +117,7 @@ export class ServiceRunner {
     return this.deps.startPty({
       id: opts.id,
       command: shell.file,
-      args: shell.args,
+      args: shell.verbatim ? shell.args.join(' ') : shell.args,
       cwd: opts.cwd,
       cols: 120,
       rows: 30,
@@ -212,19 +215,39 @@ export class ServiceRunner {
       }
       return { ok: true };
     }
-    // 3. Last resort: end whatever listens on the port. Best-effort —
-    //    correct for plain processes, useless for container-published ports
-    //    (the agent's stop command is the right path for those).
+    // 3. Last resort: end whatever listens on the port, for a plain process.
+    //    A container-published port is held by Docker's or WSL's proxy, and
+    //    killing that would take Docker down with it: it's left alone, and
+    //    the agent's stop command is the way to stop such a service.
     const pids = await this.deps.listeningPids(port.hostPort);
     if (pids.length === 0) {
       const message = `Nothing listening on :${port.hostPort}`;
       this.deps.toast(serviceError(port, message));
       return { ok: false, message };
     }
-    for (const pid of pids) this.deps.killPid(pid);
+    const listeners = await Promise.all(
+      pids.map(async (pid) => ({ pid, name: await this.deps.processName(pid) })),
+    );
+    const targets = listeners.filter((l) => !isPortProxy(l.pid, l.name));
+    if (targets.length === 0) {
+      const holder = listeners.map((l) => l.name ?? `PID ${l.pid}`).join(', ');
+      const title = `:${port.hostPort} is held by ${holder}, which Dash won't stop`;
+      const description = `Add a stop command for ${port.label} to .dash/ports.json.`;
+      this.deps.toast(serviceError(port, title, description));
+      return { ok: false, message: `${title}. ${description}` };
+    }
+    const failures = (await Promise.all(targets.map((t) => this.deps.killPid(t.pid)))).filter(
+      (f): f is string => f !== null,
+    );
+    if (failures.length > 0) {
+      const title = `Couldn't stop ${port.label}`;
+      const reason = failures.join('; ');
+      this.deps.toast(serviceError(port, title, reason));
+      return { ok: false, message: `${title}: ${reason}` };
+    }
     this.deps.toast({
       kind: 'info',
-      title: `Stopping ${pids.map((p) => `PID ${p}`).join(', ')} (:${port.hostPort})`,
+      title: `Stopping ${targets.map((t) => `PID ${t.pid}`).join(', ')} (:${port.hostPort})`,
     });
     return { ok: true };
   }
@@ -298,6 +321,14 @@ export class ServiceRunner {
       this.deps.toast({ kind: 'error', title: `Stop all: failed to stop ${failed.join(', ')}` });
     }
   }
+}
+
+/** Processes that hold a port for a container or a VM, not for the service itself. */
+const PORT_PROXY = /^(com\.docker\.|docker-proxy|wslrelay|vpnkit)/i;
+
+/** A proxy listener, or Windows' System process (pid 4), which holds http.sys's ports. */
+function isPortProxy(pid: number, name: string | null): boolean {
+  return pid === 4 || name === 'System' || (name !== null && PORT_PROXY.test(name));
 }
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));

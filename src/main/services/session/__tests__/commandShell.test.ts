@@ -14,7 +14,11 @@ describe('commandShell', () => {
   it("runs the line in the user's login shell on POSIX", () => {
     onPlatform('darwin');
     vi.stubEnv('SHELL', '/bin/zsh');
-    expect(commandShell('pnpm dev')).toEqual({ file: '/bin/zsh', args: ['-lc', 'pnpm dev'] });
+    expect(commandShell('pnpm dev')).toEqual({
+      file: '/bin/zsh',
+      args: ['-lc', 'pnpm dev'],
+      verbatim: false,
+    });
   });
 
   it('falls back to /bin/sh without $SHELL', () => {
@@ -23,11 +27,19 @@ describe('commandShell', () => {
     expect(commandShell('make up').file).toBe('/bin/sh');
   });
 
-  it('runs the line in PowerShell on Windows', () => {
+  it('runs the line in cmd.exe on Windows, quoted whole and passed verbatim', () => {
     onPlatform('win32');
-    expect(commandShell('docker compose up')).toEqual({
-      file: 'powershell.exe',
-      args: ['-NoLogo', '-NoProfile', '-Command', 'docker compose up'],
+    vi.stubEnv('ComSpec', 'C:\\Windows\\system32\\cmd.exe');
+    expect(commandShell('docker compose up -d && echo "up"')).toEqual({
+      file: 'C:\\Windows\\system32\\cmd.exe',
+      args: ['/d', '/s', '/c', '"docker compose up -d && echo "up""'],
+      verbatim: true,
     });
+  });
+
+  it('falls back to cmd.exe on PATH without ComSpec', () => {
+    onPlatform('win32');
+    vi.stubEnv('ComSpec', '');
+    expect(commandShell('make').file).toBe('cmd.exe');
   });
 });

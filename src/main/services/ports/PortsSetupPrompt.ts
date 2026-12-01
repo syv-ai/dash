@@ -21,6 +21,8 @@ The desktop app you're running in: it runs Claude Code per task, each in its own
 
 Each may also carry service commands: \`run\` (the project's normal foreground start command, e.g. \`"pnpm dev"\`), \`stop\` + \`logs\` (required when the service detaches or is container-backed), and \`cwd\` (relative, only if needed). Labels must be unique.
 
+Dash runs each command as one line in the user's shell: \`$SHELL -lc '<command>'\` on macOS and Linux, \`cmd.exe /d /s /c "<command>"\` on Windows. So write a command both shells read the same — plain programs and \`&&\` — with no \`source\`, no \`$VAR\` or \`%VAR%\`, and no \`VAR=x cmd\` prefixes: Dash already puts the ports and \`derived\` vars in the command's env.
+
 Two optional top-level keys:
 
 - \`derived\`: composed env vars built from the allocated ports, as \`\${PORT_VAR}\` templates — e.g. \`{ "VITE_API_URL": "http://localhost:\${BACKEND_PORT}", "BACKEND_CORS_ORIGINS": "http://localhost:\${FRONTEND_PORT},http://localhost" }\`. Use this for any value that embeds a port (API URLs, CORS origin lists, redirect hosts) instead of recomputing it in each service. Dash evaluates them into both the PTY env and the export file, so they're computed once and identical everywhere. Every \`\${VAR}\` must reference a declared allocated (Tier-2) envVar.

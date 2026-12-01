@@ -1601,7 +1601,8 @@ export function listForTask(
 export async function startCommandPty(options: {
   id: string;
   command: string;
-  args: string[];
+  /** A string is the raw Windows command line, which node-pty passes on unquoted. */
+  args: string[] | string;
   cwd: string;
   cols: number;
   rows: number;

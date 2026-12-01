@@ -47,16 +47,31 @@ $ "
 RPROMPT=""
 `;
 
+/** A shell and its arguments; `verbatim`: the arguments are a raw Windows
+ *  command line, joined by spaces and passed on unquoted. */
+export interface CommandShell {
+  file: string;
+  args: string[];
+  verbatim: boolean;
+}
+
 /**
  * How to run one command line in the user's shell: a login `$SHELL -lc` on
- * POSIX, so it sees the PATH their terminal does, and PowerShell on Windows,
- * as the drawer's shells there are.
+ * POSIX, so it sees the PATH their terminal does, and cmd.exe on Windows.
+ * Not PowerShell: 5.1, the one every Windows has, rejects `&&`, and its
+ * default execution policy blocks the `.ps1` shims npm and pnpm install.
+ * `/s /c "…"` makes cmd strip only the outer quotes, so the line reaches it
+ * as written; Node's own quoting would escape its inner quotes.
  */
-export function commandShell(command: string): { file: string; args: string[] } {
+export function commandShell(command: string): CommandShell {
   if (process.platform === 'win32') {
-    return { file: 'powershell.exe', args: ['-NoLogo', '-NoProfile', '-Command', command] };
+    return {
+      file: process.env.ComSpec || 'cmd.exe',
+      args: ['/d', '/s', '/c', `"${command}"`],
+      verbatim: true,
+    };
   }
-  return { file: process.env.SHELL || '/bin/sh', args: ['-lc', command] };
+  return { file: process.env.SHELL || '/bin/sh', args: ['-lc', command], verbatim: false };
 }
 
 let shellConfigDir: string | null = null;

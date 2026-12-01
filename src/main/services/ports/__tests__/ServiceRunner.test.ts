@@ -34,6 +34,7 @@ let deps: {
   exec: ReturnType<typeof vi.fn>;
   commandShell: ReturnType<typeof vi.fn>;
   listeningPids: ReturnType<typeof vi.fn>;
+  processName: ReturnType<typeof vi.fn>;
   killPid: ReturnType<typeof vi.fn>;
   liveness: ReturnType<typeof vi.fn>;
   notifyChanged: ReturnType<typeof vi.fn>;
@@ -56,9 +57,14 @@ beforeEach(() => {
     killPty: vi.fn(),
     ptyAlive: vi.fn(() => true),
     exec: vi.fn(async () => ({ code: 0, stderrTail: '' })),
-    commandShell: vi.fn((cmd: string) => ({ file: '/bin/zsh', args: ['-lc', cmd] })),
+    commandShell: vi.fn((cmd: string) => ({
+      file: '/bin/zsh',
+      args: ['-lc', cmd],
+      verbatim: false,
+    })),
     listeningPids: vi.fn(async () => [] as number[]),
-    killPid: vi.fn(),
+    processName: vi.fn(async () => 'node'),
+    killPid: vi.fn(async () => null),
     liveness: vi.fn(() => 'down' as const),
     notifyChanged: vi.fn(),
     toast: vi.fn(),
@@ -80,6 +86,7 @@ describe('start', () => {
       featureId: 'ports',
       id: 'service:t1:web',
     });
+    expect(deps.commandShell).toHaveBeenCalledWith('pnpm dev');
     const opts = deps.startPty.mock.calls[0]![0] as Record<string, unknown>;
     expect(opts.command).toBe('/bin/zsh');
     expect(opts.args).toEqual(['-lc', 'pnpm dev']);
@@ -87,6 +94,18 @@ describe('start', () => {
     expect(opts.kind).toBe('service');
     expect(runner.status('t1').Web!.ownedTabId).toBe('service:t1:web');
     expect(deps.notifyChanged).toHaveBeenCalledWith('t1');
+  });
+
+  it("hands a verbatim shell's arguments to the PTY as one raw command line", async () => {
+    deps.commandShell.mockReturnValue({
+      file: 'C:\\Windows\\system32\\cmd.exe',
+      args: ['/d', '/s', '/c', '"pnpm dev && echo up"'],
+      verbatim: true,
+    });
+    await runner.start('t1', port({ runCommand: 'pnpm dev && echo up' }));
+    const opts = deps.startPty.mock.calls[0]![0] as Record<string, unknown>;
+    expect(opts.command).toBe('C:\\Windows\\system32\\cmd.exe');
+    expect(opts.args).toBe('/d /s /c "pnpm dev && echo up"');
   });
 
   it('spawns with the allocated port env (the whole point of the wiring)', async () => {
@@ -152,6 +171,47 @@ describe('stop chain', () => {
     expect(deps.killPid).toHaveBeenCalledWith(4242);
     expect(r.ok).toBe(true);
     expect(deps.toast).toHaveBeenCalledWith(expect.objectContaining({ kind: 'info' }));
+  });
+
+  it("leaves Docker's port proxy alone and asks for a stop command", async () => {
+    deps.listeningPids.mockResolvedValueOnce([900]);
+    deps.processName.mockResolvedValueOnce('com.docker.backend');
+    const r = await runner.stop('t1', port({}));
+    expect(deps.killPid).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/com\.docker\.backend.*stop command for Web/s);
+    expect(deps.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error', key: 'service:Web' }),
+    );
+  });
+
+  it.each([
+    [4, 'System'],
+    [700, 'wslrelay.exe'],
+    [701, 'vpnkit.exe'],
+    [702, 'docker-proxy'],
+  ])('never kills port proxy PID %i (%s)', async (pid, name) => {
+    deps.listeningPids.mockResolvedValueOnce([pid]);
+    deps.processName.mockResolvedValueOnce(name);
+    expect((await runner.stop('t1', port({}))).ok).toBe(false);
+    expect(deps.killPid).not.toHaveBeenCalled();
+  });
+
+  it('kills the service beside a proxy on the same port, not the proxy', async () => {
+    deps.listeningPids.mockResolvedValueOnce([900, 4242]);
+    deps.processName.mockResolvedValueOnce('com.docker.backend').mockResolvedValueOnce('node');
+    expect((await runner.stop('t1', port({}))).ok).toBe(true);
+    expect(deps.killPid.mock.calls).toEqual([[4242]]);
+  });
+
+  it('reports a failed kill instead of claiming it stopped', async () => {
+    deps.listeningPids.mockResolvedValueOnce([4242]);
+    deps.killPid.mockResolvedValueOnce("taskkill couldn't end PID 4242");
+    const r = await runner.stop('t1', port({}));
+    expect(r).toEqual({ ok: false, message: "Couldn't stop Web: taskkill couldn't end PID 4242" });
+    expect(deps.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'error', description: "taskkill couldn't end PID 4242" }),
+    );
   });
 
   it('no PIDs found -> error toast keyed by the service, ok:false', async () => {
