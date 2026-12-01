@@ -1,7 +1,7 @@
 import { broadcast } from '@main/utils/broadcast';
 import { DatabaseService } from '@main/db';
 import { newMemoryCount, resolveMemoryDir } from './MemoryService';
-import { setMemoryChangeNotifier, startMemoryWatches, watchedMemoryDir } from './MemoryWatcher';
+import { startMemoryWatches, watchedMemoryDir } from './MemoryWatcher';
 
 /** The project row's "N new memories" badge, kept live by MemoryWatcher; each change also goes out as `memory:changed`. */
 
@@ -11,13 +11,12 @@ function broadcastNewCount(projectId: string, count: number): void {
 
 /** At startup: watch every project's memory, and push its count to the renderer on each change. */
 export function startMemoryBadges(): Promise<void> {
-  setMemoryChangeNotifier((projectId, memoryDir) => {
+  return startMemoryWatches(DatabaseService.getProjects(), (projectId, memoryDir) => {
     broadcast('memory:changed', { projectId, dir: memoryDir });
     void newMemoryCount(memoryDir, () => DatabaseService.getMemorySeenAt(projectId)).then((count) =>
       broadcastNewCount(projectId, count),
     );
   });
-  return startMemoryWatches(DatabaseService.getProjects());
 }
 
 /** Every project's new-memory count, by project id. */

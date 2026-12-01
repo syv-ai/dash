@@ -3,11 +3,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  setMemoryChangeNotifier,
   startMemoryWatches,
   stopAllMemoryWatches,
   syncMemoryWatches,
   watchedMemoryDir,
+  type WatchedProject,
 } from '../MemoryWatcher';
 import { newMemoryCount, resolveMemoryDir } from '../MemoryService';
 
@@ -41,6 +41,9 @@ async function untilSeen(act: () => void, ms = 15_000): Promise<void> {
 const writeUntilSeen = (file: string) =>
   untilSeen(() => fs.writeFileSync(file, String(Date.now())));
 
+/** Start watching, recording each project that hears a change in `seen`. */
+const watch = (projects: WatchedProject[]) => startMemoryWatches(projects, (id) => seen.push(id));
+
 const quiet = () => new Promise((r) => setTimeout(r, 600));
 
 /** A plain (non-git) project folder, and the memory folder Claude would give it. */
@@ -55,7 +58,6 @@ beforeEach(() => {
   process.env.CLAUDE_CONFIG_DIR = path.join(tmp, 'claude');
   fs.mkdirSync(path.join(tmp, 'claude'), { recursive: true });
   seen = [];
-  setMemoryChangeNotifier((id) => seen.push(id));
 });
 
 afterEach(() => {
@@ -72,7 +74,7 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     const b = await project('b');
     fs.mkdirSync(a.dir, { recursive: true });
     fs.mkdirSync(b.dir, { recursive: true });
-    await startMemoryWatches([a, b]);
+    await watch([a, b]);
     // FSEvents may still report the folders made just before the watch
     // started; let that pass before writing.
     await quiet();
@@ -85,7 +87,7 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
 
   it('picks up a memory folder created after the watch started', async () => {
     const a = await project('a');
-    await startMemoryWatches([a]);
+    await watch([a]);
     // Create the folder until the ancestor's watch (on the config dir: nothing
     // below it exists yet) sees it appear. Each try starts over from the config
     // dir, the one folder that watch can see change.
@@ -103,7 +105,7 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
   it('keeps notifying after the memory folder is deleted and recreated', async () => {
     const a = await project('a');
     fs.mkdirSync(a.dir, { recursive: true });
-    await startMemoryWatches([a]);
+    await watch([a]);
     await writeUntilSeen(path.join(a.dir, 'before.md'));
     await quiet();
     seen.length = 0;
@@ -119,7 +121,7 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     const a = await project('a');
     const transcripts = path.dirname(a.dir);
     fs.mkdirSync(transcripts, { recursive: true });
-    await startMemoryWatches([a]);
+    await watch([a]);
     fs.writeFileSync(path.join(transcripts, 'session.jsonl'), '{}\n');
     fs.appendFileSync(path.join(transcripts, 'session.jsonl'), '{}\n');
     await quiet();
@@ -130,7 +132,7 @@ describe('MemoryWatcher', { timeout: 20_000 }, () => {
     const a = await project('a');
     const b = await project('b');
     fs.mkdirSync(a.dir, { recursive: true });
-    await startMemoryWatches([a, b]);
+    await watch([a, b]);
     await syncMemoryWatches([b]);
     expect(watchedMemoryDir('a')).toBeUndefined();
     expect(watchedMemoryDir('b')).toBe(b.dir);
