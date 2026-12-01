@@ -2,6 +2,7 @@ import { parsePrScope } from '@shared/prScope';
 import { isPrComment } from '@shared/diffComments';
 import type { DiffCommentKind } from '@shared/types';
 import { lineSpan } from '@shared/lineRange';
+import { commitShortHash } from './commentScope';
 
 /**
  * Prompts typed into a task's session about code: a head line, then per item its place
@@ -79,7 +80,8 @@ export interface BuildPromptArgs {
 function scopeSuffix(c: Pick<PromptComment, 'viewScope' | 'kind'>): string {
   const pr = parsePrScope(c.viewScope);
   if (pr) return ` (PR #${pr.number}${isPrComment(c) ? ' review comment' : ''})`;
-  return c.viewScope.startsWith('commit:') ? ` (commit ${c.viewScope.slice(7, 14)})` : '';
+  const short = commitShortHash(c.viewScope);
+  return short ? ` (commit ${short})` : '';
 }
 
 /** Pure: turn a set of comment ids into the `path:line:` prompt body. Current

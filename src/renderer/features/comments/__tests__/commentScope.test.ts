@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { commentCountsByScope, commentScope, commitShortHash, scopeLabel } from '../commentScope';
+import {
+  commentCountsByScope,
+  commentScope,
+  commitShortHash,
+  scopeLabel,
+  viewOfScope,
+} from '../commentScope';
 
 describe('commentScope', () => {
   it('maps working views to the shared "live" scope', () => {
@@ -15,6 +21,17 @@ describe('commentScope', () => {
     const view = { kind: 'pr', provider: 'ado', number: 7, base: 'b', head: 'h' } as const;
     expect(commentScope(view)).toBe('pr:ado:7');
     expect(scopeLabel('pr:github:812')).toBe('PR #812');
+  });
+});
+
+describe('viewOfScope', () => {
+  it("names a commit scope's commit view, and the working tree's for the live scope", () => {
+    expect(viewOfScope('commit:abc123')).toEqual({ kind: 'commit', hash: 'abc123' });
+    expect(viewOfScope('live')).toEqual({ kind: 'working', ref: 'HEAD' });
+  });
+
+  it('names no view for a PR scope', () => {
+    expect(viewOfScope('pr:github:812')).toBeNull();
   });
 });
 

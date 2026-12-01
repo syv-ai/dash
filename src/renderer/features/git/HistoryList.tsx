@@ -4,6 +4,7 @@ import { age } from '@shared/time';
 import type { FileChange } from '@shared/types';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
+import { commentScope } from '@renderer/features/comments';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
 import { ListRow, Markdown } from '@renderer/ui/components';
 import { LineStats, lineStatsWidth } from '@renderer/ui/blocks';
@@ -104,7 +105,9 @@ export function HistoryList({
               statsWidth={statsWidth}
               selected={selected}
               unfolded={unfolded}
-              commentCount={commentCountByScope.get(`commit:${c.hash}`) ?? 0}
+              commentCount={
+                commentCountByScope.get(commentScope({ kind: 'commit', hash: c.hash })) ?? 0
+              }
               unpushed={unpushed?.has(c.hash) ?? false}
               onSelect={() => selectCommit(c.hash)}
             />

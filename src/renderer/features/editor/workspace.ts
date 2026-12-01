@@ -36,7 +36,7 @@ import {
 } from './models';
 import { park, retainedOnUnmount, unpark } from './retention';
 import { activePath, openPaths, type GroupIndex } from './tabs/editorLayout';
-import type { EditorView } from './types';
+import { WORKING_VIEW, type EditorView } from './types';
 
 /*
  * The open task's editor workspace, outside React: the view it shows and what
@@ -92,7 +92,6 @@ export interface Workspace extends WorkspaceId {
 /** The open task's workspace: one at a time. */
 export const useWorkspace = create<{ current: Workspace | null }>(() => ({ current: null }));
 
-const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
 const NO_FILES: readonly FileChange[] = [];
 const NO_PATHS: readonly string[] = [];
 const noop = () => {};
@@ -213,7 +212,7 @@ function reconcile(): void {
 
   // Once the working tree's files are known, hard-delete the task's
   // persisted comments whose path no longer exists.
-  const working = pathsOf(repoListing.get(repoListingKey(ws.cwd, WORKING)));
+  const working = pathsOf(repoListing.get(repoListingKey(ws.cwd, WORKING_VIEW)));
   const port = host();
   if (taskId && port && working && working.length > 0 && wait.prunedFor !== working) {
     wait.prunedFor = working;
@@ -256,7 +255,7 @@ function reconcile(): void {
     else if (settled) {
       wait.validated = true;
       if (paths.length === 0) {
-        setView(WORKING);
+        setView(WORKING_VIEW);
         host()?.viewDropped(key);
         return reconcile();
       }
@@ -370,7 +369,7 @@ export const editorWorkspace = {
     close();
     useEditorTabs.getState().load(id.key, true);
     const target = editorOf(id.cwd)?.target;
-    const picked = target?.initialView ?? readStoredView(id.cwd) ?? WORKING;
+    const picked = target?.initialView ?? readStoredView(id.cwd) ?? WORKING_VIEW;
     useWorkspace.setState({ current: { ...id, picked, revealCommentId: null } });
     writeStoredView(id.cwd, picked);
     if (target) applyTarget(id.key, target);
@@ -385,7 +384,7 @@ export const editorWorkspace = {
 
   /** The view picked now, whoever has rendered it or not (its live flag aside). */
   currentView(key: string): EditorView {
-    return workspace(key)?.picked ?? WORKING;
+    return workspace(key)?.picked ?? WORKING_VIEW;
   },
 
   /** Show another view; a commit or PR view opens its first changed file.

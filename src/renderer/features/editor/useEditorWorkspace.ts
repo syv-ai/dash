@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { DiffComment, FileChange, PrRef } from '@shared/types';
 import { selectProjectHasGit, selectTaskByPath, useProjects } from '@renderer/state/projects';
 import { selectLayout, useEditorTabs } from './editorTabsStore';
-import type { EditorView } from './types';
+import { WORKING_VIEW, type EditorView } from './types';
 import { useEditorViewData, type EditorViewData } from './data/useEditorViewData';
 import type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 import type { FileBadges, OpenOptions } from '@renderer/features/files';
@@ -12,7 +12,6 @@ import { editorWorkspace, useWorkspace, useWorkspaceHost } from './workspace';
 const NO_COMMENTS: Readonly<Record<string, DiffComment[]>> = {};
 const NO_COUNTS = new Map<string, number>();
 const NO_FILES: FileChange[] = [];
-const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
 
 interface Args {
   /** The workspace: a task's id (its tabs' key too). */
@@ -117,7 +116,9 @@ export function useEditorWorkspace({
   const actions = useMemo(() => actionsOf(tabsKey), [tabsKey]);
 
   // ── View ── A PR's view is picked at its head.
-  const picked = useWorkspace((s) => (s.current?.key === tabsKey ? s.current.picked : WORKING));
+  const picked = useWorkspace((s) =>
+    s.current?.key === tabsKey ? s.current.picked : WORKING_VIEW,
+  );
   const revealCommentId = useWorkspace((s) =>
     s.current?.key === tabsKey ? s.current.revealCommentId : null,
   );

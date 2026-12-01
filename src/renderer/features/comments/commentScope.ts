@@ -1,13 +1,24 @@
 import { parsePrScope, prScope } from '@shared/prScope';
 import { needsAttention } from '@shared/diffComments';
 import type { DiffCommentKind } from '@shared/types';
-import type { EditorView } from '@renderer/features/editor';
+import { WORKING_VIEW, type EditorView } from '@renderer/features/editor';
 
 /** The content identity a comment is anchored to: working views share `'live'` (the live
  *  file is the modified side); a commit's frozen content, its hash; a PR's, the PR. */
 export function commentScope(view: EditorView): string {
   if (view.kind === 'pr') return prScope(view.provider, view.number);
-  return view.kind === 'commit' ? `commit:${view.hash}` : WORKING_SCOPE;
+  return view.kind === 'commit' ? `${COMMIT}${view.hash}` : WORKING_SCOPE;
+}
+
+const COMMIT = 'commit:';
+
+/** The view a scope's comments show in: its commit's, or the working tree's;
+ *  null for a PR's, whose view needs the PR's base and head (`parsePrScope`). */
+export function viewOfScope(scope: string): EditorView | null {
+  if (parsePrScope(scope)) return null;
+  return scope.startsWith(COMMIT)
+    ? { kind: 'commit', hash: scope.slice(COMMIT.length) }
+    : WORKING_VIEW;
 }
 
 /** The working tree's scope: the one whose comments sit on text that is
@@ -16,7 +27,8 @@ export const WORKING_SCOPE = 'live';
 
 /** The 7-char short hash for a `commit:<hash>` scope, else null. */
 export function commitShortHash(scope: string): string | null {
-  return scope.startsWith('commit:') ? scope.slice(7, 14) : null;
+  const view = viewOfScope(scope);
+  return view?.kind === 'commit' ? view.hash.slice(0, 7) : null;
 }
 
 /** Human label for a scope: 'Working tree' for the shared live diff, or

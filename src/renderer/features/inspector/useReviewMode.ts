@@ -18,13 +18,12 @@ import {
 } from '@renderer/features/review';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { PrEntry } from '@renderer/features/git/views';
-import type { CommitSummary, EditorView } from '@renderer/features/editor';
+import type { CommitSummary } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
-import { openFileAt, useRangeCommits } from '@renderer/features/editor';
+import { openFileAt, useRangeCommits, WORKING_VIEW } from '@renderer/features/editor';
 import { firstChangedTreeFile, viewOnSegment, type CodeSegment } from './sidebarState';
 import type { ReviewLanding } from '@renderer/features/review';
-
-const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
+import { viewOfScope } from '@renderer/features/comments';
 
 /** History's PR row as data: its state in place of the icon drawn from it. */
 export type HistoryPr = Omit<PrEntry, 'icon'> & { state: PrState };
@@ -190,7 +189,7 @@ export function reviewMode(
     },
     onSegment: (to) => {
       const next = viewOnSegment({ reviewing, to, viewKind: currentView().kind });
-      if (next === 'working') selectView(WORKING);
+      if (next === 'working') selectView(WORKING_VIEW);
       else if (next === 'pr') showModePr();
     },
     navigate: (scope, path, commentId) => {
@@ -204,8 +203,9 @@ export function reviewMode(
         showModePr();
       } else {
         if (modeOf(task.id)) exit();
-        if (scope.startsWith('commit:')) selectView({ kind: 'commit', hash: scope.slice(7) });
-        else if (currentView().kind !== 'working') selectView(WORKING);
+        const view = viewOfScope(scope);
+        // A working tree's note shows in either working view: the one shown stays.
+        if (view && (view.kind === 'commit' || currentView().kind !== 'working')) selectView(view);
       }
       ws.revealComment(path, commentId, scope);
       sidebar.openEditor();

@@ -16,6 +16,9 @@ export type EditorView =
       live?: boolean;
     };
 
+/** The working tree against HEAD: the view a task's editor opens on. */
+export const WORKING_VIEW: EditorView = { kind: 'working', ref: 'HEAD' };
+
 /** The view's right side is read-only: a commit, or a PR's head that isn't
  *  the live working file. */
 export function readOnlyView(view: EditorView): boolean {

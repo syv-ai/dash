@@ -1,9 +1,7 @@
 import type { ReviewSurface } from '@renderer/features/review';
 import type { EditorWorkspace } from '@renderer/features/editor/browser';
-import type { EditorView } from '@renderer/features/editor';
+import { WORKING_VIEW } from '@renderer/features/editor';
 import { segmentOnMode, viewForMode, type CodeSegment } from './sidebarState';
-
-const WORKING: EditorView = { kind: 'working', ref: 'HEAD' };
 
 /** The editor's view as review mode's surface moves it: read back at once. */
 export type SurfaceWorkspace = Pick<EditorWorkspace, 'currentView' | 'selectView' | 'showPr'>;
@@ -32,7 +30,7 @@ export function reviewSurface(ws: SurfaceWorkspace, sidebar: SurfaceSidebar): Re
     showWorking: (ended) => {
       const view = ws.currentView();
       if (viewForMode({ mode: null, ended, view, review: null }) === 'working') {
-        ws.selectView(WORKING);
+        ws.selectView(WORKING_VIEW);
       }
     },
     showSegment: (on, landOn) => {

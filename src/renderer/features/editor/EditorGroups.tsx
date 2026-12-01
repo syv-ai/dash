@@ -20,7 +20,7 @@ import type { GroupIndex } from './tabs/editorLayout';
 import { isDirty, workingUri } from './models';
 import { TreeToggle } from './TreeToggle';
 import { absolutePath, isOutsideWorktree } from '@renderer/features/files';
-import type { EditorView } from './types';
+import { WORKING_VIEW } from './types';
 import { LspStatusIndicator } from './LspStatusIndicator';
 import { NO_LAYERS, type EditorLayers } from './paneLayers';
 import { confirm, storage } from '@renderer/platform';
@@ -40,9 +40,6 @@ interface Props {
   /** Jump to a comment in its own view (scope): the host decides what showing that view takes. */
   onNavigateToComment: (scope: string, filePath: string, commentId: string) => void;
 }
-
-/** The view a plain file (outside the worktree) shows in: as it is on disk. */
-const PLAIN_VIEW: EditorView = { kind: 'working', ref: 'HEAD' };
 
 /**
  * The editor's groups: one, or two side by side, each a tab strip over its
@@ -199,7 +196,8 @@ export function EditorGroups({
                           cwd={cwd}
                           git={ws.git && !plain}
                           filePath={filePath}
-                          view={plain || show ? PLAIN_VIEW : ws.view}
+                          // A plain file (outside the worktree) shows as it is on disk.
+                          view={plain || show ? WORKING_VIEW : ws.view}
                           show={show}
                           activeTaskId={plain ? null : ws.activeTaskId}
                           terminalTheme={terminalTheme}

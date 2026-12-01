@@ -11,6 +11,7 @@ export { pendingShow, putShownOnScreen } from './showFile';
 export { activePath } from './tabs/editorLayout';
 export type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 export type { CommitSummary, EditorView } from './types';
+export { WORKING_VIEW } from './types';
 export type { RailMarkSource } from './editor/railMarks';
 export type {
   Compose,
