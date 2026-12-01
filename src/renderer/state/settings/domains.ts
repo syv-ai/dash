@@ -4,7 +4,7 @@
  * the features that act on a setting read it as.
  */
 
-/** Put a session to sleep once it has rested, seen, this long (D59). */
+/** Put a session to sleep once it has rested, seen, this long. */
 export const AUTO_SLEEP_CHOICES = ['off', '1h', '2h', '4h', '8h'] as const;
 export type AutoSleepAfter = (typeof AUTO_SLEEP_CHOICES)[number];
 
@@ -16,8 +16,7 @@ export const AUTO_SLEEP_LABELS: Record<AutoSleepAfter, string> = {
   '8h': 'After 8 hours',
 };
 
-/** "Terminals kept ready": the range tops out at 14, leaving room for the
- *  session attach modal (the terminal's keptTerminals). */
+/** "Terminals kept ready" (the terminal's keptTerminals). */
 export const KEPT_READY_MIN = 2;
 export const KEPT_READY_MAX = 14;
 export const KEPT_READY_DEFAULT = 5;

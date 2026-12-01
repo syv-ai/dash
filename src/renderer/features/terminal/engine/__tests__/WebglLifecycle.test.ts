@@ -85,13 +85,31 @@ describe('WebglLifecycle', () => {
     expect(gpu.loaded).toBe(true);
   });
 
-  it('keeps the addon across detach and re-attach', async () => {
-    const { gpu, addons } = setup().make();
+  it('detach frees the context', async () => {
+    const { gpu, order } = setup().make();
     await gpu.attach();
     gpu.detach();
-    expect(gpu.loaded).toBe(true);
+    expect(gpu.loaded).toBe(false);
+    expect(order).toEqual(['dispose', 'loseContext']);
+  });
+
+  it('attach after detach loads a new addon', async () => {
+    const { gpu, addons, last } = setup().make();
     await gpu.attach();
-    expect(addons).toHaveLength(1);
+    gpu.detach();
+    await gpu.attach();
+    expect(addons).toHaveLength(2);
+    expect(gpu.loaded).toBe(true);
+    expect(last().disposed).toBe(false);
+  });
+
+  it('skips the load when detached while the addon was being created', async () => {
+    const { gpu, addons } = setup().make();
+    const pending = gpu.attach();
+    gpu.detach();
+    await pending;
+    expect(gpu.loaded).toBe(false);
+    expect(addons[0]?.lossCb).toBeNull();
   });
 
   it('dispose frees the context and never loads again', async () => {
@@ -120,26 +138,15 @@ describe('WebglLifecycle', () => {
     expect(gpu.loaded).toBe(true);
   });
 
-  it('defers the reload of a loss while detached to the next attach', async () => {
-    const { gpu, addons, last } = setup().make();
-    await gpu.attach();
-    gpu.detach();
-    last().lose();
-    await flush();
-    expect(gpu.loaded).toBe(false);
-    expect(addons).toHaveLength(1);
-    await gpu.attach();
-    expect(addons).toHaveLength(2);
-    expect(gpu.loaded).toBe(true);
-  });
-
-  it("ignores a released addon's late loss", async () => {
+  it("ignores a loss while detached: the released addon's late event", async () => {
     const { gpu, addons, last } = setup().make();
     await gpu.attach();
     const stale = last().lossCb;
     gpu.detach();
-    last().lose(); // released; the reload waits for the next attach
-    last().lose(stale); // the same addon's late, second event
+    last().lose(stale);
+    await flush();
+    expect(gpu.loaded).toBe(false);
+    expect(addons).toHaveLength(1);
     await gpu.attach();
     expect(addons).toHaveLength(2);
     expect(last().disposed).toBe(false);

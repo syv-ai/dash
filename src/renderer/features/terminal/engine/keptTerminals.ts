@@ -1,13 +1,12 @@
 /*
- * Kept terminals (D59): the K most recently viewed task terminals stay ready
- * (xterm, WebGL context and the `claude attach` client in main); one that
- * falls out of the K is disposed at once. The session keeps running under the
- * supervisor and its hooks keep driving the status orb; opening the task
- * attaches a fresh client, which repaints the whole screen (K1–K4).
+ * Kept terminals: the K most recently viewed task terminals stay ready (xterm
+ * and the `claude attach` client in main; the WebGL context only while shown,
+ * see WebglLifecycle); one that falls out of the K is disposed at once. The
+ * session keeps running under the supervisor and its hooks keep driving the
+ * status orb; opening the task attaches a fresh client, which repaints the
+ * whole screen.
  *
- * K is the "Terminals kept ready" setting. Chromium allows about 16 active
- * WebGL contexts per renderer and force-loses the oldest past that, so the
- * range tops out at 14, leaving room for the session attach modal.
+ * K is the "Terminals kept ready" setting.
  */
 
 /** `id` viewed now: the recency order, most recent first. */

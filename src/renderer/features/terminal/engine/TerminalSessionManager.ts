@@ -107,9 +107,8 @@ export class TerminalSessionManager {
   private lastPtyRows = 0;
   private lastMemoryCheckAt = 0;
   private savedViewportY: number | null = null;
-  // WebGL renderer, kept on the most recently attached terminals (see
-  // WebglLifecycle). Null for terminals that always use xterm's DOM renderer
-  // (see createGpu).
+  // WebGL renderer while shown (see WebglLifecycle). Null for terminals that
+  // always use xterm's DOM renderer (see createGpu).
   private readonly gpu: WebglLifecycle<WebglAddon> | null;
   private stopCanvasRepaint: () => void = () => {};
   // The DOM renderer (shell-only sessions) lays glyphs at the font's real
@@ -179,7 +178,8 @@ export class TerminalSessionManager {
       theme: this.effectiveTheme(resolveTheme(this.themeId, this.isDark)),
       cursorBlink: !this.pinnedTui,
       // OSC 8 links of any scheme go to the opener with the text they show:
-      // main asks when that text names another target (D184).
+      // main asks when that text names another target, since only main knows
+      // the real path, the host and the task root to classify it.
       linkHandler: {
         allowNonHttpProtocols: true,
         activate: (_event, uri, range) => {
@@ -496,9 +496,8 @@ export class TerminalSessionManager {
       if (xtermEl && xtermEl.parentElement !== container) {
         container.appendChild(xtermEl);
       }
-      // Mark this terminal most recent, and reload the WebGL addon if the pool
-      // released it or it was lost while detached. Swapping renderers
-      // repaints every row, and the fit below re-reads the cell size.
+      // Reload the WebGL addon detach released. Swapping renderers repaints
+      // every row, and the fit below re-reads the cell size.
       await this.gpu?.attach();
     }
   }
@@ -619,7 +618,7 @@ export class TerminalSessionManager {
     }
 
     this.currentContainer = null;
-    // Keeps the WebGL addon until dispose (see keptTerminals).
+    // A hidden pane holds no WebGL context; show() reloads it.
     this.gpu?.detach();
   }
 
@@ -955,7 +954,7 @@ export class TerminalSessionManager {
     try {
       this.terminal.options.theme = theme;
     } catch {
-      // WebGL addon may crash if GPU context is lost (e.g. hidden terminal).
+      // WebGL addon may crash if GPU context is lost.
       // Re-apply after reloading the addon on next attach.
     }
 

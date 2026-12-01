@@ -5,10 +5,9 @@ export const WEBGL_MAX_LOSSES = 3;
 
 /**
  * Records a WebGL context loss and decides whether the terminal reloads WebGL
- * or stays on xterm's DOM renderer. Chromium caps active WebGL contexts per
- * renderer (~16) and drops the oldest past that, so a reload can push another
- * terminal over the cap. Falling back after repeated losses keeps a loss from
- * ever looping.
+ * or stays on xterm's DOM renderer. A GPU process crash or driver reset loses
+ * the context, and a GPU that keeps failing would lose every reload too;
+ * falling back after repeated losses keeps a loss from ever looping.
  */
 export function recordContextLoss(
   losses: readonly number[],
@@ -30,10 +29,11 @@ export interface LosableContext {
 }
 
 /**
- * Owns a terminal's WebGL addon: it stays across detach so switching back is
- * instant, until dispose() frees the context (how many stay is keptTerminals').
- * A loss while detached waits for the next attach(); repeated losses leave the
- * terminal on the DOM renderer for good.
+ * Owns a terminal's WebGL addon while the terminal is shown: attach() loads
+ * it, detach() and dispose() free its context, so only terminals on screen
+ * hold one (each costs 17–20 MB of GPU memory at a full-height pane, more as
+ * the pane grows). Repeated losses leave the terminal on the DOM renderer for
+ * good.
  */
 export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
   private addon: A | null = null;
@@ -67,9 +67,10 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
     await this.load();
   }
 
-  /** Keeps the addon, so showing the terminal again is instant. */
+  /** Frees the context; xterm keeps its buffer on the DOM renderer meanwhile. */
   detach(): void {
     this.attached = false;
+    this.release();
   }
 
   dispose(): void {
@@ -125,7 +126,7 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
       console.warn('[terminal] WebGL context lost repeatedly, staying on DOM renderer');
       return;
     }
-    // A detached terminal reloads on its next attach().
-    if (this.attached) void this.load();
+    // Only an attached terminal holds an addon, so it reloads at once.
+    void this.load();
   }
 }

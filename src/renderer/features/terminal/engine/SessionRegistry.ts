@@ -102,7 +102,7 @@ class SessionRegistryImpl {
   }
 
   /** A task pane was shown: keep it, and dispose the least recent past the
-   *  count (its xterm, WebGL context and attach client). The session keeps
+   *  count (its xterm and attach client). The session keeps
    *  running; the next pane mount creates the terminal again and re-attaches. */
   private viewed(id: string): void {
     if (!this.sessions.get(id)?.isTaskPane) return;
