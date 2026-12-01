@@ -1,4 +1,4 @@
-import type { PrProvider } from './types';
+import type { GitStatus, PrProvider } from './types';
 
 /** Extract the `owner/repo` slug from a GitHub remote URL (SSH or HTTPS), or null. */
 export function githubSlug(remote: string | null): string | null {
@@ -227,6 +227,20 @@ export function githubProfileUrl(remote: string | null, login: string): string |
 export function branchUrl(remote: string, branch: string): string | null {
   const repo = parseForgeRepo(remote);
   return repo ? forgeBranchUrl(repo, branch) : null;
+}
+
+/**
+ * The page of the branch a checkout tracks, on the forge `remote` (the
+ * project's, which is origin's) points at: null without an upstream, or for
+ * one on another remote, whose URL Dash doesn't know.
+ */
+export function upstreamBranchUrl(
+  status: Pick<GitStatus, 'hasUpstream' | 'upstream'> | null | undefined,
+  remote: string | null,
+): string | null {
+  const upstream = status?.hasUpstream ? status.upstream : null;
+  if (!remote || upstream?.remote !== 'origin') return null;
+  return branchUrl(remote, upstream.branch);
 }
 
 /** Check if a git remote URL points to an ADO repository */

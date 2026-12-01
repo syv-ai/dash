@@ -5,6 +5,7 @@ import {
   forgeCommitUrl,
   githubProfileUrl,
   parseForgeRepo,
+  upstreamBranchUrl,
 } from '../urls';
 
 describe('parseForgeRepo', () => {
@@ -64,6 +65,27 @@ describe('forgeBranchUrl', () => {
   it('branchUrl goes from a remote straight to the branch page, or null', () => {
     expect(branchUrl('git@github.com:o/r.git', 'main')).toBe('https://github.com/o/r/tree/main');
     expect(branchUrl('git@bitbucket.org:o/r.git', 'main')).toBeNull();
+  });
+});
+
+describe('upstreamBranchUrl', () => {
+  const remote = 'git@github.com:o/r.git';
+  const tracking = (remoteName: string, branch: string) => ({
+    hasUpstream: true,
+    upstream: { remote: remoteName, branch },
+  });
+
+  it("links the upstream's branch, not the local one's name", () => {
+    expect(upstreamBranchUrl(tracking('origin', 'feat/x'), remote)).toBe(
+      'https://github.com/o/r/tree/feat/x',
+    );
+  });
+
+  it('links nothing without an upstream, a remote, or for a remote other than origin', () => {
+    expect(upstreamBranchUrl({ hasUpstream: false, upstream: null }, remote)).toBeNull();
+    expect(upstreamBranchUrl(null, remote)).toBeNull();
+    expect(upstreamBranchUrl(tracking('origin', 'main'), null)).toBeNull();
+    expect(upstreamBranchUrl(tracking('fork', 'main'), remote)).toBeNull();
   });
 });
 

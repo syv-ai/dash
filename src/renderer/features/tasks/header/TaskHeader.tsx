@@ -1,8 +1,8 @@
 import { ChevronRight, GitGraph, Globe, MoreHorizontal, PanelLeft, PanelRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Project, Task } from '@shared/types';
-import { branchUrl } from '@shared/urls';
-import { useGitStatus } from '@renderer/features/git';
+import { upstreamBranchUrl } from '@shared/urls';
+import { useGitStatus, useTaskBranch } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { usePreferredIde } from '@renderer/features/ide';
@@ -78,11 +78,8 @@ export function TaskHeader({
   } = useFittedDensity<number>(fitTaskHeader, 0, null);
 
   // A plain folder's task has no branch (nor a chevron before it).
-  const branch = project.isGitRepo ? gitStatus?.branch || task.branch : '';
-  const branchHref =
-    branch && project.gitRemote && gitStatus?.hasUpstream
-      ? branchUrl(project.gitRemote, branch)
-      : null;
+  const branch = useTaskBranch(task);
+  const branchHref = branch ? upstreamBranchUrl(gitStatus, project.gitRemote) : null;
   // Each label once, rendered in the row and as its invisible measuring copy.
   const labels: Record<HeaderLabel, ReactNode> = {
     // The chevron rides with the branch, so it gives way with it.

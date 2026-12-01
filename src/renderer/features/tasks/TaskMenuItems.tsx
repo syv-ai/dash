@@ -15,7 +15,9 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@renderer/ui/primitives
 import { IdeIcon } from '@renderer/features/ide/views';
 import { usePreferredIde } from '@renderer/features/ide';
 import { copyTaskMessageAddress } from '@renderer/features/control';
-import { useProjects, selectProjectHasGit, selectTaskById } from '@renderer/state/projects';
+import type { Task } from '@shared/types';
+import { useProjects, selectTaskById } from '@renderer/state/projects';
+import { useTaskBranch } from '@renderer/features/git';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
 import { changeSessionSetting, useBypassAvailability } from './changeSessionSetting';
@@ -54,6 +56,19 @@ export interface MenuParts {
   Separator: React.ComponentType;
 }
 
+/** Copy the branch the task is on now (`useTaskBranch`), not the one it was
+ *  made on; none for a plain folder's task. */
+function CopyBranchItem({ task, Item }: { task: Task; Item: MenuParts['Item'] }) {
+  const branch = useTaskBranch(task);
+  if (!branch) return null;
+  return (
+    <Item onSelect={() => copyText(branch, 'branch')}>
+      <GitBranch size={13} strokeWidth={1.8} />
+      Copy branch
+    </Item>
+  );
+}
+
 const DROPDOWN_PARTS: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator };
 
 export interface TaskMenuHandlers {
@@ -83,7 +98,6 @@ export function TaskMenuItems({
   const task = useProjects((s) => selectTaskById(s, taskId));
   const setFavorite = useProjects((s) => s.setFavorite);
   const archiving = useProjects((s) => !!s.archivingTaskIds[taskId]);
-  const hasGit = useProjects((s) => selectProjectHasGit(s, task?.projectId));
   // Read as the menu opens. While unknown, or when a setting turns it off,
   // the item stays out: Task settings shows it off with the reason.
   const bypass = useBypassAvailability(task?.path);
@@ -112,12 +126,7 @@ export function TaskMenuItems({
             <FolderOpen size={13} strokeWidth={1.8} />
             {revealLabel()}
           </Item>
-          {hasGit && (
-            <Item onSelect={() => copyText(task.branch, 'branch')}>
-              <GitBranch size={13} strokeWidth={1.8} />
-              Copy branch
-            </Item>
-          )}
+          <CopyBranchItem task={task} Item={Item} />
           <Item onSelect={() => copyText(task.path, 'path')}>
             <Link2 size={13} strokeWidth={1.8} />
             Copy path

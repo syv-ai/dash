@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { EditorCommitListItem, GitStatus, Task } from '@shared/types';
-import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '@shared/urls';
+import { linkedItemUrl, upstreamBranchUrl } from '@shared/urls';
 import { age } from '@shared/time';
 import { useGitStatus, useCommitLinks, useLastCommit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
@@ -249,8 +249,7 @@ function ContextPrompt({ text }: { text: string }) {
   );
 }
 
-/** The branch, linked to its page on the forge once it is pushed to origin
- *  (the project's remote is origin's). */
+/** The branch, linked to its page on the forge once it is pushed (`upstreamBranchUrl`). */
 function BranchLink({
   branch,
   status,
@@ -260,18 +259,17 @@ function BranchLink({
   status: GitStatus | null;
   remote: string | null;
 }) {
-  const upstream = status?.hasUpstream ? status.upstream : null;
-  const repo = upstream?.remote === 'origin' ? parseForgeRepo(remote) : null;
-  if (!upstream || !repo) return <>{branch}</>;
+  const href = upstreamBranchUrl(status, remote);
+  if (!href) return <>{branch}</>;
   return (
-    <TextLink href={forgeBranchUrl(repo, upstream.branch)} title={`Open ${branch} on the forge`}>
+    <TextLink href={href} title={`Open ${branch} on the forge`}>
       {branch}
     </TextLink>
   );
 }
 
-/** The branch the checkout tracks, linked to the forge (only an `origin` branch: the
- *  project's remote is origin's), then how far ahead and behind it the checkout is. */
+/** The branch the checkout tracks, linked to the forge (`upstreamBranchUrl`),
+ *  then how far ahead and behind it the checkout is. */
 function UpstreamRows({
   status,
   remote,
@@ -286,15 +284,12 @@ function UpstreamRows({
     return <DetailItem label="Upstream">No upstream</DetailItem>;
   }
   const name = `${upstream.remote}/${upstream.branch}`;
-  const repo = upstream.remote === 'origin' ? parseForgeRepo(remote) : null;
+  const href = upstreamBranchUrl(status, remote);
   return (
     <>
       <DetailItem label="Upstream" title={name} copy={name}>
-        {repo ? (
-          <TextLink
-            href={forgeBranchUrl(repo, upstream.branch)}
-            title={`Open ${name} on the forge`}
-          >
+        {href ? (
+          <TextLink href={href} title={`Open ${name} on the forge`}>
             {name}
           </TextLink>
         ) : (
