@@ -1,6 +1,7 @@
 import type { Project } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
 import { useProjects } from '@renderer/state/projects';
+import { isAbortError } from '@renderer/platform';
 import { useUi } from '@renderer/state/ui';
 import { archivedProjectTasks } from './resources';
 
@@ -13,7 +14,8 @@ export async function finishProjectCreation(projectId: string): Promise<void> {
 
 /**
  * Open the delete-project dialog on the project `id`. An archived project's
- * tasks are read afresh first, so the dialog opens with them.
+ * tasks are read afresh first, so the dialog opens with them; a read that
+ * fails opens it too, saying so. A later ask that supersedes the read wins.
  */
 export async function askDeleteProject(id: string): Promise<void> {
   const { projects, archivedProjects } = useProjects.getState();
@@ -24,7 +26,11 @@ export async function askDeleteProject(id: string): Promise<void> {
   }
   const archived = archivedProjects.find((p) => p.id === id);
   if (!archived) return;
-  await archivedProjectTasks.refresh(id);
+  try {
+    await archivedProjectTasks.refresh(id);
+  } catch (err) {
+    if (isAbortError(err)) return;
+  }
   useUi.getState().setDeleteProjectTarget(archived);
 }
 

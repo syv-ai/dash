@@ -6,7 +6,6 @@ import type { PathFacts } from '@shared/pathFacts';
 import type { Task } from '@shared/types';
 import type { LocalTaskDefaults, WorkspaceConfig } from '@shared/workspaceConfig';
 import { createResource, ipc, unwrap } from '@renderer/platform';
-import { fetchProjectTasks } from '@renderer/state/projects';
 
 /** What a typed path is on disk, and the project it belongs to; read again each time it is typed. */
 export const pathFacts = createResource<string, PathFacts>({
@@ -87,5 +86,5 @@ export const remoteBranchTasks = createResource<
 export const archivedProjectTasks = createResource<string, Task[]>({
   name: 'archivedProjectTasks',
   key: (projectId) => projectId,
-  fetch: (projectId) => fetchProjectTasks(projectId),
+  fetch: async (projectId) => unwrap(await ipc().getTasks(projectId)),
 });

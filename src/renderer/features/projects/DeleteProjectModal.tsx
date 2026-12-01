@@ -23,6 +23,8 @@ function isProtectedBranch(branch: string): boolean {
 interface DeleteProjectModalProps {
   project: Project;
   tasks: Task[];
+  /** Why the project's tasks couldn't be read: the delete leaves their worktrees and branches. */
+  tasksError?: string;
   onClose: () => void;
   /** Deletes `project`, the one the dialog shows (`confirmDeleteProject`). */
   onConfirm: (project: Project, options: DeleteProjectOptions) => Promise<void>;
@@ -33,6 +35,7 @@ const count = (n: number, one: string, many: string) => `(${n} ${n === 1 ? one :
 export function DeleteProjectModal({
   project,
   tasks,
+  tasksError,
   onClose,
   onConfirm,
 }: DeleteProjectModalProps) {
@@ -91,7 +94,11 @@ export function DeleteProjectModal({
     <DeleteDialog
       title="Delete project?"
       subject={project.name}
-      losses="The project and all its tasks are removed from Dash."
+      losses={
+        tasksError
+          ? `The project and all its tasks are removed from Dash. Its tasks couldn’t be read (${tasksError}), so their worktrees and branches stay.`
+          : 'The project and all its tasks are removed from Dash.'
+      }
       options={options}
       onConfirm={() =>
         onConfirm(project, { deleteWorktreeDirs, deleteLocalBranches, deleteRemoteBranches })
