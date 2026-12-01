@@ -333,15 +333,19 @@ export function createLayout() {
     }
     if (expanded) pendingClose = null;
     if (width === null) {
-      motion.stop();
-      settleClose();
       // Narrow behind a collapsed task sidebar: the left sidebar comes back
       // on its own, through the planned motion so its content fades in at
       // its width (`leftHold`).
-      if (!restoreLeft) return;
-      const expandLeft = () => left.expand();
-      if (lands) motion.land({ move: expandLeft });
-      else runMotion({ movesLeft: true, move: expandLeft });
+      const expandLeft = () => {
+        if (restoreLeft) left.expand();
+      };
+      if (lands) {
+        motion.land({ move: expandLeft, done: settleClose });
+        return;
+      }
+      motion.stop();
+      settleClose();
+      if (restoreLeft) runMotion({ movesLeft: true, move: expandLeft });
       return;
     }
     const targetWidth = width;
@@ -393,13 +397,20 @@ export function createLayout() {
     next: ReturnType<typeof selectShown>,
     prev: ReturnType<typeof selectShown> | undefined,
   ) => {
-    if (next.expanded === prev?.expanded) return;
     const { expanded, taskId } = next;
+    const switched = !!prev?.taskId && !!taskId && prev.taskId !== taskId;
+    if (expanded === prev?.expanded) {
+      // A switch mid-way through the user's own move keeps that move's
+      // layout, landed now: the next task's sidebar never mounts inside the
+      // last one's hold (D199).
+      if (switched) motion.finish();
+      return;
+    }
     set({ expanded });
     // No task sidebar yet: one mounts with this render if a task is active,
     // and plans then (`inspectorPanel`).
     planOnMount = !inspector && !!taskId;
-    planExpanded(expanded, !!prev?.taskId && !!taskId && prev.taskId !== taskId);
+    planExpanded(expanded, switched);
   };
 
   const actions = {
@@ -659,6 +670,8 @@ export function createLayout() {
         return;
       }
       if (inspectorRailed()) actions.showInspectorNarrow({ terminal: false });
+      // An agent's show is an editor open, so it keeps the planned motion even
+      // right after a switch landed narrow (D199's exception).
       useEditors.getState().open({ cwd, filePath: '' });
     });
 

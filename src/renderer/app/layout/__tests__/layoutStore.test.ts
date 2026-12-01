@@ -398,6 +398,22 @@ describe('a task switch', () => {
     landed();
   });
 
+  it("during the user's own close, to a task that is narrow too: the close lands at once, its editor closed", async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    mount();
+    openFile();
+    await settle();
+    layout.actions.closeEditor(task.path);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state().motion).toMatchObject({ to: 'narrow' });
+    await vi.advanceTimersByTimeAsync(300);
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(inspector.pct).toBeCloseTo(26, 5);
+    expect(left.collapsed).toBe(false);
+    expect(useEditors.getState().byCwd[task.path]).toBeUndefined();
+  });
+
   it('to an expanded task behind the rail gives back the left sidebar at once', async () => {
     useProjects.setState({ tasksByProject: { p1: [task, other] } });
     mount();

@@ -42,6 +42,10 @@ export interface PlannedMotion {
   land(plan: Pick<MotionPlan, 'move' | 'done'>): void;
   /** Ends any motion at once, its content let go (nothing to move with). */
   stop(): void;
+  /** Ends the running motion at once, its layout kept: a move it still owes
+   *  lands, unheld and without the ease, and its `done` runs (a task switch
+   *  that keeps the shell's state, D199). Nothing running: nothing to do. */
+  finish(): void;
   /** The ease in force, for clearing panels' `animate` flags: the slower
    *  one while a motion runs, so no panel's flag clears mid-ease. */
   easeNow(): number;
@@ -68,36 +72,41 @@ export function createPlannedMotion({
   // The running plan set the panels' `animate` flags and its ease hasn't
   // cleared them: ended early, they must clear here, or the next snap eases.
   let flagged = false;
-  // Ends the running plan. `landOwed`: a new one supersedes it, so a move it
-  // still owes lands at once, unheld and without the ease; otherwise it is
-  // dropped.
-  let endRunning: (landOwed: boolean) => void = () => {};
+  // Ends the running plan. `supersede`: a new one supersedes it, so a move it
+  // still owes lands at once, unheld and without the ease, with its `done`.
+  // `finish`: the same, and its `done` runs even once it has moved. `drop`:
+  // neither runs.
+  let endRunning: (end: 'drop' | 'supersede' | 'finish') => void = () => {};
 
-  // Ends the running plan, its owed move dropped. `allFlags`: clear the
-  // `animate` flags whoever set them (another ease, the TUI's resize).
-  const drop = (allFlags = false) => {
-    endRunning(false);
+  // Ends the running plan, as `how` says, and lets its content go. Its owed
+  // move and `done` run last, so a plan its `done` starts is left be.
+  // `allFlags`: clear the `animate` flags whoever set them (another ease, the
+  // TUI's resize).
+  const end = (how: 'drop' | 'finish' = 'drop', allFlags = false) => {
+    const ending = endRunning;
     endRunning = () => {};
     running = false;
-    if (!flagged && !allFlags) return;
-    flagged = false;
-    animate({ changes: false, sidebar: false });
+    if (flagged || allFlags) {
+      flagged = false;
+      animate({ changes: false, sidebar: false });
+    }
+    onState(null);
+    ending(how);
   };
 
   return {
     easeNow: () => panelEaseMs(running ? EXPAND_EASE_MS : undefined),
-    stop() {
-      drop();
-      onState(null);
+    stop: () => end(),
+    finish() {
+      if (running) end('finish');
     },
     land(plan) {
-      drop(true);
-      onState(null);
+      end('drop', true);
       plan.move();
       plan.done?.();
     },
     run(plan) {
-      endRunning(true);
+      endRunning('supersede');
       running = true;
       onState({ phase: 'held', hold: plan.hold });
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -138,11 +147,11 @@ export function createPlannedMotion({
         cancelSettle();
         clearTimeout(timer);
       };
-      endRunning = (landOwed) => {
-        const lands = landOwed && owed;
+      endRunning = (end) => {
+        const wasOwed = owed;
         cancel();
-        if (!lands) return;
-        plan.move();
+        if (end === 'drop' || (end === 'supersede' && !wasOwed)) return;
+        if (wasOwed) plan.move();
         plan.done?.();
       };
       return cancel;

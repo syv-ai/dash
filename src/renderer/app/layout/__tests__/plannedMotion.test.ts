@@ -93,3 +93,31 @@ describe('land', () => {
     expect(states.at(-1)).toBeNull();
   });
 });
+
+describe('finish', () => {
+  it("lands a held plan's owed move and runs its end, at once", async () => {
+    const held = { hold: { width: 400, to: 'narrow' as const }, move: vi.fn(), done: vi.fn() };
+    motion.run(held);
+    motion.finish();
+    expect(held.move).toHaveBeenCalledTimes(1);
+    expect(held.done).toHaveBeenCalledTimes(1);
+    expect(states.at(-1)).toBeNull();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(held.move).toHaveBeenCalledTimes(1);
+    expect(held.done).toHaveBeenCalledTimes(1);
+  });
+
+  it('mid-ease runs the end only, and clears the flags', async () => {
+    const plan = await easing();
+    motion.finish();
+    expect(plan.move).toHaveBeenCalledTimes(1);
+    expect(plan.done).toHaveBeenCalledTimes(1);
+    expect(flags).toEqual({ changes: false, sidebar: false });
+    expect(states.at(-1)).toBeNull();
+  });
+
+  it('does nothing with no motion running', () => {
+    motion.finish();
+    expect(states).toEqual([]);
+  });
+});
