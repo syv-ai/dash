@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { bringToFront, mainWindow } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import type { EventArgs, MainEvent } from '@shared/ipc';
 import type { ShowFileRequest } from '@shared/showFile';
@@ -10,13 +10,8 @@ import type { PrRef } from '@shared/types';
  * Dash has no window open.
  */
 function sendToFront<K extends MainEvent>(channel: K, ...args: EventArgs<K>): boolean {
-  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
-  if (!win) return false;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  if (process.platform === 'darwin') app.focus({ steal: true });
-  win.focus();
-  return sendTo(win, channel, ...args);
+  const win = bringToFront({ steal: true });
+  return win ? sendTo(win, channel, ...args) : false;
 }
 
 /**
@@ -44,7 +39,6 @@ export function openPrInWindow(target: { taskId: string; projectId: string; pr: 
  * Returns false when Dash has no window open.
  */
 export function showInWindow(request: ShowFileRequest): boolean {
-  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
-  if (!win) return false;
-  return sendTo(win, 'app:showFile', request);
+  const win = mainWindow();
+  return win ? sendTo(win, 'app:showFile', request) : false;
 }

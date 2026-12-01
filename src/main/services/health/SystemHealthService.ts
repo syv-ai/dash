@@ -2,8 +2,9 @@ import { execFile } from 'child_process';
 import { readFile } from 'fs/promises';
 import os from 'os';
 import { promisify } from 'util';
-import { app, BrowserWindow, Notification } from 'electron';
-import { broadcast, sendTo } from '@main/utils/broadcast';
+import { app } from 'electron';
+import { isAppFocused, isAppOnScreen, mainWindow, notifyDesktop } from '@main/utils/appWindow';
+import { broadcast } from '@main/utils/broadcast';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import {
   BYTES_PER_GB,
@@ -65,7 +66,7 @@ const FIRST_SAMPLE_MS = 5_000;
 const EXEC_TIMEOUT_MS = 5_000;
 const TOP_TASKS = 3;
 
-/** The dev memory log's cadence (D205), whatever the settings and the window. */
+/** The dev memory log's cadence, whatever the settings and the window: a run's log needs even samples. */
 const MEMORY_LOG_MS = 60_000;
 /** How long a sample waits for the renderer's report before it goes without. */
 const RENDERER_REPORT_TIMEOUT_MS = 5_000;
@@ -120,11 +121,6 @@ async function readFootprints(pids: Iterable<number>): Promise<Map<number, numbe
     footprintFailed = true;
     return null;
   }
-}
-
-/** Some Dash window is on screen (not hidden, not minimised). */
-function onScreen(): boolean {
-  return BrowserWindow.getAllWindows().some((w) => w.isVisible() && !w.isMinimized());
 }
 
 interface SystemMemory {
@@ -265,7 +261,7 @@ class SystemHealthServiceImpl {
     this.logTimer = null;
   }
 
-  /** Dev runs only (D205): a sample to `devMemoryLog` every minute, with
+  /** Dev runs only, as the log is a tool for finding causes: a sample to `devMemoryLog` every minute, with
    *  each process's command and main's own `counts`. */
   startMemoryLog(counts: () => MainCounts): void {
     if (this.logTimer) return;
@@ -338,7 +334,7 @@ class SystemHealthServiceImpl {
   }
 
   private nextDelay(): number {
-    if (!onScreen()) return HIDDEN_SAMPLE_MS;
+    if (!isAppOnScreen()) return HIDDEN_SAMPLE_MS;
     return this.live && this.config.indicator ? LIVE_SAMPLE_MS : SAMPLE_MS;
   }
 
@@ -363,8 +359,6 @@ class SystemHealthServiceImpl {
   }
 
   private sendSnapshot(sample: Sample): void {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (!win || win.isDestroyed()) return;
     const reading = {
       totalBytes: sample.totalBytes,
       thresholdBytes: this.thresholdBytes,
@@ -377,7 +371,7 @@ class SystemHealthServiceImpl {
       machine: sample.machine,
       sampledAt: sample.at,
     };
-    sendTo(win, 'systemHealth:snapshot', snapshot);
+    broadcast('systemHealth:snapshot', snapshot);
   }
 
   /** Every process Dash holds and its memory, read once. */
@@ -463,15 +457,15 @@ class SystemHealthServiceImpl {
   }
 
   private alert(metric: MemoryMetric, alert: MemoryAlert): void {
-    const win = BrowserWindow.getAllWindows()[0];
-    if (!win || win.isDestroyed()) return;
-    const background = !win.isFocused();
+    // No window, no one to warn: a Dock-only Dash on macOS.
+    if (!mainWindow()) return;
+    const background = !isAppFocused();
     console.log(
       `[SystemHealth] alert (${alert.reason}): ${(alert.totalBytes / BYTES_PER_GB).toFixed(2)} GB, ` +
         `pressure ${alert.pressure ?? 'n/a'}, ${background ? 'background: notification' : 'focused: toast'}`,
     );
-    sendTo(win, 'systemHealth:alert', alert);
-    if (background) this.notify(win, alert);
+    broadcast('systemHealth:alert', alert);
+    if (background) notifyMemoryAlert(alert);
     TelemetryService.capture('memory_warning_shown', {
       reason: alert.reason,
       memory_bucket: memoryBucket(alert.totalBytes),
@@ -479,29 +473,16 @@ class SystemHealthServiceImpl {
       live_session_count: countBucket(supervisorService.getSessions().filter((s) => s.pid).length),
     });
   }
+}
 
-  /** The desktop notification while Dash is in the background; the toast, with
-   *  its action, waits in the window until Dash has focus. */
-  private notify(win: BrowserWindow, alert: MemoryAlert): void {
-    if (!Notification.isSupported()) return;
-    try {
-      const gb = (alert.totalBytes / BYTES_PER_GB).toFixed(1);
-      const n = new Notification({
-        title:
-          alert.reason === 'pressure' ? 'Memory is running low' : 'Dash is using a lot of memory',
-        body: `Dash and its sessions use ${gb} GB. Open Dash to put idle tasks to sleep.`,
-      });
-      n.on('click', () => {
-        if (win.isDestroyed()) return;
-        if (win.isMinimized()) win.restore();
-        win.show();
-        win.focus();
-      });
-      n.show();
-    } catch (err) {
-      console.warn('[SystemHealth] notification failed:', err);
-    }
-  }
+/** The desktop notification while Dash is in the background; the toast, with
+ *  its action, waits in the window until Dash has focus. */
+function notifyMemoryAlert(alert: MemoryAlert): void {
+  const gb = (alert.totalBytes / BYTES_PER_GB).toFixed(1);
+  notifyDesktop({
+    title: alert.reason === 'pressure' ? 'Memory is running low' : 'Dash is using a lot of memory',
+    body: `Dash and its sessions use ${gb} GB. Open Dash to put idle tasks to sleep.`,
+  });
 }
 
 export const systemHealthService = new SystemHealthServiceImpl();

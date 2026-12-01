@@ -27,3 +27,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Terminal:** app and file links are clickable, OSC 8 ones too; one whose text names another place asks first. Nothing to do.
 - **Projects:** switching projects no longer fetches from the remote or repacks the repo's refs; New task still fetches when it opens, showing the branches already known meanwhile. Nothing to do.
 - **Tasks:** switching tasks no longer slides the panels: the new task's layout is there at once. Opening or closing the editor, ⌘B and ⌘⌥B still glide. Nothing to do.
+- **Window:** on macOS, a window reopened from the Dock now shows the Claude Code update banner and ends its terminals when closed, like the first one. Clicking a task's desktop notification shows a hidden Dash window too. A task's token totals no longer lag a turn behind. Nothing to do.

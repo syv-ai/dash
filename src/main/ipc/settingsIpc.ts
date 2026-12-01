@@ -1,17 +1,18 @@
-import { Notification, nativeTheme } from 'electron';
+import { nativeTheme } from 'electron';
 import { z } from 'zod';
 import type { LinkSettings } from '@shared/links';
 import type { MainSettings, MainSettingsPatch } from '@shared/mainSettings';
 import { taskEffortSchema } from '@shared/schemas/task';
 import { MEMORY_WARNING_MAX_GB, MEMORY_WARNING_MIN_GB } from '@shared/systemHealth';
-import { setClaudeEnvVars, setDefaultEffort, setSyncShellEnv } from '@main/services/claude';
-import { systemHealthService } from '@main/services/health';
 import {
-  setAppIsDark,
-  setCommitAttribution,
-  setDesktopNotification,
-  setStopSessionsOnQuit,
-} from '@main/services/session';
+  hookServer,
+  setClaudeEnvVars,
+  setDefaultEffort,
+  setSyncShellEnv,
+} from '@main/services/claude';
+import { notifyDesktop } from '@main/utils/appWindow';
+import { systemHealthService } from '@main/services/health';
+import { setAppIsDark, setCommitAttribution, setStopSessionsOnQuit } from '@main/services/session';
 import type { ControlPort, LinksPort } from './ports';
 import { on } from './handle';
 
@@ -22,15 +23,6 @@ interface Setting<T> {
 
 /** One row per setting, so a new key fails to compile until it has both. */
 type SettingsTable = { [K in keyof MainSettings]: Setting<MainSettings[K]> };
-
-/** As notifications turn on, so macOS asks for permission. */
-function showTestNotification(): void {
-  try {
-    new Notification({ title: 'Dash', body: 'Notifications enabled!' }).show();
-  } catch (err) {
-    console.error('[settings:push] test notification failed (permission denied?):', err);
-  }
-}
 
 /** What the settings reach beyond the services: ports main.ts sets. */
 interface SettingsPorts {
@@ -43,8 +35,9 @@ function settingsTable({ control, links }: SettingsPorts): SettingsTable {
     desktopNotification: {
       schema: z.boolean(),
       apply: (enabled) => {
-        setDesktopNotification({ enabled });
-        if (enabled) showTestNotification();
+        hookServer.setDesktopNotification({ enabled });
+        // As notifications turn on, so macOS asks for permission.
+        if (enabled) notifyDesktop({ title: 'Dash', body: 'Notifications enabled!' });
       },
     },
     commitAttribution: {

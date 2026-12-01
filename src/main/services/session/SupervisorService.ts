@@ -1,7 +1,8 @@
 import * as path from 'path';
 import { EventEmitter } from 'events';
-import { app, BrowserWindow, powerMonitor, type WebContents } from 'electron';
-import { sendTo } from '@main/utils/broadcast';
+import { app, powerMonitor } from 'electron';
+import { isAppOnScreen } from '@main/utils/appWindow';
+import { broadcast } from '@main/utils/broadcast';
 import type { SupervisorSession } from '@shared/types';
 import { findClaudePath, claudeConfigDir, JobsWatcher } from '@main/services/claude';
 import { activityMonitor } from './ActivityMonitor';
@@ -72,7 +73,6 @@ function jobsDir(): string {
  * Dash never signals them. Emits `sessions` when a listing's rows change.
  */
 class SupervisorServiceImpl extends EventEmitter {
-  private sender: WebContents | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private watcher: JobsWatcher | null = null;
   private watchPending: ReturnType<typeof setTimeout> | null = null;
@@ -274,11 +274,6 @@ class SupervisorServiceImpl extends EventEmitter {
 
   // ── Reconcile loop ────────────────────────────────────────
 
-  setSender(sender: WebContents | null): void {
-    this.sender = sender;
-    if (sender) sendTo(sender, 'session:list', this.lastRows);
-  }
-
   getSessions(): SupervisorSession[] {
     return this.lastRows;
   }
@@ -360,8 +355,7 @@ class SupervisorServiceImpl extends EventEmitter {
     if (this.focused) return POLL_FOCUSED_MS;
     // Wayland can't report minimize and some X11 window managers call a window
     // on another workspace visible, so there this stays at the blurred rate.
-    const onScreen = BrowserWindow.getAllWindows().some((w) => w.isVisible() && !w.isMinimized());
-    return onScreen ? POLL_BLURRED_MS : POLL_HIDDEN_MS;
+    return isAppOnScreen() ? POLL_BLURRED_MS : POLL_HIDDEN_MS;
   }
 
   /**
@@ -383,7 +377,7 @@ class SupervisorServiceImpl extends EventEmitter {
         stale = this.reconcile(rows, since);
         if (changed) {
           this.emit('sessions', rows);
-          if (this.sender) sendTo(this.sender, 'session:list', rows);
+          broadcast('session:list', rows);
         }
         return rows;
       } catch (err) {

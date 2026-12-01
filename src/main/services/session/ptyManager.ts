@@ -2,7 +2,6 @@ import type { IPty } from 'node-pty';
 import * as fs from 'fs';
 import {
   sessionTranscriptPath,
-  hookServer,
   contextUsageService,
   stripHostTerminalEnv,
   findClaudePath,
@@ -286,10 +285,6 @@ function refreshActivePtyHooks(): void {
     console.error('[refreshActivePtyHooks] task lookup failed:', err);
   }
   for (const [taskId, cwd] of targets) writeHookSettings(cwd, taskId);
-}
-
-export function setDesktopNotification(opts: { enabled: boolean }): void {
-  hookServer.setDesktopNotification(opts);
 }
 
 /** Live PTYs by kind (the dev memory log). */
@@ -748,7 +743,7 @@ async function startTaskSessionNow(
   await untilAborted(signal, requireSupportedClaude());
   const task = DatabaseService.getTask(taskId);
   if (!task) throw new Error(`Task not found: ${taskId}`);
-  // Never a session quietly missing a secret it was given (D159).
+  // Never a session quietly missing a secret it was given.
   const taskEnv = DatabaseService.readTaskEnv(taskId);
   // The read notes which values don't decrypt: the task list shows a change.
   const wasUnreadable = Object.keys(task.env).filter((k) => task.env[k] === 'unreadable');

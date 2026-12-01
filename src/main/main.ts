@@ -1,17 +1,36 @@
-import { app, BrowserWindow } from 'electron';
+import { app } from 'electron';
+import { bringToFront, isAppFocused, mainWindow } from '@main/utils/appWindow';
 import { realData } from '@main/utils/realData';
 
 // The single-instance lock is taken in entry.ts, before this loads.
 
-let mainWindow: BrowserWindow | null = null;
-
-/** Main's one door from a link to the OS (D167): IPC's and every window's. */
+/** Main's one door from a link to the OS, which re-classifies every request: IPC's and every window's. */
 const links = app.whenReady().then(async () => {
   const { createLinkOpener } = await import('./utils/linkOpener');
   const { linkOpenerDeps } = await import('./linkOpenerDeps');
   const { DatabaseService } = await import('@main/db');
   return createLinkOpener(linkOpenerDeps({ getTask: (taskId) => DatabaseService.getTask(taskId) }));
 });
+
+/**
+ * Open Dash's window with what each window needs of the services. Services
+ * reach the renderer through broadcast, so a window reopened from the Dock
+ * (macOS) needs nothing else.
+ */
+async function openWindow(): Promise<void> {
+  const { createWindow } = await import('./window');
+  const win = createWindow(await links);
+  const { killByOwner, releasePageClients } = await import('@main/services/session');
+  const page = win.webContents;
+  // Kill the PTYs this window owns on close (⌘W on macOS).
+  win.on('close', () => killByOwner(page));
+  // A reload or a crash drops the page that started the agent panes' attach
+  // clients, and the next page never re-adopts them (shells it does). Release
+  // them at the commit of the next page, before its scripts run; `did-navigate`
+  // is main-frame only and skips navigations `will-frame-navigate` refused.
+  page.on('did-navigate', () => releasePageClients(page));
+  page.on('render-process-gone', () => releasePageClients(page));
+}
 
 const booted = app.whenReady().then(async () => {
   const { TelemetryService } = await import('@main/services/telemetry');
@@ -45,7 +64,7 @@ const booted = app.whenReady().then(async () => {
   // before anything reads one (safeStorage needs the app ready).
   const { ConnectionConfigService } = await import('@main/services/forge');
   ConnectionConfigService.sweepLegacyEntries();
-  // Tasks' env values from before they were encrypted (D159), likewise.
+  // Tasks' env values from before they were encrypted, likewise.
   DatabaseService.sealPlainTaskEnvs({ skip: realData() !== 'off' });
 
   // Start hook server (must be ready before any PTY spawns).
@@ -114,33 +133,13 @@ const booted = app.whenReady().then(async () => {
   const { installAppMenu } = await import('./zoom');
   installAppMenu();
 
-  const { createWindow } = await import('./window');
-  mainWindow = createWindow(await links);
+  await openWindow();
 
-  // Token stats: bind sender and kick off backfill asynchronously.
   const { tokenStatsService } = await import('@main/services/claude');
-  tokenStatsService.setSender(mainWindow.webContents);
   void tokenStatsService.backfillPending();
 
-  // Kill PTYs owned by this window on close (CMD+W on macOS)
-  mainWindow.on('close', () => {
-    void import('@main/services/session').then(({ killByOwner }) => {
-      killByOwner(mainWindow!.webContents);
-    });
-  });
-
-  // A reload or a crash drops the page that started the agent panes' attach
-  // clients, and the next page never re-adopts them (shells it does). Release
-  // them at the commit of the next page, before its scripts run; `did-navigate`
-  // is main-frame only and skips navigations `will-frame-navigate` refused.
-  const { releasePageClients } = await import('@main/services/session');
-  const page = mainWindow.webContents;
-  page.on('did-navigate', () => releasePageClients(page));
-  page.on('render-process-gone', () => releasePageClients(page));
-
-  // Start activity monitor — must happen after window creation
   const { activityMonitor, activityEvents } = await import('@main/services/session');
-  activityMonitor.start(mainWindow.webContents);
+  activityMonitor.start();
   // Turns, waits and failed turns as analytics, and the sessions working at
   // once for the daily usage snapshot (docs/telemetry.md).
   const { trackActivity, sessionCounts } = await import('@main/services/session');
@@ -159,30 +158,23 @@ const booted = app.whenReady().then(async () => {
       );
       return { projects: open.length, openTasks };
     },
-    isForeground: () => BrowserWindow.getFocusedWindow() !== null,
+    isForeground: isAppFocused,
   });
 
   // Supervisor reconcile loop: `claude agents --json` is the truth for task
   // sessions Dash was not around to see (restart, idle stop, sleep).
   const { supervisorService } = await import('@main/services/session');
-  supervisorService.setSender(mainWindow.webContents);
   supervisorService.startPolling();
 
   // Live sessions on an older Claude Code than the installed one.
   const { claudeUpdateService } = await import('@main/services/claude/update');
-  claudeUpdateService.start(mainWindow.webContents);
-
-  const { remoteControlService } = await import('@main/services/session');
-  remoteControlService.setSender(mainWindow.webContents);
-
-  const { contextUsageService } = await import('@main/services/claude');
-  contextUsageService.setSender(mainWindow.webContents);
+  claudeUpdateService.start();
 
   // Initialize auto-updater (the packaged app only, so never a run on its data
   // under --real-data; disabled on Windows custom builds)
   if (app.isPackaged && !process.argv.includes('--dev') && process.platform !== 'win32') {
     const { AutoUpdateService } = await import('@main/services/appUpdate');
-    AutoUpdateService.initialize(mainWindow);
+    AutoUpdateService.initialize();
   }
 
   // Needs the main window for feature broadcasts (ports:restart-task), which
@@ -191,11 +183,11 @@ const booted = app.whenReady().then(async () => {
   const { registerPortsWizard } = await import('./wizard');
   registerPortsWizard();
   cleanupWizardsAtBoot();
-  registerWizardIpc({ getMainWindow: () => mainWindow });
+  registerWizardIpc({ getMainWindow: mainWindow });
   const { registerServicesIpc } = await import('./ipc');
   registerServicesIpc();
 
-  // D205: the memory log is a dev tool, never in a packaged build.
+  // The memory log is a dev tool for finding causes, never in a packaged build.
   if (!app.isPackaged) (await import('./devMemory')).startDevMemoryLog();
 
   // Crash resilience: persist terminal mirrors every 60s (quit and kill
@@ -225,10 +217,7 @@ void booted.catch(async (err: unknown) => {
 });
 
 app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  }
+  bringToFront();
 });
 
 app.on('window-all-closed', () => {
@@ -239,25 +228,7 @@ app.on('window-all-closed', () => {
 
 app.on('activate', () => {
   void (async () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      const { createWindow } = await import('./window');
-      mainWindow = createWindow(await links);
-      const { activityMonitor } = await import('@main/services/session');
-      activityMonitor.start(mainWindow.webContents);
-      const { supervisorService } = await import('@main/services/session');
-      supervisorService.setSender(mainWindow.webContents);
-      const { remoteControlService } = await import('@main/services/session');
-      remoteControlService.setSender(mainWindow.webContents);
-      const { contextUsageService } = await import('@main/services/claude');
-      contextUsageService.setSender(mainWindow.webContents);
-      const { tokenStatsService } = await import('@main/services/claude');
-      tokenStatsService.setSender(mainWindow.webContents);
-
-      if (!process.argv.includes('--dev')) {
-        const { AutoUpdateService } = await import('@main/services/appUpdate');
-        AutoUpdateService.setWindow(mainWindow);
-      }
-    }
+    if (!mainWindow()) await openWindow();
   })().catch(async (err: unknown) => {
     // Dash stays up, windowless; the Dock icon tries again on the next click.
     console.error('[main] reopening the window failed:', err);

@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { ipcMain } from 'electron';
+import { bringToFront } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import { randomUUID } from 'crypto';
 
@@ -12,12 +13,8 @@ const ANSWER_TIMEOUT_MS = 90_000;
  *  Resolves true on Allow; false on Deny, on no answer in time, and when Dash has
  *  no window or the ask doesn't reach it. */
 export function askInWindow(): Promise<boolean> {
-  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed());
+  const win = bringToFront({ steal: true });
   if (!win) return Promise.resolve(false);
-  if (win.isMinimized()) win.restore();
-  win.show();
-  if (process.platform === 'darwin') app.focus({ steal: true });
-  win.focus();
 
   const id = randomUUID();
   return new Promise((resolve) => {

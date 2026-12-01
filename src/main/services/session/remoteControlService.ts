@@ -1,5 +1,4 @@
-import type { WebContents } from 'electron';
-import { sendTo } from '@main/utils/broadcast';
+import { broadcast } from '@main/utils/broadcast';
 import type { RemoteControlState } from '@shared/types';
 import { claudeVersionFor } from '@main/claudeContract/claudeVersions';
 import { reportFindings } from '@main/claudeContract/driftReporter';
@@ -22,12 +21,6 @@ interface Watcher {
 class RemoteControlServiceImpl {
   private states = new Map<string, RemoteControlState>();
   private watchers = new Map<string, Watcher>();
-  private sender: WebContents | null = null;
-
-  setSender(sender: WebContents): void {
-    this.sender = sender;
-  }
-
   startWatching(ptyId: string): void {
     // Clear any existing watcher
     this.stopWatching(ptyId);
@@ -97,7 +90,7 @@ class RemoteControlServiceImpl {
   }
 
   private emit(ptyId: string, state: RemoteControlState | null): void {
-    if (this.sender) sendTo(this.sender, 'rc:stateChanged', { ptyId, state });
+    broadcast('rc:stateChanged', { ptyId, state });
   }
 }
 

@@ -1,6 +1,7 @@
 import { autoUpdater, type UpdateInfo, type ProgressInfo } from 'electron-updater';
 import { app, powerMonitor } from 'electron';
-import { sendTo } from '@main/utils/broadcast';
+import { broadcast } from '@main/utils/broadcast';
+import { IpcError } from '@main/utils/errors';
 import {
   appendFileSync,
   existsSync,
@@ -10,8 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import type { BrowserWindow } from 'electron';
-import type { AutoUpdateStatus, IpcResponse } from '@shared/types';
+import type { AutoUpdateStatus } from '@shared/types';
 import { initialStatus, reduce, shouldCheck, type UpdateEvent } from './autoUpdateState';
 import { UpdateTelemetry } from './autoUpdateTelemetry';
 import type { TelemetryEvent } from '@main/services/telemetry';
@@ -22,7 +22,6 @@ import { TelemetryService } from '@main/services/telemetry';
  * quit; the renderer gets the whole status on one channel (#173).
  */
 
-let mainWindow: BrowserWindow | null = null;
 let checkInterval: ReturnType<typeof setInterval> | null = null;
 let initialCheckTimer: ReturnType<typeof setTimeout> | null = null;
 let status: AutoUpdateStatus = initialStatus(false);
@@ -86,7 +85,14 @@ function send(event: TelemetryEvent | null | undefined): void {
 }
 
 function publish(): void {
-  if (mainWindow) sendTo(mainWindow, 'autoUpdate:status', status);
+  broadcast('autoUpdate:status', status);
+}
+
+/** Refuse the call in a build without the updater (dev, unpackaged, Windows). */
+function requireInitialized(): void {
+  if (!status.initialized) {
+    throw new IpcError('Auto-update not available in this build', 'UNAVAILABLE');
+  }
 }
 
 function clearTimers(): void {
@@ -101,7 +107,8 @@ function clearTimers(): void {
 }
 
 const onWake = (): void => {
-  void AutoUpdateService.checkForUpdates({ source: 'background' });
+  // A failure is already in the status (fail()); a background check has no one to answer.
+  AutoUpdateService.checkForUpdates({ source: 'background' }).catch(() => {});
 };
 
 function startTimers(): void {
@@ -160,11 +167,10 @@ export class AutoUpdateService {
     }
   }
 
-  static initialize(window: BrowserWindow): void {
+  static initialize(): void {
     autoUpdater.removeAllListeners();
     clearTimers();
 
-    mainWindow = window;
     status = initialStatus(true);
     telemetry = new UpdateTelemetry(app.getVersion());
 
@@ -206,69 +212,48 @@ export class AutoUpdateService {
     publish();
   }
 
-  static setWindow(window: BrowserWindow): void {
-    mainWindow = window;
-    // A reloaded renderer starts blank; hand it the current status at once so
-    // a downloaded update doesn't go quiet until the next check.
-    publish();
-  }
-
   static getStatus(): AutoUpdateStatus {
     return status;
   }
 
-  static setEnabled(enabled: boolean): IpcResponse<void> {
+  static setEnabled(enabled: boolean): void {
     AutoUpdateService.writePreference(enabled);
-    if (!status.initialized) {
-      // Persist it anyway — the next packaged launch picks it up.
-      return { success: true };
-    }
+    // Uninitialized, it is only persisted: the next packaged launch picks it up.
+    if (!status.initialized) return;
     if (enabled) {
-      if (mainWindow && !mainWindow.isDestroyed()) startTimers();
+      startTimers();
     } else {
       clearTimers();
       stopListening();
     }
-    return { success: true };
   }
 
-  static async checkForUpdates(
-    opts: { source?: 'user' | 'background' } = {},
-  ): Promise<IpcResponse<void>> {
-    if (!status.initialized) {
-      return { success: false, error: 'Auto-update not available in this build' };
-    }
+  static async checkForUpdates(opts: { source?: 'user' | 'background' } = {}): Promise<void> {
+    requireInitialized();
     const source = opts.source ?? 'user';
-    if (!shouldCheck(status, source, Date.now())) {
-      // Not an error: there is already an update in hand, or we checked a
-      // moment ago. The renderer re-reads the status either way.
-      return { success: true };
-    }
+    // Not an error: there is already an update in hand, or we checked a
+    // moment ago. The renderer re-reads the status either way.
+    if (!shouldCheck(status, source, Date.now())) return;
     apply({ type: 'check-started' });
     try {
       await autoUpdater.checkForUpdates();
-      return { success: true };
     } catch (err) {
-      // `error` usually fires too, but not for every rejection.
-      fail(err);
-      return { success: false, error: String(err) };
+      // `error` usually fires too, but not for every rejection. An IpcError, as
+      // fail() has reported it already and the IPC layer would report it again.
+      throw new IpcError(fail(err), 'UNKNOWN');
     }
   }
 
-  static async quitAndInstall(): Promise<IpcResponse<void>> {
-    if (!status.initialized) {
-      return { success: false, error: 'Auto-update not available in this build' };
-    }
-    if (status.state !== 'ready') {
-      return { success: false, error: 'No update ready to install' };
-    }
+  static quitAndInstall(): void {
+    requireInitialized();
+    if (status.state !== 'ready') throw new IpcError('No update ready to install', 'UNAVAILABLE');
     try {
       // No confirmation dialog: "Restart to update" is the confirmation.
       writeLog('info', `installing ${status.availableVersion ?? 'update'} and restarting`);
       autoUpdater.quitAndInstall();
-      return { success: true };
     } catch (err) {
-      return { success: false, error: fail(err) };
+      // Reported by fail(), as above.
+      throw new IpcError(fail(err), 'UNKNOWN');
     }
   }
 
@@ -276,7 +261,6 @@ export class AutoUpdateService {
     clearTimers();
     stopListening();
     autoUpdater.removeAllListeners();
-    mainWindow = null;
     status = initialStatus(false);
   }
 }

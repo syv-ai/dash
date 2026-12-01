@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('child_process', () => ({ execFile: vi.fn() }));
 vi.mock('util', () => ({ promisify: () => vi.fn().mockResolvedValue({ stdout: '' }) }));
 vi.mock('electron', () => ({ default: {} }));
+const broadcast = vi.hoisted(() => vi.fn());
+vi.mock('@main/utils/broadcast', () => ({ broadcast }));
 
 import {
   activityMonitor,
@@ -13,17 +15,10 @@ import {
   WAIT_LISTING_GRACE_MS,
 } from '../ActivityMonitor';
 
-const mockSender = {
-  send: vi.fn(),
-  isDestroyed: () => false,
-};
-
 beforeEach(() => {
   vi.useFakeTimers();
-  // Inject sender directly without scheduling the safety valve interval —
-  // tests that exercise the safety valve call activityMonitor.start() explicitly.
-  (activityMonitor as unknown as { sender: typeof mockSender }).sender = mockSender;
-  mockSender.send.mockClear();
+  // Tests that exercise the safety valve call activityMonitor.start() explicitly.
+  broadcast.mockClear();
 });
 
 afterEach(() => {
@@ -63,7 +58,7 @@ describe('ActivityMonitor — state transitions (hooks-only)', () => {
     expect(activityMonitor.getAll()['pty1']!.state).toBe('waiting');
   });
 
-  // H3, live: a background subagent's permission prompt shows in the main
+  // Live: a background subagent's permission prompt shows in the main
   // pane (PermissionRequest carries its agent_id). The main turn's Stop
   // that followed flipped the task to busy while the prompt still waited.
   it("the main turn ending leaves a subagent's prompt waiting", () => {
@@ -81,9 +76,9 @@ describe('ActivityMonitor — state transitions (hooks-only)', () => {
     activityMonitor.register('pty1', 12345);
     activityMonitor.setBusy('pty1');
     activityMonitor.setWaitingForPermission('pty1');
-    mockSender.send.mockClear();
+    broadcast.mockClear();
     activityMonitor.setWaitingForPermission('pty1');
-    expect(mockSender.send).not.toHaveBeenCalled();
+    expect(broadcast).not.toHaveBeenCalled();
   });
 
   it('resumeFromWait lifts a waiting task to busy once its prompt is answered', () => {
@@ -136,9 +131,9 @@ describe('ActivityMonitor — state transitions (hooks-only)', () => {
 
   it('setIdle on an already-idle PTY does not emit', () => {
     activityMonitor.register('pty1', 12345);
-    const before = mockSender.send.mock.calls.length;
+    const before = broadcast.mock.calls.length;
     activityMonitor.setIdle('pty1');
-    expect(mockSender.send.mock.calls.length).toBe(before);
+    expect(broadcast.mock.calls.length).toBe(before);
   });
 });
 
@@ -261,7 +256,7 @@ describe('ActivityMonitor — safety valve', () => {
   const SAFETY_VALVE_TRIGGER_MS = 5 * 60_000 + 30_000;
 
   it('forces busy → idle after 5 minutes of silence', () => {
-    activityMonitor.start(mockSender as unknown as Parameters<typeof activityMonitor.start>[0]);
+    activityMonitor.start();
     activityMonitor.register('pty1', 12345);
     activityMonitor.setBusy('pty1');
     expect(activityMonitor.getAll()['pty1']!.state).toBe('busy');
@@ -272,7 +267,7 @@ describe('ActivityMonitor — safety valve', () => {
   });
 
   it('forces waiting → idle after 5 minutes of silence', () => {
-    activityMonitor.start(mockSender as unknown as Parameters<typeof activityMonitor.start>[0]);
+    activityMonitor.start();
     activityMonitor.register('pty1', 12345);
     activityMonitor.setBusy('pty1');
     activityMonitor.setWaitingForPermission('pty1');
@@ -283,14 +278,14 @@ describe('ActivityMonitor — safety valve', () => {
   });
 
   it('does not fire on idle PTYs', () => {
-    activityMonitor.start(mockSender as unknown as Parameters<typeof activityMonitor.start>[0]);
+    activityMonitor.start();
     activityMonitor.register('pty1', 12345);
     vi.advanceTimersByTime(10 * 60_000);
     expect(activityMonitor.getAll()['pty1']!.state).toBe('idle');
   });
 
   it('does not fire on error PTYs', () => {
-    activityMonitor.start(mockSender as unknown as Parameters<typeof activityMonitor.start>[0]);
+    activityMonitor.start();
     activityMonitor.register('pty1', 12345);
     activityMonitor.setError('pty1', { type: 'rate_limit' });
     vi.advanceTimersByTime(10 * 60_000);
@@ -298,7 +293,7 @@ describe('ActivityMonitor — safety valve', () => {
   });
 
   it('noteData defers the safety valve', () => {
-    activityMonitor.start(mockSender as unknown as Parameters<typeof activityMonitor.start>[0]);
+    activityMonitor.start();
     activityMonitor.register('pty1', 12345);
     activityMonitor.setBusy('pty1');
 
@@ -315,7 +310,7 @@ describe('ActivityMonitor — safety valve', () => {
   });
 
   it('a hook event defers the safety valve', () => {
-    activityMonitor.start(mockSender as unknown as Parameters<typeof activityMonitor.start>[0]);
+    activityMonitor.start();
     activityMonitor.register('pty1', 12345);
     activityMonitor.setBusy('pty1');
 
@@ -345,11 +340,11 @@ describe('ActivityMonitor — reported permission mode', () => {
   it('reports the mode the hooks name, and only a change re-emits', () => {
     activityMonitor.register('pty1', 1);
     expect(activityMonitor.getAll()['pty1']!.permissionMode).toBeUndefined();
-    mockSender.send.mockClear();
+    broadcast.mockClear();
     activityMonitor.notePermissionMode('pty1', 'bypassPermissions');
     expect(activityMonitor.getAll()['pty1']!.permissionMode).toBe('bypassPermissions');
     activityMonitor.notePermissionMode('pty1', 'bypassPermissions');
-    expect(mockSender.send).toHaveBeenCalledTimes(1);
+    expect(broadcast).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the mode through a turn and forgets it for a replaced session', () => {
@@ -381,15 +376,15 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
     // it would otherwise never reach the renderer — no dot, no sleep button —
     // until its state changed (the renderer's initial fetch may predate it).
     activityMonitor.applySupervisor('t1', { state: 'idle' }, POLL);
-    expect(mockSender.send).toHaveBeenCalledWith(
+    expect(broadcast).toHaveBeenCalledWith(
       'pty:activity',
       expect.objectContaining({ t1: expect.objectContaining({ state: 'idle' }) }),
     );
 
     // Unchanged on the next poll: no redundant push.
-    mockSender.send.mockClear();
+    broadcast.mockClear();
     activityMonitor.applySupervisor('t1', { state: 'idle' }, POLL);
-    expect(mockSender.send).not.toHaveBeenCalled();
+    expect(broadcast).not.toHaveBeenCalled();
   });
 
   it('keeps a fresh hook-driven busy/idle reading for one poll interval', () => {
@@ -447,7 +442,7 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
     expect(activityMonitor.getAll()['t1']!.state).toBe('idle');
   });
 
-  // S4, live: approving a permission prompt fires no hook until the tool
+  // Live: approving a permission prompt fires no hook until the tool
   // finishes, so the orb stayed purple while the command ran.
   it('lifts a waiting task to busy once the listing says the prompt was answered', () => {
     activityMonitor.register('t1', 1);
@@ -458,11 +453,11 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
     expect(activityMonitor.getAll()['t1']!.state).toBe('busy');
   });
 
-  // H3, live: denying a permission prompt is an interrupt and fires no
+  // Live: denying a permission prompt is an interrupt and fires no
   // hook, so only the listing can say the wait is over. A hook spoke
   // seconds earlier (PermissionRequest, the permission_prompt notification),
   // which kept that reading out for a whole poll: a minute of false purple.
-  describe('a wait the listing ends (H3)', () => {
+  describe('a wait the listing ends', () => {
     it('ends a hook-set wait when the listing says idle, though a hook just spoke', () => {
       activityMonitor.register('t1', 1);
       activityMonitor.setToolStart('t1', 'Bash', { command: 'touch x' });
@@ -492,10 +487,10 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
     });
   });
 
-  // H5, live (2.1.332): denying a prompt ("No" by its number key, or by the
+  // Live (2.1.332): denying a prompt ("No" by its number key, or by the
   // arrows and Enter) fires no hook, and only the listing ends the wait. The
   // user stopped the turn, so that idle is seen, as an interrupt is.
-  describe('a wait the user denied (H5)', () => {
+  describe('a wait the user denied', () => {
     function prompted(): void {
       activityMonitor.register('t1', 1);
       activityMonitor.setToolStart('t1', 'Bash', { command: 'date > /tmp/x' });
@@ -555,7 +550,7 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
     });
   });
 
-  // H1, live: the listing marks the job `failed` a second after StopFailure,
+  // Live: the listing marks the job `failed` a second after StopFailure,
   // with no detail; the hook's error says why, so it stays.
   it("keeps a StopFailure's error when the listing reports the same failure", () => {
     activityMonitor.register('t1', 1);
@@ -567,7 +562,7 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
     });
   });
 
-  // H1, live: after a 401 StopFailure the listing read idle 1.6 s later and
+  // Live: after a 401 StopFailure the listing read idle 1.6 s later and
   // the red was gone. The session sits at its prompt either way; the error
   // stands until the user's next turn.
   it("keeps a StopFailure's error over the listing's idle or busy", () => {
@@ -616,7 +611,7 @@ describe('ActivityMonitor — supervisor reconcile (applySupervisor)', () => {
   });
 
   it('a recent reconcile keeps the safety valve from forcing idle', () => {
-    activityMonitor.start(mockSender as never);
+    activityMonitor.start();
     activityMonitor.register('t1', 1);
     activityMonitor.setBusy('t1');
     vi.advanceTimersByTime(4 * 60_000);
@@ -647,7 +642,7 @@ describe('ActivityMonitor — Escape interrupt (setInterrupted)', () => {
     expect(activityMonitor.getAll()['t1']!.state).toBe('idle');
   });
 
-  // H5, live (2.1.332): Ctrl+C leaves a permission prompt up; the task
+  // Live (2.1.332): Ctrl+C leaves a permission prompt up; the task
   // went green for 1.2 s until the listing said waiting again.
   it('Ctrl+C leaves a pending prompt waiting', () => {
     activityMonitor.register('t1', 1);
@@ -658,10 +653,10 @@ describe('ActivityMonitor — Escape interrupt (setInterrupted)', () => {
 
   it('is a no-op while idle — Escape there just closes menus', () => {
     activityMonitor.register('t1', 1);
-    mockSender.send.mockClear();
+    broadcast.mockClear();
     activityMonitor.setInterrupted('t1');
     expect(activityMonitor.getAll()['t1']!.state).toBe('idle');
-    expect(mockSender.send).not.toHaveBeenCalled();
+    expect(broadcast).not.toHaveBeenCalled();
   });
 
   it('does not touch stopped or errored tasks', () => {
@@ -710,7 +705,7 @@ describe('ActivityMonitor — Escape interrupt (setInterrupted)', () => {
   });
 });
 
-describe('ActivityMonitor — background subagents (S3)', () => {
+describe('ActivityMonitor — background subagents', () => {
   const POLL = 15_000;
   const state = () => activityMonitor.getAll()['t1']!.state;
 
@@ -745,11 +740,11 @@ describe('ActivityMonitor — background subagents (S3)', () => {
     activityMonitor.endTurn('t1', ['a1', 'a2']);
     activityMonitor.subagentStop('t1', 'a1', ['a1', 'a2']);
     activityMonitor.subagentStop('t1', 'a2', ['a2']);
-    mockSender.send.mockClear();
+    broadcast.mockClear();
     vi.advanceTimersByTime(40);
     activityMonitor.setBusy('t1', { selfStarted: true });
     vi.advanceTimersByTime(TURN_SETTLE_MS * 2);
-    const sent = mockSender.send.mock.calls.map(
+    const sent = broadcast.mock.calls.map(
       (c) => (c[1] as Record<string, { state: string }>)['t1']!.state,
     );
     expect(sent).not.toContain('idle');

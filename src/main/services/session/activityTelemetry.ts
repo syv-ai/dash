@@ -1,7 +1,8 @@
 import type { EventEmitter } from 'events';
 import type { ActivityInfo } from '@shared/types';
-import type { WaitKind } from '@main/services/claude';
+import type { HookEventMap, WaitKind } from '@main/services/claude';
 import { countBucket, durationBucket, type TelemetryEvent } from '@main/services/telemetry';
+import type { ActivityEventMap } from './ActivityMonitor';
 
 interface TaskTrack {
   state: ActivityInfo['state'];
@@ -165,31 +166,24 @@ export function sessionCounts(all: Readonly<Record<string, ActivityInfo>>): {
   return { live, busy };
 }
 
-/** The hook stream's facts the tracker needs (HookServer's `hookEvents`). */
-export interface HookFacts {
-  'wait-opened': { ptyId: string; kind: WaitKind };
-  'tool-called': { ptyId: string };
-  'subagent-started': { ptyId: string };
-}
-
 /**
  * Feed ActivityMonitor's `change` events, the hook stream's facts and task
  * creations through a tracker into `capture`.
  */
 export function trackActivity(
-  sources: { activity: EventEmitter; hooks: EventEmitter; tasks: EventEmitter },
+  sources: {
+    activity: EventEmitter<ActivityEventMap>;
+    hooks: EventEmitter<HookEventMap>;
+    tasks: EventEmitter;
+  },
   capture: (event: string, properties: TelemetryEvent['properties']) => void,
 ): void {
   const tracker = new ActivityTelemetry();
-  sources.hooks.on('wait-opened', (e: HookFacts['wait-opened']) =>
-    tracker.noteWait(e.ptyId, e.kind),
-  );
-  sources.hooks.on('tool-called', (e: HookFacts['tool-called']) => tracker.noteToolCall(e.ptyId));
-  sources.hooks.on('subagent-started', (e: HookFacts['subagent-started']) =>
-    tracker.noteSubagent(e.ptyId),
-  );
+  sources.hooks.on('wait-opened', (e) => tracker.noteWait(e.ptyId, e.kind));
+  sources.hooks.on('tool-called', (e) => tracker.noteToolCall(e.ptyId));
+  sources.hooks.on('subagent-started', (e) => tracker.noteSubagent(e.ptyId));
   sources.tasks.on('task-created', (taskId: string) => tracker.noteTaskCreated(taskId, Date.now()));
-  sources.activity.on('change', (all: Record<string, ActivityInfo>) => {
+  sources.activity.on('change', (all) => {
     for (const e of tracker.observe(all, Date.now())) capture(e.event, e.properties);
   });
 }

@@ -85,6 +85,7 @@ vi.mock('@main/wizard', () => ({
 }));
 
 import { ipcMain } from 'electron';
+import { IpcError } from '@main/utils/errors';
 import { registerAgentIpc, scratchpadWatch } from '../agentIpc';
 import { registerAutoUpdateIpc } from '../autoUpdateIpc';
 import { registerClaudeUpdateIpc } from '../claudeUpdateIpc';
@@ -144,9 +145,20 @@ const row = { id: 'x' };
 
 describe('what the handlers make of the wire', () => {
   it('autoUpdate:check is a check the person asked for', async () => {
-    m.update.checkForUpdates.mockReturnValue(ok());
+    m.update.checkForUpdates.mockResolvedValue(undefined);
     expect(await invoke('autoUpdate:check')).toEqual(ok());
     expect(m.update.checkForUpdates).toHaveBeenCalledWith({ source: 'user' });
+  });
+
+  it("autoUpdate:check and quitAndInstall answer the updater's refusal, never a rejected invoke", async () => {
+    const refusal = new IpcError('Auto-update not available in this build', 'UNAVAILABLE');
+    const answer = { success: false, error: refusal.message, code: 'UNAVAILABLE' };
+    m.update.checkForUpdates.mockRejectedValue(refusal);
+    expect(await invoke('autoUpdate:check')).toEqual(answer);
+    m.update.quitAndInstall.mockImplementation(() => {
+      throw refusal;
+    });
+    expect(await invoke('autoUpdate:quitAndInstall')).toEqual(answer);
   });
 
   it('db:restoreProject un-archives the project', async () => {

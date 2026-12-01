@@ -3,7 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { EventEmitter } from 'events';
-import { app, BrowserWindow, Notification } from 'electron';
+import { app } from 'electron';
+import { isAppFocused, mainWindow, notifyDesktop } from '@main/utils/appWindow';
 import { sendTo } from '@main/utils/broadcast';
 import { eq } from 'drizzle-orm';
 import { contextUsageService } from './ContextUsageService';
@@ -34,14 +35,20 @@ import { statusLineSchema } from '@main/claudeContract/statusLineSchema';
 import { getDb, tasks } from '@main/db';
 import type { UsageLimitHit } from '@shared/types';
 
+/** What `hookEvents` carries, by event name. */
+export interface HookEventMap {
+  'wait-opened': [{ ptyId: string; kind: WaitKind }];
+  /** Any agent's PreToolUse. */
+  'tool-called': [{ ptyId: string }];
+  'subagent-started': [{ ptyId: string }];
+}
+
 /**
- * Hook events for other main services, each fired before ActivityMonitor
- * hears the same hook, so a listener knows the cause before the state changes:
- * 'permission-prompt' { ptyId }, 'wait-opened' { ptyId, kind },
- * 'tool-called' { ptyId } (any agent's PreToolUse), 'subagent-started' { ptyId }.
- * The last three feed activityTelemetry's `HookFacts`.
+ * Hook events for other main services (activityTelemetry), each fired before
+ * ActivityMonitor hears the same hook, so a listener knows the cause before
+ * the state changes.
  */
-export const hookEvents = new EventEmitter();
+export const hookEvents = new EventEmitter<HookEventMap>();
 
 let ports: HookPorts = NO_HOOK_PORTS;
 
@@ -159,42 +166,16 @@ class HookServerImpl {
   }
 
   private showDesktopNotification(ptyId: string, body?: string): void {
-    if (!this._desktopNotificationEnabled) return;
-
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win && win.isFocused()) return;
-
-    try {
-      if (!body) {
-        body = 'A task finished';
-        try {
-          const db = getDb();
-          const task = db.select({ name: tasks.name }).from(tasks).where(eq(tasks.id, ptyId)).get();
-          if (task?.name) {
-            body = `${task.name} finished`;
-          }
-        } catch (err) {
-          console.warn('[HookServer] DB lookup for notification body failed:', err);
-        }
-      }
-      const n = new Notification({
-        title: 'Dash',
-        body,
-      });
-      n.on('click', () => {
-        if (win) {
-          if (win.isMinimized()) win.restore();
-          win.focus();
-          sendTo(win, 'app:focusTask', {
-            taskId: ptyId,
-            projectId: this.getTaskProjectId(ptyId),
-          });
-        }
-      });
-      n.show();
-    } catch (err) {
-      console.error('[HookServer] Failed to show notification:', err);
-    }
+    if (!this._desktopNotificationEnabled || isAppFocused()) return;
+    notifyDesktop({
+      title: 'Dash',
+      body: body ?? `${this.getTaskName(ptyId)} finished`,
+      onClick: () => {
+        const win = mainWindow();
+        if (win)
+          sendTo(win, 'app:focusTask', { taskId: ptyId, projectId: this.getTaskProjectId(ptyId) });
+      },
+    });
   }
 
   private getTaskProjectId(ptyId: string): string | undefined {
@@ -242,8 +223,7 @@ class HookServerImpl {
   private notifyLimit(ptyId: string, hit: UsageLimitHit): void {
     // The renderer's locale, so the toast's clock reads as the usage ring's.
     const { title, body } = ports.usage.limitNotice(hit, Date.now(), { locale: app.getLocale() });
-    const win = BrowserWindow.getAllWindows()[0];
-    if (win?.isFocused()) {
+    if (isAppFocused()) {
       toastRenderer({ kind: 'warning', title, description: body, key: 'usage-limit' });
     } else {
       this.showDesktopNotification(ptyId, `${title}. ${body}`);
@@ -394,9 +374,6 @@ class HookServerImpl {
                 const kind = NOTIFICATION_WAIT_KINDS[notificationType as NotificationType];
                 if (kind) noteWait(ptyId, kind);
                 ports.activity.setWaitingForPermission(ptyId);
-                if (notificationType === 'permission_prompt') {
-                  hookEvents.emit('permission-prompt', { ptyId });
-                }
                 const taskName = this.getTaskName(ptyId);
                 this.showDesktopNotification(
                   ptyId,
@@ -418,7 +395,7 @@ class HookServerImpl {
             return;
           }
 
-          // A permission prompt opened (H3). The desktop alert waits for
+          // A permission prompt opened. The desktop alert waits for
           // the permission_prompt notification: Claude Code sends it only
           // once the user seems away.
           if (pathname === '/hook/permission-request') {
@@ -432,7 +409,7 @@ class HookServerImpl {
             return;
           }
 
-          // An MCP server asks the user for input (H2).
+          // An MCP server asks the user for input.
           if (pathname === '/hook/elicitation') {
             this.readJsonBody(req, res, MAX_HOOK_BODY_BYTES, () => {
               noteWait(ptyId, 'elicitation');

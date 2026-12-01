@@ -1,6 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { __testReset, __registerForTest, writePty } from '../ptyManager';
 import { activityMonitor } from '../ActivityMonitor';
+
+// No windows under test: activity and remote-control state broadcast to none.
+vi.mock('@main/utils/broadcast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/utils/broadcast')>()),
+  broadcast: () => {},
+}));
 
 /**
  * Escape in the agent pane is Claude Code's interrupt, and Claude Code fires
@@ -30,8 +36,8 @@ describe('writePty — Escape interrupt', () => {
     expect(activityMonitor.getAll()['t1']!.tool).toBeUndefined();
   });
 
-  // Ctrl+C mid-turn cancels it as Esc does, and fires no hook either
-  // (S2: before this, the dot stayed amber until the next supervisor poll).
+  // Ctrl+C mid-turn cancels it as Esc does, and fires no hook either, so without
+  // this the dot stays amber until the next supervisor poll.
   it('Ctrl+C on the agent pane returns the task to idle as an interrupt', () => {
     busyAgent('t1', 't1');
     writePty('t1', '\x03');

@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { Task } from '@shared/types';
 
+// No windows under test: activity and remote-control state broadcast to none.
+vi.mock('@main/utils/broadcast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/utils/broadcast')>()),
+  broadcast: () => {},
+}));
+
 const sup = vi.hoisted(() => {
   class DispatchError extends Error {
     constructor(

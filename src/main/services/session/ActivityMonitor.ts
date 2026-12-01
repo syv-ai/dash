@@ -1,6 +1,5 @@
 import { EventEmitter } from 'events';
-import type { WebContents } from 'electron';
-import { sendTo } from '@main/utils/broadcast';
+import { broadcast } from '@main/utils/broadcast';
 import type {
   ActivityState,
   ActivityInfo,
@@ -31,7 +30,7 @@ interface PtyActivity {
   /** The main agent's own turn is running (a prompt or a main tool call,
    *  until Stop or an interrupt). `busy` can also mean subagents only. */
   mainTurn: boolean;
-  /** Background subagents in flight (S3): ids from SubagentStart, minus
+  /** Background subagents in flight: ids from SubagentStart, minus
    *  SubagentStop, corrected by the running list Stop/SubagentStop carry.
    *  While any run, the task stays busy after the main turn ends. */
   subagents: Set<string>;
@@ -43,7 +42,7 @@ interface PtyActivity {
   waitSince: number;
   /** A hook opened a wait and no main-turn hook has spoken since. Denying a
    *  permission prompt fires none, so an idle the listing then reports is
-   *  the user's deny: `interrupted` (H5). */
+   *  the user's deny: `interrupted`. */
   waitUnheard: boolean;
   /** The mode the session's hooks last reported, or null before the first. */
   permissionMode: SessionPermissionMode | null;
@@ -57,7 +56,7 @@ export const TURN_SETTLE_MS = 1000;
 
 /** A listing reading taken this soon after a wait began may predate the
  *  prompt, so it doesn't end the wait. The listing reported a fresh
- *  permission prompt as waiting within ~2 s (live, H3). */
+ *  permission prompt as waiting within ~2 s (live). */
 export const WAIT_LISTING_GRACE_MS = 3_000;
 
 /** The supervisor listing may end in-flight subagents (a missed
@@ -150,18 +149,22 @@ function subagentsLabel(a: PtyActivity): ToolActivity | null {
   return { toolName: 'Agent', label: n === 1 ? '1 subagent running' : `${n} subagents running` };
 }
 
+/** What `activityEvents` carries, by event name. */
+export interface ActivityEventMap {
+  change: [all: Record<string, ActivityInfo>];
+}
+
 /**
  * Main-side listeners for activity changes (the control API's `tasks.wait`).
  * `'change'` carries the full `getAll()` map after every state change,
  * whether or not a renderer is attached.
  */
-export const activityEvents = new EventEmitter();
+export const activityEvents = new EventEmitter<ActivityEventMap>();
 // Every pending tasks.wait holds one listener.
 activityEvents.setMaxListeners(0);
 
 class ActivityMonitorImpl {
   private activities = new Map<string, PtyActivity>();
-  private sender: WebContents | null = null;
   private safetyValveTimer: ReturnType<typeof setInterval> | null = null;
 
   private fresh(pid: number): PtyActivity {
@@ -231,7 +234,7 @@ class ActivityMonitorImpl {
     a.lastSupervisorTime = now;
     // No hook says a wait ended when the user denies the prompt (an
     // interrupt) or approves it (nothing until the tool finishes), so for a
-    // wait only its first moments keep the listing out (H3).
+    // wait only its first moments keep the listing out.
     const hooksFresh =
       a.state === 'waiting'
         ? now - a.waitSince < WAIT_LISTING_GRACE_MS
@@ -240,7 +243,7 @@ class ActivityMonitorImpl {
     const next = activity.state;
     if ((next === 'busy' || next === 'idle') && hooksFresh && hookDriven) return;
     // A StopFailure leaves the session at its prompt, which the listing reads
-    // as idle; the error stands until the user's next turn clears it (H1).
+    // as idle; the error stands until the user's next turn clears it.
     const hookError = a.state === 'error' && a.error !== null && a.error.type !== 'supervisor';
     if ((next === 'busy' || next === 'idle') && hookError) return;
     // Hooks own a task's subagents: the listing's idle may end them only
@@ -250,11 +253,11 @@ class ActivityMonitorImpl {
     // The listing's `status` stays `busy` for hours after a turn ends, so for a
     // task whose hooks speak (lastHookTime set) it never promotes idle to busy.
     // It still drives listing-only tasks, and lifts an answered wait: approving
-    // a permission prompt fires no hook until the tool finishes (S4).
+    // a permission prompt fires no hook until the tool finishes.
     if (next === 'busy' && (a.state === 'busy' || a.state === 'idle') && a.lastHookTime > 0) return;
 
     // A StopFailure's error says why; the listing's `failed` that follows it
-    // carries no detail (H1), so an error already shown stays.
+    // carries no detail, so an error already shown stays.
     const nextError =
       next === 'error'
         ? a.state === 'error' && a.error
@@ -278,7 +281,7 @@ class ActivityMonitorImpl {
     a.detail = nextDetail;
     if (next !== 'idle') a.interrupted = false;
     if (next === 'idle' && a.waitUnheard) {
-      // A false mark costs a chime; a missed deny, a false blue (H5).
+      // A false mark costs a chime; a missed deny, a false blue.
       console.log(`[ActivityMonitor] wait ended with no hook: denied, ptyId=${ptyId}`);
       a.interrupted = true;
     }
@@ -397,7 +400,7 @@ class ActivityMonitorImpl {
   setInterrupted(ptyId: string, key: 'escape' | 'ctrl-c' = 'escape'): void {
     const a = this.activities.get(ptyId);
     if (!a) return;
-    // Ctrl+C leaves a permission prompt up (live, 2.1.332, H5).
+    // Ctrl+C leaves a permission prompt up (live, 2.1.332).
     if (a.state === 'waiting' && key === 'ctrl-c') return;
     // Busy on subagents alone means Claude sits at its prompt.
     const parked = a.state === 'busy' && !a.mainTurn && a.subagents.size > 0;
@@ -440,7 +443,7 @@ class ActivityMonitorImpl {
     if (running) a.subagents = new Set(running);
     if (a.subagents.size > 0) {
       this.cancelSettle(a);
-      // A wait outliving the main turn is a subagent's prompt (H3).
+      // A wait outliving the main turn is a subagent's prompt.
       if (a.state !== 'busy' && a.state !== 'waiting') {
         a.state = 'busy';
         a.detail = null;
@@ -574,8 +577,7 @@ class ActivityMonitorImpl {
     this.emitAll();
   }
 
-  start(sender: WebContents): void {
-    this.sender = sender;
+  start(): void {
     if (this.safetyValveTimer) return;
     this.safetyValveTimer = setInterval(() => this.tickSafetyValve(), SAFETY_VALVE_TICK_MS);
   }
@@ -585,7 +587,6 @@ class ActivityMonitorImpl {
       clearInterval(this.safetyValveTimer);
       this.safetyValveTimer = null;
     }
-    this.sender = null;
   }
 
   getAll(): Record<string, ActivityInfo> {
@@ -667,7 +668,7 @@ class ActivityMonitorImpl {
 
   private emitAll(): void {
     const all = this.getAll();
-    if (this.sender) sendTo(this.sender, 'pty:activity', all);
+    broadcast('pty:activity', all);
     activityEvents.emit('change', all);
   }
 }

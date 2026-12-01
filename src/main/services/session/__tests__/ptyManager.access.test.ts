@@ -61,7 +61,10 @@ vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
 const syncTaskSkills = vi.hoisted(() => vi.fn((..._args: unknown[]) => {}));
 vi.mock('../taskSkills', () => ({ syncTaskSkills }));
-vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-test', isPackaged: false } }));
+vi.mock('electron', () => ({
+  app: { getVersion: () => '0.0.0-test', isPackaged: false },
+  BrowserWindow: { getAllWindows: () => [] },
+}));
 
 const access = {
   env: { DASH_CALLER: 'task:t1', DASH_TOKEN: 'tok' },

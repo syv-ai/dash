@@ -1,5 +1,4 @@
-import type { WebContents } from 'electron';
-import { sendTo } from '@main/utils/broadcast';
+import { broadcast } from '@main/utils/broadcast';
 import type { ContextUsage, StatusLineData, SessionCost, RateLimits } from '@shared/types';
 
 const EMIT_DEBOUNCE_MS = 500;
@@ -29,12 +28,7 @@ export interface RawStatusLinePayload {
 
 class ContextUsageServiceImpl {
   private statusLineData = new Map<string, StatusLineData>();
-  private sender: WebContents | null = null;
   private emitTimer: ReturnType<typeof setTimeout> | null = null;
-
-  setSender(sender: WebContents): void {
-    this.sender = sender;
-  }
 
   updateFromStatusLine(ptyId: string, data: RawStatusLinePayload): void {
     // Drift in the payload (no context_window, a size that isn't a number) is
@@ -132,14 +126,13 @@ class ContextUsageServiceImpl {
       this.emitTimer = null;
     }
     this.statusLineData.clear();
-    this.sender = null;
   }
 
   private scheduleEmit(): void {
     if (this.emitTimer) return;
     this.emitTimer = setTimeout(() => {
       this.emitTimer = null;
-      if (this.sender) sendTo(this.sender, 'pty:statusLine', this.getAllStatusLine());
+      broadcast('pty:statusLine', this.getAllStatusLine());
     }, EMIT_DEBOUNCE_MS);
   }
 }

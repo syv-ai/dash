@@ -3,13 +3,21 @@ import { z } from 'zod';
 import { AutoUpdateService } from '@main/services/appUpdate';
 
 export function registerAutoUpdateIpc(): void {
-  handle('autoUpdate:check', () => AutoUpdateService.checkForUpdates({ source: 'user' }));
-  handle('autoUpdate:quitAndInstall', () => AutoUpdateService.quitAndInstall());
+  // An empty schema list, so a refusal (IpcError) is answered, not a rejected invoke.
+  handle('autoUpdate:check', [], async () => {
+    await AutoUpdateService.checkForUpdates({ source: 'user' });
+    return { success: true };
+  });
+  handle('autoUpdate:quitAndInstall', [], () => {
+    AutoUpdateService.quitAndInstall();
+    return { success: true };
+  });
   handle('autoUpdate:getEnabled', () => ({
     success: true,
     data: AutoUpdateService.readPreference(),
   }));
   handle('autoUpdate:setEnabled', [z.boolean()], (_event, enabled) => {
-    return AutoUpdateService.setEnabled(enabled);
+    AutoUpdateService.setEnabled(enabled);
+    return { success: true };
   });
 }

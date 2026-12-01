@@ -19,6 +19,8 @@ const m = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn(), on: vi.fn() },
   Notification: class {
+    static isSupported = () => true;
+    on = vi.fn();
     show = m.notificationShow;
     constructor(opts: unknown) {
       m.notificationCtor(opts);
@@ -27,12 +29,12 @@ vi.mock('electron', () => ({
   nativeTheme: m.nativeTheme,
 }));
 vi.mock('@main/services/session', () => ({
-  setDesktopNotification: m.setDesktopNotification,
   setCommitAttribution: m.setCommitAttribution,
   setStopSessionsOnQuit: m.setStopSessionsOnQuit,
   setAppIsDark: m.setAppIsDark,
 }));
 vi.mock('@main/services/claude', () => ({
+  hookServer: { setDesktopNotification: m.setDesktopNotification },
   setClaudeEnvVars: m.setClaudeEnvVars,
   setSyncShellEnv: m.setSyncShellEnv,
   setDefaultEffort: m.setDefaultEffort,
@@ -81,6 +83,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   m.nativeTheme.themeSource = 'system';
 });
 
@@ -190,8 +193,8 @@ describe('settings:push', () => {
     });
     push({ desktopNotification: true });
     expect(m.setDesktopNotification).toHaveBeenCalledWith({ enabled: true });
-    expect(console.error).toHaveBeenCalledExactlyOnceWith(
-      '[settings:push] test notification failed (permission denied?):',
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      '[appWindow] desktop notification failed:',
       expect.any(Error),
     );
   });

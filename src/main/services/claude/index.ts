@@ -34,6 +34,7 @@ export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliD
 export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';
+export type { HookEventMap } from './HookServer';
 export { TASK_ID_ENV } from './hookSessionGuard';
 export {
   cleanupHookSettings,
