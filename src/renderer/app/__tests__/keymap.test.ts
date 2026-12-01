@@ -6,7 +6,7 @@ import { useUi } from '@renderer/state/ui';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
 import { useGit } from '@renderer/features/git';
-import type { KeyBinding } from '@renderer/lib';
+import type { KeyBinding, Os } from '@renderer/lib';
 import type { Project, Task } from '@shared/types';
 import { keymapModule } from '../keymap';
 import { createLayout } from '../layout/layoutStore';
@@ -23,6 +23,12 @@ const m = vi.hoisted(() => ({
   unstageAll: vi.fn(async () => {}),
   openNewTask: vi.fn(async () => {}),
   focus: vi.fn(),
+  os: 'darwin' as Os,
+}));
+vi.mock('@renderer/lib/os', () => ({
+  get os() {
+    return m.os;
+  },
 }));
 vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
@@ -105,10 +111,11 @@ const live = (...ids: string[]) =>
     taskActivity: Object.fromEntries(ids.map((id) => [id, { state: 'idle' }])) as never,
   });
 
-function boot(platform = 'darwin') {
+function boot(os: Os = 'darwin') {
   stop?.();
+  m.os = os;
   vi.stubGlobal('window', {
-    electronAPI: makeElectronApiMock({ getPlatform: () => platform }),
+    electronAPI: makeElectronApiMock(),
     addEventListener: (type: string, l: Listener) => {
       if (!listeners.has(type)) listeners.set(type, new Set());
       listeners.get(type)!.add(l);

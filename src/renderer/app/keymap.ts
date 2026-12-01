@@ -1,6 +1,6 @@
 import { useSettings, type KeyBindingMap } from '@renderer/state/settings';
-import { matchesBinding } from '@renderer/lib';
-import { ipc, onSelect, type StoreModule } from '@renderer/platform';
+import { matchesBinding, os } from '@renderer/lib';
+import { onSelect, type StoreModule } from '@renderer/platform';
 import {
   selectActiveProjectTasks,
   selectActiveTask,
@@ -407,7 +407,6 @@ export const keymapModule = (layout: LayoutActions): StoreModule => ({
   name: 'keymap',
   after: ['settings', 'runtime', 'projects', 'git'],
   init({ add }) {
-    const isMac = ipc().getPlatform() === 'darwin';
     const cycle = new TaskCycle();
     add(
       onSelect(
@@ -419,7 +418,7 @@ export const keymapModule = (layout: LayoutActions): StoreModule => ({
         { immediate: true },
       ),
     );
-    const ctx = keyContext(isMac, cycle, layout);
+    const ctx = keyContext(os === 'darwin', cycle, layout);
     const onKeyDown = (e: KeyboardEvent) => handleGlobalKey(e, ctx);
     window.addEventListener('keydown', onKeyDown);
     add(() => window.removeEventListener('keydown', onKeyDown));

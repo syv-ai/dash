@@ -5,7 +5,6 @@ import type { IpcBridge } from '../shared/ipc';
  * `shared/ipc`, because `File` is a DOM type and `shared` also compiles for main.
  */
 export interface LocalBridge {
-  getPlatform: () => string;
   /** The user's home folder ('' when unknown), for showing paths with `~`. */
   getHomeDir: () => string;
   /** A dropped file's path on disk; '' for one that has none (e.g. dragged text). */

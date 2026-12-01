@@ -1,5 +1,5 @@
-import { classifyLink, linkPlatform, type LinkVerdict } from '@shared/links';
-import { ipc } from '@renderer/platform';
+import { classifyLink, type LinkVerdict } from '@shared/links';
+import { os } from '@renderer/lib';
 import { useSettings } from '@renderer/state/settings';
 
 /**
@@ -9,7 +9,7 @@ import { useSettings } from '@renderer/state/settings';
  */
 export function terminalLinkVerdict(url: string): LinkVerdict {
   return classifyLink(url, {
-    platform: linkPlatform(ipc().getPlatform()),
+    platform: os,
     settings: useSettings.getState().links,
     roots: [],
   });

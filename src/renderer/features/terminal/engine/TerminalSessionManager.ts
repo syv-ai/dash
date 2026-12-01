@@ -41,6 +41,7 @@ import {
   type SessionHost,
 } from './sessionRuns';
 import { bus, ipc, openLink } from '@renderer/platform';
+import { os } from '@renderer/lib';
 import { basename } from '@shared/paths';
 import { osc7Path } from './fileLinkTarget';
 
@@ -243,7 +244,7 @@ export class TerminalSessionManager {
     this.terminal.attachCustomKeyEventHandler((e) => {
       if (e.type !== 'keydown') return true;
 
-      const isMac = navigator.userAgent.includes('Mac');
+      const isMac = os === 'darwin';
 
       // Drawer shell: Option/Cmd+arrows move by word / to line ends, as in
       // Terminal.app. Agent panes keep xterm's encoding for Claude Code.
@@ -428,8 +429,7 @@ export class TerminalSessionManager {
     // renderer. On Linux, WebGL has had compositing bugs that blank the terminal on
     // content updates. NOTE: the DOM renderer historically clips the last
     // glyph of full rows — re-verify on Linux under the current Chromium.
-    const isLinux = navigator.userAgent.includes('Linux');
-    if (isLinux) return null;
+    if (os === 'linux') return null;
 
     return new WebglLifecycle({
       create: async () => {
@@ -483,7 +483,7 @@ export class TerminalSessionManager {
         this.terminal.element.style.backgroundColor = bg;
       }
       // Windows: pad right so fit addon leaves room for the scrollbar.
-      if (this.terminal.element && ipc().getPlatform() === 'win32') {
+      if (this.terminal.element && os === 'win32') {
         this.terminal.element.style.paddingRight = '24px';
       }
     } else {

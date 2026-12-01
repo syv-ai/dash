@@ -1,4 +1,4 @@
-import { IS_MAC, pressKind } from '@renderer/lib';
+import { os, pressKind } from '@renderer/lib';
 import type { EditorExtension } from '../EditorController';
 
 /** Where a right-click landed: which side of the diff, and on what line. */
@@ -27,7 +27,7 @@ export function contextClickExtension(): ContextClickExtension {
     attach({ original, modified }) {
       const subs = (['original', 'modified'] as const).map((side) =>
         (side === 'original' ? original : modified).onMouseDown((e) => {
-          if (pressKind(e.event.browserEvent, IS_MAC) === 'context') {
+          if (pressKind(e.event.browserEvent, os === 'darwin') === 'context') {
             last = { side, line: e.target.position?.lineNumber ?? null };
           }
         }),

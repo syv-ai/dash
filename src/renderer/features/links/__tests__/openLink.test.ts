@@ -40,7 +40,7 @@ const stops: Array<() => void> = [];
 beforeEach(async () => {
   vi.resetModules();
   api = linkBridge();
-  installWindow(makeElectronApiMock({ ...api, getPlatform: () => 'darwin' }));
+  installWindow(makeElectronApiMock(api));
   platform = await import('@renderer/platform');
   const { useProjects } = await import('@renderer/state/projects');
   useProjects.setState({

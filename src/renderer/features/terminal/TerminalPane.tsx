@@ -6,7 +6,8 @@ import { useAgentPaneHost } from './engine/useXtermHost';
 import type { PermissionMode } from '@shared/types';
 import { TerminalSearch } from './TerminalSearch';
 import { TerminalResizeVeil } from './TerminalResizeVeil';
-import { cn } from '@renderer/lib';
+import { cn, os } from '@renderer/lib';
+import { ipc } from '@renderer/platform';
 import { Button, Card } from '@renderer/ui/primitives';
 import resumingMark from '@renderer/assets/marks/resuming.svg';
 import { Overlay } from '@renderer/ui/components';
@@ -60,9 +61,8 @@ export function TerminalPane({ id, cwd, permissionMode, terminalBg }: TerminalPa
       onDrop={(e) => {
         e.preventDefault();
         setIsDragOver(false);
-        const { electronAPI } = window;
-        const paths = Array.from(e.dataTransfer.files).map((f) => electronAPI.getPathForFile(f));
-        const text = droppedPathsText(paths, electronAPI.getPlatform());
+        const paths = Array.from(e.dataTransfer.files).map((f) => ipc().getPathForFile(f));
+        const text = droppedPathsText(paths, os);
         if (text) sessionRegistry.get(id)?.paste(text);
       }}
     >

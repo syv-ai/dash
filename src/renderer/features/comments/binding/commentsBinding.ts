@@ -7,7 +7,7 @@ import {
   type PaneSurface,
   type Signal,
 } from '@renderer/features/editor';
-import { IS_MAC, pressKind } from '@renderer/lib';
+import { os, pressKind } from '@renderer/lib';
 import { commentScope, WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
 import { anchorGroups, createViewzones } from '../overlay/viewzones';
@@ -202,7 +202,7 @@ export function createCommentsBinding(page: Page) {
           // Only the primary button picks lines: a right-click (a Mac's
           // Control-click) opens the context menu, whose Add comment / Add
           // note open the composer.
-          if (!enabled() || pressKind(e.event.browserEvent, IS_MAC) !== 'primary') return;
+          if (!enabled() || pressKind(e.event.browserEvent, os === 'darwin') !== 'primary') return;
           const { type, position } = e.target;
           if (
             type !== GUTTER_LINE_NUMBERS &&

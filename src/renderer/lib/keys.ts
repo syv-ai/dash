@@ -1,7 +1,9 @@
 // Key chords: matching a keyboard event, labels for keycaps and menus.
 // Pure; the registry of the app's bindings is in app's keybindings.
 
-import { IS_MAC as isMac } from './mousePress';
+import { os } from './os';
+
+const isMac = os === 'darwin';
 
 export interface KeyBinding {
   id: string;

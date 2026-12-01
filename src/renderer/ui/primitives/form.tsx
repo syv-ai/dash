@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { IS_MAC } from '@renderer/lib';
+import { os } from '@renderer/lib';
 
 /** The button Enter in a text field submits by: the form's first submit button. */
 function defaultButton(form: HTMLFormElement): HTMLButtonElement | HTMLInputElement | undefined {
@@ -21,7 +21,8 @@ export function Form({ onKeyDownCapture, ...props }: React.ComponentProps<'form'
       {...props}
       onKeyDownCapture={(e) => {
         onKeyDownCapture?.(e);
-        if (e.defaultPrevented || e.key !== 'Enter' || !(IS_MAC ? e.metaKey : e.ctrlKey)) return;
+        if (e.defaultPrevented || e.key !== 'Enter' || !(os === 'darwin' ? e.metaKey : e.ctrlKey))
+          return;
         e.preventDefault();
         const button = defaultButton(e.currentTarget);
         if (!button) e.currentTarget.requestSubmit();

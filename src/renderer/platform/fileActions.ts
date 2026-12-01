@@ -1,3 +1,4 @@
+import { os } from '@renderer/lib';
 import { ipc } from './ipc';
 import { toast } from './toast';
 
@@ -25,9 +26,8 @@ export async function pickFolder(): Promise<string | null> {
 
 /** The system file manager's name: "Finder", "File Explorer". */
 export function fileManagerName(): string {
-  const platform = ipc().getPlatform();
-  if (platform === 'darwin') return 'Finder';
-  if (platform === 'win32') return 'File Explorer';
+  if (os === 'darwin') return 'Finder';
+  if (os === 'win32') return 'File Explorer';
   return 'file manager';
 }
 

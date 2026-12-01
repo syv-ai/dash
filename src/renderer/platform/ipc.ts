@@ -89,7 +89,6 @@ const NO_MAIN: IpcResponse<never> = {
   code: 'UNKNOWN',
 };
 const LOCAL: Record<string, () => string> = {
-  getPlatform: () => '',
   getHomeDir: () => '',
   getPathForFile: () => '',
 };

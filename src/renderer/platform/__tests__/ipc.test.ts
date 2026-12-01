@@ -111,7 +111,7 @@ describe('installElectronApiStub', () => {
       error: 'No main process',
       code: 'UNKNOWN',
     });
-    expect(ipc().getPlatform()).toBe('');
+    expect(ipc().getHomeDir()).toBe('');
     expect(ipc().on('tasks:changed', () => {})()).toBeUndefined();
   });
 

@@ -336,7 +336,6 @@ function on<K extends MainEvent>(
 
 /** Answered here, without asking main (`LocalBridge`, src/types/electron-api.d.ts). */
 const local = {
-  getPlatform: () => process.platform,
   getHomeDir: () => process.env.HOME ?? process.env.USERPROFILE ?? '',
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
 };

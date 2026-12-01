@@ -12,7 +12,7 @@ import {
   showCommitGraph,
 } from '@renderer/features/tasks';
 import { SystemHealthButton } from '@renderer/features/systemHealth/views';
-import { ipc } from '@renderer/platform';
+import { os } from '@renderer/lib';
 import { IconButton } from '@renderer/ui/components';
 import { ViewPanel, ViewTabs } from '@renderer/ui/blocks';
 import { ProjectsSection } from './ProjectsSection';
@@ -48,7 +48,7 @@ const commitTaskReorder = (projectId: string, reordered: Task[]) =>
   void projectsStore().commitTaskReorder(projectId, reordered);
 
 /** Read when rendered, not at import: the gallery installs its bridge stub after imports. */
-const isMac = () => ipc().getPlatform() === 'darwin';
+const isMac = os === 'darwin';
 
 /**
  * The app sidebar: Projects | Tasks view tabs over the project tree or the
@@ -77,7 +77,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
   if (collapsed) {
     return (
       <div className="flex h-full flex-col items-center bg-ground pb-3">
-        <div className={isMac() ? 'titlebar-drag h-11 w-full shrink-0' : 'h-2 w-full shrink-0'} />
+        <div className={isMac ? 'titlebar-drag h-11 w-full shrink-0' : 'h-2 w-full shrink-0'} />
         <SessionRail rows={liveRows(rows)} activeTaskId={activeTaskId} onSelectTask={selectTask} />
         <ClaudeUpdateButton />
         <SystemHealthButton rail onSelectTask={selectTask} />
@@ -106,7 +106,7 @@ export function LeftSidebar(props: LeftSidebarProps) {
   return (
     <div className="flex h-full min-w-0 flex-col bg-ground">
       {/* On macOS the traffic lights sit in this strip; it drags the window. */}
-      <div className={isMac() ? 'titlebar-drag h-11 shrink-0' : 'h-2 shrink-0'} />
+      <div className={isMac ? 'titlebar-drag h-11 shrink-0' : 'h-2 shrink-0'} />
       {/* The view tabs, then create and find at the row's end. */}
       <div className="flex h-9 shrink-0 items-center gap-0.5 px-2">
         <ViewTabs

@@ -160,7 +160,6 @@ function makeApi() {
     clipboardWriteText: vi.fn(),
     clipboardReadText: vi.fn(async () => ''),
     clipboardHasImage: vi.fn(async () => false),
-    getPlatform: () => 'darwin',
   };
   return api;
 }
@@ -172,7 +171,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   api = makeApi();
   (globalThis as unknown as { window: unknown }).window = { electronAPI: api };
-  vi.stubGlobal('navigator', { userAgent: 'Linux test' });
+  vi.stubGlobal('navigator', { platform: 'Linux x86_64' });
   // A fresh platform bus: it attaches to this test's api on a channel's first handler.
   vi.resetModules();
   TSM = (await import('../TerminalSessionManager')).TerminalSessionManager;
