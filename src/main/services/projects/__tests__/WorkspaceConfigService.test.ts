@@ -2,7 +2,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadWorkspaceConfig } from '../WorkspaceConfigService';
+import {
+  loadLocalTaskDefaults,
+  loadSharedWorkspaceConfig,
+  loadWorkspaceConfig,
+  writeLocalTaskDefaults,
+  writeWorkspaceConfig,
+} from '../WorkspaceConfigService';
 
 let tmpDir: string;
 
@@ -66,5 +72,35 @@ describe('loadWorkspaceConfig — config.local.json without config.json', () => 
     fs.writeFileSync(path.join(tmpDir, '.dash/config.json'), '{ nope');
     writeJson('.dash/config.local.json', { taskDefaults: { dashAccess: true } });
     expect(loadWorkspaceConfig(tmpDir)).toBeNull();
+  });
+});
+
+describe('a config file that is not a JSON object', () => {
+  function writeRaw(rel: string, text: string): string {
+    const abs = path.join(tmpDir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, text);
+    return abs;
+  }
+
+  it('is refused by the shared read, apart from a missing one', () => {
+    expect(loadSharedWorkspaceConfig(tmpDir)).toBeNull();
+    writeRaw('.dash/config.json', '{ nope');
+    expect(() => loadSharedWorkspaceConfig(tmpDir)).toThrow(/config\.json isn't valid JSON/);
+    writeRaw('.dash/config.json', '[1]');
+    expect(() => loadSharedWorkspaceConfig(tmpDir)).toThrow(/config\.json isn't a JSON object/);
+  });
+
+  it('is never written over with defaults', () => {
+    const abs = writeRaw('.dash/config.json', '{ nope');
+    expect(() => writeWorkspaceConfig(tmpDir, { taskDefaults: { useWorktree: false } })).toThrow();
+    expect(fs.readFileSync(abs, 'utf-8')).toBe('{ nope');
+  });
+
+  it('applies to config.local.json too', () => {
+    const abs = writeRaw('.dash/config.local.json', '"text"');
+    expect(() => loadLocalTaskDefaults(tmpDir)).toThrow(/config\.local\.json/);
+    expect(() => writeLocalTaskDefaults(tmpDir, { extraArgs: '--x' })).toThrow();
+    expect(fs.readFileSync(abs, 'utf-8')).toBe('"text"');
   });
 });

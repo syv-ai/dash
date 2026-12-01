@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { IpcError } from '@main/utils/errors';
 import { isPermissionMode } from '@shared/types';
 import { normalizeAddDirs } from '@shared/addDirs';
 import {
@@ -14,13 +15,36 @@ const DASH_DIR = '.dash';
 const CONFIG_FILE = 'config.json';
 const LOCAL_CONFIG_FILE = 'config.local.json';
 
-function readJson(filePath: string): unknown {
+/**
+ * `.dash/<file>`'s JSON object, or undefined when there is none. A file that
+ * isn't a JSON object throws: an editor that read it as empty would save its
+ * defaults over what the person wrote.
+ */
+function readObject(projectPath: string, file: string): Record<string, unknown> | undefined {
+  const filePath = path.join(projectPath, DASH_DIR, file);
   if (!fs.existsSync(filePath)) return undefined;
+  const name = `${DASH_DIR}/${file}`;
+  const text = fs.readFileSync(filePath, 'utf-8');
+  let parsed: unknown;
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    parsed = JSON.parse(text);
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    throw new IpcError(`${name} isn't valid JSON (${why}).`, 'CONFLICT');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new IpcError(`${name} isn't a JSON object.`, 'CONFLICT');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/** `readObject` for a reader that carries on without the file: logged, undefined. */
+function readObjectOrSkip(projectPath: string, file: string): Record<string, unknown> | undefined {
+  try {
+    return readObject(projectPath, file);
   } catch (err) {
     console.error(
-      `[WorkspaceConfig] Failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
+      `[WorkspaceConfig] ${projectPath}: ${err instanceof Error ? err.message : String(err)}`,
     );
     return undefined;
   }
@@ -73,9 +97,7 @@ function localOnlyKeysIn(value: unknown): string[] {
   return LOCAL_ONLY_TASK_DEFAULTS.filter((k) => k in value).map((k) => `taskDefaults.${k}`);
 }
 
-function parseBaseConfig(parsed: unknown, source: string): WorkspaceConfig | null {
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  const obj = parsed as Record<string, unknown>;
+function parseBaseConfig(obj: Record<string, unknown>, source: string): WorkspaceConfig {
   const result: WorkspaceConfig = {};
   const taskDefaults = parseTaskDefaults(obj.taskDefaults, source, { local: false });
   if (taskDefaults) result.taskDefaults = taskDefaults;
@@ -101,39 +123,32 @@ function applyLocalOverlay(
 }
 
 /** `.dash/config.json` without the local overlay, for editors that write it back
- *  so a personal override never leaks into the shared file. */
+ *  so a personal override never leaks into the shared file; null when there is
+ *  none. Throws for a file that isn't a JSON object (`readObject`). */
 export function loadSharedWorkspaceConfig(worktreePath: string): WorkspaceConfig | null {
-  const configPath = path.join(worktreePath, DASH_DIR, CONFIG_FILE);
-  const parsed = readJson(configPath);
-  if (parsed === undefined) return null;
-  return parseBaseConfig(parsed, configPath);
+  const obj = readObject(worktreePath, CONFIG_FILE);
+  return obj ? parseBaseConfig(obj, path.join(worktreePath, DASH_DIR, CONFIG_FILE)) : null;
 }
 
 /** config.json with config.local.json over it; a missing config.json is an empty
  *  base (a local-only file still applies), a broken one or neither file gives null. */
 export function loadWorkspaceConfig(worktreePath: string): WorkspaceConfig | null {
   const hasShared = fs.existsSync(path.join(worktreePath, DASH_DIR, CONFIG_FILE));
-  const base = hasShared ? loadSharedWorkspaceConfig(worktreePath) : {};
-  if (base === null) return null;
-  const noOverlay = hasShared ? base : null;
-
-  const localPath = path.join(worktreePath, DASH_DIR, LOCAL_CONFIG_FILE);
-  const localParsed = readJson(localPath);
-  if (localParsed === undefined) return noOverlay;
-  if (!localParsed || typeof localParsed !== 'object' || Array.isArray(localParsed)) {
-    return noOverlay;
-  }
-
-  return applyLocalOverlay(base, localParsed as Record<string, unknown>);
+  const shared = readObjectOrSkip(worktreePath, CONFIG_FILE);
+  if (hasShared && !shared) return null;
+  const base = shared
+    ? parseBaseConfig(shared, path.join(worktreePath, DASH_DIR, CONFIG_FILE))
+    : {};
+  const overlay = readObjectOrSkip(worktreePath, LOCAL_CONFIG_FILE);
+  if (!overlay) return shared ? base : null;
+  return applyLocalOverlay(base, overlay);
 }
 
-/** `.dash/config.local.json`'s local-only task defaults alone (Project settings' personal section). */
+/** `.dash/config.local.json`'s local-only task defaults alone (Project settings'
+ *  personal section). Throws for a file that isn't a JSON object (`readObject`). */
 export function loadLocalTaskDefaults(projectPath: string): LocalTaskDefaults {
-  const parsed = readJson(path.join(projectPath, DASH_DIR, LOCAL_CONFIG_FILE));
-  const obj = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  const all = parseTaskDefaults((obj as Record<string, unknown>).taskDefaults, LOCAL_CONFIG_FILE, {
-    local: true,
-  });
+  const obj = readObject(projectPath, LOCAL_CONFIG_FILE) ?? {};
+  const all = parseTaskDefaults(obj.taskDefaults, LOCAL_CONFIG_FILE, { local: true });
   const result: LocalTaskDefaults = {};
   if (all?.extraArgs !== undefined) result.extraArgs = all.extraArgs;
   if (all?.addDirs !== undefined) result.addDirs = all.addDirs;
@@ -141,15 +156,12 @@ export function loadLocalTaskDefaults(projectPath: string): LocalTaskDefaults {
 }
 
 /** Set the local-only task defaults in `.dash/config.local.json`, keeping its
- *  other keys; an empty value removes its key. The caller keeps the file out of git. */
+ *  other keys; an empty value removes its key. The caller keeps the file out of
+ *  git. Throws, writing nothing, over a file that isn't a JSON object. */
 export function writeLocalTaskDefaults(projectPath: string, patch: LocalTaskDefaults): void {
   const dashDir = path.join(projectPath, DASH_DIR);
   const localPath = path.join(dashDir, LOCAL_CONFIG_FILE);
-  const existing = readJson(localPath);
-  const base: Record<string, unknown> =
-    existing && typeof existing === 'object' && !Array.isArray(existing)
-      ? { ...(existing as Record<string, unknown>) }
-      : {};
+  const base = { ...readObject(projectPath, LOCAL_CONFIG_FILE) };
   const prev = base.taskDefaults;
   const defaults: Record<string, unknown> =
     prev && typeof prev === 'object' && !Array.isArray(prev)
@@ -169,15 +181,12 @@ export function writeLocalTaskDefaults(projectPath: string, patch: LocalTaskDefa
 }
 
 /** Write `.dash/config.json`, keeping keys Dash doesn't model; only taskDefaults
- *  and session come from `config`, and `undefined` removes one. */
+ *  and session come from `config`, and `undefined` removes one. Throws, writing
+ *  nothing, over a file that isn't a JSON object. */
 export function writeWorkspaceConfig(projectPath: string, config: WorkspaceConfig): void {
   const dashDir = path.join(projectPath, DASH_DIR);
   const configPath = path.join(dashDir, CONFIG_FILE);
-  const existing = readJson(configPath);
-  const base: Record<string, unknown> =
-    existing && typeof existing === 'object' && !Array.isArray(existing)
-      ? { ...(existing as Record<string, unknown>) }
-      : {};
+  const base: Record<string, unknown> = { ...readObject(projectPath, CONFIG_FILE) };
 
   const assign = (key: keyof WorkspaceConfig) => {
     if (config[key] === undefined) delete base[key];

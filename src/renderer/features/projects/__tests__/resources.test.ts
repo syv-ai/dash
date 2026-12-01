@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdoConnection } from '@shared/types';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import { adoConfig, adoForm, removeAdoConfig } from '../vcs/ado/adoConfig';
-import { remoteBranchTasks } from '../resources';
+import { projectSettings, remoteBranchTasks } from '../resources';
 
 /* What the project dialogs read from main, keyed by the project they show. */
 
@@ -81,5 +81,31 @@ describe('remoteBranchTasks', () => {
     remote.add('/wt/t2');
     const ids = await remoteBranchTasks.ensure({ projectId: 'p', tasks: [t('t1'), t('t2')] });
     expect(ids).toEqual(['t2']);
+  });
+});
+
+describe('projectSettings', () => {
+  const ok = <T>(data: T) => Promise.resolve({ success: true, data });
+
+  it('reads no config.json as none, to seed defaults', async () => {
+    api.readWorkspaceConfig = vi.fn(() => ok(null));
+    api.readLocalTaskDefaults = vi.fn(() => ok({}));
+    await expect(projectSettings.ensure({ path: '/p', opening: 1 })).resolves.toEqual({
+      shared: null,
+      local: {},
+    });
+  });
+
+  it("fails with main's reason for a file it can't read, never seeding defaults over it", async () => {
+    const error = ".dash/config.json isn't valid JSON (Unexpected token).";
+    api.readWorkspaceConfig = vi.fn(() =>
+      Promise.resolve({ success: false, error, code: 'CONFLICT' }),
+    );
+    api.readLocalTaskDefaults = vi.fn(() => ok({}));
+    await expect(projectSettings.ensure({ path: '/p', opening: 2 })).rejects.toThrow(error);
+    expect(projectSettings.get({ path: '/p', opening: 2 })).toMatchObject({
+      status: 'error',
+      data: undefined,
+    });
   });
 });

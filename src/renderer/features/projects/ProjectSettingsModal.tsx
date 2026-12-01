@@ -4,6 +4,7 @@ import { isAdoRemote } from '@shared/urls';
 import type { Project } from '@shared/types';
 import { Button, useModalClose } from '@renderer/ui/primitives';
 import { Dialog, DialogBody, DialogFooter, DialogHeader, FormSection } from '@renderer/ui/blocks';
+import { ProblemText } from '@renderer/ui/components';
 import { ConfigureForm } from './ConfigureForm';
 import {
   configToValues,
@@ -15,7 +16,7 @@ import {
   type LocalValues,
 } from './configureValues';
 import { LocalDefaultsForm } from './LocalDefaultsForm';
-import { ipc, toast, useResource } from '@renderer/platform';
+import { ipc, problemOf, toast, useResource, type Problem } from '@renderer/platform';
 import { nextOpening, projectSettings, type ProjectSettingsLoad } from './resources';
 
 interface ProjectSettingsModalProps {
@@ -38,13 +39,14 @@ type BodyProps = Omit<ProjectSettingsModalProps, 'onClose'>;
  *  its drafts once: never from another project's or an earlier opening's. */
 function ProjectSettingsBody({ project, onRename }: BodyProps) {
   const [opening] = useState(nextOpening);
-  const loaded = useResource(projectSettings, { path: project.path, opening }).data;
+  const settings = useResource(projectSettings, { path: project.path, opening });
   return (
     <ProjectSettingsForm
-      key={loaded ? 'loaded' : 'loading'}
+      key={settings.data ? 'loaded' : 'loading'}
       project={project}
       onRename={onRename}
-      loaded={loaded}
+      loaded={settings.data}
+      unreadable={settings.status === 'error' ? problemOf(settings.error) : null}
     />
   );
 }
@@ -53,7 +55,8 @@ function ProjectSettingsForm({
   project,
   onRename,
   loaded,
-}: BodyProps & { loaded: ProjectSettingsLoad | undefined }) {
+  unreadable,
+}: BodyProps & { loaded: ProjectSettingsLoad | undefined; unreadable: Problem | null }) {
   const close = useModalClose();
   // Until the files are read there is nothing to edit.
   const [value, setValue] = useState<ConfigureValues | null>(() =>
@@ -111,7 +114,18 @@ function ProjectSettingsForm({
           </FormSection>
         )}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter
+        status={
+          unreadable && (
+            <p className="text-xs break-words text-state-fail">
+              <ProblemText
+                {...unreadable}
+                message={`${unreadable.message} Fix it, then open Project settings again: saving now would write over it.`}
+              />
+            </p>
+          )
+        }
+      >
         <Button variant="ghost" onClick={close}>
           Cancel
         </Button>

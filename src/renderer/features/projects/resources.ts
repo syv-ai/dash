@@ -16,16 +16,18 @@ export const pathFacts = createResource<string, PathFacts>({
 });
 
 export interface ProjectSettingsLoad {
-  /** `config.json` alone: saving writes it, so `config.local.json`'s overrides must not be read in. Null: none, or unreadable. */
+  /** `config.json` alone: saving writes it, so `config.local.json`'s overrides must not be read in. Null: none. */
   shared: WorkspaceConfig | null;
   /** The personal, local-only defaults from `config.local.json`. */
-  local: LocalTaskDefaults | undefined;
+  local: LocalTaskDefaults;
 }
 
 /**
  * A project's settings as Project settings opens on them. Keyed by the
  * opening too (`opening`, from `nextOpening`): each opening reads the files
- * afresh and seeds its drafts once, never from what an earlier one read.
+ * afresh and seeds its drafts once, never from what an earlier one read. A
+ * file main can't read fails the load: seeded with defaults instead, the
+ * dialog would save them over it.
  */
 export const projectSettings = createResource<
   { path: string; opening: number },
@@ -38,10 +40,7 @@ export const projectSettings = createResource<
       ipc().readWorkspaceConfig(path, { shared: true }),
       ipc().readLocalTaskDefaults(path),
     ]);
-    return {
-      shared: shared.success ? (shared.data ?? null) : null,
-      local: local.success ? local.data : undefined,
-    };
+    return { shared: unwrap(shared), local: unwrap(local) };
   },
 });
 

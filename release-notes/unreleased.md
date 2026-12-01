@@ -43,3 +43,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Comments:** on Windows and Linux, a note's and a reply's hints now show Ctrl+↵ and Ctrl+Shift+↵; on macOS only ⌘↵ submits. Nothing to do.
 - **Terminal:** when a terminal can't start for a native-module error, it now says to reinstall Dash instead of naming a developer command. Nothing to do.
 - **Git:** the task header's branch now links to the branch it tracks on origin, as Details does, and Copy branch copies the branch the task is on now, not the one it was made on. A failed add to .gitignore now says why, and the commit graph shows ages as History does (`3d`). Nothing to do.
+- **Projects:** Project settings and `dashctl projects configure` no longer replace a `.dash/config.json` or `config.local.json` that isn't valid JSON with defaults: Project settings says what's wrong with the file and won't save until you fix it.
