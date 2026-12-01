@@ -1,10 +1,12 @@
-import type { Project, Task } from '../../../shared/types';
+import type { Project, StoredTask } from '../../../shared/types';
 import type { LiveSession } from '@main/services/claude';
 import type { TaskMessageLog, TaskMessageRecord } from '@main/services/session';
 import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
 
 /** Minimal Task/Project rows for control tests; only the fields scope reads matter. */
-export function makeTask(over: Partial<Task> & { id: string; projectId: string }): Task {
+export function makeTask(
+  over: Partial<StoredTask> & { id: string; projectId: string },
+): StoredTask {
   return {
     name: over.id,
     branch: `b-${over.id}`,
@@ -57,7 +59,7 @@ export function makeProject(over: Partial<Project> & { id: string }): Project {
 }
 
 /** Lookup deps over fixed arrays, in the shape scope/registry take. */
-export function fakeLookups(projects: Project[], tasks: Task[]) {
+export function fakeLookups(projects: Project[], tasks: StoredTask[]) {
   return {
     getProjects: () => projects,
     getTask: (id: string) => tasks.find((t) => t.id === id),

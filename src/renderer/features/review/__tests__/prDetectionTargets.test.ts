@@ -34,8 +34,6 @@ function task(p: Partial<Task> = {}): Task {
     contextPrompt: null,
     archivedAt: null,
     sortOrder: 0,
-    totalTokens: 0,
-    totalCostUsd: 0,
     tokensBackfilledAt: null,
     createdAt: '',
     updatedAt: '',

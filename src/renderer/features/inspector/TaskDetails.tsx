@@ -4,7 +4,12 @@ import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '@shared/urls';
 import { age } from '@shared/time';
 import { useGitStatus, useCommitLinks, useLastCommit } from '@renderer/features/git';
 import { useRuntime } from '@renderer/state/runtime';
-import { selectProjectHasGit, selectTaskById, useProjects } from '@renderer/state/projects';
+import {
+  selectProjectHasGit,
+  selectTaskById,
+  selectTokenTotals,
+  useProjects,
+} from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
 import { ipc, useNow, useResource } from '@renderer/platform';
 import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
@@ -90,6 +95,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
   const showCost = useSettings((s) => s.showTaskCost);
   const modelName = useTaskModelName(task);
   const contextUsage = useRuntime((s) => s.contextUsage[task.id]);
+  const tokens = useProjects((s) => selectTokenTotals(s, task.id));
   const activity = useRuntime((s) => s.taskActivity[task.id]?.state ?? null);
   const livePermissionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode ?? null);
   const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
@@ -102,6 +108,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
     () =>
       taskDetailSections({
         task,
+        tokens,
         projectName: project?.name ?? null,
         hasGit,
         parentTaskName: parentName,
@@ -117,6 +124,7 @@ export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: T
       }),
     [
       task,
+      tokens,
       project?.name,
       hasGit,
       parentName,

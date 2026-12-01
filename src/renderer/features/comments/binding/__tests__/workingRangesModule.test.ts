@@ -60,9 +60,9 @@ describe('commentRangesModule', () => {
     expect(owners('file:///elsewhere/a.ts')).toEqual([]);
   });
 
-  it("tells the trackers only when an active task's folder changes, not when its token count does", () => {
+  it("tells the trackers only when an active task's folder changes, not when another field does", () => {
     const [main, wt, twin, old] = useProjects.getState().tasksByProject.p!;
-    tasksAre({ ...main!, totalTokens: 1200 }, { ...wt!, totalTokens: 80 }, twin!, old!);
+    tasksAre({ ...main!, favorite: true }, { ...wt!, name: 'Renamed' }, twin!, old!);
     expect(ranges.tracker.retask).not.toHaveBeenCalled();
 
     tasksAre(main!, { ...wt!, path: '/repo/.claude/worktrees/moved' }, twin!, old!);

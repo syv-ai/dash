@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import type {
   ActivityInfo,
   CreateTaskInput,
-  Task,
+  StoredTask,
   TaskLaunchOptions,
 } from '../../../../shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
@@ -32,7 +32,7 @@ let projects = [
   makeProject({ id: 'pB' }),
   makeProject({ id: 'pArch', archivedAt: '2026-01-02T00:00:00.000Z' }),
 ];
-let tasks: Task[];
+let tasks: StoredTask[];
 let activity: Record<string, ActivityInfo>;
 let untrusted: Record<string, string>;
 let sessions: Map<string, LiveSession>;
@@ -236,7 +236,7 @@ describe('toTaskView', () => {
 
   it("gives a live session's socket as its message address, else null", () => {
     const withJob = makeTask({ id: 't', projectId: 'p', jobId: 'job-t' });
-    const at = (s: Map<string, LiveSession>, task: Task = withJob) =>
+    const at = (s: Map<string, LiveSession>, task: StoredTask = withJob) =>
       toTaskView(task, sources({ sessions: s })).messageAddress;
     expect(at(new Map([['job-t', live()]]))).toBe('uds:/tmp/cc-socks/7.sock');
     expect(at(new Map([['job-t', live(null)]]))).toBeNull();
@@ -259,7 +259,7 @@ describe('toTaskView', () => {
   });
 
   it('marks a bypassPermissions task as needing approval for messages', () => {
-    const mode = (permissionMode: Task['permissionMode']) =>
+    const mode = (permissionMode: StoredTask['permissionMode']) =>
       toTaskView(makeTask({ id: 't', projectId: 'p', permissionMode }), sources()).messaging;
     expect(mode('bypassPermissions')).toBe('needs-approval');
     expect(mode('default')).toBe('direct');

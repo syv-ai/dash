@@ -158,8 +158,6 @@ export interface Task {
   /** Agents can't archive or delete it (dashctl); a person can, after a confirm. */
   protected: boolean;
   sortOrder: number;
-  totalTokens: number;
-  totalCostUsd: number;
   tokensBackfilledAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -287,7 +285,10 @@ export type ControlInfo = {
  *  itself (the API) or leaves that to the pane that mounts next (the UI). */
 export type CreateTaskRunOptions = { startSession: boolean; source: 'ui' | 'api' };
 
-export type CreateTaskResult = { task: Task; session: 'deferred' | 'started' | 'needs-trust' };
+export type CreateTaskResult = {
+  task: StoredTask;
+  session: 'deferred' | 'started' | 'needs-trust';
+};
 
 /** What a task delete removes besides the task row. Branch deletes only apply
  *  to branches Dash created; a missing flag means "keep". */
@@ -317,11 +318,19 @@ export interface RendererErrorReport {
   stack?: string;
 }
 
-/** A task's token totals after a recompute. */
-export interface TokenStatsUpdate {
-  taskId: string;
+/** A task's tokens and cost over every transcript of its sessions. Kept off
+ *  `Task`, so a recompute changes only these (D203). */
+export interface TaskTokenTotals {
   totalTokens: number;
   totalCostUsd: number;
+}
+
+/** A task as its row holds it: the task and its token totals. */
+export type StoredTask = Task & TaskTokenTotals;
+
+/** A task's token totals after a recompute. */
+export interface TokenStatsUpdate extends TaskTokenTotals {
+  taskId: string;
 }
 
 export interface TokenStatsRollup {

@@ -7,6 +7,7 @@ import type {
   LinkedGithubIssue,
   LinkedItem,
   Project,
+  StoredTask,
   Task,
 } from '@shared/types';
 import { buildTaskContext, relinkTaskContext } from '@shared/taskContext';
@@ -222,7 +223,7 @@ export class TaskService {
   /** Link issues / work items to a task as the dialog does at creation: stored,
    *  added to the persisted context (re-injected on /clear and /compact, never
    *  sent to the running session), and the branch commented on each new item. */
-  static linkItems(id: string, items: LinkedItem[]): Task {
+  static linkItems(id: string, items: LinkedItem[]): StoredTask {
     const task = DatabaseService.getTask(id);
     if (!task) throw new Error(`Task not found: ${id}`);
     const before = task.linkedItems ?? [];

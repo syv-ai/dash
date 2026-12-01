@@ -376,16 +376,16 @@ describe('runtimeStore.init — token stats writeback', () => {
   });
   afterEach(() => resetWindow());
 
-  it('patches the matching task in projectsStore', async () => {
+  it("writes main's push into projectsStore's totals for that task, leaving its Task alone", async () => {
     const { bus, useRuntime, useProjects } = await freshStores();
-    useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
+    const tasks = [task('t1', 'p1'), task('t2', 'p1')];
+    useProjects.setState({ tasksByProject: { p1: tasks } });
     const cleanup = runInit(useRuntime.getState().init);
 
-    bus.emit('tokenStats:updated', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 } as never);
+    bus.emit('tokenStats:updated', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
 
-    const t2 = useProjects.getState().tasksByProject.p1!.find((t) => t.id === 't2');
-    expect(t2?.totalTokens).toBe(999);
-    expect(t2?.totalCostUsd).toBe(1.5);
+    expect(useProjects.getState().tokenTotals.t2).toEqual({ totalTokens: 999, totalCostUsd: 1.5 });
+    expect(useProjects.getState().tasksByProject.p1).toBe(tasks);
     cleanup();
   });
 });

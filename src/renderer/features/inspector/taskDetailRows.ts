@@ -1,4 +1,10 @@
-import type { ActivityState, SessionPermissionMode, Task, TaskModel } from '@shared/types';
+import type {
+  ActivityState,
+  SessionPermissionMode,
+  Task,
+  TaskModel,
+  TaskTokenTotals,
+} from '@shared/types';
 import { ago, fullDate, parseDbTime } from '@shared/time';
 import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
 import { EFFORT_LABELS } from '@shared/effort';
@@ -23,6 +29,8 @@ export interface DetailRow {
 
 export interface TaskDetailsInput {
   task: Task;
+  /** None before its project's tasks load. */
+  tokens: TaskTokenTotals | undefined;
   projectName: string | null;
   /** Its project is a git checkout (`selectProjectHasGit`): else no Kind, as a
    *  plain folder's tasks all run in it. */
@@ -142,7 +150,7 @@ function present(rows: Array<DetailRow | null | false>): DetailRow[] {
 
 /** The Details tab's task, session and usage rows: only what is set. */
 export function taskDetailSections(input: TaskDetailsInput): TaskDetailSections {
-  const { task } = input;
+  const { task, tokens } = input;
   const created = parseDbTime(task.createdAt);
 
   return {
@@ -210,13 +218,15 @@ export function taskDetailSections(input: TaskDetailsInput): TaskDetailSections 
       envRow(task),
     ]),
     usage: present([
-      task.totalTokens > 0 && {
-        label: 'Tokens',
-        value: formatTokensPrecise(task.totalTokens),
-        title: `${task.totalTokens.toLocaleString()} tokens`,
-      },
+      !!tokens &&
+        tokens.totalTokens > 0 && {
+          label: 'Tokens',
+          value: formatTokensPrecise(tokens.totalTokens),
+          title: `${tokens.totalTokens.toLocaleString()} tokens`,
+        },
       input.showCost &&
-        task.totalCostUsd > 0 && { label: 'Cost', value: formatCost(task.totalCostUsd) },
+        !!tokens &&
+        tokens.totalCostUsd > 0 && { label: 'Cost', value: formatCost(tokens.totalCostUsd) },
       input.contextPercent !== null && {
         label: 'Context',
         value: `${Math.round(input.contextPercent)}%`,

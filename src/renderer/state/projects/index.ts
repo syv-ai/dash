@@ -5,6 +5,7 @@ export {
   selectProjectHasGit,
   selectTaskById,
   selectTaskByPath,
+  selectTokenTotals,
   useProjects,
 } from './projectsStore';
 export { projectsModule } from './module';

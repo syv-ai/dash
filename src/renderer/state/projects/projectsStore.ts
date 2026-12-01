@@ -10,6 +10,8 @@ import type {
   RendererSleepReason,
   CreateTaskOptions,
   LinkedItem,
+  StoredTask,
+  TaskTokenTotals,
   TokenStatsUpdate,
 } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
@@ -41,6 +43,9 @@ export interface ProjectsState {
   projects: Project[];
   archivedProjects: Project[];
   tasksByProject: Record<string, Task[]>;
+  /** Each task's token totals by task id, kept off its Task so a recompute
+   *  re-renders only the views that show them (D203). */
+  tokenTotals: Record<string, TaskTokenTotals>;
   activeProjectId: string | null;
   activeTaskId: string | null;
   branchesByProject: Record<string, BranchInfo[]>;
@@ -108,7 +113,7 @@ export interface ProjectsActions {
   loadTasks: (projectId: string) => Promise<void>;
   /** A project the wizard just created: list it, select it and flag it for the sidebar's scroll. */
   openCreatedProject: (projectId: string) => Promise<void>;
-  /** A task's token totals changed (main's push): patch that task, only on a change. */
+  /** A task's token totals changed (main's push): update its entry, only on a change. */
   applyTokenStats: (update: TokenStatsUpdate) => void;
   reorderProjects: (reordered: Project[]) => void;
   reorderTasks: (projectId: string, reordered: Task[]) => void;
@@ -178,6 +183,29 @@ let latestProjectsLoad: Promise<void> = Promise.resolve();
 async function fetchProjectTasks(projectId: string): Promise<Task[]> {
   const resp = await ipc().getTasks(projectId);
   return resp.success && resp.data ? resp.data : [];
+}
+
+const sameTotals = (a: TaskTokenTotals | undefined, b: TaskTokenTotals): boolean =>
+  !!a && a.totalTokens === b.totalTokens && a.totalCostUsd === b.totalCostUsd;
+
+/**
+ * A project's rows as the store holds them: each Task without its token
+ * totals, and `totals` with the rows' totals in and `removed`'s out. An
+ * unchanged entry keeps its object, so its readers don't re-render.
+ */
+function splitTokenTotals(
+  rows: StoredTask[],
+  totals: Record<string, TaskTokenTotals>,
+  removed: Task[],
+): { tasks: Task[]; tokenTotals: Record<string, TaskTokenTotals> } {
+  const tokenTotals = { ...totals };
+  for (const t of removed) delete tokenTotals[t.id];
+  const tasks = rows.map(({ totalTokens, totalCostUsd, ...task }) => {
+    const next = { totalTokens, totalCostUsd };
+    if (!sameTotals(tokenTotals[task.id], next)) tokenTotals[task.id] = next;
+    return task;
+  });
+  return { tasks, tokenTotals };
 }
 
 /** Save a patch in main: the updated task, or null after a toast saying why. */
@@ -271,6 +299,7 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   projects: [],
   archivedProjects: [],
   tasksByProject: {},
+  tokenTotals: {},
   // The stored selection comes in with `projectsModule`, not on import.
   activeProjectId: null,
   activeTaskId: null,
@@ -346,7 +375,10 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
       // control API); drop their sessions so a restore starts fresh ones.
       const wasActive = new Set(previous.filter((t) => !t.archivedAt).map((t) => t.id));
       const archived = resp.data.filter((t) => t.archivedAt && wasActive.has(t.id));
-      set((s) => ({ tasksByProject: { ...s.tasksByProject, [projectId]: resp.data! } }));
+      set((s) => {
+        const { tasks, tokenTotals } = splitTokenTotals(resp.data!, s.tokenTotals, removed);
+        return { tasksByProject: { ...s.tasksByProject, [projectId]: tasks }, tokenTotals };
+      });
       for (const t of removed) forgetDeletedTask(t);
       for (const t of archived) forgetArchivedTask(t);
     }
@@ -381,27 +413,11 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
     get().setActiveProject(projectId);
     get().setJustCreatedProject(projectId);
   },
-  applyTokenStats: (update) =>
+  applyTokenStats: ({ taskId, totalTokens, totalCostUsd }) =>
     set((s) => {
-      for (const [projectId, list] of Object.entries(s.tasksByProject)) {
-        const task = list.find((t) => t.id === update.taskId);
-        if (!task) continue;
-        if (task.totalTokens === update.totalTokens && task.totalCostUsd === update.totalCostUsd) {
-          return {};
-        }
-        const nextTask = {
-          ...task,
-          totalTokens: update.totalTokens,
-          totalCostUsd: update.totalCostUsd,
-        };
-        return {
-          tasksByProject: {
-            ...s.tasksByProject,
-            [projectId]: list.map((t) => (t === task ? nextTask : t)),
-          },
-        };
-      }
-      return {};
+      const next = { totalTokens, totalCostUsd };
+      if (sameTotals(s.tokenTotals[taskId], next)) return s;
+      return { tokenTotals: { ...s.tokenTotals, [taskId]: next } };
     }),
   // Archive, restore, delete and the Dash-access flag reload the task list
   // through main's `tasks:changed` push (App.tsx), not here.
@@ -607,6 +623,12 @@ export const selectTaskByPath = (
   const preferred = preferId ? selectTaskById(s, preferId) : undefined;
   return preferred?.path === path ? preferred : findTask(s, (t) => t.path === path);
 };
+
+/** The task's token totals, or none before its project's tasks load; the stored object: no useShallow. */
+export const selectTokenTotals = (
+  s: Pick<ProjectsState, 'tokenTotals'>,
+  taskId: string,
+): TaskTokenTotals | undefined => s.tokenTotals[taskId];
 
 export const selectActiveTask = (s: ProjectsState): Task | null =>
   s.activeTaskId ? (selectTaskById(s, s.activeTaskId) ?? null) : null;

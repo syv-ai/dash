@@ -59,8 +59,6 @@ export const taskInputSchema = z.looseObject({
   dashAccess: z.boolean().optional(),
   parentTaskId: z.string().nullable().optional(),
   sortOrder: z.number().optional(),
-  totalTokens: z.number().optional(),
-  totalCostUsd: z.number().optional(),
   tokensBackfilledAt: z.string().nullable().optional(),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),

@@ -14,6 +14,7 @@ import {
 import type {
   Project,
   Task,
+  StoredTask,
   Conversation,
   LinkedItem,
   TokenStatsRollup,
@@ -223,7 +224,7 @@ export class DatabaseService {
 
   // ── Tasks ────────────────────────────────────────────────
 
-  static getTasks(projectId: string): Task[] {
+  static getTasks(projectId: string): StoredTask[] {
     const db = getDb();
     const rows = db
       .select()
@@ -271,7 +272,7 @@ export class DatabaseService {
       /** Plain values: stored as `tasks.env` keeps them (taskEnvColumn). */
       env?: Record<string, string>;
     },
-  ): Task {
+  ): StoredTask {
     if (data.env && Object.keys(data.env).length > 0) this.assertTaskEnvWritable();
     const db = getDb();
     const id = data.id || randomUUID();
@@ -352,7 +353,7 @@ export class DatabaseService {
     return this.mapTask(rows[0]!);
   }
 
-  static getTask(id: string): Task | undefined {
+  static getTask(id: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.id, id)).get();
     return row ? this.mapTask(row) : undefined;
@@ -552,7 +553,7 @@ export class DatabaseService {
 
   /** Every task (archived included) with a supervisor job. `shelved`: archived, or its
    *  project is; its session sleeps and Dash neither tracks nor rewrites hooks for it. */
-  static getTasksWithSessions(): Array<Task & { shelved: boolean }> {
+  static getTasksWithSessions(): Array<StoredTask & { shelved: boolean }> {
     const db = getDb();
     return db
       .select({ task: tasks, projectArchivedAt: projects.archivedAt })
@@ -567,7 +568,7 @@ export class DatabaseService {
   }
 
   /** Task whose recorded job id matches, if any. */
-  static getTaskByJobId(jobId: string): Task | undefined {
+  static getTaskByJobId(jobId: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.jobId, jobId)).get();
     return row ? this.mapTask(row) : undefined;
@@ -783,7 +784,7 @@ export class DatabaseService {
   }
 
   /** For ptyManager to merge port env vars without the renderer passing taskId. */
-  static getTaskByPath(path: string): Task | undefined {
+  static getTaskByPath(path: string): StoredTask | undefined {
     const db = getDb();
     const row = db.select().from(tasks).where(eq(tasks.path, path)).get();
     return row ? DatabaseService.mapTask(row) : undefined;
@@ -791,7 +792,7 @@ export class DatabaseService {
 
   /** Every task at `path`: one per worktree, or the tasks working in the
    *  project's own checkout, which share its path. */
-  static getTasksByPath(path: string): Task[] {
+  static getTasksByPath(path: string): StoredTask[] {
     const db = getDb();
     return db.select().from(tasks).where(eq(tasks.path, path)).all().map(DatabaseService.mapTask);
   }
@@ -819,7 +820,7 @@ export class DatabaseService {
     };
   }
 
-  private static mapTask(row: typeof tasks.$inferSelect): Task {
+  private static mapTask(row: typeof tasks.$inferSelect): StoredTask {
     let linkedItems: LinkedItem[] | null = null;
     if (row.linkedItems) {
       try {

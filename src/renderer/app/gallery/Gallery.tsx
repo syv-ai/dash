@@ -178,8 +178,6 @@ const DELETE_TASK: Task = {
   favorite: false,
   protected: false,
   sortOrder: 0,
-  totalTokens: 0,
-  totalCostUsd: 0,
   tokensBackfilledAt: null,
   createdAt: '2026-11-29T00:00:00Z',
   updatedAt: '2026-11-29T00:00:00Z',

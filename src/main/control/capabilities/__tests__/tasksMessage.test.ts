@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import type { ActivityInfo, Task } from '../../../../shared/types';
+import type { ActivityInfo, StoredTask } from '../../../../shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,
@@ -31,7 +31,7 @@ const dropTaskInbox = (taskId: string, socket?: string) =>
 const writeError = (message: string, delivered: InboxWriteError['delivered']) =>
   Object.assign(new Error(message), { delivered });
 
-let tasks: Task[];
+let tasks: StoredTask[];
 let activity: Record<string, ActivityInfo>;
 let untrusted: Record<string, string>;
 let sessions: Map<string, LiveSession>;

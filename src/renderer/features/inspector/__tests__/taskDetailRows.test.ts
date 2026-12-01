@@ -39,8 +39,6 @@ const TASK: Task = {
   favorite: false,
   protected: false,
   sortOrder: 0,
-  totalTokens: 0,
-  totalCostUsd: 0,
   tokensBackfilledAt: null,
   createdAt: '2026-11-20T10:00:00.000Z',
   updatedAt: '2026-11-20T10:00:20.000Z',
@@ -51,6 +49,7 @@ const input = (
   task: Partial<Task> = {},
 ): TaskDetailsInput => ({
   task: { ...TASK, ...task },
+  tokens: undefined,
   projectName: 'dash',
   hasGit: true,
   parentTaskName: null,
@@ -93,13 +92,13 @@ describe('taskDetailSections', () => {
   it('adds what a running, used task has', () => {
     const s = taskDetailSections(
       input(
-        { parentTaskName: 'Orchestrator', contextPercent: 41.6, activity: 'busy' },
         {
-          jobId: 'job1',
-          sessionId: 'uuid-1',
-          totalTokens: 184_000,
-          totalCostUsd: 1.42,
+          parentTaskName: 'Orchestrator',
+          contextPercent: 41.6,
+          activity: 'busy',
+          tokens: { totalTokens: 184_000, totalCostUsd: 1.42 },
         },
+        { jobId: 'job1', sessionId: 'uuid-1' },
       ),
     );
     expect(labels(s.task)).toEqual([
@@ -129,7 +128,9 @@ describe('taskDetailSections', () => {
   });
 
   it('leaves cost out when the cost setting is off', () => {
-    const s = taskDetailSections(input({ showCost: false }, { totalTokens: 10, totalCostUsd: 1 }));
+    const s = taskDetailSections(
+      input({ showCost: false, tokens: { totalTokens: 10, totalCostUsd: 1 } }),
+    );
     expect(labels(s.usage)).toEqual(['Tokens']);
   });
 

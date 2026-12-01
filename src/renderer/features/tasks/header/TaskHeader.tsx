@@ -22,7 +22,7 @@ import { useFittedDensity } from '@renderer/ui/hooks';
 import { IdeIcon } from '@renderer/features/ide/views';
 import { useBranchPrs } from '@renderer/features/review';
 import { BranchPrLabel } from '@renderer/features/review/views';
-import { TokenBadge } from '@renderer/features/usage/views';
+import { TaskTokenBadge } from '@renderer/features/usage/views';
 import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../TaskMenuItems';
 import { useTaskModelName } from '../modelName';
 import { cn, formatBinding } from '@renderer/lib';
@@ -123,14 +123,7 @@ export function TaskHeader({
         </Badge>
       </Tooltip>
     ),
-    tokens: showTokens && (
-      <TokenBadge
-        totalTokens={task.totalTokens}
-        totalCostUsd={task.totalCostUsd}
-        size="md"
-        precise
-      />
-    ),
+    tokens: showTokens && <TaskTokenBadge taskId={task.id} size="md" precise />,
     pr: <BranchPrLabel prs={branchPrs} projectId={project.id} taskId={task.id} />,
   };
   // A label that renders nothing (no tokens, no PR) measures 0

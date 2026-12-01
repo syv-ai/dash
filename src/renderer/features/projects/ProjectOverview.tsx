@@ -30,7 +30,7 @@ import {
   TextLink,
   Tooltip,
 } from '@renderer/ui/primitives';
-import { TokenBadge } from '@renderer/features/usage/views';
+import { TaskTokenBadge, TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { openInIde } from '@renderer/features/ide';
 
@@ -343,13 +343,7 @@ export function ProjectOverview({
                             <span className="shrink-0">
                               Updated {ago(task.updatedAt, Date.now())}
                             </span>
-                            {task.totalTokens > 0 && (
-                              <TokenBadge
-                                totalTokens={task.totalTokens}
-                                totalCostUsd={task.totalCostUsd}
-                                size="sm"
-                              />
-                            )}
+                            <TaskTokenBadge taskId={task.id} size="sm" />
                           </div>
                           <div
                             className={`transition-opacity shrink-0 ${

@@ -13,6 +13,7 @@ import type {
   PermissionMode,
   Project,
   StatusLineData,
+  StoredTask,
   Task,
   TaskEnvChange,
   TaskLaunchOptions,
@@ -46,9 +47,9 @@ import type { TaskApiState, TaskView } from './taskState';
 /** Everything the task capabilities touch outside `control/`; index.ts wires the real services. */
 export interface TaskCapabilityDeps {
   getProjects(): Project[];
-  getTask(id: string): Task | undefined;
+  getTask(id: string): StoredTask | undefined;
   /** Every task of the project, archived ones included. */
-  getTasks(projectId: string): Task[];
+  getTasks(projectId: string): StoredTask[];
   getActivity(): Record<string, ActivityInfo>;
   /** When each session last spoke and since when it waits (ActivityMonitor.getTiming). */
   getActivityTiming(): Record<string, ActivityTiming>;
@@ -75,9 +76,9 @@ export interface TaskCapabilityDeps {
   restoreTask(id: string): Promise<void>;
   deleteTask(id: string, opts: DeleteTaskOptions): Promise<void>;
   /** Save a task's launch options (the keys given), as Task settings does. */
-  setLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): Task;
+  setLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): StoredTask;
   /** Protect a task from agents archiving or deleting it. */
-  setProtected(id: string, value: boolean): Task;
+  setProtected(id: string, value: boolean): StoredTask;
   /** The custom agents a session in the project can run as (`--agent`),
    *  with the plugins of its `--plugin-dir` folders. */
   listAgents(projectPath: string, pluginDirs: string[]): Promise<AgentDefinition[]>;
@@ -96,7 +97,7 @@ export interface TaskCapabilityDeps {
   /** Null when the project has no Azure DevOps connection. */
   getAdoWorkItem(projectId: string, id: number): Promise<LinkedAdoWorkItem | null>;
   /** TaskService.linkItems: store, add to the context, comment the branch. */
-  linkItems(taskId: string, items: LinkedItem[]): Promise<Task>;
+  linkItems(taskId: string, items: LinkedItem[]): Promise<StoredTask>;
   /** The inbox a session in the task's folder reported on that socket (taskInbox.ts); undefined when none did. */
   getInbox(taskId: string, socket: string): TaskInbox | undefined;
   dropInbox(taskId: string, socket: string): void;
@@ -166,7 +167,7 @@ export function viewSources(
 const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null);
 
 /** The one place the API's task view comes from (tasks.get/list/wait/wake). */
-export function toTaskView(task: Task, sources: TaskViewSources): TaskView {
+export function toTaskView(task: StoredTask, sources: TaskViewSources): TaskView {
   const info = sources.activity[task.id];
   const timing = sources.timing[task.id];
   const line = sources.statusLine[task.id];
@@ -437,15 +438,15 @@ function matchesUntil(until: WaitUntil, view: TaskView, initial: TaskView): bool
 }
 
 export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilityDeps): void {
-  const view = (task: Task): TaskView => toTaskView(task, viewSources(deps));
+  const view = (task: StoredTask): TaskView => toTaskView(task, viewSources(deps));
   /** view, after re-reading trust for a task marked untrusted (it may have
    *  been accepted outside Dash since). */
-  const freshView = async (task: Task): Promise<TaskView> => {
+  const freshView = async (task: StoredTask): Promise<TaskView> => {
     if (deps.getUntrustedRoot(task.id)) await deps.recheckTrust(task.id);
     return view(task);
   };
   /** The registry already checked the target exists and is in scope. */
-  const taskOrThrow = (id: string): Task => {
+  const taskOrThrow = (id: string): StoredTask => {
     const task = deps.getTask(id);
     if (!task) throw new ControlError(404, 'task not found');
     return task;
@@ -776,7 +777,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
               );
           return new Map(
             found
-              .filter((t): t is Task => !!t && t.archivedAt == null && scope.canSeeTask(t))
+              .filter((t): t is StoredTask => !!t && t.archivedAt == null && scope.canSeeTask(t))
               .map((t) => [t.id, view(t)]),
           );
         };
@@ -888,7 +889,7 @@ export function registerTaskCapabilities(registry: Registry, deps: TaskCapabilit
 
   /** Start the task's session and wait until it is in Claude Code's registry
    *  with a socket; false when `deadline` passed first. */
-  const startAndWait = async (task: Task, deadline: number): Promise<boolean> => {
+  const startAndWait = async (task: StoredTask, deadline: number): Promise<boolean> => {
     const started = await deps.startSession(task.id);
     if ('needsTrust' in started) throw new ControlError(409, view(task).detail!);
     const ready = (): boolean => !!deps.getLiveSessions().get(started.jobId)?.messagingSocketPath;
@@ -1357,7 +1358,7 @@ export interface MessageReply {
  *  ids, it returns each finished reply not in the set and adds it. */
 export function createReplyReader(deps: ReplyDeps) {
   const replyTo = async (
-    task: Task,
+    task: StoredTask,
     record: { messageId: string; transcriptPath: string | null },
   ): Promise<MessageReply> => {
     const file = record.transcriptPath ?? deps.transcriptPathFor(task);

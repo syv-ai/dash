@@ -243,6 +243,51 @@ describe('projectsStore loadProjects / loadTasks', () => {
     expect(useProjects.getState().tasksByProject.p1!.map((t) => t.id)).toEqual(['t1']);
   });
 
+  it("loadTasks keeps each task's token totals beside it, by id, not on the Task", async () => {
+    const useProjects = await freshStore();
+    const row = (id: string, totalTokens: number) => ({
+      ...task(id, 'p1'),
+      totalTokens,
+      totalCostUsd: totalTokens / 1000,
+    });
+    api.getTasks.mockResolvedValue({ success: true, data: [row('t1', 500), row('t2', 0)] });
+    await useProjects.getState().loadTasks('p1');
+    const s = useProjects.getState();
+    expect(s.tasksByProject.p1![0]).not.toHaveProperty('totalTokens');
+    expect(store.selectTokenTotals(s, 't1')).toEqual({ totalTokens: 500, totalCostUsd: 0.5 });
+    expect(store.selectTokenTotals(s, 't2')).toEqual({ totalTokens: 0, totalCostUsd: 0 });
+
+    // A reload with the same totals keeps their entries, so their readers stay put.
+    const t1Totals = store.selectTokenTotals(s, 't1');
+    api.getTasks.mockResolvedValue({ success: true, data: [row('t1', 500)] });
+    await useProjects.getState().loadTasks('p1');
+    expect(store.selectTokenTotals(useProjects.getState(), 't1')).toBe(t1Totals);
+    expect(store.selectTokenTotals(useProjects.getState(), 't2')).toBeUndefined();
+  });
+
+  it("applyTokenStats changes the task's totals and leaves its Task, its list and the other totals as they were", async () => {
+    const useProjects = await freshStore();
+    api.getTasks.mockResolvedValue({
+      success: true,
+      data: [
+        { ...task('t1', 'p1'), totalTokens: 1, totalCostUsd: 0 },
+        { ...task('t2', 'p1'), totalTokens: 2, totalCostUsd: 0 },
+      ],
+    });
+    await useProjects.getState().loadTasks('p1');
+    const before = useProjects.getState();
+
+    before.applyTokenStats({ taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
+    const after = useProjects.getState();
+    expect(store.selectTokenTotals(after, 't2')).toEqual({ totalTokens: 999, totalCostUsd: 1.5 });
+    expect(store.selectTokenTotals(after, 't1')).toBe(store.selectTokenTotals(before, 't1'));
+    expect(after.tasksByProject).toBe(before.tasksByProject);
+
+    // The same totals again change nothing.
+    after.applyTokenStats({ taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
+    expect(useProjects.getState()).toBe(after);
+  });
+
   it('loadTasks lets go of the terminals of a task that disappeared and deselects it', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
