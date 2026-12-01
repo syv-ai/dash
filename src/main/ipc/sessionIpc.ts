@@ -98,7 +98,6 @@ export function registerSessionIpc(): void {
         branch,
         path: row.cwd,
         useWorktree,
-        status: 'active',
       });
       DatabaseService.setTaskSession(task.id, {
         jobId: args.jobId,

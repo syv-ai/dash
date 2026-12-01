@@ -187,8 +187,6 @@ export class TaskService {
         // from history).
         DatabaseService.setTaskContextPrompt(task.id, context);
       }
-
-      DatabaseService.getOrCreateDefaultConversation(task.id);
     } catch (err) {
       await discardFailedCreate(project.path, input.kind, worktreeInfo, task);
       throw err;

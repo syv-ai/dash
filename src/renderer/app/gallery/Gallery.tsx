@@ -155,7 +155,6 @@ const DELETE_TASK: Task = {
   name: 'Theme the scrollbars',
   branch: 'theme-scrollbars',
   path: '/repos/dash/.claude/worktrees/theme-scrollbars',
-  status: 'idle',
   useWorktree: true,
   permissionMode: 'default',
   model: 'default',

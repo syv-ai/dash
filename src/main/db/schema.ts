@@ -45,11 +45,7 @@ export const tasks = sqliteTable(
     name: text('name').notNull(),
     branch: text('branch').notNull(),
     path: text('path').notNull(),
-    status: text('status').notNull().default('idle'),
     useWorktree: integer('use_worktree', { mode: 'boolean' }).default(true),
-    // Deprecated since 0.10: replaced by permission_mode. Kept so existing DBs
-    // don't break; do not read or write. New rows leave this at default (false).
-    autoApprove: integer('auto_approve', { mode: 'boolean' }).default(false),
     // 'default' | 'acceptEdits' | 'auto' | 'bypassPermissions' — see PermissionMode in shared/types
     permissionMode: text('permission_mode').notNull().default('default'),
     // 'default' | 'opus' | 'sonnet' | 'haiku' | 'fable' — see TaskModel in shared/types.
@@ -58,8 +54,6 @@ export const tasks = sqliteTable(
     linkedItems: text('linked_items'),
     contextPrompt: text('context_prompt'),
     branchCreatedByDash: integer('branch_created_by_dash', { mode: 'boolean' }).default(false),
-    // Deprecated since 0.9.9; kept to avoid a destructive migration. Do not read or write.
-    lastSessionId: text('last_session_id'),
     // The pre-0.16 worktree path of a moved task, or null. Resume and token totals
     // look in both transcript dirs.
     previousPath: text('previous_path'),
@@ -107,25 +101,6 @@ export const tasks = sqliteTable(
   },
   (table) => ({
     projectIdIdx: index('idx_tasks_project_id').on(table.projectId),
-  }),
-);
-
-export const conversations = sqliteTable(
-  'conversations',
-  {
-    id: text('id').primaryKey(),
-    taskId: text('task_id')
-      .notNull()
-      .references(() => tasks.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(false),
-    isMain: integer('is_main', { mode: 'boolean' }).notNull().default(false),
-    displayOrder: integer('display_order').notNull().default(0),
-    createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
-    updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
-  },
-  (table) => ({
-    taskIdIdx: index('idx_conversations_task_id').on(table.taskId),
   }),
 );
 

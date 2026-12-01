@@ -11,7 +11,6 @@ export function makeTask(
     name: over.id,
     branch: `b-${over.id}`,
     path: `/tmp/${over.id}`,
-    status: 'idle',
     useWorktree: true,
     permissionMode: 'default',
     model: 'default',

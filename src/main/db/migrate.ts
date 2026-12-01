@@ -18,6 +18,10 @@ export const USER_VERSION = 1;
  * migration bumps `user_version` (and `USER_VERSION`) or rides a schema
  * change: a dev build on the installed app's data (`migrationGuard.ts`) sees
  * only those two, so one that does neither would rewrite that data unasked.
+ *
+ * Dead data leaves the CREATE, the drizzle mirror (schema.ts) and existing
+ * databases together, so every database has one shape. An older build re-adds
+ * what it still uses with its own step.
  */
 export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Database): void {
   const rawDb = target ?? getRawDb();
@@ -28,6 +32,15 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
         .prepare(`SELECT COUNT(*) AS c FROM pragma_table_info(?) WHERE name = ?`)
         .get(table, column) as { c: number }
     ).c > 0;
+  /** Add `column` where it is missing; true when it was added. Any other failure stops the start. */
+  const addColumn = (table: string, column: string, ddl: string): boolean => {
+    if (hasColumn(table, column)) return false;
+    rawDb.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    return true;
+  };
+  const dropColumn = (table: string, column: string) => {
+    if (hasColumn(table, column)) rawDb.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  };
 
   rawDb.pragma('foreign_keys = OFF');
 
@@ -46,6 +59,8 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
 
   rawDb.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_path ON projects(path);`);
 
+  // `status` is read by nothing, but an older build's INSERT names it: it stays
+  // (unmirrored, never written) so a database another build opens keeps working.
   rawDb.exec(`
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
@@ -55,7 +70,6 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
       path TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'idle',
       use_worktree INTEGER DEFAULT 1,
-      auto_approve INTEGER DEFAULT 0,
       archived_at TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -63,21 +77,6 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
   `);
 
   rawDb.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_project_id ON tasks(project_id);`);
-
-  rawDb.exec(`
-    CREATE TABLE IF NOT EXISTS conversations (
-      id TEXT PRIMARY KEY,
-      task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-      title TEXT NOT NULL,
-      is_active INTEGER NOT NULL DEFAULT 0,
-      is_main INTEGER NOT NULL DEFAULT 0,
-      display_order INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-
-  rawDb.exec(`CREATE INDEX IF NOT EXISTS idx_conversations_task_id ON conversations(task_id);`);
 
   rawDb.exec(`
     CREATE TABLE IF NOT EXISTS diff_editor_comments (
@@ -115,24 +114,11 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
   rawDb.exec(`CREATE INDEX IF NOT EXISTS idx_task_ports_task_id ON task_ports(task_id);`);
   rawDb.exec(`CREATE INDEX IF NOT EXISTS idx_task_ports_host_port ON task_ports(host_port);`);
 
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN auto_approve INTEGER DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN linked_issues TEXT`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN linked_items TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'linked_items', 'TEXT');
 
-  // Migrate legacy linked_issues (number[]) → linked_items (LinkedItem[])
-  try {
+  // A task's links were GitHub issue numbers (linked_issues) before they were
+  // LinkedItem[]: carry any over before linked_issues is dropped below.
+  if (hasColumn('tasks', 'linked_issues')) {
     const rows = rawDb
       .prepare(
         `SELECT id, linked_issues FROM tasks WHERE linked_issues IS NOT NULL AND linked_items IS NULL`,
@@ -151,26 +137,13 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
         /* skip malformed */
       }
     }
-  } catch {
-    /* migration best effort */
   }
 
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN branch_created_by_dash INTEGER DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`);
-  } catch {
-    /* column already exists — skip ALTER and backfill */
-  }
+  addColumn('tasks', 'branch_created_by_dash', 'INTEGER DEFAULT 0');
 
-  const needsBackfill = rawDb
-    .prepare(`SELECT COUNT(*) as cnt FROM tasks WHERE sort_order != 0`)
-    .get() as { cnt: number };
-  if (needsBackfill.cnt === 0) {
-    const backfillTxn = rawDb.transaction(() => {
+  // Number each project's tasks newest first, once, when the column arrives.
+  if (addColumn('tasks', 'sort_order', 'INTEGER NOT NULL DEFAULT 0')) {
+    rawDb.transaction(() => {
       const rows = rawDb
         .prepare(`SELECT id, project_id FROM tasks ORDER BY project_id, created_at DESC`)
         .all() as { id: string; project_id: string }[];
@@ -181,41 +154,10 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
         update.run(n, r.id);
         counters.set(r.project_id, n + 1);
       }
-    });
-    backfillTxn();
+    })();
   }
-  try {
-    rawDb.exec(`ALTER TABLE projects ADD COLUMN is_git_repo INTEGER DEFAULT 1`);
-  } catch {
-    /* already exists */
-  }
-
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN context_prompt TEXT`);
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!msg.includes('duplicate column')) {
-      console.error('[migrate] Failed to add context_prompt column:', err);
-    }
-  }
-
-  // Worktree setup and teardown scripts are gone: drop their columns, each
-  // checked first so this runs once per column.
-  for (const [table, col] of [
-    ['projects', 'worktree_setup_script'],
-    ['tasks', 'setup_script'],
-    ['tasks', 'teardown_script'],
-  ] as const) {
-    if (hasColumn(table, col)) rawDb.exec(`ALTER TABLE ${table} DROP COLUMN ${col}`);
-  }
-
-  // Deprecated since 0.9.9 — kept so existing DBs don't break, but no longer
-  // read or written. See schema.ts for rationale. Do not remove this migration.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN last_session_id TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('projects', 'is_git_repo', 'INTEGER DEFAULT 1');
+  addColumn('tasks', 'context_prompt', 'TEXT');
 
   // Sync is_git_repo with the disk on every start (a folder `git init`ed or
   // stripped of `.git` while Dash was closed); `gitPresenceWatch` follows it live.
@@ -233,37 +175,38 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
     /* best effort */
   }
 
-  // permission_mode replaces auto_approve. Backfill existing yolo'd tasks.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN permission_mode TEXT NOT NULL DEFAULT 'default'`);
+  // permission_mode replaces auto_approve, which is dropped below: a task that
+  // auto-approved bypasses permissions.
+  if (
+    addColumn('tasks', 'permission_mode', `TEXT NOT NULL DEFAULT 'default'`) &&
+    hasColumn('tasks', 'auto_approve')
+  ) {
     rawDb.exec(`UPDATE tasks SET permission_mode = 'bypassPermissions' WHERE auto_approve = 1`);
-  } catch {
-    /* already exists */
+  }
+
+  // Dead data, after the steps above carried what it held over: conversations
+  // were written and never read, pr_reviews_in_progress went with the
+  // In-review mode, and the job and session ids replaced last_session_id. So
+  // did worktree setup and teardown scripts, and their columns.
+  rawDb.exec(`DROP TABLE IF EXISTS conversations; DROP TABLE IF EXISTS pr_reviews_in_progress;`);
+  for (const [table, col] of [
+    ['tasks', 'linked_issues'],
+    ['tasks', 'auto_approve'],
+    ['tasks', 'last_session_id'],
+    ['projects', 'worktree_setup_script'],
+    ['tasks', 'setup_script'],
+    ['tasks', 'teardown_script'],
+  ] as const) {
+    dropColumn(table, col);
   }
 
   // Per-task starting model. 'default' = no `--model` flag (respect the user's
   // Claude Code config); see TaskModel in shared/types.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN model TEXT NOT NULL DEFAULT 'default'`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'model', `TEXT NOT NULL DEFAULT 'default'`);
 
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN total_tokens INTEGER NOT NULL DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN total_cost_usd REAL NOT NULL DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN tokens_backfilled_at TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'total_tokens', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('tasks', 'total_cost_usd', 'REAL NOT NULL DEFAULT 0');
+  addColumn('tasks', 'tokens_backfilled_at', 'TEXT');
   // Before 0.16.15 transcript lookups mis-encoded `.claude/worktrees` paths, so
   // worktree tasks were backfilled with zero tokens. Backfill those once more
   // (only zeros: transcripts Claude Code has since pruned would erase a real total).
@@ -287,18 +230,10 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
   `);
   rawDb.exec(`CREATE INDEX IF NOT EXISTS idx_drawer_tabs_task ON drawer_tabs (task_id, position);`);
 
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN active_drawer_tab_id TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'active_drawer_tab_id', 'TEXT');
 
   for (const col of ['run_command', 'stop_command', 'logs_command', 'cwd']) {
-    try {
-      rawDb.exec(`ALTER TABLE task_ports ADD COLUMN ${col} TEXT`);
-    } catch {
-      /* already exists */
-    }
+    addColumn('task_ports', col, 'TEXT');
   }
 
   rawDb.exec(`
@@ -311,17 +246,8 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
   `);
 
   // One-time move of the old ports dismissal column into feature_dismissals,
-  // then drop the column. Guarded by a pragma check so it runs exactly once.
-  const hadPortsDismissCol =
-    (
-      rawDb
-        .prepare(
-          `SELECT COUNT(*) AS c FROM pragma_table_info('projects')
-           WHERE name = 'ports_setup_dismissed_at'`,
-        )
-        .get() as { c: number }
-    ).c > 0;
-  if (hadPortsDismissCol) {
+  // then drop the column.
+  if (hasColumn('projects', 'ports_setup_dismissed_at')) {
     rawDb.exec(`
       INSERT OR IGNORE INTO feature_dismissals (project_id, feature_id, dismissed_at)
       SELECT id, 'ports', ports_setup_dismissed_at FROM projects
@@ -332,48 +258,19 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
 
   // Diff comments gained a view scope (anchor to 'live' working/branch diff vs
   // a frozen 'commit:<hash>'). Existing rows predate scoping → default 'live'.
-  try {
-    rawDb.exec(
-      `ALTER TABLE diff_editor_comments ADD COLUMN view_scope TEXT NOT NULL DEFAULT 'live'`,
-    );
-  } catch {
-    /* already exists */
-  }
+  addColumn('diff_editor_comments', 'view_scope', `TEXT NOT NULL DEFAULT 'live'`);
 
   // Diff comments double as PR review drafts: which side of the diff, the
   // remote thread a reply answers, and whether the user or an agent wrote it.
-  for (const column of [
-    `side TEXT NOT NULL DEFAULT 'RIGHT'`,
-    `reply_to TEXT`,
-    `author TEXT NOT NULL DEFAULT 'user'`,
-  ]) {
-    try {
-      rawDb.exec(`ALTER TABLE diff_editor_comments ADD COLUMN ${column}`);
-    } catch {
-      /* already exists */
-    }
-  }
+  addColumn('diff_editor_comments', 'side', `TEXT NOT NULL DEFAULT 'RIGHT'`);
+  addColumn('diff_editor_comments', 'reply_to', 'TEXT');
+  addColumn('diff_editor_comments', 'author', `TEXT NOT NULL DEFAULT 'user'`);
 
   // A PR view holds both notes (local, for the agent) and comments (review
   // drafts Submit posts). Every PR-scoped row before this was a draft.
-  try {
-    rawDb.exec(`ALTER TABLE diff_editor_comments ADD COLUMN kind TEXT NOT NULL DEFAULT 'note'`);
+  if (addColumn('diff_editor_comments', 'kind', `TEXT NOT NULL DEFAULT 'note'`)) {
     rawDb.exec(`UPDATE diff_editor_comments SET kind = 'comment' WHERE view_scope LIKE 'pr:%'`);
-  } catch {
-    /* already exists */
   }
-
-  // Unused since the In-review mode went; kept so existing rows aren't dropped.
-  // It held the PRs a task was reviewing, whose view wrote comments, not notes.
-  rawDb.exec(`
-    CREATE TABLE IF NOT EXISTS pr_reviews_in_progress (
-      task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-      provider    TEXT NOT NULL,
-      number      INTEGER NOT NULL,
-      started_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      PRIMARY KEY (task_id, provider, number)
-    );
-  `);
 
   // A task's draft summary for a PR: the review's PR-level comment, which
   // Submit posts with the verdict. The person or the task's agent writes it.
@@ -391,109 +288,48 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
 
   // A task moved out of the pre-0.16 `<parent>/worktrees/` keeps its old path, so
   // transcripts under the old cwd still count for resume and token totals.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN previous_path TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'previous_path', 'TEXT');
 
   // Task sessions run under Claude Code's supervisor from 0.16: the job id and
   // session UUID identify the session across Dash restarts; session_stopped_at
   // records the last Dash- or supervisor-initiated stop.
   for (const col of ['job_id', 'session_id', 'session_stopped_at']) {
-    try {
-      rawDb.exec(`ALTER TABLE tasks ADD COLUMN ${col} TEXT`);
-    } catch {
-      /* already exists */
-    }
+    addColumn('tasks', col, 'TEXT');
   }
 
   // Archived projects: set while the project is out of the project list.
-  try {
-    rawDb.exec(`ALTER TABLE projects ADD COLUMN archived_at TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('projects', 'archived_at', 'TEXT');
 
   // Memory badge: when the project's Claude memory was last seen (epoch ms).
   // Existing projects start as seen now, so a project's older memories don't
   // all show up as new on the first launch.
-  const hasMemorySeenCol =
-    (
-      rawDb
-        .prepare(
-          `SELECT COUNT(*) AS c FROM pragma_table_info('projects') WHERE name = 'memory_seen_at'`,
-        )
-        .get() as { c: number }
-    ).c > 0;
-  if (!hasMemorySeenCol) {
-    rawDb.transaction(() => {
-      rawDb.exec(`ALTER TABLE projects ADD COLUMN memory_seen_at INTEGER`);
+  rawDb.transaction(() => {
+    if (addColumn('projects', 'memory_seen_at', 'INTEGER')) {
       rawDb.prepare(`UPDATE projects SET memory_seen_at = ?`).run(Date.now());
-    })();
-  }
+    }
+  })();
 
   // dash_access lets a task's session reach Dash (dashctl); parent_task_id is
   // the task that created it through the API (null for a person's).
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN dash_access INTEGER NOT NULL DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN parent_task_id TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'dash_access', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('tasks', 'parent_task_id', 'TEXT');
 
   // A favourite task stays at the top of the sidebar's task list, asleep or not.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'favorite', 'INTEGER NOT NULL DEFAULT 0');
 
   // The person's own `claude` flags for a task's session (Extra arguments).
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN extra_args TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'extra_args', 'TEXT');
   // Extra folders a task's session may read and edit (`--add-dir`), as JSON.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN add_dirs TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'add_dirs', 'TEXT');
   // A task's own effort (`--effort`), over Settings → Claude's default.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN effort TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'effort', 'TEXT');
   // The custom agent a task's session runs as (`--agent`), fixed at creation.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN agent TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'agent', 'TEXT');
   // A task's own env vars (JSON), and whether its session denies instead of prompting.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN env TEXT`);
-  } catch {
-    /* already exists */
-  }
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN deny_instead_of_prompting INTEGER NOT NULL DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'env', 'TEXT');
+  addColumn('tasks', 'deny_instead_of_prompting', 'INTEGER NOT NULL DEFAULT 0');
   // A protected task: agents (dashctl) can't archive or delete it.
-  try {
-    rawDb.exec(`ALTER TABLE tasks ADD COLUMN is_protected INTEGER NOT NULL DEFAULT 0`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('tasks', 'is_protected', 'INTEGER NOT NULL DEFAULT 0');
 
   // The PR a task reviews, when the person picked one (else its own open PR is
   // the target): main and dashctl default to it.
@@ -534,18 +370,11 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
 
   // A PR line draft records the PR head its lines are in, so one written before
   // the author pushed isn't posted on other code. Older drafts don't know it.
-  try {
-    rawDb.exec(`ALTER TABLE diff_editor_comments ADD COLUMN commit_sha TEXT`);
-  } catch {
-    /* already exists */
-  }
+  addColumn('diff_editor_comments', 'commit_sha', 'TEXT');
 
   // A draft's version is a revision main counts, not its updated_at, which
-  // can repeat within a millisecond (D100). Every row there is starts at 1.
-  // Added only when missing, so any other failure stops the start.
-  if (!hasColumn('diff_editor_comments', 'revision')) {
-    rawDb.exec(`ALTER TABLE diff_editor_comments ADD COLUMN revision INTEGER NOT NULL DEFAULT 1`);
-  }
+  // can repeat within a millisecond. Every row there is starts at 1.
+  addColumn('diff_editor_comments', 'revision', 'INTEGER NOT NULL DEFAULT 1');
 
   rawDb.pragma('foreign_keys = ON');
 }

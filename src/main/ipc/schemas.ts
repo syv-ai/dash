@@ -53,7 +53,6 @@ export const taskInputSchema = z.looseObject({
   name: z.string(),
   branch: z.string(),
   path: z.string(),
-  status: z.enum(['idle', 'active']).optional(),
   useWorktree: z.boolean().optional(),
   permissionMode: permissionModeSchema.optional(),
   model: taskModelSchema.optional(),

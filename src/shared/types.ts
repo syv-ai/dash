@@ -98,20 +98,12 @@ export type BypassAvailability =
 export const TASK_MODELS = ['default', 'opus', 'sonnet', 'haiku', 'fable'] as const;
 export type TaskModel = (typeof TASK_MODELS)[number];
 
-/**
- * Lifecycle state of a task row. `idle` is the DB default; `active` is set when
- * a worktree is created. Archival is tracked separately via `archivedAt`, not a
- * status value. Legacy/unknown values are normalized to `idle` on read.
- */
-export type TaskStatus = 'idle' | 'active';
-
 export interface Task {
   id: string;
   projectId: string;
   name: string;
   branch: string;
   path: string;
-  status: TaskStatus;
   useWorktree: boolean;
   permissionMode: PermissionMode;
   /** Model the task's `claude` session starts with. 'default' = respect the
@@ -296,17 +288,6 @@ export interface DeleteTaskOptions {
   deleteWorktreeDir?: boolean;
   deleteLocalBranch?: boolean;
   deleteRemoteBranch?: boolean;
-}
-
-export interface Conversation {
-  id: string;
-  taskId: string;
-  title: string;
-  isActive: boolean;
-  isMain: boolean;
-  displayOrder: number;
-  createdAt: string;
-  updatedAt: string;
 }
 
 /** A renderer error for PostHog error tracking; main scrubs and throttles it. */

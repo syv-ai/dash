@@ -25,7 +25,6 @@ function task(p: Partial<Task> = {}): Task {
     name: 'Task',
     branch: 'feature/x',
     path: '/repo/../worktrees/task',
-    status: 'idle',
     useWorktree: true,
     permissionMode: 'default',
     model: 'default',

@@ -179,7 +179,7 @@ src/
 │   ├── preload.ts          # contextBridge API
 │   ├── window.ts           # BrowserWindow creation
 │   ├── db/                 # SQLite + Drizzle ORM
-│   │   ├── schema.ts       # projects, tasks, conversations tables
+│   │   ├── schema.ts       # drizzle mirror of the tables DatabaseService queries
 │   │   ├── client.ts       # better-sqlite3 singleton
 │   │   ├── migrate.ts      # SQL migration runner
 │   │   └── path.ts         # DB file location

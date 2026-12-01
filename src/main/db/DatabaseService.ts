@@ -3,19 +3,11 @@ import { randomUUID } from 'crypto';
 import { initDb, getDb, getRawDb } from './client';
 import { runMigrations, type MigrationPorts } from './migrate';
 import { guardSharedMigration, type SharedMigration } from './migrationGuard';
-import {
-  projects,
-  tasks,
-  conversations,
-  taskPorts,
-  featureDismissals,
-  taskSessions,
-} from './schema';
+import { projects, tasks, taskPorts, featureDismissals, taskSessions } from './schema';
 import type {
   Project,
   Task,
   StoredTask,
-  Conversation,
   LinkedItem,
   TokenStatsRollup,
   PermissionMode,
@@ -23,7 +15,6 @@ import type {
   TaskEnvChange,
   TaskLaunchOptions,
   TaskPatch,
-  TaskStatus,
   TaskPort,
   PortSource,
 } from '@shared/types';
@@ -69,10 +60,6 @@ function normalizePermissionMode(value: string | null | undefined): PermissionMo
 const TASK_MODELS: readonly TaskModel[] = ['default', 'opus', 'sonnet', 'haiku', 'fable'];
 function normalizeModel(value: string | null | undefined): TaskModel {
   return TASK_MODELS.includes(value as TaskModel) ? (value as TaskModel) : 'default';
-}
-
-function normalizeTaskStatus(value: string | null | undefined): TaskStatus {
-  return value === 'active' ? 'active' : 'idle';
 }
 
 export class DatabaseService {
@@ -309,7 +296,6 @@ export class DatabaseService {
           name: data.name,
           branch: data.branch,
           path: data.path,
-          status: data.status ?? 'idle',
           useWorktree: data.useWorktree ?? true,
           permissionMode: data.permissionMode ?? 'default',
           model: data.model ?? 'default',
@@ -339,7 +325,6 @@ export class DatabaseService {
             name: data.name,
             branch: data.branch,
             path: data.path,
-            status: data.status ?? 'idle',
             permissionMode: data.permissionMode ?? 'default',
             model: data.model ?? 'default',
             linkedItems: linkedItemsJson,
@@ -464,7 +449,7 @@ export class DatabaseService {
    * Encrypts the env values kept in plain text (from before D159, or from a
    * run without a keychain) once there is a keychain. Run at boot, after `app`
    * is ready. Never fatal, per task too: a denied keychain prompt leaves that
-   * row as it is, still readable, and Dash boots. `skip`: a run that must not
+   * that row as it is, still readable, and Dash boots. `skip`: a run that must not
    * rewrite this data (a dev run on the installed app's).
    */
   static sealPlainTaskEnvs({ skip }: { skip: boolean }): void {
@@ -682,35 +667,6 @@ export class DatabaseService {
       .run();
   }
 
-  // ── Conversations ────────────────────────────────────────
-
-  static getOrCreateDefaultConversation(taskId: string): Conversation {
-    const db = getDb();
-
-    const existing = db.select().from(conversations).where(eq(conversations.taskId, taskId)).all();
-
-    const main = existing.find((c) => c.isMain);
-    if (main) return this.mapConversation(main);
-
-    const id = randomUUID();
-    const now = new Date().toISOString();
-    db.insert(conversations)
-      .values({
-        id,
-        taskId,
-        title: 'Main',
-        isActive: true,
-        isMain: true,
-        displayOrder: 0,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .run();
-
-    const rows = db.select().from(conversations).where(eq(conversations.id, id)).all();
-    return this.mapConversation(rows[0]!);
-  }
-
   // ── Task ports ───────────────────────────────────────────
 
   static getTaskPorts(taskId: string): TaskPort[] {
@@ -836,7 +792,6 @@ export class DatabaseService {
       name: row.name,
       branch: row.branch,
       path: row.path,
-      status: normalizeTaskStatus(row.status),
       useWorktree: row.useWorktree ?? true,
       permissionMode: normalizePermissionMode(row.permissionMode),
       model: normalizeModel(row.model),
@@ -880,19 +835,6 @@ export class DatabaseService {
       stopCommand: row.stopCommand,
       logsCommand: row.logsCommand,
       cwd: row.cwd,
-      createdAt: row.createdAt ?? '',
-      updatedAt: row.updatedAt ?? '',
-    };
-  }
-
-  private static mapConversation(row: typeof conversations.$inferSelect): Conversation {
-    return {
-      id: row.id,
-      taskId: row.taskId,
-      title: row.title,
-      isActive: row.isActive ?? false,
-      isMain: row.isMain ?? false,
-      displayOrder: row.displayOrder,
       createdAt: row.createdAt ?? '',
       updatedAt: row.updatedAt ?? '',
     };

@@ -16,7 +16,6 @@ const TASK: Task = {
   name: 'Fix the header',
   branch: 'fix/header',
   path: '/Users/me/repo/.claude/worktrees/fix-header',
-  status: 'idle',
   useWorktree: true,
   permissionMode: 'acceptEdits',
   model: 'opus',

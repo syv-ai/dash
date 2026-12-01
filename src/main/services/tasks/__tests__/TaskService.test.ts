@@ -9,8 +9,7 @@ const db: { projects: Project[]; tasks: Task[]; contextPrompts: Record<string, s
   tasks: [],
   contextPrompts: {},
 };
-const conversationsFor: string[] = [];
-const fail = { saveTask: false, conversation: false };
+const fail = { saveTask: false, contextPrompt: false };
 vi.mock('@main/db/DatabaseService', () => ({
   DatabaseService: {
     getProjects: () => db.projects,
@@ -23,7 +22,6 @@ vi.mock('@main/db/DatabaseService', () => ({
       if (fail.saveTask) throw new Error('disk full');
       const t = {
         id: `t${db.tasks.length + 1}`,
-        status: 'idle',
         jobId: null,
         sessionId: null,
         archivedAt: null,
@@ -33,12 +31,8 @@ vi.mock('@main/db/DatabaseService', () => ({
       return t;
     },
     setTaskContextPrompt: (id: string, prompt: string) => {
+      if (fail.contextPrompt) throw new Error('disk full');
       db.contextPrompts[id] = prompt;
-    },
-    getOrCreateDefaultConversation: (taskId: string) => {
-      if (fail.conversation) throw new Error('disk full');
-      conversationsFor.push(taskId);
-      return { id: 'c1', taskId };
     },
     deleteTask: (id: string) => {
       db.tasks = db.tasks.filter((t) => t.id !== id);
@@ -178,9 +172,8 @@ beforeEach(() => {
   db.projects = [{ id: 'p1', name: 'app', path: '/repo/app' } as Project];
   db.tasks = [];
   db.contextPrompts = {};
-  conversationsFor.length = 0;
   fail.saveTask = false;
-  fail.conversation = false;
+  fail.contextPrompt = false;
   captured.length = 0;
   githubComments.length = 0;
   for (const k of Object.keys(initialPrompts)) delete initialPrompts[k];
@@ -198,7 +191,6 @@ describe('TaskService.create', () => {
     expect(task.path).toBe('/wt/fix-login-new');
     expect(task.useWorktree).toBe(true);
     expect(session).toBe('deferred');
-    expect(conversationsFor).toEqual([task.id]);
   });
 
   it('marks only a new branch as created by Dash', async () => {
@@ -458,12 +450,14 @@ describe('TaskService.create rollback', () => {
   });
 
   it('deletes the saved row with its worktree when a later step fails, and announces nothing', async () => {
-    fail.conversation = true;
+    fail.contextPrompt = true;
     const changed: string[] = [];
     const on = ({ projectId }: { projectId: string }) => changed.push(projectId);
     taskEvents.on('tasks-changed', on);
     try {
-      await expect(TaskService.create(newBranchInput(), UI)).rejects.toThrow('disk full');
+      await expect(
+        TaskService.create(newBranchInput({ contextPrompt: 'Use pnpm.' }), UI),
+      ).rejects.toThrow('disk full');
     } finally {
       taskEvents.off('tasks-changed', on);
     }
