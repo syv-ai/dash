@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useReducer, useRef } from 'react';
 import { ArrowDown, FolderGit2, GitBranch, Loader2, Users } from 'lucide-react';
 import { Combobox, Expandable, Segmented } from '@renderer/ui/components';
 import {
@@ -26,8 +26,6 @@ import type {
   GithubIssue,
   AzureDevOpsWorkItem,
   LinkedItem,
-  PermissionMode,
-  TaskModel,
 } from '@shared/types';
 import { forgeCapabilitiesFor } from '@shared/forgeCapabilities';
 import type { TaskModalDefaults } from '@renderer/state/ui';
@@ -56,8 +54,15 @@ import { toast, useResource } from '@renderer/platform';
 import { branchList, useBypassAvailability } from './resources';
 import { readPick, shownDefault, withPrBranches } from './branchChoice';
 import { usePrPick } from './prPick';
-import type { TaskEffort } from '@shared/effort';
 import { plural, errorText } from '@renderer/lib';
+import {
+  initialTaskForm,
+  taskFormReducer,
+  TASK_NAME_MAX,
+  setField,
+  type TaskForm,
+  type TaskFormField,
+} from './taskForm';
 
 interface TaskModalProps {
   projectPath: string;
@@ -125,22 +130,45 @@ function TaskModalBody({
   onGitInit,
 }: TaskModalBodyProps) {
   const close = useModalClose();
-  const [name, setName] = useState('');
   const [gitReady, setGitReady] = useState(isGitRepo);
   // A repository's folder takes one task on a branch (folderSharing): with one
   // there, the next gets a worktree.
   const folderHolder = gitReady ? inPlaceTasks[0] : undefined;
   const worktreeForced = !!folderHolder;
-  const [useWorktree, setUseWorktree] = useState(
-    taskDefaults?.useWorktree ?? (isGitRepo || worktreeForced),
+  const [form, dispatch] = useReducer(taskFormReducer, null, () =>
+    initialTaskForm({
+      defaults: taskDefaults,
+      worktree: isGitRepo || worktreeForced,
+      permissionMode: useSettings.getState().newTaskPermissionMode,
+      model: useSettings.getState().newTaskModel,
+    }),
   );
-  const [permissionMode, setPermissionMode] = useState<PermissionMode>(
-    () => taskDefaults?.permissionMode ?? useSettings.getState().newTaskPermissionMode,
+  const {
+    name,
+    useWorktree,
+    createNewBranch,
+    pushRemote,
+    updateFromRemote,
+    chosenBranch,
+    prBranches,
+    permissionMode,
+    model,
+    effort,
+    agent,
+    contextPrompt,
+    dashAccess,
+    extraArgs,
+    addDirs,
+    issues,
+    workItems,
+  } = form;
+  const setter = useCallback(
+    <K extends TaskFormField>(field: K) =>
+      (value: TaskForm[K]) =>
+        dispatch(setField(field, value)),
+    [],
   );
-  const [model, setModel] = useState<TaskModel>(() => useSettings.getState().newTaskModel);
-  const [effort, setEffort] = useState<TaskEffort | null>(null);
-  const [agent, setAgent] = useState<string | null>(null);
-  const [contextPrompt, setContextPrompt] = useState(taskDefaults?.contextPrompt ?? '');
+  const setContextPrompt = useMemo(() => setter('contextPrompt'), [setter]);
   const contextField = useRef<HTMLTextAreaElement>(null);
   const slash = useSlashCommands({
     field: contextField,
@@ -148,21 +176,14 @@ function TaskModalBody({
     text: contextPrompt,
     setText: setContextPrompt,
   });
-  const [dashAccess, setDashAccess] = useState(taskDefaults?.dashAccess ?? false);
-  const [extraArgs, setExtraArgs] = useState(taskDefaults?.extraArgs ?? '');
   const extraArgsOk = validateExtraArgs(extraArgs).ok;
-  const [addDirs, setAddDirs] = useState<string[]>(taskDefaults?.addDirs ?? []);
   const addDirsOk = addDirs.every((d) => !addDirProblem(d));
   // The project's folder decides it for a task not made yet: a worktree reads
   // the same project files, and its local file sits at this root.
   const bypass = useBypassAvailability(projectPath);
   const controlSupported = useControlInfo()?.supported ?? false;
-  const [pushRemote, setPushRemote] = useState(true);
   const [gitInitLoading, setGitInitLoading] = useState(false);
-  const [createNewBranch, setCreateNewBranch] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
-  // Whether to fast-forward a branch behind its upstream before creating the task.
-  const [updateFromRemote, setUpdateFromRemote] = useState(false);
 
   // Fetched on every open, the one place branches are fetched (a project switch
   // lists local refs only). Until it lands, the last open's fetched list (still
@@ -170,8 +191,6 @@ function TaskModalBody({
   // the default) stand in: the dialog paints at its final layout, usable.
   const fetchedBranches = useResource(branchList, gitReady ? projectPath : null);
   const listedBranches = fetchedBranches.data ?? initialBranches ?? NO_BRANCHES;
-  // PR heads fetched from the picker, listed first.
-  const [prBranches, setPrBranches] = useState<BranchInfo[]>([]);
   const branches = useMemo(
     () => withPrBranches(prBranches, listedBranches),
     [prBranches, listedBranches],
@@ -183,12 +202,10 @@ function TaskModalBody({
     (initialBranches?.length ?? 0) > 0 ||
     fetchedBranches.status === 'ready' ||
     fetchedBranches.status === 'error';
-  const [chosenBranch, setSelectedBranch] = useState<BranchInfo | null>(null);
   // The default first shown, kept when the fetch puts a newer branch first.
   const [shownDefaultRef, setShownDefaultRef] = useState<string | null>(null);
   const pickedBranch = readPick(chosenBranch, listedBranches, prBranches);
-  // Pruned by the fetch: forgotten, so a later list naming it again doesn't jump back.
-  if (chosenBranch && !pickedBranch) setSelectedBranch(null);
+  if (chosenBranch && !pickedBranch) dispatch({ type: 'pickBranch', branch: null });
   const selectedBranch =
     pickedBranch ?? shownDefault(listedBranches, shownDefaultRef, taskDefaults?.baseRef);
   if (shownDefaultRef === null && !pickedBranch && selectedBranch) {
@@ -196,8 +213,6 @@ function TaskModalBody({
   }
   // Issue/work item selection: only what the remote's forge links tasks to.
   const linkedItems = forgeCapabilitiesFor(gitRemote)?.linkedItems;
-  const [selectedIssues, setSelectedIssues] = useState<GithubIssue[]>([]);
-  const [selectedWorkItems, setSelectedWorkItems] = useState<AzureDevOpsWorkItem[]>([]);
 
   const showGithub = linkedItems === 'issues' && ghAvailable;
   const showAdo = linkedItems === 'workItems' && adoConfigured;
@@ -218,7 +233,7 @@ function TaskModalBody({
     try {
       await initGitRepo(projectPath);
       setGitReady(true);
-      setUseWorktree(true);
+      dispatch({ type: 'gitInitialized' });
       onGitInit?.();
     } catch (err) {
       // The button stays; a second press tries again.
@@ -258,19 +273,12 @@ function TaskModalBody({
   // The PR head has been fetched to `branch`: in "Create new branch" it becomes
   // the base, else it's checked out directly. The create handler keys off
   // createNewBranch, so that toggle is left as-is.
-  function handlePrPrepared(branch: string, prTitle: string, checkedOut: boolean) {
-    setUseWorktree(true);
-    const prBranch: BranchInfo = {
-      name: branch,
-      ref: branch,
-      shortHash: '',
-      relativeDate: '',
-      checkedOut,
-    };
-    setPrBranches((prev) => (prev.some((b) => b.name === branch) ? prev : [prBranch, ...prev]));
-    setSelectedBranch(prBranch);
-    setUpdateFromRemote(false);
-    if (!name.trim()) setName(prTitle.slice(0, 60));
+  function handlePrPrepared(branch: string, title: string, checkedOut: boolean) {
+    dispatch({
+      type: 'prPrepared',
+      branch: { name: branch, ref: branch, shortHash: '', relativeDate: '', checkedOut },
+      title,
+    });
   }
 
   // The PR the dialog opened on (`startPrPick`, as it opened): once its
@@ -287,8 +295,8 @@ function TaskModalBody({
     e.preventDefault();
     if (!name.trim() || isCreating) return;
 
-    const ghItems: LinkedItem[] = selectedIssues.map(linkedGithubIssue);
-    const adoItems: LinkedItem[] = selectedWorkItems.map(linkedAdoWorkItem);
+    const ghItems: LinkedItem[] = issues.map(linkedGithubIssue);
+    const adoItems: LinkedItem[] = workItems.map(linkedAdoWorkItem);
     const allLinkedItems: LinkedItem[] = [...ghItems, ...adoItems];
     const linkedItems = allLinkedItems.length > 0 ? allLinkedItems : undefined;
 
@@ -366,9 +374,9 @@ function TaskModalBody({
             <Field label="Name">
               <Input
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => setter('name')(e.target.value)}
                 placeholder="Fix auth bug, add dark mode…"
-                maxLength={60}
+                maxLength={TASK_NAME_MAX}
                 autoFocus
               />
             </Field>
@@ -411,7 +419,7 @@ function TaskModalBody({
                   }
                   checked={useWorktree}
                   onCheckedChange={(on) => {
-                    if (!worktreeForced) setUseWorktree(on);
+                    if (!worktreeForced) setter('useWorktree')(on);
                   }}
                   locked={worktreeForced}
                 />
@@ -423,7 +431,7 @@ function TaskModalBody({
                     // Keep the current selection across the toggle: it carries
                     // over as the base branch (and an in-use branch, blocked
                     // for checkout, becomes a valid base to start from).
-                    onCheckedChange={setCreateNewBranch}
+                    onCheckedChange={setter('createNewBranch')}
                   />
                 )}
                 {useWorktree && createNewBranch && (
@@ -431,7 +439,7 @@ function TaskModalBody({
                     label="Push the branch"
                     hint={name.trim() ? `origin/${branchSlug(name.trim())}` : 'To origin.'}
                     checked={pushRemote}
-                    onCheckedChange={setPushRemote}
+                    onCheckedChange={setter('pushRemote')}
                   />
                 )}
               </div>
@@ -453,10 +461,7 @@ function TaskModalBody({
                   selectedBranch={selectedBranch}
                   branchLoading={branchLoading}
                   branchError={branchError}
-                  onSelectBranch={(b) => {
-                    setSelectedBranch(b);
-                    setUpdateFromRemote(false);
-                  }}
+                  onSelectBranch={(branch) => dispatch({ type: 'pickBranch', branch })}
                   onRetry={() => {
                     void branchList.refresh(projectPath);
                   }}
@@ -490,7 +495,7 @@ function TaskModalBody({
                       fullWidth={false}
                       aria-label="Behind the remote"
                       value={updateFromRemote ? 'pull' : 'local'}
-                      onChange={(v) => setUpdateFromRemote(v === 'pull')}
+                      onChange={(v) => setter('updateFromRemote')(v === 'pull')}
                       options={[
                         { value: 'local', label: 'Use local' },
                         { value: 'pull', label: 'Update from remote' },
@@ -517,23 +522,23 @@ function TaskModalBody({
               <PermissionModePicker
                 width="sm"
                 value={permissionMode}
-                onChange={setPermissionMode}
+                onChange={setter('permissionMode')}
                 bypass={bypass}
               />
-              <ModelPicker width="sm" value={model} onChange={setModel} />
-              <EffortPicker width="sm" value={effort} onChange={setEffort} />
+              <ModelPicker width="sm" value={model} onChange={setter('model')} />
+              <EffortPicker width="sm" value={effort} onChange={setter('effort')} />
               <AgentPicker
                 projectPath={projectPath}
                 extraArgs={taskDefaults?.extraArgs}
                 value={agent}
-                onChange={setAgent}
+                onChange={setter('agent')}
               />
               {controlSupported && (
                 <SwitchField
                   label="Dash access"
                   hint="The agent can use Dash: its ports and services, tasks of its own, and PR review drafts. Adds a dash skill to the checkout (.claude/skills/dash, kept out of git) that explains dashctl."
                   checked={dashAccess}
-                  onCheckedChange={setDashAccess}
+                  onCheckedChange={setter('dashAccess')}
                 />
               )}
             </div>
@@ -591,8 +596,8 @@ function TaskModalBody({
                 {showGithub && (
                   <Combobox<GithubIssue>
                     search={searchGithubIssues}
-                    value={selectedIssues}
-                    onValueChange={setSelectedIssues}
+                    value={issues}
+                    onValueChange={setter('issues')}
                     getKey={(i) => i.number}
                     getLabel={(i) => `#${i.number}`}
                     renderItem={(issue) => (
@@ -609,8 +614,8 @@ function TaskModalBody({
                 {showAdo && (
                   <Combobox<AzureDevOpsWorkItem>
                     search={searchAdoWorkItems}
-                    value={selectedWorkItems}
-                    onValueChange={setSelectedWorkItems}
+                    value={workItems}
+                    onValueChange={setter('workItems')}
                     getKey={(i) => i.id}
                     getLabel={(i) => `#${i.id}`}
                     renderItem={(item) => (
@@ -632,8 +637,8 @@ function TaskModalBody({
               hint="optional"
               defaultOpen={!!extraArgs.trim() || addDirs.length > 0}
             >
-              <AddDirsField value={addDirs} onChange={setAddDirs} />
-              <ExtraArgsField value={extraArgs} onChange={setExtraArgs} />
+              <AddDirsField value={addDirs} onChange={setter('addDirs')} />
+              <ExtraArgsField value={extraArgs} onChange={setter('extraArgs')} />
             </Expandable>
           </div>
         </div>

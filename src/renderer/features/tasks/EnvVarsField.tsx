@@ -13,7 +13,7 @@ const HINT =
 /**
  * Task settings' Environment: the task's env vars as a draft, with Apply while
  * it differs (applying restarts a running session, as for Folders). Saved
- * values stay in main (D159); the draft holds null for each.
+ * values stay in main, kept like the ADO token; the draft holds null for each.
  */
 export function EnvVarsField({
   value,
