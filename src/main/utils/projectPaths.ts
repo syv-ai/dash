@@ -22,8 +22,7 @@ export function realPath(p: string): string {
 
 /** A path as the caller typed it, made absolute: `~` is the home folder, a relative path is `cwd`'s. */
 export function resolveFrom(cwd: string, ref: string): string {
-  const expanded =
-    ref === '~' || ref.startsWith('~/') ? path.join(os.homedir(), ref.slice(1)) : ref;
+  const expanded = /^~(?:[\\/]|$)/.test(ref) ? path.join(os.homedir(), ref.slice(2)) : ref;
   return path.resolve(cwd, expanded);
 }
 

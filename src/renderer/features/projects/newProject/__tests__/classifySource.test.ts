@@ -207,6 +207,11 @@ describe('usualProjectsDir', () => {
     ).toBe('/Users/me/repos');
     expect(usualProjectsDir([], '/Users/me')).toBe('/Users/me');
   });
+
+  it('never picks a root', () => {
+    expect(usualProjectsDir(['/a', '/b'], '/Users/me')).toBe('/Users/me');
+    expect(usualProjectsDir(['C:\\a', 'C:\\b'], 'C:\\Users\\me')).toBe('C:\\Users\\me');
+  });
 });
 
 describe('classifySource: ADO names', () => {

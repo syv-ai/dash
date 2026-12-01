@@ -7,7 +7,7 @@
 
 import type { PathFacts } from '@shared/pathFacts';
 import { parseAdoRemote } from '@shared/urls';
-import { dirname, isAbsoluteFolder } from '@shared/paths';
+import { dirname, isAbsolutePath, isRootPath } from '@shared/paths';
 
 export type { PathFacts };
 
@@ -26,7 +26,7 @@ export type Source =
 /** A path is absolute or from the home folder; anything else is a URL or junk. */
 export function isPathInput(raw: string): boolean {
   const s = raw.trim();
-  return isAbsoluteFolder(s) || /^~(?:[\\/]|$)/.test(s);
+  return isAbsolutePath(s) || /^~(?:[\\/]|$)/.test(s);
 }
 
 const GITHUB_SEGMENT = /^[A-Za-z0-9_.-]+$/;
@@ -144,7 +144,7 @@ export function usualProjectsDir(projectPaths: string[], home: string): string {
   const counts = new Map<string, number>();
   for (const p of projectPaths) {
     const parent = dirname(p);
-    counts.set(parent, (counts.get(parent) ?? 0) + 1);
+    if (!isRootPath(parent)) counts.set(parent, (counts.get(parent) ?? 0) + 1);
   }
   let best = home;
   let max = 0;

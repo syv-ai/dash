@@ -1,5 +1,5 @@
 import { lineSpan, type LineRange } from '@shared/lineRange';
-import { isAbsoluteFolder } from '@shared/paths';
+import { isAbsolutePath } from '@shared/paths';
 
 /** A reference to paste into a prompt or chat: `src/a.ts:12` or `src/a.ts:12-18`. */
 export function fileRef(filePath: string, lines: LineRange | null): string {
@@ -11,7 +11,7 @@ export function fileRef(filePath: string, lines: LineRange | null): string {
  * scratchpad or its project's memory. It opens as a plain file.
  */
 export function isOutsideWorktree(filePath: string): boolean {
-  return isAbsoluteFolder(filePath);
+  return isAbsolutePath(filePath);
 }
 
 /** `filePath` resolved against the repo root `cwd`; an outside file's is its own. */

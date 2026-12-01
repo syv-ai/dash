@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { basename, dirname, isAbsoluteFolder, pathIn } from '../paths';
+import { basename, dirname, isAbsolutePath, isRootPath, pathIn, pathRoot } from '../paths';
 
-describe('isAbsoluteFolder', () => {
+describe('isAbsolutePath', () => {
   it('knows a full path on any platform', () => {
-    expect(isAbsoluteFolder('/Users/me/lib')).toBe(true);
-    expect(isAbsoluteFolder('C:\\code')).toBe(true);
-    expect(isAbsoluteFolder('\\\\server\\share')).toBe(true);
-    expect(isAbsoluteFolder('~/lib')).toBe(false);
-    expect(isAbsoluteFolder('../lib')).toBe(false);
+    expect(isAbsolutePath('/Users/me/lib')).toBe(true);
+    expect(isAbsolutePath('C:\\code')).toBe(true);
+    expect(isAbsolutePath('\\\\server\\share')).toBe(true);
+    expect(isAbsolutePath('~/lib')).toBe(false);
+    expect(isAbsolutePath('../lib')).toBe(false);
   });
 });
 
@@ -16,6 +16,15 @@ describe('pathIn', () => {
     expect(pathIn('/w', '/w/src/a b.ts')).toBe('src/a b.ts');
     expect(pathIn('/w/', '/w/a.ts')).toBe('a.ts');
     expect(pathIn('/', '/a/b')).toBe('a/b');
+  });
+
+  it('keeps # and % in a name as they are', () => {
+    expect(pathIn('/w', '/w/#1/100%.md')).toBe('#1/100%.md');
+    expect(pathIn('/w#x', '/w#x/a%20b')).toBe('a%20b');
+  });
+
+  it('does not throw on a lone surrogate', () => {
+    expect(pathIn('/w', '/w/\uD800.ts')).toBe('\uD800.ts');
   });
 
   it("is '' for the folder itself", () => {
@@ -30,15 +39,23 @@ describe('pathIn', () => {
     expect(pathIn('w', '/w/a.ts')).toBeNull();
   });
 
-  it("reads a Windows path by either separator, whatever the drive letter's case", () => {
+  it('refuses a path that is not normalised inside the folder', () => {
+    expect(pathIn('/w', '/w/../etc/passwd')).toBeNull();
+    expect(pathIn('/w', '/w/./a.ts')).toBeNull();
+    expect(pathIn('/w', '/w//a.ts')).toBeNull();
+  });
+
+  it('reads a Windows path by either separator, ignoring case as Windows does', () => {
     expect(pathIn('C:\\Users\\me', 'C:\\Users\\me\\src\\a.ts')).toBe('src/a.ts');
-    expect(pathIn('c:/Users/me', 'C:\\Users\\me\\a.ts')).toBe('a.ts');
+    expect(pathIn('c:/users/ME', 'C:\\Users\\me\\Src\\a.ts')).toBe('Src/a.ts');
     expect(pathIn('C:\\', 'C:\\a\\b.ts')).toBe('a/b.ts');
     expect(pathIn('C:\\Users\\me', 'D:\\Users\\me\\a.ts')).toBeNull();
     expect(pathIn('\\\\server\\share', '\\\\server\\share\\a.ts')).toBe('a.ts');
+    expect(pathIn('\\\\server\\share\\', '\\\\Server\\Share')).toBe('');
+    expect(pathIn('\\\\server\\share', '\\\\server\\other\\a.ts')).toBeNull();
   });
 
-  it('keeps a name that differs only in case outside', () => {
+  it('keeps a POSIX name that differs only in case outside', () => {
     expect(pathIn('/Users/me', '/users/me/a.ts')).toBeNull();
   });
 });
@@ -51,5 +68,25 @@ describe('basename and dirname', () => {
     expect(dirname('/Users/me/repo/')).toBe('/Users/me');
     expect(dirname('C:\\code\\repo')).toBe('C:\\code');
     expect(dirname('/repo')).toBe('/');
+  });
+
+  it("keep a root's own separator", () => {
+    expect(dirname('C:\\repo')).toBe('C:\\');
+    expect(dirname('C:\\')).toBe('C:\\');
+    expect(dirname('/')).toBe('/');
+    expect(dirname('\\\\server\\share\\')).toBe('\\\\server\\share');
+    expect(dirname('\\\\server\\share\\repo')).toBe('\\\\server\\share');
+  });
+});
+
+describe('roots', () => {
+  it('knows a root, and what a path starts from', () => {
+    expect(isRootPath('/')).toBe(true);
+    expect(isRootPath('C:\\')).toBe(true);
+    expect(isRootPath('\\\\server\\share\\')).toBe(true);
+    expect(isRootPath('/a')).toBe(false);
+    expect(isRootPath('C:\\a')).toBe(false);
+    expect(pathRoot('C:/a')).toBe('C:/');
+    expect(pathRoot('a/b')).toBe('');
   });
 });

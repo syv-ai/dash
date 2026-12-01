@@ -3,7 +3,7 @@
  * Shared by the folder fields, the project default and the dispatch.
  */
 
-import { isAbsoluteFolder } from './paths';
+import { isAbsolutePath } from './paths';
 
 /** The list as it is saved and passed: trimmed, blanks dropped, each once. */
 export function normalizeAddDirs(folders: readonly string[] | null | undefined): string[] {
@@ -19,7 +19,7 @@ export function normalizeAddDirs(folders: readonly string[] | null | undefined):
 export function addDirProblem(folder: string): string | null {
   const f = folder.trim();
   if (!f) return null;
-  if (!isAbsoluteFolder(f)) return `${f} isn't a full path; ~ and relative paths aren't expanded.`;
+  if (!isAbsolutePath(f)) return `${f} isn't a full path; ~ and relative paths aren't expanded.`;
   return null;
 }
 

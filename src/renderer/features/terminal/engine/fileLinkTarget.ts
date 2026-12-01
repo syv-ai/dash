@@ -1,21 +1,23 @@
 import type { TextRange } from '@renderer/lib';
-import { isAbsoluteFolder } from '@shared/paths';
+import { isAbsolutePath, pathRoot } from '@shared/paths';
 
 /**
- * A file link's path as an absolute POSIX path, `.` and `..` resolved against
- * the terminal's cwd; null when the link or the cwd is a Windows path, which
- * the caller hands to the external editor instead.
+ * A file link's path made absolute against the terminal's cwd, with `.` and
+ * `..` resolved and the root kept; null when neither is absolute. A drive path
+ * comes back with `/`, a share's with `\`; `pathIn` reads either.
  */
 export function resolveLinkPath(cwd: string, filePath: string): string | null {
-  const joined = isAbsoluteFolder(filePath) ? filePath : `${cwd}/${filePath}`;
-  if (!joined.startsWith('/')) return null;
+  const joined = isAbsolutePath(filePath) ? filePath : `${cwd}/${filePath}`;
+  const root = pathRoot(joined);
+  if (!root) return null;
   const out: string[] = [];
-  for (const seg of joined.split('/')) {
+  for (const seg of joined.slice(root.length).split(/[\\/]/)) {
     if (seg === '' || seg === '.') continue;
     if (seg === '..') out.pop();
     else out.push(seg);
   }
-  return `/${out.join('/')}`;
+  if (root.startsWith('\\\\')) return [root, ...out].join('\\');
+  return root.replace(/\\/g, '/') + out.join('/');
 }
 
 /** The folder an OSC 7 report (`file://host/path`) names; null for anything else. */

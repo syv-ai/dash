@@ -4,46 +4,82 @@
  * none of this.
  */
 
-import { URI } from 'vscode-uri';
-
 /** A full path on any platform: `/…`, `C:\…` or `\\server\…`. */
-export function isAbsoluteFolder(path: string): boolean {
+export function isAbsolutePath(path: string): boolean {
   return /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(path);
+}
+
+/** A Windows path: from a drive letter or a `\\server` share. */
+function isWindowsPath(path: string): boolean {
+  return /^(?:[A-Za-z]:|\\\\)/.test(path);
+}
+
+/** The length of `path`'s root (`/`, `C:\`, `\\server\share`); 0 for a relative one. */
+function rootLength(path: string): number {
+  if (path.startsWith('\\\\')) {
+    return /^\\\\[^\\/]+(?:[\\/][^\\/]+)?/.exec(path)?.[0].length ?? 2;
+  }
+  if (/^[A-Za-z]:[\\/]/.test(path)) return 3;
+  return path.startsWith('/') ? 1 : 0;
+}
+
+/** `path`'s root as written (`/`, `C:\`, `\\server\share`); '' for a relative path. */
+export function pathRoot(path: string): string {
+  return path.slice(0, rootLength(path));
 }
 
 /** `path` without its trailing separators; a root keeps its own. */
 function trimmed(path: string): string {
-  return path.replace(/(.)[\\/]+$/, '$1');
+  const root = rootLength(path);
+  return path.slice(0, root) + path.slice(root).replace(/[\\/]+$/, '');
 }
 
-// vscode-uri reads a backslash as a separator only when it runs on Windows;
-// a Windows path is turned to `/` here so the answer is the same everywhere.
-function fileUri(path: string): string {
-  return URI.file(path.startsWith('/') ? path : path.replace(/\\/g, '/')).toString();
+/** `path`'s root and the names after it, by either separator. */
+function parts(path: string): { root: string; names: string[] } {
+  const t = trimmed(path);
+  const n = rootLength(t);
+  // A share's root (`\\server\share`) ends before its separator; the others end with one.
+  const rest = /[\\/]$/.test(t.slice(0, n)) ? t.slice(n) : t.slice(n).replace(/^[\\/]/, '');
+  return { root: t.slice(0, n).replace(/\\/g, '/'), names: rest ? rest.split(/[\\/]/) : [] };
 }
 
 /**
  * `path` as a path inside the folder `root`, `/`-separated as git names it:
- * '' for `root` itself, null for a path outside it or either one relative.
- * Compared as file uris, so the separator and a drive letter's case don't
- * count; a path that names the file another way (a realpath, another case on
- * a case-insensitive disk) is outside.
+ * '' for `root` itself; null for a path outside it, either one relative, or a
+ * `.`, `..` or empty name inside. Both must already be normalised (as main
+ * hands them out). The separator, trailing ones and a Windows path's case
+ * don't count (its filesystem ignores case); a path that names the file
+ * another way (a symlink's target, another case on a Mac disk) is outside.
  */
 export function pathIn(root: string, path: string): string | null {
-  if (!isAbsoluteFolder(root) || !isAbsoluteFolder(path)) return null;
-  const base = fileUri(trimmed(root));
-  const uri = fileUri(trimmed(path));
-  if (uri === base) return '';
-  const prefix = base.endsWith('/') ? base : `${base}/`;
-  return uri.startsWith(prefix) ? decodeURIComponent(uri.slice(prefix.length)) : null;
+  if (!isAbsolutePath(root) || !isAbsolutePath(path)) return null;
+  const fold = isWindowsPath(root) || isWindowsPath(path);
+  const same = (a: string, b: string) => (fold ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const r = parts(root);
+  const p = parts(path);
+  if (!same(r.root, p.root) || p.names.length < r.names.length) return null;
+  if (!r.names.every((name, i) => same(name, p.names[i]!))) return null;
+  const rest = p.names.slice(r.names.length);
+  return rest.some((name) => name === '' || name === '.' || name === '..') ? null : rest.join('/');
+}
+
+/** Whether `path` is a root: `/`, `C:\` or `\\server\share`. */
+export function isRootPath(path: string): boolean {
+  const t = trimmed(path);
+  return t.length > 0 && t.length === rootLength(t);
 }
 
 /** The last name in `path`, by either separator; `path` itself for a root. */
 export function basename(path: string): string {
-  return trimmed(path).split(/[\\/]/).pop() || path;
+  const { names } = parts(path);
+  return names[names.length - 1] || path;
 }
 
-/** The folder `path` sits in, by either separator; `/` past the top. */
+/** The folder `path` sits in, by either separator; a root (`/`, `C:\`,
+ *  `\\server\share`) is its own. */
 export function dirname(path: string): string {
-  return trimmed(path).replace(/[\\/][^\\/]*$/, '') || '/';
+  const t = trimmed(path);
+  const root = rootLength(t);
+  const cut = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
+  return cut < root ? t.slice(0, root) : t.slice(0, cut);
 }

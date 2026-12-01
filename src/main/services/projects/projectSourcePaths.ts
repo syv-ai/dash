@@ -12,7 +12,7 @@ import { hasGit, mainCheckout } from '@main/services/git';
  */
 export function expandUserPath(input: string, home = os.homedir()): string {
   const s = input.trim();
-  const expanded = s === '~' || s.startsWith('~/') ? path.join(home, s.slice(1)) : s;
+  const expanded = /^~(?:[\\/]|$)/.test(s) ? path.join(home, s.slice(2)) : s;
   if (!path.isAbsolute(expanded)) throw new Error(`Not a full path: ${input}`);
   return path.resolve(expanded);
 }

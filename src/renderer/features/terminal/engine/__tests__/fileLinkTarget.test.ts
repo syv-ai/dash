@@ -11,9 +11,18 @@ describe('resolveLinkPath', () => {
     expect(resolveLinkPath('/elsewhere', '/w/task/a.ts')).toBe('/w/task/a.ts');
   });
 
-  it('gives up on a non-POSIX cwd or link', () => {
-    expect(resolveLinkPath('C:\\w\\task', 'src/a.ts')).toBeNull();
-    expect(resolveLinkPath('/w/task', 'C:\\w\\a.ts')).toBeNull();
+  it('resolves a Windows drive path, keeping its root', () => {
+    expect(resolveLinkPath('C:\\w\\task', 'src\\a.ts')).toBe('C:/w/task/src/a.ts');
+    expect(resolveLinkPath('C:/w/task', '..\\..\\..\\a.ts')).toBe('C:/a.ts');
+    expect(resolveLinkPath('/w/task', 'D:\\x\\.\\b.ts')).toBe('D:/x/b.ts');
+  });
+
+  it('resolves a share path, keeping the share', () => {
+    expect(resolveLinkPath('\\\\srv\\share\\task', '..\\..\\a.ts')).toBe('\\\\srv\\share\\a.ts');
+  });
+
+  it('gives up when neither is absolute', () => {
+    expect(resolveLinkPath('task', 'src/a.ts')).toBeNull();
   });
 });
 

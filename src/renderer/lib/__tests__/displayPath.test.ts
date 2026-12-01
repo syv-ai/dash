@@ -12,4 +12,9 @@ describe('tildePath', () => {
     expect(tildePath('/tmp/x', '/Users/a')).toBe('/tmp/x');
     expect(tildePath('/tmp/x', '')).toBe('/tmp/x');
   });
+
+  it('leaves every path alone under a root home', () => {
+    expect(tildePath('/tmp/x', '/')).toBe('/tmp/x');
+    expect(tildePath('C:\\x', 'C:\\')).toBe('C:\\x');
+  });
 });
