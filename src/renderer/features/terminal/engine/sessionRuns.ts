@@ -9,6 +9,7 @@ import type { TerminalSnapshot } from '@shared/types';
 import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
 import { RESTART_WAIT_MS, type OpToken, type SessionLifecycle } from './sessionLifecycle';
+import { basename } from '@shared/paths';
 
 /**
  * Why an agent pane shows no session. Its attach client exited (`exitCode`;
@@ -209,7 +210,7 @@ export async function runAttach(
       // no renderer was attached). Fresh spawn: replay the persisted snapshot,
       // unless it holds nothing but an idle prompt (the new shell prints its
       // own, whose first line is the cwd's basename).
-      const promptLabel = host.cwd.split('/').filter(Boolean).pop() ?? host.cwd;
+      const promptLabel = basename(host.cwd);
       const snapshotData =
         existingSnapshot?.data && !isPromptOnlySnapshot(existingSnapshot.data, promptLabel)
           ? existingSnapshot.data

@@ -15,6 +15,7 @@ import {
 import { SessionAttachModal } from '@renderer/features/tasks/views';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
 import { Disclosure } from './Disclosure';
+import { basename } from '@shared/paths';
 
 interface ForeignSessionsSectionProps {
   project: Project;
@@ -64,7 +65,7 @@ export function ForeignSessionsSection({ project, onSelectTask }: ForeignSession
         {rows.map((row) => {
           const dot = sessionDot(row);
           const key = row.id ?? row.sessionId ?? `${row.cwd}:${row.startedAt}`;
-          const label = row.name || row.cwd.split('/').filter(Boolean).pop() || 'session';
+          const label = row.name || basename(row.cwd) || 'session';
           const isBusy = busyId === row.id;
           const meta = `${row.id ? row.id : 'interactive'}${
             row.startedAt ? ` · ${age(row.startedAt, Date.now())}` : ''

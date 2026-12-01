@@ -1,6 +1,7 @@
 import type { editor as monacoEditor, IDisposable } from 'monaco-editor';
 import { tellBuffer } from './buffers';
 import { monaco } from './monaco-workers';
+import { pathIn } from '@shared/paths';
 
 /*
  * A working-tree file is one model per absolute path, at `file://<abs>`,
@@ -51,13 +52,11 @@ export function snapshotUri(absPath: string, rev: string): string {
   return monaco.Uri.from({ scheme: 'git', path: absPath, query: rev }).toString();
 }
 
-/** The working file at `uri` as a path inside the folder `dir` (forward
- *  slashes, as git names it); null for a file outside it. Compared as
- *  written: a uri that names the file another way (a language server's
- *  realpath, another case on a case-insensitive disk) is outside. */
+/** The working file at `uri` as a path inside the folder `dir` (`pathIn`);
+ *  null for a file outside it, the folder itself or a uri that is no file's. */
 export function workingPathIn(dir: string, uri: string): string | null {
-  const prefix = workingUri(dir.replace(/[\\/]+$/, '')) + '/';
-  return uri.startsWith(prefix) ? decodeURIComponent(uri.slice(prefix.length)) : null;
+  const parsed = monaco.Uri.parse(uri);
+  return parsed.scheme === 'file' ? pathIn(dir, parsed.fsPath) || null : null;
 }
 
 // ── Change feed (dirty flags) ────────────────────────────────

@@ -1,10 +1,3 @@
-export type { DiffComment } from '@shared/types';
-
-export interface LineRange {
-  start: number;
-  end: number;
-}
-
 /** Color slot assigned to a comment for band + bubble rendering. Only used
  *  when comments partially overlap (share some but not all lines); same-
  *  anchor stacks reuse one shade. */

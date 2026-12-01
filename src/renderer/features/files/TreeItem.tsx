@@ -11,7 +11,7 @@ import {
   Link2,
   MessageSquare,
 } from 'lucide-react';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import {
   Badge,
   ContextMenu,
@@ -303,7 +303,7 @@ function StagedLetter({ staged, letter }: { staged: true | 'mixed'; letter: Reac
 
 /** The PR's unresolved threads on a file: outlined, apart from yours. */
 function ThreadBadge({ count }: { count: number }) {
-  const label = `${count} unresolved thread${count !== 1 ? 's' : ''}`;
+  const label = plural(count, 'unresolved thread');
   return (
     <Tooltip content={label}>
       <span aria-label={label} className="flex">
@@ -327,7 +327,7 @@ function CommentBadge({
   kind: DiffCommentKind;
   onOpen?: () => void;
 }) {
-  const label = `${count} ${kind}${count !== 1 ? 's' : ''}`;
+  const label = plural(count, kind);
   const Icon = kind === 'note' ? Bot : MessageSquare;
   const content = (
     <>

@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
 import type { Task } from '../../../shared/types';
-import { parseLines, type LineRange, type ShowFileRequest } from '../../../shared/showFile';
+import type { LineRange } from '../../../shared/lineRange';
+import { parseLines, type ShowFileRequest } from '../../../shared/showFile';
 import type { resolveEditorPath } from '@main/services/editor';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { ON_TASK, taskIdField } from './fields';
@@ -22,7 +23,7 @@ export interface ShowCapabilityDeps {
 const LARGE_FILE_BYTES = 5 * 1024 * 1024;
 
 /**
- * The editor's own rule (`resolveEditorPath`, A10), so `show` opens nothing the
+ * The editor's own rule (`resolveEditorPath`), so `show` opens nothing the
  * person couldn't. Plan files under `~/.claude/plans` are every session's, so they are out.
  */
 async function editorPath(

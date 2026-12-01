@@ -6,7 +6,7 @@ import { fullDate } from '@shared/time';
 import { LineStats } from '@renderer/ui/blocks';
 import { Badge } from '@renderer/ui/primitives';
 import { IconButton } from '@renderer/ui/components';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 
 interface CommitDetailProps {
   detail: CommitDetailType | null;
@@ -93,10 +93,7 @@ export function CommitDetailPanel({
                 <div className="flex flex-col gap-1.5 pt-2 border-t border-line">
                   <div className="type-caption flex items-center gap-2">
                     <FileText size={14} strokeWidth={1.8} className="shrink-0 text-icon" />
-                    <span>
-                      {detail.stats.filesChanged} file{detail.stats.filesChanged !== 1 ? 's' : ''}{' '}
-                      changed
-                    </span>
+                    <span>{plural(detail.stats.filesChanged, 'file')} changed</span>
                   </div>
                   <div className="pl-5 text-xs">
                     <LineStats add={detail.stats.additions} del={detail.stats.deletions} />

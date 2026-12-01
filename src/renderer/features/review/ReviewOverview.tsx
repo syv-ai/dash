@@ -18,7 +18,6 @@ import { CheckStateIcon } from './CheckStateIcon';
 import {
   CHECK_LABELS,
   diffTotals,
-  plural,
   prDateTime,
   REVIEWER_STATE_WORDS,
   reviewerRoster,
@@ -27,7 +26,7 @@ import {
 import { ChecksRollupIcon } from './ChecksRollupIcon';
 import { checksRollup, checksSummary } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import type { PrCardReview } from './prList';
 import { Branch } from './ReviewHeader';
 import { openLink } from '@renderer/platform';

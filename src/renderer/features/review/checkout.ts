@@ -1,5 +1,5 @@
 import type { CheckoutVsHead } from '@shared/types';
-import { plural } from './labels';
+import { plural } from '@renderer/lib';
 
 /** What the diff's right side is in review mode, and why it isn't the
  *  checkout when it isn't (spec Revision 3). */

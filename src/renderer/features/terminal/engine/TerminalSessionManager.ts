@@ -41,6 +41,8 @@ import {
   type SessionHost,
 } from './sessionRuns';
 import { bus, ipc, openLink } from '@renderer/platform';
+import { basename } from '@shared/paths';
+import { osc7Path } from './fileLinkTarget';
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
 // the WHOLE renderer heap (Monaco alone puts a working app at 130–160MB), so the
@@ -233,15 +235,8 @@ export class TerminalSessionManager {
 
     // Track cwd via OSC 7 (emitted by zsh on macOS by default)
     this.terminal.parser.registerOscHandler(7, (data) => {
-      try {
-        const url = new URL(data);
-        if (url.protocol === 'file:') {
-          const path = decodeURIComponent(url.pathname);
-          if (path) this.liveCwd = path;
-        }
-      } catch {
-        // Ignore malformed OSC 7 data
-      }
+      const path = osc7Path(data);
+      if (path) this.liveCwd = path;
       return false;
     });
 
@@ -582,7 +577,7 @@ export class TerminalSessionManager {
       // The ghost mirrors the two-line zsh prompt so the real one lands in the
       // same spot.
       if (result.showShellPlaceholder) {
-        const folder = this.cwd.split('/').filter(Boolean).pop() ?? this.cwd;
+        const folder = basename(this.cwd);
         this.terminal.write(`\x1b[2m${folder}\r\n$ \x1b[0m`);
         this.placeholderActive = true;
       }

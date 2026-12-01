@@ -33,5 +33,6 @@ describe('isOutsideWorktree', () => {
     expect(isOutsideWorktree('/tmp/scratch/a.md')).toBe(true);
     expect(isOutsideWorktree('src/a.ts')).toBe(false);
     expect(isOutsideWorktree('.claude/CLAUDE.md')).toBe(false);
+    expect(isOutsideWorktree('C:\\Users\\me\\.claude\\a.md')).toBe(true);
   });
 });

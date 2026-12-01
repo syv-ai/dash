@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { BubbleHeader } from './BubbleHeader';
 import { BubbleShell } from './BubbleShell';
 import { CommentInputBar, type ComposerKind } from './CommentInputBar';
-import type { LineRange } from './types';
+import type { LineRange } from '@shared/lineRange';
 
 interface Props {
   range: LineRange;

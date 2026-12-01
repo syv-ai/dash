@@ -9,7 +9,6 @@ import {
   firstOpenThread,
   fileRows,
   groupByPath,
-  lineLabel,
   navStops,
   nextStop,
   nextUnviewed,
@@ -258,11 +257,6 @@ describe('drafts and notes', () => {
       name: 'a.ts:3-5',
       dir: '',
     });
-  });
-
-  it('labels a line or a range', () => {
-    expect(lineLabel({ startLine: 3, endLine: 3 })).toBe('L3');
-    expect(lineLabel({ startLine: 3, endLine: 5 })).toBe('L3–5');
   });
 });
 

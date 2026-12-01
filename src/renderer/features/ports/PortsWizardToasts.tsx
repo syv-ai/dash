@@ -3,6 +3,7 @@ import { Check, Loader2, Plug, TriangleAlert } from 'lucide-react';
 import type { PortsShow, PortsTuiToMain } from '@shared/portsTuiProtocol';
 import { Button, toastBody } from '@renderer/ui/primitives';
 import { ToastRow } from '@renderer/ui/blocks';
+import { plural } from '@renderer/lib';
 
 /**
  * Renders the ports wizard as a persistent toast. Main drives the flow (a state
@@ -38,10 +39,6 @@ function Actions({ children }: { children: React.ReactNode }) {
 const spinner = (
   <Loader2 size={14} strokeWidth={1.8} className="text-icon motion-safe:animate-spin" />
 );
-
-function plural(n: number): string {
-  return `${n} port${n === 1 ? '' : 's'}`;
-}
 
 /**
  * Two ways out of an in-progress setup:
@@ -176,7 +173,7 @@ function renderScreen(
       return (
         <Card>
           <Status icon={<Check size={14} strokeWidth={1.8} className="text-icon" />}>
-            <div className="type-heading">{plural(show.props.count)} allocated</div>
+            <div className="type-heading">{plural(show.props.count, 'port')} allocated</div>
             <div>
               The agent is finishing any remaining work and will report back. Restart the session to
               apply the new env vars once it&apos;s done.

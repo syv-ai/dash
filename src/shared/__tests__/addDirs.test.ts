@@ -1,15 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { addDirProblem, isAbsoluteFolder, normalizeAddDirs, sameAddDirs } from '../addDirs';
+import { addDirProblem, normalizeAddDirs, sameAddDirs } from '../addDirs';
 
 describe('addDirs', () => {
-  it('knows a full path on any platform', () => {
-    expect(isAbsoluteFolder('/Users/me/lib')).toBe(true);
-    expect(isAbsoluteFolder('C:\\code')).toBe(true);
-    expect(isAbsoluteFolder('\\\\server\\share')).toBe(true);
-    expect(isAbsoluteFolder('~/lib')).toBe(false);
-    expect(isAbsoluteFolder('../lib')).toBe(false);
-  });
-
   it('trims, drops blanks and keeps each folder once, in order', () => {
     expect(normalizeAddDirs([' /a ', '', '/b', '/a', '  '])).toEqual(['/a', '/b']);
     expect(normalizeAddDirs(null)).toEqual([]);

@@ -1,4 +1,5 @@
-import type { DiffComment, Shade } from './types';
+import type { Shade } from './types';
+import type { DiffComment } from '@shared/types';
 
 /** Greedy interval-graph 2-colouring by (startLine, id): the smallest shade unused among
  *  partial-overlap neighbours (same-anchor comments stack instead). A 3+ way overlap

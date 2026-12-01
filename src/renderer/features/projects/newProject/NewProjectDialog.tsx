@@ -25,6 +25,8 @@ import { ScaffoldTerminal } from './ScaffoldTerminal';
 import { pathFacts } from '../resources';
 import { initGitRepo } from '@renderer/features/git';
 import { addProjectFolder, cloneRepo, createEmptyFolder } from '../actions';
+import { basename, dirname } from '@shared/paths';
+import { tildePath } from '@renderer/lib';
 
 interface NewProjectDialogProps {
   onClose: () => void;
@@ -121,19 +123,6 @@ const METHOD_OPTIONS = CLONE_METHODS.map((m) => ({
   label: m.interactive ? `${m.label} template` : 'git clone',
 }));
 
-function basename(p: string): string {
-  return p.replace(/\/+$/, '').split('/').pop() || p;
-}
-
-/** `~/x` for a folder under `home`; main expands it back. */
-function tildify(p: string, home: string): string {
-  return home && (p === home || p.startsWith(`${home}/`)) ? `~${p.slice(home.length)}` : p;
-}
-
-function dirname(p: string): string {
-  return p.replace(/\/+$/, '').replace(/\/[^/]*$/, '') || '/';
-}
-
 function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
   const close = useModalClose();
   const projectPaths = useProjects(useShallow((s) => s.projects.map((p) => p.path)));
@@ -149,7 +138,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
   const [initGit, setInitGit] = useKeyedDraft(key, shown.kind === 'new-folder');
   const [parentDir, setParentDir] = useState<string | null>(null);
   const home = ipc().getHomeDir();
-  const cloneInto = parentDir ?? tildify(usualProjectsDir(projectPaths, home), home);
+  const cloneInto = parentDir ?? tildePath(usualProjectsDir(projectPaths, home), home);
   const [methodId, setMethodId] = useState(CLONE_METHODS[0]!.id);
   const template = isRemote(shown) && !!getCloneMethod(methodId)?.interactive;
 
@@ -223,7 +212,7 @@ function NewProjectBody({ onCreated }: { onCreated: (id: string) => void }) {
     <>
       <DialogHeader
         title="New project"
-        hint="Type or paste a folder (one on this Mac, or a new one to create) or a git URL to clone."
+        hint="Type or paste a folder (one on this computer, or a new one to create) or a git URL to clone."
       />
       <DialogBody>
         <div

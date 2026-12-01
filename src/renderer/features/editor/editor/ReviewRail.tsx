@@ -13,6 +13,7 @@ import {
   type RailMarkKind,
   type RailMarkSource,
 } from './railMarks';
+import { lineLabel } from '@renderer/lib';
 
 const TICK: Record<RailMarkKind, RailTick> = {
   thread: 'strong',
@@ -43,8 +44,7 @@ function markTip(m: RailMark): RichTooltip {
 function changeLabel(c: RailChange): string {
   if (c.kind === 'del')
     return c.startLine > 0 ? `Removed after L${c.startLine}` : 'Removed at the top';
-  const lines = c.endLine > c.startLine ? `L${c.startLine}–${c.endLine}` : `L${c.startLine}`;
-  return `${c.kind === 'add' ? 'Added' : 'Changed'} ${lines}`;
+  return `${c.kind === 'add' ? 'Added' : 'Changed'} ${lineLabel({ start: c.startLine, end: c.endLine })}`;
 }
 
 /**

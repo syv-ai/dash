@@ -17,7 +17,7 @@ import {
 } from './tabs/editorLayout';
 import type { OpenOptions } from '@renderer/features/files';
 import { storage, track, type StorageKey } from '@renderer/platform';
-import type { LineRange } from '@shared/showFile';
+import type { LineRange } from '@shared/lineRange';
 
 /** Show `path` at `range` once its pane has it on screen. */
 export interface RevealRequest {

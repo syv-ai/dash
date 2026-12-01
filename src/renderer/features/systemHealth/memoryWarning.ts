@@ -4,6 +4,7 @@ import {
   type MemoryPressure,
   type SystemHealthSnapshot,
 } from '@shared/systemHealth';
+import { plural } from '@renderer/lib';
 
 /** "9.2 GB", or "850 MB" under a gigabyte. */
 export function formatMemory(bytes: number): string {
@@ -38,7 +39,7 @@ export function memoryWarningCopy(alert: MemoryAlert, idleCount: number): Memory
  *  when nothing is idle. */
 export function sleepIdleLabel(idleCount: number): string | null {
   if (idleCount === 0) return null;
-  return `Sleep ${idleCount} idle ${idleCount === 1 ? 'task' : 'tasks'}`;
+  return `Sleep ${plural(idleCount, 'idle task')}`;
 }
 
 export const PRESSURE_LABEL: Record<MemoryPressure, string> = {

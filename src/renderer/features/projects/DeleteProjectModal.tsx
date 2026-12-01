@@ -4,6 +4,7 @@ import { remoteBranchTasks } from './resources';
 import type { Project, Task } from '@shared/types';
 import { DeleteDialog, type DeleteOption } from '@renderer/ui/blocks';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
+import { plural } from '@renderer/lib';
 
 const PROTECTED_BRANCHES = new Set([
   'main',
@@ -30,7 +31,7 @@ interface DeleteProjectModalProps {
   onConfirm: (project: Project, options: DeleteProjectOptions) => Promise<void>;
 }
 
-const count = (n: number, one: string, many: string) => `(${n} ${n === 1 ? one : many})`;
+const count = (n: number, one: string, many: string) => `(${plural(n, one, many)})`;
 
 export function DeleteProjectModal({
   project,

@@ -58,6 +58,7 @@ import { branchList, failureText } from './resources';
 import { readPick, shownDefault, withPrBranches } from './branchChoice';
 import { usePrPick } from './prPick';
 import type { TaskEffort } from '@shared/effort';
+import { plural } from '@renderer/lib';
 
 interface TaskModalProps {
   projectPath: string;
@@ -164,9 +165,10 @@ function TaskModalBody({
   // Whether to fast-forward a branch behind its upstream before creating the task.
   const [updateFromRemote, setUpdateFromRemote] = useState(false);
 
-  // Fetched on every open (D191). Until it lands, the last open's fetched list
-  // (still cached) or else the project's known branches (ahead/behind on the
-  // first, the default) stand in: the dialog paints at its final layout, usable.
+  // Fetched on every open, the one place branches are fetched (a project switch
+  // lists local refs only). Until it lands, the last open's fetched list (still
+  // cached) or else the project's known branches (ahead/behind on the first,
+  // the default) stand in: the dialog paints at its final layout, usable.
   const fetchedBranches = useResource(branchList, gitReady ? projectPath : null);
   const listedBranches = fetchedBranches.data ?? initialBranches ?? NO_BRANCHES;
   // PR heads fetched from the picker, listed first.
@@ -480,7 +482,7 @@ function TaskModalBody({
                 {branchUsable && behind > 0 && directCheckout && (
                   <div className="grid gap-2">
                     <Notice icon={<ArrowDown size={14} strokeWidth={1.8} />}>
-                      {behind} {behind === 1 ? 'commit' : 'commits'} behind the remote.{' '}
+                      {plural(behind, 'commit')} behind the remote.{' '}
                       {updateFromRemote
                         ? `${selectedBranch.name} is fast-forwarded to origin first.`
                         : 'The local branch is used as it is.'}
@@ -507,7 +509,7 @@ function TaskModalBody({
                 )}
                 {branchUsable && directCheckout && behind === 0 && ahead > 0 && (
                   <p className="type-caption tabular-nums">
-                    {ahead} {ahead === 1 ? 'commit' : 'commits'} ahead of the remote.
+                    {plural(ahead, 'commit')} ahead of the remote.
                   </p>
                 )}
               </Field>

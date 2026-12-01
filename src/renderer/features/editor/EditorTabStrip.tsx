@@ -14,6 +14,7 @@ import { useSettings } from '@renderer/state/settings';
 import { dirtyVersion, isDirty, subscribeDirty, workingUri } from './models';
 import { absolutePath } from '@renderer/features/files';
 import { tabsInScope } from './tabs/editorLayout';
+import { basename } from '@shared/paths';
 
 interface Props {
   cwd: string;
@@ -32,10 +33,6 @@ interface Props {
   leading?: ReactNode;
   /** At the strip's end, right-aligned: the editor's actions. */
   trailing?: ReactNode;
-}
-
-function basename(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1);
 }
 
 /** The active tab's ref: kept in sight in a strip that scrolls. A tab gets it

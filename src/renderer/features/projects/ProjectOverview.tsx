@@ -33,6 +33,7 @@ import {
 import { TaskTokenBadge, TokenBadge } from '@renderer/features/usage/views';
 import { PrBadge } from '@renderer/features/review/views';
 import { openInIde } from '@renderer/features/ide';
+import { plural } from '@renderer/lib';
 
 interface ProjectOverviewProps {
   project: Project;
@@ -181,9 +182,7 @@ export function ProjectOverview({
           {/* Stats row */}
           {tasks.length > 0 && (
             <div className="flex items-center gap-4 mt-3 ml-12 text-xs text-ink-2">
-              <span>
-                {tasks.length} task{tasks.length === 1 ? '' : 's'}
-              </span>
+              <span>{plural(tasks.length, 'task')}</span>
               {busyCount > 0 && (
                 <span className="flex items-center gap-1.5">
                   <StatusDot state={agentState({ state: 'busy' }, false)} size="sm" />

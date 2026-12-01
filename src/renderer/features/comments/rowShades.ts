@@ -1,4 +1,5 @@
-import type { DiffComment, RowSignature, Shade } from './types';
+import type { RowSignature, Shade } from './types';
+import type { DiffComment } from '@shared/types';
 
 export interface RowDecoration {
   startLine: number;

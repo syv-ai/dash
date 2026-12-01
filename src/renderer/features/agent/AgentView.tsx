@@ -54,13 +54,14 @@ import { IconButton, ListRow } from '@renderer/ui/components';
 import { tildePath } from '@renderer/lib';
 import { useSectionOpen } from '@renderer/state/ui';
 import { typeIntoTask } from '@renderer/features/terminal/browser';
+import { pathIn } from '@shared/paths';
 
 /**
- * The task sidebar's Agent tab (A1): what Claude Code keeps beside the code,
+ * The task sidebar's Agent tab: what Claude Code keeps beside the code,
  * one pane at a time under a switch in Files' top row: the session's
  * scratchpad as a tree, or the project's memories by type with MEMORY.md and
  * the repo's CLAUDE.md files. Both follow the disk live. Every file opens in
- * the task's own editor, expanding the sidebar (A10): a scratchpad or memory
+ * the task's own editor, expanding the sidebar: a scratchpad or memory
  * file by its absolute path, a CLAUDE.md by its worktree one.
  */
 export function AgentView({
@@ -261,13 +262,13 @@ function ScratchpadPane({
       />
     );
   }
-  const prefix = `${scratchpad.dir}/`;
+  const selected = activePath ? pathIn(scratchpad.dir, activePath) : null;
   return (
     <FileTree
       sections={sections}
       cwd={scratchpad.dir}
-      selected={activePath?.startsWith(prefix) ? { path: activePath.slice(prefix.length) } : null}
-      onOpenFile={(row) => onOpenFile(`${prefix}${row.file.path}`)}
+      selected={selected ? { path: selected } : null}
+      onOpenFile={(row) => onOpenFile(`${scratchpad.dir}/${row.file.path}`)}
       canOpenToSide={false}
       gapAbove
     />

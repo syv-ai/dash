@@ -2,6 +2,7 @@ import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditors } from './editorsStore';
 import { useEditorTabs } from './editorTabsStore';
 import type { TextRange } from '@renderer/lib';
+import { isAbsoluteFolder, pathIn } from '@shared/paths';
 
 /**
  * Open a file in the active task's editor (opening the editor if it is
@@ -15,12 +16,7 @@ import type { TextRange } from '@renderer/lib';
 export function openFileAt(path: string, range?: TextRange): boolean {
   const task = selectActiveTask(useProjects.getState());
   if (!task) return false;
-  const root = task.path.replace(/\/+$/, '');
-  let rel = path;
-  if (path.startsWith('/')) {
-    if (!path.startsWith(`${root}/`)) return false;
-    rel = path.slice(root.length + 1);
-  }
+  const rel = isAbsoluteFolder(path) ? pathIn(task.path, path) : path;
   if (!rel) return false;
 
   const tabs = useEditorTabs.getState();

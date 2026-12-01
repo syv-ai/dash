@@ -67,7 +67,11 @@ const { fake } = vi.hoisted(() => {
       file: (p: string) => uri(`file://${p}`),
       from: (u: { scheme: string; path: string; query: string }) =>
         uri(`${u.scheme}:${u.path}?${u.query}`),
-      parse: (s: string) => uri(s),
+      parse: (s: string) => ({
+        ...uri(s),
+        scheme: s.slice(0, s.indexOf(':')),
+        fsPath: decodeURIComponent(s.replace(/^\w+:(\/\/)?/, '').replace(/\?.*$/, '')),
+      }),
     },
     editor: {
       createModel: vi.fn(

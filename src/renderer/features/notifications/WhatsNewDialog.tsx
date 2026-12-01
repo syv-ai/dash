@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import {
   Button,
   DialogDescription,
@@ -86,8 +86,7 @@ function WhatsNewContent({ version, notes }: { version: string; notes: ReleaseNo
             <h3 className="type-heading">What you do now</h3>
             {latest.steps.length > 0 && (
               <span className="type-caption ml-auto tabular-nums">
-                {latest.steps.length === 1 ? '1 step' : `${latest.steps.length} steps`}, each only
-                if you use it
+                {plural(latest.steps.length, 'step')}, each only if you use it
               </span>
             )}
           </div>

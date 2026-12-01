@@ -1,5 +1,5 @@
 import type { IDisposable } from 'monaco-editor';
-import type { DiffCommentKind } from '@shared/types';
+import type { DiffComment, DiffCommentKind } from '@shared/types';
 import {
   createSignal,
   type EditorExtension,
@@ -14,9 +14,10 @@ import { anchorGroups, createViewzones } from '../overlay/viewzones';
 import { commentIdsAtLine } from '../rowShades';
 import type { PromptContext } from '../sendComments';
 import { assignShades } from '../shadeAssignment';
-import type { DiffComment, LineRange, Shade } from '../types';
+import type { Shade } from '../types';
 import { bandDecorations } from './bands';
 import { NO_LIVE, trackRanges, type RangeTracker } from './rangeTracker';
+import type { LineRange } from '@shared/lineRange';
 
 /** The comment being written: on which lines, and over which one (an edit). */
 export interface Composer {

@@ -1,5 +1,5 @@
 import type { IDisposable } from 'monaco-editor';
-import type { LineRange } from '@shared/showFile';
+import type { LineRange } from '@shared/lineRange';
 import type { EditorExtension } from '../EditorController';
 
 export interface ShownLinesContext {

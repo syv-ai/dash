@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check, X, ArrowLeft, RotateCw, Minus, Loader2 } from 'lucide-react';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import {
   Button,
   Collapsible,
@@ -147,7 +147,7 @@ function Header({ state, onCancel }: { state: CommitRunViewProps['state']; onCan
 function titleForFailed(state: Extract<CommitRunState, { status: 'failed' }>): string {
   const failedHooks = state.hooks.filter((h) => h.status === 'Failed');
   if (failedHooks.length === 0) return 'Commit failed';
-  return `${failedHooks.length} hook${failedHooks.length === 1 ? '' : 's'} need fixes`;
+  return `${plural(failedHooks.length, 'hook')} need fixes`;
 }
 
 function HookItem({ hook }: { hook: HookRecord }) {

@@ -1,6 +1,7 @@
 import type { PrReview, PrReviewThread } from '@shared/types';
 import { buildAgentPrompt, type PromptItem } from '@renderer/features/comments';
 import { threadLocation } from './threads';
+import { plural } from '@renderer/lib';
 
 function threadItem(t: PrReviewThread): PromptItem {
   return {
@@ -27,7 +28,6 @@ export function buildReviewPrompt(
     "fix what holds up, and say which ones you didn't act on and why.";
   return buildAgentPrompt(head, threads.map(threadItem), {
     maxChars,
-    omitted: (n) =>
-      n > 0 ? `\n\n(${n} more ${n === 1 ? 'thread' : 'threads'} left out; see the PR.)` : '',
+    omitted: (n) => (n > 0 ? `\n\n(${plural(n, 'more thread')} left out; see the PR.)` : ''),
   });
 }

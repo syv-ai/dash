@@ -37,3 +37,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Terminal:** a task's terminal now holds GPU memory only while it's on screen, so Dash uses about 150 MB less of it with several tasks open. Nothing to do.
 - **Editor:** "Open in editor" now runs `$VISUAL` or `$EDITOR` as your shell would, arguments included (`code --wait`, say), instead of failing, and passes over a terminal editor such as vim for Cursor, VS Code or Zed. Nothing to do.
 - **Startup:** started from the Dock, Finder or a desktop launcher, Dash now takes PATH and `$VISUAL` from your own login shell (bash and fish too, and on Linux), ahead of the system's PATH; started from a terminal, it keeps that terminal's. Nothing to do.
+- **Windows:** New project accepts a folder path like `C:\code\app`, and a task's file opened from a link or a go-to-definition opens in its editor. Nothing to do.

@@ -1,5 +1,6 @@
 import { MEMORY_INDEX_FILE, MEMORY_INDEX_MAX_BYTES, MEMORY_INDEX_MAX_LINES } from '@shared/types';
 import type { MemoryEntry, MemoryType, ProjectMemory, Task } from '@shared/types';
+import { plural } from '@renderer/lib';
 
 export const MEMORY_TYPE_LABELS: Record<MemoryType, string> = {
   user: 'User',
@@ -77,7 +78,7 @@ export function memoryNotices(memory: ProjectMemory): string[] {
 
 /** The project row badge's tooltip. */
 export function newMemoriesLabel(count: number): string {
-  return `${count} new ${count === 1 ? 'memory' : 'memories'}`;
+  return plural(count, 'new memory', 'new memories');
 }
 
 /**

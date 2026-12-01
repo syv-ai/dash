@@ -26,6 +26,7 @@ import { previewKind } from './editor/previewDocument';
 import './monaco-workers';
 import { Badge, Button } from '@renderer/ui/primitives';
 import { Banner } from '@renderer/ui/blocks';
+import { dirname } from '@shared/paths';
 
 interface EditorPaneProps {
   /** This pane's id, unique on the page: it holds the models it shows. */
@@ -128,10 +129,7 @@ export function EditorPane({
   // Shown again: read it again. Shown, it follows the file as it changes on
   // disk (the folder watch the file tree uses).
   const absFile = absolutePath(cwd, filePath);
-  const diskVersion = useTreeVersion(
-    absFile.slice(0, absFile.lastIndexOf('/')),
-    showNonce !== null,
-  );
+  const diskVersion = useTreeVersion(dirname(absFile), showNonce !== null);
   const [read, setRead] = useState({ showNonce, diskVersion });
   if (read.showNonce !== showNonce || read.diskVersion !== diskVersion) {
     setRead({ showNonce, diskVersion });

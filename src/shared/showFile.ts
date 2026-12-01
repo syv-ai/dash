@@ -1,8 +1,4 @@
-/** Lines of a file, 1-based and inclusive. */
-export interface LineRange {
-  start: number;
-  end: number;
-}
+import type { LineRange } from './lineRange';
 
 /**
  * `dashctl show`: a file for a task's editor to show (main's `app:showFile`).

@@ -1,5 +1,7 @@
 import { computeRowDecorations } from '../rowShades';
-import type { LineRange, DiffComment, Shade } from '../types';
+import type { Shade } from '../types';
+import type { DiffComment } from '@shared/types';
+import type { LineRange } from '@shared/lineRange';
 
 /** One decoration on whole lines of the open file. */
 export interface Band {

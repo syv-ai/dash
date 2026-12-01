@@ -11,6 +11,7 @@ import { typeIntoTask } from '@renderer/features/terminal/browser';
 import { clock, storage, toast, type Unsubscribe } from '@renderer/platform';
 import { newReviewComments, type SeenReview } from './prReviewNotices';
 import { seenKey } from './seenStore';
+import { plural } from '@renderer/lib';
 
 const SEEN = seenKey<Record<string, SeenReview>>('prReviewCommentsSeen');
 /** At most one review lookup per task this often, however often its PRs are polled. */
@@ -41,7 +42,7 @@ export function offerReviewComments(): Unsubscribe {
     storage.set(SEEN, seen);
     const task = selectTaskById(useProjects.getState(), taskId);
     if (count === 0 || !task || task.archivedAt) return;
-    toast.offer(`${count} new review ${count === 1 ? 'comment' : 'comments'} on PR #${prNumber}`, {
+    toast.offer(`${plural(count, 'new review comment')} on PR #${prNumber}`, {
       meta: task.name,
       icon: MessageSquare,
       key: `review-comments:${taskId}`,

@@ -11,8 +11,9 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@renderer/ui/primitives';
-import { absolutePath, fileRef, isOutsideWorktree, type LineRange } from '@renderer/features/files';
+import { absolutePath, fileRef, isOutsideWorktree } from '@renderer/features/files';
 import { copyText as copy } from '@renderer/platform';
+import type { LineRange } from '@shared/lineRange';
 
 interface Props {
   cwd: string;

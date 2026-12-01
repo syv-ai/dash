@@ -1,7 +1,7 @@
 import { ipc } from '@renderer/platform';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { monaco } from '../monaco-workers';
-import { acquireWorking, holdUntilRetained, isDirty, release } from '../models';
+import { acquireWorking, holdUntilRetained, isDirty, release, workingPathIn } from '../models';
 import { selectActiveTask, useProjects } from '@renderer/state/projects';
 import { useEditorTabs } from '../editorTabsStore';
 
@@ -23,16 +23,9 @@ function existing(uri: string): Model | null {
   return monaco.editor.getModel(monaco.Uri.parse(uri));
 }
 
-function relativePath(worktree: string, uri: string): string | null {
-  const parsed = monaco.Uri.parse(uri);
-  if (parsed.scheme !== 'file') return null;
-  const root = worktree.replace(/\/+$/, '');
-  return parsed.fsPath.startsWith(`${root}/`) ? parsed.fsPath.slice(root.length + 1) : null;
-}
-
 /** Read the working file at `uri` into its shared model, held by `holder`. */
 async function load(worktree: string, uri: string, holder: string): Promise<Model | null> {
-  const rel = relativePath(worktree, uri);
+  const rel = workingPathIn(worktree, uri);
   if (!rel) return null;
   const resp = await ipc().editorReadWorking({
     cwd: worktree,
@@ -93,7 +86,7 @@ export async function ensureEditModels(worktree: string, uris: string[]): Promis
   for (const model of loaded as Model[]) {
     holdUntilRetained(model);
     release(EDIT_HOLDER, model);
-    tabs.open(task.id, relativePath(worktree, model.uri.toString())!, { background: true });
+    tabs.open(task.id, workingPathIn(worktree, model.uri.toString())!, { background: true });
   }
   return true;
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Loader2, Undo2 } from 'lucide-react';
 import { Button } from '@renderer/ui/primitives';
+import { plural } from '@renderer/lib';
 
 interface DiscardFolderConfirmProps {
   folderName: string;
@@ -47,7 +48,7 @@ export function DiscardFolderConfirm({
       <div>
         <h4 className="type-heading">Discard folder</h4>
         <p className="type-caption mt-0.5 truncate">
-          {folderName}/ · {count} {count === 1 ? 'file' : 'files'}
+          {folderName}/ · {plural(count, 'file')}
         </p>
       </div>
       <div className="scrollbar-thin-hover flex max-h-40 flex-col overflow-y-auto rounded-md bg-well p-1.5">

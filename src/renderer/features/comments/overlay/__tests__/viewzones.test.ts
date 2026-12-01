@@ -2,8 +2,8 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeCodeEditor, Ledger } from '@renderer/features/editor/__tests__/helpers/fakeEditor';
 import { fakePage } from '@renderer/features/editor/__tests__/helpers/fakePage';
-import type { DiffComment } from '../../types';
 import { anchorGroups, createViewzones, draftKey } from '../viewzones';
+import type { DiffComment } from '@shared/types';
 
 const live = (id: string, startLine: number, endLine = startLine) =>
   ({ id, startLine, endLine }) as DiffComment;

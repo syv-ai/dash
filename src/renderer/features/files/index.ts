@@ -12,5 +12,4 @@ export type {
 export { treeOrder } from './treeOrder';
 export { filesModule, onTreeChanged, useTreeVersion, useTreeWatch } from './store';
 export { absolutePath, fileRef, isOutsideWorktree } from './fileRef';
-export type { LineRange } from './fileRef';
 export type { OpenOptions } from './openOptions';

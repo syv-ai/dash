@@ -3,10 +3,7 @@
  * Shared by the folder fields, the project default and the dispatch.
  */
 
-/** A full path on any platform: `/…`, `C:\…` or `\\server\…`. */
-export function isAbsoluteFolder(folder: string): boolean {
-  return /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(folder);
-}
+import { isAbsoluteFolder } from './paths';
 
 /** The list as it is saved and passed: trimmed, blanks dropped, each once. */
 export function normalizeAddDirs(folders: readonly string[] | null | undefined): string[] {

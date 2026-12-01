@@ -1,11 +1,5 @@
 import type { Project, SupervisorSession, Task } from '@shared/types';
-
-function isUnderDir(cwd: string, dir: string): boolean {
-  const norm = (p: string) => p.replace(/[\\/]+$/, '');
-  const a = norm(cwd);
-  const b = norm(dir);
-  return a === b || a.startsWith(b + '/') || a.startsWith(b + '\\');
-}
+import { pathIn } from '@shared/paths';
 
 /** Job ids and directories every task (any project) owns. */
 export function taskOwnership(tasksByProject: Record<string, Task[]>): {
@@ -36,7 +30,7 @@ export function foreignSessionsFor(
   owned: { jobIds: Set<string>; paths: Set<string> },
 ): SupervisorSession[] {
   return sessions.filter((s) => {
-    if (!isUnderDir(s.cwd, project.path)) return false;
+    if (pathIn(project.path, s.cwd) === null) return false;
     if (s.id && owned.jobIds.has(s.id)) return false;
     if (owned.paths.has(s.cwd.replace(/[\\/]+$/, ''))) return false;
     return true;

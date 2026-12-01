@@ -1,4 +1,5 @@
 import type { ClaudeUpdateState } from '@shared/types';
+import { plural } from '@renderer/lib';
 
 export interface UpdateIndicator {
   kind: 'available' | 'waiting' | 'restarting';
@@ -6,7 +7,7 @@ export interface UpdateIndicator {
   description: string;
 }
 
-export const taskCount = (n: number) => (n === 1 ? '1 task' : `${n} tasks`);
+export const taskCount = (n: number) => plural(n, 'task');
 
 /**
  * What the sidebar's update icon says, or null when it hides: it stays while
@@ -28,7 +29,7 @@ export function updateIndicator(state: ClaudeUpdateState | null): UpdateIndicato
     return {
       kind: 'waiting',
       title: 'Restart when done',
-      description: `Waiting for ${n} busy ${n === 1 ? 'task' : 'tasks'}`,
+      description: `Waiting for ${plural(n, 'busy task')}`,
     };
   }
   if (outdated.length === 0) return null;

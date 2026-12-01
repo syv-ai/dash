@@ -70,8 +70,6 @@ export const CHECK_LABELS: Record<PrCheck['state'], string> = {
   skipped: 'Skipped',
 };
 
-export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** What the PR's diff adds up to: its files and their lines added and deleted. */
 export function diffTotals(files: readonly Pick<PrFile, 'additions' | 'deletions'>[]): {
   files: number;

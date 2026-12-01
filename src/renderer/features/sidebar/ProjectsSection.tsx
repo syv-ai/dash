@@ -22,7 +22,7 @@ import { BranchChevron, Tree, TreeRow, ownNode, type TreeRowContext } from '@ren
 import type { MenuParts } from '@renderer/features/tasks/views';
 import { ProjectMenuItems } from './ProjectMenuItems';
 import type { Project, Task } from '@shared/types';
-import { formatTokens, formatCost } from '@renderer/lib';
+import { formatCost, formatTokens, plural } from '@renderer/lib';
 import { TaskCard, TASK_INDENT_PX } from './TaskCard';
 import { ForeignSessionsSection } from './ForeignSessionsSection';
 import { foreignSessionsFor, taskOwnership } from './foreignSessions';
@@ -225,9 +225,7 @@ export function ProjectsSection({
     const stats = projectTokenStats[project.id];
     const tokenTip =
       showProjectTokens && stats && stats.totalTokens > 0
-        ? `${formatTokens(stats.totalTokens)} tokens · ${formatCost(stats.totalCostUsd)} across ${
-            stats.taskCount
-          } task${stats.taskCount === 1 ? '' : 's'}`
+        ? `${formatTokens(stats.totalTokens)} tokens · ${formatCost(stats.totalCostUsd)} across ${plural(stats.taskCount, 'task')}`
         : null;
     const menu = {
       project,
@@ -244,7 +242,7 @@ export function ProjectsSection({
             ctx={ctx}
             {...projectDrag(project)}
             // 32px, the file tree's rhythm: a list of closed projects reads
-            // as one block, the name keeps the row's 13px (T25).
+            // as one block, the name keeps the row's 13px.
             size="dense"
             className="group/swap"
             dragging={draggingId === project.id}

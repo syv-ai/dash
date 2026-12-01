@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { linkRange, resolveLinkPath } from '../fileLinkTarget';
+import { linkRange, osc7Path, resolveLinkPath } from '../fileLinkTarget';
 
 describe('resolveLinkPath', () => {
   it('resolves a relative path against the cwd', () => {
@@ -11,8 +11,18 @@ describe('resolveLinkPath', () => {
     expect(resolveLinkPath('/elsewhere', '/w/task/a.ts')).toBe('/w/task/a.ts');
   });
 
-  it('gives up on a non-POSIX cwd', () => {
+  it('gives up on a non-POSIX cwd or link', () => {
     expect(resolveLinkPath('C:\\w\\task', 'src/a.ts')).toBeNull();
+    expect(resolveLinkPath('/w/task', 'C:\\w\\a.ts')).toBeNull();
+  });
+});
+
+describe('osc7Path', () => {
+  it("reads the shell's folder, a Windows one from its drive", () => {
+    expect(osc7Path('file://mac.local/Users/me/a%20b')).toBe('/Users/me/a b');
+    expect(osc7Path('file://pc/C:/Users/me')).toBe('C:/Users/me');
+    expect(osc7Path('https://x/y')).toBeNull();
+    expect(osc7Path('not a url')).toBeNull();
   });
 });
 

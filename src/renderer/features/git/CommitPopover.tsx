@@ -16,6 +16,7 @@ import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
 import type { CommitRun } from './commitRun';
+import { plural } from '@renderer/lib';
 
 /**
  * The labelled Commit button and its message popover: commit the staged
@@ -108,9 +109,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
           <div className="flex shrink-0 items-baseline justify-between">
             <h4 className="type-heading">
               Commit{' '}
-              <span className="tabular-nums text-ink-2">
-                {staged.length} {staged.length === 1 ? 'file' : 'files'}
-              </span>
+              <span className="tabular-nums text-ink-2">{plural(staged.length, 'file')}</span>
             </h4>
             <span className="text-xs">
               <LineStats add={adds} del={dels} />

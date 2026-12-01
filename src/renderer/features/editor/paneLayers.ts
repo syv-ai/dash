@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { DiffCommentKind } from '@shared/types';
-import type { LineRange } from '@renderer/features/files';
 import type { TextRange } from '@renderer/lib';
 import type { BoundEditor, EditorExtension } from './binding/EditorController';
 import type { RailMarkSource } from './editor/railMarks';
 import type { EditorLayout, GroupIndex } from './tabs/editorLayout';
 import type { EditorView } from './types';
+import type { LineRange } from '@shared/lineRange';
 
 /*
  * The editor's layers port. What is drawn on a file besides its code (notes

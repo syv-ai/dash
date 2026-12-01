@@ -4,8 +4,9 @@ import type { Problem } from '@renderer/platform';
 import { ProblemText } from '@renderer/ui/components';
 import { TextLink } from '@renderer/ui/primitives';
 import { PrStateIcon } from './PrStateIcon';
-import { mergeVerb, plural, providerName } from './labels';
+import { mergeVerb, providerName } from './labels';
 import type { PrHead } from './prList';
+import { plural } from '@renderer/lib';
 
 /** A branch, linked to its page: `href` where the caller knows it (a fork's
  *  branch), else origin's by `remote`; plain text with neither. */

@@ -1,6 +1,8 @@
-import type { DiffComment, Shade } from './types';
+import type { Shade } from './types';
 import { CommentBubble } from './CommentBubble';
 import { canDemote, canPromote, isMoved, isPrComment } from '@shared/diffComments';
+import { lineLabel } from '@renderer/lib';
+import type { DiffComment } from '@shared/types';
 
 interface Props {
   /** ≥1; >1 means stacked. */
@@ -32,9 +34,7 @@ interface Props {
   onAnchor?(id: string): void;
 }
 
-function metaLabel(c: DiffComment): string {
-  return c.startLine === c.endLine ? `L${c.startLine}` : `L${c.startLine}-${c.endLine}`;
-}
+const metaLabel = (c: DiffComment) => lineLabel({ start: c.startLine, end: c.endLine });
 
 /** A stacked card's place: 'L15', or 'L15 — 2 of 3' in a stack. */
 export function bubbleMeta(comments: readonly DiffComment[], i: number): string {

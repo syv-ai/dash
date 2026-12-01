@@ -1,6 +1,7 @@
 import { parsePrScope } from '@shared/prScope';
 import { isPrComment } from '@shared/diffComments';
 import type { DiffCommentKind } from '@shared/types';
+import { lineSpan } from '@shared/lineRange';
 
 /**
  * Prompts typed into a task's session about code: a head line, then per item its place
@@ -100,7 +101,7 @@ export function buildCommentPrompt(args: BuildPromptArgs): string | null {
 
   const items = fileGroups.flatMap(([path, list]) =>
     list.map((c): PromptItem => {
-      const lineRef = c.startLine === c.endLine ? `${c.startLine}` : `${c.startLine}-${c.endLine}`;
+      const lineRef = lineSpan({ start: c.startLine, end: c.endLine });
       // Only the open view's content lives in the model, so a code excerpt is
       // trustworthy only for current-file comments of the current scope.
       const enrich = path === currentFilePath && c.viewScope === currentScope ? currentFile : null;

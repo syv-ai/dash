@@ -5,7 +5,7 @@ import { resetClock } from '@shared/rateLimits';
 import { usageColor } from './usageColor';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
-import { formatCost, formatResetTime, formatTokens } from '@renderer/lib';
+import { formatCost, formatResetTime, formatTokens, plural } from '@renderer/lib';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { Input, Meter } from '@renderer/ui/primitives';
 import { LIMIT_LABELS } from './UsageSection';
@@ -13,7 +13,7 @@ import { LIMIT_LABELS } from './UsageSection';
 const LIMIT_KEYS = Object.keys(LIMIT_LABELS) as LimitKey[];
 
 /** A limit's meter; a window that isn't running (it reset, and no message
- *  has started the next) reads 0%, as in the task sidebar (R16). */
+ *  has started the next) reads 0%, as in the task sidebar, not "-". */
 function LimitMeter({ label, info }: { label: string; info: RateLimitInfo | undefined }) {
   const pct = info?.usedPercentage ?? 0;
   const detail = info?.reached
@@ -48,9 +48,7 @@ export function UsageTab() {
     <>
       <FormSection>
         <SettingRow
-          label={`Tokens across ${globalTokenStats.taskCount} ${
-            globalTokenStats.taskCount === 1 ? 'task' : 'tasks'
-          }`}
+          label={`Tokens across ${plural(globalTokenStats.taskCount, 'task')}`}
           hint="Cost is worked out from the token counts."
           control={
             <span className="type-heading tabular-nums">

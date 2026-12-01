@@ -16,7 +16,7 @@ import {
   NO_DRAWER_TABS,
   selectDrawerTab,
 } from './drawerTabs';
-import { cn } from '@renderer/lib';
+import { cn, plural } from '@renderer/lib';
 import { useResource, useWatch } from '@renderer/platform';
 import { WIZARDS } from '@shared/wizards';
 import type { Tab } from '@shared/drawerTabs';
@@ -225,7 +225,7 @@ export function TerminalTabs({
     const showDot = isHotTui || (tab.kind !== 'tui' && liveIds.includes(tab.id));
     // Hot wizard = red; live shell/service = green. A running service is a
     // steady state (solid); shells and hot wizards breathe a few times, then
-    // hold (D59).
+    // hold, as an unseen agent's dot does.
     const dotColor = isHotTui ? 'bg-state-fail' : 'bg-state-done';
     return (
       <PillTab
@@ -317,9 +317,7 @@ export function TerminalTabs({
               reachable when the panel is narrow. */}
           {overflowTabs.length > 0 && (
             <DropdownMenu>
-              <Tooltip
-                content={`${overflowTabs.length} more terminal${overflowTabs.length > 1 ? 's' : ''}`}
-              >
+              <Tooltip content={plural(overflowTabs.length, 'more terminal')}>
                 <DropdownMenuTrigger asChild ref={overflowRef}>
                   <Button
                     variant="ghost"

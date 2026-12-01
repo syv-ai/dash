@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeRowDecorations, commentIdsAtLine } from '../rowShades';
-import type { DiffComment } from '../types';
+import type { DiffComment } from '@shared/types';
 
 function c(over: Partial<DiffComment>): DiffComment {
   return {

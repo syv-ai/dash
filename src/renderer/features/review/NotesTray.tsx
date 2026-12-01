@@ -6,9 +6,10 @@ import { useCommentsStore, scopeLabel } from '@renderer/features/comments';
 import { Button } from '@renderer/ui/primitives';
 import { DetailSection } from '@renderer/ui/blocks';
 import { IconButton, ListRow } from '@renderer/ui/components';
-import { groupByPath, lineLabel, trayNotes } from './outline';
+import { groupByPath, trayNotes } from './outline';
 import { useSectionOpen } from '@renderer/state/ui';
 import { sendComments } from '@renderer/features/comments/browser';
+import { lineLabel } from '@renderer/lib';
 
 /**
  * The task's notes to the agent from every view, by file: To send (typed into the task's
@@ -107,7 +108,7 @@ function NoteRow({
       size="sm"
       dimmed={c.sent}
       leading={<Bot size={14} strokeWidth={1.8} />}
-      description={`${lineLabel(c)} · ${scopeLabel(c.viewScope)}`}
+      description={`${lineLabel({ start: c.startLine, end: c.endLine })} · ${scopeLabel(c.viewScope)}`}
       trailing={
         <>
           {onSend ? (

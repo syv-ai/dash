@@ -7,8 +7,9 @@ import type {
   PrVerdict,
   PrViewerReview,
 } from '@shared/types';
-import { plural, providerName } from './labels';
+import { providerName } from './labels';
 import { threadGroups, type ThreadItem } from './outline';
+import { plural } from '@renderer/lib';
 
 /** The Finish-review sheet's rules: what a verdict is called, whether there
  *  is anything to post, and what the post button says. */
@@ -130,7 +131,7 @@ export function draftsLine(drafts: readonly Pick<DiffComment, 'replyTo'>[]): str
   return (
     [
       threads > 0 && plural(threads, 'new thread'),
-      replies > 0 && (replies === 1 ? '1 reply' : `${replies} replies`),
+      replies > 0 && plural(replies, 'reply', 'replies'),
     ]
       .filter(Boolean)
       .join(', ') || 'None'

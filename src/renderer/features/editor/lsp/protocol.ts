@@ -5,6 +5,7 @@ import type {
   TextEdit,
   WorkspaceEdit,
 } from 'vscode-languageserver-protocol';
+import { pathIn } from '@shared/paths';
 
 /*
  * The LSP-shaped decisions of the client, kept free of Monaco and the DOM so
@@ -16,8 +17,8 @@ import type {
 export function worktreeFor(fsPath: string, roots: Iterable<string>): string | null {
   let best: string | null = null;
   for (const raw of roots) {
-    const root = raw.replace(/\/+$/, '');
-    if (!root || !fsPath.startsWith(`${root}/`)) continue;
+    const root = raw.replace(/[\\/]+$/, '');
+    if (!root || !pathIn(root, fsPath)) continue;
     if (!best || root.length > best.length) best = root;
   }
   return best;

@@ -1,5 +1,6 @@
 /** Renderer display formatters: presentation only, so not in src/shared. */
 
+import type { LineRange } from '@shared/lineRange';
 import { dateTime, span, type ClockOptions } from '@shared/time';
 
 const TOKEN_UNITS = ['', 'k', 'M', 'B', 'T'] as const;
@@ -69,4 +70,14 @@ export function formatResetTime(epochSeconds: number, nowMs = Date.now()): strin
 /** When an epoch-seconds timestamp falls, in full (`dateTime`); '' for 0 (none known). */
 export function formatResetAt(epochSeconds: number, clock?: ClockOptions): string {
   return epochSeconds ? dateTime(epochSeconds * 1000, clock) : '';
+}
+
+/** A count and its noun: `1 file`, `3 files`; `many` for a noun not made plural by an s. */
+export function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${n === 1 ? word : many}`;
+}
+
+/** Lines as a label names them: `L3`, or `L3–7` for a range. */
+export function lineLabel({ start, end }: LineRange): string {
+  return start === end ? `L${start}` : `L${start}–${end}`;
 }

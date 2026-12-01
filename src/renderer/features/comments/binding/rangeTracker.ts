@@ -1,11 +1,10 @@
 import type { editor as monacoEditor } from 'monaco-editor';
 import { isReplyDraft, linesOf, sameLines } from '@shared/diffComments';
-import type { DiffCommentLines } from '@shared/types';
+import type { DiffComment, DiffCommentLines } from '@shared/types';
 import { createSignal, type Signal } from '@renderer/features/editor';
 import { WORKING_SCOPE } from '../commentScope';
 import { useCommentsStore } from '../commentsStore';
 import { followEdits, type LineEdit } from '../lineTracking';
-import type { DiffComment } from '../types';
 
 type Model = monacoEditor.ITextModel;
 

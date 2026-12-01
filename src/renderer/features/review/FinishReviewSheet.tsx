@@ -32,10 +32,11 @@ import {
   threadsLineShort,
   VERDICT_LABELS,
 } from './finishReview';
-import { diffTotals, plural, providerName } from './labels';
+import { diffTotals, providerName } from './labels';
 import { checksRollup, checksSummary } from './outline';
 import { Branch } from './ReviewHeader';
 import { toast, writeClipboard } from '@renderer/platform';
+import { plural } from '@renderer/lib';
 
 interface Props {
   review: PrReview;

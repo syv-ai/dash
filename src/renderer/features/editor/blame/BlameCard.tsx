@@ -6,6 +6,7 @@ import { TextLink } from '@renderer/ui/primitives';
 import type { BlameExtension } from '../binding/extensions/blame';
 import { useSignal } from '../binding/signal';
 import { useCardClamp } from './useCardClamp';
+import { lineLabel } from '@renderer/lib';
 
 interface Props {
   blame: BlameExtension;
@@ -29,8 +30,7 @@ export function BlameCard({ blame, area, onHide, onOpenCommit }: Props) {
 
   if (!mark) return null;
   const { label } = mark;
-  const lineRange =
-    mark.lineStart === mark.lineEnd ? `L${mark.lineStart}` : `L${mark.lineStart}–${mark.lineEnd}`;
+  const lineRange = lineLabel({ start: mark.lineStart, end: mark.lineEnd });
   const band = (
     <div
       className="monaco-blame-ruler-band"

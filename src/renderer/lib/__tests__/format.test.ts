@@ -6,6 +6,8 @@ import {
   formatResetAt,
   formatResetTime,
   formatTtr,
+  lineLabel,
+  plural,
 } from '../format';
 
 describe('formatTokens', () => {
@@ -184,5 +186,20 @@ describe('formatResetAt', () => {
     expect(formatResetAt(utc(23, 30), { locale: 'en-GB', timeZone: 'Europe/Copenhagen' })).toBe(
       'Wed 25/11/2026, 00:30',
     );
+  });
+});
+
+describe('plural', () => {
+  it('adds an s past one, or takes the plural it is given', () => {
+    expect(plural(1, 'file')).toBe('1 file');
+    expect(plural(0, 'file')).toBe('0 files');
+    expect(plural(2, 'reply', 'replies')).toBe('2 replies');
+  });
+});
+
+describe('lineLabel', () => {
+  it('is one line or a range with an en dash', () => {
+    expect(lineLabel({ start: 3, end: 3 })).toBe('L3');
+    expect(lineLabel({ start: 3, end: 5 })).toBe('L3–5');
   });
 });

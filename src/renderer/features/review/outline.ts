@@ -12,6 +12,8 @@ import type { FileBadges } from '@renderer/features/files';
 import { threadLocation } from './threads';
 import { isInlineThread } from './diff/prViewPolicy';
 import { treeOrder } from '@renderer/features/files';
+import { plural } from '@renderer/lib';
+import { lineSpan } from '@shared/lineRange';
 
 /*
  * The Review view's outline, as data: which PR it is about, the files with
@@ -200,8 +202,8 @@ export function threadHeadline(t: PrReviewThread): string {
 export function threadTally(t: PrReviewThread, drafts: number): string {
   const replies = Math.max(0, t.comments.length - 1);
   return [
-    replies > 0 ? `${replies} ${replies === 1 ? 'reply' : 'replies'}` : '',
-    drafts > 0 ? `${drafts} ${drafts === 1 ? 'draft' : 'drafts'}` : '',
+    replies > 0 ? plural(replies, 'reply', 'replies') : '',
+    drafts > 0 ? plural(drafts, 'draft') : '',
     t.resolved ? 'Resolved' : '',
   ]
     .filter(Boolean)
@@ -225,9 +227,8 @@ export function draftPlace(c: Pick<DiffComment, 'filePath' | 'startLine' | 'endL
   dir: string;
 } {
   const slash = c.filePath.lastIndexOf('/');
-  const lines = c.startLine === c.endLine ? `${c.startLine}` : `${c.startLine}-${c.endLine}`;
   return {
-    name: `${c.filePath.slice(slash + 1)}:${lines}`,
+    name: `${c.filePath.slice(slash + 1)}:${lineSpan({ start: c.startLine, end: c.endLine })}`,
     dir: slash > 0 ? c.filePath.slice(0, slash) : '',
   };
 }
@@ -287,10 +288,6 @@ export function reviewTally(
     notes: trayNotes(byFile).unsent.length,
   };
 }
-
-/** "L3" or "L3–7". */
-export const lineLabel = (c: Pick<DiffComment, 'startLine' | 'endLine'>): string =>
-  c.startLine === c.endLine ? `L${c.startLine}` : `L${c.startLine}–${c.endLine}`;
 
 // ── Navigation (⌥F9 / ⇧⌥F9) ──
 

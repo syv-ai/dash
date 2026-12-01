@@ -7,7 +7,8 @@ import {
   type ZoneTarget,
 } from '@renderer/features/editor';
 import { EASE, MOTION_MS } from '@renderer/lib';
-import type { LineRange, DiffComment } from '../types';
+import type { DiffComment } from '@shared/types';
+import type { LineRange } from '@shared/lineRange';
 
 /** A bubble's fade (in as it opens, out as it folds), inside the editor's
  *  view zone that grows over `MOTION_MS.slow`. */

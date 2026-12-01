@@ -4,12 +4,11 @@ import { useMinuteClock } from '@renderer/platform';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
-import { plural } from '@renderer/features/review';
 import { Badge } from '@renderer/ui/primitives';
 import { IconButton, Rail, RailItem } from '@renderer/ui/components';
 import { LevelReading, levelCells } from '@renderer/features/usage/views';
 import { RAIL_SHOW, railParts, type RailShow, type RailTarget } from './rail';
-import { getBindingKeys } from '@renderer/lib';
+import { getBindingKeys, plural } from '@renderer/lib';
 
 /** The PRs from and into the branch, as the rail counts them, and the
  *  branch's own PR with its unresolved threads (0: no badge). */
@@ -89,7 +88,7 @@ export function TaskRail({
         <RailItem
           aria-label={`${parts.changes} changed: show Files`}
           tooltip={{
-            title: `${parts.changes} changed ${parts.changes === 1 ? 'file' : 'files'}`,
+            title: plural(parts.changes, 'changed file'),
             body: 'Click to show Files.',
           }}
           onClick={show('changes')}
