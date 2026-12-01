@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeElectronApiMock } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { CommitRunEvent } from '../commitRunReducer';
+import type { CommitStreamEvent } from '@shared/commitStream';
 
 /* One commit at a time per checkout, its hooks streamed in over main's commit events. */
 
@@ -41,7 +41,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const emit = (payload: { requestId: string; event: CommitRunEvent }) =>
+const emit = (payload: { requestId: string; event: CommitStreamEvent }) =>
   platform.bus.emit('git:commitEvent', payload as never);
 
 describe('commit run', () => {

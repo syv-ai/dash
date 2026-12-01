@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'child_process';
-import { createParser, type ParserEvent } from './preCommitParser';
+import { createParser } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
 import { hasGit, NotAGitRepoError, readHeadBranch, withinGitRepo } from './gitPresence';
 import { gitStderr } from './gitStderr';
@@ -16,6 +16,7 @@ import { isAbsolute, join } from 'path';
 import { promisify } from 'util';
 import { IpcError } from '@main/utils/errors';
 import { killTree } from '@main/utils/killTree';
+import type { CommitClose, HookEvent } from '@shared/commitStream';
 import { defaultBranch } from '@shared/newTaskBranch';
 import type {
   FileChange,
@@ -759,12 +760,8 @@ export class GitService {
     cwd: string,
     message: string,
     options: { allowEmpty?: boolean },
-    onEvent: (event: ParserEvent) => void,
-    onClose: (result: {
-      exitCode: number | null;
-      signal: NodeJS.Signals | null;
-      cancelled: boolean;
-    }) => void,
+    onEvent: (event: HookEvent) => void,
+    onClose: (result: CommitClose) => void,
   ): { cancel: () => void } {
     const args = ['commit'];
     if (options.allowEmpty) args.push('--allow-empty');
@@ -797,7 +794,8 @@ export class GitService {
         }
       }
       for (const ev of parser.flush()) onEvent(ev);
-      onClose({ exitCode, signal, cancelled });
+      // A commit that landed just before the cancel reached it still landed.
+      onClose({ exitCode, signal, cancelled: cancelled && exitCode !== 0 });
     });
 
     return {

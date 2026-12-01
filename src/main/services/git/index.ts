@@ -35,7 +35,6 @@ export {
 export type { RunGit } from './localCommits';
 export { listPlainFolder } from './plainFolder';
 export { RemoteError, remoteFailure } from './remoteFailure';
-export type { ParserEvent } from './preCommitParser';
 export {
   stopWorkingTreeWatches,
   unwatchWorkingTree,

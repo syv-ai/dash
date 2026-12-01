@@ -1,4 +1,4 @@
-export type HookStatus = 'Passed' | 'Failed' | 'Skipped';
+import type { CommitStreamEvent, HookStatus } from '@shared/commitStream';
 
 export interface HookRecord {
   name: string;
@@ -9,17 +9,6 @@ export interface HookRecord {
   modifiedFiles?: boolean;
   diagnostic: string;
 }
-
-export type CommitRunEvent =
-  | { type: 'hookResult'; name: string; status: HookStatus }
-  | {
-      type: 'hookMeta';
-      key: 'id' | 'exit' | 'duration' | 'modified';
-      value: string | number | true;
-    }
-  | { type: 'hookDiagnostic'; text: string }
-  | { type: 'rawOutput'; text: string }
-  | { type: 'close'; exitCode: number | null; signal: NodeJS.Signals | null; cancelled: boolean };
 
 export type CommitRunState =
   | { status: 'idle' }
@@ -32,7 +21,7 @@ export function initialRunningState(requestId: string): CommitRunState {
   return { status: 'running', requestId, hooks: [], raw: '' };
 }
 
-export function commitRunReducer(state: CommitRunState, event: CommitRunEvent): CommitRunState {
+export function commitRunReducer(state: CommitRunState, event: CommitStreamEvent): CommitRunState {
   if (state.status !== 'running') return state;
   switch (event.type) {
     case 'hookResult':

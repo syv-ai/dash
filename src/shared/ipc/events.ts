@@ -15,25 +15,8 @@ import type { LspDiagnosticsEvent, LspStatusEvent } from '../lsp';
 import type { PortsMainToTui } from '../portsTuiProtocol';
 import type { ShowFileRequest } from '../showFile';
 import type { MemoryAlert, SystemHealthSnapshot } from '../systemHealth';
+import type { CommitStreamEvent } from '../commitStream';
 import type { ToastPayload } from '../toast';
-
-/** What a streamed commit reports: each pre-commit hook as it runs, then the close. */
-export type CommitStreamEvent =
-  | { type: 'hookResult'; name: string; status: 'Passed' | 'Failed' | 'Skipped' }
-  | {
-      type: 'hookMeta';
-      key: 'id' | 'exit' | 'duration' | 'modified';
-      value: string | number | true;
-    }
-  | { type: 'hookDiagnostic'; text: string }
-  | { type: 'rawOutput'; text: string }
-  | {
-      type: 'close';
-      exitCode: number | null;
-      signal: NodeJS.Signals | null;
-      /** Dash cancelled it. Not read off `signal`: on Windows a tree kill ends git with exit 1. */
-      cancelled: boolean;
-    };
 
 /**
  * Every channel main sends to the renderer, with its payload: one value per

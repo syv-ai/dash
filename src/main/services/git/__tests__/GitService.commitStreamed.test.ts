@@ -62,6 +62,13 @@ describe('commitStreamed cancel', () => {
     expect(closed).toEqual([{ exitCode: 1, signal: null, cancelled: false }]);
   });
 
+  it('reports a commit that landed just before the cancel reached it as landed', () => {
+    const closed: Closed[] = [];
+    commit((r) => closed.push(r)).cancel();
+    fake.child!.emit('close', 0, null);
+    expect(closed).toEqual([{ exitCode: 0, signal: null, cancelled: false }]);
+  });
+
   it('kills git itself off Windows', () => {
     onPlatform('darwin');
     commit().cancel();

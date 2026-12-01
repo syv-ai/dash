@@ -6,13 +6,9 @@
  */
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import type { CommitStreamEvent } from '@shared/commitStream';
 import { bus, clock, ipc, type Unsubscribe } from '@renderer/platform';
-import {
-  commitRunReducer,
-  initialRunningState,
-  type CommitRunEvent,
-  type CommitRunState,
-} from './commitRunReducer';
+import { commitRunReducer, initialRunningState, type CommitRunState } from './commitRunReducer';
 import { stageFiles } from './actions';
 import { gitStatus } from './gitStore';
 
@@ -48,7 +44,7 @@ export interface CommitRuns {
   /** Stage the hook's fixes and commit again with the same message; a refused stage commits nothing. */
   stageFixesAndRetry: (cwd: string, paths: string[]) => Promise<void>;
   /** Apply one of main's commit events to the run it belongs to. */
-  apply: (requestId: string, event: CommitRunEvent) => void;
+  apply: (requestId: string, event: CommitStreamEvent) => void;
 }
 
 /** Every checkout's run; `useCommitRun` binds one to its checkout. */

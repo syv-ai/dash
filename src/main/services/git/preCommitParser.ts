@@ -1,14 +1,4 @@
-export type HookStatus = 'Passed' | 'Failed' | 'Skipped';
-
-export type ParserEvent =
-  | { type: 'hookResult'; name: string; status: HookStatus }
-  | {
-      type: 'hookMeta';
-      key: 'id' | 'exit' | 'duration' | 'modified';
-      value: string | number | true;
-    }
-  | { type: 'hookDiagnostic'; text: string }
-  | { type: 'rawOutput'; text: string };
+import type { HookEvent, HookStatus } from '@shared/commitStream';
 
 const HEADER = /^(.+?)\.{4,}(Passed|Failed|Skipped)\s*$/;
 const META_ID = /^- hook id: (.+)$/;
@@ -21,15 +11,15 @@ interface ParserState {
 }
 
 export interface Parser {
-  feed(line: string): ParserEvent[];
-  flush(): ParserEvent[];
+  feed(line: string): HookEvent[];
+  flush(): HookEvent[];
 }
 
 export function createParser(): Parser {
   const state: ParserState = { inHook: false };
   return {
     feed(line) {
-      const evts: ParserEvent[] = [];
+      const evts: HookEvent[] = [];
       const headerMatch = HEADER.exec(line);
       if (headerMatch) {
         state.inHook = true;

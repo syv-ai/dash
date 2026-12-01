@@ -9,7 +9,8 @@ import {
   DisclosureChevron,
 } from '@renderer/ui/primitives';
 import { ListRow } from '@renderer/ui/components';
-import type { CommitRunState, HookRecord, HookStatus } from './commitRunReducer';
+import type { HookStatus } from '@shared/commitStream';
+import type { CommitRunState, HookRecord } from './commitRunReducer';
 
 interface CommitRunViewProps {
   state: Exclude<CommitRunState, { status: 'idle' } | { status: 'success' }>;

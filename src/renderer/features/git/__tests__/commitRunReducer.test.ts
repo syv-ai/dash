@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { commitRunReducer, initialRunningState, type CommitRunEvent } from '../commitRunReducer';
+import type { CommitStreamEvent } from '@shared/commitStream';
+import { commitRunReducer, initialRunningState } from '../commitRunReducer';
 
 const REQ = 'req-1';
 
-function reduce(events: CommitRunEvent[]) {
+function reduce(events: CommitStreamEvent[]) {
   let state = initialRunningState(REQ);
   for (const e of events) state = commitRunReducer(state, e);
   return state;

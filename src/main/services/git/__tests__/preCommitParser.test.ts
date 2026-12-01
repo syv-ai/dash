@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { createParser, type ParserEvent } from '../preCommitParser';
+import type { HookEvent } from '@shared/commitStream';
+import { createParser } from '../preCommitParser';
 
-function feed(lines: string[]): ParserEvent[] {
+function feed(lines: string[]): HookEvent[] {
   const p = createParser();
-  const out: ParserEvent[] = [];
+  const out: HookEvent[] = [];
   for (const line of lines) for (const ev of p.feed(line)) out.push(ev);
   for (const ev of p.flush()) out.push(ev);
   return out;
@@ -24,7 +25,7 @@ describe('preCommitParser', () => {
     ]);
     expect(
       out
-        .filter((e): e is Extract<ParserEvent, { type: 'hookResult' }> => e.type === 'hookResult')
+        .filter((e): e is Extract<HookEvent, { type: 'hookResult' }> => e.type === 'hookResult')
         .map((e) => e.status),
     ).toEqual(['Failed', 'Skipped']);
   });
@@ -54,7 +55,7 @@ describe('preCommitParser', () => {
     ]);
     const diags = out
       .filter(
-        (e): e is Extract<ParserEvent, { type: 'hookDiagnostic' }> => e.type === 'hookDiagnostic',
+        (e): e is Extract<HookEvent, { type: 'hookDiagnostic' }> => e.type === 'hookDiagnostic',
       )
       .map((e) => e.text);
     expect(diags).toEqual([

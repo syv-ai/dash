@@ -8,7 +8,7 @@ import { GitService, isWatching, startWatching, stopWatching } from '@main/servi
 import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
 import { loadWorkspaceConfig } from '@main/services/projects';
-import type { ParserEvent } from '@main/services/git';
+import type { HookEvent } from '@shared/commitStream';
 
 const activeCommits = new Map<string, { cancel: () => void }>();
 
@@ -81,7 +81,7 @@ export function registerGitIpc(): void {
         args.cwd,
         args.message,
         { allowEmpty: args.allowEmpty },
-        (parserEvent: ParserEvent) => {
+        (parserEvent: HookEvent) => {
           sendTo(wc, 'git:commitEvent', { requestId, event: parserEvent });
         },
         (closeResult) => {
