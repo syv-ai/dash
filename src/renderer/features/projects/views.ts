@@ -1,8 +1,4 @@
-export { DeleteProjectModal } from './DeleteProjectModal';
-export { NewProjectDialog } from './newProject/NewProjectDialog';
 export { ProjectOverview } from './ProjectOverview';
-export { ProjectSettingsModal } from './ProjectSettingsModal';
-export { AdoSetupModal } from './vcs/ado/AdoSetupModal';
 export { AdoSetupHost } from './vcs/ado/AdoSetupHost';
 export { DeleteProjectHost } from './DeleteProjectHost';
 export { NewProjectHost } from './newProject/NewProjectHost';

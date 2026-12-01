@@ -1,5 +1,4 @@
 export { CommitBar } from './CommitBar';
-export { CommitGraphModal } from './commitGraph/CommitGraphModal';
 export { CommitGraphHost } from './commitGraph/CommitGraphHost';
 export { CommitHash, CommitHoverCard } from './CommitHoverCard';
 export { SyncArrowsStacked, SyncStatus, syncSentence } from './SyncStatus';

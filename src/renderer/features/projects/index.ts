@@ -1,7 +1,2 @@
-export {
-  askDeleteProject,
-  confirmDeleteProject,
-  finishProjectCreation,
-  openProjectSettings,
-} from './dialogFlows';
-export { refreshProjectGit, renameProject } from './actions';
+export { askDeleteProject, openProjectSettings } from './dialogFlows';
+export { refreshProjectGit } from './actions';
