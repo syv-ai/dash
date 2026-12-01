@@ -437,7 +437,8 @@ export class DatabaseService {
   private static readonly unreadableEnv = new Map<string, Set<string>>();
 
   /** The env a task's session starts with, and the vars whose value this build
-   *  can't read (D159), noted for the task's view: main only, never sent to the renderer. */
+   *  can't read (encrypted under another keychain), noted for the task's view:
+   *  main only, never sent to the renderer. */
   static readTaskEnv(id: string): { env: Record<string, string>; unreadable: string[] } {
     const read = decodeTaskEnv(this.taskEnvColumn(id));
     if (read.unreadable.length > 0) this.unreadableEnv.set(id, new Set(read.unreadable));
@@ -446,9 +447,9 @@ export class DatabaseService {
   }
 
   /**
-   * Encrypts the env values kept in plain text (from before D159, or from a
-   * run without a keychain) once there is a keychain. Run at boot, after `app`
-   * is ready. Never fatal, per task too: a denied keychain prompt leaves that
+   * Encrypts the env values kept in plain text (from before env encryption, or
+   * from a run without a keychain) once there is a keychain. Run at boot, after
+   * `app` is ready. Never fatal, per task too: a denied keychain prompt leaves
    * that row as it is, still readable, and Dash boots. `skip`: a run that must not
    * rewrite this data (a dev run on the installed app's).
    */

@@ -287,7 +287,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-/** The type roles (UI-overhaul log D38), each named in its own style. */
+/** The type roles, each named in its own style. */
 function TypeRoles() {
   return (
     <Section title="Type roles">

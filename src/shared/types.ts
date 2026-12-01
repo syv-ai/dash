@@ -137,7 +137,7 @@ export interface Task {
   agent: string | null;
   /** The task's own env vars for its session, over Settings → Claude's and
    *  under Dash's own (buildSessionEnv); {} for none. Checked by taskEnv.ts.
-   *  Names only: the values stay in main, encrypted where there is a keychain (D159). */
+   *  Names only: the values stay in main, encrypted where there is a keychain. */
   env: Record<string, TaskEnvValue>;
   /** Deny a tool call that would wait on a permission prompt, instead of
    *  waiting (`permissions.denyInsteadOfPrompting` in the task's settings file). */
@@ -300,7 +300,7 @@ export interface RendererErrorReport {
 }
 
 /** A task's tokens and cost over every transcript of its sessions. Kept off
- *  `Task`, so a recompute changes only these (D203). */
+ *  `Task`, so a recompute doesn't re-render every view that takes the task. */
 export interface TaskTokenTotals {
   totalTokens: number;
   totalCostUsd: number;
@@ -668,7 +668,7 @@ export interface UpstreamCommits {
 /**
  * What `git:index` does to the index. Discard is left out on purpose: it deletes
  * working-tree changes, so it stays its own `git:discardFiles` with an explicit
- * file list, never one schema slip from discard-everything (D166).
+ * file list, never one schema slip from discard-everything.
  */
 export type GitIndexOp = 'stage' | 'unstage';
 
@@ -1311,7 +1311,8 @@ export interface DiffComment {
   /** A note is local, for the agent; a comment is a PR review draft that
    *  Submit posts. Only PR scopes hold comments. */
   kind: DiffCommentKind;
-  /** Its version, which main counts (D100): 1 when main first has it, one
+  /** Its version, which main counts (an updated_at can repeat within a
+   *  millisecond): 1 when main first has it, one
    *  more with every write of it; 0 for one the editor has not sent yet. What
    *  a guarded write names. */
   revision: number;
@@ -1344,7 +1345,7 @@ export interface DiffCommentInput {
   ifUnchangedSince?: number;
   /** The last revision a deleted row with this id reached (the person
    *  putting their deleted draft back): the row is written past it, so a
-   *  revision read of the deleted row never passes for the new one (D100). */
+   *  revision read of the deleted row never passes for the new one. */
   afterRevision?: number;
 }
 
