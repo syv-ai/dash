@@ -5,6 +5,7 @@ import {
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
 import type { Task, GitStatus } from '@shared/types';
+import type { Release } from '@renderer/platform';
 
 // gitStore imports projectsStore (for the tasks at a folder) → renderer-only modules that don't
 // load under the node env. Stub them exactly like the other store tests.
@@ -52,12 +53,18 @@ async function freshStores() {
   const actions = await import('../actions');
   const projects = await import('@renderer/state/projects');
   const { bus } = await import('@renderer/platform');
+  let release: Release | null = null;
   return {
     useGit: git.useGit,
     gitStatus: git.gitStatus,
     actions,
     useProjects: projects.useProjects,
     bus,
+    /** Watch `t`'s status as the git module does on a switch: the last task's released, `t`'s held. */
+    watch: (t: Task | null) => {
+      release?.();
+      release = t ? git.statusWatch.acquire({ id: t.id, cwd: t.path }) : null;
+    },
   };
 }
 
@@ -155,22 +162,22 @@ describe('gitStatus (a resource keyed by checkout)', () => {
 
   it("the previous task's status is never the new task's", async () => {
     const held = holdStatusReplies(api);
-    const { useGit, gitStatus } = await freshStores();
-    useGit.getState().watchActiveTask(task('a', 'p1'));
+    const { watch, gitStatus } = await freshStores();
+    watch(task('a', 'p1'));
     held.shift()!.answer(status({ files: files({ path: 'a-only.ts' }) }));
     await settle();
     expect(gitStatus.get('/wt/a').data?.files[0]?.path).toBe('a-only.ts');
 
-    useGit.getState().watchActiveTask(task('b', 'p1'));
+    watch(task('b', 'p1'));
     // B's read is out: until it lands B has no status, not A's.
     expect(gitStatus.get('/wt/b').data).toBeUndefined();
   });
 
   it("A's status landing after the switch to B leaves B's alone", async () => {
     const held = holdStatusReplies(api);
-    const { useGit, gitStatus } = await freshStores();
-    useGit.getState().watchActiveTask(task('a', 'p1'));
-    useGit.getState().watchActiveTask(task('b', 'p1'));
+    const { watch, gitStatus } = await freshStores();
+    watch(task('a', 'p1'));
+    watch(task('b', 'p1'));
     const [forA, forB] = [held.shift()!, held.shift()!];
     forB.answer(status({ headSha: 'b1' }));
     forA.answer(status({ headSha: 'a1' }));
@@ -181,11 +188,11 @@ describe('gitStatus (a resource keyed by checkout)', () => {
 
   it('coming back to a task shows its own last status, stale, until it is read again', async () => {
     const held = holdStatusReplies(api);
-    const { useGit, gitStatus } = await freshStores();
+    const { watch, gitStatus } = await freshStores();
     const { headMoved } = await import('../gitStore');
-    useGit.getState().watchActiveTask(task('a', 'p1'));
+    watch(task('a', 'p1'));
     held.shift()!.answer(status({ headSha: 'a1' }));
-    useGit.getState().watchActiveTask(task('b', 'p1'));
+    watch(task('b', 'p1'));
     held.shift()!.answer(status({ headSha: 'b1' }));
     await settle();
     const moves: string[] = [];
@@ -195,7 +202,7 @@ describe('gitStatus (a resource keyed by checkout)', () => {
 
     // HEAD moved in A while away: what was held of it shows, marked stale
     // (its single-file discard waits, `fileActions`), as it is read again.
-    useGit.getState().watchActiveTask(task('a', 'p1'));
+    watch(task('a', 'p1'));
     expect(gitStatus.get('/wt/a')).toMatchObject({ data: { headSha: 'a1' }, stale: true });
     held.shift()!.answer(status({ headSha: 'a2' }));
     await settle();
@@ -258,16 +265,16 @@ describe('git actions (in the checkout they were asked from, then read it again)
 
   it("a row action after a switch to B, before B's status, acts in A, never in B", async () => {
     const held = holdStatusReplies(api);
-    const { useGit, actions, useProjects } = await freshStores();
+    const { watch, actions, useProjects } = await freshStores();
     const [a, b] = [task('a', 'p1'), task('b', 'p1')];
     seedTasks(useProjects, a, [b]);
-    useGit.getState().watchActiveTask(a);
+    watch(a);
     held.shift()!.answer(status({ files: files({ path: 'same.ts' }) }));
     await settle();
     // A's rows are on screen, and the action is the row's: in A's checkout.
     const rowCwd = '/wt/a';
     seedTasks(useProjects, b, [a]);
-    useGit.getState().watchActiveTask(b);
+    watch(b);
 
     const staged = actions.stageFiles(rowCwd, ['same.ts']);
     const discarded = actions.discardFiles(rowCwd, ['same.ts']);
@@ -285,10 +292,10 @@ describe('git actions (in the checkout they were asked from, then read it again)
 
   it("a poll that began before an action's read never lands over it", async () => {
     const held = holdStatusReplies(api);
-    const { useGit, gitStatus, actions, bus } = await freshStores();
+    const { watch, gitStatus, actions, bus } = await freshStores();
     const unstaged = status({ files: files({ path: 'x.ts', staged: false }) });
     const staged = status({ files: files({ path: 'x.ts', staged: true }) });
-    useGit.getState().watchActiveTask(task('a', 'p1'));
+    watch(task('a', 'p1'));
     held.shift()!.answer(unstaged);
     await settle();
 
@@ -313,7 +320,7 @@ describe('git actions (in the checkout they were asked from, then read it again)
   });
 });
 
-describe('gitStore.watchActiveTask', () => {
+describe("statusWatch (the active task's, held by the git module)", () => {
   let api: ReturnType<typeof makeElectronApiMock>;
   beforeEach(() => {
     vi.useFakeTimers();
@@ -332,8 +339,8 @@ describe('gitStore.watchActiveTask', () => {
   });
 
   it('watches the task dir, refreshes immediately, and polls on the interval', async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().watchActiveTask(task('t1', 'p1'));
+    const { watch } = await freshStores();
+    watch(task('t1', 'p1'));
 
     expect(api.watchHold).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1); // immediate refresh
@@ -343,8 +350,8 @@ describe('gitStore.watchActiveTask', () => {
   });
 
   it('refreshes when the watched task reports a file change', async () => {
-    const { useGit, bus } = await freshStores();
-    useGit.getState().watchActiveTask(task('t1', 'p1'));
+    const { watch, bus } = await freshStores();
+    watch(task('t1', 'p1'));
     await vi.advanceTimersByTimeAsync(0);
     api.gitGetStatus.mockClear();
 
@@ -355,8 +362,11 @@ describe('gitStore.watchActiveTask', () => {
   });
 
   it('refreshes when the all-files tree sees a file come or go under the task', async () => {
-    const { useGit, bus } = await freshStores();
-    useGit.getState().watchActiveTask(task('t1', 'p1'));
+    const { watch, bus } = await freshStores();
+    const { runInit } = await import('@renderer/platform');
+    const { filesModule } = await import('@renderer/features/files');
+    const stopFiles = runInit(filesModule.init);
+    watch(task('t1', 'p1'));
     await vi.advanceTimersByTimeAsync(0);
     api.gitGetStatus.mockClear();
 
@@ -364,12 +374,13 @@ describe('gitStore.watchActiveTask', () => {
     expect(api.gitGetStatus).not.toHaveBeenCalled();
     bus.emit('editor:treeChanged', { cwd: '/wt/t1' });
     expect(api.gitGetStatus).toHaveBeenCalledTimes(1);
+    stopFiles();
   });
 
   it('events heard during a read read once more after it, not once each', async () => {
     const held = holdStatusReplies(api);
-    const { useGit, bus } = await freshStores();
-    useGit.getState().watchActiveTask(task('t1', 'p1'));
+    const { watch, bus } = await freshStores();
+    watch(task('t1', 'p1'));
     expect(held).toHaveLength(1);
 
     bus.emit('git:fileChanged', 't1');
@@ -382,32 +393,26 @@ describe('gitStore.watchActiveTask', () => {
 
   it('poll ticks during a slow read queue one read after it, and skip the rest', async () => {
     const held = holdStatusReplies(api);
-    const { useGit } = await freshStores();
-    useGit.getState().watchActiveTask(task('t1', 'p1'));
+    const { watch } = await freshStores();
+    watch(task('t1', 'p1'));
     await vi.advanceTimersByTimeAsync(5000 * 4);
     expect(held).toHaveLength(1); // four ticks; the first read still out
     held.shift()!.answer(status());
     await vi.advanceTimersByTimeAsync(0);
     expect(held).toHaveLength(1); // one read after it, not four
-    useGit.getState().stopWatch();
+    watch(null);
   });
 
-  it('null task stops watching the previous task', async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().watchActiveTask(task('t1', 'p1'));
-    useGit.getState().watchActiveTask(null);
+  it("released, it lets go of main's watch and stops the poll", async () => {
+    const { watch } = await freshStores();
+    watch(task('t1', 'p1'));
+    watch(null);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(api.watchRelease).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
     api.gitGetStatus.mockClear();
     await vi.advanceTimersByTimeAsync(5000);
-    expect(api.gitGetStatus).not.toHaveBeenCalled(); // poll stopped
-  });
-
-  it('stopWatch tears the watcher down', async () => {
-    const { useGit } = await freshStores();
-    useGit.getState().watchActiveTask(task('t1', 'p1'));
-    useGit.getState().stopWatch();
-    expect(api.watchRelease).toHaveBeenCalledWith({ kind: 'git', id: 't1', cwd: '/wt/t1' });
+    expect(api.gitGetStatus).not.toHaveBeenCalled();
   });
 });
 

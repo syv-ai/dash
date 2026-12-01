@@ -20,9 +20,11 @@ const s = await vi.hoisted(async () => {
     }),
     refreshTokenRollups: vi.fn(async () => void log.push('rollups')),
   };
-  const git = {
-    watchActiveTask: vi.fn((t: T | null) => void log.push(`watch:${t?.id ?? null}`)),
-    stopWatch: vi.fn(() => void log.push('stopWatch')),
+  const statusWatch = {
+    acquire: vi.fn(({ id }: { id: string; cwd: string }) => {
+      log.push(`watch:${id}`);
+      return () => void log.push(`release:${id}`);
+    }),
   };
   const projects = createStore(() => ({
     projects: [] as P[],
@@ -32,14 +34,13 @@ const s = await vi.hoisted(async () => {
   }));
   const gitStore = createStore(() => ({
     branchByTask: {} as Record<string, string | null>,
-    ...git,
   }));
   const runtimeStore = createStore(() => ({ ...runtime }));
   return {
     log,
     offInit,
     runtime,
-    git,
+    statusWatch,
     useProjects: projects,
     useGit: gitStore,
     useRuntime: runtimeStore,
@@ -59,6 +60,7 @@ vi.mock('@renderer/state/projects/projectsStore', () => {
 });
 vi.mock('@renderer/features/git/gitStore', () => ({
   useGit: s.useGit,
+  statusWatch: s.statusWatch,
   gitStatus: { watch: () => () => {} },
 }));
 vi.mock('@renderer/state/runtime/runtimeStore', () => ({ useRuntime: s.useRuntime }));
@@ -99,11 +101,11 @@ describe('the active task’s git wiring', () => {
     expect(s.log).toEqual(['watch:t1']);
   });
 
-  it('switching task re-wires the watch, stopping the old one first', () => {
+  it('switching task re-wires the watch, releasing the old one first', () => {
     boot();
     s.log.length = 0;
     s.useProjects.setState({ activeTaskId: 't2' });
-    expect(s.log).toEqual(['stopWatch', 'watch:t2']);
+    expect(s.log).toEqual(['release:t1', 'watch:t2']);
   });
 
   it('a branch change re-wires nothing', () => {
@@ -116,13 +118,13 @@ describe('the active task’s git wiring', () => {
   it("a plain folder's task gets no git watch", () => {
     s.useProjects.setState({ projects: [{ id: 'p1', isGitRepo: false }] });
     boot();
-    expect(s.git.watchActiveTask).toHaveBeenCalledWith(null);
+    expect(s.log).toEqual([]);
   });
 
-  it('with no active task, the watch is cleared', () => {
+  it('with no active task, nothing is watched', () => {
     s.useProjects.setState({ activeTaskId: null });
     boot();
-    expect(s.log).toEqual(['watch:null']);
+    expect(s.log).toEqual([]);
   });
 
   it('a store change that touches none of its inputs re-wires nothing', () => {
@@ -136,6 +138,6 @@ describe('the active task’s git wiring', () => {
     const h = boot();
     s.log.length = 0;
     h.unmount();
-    expect(s.log).toEqual(['stopWatch']);
+    expect(s.log).toEqual(['release:t1']);
   });
 });

@@ -132,7 +132,9 @@ export async function wheelChecks({ inPage, check, send }) {
   );
   // A shell added for the check goes again: Delete on its focused tab.
   if (terminal.added) {
-    await run(`group('Terminals').querySelector('[role=tab][data-tab-id="${terminal.added}"]')?.focus();`);
+    await run(
+      `group('Terminals').querySelector('[role=tab][data-tab-id="${terminal.added}"]')?.focus();`,
+    );
     const base = { key: 'Delete', code: 'Delete', windowsVirtualKeyCode: 46 };
     await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });

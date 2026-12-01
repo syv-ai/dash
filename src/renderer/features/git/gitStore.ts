@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import type { GitStatus, Task } from '@shared/types';
 import { useProjects, selectProjectHasGit } from '@renderer/state/projects';
+import { onTreeChanged } from '@renderer/features/files';
 import {
   bus,
   clock,
   createGeneration,
   createResource,
+  createWatch,
   ipc,
   unwrap,
   useResource,
@@ -45,9 +47,6 @@ export interface GitActions {
   setShowCommitGraph: (v: Updater<boolean>) => void;
   openCommitGraphAtCommit: (hash: string) => void;
   setCommitGraphFocusHash: (hash: string | null) => void;
-  // Live wiring — driven by the git module on active-task/project change.
-  watchActiveTask: (task: Task | null) => void;
-  stopWatch: () => void;
   /** Read the branch checked out in a task's folder into `branchByTask`; a failed read keeps the last. */
   readBranch: (taskId: string, cwd: string) => Promise<void>;
 }
@@ -179,26 +178,17 @@ function readAgain(cwd: string): void {
   gitStatus.ensure(cwd).then(after, after);
 }
 
-// Non-reactive singleton resource (only ever one active task watched).
-let watchTeardown: (() => void) | null = null;
-
-export const useGit = create<GitStore>((set, get) => ({
-  branchByTask: {},
-  showCommitGraph: false,
-  commitGraphFocusHash: null,
-
-  setShowCommitGraph: (v) => set((s) => ({ showCommitGraph: apply(v, s.showCommitGraph) })),
-  openCommitGraphAtCommit: (hash) => set({ commitGraphFocusHash: hash, showCommitGraph: true }),
-  setCommitGraphFocusHash: (hash) => set({ commitGraphFocusHash: hash }),
-
-  watchActiveTask: (task) => {
-    watchTeardown?.();
-    watchTeardown = null;
-    if (!task) return;
-    const { id, path: cwd } = task;
-    // A status kept from the last visit is this task's own but old (HEAD may
-    // have moved meanwhile): it stays shown, stale, while it is read again in
-    // place. `invalidate` reads a key someone holds already; else read it here.
+/**
+ * The active task's status watch, which the git module holds: main's watch on
+ * its checkout, git's events and the tree's, and the poll, each reading the
+ * status again. Starting it reads at once: a status kept from the last visit
+ * is this task's own but old (HEAD may have moved meanwhile), so it stays
+ * shown, stale, while it is read again in place.
+ */
+export const statusWatch = createWatch<{ id: string; cwd: string }>({
+  key: ({ id, cwd }) => `${id}\0${cwd}`,
+  start: ({ id, cwd }) => {
+    // `invalidate` reads a key someone holds already; else read it here.
     gitStatus.invalidate(cwd);
     if (!gitStatus.fetching(cwd)) void gitStatus.refresh(cwd);
     void ipc()
@@ -209,8 +199,8 @@ export const useGit = create<GitStore>((set, get) => ({
     });
     // While the all-files tree watches the task's files, a file made, deleted
     // or moved updates its status too, not only at the next poll.
-    const offTree = bus.on('editor:treeChanged', (e) => {
-      if (e.cwd === cwd) readAgain(cwd);
+    const offTree = onTreeChanged((changed) => {
+      if (changed === cwd) readAgain(cwd);
     });
     // The poll catches what no watcher sees (an edit to a file already
     // changed); it rests while Dash is in the background, and on coming back
@@ -219,7 +209,7 @@ export const useGit = create<GitStore>((set, get) => ({
     const stopPoll = clock.every(GIT_POLL_INTERVAL, () => readAgain(cwd), {
       pauseWhen: 'unfocused',
     });
-    watchTeardown = () => {
+    return () => {
       offGit();
       offTree();
       readAfter.delete(cwd);
@@ -229,11 +219,16 @@ export const useGit = create<GitStore>((set, get) => ({
       stopPoll();
     };
   },
+});
 
-  stopWatch: () => {
-    watchTeardown?.();
-    watchTeardown = null;
-  },
+export const useGit = create<GitStore>((set, get) => ({
+  branchByTask: {},
+  showCommitGraph: false,
+  commitGraphFocusHash: null,
+
+  setShowCommitGraph: (v) => set((s) => ({ showCommitGraph: apply(v, s.showCommitGraph) })),
+  openCommitGraphAtCommit: (hash) => set({ commitGraphFocusHash: hash, showCommitGraph: true }),
+  setCommitGraphFocusHash: (hash) => set({ commitGraphFocusHash: hash }),
 
   readBranch: async (taskId, cwd) => {
     const read = beginBranchRead(cwd);

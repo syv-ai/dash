@@ -27,7 +27,8 @@ export const CHANNELS = {
   'tokenStats:updated': 1,
   // The comments store's reload and review's summaries.
   'diffComments:changed': 2,
-  // The files' tree version, which the editor workspace's listing follows.
+  // The files' tree version, which the editor workspace's listing and the git
+  // status watch follow (onTreeChanged), so it is one handler however many follow.
   'editor:treeChanged': 1,
   // The commit run's store.
   'git:commitEvent': 1,
@@ -53,8 +54,8 @@ export const DRAWER = {
   'ports:service:changed': 1,
   'ports:service:focusTab': 1,
 };
-/** What the active task's git status watch adds when its project has git: it hears git's changes and the tree's. */
-export const GIT_WATCH = { 'editor:treeChanged': 1, 'git:fileChanged': 1 };
+/** What the active task's git status watch adds when its project has git: it hears git's changes (the tree's come through the files' one handler). */
+export const GIT_WATCH = { 'git:fileChanged': 1 };
 /** What the editor's code intelligence adds once an editor has loaded (installLsp), for the page's life. */
 export const LSP = { 'lsp:diagnostics': 1, 'lsp:status': 1 };
 /** Per-id channel families, whose handlers come and go with what is open. */

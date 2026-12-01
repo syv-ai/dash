@@ -48,6 +48,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   projectsModule,
   settingsSyncModule,
   terminalModule,
+  filesModule,
   gitModule,
   commentsModule,
   commentRangesModule,
@@ -55,7 +56,6 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   reviewCheckoutModule,
   editorModule,
   linksModule,
-  filesModule,
   editorWorkspaceModule,
   workspaceHostModule,
   layoutModule({
