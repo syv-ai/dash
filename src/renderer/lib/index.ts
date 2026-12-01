@@ -24,8 +24,15 @@ export {
   lineLabel,
   plural,
 } from './format';
-export { bindingFromEvent, formatBinding, getBindingKeys, matchesBinding } from './keys';
-export type { KeyBinding } from './keys';
+export {
+  bindingFromEvent,
+  formatBinding,
+  getBindingKeys,
+  isSubmitChord,
+  matchesBinding,
+  submitChord,
+} from './keys';
+export type { KeyBinding, KeyChord } from './keys';
 export { nearestFocusable, nearestSurvivor, tabStopKey, treeKey } from './treeNav';
 export type { TreeNode } from './treeNav';
 export type { TextRange } from './textRange';

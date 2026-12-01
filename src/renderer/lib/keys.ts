@@ -3,8 +3,6 @@
 
 import { os } from './os';
 
-const isMac = os === 'darwin';
-
 export interface KeyBinding {
   id: string;
   label: string;
@@ -14,6 +12,9 @@ export interface KeyBinding {
   alt: boolean;
   key: string; // lowercase key value
 }
+
+/** A chord without its place in the registry: what a keycap hint draws. */
+export type KeyChord = Pick<KeyBinding, 'mod' | 'shift' | 'alt' | 'key'>;
 
 export function matchesBinding(
   e: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'key' | 'code'>,
@@ -31,7 +32,8 @@ export function matchesBinding(
 }
 
 /** The binding's key labels, one per keycap. */
-export function getBindingKeys(binding: KeyBinding): string[] {
+export function getBindingKeys(binding: KeyChord): string[] {
+  const isMac = os === 'darwin';
   const keys: string[] = [];
   if (binding.mod) keys.push(isMac ? '\u2318' : 'Ctrl');
   if (binding.alt) keys.push(isMac ? '\u2325' : 'Alt');
@@ -56,13 +58,24 @@ export function getBindingKeys(binding: KeyBinding): string[] {
   return keys;
 }
 
-export function formatBinding(binding: KeyBinding): string {
-  return getBindingKeys(binding).join(isMac ? '' : '+');
+export function formatBinding(binding: KeyChord): string {
+  return getBindingKeys(binding).join(os === 'darwin' ? '' : '+');
 }
 
-export function bindingFromEvent(
-  e: KeyboardEvent,
-): Omit<KeyBinding, 'id' | 'label' | 'category'> | null {
+/**
+ * ⌘↵ on macOS, Ctrl+↵ elsewhere: submits a form or a composer from any of its
+ * fields. Only the platform's own modifier: Ctrl+↵ on a Mac is the field's.
+ */
+export function isSubmitChord(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey'>): boolean {
+  return e.key === 'Enter' && (os === 'darwin' ? e.metaKey : e.ctrlKey);
+}
+
+/** The submit chord, for its hint (`getBindingKeys`, `formatBinding`); `shift` for its ⇧ variant. */
+export function submitChord(shift = false): KeyChord {
+  return { mod: true, shift, alt: false, key: 'Enter' };
+}
+
+export function bindingFromEvent(e: KeyboardEvent): KeyChord | null {
   if (['Meta', 'Control', 'Shift', 'Alt'].includes(e.key)) return null;
 
   return {

@@ -4,6 +4,7 @@ import type { DiffCommentKind } from '@shared/types';
 import { Button, Kbd, Avatar, SuggestionMenu, Textarea } from '@renderer/ui/primitives';
 import { Segmented } from '@renderer/ui/components';
 import { useSuggestionField } from '@renderer/ui/hooks';
+import { formatBinding, getBindingKeys, isSubmitChord, submitChord } from '@renderer/lib';
 import { MENTION } from './mentions';
 
 /** The other kind: what ⌘⇧N flips the composer to.
@@ -34,7 +35,7 @@ interface Props {
   /** A Cancel button beside submit, for editing what exists (Esc cancels
    *  either way). */
   cancelButton?: boolean;
-  /** Save a note and send it to the agent at once (button and ⌘⇧↵). */
+  /** Save a note and send it to the agent at once (button and the submit chord with ⇧). */
   onSendNow?: (text: string) => void;
   /** People `@` completes from (a PR's participants); none, no completion. */
   mentions?: readonly string[];
@@ -48,7 +49,7 @@ const PLACEHOLDERS: Record<DiffCommentKind | 'none', string> = {
   none: 'Describe the change…',
 };
 
-/** The composer: a growing textarea, ⌘↵ to submit; with `kind`, the
+/** The composer: a growing textarea, the submit chord (⌘↵) to submit; with `kind`, the
  *  note/comment switch (⌘⇧N flips it); with `onSendNow`, Send now for a note. */
 export function CommentInputBar({
   lineRange,
@@ -145,7 +146,7 @@ export function CommentInputBar({
               if (kind && pickKind) pickKind(otherKind(kind.value));
               return;
             }
-            if (mod && e.key === 'Enter') {
+            if (isSubmitChord(e)) {
               e.preventDefault();
               if (!e.shiftKey) submit();
               else if (sendNow && trimmed) sendNow(trimmed);
@@ -165,17 +166,18 @@ export function CommentInputBar({
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
         <span
           className="flex min-w-0 flex-1 items-center gap-0.5"
-          title={`⌘↵ to ${submitLabel.toLowerCase()}`}
+          title={`${formatBinding(submitChord())} to ${submitLabel.toLowerCase()}`}
         >
-          <Kbd>⌘</Kbd>
-          <Kbd>↵</Kbd>
+          {getBindingKeys(submitChord()).map((key) => (
+            <Kbd key={key}>{key}</Kbd>
+          ))}
         </span>
         {sendNow && (
           <Button
             size="sm"
             variant="secondary"
             disabled={!trimmed}
-            title="Save and send to the agent (⌘⇧↵)"
+            title={`Save and send to the agent (${formatBinding(submitChord(true))})`}
             onClick={() => sendNow(trimmed)}
           >
             <Send size={14} strokeWidth={1.8} />

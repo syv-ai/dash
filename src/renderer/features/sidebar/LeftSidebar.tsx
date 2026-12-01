@@ -47,7 +47,6 @@ const reorderTasks = (projectId: string, reordered: Task[]) =>
 const commitTaskReorder = (projectId: string, reordered: Task[]) =>
   void projectsStore().commitTaskReorder(projectId, reordered);
 
-/** Read when rendered, not at import: the gallery installs its bridge stub after imports. */
 const isMac = os === 'darwin';
 
 /**

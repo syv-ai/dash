@@ -9,7 +9,9 @@ export function osOf(platform: string): Os {
 }
 
 /**
- * The OS this renderer runs on. Read from `navigator`, not main's
- * `process.platform`, because lib and ui (key labels, ⌘Enter) may not reach IPC.
+ * The OS this renderer runs on. Read from `navigator.platform`, deprecated but
+ * the only source that works in Electron, the gallery and tests alike without
+ * crossing the lib layer: main's `process.platform` is behind IPC, which lib and
+ * ui (key labels, the submit chord) may not reach.
  */
 export const os: Os = osOf(typeof navigator === 'undefined' ? '' : (navigator.platform ?? ''));

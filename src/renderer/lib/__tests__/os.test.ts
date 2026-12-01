@@ -6,6 +6,7 @@ describe('osOf', () => {
     expect(osOf('MacIntel')).toBe('darwin');
     expect(osOf('Win32')).toBe('win32');
     expect(osOf('Linux x86_64')).toBe('linux');
+    expect(osOf('Linux aarch64')).toBe('linux');
   });
 
   it('takes an unknown or missing name as Linux', () => {

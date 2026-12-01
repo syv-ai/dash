@@ -39,5 +39,6 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Startup:** started from the Dock, Finder or a desktop launcher, Dash now takes PATH and `$VISUAL` from your own login shell (bash and fish too, and on Linux), ahead of the system's PATH; started from a terminal, it keeps that terminal's. Nothing to do.
 - **Windows:** New project accepts a folder path like `C:\code\app`, and a task's file opened from a link or a go-to-definition opens in its editor. Nothing to do.
 - **PR review:** a write the PR refuses (a reply, a resolve, a reaction, Finish review) now says why in the same words everywhere (a pending review on GitHub included), and Finish review says your drafts are kept. Nothing to do.
-- **Commit:** on Windows and Linux, Ctrl+Enter in the commit message now commits, and the hint shows Ctrl+↵ instead of ⌘↵.
+- **Commit:** on Windows and Linux, Ctrl+Enter in the commit message now commits, and the hint shows Ctrl+↵ instead of ⌘↵. Nothing to do.
+- **Comments:** on Windows and Linux, a note's and a reply's hints now show Ctrl+↵ and Ctrl+Shift+↵; on macOS only ⌘↵ submits. Nothing to do.
 - **Terminal:** when a terminal can't start for a native-module error, it now says to reinstall Dash instead of naming a developer command. Nothing to do.

@@ -16,22 +16,26 @@ import { LineStats } from '@renderer/ui/blocks';
 import { useGitStatus } from './gitStore';
 import { push as pushBranch } from './actions';
 import type { CommitRun } from './commitRun';
-import { getBindingKeys, matchesBinding, plural, type KeyBinding } from '@renderer/lib';
+import { getBindingKeys, isSubmitChord, plural, submitChord } from '@renderer/lib';
 
-/** ⌘↵ in the message (Ctrl+↵ off macOS) commits. */
-const COMMIT_BINDING: KeyBinding = {
-  id: 'commit',
-  label: 'Commit',
-  category: 'Git',
-  mod: true,
-  shift: false,
-  alt: false,
-  key: 'Enter',
-};
+/**
+ * A key in the commit message: the submit chord commits, and every key but Esc
+ * stays in the popover, so the app's own shortcuts don't act while typing.
+ * @internal Test seam: CommitPopover.test.ts presses keys without React.
+ */
+export function onMessageKey(
+  e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'preventDefault' | 'stopPropagation'>,
+  commit: () => void,
+): void {
+  if (e.key !== 'Escape') e.stopPropagation();
+  if (!isSubmitChord(e)) return;
+  e.preventDefault();
+  commit();
+}
 
 /**
  * The labelled Commit button and its message popover: commit the staged
- * files (`COMMIT_BINDING`), or push what is already committed. The run itself is shown by
+ * files (the submit chord, ⌘↵), or push what is already committed. The run itself is shown by
  * the changes panel, through `run`. Both act in `cwd`, whose status it counts.
  */
 export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
@@ -148,13 +152,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
               setMessage(e.target.value);
               setError(null);
             }}
-            onKeyDown={(e) => {
-              if (e.key !== 'Escape') e.stopPropagation();
-              if (matchesBinding(e.nativeEvent, COMMIT_BINDING)) {
-                e.preventDefault();
-                void commit();
-              }
-            }}
+            onKeyDown={(e) => onMessageKey(e, () => void commit())}
             placeholder="Describe the change…"
             className="min-h-0 flex-1 resize-none"
           />
@@ -170,7 +168,7 @@ export function CommitPopover({ cwd, run }: { cwd: string; run: CommitRun }) {
           />
           <div className="flex shrink-0 items-center gap-2">
             <span className="flex items-center gap-1 text-xs text-ink-3">
-              {getBindingKeys(COMMIT_BINDING).map((key) => (
+              {getBindingKeys(submitChord()).map((key) => (
                 <Kbd key={key}>{key}</Kbd>
               ))}
               <span className="ml-0.5">to commit</span>
