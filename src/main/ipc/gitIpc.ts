@@ -4,7 +4,12 @@ import { z } from 'zod';
 import { errorResponse, ipcError } from './validate';
 import { shaSchema } from './schemas';
 import { randomBytes } from 'crypto';
-import { GitService, isWatching, startWatching, stopWatching } from '@main/services/git';
+import {
+  GitService,
+  isGitStatusWatched,
+  unwatchGitStatus,
+  watchGitStatus,
+} from '@main/services/git';
 import type { WatchTopicDef } from './watchIpc';
 import { commitLinks } from '@main/services/review';
 import { loadWorkspaceConfig } from '@main/services/projects';
@@ -16,12 +21,12 @@ const activeCommits = new Map<string, { cancel: () => void }>();
 export const gitWatch: WatchTopicDef<'git'> = {
   key: ({ id }) => `git:${id}`,
   start: ({ id, cwd }) => {
-    startWatching(id, cwd);
-    return () => stopWatching(id);
+    watchGitStatus(id, cwd);
+    return () => unwatchGitStatus(id);
   },
   // A plain folder arms nothing: hold nothing, so the hold the page sends
   // once it has git starts it.
-  settled: ({ id }) => isWatching(id),
+  settled: ({ id }) => isGitStatusWatched(id),
 };
 
 export function registerGitIpc(): void {

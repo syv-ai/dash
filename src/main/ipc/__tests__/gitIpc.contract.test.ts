@@ -22,9 +22,9 @@ const mocks = vi.hoisted(() => ({
   },
   commitLinks: vi.fn(),
   loadWorkspaceConfig: vi.fn(() => ({ taskDefaults: { baseRef: 'origin/main' } })),
-  startWatching: vi.fn(),
-  stopWatching: vi.fn(),
-  isWatching: vi.fn(() => true),
+  watchGitStatus: vi.fn(),
+  unwatchGitStatus: vi.fn(),
+  isGitStatusWatched: vi.fn(() => true),
 }));
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn(), on: vi.fn() } }));
@@ -34,9 +34,9 @@ vi.mock('@main/services/projects/WorkspaceConfigService', () => ({
   loadWorkspaceConfig: mocks.loadWorkspaceConfig,
 }));
 vi.mock('@main/services/git/FileWatcherService', () => ({
-  startWatching: mocks.startWatching,
-  stopWatching: mocks.stopWatching,
-  isWatching: mocks.isWatching,
+  watchGitStatus: mocks.watchGitStatus,
+  unwatchGitStatus: mocks.unwatchGitStatus,
+  isGitStatusWatched: mocks.isGitStatusWatched,
 }));
 
 import { ipcMain } from 'electron';
@@ -82,9 +82,9 @@ beforeAll(() => {
 beforeEach(() => {
   for (const fn of Object.values(mocks.git)) fn.mockReset();
   mocks.commitLinks.mockReset();
-  mocks.startWatching.mockReset();
-  mocks.stopWatching.mockReset();
-  mocks.isWatching.mockReset().mockReturnValue(true);
+  mocks.watchGitStatus.mockReset();
+  mocks.unwatchGitStatus.mockReset();
+  mocks.isGitStatusWatched.mockReset().mockReturnValue(true);
   sender.send.mockReset();
   for (const fn of Object.values(sink)) fn.mockReset();
 });
@@ -142,8 +142,8 @@ describe('malformed arguments', () => {
       expect(await invoke(channel, raw)).toEqual(validation);
       for (const fn of Object.values(mocks.git)) expect(fn).not.toHaveBeenCalled();
       expect(mocks.commitLinks).not.toHaveBeenCalled();
-      expect(mocks.startWatching).not.toHaveBeenCalled();
-      expect(mocks.stopWatching).not.toHaveBeenCalled();
+      expect(mocks.watchGitStatus).not.toHaveBeenCalled();
+      expect(mocks.unwatchGitStatus).not.toHaveBeenCalled();
     });
   }
 
@@ -379,17 +379,17 @@ describe('delegation', () => {
     expect(mocks.commitLinks).toHaveBeenCalledWith('/r', 'abc1');
   });
 
-  it('a git hold delegates to FileWatcherService.startWatching', async () => {
+  it('a git hold delegates to watchGitStatus', async () => {
     const p = page();
     expect(await hold(p, 'w1')).toEqual({ success: true });
-    expect(mocks.startWatching).toHaveBeenCalledWith('w1', '/r');
+    expect(mocks.watchGitStatus).toHaveBeenCalledWith('w1', '/r');
   });
 
-  it('a git release delegates to FileWatcherService.stopWatching', async () => {
+  it('a git release delegates to unwatchGitStatus', async () => {
     const p = page();
     await hold(p, 'w2');
     expect(await letGo(p, 'w2')).toEqual({ success: true });
-    expect(mocks.stopWatching).toHaveBeenCalledWith('w2');
+    expect(mocks.unwatchGitStatus).toHaveBeenCalledWith('w2');
   });
 });
 
@@ -443,14 +443,14 @@ describe('a git hold is held per page', () => {
     const p = page();
     await hold(p, 'w3');
     await hold(p, 'w3');
-    expect(mocks.startWatching).toHaveBeenCalledTimes(1);
+    expect(mocks.watchGitStatus).toHaveBeenCalledTimes(1);
   });
 
   it("a reload stops the old page's watch", async () => {
     const p = page();
     await hold(p, 'w4');
     p.emit('did-navigate');
-    expect(mocks.stopWatching).toHaveBeenCalledWith('w4');
+    expect(mocks.unwatchGitStatus).toHaveBeenCalledWith('w4');
   });
 
   it('two pages watching one checkout stop it only when both left', async () => {
@@ -459,17 +459,17 @@ describe('a git hold is held per page', () => {
     await hold(a, 'w5');
     await hold(b, 'w5');
     await letGo(a, 'w5');
-    expect(mocks.stopWatching).not.toHaveBeenCalled();
+    expect(mocks.unwatchGitStatus).not.toHaveBeenCalled();
     b.emit('destroyed');
-    expect(mocks.stopWatching).toHaveBeenCalledWith('w5');
+    expect(mocks.unwatchGitStatus).toHaveBeenCalledWith('w5');
   });
 
   it('a folder without git holds nothing, so a later watch tries again', async () => {
     const p = page();
-    mocks.isWatching.mockReturnValue(false);
+    mocks.isGitStatusWatched.mockReturnValue(false);
     await hold(p, 'w6', '/plain');
-    mocks.isWatching.mockReturnValue(true);
+    mocks.isGitStatusWatched.mockReturnValue(true);
     await hold(p, 'w6', '/plain');
-    expect(mocks.startWatching).toHaveBeenCalledTimes(2);
+    expect(mocks.watchGitStatus).toHaveBeenCalledTimes(2);
   });
 });

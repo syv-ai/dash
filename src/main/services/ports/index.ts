@@ -1,13 +1,8 @@
 import { portLivenessService } from './PortLivenessService';
-import { stopPortsConfigWatch } from './PortsConfigWatcher';
+import { stopPortsConfigWatch, stopPortsConfigWatches } from './PortsConfigWatcher';
 
 export { portLivenessService } from './PortLivenessService';
-export {
-  portsConfigEvents,
-  startPortsConfigWatches,
-  stopPortsConfigWatches,
-  watchPortsConfig,
-} from './PortsConfigWatcher';
+export { portsConfigEvents, startPortsConfigWatches, watchPortsConfig } from './PortsConfigWatcher';
 export type { PortsConfigEventMap } from './PortsConfigWatcher';
 export { detectPortsNeed } from './PortsHeuristic';
 export { buildPortsSetupPrompt } from './PortsSetupPrompt';
@@ -19,4 +14,10 @@ export { WorkspacePortsRuntime } from './WorkspacePortsRuntime';
 export function forgetPortsTask(taskId: string): void {
   stopPortsConfigWatch(taskId);
   portLivenessService.forgetTask(taskId);
+}
+
+/** Close every config watch and liveness probe (quit). */
+export function disposePorts(): void {
+  stopPortsConfigWatches();
+  portLivenessService.clearAll();
 }

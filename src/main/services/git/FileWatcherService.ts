@@ -33,7 +33,7 @@ export function gitWatchCount(): number {
 }
 
 /** Watch a directory's .git internals; sends 'git:fileChanged' to every window on a change. */
-export function startWatching(id: string, cwd: string): void {
+export function watchGitStatus(id: string, cwd: string): void {
   // A plain folder has no git to watch (the project's git presence watch
   // tells the renderer if it gains one).
   if (entries.has(id) || !hasGit(cwd)) return;
@@ -94,12 +94,12 @@ export function resolveGitDirs(cwd: string): { gitDir: string; commonDir: string
 }
 
 /** Whether `id`'s git internals are watched (a plain folder's never are). */
-export function isWatching(id: string): boolean {
+export function isGitStatusWatched(id: string): boolean {
   return entries.has(id);
 }
 
 /** Stop watching a directory. */
-export function stopWatching(id: string): void {
+export function unwatchGitStatus(id: string): void {
   const entry = entries.get(id);
   if (!entry) return;
   entry.close();
@@ -107,9 +107,9 @@ export function stopWatching(id: string): void {
 }
 
 /** Stop all watchers (on app quit). */
-export function stopAll(): void {
+export function stopGitStatusWatches(): void {
   for (const [id] of entries) {
-    stopWatching(id);
+    unwatchGitStatus(id);
   }
 }
 

@@ -7,7 +7,7 @@ import * as path from 'path';
 const broadcast = vi.fn();
 vi.mock('@main/utils/broadcast', () => ({ broadcast: (...a: unknown[]) => broadcast(...a) }));
 
-import { resolveGitDirs, startWatching, stopAll } from '../FileWatcherService';
+import { resolveGitDirs, watchGitStatus, stopGitStatusWatches } from '../FileWatcherService';
 
 /** Real git: a repository and a linked worktree of it, whose `.git` is a file. */
 let root: string;
@@ -30,7 +30,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  stopAll();
+  stopGitStatusWatches();
   broadcast.mockClear();
 });
 
@@ -64,16 +64,16 @@ describe('resolveGitDirs', () => {
   });
 });
 
-describe('startWatching', () => {
+describe('watchGitStatus', () => {
   it("reports a change to a linked worktree's index", async () => {
-    startWatching('wt', worktree);
+    watchGitStatus('wt', worktree);
     fs.writeFileSync(path.join(worktree, 'a.txt'), 'a\n');
     git(worktree, 'add', 'a.txt');
     await changed('wt');
   });
 
   it("reports a change to a main checkout's index", async () => {
-    startWatching('repo', repo);
+    watchGitStatus('repo', repo);
     fs.writeFileSync(path.join(repo, 'b.txt'), 'b\n');
     git(repo, 'add', 'b.txt');
     await changed('repo');

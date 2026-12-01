@@ -112,3 +112,8 @@ export function killScaffold(sessionId: string): void {
     /* already gone */
   }
 }
+
+/** Kill every generator still running (quit). */
+export function killAllScaffolds(): void {
+  for (const sessionId of [...sessions.keys()]) killScaffold(sessionId);
+}

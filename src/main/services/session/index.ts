@@ -1,4 +1,5 @@
-import { discardInitialPrompt } from './ptyManager';
+import { discardInitialPrompt, killAll } from './ptyManager';
+import { supervisorService } from './SupervisorService';
 import { removeShellHistory } from './ptyShellConfig';
 import { forgetInbox } from './taskInbox';
 import { removeTaskSettings } from './taskSettings';
@@ -10,7 +11,6 @@ export {
   FOREIGN_SESSION_PTY_PREFIX,
   UntrustedWorkspaceError,
   getUntrustedRoot,
-  killAll,
   killByOwner,
   persistAllMirrors,
   ptyCounts,
@@ -72,4 +72,13 @@ export function forgetSessionTask(taskId: string): void {
       console.warn(`[session] forgetting the ${what} of ${taskId} failed:`, err);
     }
   }
+}
+
+/**
+ * Stop the reconcile loop, then end every PTY (quit). Task sessions keep
+ * running under the supervisor; only the attach clients and shells exit.
+ */
+export async function disposeSession(): Promise<void> {
+  supervisorService.stopPolling();
+  await killAll();
 }

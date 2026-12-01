@@ -248,6 +248,32 @@ app.on('activate', () => {
   });
 });
 
+/**
+ * What quit disposes, in order: the hook server stops before the PTYs die, and
+ * telemetry goes last, to send what the others reported.
+ */
+const QUIT_STEPS: readonly (readonly [name: string, run: () => Promise<unknown>])[] = [
+  ['appUpdate', async () => (await import('@main/services/appUpdate')).disposeAppUpdate()],
+  ['claude', async () => (await import('@main/services/claude')).disposeClaude()],
+  // Removes the control API's port file.
+  ['control', async () => (await import('./control')).stopControl()],
+  [
+    'claude/update',
+    async () => (await import('@main/services/claude/update')).disposeClaudeUpdate(),
+  ],
+  ['health', async () => (await import('@main/services/health')).disposeHealth()],
+  ['usage', async () => (await import('@main/services/usage')).disposeUsage()],
+  ['session', async () => (await import('@main/services/session')).disposeSession()],
+  // A shutdown handshake, SIGKILL after each server's budget.
+  ['lsp', async () => (await import('./lsp')).languageServers.shutdownAll()],
+  ['projects', async () => (await import('@main/services/projects')).disposeProjects()],
+  ['git', async () => (await import('@main/services/git')).disposeGit()],
+  ['ports', async () => (await import('@main/services/ports')).disposePorts()],
+  ['memory', async () => (await import('@main/services/memory')).disposeMemory()],
+  ['claudeContract', async () => (await import('./claudeContract')).flushDriftLog()],
+  ['telemetry', async () => (await import('@main/services/telemetry')).disposeTelemetry()],
+];
+
 // Set once cleanup has finished so the re-issued quit passes straight through.
 let quitCleanupComplete = false;
 
@@ -263,127 +289,13 @@ app.on('before-quit', (event) => {
   const forceExit = setTimeout(() => app.exit(0), 8000);
 
   void (async () => {
-    try {
-      const { AutoUpdateService } = await import('@main/services/appUpdate');
-      AutoUpdateService.cleanup();
-    } catch {
-      // Best effort
-    }
-
-    // Clean up hook settings from all settings.local.json files before stopping server
-    try {
-      const { cleanupHookSettings } = await import('@main/services/claude');
-      cleanupHookSettings();
-    } catch {
-      // Best effort
-    }
-
-    try {
-      const { hookServer } = await import('@main/services/claude');
-      hookServer.stop();
-    } catch {
-      // Best effort
-    }
-
-    // Stop the control API (removes its port file)
-    try {
-      const { stopControl } = await import('./control');
-      await stopControl();
-    } catch {
-      // Best effort
-    }
-
-    // Stop the supervisor reconcile loop before the PTYs go.
-    try {
-      const { supervisorService } = await import('@main/services/session');
-      supervisorService.stopPolling();
-      const { systemHealthService } = await import('@main/services/health');
-      systemHealthService.stop();
-    } catch {
-      // Best effort
-    }
-
-    // Kill all PTYs (also stops activity monitor). Task sessions keep running
-    // under the supervisor; only the attach clients and shells exit here.
-    try {
-      const { killAll } = await import('@main/services/session');
-      await killAll();
-    } catch {
-      // Best effort
-    }
-
-    // Language servers: shutdown handshake, SIGKILL after their budget.
-    try {
-      const { languageServers } = await import('./lsp');
-      await languageServers.shutdownAll();
-    } catch {
-      // Best effort
-    }
-
-    try {
-      const { contextUsageService } = await import('@main/services/claude');
-      contextUsageService.stop();
-    } catch {
-      // Best effort
-    }
-
-    // Stop all file watchers
-    try {
-      const { stopAll } = await import('@main/services/git');
-      stopAll();
-    } catch {
-      // Best effort
-    }
-
-    // Stop all ports.json watchers
-    try {
-      const { stopPortsConfigWatches } = await import('@main/services/ports');
-      stopPortsConfigWatches();
-    } catch {
-      // Best effort
-    }
-
-    try {
-      const { stopGitPresenceWatches } = await import('@main/services/git');
-      stopGitPresenceWatches();
-    } catch {
-      // Best effort
-    }
-
-    try {
-      const { stopAllMemoryWatches } = await import('@main/services/memory');
-      stopAllMemoryWatches();
-    } catch {
-      // Best effort
-    }
-
-    // Stop the Agent tab's scratchpad watchers
-    try {
-      const { stopScratchpadWatches } = await import('@main/services/claude');
-      stopScratchpadWatches();
-    } catch {
-      // Best effort
-    }
-
-    try {
-      const { stopWorkingTreeWatches } = await import('@main/services/git');
-      stopWorkingTreeWatches();
-    } catch {
-      // Best effort
-    }
-
-    try {
-      const { flushDriftLog } = await import('./claudeContract');
-      flushDriftLog();
-    } catch {
-      // Best effort
-    }
-
-    try {
-      const { TelemetryService } = await import('@main/services/telemetry');
-      await TelemetryService.shutdown();
-    } catch {
-      // Best effort
+    // One step failing must not keep the rest from running.
+    for (const [name, run] of QUIT_STEPS) {
+      try {
+        await run();
+      } catch (err) {
+        console.error(`[main] quit: disposing ${name} failed:`, err);
+      }
     }
 
     // Cleanup done — cancel the safety net and let the re-issued quit through.

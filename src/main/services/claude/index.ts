@@ -1,3 +1,8 @@
+import { contextUsageService } from './ContextUsageService';
+import { hookServer } from './HookServer';
+import { cleanupHookSettings } from './hookSettings';
+import { stopScratchpadWatches } from './ScratchpadService';
+
 export { readBypassAvailability } from './claudeBypassPolicy';
 export {
   MIN_CLAUDE_VERSION,
@@ -36,20 +41,22 @@ export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';
 export type { HookEventMap } from './HookServer';
 export { TASK_ID_ENV } from './hookSessionGuard';
-export {
-  cleanupHookSettings,
-  setCommitAttributionValue,
-  taskContextHook,
-  writeHookSettings,
-} from './hookSettings';
+export { setCommitAttributionValue, taskContextHook, writeHookSettings } from './hookSettings';
 export { stripHostTerminalEnv } from './hostTerminalEnv';
 export { JobsWatcher } from './jobsWatcher';
 export {
   readTaskScratchpad,
-  stopScratchpadWatches,
   taskScratchpadDir,
   unwatchTaskScratchpad,
   watchTaskScratchpad,
 } from './ScratchpadService';
 export { listAgents, listSlashCommands } from './SlashCommandService';
 export { tokenStatsService } from './TokenStatsService';
+
+/** Take Dash's hooks out of the settings files, then stop the hook server and the watches (quit). */
+export function disposeClaude(): void {
+  cleanupHookSettings();
+  hookServer.stop();
+  contextUsageService.stop();
+  stopScratchpadWatches();
+}
