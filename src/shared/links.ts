@@ -80,40 +80,49 @@ export type LinkOutcome =
   /** `changed`: a confirmed link no longer leads where the person agreed to go. */
   | { status: 'refused'; reason: Refused['reason'] | 'changed'; scheme?: string };
 
+interface BuiltinApp {
+  readonly app: string;
+  readonly schemes: readonly string[];
+}
+
 /** The apps Dash knows links to, each by the schemes that open it; fixed, not user-editable (D167). */
-export const BUILTIN_APPS: readonly { app: string; schemes: readonly string[] }[] = Object.freeze([
-  { app: 'VS Code', schemes: ['vscode', 'vscode-insiders'] },
-  { app: 'VSCodium', schemes: ['vscodium'] },
-  { app: 'Cursor', schemes: ['cursor'] },
-  { app: 'Windsurf', schemes: ['windsurf'] },
-  { app: 'Zed', schemes: ['zed'] },
-  {
-    app: 'JetBrains IDEs',
-    schemes: [
-      'jetbrains',
-      'idea',
-      'pycharm',
-      'webstorm',
-      'phpstorm',
-      'goland',
-      'rubymine',
-      'clion',
-      'rider',
-      'datagrip',
-      'fleet',
-    ],
-  },
-  { app: 'Sublime Text', schemes: ['sublime', 'subl'] },
-  { app: 'TextMate', schemes: ['txmt'] },
-  { app: 'Slack', schemes: ['slack'] },
-  { app: 'Teams', schemes: ['msteams'] },
-  { app: 'Zoom', schemes: ['zoommtg', 'zoomus'] },
-  { app: 'Figma', schemes: ['figma'] },
-  { app: 'Linear', schemes: ['linear'] },
-  { app: 'Notion', schemes: ['notion'] },
-  { app: 'Obsidian', schemes: ['obsidian'] },
-  { app: 'GitHub Desktop', schemes: ['x-github-client', 'github-mac', 'github-windows'] },
-]);
+export const BUILTIN_APPS: readonly BuiltinApp[] = Object.freeze(
+  (
+    [
+      { app: 'VS Code', schemes: ['vscode', 'vscode-insiders'] },
+      { app: 'VSCodium', schemes: ['vscodium'] },
+      { app: 'Cursor', schemes: ['cursor'] },
+      { app: 'Windsurf', schemes: ['windsurf'] },
+      { app: 'Zed', schemes: ['zed'] },
+      {
+        app: 'JetBrains IDEs',
+        schemes: [
+          'jetbrains',
+          'idea',
+          'pycharm',
+          'webstorm',
+          'phpstorm',
+          'goland',
+          'rubymine',
+          'clion',
+          'rider',
+          'datagrip',
+          'fleet',
+        ],
+      },
+      { app: 'Sublime Text', schemes: ['sublime', 'subl'] },
+      { app: 'TextMate', schemes: ['txmt'] },
+      { app: 'Slack', schemes: ['slack'] },
+      { app: 'Teams', schemes: ['msteams'] },
+      { app: 'Zoom', schemes: ['zoommtg', 'zoomus'] },
+      { app: 'Figma', schemes: ['figma'] },
+      { app: 'Linear', schemes: ['linear'] },
+      { app: 'Notion', schemes: ['notion'] },
+      { app: 'Obsidian', schemes: ['obsidian'] },
+      { app: 'GitHub Desktop', schemes: ['x-github-client', 'github-mac', 'github-windows'] },
+    ] satisfies BuiltinApp[]
+  ).map(({ app, schemes }) => Object.freeze({ app, schemes: Object.freeze(schemes) })),
+);
 
 /** App schemes Dash opens after a confirm that names the app (`BUILTIN_APPS`'). */
 export const BUILTIN_APP_SCHEMES: readonly string[] = Object.freeze(

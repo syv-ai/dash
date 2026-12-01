@@ -67,23 +67,21 @@ describe('Field', () => {
     expect(all[0]?.attrs['aria-describedby']).toBe(note?.attrs.id);
   });
 
-  it('lets the one control of a row take its name and note itself, the row then no group', () => {
+  it('lets a function child place its control beside others, named by htmlFor and described by the note', () => {
     const all = tags(
       createElement(Field, {
         label: 'Add a link type',
-        group: true,
         note: 'Refused',
-        children: (control: FieldControlProps) => createElement('input', control),
+        children: (control: FieldControlProps) =>
+          createElement('span', null, createElement('input', control), createElement('button')),
       }),
     );
+    const label = all.find((t) => t.name === 'label');
+    const field = all.find((t) => t.name === 'input');
     const note = all.find((t) => t.classes.has('type-caption'));
-    const name = all.find((t) => t.classes.has('type-label'));
-    expect(note?.attrs.id).toBeTruthy();
-    expect(all.find((t) => t.name === 'input')?.attrs).toMatchObject({
-      'aria-labelledby': name?.attrs.id,
-      'aria-describedby': note?.attrs.id,
-    });
-    expect(all[0]?.attrs).not.toHaveProperty('aria-describedby');
+    expect(field?.attrs.id).toBeTruthy();
+    expect(label?.attrs.for).toBe(field?.attrs.id);
+    expect(field?.attrs['aria-describedby']).toBe(note?.attrs.id);
     expect(all[0]?.attrs).not.toHaveProperty('role');
   });
 });

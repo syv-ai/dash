@@ -132,7 +132,6 @@ function AddLinkType({ links, onAdd }: { links: LinkSettings; onAdd: (scheme: st
   };
   return (
     <Field
-      group
       label="Add a link type"
       note={refusal && <NoteLine tone="fail">{REFUSALS[refusal]}</NoteLine>}
     >

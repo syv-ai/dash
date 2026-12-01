@@ -466,10 +466,10 @@ async function openFileRevealCheck({ inPage, until, check }, readmeUrl) {
  * presses Add, or Enter with `enter`; whether the field was there.
  */
 async function addLinkType(value, enter = false) {
-  const label = [...document.querySelectorAll('[role=dialog] [id]')].find(
+  const label = [...document.querySelectorAll('[role=dialog] label[for]')].find(
     (el) => el.textContent.trim() === 'Add a link type',
   );
-  const input = label && document.querySelector(`input[aria-labelledby="${label.id}"]`);
+  const input = label && document.getElementById(label.htmlFor);
   if (!input) return false;
   // React keeps its own copy of the value: set it as the native setter does, then say so.
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
@@ -487,15 +487,18 @@ async function addLinkType(value, enter = false) {
 
 /** What describes the "Add a link type" field to a screen reader (its `aria-describedby`). */
 function linkTypeDescription() {
-  const label = [...document.querySelectorAll('[role=dialog] [id]')].find(
+  const label = [...document.querySelectorAll('[role=dialog] label[for]')].find(
     (el) => el.textContent.trim() === 'Add a link type',
   );
-  const input = label && document.querySelector(`input[aria-labelledby="${label.id}"]`);
+  const input = label && document.getElementById(label.htmlFor);
   const ids = input?.getAttribute('aria-describedby')?.split(' ') ?? [];
   return ids.map((id) => document.getElementById(id)?.innerText ?? '').join(' ');
 }
 
-/** Whether main's opener answers `url` with `status`: a settings push has reached it. */
+/**
+ * Whether main's opener answers `url` with `status`: a settings push has reached it.
+ * A probe that asks issues a ticket and MAX_PENDING_TICKETS evicts the oldest, so never probe while a real confirm is pending.
+ */
 async function mainAnswers(url, status) {
   const { ipc, unwrap } = await import('/platform/index.ts');
   return unwrap(await ipc().linksOpen({ url })).status === status;

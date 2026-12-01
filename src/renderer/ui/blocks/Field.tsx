@@ -75,9 +75,9 @@ export function NoteLine({ tone, children }: { tone: NoteTone; children: React.R
   return <div className={NOTE_TONES[tone]}>{children}</div>;
 }
 
-/** What a group `Field` hands the one control its label names and its note describes. */
+/** What a `Field`'s function child spreads onto the control its label names and its note describes. */
 export interface FieldControlProps {
-  'aria-labelledby': string;
+  id: string;
   'aria-describedby': string | undefined;
 }
 
@@ -109,27 +109,23 @@ export function Field({
 } & (
   | {
       group?: false;
-      /** One control that takes an `id` (`Input`, `Textarea`, `Select`). */
-      children: React.ReactElement<{ id?: string; 'aria-describedby'?: string }>;
+      /** One control that takes an `id` (`Input`, `Textarea`, `Select`); a
+       *  function when something sits beside it (a text field's Add button):
+       *  it spreads `control` onto the one the label names. */
+      children:
+        | React.ReactElement<{ id?: string; 'aria-describedby'?: string }>
+        | ((control: FieldControlProps) => React.ReactNode);
     }
-  | {
-      group: true;
-      /** The controls; a function when one of them is the field's control (a
-       *  text field beside its button): it spreads `control` to take the
-       *  label as its name and the note as its description, and the row is
-       *  no group. */
-      children: React.ReactNode | ((control: FieldControlProps) => React.ReactNode);
-    }
+  | { group: true; children: React.ReactNode }
 )) {
   const generated = React.useId();
   const group = control.group === true;
   // A control that brings its own id keeps it (Slot lets the child's win),
   // so the label names that one.
-  const id = (!control.group && control.children.props.id) || generated;
+  const own = !control.group && typeof control.children !== 'function';
+  const id =
+    (own && (control.children as React.ReactElement<{ id?: string }>).props.id) || generated;
   const noteId = note ? `${generated}-note` : undefined;
-  // One control among the group's takes the label and note itself: the row is no group then.
-  const ownsControl = control.group === true && typeof control.children === 'function';
-  const named = group && !ownsControl;
   const name = group ? (
     <span id={id} className="type-label min-w-0 truncate">
       {label}
@@ -141,9 +137,9 @@ export function Field({
   );
   return (
     <div
-      role={named ? 'group' : undefined}
-      aria-labelledby={named ? id : undefined}
-      aria-describedby={named ? noteId : undefined}
+      role={group ? 'group' : undefined}
+      aria-labelledby={group ? id : undefined}
+      aria-describedby={group ? noteId : undefined}
       className={cn(
         'grid min-w-0 content-start gap-1.5 py-1',
         fill && 'flex-1 grid-rows-fill content-stretch pb-0',
@@ -156,11 +152,9 @@ export function Field({
         {trailing && <span className="type-caption ml-auto shrink-0 pl-2">{trailing}</span>}
       </span>
       {control.group ? (
-        typeof control.children === 'function' ? (
-          control.children({ 'aria-labelledby': id, 'aria-describedby': noteId })
-        ) : (
-          control.children
-        )
+        control.children
+      ) : typeof control.children === 'function' ? (
+        control.children({ id, 'aria-describedby': noteId })
       ) : (
         <FormControl id={id} describedBy={noteId}>
           {control.children}

@@ -1034,6 +1034,14 @@ describe('BUILTIN_APPS', () => {
     expect(new Set(named).size).toBe(named.length);
     expect([...BUILTIN_APP_SCHEMES].sort()).toEqual([...named].sort());
   });
+
+  it('is frozen through, entries and their schemes', () => {
+    expect(Object.isFrozen(BUILTIN_APPS)).toBe(true);
+    for (const entry of BUILTIN_APPS) {
+      expect(Object.isFrozen(entry), entry.app).toBe(true);
+      expect(Object.isFrozen(entry.schemes), entry.app).toBe(true);
+    }
+  });
 });
 
 describe('BUILTIN_APP_SCHEMES', () => {

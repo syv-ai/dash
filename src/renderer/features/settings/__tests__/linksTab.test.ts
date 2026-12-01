@@ -72,7 +72,8 @@ describe('Settings › Links', () => {
   it('names the field by its label, so its refusal reads as its description', () => {
     const all = tags(tab(NO_LINK_SETTINGS));
     const input = all.find((t) => t.name === 'input');
-    const label = all.find((t) => t.attrs.id === input?.attrs['aria-labelledby']);
+    const label = all.find((t) => t.name === 'label' && t.attrs.for === input?.attrs.id);
+    expect(input?.attrs.id).toBeTruthy();
     expect(input?.attrs).not.toHaveProperty('aria-label');
     expect(label?.classes.has('type-label')).toBe(true);
     expect(renderToStaticMarkup(tab(NO_LINK_SETTINGS))).toContain('>Add a link type<');
