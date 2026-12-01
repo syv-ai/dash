@@ -2,23 +2,14 @@ import { errorText } from '@renderer/lib';
 import type { BypassAvailability, Task } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { planSessionSettingChange, type SessionSettingChange } from './sessionSettingChange';
-import { confirm, toast, useResource } from '@renderer/platform';
+import { planSessionSettingChange, type SessionSettingChange } from './sessionSettingPlan';
+import { confirm, toast } from '@renderer/platform';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { bypassAvailability } from './resources';
 
 /** Whether Claude Code's settings let a session in `cwd` skip permissions, read now; null when unknown. */
 function readBypassAvailability(cwd: string): Promise<BypassAvailability | null> {
   return bypassAvailability.refresh(cwd).catch(() => null);
-}
-
-/**
- * Bypass availability for a session in `cwd` (a task's checkout, or the
- * project a new task starts in), read when the caller mounts (a menu opens);
- * null until known, and never another folder's.
- */
-export function useBypassAvailability(cwd: string | undefined): BypassAvailability | null {
-  return useResource(bypassAvailability, cwd ?? null).data ?? null;
 }
 
 /** A live session, or a parked job that would wake with its old flags. */
@@ -54,7 +45,7 @@ function save(task: Task, change: SessionSettingChange): Promise<Task | null> {
  * resumes under the new value. Resolves with the saved task, or null when
  * nothing changed; the restart isn't awaited.
  */
-export async function changeSessionSetting(
+export async function applySessionSetting(
   task: Task,
   change: SessionSettingChange,
 ): Promise<Task | null> {

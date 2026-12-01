@@ -224,7 +224,7 @@ export interface SecretStorage {
 /**
  * How a task's session is launched (the flags besides mode and model). A
  * patch changes only the keys it gives; a running session picks them up when
- * it restarts (changeSessionSetting does that).
+ * it restarts (applySessionSetting does that).
  */
 export type TaskLaunchOptions = Pick<
   Task,

@@ -8,7 +8,7 @@ import {
   sessionModelNote,
   type SessionSettingChange,
   type SessionSettingsOf,
-} from '../sessionSettingChange';
+} from '../sessionSettingPlan';
 
 const AVAILABLE = { available: true } as const;
 const TASK: SessionSettingsOf = {

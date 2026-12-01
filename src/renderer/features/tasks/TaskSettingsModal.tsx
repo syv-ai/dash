@@ -21,20 +21,20 @@ import { useControlInfo } from '@renderer/features/control';
 import { useRuntime } from '@renderer/state/runtime';
 import { useProjects, PROTECTED_HINT } from '@renderer/state/projects';
 import { useTaskBranch } from '@renderer/features/git';
-import { useBypassAvailability } from './changeSessionSetting';
+import { useBypassAvailability } from './resources';
 import {
   keepEnv,
   sessionModeNote,
   sessionModelNote,
   type SessionSettingChange,
-} from './sessionSettingChange';
+} from './sessionSettingPlan';
 import { useTaskModelName } from './modelName';
 
 interface TaskSettingsModalProps {
   task: Task;
   onClose: () => void;
   onRename: (id: string, name: string) => void;
-  /** Confirms and restarts a session itself (changeSessionSetting). */
+  /** Confirms and restarts a session itself (applySessionSetting). */
   onSessionSettingChange: (change: SessionSettingChange) => void;
 }
 

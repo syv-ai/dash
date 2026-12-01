@@ -1,6 +1,6 @@
 export { agentState } from './agentState';
 export { useTaskModelName } from './modelName';
-export { liveModelDiffers } from './sessionSettingChange';
+export { liveModelDiffers } from './sessionSettingPlan';
 export { askDeleteTask, openTaskSettings } from './dialogFlows';
 export { archiveTask, closeTask, restoreTask, selectTask, showCommitGraph } from './actions';
 export { startPrPick } from './prPick';

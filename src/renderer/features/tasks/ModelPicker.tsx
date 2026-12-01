@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import type { TaskModel } from '@shared/types';
 import { OptionPicker, type PickerWidth } from '@renderer/ui/blocks';
 import type { SelectOption } from '@renderer/ui/primitives';
-import { MODEL_LABELS } from './sessionSettingChange';
+import { MODEL_LABELS } from './sessionSettingPlan';
 
 const OPTIONS: SelectOption<TaskModel>[] = (
   Object.entries(MODEL_LABELS) as [TaskModel, string][]

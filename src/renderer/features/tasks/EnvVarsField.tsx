@@ -4,7 +4,7 @@ import { ENV_KEY, envProblems, unreadableEnvMessage } from '@shared/taskEnv';
 import { Button } from '@renderer/ui/primitives';
 import { EnvVarList, Field, NoteLine } from '@renderer/ui/blocks';
 import { useResource } from '@renderer/platform';
-import { sameEnv } from './sessionSettingChange';
+import { sameEnv } from './sessionSettingPlan';
 import { secretStorage } from './resources';
 
 const HINT =

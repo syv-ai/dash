@@ -11,7 +11,7 @@ import type {
   PullRequest,
   SecretStorage,
 } from '@shared/types';
-import { createResource, ipc, unwrap } from '@renderer/platform';
+import { createResource, ipc, unwrap, useResource } from '@renderer/platform';
 
 /** A response's data, or a thrown `Error` with its message (`fallback` when it has none). */
 function dataOr<T>(resp: IpcResponse<T>, fallback: string): T {
@@ -26,6 +26,15 @@ export const bypassAvailability = createResource<string, BypassAvailability>({
   fetch: async (cwd) => unwrap(await ipc().getBypassAvailability(cwd)),
   staleMs: 0,
 });
+
+/**
+ * Bypass availability for a session in `cwd` (a task's checkout, or the
+ * project a new task starts in), read when the caller mounts (a menu opens);
+ * null until known, and never another folder's.
+ */
+export function useBypassAvailability(cwd: string | undefined): BypassAvailability | null {
+  return useResource(bypassAvailability, cwd ?? null).data ?? null;
+}
 
 /** How this run keeps a task's env values. One key; it doesn't change while Dash runs. */
 export const secretStorage = createResource<'app', SecretStorage>({

@@ -20,7 +20,8 @@ import { useProjects, selectTaskById } from '@renderer/state/projects';
 import { useTaskBranch } from '@renderer/features/git';
 import { copyText, revealInFolder, revealLabel } from '@renderer/platform';
 import { showTaskMemory } from '@renderer/features/memory';
-import { changeSessionSetting, useBypassAvailability } from './changeSessionSetting';
+import { applySessionSetting } from './applySessionSetting';
+import { useBypassAvailability } from './resources';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
 
 /** What the favourite toggle says. */
@@ -141,7 +142,7 @@ export function TaskMenuItems({
       {canSwitchToYolo && (
         <Item
           onSelect={() =>
-            void changeSessionSetting(task, { setting: 'permissionMode', to: 'bypassPermissions' })
+            void applySessionSetting(task, { setting: 'permissionMode', to: 'bypassPermissions' })
           }
         >
           <Flame size={13} strokeWidth={1.8} />

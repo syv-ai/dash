@@ -70,7 +70,7 @@ export function registerTaskIpc(): void {
     if (problem) throw new IpcError(problem, 'VALIDATION');
     // Only the flags and options: protection applies at the next archive or delete
     // over dashctl; for Dash access and launch options the renderer restarts a
-    // running session afterwards (changeSessionSetting), and the session start
+    // running session afterwards (applySessionSetting), and the session start
     // writes or drops its dashctl access (taskAccess.ts) and passes the options.
     DatabaseService.updateTask(taskId, patch);
     taskEvents.emitChanged(task.projectId);

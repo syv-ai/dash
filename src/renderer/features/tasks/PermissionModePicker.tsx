@@ -3,7 +3,7 @@ import { Shield, FilePen, Zap, Flame, type LucideIcon } from 'lucide-react';
 import type { BypassAvailability, PermissionMode } from '@shared/types';
 import { OptionPicker, type PickerWidth } from '@renderer/ui/blocks';
 import type { SelectOption } from '@renderer/ui/primitives';
-import { bypassUnavailableReason, MODE_LABELS } from './sessionSettingChange';
+import { bypassUnavailableReason, MODE_LABELS } from './sessionSettingPlan';
 
 const ICONS: Record<PermissionMode, LucideIcon> = {
   default: Shield,

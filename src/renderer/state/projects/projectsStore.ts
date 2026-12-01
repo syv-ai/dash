@@ -130,7 +130,7 @@ export interface ProjectsActions {
   restoreProject: (id: string) => Promise<void>;
   createTask: (options: CreateTaskOptions, projectId?: string) => Promise<boolean>;
   /** Turn a task's Dash access on or off; returns the updated task. A session
-   *  picks it up when it restarts (changeSessionSetting does that). */
+   *  picks it up when it restarts (applySessionSetting does that). */
   setDashAccess: (taskItem: Task, enabled: boolean) => Promise<Task | null>;
   /** Change how a task's session launches (extra arguments, …); returns the
    *  updated task. A session picks it up when it restarts. */

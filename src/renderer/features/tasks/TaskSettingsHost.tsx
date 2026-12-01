@@ -1,6 +1,6 @@
 import type { Task } from '@shared/types';
 import { TaskSettingsModal } from './TaskSettingsModal';
-import { changeSessionSetting } from './changeSessionSetting';
+import { applySessionSetting } from './applySessionSetting';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
 
@@ -24,7 +24,7 @@ export function TaskSettingsHost() {
         void useProjects.getState().updateTask(task, { name }).then(keep);
       }}
       onSessionSettingChange={(change) => {
-        void changeSessionSetting(task, change).then(keep);
+        void applySessionSetting(task, change).then(keep);
       }}
     />
   );
