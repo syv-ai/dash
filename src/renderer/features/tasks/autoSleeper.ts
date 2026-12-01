@@ -7,7 +7,7 @@ import {
 } from './autoSleep';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
-import { useSettings } from '@renderer/state/settings';
+import { useSettings, type AutoSleepAfter } from '@renderer/state/settings';
 import { clock, onSelect, type Unsubscribe } from '@renderer/platform';
 
 /** Dev-only: a shorter duration, in ms, to test auto-sleep quickly. */
@@ -53,8 +53,6 @@ export function autoSleep(): Unsubscribe {
     stopSleeper?.();
   };
 }
-
-type AutoSleepAfter = ReturnType<typeof useSettings.getState>['autoSleepAfter'];
 
 /** The rest clocks and the coarse check for one limit; null when it is off. */
 function startSleeper(after: AutoSleepAfter): Unsubscribe | null {

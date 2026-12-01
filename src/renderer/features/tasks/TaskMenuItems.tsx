@@ -1,4 +1,4 @@
-import type * as React from 'react';
+import { useMemo, useRef, type ComponentType, type ReactNode } from 'react';
 import {
   Settings,
   Archive,
@@ -28,33 +28,51 @@ import { sessionRegistry } from '@renderer/features/terminal/browser';
 const favoriteLabel = (favorite: boolean) =>
   favorite ? 'Remove from favourites' : 'Add to favourites';
 
-let focusTerminalOnClose = false;
+/** One task menu's focus as it closes (`useTaskMenuFocus`). */
+export interface TaskMenuFocus {
+  /** After an item that leaves the user where they were: focus goes to the
+   *  active task's Claude Code prompt as the menu closes. */
+  focusTerminalOnClose: () => void;
+  /** The menu content's onCloseAutoFocus. */
+  onCloseAutoFocus: (e: Event) => void;
+}
 
 /**
- * Every task menu's onCloseAutoFocus. After an item that leaves the user
- * where they were (copying the address), focus goes back to the active task's
- * Claude Code prompt instead of the "…" button.
+ * A task menu's focus as it closes: back on its trigger, or on the active
+ * task's Claude Code prompt after an item asked for it. Held per menu, so one
+ * menu's ask never lands on another's close.
  */
-export function onTaskMenuCloseAutoFocus(e: Event) {
-  if (!focusTerminalOnClose) return;
-  focusTerminalOnClose = false;
-  const id = useProjects.getState().activeTaskId;
-  const session = id ? sessionRegistry.get(id) : undefined;
-  if (!session) return;
-  e.preventDefault();
-  session.focus();
+export function useTaskMenuFocus(): TaskMenuFocus {
+  const toTerminal = useRef(false);
+  return useMemo(
+    () => ({
+      focusTerminalOnClose: () => {
+        toTerminal.current = true;
+      },
+      onCloseAutoFocus: (e: Event) => {
+        if (!toTerminal.current) return;
+        toTerminal.current = false;
+        const id = useProjects.getState().activeTaskId;
+        const session = id ? sessionRegistry.get(id) : undefined;
+        if (!session) return;
+        e.preventDefault();
+        session.focus();
+      },
+    }),
+    [],
+  );
 }
 
 /** The item and separator of the menu the items render in: a dropdown (the
  *  default) or a right-click ContextMenu. Both are Radix menus with one API. */
 export interface MenuParts {
-  Item: React.ComponentType<{
+  Item: ComponentType<{
     onSelect?: (e: Event) => void;
     disabled?: boolean;
     variant?: 'default' | 'destructive';
-    children?: React.ReactNode;
+    children?: ReactNode;
   }>;
-  Separator: React.ComponentType;
+  Separator: ComponentType;
 }
 
 /** Copy the branch the task is on now (`useTaskBranch`), not the one it was
@@ -78,6 +96,8 @@ export interface TaskMenuHandlers {
   onSettings: () => void;
   onArchive: () => void;
   onDelete: () => void;
+  /** The menu's focus as it closes, from `useTaskMenuFocus`. */
+  menuFocus: TaskMenuFocus;
   /** Defaults to the dropdown's. */
   parts?: MenuParts;
 }
@@ -92,6 +112,7 @@ export function TaskMenuItems({
   onSettings,
   onArchive,
   onDelete,
+  menuFocus,
   parts = DROPDOWN_PARTS,
 }: TaskMenuHandlers) {
   const { Item, Separator } = parts;
@@ -151,7 +172,7 @@ export function TaskMenuItems({
       )}
       <Item
         onSelect={() => {
-          focusTerminalOnClose = true;
+          menuFocus.focusTerminalOnClose();
           void copyTaskMessageAddress(taskId);
         }}
       >

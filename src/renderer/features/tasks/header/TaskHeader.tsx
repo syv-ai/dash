@@ -23,7 +23,7 @@ import { IdeIcon } from '@renderer/features/ide/views';
 import { useBranchPrs } from '@renderer/features/review';
 import { BranchPrLabel } from '@renderer/features/review/views';
 import { TaskTokenBadge } from '@renderer/features/usage/views';
-import { TaskMenuItems, onTaskMenuCloseAutoFocus } from '../TaskMenuItems';
+import { TaskMenuItems, useTaskMenuFocus } from '../TaskMenuItems';
 import { useTaskModelName } from '../modelName';
 import { cn, formatBinding } from '@renderer/lib';
 import { LinkedItemLinks } from './LinkedItemLinks';
@@ -70,6 +70,7 @@ export function TaskHeader({
   const keybindings = useSettings((s) => s.keybindings);
   const showTokens = useSettings((s) => s.showTaskTokens);
   const { ideId, openLabel } = usePreferredIde();
+  const menuFocus = useTaskMenuFocus();
   const {
     rootRef,
     sizerRef,
@@ -189,7 +190,7 @@ export function TaskHeader({
           <DropdownMenuContent
             align="end"
             className="min-w-52"
-            onCloseAutoFocus={onTaskMenuCloseAutoFocus}
+            onCloseAutoFocus={menuFocus.onCloseAutoFocus}
           >
             <DropdownMenuItem onSelect={onEnableRemoteControl}>
               <Globe size={13} strokeWidth={1.8} />
@@ -209,6 +210,7 @@ export function TaskHeader({
             )}
             <DropdownMenuSeparator />
             <TaskMenuItems
+              menuFocus={menuFocus}
               taskId={task.id}
               onOpenIde={onOpenIde}
               onSettings={onTaskSettings}

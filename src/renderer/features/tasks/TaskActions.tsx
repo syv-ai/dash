@@ -3,7 +3,7 @@ import { Power, MoreHorizontal } from 'lucide-react';
 import type { ActivityState } from '@shared/types';
 import { IconButton } from '@renderer/ui/components';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@renderer/ui/primitives';
-import { TaskMenuItems, onTaskMenuCloseAutoFocus } from './TaskMenuItems';
+import { TaskMenuItems, useTaskMenuFocus } from './TaskMenuItems';
 
 interface TaskActionsProps {
   taskId: string;
@@ -62,6 +62,7 @@ export function TaskActions({
   onDelete,
   onMenuOpenChange,
 }: TaskActionsProps) {
+  const menuFocus = useTaskMenuFocus();
   return (
     <div className="flex items-center gap-0.5">
       <SleepTaskButton activityState={activityState} onClose={onClose} />
@@ -77,9 +78,10 @@ export function TaskActions({
           align="end"
           className="min-w-36"
           onClick={(e) => e.stopPropagation()}
-          onCloseAutoFocus={onTaskMenuCloseAutoFocus}
+          onCloseAutoFocus={menuFocus.onCloseAutoFocus}
         >
           <TaskMenuItems
+            menuFocus={menuFocus}
             taskId={taskId}
             onOpenIde={onOpenIde}
             onSettings={onSettings}

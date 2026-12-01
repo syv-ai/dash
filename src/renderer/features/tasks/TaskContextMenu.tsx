@@ -9,7 +9,7 @@ import {
 } from '@renderer/ui/primitives';
 import { useRuntime } from '@renderer/state/runtime';
 import { hasLiveSession } from './TaskActions';
-import { TaskMenuItems, onTaskMenuCloseAutoFocus, type MenuParts } from './TaskMenuItems';
+import { TaskMenuItems, useTaskMenuFocus, type MenuParts } from './TaskMenuItems';
 
 const CONTEXT_PARTS: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator };
 
@@ -36,10 +36,11 @@ export function TaskContextMenu({
   children: React.ReactElement;
 }) {
   const activityState = useRuntime((s) => s.taskActivity[taskId]?.state);
+  const menuFocus = useTaskMenuFocus();
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent onCloseAutoFocus={onTaskMenuCloseAutoFocus}>
+      <ContextMenuContent onCloseAutoFocus={menuFocus.onCloseAutoFocus}>
         {/* Grouped with the favourite toggle that leads TaskMenuItems. */}
         {hasLiveSession(activityState) && (
           <ContextMenuItem onSelect={onSleep}>
@@ -48,6 +49,7 @@ export function TaskContextMenu({
           </ContextMenuItem>
         )}
         <TaskMenuItems
+          menuFocus={menuFocus}
           taskId={taskId}
           parts={CONTEXT_PARTS}
           onOpenIde={onOpenIde}
