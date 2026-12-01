@@ -324,6 +324,9 @@ async function discardTask(task: StoredTask, options: RemoveWorktreeOptions): Pr
     }
   }
   DatabaseService.deleteTask(task.id);
+  // Again: a page's ports hold during the awaits above re-arms them, and with
+  // the row gone none can again.
+  forgetPortsTask(task.id);
   forgetSessionTask(task.id);
   forgetTaskNotices(task.id);
   void taskLifecycle().cancelWizards(task.id);

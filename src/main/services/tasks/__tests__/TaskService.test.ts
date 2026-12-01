@@ -579,6 +579,17 @@ describe('TaskService.delete', () => {
     expect(closedFirst).toBe(true);
   });
 
+  it("closes the task's ports.json watch again once the row is gone, as a hold during the delete re-arms it", async () => {
+    seedTask();
+    const rowAtClose: boolean[] = [];
+    portsWatch.stopPortsConfigWatch.mockImplementation(() =>
+      rowAtClose.push(db.tasks.some((t) => t.id === 'del')),
+    );
+    await TaskService.delete('del', { deleteWorktreeDir: true });
+    portsWatch.stopPortsConfigWatch.mockReset();
+    expect(rowAtClose).toEqual([true, false]);
+  });
+
   it("kills the task's shell and service terminals before removing the worktree", async () => {
     seedTask();
     ptysForTask.list = ['del', 'shell:del', 'shell:del:2', 'service:del:web'];
