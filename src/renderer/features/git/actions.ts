@@ -1,7 +1,7 @@
 /**
  * What the git views do to a checkout. Each takes the folder it acts in from
  * the status or row it was asked from, never the active task's at the time:
- * a row shown for one task must not act in another (G1). Each then reads that
+ * a row shown for one task must not act in another. Each then reads that
  * folder's status again through `gitStatus`, so the read is ordered with the
  * poll's.
  */

@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { age } from '@shared/time';
 import type { CommitSummary } from '@renderer/features/editor';
+import { useMinuteClock } from '@renderer/platform';
 import { HoverCard, TextLink } from '@renderer/ui/primitives';
 import { LineStats } from '@renderer/ui/blocks';
 import { useCommitLinks } from './useCommitLinks';
@@ -25,7 +26,6 @@ export function CommitHoverCard({
 }) {
   const [peeked, setPeeked] = useState(false);
   const links = useCommitLinks(cwd, commit.hash, peeked);
-  const when = age(commit.authorDate * 1000, Date.now());
   return (
     <HoverCard
       side={side}
@@ -36,7 +36,7 @@ export function CommitHoverCard({
           <span>·</span>
           <CommitAuthor name={commit.authorName} url={links.authorUrl} className="truncate" />
           <span>·</span>
-          <span className="tabular-nums">{when}</span>
+          <CommitAge authorDate={commit.authorDate} />
           <span className="ml-auto">
             <LineStats add={commit.additions} del={commit.deletions} />
           </span>
@@ -52,6 +52,12 @@ export function CommitHoverCard({
       {children}
     </HoverCard>
   );
+}
+
+/** A commit's age; its clock runs only while the open card mounts it. */
+function CommitAge({ authorDate }: { authorDate: number }) {
+  const now = useMinuteClock();
+  return <span className="tabular-nums">{age(authorDate * 1000, now)}</span>;
 }
 
 /** A commit's hash, a link to its forge page when it has one. */

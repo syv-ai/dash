@@ -4,7 +4,7 @@ import { CommitAuthor, CommitHash } from '../CommitHoverCard';
 import type { GraphCommit, CommitRef } from '@shared/types';
 import type { TaskBranchInfo } from './types';
 import { getLaneColor } from './graphColors';
-import { ago } from '@shared/time';
+import { age } from '@shared/time';
 import { Badge, BadgeButton, Button, Tooltip } from '@renderer/ui/primitives';
 import { cn } from '@renderer/lib';
 
@@ -25,6 +25,8 @@ interface CommitRowProps {
   onSelectTask: (taskId: string) => void;
   /** A press on the row (its subject's), or Enter / Space on its subject. */
   onClick: () => void;
+  /** The time the list's ages are read against (`useMinuteClock`). */
+  now: number;
 }
 
 function BadgeIcon({ commitRef, taskInfo }: { commitRef: CommitRef; taskInfo?: TaskBranchInfo }) {
@@ -107,6 +109,7 @@ export function CommitRow({
   onFocusRow,
   onSelectTask,
   onClick,
+  now,
 }: CommitRowProps) {
   const { commit } = graphCommit;
   // Its badges and links take Tab only from the tab-stop row, so Tab enters
@@ -192,7 +195,7 @@ export function CommitRow({
 
       {/* Relative date */}
       <span className="w-14 shrink-0 text-right text-xs tabular-nums text-ink-3">
-        {ago(commit.authorDate * 1000, Date.now())}
+        {age(commit.authorDate * 1000, now)}
       </span>
     </div>
   );

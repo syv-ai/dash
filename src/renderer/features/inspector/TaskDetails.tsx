@@ -11,7 +11,7 @@ import {
   useProjects,
 } from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
-import { ipc, useNow, useResource } from '@renderer/platform';
+import { ipc, useMinuteClock, useNow, useResource } from '@renderer/platform';
 import { Badge, Tooltip, TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList, DetailSection } from '@renderer/ui/blocks';
 import { Markdown } from '@renderer/ui/components';
@@ -306,7 +306,7 @@ function UpstreamRows({
 /**
  * The branch's newest commit: its subject (opens it in History; hovering
  * shows the shared commit card, body and all), then its hash, linked to the
- * forge once pushed, and its age. Links take the `link` colour (PR-review log D191).
+ * forge once pushed, and its age.
  */
 function LastCommit({
   commit,
@@ -318,6 +318,7 @@ function LastCommit({
   onOpen: (hash: string) => void;
 }) {
   const links = useCommitLinks(cwd, commit.hash, true);
+  const now = useMinuteClock();
   // The subject gives way to the hash and age, which always show.
   return (
     <span className="flex min-w-0 items-baseline gap-1.5">
@@ -330,7 +331,7 @@ function LastCommit({
       </CommitHoverCard>
       <span className="type-caption shrink-0 tabular-nums">
         <CommitHash hash={commit.shortHash} url={links.commitUrl} /> ·{' '}
-        {age(commit.authorDate * 1000, Date.now())}
+        {age(commit.authorDate * 1000, now)}
       </span>
     </span>
   );

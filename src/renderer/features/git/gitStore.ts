@@ -95,7 +95,7 @@ export function headMoved(a: GitStatus, b: GitStatus): boolean {
 /**
  * The order of each checkout's branch reads (a status's, `readBranch`'s): a
  * read lands only while no later one has begun, so an older branch never
- * replaces a newer one, whichever reply comes last (N3). The checkouts read
+ * replaces a newer one, whichever reply comes last. The checkouts read
  * least lately go past `BRANCH_READS_KEPT`, their reads in flight dropped
  * (the next read of one starts it afresh).
  */

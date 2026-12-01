@@ -148,7 +148,7 @@ export function EditorGroups({
           const index = i as GroupIndex;
           const isLast = i === layout.groups.length - 1;
           const filePath = group.active;
-          // A file outside the worktree opens plain (A10): working view, no git or comments.
+          // A file outside the worktree opens plain: working view, no git or comments.
           const plain = !!filePath && isOutsideWorktree(filePath);
           // A file `dashctl show`n opens on the working tree, whatever the view.
           const show = shown && shown.path === filePath ? shown : null;
@@ -248,7 +248,7 @@ const monacoScrollsAlong: ScrollProbe = (el, dx) => {
 
 /**
  * A group's pane in its sheet. Switching tabs never moves it: a page of code
- * sliding sideways is dizzying (U6), so the new file settles in place with
+ * sliding sideways is dizzying, so the new file settles in place with
  * its fade. A sideways scroll steps tabs unless the file can scroll that way.
  */
 function GroupPane({

@@ -33,6 +33,7 @@ const row = (tabStop: boolean) =>
     onFocusRow: noop,
     onSelectTask: noop,
     onClick: noop,
+    now: 0,
   } satisfies Props);
 
 /** The row's subject button, and its other controls: the task badge and

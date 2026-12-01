@@ -37,10 +37,10 @@ export interface RailShow {
 const show = (view: SidebarView | null, terminal = false): RailShow => ({ view, terminal });
 
 /**
- * Where each rail target shows the sidebar, narrow (R3): the changes on
+ * Where each rail target shows the sidebar, narrow: the changes on
  * Files, ahead/behind on History, the PRs on PRs, Details on Details; the
- * terminal and the space on the view it has, the terminal drawer opened
- * (R11). A limit isn't a target: it only has its tooltip.
+ * terminal and the space on the view it has, the terminal drawer opened.
+ * A limit isn't a target: it only has its tooltip.
  */
 export const RAIL_SHOW: Record<RailTarget, RailShow> = {
   changes: show('files'),

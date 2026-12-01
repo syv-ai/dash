@@ -111,8 +111,8 @@ export function TaskHeader({
     linked: task.linkedItems && task.linkedItems.length > 0 && (
       <LinkedItemLinks items={task.linkedItems} gitRemote={project.gitRemote ?? null} />
     ),
-    // The model and the token count share one label look: the token
-    // badge's, at md for 8px sides (PR-review log D276).
+    // The model and the token count share one label look, the token
+    // badge's, at md: its 8px sides keep the labels apart.
     model: modelName && (
       <Tooltip content="Model">
         <Badge size="md" weight="normal">

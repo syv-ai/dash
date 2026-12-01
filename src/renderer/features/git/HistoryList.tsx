@@ -5,6 +5,7 @@ import type { FileChange } from '@shared/types';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
 import { commentScope } from '@renderer/features/comments';
+import { useMinuteClock } from '@renderer/platform';
 import { Badge, EmptyState, HoverCard } from '@renderer/ui/primitives';
 import { ListRow, Markdown } from '@renderer/ui/components';
 import { LineStats, lineStatsWidth } from '@renderer/ui/blocks';
@@ -72,6 +73,8 @@ export function HistoryList({
   unpushed,
 }: HistoryListProps) {
   const activeHash = view.kind === 'commit' ? view.hash : null;
+  // One clock for the list, not a timer per row.
+  const now = useMinuteClock();
   // The selected commit unfolds its files; clicking it again folds them away
   // (the view stays on the commit). Picking another commit unfolds that one.
   const [foldedHash, setFoldedHash] = useState<string | null>(null);
@@ -110,6 +113,7 @@ export function HistoryList({
               }
               unpushed={unpushed?.has(c.hash) ?? false}
               onSelect={() => selectCommit(c.hash)}
+              now={now}
             />
             {unfolded &&
               commitFiles.map((f) => (
@@ -169,6 +173,7 @@ function CommitRow({
   commentCount,
   unpushed,
   onSelect,
+  now,
 }: {
   commit: CommitSummary;
   cwd: string;
@@ -181,9 +186,11 @@ function CommitRow({
   unpushed: boolean;
   /** Select it, or (selected already) fold or unfold its files. */
   onSelect: () => void;
+  /** The time its age is read against. */
+  now: number;
 }) {
   const Chevron = unfolded ? ChevronDown : ChevronRight;
-  const when = age(commit.authorDate * 1000, Date.now());
+  const when = age(commit.authorDate * 1000, now);
   return (
     <CommitHoverCard commit={commit} cwd={cwd}>
       <ListRow

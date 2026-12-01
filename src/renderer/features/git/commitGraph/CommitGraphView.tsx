@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
-import { useResource } from '@renderer/platform';
+import { useMinuteClock, useResource } from '@renderer/platform';
 import { Button } from '@renderer/ui/primitives';
 import { reducedMotion } from '@renderer/lib';
 import { useRovingList } from '@renderer/ui/hooks';
@@ -35,6 +35,8 @@ export function CommitGraphView({
   // detail would be read from this project's checkout.
   const graph = useResource(commitGraph, projectPath);
   const graphData = graph.data ?? null;
+  // One clock for the list, not a timer per row.
+  const now = useMinuteClock();
   const loading = graph.status === 'idle' || graph.status === 'loading';
   const [loadingMore, setLoadingMore] = useState(false);
   // The commit the user picked (null: closed); undefined until they pick, so
@@ -192,6 +194,7 @@ export function CommitGraphView({
                     rowRef={roving.rowRef(key)}
                     onFocusRow={() => roving.focused(key)}
                     onClick={() => handleSelectCommit(row)}
+                    now={now}
                   />
                 );
               })}

@@ -103,7 +103,7 @@ export function useEditorWorkspace({
   prLive = false,
 }: Args): EditorWorkspace {
   // Git belongs to a task's worktree, and the task's comments to the active
-  // task's. A tab outside the worktree (A10) is plain: see EditorGroups; so is
+  // task's. A tab outside the worktree is plain: see EditorGroups; so is
   // a plain folder's task (no git).
   const worktreeTaskId = useProjects((s) => selectTaskByPath(s, cwd, tabsKey)?.id ?? null);
   const git = useProjects((s) => {
