@@ -1,3 +1,5 @@
+import { MAX_URL_LENGTH } from '@shared/links';
+
 /**
  * Where a link the person clicked goes: a port the links feature sets at boot,
  * so a primitive or engine that shows a link needn't import the feature (and
@@ -22,7 +24,9 @@ export function setLinkHandler(next: LinkHandler): () => void {
 
 /** Opens `url` through main's link opener (D167): the port every link in the renderer opens through. */
 export function openLink(url: string, options?: LinkOptions): Promise<void> {
-  if (handler) return handler(url, options);
+  // Cut text can't be its link, so main asks about it rather than refusing it (D186).
+  const text = options?.text?.slice(0, MAX_URL_LENGTH + 1);
+  if (handler) return handler(url, options && { ...options, text });
   console.warn('[links] a link was clicked before the links module set its handler');
   return Promise.resolve();
 }

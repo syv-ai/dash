@@ -32,7 +32,7 @@ describe('links:open', () => {
     ['a url that is not a string', { url: 42 }],
     ['a taskId that is not a string', { url: 'https://example.com', taskId: 7 }],
     ['a text that is not a string', { url: 'https://example.com', text: 7 }],
-    ['a text longer than a link', { url: 'https://example.com', text: 'x'.repeat(8193) }],
+    ['a text longer than a link and one', { url: 'https://example.com', text: 'x'.repeat(8194) }],
   ])('rejects %s and opens nothing', async (_name, raw) => {
     expect(await invoke('links:open', raw)).toEqual(validation);
     expect(m.open).not.toHaveBeenCalled();
@@ -52,11 +52,11 @@ describe('links:open', () => {
     expect(m.open).toHaveBeenCalledExactlyOnceWith({ url: 'slack://x' });
   });
 
-  it('passes the text the link showed on, up to the length of a link', async () => {
-    await invoke('links:open', { url: 'https://example.com', text: 'x'.repeat(8192) });
+  it('passes the text the link showed on, up to one past the length of a link', async () => {
+    await invoke('links:open', { url: 'https://example.com', text: 'x'.repeat(8193) });
     expect(m.open).toHaveBeenCalledExactlyOnceWith({
       url: 'https://example.com',
-      text: 'x'.repeat(8192),
+      text: 'x'.repeat(8193),
     });
   });
 

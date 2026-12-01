@@ -114,9 +114,9 @@ describe('openLink', () => {
         ask: {
           kind: 'text',
           text: 'bank.com',
-          goesTo: 'page',
-          to: 'evil.example',
-          target: 'https://evil.example/',
+          destination: 'page',
+          name: 'evil.example',
+          href: 'https://evil.example/',
         },
       }),
     );
@@ -125,7 +125,7 @@ describe('openLink', () => {
     const asked = platform.confirmQueue.pending()!;
     expect(asked).toMatchObject({
       title: 'Open a page on\nevil.example?',
-      message: 'The link reads “bank.com”, but it goes to https://evil.example/',
+      message: 'The link reads:\nbank.com\n\nIt goes to https://evil.example/',
       focusCancel: true,
     });
     expect(asked.checkbox).toBeUndefined();

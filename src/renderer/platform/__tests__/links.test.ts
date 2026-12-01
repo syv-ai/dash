@@ -15,6 +15,13 @@ describe('the openLink port', () => {
     expect(handler).toHaveBeenCalledWith('slack://x', { text: 'docs' });
   });
 
+  it('cuts a text longer than any link to one past it, so main asks rather than refusing it', async () => {
+    const handler = vi.fn(async (_url: string, _options?: { text?: string }) => {});
+    releases.push(setLinkHandler(handler));
+    await openLink('https://e.com/', { text: 'x'.repeat(20_000) });
+    expect(handler.mock.calls[0]?.[1]?.text).toHaveLength(8193);
+  });
+
   it('warns about a link opened before a handler is set', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await openLink('slack://x');

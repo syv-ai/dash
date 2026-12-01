@@ -61,8 +61,14 @@ type Action =
   | { kind: 'open'; path: string }
   | { kind: 'reveal'; path: string };
 
+/** An action the opener runs with no question: a reveal is always asked about. */
+type Unasked = Exclude<Action, { kind: 'reveal' }>;
+
 /** A request's classification: a finished answer, or an action to run, asked about first or not. */
-type Plan = { outcome: LinkOutcome } | { action: Action; ask?: LinkAsk };
+type Plan =
+  | { outcome: LinkOutcome }
+  | { action: Action; ask: LinkAsk }
+  | { action: Unasked; ask?: undefined };
 
 const TICKET_TTL_MS = 2 * 60_000;
 const MAX_PENDING_TICKETS = 20;
@@ -75,6 +81,9 @@ const MAX_SHOWN_TEXT = 200;
  *  app link's text must name its scheme, so it always says which app runs it (D184). */
 const SCHEMELESS_TEXT = new Set(['http:', 'https:', 'mailto:', 'file:']);
 const NAMES_SCHEME = /^[a-z][a-z\d+.-]*:\/\/|^mailto:/i;
+/** A URL's authority as written, before the parser maps it. */
+const AUTHORITY = /^[a-z][a-z\d+.-]*:\/\/([^/?#]*)/i;
+const NON_ASCII = /\P{ASCII}/u;
 
 const OPENED: LinkOutcome = { status: 'opened' };
 const MALFORMED: LinkOutcome = { status: 'refused', reason: 'malformed' };
@@ -95,19 +104,33 @@ const parse = (s: string): URL | null => {
 };
 
 /**
- * The text is the link it opens: the same URL once both are parsed (so host case, a bare host's
- * slash, IDN against punycode don't count), or, for a page, a mail or a file, that URL without its
- * scheme. A URL with a user name always asks: `https://bank.com@evil.com` goes to evil.com.
+ * The host a reading names reads as the target's (D186): written in ASCII, or already the target's
+ * hostname. IDNA maps a Cyrillic lookalike or a division slash (`∕`) to another site's punycode.
  */
-function textIsTarget(text: string, target: URL): boolean {
+function hostReadsAsTarget(reading: string, target: URL): boolean {
+  const authority = AUTHORITY.exec(reading)?.[1];
+  if (authority === undefined) return true;
+  const host = authority.replace(/^.*@/, '').replace(/:\d*$/, '');
+  return !NON_ASCII.test(host) || host.toLowerCase() === target.hostname;
+}
+
+/**
+ * The text is the link it opens: the same URL once both are parsed (so host case and a bare host's
+ * slash don't count), or, for a page, a mail or a file, that URL without its scheme. A URL with a
+ * user name always asks: `https://bank.com@evil.com` goes to evil.com. A backslash never counts
+ * but in a Windows path: the parser reads it as a slash, so `https://evil.com\@good.com` would equal
+ * `https://evil.com/@good.com` (D186).
+ */
+function textIsTarget(text: string, target: URL, windows: boolean): boolean {
   const shown = text.trim();
   if (!shown || target.username || target.password) return false;
+  if (shown.includes('\\') && !(windows && target.protocol === 'file:')) return false;
   const readings = [shown];
   if (SCHEMELESS_TEXT.has(target.protocol) && !NAMES_SCHEME.test(shown))
     readings.push(
       target.protocol === 'mailto:' ? `mailto:${shown}` : `${target.protocol}//${shown}`,
     );
-  return readings.some((r) => parse(r)?.href === target.href);
+  return readings.some((r) => hostReadsAsTarget(r, target) && parse(r)?.href === target.href);
 }
 
 /** A mail link's recipient as the person reads it, decoded and cleaned. */
@@ -171,23 +194,22 @@ export function createLinkOpener(deps: LinkOpenerDeps): LinkOpener {
   }
 
   /** What a plan that asks nothing asks once its link's text names another target (D184). */
-  function textAsk(text: string, action: Action): LinkAsk | undefined {
-    if (action.kind === 'reveal') return undefined;
+  function textAsk(text: string, action: Unasked): LinkAsk | undefined {
     const windows = deps.platform === 'win32';
     const target =
       action.kind === 'open' ? pathToFileURL(action.path, { windows }) : parse(action.url)!;
-    if (textIsTarget(text, target)) return undefined;
-    const shown = visibleText(text, MAX_SHOWN_TEXT);
+    if (textIsTarget(text, target, windows)) return undefined;
+    const ask = (destination: 'page' | 'mail' | 'app' | 'file', name: string, href: string) =>
+      ({ kind: 'text', text: visibleText(text, MAX_SHOWN_TEXT), destination, name, href }) as const;
     if (action.kind === 'open') {
       const file = visibleText(action.path, MAX_SHOWN_PATH);
-      return { kind: 'text', text: shown, goesTo: 'file', to: file, target: file };
+      return ask('file', file, file);
     }
     const href = visibleText(action.url);
-    if (action.appName)
-      return { kind: 'text', text: shown, goesTo: 'app', to: action.appName, target: href };
+    if (action.appName) return ask('app', action.appName, href);
     return target.protocol === 'mailto:'
-      ? { kind: 'text', text: shown, goesTo: 'mail', to: recipient(target), target: href }
-      : { kind: 'text', text: shown, goesTo: 'page', to: target.hostname, target: href };
+      ? ask('mail', recipient(target), href)
+      : ask('page', target.hostname, href);
   }
 
   function plan(request: LinkRequest): Plan {

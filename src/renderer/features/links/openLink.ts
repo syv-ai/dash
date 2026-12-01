@@ -69,7 +69,8 @@ async function ask(ticket: string, request: LinkAsk): Promise<void> {
   if (!confirmed) return;
   const outcome = unwrap(await ipc().linksConfirm({ ticket }));
   // A link that changed while asked (D171) isn't the one the person agreed never to be asked about.
-  if (checked && outcome.status === 'opened') useSettings.getState().setLinks(remember(request));
+  const kept = checked && outcome.status === 'opened' ? remember(request) : null;
+  if (kept) useSettings.getState().setLinks(kept);
   await settle(outcome);
 }
 
@@ -80,20 +81,21 @@ function stillAsking(): boolean {
   return true;
 }
 
-/** A text question's title, by what the link opens. */
+/** A text question's title, by where the link goes. */
 const TEXT_TITLE = {
-  page: (to: string) => `Open a page on\n${to}?`,
-  mail: (to: string) => `Write to\n${to}?`,
-  app: (to: string) => `Open in ${to}?`,
-  file: (to: string) => `Open\n${to}?`,
+  page: (name: string) => `Open a page on\n${name}?`,
+  mail: (name: string) => `Write to\n${name}?`,
+  app: (name: string) => `Open in ${name}?`,
+  file: (name: string) => `Open\n${name}?`,
 };
 
 function question(request: LinkAsk): ConfirmOptions {
   if (request.kind === 'text') {
-    // The target on a line of its own, so a host's registrable domain stays in view however long.
+    // The destination on a line of its own, so a host's registrable domain stays in view; the
+    // text on its own, outside any quote it could close to append its own words (D186).
     return {
-      title: TEXT_TITLE[request.goesTo](request.to),
-      message: `The link reads “${request.text}”, but it goes to ${request.target}`,
+      title: TEXT_TITLE[request.destination](request.name),
+      message: `The link reads:\n${request.text}\n\nIt goes to ${request.href}`,
       confirmLabel: 'Open link',
       focusCancel: true,
     };
@@ -124,11 +126,11 @@ function question(request: LinkAsk): ConfirmOptions {
   };
 }
 
-function remember(request: LinkAsk): (links: LinkSettings) => LinkSettings {
+/** What a ticked box keeps; a text question offers none. */
+function remember(request: LinkAsk): ((links: LinkSettings) => LinkSettings) | null {
   if (request.kind === 'app') return (links) => rememberScheme(links, request.scheme);
   if (request.kind === 'file') return (links) => rememberFileType(links, request.ext);
-  // A text question offers nothing to remember.
-  return (links) => links;
+  return null;
 }
 
 function refused({ reason, scheme }: Extract<LinkOutcome, { status: 'refused' }>): void {

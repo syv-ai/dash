@@ -3,8 +3,8 @@ import { ipc } from '@renderer/platform';
 import { useSettings } from '@renderer/state/settings';
 
 /**
- * What a link the terminal shows would do, as a hint for what to underline and
- * what to ask; main's opener classifies it again on the click (D167). No roots:
+ * What a link the terminal shows would do, as a hint for what to underline;
+ * main's opener classifies it again on the click (D167). No roots:
  * a file link in the task or outside it is a link either way.
  */
 export function terminalLinkVerdict(url: string): LinkVerdict {

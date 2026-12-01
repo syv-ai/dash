@@ -59,15 +59,15 @@ export type LinkAsk =
       rememberable: boolean;
     }
   /**
-   * The link's shown text isn't where it goes, and nothing else would ask (D184). `to` names the
-   * target (a page's host, a mail's recipient, the app, a file's path); `target` is all of it.
+   * The link's shown text isn't where it goes, and nothing else would ask (D184). `name` names the
+   * destination (a page's host, a mail's recipient, the app, a file's path); `href` is all of it.
    */
   | {
       kind: 'text';
       text: string;
-      goesTo: 'page' | 'mail' | 'app' | 'file';
-      to: string;
-      target: string;
+      destination: 'page' | 'mail' | 'app' | 'file';
+      name: string;
+      href: string;
     };
 
 /** What main did with a link, or what it needs from the person first (D167). */

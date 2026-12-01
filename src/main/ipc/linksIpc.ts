@@ -8,7 +8,11 @@ import type { LinksPort } from './ports';
 const openArgs = z.object({
   url: z.string(),
   taskId: z.string().optional(),
-  text: z.string().max(MAX_URL_LENGTH).optional(),
+  // One past a link's length: the renderer cuts a longer text there, which main then asks about.
+  text: z
+    .string()
+    .max(MAX_URL_LENGTH + 1)
+    .optional(),
 });
 const confirmArgs = z.object({ ticket: z.string() });
 

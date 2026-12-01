@@ -397,9 +397,9 @@ describe('open: a link whose text names another target (D184)', () => {
     expect(textAsk(outcome)).toEqual({
       kind: 'text',
       text: 'bank.com',
-      goesTo: 'page',
-      to: 'evil.example',
-      target: 'https://evil.example/login',
+      destination: 'page',
+      name: 'evil.example',
+      href: 'https://evil.example/login',
     });
     expect(calls).toEqual([]);
     await opener.confirm({ ticket: ticketOf(outcome) });
@@ -410,14 +410,14 @@ describe('open: a link whose text names another target (D184)', () => {
     const { opener } = harness();
     opener.setSettings({ alwaysOpenSchemes: ['slack'] });
     const ask = textAsk(await opener.open({ url: 'slack://channel?id=1', text: 'docs' }));
-    expect(ask).toMatchObject({ kind: 'text', goesTo: 'app', to: 'Slack' });
+    expect(ask).toMatchObject({ kind: 'text', destination: 'app', name: 'Slack' });
   });
 
   it('asks when an app link’s text leaves out its scheme', async () => {
     const { opener } = harness();
     opener.setSettings({ alwaysOpenSchemes: ['slack'] });
     const outcome = await opener.open({ url: 'slack://channel?id=1', text: 'channel?id=1' });
-    expect(textAsk(outcome)).toMatchObject({ kind: 'text', goesTo: 'app' });
+    expect(textAsk(outcome)).toMatchObject({ kind: 'text', destination: 'app' });
   });
 
   it('asks before a remembered file type on this machine’s host, naming its path', async () => {
@@ -426,8 +426,8 @@ describe('open: a link whose text names another target (D184)', () => {
     const url = 'file://mymac/Users/me/Downloads/x.pdf';
     expect(textAsk(await opener.open({ url, text: 'report' }))).toMatchObject({
       kind: 'text',
-      goesTo: 'file',
-      to: '/Users/me/Downloads/x.pdf',
+      destination: 'file',
+      name: '/Users/me/Downloads/x.pdf',
     });
   });
 
@@ -441,8 +441,8 @@ describe('open: a link whose text names another target (D184)', () => {
     const outcome = await opener.open({ url: `file://${notes}`, text: notes });
     expect(textAsk(outcome)).toMatchObject({
       kind: 'text',
-      goesTo: 'file',
-      to: join(dir, 'x.pdf'),
+      destination: 'file',
+      name: join(dir, 'x.pdf'),
     });
     await opener.confirm({ ticket: ticketOf(outcome) });
     expect(calls).toEqual([['openPath', join(dir, 'x.pdf')]]);
@@ -451,7 +451,7 @@ describe('open: a link whose text names another target (D184)', () => {
   it.each([
     ['its URL', 'https://example.com/a', 'https://example.com/a'],
     ['its URL without the scheme', 'https://example.com/a', 'example.com/a'],
-    ['an IDN host for its punycode', 'https://xn--bcher-kva.de/', 'bücher.de'],
+    ['its punycode host', 'https://xn--bcher-kva.de/', 'xn--bcher-kva.de'],
     ['a mail address', 'mailto:a@b.dk', 'a@b.dk'],
     ['a file’s path', 'file:///tmp/a.pdf', '/tmp/a.pdf'],
     ['an app link with its scheme', 'slack://channel?id=1', 'slack://channel?id=1'],
@@ -465,16 +465,46 @@ describe('open: a link whose text names another target (D184)', () => {
     ['https text on an http link', 'http://example.com/', 'https://example.com'],
     ['a user name before the host', 'https://bank.com@evil.com/', 'https://bank.com@evil.com/'],
     ['another recipient', 'mailto:evil@x.dk', 'boss@bank.dk'],
+    [
+      'a backslash the parser reads as a slash',
+      'https://evil.com/@good.com',
+      'https://evil.com\\@good.com',
+    ],
+    [
+      'a backslash before a lookalike host',
+      'https://evil.com/.good.com/login',
+      'https://evil.com\\.good.com/login',
+    ],
+    ['an IDN host for its punycode', 'https://xn--bcher-kva.de/', 'bücher.de'],
+    ['a Cyrillic lookalike host', 'https://xn--pple-43d.com/', 'аpple.com'],
+    [
+      'a division slash inside the host',
+      new URL('https://accounts.google.com∕login.evil.com').href,
+      'https://accounts.google.com∕login.evil.com',
+    ],
+    [
+      'a text cut to one past the longest link',
+      'https://e.com/',
+      `https://e.com/${'x'.repeat(8180)}`,
+    ],
   ])('asks for %s', async (_name, url, text) => {
     const { opener } = harness();
     expect(textAsk(await opener.open({ url, text }))).toMatchObject({ kind: 'text' });
+  });
+
+  it('takes a Windows path for its file', async () => {
+    const { opener } = harness({ platform: 'win32', realpath: (p) => p });
+    opener.setSettings({ alwaysOpenFileTypes: ['pdf'] });
+    await expect(opener.open({ url: 'file:///C:/x.pdf', text: 'C:\\x.pdf' })).resolves.toEqual({
+      status: 'opened',
+    });
   });
 
   it('names a mail’s recipient, and shows the text without what could disguise it', async () => {
     const { opener } = harness();
     const rlo = String.fromCharCode(0x202e);
     const ask = textAsk(await opener.open({ url: 'mailto:evil@x.dk', text: `bo${rlo}ss` }));
-    expect(ask).toMatchObject({ goesTo: 'mail', to: 'evil@x.dk', text: 'boss' });
+    expect(ask).toMatchObject({ destination: 'mail', name: 'evil@x.dk', text: 'boss' });
     const long = textAsk(await opener.open({ url: 'https://e.com/', text: 'x'.repeat(5000) }));
     expect(long).toMatchObject({ text: `${'x'.repeat(200)}…` });
   });
