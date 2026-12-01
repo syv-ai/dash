@@ -14,7 +14,6 @@ export type { StorageLike } from './storage';
 export { createGeneration, isAbortError, singleFlight } from './flight';
 export type { Generation, Token } from './flight';
 export { keyedQueue, offerMine, writeStamps } from './writes';
-export type { KeyedQueue, MineOffer, WriteStamps } from './writes';
 export { createResource } from './resource';
 export type { Loaded, Resource, ResourceState, ShownState } from './resource';
 export { createWatch } from './watch';
