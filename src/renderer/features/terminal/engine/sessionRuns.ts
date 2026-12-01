@@ -38,8 +38,10 @@ export interface SessionHost {
 
   /** Shown in `container`: the held output written, the recency marked. */
   show(container: HTMLElement): void;
-  /** xterm opened in (or moved back into) `container`, and its GPU renderer attached. */
+  /** xterm opened in (or moved back into) `container`, hidden until `reveal`, and its GPU renderer attached. */
   mount(container: HTMLElement): Promise<void>;
+  /** Shows what `mount` hid; only the current attach does, so a stale one never shows its pane. */
+  reveal(): void;
   /** Fits follow `container`'s size. */
   observe(container: HTMLElement): void;
   /** PTY output is buffered from here until `finishAttach`, and the grid sized to the pane. */
@@ -106,6 +108,7 @@ export async function runAttach(
   await host.mount(container);
   // Superseded or disposed during the await
   if (!token.current) return;
+  host.reveal();
   host.observe(container);
   const finish = (result: { isDirectSpawn: boolean; showShellPlaceholder: boolean }) =>
     host.finishAttach({ ...result, autoFocus: opts?.autoFocus }, token);

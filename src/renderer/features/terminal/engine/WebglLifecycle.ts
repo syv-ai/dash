@@ -38,6 +38,7 @@ export interface LosableContext {
 export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
   private addon: A | null = null;
   private attached = false;
+  private cancelRelease: (() => void) | null = null;
   private disposed = false;
   private losses: number[] = [];
   private fallback = false;
@@ -50,6 +51,8 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
       /** The addon's live WebGL context, read just before it is disposed. */
       findContext: () => LosableContext | null;
       now?: () => number;
+      /** Runs `fn` after the current task; returns its cancel. */
+      defer?: (fn: () => void) => () => void;
     },
   ) {}
 
@@ -64,33 +67,55 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
   async attach(): Promise<void> {
     if (this.disposed) return;
     this.attached = true;
+    this.cancelRelease?.();
+    this.cancelRelease = null;
     await this.load();
   }
 
-  /** Frees the context; xterm keeps its buffer on the DOM renderer meanwhile. */
+  /**
+   * Frees the context after the current task; xterm keeps its buffer on the
+   * DOM renderer meanwhile. Deferred because a pane's effect re-runs (a
+   * prop change, StrictMode) detach and attach in one task, and keeping the
+   * addon then spares a renderer swap and a DOM-painted frame.
+   */
   detach(): void {
     this.attached = false;
-    this.release();
+    if (this.cancelRelease || !this.addon) return;
+    this.cancelRelease = (this.deps.defer ?? deferTask)(() => {
+      this.cancelRelease = null;
+      this.release();
+    });
   }
 
   dispose(): void {
     this.disposed = true;
     this.attached = false;
+    this.cancelRelease?.();
+    this.cancelRelease = null;
     this.release();
   }
 
   private async load(): Promise<void> {
     if (this.addon || this.fallback) return;
+    let addon: A | null = null;
     try {
-      const addon = await this.deps.create();
+      addon = await this.deps.create();
       // Detached, disposed, or another load won while the import resolved.
       // Not installed yet, so nothing to free: drop it.
       if (!this.attached || this.addon || this.fallback) return;
-      addon.onContextLoss(() => this.onContextLoss(addon));
+      const installed = addon;
+      addon.onContextLoss(() => this.onContextLoss(installed));
       this.deps.install(addon);
       this.addon = addon;
     } catch (err) {
+      // A failure here would fail again on every show.
+      this.fallback = true;
       console.warn('[terminal] WebGL renderer failed, using DOM renderer:', err);
+      try {
+        addon?.dispose();
+      } catch {
+        // Never installed, or half: nothing more to free.
+      }
     }
   }
 
@@ -126,7 +151,12 @@ export class WebglLifecycle<A extends WebglAddonLike = WebglAddonLike> {
       console.warn('[terminal] WebGL context lost repeatedly, staying on DOM renderer');
       return;
     }
-    // Only an attached terminal holds an addon, so it reloads at once.
-    void this.load();
+    // A loss during the deferred release waits for the next attach().
+    if (this.attached) void this.load();
   }
+}
+
+function deferTask(fn: () => void): () => void {
+  const timer = setTimeout(fn, 0);
+  return () => clearTimeout(timer);
 }

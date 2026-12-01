@@ -371,6 +371,7 @@ export class TerminalSessionManager {
       },
       show: (container) => this.show(container),
       mount: (container) => this.mount(container),
+      reveal: () => this.reveal(),
       observe: (container) => this.observe(container),
       bufferStartup: () => this.bufferStartup(),
       write: (data) => this.terminal.write(data),
@@ -490,18 +491,23 @@ export class TerminalSessionManager {
       if (this.terminal.element && ipc().getPlatform() === 'win32') {
         this.terminal.element.style.paddingRight = '24px';
       }
-      await this.gpu?.attach();
     } else {
-      // Reload the WebGL addon detach released, before the element joins the
-      // page: otherwise a frame can paint the DOM renderer's rows, whose
-      // glyphs sit at the font's advance, not the grid's. Swapping renderers
-      // repaints every row, and the fit below re-reads the cell size.
-      await this.gpu?.attach();
       const xtermEl = this.terminal.element;
       if (xtermEl && xtermEl.parentElement !== container) {
         container.appendChild(xtermEl);
       }
     }
+    if (!this.gpu) return;
+    // Hidden until the WebGL addon is (re)loaded, which reveal() ends: a frame
+    // painted before it shows the DOM renderer's rows, whose glyphs sit at the
+    // font's advance, not the grid's. In the page meanwhile, so xterm measures
+    // the cell; the swap repaints every row and the fit re-reads the size.
+    this.terminal.element?.style.setProperty('visibility', 'hidden');
+    await this.gpu.attach();
+  }
+
+  private reveal(): void {
+    this.terminal.element?.style.removeProperty('visibility');
   }
 
   private observe(container: HTMLElement): void {
@@ -956,8 +962,8 @@ export class TerminalSessionManager {
     try {
       this.terminal.options.theme = theme;
     } catch {
-      // WebGL addon may crash if GPU context is lost.
-      // Re-apply after reloading the addon on next attach.
+      // The WebGL addon may throw while its GPU context is lost; the addon
+      // the next attach loads reads the theme from the options.
     }
 
     // So the padding gutters match the theme

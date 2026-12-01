@@ -83,6 +83,7 @@ function rig(over: Partial<SessionHost> = {}) {
       calls.push('mount');
       await pass('mount');
     },
+    reveal: record('reveal'),
     observe: record('observe'),
     bufferStartup: record('bufferStartup'),
     write: (data) => void calls.push(`write:${data}`),
@@ -234,6 +235,7 @@ describe('runAttach', () => {
     expect(r.calls).toEqual([
       'show',
       'mount',
+      'reveal',
       'observe',
       'bufferStartup',
       'snapshot:shell:t1',
@@ -260,6 +262,7 @@ describe('runAttach', () => {
     expect(r.calls).toEqual([
       'show',
       'mount',
+      'reveal',
       'observe',
       'bufferStartup',
       'setDetached(null)',
@@ -269,11 +272,35 @@ describe('runAttach', () => {
     ]);
   });
 
-  it('a started session only shows, mounts, observes and finishes', async () => {
+  it('a started session only shows, mounts, reveals, observes and finishes', async () => {
     const r = rig();
     r.life.setStarted(r.life.begin('restart'), true);
     await r.attach(pane);
-    expect(r.calls).toEqual(['show', 'mount', 'observe', 'finishAttach']);
+    expect(r.calls).toEqual(['show', 'mount', 'reveal', 'observe', 'finishAttach']);
+  });
+
+  it('only the current attach reveals the pane: one overtaken during its mount does not', async () => {
+    const r = rig();
+    r.hold('mount');
+    const first = r.attach({} as HTMLElement);
+    await settle();
+    const second = r.attach(pane);
+    r.release('mount');
+    await Promise.all([first, second]);
+    expect(r.calls.filter((c) => c === 'reveal')).toHaveLength(1);
+    expect(r.host.container).toBe(pane);
+  });
+
+  it('a detach during the mount leaves the pane hidden', async () => {
+    const r = rig();
+    r.hold('mount');
+    const run = r.attach(pane);
+    await settle();
+    r.life.detach();
+    r.release('mount');
+    await run;
+    expect(r.calls).not.toContain('reveal');
+    expect(r.calls).not.toContain('observe');
   });
 
   it('a later attach makes the earlier one stop at its next await', async () => {
