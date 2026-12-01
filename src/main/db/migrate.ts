@@ -117,7 +117,7 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
   addColumn('tasks', 'linked_items', 'TEXT');
 
   // A task's links were GitHub issue numbers (linked_issues) before they were
-  // LinkedItem[]: carry any over before linked_issues is dropped below.
+  // LinkedItem[]: carry any over, then drop the old column.
   if (hasColumn('tasks', 'linked_issues')) {
     const rows = rawDb
       .prepare(
@@ -136,6 +136,19 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
       } catch {
         /* skip malformed */
       }
+    }
+    // Dropped only once every link made it over: an installed build's rows may
+    // hold some this copy can't read, and those stay for a later fix.
+    const left = rawDb
+      .prepare(
+        `SELECT id FROM tasks WHERE linked_issues IS NOT NULL AND linked_issues != '[]' AND linked_items IS NULL`,
+      )
+      .all() as { id: string }[];
+    if (left.length === 0) dropColumn('tasks', 'linked_issues');
+    else {
+      console.warn(
+        `[migrate] Kept tasks.linked_issues: links not carried over for ${left.map((r) => r.id).join(', ')}`,
+      );
     }
   }
 
@@ -190,7 +203,6 @@ export function runMigrations({ hasGit }: MigrationPorts, target?: Database.Data
   // did worktree setup and teardown scripts, and their columns.
   rawDb.exec(`DROP TABLE IF EXISTS conversations; DROP TABLE IF EXISTS pr_reviews_in_progress;`);
   for (const [table, col] of [
-    ['tasks', 'linked_issues'],
     ['tasks', 'auto_approve'],
     ['tasks', 'last_session_id'],
     ['projects', 'worktree_setup_script'],

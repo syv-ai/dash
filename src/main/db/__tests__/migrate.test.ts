@@ -293,6 +293,31 @@ describe('runMigrations: dead data', () => {
     expect(() => runMigrations({ hasGit: () => false })).not.toThrow();
   });
 
+  it('drops linked_issues where an empty list is all a task left unconverted', () => {
+    legacyDatabase();
+    db.prepare(`UPDATE tasks SET linked_issues = '[]' WHERE id = 'careful'`).run();
+    runMigrations({ hasGit: () => false });
+    expect(columns('tasks')).not.toContain('linked_issues');
+  });
+
+  it('keeps linked_issues, and names the tasks, while a link did not carry over', () => {
+    legacyDatabase();
+    db.prepare(`UPDATE tasks SET linked_issues = 'not json' WHERE id = 'careful'`).run();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    runMigrations({ hasGit: () => false });
+    expect(columns('tasks')).toContain('linked_issues');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('careful'));
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('yolo'));
+    expect(db.prepare(`SELECT linked_issues FROM tasks WHERE id = 'careful'`).get()).toEqual({
+      linked_issues: 'not json',
+    });
+    for (const col of ['auto_approve', 'last_session_id']) {
+      expect(columns('tasks')).not.toContain(col);
+    }
+    warn.mockRestore();
+  });
+
   it('drops what an older build re-added to a migrated database, leaving its rows', () => {
     runMigrations({ hasGit: () => false });
     // An older build's own steps on its next start, then its INSERT, which names status.
