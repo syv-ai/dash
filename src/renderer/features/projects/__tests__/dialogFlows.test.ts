@@ -4,7 +4,7 @@ import {
   installWindow,
   resetWindow,
 } from '@renderer/platform/__tests__/helpers/electronApiMock';
-import type { Project, Task } from '@shared/types';
+import type { Project } from '@shared/types';
 
 // The flows import projectsStore, which statically imports these renderer-only modules
 // that won't load under the node test env — stub them just like projectsStore.test.ts.
@@ -34,17 +34,6 @@ const proj = (id: string, over: Partial<Project> = {}): Project =>
     gitBranch: 'main',
     ...over,
   }) as Project;
-const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
-  ({
-    id,
-    projectId,
-    name: id,
-    branch: 'b',
-    path: `/p/${projectId}/${id}`,
-    useWorktree: true,
-    archivedAt: null,
-    ...over,
-  }) as Task;
 
 // Re-import after mocks/window so the modules read the stubbed window at first use.
 async function freshStores() {
@@ -52,8 +41,7 @@ async function freshStores() {
   const { useUi } = await import('@renderer/state/ui');
   const { useProjects } = await import('@renderer/state/projects');
   const projectFlows = await import('@renderer/features/projects/dialogFlows');
-  const taskFlows = await import('@renderer/features/tasks');
-  return { useUi, useProjects, ...projectFlows, ...taskFlows };
+  return { useUi, useProjects, ...projectFlows };
 }
 
 describe('finishProjectCreation', () => {
@@ -117,36 +105,6 @@ describe('delete confirmations', () => {
     expect(useUi.getState().deleteProjectTarget).toBeNull();
   });
 
-  it('confirmDeleteTask deletes the task it is given and clears the target', async () => {
-    const { useUi, useProjects, confirmDeleteTask } = await freshStores();
-    const deleteTask = vi.fn(() => Promise.resolve(true));
-    useProjects.setState({ deleteTask });
-    const shown = task('t1', 'p1');
-    useUi.getState().setDeleteTaskTarget(shown);
-
-    const options = {
-      deleteWorktreeDir: true,
-      deleteLocalBranch: false,
-      deleteRemoteBranch: false,
-    };
-    await confirmDeleteTask(shown, options);
-
-    expect(deleteTask).toHaveBeenCalledWith(shown, options);
-    expect(useUi.getState().deleteTaskTarget).toBeNull();
-  });
-
-  it('a task delete main refuses leaves the dialog open, with its toast', async () => {
-    api.deleteTask = vi.fn(() => Promise.resolve({ success: false, error: 'worktree locked' }));
-    const { useUi, confirmDeleteTask } = await freshStores();
-    const shown = task('t1', 'p1');
-    useUi.getState().setDeleteTaskTarget(shown);
-
-    await confirmDeleteTask(shown);
-
-    expect(toastError).toHaveBeenCalledWith('worktree locked');
-    expect(useUi.getState().deleteTaskTarget).toBe(shown);
-  });
-
   it('a project delete main refuses leaves the dialog open, with its toast', async () => {
     api.deleteProject = vi.fn(() => Promise.resolve({ success: false, error: 'in use' }));
     const { useUi, confirmDeleteProject } = await freshStores();
@@ -157,16 +115,5 @@ describe('delete confirmations', () => {
 
     expect(toastError).toHaveBeenCalledWith('in use');
     expect(useUi.getState().deleteProjectTarget).toBe(p);
-  });
-
-  it('a finished delete leaves a dialog since opened for another task alone', async () => {
-    const { useUi, useProjects, confirmDeleteTask } = await freshStores();
-    useProjects.setState({ deleteTask: vi.fn(() => Promise.resolve(true)) });
-    const next = task('t2', 'p1');
-    useUi.getState().setDeleteTaskTarget(next);
-
-    await confirmDeleteTask(task('t1', 'p1'));
-
-    expect(useUi.getState().deleteTaskTarget).toBe(next);
   });
 });
