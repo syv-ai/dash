@@ -14,6 +14,12 @@ import {
   readPtyText,
 } from '../ptyManager';
 
+// No windows under test: activity, status-line and remote-control state broadcast to none.
+vi.mock('@main/utils/broadcast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@main/utils/broadcast')>()),
+  broadcast: () => {},
+}));
+
 // Electron's `app` (for the shell's rc folder and history file) is not there under vitest.
 vi.mock('../ptyShellConfig', () => ({
   ensureShellConfig: () => os.tmpdir(),

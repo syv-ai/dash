@@ -1,5 +1,4 @@
 export { activityEvents, activityMonitor } from './ActivityMonitor';
-export type { ActivityEventMap } from './ActivityMonitor';
 export { sessionCounts, trackActivity } from './activityTelemetry';
 export { isHookTarget } from './hookTarget';
 export {
