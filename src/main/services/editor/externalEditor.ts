@@ -113,7 +113,11 @@ function viaShellOnWindows(command: string, args: string[]): [string, string[]] 
  * first one installed, or `'custom'` for `custom`. Throws an `IpcError` when
  * the folder or the IDE isn't there.
  */
-export async function openInIde(folderPath: string, ide?: string, custom?: CustomIde) {
+export async function openInIde(
+  folderPath: string,
+  ide?: string,
+  custom?: CustomIde,
+): Promise<void> {
   if (!existsSync(folderPath)) throw new IpcError(`Path not found: ${folderPath}`, 'NOT_FOUND');
 
   if (ide === 'custom') {
