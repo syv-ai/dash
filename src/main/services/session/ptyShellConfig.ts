@@ -47,12 +47,14 @@ $ "
 RPROMPT=""
 `;
 
-/** A shell and its arguments; `verbatim`: the arguments are a raw Windows
- *  command line, joined by spaces and passed on unquoted. */
+/** A shell and its arguments. `verbatim`: the arguments are a raw Windows
+ *  command line, passed on unquoted; `ptyArgs` is that line whole for
+ *  node-pty, which takes a string as one, else the same `args`. */
 export interface CommandShell {
   file: string;
   args: string[];
   verbatim: boolean;
+  ptyArgs: string[] | string;
 }
 
 /**
@@ -65,13 +67,16 @@ export interface CommandShell {
  */
 export function commandShell(command: string): CommandShell {
   if (process.platform === 'win32') {
+    const args = ['/d', '/s', '/c', `"${command}"`];
     return {
       file: process.env.ComSpec || 'cmd.exe',
-      args: ['/d', '/s', '/c', `"${command}"`],
+      args,
       verbatim: true,
+      ptyArgs: args.join(' '),
     };
   }
-  return { file: process.env.SHELL || '/bin/sh', args: ['-lc', command], verbatim: false };
+  const args = ['-lc', command];
+  return { file: process.env.SHELL || '/bin/sh', args, verbatim: false, ptyArgs: args };
 }
 
 let shellConfigDir: string | null = null;

@@ -18,6 +18,7 @@ describe('commandShell', () => {
       file: '/bin/zsh',
       args: ['-lc', 'pnpm dev'],
       verbatim: false,
+      ptyArgs: ['-lc', 'pnpm dev'],
     });
   });
 
@@ -34,6 +35,7 @@ describe('commandShell', () => {
       file: 'C:\\Windows\\system32\\cmd.exe',
       args: ['/d', '/s', '/c', '"docker compose up -d && echo "up""'],
       verbatim: true,
+      ptyArgs: '/d /s /c "docker compose up -d && echo "up""',
     });
   });
 

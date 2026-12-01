@@ -59,8 +59,7 @@ beforeEach(() => {
     exec: vi.fn(async () => ({ code: 0, stderrTail: '' })),
     commandShell: vi.fn((cmd: string) => ({
       file: '/bin/zsh',
-      args: ['-lc', cmd],
-      verbatim: false,
+      ptyArgs: ['-lc', cmd],
     })),
     listeningPids: vi.fn(async () => [] as number[]),
     processName: vi.fn(async () => 'node'),
@@ -96,11 +95,10 @@ describe('start', () => {
     expect(deps.notifyChanged).toHaveBeenCalledWith('t1');
   });
 
-  it("hands a verbatim shell's arguments to the PTY as one raw command line", async () => {
+  it("hands the PTY a shell's raw Windows command line as it is", async () => {
     deps.commandShell.mockReturnValue({
       file: 'C:\\Windows\\system32\\cmd.exe',
-      args: ['/d', '/s', '/c', '"pnpm dev && echo up"'],
-      verbatim: true,
+      ptyArgs: '/d /s /c "pnpm dev && echo up"',
     });
     await runner.start('t1', port({ runCommand: 'pnpm dev && echo up' }));
     const opts = deps.startPty.mock.calls[0]![0] as Record<string, unknown>;
@@ -190,6 +188,11 @@ describe('stop chain', () => {
     [700, 'wslrelay.exe'],
     [701, 'vpnkit.exe'],
     [702, 'docker-proxy'],
+    [703, 'gvproxy'],
+    [704, 'rootlessport'],
+    [705, 'rootlesskit'],
+    [706, 'limactl'],
+    [707, 'OrbStack Helper'],
   ])('never kills port proxy PID %i (%s)', async (pid, name) => {
     deps.listeningPids.mockResolvedValueOnce([pid]);
     deps.processName.mockResolvedValueOnce(name);

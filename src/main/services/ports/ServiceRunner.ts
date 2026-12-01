@@ -23,7 +23,7 @@ export interface RunnerDeps {
   startPty(opts: {
     id: string;
     command: string;
-    /** A string is the raw Windows command line (a verbatim shell's arguments, joined). */
+    /** A string is a raw Windows command line. */
     args: string[] | string;
     cwd: string;
     cols: number;
@@ -41,7 +41,7 @@ export interface RunnerDeps {
   /** Run a short-lived command via the user's shell; resolves with exit code + stderr tail. */
   exec(command: string, cwd: string): Promise<{ code: number; stderrTail: string }>;
   /** How to run a command line in the user's shell on this platform. */
-  commandShell(command: string): { file: string; args: string[]; verbatim: boolean };
+  commandShell(command: string): { file: string; ptyArgs: string[] | string };
   listeningPids(port: number): Promise<number[]>;
   /** A process's executable name; null when unknown. */
   processName(pid: number): Promise<string | null>;
@@ -117,7 +117,7 @@ export class ServiceRunner {
     return this.deps.startPty({
       id: opts.id,
       command: shell.file,
-      args: shell.verbatim ? shell.args.join(' ') : shell.args,
+      args: shell.ptyArgs,
       cwd: opts.cwd,
       cols: 120,
       rows: 30,
@@ -323,8 +323,11 @@ export class ServiceRunner {
   }
 }
 
-/** Processes that hold a port for a container or a VM, not for the service itself. */
-const PORT_PROXY = /^(com\.docker\.|docker-proxy|wslrelay|vpnkit)/i;
+/** Processes that hold a port for a container or a VM, not for the service itself:
+ *  Docker Desktop, Docker's and rootless Docker/Podman's proxies, WSL, Podman
+ *  machine (gvproxy), Lima/Colima and OrbStack. */
+const PORT_PROXY =
+  /^(com\.docker\.|docker-proxy|wslrelay|vpnkit|gvproxy|rootlessport|rootlesskit|limactl|orbstack)/i;
 
 /** A proxy listener, or Windows' System process (pid 4), which holds http.sys's ports. */
 function isPortProxy(pid: number, name: string | null): boolean {
