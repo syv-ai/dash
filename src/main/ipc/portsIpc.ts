@@ -1,10 +1,9 @@
 import { handle } from './handle';
 import { z } from 'zod';
-import { IpcError, ipcError } from './validate';
+import { knownTask } from './known';
 import type { LinksPort } from './ports';
 import type { WatchTopicDef } from './watchIpc';
 import { WorkspacePortsRuntime, portLivenessService, watchPortsConfig } from '@main/services/ports';
-import { DatabaseService } from '@main/db';
 import { isWatched } from '@main/utils/senderWatches';
 
 const watchKey = (taskId: string) => `ports:${taskId}`;
@@ -22,9 +21,7 @@ function rearm(taskId: string, ports: { hostPort: number }[]): void {
 export const portsWatch: WatchTopicDef<'ports'> = {
   key: ({ taskId }) => watchKey(taskId),
   admit: ({ taskId }) => {
-    const task = DatabaseService.getTask(taskId);
-    if (!task) throw new IpcError(`Task ${taskId} not found`, 'NOT_FOUND');
-    watchPortsConfig(taskId, task.path);
+    watchPortsConfig(taskId, knownTask(taskId).path);
   },
   start: ({ taskId }) => {
     portLivenessService.watchTask(
@@ -44,8 +41,7 @@ export function registerPortsIpc(links: Pick<LinksPort, 'openWeb'>): void {
   });
 
   handle('ports:refresh', [z.string()], (_event, taskId) => {
-    const task = DatabaseService.getTask(taskId);
-    if (!task) return ipcError(`Task ${taskId} not found`, 'NOT_FOUND');
+    const task = knownTask(taskId);
     const data = WorkspacePortsRuntime.setupTask({
       taskId,
       worktreePath: task.path,
