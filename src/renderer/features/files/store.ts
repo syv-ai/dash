@@ -2,9 +2,9 @@
  * The files feature's main-side state: the working-tree watch behind the
  * all-files tree (and the editor's disk-backed views), ref-counted per folder
  * across everything that shows it, and the version that moves on each change
- * main reports (`editor:treeChanged`). The one listener on that event: a
- * listing keyed on the version reloads, and a store follows it with
- * `onTreeChanged`.
+ * main reports (`editor:treeChanged`). The files feature's one listener on
+ * that event: a listing keyed on the version reloads, and a store follows it
+ * with `onTreeChanged`.
  */
 import { create } from 'zustand';
 import {

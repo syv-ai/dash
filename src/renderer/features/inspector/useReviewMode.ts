@@ -96,7 +96,7 @@ export const reviewKeys = {
 };
 
 /**
- * Review mode in the task sidebar (spec Revision 3): entering, exiting and the jumps, the
+ * Review mode in the task sidebar: entering, exiting and the jumps, the
  * branch's own PR (the rail's badge and History's row) and the PR's commits for History.
  * What the mode's machine moves on its own is `reviewSurface`'s.
  */

@@ -55,6 +55,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   reviewCheckoutModule,
   editorModule,
   linksModule,
+  filesModule,
   editorWorkspaceModule,
   workspaceHostModule,
   layoutModule({
@@ -66,7 +67,6 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   tasksModule,
   systemHealthModule,
   portsModule,
-  filesModule,
   memoryModule,
   agentModule,
   claudeUpdateModule,

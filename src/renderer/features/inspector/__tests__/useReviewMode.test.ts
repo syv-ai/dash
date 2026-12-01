@@ -214,7 +214,7 @@ describe('reviewMode: entering', () => {
     expect(sidebar.showSegment).toHaveBeenLastCalledWith('threads');
   });
 
-  it('entering another PR with a landing shows that view (R5)', () => {
+  it('entering another PR with a landing shows that view', () => {
     setMode(PR);
     const { hook, ws, sidebar } = setup({ segment: 'overview' });
     hook.result.enter(PR8, 'threads');

@@ -64,7 +64,7 @@ let key: string;
 let cwd: string;
 let stop: () => void;
 let listings: Record<string, string[]>;
-/** The trees whose listing fails to read. */
+/** The reads that fail: a tree's listing by its name, a commit's files as `files:<sha>`. */
 let failing: Set<string>;
 let changes: Record<string, FileChange[]>;
 const host = {
@@ -146,7 +146,11 @@ beforeEach(() => {
         );
       }),
       editorListFilesInCommit: vi.fn(({ hash }: { hash: string }) =>
-        Promise.resolve({ success: true, data: changes[hash] ?? [] }),
+        Promise.resolve(
+          failing.has(`files:${hash}`)
+            ? { success: false, error: 'git timed out' }
+            : { success: true, data: changes[hash] ?? [] },
+        ),
       ),
     }),
   );
@@ -184,6 +188,16 @@ describe('picking a view', () => {
     await showFiles('abc');
     expect(tabs().tabs).toEqual(['c.ts']);
     expect(tabs()).toMatchObject({ active: 'c.ts', preview: 'c.ts' });
+  });
+
+  it('closes nothing while one of its reads failed', async () => {
+    failing.add('files:abc');
+    boot();
+    openEditor();
+    useEditorTabs.getState().open(key, 'b.ts');
+    editorWorkspace.selectView(key, COMMIT);
+    await showFiles('abc');
+    expect(tabs().tabs).toEqual(['b.ts']);
   });
 
   it('leaves in front a file of the view that already shows', async () => {

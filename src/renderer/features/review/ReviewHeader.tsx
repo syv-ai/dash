@@ -29,7 +29,7 @@ export function Branch({
 }
 
 /**
- * A PR's head in review mode (spec Revision 3): `PrTitle`, then `PrMergeLine`; `PrCard`
+ * A PR's head in review mode: `PrTitle`, then `PrMergeLine`; `PrCard`
  * builds its own from the same two. A failed reload says why until the next lands
  * (reloads are automatic: `useReviewData`).
  */

@@ -107,8 +107,9 @@ export const IDLE_SHOWN: ShownState<never> = Object.freeze({ ...IDLE, placeholde
 /**
  * What `useResource` shows for the key `id`. With `previous` (`keepPrevious`):
  * while the key has no data yet, the data last shown under another key stays,
- * flagged as a placeholder. Never the same key's own earlier data: after a
- * `clear`, a key shows nothing until it has loaded again.
+ * flagged as a placeholder. Never once the key's read failed (the other key's
+ * data would read as this one's answer), and never the same key's own earlier
+ * data: after a `clear`, a key shows nothing until it has loaded again.
  */
 export function shown<T>(
   state: ResourceState<T>,
@@ -116,7 +117,7 @@ export function shown<T>(
   previous?: { id: string; data: T },
 ): ShownState<T> {
   if (state === IDLE) return IDLE_SHOWN;
-  if (state.data === undefined && previous && previous.id !== id) {
+  if (state.data === undefined && state.status !== 'error' && previous && previous.id !== id) {
     return { ...state, data: previous.data, placeholder: true };
   }
   return { ...state, placeholder: false };

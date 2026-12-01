@@ -154,7 +154,7 @@ const draftCount = (drafts: number, summary: string): number => drafts + (summar
 
 /** What Finish review's button says: its label, and what the person's last
  *  review was (its tooltip; null before one). */
-interface FinishButton {
+export interface FinishButton {
   label: string;
   title: string | null;
 }

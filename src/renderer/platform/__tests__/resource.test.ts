@@ -362,6 +362,21 @@ describe('createResource', () => {
     expect(shown(resource.get('a'), 'a')).toEqual({ ...resource.get('a'), placeholder: false });
   });
 
+  it("keepPrevious drops the previous key's data once the new key's read fails", async () => {
+    const { resource, calls } = held();
+    resource.set('a', 'for a');
+    const previous = { id: 'a', data: resource.get('a').data! };
+
+    void resource.ensure('b').catch(() => {});
+    calls[0]!.reject(new Error('offline'));
+    await settled();
+    expect(shown(resource.get('b'), 'b', previous)).toMatchObject({
+      data: undefined,
+      placeholder: false,
+      status: 'error',
+    });
+  });
+
   it("keepPrevious never brings back the same key's own data after a clear", async () => {
     const { resource, calls } = held();
     resource.subscribe('k', () => {});

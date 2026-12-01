@@ -240,15 +240,20 @@ function reconcile(): void {
     : taskId
       ? (status?.files ?? null)
       : NO_FILES;
-  const settled = paths !== null && changedFiles !== null;
+  // Both reads came back: a failed one says nothing of the view, and may
+  // pass next time, so what waits on them waits on.
+  const settled =
+    listing.status === 'ready' &&
+    (changedState === null || changedState.status === 'ready') &&
+    paths !== null &&
+    changedFiles !== null;
 
   // Validate a restored commit view once the editor opens: a commit's tree
   // lists every file, so an empty listing means the sha is gone → working.
-  // Only a listing that read says so: a failed read may pass next time.
   // (A PR's view is never restored: review mode shows it afresh.)
   if (!wait.validated) {
     if (view.kind !== 'commit') wait.validated = true;
-    else if (settled && listing.status === 'ready') {
+    else if (settled) {
       wait.validated = true;
       if (paths.length === 0) {
         setView(WORKING);
@@ -476,7 +481,7 @@ export function useWorkspaceHost<T>(read: (host: WorkspaceHost | null) => T): T 
  */
 export const editorWorkspaceModule: StoreModule = {
   name: 'editorWorkspace',
-  after: ['projects', 'editor'],
+  after: ['projects', 'editor', 'files'],
   init({ add }) {
     const inFolder = (cwd: string) => useWorkspace.getState().current?.cwd === cwd;
 

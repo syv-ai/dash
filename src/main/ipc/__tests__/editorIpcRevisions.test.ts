@@ -85,4 +85,12 @@ describe('editor channels that name a revision', () => {
       success: false,
     });
   });
+
+  it('a repository with no commits yet has no history; a git that fails is a failure', async () => {
+    const empty = path.join(tmp, 'empty');
+    fs.mkdirSync(empty);
+    execFileSync('git', ['init', '-q'], { cwd: empty });
+    expect(await invoke('editor:listCommits', { cwd: empty })).toEqual({ success: true, data: [] });
+    expect(await invoke('editor:listCommits', { cwd: tmp })).toMatchObject({ success: false });
+  });
 });

@@ -267,23 +267,27 @@ export async function listDirectory(cwd: string, dirPath: string): Promise<DirEn
 /** A commit the checkout no longer has lists no files: an answer, which the
  *  renderer drops a restored view on. Any other failure stays a failure. */
 async function listCommitRepoFiles(cwd: string, hash: string): Promise<RepoListing> {
-  if (!(await hasCommit(cwd, hash))) return { files: [], dirs: [] };
-  const out = (
-    await execFileAsync('git', ['ls-tree', '-r', '-z', '--name-only', hash], {
+  let out: string;
+  try {
+    ({ stdout: out } = await execFileAsync('git', ['ls-tree', '-r', '-z', '--name-only', hash], {
       cwd,
       maxBuffer: 50 * 1024 * 1024,
       timeout: 15000,
-    })
-  ).stdout;
+    }));
+  } catch (error) {
+    if (!(await hasCommit(cwd, hash))) return { files: [], dirs: [] };
+    throw error;
+  }
   // A commit's symlinks are blobs (their target path): files here.
   return { files: out.split('\0').filter(Boolean).sort(), dirs: [] };
 }
 
-/** `rev-parse --verify --quiet` exits 1, silently, only for a revision that
- *  names no commit; 128 is git failing (not a repository, a lock). */
-async function hasCommit(cwd: string, hash: string): Promise<boolean> {
+/** Asked once a read failed. `rev-parse --verify --quiet` exits 1, silently,
+ *  only for a revision that names no commit (a gone sha, an unborn HEAD); 128
+ *  is git failing (not a repository, a lock). */
+async function hasCommit(cwd: string, rev: string): Promise<boolean> {
   try {
-    await execFileAsync('git', ['rev-parse', '--verify', '--quiet', `${hash}^{commit}`], {
+    await execFileAsync('git', ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`], {
       cwd,
       timeout: 5000,
     });
@@ -595,11 +599,18 @@ export function registerEditorIpc(): void {
       const limit = args.limit ?? 50;
       // HEAD's history, or a PR's commits (base..head, both present locally).
       const rev = args.range ? `${args.range.base}..${args.range.head}` : 'HEAD';
-      const { stdout } = await execFileAsync(
-        'git',
-        ['log', '--numstat', `--max-count=${limit}`, `--format=${COMMIT_LOG_FORMAT}`, rev],
-        { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
-      );
+      let stdout: string;
+      try {
+        ({ stdout } = await execFileAsync(
+          'git',
+          ['log', '--numstat', `--max-count=${limit}`, `--format=${COMMIT_LOG_FORMAT}`, rev],
+          { cwd: args.cwd, maxBuffer: 5 * 1024 * 1024, timeout: 15000 },
+        ));
+      } catch (error) {
+        // A repository with no commits yet has no history: an answer, not a failure.
+        if (!args.range && !(await hasCommit(args.cwd, 'HEAD'))) return { success: true, data: [] };
+        throw error;
+      }
       return { success: true, data: parseCommitLog(stdout) };
     },
   );
