@@ -87,10 +87,11 @@ class WorktreeService {
 
     const worktreePath = path.join(worktreesDir, `${slug}-${hash}`);
 
-    // Refused up front, so a failed add below never deletes a branch it didn't make.
+    // Refused up front, so a failed add below never deletes a branch or folder it didn't make.
     if ((await GitService.branchLocation(projectPath, branchName)) === 'local') {
       throw new Error(`Branch '${branchName}' already exists`);
     }
+    if (fs.existsSync(worktreePath)) throw new Error(`'${worktreePath}' already exists`);
     try {
       await runGit(
         projectPath,
