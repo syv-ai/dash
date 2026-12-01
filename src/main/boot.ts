@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as os from 'os';
 import { installGlobalErrorHandlers } from '@main/services/telemetry';
-import { loginShellEnv } from '@main/utils/loginShellEnv';
+import { launchEnv } from '@main/utils/loginShellEnv';
 
 /**
  * What runs before main.ts loads (entry.ts requires this first): the guards
@@ -24,7 +24,6 @@ installGlobalErrorHandlers();
 
 // ── PATH Fix ──────────────────────────────────────────────────
 function fixPath(): void {
-  const currentPath = process.env.PATH || '';
   const additions: string[] = [];
 
   if (process.platform === 'darwin') {
@@ -64,18 +63,7 @@ function fixPath(): void {
     if (process.env.VOLTA_HOME) additions.push(path.join(process.env.VOLTA_HOME, 'bin'));
   }
 
-  const shellEnv = process.platform === 'win32' ? null : loginShellEnv();
-  // A GUI launch has no editor of the user's; a terminal launch's own wins.
-  if (!process.env.VISUAL && shellEnv?.VISUAL) process.env.VISUAL = shellEnv.VISUAL;
-
-  // The shell's PATH first, so Homebrew's or nvm's tools beat the system's.
-  const pathSep = process.platform === 'win32' ? ';' : ':';
-  const pathSet = new Set([
-    ...(shellEnv?.PATH?.split(pathSep) ?? []),
-    ...currentPath.split(pathSep),
-    ...additions,
-  ]);
-  process.env.PATH = [...pathSet].join(pathSep);
+  Object.assign(process.env, launchEnv(process.env, process.platform, additions));
 }
 
 fixPath();

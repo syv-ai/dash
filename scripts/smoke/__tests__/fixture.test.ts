@@ -42,6 +42,7 @@ describe('fixtureEnv', () => {
   it("keeps the instance off your own Dash, data, Claude config, gh and az logins, Azure DevOps and apps, with the caller's env otherwise", () => {
     expect(fixtureEnv(plan, 'http://localhost:5555', 'http://127.0.0.1:4100', callers)).toEqual({
       PATH: `/fx/cli-stubs${delimiter}/usr/bin`,
+      DASH_SKIP_SHELL_ENV: '1',
       DASH_ADO_ORIGIN: 'http://127.0.0.1:4100',
       HOME: '/Users/me',
       DASH_USER_DATA_DIR: '/fx/userdata',

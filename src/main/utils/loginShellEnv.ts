@@ -21,6 +21,19 @@ function userShell(): string | null {
   }
 }
 
+/**
+ * Whether Dash keeps its environment as given. A launch from a terminal
+ * (`TERM` set) already has the user's shell's, possibly more (a venv,
+ * direnv, a project's bin), so its PATH must win; launchd and a desktop's
+ * launcher set no `TERM`. `DASH_SKIP_SHELL_ENV=1` asks for the same where a
+ * caller's PATH must win without a terminal (the smoke and perf fixtures).
+ * Not `SHLVL`: the AppImage's AppRun is a bash script, so every Linux launch
+ * has it. Not a TTY: a launch from a script pipes its output.
+ */
+function keepsOwnEnv(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.TERM) || env.DASH_SKIP_SHELL_ENV === '1';
+}
+
 const singleQuoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /**
@@ -29,7 +42,7 @@ const singleQuoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
  * session's environment, not the one the profile builds (Homebrew, nvm,
  * ~/.local/bin, the editor). It runs interactive too, as many profiles set
  * PATH only in the rc file. Electron's own Node prints the environment as
- * JSON between markers (as VS Code does), so no shell's syntax matters and
+ * JSON between markers (as VS Code reads it), so no shell's syntax matters and
  * whatever the profile prints is skipped. SIGKILL, because an interactive
  * bash or zsh ignores SIGTERM and the timeout would never end it.
  * Synchronous, since PATH must be whole before any other module loads.
@@ -64,4 +77,33 @@ export function loginShellEnv(
   } catch {
     return null;
   }
+}
+
+/**
+ * The PATH, and VISUAL where `env` has none, Dash runs with. Only a GUI
+ * launch reads the login shell; VS Code likewise skips the read for a launch
+ * from its CLI and has its own skip variable (VSCODE_SKIP_RESOLVING_SHELL_ENV).
+ * A launch from a terminal already has the shell's PATH and editor. A GUI
+ * launch puts the shell's PATH first, so Homebrew's or nvm's tools beat the
+ * system's; `additions` go last.
+ */
+export function launchEnv(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform,
+  additions: readonly string[],
+  readShell: () => LoginShellEnv | null = () => loginShellEnv(),
+): { PATH: string; VISUAL?: string } {
+  const shellEnv = platform === 'win32' || keepsOwnEnv(env) ? null : readShell();
+  const sep = platform === 'win32' ? ';' : ':';
+  const PATH = [
+    ...new Set([
+      ...(shellEnv?.PATH?.split(sep) ?? []),
+      ...(env.PATH ?? '').split(sep),
+      ...additions,
+    ]),
+  ]
+    .filter(Boolean)
+    .join(sep);
+  const VISUAL = env.VISUAL || shellEnv?.VISUAL;
+  return VISUAL ? { PATH, VISUAL } : { PATH };
 }

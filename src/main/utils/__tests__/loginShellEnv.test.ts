@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loginShellEnv } from '../loginShellEnv';
+import { launchEnv, loginShellEnv } from '../loginShellEnv';
 
 let tmp: string;
 
@@ -48,5 +48,44 @@ describe.skipIf(process.platform === 'win32')('loginShellEnv', () => {
 
   it('runs a real shell', () => {
     expect(loginShellEnv('/bin/sh')?.PATH).toEqual(expect.stringContaining('/'));
+  });
+});
+
+describe('launchEnv', () => {
+  const shell = { PATH: '/opt/homebrew/bin:/usr/bin', VISUAL: 'code --wait' };
+  const readShell = vi.fn(() => shell);
+
+  beforeEach(() => readShell.mockClear());
+
+  it('keeps the PATH of a terminal launch, or one that opts out, as given, ahead of the additions', () => {
+    for (const marker of [{ TERM: 'xterm-256color' }, { DASH_SKIP_SHELL_ENV: '1' }]) {
+      const env = { ...marker, PATH: '/stubs:/usr/bin' };
+      expect(launchEnv(env, 'darwin', ['/usr/local/bin'], readShell)).toEqual({
+        PATH: '/stubs:/usr/bin:/usr/local/bin',
+      });
+    }
+    expect(readShell).not.toHaveBeenCalled();
+  });
+
+  it("puts a GUI launch's login-shell PATH first and takes its VISUAL, even with SHLVL set", () => {
+    // The AppImage's AppRun is bash, so a Linux GUI launch has SHLVL.
+    const env = { PATH: '/usr/bin:/bin', SHLVL: '0' };
+    expect(launchEnv(env, 'darwin', ['/usr/local/bin'], readShell)).toEqual({
+      PATH: '/opt/homebrew/bin:/usr/bin:/bin:/usr/local/bin',
+      VISUAL: 'code --wait',
+    });
+  });
+
+  it("keeps a GUI launch's own VISUAL, and its PATH when the shell can't be read", () => {
+    const env = { PATH: '/usr/bin', VISUAL: 'zed' };
+    expect(launchEnv(env, 'linux', [], () => null)).toEqual({ PATH: '/usr/bin', VISUAL: 'zed' });
+    expect(launchEnv(env, 'linux', [], readShell).VISUAL).toBe('zed');
+  });
+
+  it('never reads a shell on Windows', () => {
+    expect(launchEnv({ PATH: 'C:\\bin' }, 'win32', ['C:\\npm'], readShell)).toEqual({
+      PATH: 'C:\\bin;C:\\npm',
+    });
+    expect(readShell).not.toHaveBeenCalled();
   });
 });

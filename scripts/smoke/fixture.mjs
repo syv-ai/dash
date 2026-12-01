@@ -96,6 +96,9 @@ export function fixtureEnv(plan, devUrl, adoOrigin, base = process.env) {
     ...withoutCaller(base),
     // Ahead of yours: the instance's gh and az are the stubs, never your logins.
     PATH: [plan.cliDir, base.PATH].filter(Boolean).join(delimiter),
+    // Dash keeps this PATH as given instead of putting the login shell's
+    // ahead of the stubs (main's `launchEnv`).
+    DASH_SKIP_SHELL_ENV: '1',
     DASH_ADO_ORIGIN: adoOrigin,
     DASH_USER_DATA_DIR: plan.userData,
     DASH_CLAUDE_BIN: plan.claudeBin,
