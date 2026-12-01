@@ -20,7 +20,7 @@ import type { EditorWorkspace } from '@renderer/features/editor/browser';
 import type { PrEntry } from '@renderer/features/git/views';
 import type { CommitSummary, EditorView } from '@renderer/features/editor';
 import type { OpenOptions } from '@renderer/features/files';
-import { usePrCommits, openFileAt } from '@renderer/features/editor';
+import { openFileAt, useRangeCommits } from '@renderer/features/editor';
 import { firstChangedTreeFile, viewOnSegment, type CodeSegment } from './sidebarState';
 import type { ReviewLanding } from '@renderer/features/review';
 
@@ -92,8 +92,7 @@ export const reviewKeys = {
   ownPr: branchPr,
   ownReview: (task: Pick<Task, 'path' | 'projectId'>, ownPr: BranchPr | null) =>
     ownPr ? { projectId: task.projectId, cwd: task.path, number: ownPr.number } : null,
-  commits: (review: PrReview | null) =>
-    review ? { number: review.number, base: review.base, head: review.head } : null,
+  commits: (review: PrReview | null) => (review ? { base: review.base, head: review.head } : null),
 };
 
 /**
@@ -112,7 +111,7 @@ export function useReviewMode(
   // Reading its review fetches it once if nothing has yet (PR-review log D123).
   const ownReview = usePrReview(reviewKeys.ownReview(task, ownPr));
   const prRange = useMemo(() => reviewKeys.commits(review), [review]);
-  const prCommits = usePrCommits(task.path, prRange);
+  const prCommits = useRangeCommits(task.path, prRange);
   return reviewMode({ taskPrs, review, ownPr, ownReview, prCommits }, task, ws, sidebar);
 }
 

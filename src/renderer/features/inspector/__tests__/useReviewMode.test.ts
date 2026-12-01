@@ -28,7 +28,7 @@ const h = vi.hoisted(() => {
     found,
     actions,
     prCommits,
-    /** History's commits for a range, as usePrCommits reads them. */
+    /** History's commits for a range, as useRangeCommits reads them. */
     commitsOf: vi.fn((_range: unknown) => prCommits),
     openFileAt: vi.fn(),
   };
@@ -611,7 +611,7 @@ describe("reviewMode: the branch's own PR", () => {
     const { hook } = setup({ segment: 'overview' });
     expect(hook.result.historyPr).toBeNull();
     expect(hook.result.commits).toBe(prCommits);
-    expect(commitsOf).toHaveBeenLastCalledWith({ number: 7, base: 'b1', head: 'h1' });
+    expect(commitsOf).toHaveBeenLastCalledWith({ base: 'b1', head: 'h1' });
   });
 
   it('in normal mode there are no PR commits', () => {

@@ -1,5 +1,5 @@
 export { mayCloseEditor } from './closeGuard';
-export { usePrCommits } from './data/usePrCommits';
+export { useRangeCommits } from './data/useRangeCommits';
 export { useEditors } from './editorsStore';
 export type { DiffFileTarget } from './editorsStore';
 export { useEditorTabs } from './editorTabsStore';

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { isDirty, saveWorking, type DiskStamp } from '../models';
-import { confirm, ipc } from '@renderer/platform';
+import { clock, confirm, ipc } from '@renderer/platform';
 
 export interface StaleInfo {
   currentMtimeMs: number;
@@ -97,7 +97,7 @@ export function useEditorSave({ cwd, filePath, model, loadId, reload, onSaved }:
       onSaved?.(content);
       setStale(null);
       setSavedPill(true);
-      window.setTimeout(() => setSavedPill(false), 1000);
+      clock.after(1000, () => setSavedPill(false));
     },
     [cwd, filePath, model, onSaved],
   );

@@ -19,5 +19,5 @@ export async function openFileLink(
     if (abs && openFileAt(abs, linkRange(line, col))) return;
   }
   const res = await ipc().openInEditor({ cwd, filePath, line, col });
-  if (!res.success) console.warn('[FilePathLink] openInEditor failed:', res.error);
+  if (!res.success) console.warn('[openFileLink] openInEditor failed:', res.error);
 }

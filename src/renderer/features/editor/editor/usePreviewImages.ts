@@ -32,9 +32,8 @@ const previewImages = createResource<ImagesKey, ImagesRead>({
   key: ({ cwd, paths, treeVersion }) => JSON.stringify([cwd, treeVersion, paths]),
   fetch: async ({ cwd, paths }) => {
     const resp = await ipc().editorReadImages({ cwd, paths: [...paths] });
-    const images: PreviewImage[] = resp.success
-      ? resp.data!
-      : paths.map(() => ({ refused: 'missing' }));
+    const images: PreviewImage[] =
+      resp.success && resp.data ? resp.data : paths.map(() => ({ refused: 'missing' }));
     return { cwd, images: new Map(paths.map((p, i) => [p, images[i]!])) };
   },
   // Data URIs are big: hold the last set beside the one shown, no more.
