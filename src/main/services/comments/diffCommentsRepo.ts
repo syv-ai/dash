@@ -106,7 +106,8 @@ export interface DiffCommentsRepo {
    * it. Only the editor moves a working file's comments (agents never write
    * them); as an invariant, one that is not at `from` is left where it is,
    * and a PR's draft is never moved or deleted by an edit: its lines are the
-   * PR's. Another task's row is not touched. Returns the task's ones that still exist, as they are now.
+   * PR's. Another task's row is not touched. Returns the task's ones that
+   * still exist, as they are now.
    */
   moveWithFile(taskId: string, moves: readonly DiffCommentMove[]): DiffComment[];
   /** A draft written, edited or moved by an agent. Rewriting the person's text
