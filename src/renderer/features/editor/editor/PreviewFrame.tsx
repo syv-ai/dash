@@ -1,8 +1,9 @@
 import { useMemo, useReducer } from 'react';
 import { roleColor } from '../monacoTheme';
 import { previewDocument, type PreviewKind, type PreviewPalette } from './previewDocument';
-import { mountedWith, srcdocNavigation } from './srcdocNavigation';
+import { mountedWith, srcdocNavigation, stalled } from './srcdocNavigation';
 import { usePreviewImages } from './usePreviewImages';
+import { clock, useNow } from '@renderer/platform';
 import { useMeasure } from '@renderer/ui/hooks';
 import { cn } from '@renderer/lib';
 
@@ -66,16 +67,23 @@ export function PreviewFrame({ kind, cwd, filePath, text, isDark, background }: 
   );
 }
 
-/** The sandboxed frame, given one document at a time (`srcdocNavigation`). */
+/** How often a frame holding a document checks whether its load has stalled. */
+const STALL_TICK_MS = 1000;
+
+/** The sandboxed frame, given one document at a time (`srcdocNavigation`); busy while it loads. */
 function SrcdocFrame({ kind, doc }: { kind: PreviewKind; doc: string }) {
   const [nav, dispatch] = useReducer(srcdocNavigation, doc, mountedWith);
+  const now = useNow(STALL_TICK_MS);
   // Set during render (React's state-from-props pattern): `latest` is the last doc passed.
-  if (nav.latest !== doc) dispatch({ type: 'want', doc });
+  if (nav.latest !== doc) dispatch({ type: 'want', doc, at: clock.now() });
+  else if (stalled(nav, now)) dispatch({ type: 'stalled' });
   return (
     <iframe
+      key={nav.frame}
       title={kind === 'html' ? 'HTML preview' : 'Markdown preview'}
       srcDoc={nav.given}
       sandbox="allow-popups"
+      aria-busy={nav.loading}
       onLoad={() => dispatch({ type: 'loaded' })}
       className={cn('h-full w-full border-0', kind === 'html' && 'bg-white')}
     />
