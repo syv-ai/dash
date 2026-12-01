@@ -8,7 +8,7 @@ import { broadcastProjectsChanged } from './projectEvents';
  * without one) and tell the renderer, whose git views follow
  * `project.isGitRepo`.
  */
-export async function redetectProjectGit(projectId: string): Promise<void> {
+async function redetectProjectGit(projectId: string): Promise<void> {
   const project = DatabaseService.getProjects().find((p) => p.id === projectId);
   if (!project) return;
   const isGitRepo = hasGit(project.path);

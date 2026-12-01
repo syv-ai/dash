@@ -12,8 +12,7 @@ export type HookEntry = { matcher: string; hooks: Hook[] };
 /**
  * Every hook event Dash has ever written: entries under these may be Dash's
  * to replace. `PostToolUseFailure` is no longer written but stays so its
- * stale entries are dropped; `Subagent*` are written again since S3,
- * `PermissionRequest` since H3.
+ * stale entries are dropped.
  */
 export const DASH_HOOK_EVENTS = [
   'Stop',

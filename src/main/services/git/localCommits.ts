@@ -127,7 +127,7 @@ const NOT_SERVED =
  * checked out in a worktree. Keeping the branch is right then; any other
  * failure (network, auth, a missing ref) is a real one.
  */
-export const isFastForwardConflict = (err: unknown): boolean =>
+const isFastForwardConflict = (err: unknown): boolean =>
   /non-fast-forward|\[rejected\]|refusing to fetch into branch|checked out/i.test(gitStderr(err));
 
 const hasRef = (cwd: string, ref: string, run: RunGit) =>

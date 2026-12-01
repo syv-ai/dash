@@ -12,9 +12,6 @@ import {
   type UsageLimitState,
 } from './usageLimitState';
 
-/** Main → renderer: the account's usage limit hit, or null. */
-export const USAGE_LIMIT_CHANNEL = 'pty:usageLimit';
-
 /** setTimeout's ceiling (~24.8 days); a weekly reset is re-armed past it. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -83,7 +80,7 @@ class UsageLimitServiceImpl {
   }
 
   private emit(): void {
-    broadcast(USAGE_LIMIT_CHANNEL, this.state.hit);
+    broadcast('pty:usageLimit', this.state.hit);
   }
 }
 

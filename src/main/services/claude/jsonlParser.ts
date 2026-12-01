@@ -10,7 +10,7 @@ import { reportFindings } from '@main/claudeContract/driftReporter';
 import { checkTranscriptEntryType } from '@main/claudeContract/internalSchemas';
 import { parseClaudeVersion } from '@main/claudeContract/claudeVersions';
 
-export function extractToolCalls(content: ContentBlock[] | string): ToolCallInfo[] {
+function extractToolCalls(content: ContentBlock[] | string): ToolCallInfo[] {
   if (typeof content === 'string') return [];
 
   const toolCalls: ToolCallInfo[] = [];
@@ -26,7 +26,7 @@ export function extractToolCalls(content: ContentBlock[] | string): ToolCallInfo
   return toolCalls;
 }
 
-export function extractToolResults(content: ContentBlock[] | string): ToolResultInfo[] {
+function extractToolResults(content: ContentBlock[] | string): ToolResultInfo[] {
   if (typeof content === 'string') return [];
 
   const results: ToolResultInfo[] = [];

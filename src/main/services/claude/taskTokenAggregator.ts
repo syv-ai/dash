@@ -205,7 +205,7 @@ export class TokenStatsAggregator {
  * The session a transcript belongs to, from its path in the transcript dir:
  * `<session>.jsonl`, or a subagent's under `<session>/subagents/`.
  */
-export function transcriptSession(entry: string): string {
+function transcriptSession(entry: string): string {
   const first = entry.split(/[\\/]/)[0]!;
   return first.endsWith('.jsonl') ? first.slice(0, -'.jsonl'.length) : first;
 }
