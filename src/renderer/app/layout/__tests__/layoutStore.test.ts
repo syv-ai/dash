@@ -289,7 +289,7 @@ describe('narrow ⇄ expanded', () => {
     expect(px(inspector.pct)).toBeCloseTo(px(40 + pctOf(240) - pctOf(RAIL_PX)), -0.5);
   });
 
-  it('a task picked before the task sidebar mounts is planned once its handle is live, not on the stub', async () => {
+  it('a task picked before the task sidebar mounts lands once its handle is live, not on the stub', async () => {
     useProjects.setState({ activeTaskId: null });
     mount({ inspectorMounted: false });
     useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
@@ -303,10 +303,10 @@ describe('narrow ⇄ expanded', () => {
     inspector.phase = 'live';
     expect(state().motion).toBeNull();
     await Promise.resolve();
-    const held = state().motion!;
-    expect(held).toMatchObject({ to: 'expanded', phase: 'held' });
-    // The list keeps the narrow column's px, not the stub's nothing.
-    expect(held.listPct! / 100).toBeCloseTo(px(26) / (held.width - 8), 2);
+    // At once, no ease: the expanded width, the left sidebar's room taken.
+    expect(state()).toMatchObject({ motion: null, motionPhase: null, changesAnimating: false });
+    expect(inspector.pct).toBeGreaterThan(26);
+    expect(left.collapsed).toBe(true);
   });
 
   it('a panel unmounted before its deferred plan runs is not planned', async () => {
@@ -350,7 +350,15 @@ describe('leaving the task', () => {
 describe('a task switch', () => {
   const other = { id: 't2', projectId: 'p1', name: 't2', path: '/w/t2' } as Task;
 
-  it('from an expanded task to a narrow one resizes to the narrow width, holding nothing', async () => {
+  const landed = () =>
+    expect(state()).toMatchObject({
+      motion: null,
+      motionPhase: null,
+      changesAnimating: false,
+      sidebarAnimating: false,
+    });
+
+  it('from an expanded task to a narrow one lands at the narrow width at once', async () => {
     useProjects.setState({ tasksByProject: { p1: [task, other] } });
     mount();
     openFile();
@@ -359,19 +367,48 @@ describe('a task switch', () => {
     listPx = 500;
     useProjects.setState({ activeTaskId: 't2' });
     expect(state().expanded).toBe(false);
-    expect(state().motion).toBeNull();
-    await settle();
+    landed();
     expect(inspector.pct).toBe(26);
     // The left sidebar expanding lent comes back.
     expect(left.collapsed).toBe(false);
   });
 
-  it('to an expanded task still plans the expand', () => {
+  it('to an expanded task lands at the expanded width at once, without waiting for the editor', () => {
+    pendingLoad();
     useProjects.setState({ tasksByProject: { p1: [task, other] }, activeTaskId: 't2' });
     mount();
     useEditors.getState().open({ cwd: task.path, filePath: 'a.ts' });
     useProjects.setState({ activeTaskId: 't1' });
-    expect(state().motion).toMatchObject({ to: 'expanded', phase: 'held' });
+    landed();
+    expect(inspector.pct).toBeGreaterThan(26);
+    expect(left.collapsed).toBe(true);
+  });
+
+  it("mid-ease of the user's own expand lands the new task and leaves no flag to ease the next move", async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    mount();
+    openFile();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(state().motionPhase).toBe('easing');
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(inspector.pct).toBe(26);
+    expect(left.collapsed).toBe(false);
+    await settle();
+    landed();
+  });
+
+  it('to an expanded task behind the rail gives back the left sidebar at once', async () => {
+    useProjects.setState({ tasksByProject: { p1: [task, other] } });
+    mount();
+    openFile();
+    await settle();
+    layout.actions.toggleInspector();
+    await settle();
+    useProjects.setState({ activeTaskId: 't2' });
+    landed();
+    expect(inspector.collapsed).toBe(true);
+    expect(left.collapsed).toBe(false);
   });
 });
 

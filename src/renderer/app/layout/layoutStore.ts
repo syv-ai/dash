@@ -272,9 +272,10 @@ export function createLayout() {
   // render (the editor never shows for a frame before it clears), and going
   // narrow measures the split's list while it is still there.
   //
-  // A task switch (`switched`) that lands narrow holds nothing: the list it
-  // would measure is the outgoing task's. The panel eases straight to narrow.
-  const planExpanded = (expanded: boolean, switched = false) => {
+  // A task switch, or a task arriving from the project page (`lands`), lands
+  // at once (D199): no hold, no ease, and going narrow measures no list (it
+  // would be the outgoing task's). The user's own moves keep the motion.
+  const planExpanded = (expanded: boolean, lands = false) => {
     cancelExpandPlan();
     cancelExpandPlan = () => {};
     const panel = inspector;
@@ -320,7 +321,7 @@ export function createLayout() {
       });
       width = plan.panelPct;
       listPct = plan.listPct;
-    } else if (width !== null && !switched) {
+    } else if (width !== null && !lands) {
       // The list panel, which the narrow column keeps.
       const list = inspectorBody.current?.querySelector('[data-panel][id="list"]');
       const listPx = list?.getBoundingClientRect().width;
@@ -337,20 +338,26 @@ export function createLayout() {
       // Narrow behind a collapsed task sidebar: the left sidebar comes back
       // on its own, through the planned motion so its content fades in at
       // its width (`leftHold`).
-      if (restoreLeft) runMotion({ movesLeft: true, move: () => left.expand() });
+      if (!restoreLeft) return;
+      const expandLeft = () => left.expand();
+      if (lands) motion.land({ move: expandLeft });
+      else runMotion({ movesLeft: true, move: expandLeft });
       return;
     }
     const targetWidth = width;
-    if (switched && !expanded) {
-      cancelExpandPlan = runMotion({
-        movesLeft: restoreLeft,
-        move: () => {
-          if (inspector !== panel) return;
-          panel.resize(`${targetWidth}%`);
-          if (restoreLeft) left.expand();
-        },
-        done: settleClose,
-      });
+    // Room is freed before it is taken, so the centre's minimum never clamps
+    // a panel mid-plan. A panel unmounted meanwhile is left be.
+    const move = () => {
+      if (inspector !== panel) return;
+      if (collapseLeft) {
+        left.collapse();
+        leftFreedByExpand = freedPct;
+      }
+      panel.resize(`${targetWidth}%`);
+      if (restoreLeft) left.expand();
+    };
+    if (lands) {
+      motion.land({ move, done: settleClose });
       return;
     }
     // The expanded width: where expanding goes, where narrowing comes from.
@@ -371,17 +378,7 @@ export function createLayout() {
           }
         : undefined,
       movesLeft: collapseLeft || restoreLeft,
-      // Room is freed before it is taken, so the centre's minimum never
-      // clamps a panel mid-plan. A panel unmounted meanwhile is left be.
-      move: () => {
-        if (inspector !== panel) return;
-        if (collapseLeft) {
-          left.collapse();
-          leftFreedByExpand = freedPct;
-        }
-        panel.resize(`${targetWidth}%`);
-        if (restoreLeft) left.expand();
-      },
+      move,
       done: settleClose,
     });
   };
@@ -623,7 +620,7 @@ export function createLayout() {
       if (!planOnMount) return;
       planOnMount = false;
       queueMicrotask(() => {
-        if (inspector === handle) planExpanded(get().expanded);
+        if (inspector === handle) planExpanded(get().expanded, true);
       });
     },
   };

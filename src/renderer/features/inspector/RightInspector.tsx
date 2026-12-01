@@ -206,6 +206,10 @@ export function RightInspector({
   // Expanded, Details takes the whole body; the editor stays mounted out of
   // sight, so leaving Details finds it as it was.
   const split = expanded && segment !== 'details';
+  // Mounted split with no motion (a task switch lands its layout, D199): the
+  // editor fades in, this once; the user's own moves fade it themselves.
+  const [landedSplit, setLandedSplit] = useState(() => split && !motion && !railed);
+  if (landedSplit && (!split || motion)) setLandedSplit(false);
   // Agent's pane: the session's scratchpad or the project's memory.
   const agentPane = useTaskSidebar((s) => s.agentPane);
   // Files' scope: the user's pick for this task, else the changes when its
@@ -826,7 +830,13 @@ export function RightInspector({
                     {/* Mounted while open, out of sight while narrow: its tabs,
                     scroll and unsaved edits wait for the next file to open. */}
                     {editorMounted && (
-                      <div className={cn(split ? 'h-full' : 'hidden', editorMotionClass(motion))}>
+                      <div
+                        className={cn(
+                          split ? 'h-full' : 'hidden',
+                          editorMotionClass(motion),
+                          landedSplit && 'motion-safe:animate-fade-in',
+                        )}
+                      >
                         <EditorSheet closeBinding={keybindings.closeDiff} onClose={onCloseDiff}>
                           <Suspense fallback={null}>
                             <EditorGroups

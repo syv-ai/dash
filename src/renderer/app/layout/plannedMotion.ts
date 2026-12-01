@@ -36,6 +36,10 @@ export interface PlannedMotion {
    *  superseded before its move lands it at once, without the ease, so a
    *  quick second toggle never loses the first. Its own cancel drops it. */
   run(plan: MotionPlan): () => void;
+  /** Moves the panels at once, at no ease (a task switch, D199): supersedes
+   *  the running plan without landing the move it owes, which was for the
+   *  layout being left. */
+  land(plan: Pick<MotionPlan, 'move' | 'done'>): void;
   /** Ends any motion at once, its content let go (nothing to move with). */
   stop(): void;
   /** The ease in force, for clearing panels' `animate` flags: the slower
@@ -48,7 +52,8 @@ export interface PlannedMotion {
  * sidebars move, so they can't drift: the content takes its held layout first
  * (`held`: it paints, clipped by the panel), then, once frames settle, every
  * panel eases (`easing`), and the content lets go after. A new motion
- * supersedes the one running: one not yet moved moves at once, unheld.
+ * supersedes the one running: one not yet moved moves at once, unheld. A
+ * task switch lands instead (`land`, D199): no hold, no ease.
  */
 export function createPlannedMotion({
   onState,
@@ -60,17 +65,36 @@ export function createPlannedMotion({
   animate: (panels: { changes?: boolean; sidebar?: boolean }) => void;
 }): PlannedMotion {
   let running = false;
-  // Ends the running plan. `land`: a new one supersedes it, so a move it still
-  // owes lands at once, unheld and without the ease; otherwise it is dropped.
-  let endRunning: (land: boolean) => void = () => {};
+  // The running plan set the panels' `animate` flags and its ease hasn't
+  // cleared them: ended early, they must clear here, or the next snap eases.
+  let flagged = false;
+  // Ends the running plan. `landOwed`: a new one supersedes it, so a move it
+  // still owes lands at once, unheld and without the ease; otherwise it is
+  // dropped.
+  let endRunning: (landOwed: boolean) => void = () => {};
+
+  // Ends the running plan, its owed move dropped. `allFlags`: clear the
+  // `animate` flags whoever set them (another ease, the TUI's resize).
+  const drop = (allFlags = false) => {
+    endRunning(false);
+    endRunning = () => {};
+    running = false;
+    if (!flagged && !allFlags) return;
+    flagged = false;
+    animate({ changes: false, sidebar: false });
+  };
 
   return {
     easeNow: () => panelEaseMs(running ? EXPAND_EASE_MS : undefined),
     stop() {
-      endRunning(false);
-      endRunning = () => {};
-      running = false;
+      drop();
       onState(null);
+    },
+    land(plan) {
+      drop(true);
+      onState(null);
+      plan.move();
+      plan.done?.();
     },
     run(plan) {
       endRunning(true);
@@ -82,6 +106,7 @@ export function createPlannedMotion({
       let owed = true;
       const ease = () => {
         owed = false;
+        flagged = true;
         animate(plan.movesLeft ? { changes: true, sidebar: true } : { changes: true });
         const leftBefore = plan.movesLeft ? measureLeft() : null;
         const width = plan.move();
@@ -91,6 +116,7 @@ export function createPlannedMotion({
         onState({ phase: 'easing', hold, left });
         timer = setTimeout(() => {
           running = false;
+          flagged = false;
           endRunning = () => {};
           animate({ changes: false, sidebar: false });
           onState(null);
@@ -112,8 +138,8 @@ export function createPlannedMotion({
         cancelSettle();
         clearTimeout(timer);
       };
-      endRunning = (land) => {
-        const lands = land && owed;
+      endRunning = (landOwed) => {
+        const lands = landOwed && owed;
         cancel();
         if (!lands) return;
         plan.move();
