@@ -115,7 +115,7 @@ describe('commentRoleTip', () => {
 
 describe('writeErrorText', () => {
   it('says why a write failed, with the token’s fix unless it is shown apart', () => {
-    expect(writeErrorText({ kind: 'other', message: 'offline' })).toBe('offline');
+    expect(writeErrorText({ kind: 'other', message: 'offline.' })).toBe('offline');
     expect(writeErrorText({ kind: 'scope', fix: 'gh auth refresh -s repo' })).toBe(
       "the token can't write to this PR (gh auth refresh -s repo)",
     );

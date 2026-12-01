@@ -39,3 +39,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Startup:** started from the Dock, Finder or a desktop launcher, Dash now takes PATH and `$VISUAL` from your own login shell (bash and fish too, and on Linux), ahead of the system's PATH; started from a terminal, it keeps that terminal's. Nothing to do.
 - **Windows:** New project accepts a folder path like `C:\code\app`, and a task's file opened from a link or a go-to-definition opens in its editor. Nothing to do.
 - **PR review:** a write the PR refuses (a reply, a resolve, a reaction, Finish review) now says why in the same words everywhere, including a pending review on GitHub, and Finish review says your drafts are kept. Nothing to do.
+- **PR review:** a write the PR refuses (a reply, a resolve, a reaction, Finish review) now says why in the same words everywhere (a pending review on GitHub included), and Finish review says your drafts are kept. Nothing to do.

@@ -417,19 +417,11 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
   /** Per task, the person's writes (an upsert, a delete) against the lists
    *  asked of main: a list that may lack one is asked again (`reask`). */
   const stamps = writeStamps();
-  /** Per task, the one list asked again for the lists dropped, until it is
-   *  answered, and whether a dropped one was asked `orNone` (it is too). */
-  type Reask = { asked: Promise<void>; orNone: boolean };
-  const reasks = new Map<string, Reask>();
+  /** The tasks a dropped list was asked `orNone` for: the one asked again is too. */
+  const reaskOrNone = new Set<string>();
   /** Delete row `id` of `taskId` in main, as one of the task's writes. */
-  const deleteRow = (taskId: string, id: string) => {
-    const done = stamps.begin(taskId);
-    // Sent now, in order with the store's other calls; a bridge that throws
-    // at once rejects, and the write is answered still.
-    void new Promise((resolve) => resolve(ipc().diffCommentsDelete({ id })))
-      .catch(() => undefined)
-      .finally(done);
-  };
+  const deleteRow = (taskId: string, id: string) =>
+    stamps.send(taskId, () => ipc().diffCommentsDelete({ id }));
 
   // The lists asked of main and not answered yet, by task, and the tasks whose
   // dropped list waits to be asked again: one at a time for a task that is
@@ -460,21 +452,12 @@ export const useCommentsStore = create<CommentsStore>((set, get) => {
    *  list however many were dropped, and the task loading until it is in. */
   const reask = (taskId: string, orNone: boolean): Promise<void> => {
     loading.add(taskId);
-    const pending = reasks.get(taskId);
-    if (pending) {
-      pending.orNone ||= orNone;
-      return pending.asked;
-    }
-    const next: Reask = {
-      orNone,
-      asked: stamps.settled(taskId).then((): Promise<void> | undefined => {
-        reasks.delete(taskId);
-        loading.delete(taskId);
-        return isHeld(taskId) ? fetchTask(taskId, next.orNone) : undefined;
-      }),
-    };
-    reasks.set(taskId, next);
-    return next.asked;
+    if (orNone) reaskOrNone.add(taskId);
+    return stamps.reask(taskId, async () => {
+      const none = reaskOrNone.delete(taskId);
+      loading.delete(taskId);
+      if (isHeld(taskId)) await fetchTask(taskId, none);
+    });
   };
 
   /** A comment of a held task, shown or not. */

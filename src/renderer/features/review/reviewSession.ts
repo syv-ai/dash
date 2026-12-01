@@ -278,7 +278,8 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         summaryBase.set(key, theirs?.updatedAt ?? '');
         offerMine('The agent rewrote the review summary while you were writing it.', {
           key: `summary-conflict-${key}`,
-          ...(said ? { quote: said, whose: 'Theirs' } : { quote: 'They cleared it.' }),
+          quote: said || null,
+          whose: 'Theirs',
           use: () => {
             cancelPending();
             unsaved.set(key, mine);
@@ -354,8 +355,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       try {
         const resp = await ipc().prReviewViewed({ taskId, provider, number });
         if (markWrites.stale(key, asked)) {
-          await markWrites.settled(key);
-          return get().loadViewed(taskId, provider, number);
+          return markWrites.reask(key, () => get().loadViewed(taskId, provider, number));
         }
         if (resp.success && resp.data) {
           set({ viewed: { ...get().viewed, [key]: resp.data } });
@@ -377,15 +377,8 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
       const marks = { ...get().viewed[key] };
       if (blob === null) delete marks[path];
       else marks[path] = blob;
-      const done = markWrites.begin(key);
       set({ viewed: { ...get().viewed, [key]: marks } });
-      // Sent now, in order with the store's other calls; a bridge that throws
-      // at once rejects, and the write is answered still.
-      void new Promise((resolve) =>
-        resolve(ipc().prReviewSetViewed({ taskId, provider, number, path, blob })),
-      )
-        .catch(() => undefined)
-        .finally(done);
+      markWrites.send(key, () => ipc().prReviewSetViewed({ taskId, provider, number, path, blob }));
     },
 
     setResolved: async (projectId, cwd, review, threadId, resolved) => {

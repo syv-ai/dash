@@ -351,6 +351,40 @@ describe('reviewSession viewed marks and a read in flight', () => {
     await loading;
     expect(usePrReviews.getState().viewed[key]).toEqual({ 'a.ts': 'b1', 'b.ts': 'b2' });
   });
+
+  it('asks for the marks again only once main has answered the mark the reply may lack', async () => {
+    const replies: Array<() => void> = [];
+    api.prReviewViewed = vi.fn(
+      () => new Promise((r) => replies.push(() => r({ success: true, data: { 'b.ts': 'b2' } }))),
+    ) as never;
+    let answerMark!: () => void;
+    api.prReviewSetViewed = vi.fn(
+      () => new Promise((r) => (answerMark = () => r({ success: true }))),
+    ) as never;
+    const { usePrReviews, reviewKey } = await freshStore();
+    const loading = usePrReviews.getState().loadViewed('t1', 'github', 4);
+    usePrReviews.getState().setViewed('t1', 'github', 4, 'b.ts', 'b2');
+    replies.shift()!();
+    await new Promise((r) => setTimeout(r, 0));
+    // The reply may lack the mark, and the mark is unanswered: no read yet.
+    expect(api.prReviewViewed).toHaveBeenCalledTimes(1);
+    answerMark();
+    await vi.waitFor(() => expect(api.prReviewViewed).toHaveBeenCalledTimes(2));
+    replies.shift()!();
+    await loading;
+    expect(usePrReviews.getState().viewed[reviewKey('t1', 'github', 4)]).toEqual({ 'b.ts': 'b2' });
+  });
+
+  it('a mark whose bridge throws at once leaves the next read to land', async () => {
+    api.prReviewSetViewed = vi.fn(() => {
+      throw new Error('bridge gone');
+    }) as never;
+    api.prReviewViewed = vi.fn(() => Promise.resolve({ success: true, data: { 'a.ts': 'b1' } }));
+    const { usePrReviews, reviewKey } = await freshStore();
+    usePrReviews.getState().setViewed('t1', 'github', 4, 'b.ts', 'b2');
+    await usePrReviews.getState().loadViewed('t1', 'github', 4);
+    expect(usePrReviews.getState().viewed[reviewKey('t1', 'github', 4)]).toEqual({ 'a.ts': 'b1' });
+  });
 });
 
 describe('reviewSession summaries', () => {

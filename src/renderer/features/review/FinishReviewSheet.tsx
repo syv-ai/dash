@@ -306,8 +306,8 @@ function WriteError({
       ? `${posted} ${posted === 1 ? 'comment was' : 'comments were'} posted; the rest are kept as drafts.`
       : 'Your drafts are kept.';
   const [copied, flashCopied] = useFlash();
-  // The fix is shown below, to copy; a forge's message may end in its own stop.
-  const why = `Could not post the review: ${writeErrorText(error, false).replace(/[.\s]+$/, '')}. ${kept}`;
+  // The fix is shown below, to copy.
+  const why = `Could not post the review: ${writeErrorText(error, false)}. ${kept}`;
   if (error.kind !== 'scope') {
     return <p className="text-xs break-words text-state-fail">{why}</p>;
   }

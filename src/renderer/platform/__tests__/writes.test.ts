@@ -53,6 +53,17 @@ describe('keyedQueue', () => {
     expect(await next).toBe('next');
   });
 
+  it('settles a job that throws at once as one that rejects, in either path', async () => {
+    const queue = keyedQueue();
+    const boom = (): Promise<void> => {
+      throw new Error('at once');
+    };
+    const first = queue.run('a', boom);
+    const second = queue.run('a', boom);
+    await expect(first).rejects.toThrow('at once');
+    await expect(second).rejects.toThrow('at once');
+  });
+
   it('starts at once again once the key has drained', async () => {
     const queue = keyedQueue();
     await queue.run('a', () => Promise.resolve());
@@ -100,6 +111,40 @@ describe('writeStamps', () => {
   });
 });
 
+describe('writeStamps.send', () => {
+  it('sends at once, and counts the write answered however it ends', async () => {
+    const stamps = writeStamps();
+    const call = vi.fn(() => {
+      throw new Error('bridge gone');
+    });
+    stamps.send('t', call);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(stamps.stale('t', 0)).toBe(true);
+    await stamps.settled('t');
+    expect(stamps.stale('t', 1)).toBe(false);
+  });
+});
+
+describe('writeStamps.reask', () => {
+  it('reads once, after the writes are answered, however many replies were dropped', async () => {
+    const stamps = writeStamps();
+    const done = stamps.begin('t');
+    const first = vi.fn(() => Promise.resolve());
+    const second = vi.fn(() => Promise.resolve());
+    const a = stamps.reask('t', first);
+    const b = stamps.reask('t', second);
+    await flush();
+    expect(first).not.toHaveBeenCalled();
+    done();
+    await Promise.all([a, b]);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+    // Answered: a reply dropped later asks again.
+    await stamps.reask('t', second);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('offerMine', () => {
   it('offers the person’s text back in a sticky toast, the quote cut to a line', () => {
     const use = vi.fn();
@@ -114,6 +159,12 @@ describe('offerMine', () => {
     });
     o.action.onClick();
     expect(use).toHaveBeenCalledTimes(1);
+  });
+
+  it('says they cleared it for a null quote', () => {
+    offerMine('Cleared', { key: 'k', quote: null, whose: 'Theirs', use: () => {} });
+    const [, o] = vi.mocked(toast.offer).mock.calls.at(-1)!;
+    expect(o).toMatchObject({ description: 'They cleared it.' });
   });
 
   it('quotes a short text whole, under the label given', () => {

@@ -13,12 +13,14 @@ import { dateTime, type ClockOptions } from '@shared/time';
 /** The forge's name, as people say it. */
 export const providerName = (p: PrProvider): string => (p === 'ado' ? 'Azure DevOps' : 'GitHub');
 
-/** Why a write to the PR failed, as the clause after "Could not …: ". The
- *  token's fix is left out (`withFix: false`) where it is shown on its own. */
+/** Why a write to the PR failed, as the clause after "Could not …: ", with no
+ *  stop of its own. The token's fix is left out (`withFix: false`) where it
+ *  is shown on its own. */
 export function writeErrorText(error: PrWriteError, withFix = true): string {
   switch (error.kind) {
     case 'other':
-      return error.message;
+      // A forge's message may end in its own stop.
+      return error.message.replace(/[.\s]+$/, '');
     case 'scope':
       return withFix
         ? `the token can't write to this PR (${error.fix})`
