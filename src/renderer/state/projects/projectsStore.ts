@@ -89,7 +89,6 @@ const PROJECT_ORDER: StorageKey<string[]> = {
 
 export interface ProjectsActions {
   setProjects: (projects: Project[]) => void;
-  setTasksForProject: (projectId: string, tasks: Task[]) => void;
   setActiveProject: (id: string | null) => void;
   setActiveTask: (id: string | null) => void;
   /** A person picked this task: select it and its project, and bring it back
@@ -277,6 +276,12 @@ async function landProjects(seq: number): Promise<void> {
     const tasksByProject = Object.fromEntries(
       Object.entries(s.tasksByProject).filter(([id]) => ids.has(id)),
     );
+    // Their totals too, and any a push brought for a task never loaded:
+    // loadTasks reads them afresh from main.
+    const kept = new Set(Object.values(tasksByProject).flatMap((list) => list.map((t) => t.id)));
+    const tokenTotals = Object.fromEntries(
+      Object.entries(s.tokenTotals).filter(([id]) => kept.has(id)),
+    );
     // A project that left the list never gets its row: drop its reveal.
     const justCreatedProjectId =
       s.justCreatedProjectId && ids.has(s.justCreatedProjectId) ? s.justCreatedProjectId : null;
@@ -284,6 +289,7 @@ async function landProjects(seq: number): Promise<void> {
       projects: applyProjectOrder(projects),
       archivedProjects,
       tasksByProject,
+      tokenTotals,
       justCreatedProjectId,
     };
   });
@@ -312,8 +318,6 @@ export const useProjects = create<ProjectsStore>((set, get) => ({
   justCreatedProjectId: null,
 
   setProjects: (projects) => set({ projects }),
-  setTasksForProject: (projectId, tasks) =>
-    set((s) => ({ tasksByProject: { ...s.tasksByProject, [projectId]: tasks } })),
   setActiveProject: (id) => {
     const prev = get().activeProjectId;
     persistActive(ACTIVE_PROJECT_ID, id);

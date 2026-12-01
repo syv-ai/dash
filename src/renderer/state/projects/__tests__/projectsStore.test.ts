@@ -288,6 +288,24 @@ describe('projectsStore loadProjects / loadTasks', () => {
     expect(useProjects.getState()).toBe(after);
   });
 
+  it('loadProjects drops the totals of a project that left the list, and of tasks never loaded', async () => {
+    const useProjects = await freshStore();
+    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1'), proj('p2')] });
+    await useProjects.getState().loadProjects();
+    for (const projectId of ['p1', 'p2']) {
+      api.getTasks.mockResolvedValue({
+        success: true,
+        data: [{ ...task(`t-${projectId}`, projectId), totalTokens: 5, totalCostUsd: 0 }],
+      });
+      await useProjects.getState().loadTasks(projectId);
+    }
+    useProjects.getState().applyTokenStats({ taskId: 'unloaded', totalTokens: 9, totalCostUsd: 0 });
+
+    api.getProjects.mockResolvedValue({ success: true, data: [proj('p1')] });
+    await useProjects.getState().loadProjects();
+    expect(Object.keys(useProjects.getState().tokenTotals)).toEqual(['t-p1']);
+  });
+
   it('loadTasks lets go of the terminals of a task that disappeared and deselects it', async () => {
     const useProjects = await freshStore();
     useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
@@ -824,7 +842,7 @@ describe('projectsStore setFavorite', () => {
 
   it('shows the pin at once and saves it in main', async () => {
     const useProjects = await freshStore();
-    useProjects.getState().setTasksForProject('p1', [task('t1', 'p1'), task('t2', 'p1')]);
+    useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1'), task('t2', 'p1')] } });
     let resolve!: (v: unknown) => void;
     api.updateTask.mockReturnValue(new Promise((r) => (resolve = r)));
     const done = useProjects.getState().setFavorite(task('t1', 'p1'), true);
@@ -840,7 +858,7 @@ describe('projectsStore setFavorite', () => {
 
   it('puts it back and toasts when main refuses', async () => {
     const useProjects = await freshStore();
-    useProjects.getState().setTasksForProject('p1', [task('t1', 'p1', { favorite: true })]);
+    useProjects.setState({ tasksByProject: { p1: [task('t1', 'p1', { favorite: true })] } });
     api.updateTask.mockResolvedValue({ success: false, error: 'nope' });
     await useProjects.getState().setFavorite(task('t1', 'p1', { favorite: true }), false);
     expect(favorite(useProjects)).toEqual([['t1', true]]);
