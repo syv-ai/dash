@@ -337,7 +337,8 @@ export class GitService {
   /**
    * The branches the repo already knows, most recent commit first: origin's
    * remote-tracking refs, or the local branches without an origin. Never
-   * fetches or packs refs (D191). Ahead/behind only for New task's default
+   * fetches or packs refs: every project switch lists through here, and New
+   * task's own list does the fetch. Ahead/behind only for New task's default
    * (the project's `baseRef` when listed), so its notices are there before the
    * dialog's own fetch lands.
    */
