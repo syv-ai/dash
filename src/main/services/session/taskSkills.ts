@@ -1,10 +1,6 @@
-import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { promisify } from 'util';
-import { withinGitRepo } from '@main/services/git';
-
-const exec = promisify(execFile);
+import { gitDirs } from '@main/services/git';
 
 /*
  * The skills Dash writes into a task's checkout: `dash` while the task has Dash
@@ -210,21 +206,16 @@ The issue is then posted under the user's GitHub account, so it is theirs to app
 `;
 }
 
-/** The git path of a checkout's local excludes (shared by its worktrees). */
-async function excludeFile(cwd: string): Promise<string | null> {
-  if (!withinGitRepo(cwd)) return null;
-  try {
-    const { stdout } = await exec('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd });
-    const p = stdout.trim();
-    return p ? path.resolve(cwd, p) : null;
-  } catch {
-    return null;
-  }
+/** A checkout's local excludes (shared by its worktrees), found without
+ *  spawning git: this runs at every session start, a task switch's too. */
+function excludeFile(cwd: string): string | null {
+  const dirs = gitDirs(cwd);
+  return dirs && path.join(dirs.commonDir, 'info', 'exclude');
 }
 
 /** Keep a skill out of `git status` without touching the repo's .gitignore. */
-async function excludeFromGit(cwd: string, dir: string): Promise<void> {
-  const file = await excludeFile(cwd);
+function excludeFromGit(cwd: string, dir: string): void {
+  const file = excludeFile(cwd);
   if (!file) return;
   const line = `/${dir.split(path.sep).join('/')}/`;
   const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -236,7 +227,7 @@ async function excludeFromGit(cwd: string, dir: string): Promise<void> {
 
 /** Write `content` as the skill at `dir` (and keep it out of git), or with
  *  null remove it, either only when the file there is Dash's own. */
-async function syncSkill(cwd: string, dir: string, content: string | null): Promise<void> {
+function syncSkill(cwd: string, dir: string, content: string | null): void {
   const file = path.join(cwd, dir, 'SKILL.md');
   const existing = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   if (existing !== null && !existing.includes(OWNED)) return;
@@ -245,17 +236,17 @@ async function syncSkill(cwd: string, dir: string, content: string | null): Prom
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, content);
     }
-    await excludeFromGit(cwd, dir);
+    excludeFromGit(cwd, dir);
   } else if (existing !== null) {
     fs.rmSync(path.join(cwd, dir), { recursive: true, force: true });
   }
 }
 
 /** Bring a task's checkout's skills up to date at a session start. */
-export async function syncTaskSkills(
+export function syncTaskSkills(
   cwd: string,
   opts: { dashAccess: boolean; dashctl: string | null; dashVersion: string },
-): Promise<void> {
-  await syncSkill(cwd, DASH_SKILL_DIR, opts.dashAccess ? dashSkill(opts.dashctl) : null);
-  await syncSkill(cwd, FEEDBACK_SKILL_DIR, feedbackSkill(opts.dashVersion));
+): void {
+  syncSkill(cwd, DASH_SKILL_DIR, opts.dashAccess ? dashSkill(opts.dashctl) : null);
+  syncSkill(cwd, FEEDBACK_SKILL_DIR, feedbackSkill(opts.dashVersion));
 }

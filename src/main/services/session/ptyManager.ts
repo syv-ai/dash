@@ -407,15 +407,15 @@ async function ensureTaskSession(opts: {
   }
   // The skills Dash writes into the checkout: dashctl's while access is on
   // (never without the control API), and how to send the Dash team feedback.
-  await Promise.resolve()
-    .then(() =>
-      syncTaskSkills(opts.cwd, {
-        dashAccess: opts.dashAccess && sessionAccessPort !== null,
-        dashctl: dash?.dashctl ?? null,
-        dashVersion: app.getVersion(),
-      }),
-    )
-    .catch((err) => console.warn(`[ptyManager] skills for task ${opts.id} failed:`, err));
+  try {
+    syncTaskSkills(opts.cwd, {
+      dashAccess: opts.dashAccess && sessionAccessPort !== null,
+      dashctl: dash?.dashctl ?? null,
+      dashVersion: app.getVersion(),
+    });
+  } catch (err) {
+    console.warn(`[ptyManager] skills for task ${opts.id} failed:`, err);
+  }
   opts.signal.throwIfAborted();
   let resumeSessionId = opts.sessionId;
   if (opts.jobId) {

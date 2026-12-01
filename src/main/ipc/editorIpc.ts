@@ -157,29 +157,21 @@ export function parseLsFilesStageZ(out: string): { path: string; symlink: boolea
 /** The working tree's files: tracked + untracked, not ignored. A symlinked directory (git lists it as a
  *  file) comes back in `dirs`; tracked regular files aren't stat'ed. */
 export async function listWorkingRepoFiles(cwd: string): Promise<RepoListing> {
-  const tracked = parseLsFilesStageZ(
-    (
-      await execFileAsync('git', ['ls-files', '-s', '-z'], {
-        cwd,
-        maxBuffer: 50 * 1024 * 1024,
-        timeout: 15000,
-      })
-    ).stdout,
+  // One git for both (perf deep-dive F3): `-t` tags each record, `? ` an
+  // untracked path, any other tag a staged entry.
+  const { stdout } = await execFileAsync(
+    'git',
+    ['ls-files', '-t', '-s', '-z', '--others', '--exclude-standard'],
+    { cwd, maxBuffer: 50 * 1024 * 1024, timeout: 15000 },
   );
-  let untracked: string[] = [];
-  try {
-    untracked = (
-      await execFileAsync('git', ['ls-files', '-z', '--others', '--exclude-standard'], {
-        cwd,
-        maxBuffer: 50 * 1024 * 1024,
-        timeout: 15000,
-      })
-    ).stdout
-      .split('\0')
-      .filter(Boolean);
-  } catch {
-    /* no untracked */
-  }
+  const records = stdout.split('\0').filter(Boolean);
+  const untracked = records.filter((r) => r.startsWith('? ')).map((r) => r.slice(2));
+  const tracked = parseLsFilesStageZ(
+    records
+      .filter((r) => !r.startsWith('? '))
+      .map((r) => r.slice(2))
+      .join('\0'),
+  );
   const loose = await splitDirectories(cwd, [
     ...tracked.filter((t) => t.symlink).map((t) => t.path),
     ...untracked,

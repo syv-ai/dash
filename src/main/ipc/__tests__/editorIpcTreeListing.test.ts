@@ -122,6 +122,44 @@ describe('the editor tree listing', () => {
   });
 });
 
+describe('the working listing mid-merge', () => {
+  let repo: string;
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      cwd: repo,
+      stdio: 'pipe',
+    });
+
+  beforeAll(() => {
+    repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dash-tree-merge-')));
+    git('init', '-q', '-b', 'main');
+    fs.writeFileSync(path.join(repo, 'both.ts'), 'base\n');
+    fs.writeFileSync(path.join(repo, 'hidden.ts'), 'x\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    git('checkout', '-q', '-b', 'other');
+    fs.writeFileSync(path.join(repo, 'both.ts'), 'theirs\n');
+    git('commit', '-q', '-am', 'theirs');
+    git('checkout', '-q', 'main');
+    fs.writeFileSync(path.join(repo, 'both.ts'), 'ours\n');
+    git('commit', '-q', '-am', 'ours');
+    expect(() => git('merge', '-q', 'other')).toThrow();
+    git('update-index', '--skip-worktree', 'hidden.ts');
+    // Untracked names shaped like ls-files' own records.
+    fs.writeFileSync(path.join(repo, '? q.md'), '');
+    fs.writeFileSync(path.join(repo, 'H 100644 abc 0\tx.md'), '');
+  });
+
+  afterAll(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+  it('lists a conflicted file once, a skip-worktree one, and odd untracked names as they are', async () => {
+    expect(await listWorkingRepoFiles(repo)).toEqual({
+      files: ['? q.md', 'H 100644 abc 0\tx.md', 'both.ts', 'hidden.ts'],
+      dirs: [],
+    });
+  });
+});
+
 describe('parseLsFilesStageZ', () => {
   it('flags symlinks and lists a conflicted path once', () => {
     const out = [

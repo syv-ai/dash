@@ -2,7 +2,7 @@ export { parseBlameIncremental } from './blameParser';
 export { buildSourceCommand } from './cloneMethods';
 export { isWatching, startWatching, stopAll, stopWatching } from './FileWatcherService';
 export { LOCAL_CONFIG_EXCLUDE_ENTRY, WORKTREES_EXCLUDE_ENTRY } from './gitExclude';
-export { hasGit, mainCheckout, withinGitRepo } from './gitPresence';
+export { gitDirs, hasGit, mainCheckout, withinGitRepo } from './gitPresence';
 export {
   startGitPresenceWatches,
   stopGitPresenceWatches,

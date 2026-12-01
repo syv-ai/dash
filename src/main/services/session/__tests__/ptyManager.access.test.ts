@@ -59,7 +59,7 @@ vi.mock('@main/services/claude/claudePaths', async (importOriginal) => ({
   isWorkspaceTrusted: async () => true,
 }));
 vi.mock('node-pty', () => ({ spawn: vi.fn() }));
-const syncTaskSkills = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}));
+const syncTaskSkills = vi.hoisted(() => vi.fn((..._args: unknown[]) => {}));
 vi.mock('../taskSkills', () => ({ syncTaskSkills }));
 vi.mock('electron', () => ({ app: { getVersion: () => '0.0.0-test', isPackaged: false } }));
 

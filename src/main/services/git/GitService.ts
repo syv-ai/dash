@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'child_process';
 import { createParser, type ParserEvent } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
-import { hasGit, NotAGitRepoError, withinGitRepo } from './gitPresence';
+import { hasGit, NotAGitRepoError, readHeadBranch, withinGitRepo } from './gitPresence';
 import { gitStderr } from './gitStderr';
 import { pushUrl, remoteUrl, runGit } from './localCommits';
 import { RemoteError } from './remoteFailure';
@@ -548,8 +548,10 @@ export class GitService {
     }
   }
 
-  /** The current branch name. */
+  /** The current branch name: read from HEAD's file, from git only where that can't tell. */
   static async getBranch(cwd: string): Promise<string | null> {
+    const read = readHeadBranch(cwd);
+    if (read !== undefined) return read;
     try {
       const out = await git(cwd, ['branch', '--show-current']);
       return out.trim() || null;
