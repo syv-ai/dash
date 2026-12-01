@@ -45,5 +45,9 @@
     // A system binary: processTree.test.ts measures a process with perl, as
     // main's process-tree probe does.
     "perl",
+    // System binaries the perf commands read: the load averages, and macOS's
+    // phys_footprint (scripts/perf/cli.mjs, footprint.mjs).
+    "uptime",
+    "footprint",
   ],
 }

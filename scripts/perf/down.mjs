@@ -1,0 +1,36 @@
+// pnpm perf:down --dir <d>
+//
+// Quits the instance perf:up started (Browser.close, so Dash's before-quit
+// runs; its process group is killed after 10 s or once it is gone, for helpers
+// left behind) and its Vite. The fixture stays for the next perf:up.
+
+import { browserClose } from '../smoke/instance.mjs';
+import { cliArgs, command, printLoad, readState, signalGroup, sleep, writeState } from './cli.mjs';
+
+const QUIT_MS = 10_000;
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+command(async () => {
+  const args = cliArgs(['--dir']);
+  const { pids, cdpPort, dir, ...state } = readState(args);
+  const quit = pids.electron && (await browserClose(cdpPort));
+  const deadline = Date.now() + QUIT_MS;
+  while (quit && alive(pids.electron) && Date.now() < deadline) await sleep(200);
+  const quitCleanly = quit && !alive(pids.electron);
+  for (const pid of Object.values(pids)) signalGroup(pid, 'SIGTERM');
+  await sleep(500);
+  for (const pid of Object.values(pids)) signalGroup(pid, 'SIGKILL');
+  writeState(dir, { ...state, cdpPort, pids: null });
+  console.log(
+    `perf: the instance in ${dir} is down${quitCleanly ? '' : ' (Electron had to be killed)'}`,
+  );
+  printLoad();
+});

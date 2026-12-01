@@ -30,7 +30,7 @@ const QUIT_MS = 10_000;
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 /** A port nothing listens on now (the OS's pick). */
-function freePort() {
+export function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.once('error', reject);
@@ -44,7 +44,7 @@ function freePort() {
 const hasExited = (child) => child.exitCode !== null || child.signalCode !== null;
 
 /** Poll `probe` until it resolves truthy; throws if `child` exits first or after START_MS. */
-async function ready(child, probe) {
+export async function ready(child, probe) {
   const deadline = Date.now() + START_MS;
   while (Date.now() < deadline) {
     if (hasExited(child)) throw new Error(`${child.name} exited before it was up`);
@@ -55,7 +55,7 @@ async function ready(child, probe) {
 }
 
 /** `command` in its own process group, its output in `<root>/<name>.log`. */
-function start(root, name, command, args, env = process.env) {
+export function start(root, name, command, args, env = process.env) {
   const log = join(root, `${name}.log`);
   const fd = openSync(log, 'w');
   const child = spawn(command, args, { cwd: ROOT, env, detached: true, stdio: ['ignore', fd, fd] });
@@ -91,7 +91,7 @@ async function end(child) {
 }
 
 /** Send CDP's Browser.close to the browser target; false without CDP (not up yet, or gone). */
-async function browserClose(cdpPort) {
+export async function browserClose(cdpPort) {
   try {
     const { webSocketDebuggerUrl } = await (
       await fetch(`http://127.0.0.1:${cdpPort}/json/version`)

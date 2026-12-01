@@ -10,7 +10,8 @@
 // its organization at a local stand-in (fakeAdo.mjs).
 //
 // instance.mjs builds one and runs a dev instance on it: in a temporary folder
-// for `pnpm smoke --fresh`, in <dir> for `pnpm smoke:fixture <dir>`.
+// for `pnpm smoke --fresh`, in <dir> for `pnpm smoke:fixture <dir>`. The perf
+// fixture (scripts/perf/fixture.mjs) is built from the same stubs and seed.
 // The stubs are bash scripts: macOS and Linux.
 
 import { execFileSync } from 'node:child_process';
@@ -109,9 +110,24 @@ export function fixtureEnv(plan, devUrl, adoOrigin, base = process.env) {
 const shellQuote = (value) => `'${String(value).replaceAll("'", `'\\''`)}'`;
 
 /**
+ * What an attached stub does: wait; or, given `busyFile` (the perf fixture's,
+ * scripts/perf/fixture.mjs), stream a spinner and a line every 300 ms while
+ * that file exists, as a working agent's terminal does.
+ */
+const attachLoop = (busyFile) =>
+  busyFile
+    ? `while true; do
+      if [ -f ${shellQuote(busyFile)} ]; then
+        for k in 1 2 3; do printf '\\e[s\\e[999;1H\\e[2K\\e[38;5;214m✢ Thinking… (%ss · ↓ %s tokens)\\e[0m\\e[u' $SECONDS $RANDOM; sleep 0.1; done
+        printf '\\e[32m⏺\\e[0m Read(src/file%s.ts) \\e[2m%s lines\\e[0m lorem ipsum dolor sit amet\\r\\n' $RANDOM $RANDOM
+      else sleep 1; fi
+    done`
+    : 'while true; do sleep 60; done';
+
+/**
  * A `claude` that answers what Dash asks of it: `--version`, `agents --json`
- * (the plan's jobs, idle), `attach <job>` (a prompt that waits), and exit 0
- * for the rest (stop, rm, respawn).
+ * (the plan's jobs, idle), `attach <job>` (a prompt that waits, or streams
+ * while `plan.busyFile` exists), and exit 0 for the rest (stop, rm, respawn).
  */
 export function claudeStub(plan) {
   const jobs = plan.tasks.map((task) => ({
@@ -129,7 +145,7 @@ case "$1" in
   agents) echo ${shellQuote(JSON.stringify(jobs))} ;;
   attach)
     printf '\\e[?2004h\\e[2J\\e[H✻ Claude Code stub (%s)\\r\\n> ' "$2"
-    while true; do sleep 60; done ;;
+    ${attachLoop(plan.busyFile)} ;;
   *) exit 0 ;;
 esac
 `;
@@ -231,28 +247,25 @@ function gitProject(dir, branch) {
 }
 
 /**
- * Build the fixture in `dir` (created if missing; refused unless empty) and
- * return its plan. Compiles main first: seedDb.cjs runs the compiled DatabaseService.
+ * Create `dir`, or refuse it unless empty, and return its real path: the
+ * paths Dash will see (macOS's /tmp is /private/tmp).
  */
-export function buildFixture(dir) {
+export function emptyFixtureFolder(dir) {
   if (process.platform === 'win32') {
-    throw new Error('smoke fixture: macOS and Linux only (the Claude Code stub is bash)');
+    throw new Error('fixture: macOS and Linux only (the Claude Code stub is bash)');
   }
   if (existsSync(dir) && readdirSync(dir).length > 0) {
     throw new Error(`${dir} is not empty: a fixture starts from an empty folder`);
   }
   mkdirSync(dir, { recursive: true });
-  // The paths Dash will see (macOS's /tmp is /private/tmp).
-  const plan = fixturePlan(realpathSync(dir));
-  for (const project of plan.projects) gitProject(project.path, project.branch);
-  // The user's slash commands, for New task's `/` list (suggestions.mjs).
-  for (const [file, text] of Object.entries(USER_COMMANDS)) {
-    mkdirSync(dirname(join(plan.claudeConfig, file)), { recursive: true });
-    writeFileSync(join(plan.claudeConfig, file), text);
-  }
+  return realpathSync(dir);
+}
+
+/** Write the plan's `claude` stub, and the `gh` and `az` stubs in its CLI folder. */
+export function writeStubs(plan) {
   writeFileSync(plan.claudeBin, claudeStub(plan));
   chmodSync(plan.claudeBin, 0o755);
-  mkdirSync(plan.cliDir);
+  mkdirSync(plan.cliDir, { recursive: true });
   for (const [name, stub] of [
     ['gh', GH_STUB],
     ['az', AZ_STUB],
@@ -260,17 +273,41 @@ export function buildFixture(dir) {
     writeFileSync(join(plan.cliDir, name), stub);
     chmodSync(join(plan.cliDir, name), 0o755);
   }
+}
 
+/** Compile main into dist/main, which an instance and seedDb.cjs run. */
+export function buildMain() {
   execFileSync(join(ROOT, 'node_modules/.bin/tsc'), ['-p', 'tsconfig.main.json'], {
     cwd: ROOT,
     stdio: 'inherit',
   });
+}
+
+/** The plan's database, made by compiled main's DatabaseService (seedDb.cjs). */
+export function seedDatabase(plan) {
+  buildMain();
   // seedDb runs as Electron's main process, for its `app`.
   execFileSync(electronBin(), [join(ROOT, 'scripts/smoke/seedDb.cjs'), JSON.stringify(plan)], {
     cwd: ROOT,
     env: withoutCaller(process.env),
     stdio: 'inherit',
   });
+}
+
+/**
+ * Build the fixture in `dir` (created if missing; refused unless empty) and
+ * return its plan. Compiles main first: seedDb.cjs runs the compiled DatabaseService.
+ */
+export function buildFixture(dir) {
+  const plan = fixturePlan(emptyFixtureFolder(dir));
+  for (const project of plan.projects) gitProject(project.path, project.branch);
+  // The user's slash commands, for New task's `/` list (suggestions.mjs).
+  for (const [file, text] of Object.entries(USER_COMMANDS)) {
+    mkdirSync(dirname(join(plan.claudeConfig, file)), { recursive: true });
+    writeFileSync(join(plan.claudeConfig, file), text);
+  }
+  writeStubs(plan);
+  seedDatabase(plan);
   return plan;
 }
 
