@@ -1,13 +1,11 @@
 /**
- * The renderer's half of the dev memory log (D205): a report a minute and the
- * lifecycle events that explain a jump in it, sent to main, which merges the
- * latest report into its sample. Off until `startDevMemory`, which only a dev
- * build's platform module calls, so every `devMemoryEvent` and probe is inert
- * in a packaged build.
+ * The renderer's half of the dev memory log (D205): its report, sent when
+ * main asks as it takes a sample, and the lifecycle events that explain a
+ * jump in it. Off until `startDevMemory`, which only a dev build's platform
+ * module calls.
  */
 import type { DevMemoryFields, RendererMemoryReport } from '@shared/devMemory';
-import { clock } from './clock';
-import { ipc } from './ipc';
+import { bus, ipc } from './ipc';
 import { resourceEntryCount } from './resource';
 
 /** A feature's own figures, reported under its name (`terminals.count`). */
@@ -41,7 +39,7 @@ export function noteMeasuresCleared(count: number): void {
   measuresAtClear = count;
 }
 
-/** This minute's report: the JS heap, the DOM, the measures, the resource
+/** The report now: the JS heap, the DOM, the measures, the resource
  *  caches and every probe. A probe that throws is left out of it. */
 export function devMemoryReport(): RendererMemoryReport {
   const report: RendererMemoryReport = {
@@ -64,12 +62,10 @@ export function devMemoryReport(): RendererMemoryReport {
   return report;
 }
 
-/** Start sending: a report a minute, hidden or not, and every event from here. */
+/** Start sending: a report whenever main samples, and every event from here. */
 export function startDevMemory(): () => void {
   started = true;
-  const stop = clock.every(60_000, () => ipc().devMemoryReport(devMemoryReport()), {
-    pauseWhen: 'never',
-  });
+  const stop = bus.on('devMemory:requestReport', () => ipc().devMemoryReport(devMemoryReport()));
   return () => {
     started = false;
     stop();

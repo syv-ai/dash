@@ -4,6 +4,20 @@ import { useEditors } from './editorsStore';
 import { restoreTreeCollapsed } from './editorTabsStore';
 import { installShowRequests } from './showFile';
 
+/** The dev memory log's view (D205): each editor opened or closed, as a count, never a path. */
+function reportToMemoryLog(): () => void {
+  const openEditors = (s: { byCwd: Record<string, unknown> }) => Object.keys(s.byCwd).length;
+  const changes = onSelect(useEditors, openEditors, (open, prev) => {
+    if (prev !== undefined)
+      devMemoryEvent(open > prev ? 'editor.opened' : 'editor.closed', { open });
+  });
+  const probe = devMemoryProbe('editors', () => ({ open: openEditors(useEditors.getState()) }));
+  return () => {
+    changes();
+    probe();
+  };
+}
+
 /** The editor's boot module: the stored fold of its list column, main's
  *  show-file requests, closing the editor of a folder whose task is gone
  *  (no prompt for unsaved edits: the worktree went with it), and parking the
@@ -24,13 +38,6 @@ export const editorModule: StoreModule = {
         },
       ),
     );
-    // The dev memory log (D205): open editors, a count only, never a path.
-    const openEditors = (s: { byCwd: Record<string, unknown> }) => Object.keys(s.byCwd).length;
-    add(
-      onSelect(useEditors, openEditors, (open, prev = 0) =>
-        devMemoryEvent(open > prev ? 'editor.opened' : 'editor.closed', { open }),
-      ),
-    );
-    add(devMemoryProbe('editors', () => ({ open: openEditors(useEditors.getState()) })));
+    if (import.meta.env.DEV) add(reportToMemoryLog());
   },
 };

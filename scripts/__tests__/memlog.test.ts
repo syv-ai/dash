@@ -14,7 +14,7 @@ function sample(min: number, over: { renderer?: number; terminals?: number; sess
     children: { claudeAttach: { mb: 60, count: 1 }, shell: { mb: 5, count: 1 } },
     sessions: [{ taskId: 't1', mb: over.session ?? 400, ageS: 100 }],
     machine: { totalMB: 16384, availableMB: 4000 - min },
-    renderer: { 'terminals.count': over.terminals ?? 2, ageS: 5 },
+    renderer: { 'terminals.count': over.terminals ?? 2 },
   });
 }
 const event = (min: number, sec: number, name: string, fields = {}) =>
@@ -30,7 +30,7 @@ const log = [
   event(0, 30, 'window.blur'),
   sample(1, { renderer: 510 }),
   event(1, 20, 'task.selected', { taskId: 't2' }),
-  event(1, 40, 'terminal.attached', { id: 't2' }),
+  event(1, 40, 'terminal.created', { id: 't2' }),
   sample(2, { renderer: 700, terminals: 4 }),
   '{"t": "torn li',
   sample(3, { renderer: 705, terminals: 4, session: 900 }),
@@ -68,7 +68,7 @@ describe('summarise', () => {
     ]);
     expect(rendererJump.events.map((e: { name: string }) => e.name)).toEqual([
       'task.selected',
-      'terminal.attached',
+      'terminal.created',
     ]);
     expect(sessionJump.rises).toEqual([{ field: 'sessions.totalMB', from: 400, to: 900 }]);
     expect(sessionJump.events).toEqual([]);

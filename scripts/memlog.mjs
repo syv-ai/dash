@@ -33,7 +33,7 @@ const HOURLY = [
   'machine.availableMB',
 ];
 /** Fields that say when, not how much. */
-const NOT_MEASURES = new Set(['uptimeS', 'renderer.ageS', 'machine.totalMB']);
+const NOT_MEASURES = new Set(['uptimeS', 'machine.totalMB']);
 
 /** Dash's data folder for this platform (Electron's `appData`/<name>). */
 export function defaultDataDir({
@@ -125,7 +125,8 @@ export function summarise(records) {
 
   const byHour = new Map();
   for (const s of flat) {
-    const hour = Math.floor(s.ms / HOUR_MS) * HOUR_MS;
+    // On the local hour, as `day` prints it (a half-hour zone included).
+    const hour = new Date(s.ms).setMinutes(0, 0, 0);
     if (!byHour.has(hour)) byHour.set(hour, []);
     byHour.get(hour).push(s);
   }

@@ -21,6 +21,8 @@ export const terminalModule: StoreModule = {
     );
     add(syncKeptTerminals());
     add(bus.on('ports:restart-task', (taskId) => void sessionRegistry.restartAllForTask(taskId)));
-    add(devMemoryProbe('terminals', () => sessionRegistry.memoryStats()));
+    if (import.meta.env.DEV) {
+      add(devMemoryProbe('terminals', () => sessionRegistry.memoryStats()));
+    }
   },
 };

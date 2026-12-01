@@ -30,22 +30,34 @@ describe('DevMemoryLog', () => {
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 
-  it('writes events and samples as one line each, with the renderer’s report and its age', () => {
+  it('writes events and samples as one line each', () => {
     const log = new DevMemoryLog(() => now);
     log.start(dir);
     log.event('task.selected', { taskId: 't1' });
-    log.noteRenderer({ domNodes: 4000 });
     now += 30_000;
-    log.sample({ uptimeS: 60, renderer: log.rendererReport() });
+    log.sample({ uptimeS: 60 });
     expect(lines()).toEqual([
       { t: '2026-12-01T10:00:00.000Z', type: 'event', name: 'task.selected', taskId: 't1' },
-      {
-        t: '2026-12-01T10:00:30.000Z',
-        type: 'sample',
-        uptimeS: 60,
-        renderer: { domNodes: 4000, ageS: 30 },
-      },
+      { t: '2026-12-01T10:00:30.000Z', type: 'sample', uptimeS: 60 },
     ]);
+  });
+
+  it('gets the renderer’s report by asking for it, or null when no reply lands in time', async () => {
+    vi.useFakeTimers();
+    try {
+      const log = new DevMemoryLog(() => now);
+      log.start(dir);
+      log.noteRenderer({ domNodes: 1 }); // unasked: dropped
+      const answered = log.requestRenderer(() => log.noteRenderer({ domNodes: 4000 }), 5000);
+      await expect(answered).resolves.toEqual({ domNodes: 4000 });
+
+      const silent = log.requestRenderer(() => {}, 5000);
+      vi.advanceTimersByTime(5000);
+      await expect(silent).resolves.toBeNull();
+      log.noteRenderer({ domNodes: 2 }); // too late: dropped, nothing waits
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rotates past 2 MB into the .1 file, replacing the last one', () => {

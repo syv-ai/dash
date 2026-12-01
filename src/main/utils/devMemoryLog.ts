@@ -20,7 +20,7 @@ const MAX_LOG_BYTES = 2 * 1024 * 1024;
 export class DevMemoryLog {
   private dir: string | null = null;
   private failed = false;
-  private renderer: { report: RendererMemoryReport; at: number } | null = null;
+  private awaiting: ((report: RendererMemoryReport) => void) | null = null;
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -33,23 +33,42 @@ export class DevMemoryLog {
   }
 
   event(name: string, fields?: DevMemoryFields): void {
+    if (!this.on) return;
     this.write({ ...fields, t: this.iso(), type: 'event', name });
   }
 
   /** One sample's line: `buildMemoryRecord`'s record (services/health). */
   sample(record: object): void {
+    if (!this.on) return;
     this.write({ t: this.iso(), type: 'sample', ...record });
   }
 
-  /** The renderer's latest figures, merged into the next sample. */
-  noteRenderer(report: RendererMemoryReport): void {
-    if (this.on) this.renderer = { report, at: this.now() };
+  /**
+   * The renderer's report for this sample: `ask` sends the request, and the
+   * reply (`noteRenderer`) resolves it; null when none lands within
+   * `timeoutMs` (a busy or reloading page), so a sample never waits long.
+   * A later request supersedes an earlier one.
+   */
+  requestRenderer(ask: () => void, timeoutMs: number): Promise<RendererMemoryReport | null> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.awaiting === reply) this.awaiting = null;
+        resolve(null);
+      }, timeoutMs);
+      const reply = (report: RendererMemoryReport) => {
+        clearTimeout(timer);
+        resolve(report);
+      };
+      this.awaiting = reply;
+      ask();
+    });
   }
 
-  /** The renderer's latest figures and their age, or null before the first. */
-  rendererReport(): (RendererMemoryReport & { ageS: number }) | null {
-    if (!this.renderer) return null;
-    return { ...this.renderer.report, ageS: Math.round((this.now() - this.renderer.at) / 1000) };
+  /** The renderer's reply to `requestRenderer`; an unasked one is dropped. */
+  noteRenderer(report: RendererMemoryReport): void {
+    const reply = this.awaiting;
+    this.awaiting = null;
+    reply?.(report);
   }
 
   private iso(): string {
@@ -57,11 +76,10 @@ export class DevMemoryLog {
   }
 
   private write(line: object): void {
-    if (!this.dir) return;
     try {
       appendRotating(
-        path.join(this.dir, MEMORY_LOG_FILE),
-        path.join(this.dir, MEMORY_LOG_ROTATED_FILE),
+        path.join(this.dir!, MEMORY_LOG_FILE),
+        path.join(this.dir!, MEMORY_LOG_ROTATED_FILE),
         MAX_LOG_BYTES,
         `${JSON.stringify(line)}\n`,
       );

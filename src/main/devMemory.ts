@@ -6,6 +6,7 @@ import { memoryWatchCount } from '@main/services/memory';
 import { ptyCounts } from '@main/services/session';
 import { devMemoryLog, MEMORY_LOG_FILE } from '@main/utils/devMemoryLog';
 import { heldWatchCount } from '@main/utils/senderWatches';
+import { registerDevMemoryIpc } from './ipc';
 import { languageServers } from './lsp';
 
 /**
@@ -16,6 +17,7 @@ import { languageServers } from './lsp';
 export function startDevMemoryLog(): void {
   const dir = app.getPath('userData');
   devMemoryLog.start(dir);
+  registerDevMemoryIpc();
   devMemoryLog.event('app.started');
   app.on('browser-window-focus', () => devMemoryLog.event('window.focus'));
   app.on('browser-window-blur', () => devMemoryLog.event('window.blur'));

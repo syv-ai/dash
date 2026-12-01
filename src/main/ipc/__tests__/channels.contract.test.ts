@@ -121,7 +121,7 @@ async function runPreload() {
   return threw;
 }
 
-/** Every main-process registration: registerAllIpc plus the ones main.ts and the control API make. */
+/** Every main-process registration: registerAllIpc plus the ones main.ts (a dev run's too) and the control API make. */
 async function registerMain() {
   // As main.ts does first: some registrations open their store (a real
   // SQLite file under the temp userData).
@@ -144,6 +144,9 @@ async function registerMain() {
   registerWizardIpc({ getMainWindow: () => null });
   const { registerServicesIpc } = await import('../servicesIpc');
   registerServicesIpc();
+  // A dev run's (D205), registered by main's devMemory.ts.
+  const { registerDevMemoryIpc } = await import('../devMemoryIpc');
+  registerDevMemoryIpc();
   // control/accessPrompt.ts listens for its answer only while a prompt is
   // open; its channel name comes from there, so a rename on one side fails here.
   const { ACCESS_ANSWER_CHANNEL } = await import('../../control/accessPrompt');

@@ -3,7 +3,7 @@ import { readFile } from 'fs/promises';
 import os from 'os';
 import { promisify } from 'util';
 import { app, BrowserWindow, Notification } from 'electron';
-import { sendTo } from '@main/utils/broadcast';
+import { broadcast, sendTo } from '@main/utils/broadcast';
 import { devMemoryLog } from '@main/utils/devMemoryLog';
 import {
   BYTES_PER_GB,
@@ -67,6 +67,8 @@ const TOP_TASKS = 3;
 
 /** The dev memory log's cadence (D205), whatever the settings and the window. */
 const MEMORY_LOG_MS = 60_000;
+/** How long a sample waits for the renderer's report before it goes without. */
+const RENDERER_REPORT_TIMEOUT_MS = 5_000;
 
 /** The key of Dash's main process in the tree walk (task keys are task ids). */
 const DASH_ROOT = Symbol('dash');
@@ -273,7 +275,14 @@ class SystemHealthServiceImpl {
 
   private async logSample(counts: () => MainCounts): Promise<void> {
     try {
-      const m = await this.measure(true);
+      // Asked now, so the renderer's figures are of this sample's moment.
+      const [m, renderer] = await Promise.all([
+        this.measure(true),
+        devMemoryLog.requestRenderer(
+          () => broadcast('devMemory:requestReport'),
+          RENDERER_REPORT_TIMEOUT_MS,
+        ),
+      ]);
       devMemoryLog.sample(
         buildMemoryRecord({
           now: Date.now(),
@@ -289,7 +298,7 @@ class SystemHealthServiceImpl {
           pressure: m.pressure,
           memoryUsage: process.memoryUsage(),
           counts: counts(),
-          renderer: devMemoryLog.rendererReport(),
+          renderer,
         }),
       );
     } catch (err) {

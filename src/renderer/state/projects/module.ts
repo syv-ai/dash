@@ -167,7 +167,7 @@ export const projectsModule: StoreModule = {
     add(pruneRotationOrder());
     add(deselectVanishedTask());
     add(prefetchForActiveProject());
-    add(reportToMemoryLog());
+    if (import.meta.env.DEV) add(reportToMemoryLog());
 
     void useProjects.getState().loadProjects();
     // Warmed once so the task dialog reads it at once.

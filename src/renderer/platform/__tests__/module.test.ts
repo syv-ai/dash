@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bus } from '../ipc';
 import { platformModule, runInit } from '../module';
 
 const devMemoryReport = vi.fn();
@@ -17,7 +18,7 @@ beforeEach(() => {
   vi.stubGlobal('window', {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    electronAPI: { devMemoryReport, devMemoryEvent: vi.fn() },
+    electronAPI: { devMemoryReport, devMemoryEvent: vi.fn(), on: () => () => {} },
   });
   vi.stubGlobal('document', document);
 });
@@ -55,17 +56,19 @@ describe('platformModule', () => {
     stop();
   });
 
-  it('sends the memory log a report every minute in dev, with the measures the clear found', () => {
+  it('answers main’s request for a memory-log report in dev, with the measures the clear found', () => {
     vi.spyOn(performance, 'getEntriesByType').mockReturnValue(new Array(42));
     vi.spyOn(performance, 'clearMeasures').mockImplementation(() => {});
     const stop = runInit(platformModule.init);
 
-    vi.advanceTimersByTime(120_000);
-    expect(devMemoryReport).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(60_000);
+    expect(devMemoryReport).not.toHaveBeenCalled();
+    bus.emit('devMemory:requestReport');
+    expect(devMemoryReport).toHaveBeenCalledTimes(1);
     expect(devMemoryReport.mock.lastCall?.[0]).toMatchObject({ domNodes: 3, measuresAtClear: 42 });
 
     stop();
-    vi.advanceTimersByTime(60_000);
-    expect(devMemoryReport).toHaveBeenCalledTimes(2);
+    bus.emit('devMemory:requestReport');
+    expect(devMemoryReport).toHaveBeenCalledTimes(1);
   });
 });

@@ -63,11 +63,13 @@ if (!w.__dashMonacoWorkerInstalled) {
   };
   loader.config({ monaco: monaco as unknown as Parameters<typeof loader.config>[0]['monaco'] });
   // The dev memory log's Monaco figures (D205), from the moment it loads.
-  devMemoryProbe('monaco', () => ({
-    models: monaco.editor.getModels().length,
-    editors: monaco.editor.getEditors().length,
-    diffEditors: monaco.editor.getDiffEditors().length,
-  }));
+  if (import.meta.env.DEV) {
+    devMemoryProbe('monaco', () => ({
+      models: monaco.editor.getModels().length,
+      editors: monaco.editor.getEditors().length,
+      diffEditors: monaco.editor.getDiffEditors().length,
+    }));
+  }
   w.__dashMonacoWorkerInstalled = true;
 }
 

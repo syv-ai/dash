@@ -625,8 +625,8 @@ function spawnAttach(options: {
   });
 
   proc.onExit(({ exitCode, signal }: { exitCode: number; signal?: number }) => {
-    // Skip if this PTY was replaced by a new attach (kill+restart on reattach)
     devMemoryLog.event('attach.exited', { id: options.id, exitCode });
+    // Skip if this PTY was replaced by a new attach (kill+restart on reattach)
     if (ptys.get(options.id) !== record) return;
     // The attach client exited (Esc out of agent view, Ctrl+Z, or the session
     // process went away). The session and its activity entry live on; only

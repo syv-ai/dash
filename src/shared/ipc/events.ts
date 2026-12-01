@@ -53,6 +53,8 @@ export interface MainEvents {
   'claudeUpdate:state': ClaudeUpdateState;
   'systemHealth:alert': MemoryAlert;
   'systemHealth:snapshot': SystemHealthSnapshot;
+  /** Dev runs only (D205): send the memory log this moment's report (`devMemory:report`). */
+  'devMemory:requestReport': void;
 
   // Projects and tasks
   /** Main changed the project list (the control API added a project). */

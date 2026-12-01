@@ -30,7 +30,6 @@ import { registerSlashCommandIpc } from './slashCommandIpc';
 import { healthWatch, registerSystemHealthIpc } from './systemHealthIpc';
 import { registerWatchIpc } from './watchIpc';
 import { registerSnapshotIpc } from './snapshotIpc';
-import { registerDevMemoryIpc } from './devMemoryIpc';
 
 export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }): void {
   // First, so every handler below reports its failures (docs/telemetry.md).
@@ -65,7 +64,6 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
   registerSlashCommandIpc();
   registerSystemHealthIpc();
   registerSnapshotIpc();
-  registerDevMemoryIpc();
   registerWatchIpc({
     scratchpad: scratchpadWatch,
     git: gitWatch,
@@ -76,5 +74,6 @@ export function registerAllIpc(ports: { control: ControlPort; links: LinksPort }
   });
 }
 export type { ControlPort } from './ports';
+export { registerDevMemoryIpc } from './devMemoryIpc';
 export { registerServicesIpc } from './servicesIpc';
 export { cleanupWizardsAtBoot, registerWizardIpc } from './wizardIpc';

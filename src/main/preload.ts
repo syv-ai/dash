@@ -272,6 +272,7 @@ const STATIC_EVENTS = [
   'app:toast',
   'autoUpdate:status',
   'claudeUpdate:state',
+  'devMemory:requestReport',
   'diffComments:changed',
   'drawerTabs:changed',
   'editor:treeChanged',
