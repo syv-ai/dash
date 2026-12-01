@@ -16,7 +16,7 @@ afterEach(() => {
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
 
-/** A clone of a bare origin that has `main` and `feat/remote-only`, plus a local-only `feat/local`. */
+/** A clone of an origin with `main` and `feat/remote-only`, plus a local-only `feat/local`. */
 function cloneWithBranches(): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-wt-branch-'));
   dirs.push(root);

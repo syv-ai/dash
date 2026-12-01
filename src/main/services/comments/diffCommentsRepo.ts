@@ -100,13 +100,13 @@ export interface DiffCommentsRepo {
   upsertFromUser(input: DiffCommentInput): DiffComment;
   /**
    * `taskId`'s comments that a saved file's edits moved, in one transaction
-   * when the file is saved (a write per keystroke lost or misplaced them): each goes to its new lines, or is deleted with the lines it was
-   * on. A move is not a change of the draft: its revision stays, so it
-   * never refuses the next write of it. Only the editor moves
-   * a working file's comments, agents never write them; as an invariant, one that is not at
-   * `from` is left where it is, and a PR's draft is never moved or deleted
-   * by an edit: its lines are the PR's. Another task's row is not touched.
-   * Returns the task's ones that still exist, as they are now.
+   * on save (a write per keystroke lost or misplaced them): each goes to its
+   * new lines, or is deleted with the lines it was on. A move is not a change
+   * of the draft: its revision stays, so it never refuses the next write of
+   * it. Only the editor moves a working file's comments (agents never write
+   * them); as an invariant, one that is not at `from` is left where it is,
+   * and a PR's draft is never moved or deleted by an edit: its lines are the
+   * PR's. Another task's row is not touched. Returns the task's ones that still exist, as they are now.
    */
   moveWithFile(taskId: string, moves: readonly DiffCommentMove[]): DiffComment[];
   /** A draft written, edited or moved by an agent. Rewriting the person's text
@@ -126,9 +126,10 @@ export interface DiffCommentsRepo {
 
 /** The one owner of `diff_editor_comments` SQL. Statements are prepared once:
  *  better-sqlite3 caches query plans on them. A row's `revision` is its
- *  version (a timestamp can repeat within a millisecond): 1 when written (or one past the revision a deleted row
- *  of its id reached, when the person puts it back), one more with every
- *  write of the draft from the editor or an agent; `updated_at` is only when. */
+ *  version, not a timestamp (one can repeat within a millisecond): 1 when
+ *  written (or one past the revision a deleted row of its id reached, when
+ *  the person puts it back), one more with every write of the draft from the
+ *  editor or an agent; `updated_at` is only when. */
 export function createDiffCommentsRepo(db: Database): DiffCommentsRepo {
   const s: Record<string, Statement> = {
     listByTask: db.prepare(
