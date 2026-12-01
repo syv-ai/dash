@@ -107,7 +107,7 @@ export function registerGitIpc(): void {
     },
   );
 
-  // Cancel an in-flight streamed commit (sends SIGTERM to the git child).
+  // Cancel an in-flight streamed commit (ends the git process tree).
   handle(
     'git:commitCancel',
     [z.looseObject({ requestId: z.string() })],

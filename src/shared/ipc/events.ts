@@ -27,7 +27,13 @@ export type CommitStreamEvent =
     }
   | { type: 'hookDiagnostic'; text: string }
   | { type: 'rawOutput'; text: string }
-  | { type: 'close'; exitCode: number | null; signal: NodeJS.Signals | null };
+  | {
+      type: 'close';
+      exitCode: number | null;
+      signal: NodeJS.Signals | null;
+      /** Dash cancelled it. Not read off `signal`: on Windows a tree kill ends git with exit 1. */
+      cancelled: boolean;
+    };
 
 /**
  * Every channel main sends to the renderer, with its payload: one value per
@@ -53,7 +59,7 @@ export interface MainEvents {
   'claudeUpdate:state': ClaudeUpdateState;
   'systemHealth:alert': MemoryAlert;
   'systemHealth:snapshot': SystemHealthSnapshot;
-  /** Dev runs only (D205): send the memory log this moment's report (`devMemory:report`). */
+  /** Dev runs only, where the memory log is kept: send it this moment's report (`devMemory:report`). */
   'devMemory:requestReport': void;
 
   // Projects and tasks

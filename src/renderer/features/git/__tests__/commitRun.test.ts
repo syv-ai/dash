@@ -56,7 +56,10 @@ describe('commit run', () => {
   it("another checkout's events leave the run alone", async () => {
     await run.start('/wt/a', 'msg', false, []);
     await run.start('/wt/b', 'msg', false, []);
-    emit({ requestId: 'r2', event: { type: 'close', exitCode: 1, signal: null } });
+    emit({
+      requestId: 'r2',
+      event: { type: 'close', exitCode: 1, signal: null, cancelled: false },
+    });
     expect(run.stateOf('/wt/a').status).toBe('running');
     expect(run.stateOf('/wt/b').status).toBe('failed');
   });
@@ -64,7 +67,10 @@ describe('commit run', () => {
   it('a successful run lingers, then returns to the file list', async () => {
     vi.useFakeTimers();
     await run.start('/wt/a', 'msg', false, []);
-    emit({ requestId: 'r1', event: { type: 'close', exitCode: 0, signal: null } });
+    emit({
+      requestId: 'r1',
+      event: { type: 'close', exitCode: 0, signal: null, cancelled: false },
+    });
     expect(run.stateOf('/wt/a').status).toBe('success');
     vi.advanceTimersByTime(600);
     expect(run.stateOf('/wt/a').status).toBe('idle');
@@ -72,7 +78,10 @@ describe('commit run', () => {
 
   it('stage fixes and retry commits again with the same message', async () => {
     await run.start('/wt/a', 'fix: x', true, ['a.ts']);
-    emit({ requestId: 'r1', event: { type: 'close', exitCode: 1, signal: null } });
+    emit({
+      requestId: 'r1',
+      event: { type: 'close', exitCode: 1, signal: null, cancelled: false },
+    });
     expect(run.autoFixPaths('/wt/a', new Set(['a.ts', 'b.ts']))).toEqual(['a.ts']);
     await run.stageFixesAndRetry('/wt/a', ['a.ts']);
     expect(api.gitIndex).toHaveBeenCalledWith({ cwd: '/wt/a', op: 'stage', paths: ['a.ts'] });
@@ -86,7 +95,10 @@ describe('commit run', () => {
 
   it('a failed stage says why and commits nothing more, the failed run left on screen', async () => {
     await run.start('/wt/a', 'fix: x', true, ['src/a.ts']);
-    emit({ requestId: 'r1', event: { type: 'close', exitCode: 1, signal: null } });
+    emit({
+      requestId: 'r1',
+      event: { type: 'close', exitCode: 1, signal: null, cancelled: false },
+    });
     const locked = "Unable to create '/wt/a/.git/index.lock': File exists.";
     api.gitIndex.mockResolvedValueOnce({ success: false, error: locked, code: 'BUSY' });
 

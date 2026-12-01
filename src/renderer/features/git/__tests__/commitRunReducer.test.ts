@@ -52,23 +52,28 @@ describe('commitRunReducer', () => {
   it('settles to success when close.exitCode is 0 and no failures', () => {
     const s = reduce([
       { type: 'hookResult', name: 'black', status: 'Passed' },
-      { type: 'close', exitCode: 0, signal: null },
+      { type: 'close', exitCode: 0, signal: null, cancelled: false },
     ]);
     expect(s.status).toBe('success');
   });
 
-  it('settles to cancelled when signal is non-null', () => {
+  it('settles to cancelled when the commit was cancelled', () => {
     const s = reduce([
       { type: 'hookResult', name: 'black', status: 'Passed' },
-      { type: 'close', exitCode: null, signal: 'SIGTERM' },
+      { type: 'close', exitCode: null, signal: 'SIGTERM', cancelled: true },
     ]);
+    expect(s.status).toBe('cancelled');
+  });
+
+  it('settles to cancelled on Windows, where the tree kill ends git with exit 1', () => {
+    const s = reduce([{ type: 'close', exitCode: 1, signal: null, cancelled: true }]);
     expect(s.status).toBe('cancelled');
   });
 
   it('settles to failed when exitCode is non-zero', () => {
     const s = reduce([
       { type: 'hookResult', name: 'ruff', status: 'Failed' },
-      { type: 'close', exitCode: 1, signal: null },
+      { type: 'close', exitCode: 1, signal: null, cancelled: false },
     ]);
     expect(s.status).toBe('failed');
     if (s.status === 'failed') {
@@ -79,7 +84,7 @@ describe('commitRunReducer', () => {
   it('collects raw output before any hookResult', () => {
     const s = reduce([
       { type: 'rawOutput', text: 'fatal: not a git repo' },
-      { type: 'close', exitCode: 128, signal: null },
+      { type: 'close', exitCode: 128, signal: null, cancelled: false },
     ]);
     expect(s.status).toBe('failed');
     if (s.status === 'failed') {

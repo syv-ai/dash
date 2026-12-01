@@ -19,7 +19,7 @@ export type CommitRunEvent =
     }
   | { type: 'hookDiagnostic'; text: string }
   | { type: 'rawOutput'; text: string }
-  | { type: 'close'; exitCode: number | null; signal: NodeJS.Signals | null };
+  | { type: 'close'; exitCode: number | null; signal: NodeJS.Signals | null; cancelled: boolean };
 
 export type CommitRunState =
   | { status: 'idle' }
@@ -65,7 +65,7 @@ export function commitRunReducer(state: CommitRunState, event: CommitRunEvent): 
     case 'rawOutput':
       return { ...state, raw: state.raw ? `${state.raw}\n${event.text}` : event.text };
     case 'close': {
-      if (event.signal !== null) {
+      if (event.cancelled) {
         return { status: 'cancelled', hooks: state.hooks, raw: state.raw };
       }
       const failed = state.hooks.some((h) => h.status === 'Failed');

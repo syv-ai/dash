@@ -121,7 +121,7 @@ export const useCommitRuns = create<CommitRuns>((set, get) => {
 /** Main's commit events, applied to the run they belong to. */
 export function listenToCommitEvents(): Unsubscribe {
   return bus.on('git:commitEvent', ({ requestId, event }) =>
-    useCommitRuns.getState().apply(requestId, event as CommitRunEvent),
+    useCommitRuns.getState().apply(requestId, event),
   );
 }
 

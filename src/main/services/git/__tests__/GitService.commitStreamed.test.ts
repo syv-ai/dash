@@ -3,13 +3,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const fake = vi.hoisted(() => ({
   taskkills: [] as string[][],
-  child: null as null | { pid: number; kill: ReturnType<typeof vi.fn> },
+  child: null as null | (EventEmitter & { pid: number; kill: ReturnType<typeof vi.fn> }),
 }));
 vi.mock('child_process', async (actual) => ({
   ...(await actual<typeof import('child_process')>()),
   spawn: () => {
     const child = Object.assign(new EventEmitter(), {
       pid: 4242,
+      exitCode: null,
+      signalCode: null,
       kill: vi.fn(() => true),
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
@@ -33,14 +35,9 @@ afterEach(() => {
   Object.defineProperty(process, 'platform', platform);
 });
 
-const commit = () =>
-  GitService.commitStreamed(
-    '/repo',
-    'msg',
-    {},
-    () => {},
-    () => {},
-  );
+type Closed = Parameters<Parameters<typeof GitService.commitStreamed>[4]>[0];
+const commit = (onClose: (r: Closed) => void = () => {}) =>
+  GitService.commitStreamed('/repo', 'msg', {}, () => {}, onClose);
 
 describe('commitStreamed cancel', () => {
   it('on Windows ends git and the hooks under it with taskkill', () => {
@@ -48,6 +45,21 @@ describe('commitStreamed cancel', () => {
     commit().cancel();
     expect(fake.taskkills).toEqual([['/pid', '4242', '/T', '/F']]);
     expect(fake.child!.kill).not.toHaveBeenCalled();
+  });
+
+  it('on Windows reports a cancelled commit as cancelled, though taskkill ends git with exit 1', () => {
+    onPlatform('win32');
+    const closed: Closed[] = [];
+    commit((r) => closed.push(r)).cancel();
+    fake.child!.emit('close', 1, null);
+    expect(closed).toEqual([{ exitCode: 1, signal: null, cancelled: true }]);
+  });
+
+  it('reports a commit that ran to its end as not cancelled', () => {
+    const closed: Closed[] = [];
+    commit((r) => closed.push(r));
+    fake.child!.emit('close', 1, null);
+    expect(closed).toEqual([{ exitCode: 1, signal: null, cancelled: false }]);
   });
 
   it('kills git itself off Windows', () => {

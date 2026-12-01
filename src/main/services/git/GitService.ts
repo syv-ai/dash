@@ -760,7 +760,11 @@ export class GitService {
     message: string,
     options: { allowEmpty?: boolean },
     onEvent: (event: ParserEvent) => void,
-    onClose: (result: { exitCode: number | null; signal: NodeJS.Signals | null }) => void,
+    onClose: (result: {
+      exitCode: number | null;
+      signal: NodeJS.Signals | null;
+      cancelled: boolean;
+    }) => void,
   ): { cancel: () => void } {
     const args = ['commit'];
     if (options.allowEmpty) args.push('--allow-empty');
@@ -768,6 +772,7 @@ export class GitService {
 
     const child = spawn('git', args, { cwd });
     const parser = createParser();
+    let cancelled = false;
 
     let outBuf = '';
     let errBuf = '';
@@ -792,11 +797,12 @@ export class GitService {
         }
       }
       for (const ev of parser.flush()) onEvent(ev);
-      onClose({ exitCode, signal });
+      onClose({ exitCode, signal, cancelled });
     });
 
     return {
       cancel: () => {
+        cancelled = true;
         // The whole tree: on Windows a kill of git.exe leaves its hooks running.
         killTree(child);
       },
