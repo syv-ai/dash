@@ -156,6 +156,20 @@ describe('classifySource: paths', () => {
     });
   });
 
+  it('names a Windows folder by its last name', () => {
+    const f = facts('C:\\code\\app', {
+      path: 'C:\\code\\app',
+      exists: true,
+      isDirectory: true,
+      isGitRepo: true,
+    });
+    expect(classifySource('C:\\code\\app', f)).toEqual({
+      kind: 'local-repo',
+      path: 'C:\\code\\app',
+      name: 'app',
+    });
+  });
+
   it('is a new folder when only its parent exists', () => {
     expect(classifySource('~/code/fresh', facts('~/code/fresh'))).toEqual({
       kind: 'new-folder',

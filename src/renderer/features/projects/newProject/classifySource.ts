@@ -7,7 +7,7 @@
 
 import type { PathFacts } from '@shared/pathFacts';
 import { parseAdoRemote } from '@shared/urls';
-import { dirname, isAbsolutePath, isRootPath } from '@shared/paths';
+import { basename, dirname, isAbsolutePath, isRootPath } from '@shared/paths';
 
 export type { PathFacts };
 
@@ -38,10 +38,11 @@ const URL_SCHEME = /^(https?|ssh|git|file):\/\//i;
 
 const ADO_HOST = /(^|\.)(dev\.azure\.com|visualstudio\.com)$/i;
 
-/** The last path segment, less `.git` and trailing slashes. */
+const withoutGit = (name: string) => name.replace(/\.git$/i, '');
+
+/** A URL path's last segment, less `.git` and trailing slashes. */
 function repoName(pathPart: string): string {
-  const last = pathPart.replace(/\/+$/, '').split('/').pop() ?? '';
-  return last.replace(/\.git$/i, '');
+  return withoutGit(pathPart.replace(/\/+$/, '').split('/').pop() ?? '');
 }
 
 function githubHttps(owner: string, repo: string): Source {
@@ -109,7 +110,7 @@ function classifyPath(facts: PathFacts): Source {
           : `A worktree of the project ${project.name}.`,
     };
   }
-  const name = repoName(path) || path;
+  const name = withoutGit(basename(path)) || path;
   if (facts.exists) {
     if (!facts.isDirectory) return { kind: 'invalid', reason: 'A file, not a folder.' };
     return { kind: facts.isGitRepo ? 'local-repo' : 'local-folder', path, name };
