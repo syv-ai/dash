@@ -25,11 +25,11 @@ import {
 } from '@renderer/ui/primitives';
 import { Segmented } from '@renderer/ui/components';
 import { prStatusText } from '@renderer/features/review';
-import { cn } from '@renderer/lib';
+import { cn, errorText } from '@renderer/lib';
 import { PrNumberBadge } from '@renderer/features/review/views';
 import { useResource } from '@renderer/platform';
 import type { PrPick } from './prPick';
-import { failureText, openPrs, preparePrBranch } from './resources';
+import { openPrs, preparePrBranch } from './resources';
 
 type PickerTab = 'branch' | 'pr';
 
@@ -111,7 +111,7 @@ export function BranchPrPicker({
     } else setPrepareError(initialPick.error);
   }
   const preparing = preparingId ?? (initialPick && !initialSettled ? initialPick.pr.number : null);
-  const prError = prepareError ?? (prList.status === 'error' ? failureText(prList.error) : null);
+  const prError = prepareError ?? (prList.status === 'error' ? errorText(prList.error) : null);
 
   function chooseBranch(b: BranchInfo) {
     setPickedPr(null);
@@ -129,7 +129,7 @@ export function BranchPrPicker({
       onSelectPr(prepared.branch, pr.title, prepared.checkedOut);
       setOpen(false);
     } catch (err) {
-      setPrepareError(failureText(err));
+      setPrepareError(errorText(err));
     } finally {
       setPreparingId(null);
     }

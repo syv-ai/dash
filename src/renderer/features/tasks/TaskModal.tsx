@@ -54,11 +54,11 @@ import { AddDirsField } from './AddDirsField';
 import { EffortPicker } from './EffortPicker';
 import { AgentPicker } from './AgentPicker';
 import { toast, useResource } from '@renderer/platform';
-import { branchList, failureText } from './resources';
+import { branchList } from './resources';
 import { readPick, shownDefault, withPrBranches } from './branchChoice';
 import { usePrPick } from './prPick';
 import type { TaskEffort } from '@shared/effort';
-import { plural } from '@renderer/lib';
+import { plural, errorText } from '@renderer/lib';
 
 interface TaskModalProps {
   projectPath: string;
@@ -178,8 +178,7 @@ function TaskModalBody({
     [prBranches, listedBranches],
   );
   const branchLoading = fetchedBranches.status === 'loading' && listedBranches.length === 0;
-  const branchError =
-    fetchedBranches.status === 'error' ? failureText(fetchedBranches.error) : null;
+  const branchError = fetchedBranches.status === 'error' ? errorText(fetchedBranches.error) : null;
   // An empty list can be trusted to mean "repo has no commits yet" once read.
   const branchFetchDone =
     (initialBranches?.length ?? 0) > 0 ||
@@ -224,7 +223,7 @@ function TaskModalBody({
       onGitInit?.();
     } catch (err) {
       // The button stays; a second press tries again.
-      toast.error(err instanceof Error ? err.message : 'git init failed');
+      toast.error(errorText(err, 'git init failed'));
     } finally {
       setGitInitLoading(false);
     }

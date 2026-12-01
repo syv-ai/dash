@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import * as React from 'react';
 import { Loader2, X } from 'lucide-react';
 import {
@@ -94,7 +95,7 @@ export function Combobox<T>({
             if (!mine()) return;
             setResults([]);
             setResultsFor(q);
-            setError(err instanceof Error ? err.message : String(err));
+            setError(errorText(err));
           },
         )
         .finally(() => {

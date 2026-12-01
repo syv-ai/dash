@@ -16,6 +16,7 @@
  * Events are taken one at a time: one raised while another's effects run
  * (a save that fails inside the call) waits for those to finish.
  */
+import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
 import type { PrRef } from '@shared/types';
 import { createGeneration, ipc, reportError, toast, unwrap } from '@renderer/platform';
@@ -244,9 +245,6 @@ interface ReviewModes {
    *  a failed save left unknown: until the returned stop. */
   askWith: (ask: (taskId: string) => void) => Unsubscribe;
 }
-
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 /** One failed-save toast per task: a later failure replaces it. */
 const failureToast = (taskId: string): string => `review-mode-save:${taskId}`;

@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import type { Project } from '@shared/types';
 import { DeleteProjectModal } from './DeleteProjectModal';
 import { confirmDeleteProject } from './dialogFlows';
@@ -5,8 +6,6 @@ import { archivedProjectTasks } from './resources';
 import { useResource } from '@renderer/platform';
 import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The delete-project dialog, on `deleteProjectTarget` (`askDeleteProject`). */
 export function DeleteProjectHost() {

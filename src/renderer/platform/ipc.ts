@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import type { MainEvent, MainEvents, SnapshotEvent } from '@shared/ipc';
 import type { FixPage } from '@shared/fixPages';
 import type { IpcErrorCode, IpcResponse } from '@shared/types';
@@ -55,7 +56,7 @@ export interface Problem {
 
 /** A caught error as a `Problem`. */
 export function problemOf(error: unknown): Problem {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorText(error);
   return error instanceof IpcFailure && error.link ? { message, link: error.link } : { message };
 }
 

@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import { createWatch, ipc, type Release } from '@renderer/platform';
 import type { Listing } from './model';
 
@@ -77,7 +78,7 @@ export function createDirListings(read: Read = readDir): DirListings {
         held.asked.set(dirPath, mine);
         const at = held.asked;
         const failed = (error: unknown): Listing => ({
-          error: error instanceof Error ? error.message : 'Could not list folder',
+          error: errorText(error, 'Could not list folder'),
         });
         void read(cwd, dirPath)
           .then(undefined, failed)

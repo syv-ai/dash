@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import {
   confirmQueue,
   confirmWith,
@@ -36,7 +37,7 @@ export async function openLink(url: string, { text }: LinkOptions = {}): Promise
     await settle(unwrap(await ipc().linksOpen({ url, taskId, text })));
   } catch (error) {
     toast.error("Couldn't open the link", {
-      description: error instanceof Error ? error.message : String(error),
+      description: errorText(error),
     });
   }
 }

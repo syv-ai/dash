@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import type { BypassAvailability, Task } from '@shared/types';
 import { useProjects } from '@renderer/state/projects';
 import { useRuntime } from '@renderer/state/runtime';
@@ -73,7 +74,7 @@ export async function changeSessionSetting(
   const updated = await save(task, change);
   if (updated && plan.restart) {
     void sessionRegistry.restartAgent(task.id).catch((err: unknown) => {
-      toast.error(`Failed to restart the session: ${String(err)}`);
+      toast.error(`Failed to restart the session: ${errorText(err)}`);
     });
   }
   return updated;

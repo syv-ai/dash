@@ -4,6 +4,7 @@
  * an edit saved in the editor, a memory Claude writes, one made or deleted
  * from the Agent tab.
  */
+import { errorText } from '@renderer/lib';
 import type { ProjectMemory } from '@shared/types';
 import {
   bus,
@@ -35,12 +36,7 @@ export function useProjectMemory(
   projectPath: string | null,
 ): { memory: ProjectMemory | null; error: string | null } {
   const state = useResource(projectMemory, projectPath);
-  const error =
-    state.status === 'error'
-      ? state.error instanceof Error
-        ? state.error.message
-        : String(state.error)
-      : null;
+  const error = state.status === 'error' ? errorText(state.error) : null;
   return { memory: state.data ?? null, error };
 }
 

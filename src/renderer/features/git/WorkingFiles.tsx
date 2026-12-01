@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import { useMemo, useState, type ReactNode } from 'react';
 import { EyeOff, FileDiff, Minus, Plus, Undo2 } from 'lucide-react';
 import {
@@ -256,7 +257,7 @@ function ChangedFiles({
           onBackToFiles={run.dismiss}
           onStageFixesAndRetry={() => {
             run.stageFixesAndRetry(autoFixPaths).catch((err: unknown) => {
-              toast.error(err instanceof Error ? err.message : 'Retry failed');
+              toast.error(errorText(err, 'Retry failed'));
             });
           }}
         />

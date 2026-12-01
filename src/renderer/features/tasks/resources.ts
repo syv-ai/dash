@@ -19,11 +19,6 @@ function dataOr<T>(resp: IpcResponse<T>, fallback: string): T {
   return resp.data;
 }
 
-/** A fetch's failure as the dialogs print it. */
-export function failureText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** Whether Claude Code's settings let a session in a folder (the key) skip permissions. */
 export const bypassAvailability = createResource<string, BypassAvailability>({
   name: 'bypassAvailability',

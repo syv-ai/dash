@@ -107,7 +107,7 @@ import {
 } from '@renderer/ui/components';
 import { useDomEvent } from '@renderer/ui/hooks';
 import { prTone } from '@renderer/features/review';
-import { cn } from '@renderer/lib';
+import { cn, errorText } from '@renderer/lib';
 import { ToastHost } from '../hosts/ToastHost';
 import { ConfirmHost } from '../hosts/ConfirmHost';
 import { TokenBadge } from '@renderer/features/usage/views';
@@ -846,7 +846,7 @@ function Toasts() {
               error: (e) => ({
                 kind: 'error',
                 title: 'Couldn’t fetch checks',
-                description: String(e),
+                description: errorText(e),
               }),
             },
           )

@@ -4,6 +4,7 @@
  * (`prSync`) keeps what is shown up to date. Every reader names its project,
  * by itself or through its task.
  */
+import { errorText } from '@renderer/lib';
 import { useCallback, useMemo } from 'react';
 import type {
   ConnectionNeeded,
@@ -36,7 +37,7 @@ import { reviewKey, useReviewSession } from './reviewSession';
  */
 export function failure(state: Pick<ResourceState<unknown>, 'status' | 'error'>): string | null {
   if (state.status !== 'error') return null;
-  return state.error instanceof Error ? state.error.message : String(state.error);
+  return errorText(state.error);
 }
 
 /** The PRs from the task's branch (`current`: the ones standing for it now); undefined until looked up. */

@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
 import type {
   DiffComment,
@@ -395,7 +396,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         });
         if (!resp.success) error = ipcError(resp.error ?? 'unknown error');
       } catch (err) {
-        error = ipcError(String(err));
+        error = ipcError(errorText(err));
       }
       // Shown again once confirmed (a poll that began before the PR had it
       // brought the old state back), or undone if refused.
@@ -423,7 +424,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         });
         if (!resp.success) error = ipcError(resp.error ?? 'unknown error');
       } catch (err) {
-        error = ipcError(String(err));
+        error = ipcError(errorText(err));
       }
       // As a resolve: shown again once confirmed, or undone.
       flipTo(error ? !on : on);
@@ -452,7 +453,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
         const resolved = await get().setResolved(projectId, cwd, review, threadId, true);
         return resolved.ok ? resolved : { ...resolved, posted: 1 };
       } catch (err) {
-        return { ok: false, error: ipcError(String(err)) };
+        return { ok: false, error: ipcError(errorText(err)) };
       } finally {
         setPosting(draft.id, false);
       }
@@ -487,7 +488,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           mapConversation(key, (list) => putComment(list, posted, pending.id));
         } else error = ipcError(resp.error ?? 'unknown error');
       } catch (err) {
-        error = ipcError(String(err));
+        error = ipcError(errorText(err));
       } finally {
         setPosting(to.id, false);
       }
@@ -527,7 +528,7 @@ export const useReviewSession = create<ReviewSessionState>((set, get) => {
           ? { ok: true, heldBack: heldBackDraftIds.length, posted: postedDraftIds.length }
           : { ok: true };
       } catch (err) {
-        return { ok: false, error: ipcError(String(err)) };
+        return { ok: false, error: ipcError(errorText(err)) };
       }
     },
   };

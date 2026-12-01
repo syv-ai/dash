@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import { selectTaskById, useProjects } from '@renderer/state/projects';
 import type { PullRequestInfo } from '@shared/types';
 import { ipc, toast } from '@renderer/platform';
@@ -37,7 +38,7 @@ export async function fixCi(taskId: string, pr: PullRequestInfo): Promise<void> 
             };
           return null;
         },
-        error: (err) => ({ kind: 'error', title: failed, description: String(err) }),
+        error: (err) => ({ kind: 'error', title: failed, description: errorText(err) }),
       },
     )
     .then((resp) => (resp.success ? resp.data : null))

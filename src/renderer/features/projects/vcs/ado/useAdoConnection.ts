@@ -1,3 +1,4 @@
+import { errorText } from '@renderer/lib';
 import { useState } from 'react';
 import type { AdoTokenKept } from '@shared/types';
 import { adoOrganizationKey } from '@shared/urls';
@@ -74,7 +75,7 @@ export function useAdoConnection({
           : { error: resp.error || 'Connection failed. Check the details above.' },
       );
     } catch (err) {
-      setTestResult({ error: String(err) });
+      setTestResult({ error: errorText(err) });
     } finally {
       setTesting(false);
     }
@@ -92,7 +93,7 @@ export function useAdoConnection({
       setOrgUrl(normalized);
       onSaved?.(tokenKept);
     } catch (err) {
-      setTestResult({ error: err instanceof Error ? err.message : String(err) });
+      setTestResult({ error: errorText(err) });
     } finally {
       setSaving(false);
     }

@@ -3,9 +3,10 @@
  * Pull requests). Opening the dialog from a PR starts fetching its head into
  * a local branch; the dialog and its branch picker read how that went.
  */
+import { errorText } from '@renderer/lib';
 import { create } from 'zustand';
 import type { PullRequest } from '@shared/types';
-import { failureText, preparePrBranch, type PreparedPr, type PrSource } from './resources';
+import { preparePrBranch, type PreparedPr, type PrSource } from './resources';
 
 export type PrPick = { projectId: string; pr: PullRequest } & (
   | { status: 'preparing' }
@@ -32,6 +33,6 @@ export function startPrPick(start: PrSource | null): void {
   };
   preparePrBranch({ projectId, cwd, pr }).then(
     (prepared) => settle({ projectId, pr, status: 'ready', prepared }),
-    (err: unknown) => settle({ projectId, pr, status: 'error', error: failureText(err) }),
+    (err: unknown) => settle({ projectId, pr, status: 'error', error: errorText(err) }),
   );
 }
