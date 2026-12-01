@@ -67,7 +67,10 @@ function deselectVanishedTask(): () => void {
   );
 }
 
-/** The active project's ADO config and branches, so the task dialog opens at its final layout. */
+/**
+ * The active project's ADO config and branches, so the task dialog opens at
+ * its final layout. Local refs only: a switch never fetches (D191).
+ */
 function prefetchForActiveProject(): () => void {
   return onSelect(
     useProjects,
@@ -80,7 +83,7 @@ function prefetchForActiveProject(): () => void {
       void useProjects.getState().checkAdo(id);
       if (!isGit || !path) return;
       void ipc()
-        .gitListBranches(path)
+        .gitListLocalBranches(path)
         .then((r) => {
           if (r.success && r.data) useProjects.getState().setBranchesForProject(id, r.data);
         });

@@ -309,6 +309,16 @@ async function worktreeStamps(cwd: string, files: FileChange[]): Promise<string[
   );
 }
 
+/** Whether the repo at `cwd` has a remote named origin; false when git can't say. */
+async function hasOrigin(cwd: string): Promise<boolean> {
+  try {
+    const { stdout } = await execFileAsync('git', ['remote'], { cwd, timeout: 5000 });
+    return stdout.split('\n').some((r) => r.trim() === 'origin');
+  } catch {
+    return false;
+  }
+}
+
 export class GitService {
   /**
    * Branches checked out in the repo or any linked worktree → the worktree
@@ -323,18 +333,22 @@ export class GitService {
     }
   }
 
-  /** Fetch from remote and list remote branches, most recent commit first. */
-  static async fetchAndListBranches(cwd: string): Promise<BranchInfo[]> {
-    const checkedOut = await this.getCheckedOutBranches(cwd);
-    let hasOrigin = false;
-    try {
-      const { stdout } = await execFileAsync('git', ['remote'], { cwd, timeout: 5000 });
-      hasOrigin = stdout.split('\n').some((r) => r.trim() === 'origin');
-    } catch {
-      // no remotes
-    }
+  /**
+   * The branches the repo already knows, most recent commit first: origin's
+   * remote-tracking refs, or the local branches without an origin. Never
+   * fetches or packs refs, and leaves out ahead/behind (D191).
+   */
+  static async listBranches(cwd: string): Promise<BranchInfo[]> {
+    return this.listBranchRefs(cwd, await hasOrigin(cwd));
+  }
 
-    if (hasOrigin) {
+  /** Fetch from origin, then list as `listBranches` does, with ahead/behind. */
+  static async fetchAndListBranches(cwd: string): Promise<BranchInfo[]> {
+    const origin = await hasOrigin(cwd);
+    // A failed fetch still lists the local remote-tracking refs; its error
+    // shows only when there is nothing to list.
+    let fetchError: Error | null = null;
+    if (origin) {
       // Pack loose refs first: a loose ref disagreeing with packed-refs (frequent
       // force-pushes) fails the fetch with "cannot lock ref". Best effort.
       try {
@@ -345,10 +359,6 @@ export class GitService {
       } catch {
         // ignore — fetch will report its own error if there's a real problem
       }
-
-      // A failed fetch still lists the local remote-tracking refs; its error
-      // shows only when there is nothing to list.
-      let fetchError: Error | null = null;
       try {
         await execFileAsync('git', ['fetch', '--prune', 'origin'], {
           cwd,
@@ -360,7 +370,28 @@ export class GitService {
         });
         console.warn(`[GitService] fetch failed for ${cwd}: ${fetchError.message}`);
       }
+    }
 
+    const branches = await this.listBranchRefs(cwd, origin);
+    if (fetchError && branches.length === 0) throw fetchError;
+    await this.enrichBranchesWithAheadBehind(cwd, branches, 20);
+    return branches;
+  }
+
+  private static async listBranchRefs(cwd: string, origin: boolean): Promise<BranchInfo[]> {
+    const checkedOut = await this.getCheckedOutBranches(cwd);
+    const branches: BranchInfo[] = [];
+    const add = (name: string, ref: string, shortHash = '', dateParts: string[] = []) =>
+      branches.push({
+        name,
+        ref,
+        shortHash,
+        relativeDate: dateParts.join('\t'),
+        checkedOut: checkedOut.has(name),
+        checkedOutPath: checkedOut.get(name),
+      });
+
+    if (origin) {
       const { stdout } = await execFileAsync(
         'git',
         [
@@ -372,31 +403,16 @@ export class GitService {
         ],
         { cwd, timeout: 15000 },
       );
-
-      const branches: BranchInfo[] = [];
       for (const line of stdout.split('\n').filter(Boolean)) {
         const [refname, shortHash, ...dateParts] = line.split('\t');
         const ref = refname?.replace(/^refs\/remotes\//, '');
-        if (!ref || ref.endsWith('/HEAD')) continue;
-        const name = ref.replace(/^origin\//, '');
-        branches.push({
-          name,
-          ref,
-          shortHash: shortHash || '',
-          relativeDate: dateParts.join('\t') || '',
-          checkedOut: checkedOut.has(name),
-          checkedOutPath: checkedOut.get(name),
-        });
+        if (ref && !ref.endsWith('/HEAD')) {
+          add(ref.replace(/^origin\//, ''), ref, shortHash, dateParts);
+        }
       }
-
-      if (fetchError && branches.length === 0) throw fetchError;
-
-      await this.enrichBranchesWithAheadBehind(cwd, branches, 20);
-
       return branches;
     }
 
-    // No remote — fall back to local branches
     try {
       const { stdout } = await execFileAsync(
         'git',
@@ -407,23 +423,10 @@ export class GitService {
         ],
         { cwd, timeout: 15000 },
       );
-
-      const branches: BranchInfo[] = [];
       for (const line of stdout.split('\n').filter(Boolean)) {
         const [name, shortHash, ...dateParts] = line.split('\t');
-        if (!name) continue;
-        branches.push({
-          name,
-          ref: name,
-          shortHash: shortHash || '',
-          relativeDate: dateParts.join('\t') || '',
-          checkedOut: checkedOut.has(name),
-          checkedOutPath: checkedOut.get(name),
-        });
+        if (name) add(name, name, shortHash, dateParts);
       }
-
-      await this.enrichBranchesWithAheadBehind(cwd, branches, 20);
-
       return branches;
     } catch {
       // No commits yet — no branches to list

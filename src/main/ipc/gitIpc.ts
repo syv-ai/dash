@@ -147,6 +147,10 @@ export function registerGitIpc(): void {
     }
   });
 
+  handle('git:listLocalBranches', [z.string()], async (_event, cwd) => {
+    return { success: true, data: await GitService.listBranches(cwd) };
+  });
+
   handle(
     'git:getCommitGraph',
     [

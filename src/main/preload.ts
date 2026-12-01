@@ -172,6 +172,7 @@ const invoke = {
   gitCurrentBranch: call('git:currentBranch'),
 
   gitListBranches: call('git:listBranches'),
+  gitListLocalBranches: call('git:listLocalBranches'),
 
   gitGetCommitGraph: call('git:getCommitGraph'),
   gitGetCommitDetail: call('git:getCommitDetail'),

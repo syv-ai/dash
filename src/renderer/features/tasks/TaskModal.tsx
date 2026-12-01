@@ -164,12 +164,9 @@ function TaskModalBody({
   // Whether to fast-forward a branch behind its upstream before creating the task.
   const [updateFromRemote, setUpdateFromRemote] = useState(false);
 
-  // The project's cached branches when it has some, so the status banner
-  // renders at its final height on first paint; read here when it has none.
-  const fetchedBranches = useResource(
-    branchList,
-    gitReady && !initialBranches?.length ? projectPath : null,
-  );
+  // Fetched on every open (D191); the project's local listing stands in
+  // meanwhile, so the dialog paints at its final height and the picker is usable.
+  const fetchedBranches = useResource(branchList, gitReady ? projectPath : null);
   const listedBranches = fetchedBranches.data ?? initialBranches ?? NO_BRANCHES;
   // PR heads fetched from the picker, listed first.
   const [prBranches, setPrBranches] = useState<BranchInfo[]>([]);
@@ -177,7 +174,7 @@ function TaskModalBody({
     () => withPrBranches(prBranches, listedBranches),
     [prBranches, listedBranches],
   );
-  const branchLoading = fetchedBranches.status === 'loading';
+  const branchLoading = fetchedBranches.status === 'loading' && listedBranches.length === 0;
   const branchError =
     fetchedBranches.status === 'error' ? failureText(fetchedBranches.error) : null;
   // An empty list can be trusted to mean "repo has no commits yet" once read.
@@ -186,7 +183,11 @@ function TaskModalBody({
     fetchedBranches.status === 'ready' ||
     fetchedBranches.status === 'error';
   const [chosenBranch, setSelectedBranch] = useState<BranchInfo | null>(null);
-  const selectedBranch = chosenBranch ?? defaultBranch(listedBranches, taskDefaults?.baseRef);
+  // Picked from the stand-in list, a branch is read again from the fetched one:
+  // its ahead/behind arrives only with the fetch.
+  const selectedBranch = chosenBranch
+    ? (listedBranches.find((b) => b.ref === chosenBranch.ref) ?? chosenBranch)
+    : defaultBranch(listedBranches, taskDefaults?.baseRef);
   // Issue/work item selection: only what the remote's forge links tasks to.
   const linkedItems = forgeCapabilitiesFor(gitRemote)?.linkedItems;
   const [selectedIssues, setSelectedIssues] = useState<GithubIssue[]>([]);

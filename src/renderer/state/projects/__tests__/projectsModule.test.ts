@@ -31,7 +31,12 @@ const task = (id: string, projectId: string, over: Partial<Task> = {}): Task =>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose on purpose: each test answers the bridge its own way
 type Fn = ReturnType<typeof vi.fn<(...args: any[]) => any>>;
 let api: Record<
-  'getProjects' | 'getTasks' | 'adoCheckConfigured' | 'gitListBranches' | 'githubCheckAvailable',
+  | 'getProjects'
+  | 'getTasks'
+  | 'adoCheckConfigured'
+  | 'gitListBranches'
+  | 'gitListLocalBranches'
+  | 'githubCheckAvailable',
   Fn
 >;
 let stop: (() => void) | null = null;
@@ -63,6 +68,7 @@ beforeEach(() => {
   api.getTasks = vi.fn((id: string) => Promise.resolve({ success: true, data: tasks[id] ?? [] }));
   api.adoCheckConfigured = vi.fn(() => Promise.resolve({ success: true, data: false }));
   api.gitListBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
+  api.gitListLocalBranches = vi.fn(() => Promise.resolve({ success: true, data: [] }));
   api.githubCheckAvailable = vi.fn(() => Promise.resolve({ success: true, data: true }));
   installWindow(api as unknown as ReturnType<typeof makeElectronApiMock>);
 });
@@ -186,11 +192,12 @@ describe('projectsModule', () => {
     expect(useProjects.getState().activeTaskId).toBeNull();
   });
 
-  it('prefetches the active project’s ADO config and branches', async () => {
+  it('prefetches the active project’s ADO config and local branches, never fetching', async () => {
     const { useProjects } = await boot();
     useProjects.getState().setActiveProject('p2');
     expect(api.adoCheckConfigured).toHaveBeenLastCalledWith('p2', false);
-    expect(api.gitListBranches).toHaveBeenLastCalledWith('/p/p2');
+    expect(api.gitListLocalBranches).toHaveBeenLastCalledWith('/p/p2');
+    expect(api.gitListBranches).not.toHaveBeenCalled();
   });
 
   it('teardown stops listening', async () => {

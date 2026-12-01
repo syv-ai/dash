@@ -79,13 +79,17 @@ export function App() {
   // their final size on first paint, instead of popping in mid-mount.
   const ghAvailable = useProjects((s) => s.ghAvailable);
   const adoConfiguredById = useProjects((s) => s.adoConfiguredById);
-  const branchesByProject = useProjects((s) => s.branchesByProject);
   const setActiveProjectId = useProjects((s) => s.setActiveProject);
   const setActiveTaskId = useProjects((s) => s.setActiveTask);
   // ── UI / modal state (uiStore) ───────────────────────────
   const showTaskModal = useUi((s) => s.showTaskModal);
   const setShowTaskModal = useUi((s) => s.setShowTaskModal);
   const taskModalProjectId = useUi((s) => s.taskModalProjectId);
+  const modalProjectId = taskModalProjectId || activeProjectId;
+  // Read only while New task is open: each switch's prefetch would re-render the shell.
+  const modalBranches = useProjects((s) =>
+    showTaskModal && modalProjectId ? s.branchesByProject[modalProjectId] : undefined,
+  );
   const showAddProjectModal = useUi((s) => s.showAddProjectModal);
   const setShowAddProjectModal = useUi((s) => s.setShowAddProjectModal);
   const deleteTaskTarget = useUi((s) => s.deleteTaskTarget);
@@ -214,9 +218,7 @@ export function App() {
   const taskModalDefaults = useUi((s) => s.taskModalDefaults);
 
   async function handleCreateTask(options: CreateTaskOptions): Promise<boolean> {
-    const created = await useProjects
-      .getState()
-      .createTask(options, taskModalProjectId || activeProjectId || undefined);
+    const created = await useProjects.getState().createTask(options, modalProjectId || undefined);
     // A task started to review a PR enters review mode on it. createTask
     // selects the task it made.
     const newTaskId = useProjects.getState().activeTaskId;
@@ -464,7 +466,6 @@ export function App() {
 
       {showTaskModal &&
         (() => {
-          const modalProjectId = taskModalProjectId || activeProjectId;
           const modalProject = projects.find((p) => p.id === modalProjectId);
           const modalTasks = modalProjectId ? (tasksByProject[modalProjectId] ?? []) : [];
           const inPlaceTasks = modalProject
@@ -479,7 +480,7 @@ export function App() {
               inPlaceTasks={inPlaceTasks}
               ghAvailable={ghAvailable}
               adoConfigured={modalProjectId ? (adoConfiguredById[modalProjectId] ?? false) : false}
-              initialBranches={modalProjectId ? branchesByProject[modalProjectId] : undefined}
+              initialBranches={modalBranches}
               taskDefaults={taskModalDefaults}
               onClose={() => setShowTaskModal(false)}
               onCreate={handleCreateTask}

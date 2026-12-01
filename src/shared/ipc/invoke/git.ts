@@ -49,7 +49,10 @@ export interface GitInvoke {
   >;
   /** The branch checked out at `cwd`; null on a detached HEAD. */
   'git:currentBranch': Direct<'gitCurrentBranch', [cwd: string], IpcResponse<string | null>>;
+  /** Fetches origin first: what New task's branch picker shows. */
   'git:listBranches': Direct<'gitListBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
+  /** The branches as the repo has them, no fetch and no ahead/behind (D191). */
+  'git:listLocalBranches': Direct<'gitListLocalBranches', [cwd: string], IpcResponse<BranchInfo[]>>;
   'git:getCommitGraph': Direct<
     'gitGetCommitGraph',
     [args: { cwd: string; limit?: number; skip?: number }],
