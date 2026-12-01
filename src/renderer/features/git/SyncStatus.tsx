@@ -14,10 +14,6 @@ export interface SyncLinks {
 
 type Sync = Pick<GitStatus, 'hasUpstream' | 'ahead' | 'behind'>;
 
-/** The branch and its upstream have moved apart: Files' sync text shows. */
-export const isOutOfSync = (status: Sync): boolean =>
-  status.hasUpstream && (status.ahead > 0 || status.behind > 0);
-
 /**
  * Where the branch stands against its upstream (Details' Upstream row): "↑ 32
  * ahead" over "↓ 6 behind", each a link to those commits, or "Up to date with

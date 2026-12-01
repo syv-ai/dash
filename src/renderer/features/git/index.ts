@@ -1,5 +1,6 @@
 export { viewOfSection } from './changeSections';
 export { gitStatus, headMoved, useGit, useGitStatus, useTaskBranch } from './gitStore';
+export { isOutOfSync } from './outOfSync';
 export { useCommitLinks } from './useCommitLinks';
 export { useCommitRun } from './commitRun';
 export { useLastCommit } from './useLastCommit';

@@ -1,6 +1,7 @@
 /* What the collapsed task sidebar's rail (`TaskRail`) shows and where a click on it leads. */
 
 import type { GitStatus } from '@shared/types';
+import { isOutOfSync } from '@renderer/features/git';
 import type { SidebarView } from './sidebarState';
 
 type Status = Pick<GitStatus, 'hasUpstream' | 'ahead' | 'behind' | 'files'>;
@@ -15,9 +16,8 @@ export interface RailParts {
 
 /** What the rail shows of the task's git status (null till loaded). */
 export function railParts(status: Status | null): RailParts {
-  const outOfSync = !!status?.hasUpstream && (status.ahead > 0 || status.behind > 0);
   return {
-    sync: outOfSync ? { ahead: status.ahead, behind: status.behind } : null,
+    sync: status && isOutOfSync(status) ? { ahead: status.ahead, behind: status.behind } : null,
     changes: status && status.files.length > 0 ? status.files.length : null,
   };
 }

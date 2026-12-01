@@ -28,7 +28,8 @@ import type { OpenOptions } from '@renderer/features/files';
 import type { FilesScope } from './filesScope';
 import { CommitRunView } from './CommitRunView';
 import { DiscardFolderConfirm } from './DiscardFolderConfirm';
-import { isOutOfSync, SyncText, SyncTextLeast, type SyncLinks } from './SyncStatus';
+import { SyncText, SyncTextLeast, type SyncLinks } from './SyncStatus';
+import { isOutOfSync } from './outOfSync';
 import {
   changeSections,
   changeSelection,
