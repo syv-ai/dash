@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { createRequire } from 'module';
+import { findOnPath } from '@main/utils/findOnPath';
 
 /** The language servers Dash knows, as data; a language is one `SERVER_SPECS` entry. */
 
@@ -122,27 +123,9 @@ export function resolvePyright(_root: string, env: ResolveEnv): LaunchResolution
   };
 }
 
-export function findOnPath(name: string, env: ResolveEnv): string | null {
-  const sep = env.platform === 'win32' ? ';' : ':';
-  const names = env.platform === 'win32' ? [`${name}.exe`, `${name}.cmd`] : [name];
-  for (const dir of env.pathEnv.split(sep)) {
-    if (!dir) continue;
-    for (const n of names) {
-      const candidate = path.join(dir, n);
-      try {
-        fs.accessSync(candidate, fs.constants.X_OK);
-        if (fs.statSync(candidate).isFile()) return candidate;
-      } catch {
-        // Not here.
-      }
-    }
-  }
-  return null;
-}
-
 function onPath(binary: string, args: string[] = []): ServerSpec['resolve'] {
   return (_root, env) => {
-    const command = findOnPath(binary, env);
+    const command = findOnPath(binary, env.pathEnv, env.platform);
     return command
       ? { ok: true, launch: { command, args, source: 'path' } }
       : { ok: false, reason: `${binary} was not found on PATH` };

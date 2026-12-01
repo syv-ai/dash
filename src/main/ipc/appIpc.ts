@@ -1,199 +1,18 @@
 import { handle, on } from './handle';
 import type { ClaudeCliInfo } from '@shared/types';
-import { dialog, app, shell, BrowserWindow, clipboard } from 'electron';
+import { dialog, shell, BrowserWindow, clipboard } from 'electron';
 import { z } from 'zod';
-import { errorResponse, ipcError } from './validate';
+import { errorResponse } from './validate';
 import type { ControlPort } from './ports';
-import { claudeUserSettingsFile, detectClaudeCli, redetectClaudeCli } from '@main/services/claude';
+import { displayVersion } from '@main/services/appUpdate';
+import { detectClaudeCli, readCommitAttribution, redetectClaudeCli } from '@main/services/claude';
+import { availableIdes, openInEditor, openInIde } from '@main/services/editor';
 import { GitService } from '@main/services/git';
 import { keychainAvailable, secretsWritable } from '@main/utils/keychain';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import { existsSync, readFileSync } from 'fs';
-import { homedir } from 'os';
-import { isAbsolute, join, resolve } from 'path';
-
-const execFileAsync = promisify(execFile);
-
-const FIND_CMD = process.platform === 'win32' ? 'where.exe' : 'which';
-
-// Ordered by auto-detect preference. Launching via the CLI bundled inside the
-// .app avoids relying on the user having run VS Code's "Install 'code' command
-// in PATH" (or equivalents), which is the #1 reason "Open in IDE" silently fails.
-interface IdeRegistryEntry {
-  id: string;
-  label: string;
-  macAppNames: string[]; // .app bundle basenames to look for
-  macCliInBundle: string; // path to CLI inside the .app bundle
-  linuxCommand: string; // command expected on PATH on Linux/Windows
-  newWindowArgs: string[];
-}
-
-const IDE_REGISTRY: IdeRegistryEntry[] = [
-  {
-    id: 'cursor',
-    label: 'Cursor',
-    macAppNames: ['Cursor.app'],
-    macCliInBundle: 'Contents/Resources/app/bin/cursor',
-    linuxCommand: 'cursor',
-    newWindowArgs: ['--new-window'],
-  },
-  {
-    id: 'vscode',
-    label: 'VS Code',
-    macAppNames: ['Visual Studio Code.app', 'Visual Studio Code - Insiders.app'],
-    macCliInBundle: 'Contents/Resources/app/bin/code',
-    linuxCommand: 'code',
-    newWindowArgs: ['--new-window'],
-  },
-  {
-    id: 'windsurf',
-    label: 'Windsurf',
-    macAppNames: ['Windsurf.app'],
-    macCliInBundle: 'Contents/Resources/app/bin/windsurf',
-    linuxCommand: 'windsurf',
-    newWindowArgs: ['--new-window'],
-  },
-  {
-    id: 'antigravity',
-    label: 'Antigravity',
-    macAppNames: ['Antigravity.app'],
-    macCliInBundle: 'Contents/Resources/app/bin/antigravity',
-    linuxCommand: 'antigravity',
-    newWindowArgs: ['--new-window'],
-  },
-  {
-    id: 'zed',
-    label: 'Zed',
-    macAppNames: ['Zed.app', 'Zed Preview.app'],
-    macCliInBundle: 'Contents/MacOS/cli',
-    linuxCommand: 'zed',
-    newWindowArgs: ['--new'],
-  },
-];
-
-interface DetectedIde {
-  id: string;
-  label: string;
-  launcher: string;
-  newWindowArgs: string[];
-}
-
-async function detectIdes(): Promise<DetectedIde[]> {
-  // No caching: detection is cheap (parallel existsSync / `which`), and an
-  // install or uninstall takes effect without a restart.
-  const appSearchRoots =
-    process.platform === 'darwin' ? ['/Applications', join(homedir(), 'Applications')] : [];
-
-  const launchers = await Promise.all(
-    IDE_REGISTRY.map(async (entry): Promise<string | null> => {
-      if (process.platform === 'darwin') {
-        for (const root of appSearchRoots) {
-          for (const appName of entry.macAppNames) {
-            const candidate = join(root, appName, entry.macCliInBundle);
-            if (existsSync(candidate)) return candidate;
-          }
-        }
-        return null;
-      }
-      // Linux and Windows: probe PATH via `which` / `where.exe`
-      try {
-        const { stdout } = await execFileAsync(FIND_CMD, [entry.linuxCommand]);
-        return stdout.trim().split(/\r?\n/)[0] || null;
-      } catch {
-        return null;
-      }
-    }),
-  );
-
-  const results: DetectedIde[] = [];
-  IDE_REGISTRY.forEach((entry, i) => {
-    const launcher = launchers[i];
-    if (launcher) {
-      results.push({
-        id: entry.id,
-        label: entry.label,
-        launcher,
-        newWindowArgs: entry.newWindowArgs,
-      });
-    }
-  });
-
-  return results;
-}
-
-let cachedEditor: string | null = null;
-
-async function detectEditor(): Promise<string> {
-  if (cachedEditor) return cachedEditor;
-
-  for (const envVar of ['VISUAL', 'EDITOR']) {
-    const val = process.env[envVar];
-    if (val) {
-      cachedEditor = val;
-      return val;
-    }
-  }
-
-  for (const editor of ['cursor', 'code', 'zed']) {
-    try {
-      await execFileAsync(FIND_CMD, [editor]);
-      cachedEditor = editor;
-      return editor;
-    } catch {
-      // Not found, try next
-    }
-  }
-
-  // Fallback to system opener
-  if (process.platform === 'darwin') {
-    cachedEditor = 'open';
-  } else if (process.platform === 'win32') {
-    cachedEditor = 'start';
-  } else {
-    cachedEditor = 'xdg-open';
-  }
-  return cachedEditor;
-}
-
-// In dev (pnpm dev) we display "{latest-published}.DEV" so the version surface
-// matches what a packaged user would see, plus a clear DEV marker. Cached for
-// the session: GitHub API is rate-limited and the answer doesn't change mid-run.
-let cachedDevVersion: string | null = null;
-
-async function getDevVersion(): Promise<string> {
-  if (cachedDevVersion) return cachedDevVersion;
-  const localVersion = app.getVersion();
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    const response = await fetch('https://api.github.com/repos/syv-ai/dash/releases/latest', {
-      headers: { 'User-Agent': 'dash-app', Accept: 'application/vnd.github+json' },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    if (response.ok) {
-      const data = (await response.json()) as { tag_name?: string };
-      const tag = (data.tag_name || '').replace(/^v/, '').trim();
-      if (tag) {
-        cachedDevVersion = `${tag}.DEV`;
-        return cachedDevVersion;
-      }
-    }
-  } catch {
-    // Best effort — fall through to local version
-  }
-  cachedDevVersion = `${localVersion}.DEV`;
-  return cachedDevVersion;
-}
+import { isAbsolute, resolve } from 'path';
 
 export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void {
-  handle('app:getVersion', async () => {
-    if (!app.isPackaged) {
-      return getDevVersion();
-    }
-    return app.getVersion();
-  });
+  handle('app:getVersion', () => displayVersion());
 
   handle('app:secretStorage', () => ({
     keychain: keychainAvailable(),
@@ -257,43 +76,14 @@ export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void 
   });
 
   handle('git:init', [z.string()], async (_event, folderPath) => {
-    await execFileAsync('git', ['init'], { cwd: folderPath, timeout: 10000 });
+    await GitService.init(folderPath);
     return { success: true, data: null };
   });
 
-  // Read effective commit attribution from Claude Code settings hierarchy
-  handle(
-    'app:getClaudeAttribution',
-    [z.string().optional()],
-    (_event, projectPath): { success: boolean; data?: string | null; error?: string } => {
-      try {
-        // Check project-level settings first (higher precedence)
-        if (projectPath) {
-          const repoSettings = join(projectPath, '.claude', 'settings.json');
-          if (existsSync(repoSettings)) {
-            const parsed = JSON.parse(readFileSync(repoSettings, 'utf-8'));
-            if (parsed?.attribution?.commit !== undefined) {
-              return { success: true, data: parsed.attribution.commit };
-            }
-          }
-        }
-
-        const globalSettings = claudeUserSettingsFile();
-        if (existsSync(globalSettings)) {
-          const parsed = JSON.parse(readFileSync(globalSettings, 'utf-8'));
-          if (parsed?.attribution?.commit !== undefined) {
-            return { success: true, data: parsed.attribution.commit };
-          }
-        }
-
-        // No custom attribution configured — Claude uses its built-in default
-        return { success: true, data: null };
-      } catch (err) {
-        console.error('[app:getClaudeAttribution] Failed to read settings:', err);
-        return errorResponse(err);
-      }
-    },
-  );
+  handle('app:getClaudeAttribution', [z.string().optional()], async (_event, projectPath) => ({
+    success: true,
+    data: await readCommitAttribution(projectPath),
+  }));
 
   handle('app:getControlInfo', async () => {
     try {
@@ -335,73 +125,18 @@ export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void 
       z.looseObject({
         folderPath: z.string(),
         ide: z.string().optional(),
-        // Only used when ide === 'custom'. Args may contain the literal token
-        // {path}; if absent, folderPath is appended. SECURITY: keep using
-        // execFile (argv-based) — never switch to exec/shell:true, or these
-        // user-supplied args become shell-injectable.
         customCommand: z.looseObject({ path: z.string(), args: z.array(z.string()) }).optional(),
       }),
     ],
     async (_event, args) => {
-      if (!existsSync(args.folderPath)) {
-        return ipcError(`Path not found: ${args.folderPath}`, 'NOT_FOUND');
-      }
-
-      if (args.ide === 'custom') {
-        const custom = args.customCommand;
-        if (!custom?.path) {
-          return { success: false, error: 'No custom IDE configured' };
-        }
-        if (!existsSync(custom.path)) {
-          return ipcError(`Custom IDE not found: ${custom.path}`, 'NOT_FOUND');
-        }
-        const substituted = custom.args.map((a) => a.replace('{path}', args.folderPath));
-        const finalArgs = custom.args.some((a) => a.includes('{path}'))
-          ? substituted
-          : [...substituted, args.folderPath];
-        await execFileAsync(custom.path, finalArgs);
-        return { success: true, data: null };
-      }
-
-      const detected = await detectIdes();
-      if (detected.length === 0) {
-        return { success: false, error: 'No supported IDE found on this machine' };
-      }
-
-      const target =
-        args.ide && args.ide !== 'auto' ? detected.find((d) => d.id === args.ide) : detected[0];
-
-      if (!target) {
-        const entry = IDE_REGISTRY.find((e) => e.id === args.ide);
-        const label = entry?.label ?? args.ide;
-        return {
-          success: false,
-          error: `${label} is not installed or its launcher could not be found`,
-        };
-      }
-
-      // On Windows, IDE binaries are typically .cmd wrappers that must run via cmd.exe
-      if (process.platform === 'win32') {
-        await execFileAsync('cmd.exe', [
-          '/c',
-          target.launcher,
-          ...target.newWindowArgs,
-          args.folderPath,
-        ]);
-      } else {
-        await execFileAsync(target.launcher, [...target.newWindowArgs, args.folderPath]);
-      }
+      await openInIde(args.folderPath, args.ide, args.customCommand);
       return { success: true, data: null };
     },
   );
 
-  handle('app:detectAvailableIDEs', async () => {
+  handle('app:detectAvailableIDEs', () => {
     try {
-      const detected = await detectIdes();
-      return {
-        success: true,
-        data: detected.map(({ id, label }) => ({ id, label })),
-      };
+      return { success: true, data: availableIdes() };
     } catch (error) {
       return errorResponse(error);
     }
@@ -418,37 +153,7 @@ export function registerAppIpc(control: Pick<ControlPort, 'controlInfo'>): void 
       }),
     ],
     async (_event, args) => {
-      const resolved = resolve(args.cwd, args.filePath);
-      if (!existsSync(resolved)) {
-        return ipcError(`File not found: ${resolved}`, 'NOT_FOUND');
-      }
-
-      const editor = await detectEditor();
-
-      // Build location string with line:col for editors that support -g
-      const isGotoEditor = /[\\/]?(cursor|code|zed)(\.cmd|\.exe)?$/i.test(editor);
-
-      if (isGotoEditor) {
-        const location =
-          args.line != null && args.col != null
-            ? `${resolved}:${args.line}:${args.col}`
-            : args.line != null
-              ? `${resolved}:${args.line}`
-              : resolved;
-        if (process.platform === 'win32') {
-          await execFileAsync('cmd.exe', ['/c', editor, '-g', location]);
-        } else {
-          await execFileAsync(editor, ['-g', location]);
-        }
-      } else if (editor === 'open') {
-        await execFileAsync('open', [resolved]);
-      } else if (editor === 'start') {
-        // Windows fallback — empty title arg keeps `start` from treating the path as a window title
-        await execFileAsync('cmd.exe', ['/c', 'start', '', resolved]);
-      } else {
-        await execFileAsync(editor, [resolved]);
-      }
-
+      await openInEditor(resolve(args.cwd, args.filePath), args.line, args.col);
       return { success: true, data: null };
     },
   );

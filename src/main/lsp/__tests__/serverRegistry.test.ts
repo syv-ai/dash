@@ -3,7 +3,6 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
-  findOnPath,
   resolvePyright,
   resolveTypescript,
   settingsSection,
@@ -118,7 +117,6 @@ describe('serverRegistry', () => {
     write(path.join(bin, 'gopls'), '#!/bin/sh\n', 0o755);
     write(path.join(bin, 'rust-analyzer'), 'not executable', 0o644);
     const pathEnv = ['', path.join(tmp, 'nope'), bin].join(path.delimiter);
-    expect(findOnPath('gopls', { ...env, pathEnv })).toBe(path.join(bin, 'gopls'));
     const go = SERVER_SPECS.find((s) => s.id === 'go');
     const rust = SERVER_SPECS.find((s) => s.id === 'rust');
     expect(go?.resolve(worktree, { ...env, pathEnv })).toMatchObject({

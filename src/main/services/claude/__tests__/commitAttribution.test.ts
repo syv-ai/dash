@@ -1,0 +1,54 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { readCommitAttribution } from '../commitAttribution';
+
+let tmp: string;
+let project: string;
+let config: string;
+
+function settings(dir: string, name: string, value: unknown): void {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+}
+
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-attribution-'));
+  project = path.join(tmp, 'project');
+  config = path.join(tmp, 'config');
+  vi.stubEnv('CLAUDE_CONFIG_DIR', config);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+describe('readCommitAttribution', () => {
+  it("takes the project's setting over the user's", async () => {
+    settings(path.join(project, '.claude'), 'settings.json', { attribution: { commit: 'team' } });
+    settings(config, 'settings.json', { attribution: { commit: 'mine' } });
+    expect(await readCommitAttribution(project)).toBe('team');
+  });
+
+  it("falls back to the user's, an empty trailer included, and ignores Dash's local file", async () => {
+    settings(path.join(project, '.claude'), 'settings.local.json', {
+      attribution: { commit: 'dash' },
+    });
+    settings(config, 'settings.json', { attribution: { commit: '' } });
+    expect(await readCommitAttribution(project)).toBe('');
+    expect(await readCommitAttribution()).toBe('');
+  });
+
+  it('is null when no file names one', async () => {
+    settings(config, 'settings.json', {});
+    expect(await readCommitAttribution(project)).toBeNull();
+  });
+
+  it('fails on a settings file that is not JSON', async () => {
+    fs.mkdirSync(config, { recursive: true });
+    fs.writeFileSync(path.join(config, 'settings.json'), '{');
+    await expect(readCommitAttribution()).rejects.toThrow();
+  });
+});

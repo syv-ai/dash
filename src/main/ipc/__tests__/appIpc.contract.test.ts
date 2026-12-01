@@ -1,25 +1,18 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
 const m = vi.hoisted(() => {
-  const execFileAsync = vi.fn();
-  // promisify(execFile) picks up this symbol, so the handlers' execFileAsync is our mock.
-  const execFile = Object.assign(vi.fn(), {
-    [Symbol.for('nodejs.util.promisify.custom')]: execFileAsync,
-  });
   return {
-    app: { isPackaged: true, getVersion: vi.fn() },
+    displayVersion: vi.fn(),
     showItemInFolder: vi.fn(),
     clipboardWriteText: vi.fn(),
     clipboardReadText: vi.fn(),
     availableFormats: vi.fn(),
     showOpenDialog: vi.fn(),
     getFocusedWindow: vi.fn(),
-    execFile,
-    execFileAsync,
-    existsSync: vi.fn(),
-    readFileSync: vi.fn(),
-    claudeUserSettingsFile: vi.fn(),
+    readCommitAttribution: vi.fn(),
+    editor: { availableIdes: vi.fn(), openInEditor: vi.fn(), openInIde: vi.fn() },
     detectRepo: vi.fn(),
+    gitInit: vi.fn(),
     controlInfo: vi.fn(),
     probe: { installed: true, version: '2.2.0', path: '/bin/claude' },
     cli: {
@@ -32,7 +25,6 @@ const m = vi.hoisted(() => {
 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn(), on: vi.fn() },
-  app: m.app,
   shell: { showItemInFolder: m.showItemInFolder },
   clipboard: {
     writeText: m.clipboardWriteText,
@@ -42,19 +34,14 @@ vi.mock('electron', () => ({
   dialog: { showOpenDialog: m.showOpenDialog },
   BrowserWindow: { getFocusedWindow: m.getFocusedWindow },
 }));
-vi.mock('child_process', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('child_process')>()),
-  execFile: m.execFile,
+vi.mock('@main/services/appUpdate/displayVersion', () => ({ displayVersion: m.displayVersion }));
+vi.mock('@main/services/claude/commitAttribution', () => ({
+  readCommitAttribution: m.readCommitAttribution,
 }));
-vi.mock('fs', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('fs')>()),
-  existsSync: m.existsSync,
-  readFileSync: m.readFileSync,
+vi.mock('@main/services/editor/externalEditor', () => m.editor);
+vi.mock('@main/services/git/GitService', () => ({
+  GitService: { detectRepo: m.detectRepo, init: m.gitInit },
 }));
-vi.mock('@main/services/claude/claudePaths', () => ({
-  claudeUserSettingsFile: m.claudeUserSettingsFile,
-}));
-vi.mock('@main/services/git/GitService', () => ({ GitService: { detectRepo: m.detectRepo } }));
 vi.mock('@main/services/claude/cliDetection', () => m.cli);
 vi.mock('@main/services/claude/claudeCli', () => ({
   describeUnsupportedClaude: m.describeUnsupportedClaude,
@@ -62,7 +49,7 @@ vi.mock('@main/services/claude/claudeCli', () => ({
 }));
 
 import { ipcMain } from 'electron';
-import { join, resolve } from 'path';
+import { resolve } from 'path';
 import { registerAppIpc } from '../appIpc';
 
 const VALIDATION = { success: false, code: 'VALIDATION' };
@@ -93,20 +80,14 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  m.app.isPackaged = true;
   m.getFocusedWindow.mockReturnValue(null);
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
 });
 
 describe('app IPC handle channels', () => {
   // app:getVersion takes no arguments.
-  it('app:getVersion delegates to app.getVersion', async () => {
-    m.app.getVersion.mockReturnValue('1.2.3');
+  it('app:getVersion delegates to displayVersion', async () => {
+    m.displayVersion.mockResolvedValue('1.2.3');
     expect(await invoke('app:getVersion')).toBe('1.2.3');
-    expect(m.app.getVersion).toHaveBeenCalled();
   });
 
   // app:clipboardReadText takes no arguments.
@@ -162,40 +143,27 @@ describe('app IPC handle channels', () => {
 
   it('git:init rejects a malformed argument', async () => {
     expect(await invoke('git:init', 42)).toMatchObject(VALIDATION);
-    expect(m.execFileAsync).not.toHaveBeenCalled();
+    expect(m.gitInit).not.toHaveBeenCalled();
   });
 
-  it('git:init delegates to execFile git init', async () => {
-    m.execFileAsync.mockResolvedValue({ stdout: '', stderr: '' });
+  it('git:init delegates to GitService.init', async () => {
+    m.gitInit.mockResolvedValue(undefined);
     expect(await invoke('git:init', '/repos/a')).toEqual({ success: true, data: null });
-    expect(m.execFileAsync).toHaveBeenCalledWith('git', ['init'], {
-      cwd: '/repos/a',
-      timeout: 10000,
-    });
+    expect(m.gitInit).toHaveBeenCalledWith('/repos/a');
   });
 
   it('app:getClaudeAttribution rejects a malformed argument', async () => {
     expect(await invoke('app:getClaudeAttribution', 42)).toMatchObject(VALIDATION);
-    expect(m.readFileSync).not.toHaveBeenCalled();
+    expect(m.readCommitAttribution).not.toHaveBeenCalled();
   });
 
-  it('app:getClaudeAttribution delegates to readFileSync', async () => {
-    m.existsSync.mockReturnValue(true);
-    m.readFileSync.mockReturnValue(JSON.stringify({ attribution: { commit: 'Made by me' } }));
+  it('app:getClaudeAttribution delegates to readCommitAttribution', async () => {
+    m.readCommitAttribution.mockResolvedValue('Made by me');
     expect(await invoke('app:getClaudeAttribution', '/repos/a')).toEqual({
       success: true,
       data: 'Made by me',
     });
-    expect(m.readFileSync).toHaveBeenCalledWith(
-      join('/repos/a', '.claude', 'settings.json'),
-      'utf-8',
-    );
-
-    // No project path: falls back to the global settings file.
-    m.claudeUserSettingsFile.mockReturnValue('/home/u/.claude/settings.json');
-    m.readFileSync.mockReturnValue('{}');
-    expect(await invoke('app:getClaudeAttribution')).toEqual({ success: true, data: null });
-    expect(m.readFileSync).toHaveBeenLastCalledWith('/home/u/.claude/settings.json', 'utf-8');
+    expect(m.readCommitAttribution).toHaveBeenCalledWith('/repos/a');
   });
 
   // app:getControlInfo takes no arguments.
@@ -240,51 +208,40 @@ describe('app IPC handle channels', () => {
 
   it('app:openInIDE rejects a malformed argument', async () => {
     expect(await invoke('app:openInIDE', { folderPath: 42 })).toMatchObject(VALIDATION);
-    expect(m.execFileAsync).not.toHaveBeenCalled();
+    expect(m.editor.openInIde).not.toHaveBeenCalled();
   });
 
-  it('app:openInIDE delegates to execFile with the custom command', async () => {
-    m.existsSync.mockReturnValue(true);
-    m.execFileAsync.mockResolvedValue({ stdout: '', stderr: '' });
-    const args = {
-      folderPath: '/repos/a',
-      ide: 'custom',
-      customCommand: { path: '/bin/ide', args: ['--open', '{path}'] },
-    };
+  it('app:openInIDE delegates to openInIde', async () => {
+    m.editor.openInIde.mockResolvedValue(undefined);
+    const customCommand = { path: '/bin/ide', args: ['--open', '{path}'] };
+    const args = { folderPath: '/repos/a', ide: 'custom', customCommand };
     expect(await invoke('app:openInIDE', args)).toEqual({ success: true, data: null });
-    expect(m.execFileAsync).toHaveBeenCalledWith('/bin/ide', ['--open', '/repos/a']);
+    expect(m.editor.openInIde).toHaveBeenCalledWith('/repos/a', 'custom', customCommand);
   });
 
   // app:detectAvailableIDEs takes no arguments.
-  it('app:detectAvailableIDEs delegates to detectIdes', async () => {
-    // existsSync covers macOS, the `which` probe covers Linux.
-    m.existsSync.mockReturnValue(true);
-    m.execFileAsync.mockResolvedValue({ stdout: '/usr/bin/ide\n', stderr: '' });
+  it('app:detectAvailableIDEs delegates to availableIdes', async () => {
+    m.editor.availableIdes.mockReturnValue([{ id: 'zed', label: 'Zed' }]);
     expect(await invoke('app:detectAvailableIDEs')).toEqual({
       success: true,
-      data: [
-        { id: 'cursor', label: 'Cursor' },
-        { id: 'vscode', label: 'VS Code' },
-        { id: 'windsurf', label: 'Windsurf' },
-        { id: 'antigravity', label: 'Antigravity' },
-        { id: 'zed', label: 'Zed' },
-      ],
+      data: [{ id: 'zed', label: 'Zed' }],
     });
   });
 
   it('app:openInEditor rejects a malformed argument', async () => {
     expect(await invoke('app:openInEditor', { cwd: '/repos/a' })).toMatchObject(VALIDATION);
-    expect(m.execFileAsync).not.toHaveBeenCalled();
+    expect(m.editor.openInEditor).not.toHaveBeenCalled();
   });
 
-  it('app:openInEditor delegates to execFile with the detected editor', async () => {
-    // The editor is cached per module after the first call, so this is the only test that sets it.
-    vi.stubEnv('VISUAL', 'vim');
-    m.existsSync.mockReturnValue(true);
-    m.execFileAsync.mockResolvedValue({ stdout: '', stderr: '' });
+  it('app:openInEditor delegates to openInEditor with the path resolved against cwd', async () => {
+    m.editor.openInEditor.mockResolvedValue(undefined);
     const args = { cwd: '/repos/a', filePath: 'src/x.ts', line: 3 };
     expect(await invoke('app:openInEditor', args)).toEqual({ success: true, data: null });
-    expect(m.execFileAsync).toHaveBeenCalledWith('vim', [resolve('/repos/a', 'src/x.ts')]);
+    expect(m.editor.openInEditor).toHaveBeenCalledWith(
+      resolve('/repos/a', 'src/x.ts'),
+      3,
+      undefined,
+    );
   });
 });
 

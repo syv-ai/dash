@@ -20,13 +20,7 @@ export {
   setDefaultEffort,
   setSyncShellEnv,
 } from './claudeEnv';
-export {
-  claudeConfigDir,
-  claudeProjectDir,
-  claudeUserSettingsFile,
-  isWorkspaceTrusted,
-  mainRepoRoot,
-} from './claudePaths';
+export { claudeConfigDir, claudeProjectDir, isWorkspaceTrusted, mainRepoRoot } from './claudePaths';
 export {
   messageAddress,
   messageAddresses,
@@ -36,6 +30,7 @@ export {
 } from './claudeSessionRegistry';
 export type { LiveSession } from './claudeSessionRegistry';
 export { CLI_PROBE_TIMEOUT_MS, detectClaudeCli, redetectClaudeCli } from './cliDetection';
+export { readCommitAttribution } from './commitAttribution';
 export { contextUsageService } from './ContextUsageService';
 export type { WaitKind } from './hookPayload';
 export { hookEvents, hookServer } from './HookServer';

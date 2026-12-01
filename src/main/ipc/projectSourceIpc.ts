@@ -5,7 +5,7 @@ import { promisify } from 'util';
 import { existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { randomBytes } from 'crypto';
-import { buildSourceCommand, RemoteError } from '@main/services/git';
+import { buildSourceCommand, GitService, RemoteError } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
 import { broadcast } from '../utils/broadcast';
 import { DatabaseService } from '@main/db';
@@ -65,9 +65,7 @@ export function registerProjectSourceIpc(): void {
       const name = uniqueName(parentDir, args.name.trim() || 'project');
       const dest = join(parentDir, name);
       mkdirSync(dest, { recursive: true });
-      if (args.initGit) {
-        await execFileAsync('git', ['init'], { cwd: dest, timeout: 30000 });
-      }
+      if (args.initGit) await GitService.init(dest);
       return { success: true, data: { path: dest, name } };
     },
   );

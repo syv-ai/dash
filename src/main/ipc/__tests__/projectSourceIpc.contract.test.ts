@@ -5,6 +5,7 @@ import * as path from 'path';
 
 const mocks = vi.hoisted(() => ({
   execFile: vi.fn(),
+  gitInit: vi.fn(),
   buildSourceCommand: vi.fn(),
   getCloneMethod: vi.fn(),
   broadcast: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('child_process', () => ({ execFile: mocks.execFile }));
 vi.mock('@main/services/git/cloneMethods', () => ({
   buildSourceCommand: mocks.buildSourceCommand,
 }));
+vi.mock('@main/services/git/GitService', () => ({ GitService: { init: mocks.gitInit } }));
 vi.mock('@shared/cloneMethods', () => ({
   getCloneMethod: mocks.getCloneMethod,
 }));
@@ -156,18 +158,13 @@ describe('projectSourceIpc contract', () => {
     expect(fs.existsSync(path.join(tmp, 'x'))).toBe(false);
   });
 
-  it('project:createEmpty delegates to expandUserPath', async () => {
+  it('project:createEmpty delegates to expandUserPath and GitService.init', async () => {
     expect(
       await invoke('project:createEmpty', { parentDir: tmp, name: ' app ', initGit: true }),
     ).toEqual({ success: true, data: { path: path.join(tmp, 'app'), name: 'app' } });
     expect(mocks.expandUserPath).toHaveBeenCalledWith(tmp);
     expect(fs.existsSync(path.join(tmp, 'app'))).toBe(true);
-    expect(mocks.execFile).toHaveBeenCalledWith(
-      'git',
-      ['init'],
-      { cwd: path.join(tmp, 'app'), timeout: 30000 },
-      expect.any(Function),
-    );
+    expect(mocks.gitInit).toHaveBeenCalledWith(path.join(tmp, 'app'));
   });
 
   it('scaffold:start rejects a malformed argument', () => {

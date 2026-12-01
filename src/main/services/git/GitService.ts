@@ -537,6 +537,11 @@ export class GitService {
     return { isGitRepo: true, remote, branch: await this.getBranch(folderPath) };
   }
 
+  /** Make `folderPath` a git repository (`git init`); outside one, so not through `git()`. */
+  static async init(folderPath: string): Promise<void> {
+    await execFileAsync('git', ['init'], { cwd: folderPath, timeout: GIT_LOCAL_TIMEOUT_MS });
+  }
+
   /** The `origin` remote's URL, or null without one. */
   static async getOriginUrl(cwd: string): Promise<string | null> {
     try {
