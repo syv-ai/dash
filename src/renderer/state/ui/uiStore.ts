@@ -27,8 +27,6 @@ export interface UiState {
   showAddProjectModal: boolean;
   deleteTaskTarget: Task | null;
   deleteProjectTarget: Project | null;
-  /** An archived project's tasks, read as its delete opens: they aren't in tasksByProject. */
-  deleteProjectArchivedTasks: Task[];
   projectSettingsTarget: Project | null;
   taskSettingsTarget: Task | null;
   adoSetup: AdoSetup | null;
@@ -70,7 +68,7 @@ export interface UiActions {
   setTaskModalProjectId: (v: string | null) => void;
   setShowAddProjectModal: (v: boolean) => void;
   setDeleteTaskTarget: (v: Task | null) => void;
-  setDeleteProjectTarget: (v: Project | null, archivedTasks?: Task[]) => void;
+  setDeleteProjectTarget: (v: Project | null) => void;
   setProjectSettingsTarget: (v: Updater<Project | null>) => void;
   setTaskSettingsTarget: (v: Updater<Task | null>) => void;
   setAdoSetup: (v: AdoSetup | null) => void;
@@ -103,7 +101,6 @@ const initialState: UiState = {
   showAddProjectModal: false,
   deleteTaskTarget: null,
   deleteProjectTarget: null,
-  deleteProjectArchivedTasks: [],
   projectSettingsTarget: null,
   taskSettingsTarget: null,
   adoSetup: null,
@@ -128,8 +125,7 @@ export const useUi = create<UiStore>((set) => ({
   setTaskModalProjectId: (v) => set({ taskModalProjectId: v }),
   setShowAddProjectModal: (v) => set({ showAddProjectModal: v }),
   setDeleteTaskTarget: (v) => set({ deleteTaskTarget: v }),
-  setDeleteProjectTarget: (v, archivedTasks = []) =>
-    set({ deleteProjectTarget: v, deleteProjectArchivedTasks: archivedTasks }),
+  setDeleteProjectTarget: (v) => set({ deleteProjectTarget: v }),
   setProjectSettingsTarget: (v) =>
     set((s) => ({ projectSettingsTarget: apply(v, s.projectSettingsTarget) })),
   setTaskSettingsTarget: (v) =>

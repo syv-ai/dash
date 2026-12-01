@@ -1,7 +1,8 @@
 import type { Project } from '@shared/types';
 import type { DeleteProjectOptions } from '@shared/taskOptions';
-import { fetchProjectTasks, useProjects } from '@renderer/state/projects';
+import { useProjects } from '@renderer/state/projects';
 import { useUi } from '@renderer/state/ui';
+import { archivedProjectTasks } from './resources';
 
 /** The new-project dialog's last step: close it, open the project, and offer ADO setup for an ADO remote. */
 export async function finishProjectCreation(projectId: string): Promise<void> {
@@ -12,8 +13,7 @@ export async function finishProjectCreation(projectId: string): Promise<void> {
 
 /**
  * Open the delete-project dialog on the project `id`. An archived project's
- * tasks aren't in tasksByProject: they're read first, so the dialog can offer
- * their worktree and branch cleanup.
+ * tasks are read afresh first, so the dialog opens with them.
  */
 export async function askDeleteProject(id: string): Promise<void> {
   const { projects, archivedProjects } = useProjects.getState();
@@ -24,8 +24,8 @@ export async function askDeleteProject(id: string): Promise<void> {
   }
   const archived = archivedProjects.find((p) => p.id === id);
   if (!archived) return;
-  const tasks = await fetchProjectTasks(id);
-  useUi.getState().setDeleteProjectTarget(archived, tasks);
+  await archivedProjectTasks.refresh(id);
+  useUi.getState().setDeleteProjectTarget(archived);
 }
 
 /** Open the project settings dialog on the project `id`. */
