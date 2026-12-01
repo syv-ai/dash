@@ -66,9 +66,7 @@ function fixPath(): void {
 
   const shellEnv = process.platform === 'win32' ? null : loginShellEnv();
   // A GUI launch has no editor of the user's; a terminal launch's own wins.
-  for (const key of ['VISUAL', 'EDITOR'] as const) {
-    if (!process.env[key] && shellEnv?.[key]) process.env[key] = shellEnv[key];
-  }
+  if (!process.env.VISUAL && shellEnv?.VISUAL) process.env.VISUAL = shellEnv.VISUAL;
 
   // The shell's PATH first, so Homebrew's or nvm's tools beat the system's.
   const pathSep = process.platform === 'win32' ? ';' : ':';

@@ -1,8 +1,9 @@
 import { execFile, spawn } from 'child_process';
 import { existsSync } from 'fs';
 import { homedir } from 'os';
-import { join } from 'path';
+import { basename, join } from 'path';
 import { promisify } from 'util';
+import { cmdExe, cmdWord } from '@main/utils/cmdExe';
 import { IpcError } from '@main/utils/errors';
 import { findOnPath } from '@main/utils/findOnPath';
 
@@ -103,9 +104,17 @@ export function availableIdes(): IdeChoice[] {
   return detectIdes().map(({ entry: { id, label } }) => ({ id, label }));
 }
 
+interface Runnable {
+  file: string;
+  args: string[];
+  windowsVerbatimArguments: boolean;
+}
+
 /** Node won't run a `.cmd` launcher without a shell, so Windows goes through cmd.exe. */
-function viaShellOnWindows(command: string, args: string[]): [string, string[]] {
-  return process.platform === 'win32' ? ['cmd.exe', ['/c', command, ...args]] : [command, args];
+function runnable(command: string, args: string[]): Runnable {
+  if (process.platform !== 'win32') return { file: command, args, windowsVerbatimArguments: false };
+  const { file, args: cmdArgs } = cmdExe([command, ...args].map(cmdWord).join(' '));
+  return { file, args: cmdArgs, windowsVerbatimArguments: true };
 }
 
 /**
@@ -147,9 +156,11 @@ export async function openInIde(
       'UNAVAILABLE',
     );
   }
-  await execFileAsync(
-    ...viaShellOnWindows(target.launcher, [...target.entry.newWindowArgs, folderPath]),
-  );
+  const { file, args, windowsVerbatimArguments } = runnable(target.launcher, [
+    ...target.entry.newWindowArgs,
+    folderPath,
+  ]);
+  await execFileAsync(file, args, { windowsVerbatimArguments });
 }
 
 /** Windows' stand-in for a shell's word splitting: plain and quoted words. */
@@ -180,15 +191,37 @@ function fromEnv(value: string): EditorCommand | null {
   return name ? { command: '/bin/sh', args: ['-c', `${value} "$@"`, value], name } : null;
 }
 
+// They need a terminal, and a GUI spawn gives them none.
+const TERMINAL_EDITORS = new Set([
+  'vi',
+  'vim',
+  'nvim',
+  'nano',
+  'emacs',
+  'micro',
+  'hx',
+  'kak',
+  'ed',
+]);
+
+function isTerminalEditor(name: string): boolean {
+  return TERMINAL_EDITORS.has(
+    basename(name)
+      .replace(/\.exe$/i, '')
+      .toLowerCase(),
+  );
+}
+
 /**
- * The editor: `$VISUAL`, then `$EDITOR`, then the first of Cursor, VS Code
- * and Zed on PATH, then the system opener.
+ * The editor: `$VISUAL`, then `$EDITOR`, each skipped when it is a terminal
+ * editor, then the first of Cursor, VS Code and Zed on PATH, then the
+ * system opener.
  */
 function editorCommand(): EditorCommand {
   for (const key of ['VISUAL', 'EDITOR']) {
     const value = process.env[key]?.trim();
     const editor = value ? fromEnv(value) : null;
-    if (editor) return editor;
+    if (editor && !isTerminalEditor(editor.name)) return editor;
   }
   for (const program of ['cursor', 'code', 'zed']) {
     const found = findOnPath(program);
@@ -213,9 +246,14 @@ const LAUNCH_GRACE_MS = 1500;
  * rejects.
  */
 function launch(command: string, args: string[]): Promise<void> {
-  const [file, argv] = viaShellOnWindows(command, args);
+  const { file, args: argv, windowsVerbatimArguments } = runnable(command, args);
   return new Promise((resolve, reject) => {
-    const child = spawn(file, argv, { detached: true, stdio: 'ignore', windowsHide: true });
+    const child = spawn(file, argv, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+      windowsVerbatimArguments,
+    });
     const settle = (done: () => void): void => {
       clearTimeout(grace);
       child.removeAllListeners();

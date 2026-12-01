@@ -39,3 +39,5 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Startup:** Dash now finds programs on the PATH your own login shell sets up, bash and fish included, on Linux too. Nothing to do.
 - **Editor:** "Open in editor" now runs `$VISUAL` or `$EDITOR` as your shell would, arguments included (`code --wait`, say), instead of failing. Nothing to do.
 - **Startup:** Dash now takes PATH, `$VISUAL` and `$EDITOR` from your own login shell, bash and fish included, on Linux too, with the shell's PATH ahead of the system's. Nothing to do.
+- **Editor:** "Open in editor" now runs `$VISUAL` or `$EDITOR` as your shell would, arguments included (`code --wait`, say), instead of failing, and passes over a terminal editor such as vim for Cursor, VS Code or Zed. Nothing to do.
+- **Startup:** Dash now takes PATH and `$VISUAL` from your own login shell, bash and fish included, on Linux too, with the shell's PATH ahead of the system's. Nothing to do.

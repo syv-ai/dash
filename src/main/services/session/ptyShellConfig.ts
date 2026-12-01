@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { app } from 'electron';
+import { cmdExe } from '@main/utils/cmdExe';
 
 // Custom zsh prompt via ZDOTDIR: the generated rc files chain back to the
 // user's $HOME dotfiles, restore ZDOTDIR, and layer Dash's prompt last.
@@ -62,18 +63,11 @@ export interface CommandShell {
  * POSIX, so it sees the PATH their terminal does, and cmd.exe on Windows.
  * Not PowerShell: 5.1, the one every Windows has, rejects `&&`, and its
  * default execution policy blocks the `.ps1` shims npm and pnpm install.
- * `/s /c "…"` makes cmd strip only the outer quotes, so the line reaches it
- * as written; Node's own quoting would escape its inner quotes.
  */
 export function commandShell(command: string): CommandShell {
   if (process.platform === 'win32') {
-    const args = ['/d', '/s', '/c', `"${command}"`];
-    return {
-      file: process.env.ComSpec || 'cmd.exe',
-      args,
-      verbatim: true,
-      ptyArgs: args.join(' '),
-    };
+    const { file, args } = cmdExe(command);
+    return { file, args, verbatim: true, ptyArgs: args.join(' ') };
   }
   const args = ['-lc', command];
   return { file: process.env.SHELL || '/bin/sh', args, verbatim: false, ptyArgs: args };

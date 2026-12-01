@@ -27,9 +27,9 @@ afterEach(() => {
 });
 
 describe.skipIf(process.platform === 'win32')('loginShellEnv', () => {
-  it("takes PATH, VISUAL and EDITOR from the profile's environment, past what it prints", () => {
+  it("takes PATH and VISUAL from the profile's environment, past what it prints", () => {
     const shell = fakeShell(
-      "echo 'PATH=/from/motd'\nexport PATH=/a:/b VISUAL='code --wait'\nunset EDITOR",
+      "echo 'PATH=/from/motd'\nexport PATH=/a:/b VISUAL='code --wait' EDITOR=vim",
     );
     expect(loginShellEnv(shell)).toEqual({ PATH: '/a:/b', VISUAL: 'code --wait' });
   });

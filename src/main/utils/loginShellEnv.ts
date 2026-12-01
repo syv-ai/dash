@@ -5,11 +5,12 @@ import * as os from 'os';
 export interface LoginShellEnv {
   PATH?: string;
   VISUAL?: string;
-  EDITOR?: string;
 }
 
 const MARK = '__DASH_ENV__';
-const TAKEN = ['PATH', 'VISUAL', 'EDITOR'] as const;
+// Not EDITOR: it is most often a terminal editor (vim), which a GUI spawn
+// can't run, while VISUAL names the full-screen or GUI one.
+const TAKEN = ['PATH', 'VISUAL'] as const;
 
 function userShell(): string | null {
   if (process.env.SHELL) return process.env.SHELL;
@@ -23,7 +24,7 @@ function userShell(): string | null {
 const singleQuoted = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /**
- * PATH, VISUAL and EDITOR as the user's login shell sets them up, or null
+ * PATH and VISUAL as the user's login shell sets them up, or null
  * when it can't be read. A GUI launch inherits only launchd's or the desktop
  * session's environment, not the one the profile builds (Homebrew, nvm,
  * ~/.local/bin, the editor). It runs interactive too, as many profiles set

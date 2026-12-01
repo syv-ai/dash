@@ -42,7 +42,7 @@ describe.skipIf(process.platform === 'win32')('openInEditor', () => {
   });
 
   it('runs a value with quotes as a shell would, and gives any other editor the file', async () => {
-    const editor = recorder(path.join(tmp, 'my editor', 'ed'));
+    const editor = recorder(path.join(tmp, 'my editor', 'edit'));
     vi.stubEnv('VISUAL', '');
     vi.stubEnv('EDITOR', `'${editor}' -n`);
     await openInEditor(file, 3);
@@ -50,10 +50,20 @@ describe.skipIf(process.platform === 'win32')('openInEditor', () => {
   });
 
   it('runs a value naming a program whole, spaces and all', async () => {
-    const editor = recorder(path.join(tmp, 'my editor', 'ed'));
+    const editor = recorder(path.join(tmp, 'my editor', 'edit'));
     vi.stubEnv('VISUAL', editor);
     await openInEditor(file);
     expect(await recorded()).toEqual([file]);
+  });
+
+  it('skips a terminal editor for one on PATH', async () => {
+    const bin = path.join(tmp, 'bin');
+    recorder(path.join(bin, 'code'));
+    vi.stubEnv('VISUAL', '');
+    vi.stubEnv('EDITOR', 'vim');
+    vi.stubEnv('PATH', `${bin}:/bin:/usr/bin`);
+    await openInEditor(file, 2);
+    expect(await recorded()).toEqual(['-g', `${file}:2`]);
   });
 
   it('fails when the editor exits with a failure at once', async () => {
