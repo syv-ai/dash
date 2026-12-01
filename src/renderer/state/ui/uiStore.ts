@@ -72,14 +72,14 @@ export interface UiActions {
   setProjectSettingsTarget: (v: Updater<Project | null>) => void;
   setTaskSettingsTarget: (v: Updater<Task | null>) => void;
   setAdoSetup: (v: AdoSetup | null) => void;
-  setShowSettings: (v: Updater<boolean>) => void;
   setTaskFinderOpen: (v: Updater<boolean>) => void;
   setClaudeUpdateOpen: (v: boolean) => void;
   /** Ask `taskId`'s sidebar for Agent's Memory pane (null: the ask was taken). */
   setMemoryRequestTaskId: (v: string | null) => void;
   setPrRequest: (v: { taskId: string; pr: PrRef } | null) => void;
-  /** Opens Settings on `page` (its first page without one); an open Settings turns to it. */
+  /** Opens Settings on `page` (its first page without one); an open Settings turns to it. The one way in. */
   openSettings: (page?: string) => void;
+  closeSettings: () => void;
   setSettingsPage: (v: string | undefined) => void;
   setRemoteControlModalPtyId: (v: string | null) => void;
   setShellDrawerAnimating: (v: boolean) => void;
@@ -131,7 +131,6 @@ export const useUi = create<UiStore>((set) => ({
   setTaskSettingsTarget: (v) =>
     set((s) => ({ taskSettingsTarget: apply(v, s.taskSettingsTarget) })),
   setAdoSetup: (v) => set({ adoSetup: v }),
-  setShowSettings: (v) => set((s) => ({ showSettings: apply(v, s.showSettings) })),
   setTaskFinderOpen: (v) =>
     set((s) => {
       const open = apply(v, s.taskFinderOpen);
@@ -142,6 +141,7 @@ export const useUi = create<UiStore>((set) => ({
   setMemoryRequestTaskId: (v) => set({ memoryRequestTaskId: v }),
   setPrRequest: (v) => set({ prRequest: v }),
   openSettings: (page) => set({ showSettings: true, settingsPage: page }),
+  closeSettings: () => set({ showSettings: false }),
   setSettingsPage: (v) => set({ settingsPage: v }),
   setRemoteControlModalPtyId: (v) => set({ remoteControlModalPtyId: v }),
   setShellDrawerAnimating: (v) => set({ shellDrawerAnimating: v }),

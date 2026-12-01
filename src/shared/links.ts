@@ -80,40 +80,45 @@ export type LinkOutcome =
   /** `changed`: a confirmed link no longer leads where the person agreed to go. */
   | { status: 'refused'; reason: Refused['reason'] | 'changed'; scheme?: string };
 
-/** App schemes Dash opens after a confirm that names the app; fixed, not user-editable (D167). */
-export const BUILTIN_APP_SCHEMES: readonly string[] = Object.freeze([
-  'vscode',
-  'vscode-insiders',
-  'vscodium',
-  'cursor',
-  'windsurf',
-  'zed',
-  'jetbrains',
-  'idea',
-  'pycharm',
-  'webstorm',
-  'phpstorm',
-  'goland',
-  'rubymine',
-  'clion',
-  'rider',
-  'datagrip',
-  'fleet',
-  'sublime',
-  'subl',
-  'txmt',
-  'slack',
-  'msteams',
-  'zoommtg',
-  'zoomus',
-  'figma',
-  'linear',
-  'notion',
-  'obsidian',
-  'x-github-client',
-  'github-mac',
-  'github-windows',
+/** The apps Dash knows links to, each by the schemes that open it; fixed, not user-editable (D167). */
+export const BUILTIN_APPS: readonly { app: string; schemes: readonly string[] }[] = Object.freeze([
+  { app: 'VS Code', schemes: ['vscode', 'vscode-insiders'] },
+  { app: 'VSCodium', schemes: ['vscodium'] },
+  { app: 'Cursor', schemes: ['cursor'] },
+  { app: 'Windsurf', schemes: ['windsurf'] },
+  { app: 'Zed', schemes: ['zed'] },
+  {
+    app: 'JetBrains IDEs',
+    schemes: [
+      'jetbrains',
+      'idea',
+      'pycharm',
+      'webstorm',
+      'phpstorm',
+      'goland',
+      'rubymine',
+      'clion',
+      'rider',
+      'datagrip',
+      'fleet',
+    ],
+  },
+  { app: 'Sublime Text', schemes: ['sublime', 'subl'] },
+  { app: 'TextMate', schemes: ['txmt'] },
+  { app: 'Slack', schemes: ['slack'] },
+  { app: 'Teams', schemes: ['msteams'] },
+  { app: 'Zoom', schemes: ['zoommtg', 'zoomus'] },
+  { app: 'Figma', schemes: ['figma'] },
+  { app: 'Linear', schemes: ['linear'] },
+  { app: 'Notion', schemes: ['notion'] },
+  { app: 'Obsidian', schemes: ['obsidian'] },
+  { app: 'GitHub Desktop', schemes: ['x-github-client', 'github-mac', 'github-windows'] },
 ]);
+
+/** App schemes Dash opens after a confirm that names the app (`BUILTIN_APPS`'). */
+export const BUILTIN_APP_SCHEMES: readonly string[] = Object.freeze(
+  BUILTIN_APPS.flatMap(({ schemes }) => schemes),
+);
 
 const BUILTIN = new Set(BUILTIN_APP_SCHEMES);
 
@@ -600,13 +605,15 @@ export function validateUserScheme(
   s: LinkSettings,
 ):
   | { ok: true; scheme: string }
-  | { ok: false; why: 'invalid' | 'denied' | 'builtin' | 'web' | 'duplicate' } {
+  | { ok: false; why: 'invalid' | 'denied' | 'builtin' | 'file' | 'web' | 'duplicate' | 'full' } {
   const scheme = normaliseScheme(input);
   if (!SCHEME_PATTERN.test(scheme)) return { ok: false, why: 'invalid' };
   if (isDenied(scheme)) return { ok: false, why: 'denied' };
   if (WEB_SCHEMES.has(scheme)) return { ok: false, why: 'web' };
-  if (scheme === 'file' || BUILTIN.has(scheme)) return { ok: false, why: 'builtin' };
+  if (scheme === 'file') return { ok: false, why: 'file' };
+  if (BUILTIN.has(scheme)) return { ok: false, why: 'builtin' };
   if (s.schemes.includes(scheme)) return { ok: false, why: 'duplicate' };
+  if (s.schemes.length >= MAX_LIST_LENGTH) return { ok: false, why: 'full' };
   return { ok: true, scheme };
 }
 

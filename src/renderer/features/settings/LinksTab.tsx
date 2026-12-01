@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import {
   addScheme,
+  BUILTIN_APPS,
   forgetFileType,
   forgetScheme,
   removeScheme,
@@ -17,12 +18,20 @@ type Refusal = Extract<ReturnType<typeof validateUserScheme>, { ok: false }>['wh
 
 /** Why a typed link type can't be added. */
 const REFUSALS: Record<Refusal, string> = {
-  invalid: 'Type the part before the colon: a letter, then letters, digits, +, - or .',
+  invalid:
+    'Type the part before the colon, 2 to 32 characters: a letter, then letters, digits, +, - or .',
   denied: 'Dash never opens these links: they can run code or reach the system.',
   web: 'Dash already opens web and mail links.',
-  builtin: 'Dash already asks about these links.',
+  file: 'Dash already opens file links, asking first for a file outside the task.',
+  builtin: 'Dash already knows these links.',
   duplicate: 'It is in your list already.',
+  full: 'Your list is full: remove a link type to add another.',
 };
+
+/** The apps Dash knows links to, as a sentence's list. */
+const BUILTIN_APP_NAMES = BUILTIN_APPS.map(({ app }, i) =>
+  i === 0 ? app : i === BUILTIN_APPS.length - 1 ? ` and ${app}` : `, ${app}`,
+).join('');
 
 /** In the words of the checkbox it points at. */
 const EMPTY = `Nothing yet. Tick "Don't ask again" when Dash asks.`;
@@ -74,10 +83,9 @@ export function LinksTab() {
       </FormSection>
 
       <p className="type-caption">
-        Dash also asks before it opens links to VS Code, VSCodium, Cursor, Windsurf, Zed, JetBrains
-        IDEs, Sublime Text, TextMate, Slack, Teams, Zoom, Figma, Linear, Notion, Obsidian and GitHub
-        Desktop. Script, network-share and Windows system links never open, and can&rsquo;t be
-        added.
+        Dash knows links to {BUILTIN_APP_NAMES}, and asks before opening them, unless you&apos;ve
+        ticked &quot;Don&apos;t ask again&quot;. Script, network-share and Windows system links
+        never open, and can&apos;t be added.
       </p>
     </>
   );
@@ -98,7 +106,7 @@ function RemovableRow({
       size="sm"
       trailing={
         <IconButton size="sm" title={removeTitle} onClick={onRemove}>
-          <X size={14} strokeWidth={1.8} />
+          <Trash2 size={14} strokeWidth={1.8} />
         </IconButton>
       }
     >
@@ -112,6 +120,8 @@ function AddLinkType({ links, onAdd }: { links: LinkSettings; onAdd: (scheme: st
   const [draft, setDraft] = useState('');
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const add = () => {
+    // As the disabled Add: nothing typed, nothing to refuse.
+    if (draft.trim() === '') return;
     const result = validateUserScheme(draft, links);
     if (!result.ok) {
       setRefusal(result.why);
@@ -126,25 +136,27 @@ function AddLinkType({ links, onAdd }: { links: LinkSettings; onAdd: (scheme: st
       label="Add a link type"
       note={refusal && <NoteLine tone="fail">{REFUSALS[refusal]}</NoteLine>}
     >
-      <div className="flex items-center gap-1.5">
-        <Input
-          aria-label="Link type"
-          aria-invalid={refusal !== null}
-          placeholder="acme"
-          className="w-56"
-          value={draft}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setRefusal(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') add();
-          }}
-        />
-        <Button size="sm" variant="secondary" disabled={draft.trim() === ''} onClick={add}>
-          Add
-        </Button>
-      </div>
+      {(control) => (
+        <div className="flex items-center gap-1.5">
+          <Input
+            {...control}
+            aria-invalid={refusal !== null}
+            placeholder="acme"
+            className="w-56"
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setRefusal(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') add();
+            }}
+          />
+          <Button size="sm" variant="secondary" disabled={draft.trim() === ''} onClick={add}>
+            Add
+          </Button>
+        </div>
+      )}
     </Field>
   );
 }

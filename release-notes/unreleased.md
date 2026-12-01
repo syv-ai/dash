@@ -24,4 +24,4 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Links:** an editor link (`vscode://file/…`), or a terminal's `file:` link, to a file in the current task opens in Dash's editor at its line. A file outside the task asks before it opens; programs and scripts are only shown in the file manager.
 - **Links:** Settings › Links is where you add your own link types, and see and undo each "Don't ask again". Script, network-share and Windows system links never open and can't be added.
 - **Links:** `mailto:` links in Markdown now open your mail app. Nothing to do.
-- **Terminal:** app and file links are clickable, OSC 8 ones too, which ask first when their text reads as another place. Nothing to do.
+- **Terminal:** app and file links are clickable, OSC 8 ones too; one whose text names another place asks first. Nothing to do.

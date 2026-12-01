@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   addScheme,
   BUILTIN_APP_SCHEMES,
+  BUILTIN_APPS,
   classifyLink,
   forgetFileType,
   forgetScheme,
@@ -871,11 +872,23 @@ describe('validateUserScheme', () => {
     ['javascript', 'denied'],
     ['https', 'web'],
     ['mailto', 'web'],
-    ['file', 'builtin'],
+    ['file', 'file'],
     ['slack', 'builtin'],
     ['vscode', 'builtin'],
   ])('refuses %j as %s', (input, why) => {
     expect(validateUserScheme(input, NO_LINK_SETTINGS)).toEqual({ ok: false, why });
+  });
+
+  it('refuses a scheme once the list is full', () => {
+    const schemes = Array.from({ length: 200 }, (_, i) => `s${i}x`);
+    expect(validateUserScheme('foo', { ...NO_LINK_SETTINGS, schemes })).toEqual({
+      ok: false,
+      why: 'full',
+    });
+    expect(validateUserScheme('foo', { ...NO_LINK_SETTINGS, schemes: schemes.slice(1) })).toEqual({
+      ok: true,
+      scheme: 'foo',
+    });
   });
 
   it('refuses a scheme already added', () => {
@@ -1009,6 +1022,17 @@ describe('settings mutators', () => {
 
   it('never remembers an executable type', () => {
     expect(rememberFileType(NO_LINK_SETTINGS, 'exe')).toEqual(NO_LINK_SETTINGS);
+  });
+});
+
+describe('BUILTIN_APPS', () => {
+  it('names the app of every built-in scheme, each scheme under one app', () => {
+    const named = BUILTIN_APPS.flatMap(({ app, schemes }) => {
+      expect(app.trim(), schemes.join()).not.toBe('');
+      return schemes;
+    });
+    expect(new Set(named).size).toBe(named.length);
+    expect([...BUILTIN_APP_SCHEMES].sort()).toEqual([...named].sort());
   });
 });
 

@@ -40,14 +40,14 @@ describe('claudeCli', () => {
     stops.push(claudeCli.subscribe('cli', () => {}));
     await settled();
     await recheckClaudeCli();
-    useUi.getState().setShowSettings(true);
+    useUi.getState().openSettings();
     await settled();
     expect(claudeCli.get('cli').data).toEqual(NEW);
   });
 
   it('opening Settings reads the probe again', async () => {
     await claudeCli.ensure('cli');
-    useUi.getState().setShowSettings(true);
+    useUi.getState().openSettings();
     expect(api.detectClaude).toHaveBeenCalledTimes(2);
   });
 });

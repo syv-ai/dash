@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Field, SettingRow } from '../Field';
+import { Field, SettingRow, type FieldControlProps } from '../Field';
 import { root, tags } from '@renderer/ui/__tests__/helpers/markup';
 
 const input = createElement('input');
@@ -56,6 +56,35 @@ describe('Field', () => {
       attrs: { role: 'group', 'aria-labelledby': name?.attrs.id },
     });
     expect(name?.name).toBe('span');
+  });
+
+  it("describes a group by its note, so the note is read as the group's", () => {
+    const all = tags(
+      createElement(Field, { label: 'Folders', group: true, note: 'Bad', children: input }),
+    );
+    const note = all.find((t) => t.classes.has('type-caption'));
+    expect(note?.attrs.id).toBeTruthy();
+    expect(all[0]?.attrs['aria-describedby']).toBe(note?.attrs.id);
+  });
+
+  it('lets the one control of a row take its name and note itself, the row then no group', () => {
+    const all = tags(
+      createElement(Field, {
+        label: 'Add a link type',
+        group: true,
+        note: 'Refused',
+        children: (control: FieldControlProps) => createElement('input', control),
+      }),
+    );
+    const note = all.find((t) => t.classes.has('type-caption'));
+    const name = all.find((t) => t.classes.has('type-label'));
+    expect(note?.attrs.id).toBeTruthy();
+    expect(all.find((t) => t.name === 'input')?.attrs).toMatchObject({
+      'aria-labelledby': name?.attrs.id,
+      'aria-describedby': note?.attrs.id,
+    });
+    expect(all[0]?.attrs).not.toHaveProperty('aria-describedby');
+    expect(all[0]?.attrs).not.toHaveProperty('role');
   });
 });
 

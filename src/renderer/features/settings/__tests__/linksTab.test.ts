@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { tags } from '@renderer/ui/__tests__/helpers/markup';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { NO_LINK_SETTINGS, type LinkSettings } from '@shared/links';
+import { BUILTIN_APPS, NO_LINK_SETTINGS, type LinkSettings } from '@shared/links';
 
 /* Settings › Links: the link types the person added, and what opens without
  * asking, each removable; Dash's own app links are fixed (D167). */
@@ -62,9 +62,19 @@ describe('Settings › Links', () => {
     expect(buttons(NO_LINK_SETTINGS).filter((b) => b.startsWith('Remove'))).toEqual([]);
   });
 
-  it('names the apps Dash asks about and the links that never open', () => {
+  it('names every app Dash knows links to, and the links that never open', () => {
     const html = renderToStaticMarkup(tab(NO_LINK_SETTINGS));
-    expect(html).toContain('Slack');
-    expect(html).toMatch(/[Ss]cript, network-share and Windows system links never open/);
+    for (const { app } of BUILTIN_APPS) expect(html).toContain(app);
+    expect(html).toContain('unless you&#x27;ve ticked &quot;Don&#x27;t ask again&quot;');
+    expect(html).toContain('Script, network-share and Windows system links never open');
+  });
+
+  it('names the field by its label, so its refusal reads as its description', () => {
+    const all = tags(tab(NO_LINK_SETTINGS));
+    const input = all.find((t) => t.name === 'input');
+    const label = all.find((t) => t.attrs.id === input?.attrs['aria-labelledby']);
+    expect(input?.attrs).not.toHaveProperty('aria-label');
+    expect(label?.classes.has('type-label')).toBe(true);
+    expect(renderToStaticMarkup(tab(NO_LINK_SETTINGS))).toContain('>Add a link type<');
   });
 });

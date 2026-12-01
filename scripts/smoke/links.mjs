@@ -245,8 +245,8 @@ export async function appLinkChecks({ send, inPage, until, within, check }) {
         alwaysOpenSchemes: l.alwaysOpenSchemes.filter((scheme) => scheme !== 'dash-smoke'),
       }));
     });
-    // The settings push reaches main over IPC; give it a moment before a link needs it.
-    await sleep(300);
+    // The settings push reaches main over IPC: the checks below need it there.
+    await until(mainAnswers, 'dash-smoke://probe', 'confirm');
 
     const clicked = await inPage(clickToastLink, 'Smoke web link', 'https://example.com/smoke');
     await sleep(800);
@@ -461,19 +461,44 @@ async function openFileRevealCheck({ inPage, until, check }, readmeUrl) {
   );
 }
 
-/** Types `value` into Settings' "Link type" field and presses Add; whether both were there. */
-async function addLinkType(value) {
-  const input = document.querySelector('[role=dialog] input[aria-label="Link type"]');
+/**
+ * Types `value` into the field Settings › Links names "Add a link type", and
+ * presses Add, or Enter with `enter`; whether the field was there.
+ */
+async function addLinkType(value, enter = false) {
+  const label = [...document.querySelectorAll('[role=dialog] [id]')].find(
+    (el) => el.textContent.trim() === 'Add a link type',
+  );
+  const input = label && document.querySelector(`input[aria-labelledby="${label.id}"]`);
   if (!input) return false;
   // React keeps its own copy of the value: set it as the native setter does, then say so.
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await new Promise((resolve) => setTimeout(resolve, 50));
-  const add = [...document.querySelectorAll('[role=dialog] button')].find(
-    (b) => b.innerText.trim() === 'Add',
+  if (enter) {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    return true;
+  }
+  [...document.querySelectorAll('[role=dialog] button')]
+    .find((b) => b.innerText.trim() === 'Add')
+    ?.click();
+  return true;
+}
+
+/** What describes the "Add a link type" field to a screen reader (its `aria-describedby`). */
+function linkTypeDescription() {
+  const label = [...document.querySelectorAll('[role=dialog] [id]')].find(
+    (el) => el.textContent.trim() === 'Add a link type',
   );
-  add?.click();
-  return Boolean(add);
+  const input = label && document.querySelector(`input[aria-labelledby="${label.id}"]`);
+  const ids = input?.getAttribute('aria-describedby')?.split(' ') ?? [];
+  return ids.map((id) => document.getElementById(id)?.innerText ?? '').join(' ');
+}
+
+/** Whether main's opener answers `url` with `status`: a settings push has reached it. */
+async function mainAnswers(url, status) {
+  const { ipc, unwrap } = await import('/platform/index.ts');
+  return unwrap(await ipc().linksOpen({ url })).status === status;
 }
 
 /** Whether the Settings dialog's text holds `text` (`shown`), or doesn't. */
@@ -541,7 +566,6 @@ function clickButton(label) {
  * turns an open Settings to Links (D167). Leaves Settings shut.
  */
 async function linkSettingsChecks({ inPage, until, within, check }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const said = (v) => JSON.stringify(v);
   const settle = async () => {
     await inPage(cancelConfirm);
@@ -564,18 +588,28 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
       "links: foo://x's toast action, Settings, turns an open Settings from Appearance to Links",
     );
 
+    await inPage(addLinkType, '', true);
+    check(
+      !(await within(800, settingsShows, 'Type the part before the colon', true)),
+      'links: Enter in the empty "Add a link type" field refuses nothing, as its disabled Add',
+    );
     await inPage(addLinkType, 'ms-msdt');
     check(
       await until(settingsShows, 'Dash never opens these links', true),
       'links: Settings › Links refuses ms-msdt inline',
+    );
+    const description = await inPage(linkTypeDescription);
+    check(
+      description.includes('Dash never opens these links'),
+      `links: the refusal describes the field (aria-describedby: ${said(description)})`,
     );
     await inPage(addLinkType, 'dash-smoke');
     check(
       await until(settingsHasButton, 'Remove dash-smoke:'),
       `links: Settings › Links adds dash-smoke as a row (${said(await inPage(settingsButtons))})`,
     );
-    // The settings push reaches main over IPC; give it a moment before a link needs it.
-    await sleep(300);
+    // The settings push reaches main over IPC.
+    await until(mainAnswers, 'dash-smoke://probe', 'confirm');
 
     await inPage(openThroughPort, 'dash-smoke://x');
     const asked = await until(confirmShown);
@@ -599,7 +633,7 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
     );
     // The answered confirm stays in the DOM through its exit, where it would read as a new one.
     await until(() => !document.querySelector('[role=alertdialog]'));
-    await sleep(300);
+    await until(mainAnswers, 'dash-smoke://probe', 'opened');
     await inPage(openThroughPort, 'dash-smoke://y');
     const quiet = !(await within(800, confirmShown));
     check(quiet, 'links: a remembered dash-smoke://y opens with no question');
@@ -611,7 +645,7 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
         ?.click(),
     );
     await until(settingsShows, 'dash-smoke: links', false);
-    await sleep(300);
+    await until(mainAnswers, 'dash-smoke://probe', 'confirm');
     await inPage(openThroughPort, 'dash-smoke://z');
     check(
       (await until(confirmShown))?.text.includes(CONFIRM),
@@ -629,7 +663,7 @@ async function linkSettingsChecks({ inPage, until, within, check }) {
   } finally {
     await inPage(async () => {
       const { useUi } = await import('/state/ui/index.ts');
-      useUi.getState().setShowSettings(false);
+      useUi.getState().closeSettings();
     });
     await until(() => !document.querySelector('[role=dialog]'));
   }

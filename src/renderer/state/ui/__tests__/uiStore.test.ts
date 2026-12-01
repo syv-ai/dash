@@ -74,12 +74,11 @@ describe('uiStore setters', () => {
     expect(useUi.getState().remoteControlModalPtyId).toBe('pty-9');
   });
 
-  it('setShowSettings accepts a functional updater', async () => {
+  it('closeSettings shuts what openSettings opened', async () => {
     const { useUi } = await freshStores();
     expect(useUi.getState().showSettings).toBe(false);
-    useUi.getState().setShowSettings((v) => !v);
-    expect(useUi.getState().showSettings).toBe(true);
-    useUi.getState().setShowSettings((v) => !v);
+    useUi.getState().openSettings('links');
+    useUi.getState().closeSettings();
     expect(useUi.getState().showSettings).toBe(false);
   });
 
@@ -94,7 +93,7 @@ describe('uiStore setters', () => {
   it('openSettings without a page opens on the first page, not the last one shown', async () => {
     const { useUi } = await freshStores();
     useUi.getState().openSettings('performance#sessions');
-    useUi.getState().setShowSettings(false);
+    useUi.getState().closeSettings();
     useUi.getState().openSettings();
     expect(useUi.getState()).toMatchObject({ showSettings: true, settingsPage: undefined });
   });

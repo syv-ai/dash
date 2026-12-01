@@ -101,7 +101,7 @@ export function App() {
   const showSettings = useUi((s) => s.showSettings);
   const taskFinderOpen = useUi((s) => s.taskFinderOpen);
   const setTaskFinderOpen = useUi((s) => s.setTaskFinderOpen);
-  const setShowSettings = useUi((s) => s.setShowSettings);
+  const closeSettings = useUi((s) => s.closeSettings);
   const openSettings = useUi((s) => s.openSettings);
   const isDark = useIsDark();
   const terminalTheme = useSettings((s) => s.terminalTheme);
@@ -546,7 +546,7 @@ export function App() {
           availableIDEs={availableIDEs}
           latestRateLimits={latestRateLimits}
           onShowWhatsNew={openWhatsNew}
-          onClose={() => setShowSettings(false)}
+          onClose={closeSettings}
         />
       )}
 

@@ -344,7 +344,7 @@ function keyContext(isMac: boolean, cycle: TaskCycle, layout: LayoutActions): Gl
       if (task) void unstageAll(task.path);
     },
     toggleCommitGraph: () => repo().setShowCommitGraph((v) => !v),
-    toggleSettings: () => (ui().showSettings ? ui().setShowSettings(false) : ui().openSettings()),
+    toggleSettings: () => (ui().showSettings ? ui().closeSettings() : ui().openSettings()),
     openFolder: () => ui().setShowAddProjectModal(true),
     get remoteControlOpen() {
       return !!ui().remoteControlModalPtyId;
@@ -370,7 +370,7 @@ function keyContext(isMac: boolean, cycle: TaskCycle, layout: LayoutActions): Gl
     get settingsOpen() {
       return ui().showSettings;
     },
-    closeSettings: () => ui().setShowSettings(false),
+    closeSettings: () => ui().closeSettings(),
     get taskModalClosable() {
       return ui().showTaskModal && !projects().isCreatingTask;
     },
