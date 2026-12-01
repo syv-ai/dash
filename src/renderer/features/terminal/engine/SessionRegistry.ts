@@ -60,7 +60,7 @@ class SessionRegistryImpl {
     const session = this.sessions.get(id);
     if (session) {
       session.detach();
-      devMemoryEvent('terminal.released', { id });
+      devMemoryEvent('terminal.detached', { id });
     }
   }
 
