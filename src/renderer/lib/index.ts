@@ -32,7 +32,7 @@ export {
   matchesBinding,
   submitChord,
 } from './keys';
-export type { KeyBinding, KeyChord } from './keys';
+export type { KeyBinding } from './keys';
 export { nearestFocusable, nearestSurvivor, tabStopKey, treeKey } from './treeNav';
 export type { TreeNode } from './treeNav';
 export type { TextRange } from './textRange';
