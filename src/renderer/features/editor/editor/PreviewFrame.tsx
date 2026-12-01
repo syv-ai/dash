@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useReducer } from 'react';
 import { roleColor } from '../monacoTheme';
 import { previewDocument, type PreviewKind, type PreviewPalette } from './previewDocument';
+import { mountedWith, srcdocNavigation } from './srcdocNavigation';
 import { usePreviewImages } from './usePreviewImages';
 import { useMeasure } from '@renderer/ui/hooks';
 import { cn } from '@renderer/lib';
@@ -43,7 +44,7 @@ function palette(isDark: boolean, background: string | undefined): PreviewPalett
  * access to Dash, its storage or `window.electronAPI`), no `allow-scripts`
  * and no `allow-forms`. `allow-popups` only lets a link's click become a
  * window-open request, which main hands to its link opener and denies
- * (`window.ts`, D167); main also stops the frame navigating anywhere. The
+ * (`window.ts`); main also stops the frame navigating anywhere. The
  * document's own CSP blocks the network (`previewDocument`): a relative
  * image comes inlined, read through main (`usePreviewImages`). HTML shows as
  * authored on a neutral white page, as a browser shows it.
@@ -60,14 +61,23 @@ export function PreviewFrame({ kind, cwd, filePath, text, isDark, background }: 
   const shown = !!size && size.width > 0 && size.height > 0;
   return (
     <div ref={box} className="h-full w-full">
-      {shown && (
-        <iframe
-          title={kind === 'html' ? 'HTML preview' : 'Markdown preview'}
-          srcDoc={doc}
-          sandbox="allow-popups"
-          className={cn('h-full w-full border-0', kind === 'html' && 'bg-white')}
-        />
-      )}
+      {shown && <SrcdocFrame kind={kind} doc={doc} />}
     </div>
+  );
+}
+
+/** The sandboxed frame, given one document at a time (`srcdocNavigation`). */
+function SrcdocFrame({ kind, doc }: { kind: PreviewKind; doc: string }) {
+  const [nav, dispatch] = useReducer(srcdocNavigation, doc, mountedWith);
+  // Set during render (React's state-from-props pattern): `latest` is the last doc passed.
+  if (nav.latest !== doc) dispatch({ type: 'want', doc });
+  return (
+    <iframe
+      title={kind === 'html' ? 'HTML preview' : 'Markdown preview'}
+      srcDoc={nav.given}
+      sandbox="allow-popups"
+      onLoad={() => dispatch({ type: 'loaded' })}
+      className={cn('h-full w-full border-0', kind === 'html' && 'bg-white')}
+    />
   );
 }
