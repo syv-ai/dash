@@ -1,26 +1,25 @@
 # Perf measurement
 
-Named commands that measure a Dash instance of their own, beside yours, over CDP. Each one runs fixed page scripts (`page/*.js`) with JSON arguments and never takes code to evaluate, so any agent can run it. macOS and Linux (the fixture's stubs are bash).
+`pnpm perf <command>` measures a Dash instance of its own, beside yours, over CDP (`scripts/cdp/client.mjs`, which smoke shares). Each command runs fixed page scripts (`page/*.js`) with JSON arguments and never takes code to evaluate, so any agent can run it. macOS and Linux (the fixture's stubs are bash). Like smoke, run it from a worktree while your dev Dash runs `electron .` from the main checkout (#247).
 
 ## Method
 
-- **A production renderer.** Measure with `perf:up --prod` (the default): `vite build --minify false`, served by `vite preview` at the dev URL, so main is the same and profiles stay readable. Dev React and `StrictMode` cost 2–2.5× on the same work; only `perf:renders` needs `--dev`.
-- **phys_footprint, not RSS.** `perf:footprint` reads macOS's `footprint` (Activity Monitor's Memory). RSS counts shared pages in every process and overstates; it's the fallback elsewhere, and the output says so.
+- **A production renderer.** Measure with `perf up --prod` (the default): `vite build --minify false`, served by `vite preview` at the dev URL, so main is the same and profiles stay readable. Dev React and `StrictMode` cost 2–2.5× on the same work; `--dev` shows that cost.
+- **phys_footprint, not RSS.** `perf footprint` reads macOS's `footprint` (Activity Monitor's Memory). RSS counts shared pages in every process and overstates; it's the fallback elsewhere, and the output says so.
 - **A quiet machine, the same load for before and after.** Every command prints `uptime`'s load averages beside its numbers. Compare only runs under similar load, repeat them, and treat absolute times as ±15%; ratios hold better.
-- **Before and after on one fixture.** `perf:down`, change the code, `perf:up --dir <same>`: the fixture stays, main is recompiled and the renderer rebuilt.
+- **Before and after on one fixture.** `perf down`, change the code, `perf up --dir <same>`: the fixture stays, main is recompiled and the renderer rebuilt.
 
 ## The fixture
 
-`perf:up` builds it once in `<dir>/fixture` (`fixture.mjs`, on smoke's stubs and seed): 8 projects (`--projects <n>`), each a `git clone --shared` of this repo's main, so trees, branches and diffs are real, with three files edited; one task per project, bound to a stub job. While `<dir>/fixture/busy` exists, every attached stub streams a spinner and a line every 300 ms, like a working agent. Task numbers are the projects' (`proj-3`'s task is 3).
+`perf up` builds it once in `<dir>/fixture` (`fixture.mjs`, on smoke's stubs and seed): 8 projects (`--projects <n>`; a reused fixture keeps its count), each a `git clone --shared` of this repo's main, so trees, branches and diffs are real, with three files edited; one task per project, bound to a stub job. While `<dir>/fixture/busy` exists, every attached stub streams a spinner and a line every 300 ms, like a working agent. Task numbers are the projects' (`proj-3`'s task is 3).
 
 ## Commands
 
-All take `--dir <d>`, the folder `perf:up` used; `<d>/perf.json` holds the ports and pids.
+All but `up` take `--dir <d>`, the folder `perf up` used; `<d>/perf.json` holds the ports and pids. `pnpm perf` alone prints the usage.
 
-- `pnpm perf:up [--prod | --dev] [--dir <d>] [--projects <n>] [--inspect]`: builds the fixture (a temporary folder without `--dir`), compiles main, starts Vite and Electron on free ports, detached, and unfolds the sidebar's projects. `--inspect` opens main's inspector for `perf:profile --main`.
-- `pnpm perf:switch --dir <d> --pairs 3,4 [3,2 …] [--runs 2] [--open 2:README.md …] [--window 1200] [--gap 1800]`: for each pair `a,b`, selects `a`, then clicks `b`, `a`, … `--runs` times each way. Per switch: ms to the first frame, and the renderer's, GPU's and browser main's busy ms (longest task) in the window after the click; then the median per direction. `--open task:file` opens a file in that task first, so it shows expanded. Keeps the trace in `<d>/traces/` for DevTools' Performance panel.
-- `pnpm perf:profile --dir <d> --pairs … [--main] [--top 25] [--callers <regex> [--depth 6]]`: a CPU profile of the renderer (or main) over the same switches: the top frames by self time, by script and inclusive, and with `--callers` the stacks leading to the matching frames. Keeps the `.cpuprofile`.
-- `pnpm perf:renders --dir <d>`: on a `--dev` instance, the component renders caused by a runtime push (status line and limits), a paces-only change, token stats for another task and for the active one, and nothing (idle), with the most-rendered components. React's dev build measures each render; StrictMode doubles them.
-- `pnpm perf:type --dir <d> [--keys 40] [--interval 120]`: key press to presented frame (EventLatency), p50, p90 and max, in a bare `<input>` and then in the active task's terminal. `touch <d>/fixture/busy` first to measure it with every agent streaming.
-- `pnpm perf:footprint --dir <d>`: memory per process kind (main, renderer, GPU, utilities, programs main runs) and the attached stub clients.
-- `pnpm perf:down --dir <d>`: quits the instance (Browser.close, so Dash's before-quit runs) and its Vite, and kills what is left of their process groups. The fixture stays.
+- `pnpm perf up [--prod | --dev] [--dir <d>] [--projects 8] [--inspect]`: builds the fixture (in a temporary folder without `--dir`), compiles main, starts Vite and Electron on free ports, detached, and unfolds the sidebar's projects. `--inspect` opens main's inspector for `perf profile --main`.
+- `pnpm perf switch --dir <d> --pairs 3,4 [3,2 …] [--runs 2] [--open 2:README.md …]`: for each pair `a,b`, selects `a`, then clicks `b`, `a`, … `--runs` times each way, 1.8 s apart. Per switch: ms to the first frame, and the renderer's, GPU's and browser main's busy ms (longest task) in the 1.2 s after the click; then the median per direction. `--open task:file` opens a file in that task first, so it shows expanded. Keeps the trace in `<d>/traces/` for DevTools' Performance panel.
+- `pnpm perf profile --dir <d> --pairs … [--main] [--top 25] [--callers <regex>]`: a CPU profile of the renderer (or main) over the same switches: the top frames by self time, by script and inclusive, and with `--callers` the stacks (six script frames) leading to the matching frames. Keeps the `.cpuprofile`.
+- `pnpm perf type --dir <d> [--keys 40]`: key press to presented frame (EventLatency), p50, p90 and max, 120 ms apart, in a bare `<input>` and then in the active task's terminal. `touch <d>/fixture/busy` first to measure it with every agent streaming.
+- `pnpm perf footprint --dir <d>`: memory per process kind (main, renderer, GPU, utilities, programs main runs) and the attached stub clients.
+- `pnpm perf down --dir <d>`: quits the instance (Browser.close, so Dash's before-quit runs) and its Vite, and kills what is left of their process groups. The fixture stays.

@@ -1,4 +1,4 @@
-// Run in the page by perf:type: focus what the keys go to. `terminal` is the
+// Run in the page by perf type: focus what the keys go to. `terminal` is the
 // active task's (the first task is selected when none is shown); `input` is a
 // bare <input> added for the comparison; `release` removes that input.
 async function run({ target }) {

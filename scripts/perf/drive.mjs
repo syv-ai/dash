@@ -1,4 +1,4 @@
-// The task switches perf:switch and perf:profile measure: each pair `a,b`
+// The task switches perf switch and perf profile measure: each pair `a,b`
 // selects a first (unmeasured), then switches b, a, b, a… `runs` times each way.
 
 import { runPage } from './cdpClient.mjs';
@@ -6,6 +6,14 @@ import { sleep } from './cli.mjs';
 
 /** The `performance.mark` set at each measured click. */
 export const SWITCH_MARK = 'perf:switch';
+/** Between switches: long enough for a switch's deferred work to settle. */
+const GAP_MS = 1800;
+
+/** What the page scripts click: a task's sidebar row, and the button that shows a folded sidebar. */
+const sidebar = (task) => ({
+  row: `[role=treeitem][data-key="t:t${task}"]`,
+  showSidebar: '[aria-label="Show sidebar"]',
+});
 
 /** `3,4` as [3, 4]. */
 export function parsePair(text) {
@@ -37,22 +45,29 @@ export function switchSteps(pairs, runs) {
 
 /** Open each file in its task, so that task shows expanded. */
 export async function openFiles(session, opens) {
-  for (const open of opens) await runPage(session, 'openFile', open);
+  for (const { task, file } of opens) {
+    await runPage(session, 'openFile', { ...sidebar(task), task, file });
+  }
 }
 
-/** Make `steps`, `gapMs` apart; resolves with each measured one's label and first-frame ms. */
-export async function driveSwitches(session, steps, gapMs) {
+/** Make `steps`, GAP_MS apart; resolves with each measured one's label and first-frame ms. */
+export async function driveSwitches(session, steps) {
   const measured = [];
   for (const { task, label } of steps) {
-    const firstFrameMs = await runPage(session, 'switch', { task, mark: label && SWITCH_MARK });
+    const firstFrameMs = await runPage(session, 'switch', {
+      ...sidebar(task),
+      task,
+      mark: label && SWITCH_MARK,
+    });
     if (label) measured.push({ label, firstFrameMs });
-    await sleep(gapMs);
+    await sleep(GAP_MS);
   }
   return measured;
 }
 
-/** The flags both switch commands take, and the drive they describe. */
-export const SWITCH_FLAGS = ['--dir', '--pairs', '--runs', '--open', '--gap'];
+/** The flags both switch commands take, their usage, and the drive they describe. */
+export const SWITCH_FLAGS = ['--dir', '--pairs', '--runs', '--open'];
+export const SWITCH_USAGE = '--dir <d> --pairs 3,4 [3,2 …] [--runs 2] [--open 2:README.md …]';
 
 export function switchDrive(args) {
   const pairs = args.list('--pairs').map(parsePair);
@@ -60,6 +75,5 @@ export function switchDrive(args) {
   return {
     steps: switchSteps(pairs, args.number('--runs', 2)),
     opens: args.list('--open').map(parseOpen),
-    gapMs: args.number('--gap', 1800),
   };
 }

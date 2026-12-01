@@ -20,6 +20,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { browserClose, hasPage } from '../cdp/client.mjs';
 import { buildFixture, electronBin, fixtureEnv, ROOT } from './fixture.mjs';
 import { startFakeAdo } from './fakeAdo.mjs';
 
@@ -88,24 +89,6 @@ async function end(child) {
   signalGroup(child, 'SIGTERM');
   if (!(await exited(child, STOP_MS))) signalGroup(child, 'SIGKILL');
   await exited(child);
-}
-
-/** Send CDP's Browser.close to the browser target; false without CDP (not up yet, or gone). */
-export async function browserClose(cdpPort) {
-  try {
-    const { webSocketDebuggerUrl } = await (
-      await fetch(`http://127.0.0.1:${cdpPort}/json/version`)
-    ).json();
-    const socket = new WebSocket(webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => {
-      socket.onopen = resolve;
-      socket.onerror = reject;
-    });
-    socket.send(JSON.stringify({ id: 1, method: 'Browser.close' })); // Electron closes the socket as it exits
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -199,10 +182,7 @@ export async function launchFresh({ dir } = {}) {
       ),
       (child) => quit(child, cdpPort),
     );
-    await ready(electron, async () => {
-      const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json`)).json();
-      return targets.some((t) => t.type === 'page' && t.url.startsWith(devUrl));
-    });
+    await ready(electron, () => hasPage(cdpPort, devUrl));
     console.log(`smoke: an instance on CDP port ${cdpPort}, dev URL ${devUrl} (${root})`);
     return { port: String(cdpPort), devUrl, plan, quit: electron.stop, stop };
   } catch (error) {

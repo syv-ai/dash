@@ -144,9 +144,7 @@ export async function galleryPrMenuChecks({ send, inPage, check }) {
   const { result: handle } = await send('Runtime.evaluate', {
     expression: 'document.activeElement',
   });
-  const { nodeId } = await send('DOM.requestNode', { objectId: handle.result.objectId }).then(
-    (r) => r.result,
-  );
+  const { nodeId } = await send('DOM.requestNode', { objectId: handle.objectId });
   // No colour transition, so the hover ink reads at once, not partway.
   await inPage(() => document.activeElement.style.setProperty('transition', 'none'));
   await send('CSS.enable');

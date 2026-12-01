@@ -1,64 +1,18 @@
-// CDP for the perf commands: the renderer's page target, main's inspector
-// (perf:up --inspect), the page scripts in ./page, a trace and a CPU profile.
-// The page runs only those fixed files, with JSON arguments: no command takes
-// code to evaluate. Node's built-in WebSocket and fetch.
+// CDP for the perf commands, on scripts/cdp/client.mjs: the renderer's page
+// target, main's inspector (perf up --inspect), the page scripts in ./page, a
+// trace and a CPU profile. The page runs only those fixed files, with JSON
+// arguments: no command takes code to evaluate.
 
 import { readFileSync } from 'node:fs';
+import { connect, evaluate, openSocket, targets } from '../cdp/client.mjs';
 
-/** A CDP session on `url`: `send` resolves with the result or throws its error; `on` hears events. */
-async function openSocket(url) {
-  const socket = new WebSocket(url);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = () => reject(new Error(`could not open ${url}`));
-  });
-  let lastId = 0;
-  const pending = new Map();
-  const listeners = new Map();
-  socket.onmessage = (message) => {
-    const data = JSON.parse(message.data);
-    if (data.id !== undefined) {
-      pending.get(data.id)?.(data);
-      pending.delete(data.id);
-    } else listeners.get(data.method)?.(data.params);
-  };
-  return {
-    send: (method, params = {}) =>
-      new Promise((resolve, reject) => {
-        const id = ++lastId;
-        pending.set(id, (data) =>
-          data.error ? reject(new Error(`${method}: ${data.error.message}`)) : resolve(data.result),
-        );
-        socket.send(JSON.stringify({ id, method, params }));
-      }),
-    on: (method, listener) => listeners.set(method, listener),
-    close: () => socket.close(),
-  };
-}
+/** The instance's renderer. */
+export const connectRenderer = (state) =>
+  connect(state.cdpPort, (url) => url.startsWith(state.devUrl));
 
-const targets = async (port) => {
-  try {
-    return await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  } catch {
-    throw new Error(`nothing answers CDP on port ${port}: is the instance up?`);
-  }
-};
-
-/** The instance's renderer, its timers and rAF running as if the window were in front. */
-export async function connectRenderer(state) {
-  const page = (await targets(state.cdpPort)).find(
-    (t) => t.type === 'page' && t.url.startsWith(state.devUrl),
-  );
-  if (!page) throw new Error(`no page at ${state.devUrl} on CDP port ${state.cdpPort}`);
-  const session = await openSocket(page.webSocketDebuggerUrl);
-  await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await session.send('Page.setWebLifecycleState', { state: 'active' });
-  return session;
-}
-
-/** Main's inspector: only on an instance started with `perf:up --inspect`. */
+/** Main's inspector: only on an instance started with `perf up --inspect`. */
 export async function connectMain(state) {
-  if (!state.inspectPort) throw new Error('main has no inspector: restart with perf:up --inspect');
+  if (!state.inspectPort) throw new Error('main has no inspector: restart with perf up --inspect');
   const [target] = await targets(state.inspectPort);
   return openSocket(target.webSocketDebuggerUrl);
 }
@@ -69,17 +23,14 @@ export async function connectMain(state) {
  */
 export async function runPage(session, name, args = null) {
   const source = readFileSync(new URL(`./page/${name}.js`, import.meta.url), 'utf8');
-  const { result, exceptionDetails } = await session.send('Runtime.evaluate', {
-    expression: `(() => {\n${source}\nreturn run(${JSON.stringify(args)});\n})()`,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  if (exceptionDetails) {
-    throw new Error(
-      `page/${name}.js: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`,
+  try {
+    return await evaluate(
+      session,
+      `(() => {\n${source}\nreturn run(${JSON.stringify(args)});\n})()`,
     );
+  } catch (error) {
+    throw new Error(`page/${name}.js: ${error.message}`);
   }
-  return result.value;
 }
 
 /** Trace `categories` across the app's processes while `drive` runs; resolves with the events. */

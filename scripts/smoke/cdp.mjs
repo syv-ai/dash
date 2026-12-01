@@ -27,8 +27,8 @@
 // Ctrl-C, printing the CDP port to pass as --port.
 //
 // It drives the app by DOM clicks, not mouse events, so the window needs no
-// focus. Exit 0, or 1 with the list of failed checks. No dependencies: Node's
-// built-in WebSocket and fetch.
+// focus. Exit 0, or 1 with the list of failed checks. CDP through
+// scripts/cdp/client.mjs, which perf shares.
 //
 // A step that adds a boot module adds it to the lists below; a bus channel goes
 // in channels.mjs.
@@ -49,6 +49,7 @@
 import { writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { connect, evaluate } from '../cdp/client.mjs';
 import { galleryIconButtonChecks } from './buttons.mjs';
 import { CHANNELS, DRAWER, GIT_WATCH, LSP, PER_ID } from './channels.mjs';
 import {
@@ -156,59 +157,15 @@ if (galleryShots && !shotsDir) {
 
 // ── CDP ─────────────────────────────────────────────────────────────────────
 
-async function connect() {
-  let targets;
-  try {
-    targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-  } catch {
-    throw new Error(`no CDP endpoint on port ${port}: start Dash with --remote-debugging-port`);
-  }
-  const page = targets.find((t) => t.type === 'page' && !t.url.startsWith('devtools'));
-  if (!page) throw new Error(`no page target on port ${port}`);
-  const socket = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = () => reject(new Error('could not open the CDP socket'));
-  });
-  let lastId = 0;
-  const pending = new Map();
-  socket.onmessage = (message) => {
-    const data = JSON.parse(message.data);
-    pending.get(data.id)?.(data);
-    pending.delete(data.id);
-  };
-  const send = (method, params = {}) =>
-    new Promise((resolve) => {
-      const id = ++lastId;
-      pending.set(id, resolve);
-      socket.send(JSON.stringify({ id, method, params }));
-    });
-  return { send, close: () => socket.close(), url: page.url };
-}
-
 const instance = fresh ? await launchFresh() : null;
 const port = instance?.port ?? valueOf('--port') ?? process.env.DASH_CDP_PORT ?? '9222';
-const cdp = await connect().catch(async (error) => {
+const cdp = await connect(port, (url) => !url.startsWith('devtools')).catch(async (error) => {
   await instance?.stop({ keep: true });
   throw error;
 });
-// Timers and rAF run as if the window were in front, wherever it is.
-await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-await cdp.send('Page.setWebLifecycleState', { state: 'active' });
 
 /** Run `fn` in the page (with JSON-able `args`) and return its JSON-able result. */
-async function inPage(fn, ...fnArgs) {
-  const { result } = await cdp.send('Runtime.evaluate', {
-    expression: `(${fn})(...${JSON.stringify(fnArgs)})`,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  if (result?.exceptionDetails) {
-    const details = result.exceptionDetails;
-    throw new Error(details.exception?.description ?? details.text);
-  }
-  return result?.result?.value;
-}
+const inPage = (fn, ...fnArgs) => evaluate(cdp, `(${fn})(...${JSON.stringify(fnArgs)})`);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -682,13 +639,13 @@ const SCREENS = [
  */
 async function shoot(name, clip, settle = SETTLE_MS) {
   await sleep(settle);
-  const { result } = await cdp.send('Page.captureScreenshot', {
+  const { data } = await cdp.send('Page.captureScreenshot', {
     format: 'png',
     ...(clip && { clip: { ...clip, scale: 1 } }),
   });
   const place = SCREENS.indexOf(name);
   const file = `${place < 0 ? '' : `${String(place + 1).padStart(2, '0')}-`}${name}.png`;
-  await writeFile(join(shotsDir, file), Buffer.from(result.data, 'base64'));
+  await writeFile(join(shotsDir, file), Buffer.from(data, 'base64'));
   console.log(`shot  ${file}`);
 }
 const skip = (name, why) => console.log(`skip  ${name}: ${why}`);
@@ -872,7 +829,7 @@ async function screens() {
 async function gallerySections() {
   await cdp.send('Page.navigate', { url: `${origin}/?gallery` });
   await until(() => document.querySelectorAll('section:has(> h2)').length);
-  const { zoom } = (await cdp.send('Page.getLayoutMetrics')).result.cssVisualViewport;
+  const { zoom } = (await cdp.send('Page.getLayoutMetrics')).cssVisualViewport;
   const { width, height } = await inPage(() => ({
     width: window.innerWidth,
     height: document.querySelector('#root > div')?.scrollHeight ?? window.innerHeight,

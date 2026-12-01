@@ -1,4 +1,4 @@
-// Run in the page by perf:up (cdpClient.mjs runPage): wait for the project
+// Run in the page by perf up (cdpClient.mjs runPage): wait for the project
 // list, unfold every project so each task row is there to click, and dismiss
 // the ports offer. Resolves with the number of task rows.
 async function run() {
