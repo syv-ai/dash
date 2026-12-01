@@ -108,7 +108,7 @@ export function useReviewMode(
   const taskPrs = useTaskPrs(task);
   const review = usePrReview(reviewKeys.review(task, taskPrs.mode ?? null));
   const ownPr = reviewKeys.ownPr(taskPrs.relevant, useBranchPrs(task.id)?.current);
-  // Reading its review fetches it once if nothing has yet (PR-review log D123).
+  // Reading its review fetches it once if nothing has yet: the PR badge needs its threads.
   const ownReview = usePrReview(reviewKeys.ownReview(task, ownPr));
   const prRange = useMemo(() => reviewKeys.commits(review), [review]);
   const prCommits = useRangeCommits(task.path, prRange);

@@ -305,7 +305,7 @@ export const openKey = (section: string, path: string) => `${section}:${path}`;
 
 const contains = (folder: TreeFolder, path: string) => path.startsWith(`${folder.path}/`);
 
-/** A row named in the `changed` gold (G1, G5), as VS Code tints it: a changed
+/** A row named in the `changed` gold (a logged colour exception), as VS Code tints it: a changed
  *  file (not an ignored one), or a folder with a change anywhere beneath it,
  *  its own included, open or closed. Reads the tally `buildTree` sums once. */
 export function isChanged(row: ItemRow): boolean {

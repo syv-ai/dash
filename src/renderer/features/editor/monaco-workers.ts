@@ -62,7 +62,8 @@ if (!w.__dashMonacoWorkerInstalled) {
     },
   };
   loader.config({ monaco: monaco as unknown as Parameters<typeof loader.config>[0]['monaco'] });
-  // The dev memory log's Monaco figures (D205), from the moment it loads.
+  // The dev memory log's Monaco editors and models, detailed enough to
+  // pinpoint a leak, from the moment it loads.
   if (import.meta.env.DEV) {
     devMemoryProbe('monaco', () => ({
       models: monaco.editor.getModels().length,

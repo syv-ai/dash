@@ -230,7 +230,7 @@ describe('reviewMode: entering', () => {
     expect(ws.showPr).toHaveBeenLastCalledWith(PR8, expect.any(AbortSignal));
   });
 
-  it('leaving review mode while its PR loads aborts the show (R1)', () => {
+  it('leaving review mode while its PR loads aborts the show', () => {
     setMode(null);
     const { hook, ws } = setup();
     hook.result.enter(PR);
@@ -240,7 +240,7 @@ describe('reviewMode: entering', () => {
     expect(signal?.aborted).toBe(true);
   });
 
-  it('switching PR while the first loads aborts the first show (R1)', () => {
+  it('switching PR while the first loads aborts the first show', () => {
     setMode(null);
     const { hook, ws } = setup();
     hook.result.enter(PR);
@@ -251,7 +251,7 @@ describe('reviewMode: entering', () => {
     ]);
   });
 
-  it('leaving the task while its PR loads aborts the show (R1)', () => {
+  it('leaving the task while its PR loads aborts the show', () => {
     setMode(null);
     const { hook, ws, leave } = setup();
     hook.result.enter(PR);
@@ -389,7 +389,7 @@ describe('reviewMode: navigate', () => {
     expect(api.prReviewSetMode).not.toHaveBeenCalled();
   });
 
-  it("a note of the PR's own from a commit picked in History shows the PR again, called off with the mode (R1)", () => {
+  it("a note of the PR's own from a commit picked in History shows the PR again, called off with the mode", () => {
     setMode(PR);
     const { hook, ws } = setup({ segment: 'history', view: { kind: 'commit' } });
     hook.result.navigate('pr:github:7', 'src/a.ts', 'c1');
@@ -520,7 +520,7 @@ describe('reviewMode: expandOn and openFile', () => {
     );
   });
 
-  it('openFile shows the PR first when the editor is elsewhere, called off with the mode (R1)', () => {
+  it('openFile shows the PR first when the editor is elsewhere, called off with the mode', () => {
     setMode(PR);
     const { hook, ws, sidebar } = setup({ segment: 'files', view: { kind: 'commit' } });
     hook.result.openFile('x.ts');

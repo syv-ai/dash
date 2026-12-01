@@ -4,7 +4,8 @@ import { useEditors } from './editorsStore';
 import { restoreTreeCollapsed } from './editorTabsStore';
 import { installShowRequests } from './showFile';
 
-/** The dev memory log's view (D205): each editor opened or closed, as a count, never a path. */
+/** The dev memory log's events, detailed enough to pinpoint a leak: each
+ *  editor opened or closed, as a count, never a path. */
 function reportToMemoryLog(): () => void {
   const openEditors = (s: { byCwd: Record<string, unknown> }) => Object.keys(s.byCwd).length;
   const changes = onSelect(useEditors, openEditors, (open, prev) => {

@@ -156,7 +156,7 @@ export function parseLsFilesStageZ(out: string): { path: string; symlink: boolea
 /** The working tree's files: tracked + untracked, not ignored. A symlinked directory (git lists it as a
  *  file) comes back in `dirs`; tracked regular files aren't stat'ed. */
 export async function listWorkingRepoFiles(cwd: string): Promise<RepoListing> {
-  // One git for both (perf deep-dive F3): `-t` tags each record, `? ` an
+  // One git for both, not two: `-t` tags each record, `? ` an
   // untracked path, any other tag a staged entry.
   const { stdout } = await execFileAsync(
     'git',

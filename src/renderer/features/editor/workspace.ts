@@ -229,7 +229,7 @@ function reconcile(): void {
   if (!open) return;
   // The files the view changes: a commit's or PR's own read, the task's git
   // status on the working tree (the status of this folder, never the last
-  // task's, R313), none in a folder that is no task's worktree.
+  // task's), none in a folder that is no task's worktree.
   const filesKey = commitFilesKey(ws.cwd, view);
   const changedState = filesKey ? read(commitFiles, filesKey, true) : null;
   const status = !filesKey && taskId ? (host()?.gitStatus(ws.cwd) ?? null) : null;
@@ -269,7 +269,8 @@ function reconcile(): void {
   useEditorTabs.getState().retain(
     key,
     (path, preview) =>
-      // A file outside the worktree (A10) is in no view: it stays.
+      // A file outside the worktree (the task's scratchpad or memory) is in
+      // no view: it stays.
       isOutsideWorktree(path) ||
       changed.has(path) ||
       isDirty(workingUri(absolutePath(ws.cwd, path))) ||
@@ -307,7 +308,7 @@ function holdTabs(ws: Workspace, open: boolean): void {
     // first. Once the discard is agreed, a second ask in the same close passes.
     let agreed = false;
     const unguard = addCloseGuard(ws.cwd, async () => {
-      // The worktree's files, and the tabs' files outside it (A10).
+      // The worktree's files, and the tabs' files outside it (scratchpad, memory).
       const outside = openPaths(layoutOf(ws.key)).filter(
         (p) => isOutsideWorktree(p) && isDirty(workingUri(p)),
       );

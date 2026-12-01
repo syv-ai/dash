@@ -44,7 +44,7 @@ function Person({ name, url }: { name: string; url: string | null }) {
 }
 
 /** Each reviewer state's mark: neutral, as where a review stands is neither
- *  the PR's state (D133) nor an agent's; its word is the mark's label. */
+ *  the PR's state (GitHub's colours) nor an agent's; its word is the mark's label. */
 const REVIEWER_STATE_ICONS: Record<PrReviewer['state'], LucideIcon> = {
   approved: CircleCheck,
   approved_with_suggestions: CircleCheck,
@@ -190,7 +190,7 @@ function PrAbout({
   const active = prDateTime(review.lastActivityAt);
   return (
     // Plain facts, one bullet each; values wrap rather than truncate (the
-    // column can be narrow, PR-review log D85).
+    // column can be narrow).
     <div className="pt-0.5">
       <ul className="type-body grid list-disc gap-1 pl-4 wrap-break-word marker:text-ink-3">
         {lead}

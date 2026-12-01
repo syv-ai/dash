@@ -234,7 +234,7 @@ describe('the files a view waits on', () => {
     expect(tabs().active).toBe('c.ts');
   });
 
-  it('on the working tree are the status of this folder: the last task’s is waited out (R313)', async () => {
+  it('on the working tree are the status of this folder: the last task’s is waited out', async () => {
     host.status = { cwd: '/elsewhere', files: [file('b.ts')] };
     boot();
     openEditor();
@@ -404,7 +404,7 @@ describe('showPr', () => {
     expect(picked()).toBe(before);
   });
 
-  it('shows nothing and says nothing once its signal aborted while the review loaded (R1)', async () => {
+  it('shows nothing and says nothing once its signal aborted while the review loaded', async () => {
     let land!: (result: unknown) => void;
     host.loadReview.mockReturnValue(new Promise((resolve) => (land = resolve)));
     const leaving = new AbortController();

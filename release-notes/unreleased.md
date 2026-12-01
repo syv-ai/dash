@@ -30,7 +30,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Window:** on macOS, a window reopened from the Dock keeps the Claude Code update banner current and ends its terminals when closed, like the first one. Clicking a task's desktop notification shows a hidden Dash window too. A task's token totals no longer lag a turn behind. Nothing to do.
 - **Ports:** after a restart, an edit to a task's `.dash/ports.json` is picked up again without opening the Ports drawer first. Nothing to do.
 - **Tasks:** a task whose creation fails after its worktree was made no longer leaves the worktree or the branch Dash made behind. Nothing to do.
-- **Editor:** the first HTML or Markdown preview after Dash starts no longer stays blank, with links that don't open. Nothing to do.
+- **Editor:** the first HTML or Markdown preview after Dash starts no longer stays blank, with links that don't open. A commit you were viewing stays open after a restart when git is briefly slow to list it, instead of falling back to the working tree. Nothing to do.
 - **Ports:** on Windows, a service's run, stop and logs commands now run in cmd, and Stop without a stop command ends what listens on the port with every process under it; it leaves Docker's and WSL's port proxies alone and asks for a stop command instead. Stop now ends only the process listening on the port, never a client of it such as your browser. Nothing to do.
 - **Git:** on Windows, cancelling a commit now stops its pre-commit hooks too, and shows as cancelled. Nothing to do.
 - **Projects:** quitting Dash now stops a project generator still running from New project, instead of leaving it behind. Nothing to do.
