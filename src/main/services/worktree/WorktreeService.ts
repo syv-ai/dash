@@ -1,5 +1,3 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
@@ -7,9 +5,21 @@ import { toastRenderer } from '@main/utils/toast';
 import type { WorktreeInfo, RemoveWorktreeOptions } from '@shared/types';
 import { branchSlug, slugify } from '@shared/slug';
 import { GithubService } from '@main/services/forge';
-import { GitService, remoteFailure, WORKTREES_EXCLUDE_ENTRY } from '@main/services/git';
+import {
+  GitService,
+  gitStderr,
+  remoteFailure,
+  runGit,
+  WORKTREES_EXCLUDE_ENTRY,
+} from '@main/services/git';
 
-const execFileAsync = promisify(execFile);
+const LOCAL_MS = 15_000;
+/** A checkout of the whole tree (`worktree add`) or its removal. */
+const CHECKOUT_MS = 5 * 60_000;
+/** A push runs the repository's pre-push hooks, which can take a while. */
+const PUSH_MS = 10 * 60_000;
+/** `remote show` asks the remote, so a slow network only delays a create. */
+const REMOTE_QUERY_MS = 5_000;
 
 const PRESERVE_PATTERNS = [
   '.env',
@@ -37,12 +47,12 @@ export async function ownPushedBranch(
   const upstream = await GitService.getUpstream(cwd, branch);
   if (upstream?.remote !== 'origin' || upstream.branch !== branch) return null;
   try {
-    const { stdout } = await execFileAsync(
-      'git',
+    const sha = await runGit(
+      cwd,
       ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}^{commit}`],
-      { cwd },
+      LOCAL_MS,
     );
-    return { ref: `refs/heads/${branch}`, sha: stdout.trim() };
+    return { ref: `refs/heads/${branch}`, sha: sha.trim() };
   } catch {
     return null;
   }
@@ -54,16 +64,14 @@ export async function deleteOwnPushedBranch(
   cwd: string,
   { ref, sha }: { ref: string; sha: string },
 ): Promise<void> {
-  await execFileAsync(
-    'git',
+  await runGit(
+    cwd,
     ['push', `--force-with-lease=${ref}:${sha}`, 'origin', '--delete', ref],
-    {
-      cwd,
-    },
+    PUSH_MS,
   );
 }
 
-export class WorktreeService {
+class WorktreeService {
   /** Create a git worktree for a task. */
   async createWorktree(
     projectPath: string,
@@ -71,8 +79,8 @@ export class WorktreeService {
     options: { baseRef?: string; projectId: string },
   ): Promise<WorktreeInfo> {
     // The branch keeps the name's slashes (`feature/foo-1nfe`); the folder is flat.
-    const slug = this.slugify(taskName);
-    const hash = this.generateShortHash();
+    const slug = slugify(taskName);
+    const hash = shortHash();
     const branchName = `${branchSlug(taskName)}-${hash}`;
 
     const baseRef = await this.resolveBaseRef(projectPath, options.baseRef);
@@ -80,15 +88,16 @@ export class WorktreeService {
 
     const worktreePath = path.join(worktreesDir, `${slug}-${hash}`);
 
-    await execFileAsync('git', ['worktree', 'add', '-b', branchName, worktreePath, baseRef], {
-      cwd: projectPath,
-    });
+    await runGit(
+      projectPath,
+      ['worktree', 'add', '-b', branchName, worktreePath, baseRef],
+      CHECKOUT_MS,
+    );
 
     await this.preserveFiles(projectPath, worktreePath);
 
-    const id = this.stableIdFromPath(worktreePath);
     return {
-      id,
+      id: stableIdFromPath(worktreePath),
       name: taskName,
       branch: branchName,
       path: worktreePath,
@@ -129,9 +138,7 @@ export class WorktreeService {
 
     if (deleteWorktreeDir) {
       try {
-        const { stdout } = await execFileAsync('git', ['worktree', 'list', '--porcelain'], {
-          cwd: projectPath,
-        });
+        const stdout = await runGit(projectPath, ['worktree', 'list', '--porcelain'], LOCAL_MS);
         if (!stdout.includes(normalizedWorktree)) {
           // Not a registered worktree, just do filesystem cleanup
           if (fs.existsSync(normalizedWorktree)) {
@@ -144,9 +151,7 @@ export class WorktreeService {
       }
 
       try {
-        await execFileAsync('git', ['worktree', 'remove', '--force', worktreePath], {
-          cwd: projectPath,
-        });
+        await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath], CHECKOUT_MS);
       } catch {
         // Force filesystem removal if git worktree remove fails
         if (fs.existsSync(worktreePath)) {
@@ -155,7 +160,7 @@ export class WorktreeService {
       }
 
       try {
-        await execFileAsync('git', ['worktree', 'prune'], { cwd: projectPath });
+        await runGit(projectPath, ['worktree', 'prune'], LOCAL_MS);
       } catch {
         // Best effort
       }
@@ -167,7 +172,7 @@ export class WorktreeService {
 
     if (deleteLocalBranch) {
       try {
-        await execFileAsync('git', ['branch', '-D', branch], { cwd: projectPath });
+        await runGit(projectPath, ['branch', '-D', branch], LOCAL_MS);
       } catch {
         // May not exist
       }
@@ -183,31 +188,17 @@ export class WorktreeService {
     if (override) return override;
 
     try {
-      const { stdout } = await execFileAsync('git', ['remote', 'show', 'origin'], {
-        cwd: projectPath,
-        timeout: 5000,
-      });
-      const match = stdout.match(/HEAD branch:\s*(\S+)/);
+      const out = await runGit(projectPath, ['remote', 'show', 'origin'], REMOTE_QUERY_MS);
+      const match = out.match(/HEAD branch:\s*(\S+)/);
       if (match) return match[1]!;
     } catch {
-      // Ignore
+      // No origin, or it didn't answer in time: the checked-out branch.
     }
-
-    try {
-      const { stdout } = await execFileAsync('git', ['branch', '--show-current'], {
-        cwd: projectPath,
-      });
-      const branch = stdout.trim();
-      if (branch) return branch;
-    } catch {
-      // Ignore
-    }
-
-    return 'main';
+    return (await GitService.getBranch(projectPath)) ?? 'main';
   }
 
   /** Copy preserved files (.env, etc) from source to target. */
-  async preserveFiles(from: string, to: string): Promise<void> {
+  private async preserveFiles(from: string, to: string): Promise<void> {
     for (const pattern of PRESERVE_PATTERNS) {
       // Simple glob: if no wildcard, just check exact file
       if (!pattern.includes('*')) {
@@ -255,9 +246,7 @@ export class WorktreeService {
       // before any push: it fails for a branch already on the remote.
       await this.linkIssuesAsync(cwd, branch, issueNumbers);
       // The branch now exists on origin (via createLinkedBranch); set tracking.
-      await execFileAsync('git', ['branch', '--set-upstream-to', `origin/${branch}`, branch], {
-        cwd,
-      });
+      await runGit(cwd, ['branch', '--set-upstream-to', `origin/${branch}`, branch], LOCAL_MS);
     } catch {
       // Fallback: just push normally if linking failed
       this.pushBranchAsync(cwd, branch);
@@ -283,17 +272,8 @@ export class WorktreeService {
     }
   }
 
-  private async refExists(cwd: string, ref: string): Promise<boolean> {
-    try {
-      await execFileAsync('git', ['rev-parse', '--verify', '--quiet', ref], { cwd });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   private pushBranchAsync(cwd: string, branch: string): void {
-    execFileAsync('git', ['push', '-u', 'origin', branch], { cwd }).catch((err: unknown) => {
+    runGit(cwd, ['push', '-u', 'origin', branch], PUSH_MS).catch((err: unknown) => {
       // Best effort: no remote is fine, so it is only logged.
       const why = remoteFailure(err)?.message ?? 'git said nothing';
       console.warn(`[WorktreeService] pushing ${branch} failed: ${why}`);
@@ -321,32 +301,22 @@ export class WorktreeService {
       throw new Error(`Invalid branch name: '${branch}'`);
     }
 
-    const dirSlug = this.slugify(branch);
-    const hash = this.generateShortHash();
-    const worktreesDir = await this.ensureWorktreesDir(projectPath);
-
-    const worktreePath = path.join(worktreesDir, `${dirSlug}-${hash}`);
-
     // `git worktree add <path> <branch>` needs a local branch; a remote-only one
     // takes `-b <branch> --track origin/<branch>`.
-    const localExists = await this.refExists(projectPath, branch);
-    const worktreeArgs = localExists
-      ? ['worktree', 'add', worktreePath, branch]
-      : (await this.refExists(projectPath, `origin/${branch}`))
-        ? ['worktree', 'add', '-b', branch, '--track', worktreePath, `origin/${branch}`]
-        : ['worktree', 'add', worktreePath, branch]; // let git emit "invalid reference"
+    const location = await GitService.branchLocation(projectPath, branch);
+    if (!location) throw new Error(`Branch '${branch}' not found`);
+
+    const worktreesDir = await this.ensureWorktreesDir(projectPath);
+    const worktreePath = path.join(worktreesDir, `${slugify(branch)}-${shortHash()}`);
+    const worktreeArgs =
+      location === 'local'
+        ? ['worktree', 'add', worktreePath, branch]
+        : ['worktree', 'add', '-b', branch, '--track', worktreePath, `origin/${branch}`];
 
     try {
-      await execFileAsync('git', worktreeArgs, {
-        cwd: projectPath,
-      });
+      await runGit(projectPath, worktreeArgs, CHECKOUT_MS);
     } catch (error: unknown) {
-      const stderr =
-        error && typeof error === 'object' && 'stderr' in error
-          ? String((error as { stderr: unknown }).stderr)
-          : error instanceof Error
-            ? error.message
-            : String(error);
+      const stderr = gitStderr(error);
       console.error('[WorktreeService.createWorktreeFromExistingBranch] failed', {
         branch,
         worktreePath,
@@ -354,11 +324,6 @@ export class WorktreeService {
       });
       if (/already checked out/i.test(stderr)) {
         const err = new Error(`Branch '${branch}' is already checked out in another worktree`);
-        (err as Error & { cause?: unknown }).cause = error;
-        throw err;
-      }
-      if (/pathspec .* did not match/i.test(stderr) || /invalid reference/i.test(stderr)) {
-        const err = new Error(`Branch '${branch}' not found`);
         (err as Error & { cause?: unknown }).cause = error;
         throw err;
       }
@@ -375,9 +340,7 @@ export class WorktreeService {
         error,
       });
       try {
-        await execFileAsync('git', ['worktree', 'remove', '--force', worktreePath], {
-          cwd: projectPath,
-        });
+        await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath], CHECKOUT_MS);
       } catch (cleanupError) {
         console.error(
           '[WorktreeService.createWorktreeFromExistingBranch] cleanup failed',
@@ -391,9 +354,8 @@ export class WorktreeService {
     // the branch on the remote (a push nobody asked for), and fails for one
     // already there. TaskService comments the branch on linked issues instead.
 
-    const id = this.stableIdFromPath(worktreePath);
     return {
-      id,
+      id: stableIdFromPath(worktreePath),
       name: taskName,
       branch,
       path: worktreePath,
@@ -438,20 +400,16 @@ export class WorktreeService {
       );
     }
   }
+}
 
-  /** The shared {@link slugify}. */
-  slugify(name: string): string {
-    return slugify(name);
-  }
+/** Three hex characters that keep a task's branch and folder apart from a same-named one. */
+function shortHash(): string {
+  return crypto.randomBytes(3).toString('hex').slice(0, 3);
+}
 
-  generateShortHash(): string {
-    return crypto.randomBytes(3).toString('hex').slice(0, 3);
-  }
-
-  stableIdFromPath(worktreePath: string): string {
-    const hash = crypto.createHash('sha1').update(worktreePath).digest('hex').slice(0, 12);
-    return `wt-${hash}`;
-  }
+function stableIdFromPath(worktreePath: string): string {
+  const hash = crypto.createHash('sha1').update(worktreePath).digest('hex').slice(0, 12);
+  return `wt-${hash}`;
 }
 
 export const worktreeService = new WorktreeService();

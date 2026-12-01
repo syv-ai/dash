@@ -9,6 +9,7 @@ export {
 } from './FileWatcherService';
 export { LOCAL_CONFIG_EXCLUDE_ENTRY, WORKTREES_EXCLUDE_ENTRY } from './gitExclude';
 export { gitDirs, hasGit, mainCheckout, withinGitRepo } from './gitPresence';
+export { gitStderr } from './gitStderr';
 export {
   startGitPresenceWatches,
   stopGitPresenceWatches,

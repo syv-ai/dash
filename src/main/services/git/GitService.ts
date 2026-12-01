@@ -967,20 +967,32 @@ export class GitService {
    * (what checkoutBranch and an existing-branch worktree can use).
    */
   static async branchExists(cwd: string, branch: string): Promise<boolean> {
+    return (await this.branchLocation(cwd, branch)) !== null;
+  }
+
+  /**
+   * Where `branch` exists when it is a valid branch name: `local` first, else
+   * `origin`; null when neither has it.
+   */
+  static async branchLocation(cwd: string, branch: string): Promise<'local' | 'origin' | null> {
     try {
       await git(cwd, ['check-ref-format', '--branch', branch]);
     } catch {
-      return false;
+      return null;
     }
-    for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
+    const refs = [
+      ['local', `refs/heads/${branch}`],
+      ['origin', `refs/remotes/origin/${branch}`],
+    ] as const;
+    for (const [location, ref] of refs) {
       try {
         await git(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-        return true;
+        return location;
       } catch {
         // Not this one.
       }
     }
-    return false;
+    return null;
   }
 
   static async remoteBranchExists(cwd: string, branch: string): Promise<boolean> {
