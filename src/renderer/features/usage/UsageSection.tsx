@@ -15,6 +15,7 @@ import {
   type PressingPace,
   type LimitPaces,
   type LimitKey,
+  useRuntime,
 } from '@renderer/state/runtime';
 import { quietUsageColor, usageColor } from './usageColor';
 import { useMinuteClock } from '@renderer/platform';
@@ -24,14 +25,6 @@ import { Skeleton, Tooltip, type RichTooltip } from '@renderer/ui/primitives';
 import { useFittedDensity } from '@renderer/ui/hooks';
 import { fitUsage, USAGE_MEASURED, type UsageDensity } from './usageDensity';
 import { useLimitsPending } from './useLimitsPending';
-
-interface UsageSectionProps {
-  /** The task session's context window use; absent until its first reply. */
-  contextUsage?: ContextUsage;
-  /** The account's limits; undefined until a session reports one. */
-  rateLimits?: RateLimits;
-  paces: LimitPaces;
-}
 
 export const LIMIT_LABELS: Record<LimitKey, string> = {
   fiveHour: '5-hour',
@@ -330,7 +323,10 @@ function paceCell(paces: LimitPaces, pressing: PressingPace): Cell {
  * 5-hour and weekly limits as rings, and (opt-in, once there's a rate, UI-overhaul log D33)
  * how fast the limits are being used.
  */
-export function UsageSection({ contextUsage, rateLimits, paces }: UsageSectionProps) {
+export function UsageSection({ taskId }: { taskId: string }) {
+  const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
+  const rateLimits = useRuntime((s) => s.shownLimits);
+  const paces = useRuntime((s) => s.paces);
   const showSession = useSettings((s) => s.showUsageInline);
   const showLimits = useSettings((s) => s.showRateLimits);
   const showPace = useSettings((s) => s.showPace);

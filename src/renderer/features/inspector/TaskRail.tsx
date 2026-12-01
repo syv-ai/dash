@@ -1,6 +1,7 @@
 import { FileDiff, GitPullRequestArrow, Info, Terminal } from 'lucide-react';
-import type { ContextUsage, GitStatus, RateLimits } from '@shared/types';
+import type { GitStatus } from '@shared/types';
 import { useMinuteClock } from '@renderer/platform';
+import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { SyncArrowsStacked, syncSentence } from '@renderer/features/git/views';
 import { plural } from '@renderer/features/review';
@@ -23,16 +24,12 @@ interface RailPrs {
  * Details and the terminal at its foot. A click leads where `RAIL_SHOW` says.
  */
 export function TaskRail({
-  contextUsage,
-  rateLimits,
+  taskId,
   status,
   prs,
   onShow,
 }: {
-  /** The task session's context window use; absent until its first reply. */
-  contextUsage?: ContextUsage;
-  /** The account's limits; undefined until a session reports one. */
-  rateLimits?: RateLimits;
+  taskId: string;
   /** The task's git status; null until loaded. */
   status: GitStatus | null;
   /** The PRs; null in review mode, or with none from or into the branch. */
@@ -42,6 +39,8 @@ export function TaskRail({
   const showSession = useSettings((s) => s.showUsageInline);
   const showLimits = useSettings((s) => s.showRateLimits);
   const toggleBinding = useSettings((s) => s.keybindings.toggleInspector);
+  const contextUsage = useRuntime((s) => s.contextUsage[taskId]);
+  const rateLimits = useRuntime((s) => s.shownLimits);
   const now = useMinuteClock();
   const levels = levelCells({ contextUsage, rateLimits, showSession, showLimits, now });
   const parts = railParts(status);

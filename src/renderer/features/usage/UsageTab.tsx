@@ -1,5 +1,5 @@
 import React from 'react';
-import type { RateLimitInfo, RateLimits } from '@shared/types';
+import type { RateLimitInfo } from '@shared/types';
 import type { LimitKey } from '@renderer/state/runtime';
 import { resetClock } from '@shared/rateLimits';
 import { usageColor } from './usageColor';
@@ -26,7 +26,8 @@ function LimitMeter({ label, info }: { label: string; info: RateLimitInfo | unde
   return <Meter label={label} value={pct} color={usageColor(pct)} detail={detail} />;
 }
 
-export function UsageTab({ latestRateLimits }: { latestRateLimits?: RateLimits }) {
+export function UsageTab() {
+  const latestRateLimits = useRuntime((s) => s.shownLimits);
   const globalTokenStats = useRuntime((s) => s.globalTokenStats);
   const thresholds = useSettings((s) => s.usageThresholds);
   const setThresholds = useSettings((s) => s.setUsageThresholds);

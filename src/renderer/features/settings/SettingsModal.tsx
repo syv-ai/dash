@@ -19,7 +19,7 @@ import {
   Sun,
 } from 'lucide-react';
 import appIcon from '../../../../build/icon.svg';
-import type { AutoUpdateStatus, RateLimits } from '@shared/types';
+import type { AutoUpdateStatus } from '@shared/types';
 import {
   NOTIFICATION_SOUNDS,
   SOUND_LABELS,
@@ -134,7 +134,6 @@ const scrollToStart = (el: HTMLElement | null) => el?.scrollIntoView({ block: 's
 interface SettingsModalProps {
   availableIDEs: Array<{ id: string; label: string }>;
   activeProjectPath?: string;
-  latestRateLimits?: RateLimits;
   /** Settings › Updates' "What's new": the running version's release notes. */
   onShowWhatsNew: (version: string) => void;
   onClose: () => void;
@@ -143,7 +142,6 @@ interface SettingsModalProps {
 export function SettingsModal({
   availableIDEs,
   activeProjectPath,
-  latestRateLimits,
   onShowWhatsNew,
   onClose,
 }: SettingsModalProps) {
@@ -191,7 +189,7 @@ export function SettingsModal({
           <ClaudeTab claudeInfo={claudeInfo} activeProjectPath={activeProjectPath} />
         )}
         {tab === 'keybindings' && <KeybindingsTab />}
-        {tab === 'usage' && <UsageTab latestRateLimits={latestRateLimits} />}
+        {tab === 'usage' && <UsageTab />}
         {tab === 'performance' && <PerformanceTab landing={landing} />}
         {tab === 'updates' && (
           <UpdatesTab appVersion={appVersion} onShowWhatsNew={onShowWhatsNew} />

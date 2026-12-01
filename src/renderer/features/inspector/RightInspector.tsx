@@ -86,8 +86,7 @@ import { selectProjectHasGit, useProjects } from '@renderer/state/projects';
 import type { DiffFileTarget } from '@renderer/features/editor';
 import { useSettings } from '@renderer/state/settings';
 import { useUi } from '@renderer/state/ui';
-import type { ContextUsage, RateLimits, Task, UpstreamCommits } from '@shared/types';
-import type { LimitPaces } from '@renderer/state/runtime';
+import type { Task, UpstreamCommits } from '@shared/types';
 
 /** The motion goes between narrow and expanded: it holds the split. */
 function holdsSplit(motion: SidebarMotion | null): boolean {
@@ -113,10 +112,6 @@ const openCommitInGraph = (shortSha: string) => useGit.getState().openCommitGrap
 
 interface RightInspectorProps {
   task: Task;
-  /** The account's limits; undefined until a session reports one. */
-  rateLimits?: RateLimits;
-  paces: LimitPaces;
-  contextUsage?: ContextUsage;
   /** What the editor opened on, or null while it isn't mounted (closed, or
    *  not yet: it mounts once the sidebar has eased to its expanded width). */
   diff: DiffFileTarget | null;
@@ -158,9 +153,6 @@ const REVIEW_LIST_MIN_PX = 320;
  */
 export function RightInspector({
   task,
-  rateLimits,
-  paces,
-  contextUsage,
   diff,
   expanded: expandedProp,
   motion,
@@ -549,7 +541,7 @@ export function RightInspector({
     </div>
   );
 
-  const usage = <UsageSection contextUsage={contextUsage} rateLimits={rateLimits} paces={paces} />;
+  const usage = <UsageSection taskId={task.id} />;
 
   const history = (
     <HistoryList
@@ -575,7 +567,6 @@ export function RightInspector({
   const details = (
     <TaskDetails
       task={task}
-      contextUsage={contextUsage}
       onEditSettings={onTaskSettings}
       onOpenCommit={openCommit}
       syncLinks={syncLinks}
@@ -724,13 +715,7 @@ export function RightInspector({
   // The rail: the collapsed sidebar's, and the expanded one's list column
   // folded; `onShow` shows what it was clicked for.
   const rail = (onRailShow: (show: RailShow) => void) => (
-    <TaskRail
-      contextUsage={contextUsage}
-      rateLimits={rateLimits}
-      status={gitStatus}
-      prs={railPrs}
-      onShow={onRailShow}
-    />
+    <TaskRail taskId={task.id} status={gitStatus} prs={railPrs} onShow={onRailShow} />
   );
 
   return (

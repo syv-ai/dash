@@ -117,12 +117,6 @@ export function App() {
   const remoteControlModalPtyId = useUi((s) => s.remoteControlModalPtyId);
   const setRemoteControlModalPtyId = useUi((s) => s.setRemoteControlModalPtyId);
 
-  const latestRateLimits = useRuntime((s) => s.shownLimits);
-  const paces = useRuntime((s) => s.paces);
-  const activeContextUsage = useRuntime((s) =>
-    activeTaskId ? s.contextUsage[activeTaskId] : undefined,
-  );
-
   const unseenTaskIds = useSettings((s) => s.unseenTaskIds);
 
   // ── Git state (gitStore) ─────────────────────────────────
@@ -421,9 +415,6 @@ export function App() {
                 <ErrorBoundary key={activeTask.id} area="The task sidebar">
                   <RightInspector
                     task={activeTask}
-                    rateLimits={latestRateLimits}
-                    paces={paces}
-                    contextUsage={activeContextUsage}
                     diff={inlineEditor?.target ?? null}
                     expanded={expanded}
                     motion={sidebarMotion}
@@ -537,7 +528,6 @@ export function App() {
         <SettingsModal
           activeProjectPath={activeProject?.path}
           availableIDEs={availableIDEs}
-          latestRateLimits={latestRateLimits}
           onShowWhatsNew={openWhatsNew}
           onClose={closeSettings}
         />

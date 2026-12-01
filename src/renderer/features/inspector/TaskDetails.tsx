@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { ContextUsage, EditorCommitListItem, GitStatus, Task } from '@shared/types';
+import type { EditorCommitListItem, GitStatus, Task } from '@shared/types';
 import { forgeBranchUrl, linkedItemUrl, parseForgeRepo } from '@shared/urls';
 import { age } from '@shared/time';
 import { useGitStatus, useCommitLinks, useLastCommit } from '@renderer/features/git';
@@ -25,7 +25,6 @@ import { taskLastActive } from './lastActive';
 
 interface TaskDetailsProps {
   task: Task;
-  contextUsage?: ContextUsage;
   onEditSettings: () => void;
   /** Open a commit in the sidebar's History (selected, its files unfolded). */
   onOpenCommit: (hash: string) => void;
@@ -82,13 +81,7 @@ function Rows({ rows }: { rows: DetailRow[] }) {
 }
 
 /** The Details tab: the task in calm sections, each shown only when it has something to say. */
-export function TaskDetails({
-  task,
-  contextUsage,
-  onEditSettings,
-  onOpenCommit,
-  syncLinks,
-}: TaskDetailsProps) {
+export function TaskDetails({ task, onEditSettings, onOpenCommit, syncLinks }: TaskDetailsProps) {
   const project = useProjects((s) => s.projects.find((p) => p.id === task.projectId) ?? null);
   const hasGit = useProjects((s) => selectProjectHasGit(s, task.projectId));
   const parentName = useProjects((s) =>
@@ -96,6 +89,7 @@ export function TaskDetails({
   );
   const showCost = useSettings((s) => s.showTaskCost);
   const modelName = useTaskModelName(task);
+  const contextUsage = useRuntime((s) => s.contextUsage[task.id]);
   const activity = useRuntime((s) => s.taskActivity[task.id]?.state ?? null);
   const livePermissionMode = useRuntime((s) => s.taskActivity[task.id]?.permissionMode ?? null);
   const gitStatus = useGitStatus(hasGit ? task.path : null).data ?? null;
