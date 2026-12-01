@@ -15,6 +15,7 @@
  *    here, so hydration has one place in the boot order.
  * 8. A throw does not stop the app: boot reports it and carries on.
  */
+import { clock } from './clock';
 import { installErrorReporting } from './telemetry';
 
 export type Teardown = () => void;
@@ -60,5 +61,13 @@ export function runInit(init: (scope: InitScope) => void): Teardown {
 /** First in every boot: from here on an uncaught error or rejection is reported. */
 export const platformModule: StoreModule = {
   name: 'platform',
-  init: ({ add }) => add(installErrorReporting()),
+  init: ({ add }) => {
+    add(installErrorReporting());
+    // D193: React's dev build records a measure per render and nothing clears
+    // them, so the renderer grows ~120 MB an hour. Not paused while hidden: a
+    // night in the background would pile up hours of them before the catch-up.
+    if (import.meta.env.DEV) {
+      add(clock.every(60_000, () => performance.clearMeasures(), { pauseWhen: 'never' }));
+    }
+  },
 };
