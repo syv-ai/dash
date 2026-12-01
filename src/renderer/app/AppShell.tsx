@@ -23,26 +23,16 @@ import { RemoteControlHost } from './hosts/RemoteControlHost';
 import { CommitGraphHost } from './hosts/CommitGraphHost';
 import { LeftSidebar } from '@renderer/features/sidebar/views';
 import { MainContent } from './MainContent';
-import { openInIde } from '@renderer/features/ide';
 import { useIsDark } from '@renderer/features/settings';
-import { askDeleteTask, openTaskSettings } from '@renderer/features/tasks';
+import { openTaskSettings } from '@renderer/features/tasks';
 import { RightInspector } from '@renderer/features/inspector/views';
-import { askDeleteProject, openProjectSettings } from '@renderer/features/projects';
 import { OrchestratorAccessPrompt } from '@renderer/features/control/views';
 import { resolveTheme } from '@renderer/features/terminal';
 import { useSettings } from '@renderer/state/settings';
-import { useUi } from '@renderer/state/ui';
-import { useGit } from '@renderer/features/git';
 import { useEditors } from '@renderer/features/editor';
 import { ClaudeUpdateHost } from '@renderer/features/claudeUpdate/views';
 import { WhatsNewHost } from '@renderer/features/notifications/views';
-import { useShallow } from 'zustand/react/shallow';
-import {
-  useProjects,
-  selectActiveProject,
-  selectActiveTask,
-  selectActiveProjectTasks,
-} from '@renderer/state/projects';
+import { useProjects, selectActiveTask } from '@renderer/state/projects';
 import { storage } from '@renderer/platform';
 import {
   INSPECTOR_MAX_PCT,
@@ -61,16 +51,11 @@ const SHELL_PANELS_TASK = ['sidebar', 'main', 'changes'];
 const newTaskIn = (projectId: string) => void openNewTask(projectId);
 
 export function App() {
-  const tasksByProject = useProjects((s) => s.tasksByProject);
   const activeProjectId = useProjects((s) => s.activeProjectId);
-  const setActiveTaskId = useProjects((s) => s.setActiveTask);
-  const setRemoteControlModalPtyId = useUi((s) => s.setRemoteControlModalPtyId);
   const isDark = useIsDark();
   const terminalTheme = useSettings((s) => s.terminalTheme);
 
-  // ── Git state (gitStore) ─────────────────────────────────
   const editors = useEditors((s) => s.byCwd);
-  const setShowCommitGraph = useGit((s) => s.setShowCommitGraph);
 
   const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
   const changesPanelCollapsed = useSettings((s) => s.changesPanelCollapsed);
@@ -91,13 +76,6 @@ export function App() {
   const changesAnimating = useLayout((s) => s.changesAnimating);
   const sidebarMinPx = useLayout(sidebarMinSize);
   const inspectorMinPx = useLayout(inspectorMinSize);
-  const activeProject = useProjects(selectActiveProject);
-
-  // The main-pane header strip blends with the terminal palette.
-  const terminalBg = useMemo(
-    () => resolveTheme(terminalTheme, isDark).background || undefined,
-    [terminalTheme, isDark],
-  );
   // So the editor's Monaco view matches the terminal.
   const resolvedTerminalTheme = useMemo(
     () => resolveTheme(terminalTheme, isDark),
@@ -109,21 +87,6 @@ export function App() {
   // Each task's editor lives in its sidebar (expanded while shown, kept out
   // of sight while narrow), Claude's own folders for the task included (A10).
   const inlineEditor = activeTask ? (editors[activeTask.path] ?? null) : null;
-
-  // A fresh array every call: useShallow, or it loops.
-  const activeProjectTasks = useProjects(useShallow(selectActiveProjectTasks));
-
-  // ── Data Loading (projectsStore actions) ─────────────────
-
-  const handleArchiveTask = useProjects((s) => s.archiveTask);
-  const handleRestoreTask = useProjects((s) => s.restoreTask);
-  const handleCloseTask = useProjects((s) => s.closeTask);
-
-  // ── Handlers ─────────────────────────────────────────────
-
-  const handleDeleteProject = (id: string) => void askDeleteProject(id);
-
-  // ── Git Handlers ─────────────────────────────────────────
 
   function handleViewDiff(filePath: string, staged: boolean) {
     if (!activeTask) return;
@@ -196,45 +159,7 @@ export function App() {
           minSize={MAIN_MIN_PX}
         >
           <ErrorBoundary area="This view" resetKey={activeTask?.id ?? activeProjectId}>
-            <MainContent
-              activeTask={activeTask}
-              activeProject={activeProject}
-              tasks={activeProjectTasks}
-              terminalBg={terminalBg}
-              sidebarCollapsed={sidebarCollapsed}
-              inspectorCollapsed={changesPanelCollapsed}
-              onToggleSidebar={actions.toggleSidebar}
-              onToggleInspector={actions.toggleInspector}
-              onSelectTask={setActiveTaskId}
-              onEnableRemoteControl={() => activeTask && setRemoteControlModalPtyId(activeTask.id)}
-              onOpenIde={() => {
-                if (activeTask) void openInIde(activeTask.path);
-              }}
-              onNewTask={(fromPr) => {
-                if (activeProjectId) void openNewTask(activeProjectId, fromPr);
-              }}
-              onProjectSettings={() => {
-                if (activeProject) openProjectSettings(activeProject.id);
-              }}
-              onShowCommitGraph={() => setShowCommitGraph(true)}
-              onDeleteProject={() => {
-                if (activeProject) handleDeleteProject(activeProject.id);
-              }}
-              archivedTasks={
-                activeProjectId
-                  ? (tasksByProject[activeProjectId] || []).filter((t) => t.archivedAt)
-                  : []
-              }
-              onCloseTask={(id) => void handleCloseTask(id)}
-              onTaskSettings={openTaskSettings}
-              onDeleteTask={askDeleteTask}
-              onArchiveTask={(id) => {
-                void handleArchiveTask(id);
-              }}
-              onRestoreTask={(id) => {
-                void handleRestoreTask(id);
-              }}
-            />
+            <MainContent />
           </ErrorBoundary>
         </ResizablePanel>
 

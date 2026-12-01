@@ -5,46 +5,71 @@ import { ProjectOverview } from '@renderer/features/projects/views';
 import { TaskHeader } from '@renderer/features/tasks/views';
 import { IconButton } from '@renderer/ui/components';
 import { EmptyState } from '@renderer/ui/primitives';
+import { useShallow } from 'zustand/react/shallow';
 import { useResource } from '@renderer/platform';
+import { openInIde } from '@renderer/features/ide';
+import { askDeleteProject, openProjectSettings } from '@renderer/features/projects';
+import { useIsDark } from '@renderer/features/settings';
+import { askDeleteTask, openTaskSettings } from '@renderer/features/tasks';
+import { resolveTheme } from '@renderer/features/terminal';
+import { useGit } from '@renderer/features/git';
 import { claudeCli } from '@renderer/state/runtime';
+import {
+  selectActiveProject,
+  selectActiveProjectTasks,
+  selectActiveTask,
+  useProjects,
+} from '@renderer/state/projects';
 import { useSettings } from '@renderer/state/settings';
+import { useUi, type TaskFromPr } from '@renderer/state/ui';
 import { cn } from '@renderer/lib';
-import type { Project, Task } from '@shared/types';
-import type { TaskFromPr } from '@renderer/state/ui';
+import { layout } from './layout/layoutStore';
+import { openNewTask } from './newTask';
 
-interface MainContentProps {
-  activeTask: Task | null;
-  activeProject: Project | null;
-  tasks?: Task[];
-  /** The terminal palette's background: the sheet takes it so the Claude
-   *  terminal sits flush (the default palette's is the well). */
-  terminalBg?: string;
-  sidebarCollapsed: boolean;
-  inspectorCollapsed: boolean;
-  onToggleSidebar: () => void;
-  onToggleInspector: () => void;
-  onSelectTask: (id: string) => void;
-  onEnableRemoteControl: () => void;
-  onOpenIde: () => void;
-  onNewTask: (fromPr?: TaskFromPr) => void;
-  onProjectSettings: () => void;
-  onShowCommitGraph: () => void;
-  onDeleteProject: () => void;
-  archivedTasks: Task[];
-  onCloseTask: (id: string) => void;
-  onTaskSettings: (id: string) => void;
-  onDeleteTask: (id: string) => void;
-  onArchiveTask: (id: string) => void;
-  onRestoreTask: (id: string) => void;
-}
+// Module-level, so the views below get the same callbacks on every render.
+const projectsStore = () => useProjects.getState();
+const selectTask = (id: string) => projectsStore().setActiveTask(id);
+const showCommitGraph = () => useGit.getState().setShowCommitGraph(true);
+const closeTask = (id: string) => void projectsStore().closeTask(id);
+const archiveTask = (id: string) => void projectsStore().archiveTask(id);
+const restoreTask = (id: string) => void projectsStore().restoreTask(id);
+const onActiveProject = (act: (id: string) => unknown) => () => {
+  const id = projectsStore().activeProjectId;
+  if (id) void act(id);
+};
+const newTask = (fromPr?: TaskFromPr) => {
+  const id = projectsStore().activeProjectId;
+  if (id) void openNewTask(id, fromPr);
+};
+const projectSettings = onActiveProject(openProjectSettings);
+const deleteProject = onActiveProject(askDeleteProject);
 
 /**
  * The centre of the shell: a rounded sheet on the chrome, 8px clear of it,
  * holding the task's header and Claude terminal — or the project overview,
  * or the empty state.
  */
-export function MainContent(props: MainContentProps) {
-  const { activeTask, activeProject, terminalBg, sidebarCollapsed } = props;
+export function MainContent() {
+  const activeTask = useProjects(selectActiveTask);
+  const activeProject = useProjects(selectActiveProject);
+  // Fresh arrays every call: useShallow, or they loop.
+  const tasks = useProjects(useShallow(selectActiveProjectTasks));
+  const archivedTasks = useProjects(
+    useShallow((s) =>
+      s.activeProjectId
+        ? (s.tasksByProject[s.activeProjectId] ?? []).filter((t) => t.archivedAt)
+        : [],
+    ),
+  );
+  const sidebarCollapsed = useSettings((s) => s.sidebarCollapsed);
+  const inspectorCollapsed = useSettings((s) => s.changesPanelCollapsed);
+  // The terminal palette's background: the sheet takes it so the Claude
+  // terminal sits flush (the default palette's is the well).
+  const terminalBg =
+    resolveTheme(
+      useSettings((s) => s.terminalTheme),
+      useIsDark(),
+    ).background || undefined;
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
   const toggleSidebarBinding = useSettings((s) => s.keybindings.toggleSidebar);
 
@@ -57,7 +82,7 @@ export function MainContent(props: MainContentProps) {
           <IconButton
             title="Show sidebar"
             shortcut={toggleSidebarBinding}
-            onClick={props.onToggleSidebar}
+            onClick={layout.actions.toggleSidebar}
           >
             <PanelLeft size={14} strokeWidth={1.8} />
           </IconButton>
@@ -84,18 +109,18 @@ export function MainContent(props: MainContentProps) {
         <div className="relative min-h-0 flex-1">
           <ProjectOverview
             project={activeProject}
-            tasks={props.tasks ?? []}
-            archivedTasks={props.archivedTasks}
-            onSelectTask={props.onSelectTask}
-            onNewTask={props.onNewTask}
-            onProjectSettings={props.onProjectSettings}
-            onShowCommitGraph={props.onShowCommitGraph}
-            onDeleteProject={props.onDeleteProject}
-            onCloseTask={props.onCloseTask}
-            onTaskSettings={props.onTaskSettings}
-            onDeleteTask={props.onDeleteTask}
-            onArchiveTask={props.onArchiveTask}
-            onRestoreTask={props.onRestoreTask}
+            tasks={tasks}
+            archivedTasks={archivedTasks}
+            onSelectTask={selectTask}
+            onNewTask={newTask}
+            onProjectSettings={projectSettings}
+            onShowCommitGraph={showCommitGraph}
+            onDeleteProject={deleteProject}
+            onCloseTask={closeTask}
+            onTaskSettings={openTaskSettings}
+            onDeleteTask={askDeleteTask}
+            onArchiveTask={archiveTask}
+            onRestoreTask={restoreTask}
           />
         </div>
       </>
@@ -107,15 +132,15 @@ export function MainContent(props: MainContentProps) {
           task={activeTask}
           project={activeProject}
           sidebarCollapsed={sidebarCollapsed}
-          inspectorCollapsed={props.inspectorCollapsed}
-          onToggleSidebar={props.onToggleSidebar}
-          onToggleInspector={props.onToggleInspector}
-          onOpenIde={props.onOpenIde}
-          onShowCommitGraph={props.onShowCommitGraph}
-          onEnableRemoteControl={props.onEnableRemoteControl}
-          onTaskSettings={() => props.onTaskSettings(activeTask.id)}
-          onArchiveTask={() => props.onArchiveTask(activeTask.id)}
-          onDeleteTask={() => props.onDeleteTask(activeTask.id)}
+          inspectorCollapsed={inspectorCollapsed}
+          onToggleSidebar={layout.actions.toggleSidebar}
+          onToggleInspector={layout.actions.toggleInspector}
+          onOpenIde={() => void openInIde(activeTask.path)}
+          onShowCommitGraph={showCommitGraph}
+          onEnableRemoteControl={() => useUi.getState().setRemoteControlModalPtyId(activeTask.id)}
+          onTaskSettings={() => openTaskSettings(activeTask.id)}
+          onArchiveTask={() => archiveTask(activeTask.id)}
+          onDeleteTask={() => askDeleteTask(activeTask.id)}
         />
         <div className="relative min-h-0 flex-1">
           {claudeCliInfo && !claudeCliInfo.supported ? (
