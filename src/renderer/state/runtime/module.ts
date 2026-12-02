@@ -105,8 +105,12 @@ function followUsageLimit({ add }: InitScope): void {
 }
 
 function followRemoteControl({ add }: InitScope): void {
+  // The PTYs a push updated before the first read answered: that answer is
+  // older than the push, so it fills in only the others.
+  let pushedBeforeSeed: Set<string> | null = new Set();
   add(
     bus.on('pty:remoteControlChanged', ({ ptyId, state }) => {
+      pushedBeforeSeed?.add(ptyId);
       set((s) => {
         if (!state) {
           const next = { ...s.remoteControlStates };
@@ -120,7 +124,13 @@ function followRemoteControl({ add }: InitScope): void {
   void ipc()
     .ptyRemoteControlGetAllStates()
     .then((resp) => {
-      if (resp.success && resp.data) set({ remoteControlStates: resp.data });
+      const pushed = pushedBeforeSeed;
+      pushedBeforeSeed = null;
+      if (!resp.success || !resp.data || !pushed) return;
+      const seed = Object.entries(resp.data).filter(([ptyId]) => !pushed.has(ptyId));
+      set((s) => ({
+        remoteControlStates: { ...Object.fromEntries(seed), ...s.remoteControlStates },
+      }));
     });
 }
 

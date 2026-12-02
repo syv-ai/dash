@@ -215,6 +215,23 @@ describe('runtimeModule — remote control', () => {
     expect(useRuntime.getState().remoteControlStates.p).toBeUndefined();
     cleanup();
   });
+
+  it('keeps a push that lands before the first read answers', async () => {
+    let answer!: (resp: unknown) => void;
+    api.ptyRemoteControlGetAllStates = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const { bus, useRuntime, init } = await freshStores();
+    const cleanup = runInit(init);
+
+    bus.emit('pty:remoteControlChanged', { ptyId: 'a', state: { fresh: 1 } } as never);
+    bus.emit('pty:remoteControlChanged', { ptyId: 'gone', state: null } as never);
+    answer({ success: true, data: { a: { stale: 1 }, gone: { stale: 1 }, b: { seeded: 1 } } });
+    await vi.waitFor(() => expect(useRuntime.getState().remoteControlStates.b).toBeDefined());
+    expect(useRuntime.getState().remoteControlStates).toEqual({
+      a: { fresh: 1 },
+      b: { seeded: 1 },
+    });
+    cleanup();
+  });
 });
 
 describe('runtimeModule — cleanup', () => {
