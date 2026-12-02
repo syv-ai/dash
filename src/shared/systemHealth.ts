@@ -19,20 +19,13 @@ export function memoryWarningDefaultGb(isMac: boolean): number {
   return isMac ? 6 : 8;
 }
 
-/** Main has `process.platform`; the sandboxed renderer reads `navigator`. */
-const HOST_IS_MAC =
-  typeof process !== 'undefined' && typeof process.platform === 'string'
-    ? process.platform === 'darwin'
-    : typeof navigator !== 'undefined' && navigator.platform.includes('Mac');
-
-export const MEMORY_WARNING_DEFAULT_GB = memoryWarningDefaultGb(HOST_IS_MAC);
 export const MEMORY_WARNING_MIN_GB = 0.5;
 export const MEMORY_WARNING_MAX_GB = 256;
 
-/** A threshold in GB the setting accepts: a garbage value gets the default, the
- *  rest is held to MIN..MAX in half-GB steps. */
-export function clampMemoryWarningGb(gb: number): number {
-  if (!Number.isFinite(gb)) return MEMORY_WARNING_DEFAULT_GB;
+/** A threshold in GB the setting accepts: a garbage value gets the platform's
+ *  default, the rest is held to MIN..MAX in half-GB steps. */
+export function clampMemoryWarningGb(gb: number, isMac: boolean): number {
+  if (!Number.isFinite(gb)) return memoryWarningDefaultGb(isMac);
   const half = Math.round(gb * 2) / 2;
   return Math.min(MEMORY_WARNING_MAX_GB, Math.max(MEMORY_WARNING_MIN_GB, half));
 }

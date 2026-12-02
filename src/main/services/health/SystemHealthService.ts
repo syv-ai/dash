@@ -15,9 +15,9 @@ import {
   healthLevel,
   type HealthPoint,
   type MachineMemory,
-  MEMORY_WARNING_DEFAULT_GB,
   type MemoryAlert,
   type MemoryPressure,
+  memoryWarningDefaultGb,
   type SystemHealthConfig,
   type SystemHealthSnapshot,
   type TaskMemory,
@@ -185,7 +185,7 @@ class SystemHealthServiceImpl {
   private config: SystemHealthConfig = {
     alerts: false,
     indicator: false,
-    thresholdGb: MEMORY_WARNING_DEFAULT_GB,
+    thresholdGb: memoryWarningDefaultGb(process.platform === 'darwin'),
   };
   private live = false;
   private state: AlertState = INITIAL_ALERT_STATE;

@@ -17,6 +17,7 @@ import {
   type TerminalThemeId,
 } from './domains';
 import { NOTIFICATION_SOUNDS, type NotificationSound } from '@renderer/platform';
+import { os } from '@renderer/lib';
 import {
   PERMISSION_MODES,
   TASK_MODELS,
@@ -196,7 +197,7 @@ export const SETTINGS_REGISTRY: RegistryEntry[] = [
   entry('memoryWarning', 'memoryWarning', boolDefaultTrue()),
   // NaN maps to the default, as above.
   entry('memoryWarningGb', 'memoryWarningGb', {
-    decode: (raw) => clampMemoryWarningGb(parseFloat(raw ?? '')),
+    decode: (raw) => clampMemoryWarningGb(parseFloat(raw ?? ''), os === 'darwin'),
     encode: (v) => String(v),
   }),
   entry('systemHealthIcon', 'systemHealthIcon', boolDefaultTrue()),

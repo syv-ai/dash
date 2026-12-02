@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { healthLevel, memoryWarningDefaultGb, type MemoryPressure } from '../systemHealth';
+import {
+  clampMemoryWarningGb,
+  healthLevel,
+  memoryWarningDefaultGb,
+  type MemoryPressure,
+} from '../systemHealth';
 
 const level = (totalBytes: number, pressure: MemoryPressure | null) =>
   healthLevel({ totalBytes, thresholdBytes: 1000, pressure });
@@ -29,5 +34,18 @@ describe('memoryWarningDefaultGb', () => {
   it('is 6 GB for macOS footprint and stays 8 GB where RSS or working set is measured', () => {
     expect(memoryWarningDefaultGb(true)).toBe(6);
     expect(memoryWarningDefaultGb(false)).toBe(8);
+  });
+});
+
+describe('clampMemoryWarningGb', () => {
+  it("gives a garbage value the given platform's default", () => {
+    expect(clampMemoryWarningGb(NaN, true)).toBe(6);
+    expect(clampMemoryWarningGb(NaN, false)).toBe(8);
+  });
+
+  it('holds a value to the range in half-GB steps', () => {
+    expect(clampMemoryWarningGb(0.1, true)).toBe(0.5);
+    expect(clampMemoryWarningGb(3.3, false)).toBe(3.5);
+    expect(clampMemoryWarningGb(999, true)).toBe(256);
   });
 });

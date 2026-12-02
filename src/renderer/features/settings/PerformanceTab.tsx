@@ -11,6 +11,7 @@ import {
   MEMORY_WARNING_MIN_GB,
   clampMemoryWarningGb,
 } from '@shared/systemHealth';
+import { os } from '@renderer/lib';
 import { Input, Select, Slider } from '@renderer/ui/primitives';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
 import { useDraft } from '@renderer/ui/hooks';
@@ -37,7 +38,7 @@ export function PerformanceTab({ landing }: { landing: string | undefined }) {
   // A draft while typing, so "0.5" isn't clamped at its "0"; kept on blur or Enter.
   const [draft, setDraft] = useDraft(gb, String);
   const commit = () => {
-    const next = clampMemoryWarningGb(parseFloat(draft));
+    const next = clampMemoryWarningGb(parseFloat(draft), os === 'darwin');
     setDraft(String(next));
     if (next !== gb) setGb(next);
   };
