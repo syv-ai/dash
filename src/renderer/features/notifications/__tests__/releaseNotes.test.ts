@@ -154,6 +154,9 @@ const HEADLINE_MAX = 60;
 const SUMMARY_MAX = 280;
 const SUMMARY_SENTENCES = 3;
 const STEP_MAX = 90;
+/** A change line, in unreleased.md and in What changed from 0.26.0 on. */
+const CHANGE_MAX = 120;
+const NOTHING_TO_DO = / Nothing to do\.$/;
 
 /** Sentences in Markdown prose; a dot in inline code (`v0.16`) or in an
  *  e.g./i.e. ends none. */
@@ -210,6 +213,30 @@ describe('the bundled notes', () => {
         .filter(({ text }) => shown(text) > STEP_MAX || sentences(text) > 1)
         .map(({ area, text }) => `${version} ${area}: ${shown(text)} chars, ${sentences(text)}`),
     ]);
+    expect(tooLong).toEqual([]);
+  });
+
+  it('keep each change line to one short sentence, in unreleased.md and What changed', () => {
+    const dir = join(process.cwd(), 'release-notes');
+    const changeLines = (file: string, text: string) => {
+      const changed = file === 'unreleased.md' ? text : (text.split('## What changed')[1] ?? '');
+      // Steps in full are instructions to follow, not change lines.
+      const lines = changed.replace(/^### Steps in full$[\s\S]*?(?=^### |(?![\s\S]))/m, '');
+      return lines
+        .split('\n')
+        .filter((l) => l.startsWith('- **'))
+        .map((l) => l.replace(/^- \*\*[^*]+:\*\* /, '').replace(NOTHING_TO_DO, ''));
+    };
+    const checked = readdirSync(dir).filter(
+      (f) =>
+        f === 'unreleased.md' ||
+        (/^\d+\.\d+\.\d+\.md$/.test(f) && compareVersions(f.slice(0, -3), '0.26.0') >= 0),
+    );
+    const tooLong = checked.flatMap((f) =>
+      changeLines(f, readFileSync(join(dir, f), 'utf8'))
+        .filter((l) => shown(l) > CHANGE_MAX || sentences(l) > 1)
+        .map((l) => `${f}: ${shown(l)} chars, ${sentences(l)} sentences: ${l.slice(0, 60)}`),
+    );
     expect(tooLong).toEqual([]);
   });
 });

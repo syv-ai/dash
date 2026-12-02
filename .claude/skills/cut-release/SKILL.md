@@ -35,7 +35,7 @@ scene: <optional, a name in SCENES in src/renderer/features/notifications/releas
 ```
 
 - **What you do now** takes only the lines that ask something of the user (those without "Nothing to do."), each cut to one sentence of the action. A longer explanation goes under What changed (a `### Steps in full` subsection) and the bullet says "see the full notes". No bullets, or no section, when nothing is asked.
-- **What changed** holds every `unreleased.md` line, grouped by area under `###` headings, merged where two lines say the same thing about one area, newest wording kept. Keep each line's substance; trim only repetition.
+- **What changed** holds every `unreleased.md` line, grouped by area under `###` headings, merged where two lines say the same thing about one area, newest wording kept. Each line stays one short sentence (at most 120 characters, as `unreleased.md` asks): cut it further where it can lose words without losing the change. A line's indented steps go under `### Steps in full`.
 - The headline and summary name what users will notice most, in plain words. No TODO anywhere (the test fails on it).
 
 ## 3. Empty `unreleased.md`
