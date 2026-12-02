@@ -2,7 +2,7 @@
 // (decision IDs like D206, batch tags like (B1), "PR-review log …") are
 // private and gitignored, so a reader of the public code can't follow them.
 //
-//   node scripts/guard/planRefs.mjs   checks scripts/ and the Markdown the repo ships
+//   node scripts/guard/planRefs.mjs   checks scripts/ and the Markdown and HTML the repo ships
 //   (src/ is checked by the eslint rule below, so an agent's edit hears it at once)
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -74,12 +74,13 @@ export const noPlanRefsRule = {
   },
 };
 
-// Outside src: scripts (their comments, by line) and the Markdown the repo
-// ships. Release notes are user-facing prose and docs/plans is the logs.
+// Outside src: scripts (their comments, by line) and the Markdown and HTML
+// pages the repo ships. Release notes are user-facing prose and docs/plans is the logs.
 const SCRIPT_DIRS = ['scripts'];
 const SCRIPT_FILE = /\.(?:m?js|cjs|ts|sh)$/;
 const MARKDOWN = ['CLAUDE.md', 'README.md', 'src/main/CLAUDE.md', 'src/renderer/CLAUDE.md'];
 const MARKDOWN_DIRS = ['docs', '.claude/skills'];
+const PAGE_FILE = /\.(?:md|html)$/;
 const SKIP = /(?:^|\/)(?:node_modules|__tests__|plans)(?:\/|$)|^scripts\/guard\/planRefs\.mjs$/;
 
 function walk(dir, keep) {
@@ -110,7 +111,7 @@ export function planRefsOutsideSrc() {
       f,
       scriptComment,
     ]),
-    ...[...MARKDOWN, ...MARKDOWN_DIRS.flatMap((d) => walk(d, (f) => f.endsWith('.md')))].map(
+    ...[...MARKDOWN, ...MARKDOWN_DIRS.flatMap((d) => walk(d, (f) => PAGE_FILE.test(f)))].map(
       (f) => [f, (line) => line],
     ),
   ];

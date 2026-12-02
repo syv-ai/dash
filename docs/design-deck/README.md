@@ -10,11 +10,6 @@ A phone-sized page for reviewing architecture and design decisions one card at a
 2. Check each one: `node docs/design-deck/validate.mjs <section.json>` prints `ok` or one line per broken limit.
 3. Replace `DECK` in a copy of `deck.html` with the sections, open it at 375×667 and 390×844, and publish or share the file.
 
-## How the Dash deck was made
+## The Dash deck
 
-1. A designer agent built the page from a mock that the user vetted on a phone.
-2. Two content agents wrote the Architecture and Decisions sections against the schema, counting every number from the code.
-3. A meta reviewer read the deck start to finish. It merged duplicate cards, gave each section its own job (Architecture explains, Decisions is what you vote on), picked better visuals and cut the deck to about 15 minutes of reading.
-4. A fact-checker verified every claim against the code.
-
-Writing the cards is also an audit: whatever the authors find not working is fixed, not only noted.
+`deck.html` holds Dash's own deck in two sections. Architecture explains how the app is put together; Decisions holds the design choices to vote on. The numbers on the cards are counted from the code, and the card refs name the files to read for more.

@@ -1388,7 +1388,7 @@
      title: string, ≤ 40 chars
      eli5?: string, ≤ 100 chars, one sentence a newcomer follows
      body:  Body
-     refs?: string[], ≤ 3 entries, ≤ 56 chars in total (decision IDs like "D90", or file paths)
+     refs?: string[], ≤ 3 entries, ≤ 56 chars in total (file paths)
      pages?: Page[]  ≤ 2 further pages of the same card, read by swiping on; the card is page 1
      objections?: string[]  exactly 3, each ≤ 60 chars: reasons a reader might disagree. The comment
                      sheet offers them as one-tap choices; the one picked is saved as the comment.
@@ -1518,7 +1518,7 @@
                   },
                 ],
               },
-              refs: ['worktree/WorktreeService.ts', 'D73'],
+              refs: ['worktree/WorktreeService.ts'],
             },
             {
               title: 'A task runs in one of four places',
@@ -1575,7 +1575,7 @@
               label: 'broadcast → bus.on',
             },
           },
-          refs: ['src/shared/ipc/', 'D74'],
+          refs: ['src/shared/ipc/'],
           pages: [
             {
               title: 'What catches a broken channel',
@@ -1655,7 +1655,7 @@
             ],
             caption: 'SERVICE_TIERS, top first, 8 in all',
           },
-          refs: ['scripts/guard/layers.cjs', 'D71'],
+          refs: ['scripts/guard/layers.cjs'],
           pages: [
             {
               title: 'A call upward goes through a port',
@@ -1679,7 +1679,7 @@
                   },
                 ],
               },
-              refs: ['src/main/main.ts', 'D71'],
+              refs: ['src/main/main.ts'],
             },
             {
               title: 'Where things live in main',
@@ -1857,7 +1857,7 @@
               },
             ],
           },
-          refs: ['services/session/', 'D59'],
+          refs: ['services/session/'],
           pages: [
             {
               title: "A session's config is a file, not env",
@@ -1949,7 +1949,7 @@
               },
             ],
           },
-          refs: ['src/main/control/', 'D137'],
+          refs: ['src/main/control/'],
           objections: [
             'A local HTTP API is attack surface on the box',
             'One secret per data dir signs every token',
@@ -1979,7 +1979,7 @@
               ],
             },
           },
-          refs: ['services/forge/', 'D146'],
+          refs: ['services/forge/'],
           pages: [
             {
               title: 'A failed PR lookup names its fix',
@@ -2008,7 +2008,7 @@
                   },
                 ],
               },
-              refs: ['src/shared/forgeConnection.ts', 'D136'],
+              refs: ['src/shared/forgeConnection.ts'],
             },
           ],
           objections: [
@@ -2052,7 +2052,7 @@
             ],
             caption: 'No upward import; ui skips state, platform',
           },
-          refs: ['scripts/guard/layers.cjs', 'D79'],
+          refs: ['scripts/guard/layers.cjs'],
           pages: [
             {
               title: 'ui/ is four layers of its own',
@@ -2080,7 +2080,7 @@
                 ],
                 caption: 'Counts are files; each imported via index',
               },
-              refs: ['D85', 'D89', 'src/renderer/ui/'],
+              refs: ['src/renderer/ui/'],
             },
             {
               title: 'What lint allows inside ui/',
@@ -2179,7 +2179,6 @@
                   },
                 ],
               },
-              refs: ['D79', 'D80'],
             },
           ],
           objections: [
@@ -2203,7 +2202,7 @@
               ['Time, a setting', 'clock, storage'],
             ],
           },
-          refs: ['src/renderer/platform/', 'D76'],
+          refs: ['src/renderer/platform/'],
           pages: [
             {
               title: 'A resource drops a late, older reply',
@@ -2228,7 +2227,7 @@
                   ],
                 },
               },
-              refs: ['platform/resource.ts', 'D73'],
+              refs: ['platform/resource.ts'],
             },
           ],
           objections: [
@@ -2270,7 +2269,7 @@
               },
             ],
           },
-          refs: ['src/renderer/app/boot.ts', 'D81'],
+          refs: ['src/renderer/app/boot.ts'],
           pages: [
             {
               title: 'Every store module keeps one contract',
@@ -2324,7 +2323,7 @@
                   ['slow', '480', 'panels'],
                 ],
               },
-              refs: ['src/renderer/index.css', 'D38'],
+              refs: ['src/renderer/index.css'],
             },
             {
               title: 'Lint turns style rules into errors',
@@ -2382,7 +2381,7 @@
               label: '⌘⌥B: hide',
             },
           },
-          refs: ['features/inspector/', 'D34'],
+          refs: ['features/inspector/'],
           objections: [
             'Three states and a folded column is a lot',
             'Double-click to toggle is hard to discover',
@@ -2432,7 +2431,7 @@
                   ['ratchet', 'a lowered floor'],
                 ],
               },
-              refs: ['scripts/guard/selectors.mjs', 'D145'],
+              refs: ['scripts/guard/selectors.mjs'],
             },
             {
               title: "An agent's edit is checked as it lands",
@@ -2461,7 +2460,7 @@
                   },
                 ],
               },
-              refs: ['scripts/guard/claude-hook.mjs', 'D151'],
+              refs: ['scripts/guard/claude-hook.mjs'],
             },
           ],
         },
@@ -2488,7 +2487,7 @@
             ],
             caption: 'No jsdom at any level; 493 test files',
           },
-          refs: ['vitest.config.ts', 'D75'],
+          refs: ['vitest.config.ts'],
         },
         {
           id: 'arch-smoke',
@@ -2518,7 +2517,7 @@
               },
             ],
           },
-          refs: ['scripts/smoke/cdp.mjs', 'D111'],
+          refs: ['scripts/smoke/cdp.mjs'],
           objections: [
             'Bash stubs leave Windows without a smoke run',
             'DOM clicks skip real pointer behaviour',
@@ -2553,7 +2552,7 @@
               },
             ],
           },
-          refs: ['release-notes/', 'D88'],
+          refs: ['release-notes/'],
         },
       ],
     },
@@ -2584,7 +2583,7 @@
               ],
             },
           },
-          refs: ['D74', 'D77', 'src/main/ipc/handle.ts'],
+          refs: ['src/main/ipc/handle.ts'],
           objections: [
             'Hand-written maps; tRPC or codegen would be less',
             'zod at run time repeats the TypeScript types',
@@ -2615,7 +2614,6 @@
               ],
             },
           },
-          refs: ['D69', 'D71', 'D77'],
           objections: [
             'Ports set at runtime trade compile errors for nulls',
             'Hand-wired ports; a DI container scales better',
@@ -2642,7 +2640,6 @@
               ],
             },
           },
-          refs: ['D59', 'D60'],
           objections: [
             'Reattaching an older terminal is a visible delay',
             'Five is arbitrary with many tasks and big screens',
@@ -2668,7 +2665,6 @@
               ],
             },
           },
-          refs: ['D73', 'D78'],
           pages: [
             {
               title: 'One queue per task, one deadline',
@@ -2697,7 +2693,7 @@
                   },
                 ],
               },
-              refs: ['services/session/', 'D78'],
+              refs: ['services/session/'],
             },
           ],
           objections: [
@@ -2730,7 +2726,6 @@
               ],
             },
           },
-          refs: ['D46', 'D49', 'D50'],
           objections: [
             'A restart for a model switch costs time and cache',
             'A confirm for every change adds friction',
@@ -2756,7 +2751,6 @@
               items: ['DASH_CONTROL_DIR in env', 'A reserved key', 'Restart in a Dash to move it'],
             },
           },
-          refs: ['D137', 'D138', 'D139'],
           objections: [
             "Notes land in a Dash I'm not looking at",
             'Two Dashes on one task should just be refused',
@@ -2787,7 +2781,7 @@
               ],
             },
           },
-          refs: ['D147', 'D154', 'services/git/GitService.ts'],
+          refs: ['services/git/GitService.ts'],
           pages: [
             {
               title: 'Git status is keyed by cwd',
@@ -2803,7 +2797,6 @@
                   items: ['A status resource per cwd', "Actions take their status's cwd"],
                 },
               },
-              refs: ['D104'],
             },
           ],
           objections: [
@@ -2826,7 +2819,7 @@
               ['gh not installed', 'Install gh CLI'],
             ],
           },
-          refs: ['D136', 'D146', 'review/ConnectForge.tsx'],
+          refs: ['review/ConnectForge.tsx'],
           pages: [
             {
               title: 'Typed codes replace a swallow',
@@ -2850,7 +2843,6 @@
                   ],
                 },
               },
-              refs: ['D136', 'D140'],
             },
           ],
           objections: [
@@ -2879,7 +2871,7 @@
               ],
             },
           },
-          refs: ['D83', 'features/review/prStore.ts'],
+          refs: ['features/review/prStore.ts'],
           objections: [
             'Badges on a second monitor freeze until focus',
             'One store for all PR data drifts to a god object',
@@ -2909,7 +2901,6 @@
               },
             ],
           },
-          refs: ['D126', 'D127'],
           pages: [
             {
               title: 'A preview is sandboxed in layers',
@@ -2937,7 +2928,6 @@
                 ],
                 caption: 'Markdown and HTML share one PreviewFrame',
               },
-              refs: ['D47'],
             },
             {
               title: 'A link that hides its URL asks',
@@ -2953,7 +2943,6 @@
                   items: ['Text is its URL: opens', 'Text differs: confirm the host'],
                 },
               },
-              refs: ['D127', 'D134'],
             },
           ],
           objections: [
@@ -2986,7 +2975,7 @@
               ],
             },
           },
-          refs: ['D81', 'D84', 'scripts/guard/selectors.mjs'],
+          refs: ['scripts/guard/selectors.mjs'],
           objections: [
             'Bans idiomatic React; new hires will fight it',
             'An effect beside its view is easier to follow',
@@ -3017,7 +3006,7 @@
               ],
             },
           },
-          refs: ['D82', 'src/main/utils/senderWatches.ts'],
+          refs: ['src/main/utils/senderWatches.ts'],
           objections: [
             'Two ref counts, page and main, for one watch',
             'Leans on the order of Electron lifecycle events',
@@ -3048,7 +3037,6 @@
               ],
             },
           },
-          refs: ['D79', 'D80'],
           pages: [
             {
               title: 'The editor takes slots, not imports',
@@ -3072,7 +3060,7 @@
                   },
                 ],
               },
-              refs: ['features/editor/paneLayers.ts', 'D80'],
+              refs: ['features/editor/paneLayers.ts'],
             },
           ],
           objections: [
@@ -3114,7 +3102,7 @@
               label: 'discard: revert',
             },
           },
-          refs: ['D98', 'D115', 'features/comments/lineTracking.ts'],
+          refs: ['features/comments/lineTracking.ts'],
           pages: [
             {
               title: 'Per-keystroke writes went',
@@ -3140,7 +3128,6 @@
                   ],
                 },
               },
-              refs: ['D96', 'D98', 'D100'],
             },
           ],
           objections: [
@@ -3172,7 +3159,6 @@
               ],
             },
           },
-          refs: ['D85', 'D89'],
           objections: [
             'Component-to-component reuse gets forced into blocks',
             "Four layers is ceremony for one app's design system",
@@ -3186,7 +3172,7 @@
           body: {
             kind: 'compare',
             before: {
-              label: 'Before D90',
+              label: 'Before',
               items: [
                 'Segmented, ViewTabs hand-rolled',
                 'Seven @radix-ui/react-* packages',
@@ -3202,7 +3188,6 @@
               ],
             },
           },
-          refs: ['D90', 'D91', 'D128'],
           pages: [
             {
               title: "Radix's behaviour stands",
@@ -3222,7 +3207,6 @@
                   ],
                 },
               },
-              refs: ['D91'],
             },
           ],
           objections: [
@@ -3254,7 +3238,6 @@
               ],
             },
           },
-          refs: ['D25', 'D31', 'D122'],
           objections: [
             'A root fix changes every caller, some unexpectedly',
             "Primitives grow props until they're hard to read",
@@ -3286,7 +3269,7 @@
               ],
             },
           },
-          refs: ['D119', 'D131', 'docs/styling.md'],
+          refs: ['docs/styling.md'],
           objections: [
             'Nine exceptions already: the rule is leaking',
             'All-neutral UI is hard to scan for non-state info',
@@ -3317,7 +3300,7 @@
               ],
             },
           },
-          refs: ['D11', 'D38', 'docs/styling.md'],
+          refs: ['docs/styling.md'],
           objections: [
             '480ms panels feel slow to power users',
             'Popovers at 320ms may feel sluggish',
@@ -3348,7 +3331,6 @@
               ],
             },
           },
-          refs: ['D34', 'D40', 'D55'],
           objections: [
             'A rail costs 56px when I want the space back',
             'Hidden but mounted content still costs memory',
@@ -3378,7 +3360,6 @@
               ],
             },
           },
-          refs: ['D143', 'D147', 'D154'],
           pages: [
             {
               title: 'Resolved from the detach, not an effect',
@@ -3402,7 +3383,7 @@
                   },
                 ],
               },
-              refs: ['ui/hooks/useRovingList.ts', 'D143'],
+              refs: ['ui/hooks/useRovingList.ts'],
             },
           ],
           objections: [
@@ -3434,7 +3415,7 @@
               },
             ],
           },
-          refs: ['D102', 'D118', 'ui/primitives/layer.tsx'],
+          refs: ['ui/primitives/layer.tsx'],
           pages: [
             {
               title: 'Typing never picks by accident',
@@ -3458,7 +3439,6 @@
                   ],
                 },
               },
-              refs: ['D113', 'D117'],
             },
           ],
           objections: [
@@ -3490,7 +3470,6 @@
               ],
             },
           },
-          refs: ['D68', 'D145', 'D148'],
           pages: [
             {
               title: 'No test-count ratchet',
@@ -3510,7 +3489,7 @@
                   ],
                 },
               },
-              refs: ['D92', 'scripts/guard/ratchet.mjs'],
+              refs: ['scripts/guard/ratchet.mjs'],
             },
           ],
           objections: [
@@ -3543,7 +3522,7 @@
               ],
             },
           },
-          refs: ['D114', 'scripts/hooks/preCommit.mjs'],
+          refs: ['scripts/hooks/preCommit.mjs'],
           objections: [
             'Auto-fixing on commit saves a round trip',
             'A type-check on every commit is slow',
@@ -3574,7 +3553,6 @@
               ],
             },
           },
-          refs: ['D75', 'D109', 'D145'],
           pages: [
             {
               title: 'Extract, pin, then relocate',
@@ -3603,7 +3581,6 @@
                   },
                 ],
               },
-              refs: ['D75'],
             },
           ],
           objections: [
@@ -3631,7 +3608,6 @@
               ],
             },
           },
-          refs: ['D90', 'D124'],
           pages: [
             {
               title: 'What the run cost in lines',
@@ -3653,7 +3629,6 @@
                   },
                 ],
               },
-              refs: ['D142', 'D150'],
             },
           ],
           objections: [
@@ -3682,7 +3657,6 @@
               ],
             },
           },
-          refs: ['D86', 'D87', 'D155'],
           pages: [
             {
               title: 'Unused code is deleted, not hardened',
@@ -3707,7 +3681,6 @@
                   ],
                 },
               },
-              refs: ['D74', 'D122', 'D129'],
             },
           ],
           objections: [
@@ -3750,7 +3723,6 @@
               },
             ],
           },
-          refs: ['D151'],
           objections: [
             'Pointing to code makes docs harder to read cold',
             "Nested CLAUDE.md files hide rules until you're there",
@@ -3785,7 +3757,6 @@
               },
             ],
           },
-          refs: ['D65', 'D93', 'D106'],
           pages: [
             {
               title: 'Parallel by file ownership',
@@ -3810,7 +3781,6 @@
                   ],
                 },
               },
-              refs: ['D1', 'D134', 'docs/plans/2026-11-28-refactor-plan.md'],
             },
           ],
           objections: [
