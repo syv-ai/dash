@@ -1,5 +1,5 @@
-// The renderer's one door to what lies outside it: main (IPC), and from P5
-// timers and storage. Features, stores and ui import from here, not from the
+// The renderer's one door to what lies outside it: main (IPC), timers and
+// storage. Features, stores and ui import from here, not from the
 // files beside it.
 export type { Unsubscribe } from './bus';
 export { bus, installElectronApiStub, ipc, problemOf, snapshot, unwrap } from './ipc';

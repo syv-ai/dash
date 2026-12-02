@@ -1,4 +1,4 @@
-// Shared blocks: compose components and primitives, take their data as props (UI plan U2c fills it).
+// Shared blocks: compose components and primitives, take their data as props.
 export { Banner } from './Banner';
 export { ConfirmModal } from './ConfirmModal';
 export { DeleteDialog } from './DeleteDialog';

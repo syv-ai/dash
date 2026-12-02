@@ -1,6 +1,6 @@
 // lib's public surface: named re-exports only. A module outside lib
-// imports from here (`@renderer/lib`), never from a file. Filled as callers
-// move to it. Pure code only: no React, no store, no IPC.
+// imports from here (`@renderer/lib`), never from a file. Pure code only: no
+// React, no store, no IPC.
 
 export { cn } from './cn';
 export { isFixPage } from '@shared/fixPages';

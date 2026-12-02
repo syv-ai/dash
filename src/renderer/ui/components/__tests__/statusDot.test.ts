@@ -9,7 +9,7 @@ const classes = (state: AgentState) =>
 const BREATHE = 'motion-safe:animate-breathe';
 const BREATHE_FEW = 'motion-safe:animate-breathe-few';
 
-describe('StatusDot (S1)', () => {
+describe('StatusDot', () => {
   it('gives each state its own colour', () => {
     expect(classes('work')).toContain('bg-state-work');
     expect(classes('needs')).toContain('bg-state-needs');
@@ -28,7 +28,7 @@ describe('StatusDot (S1)', () => {
       expect(classes(s)).not.toContain(BREATHE);
   });
 
-  it('breathes a few times when finished unseen, then holds (D59)', () => {
+  it('breathes a few times when finished unseen, then holds', () => {
     expect(classes('unseen')).toContain(BREATHE_FEW);
     for (const s of ['work', 'needs', 'done', 'fail', 'asleep'] as const)
       expect(classes(s)).not.toContain(BREATHE_FEW);
@@ -39,7 +39,7 @@ describe('StatusDot (S1)', () => {
       expect(classes(s).some((c) => c.startsWith('ring'))).toBe(false);
   });
 
-  it('is 8px for a task and 6px for a roll-up (T20)', () => {
+  it('is 8px for a task and 6px for a roll-up', () => {
     expect(classes('work')).toContain('size-2');
     const sm = StatusDot({ state: 'work', size: 'sm' }) as ReactElement<{ className: string }>;
     expect(sm.props.className.split(' ')).toContain('size-1.5');

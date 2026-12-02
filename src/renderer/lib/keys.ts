@@ -1,5 +1,5 @@
 // Key chords: matching a keyboard event, labels for keycaps and menus.
-// Pure; the registry of the app's bindings is in app's keybindings.
+// Pure; the registry of the app's bindings is state/settings/keybindings.ts.
 
 import { os } from './os';
 
@@ -31,6 +31,20 @@ export function matchesBinding(
   return modMatch && shiftMatch && altMatch && keyMatch;
 }
 
+/** Keycap labels for the keys whose name isn't their label; any other key is its name, upper-cased. */
+const KEY_LABELS: Readonly<Record<string, string>> = {
+  Escape: 'Esc',
+  ' ': 'Space',
+  ArrowUp: '\u2191',
+  ArrowDown: '\u2193',
+  ArrowLeft: '\u2190',
+  ArrowRight: '\u2192',
+  Enter: '\u21B5',
+  Backspace: '\u232B',
+  Delete: '\u2326',
+  Tab: '\u21E5',
+};
+
 /** The binding's key labels, one per keycap. */
 export function getBindingKeys(binding: KeyChord): string[] {
   const isMac = os === 'darwin';
@@ -38,23 +52,7 @@ export function getBindingKeys(binding: KeyChord): string[] {
   if (binding.mod) keys.push(isMac ? '\u2318' : 'Ctrl');
   if (binding.alt) keys.push(isMac ? '\u2325' : 'Alt');
   if (binding.shift) keys.push(isMac ? '\u21E7' : 'Shift');
-
-  let keyLabel = binding.key;
-  if (keyLabel === 'Escape') keyLabel = 'Esc';
-  else if (keyLabel === ' ') keyLabel = 'Space';
-  else if (keyLabel === 'ArrowUp') keyLabel = '\u2191';
-  else if (keyLabel === 'ArrowDown') keyLabel = '\u2193';
-  else if (keyLabel === 'ArrowLeft') keyLabel = '\u2190';
-  else if (keyLabel === 'ArrowRight') keyLabel = '\u2192';
-  else if (keyLabel === 'Enter') keyLabel = '\u21B5';
-  else if (keyLabel === 'Backspace') keyLabel = '\u232B';
-  else if (keyLabel === 'Delete') keyLabel = '\u2326';
-  else if (keyLabel === 'Tab') keyLabel = '\u21E5';
-  else if (keyLabel === '`') keyLabel = '`';
-  else if (keyLabel === ',') keyLabel = ',';
-  else keyLabel = keyLabel.toUpperCase();
-
-  keys.push(keyLabel);
+  keys.push(KEY_LABELS[binding.key] ?? binding.key.toUpperCase());
   return keys;
 }
 

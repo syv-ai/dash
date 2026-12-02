@@ -2,6 +2,8 @@ import { useSettings, type KeyBindingMap } from '@renderer/state/settings';
 import { matchesBinding, os } from '@renderer/lib';
 import { onSelect, type StoreModule } from '@renderer/platform';
 import {
+  cycledTaskId,
+  rotationTasksOf,
   selectActiveProjectTasks,
   selectLiveTasks,
   selectActiveTask,
@@ -15,7 +17,6 @@ import { newTaskProjectId } from '@renderer/features/sidebar';
 import { openAddProject } from '@renderer/features/projects';
 import { openNewTask } from '@renderer/features/tasks';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
-import { cycledTaskId, rotationTasksOf } from './appTaskRules';
 import type { LayoutActions } from './layout/layoutStore';
 
 /*
@@ -85,7 +86,7 @@ interface GlobalKeyContext {
   toggleShellDrawer: () => void;
 }
 
-/** App's window keydown handler. */
+/** The keymap module's window keydown handler. */
 function handleGlobalKey(e: GlobalKeyEvent, ctx: GlobalKeyContext): void {
   const { keybindings } = ctx;
   // Ctrl+Tab / Ctrl+Shift+Tab — MRU walk, from the terminal too. Auto-repeat is

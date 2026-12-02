@@ -15,7 +15,7 @@
  * only changes when what it says changes, so a poll that finds nothing new
  * notifies nobody.
  */
-import { replaceEqualDeep } from '../lib/replaceEqualDeep';
+import { replaceEqualDeep } from '@renderer/lib';
 import type { Unsubscribe } from './bus';
 import { abortError, createGeneration, type Generation } from './flight';
 

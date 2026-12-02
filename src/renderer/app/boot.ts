@@ -34,7 +34,13 @@ import { commentsModule } from '@renderer/features/comments';
 import { commentRangesModule } from '@renderer/features/comments/browser';
 import { reviewModule } from '@renderer/features/review';
 import { reviewCheckoutModule } from '@renderer/features/review/browser';
-import { platformModule, reportError, runInit, type StoreModule, type Teardown } from '../platform';
+import {
+  platformModule,
+  reportError,
+  runInit,
+  type StoreModule,
+  type Teardown,
+} from '@renderer/platform';
 import { projectsModule } from '@renderer/state/projects';
 import { runtimeModule } from '@renderer/state/runtime';
 import { settingsModule } from '@renderer/state/settings';

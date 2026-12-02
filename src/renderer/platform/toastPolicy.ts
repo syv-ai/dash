@@ -2,7 +2,7 @@
  * The rules behind every toast, with no React and no sonner: how long each
  * kind stays, which toasts collapse into one, the "Copied X" text, how main's
  * payload maps to a toast, and the focus gate offers wait behind.
- * `ui/toast.ts` is the only caller.
+ * `platform/toast.ts` is the only caller.
  */
 import type { ToastKind, ToastLink, ToastPayload } from '@shared/toast';
 
@@ -24,7 +24,7 @@ export const TOAST_DURATION: Record<ToastVariant, number> = {
  *  or close it. */
 export const STICKY_OFFER_DURATION = Infinity;
 
-/** For a condition that lasts (duplicate task directories, Q8): long enough
+/** For a condition that lasts (duplicate task directories): long enough
  *  to read and act on, but still transient. */
 export const LASTING_TOAST_DURATION = 20_000;
 
