@@ -107,6 +107,7 @@ describe('NoteLine', () => {
     const all = tags(createElement(NoteLine, { tone: 'fail', children: 'Not a folder' }));
     const red = all.filter((t) => t.classes.has('text-state-fail'));
     expect(red).toHaveLength(1);
-    expect(all[all.indexOf(red[0]!) + 1]?.attrs.class).toContain('lucide-circle-alert');
+    expect(red[0]?.name).toBe('svg');
+    expect(red[0]?.attrs.class).toContain('lucide-circle-alert');
   });
 });

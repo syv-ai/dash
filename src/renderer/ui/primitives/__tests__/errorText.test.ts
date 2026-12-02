@@ -8,7 +8,8 @@ describe('ErrorText', () => {
     const all = tags(createElement(ErrorText, { children: 'Could not save' }));
     const red = all.filter((t) => t.classes.has('text-state-fail'));
     expect(red).toHaveLength(1);
-    expect(all[all.indexOf(red[0]!) + 1]?.attrs.class).toContain('lucide-circle-alert');
+    expect(red[0]?.name).toBe('svg');
+    expect(red[0]?.attrs.class).toContain('lucide-circle-alert');
     expect(all.some((t) => [...t.classes].some((c) => /^text-(ink|xs|sm|base)/.test(c)))).toBe(
       false,
     );
