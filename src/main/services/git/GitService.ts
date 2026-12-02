@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'child_process';
+import { parseNumstat } from './commitHistory';
 import { createParser } from './preCommitParser';
 import { withExcludeEntry } from './gitExclude';
 import { hasGit, NotAGitRepoError, readHeadBranch, withinGitRepo } from './gitPresence';
@@ -679,16 +680,11 @@ export class GitService {
   }
 
   private static applyNumstat(output: string, files: FileChange[], staged: boolean): void {
-    for (const line of output.split('\n').filter(Boolean)) {
-      const parts = line.split('\t');
-      if (parts.length < 3) continue;
-      const additions = parts[0] === '-' ? 0 : parseInt(parts[0]!, 10) || 0;
-      const deletions = parts[1] === '-' ? 0 : parseInt(parts[1]!, 10) || 0;
-      const filePath = parts[2];
-      const match = files.find((f) => f.path === filePath && f.staged === staged);
+    for (const row of parseNumstat(output)) {
+      const match = files.find((f) => f.path === row.path && f.staged === staged);
       if (match) {
-        match.additions = additions;
-        match.deletions = deletions;
+        match.additions = row.additions;
+        match.deletions = row.deletions;
       }
     }
   }
