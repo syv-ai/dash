@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { CLONE_METHODS, getCloneMethod } from '@shared/cloneMethods';
 import { useShallow } from 'zustand/react/shallow';
@@ -329,6 +329,7 @@ function SourceOptions({
   template: boolean;
   disabled: boolean;
 }) {
+  const nameId = useId();
   if (source.kind === 'invalid') return <p className="type-caption">{source.reason}</p>;
   if (source.kind === 'project') {
     return <p className="type-caption">Already the project {source.name}.</p>;
@@ -338,10 +339,10 @@ function SourceOptions({
     <SettingRow
       label="Name"
       hint={NAME_HINT}
-      htmlFor="new-project-name"
+      htmlFor={nameId}
       control={
         <Input
-          id="new-project-name"
+          id={nameId}
           className="w-72"
           value={name}
           placeholder={inferredName}
