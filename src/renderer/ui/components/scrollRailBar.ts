@@ -6,12 +6,12 @@
 
 /** The rail's width: two 6px lanes. A surface that carries the rail sizes its
  *  scrollbar to this, so the rail and the scrollbar are one column. */
-export const RAIL_WIDTH_PX = 12;
+export const SCROLL_RAIL_WIDTH_PX = 12;
 /** A bar's least drawn height: taller than any lane is wide, so the least
  *  mark still reads as a bar, not a dot. */
-export const RAIL_BAR_MIN_PX = 8;
+export const SCROLL_RAIL_BAR_MIN_PX = 8;
 /** A bar's least hit box (taller than it draws, so a short bar is easy to hit). */
-export const RAIL_HIT_MIN_PX = 10;
+export const SCROLL_RAIL_HIT_MIN_PX = 10;
 
 export interface RailRect {
   top: number;
@@ -23,11 +23,11 @@ export interface RailRect {
  * (fractions of the rail's height): its true height, or `minPx` centred on
  * the stretch where that is less, kept inside the rail.
  */
-export function railBar(
+export function scrollRailBar(
   at: number,
   size: number,
   railHeight: number,
-  minPx: number = RAIL_BAR_MIN_PX,
+  minPx: number = SCROLL_RAIL_BAR_MIN_PX,
 ): RailRect {
   const height = Math.min(Math.max(size * railHeight, minPx), railHeight);
   const middle = (at + size / 2) * railHeight;

@@ -2,7 +2,7 @@ import type * as React from 'react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@renderer/lib';
 import { Button, Tooltip, type TooltipContent } from '@renderer/ui/primitives';
-import { RAIL_HIT_MIN_PX, RAIL_WIDTH_PX, railBar } from './railBar';
+import { SCROLL_RAIL_HIT_MIN_PX, SCROLL_RAIL_WIDTH_PX, scrollRailBar } from './scrollRailBar';
 
 /** How a mark is drawn: a bar in strong or faint ink, a solid bar in full
  *  ink, or a hollow box — shape and ink, not colour, tell kinds apart. */
@@ -59,8 +59,8 @@ const tickVariants = cva('absolute inset-x-0', {
   },
 });
 
-/** A clickable bar: its hit box (at least `RAIL_HIT_MIN_PX`), the bar drawn
- *  inside it (at least `RAIL_BAR_MIN_PX`), both centred on the stretch. */
+/** A clickable bar: its hit box (at least `SCROLL_RAIL_HIT_MIN_PX`), the bar drawn
+ *  inside it (at least `SCROLL_RAIL_BAR_MIN_PX`), both centred on the stretch. */
 function Bar({
   at,
   size,
@@ -80,8 +80,8 @@ function Bar({
   lane: string;
   children: (offset: number, drawn: number) => React.ReactNode;
 }) {
-  const bar = railBar(at, size, height);
-  const hit = railBar(at, size, height, RAIL_HIT_MIN_PX);
+  const bar = scrollRailBar(at, size, height);
+  const hit = scrollRailBar(at, size, height, SCROLL_RAIL_HIT_MIN_PX);
   return (
     <Tooltip content={tip ?? label} side="left" delay={150}>
       <Button
@@ -99,7 +99,7 @@ function Bar({
 
 /**
  * A slim rail of clickable bars in a scrolling surface's scrollbar column
- * (size the scrollbar to `RAIL_WIDTH_PX`): where things are in the whole
+ * (size the scrollbar to `SCROLL_RAIL_WIDTH_PX`): where things are in the whole
  * document, minimap style. Two lanes, `spans` (a diff's changes) and `marks`
  * (threads, comments, notes), so neither hides the other. Only the bars take
  * the pointer; the track under the rail keeps its clicks, and a slider stacked
@@ -117,13 +117,18 @@ export function ScrollRail({
   height: number;
   'aria-label': string;
 }) {
-  if ((marks.length === 0 && spans.length === 0) || height <= RAIL_HIT_MIN_PX) return null;
+  if ((marks.length === 0 && spans.length === 0) || height <= SCROLL_RAIL_HIT_MIN_PX) return null;
   return (
     <div
       role="group"
       aria-label={ariaLabel}
       className="pointer-events-none absolute top-0 right-0 z-10 h-(--rail-h) w-(--rail-w)"
-      style={{ '--rail-w': `${RAIL_WIDTH_PX}px`, '--rail-h': `${height}px` } as React.CSSProperties}
+      style={
+        {
+          '--rail-w': `${SCROLL_RAIL_WIDTH_PX}px`,
+          '--rail-h': `${height}px`,
+        } as React.CSSProperties
+      }
     >
       {spans.map((s) => (
         <Bar

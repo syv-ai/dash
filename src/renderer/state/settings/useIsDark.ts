@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { useSettings, SYSTEM_DARK_QUERY, resolveIsDark } from '@renderer/state/settings';
+import { useSettings } from './settingsStore';
+import { SYSTEM_DARK_QUERY, resolveIsDark } from './theme';
 
 function subscribe(onChange: () => void): () => void {
   const mq = window.matchMedia(SYSTEM_DARK_QUERY);

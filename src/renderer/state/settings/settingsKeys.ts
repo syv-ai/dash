@@ -32,7 +32,7 @@ import { THEME_CHOICES, type ThemeChoice } from './theme';
 
 /** Every setting settingsStore holds. */
 export interface SettingsState {
-  /** System follows the OS's appearance (state/settings/theme.ts, useIsDark). */
+  /** System follows the OS's appearance (theme.ts, useIsDark). */
   theme: ThemeChoice;
   showTaskTokens: boolean;
   showTaskCost: boolean;

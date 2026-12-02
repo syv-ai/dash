@@ -21,7 +21,7 @@ export { Overlay } from './Overlay';
 export { ProblemText } from './ProblemText';
 export { ProgressRing } from './ProgressRing';
 export { RAIL_PX, Rail, RailItem } from './Rail';
-export { RAIL_WIDTH_PX, railBar } from './railBar';
+export { SCROLL_RAIL_WIDTH_PX, scrollRailBar } from './scrollRailBar';
 export { ScrollRail } from './ScrollRail';
 export type { RailSpanTone, RailTick } from './ScrollRail';
 export { MeasuringRows, Segmented, segmentTip } from './Segmented';

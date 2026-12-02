@@ -1,5 +1,5 @@
 import type { editor as monacoEditor } from 'monaco-editor';
-import { RAIL_WIDTH_PX } from '@renderer/ui/components';
+import { SCROLL_RAIL_WIDTH_PX } from '@renderer/ui/components';
 
 export interface DiffLook {
   editable: boolean;
@@ -54,7 +54,7 @@ export function diffOptions({
     scrollbar: {
       vertical: 'auto',
       horizontal: 'auto',
-      verticalScrollbarSize: RAIL_WIDTH_PX,
+      verticalScrollbarSize: SCROLL_RAIL_WIDTH_PX,
       horizontalScrollbarSize: 8,
       useShadows: false,
     },

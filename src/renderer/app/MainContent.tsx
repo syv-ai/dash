@@ -8,14 +8,13 @@ import { EmptyState } from '@renderer/ui/primitives';
 import { useShallow } from 'zustand/react/shallow';
 import { useResource } from '@renderer/platform';
 import { openInIde } from '@renderer/features/ide';
-import { useIsDark } from '@renderer/features/settings';
 import {
   archiveTask,
   askDeleteTask,
   openTaskSettings,
   showCommitGraph,
 } from '@renderer/features/tasks';
-import { resolveTheme } from '@renderer/features/terminal';
+import { useResolvedTerminalTheme } from '@renderer/features/terminal';
 import { claudeCli } from '@renderer/state/runtime';
 import {
   selectActiveProject,
@@ -44,9 +43,7 @@ export function MainContent() {
   const inspectorCollapsed = useSettings((s) => s.taskSidebarCollapsed);
   // The terminal palette's background: the sheet takes it so the Claude
   // terminal sits flush (the default palette's is the well).
-  const terminalThemeId = useSettings((s) => s.terminalTheme);
-  const isDark = useIsDark();
-  const terminalTheme = resolveTheme(terminalThemeId, isDark);
+  const terminalTheme = useResolvedTerminalTheme();
   const terminalBg = terminalTheme.background || undefined;
   const claudeCliInfo = useResource(claudeCli, 'cli').data;
   const toggleSidebarBinding = useSettings((s) => s.keybindings.toggleSidebar);

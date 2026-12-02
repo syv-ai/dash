@@ -1,4 +1,4 @@
-import { railBar } from '@renderer/ui/components';
+import { scrollRailBar } from '@renderer/ui/components';
 
 /*
  * The review rail's marks, as data: one per PR thread, comment draft and note
@@ -123,7 +123,7 @@ export interface RailChange {
 /**
  * The open diff's changes as bars in the review rail's change lane, placed as
  * `railMarks` places ticks. Bars of one kind that would touch (each at least
- * `RAIL_BAR_MIN_PX` tall) merge, so a long file never draws a pile of
+ * `SCROLL_RAIL_BAR_MIN_PX` tall) merge, so a long file never draws a pile of
  * overlapping ones and no bar shrinks to a dot.
  */
 export function railChanges(
@@ -149,8 +149,8 @@ export function railChanges(
     let prev: RailChange | undefined;
     for (let i = out.length - 1; i >= 0 && !prev; i--) if (out[i]!.kind === kind) prev = out[i];
     if (prev) {
-      const was = railBar(prev.at, prev.size, railHeight);
-      if (railBar(at, size, railHeight).top - (was.top + was.height) < 1) {
+      const was = scrollRailBar(prev.at, prev.size, railHeight);
+      if (scrollRailBar(at, size, railHeight).top - (was.top + was.height) < 1) {
         prev.endLine = Math.max(prev.endLine, endLine);
         prev.size = Math.max(prev.size, at + size - prev.at);
         continue;
