@@ -387,10 +387,6 @@
     --git-conflicted: 25 85% 48%;
     --pr-merged: 262 60% 55%; /* GitHub merged-PR purple */
 
-    --status-idle: var(--state-idle);
-    --status-wait: var(--state-needs);
-    --status-done: var(--state-done);
-
     /* Service ("port") terminals: a muted periwinkle, distinct from shells. */
     --terminal-service: 248 24% 50%;
 
@@ -1061,23 +1057,6 @@
 /* shim: delete in phase 4 */
 .sidebar-row-hover:hover {
   background: hsl(var(--hover));
-}
-
-/* Status dots: flat agent-state colours. */
-.status-dot-idle {
-  background: hsl(var(--status-idle));
-}
-.status-dot-wait {
-  background: hsl(var(--status-wait));
-}
-.status-dot-done {
-  background: hsl(var(--status-done));
-}
-.status-dot-stopped {
-  background: hsl(var(--ink-3));
-}
-.status-dot-err {
-  background: hsl(var(--state-fail));
 }
 
 /* ── Focus Ring ───────────────────────────────────────────── */

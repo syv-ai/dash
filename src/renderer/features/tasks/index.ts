@@ -1,7 +1,6 @@
 export {
   agentState,
   failureReason,
-  rollupLabel,
   ROLLUP_ORDER,
   type RollupState,
   STATE_LABELS,

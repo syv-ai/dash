@@ -44,7 +44,7 @@ export interface TaskStateList {
   idle: TaskStateRow[];
 }
 
-/** Done (seen) or asleep: nothing to tell the user, so the row is dimmed. */
+/** Idle or asleep: nothing to tell the user, so the row is dimmed. */
 export function isAtRest(state: AgentState): boolean {
   return state === 'idle' || state === 'asleep';
 }

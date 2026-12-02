@@ -29,7 +29,7 @@ const USAGE_STOPS: RampStops = { calm: 40, warn: 65, full: 100 };
 /** Memory as a percent of the warning threshold. */
 const MEMORY_STOPS: RampStops = { calm: 50, warn: 90, full: 100 };
 
-const DONE = 'hsl(var(--state-idle))';
+const CALM = 'hsl(var(--state-idle))';
 const INK = 'hsl(var(--ink))';
 const WARN = 'hsl(var(--warn))';
 const FAIL = 'hsl(var(--state-fail))';
@@ -56,8 +56,8 @@ function upper(p: number, { warn, full }: RampStops): string {
 function ramp(pct: number, stops: RampStops): string {
   const p = clamp(pct);
   const { calm, warn } = stops;
-  if (p <= calm) return DONE;
-  if (p < warn) return mix(DONE, WARN, (p - calm) / (warn - calm));
+  if (p <= calm) return CALM;
+  if (p < warn) return mix(CALM, WARN, (p - calm) / (warn - calm));
   return upper(p, stops);
 }
 

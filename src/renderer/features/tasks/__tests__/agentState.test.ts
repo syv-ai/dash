@@ -44,13 +44,16 @@ describe('stateTooltip', () => {
     expect(stateTooltip('work', { state: 'busy' })).toBe('Working');
   });
 
-  it('says what a task waits on, and why it failed, after the state', () => {
+  it('says what a task waits on, and why it failed, after the state unless the reason says it', () => {
     expect(stateTooltip('needs', { state: 'waiting', detail: 'Approve Bash' })).toBe(
       'Needs you: Approve Bash',
     );
     expect(stateTooltip('needs', { state: 'waiting' })).toBe('Needs you');
     expect(stateTooltip('fail', { state: 'error', error: { type: 'authentication_failed' } })).toBe(
-      'Failed: Authentication failed',
+      'Authentication failed',
+    );
+    expect(stateTooltip('fail', { state: 'error', error: { type: 'rate_limit' } })).toBe(
+      'Failed: Rate limited',
     );
     expect(stateTooltip('fail', { state: 'error' })).toBe('Failed');
   });

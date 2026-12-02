@@ -74,8 +74,9 @@ function sessionState(task: Task, activity: ActivityState | null): string {
   if (state !== 'asleep') return STATE_LABELS[state];
   const stopped = parseDbTime(task.sessionStoppedAt);
   if (stopped) return `${STATE_LABELS.asleep} since ${fullDate(stopped)}`;
-  if (activity === 'stopped') return STATE_LABELS.asleep;
-  return stateLabel('asleep', task.jobId ? 'not attached' : 'not started');
+  return task.jobId || activity === 'stopped'
+    ? STATE_LABELS.asleep
+    : stateLabel('asleep', 'Never started');
 }
 
 const MODEL_LABELS: Record<TaskModel, string> = {

@@ -49,15 +49,12 @@ export type RollupState = Extract<AgentState, 'fail' | 'needs' | 'work' | 'idle'
 /** The roll-up's states, most urgent first. */
 export const ROLLUP_ORDER: readonly RollupState[] = ['fail', 'needs', 'work', 'idle'];
 
-/** What a project's roll-up dot says: the most urgent state among its tasks. */
-export function rollupLabel(state: RollupState): string {
-  return `Most urgent task: ${STATE_LABELS[state]}`;
-}
-
-/** A state's word, with any detail after it ("Needs you: Approve Bash"). */
+/** A state's word, with any detail after it ("Needs you: Approve Bash"); a
+ *  detail that already says the word ("Authentication failed") stands alone. */
 export function stateLabel(state: AgentState, detail?: string): string {
   const word = STATE_LABELS[state];
-  return detail && detail !== word ? `${word}: ${detail}` : word;
+  if (!detail) return word;
+  return detail.toLowerCase().includes(word.toLowerCase()) ? detail : `${word}: ${detail}`;
 }
 
 const ERROR_LABELS: Record<ActivityError['type'], string> = {

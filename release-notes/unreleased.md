@@ -49,7 +49,7 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Projects:** the project page's remote opens the repository's page for an SSH remote (`git@github.com:…`) too, and the hint under "No tasks yet" shows your own New task shortcut (Ctrl+N off a Mac). Nothing to do.
 - **Memory:** when revealing the memory folder or deleting a memory fails, the toast now says why under the title. Nothing to do.
 - **Editor:** saving a file now keeps its permissions, so a script you edit in Dash stays executable and git no longer shows a mode change. Nothing to do.
-- **Projects:** a task's state reads the same on the project page, the sidebar and the project rows: a failed task's dot gives Claude Code's own reason, and the counts say "needs you", "failed", "working" and "idle". A dragged project or task stays where you drop it anywhere in the list, and Esc puts it back. Nothing to do.
+- **Projects:** a task's state reads the same on the project page, the sidebar, the project rows and Details: a failed task's dot gives Claude Code's own reason, and the counts say "needs you", "failed", "working" and "idle". A dot's tooltip leads with the state's word ("Waiting: X" is now "Needs you: X", likewise "Working: …" and "Failed: …"), and Details says "Sleeping since …" where it said "Stopped …". A dragged project or task stays where you drop it anywhere in the list, and Esc puts it back. Nothing to do.
 - **Tasks:** renaming a task, or changing its mode or model, no longer drops the issues or work items `dashctl tasks link` linked to it meanwhile. Nothing to do.
 - **Comments:** a double click on a comment or a PR draft no longer opens it for editing; use its Edit button.
 - **Files:** a file row's copy button now shows a check once the path is copied, as every copy button does, instead of a toast. Nothing to do.
@@ -60,4 +60,3 @@ Lengths count the text as shown, without inline code's backticks. `releaseNotes.
 - **Keyboard:** Previous task (⌘⇧J) from a task left out of the rotation now goes to the last task, not the one before it. Nothing to do.
 - **History:** a file renamed in a commit now shows as one renamed row with its old path, instead of a deleted file and an added one. Nothing to do.
 - **Ports:** running, stopping or showing the logs of a service that's gone, or of a task Dash no longer has, now says "Couldn't find" it, naming the service rather than an id. Nothing to do.
-- **Tasks:** a task's state now reads the same everywhere: its dot's tooltip, the sidebar, the rail, the finder and the Details tab all say Needs you, Failed, Working, Done, Idle or Sleeping, with any detail after it ("Needs you: Approve Bash"). Nothing to do.

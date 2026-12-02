@@ -160,7 +160,7 @@ describe('taskDetailSections', () => {
 
   it("says a session that never ran sleeps, in the task dot's word", () => {
     const s = taskDetailSections(input({}, { jobId: null }));
-    expect(s.session.find((r) => r.label === 'State')?.value).toBe('Sleeping: not started');
+    expect(s.session.find((r) => r.label === 'State')?.value).toBe('Sleeping: Never started');
   });
 });
 
