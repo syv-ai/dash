@@ -14,9 +14,9 @@ export const terminalModule: StoreModule = {
   init({ add }) {
     add(
       onTaskTerminalsReleased(({ taskId, services }) => {
-        void sessionRegistry.dispose(taskId);
-        void sessionRegistry.disposeTaskShells(taskId);
-        if (services) void sessionRegistry.disposeByPrefix(`service:${taskId}:`);
+        sessionRegistry.dispose(taskId);
+        sessionRegistry.disposeTaskShells(taskId);
+        if (services) sessionRegistry.disposeTaskServices(taskId);
       }),
     );
     add(syncKeptTerminals());

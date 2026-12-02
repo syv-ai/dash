@@ -1,7 +1,7 @@
 /** Losses within this window count toward the fallback. */
 export const WEBGL_LOSS_WINDOW_MS = 60_000;
 /** This many losses within the window move a terminal to the DOM renderer. */
-export const WEBGL_MAX_LOSSES = 3;
+const WEBGL_MAX_LOSSES = 3;
 
 /**
  * Records a WebGL context loss and decides whether the terminal reloads WebGL

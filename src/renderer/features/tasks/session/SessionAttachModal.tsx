@@ -3,7 +3,7 @@ import { DialogHeader } from '@renderer/ui/blocks';
 import { Modal } from '@renderer/ui/primitives';
 import { TerminalPane } from '@renderer/features/terminal/views';
 import { sessionRegistry } from '@renderer/features/terminal/browser';
-import { FOREIGN_SESSION_PTY_PREFIX } from '@renderer/features/terminal';
+import { sessionPtyId } from '@shared/ptyIds';
 
 interface SessionAttachModalProps {
   session: SupervisorSession & { id: string };
@@ -17,11 +17,11 @@ interface SessionAttachModalProps {
  * the session as a task gives it a permanent pane.
  */
 export function SessionAttachModal({ session, onClose }: SessionAttachModalProps) {
-  const ptyId = `${FOREIGN_SESSION_PTY_PREFIX}${session.id}`;
+  const ptyId = sessionPtyId(session.id);
   return (
     <Modal
       onClose={() => {
-        void sessionRegistry.dispose(ptyId);
+        sessionRegistry.dispose(ptyId);
         onClose();
       }}
       size="w-[min(1100px,92vw)] h-[min(760px,88vh)]"

@@ -8,7 +8,7 @@ import type { Project, PullRequestInfo, RelevantPr, Task } from '@shared/types';
 
 // The projects store pulls in renderer-only modules; stub them as prStore.test does.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
-  sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
+  sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },
 }));
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },

@@ -15,7 +15,7 @@ import {
   type Resource,
   type Unsubscribe,
 } from '@renderer/platform';
-import { taskShellId } from './engine/shellIds';
+import { shellPtyId } from '@shared/ptyIds';
 
 export interface DrawerTabs {
   tabs: Tab[];
@@ -56,7 +56,7 @@ export const drawerTabs: Resource<string, DrawerTabs> = createResource<string, D
  * task in two windows cannot both add it (#117).
  */
 export async function seedShellTab(taskId: string): Promise<void> {
-  await ipc().drawerTabsEnsureShell(taskId, { id: taskShellId(taskId), label: '1' });
+  await ipc().drawerTabsEnsureShell(taskId, { id: shellPtyId(taskId), label: '1' });
 }
 
 /** A main-spawned PTY dying on its own sends no service change: refetch on
@@ -144,7 +144,7 @@ export const drawerTabsFeed = createWatch<string>({
 });
 
 /** The id for a new shell tab of the task. */
-export const newShellTabId = (taskId: string): string => taskShellId(taskId, `t${Date.now()}`);
+export const newShellTabId = (taskId: string): string => shellPtyId(taskId, `t${Date.now()}`);
 
 /**
  * Adds shell tab `id` after the others and makes it active. Its label is one

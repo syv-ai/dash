@@ -11,12 +11,8 @@ vi.mock('../engine/SessionRegistry', () => {
   const sessionRegistry = {
     setKeptReady: vi.fn(),
     dispose: vi.fn(),
-    disposeByPrefix: vi.fn(),
-    // As the registry does it, so the tests see which ids go.
-    disposeTaskShells: vi.fn((taskId: string) => {
-      void sessionRegistry.dispose(`shell:${taskId}`);
-      void sessionRegistry.disposeByPrefix(`shell:${taskId}:`);
-    }),
+    disposeTaskShells: vi.fn(),
+    disposeTaskServices: vi.fn(),
   };
   return { sessionRegistry };
 });
@@ -39,9 +35,11 @@ describe('terminalModule', () => {
 
   async function disposed() {
     const { sessionRegistry } = await import('../engine/SessionRegistry');
+    const tasks = (fn: (taskId: string) => void) => vi.mocked(fn).mock.calls.map((c) => c[0]);
     return {
-      dispose: vi.mocked(sessionRegistry.dispose).mock.calls.map((c) => c[0]),
-      disposeByPrefix: vi.mocked(sessionRegistry.disposeByPrefix).mock.calls.map((c) => c[0]),
+      agents: tasks(sessionRegistry.dispose),
+      shells: tasks(sessionRegistry.disposeTaskShells),
+      services: tasks(sessionRegistry.disposeTaskServices),
     };
   }
 
@@ -49,25 +47,19 @@ describe('terminalModule', () => {
     const { useProjects } = await import('@renderer/state/projects');
     useProjects.setState({ tasksByProject: { p1: [task('t1')] } });
     await useProjects.getState().deleteTask(task('t1'));
-    expect(await disposed()).toEqual({
-      dispose: ['t1', 'shell:t1'],
-      disposeByPrefix: ['shell:t1:', 'service:t1:'],
-    });
+    expect(await disposed()).toEqual({ agents: ['t1'], shells: ['t1'], services: ['t1'] });
   });
 
   it("disposes a sleeping task's agent and shells, not its service tabs", async () => {
     const { useProjects } = await import('@renderer/state/projects');
     await useProjects.getState().closeTask('t1');
-    expect(await disposed()).toEqual({
-      dispose: ['t1', 'shell:t1'],
-      disposeByPrefix: ['shell:t1:'],
-    });
+    expect(await disposed()).toEqual({ agents: ['t1'], shells: ['t1'], services: [] });
   });
 
   it('stops listening once torn down', async () => {
     const { useProjects } = await import('@renderer/state/projects');
     stop();
     await useProjects.getState().closeTask('t1');
-    expect(await disposed()).toEqual({ dispose: [], disposeByPrefix: [] });
+    expect(await disposed()).toEqual({ agents: [], shells: [], services: [] });
   });
 });

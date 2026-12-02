@@ -11,7 +11,7 @@ import type { Project } from '@shared/types';
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
-    disposeByPrefix: vi.fn(),
+    disposeTaskServices: vi.fn(),
     restartAllForTask: vi.fn(),
   },
 }));

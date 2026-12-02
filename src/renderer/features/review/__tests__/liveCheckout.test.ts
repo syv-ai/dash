@@ -12,7 +12,7 @@ import {
 import type { GitStatus, PrReview, Project, Task } from '@shared/types';
 
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
-  sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
+  sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },
 }));
 vi.mock('@renderer/platform/toast', () => ({
   toast: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn(), offer: vi.fn() },
@@ -131,7 +131,7 @@ describe('the review checkout, derived in the store', () => {
     expect(useLiveCheckout.getState().checkout.differences).toEqual(['uncommitted changes']);
   });
 
-  it('a dirty tree starts read-only (PR-review log D124)', async () => {
+  it('a dirty tree starts read-only', async () => {
     const { enter, live, gitStatus } = await start();
     gitStatus.set('/wt/t1', status({ files: [{ path: 'a' }] as GitStatus['files'] }));
     await enter();
@@ -186,7 +186,7 @@ describe('the review checkout, derived in the store', () => {
     expect(live()).toBe(true);
   });
 
-  it("a main-checkout task's edits leave out the worktrees under it (D100)", async () => {
+  it("a main-checkout task's edits leave out the worktrees under it", async () => {
     const { enter, live, setTasks, useLiveCheckout } = await start();
     // t1 is the main checkout; t2's worktree sits inside it.
     setTasks(task, taskAt('t2', '/wt/t1/.claude/worktrees/t2'));

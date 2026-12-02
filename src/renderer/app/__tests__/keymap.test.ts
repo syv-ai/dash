@@ -22,7 +22,7 @@ const m = vi.hoisted(() => ({
   stageAll: vi.fn(async () => {}),
   unstageAll: vi.fn(async () => {}),
   openNewTask: vi.fn(async () => {}),
-  focus: vi.fn(),
+  focusActive: vi.fn((_taskId: string, where: 'agent' | 'drawer') => where === 'agent'),
   os: 'darwin' as Os,
 }));
 vi.mock('@renderer/lib/os', () => ({
@@ -33,6 +33,9 @@ vi.mock('@renderer/lib/os', () => ({
 vi.mock('@renderer/platform/toast', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@renderer/platform/sounds', () => ({ playPeonSound: vi.fn() }));
 vi.mock('../newTask', () => ({ openNewTask: m.openNewTask }));
+vi.mock('@renderer/features/terminal/browser', () => ({
+  sessionRegistry: { focusActive: m.focusActive },
+}));
 vi.mock('@renderer/features/git', async (actual) => ({
   ...(await actual<object>()),
   stageAll: m.stageAll,
@@ -128,7 +131,6 @@ function boot(os: Os = 'darwin') {
 beforeEach(() => {
   vi.clearAllMocks();
   listeners = new Map();
-  vi.stubGlobal('document', { querySelector: () => ({ focus: m.focus }) });
   useSettings.setState({
     keybindings: { ...DEFAULT_KEYBINDINGS },
     rotationExclusions: new Set(),
@@ -183,7 +185,7 @@ describe('keymap: the default bindings', () => {
     ['commitGraph', () => expect(useGit.getState().showCommitGraph).toBe(true)],
     ['openSettings', () => expect(useUi.getState().showSettings).toBe(true)],
     ['openFolder', () => expect(useUi.getState().showAddProjectModal).toBe(true)],
-    ['focusTerminal', () => expect(m.focus).toHaveBeenCalledOnce()],
+    ['focusTerminal', () => expect(m.focusActive.mock.calls).toEqual([['a', 'agent']])],
     ['toggleShellDrawer', () => expect(spies.toggleShellDrawer).toHaveBeenCalledOnce()],
   ];
 
@@ -192,6 +194,15 @@ describe('keymap: the default bindings', () => {
     const e = chord(bound(id));
     did();
     expect(e.preventDefault).toHaveBeenCalled();
+  });
+
+  it("focusTerminal focuses the drawer when the agent's pane isn't shown", () => {
+    m.focusActive.mockReturnValueOnce(false);
+    chord(bound('focusTerminal'));
+    expect(m.focusActive.mock.calls).toEqual([
+      ['a', 'agent'],
+      ['a', 'drawer'],
+    ]);
   });
 
   it('an unbound key does nothing and is not taken', () => {

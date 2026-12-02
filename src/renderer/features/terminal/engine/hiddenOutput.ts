@@ -1,5 +1,5 @@
 /*
- * Output for a kept task terminal while it is hidden (D59). xterm would parse
+ * Output for a kept task terminal while it is hidden. xterm would parse
  * every chunk for a screen nobody sees, so the raw chunks wait here instead
  * and are written when the terminal is shown again. Two things write through
  * at once instead:
@@ -13,7 +13,7 @@
 
 /** Chars (UTF-16 code units) held for a hidden terminal before it parses
  *  live again. About 20 ms of xterm parsing to replay. [provisional] */
-export const HIDDEN_OUTPUT_MAX_CHARS = 1024 * 1024;
+const HIDDEN_OUTPUT_MAX_CHARS = 1024 * 1024;
 
 /**
  * Sequences xterm answers: DA1/DA2/DA3 (`CSI c`, `CSI > c`, `CSI = c`), DSR

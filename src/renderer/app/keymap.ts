@@ -11,6 +11,7 @@ import { liveSessionIds, useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { stageAll, unstageAll, useGit } from '@renderer/features/git';
 import { newTaskProjectId } from '@renderer/features/sidebar';
+import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { cycledTaskId, rotationTasksOf } from './appTaskRules';
 import type { LayoutActions } from './layout/layoutStore';
 import { openNewTask } from './newTask';
@@ -393,10 +394,12 @@ function keyContext(isMac: boolean, cycle: TaskCycle, layout: LayoutActions): Gl
       return activeTasks().length;
     },
     jumpToTask: (index) => projects().setActiveTask(activeTasks()[index]!.id),
-    focusTerminal: () =>
-      document
-        .querySelector<HTMLTextAreaElement>('.terminal-container .xterm-helper-textarea')
-        ?.focus(),
+    // The agent's pane, or the drawer when the agent's isn't shown.
+    focusTerminal: () => {
+      const id = projects().activeTaskId;
+      if (id && !sessionRegistry.focusActive(id, 'agent'))
+        sessionRegistry.focusActive(id, 'drawer');
+    },
     toggleShellDrawer: () => layout.toggleShellDrawer(),
   };
 }

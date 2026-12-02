@@ -179,7 +179,7 @@ export function TerminalTabs({
   function handleCloseTab(tabId: string) {
     if (tabs.length <= 1) return;
     const tab = tabs.find((t) => t.id === tabId);
-    void sessionRegistry.dispose(tabId);
+    sessionRegistry.dispose(tabId);
     if (tab) closeDrawerTab(taskId, tab);
   }
 

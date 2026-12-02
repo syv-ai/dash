@@ -4,17 +4,17 @@
  * program (Claude Code's TUI) redraws for the new size. A veil covers that,
  * shown as the grid's size starts to change and lifted once it has settled.
  * It also covers an agent pane while a fresh `claude attach` client starts
- * (a task reopened after its terminal was let go, K4), until the client's
+ * (a task reopened after its terminal was let go), until the client's
  * first paint settles.
  */
 
 /** Lifted this long after the fit that follows the last resize... */
-export const VEIL_STABLE_MS = 150;
+const VEIL_STABLE_MS = 150;
 /** ...and once the program's redraw has gone quiet this long... */
-export const VEIL_QUIET_MS = 100;
+const VEIL_QUIET_MS = 100;
 /** ...or this long after the last resize or fit, however busy the output
  *  (a program that streams never goes quiet). */
-export const VEIL_CAP_MS = 600;
+const VEIL_CAP_MS = 600;
 /** An attach that hasn't painted lifts after this long anyway (a failed
  *  start writes its own message). */
 export const VEIL_WAKE_CAP_MS = 4_000;

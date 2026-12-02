@@ -1,18 +1,10 @@
+import { parsePtyId } from '@shared/ptyIds';
+
 export type PtyExitFallback =
   | { action: 'respawn-shell' }
   | { action: 'detached' }
   | { action: 'reattach' }
   | { action: 'message'; message: string };
-
-/** PTY id prefix of an attach client for a session that belongs to no task. */
-export const FOREIGN_SESSION_PTY_PREFIX = 'session:';
-
-/** Job id when `id` is a foreign-session attach pane, else null. */
-export function foreignSessionJobId(id: string): string | null {
-  return id.startsWith(FOREIGN_SESSION_PTY_PREFIX)
-    ? id.slice(FOREIGN_SESSION_PTY_PREFIX.length) || null
-    : null;
-}
 
 /**
  * Decides what the renderer does when a tab's PTY exits. Shell tabs fall
@@ -26,11 +18,12 @@ export function foreignSessionJobId(id: string): string | null {
 export function ptyExitFallback(
   tabId: string,
   isTui: boolean,
-  shellOnly = tabId.startsWith('shell:'),
+  shellOnly = parsePtyId(tabId).kind === 'shell',
   reattach = false,
 ): PtyExitFallback {
   if (isTui) {
-    if (tabId.startsWith('service:') && !tabId.endsWith(':logs')) {
+    const parsed = parsePtyId(tabId);
+    if (parsed.kind === 'service' && !parsed.logs) {
       return {
         action: 'message',
         message: 'Service exited — press Run in the Ports panel to start it again.',

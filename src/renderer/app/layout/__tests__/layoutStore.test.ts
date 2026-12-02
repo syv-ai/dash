@@ -88,6 +88,7 @@ const task = { id: 't1', projectId: 'p1', name: 't1', path: '/w/t1' } as Task;
 let storage: Map<string, string>;
 let reducedMotion = false;
 let layout: Layout;
+let focusDrawer: ReturnType<typeof vi.fn<(taskId: string) => void>>;
 let left: FakePanel;
 let inspector: FakePanel;
 let stop: () => void;
@@ -149,9 +150,11 @@ beforeEach(() => {
   layout = createLayout();
   listPx = undefined;
   loadEditor = () => Promise.resolve();
+  focusDrawer = vi.fn();
   stop = runInit(
     layout.module({
       focusTask: vi.fn(),
+      focusDrawer,
       expandShellDrawer: (d) => d.expand(),
       loadEditor: () => loadEditor(),
     }).init,
@@ -417,24 +420,19 @@ describe('a task switch', () => {
   it("during the rail's terminal show: the show lands, and focuses no terminal of the task left", async () => {
     useProjects.setState({ tasksByProject: { p1: [task, other] } });
     mount({ inspectorCollapsed: true });
-    const focus = vi.fn();
-    layout.refs.inspectorBody.current = {
-      ...body(() => undefined),
-      querySelector: (sel: string) => (sel.includes('xterm') ? { focus } : null),
-    } as unknown as HTMLDivElement;
     layout.refs.shellDrawerPanel.current = new FakePanel(40, true).handle;
     layout.actions.showInspectorNarrow({ terminal: true });
     useProjects.setState({ activeTaskId: 't2' });
     landed();
     expect(inspector.collapsed).toBe(false);
     await settle();
-    expect(focus).not.toHaveBeenCalled();
+    expect(focusDrawer).not.toHaveBeenCalled();
     // Unswitched, the show focuses its terminal once it is over.
     layout.actions.toggleInspector();
     await settle();
     layout.actions.showInspectorNarrow({ terminal: true });
     await settle();
-    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focusDrawer.mock.calls).toEqual([['t2']]);
   });
 
   it('A → B → C in quick succession lands each, ending where C is', async () => {

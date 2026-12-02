@@ -17,7 +17,7 @@ vi.mock('@renderer/features/editor/models', () => ({
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
-    disposeByPrefix: vi.fn(),
+    disposeTaskServices: vi.fn(),
     restartAllForTask: vi.fn(),
     setAllTerminalThemes: vi.fn(),
     setAllTerminalFonts: vi.fn(),

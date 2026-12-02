@@ -3,8 +3,8 @@ import type { TerminalActivity } from './resizeVeil';
 import type { PermissionMode } from '@shared/types';
 import { clampKeptReady, KEPT_READY_DEFAULT } from '@renderer/state/settings';
 import { markViewed, pickEvictions } from './keptTerminals';
-import { taskShellId } from './shellIds';
-import { devMemoryEvent, ipc } from '@renderer/platform';
+import { parsePtyId, type PtyId } from '@shared/ptyIds';
+import { clock, devMemoryEvent, ipc } from '@renderer/platform';
 
 interface AttachOptions {
   id: string;
@@ -16,8 +16,6 @@ interface AttachOptions {
   themeId?: string;
 }
 
-export { taskShellId };
-
 class SessionRegistryImpl {
   private sessions = new Map<string, TerminalSessionManager>();
   private activityListeners = new Map<string, Set<(activity: TerminalActivity) => void>>();
@@ -27,6 +25,8 @@ class SessionRegistryImpl {
   private recent: string[] = [];
   private keptReady = KEPT_READY_DEFAULT;
   private remoteControl: (id: string) => boolean = () => false;
+  /** whenLive callers waiting for a session to connect, by id. */
+  private liveWaiters = new Map<string, Set<(session: TerminalSessionManager | null) => void>>();
 
   getOrCreate(opts: Omit<AttachOptions, 'container'>): TerminalSessionManager {
     let session = this.sessions.get(opts.id);
@@ -43,6 +43,7 @@ class SessionRegistryImpl {
           for (const listener of this.activityListeners.get(opts.id) ?? []) listener(activity);
         },
         onShown: () => this.viewed(opts.id),
+        onLive: () => this.wentLive(opts.id),
       });
       this.sessions.set(opts.id, session);
       devMemoryEvent('terminal.created', { id: opts.id });
@@ -85,9 +86,51 @@ class SessionRegistryImpl {
     return this.sessions.has(id);
   }
 
-  async dispose(id: string): Promise<void> {
+  dispose(id: string): void {
     const session = this.sessions.get(id);
     if (session) this.drop(id, session);
+  }
+
+  /**
+   * Session `id` once it is connected to its PTY, now or later (its pane may
+   * not have mounted yet), or null if it isn't within `timeoutMs`.
+   */
+  whenLive(id: string, timeoutMs: number): Promise<TerminalSessionManager | null> {
+    const session = this.sessions.get(id);
+    if (session?.isLive) return Promise.resolve(session);
+    return new Promise((resolve) => {
+      let waiters = this.liveWaiters.get(id);
+      if (!waiters) this.liveWaiters.set(id, (waiters = new Set()));
+      const settle = (live: TerminalSessionManager | null) => {
+        cancel();
+        waiters.delete(settle);
+        if (waiters.size === 0) this.liveWaiters.delete(id);
+        resolve(live);
+      };
+      const cancel = clock.after(timeoutMs, () => settle(null));
+      waiters.add(settle);
+    });
+  }
+
+  private wentLive(id: string): void {
+    const session = this.sessions.get(id);
+    if (!session) return;
+    for (const settle of [...(this.liveWaiters.get(id) ?? [])]) settle(session);
+  }
+
+  /**
+   * Focus a task's terminal that is on screen: its agent pane, or the tab its
+   * shell drawer shows. False when that terminal isn't shown.
+   */
+  focusActive(taskId: string, where: 'agent' | 'drawer'): boolean {
+    for (const [id, session] of this.sessions) {
+      const pty = parsePtyId(id);
+      if (!session.isShown || pty.kind === 'session' || pty.taskId !== taskId) continue;
+      if ((pty.kind === 'agent') !== (where === 'agent')) continue;
+      session.focus();
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -115,7 +158,7 @@ class SessionRegistryImpl {
       const s = this.sessions.get(id);
       return !!s && (s.isShown || s.isBusy || this.remoteControl(id));
     };
-    for (const id of pickEvictions(this.recent, this.keptReady, held)) void this.dispose(id);
+    for (const id of pickEvictions(this.recent, this.keptReady, held)) this.dispose(id);
   }
 
   private drop(id: string, session: TerminalSessionManager): void {
@@ -137,18 +180,21 @@ class SessionRegistryImpl {
     return { count: this.sessions.size, bufferLines, webgl };
   }
 
-  async disposeByPrefix(prefix: string): Promise<void> {
-    for (const [id, session] of this.sessions) {
-      if (id.startsWith(prefix)) this.drop(id, session);
-    }
+  /** Dispose a task's shell drawer: its first shell and every tab added
+   *  beside it. Not the agent's terminal or service tabs. */
+  disposeTaskShells(taskId: string): void {
+    this.disposeWhere((pty) => pty.kind === 'shell' && pty.taskId === taskId);
   }
 
-  /** Dispose a task's shell drawer: its first shell and every tab added
-   *  beside it (`taskShellId`). Not the agent's terminal or service tabs. */
-  async disposeTaskShells(taskId: string): Promise<void> {
-    await this.dispose(taskShellId(taskId));
-    // Its own prefix with the colon: a bare `shell:t1` would take t10's along.
-    await this.disposeByPrefix(`${taskShellId(taskId)}:`);
+  /** Dispose a task's service run and logs tabs, whose PTYs main has killed. */
+  disposeTaskServices(taskId: string): void {
+    this.disposeWhere((pty) => pty.kind === 'service' && pty.taskId === taskId);
+  }
+
+  private disposeWhere(matches: (pty: PtyId) => boolean): void {
+    for (const [id, session] of this.sessions) {
+      if (matches(parsePtyId(id))) this.drop(id, session);
+    }
   }
 
   /**

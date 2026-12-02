@@ -9,7 +9,7 @@ import type { IpcResponse, Task } from '@shared/types';
 
 // The stores behind the editor pull in renderer-only modules.
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
-  sessionRegistry: { dispose: vi.fn(), disposeByPrefix: vi.fn(), restartAllForTask: vi.fn() },
+  sessionRegistry: { dispose: vi.fn(), disposeTaskServices: vi.fn(), restartAllForTask: vi.fn() },
 }));
 vi.mock('@renderer/platform/sounds', () => ({
   playPeonSound: vi.fn(),

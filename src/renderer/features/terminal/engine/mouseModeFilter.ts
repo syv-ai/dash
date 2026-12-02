@@ -6,7 +6,7 @@
  */
 
 /** xterm mouse tracking + encoding modes that fire `onProtocolChange`. */
-export const MOUSE_TRACKING_MODES: ReadonlySet<number> = new Set([1000, 1002, 1003, 1006]);
+const MOUSE_TRACKING_MODES: ReadonlySet<number> = new Set([1000, 1002, 1003, 1006]);
 
 /** Numeric DECSET/DECRST params, or null when any param carries sub-params
  *  (never the case for private modes; treated as "don't touch"). */

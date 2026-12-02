@@ -224,6 +224,15 @@ describe('TerminalSessionManager: what kind of pane', () => {
     const s = agent();
     expect([s.isShown, s.isLive, s.isBusy, s.isDetached]).toEqual([false, false, false, false]);
   });
+
+  it('tells onLive each time it connects to its PTY', async () => {
+    const onLive = vi.fn();
+    const s = new TSM({ id: 'shell:t1', cwd: '/w', shellOnly: true, onLive });
+    await s.restart();
+    expect([s.isLive, onLive.mock.calls.length]).toEqual([true, 1]);
+    await s.restart();
+    expect(onLive).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('TerminalSessionManager: restart (shell)', () => {

@@ -10,6 +10,7 @@ import { clackBlock } from './clackLines';
 import { isPromptOnlySnapshot } from './snapshotFilter';
 import { RESTART_WAIT_MS, type OpToken, type SessionLifecycle } from './sessionLifecycle';
 import { basename } from '@shared/paths';
+import { ptyTaskId } from '@shared/ptyIds';
 
 /**
  * Why an agent pane shows no session. Its attach client exited (`exitCode`;
@@ -21,10 +22,19 @@ export type DetachedInfo =
   | { exitCode: number; reconnecting?: boolean; reason?: never }
   | { reason: 'cancelled'; exitCode?: never; reconnecting?: never };
 
-/** The calls to main a session's runs make. */
+/** The calls to main a session and its runs make about its PTY. */
 export type PtyPort = Pick<
   ElectronAPI,
-  'ptyStart' | 'ptyKill' | 'ptyRestartSession' | 'ptyGetSnapshot' | 'ptyListForTask'
+  | 'ptyStart'
+  | 'ptyStartDirect'
+  | 'sessionAttach'
+  | 'ptyTrustWorkspace'
+  | 'ptyInput'
+  | 'ptyResize'
+  | 'ptyKill'
+  | 'ptyRestartSession'
+  | 'ptyGetSnapshot'
+  | 'ptyListForTask'
 >;
 
 /** What the runs ask of the session's xterm side. */
@@ -71,13 +81,6 @@ export interface SessionHost {
   armReadyFallback(): void;
   clearBuffer(): void;
   readonly container: HTMLElement | null;
-}
-
-/** The task id inside a main-spawned tab's id: `tui:<featureId>:<taskId>`,
- *  `service:<taskId>:<slug>[:logs]` (legacy: `<feature>-tui:<taskId>`). */
-function tabTaskId(id: string): string {
-  const parts = id.split(':');
-  return id.startsWith('tui:') ? (parts[2] ?? '') : (parts[1] ?? '');
 }
 
 /**
@@ -154,7 +157,7 @@ export async function runAttach(
       // side-car died. Falling back to a shell would hide the failure behind
       // a plausible-looking prompt, so say so and stop.
       if (host.isTui) {
-        const targets = await port.ptyListForTask(tabTaskId(host.id), {
+        const targets = await port.ptyListForTask(ptyTaskId(host.id) ?? '', {
           kinds: ['tui', 'service'],
         });
         if (await overtaken(false)) return;
@@ -230,7 +233,7 @@ export async function runAttach(
     } else {
       // main spawns a `claude attach` client, which repaints the whole screen.
       if (!life.reconnecting) host.setDetached(null);
-      // Veil the pane until the new client paints (K4).
+      // Veil the pane until the new client paints: its first frames redraw the whole screen.
       host.activity('attach');
       const result = await host.startPty();
       if (await overtaken(true)) return;

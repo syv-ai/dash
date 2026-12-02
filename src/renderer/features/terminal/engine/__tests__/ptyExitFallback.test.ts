@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ptyExitFallback, foreignSessionJobId, reattachWithin } from '../ptyExitFallback';
+import { ptyExitFallback, reattachWithin } from '../ptyExitFallback';
 
 describe('ptyExitFallback', () => {
   it('marks agent panes detached instead of respawning a shell', () => {
@@ -49,15 +49,6 @@ describe('ptyExitFallback', () => {
     if (result.action === 'message') {
       expect(result.message).not.toContain('Run in the Ports panel');
     }
-  });
-});
-
-describe('foreignSessionJobId', () => {
-  it('extracts the job id from session: ids only', () => {
-    expect(foreignSessionJobId('session:5ebbd6cc')).toBe('5ebbd6cc');
-    expect(foreignSessionJobId('session:')).toBeNull();
-    expect(foreignSessionJobId('task-1')).toBeNull();
-    expect(foreignSessionJobId('shell:task-1')).toBeNull();
   });
 });
 

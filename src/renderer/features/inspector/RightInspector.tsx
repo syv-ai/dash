@@ -21,6 +21,7 @@ import {
   type FilesScope,
 } from '@renderer/features/git';
 import { ShellDrawerWrapper, expandShellDrawer } from '@renderer/features/terminal/views';
+import { sessionRegistry } from '@renderer/features/terminal/browser';
 import { PortsDrawerWrapper } from '@renderer/features/ports/views';
 import { UsageSection } from '@renderer/features/usage/views';
 import { TaskRail } from './TaskRail';
@@ -241,7 +242,6 @@ export function RightInspector({
   };
   // The folded list column's rail: the pick, unfolding the column beside
   // the editor; the terminal opens its drawer under the editor.
-  const columnRef = useRef<HTMLDivElement>(null);
   const unfoldFromRail = ({ view: on, terminal }: RailShow) => {
     nav.unfoldFromRail(on);
     if (!terminal) return;
@@ -250,11 +250,7 @@ export function RightInspector({
       setShellDrawerAnimating(true);
       expandShellDrawer(drawer);
     }
-    requestAnimationFrame(() =>
-      columnRef.current
-        ?.querySelector<HTMLElement>('.terminal-drawer .xterm-helper-textarea')
-        ?.focus(),
-    );
+    requestAnimationFrame(() => sessionRegistry.focusActive(task.id, 'drawer'));
   };
   const unpushed = useUnpushedCommits(task.path);
 
@@ -538,7 +534,6 @@ export function RightInspector({
           bottom edge as the main sheet. The sheets (list, editor, terminals)
           share the terminal palette's ground. */}
       <div
-        ref={columnRef}
         className={cn('flex h-full min-w-0 flex-col bg-ground pt-2 pr-2 pb-2', railed && 'hidden')}
         style={{ '--sheet-bg': terminalTheme.background } as CSSProperties}
       >

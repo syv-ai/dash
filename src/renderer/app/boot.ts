@@ -60,6 +60,7 @@ export const BOOT_ORDER: readonly StoreModule[] = [
   workspaceHostModule,
   layoutModule({
     focusTask: (id) => sessionRegistry.get(id)?.focus(),
+    focusDrawer: (id) => sessionRegistry.focusActive(id, 'drawer'),
     expandShellDrawer,
     loadEditor: loadEditorGroups,
   }),

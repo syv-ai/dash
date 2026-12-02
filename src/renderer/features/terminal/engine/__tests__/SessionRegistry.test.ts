@@ -9,12 +9,19 @@ const { FakeSession } = vi.hoisted(() => {
     readonly id: string;
     isShown = false;
     isBusy = false;
+    isLive = false;
     isTaskPane: boolean;
     calls: string[] = [];
     restart = vi.fn(async () => {
       this.calls.push('restart');
     });
-    constructor(readonly opts: Record<string, unknown> & { id: string; onShown?: () => void }) {
+    constructor(
+      readonly opts: Record<string, unknown> & {
+        id: string;
+        onShown?: () => void;
+        onLive?: () => void;
+      },
+    ) {
       this.id = opts.id;
       this.isTaskPane = !opts.shellOnly && !opts.isTui;
       FakeSession.created.push(this);
@@ -29,6 +36,7 @@ const { FakeSession } = vi.hoisted(() => {
       this.isShown = false;
     });
     dispose = vi.fn(() => this.calls.push('dispose'));
+    focus = vi.fn();
     setTerminalTheme = vi.fn();
     setTerminalFont = vi.fn();
     /** The pane mounted: what TerminalSessionManager.attach reports. */
@@ -38,6 +46,11 @@ const { FakeSession } = vi.hoisted(() => {
     }
     hide() {
       this.isShown = false;
+    }
+    /** Connected to its PTY: what TerminalSessionManager reports. */
+    goLive() {
+      this.isLive = true;
+      this.opts.onLive?.();
     }
   }
   return { FakeSession };
@@ -149,42 +162,34 @@ describe('SessionRegistry: dispose', () => {
   it('dispose disposes and forgets the session', async () => {
     registry.getOrCreate({ id: 't1', cwd: '/w' });
     const s = fake('t1');
-    await registry.dispose('t1');
+    registry.dispose('t1');
     expect(s.dispose).toHaveBeenCalledTimes(1);
     expect(registry.has('t1')).toBe(false);
   });
 
   it('dispose then getOrCreate makes a fresh session', async () => {
     const first = registry.getOrCreate({ id: 't1', cwd: '/w' });
-    await registry.dispose('t1');
+    registry.dispose('t1');
     const second = registry.getOrCreate({ id: 't1', cwd: '/w' });
     expect(second).not.toBe(first);
   });
 
-  it('disposeByPrefix drops every id starting with the prefix', async () => {
-    for (const id of ['shell:t1', 'shell:t1:2', 'shell:t2', 't1']) {
-      registry.getOrCreate({ id, cwd: '/w', shellOnly: id.startsWith('shell:') });
+  it("disposeTaskShells takes a task's shell and its tabs, and leaves t10's and the agent", () => {
+    for (const id of ['t1', 'shell:t1', 'shell:t1:t2', 'shell:t10', 'service:t1:web']) {
+      registry.getOrCreate({ id, cwd: '/w', shellOnly: id !== 't1' });
     }
-    await registry.disposeByPrefix('shell:t1:');
-    expect(registry.has('shell:t1:2')).toBe(false);
-    expect(registry.has('shell:t1')).toBe(true);
-    expect(registry.has('shell:t2')).toBe(true);
-  });
-
-  it("disposeTaskShells takes a task's shell and its tabs, and leaves t10's and the agent", async () => {
-    for (const id of ['t1', 'shell:t1', 'shell:t1:t2', 'shell:t10']) {
-      registry.getOrCreate({ id, cwd: '/w', shellOnly: id.startsWith('shell:') });
-    }
-    await registry.disposeTaskShells('t1');
+    registry.disposeTaskShells('t1');
     expect(registry.has('shell:t1') || registry.has('shell:t1:t2')).toBe(false);
-    expect(registry.has('shell:t10')).toBe(true);
-    expect(registry.has('t1')).toBe(true);
+    expect(['shell:t10', 't1', 'service:t1:web'].every((id) => registry.has(id))).toBe(true);
   });
 
-  it("names a task's shell shell:<task> and its tabs shell:<task>:<tab>", async () => {
-    const { taskShellId } = await import('../SessionRegistry');
-    expect(taskShellId('t1')).toBe('shell:t1');
-    expect(taskShellId('t1', 't9')).toBe('shell:t1:t9');
+  it("disposeTaskServices takes a task's run and logs tabs, and leaves t10's and its shell", () => {
+    for (const id of ['shell:t1', 'service:t1:web', 'service:t1:web:logs', 'service:t10:web']) {
+      registry.getOrCreate({ id, cwd: '/w', shellOnly: true, isTui: id.startsWith('service:') });
+    }
+    registry.disposeTaskServices('t1');
+    expect(registry.has('service:t1:web') || registry.has('service:t1:web:logs')).toBe(false);
+    expect(registry.has('service:t10:web') && registry.has('shell:t1')).toBe(true);
   });
 });
 
@@ -283,7 +288,7 @@ describe('SessionRegistry: kept terminals (eviction)', () => {
   it('a disposed terminal leaves the recency list', async () => {
     registry.setKeptReady(2, () => false);
     viewInTurn(['a', 'b']);
-    await registry.dispose('a');
+    registry.dispose('a');
     viewInTurn(['c']);
     expect(registry.has('b')).toBe(true);
   });
@@ -335,5 +340,77 @@ describe('SessionRegistry: theme and font fan-out', () => {
     registry.setAllTerminalFonts('Menlo');
     expect(fake('a').setTerminalFont).toHaveBeenCalledWith('Menlo');
     expect(fake('b').setTerminalFont).toHaveBeenCalledWith('Menlo');
+  });
+});
+
+describe('SessionRegistry: whenLive', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('resolves at once with a session already live', async () => {
+    registry.getOrCreate({ id: 't1', cwd: '/w' });
+    fake('t1').isLive = true;
+    await expect(registry.whenLive('t1', 1000)).resolves.toBe(fake('t1'));
+  });
+
+  it('waits for a session created and connected after the call', async () => {
+    const live = registry.whenLive('t1', 1000);
+    registry.getOrCreate({ id: 't1', cwd: '/w' });
+    fake('t1').goLive();
+    await expect(live).resolves.toBe(fake('t1'));
+  });
+
+  it('resolves null when no session connects in time, and ignores a later one', async () => {
+    registry.getOrCreate({ id: 't1', cwd: '/w' });
+    const live = registry.whenLive('t1', 1000);
+    vi.advanceTimersByTime(1000);
+    fake('t1').goLive();
+    await expect(live).resolves.toBeNull();
+  });
+
+  it("another session going live doesn't settle it", async () => {
+    let settled = false;
+    void registry.whenLive('t1', 1000).then(() => (settled = true));
+    registry.getOrCreate({ id: 't2', cwd: '/w' });
+    fake('t2').goLive();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+  });
+});
+
+describe('SessionRegistry: focusActive', () => {
+  function shown(ids: string[]) {
+    for (const id of ids) {
+      registry.getOrCreate({ id, cwd: '/w', shellOnly: id !== 't1' && id !== 't2' });
+      fake(id).show();
+    }
+  }
+
+  it("focuses the task's shown drawer tab, not its agent or another task's", () => {
+    shown(['t1', 'shell:t1:a', 'shell:t2']);
+    registry.getOrCreate({ id: 'shell:t1', cwd: '/w', shellOnly: true });
+    expect(registry.focusActive('t1', 'drawer')).toBe(true);
+    expect(fake('shell:t1:a').focus).toHaveBeenCalledOnce();
+    expect(fake('shell:t1').focus).not.toHaveBeenCalled();
+    expect(fake('t1').focus).not.toHaveBeenCalled();
+    expect(fake('shell:t2').focus).not.toHaveBeenCalled();
+  });
+
+  it("focuses the task's agent pane, not its drawer", () => {
+    shown(['shell:t1', 't1']);
+    expect(registry.focusActive('t1', 'agent')).toBe(true);
+    expect(fake('t1').focus).toHaveBeenCalledOnce();
+    expect(fake('shell:t1').focus).not.toHaveBeenCalled();
+  });
+
+  it('a service tab is a drawer tab', () => {
+    shown(['service:t1:web']);
+    expect(registry.focusActive('t1', 'drawer')).toBe(true);
+  });
+
+  it('false when the terminal is not shown', () => {
+    registry.getOrCreate({ id: 't1', cwd: '/w' });
+    expect(registry.focusActive('t1', 'agent')).toBe(false);
+    expect(registry.focusActive('t1', 'drawer')).toBe(false);
   });
 });

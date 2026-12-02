@@ -12,7 +12,7 @@ import type { Release } from '@renderer/platform';
 vi.mock('@renderer/features/terminal/engine/SessionRegistry', () => ({
   sessionRegistry: {
     dispose: vi.fn(),
-    disposeByPrefix: vi.fn(),
+    disposeTaskServices: vi.fn(),
     restartAllForTask: vi.fn(),
   },
 }));

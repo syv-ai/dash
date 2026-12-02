@@ -14,12 +14,7 @@ import { terminalLinkVerdict } from './linkVerdict';
 import type { ITheme } from '@xterm/xterm';
 import { resolveTheme } from './terminalThemes';
 import { getTerminalFont } from './terminalFonts';
-import {
-  ptyExitFallback,
-  foreignSessionJobId,
-  reattachWithin,
-  REATTACH_TIMEOUT_MS,
-} from './ptyExitFallback';
+import { ptyExitFallback, reattachWithin, REATTACH_TIMEOUT_MS } from './ptyExitFallback';
 import { clackBlock, clackExitBlock } from './clackLines';
 import type { TerminalActivity } from './resizeVeil';
 import { FitScheduler } from './FitScheduler';
@@ -28,7 +23,7 @@ import { WebglLifecycle } from './WebglLifecycle';
 import { repaintOnCanvasResize } from './webglCanvasRepaint';
 import { MouseModeTracker } from './mouseModeFilter';
 import { HiddenOutput } from './hiddenOutput';
-import { macShellKeySequence } from './shellKeys';
+import { terminalKeyAction, type TerminalKeyAction } from './terminalKeys';
 import { TUI_COLS, TUI_ROWS } from '@shared/tuiProtocol';
 import { SessionLifecycle, type OpToken } from './sessionLifecycle';
 import {
@@ -43,6 +38,7 @@ import {
 import { bus, ipc, openLink } from '@renderer/platform';
 import { os } from '@renderer/lib';
 import { basename } from '@shared/paths';
+import { parsePtyId } from '@shared/ptyIds';
 import { osc7Path } from './fileLinkTarget';
 
 // Heap mark above which a terminal trims its own scrollback. `usedJSHeapSize` is
@@ -72,7 +68,7 @@ export class TerminalSessionManager {
   private terminal: Terminal;
   private fitAddon: FitAddon;
   private searchAddon: SearchAddon;
-  private readonly lifecycle = new SessionLifecycle();
+  private readonly lifecycle = new SessionLifecycle(() => this.onLive?.());
   private readonly port: PtyPort;
   /** The xterm side of the session's runs (see sessionRuns). */
   private readonly host: SessionHost;
@@ -97,6 +93,9 @@ export class TerminalSessionManager {
   private onFindKey: (() => void) | null = null;
   private readonly onActivity: ((activity: TerminalActivity) => void) | null;
   private readonly onShown: (() => void) | null;
+  private readonly onLive: (() => void) | null;
+  /** The supervisor job a session that belongs to no task is attached by. */
+  private readonly foreignJobId: string | null;
   /** The scrollback while shown; memory pressure lowers it (checkMemory). */
   private scrollbackCap: number;
   // A trailing debounce: a panel ease resizes every frame, so the fit lands
@@ -151,19 +150,24 @@ export class TerminalSessionManager {
     onActivity?: (activity: TerminalActivity) => void;
     /** Called on every attach to a pane (see keptTerminals). */
     onShown?: () => void;
+    /** Called each time it connects to its PTY (see `isLive`). */
+    onLive?: () => void;
     /** main, for the runs (default: the bridge). */
     port?: PtyPort;
   }) {
     this.id = opts.id;
     this.onActivity = opts.onActivity ?? null;
     this.onShown = opts.onShown ?? null;
+    this.onLive = opts.onLive ?? null;
     this.cwd = opts.cwd;
     this.liveCwd = opts.cwd;
     this.permissionMode = opts.permissionMode ?? 'default';
     this.isDark = opts.isDark ?? true;
     this.shellOnly = opts.shellOnly ?? false;
     this.isTui = opts.isTui ?? false;
-    this.pinnedTui = this.isTui && opts.id.startsWith('tui:');
+    const pty = parsePtyId(opts.id);
+    this.pinnedTui = this.isTui && pty.kind === 'tui';
+    this.foreignJobId = pty.kind === 'session' ? pty.jobId || null : null;
     this.themeId = opts.themeId ?? 'default';
     this.scrollbackCap = this.shellOnly ? SHELL_SCROLLBACK : AGENT_SCROLLBACK;
     this.gpu = this.createGpu();
@@ -241,116 +245,51 @@ export class TerminalSessionManager {
       return false;
     });
 
-    this.terminal.attachCustomKeyEventHandler((e) => {
-      if (e.type !== 'keydown') return true;
+    this.terminal.attachCustomKeyEventHandler((e) =>
+      this.runKey(
+        e,
+        terminalKeyAction(e, os, {
+          shellOnly: this.shellOnly,
+          hasSelection: this.terminal.hasSelection(),
+          canFind: this.onFindKey !== null,
+        }),
+      ),
+    );
 
-      const isMac = os === 'darwin';
+    this.terminal.onData((data) => this.writeInput(data));
+  }
 
-      // Drawer shell: Option/Cmd+arrows move by word / to line ends, as in
-      // Terminal.app. Agent panes keep xterm's encoding for Claude Code.
-      if (isMac && this.shellOnly) {
-        const seq = macShellKeySequence(e);
-        if (seq) {
-          e.preventDefault();
-          ipc().ptyInput({ id: this.id, data: seq });
-          return false;
-        }
+  /** Does what `terminalKeyAction` decided; false when the key is taken from xterm. */
+  private runKey(e: KeyboardEvent, action: TerminalKeyAction): boolean {
+    switch (action.kind) {
+      case 'pass':
+        return true;
+      case 'bubble':
+        return false;
+      case 'copy': {
+        const sel = this.terminal.getSelection() || (action.explicit ? this.lastSelection : '');
+        if (!sel) return true;
+        e.preventDefault();
+        ipc().clipboardWriteText(sel);
+        return false;
       }
-
-      // Match by physical key (e.code) so alternate keyboard layouts where
-      // Ctrl+Shift+C reports e.key as something other than 'C' still work.
-      const isKeyC = e.code === 'KeyC';
-      const isKeyV = e.code === 'KeyV';
-
-      // Copy: Cmd+C (macOS) or Ctrl+Shift+C (Linux); also Ctrl+C anywhere with
-      // a selection (as native terminals: copies when selected, else SIGINT).
-      // Explicit shortcuts fall back to lastSelection.
-      const isExplicitCopy =
-        (isMac && e.metaKey && isKeyC && !e.ctrlKey) ||
-        (!isMac && e.ctrlKey && e.shiftKey && isKeyC);
-      const isPlainCtrlC = e.ctrlKey && !e.shiftKey && isKeyC && this.terminal.hasSelection();
-      if (isExplicitCopy || isPlainCtrlC) {
-        const sel = this.terminal.getSelection() || (isExplicitCopy ? this.lastSelection : '');
-        if (sel) {
-          e.preventDefault();
-          ipc().clipboardWriteText(sel);
-          return false;
-        }
-      }
-
-      // Paste: Cmd+V (macOS) or Ctrl+Shift+V (Linux)
-      if (
-        (isMac && e.metaKey && isKeyV && !e.ctrlKey) ||
-        (!isMac && e.ctrlKey && e.shiftKey && isKeyV)
-      ) {
+      case 'input':
+        e.preventDefault();
+        this.writeInput(action.data);
+        return false;
+      case 'paste':
         e.preventDefault();
         void this.pasteFromClipboard();
         return false;
-      }
-
-      // Select all: Cmd+A (macOS) or Ctrl+Shift+A (Linux). xterm binds Cmd+A
-      // itself on macOS; handling it here too keeps both platforms explicit and
-      // stops Electron's default Edit menu from also running its selectAll role.
-      if (
-        e.code === 'KeyA' &&
-        !e.altKey &&
-        ((isMac && e.metaKey && !e.ctrlKey && !e.shiftKey) ||
-          (!isMac && e.ctrlKey && e.shiftKey && !e.metaKey))
-      ) {
+      case 'selectAll':
         e.preventDefault();
         this.terminal.selectAll();
         return false;
-      }
-
-      // Find: Cmd+F (macOS) or Ctrl+F (Linux/Win), intercepted here so it fires
-      // while the terminal owns focus.
-      if (
-        this.onFindKey &&
-        e.code === 'KeyF' &&
-        !e.shiftKey &&
-        !e.altKey &&
-        ((isMac && e.metaKey && !e.ctrlKey) || (!isMac && e.ctrlKey && !e.metaKey))
-      ) {
+      case 'find':
         e.preventDefault();
-        this.onFindKey();
+        this.onFindKey?.();
         return false;
-      }
-
-      // Ctrl+Tab — let it bubble to window for rotation cycling
-      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
-        return false;
-      }
-
-      // Shift+Enter → Ctrl+J (multiline input for Claude Code)
-      if (e.key === 'Enter' && e.shiftKey) {
-        e.preventDefault();
-        ipc().ptyInput({ id: this.id, data: '\x0A' });
-        return false;
-      }
-
-      // Cmd+Left → Home (Ctrl+A), Cmd+Right → End (Ctrl+E), Cmd+Backspace → Kill line (Ctrl+U)
-      if (e.metaKey && e.key === 'ArrowLeft') {
-        e.preventDefault();
-        ipc().ptyInput({ id: this.id, data: '\x01' });
-        return false;
-      }
-      if (e.metaKey && e.key === 'ArrowRight') {
-        e.preventDefault();
-        ipc().ptyInput({ id: this.id, data: '\x05' });
-        return false;
-      }
-      if (e.metaKey && e.key === 'Backspace') {
-        e.preventDefault();
-        ipc().ptyInput({ id: this.id, data: '\x15' });
-        return false;
-      }
-
-      return true;
-    });
-
-    this.terminal.onData((data) => {
-      ipc().ptyInput({ id: this.id, data });
-    });
+    }
   }
 
   private createHost(): SessionHost {
@@ -361,7 +300,7 @@ export class TerminalSessionManager {
       cwd: this.cwd,
       shellOnly: this.shellOnly,
       isTui: this.isTui,
-      foreign: foreignSessionJobId(this.id) !== null,
+      foreign: this.foreignJobId !== null,
       get container() {
         return session.currentContainer;
       },
@@ -427,8 +366,7 @@ export class TerminalSessionManager {
 
     // xterm 6 removed the canvas renderer; the choices are WebGL or the DOM
     // renderer. On Linux, WebGL has had compositing bugs that blank the terminal on
-    // content updates. NOTE: the DOM renderer historically clips the last
-    // glyph of full rows — re-verify on Linux under the current Chromium.
+    // content updates.
     if (os === 'linux') return null;
 
     return new WebglLifecycle({
@@ -638,7 +576,7 @@ export class TerminalSessionManager {
     if (this.unsubData) this.unsubData();
     if (this.unsubExit) this.unsubExit();
 
-    void ipc().ptyKill(this.id);
+    void this.port.ptyKill(this.id);
     this.stopCanvasRepaint();
     this.gpu?.dispose(); // frees the WebGL context now, not at GC
     this.terminal.dispose();
@@ -670,7 +608,7 @@ export class TerminalSessionManager {
   /** A task's agent pane: not a drawer shell, side-car TUI, service tab or
    *  foreign session. Only these are kept or disposed by recency. */
   get isTaskPane(): boolean {
-    return !this.shellOnly && !this.isTui && !foreignSessionJobId(this.id);
+    return !this.shellOnly && !this.isTui && this.foreignJobId === null;
   }
 
   /** Mounted in a pane now. */
@@ -821,7 +759,7 @@ export class TerminalSessionManager {
   }
 
   writeInput(data: string) {
-    ipc().ptyInput({ id: this.id, data });
+    this.port.ptyInput({ id: this.id, data });
   }
 
   /**
@@ -834,9 +772,9 @@ export class TerminalSessionManager {
     const api = ipc();
     const text = await api.clipboardReadText();
     if (text) {
-      api.ptyInput({ id: this.id, data: text });
+      this.writeInput(text);
     } else if (!this.shellOnly && (await api.clipboardHasImage())) {
-      api.ptyInput({ id: this.id, data: '\x16' });
+      this.writeInput('\x16');
     }
   }
 
@@ -972,9 +910,9 @@ export class TerminalSessionManager {
       const dims = this.proposeDims();
       if (dims) {
         const cols = this.ptyCols(dims.cols);
-        ipc().ptyResize({ id: this.id, cols, rows: dims.rows + 1 });
+        this.port.ptyResize({ id: this.id, cols, rows: dims.rows + 1 });
         setTimeout(() => {
-          ipc().ptyResize({ id: this.id, cols, rows: dims.rows });
+          this.port.ptyResize({ id: this.id, cols, rows: dims.rows });
         }, 50);
       }
     }
@@ -1033,7 +971,7 @@ export class TerminalSessionManager {
     if (cols === this.lastPtyCols && dims.rows === this.lastPtyRows) return;
     this.lastPtyCols = cols;
     this.lastPtyRows = dims.rows;
-    ipc().ptyResize({ id: this.id, cols, rows: dims.rows });
+    this.port.ptyResize({ id: this.id, cols, rows: dims.rows });
   }
 
   /** Whether a box `height` px tall (visible) fits a different grid than
@@ -1063,9 +1001,9 @@ export class TerminalSessionManager {
 
     // A foreign session (started outside Dash) is attached by job id; a task
     // pane is started by task id and main resolves the job.
-    const foreignJobId = foreignSessionJobId(this.id);
+    const foreignJobId = this.foreignJobId;
     const startDirect = () =>
-      ipc().ptyStartDirect({
+      this.port.ptyStartDirect({
         id: this.id,
         cwd: this.cwd,
         cols,
@@ -1074,7 +1012,7 @@ export class TerminalSessionManager {
         isDark: this.isDark,
       });
     let resp = foreignJobId
-      ? await ipc().sessionAttach({
+      ? await this.port.sessionAttach({
           jobId: foreignJobId,
           cwd: this.cwd,
           cols,
@@ -1174,7 +1112,7 @@ export class TerminalSessionManager {
             'Accept its prompt and the task session starts.',
           ),
     );
-    const resp = await ipc().ptyTrustWorkspace({
+    const resp = await this.port.ptyTrustWorkspace({
       id: this.id,
       cols,
       rows,
@@ -1245,7 +1183,7 @@ export class TerminalSessionManager {
     this.unsubExit = bus.on(`pty:exit:${this.id}`, (info) => {
       if (this.lifecycle.disposed) return;
 
-      void ipc().ptyKill(this.id);
+      void this.port.ptyKill(this.id);
 
       const fallback = ptyExitFallback(this.id, this.isTui, this.shellOnly, info.reattach);
       if (fallback.action === 'reattach') {
@@ -1273,25 +1211,10 @@ export class TerminalSessionManager {
 
       this.terminal.write('\x1b[?25h');
 
-      void ipc()
-        .ptyStart({ id: this.id, cwd: this.cwd, ...this.spawnSize() })
-        .then(() => {
-          this.connectPtyListeners();
-        });
+      void this.port.ptyStart({ id: this.id, cwd: this.cwd, ...this.spawnSize() }).then(() => {
+        this.connectPtyListeners();
+      });
     });
-  }
-
-  private async restoreSnapshot(): Promise<boolean> {
-    try {
-      const resp = await ipc().ptyGetSnapshot(this.id);
-      if (resp.success && resp.data && resp.data.data) {
-        this.terminal.write(resp.data.data);
-        return true;
-      }
-    } catch (err) {
-      console.warn('[terminal] restoreSnapshot failed:', err);
-    }
-    return false;
   }
 
   /**

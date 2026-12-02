@@ -42,6 +42,9 @@ export class SessionLifecycle {
   /** Re-attaching on its own after Dash cycled the session. */
   reconnecting = false;
 
+  /** `onStarted` hears each time the session connects to its PTY. */
+  constructor(private readonly onStarted: () => void = () => {}) {}
+
   begin(op: LifecycleOp): OpToken {
     if (op === 'restart') this.ptyEpoch++;
     else if (op === 'reconnect' || PANE_OPS.has(op)) this.paneGeneration++;
@@ -113,7 +116,10 @@ export class SessionLifecycle {
 
   /** Set by a run, and only while its op owns the PTY. */
   setStarted(token: OpToken, started: boolean): void {
-    if (token.ptyCurrent) this._ptyStarted = started;
+    if (!token.ptyCurrent) return;
+    const connected = started && !this._ptyStarted;
+    this._ptyStarted = started;
+    if (connected) this.onStarted();
   }
 
   /** The PTY or its attach client exited, or its start was cancelled: the next attach starts it again. */
