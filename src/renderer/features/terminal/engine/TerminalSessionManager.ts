@@ -16,6 +16,7 @@ import { resolveTheme } from './terminalThemes';
 import { getTerminalFont } from './terminalFonts';
 import { ptyExitFallback, reattachWithin, REATTACH_TIMEOUT_MS } from './ptyExitFallback';
 import { clackBlock, clackExitBlock } from './clackLines';
+import { startFailureBlock } from './startFailure';
 import type { TerminalActivity } from './resizeVeil';
 import { FitScheduler } from './FitScheduler';
 import { domCellAdvance, nextDomCellWidth, PROBE_GLYPHS } from './domCellAdvance';
@@ -1036,49 +1037,12 @@ export class TerminalSessionManager {
       this.lastPtyRows = rows;
     }
 
-    let isDirectSpawn = true;
-    if (!resp.success) {
-      isDirectSpawn = false;
-      const isNativeModuleError = resp.error?.includes('[native module]');
-      if (resp.code === 'CANCELLED') {
-        // A kill superseded the start (the pane closed, the task was archived,
-        // deleted or put to sleep): nothing failed, so write nothing. The run
-        // offers Re-attach if the pane still shows (sessionRuns).
-      } else if (resp.code === 'UNSUPPORTED_CLI') {
-        // Normally ClaudeCliGate shows instead of this terminal; if not, say
-        // why and stay put — a shell here would hide the real problem.
-        this.terminal.write(
-          clackBlock('error', 'Cannot start the task session.', resp.error ?? 'Unsupported CLI'),
-        );
-      } else if (isNativeModuleError) {
-        this.terminal.write(
-          clackBlock(
-            'error',
-            'Terminal failed to start: native module error.',
-            import.meta.env.DEV
-              ? 'Rebuild native modules with: pnpm run rebuild'
-              : 'Reinstall Dash to repair it.',
-            ...(resp.error ? [resp.error] : []),
-          ),
-        );
-      } else {
-        // Dispatch or attach failed (supervisor refused, CLI missing). No
-        // shell fallback: the pane belongs to the session, and a shell here
-        // would hide the failure behind a working prompt.
-        this.terminal.write(
-          clackBlock(
-            'error',
-            'Could not start the Claude session.',
-            ...(resp.error ? [resp.error] : []),
-            'Use Restart in the task menu to try again.',
-          ),
-        );
-      }
-    }
+    const failure = startFailureBlock(resp, import.meta.env.DEV);
+    if (failure) this.terminal.write(failure);
 
     return {
       ok: resp.success,
-      isDirectSpawn,
+      isDirectSpawn: resp.success,
       cancelled: !resp.success && resp.code === 'CANCELLED',
     };
   }
