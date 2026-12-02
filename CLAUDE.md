@@ -19,6 +19,6 @@ Electron app that runs Claude Code across projects, each task in its own git wor
 
 ## Modules
 
-- **Shape**: `src/shared/` is pure code both processes run, and `src/shared/ipc/` is the IPC contract. Main is described in `src/main/CLAUDE.md`, the renderer in `src/renderer/CLAUDE.md`.
+- **Shape**: `src/shared/` is pure code either process may run, and `src/shared/ipc/` is the IPC contract. Main is described in `src/main/CLAUDE.md`, the renderer in `src/renderer/CLAUDE.md`.
 - **Layers**: `scripts/guard/layers.cjs` owns what may import what (`LAYERS`, `SERVICE_TIERS`, `FEATURE_TIERS`). The agent hook and `pnpm lint:boundaries` report a crossing with its fix. Read it before you add a module or an import between modules.
 - **Surface**: a module with an `index.ts` is imported through it, or through its `views.ts` (components) or `browser.ts` (browser-only code).
