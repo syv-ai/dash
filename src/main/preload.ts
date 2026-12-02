@@ -287,7 +287,7 @@ const STATIC_EVENTS = [
   'systemHealth:snapshot',
   'task:changed',
   'task:noticeHeld',
-  'tokenStats:changed',
+  'tokenStats:totals',
   'usage:limit',
   'wizard:dismiss',
   'wizard:migrated',

@@ -25,7 +25,7 @@ export const tokenStatsModule: StoreModule = {
       const resp = await ipc().getGlobalTokenStats();
       if (token.current && resp.success && resp.data) useTokenStats.setState({ global: resp.data });
     };
-    add(bus.on('tokenStats:changed', () => void refresh()));
+    add(bus.on('tokenStats:totals', () => void refresh()));
     // A deleted task leaves the project list as it was, but not the sum.
     add(bus.on('task:changed', () => void refresh()));
     add(

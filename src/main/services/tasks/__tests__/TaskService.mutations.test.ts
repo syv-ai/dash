@@ -39,10 +39,10 @@ vi.mock('@main/services/projects', () => ({ loadWorkspaceConfig: () => null }));
 
 import { DatabaseService, runMigrations } from '@main/db';
 import { TaskService } from '../TaskService';
-import { taskEvents, type TasksChangedEvent } from '../taskEvents';
+import { taskEvents, type TaskChangedEvent } from '../taskEvents';
 
 const changed: string[] = [];
-taskEvents.on('tasks-changed', (e: TasksChangedEvent) => changed.push(e.projectId));
+taskEvents.on('task-changed', (e: TaskChangedEvent) => changed.push(e.projectId));
 
 const linkedItems = [{ provider: 'github' as const, id: 7, title: 'Login bug', url: 'u' }];
 

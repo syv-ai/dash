@@ -137,7 +137,7 @@ export const projectsModule: StoreModule = {
       }),
     );
     // A task's tokens were recounted: its totals, leaving its Task alone.
-    add(bus.on('tokenStats:changed', (update) => useProjects.getState().applyTokenStats(update)));
+    add(bus.on('tokenStats:totals', (update) => useProjects.getState().applyTokenStats(update)));
     // The control API added a project; the active one stays.
     add(bus.on('project:changed', () => void useProjects.getState().loadProjects()));
     // A notification click, or the control API's tasks.open: the task may live in another project.

@@ -52,7 +52,8 @@ export interface MainEvents {
   'task:changed': { projectId: string };
   /** A task's notice to whoever messaged it reached none of their watches; Dash holds it. */
   'task:noticeHeld': HeldTaskNotice;
-  'tokenStats:changed': TokenStatsUpdate;
+  /** A task's token totals, recounted. */
+  'tokenStats:totals': TokenStatsUpdate;
   /** A project's new-memory count changed (main watches every project's memory folder). */
   'memory:newCount': { projectId: string; count: number };
   /** Something in a project's memory folder changed. */

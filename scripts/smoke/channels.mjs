@@ -28,7 +28,7 @@ export const CHANNELS = {
   // The sidebar's supervisor sessions.
   'session:list': 1,
   // The projects store's per-task totals and usage's global sum.
-  'tokenStats:changed': 2,
+  'tokenStats:totals': 2,
   // The projects store's task reload and usage's global sum.
   'task:changed': 2,
   // The comments store's reload and review's summaries.

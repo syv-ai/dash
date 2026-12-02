@@ -40,7 +40,7 @@ describe('tokenStatsService.recomputeForTask', () => {
     await running;
 
     expect(m.aggregate).toHaveBeenCalledTimes(2);
-    expect(m.broadcast).toHaveBeenLastCalledWith('tokenStats:changed', {
+    expect(m.broadcast).toHaveBeenLastCalledWith('tokenStats:totals', {
       taskId: 't1',
       inputTokens: 2,
     });

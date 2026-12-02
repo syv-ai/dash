@@ -1,13 +1,13 @@
 import { EventEmitter } from 'events';
 import { broadcast } from '@main/utils/broadcast';
 
-export interface TasksChangedEvent {
+export interface TaskChangedEvent {
   projectId: string;
 }
 
 /**
  * "A project's tasks changed" (created, archived, restored, deleted), for
- * listeners in main (`taskEvents.on('tasks-changed', …)`) and the renderer
+ * listeners in main (`taskEvents.on('task-changed', …)`) and the renderer
  * (`task:changed`), which reloads that project's task list. Whatever changes
  * a task's row or view emits it (TaskService, the task handlers, a session
  * start that finds an env value unreadable), so a task created by the control
@@ -15,8 +15,8 @@ export interface TasksChangedEvent {
  */
 class TaskEvents extends EventEmitter {
   emitChanged(projectId: string): void {
-    const event: TasksChangedEvent = { projectId };
-    this.emit('tasks-changed', event);
+    const event: TaskChangedEvent = { projectId };
+    this.emit('task-changed', event);
     broadcast('task:changed', event);
   }
 

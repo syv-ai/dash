@@ -223,7 +223,7 @@ describe('projectsModule', () => {
   it("writes main's token push into that task's totals, leaving its Task alone", async () => {
     const { bus, useProjects } = await boot();
     const before = useProjects.getState().tasksByProject.p1;
-    bus.emit('tokenStats:changed', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
+    bus.emit('tokenStats:totals', { taskId: 't2', totalTokens: 999, totalCostUsd: 1.5 });
     expect(useProjects.getState().tokenTotals.t2).toEqual({ totalTokens: 999, totalCostUsd: 1.5 });
     expect(useProjects.getState().tasksByProject.p1).toBe(before);
   });

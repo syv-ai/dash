@@ -386,14 +386,14 @@ describe('TaskService.create', () => {
     ]);
   });
 
-  it('emits tasks-changed for the project', async () => {
+  it('emits task-changed for the project', async () => {
     const seen: string[] = [];
     const on = ({ projectId }: { projectId: string }) => seen.push(projectId);
-    taskEvents.on('tasks-changed', on);
+    taskEvents.on('task-changed', on);
     try {
       await TaskService.create(newBranchInput(), UI);
     } finally {
-      taskEvents.off('tasks-changed', on);
+      taskEvents.off('task-changed', on);
     }
     expect(seen).toEqual(['p1']);
   });
@@ -453,13 +453,13 @@ describe('TaskService.create rollback', () => {
     fail.contextPrompt = true;
     const changed: string[] = [];
     const on = ({ projectId }: { projectId: string }) => changed.push(projectId);
-    taskEvents.on('tasks-changed', on);
+    taskEvents.on('task-changed', on);
     try {
       await expect(
         TaskService.create(newBranchInput({ contextPrompt: 'Use pnpm.' }), UI),
       ).rejects.toThrow('disk full');
     } finally {
-      taskEvents.off('tasks-changed', on);
+      taskEvents.off('task-changed', on);
     }
     expect(db.tasks).toEqual([]);
     expect(worktree.removeWorktree).toHaveBeenCalledWith(
@@ -541,7 +541,7 @@ describe('TaskService.delete', () => {
     seedTask({ branchCreatedByDash: true });
     const seen: string[] = [];
     const on = ({ projectId }: { projectId: string }) => seen.push(projectId);
-    taskEvents.on('tasks-changed', on);
+    taskEvents.on('task-changed', on);
     try {
       await TaskService.delete('del', {
         deleteWorktreeDir: true,
@@ -549,7 +549,7 @@ describe('TaskService.delete', () => {
         deleteRemoteBranch: false,
       });
     } finally {
-      taskEvents.off('tasks-changed', on);
+      taskEvents.off('task-changed', on);
     }
     expect(worktree.removeWorktree).toHaveBeenCalledWith(
       '/repo/app',
@@ -655,7 +655,7 @@ describe('TaskService.archive / restore', () => {
     db.tasks.push({ id: 'a', projectId: 'p1', archivedAt: null } as Task);
     const seen: string[] = [];
     const on = ({ projectId }: { projectId: string }) => seen.push(projectId);
-    taskEvents.on('tasks-changed', on);
+    taskEvents.on('task-changed', on);
     try {
       await TaskService.archive('a');
       expect(stopTaskSession).toHaveBeenCalledWith('a', 'task_archived');
@@ -663,7 +663,7 @@ describe('TaskService.archive / restore', () => {
       await TaskService.restore('a');
       expect(db.tasks[0]!.archivedAt).toBeNull();
     } finally {
-      taskEvents.off('tasks-changed', on);
+      taskEvents.off('task-changed', on);
     }
     expect(seen).toEqual(['p1', 'p1']);
   });

@@ -203,8 +203,8 @@ export function taskDeps(): TaskCapabilityDeps {
       return () => activityEvents.off('change', listener);
     },
     onTasksChange: (listener) => {
-      taskEvents.on('tasks-changed', listener);
-      return () => taskEvents.off('tasks-changed', listener);
+      taskEvents.on('task-changed', listener);
+      return () => taskEvents.off('task-changed', listener);
     },
     taskDefaults,
     resolveBaseRef: (projectPath) => worktreeService.resolveBaseRef(projectPath),
