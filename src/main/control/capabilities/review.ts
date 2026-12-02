@@ -8,9 +8,9 @@ import type {
   PrReviewComment,
   PrReviewThread,
   Task,
-} from '../../../shared/types';
-import { parsePrScope, prScope } from '../../../shared/prScope';
-import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '../../../shared/diffComments';
+} from '@shared/types';
+import { parsePrScope, prScope } from '@shared/prScope';
+import { anchorStatus, canDemote, isReplyDraft, replyAnchor } from '@shared/diffComments';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import { ON_TASK, taskIdField } from './fields';
 import type { SummaryConflictError, TaskReviews } from '@main/services/review';
@@ -67,7 +67,7 @@ const COMMIT = z
   .describe(
     "The PR head commit the lines are in, in full; defaults to the PR's head now. Submit holds back a draft written on an older head",
   );
-/** A draft's version (D100): a count main keeps, one more with every write. */
+/** A draft's version: a count main keeps, one more with every write (a timestamp can repeat within a millisecond). */
 const IF_DRAFT_UNCHANGED_SINCE = z
   .number()
   .int()

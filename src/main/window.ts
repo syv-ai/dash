@@ -2,9 +2,9 @@ import { BrowserWindow } from 'electron';
 import * as path from 'path';
 import { wizardHost } from '@main/wizard';
 import { applyZoom } from './zoom';
-import type { LinkOpener } from './utils/linkOpener';
-import { mayNavigate } from './utils/navigation';
-import { realData } from './utils/realData';
+import type { LinkOpener } from '@main/utils/linkOpener';
+import { mayNavigate } from '@main/utils/navigation';
+import { realData } from '@main/utils/realData';
 
 const isDev = process.argv.includes('--dev');
 

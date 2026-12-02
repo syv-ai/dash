@@ -1,4 +1,4 @@
-import type { Project, StoredTask } from '../../../shared/types';
+import type { Project, StoredTask } from '@shared/types';
 import type { LiveSession } from '@main/services/claude';
 import type { TaskMessageLog, TaskMessageRecord } from '@main/services/session';
 import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';

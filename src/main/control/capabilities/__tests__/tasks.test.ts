@@ -1,10 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import type {
-  ActivityInfo,
-  CreateTaskInput,
-  StoredTask,
-  TaskLaunchOptions,
-} from '../../../../shared/types';
+import type { ActivityInfo, CreateTaskInput, StoredTask, TaskLaunchOptions } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import {
   fakeLookups,

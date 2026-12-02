@@ -1,4 +1,4 @@
-import type { Project } from '../../shared/types';
+import type { Project } from '@shared/types';
 import type { Caller } from '@main/utils/callers';
 import { ControlError, type CapabilityListing, type Registry, type StreamSink } from './registry';
 import { projectAtPath, resolveFrom } from '@main/utils/projectPaths';

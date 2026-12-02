@@ -17,16 +17,16 @@ import type {
   Task,
   TaskEnvChange,
   TaskLaunchOptions,
-} from '../../../shared/types';
-import { TASK_EFFORTS } from '../../../shared/effort';
-import { launchOptionsProblem } from '../../../shared/launchOptions';
-import { flagNoteText, validateExtraArgs } from '../../../shared/extraArgs';
-import { normalizeAddDirs } from '../../../shared/addDirs';
-import { pluginDirsOf } from '../../../shared/pluginDirs';
-import { envProblems, parseEnvAssignments } from '../../../shared/taskEnv';
-import type { AgentDefinition } from '../../../shared/slashCommands';
-import { githubSlug } from '../../../shared/urls';
-import type { WorkspaceTaskDefaults } from '../../../shared/workspaceConfig';
+} from '@shared/types';
+import { TASK_EFFORTS } from '@shared/effort';
+import { launchOptionsProblem } from '@shared/launchOptions';
+import { flagNoteText, validateExtraArgs } from '@shared/extraArgs';
+import { normalizeAddDirs } from '@shared/addDirs';
+import { pluginDirsOf } from '@shared/pluginDirs';
+import { envProblems, parseEnvAssignments } from '@shared/taskEnv';
+import type { AgentDefinition } from '@shared/slashCommands';
+import { githubSlug } from '@shared/urls';
+import type { WorkspaceTaskDefaults } from '@shared/workspaceConfig';
 import type { LiveSession, messageAddress } from '@main/services/claude';
 import type { TaskInbox, TaskMessageLog, TerminalMirror } from '@main/services/session';
 import type { TaskNotice, TaskNoticeBoard } from '@main/services/tasks';
@@ -35,7 +35,7 @@ import {
   permissionModeSchema,
   taskEffortSchema,
   taskModelSchema,
-} from '../../../shared/schemas/task';
+} from '@shared/schemas/task';
 import { ControlError, defineCapability, type Registry } from '../registry';
 import type { Caller } from '@main/utils/callers';
 import { defaultBaseRef } from './projects';

@@ -151,7 +151,7 @@ describe('lockHeldMessage', () => {
 describe('setRealData', () => {
   it('decides once per run', async () => {
     vi.resetModules();
-    const flag = await import('../utils/realData');
+    const flag = await import('@main/utils/realData');
     flag.setRealData('on');
     expect(() => flag.setRealData('off')).toThrow();
     expect(flag.realData()).toBe('on');

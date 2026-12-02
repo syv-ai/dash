@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import type { DiffComment, PrRef, PrReview, PrReviewThread } from '../../../../shared/types';
+import type { DiffComment, PrRef, PrReview, PrReviewThread } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';
 import { registerReviewCapabilities } from '../review';
-import { FORGE_CAPABILITIES } from '../../../../shared/forgeCapabilities';
+import { FORGE_CAPABILITIES } from '@shared/forgeCapabilities';
 
 let db: Database.Database;
 vi.mock('../../../db/client', () => ({ getRawDb: () => db }));

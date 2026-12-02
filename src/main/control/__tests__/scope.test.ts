@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Caller } from '@main/utils/callers';
 import { scopeFor } from '../scope';
-import type { Task } from '../../../shared/types';
+import type { Task } from '@shared/types';
 import { fakeLookups, makeProject, makeTask } from './fixtures';
 
 const pA = makeProject({ id: 'pA' });

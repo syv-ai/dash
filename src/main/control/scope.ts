@@ -1,4 +1,4 @@
-import type { Project, Task } from '../../shared/types';
+import type { Project, Task } from '@shared/types';
 import type { Caller } from '@main/utils/callers';
 
 /**

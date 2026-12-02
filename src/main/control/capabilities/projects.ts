@@ -1,13 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import { z } from 'zod';
-import type { Project } from '../../../shared/types';
-import type {
-  WorkspaceSessionConfig,
-  WorkspaceTaskDefaults,
-} from '../../../shared/workspaceConfig';
-import { launchOptionsProblem } from '../../../shared/launchOptions';
-import { normalizeAddDirs } from '../../../shared/addDirs';
+import type { Project } from '@shared/types';
+import type { WorkspaceSessionConfig, WorkspaceTaskDefaults } from '@shared/workspaceConfig';
+import { launchOptionsProblem } from '@shared/launchOptions';
+import { normalizeAddDirs } from '@shared/addDirs';
 
 /** projects.configure's changes; undefined keys stay as they are, '' / [] clear. */
 export interface ProjectConfigPatch {

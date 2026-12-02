@@ -14,10 +14,11 @@ import {
   RENDERER_RULES,
   linkDoorRule,
 } from './scripts/guard/selectors.mjs';
+import { throughAliasRule } from './scripts/guard/relativeImports.mjs';
 
-const [GUARD, BRIDGE, PLATFORM, LINKS] = GUARDED_PLUGINS;
+const [GUARD, BRIDGE, PLATFORM, LINKS, IMPORTS] = GUARDED_PLUGINS;
 
-// Motion is calm (U6): every transition and animation takes a motion token
+// Motion is calm: every transition and animation takes a motion token
 // (`duration-quick|calm|slow`, `ease-settle|calm`, or `MOTION_MS`/`EASE` from
 // lib/motion), never an ad-hoc length or curve. Flags a Tailwind
 // `duration-N`/`duration-[…]` or stock `ease-*` class, and an inline
@@ -79,6 +80,14 @@ export default tseslint.config(
       'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
     },
   },
+  // Main reaches shared, utils and another service package by alias (relativeImports.mjs).
+  // entry.ts loads before it installs the aliases, so it stays relative.
+  {
+    files: ['src/main/**/*.ts'],
+    ignores: ['src/main/entry.ts'],
+    plugins: { [IMPORTS]: { rules: { 'through-alias': throughAliasRule } } },
+    rules: { [`${IMPORTS}/through-alias`]: 'error' },
+  },
   // Main sends the renderer events only through broadcast/sendTo, which are
   // typed by MainEvents (@shared/ipc). The selector goes by the literal
   // channel, so it holds whatever the receiver is called (win.webContents,
@@ -113,7 +122,7 @@ export default tseslint.config(
           // Components are PascalCase (AppShell.tsx, TaskModal.tsx)…
           'src/renderer/app/**/!(use*).tsx': 'PASCAL_CASE',
           'src/renderer/features/**/!(use*).tsx': 'PASCAL_CASE',
-          // …but a primitive is named as its registry entry (UI plan U-D4).
+          // …but a primitive is named as its registry entry, so the case tells the layer.
           'src/renderer/ui/primitives/**/*.tsx': 'KEBAB_CASE',
           'src/renderer/ui/{components,blocks}/**/!(use*).tsx': 'PASCAL_CASE',
           // …but a co-located hook stays camelCase even when it needs JSX and
@@ -136,7 +145,7 @@ export default tseslint.config(
       ],
     },
   },
-  // Design-system lint (renderer only), errors outside ui/primitives (U-D14).
+  // Design-system lint (renderer only), errors outside ui/primitives.
   // The theme is discovered from src/renderer/index.css (the one stylesheet
   // importing Tailwind); components are whatever is imported from a ui layer's index.
   {
@@ -229,8 +238,7 @@ export default tseslint.config(
       [`${BRIDGE}/method-value`]: ['error', ...BRIDGE_METHOD_VALUE_RULES],
     },
   },
-  // Web Storage and setInterval only in platform/ (storage, clock): the
-  // grep in the plan's end-to-end check reached 0 (P8.3).
+  // Web Storage and setInterval only in platform/ (storage, clock).
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
     ignores: [...PLATFORM_FILES, 'src/renderer/**/__tests__/**'],

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { Project } from '../../../../shared/types';
+import type { Project } from '@shared/types';
 import { ControlError, createRegistry, type Registry } from '../../registry';
 import { resolveArgv } from '../../cli';
 import { fakeLookups, makeProject, makeTask } from '../../__tests__/fixtures';

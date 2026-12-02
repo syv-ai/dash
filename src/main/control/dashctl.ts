@@ -1,6 +1,6 @@
 import * as fs from 'fs';
-import { shellQuote } from '../../shared/shellQuote';
-import { writeFileAtomic } from '../utils/atomicWrite';
+import { shellQuote } from '@shared/shellQuote';
+import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { controlPaths } from './paths';
 
 /** Write `<userData>/control/bin/dashctl` (0755, tmp + rename) on every boot; its path. */

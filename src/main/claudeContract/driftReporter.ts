@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { writeFileAtomic } from '../utils/atomicWrite';
+import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { DriftLedger, parseDriftLog } from './driftLedger';
 import type { DriftFinding, DriftReport, DriftSource } from './types';
 

@@ -1,5 +1,5 @@
-import type { ContextUsage, SessionPermissionMode } from '../../../shared/types';
-import type { TaskEffort } from '../../../shared/effort';
+import type { ContextUsage, SessionPermissionMode } from '@shared/types';
+import type { TaskEffort } from '@shared/effort';
 
 /* tasks.ts builds a task's view, taskWatch.ts streams it. */
 
@@ -28,7 +28,7 @@ export interface TaskView {
   addDirs: string[];
   extraArgs: string | null;
   agent: string | null;
-  /** The env vars' names; their values never leave Dash (D159). */
+  /** The env vars' names; their values are secrets, so they never leave Dash. */
   envNames: string[];
   /** Those whose value a session start couldn't decrypt: a person enters them again. */
   envUnreadable: string[];

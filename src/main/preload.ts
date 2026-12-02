@@ -11,7 +11,7 @@ import type {
   SendChannel,
   SendMethod,
   Unsubscribe,
-} from '../shared/ipc';
+} from '@shared/ipc';
 
 // The preload is sandboxed, so it imports types only and names each channel as
 // a literal the types check: a method missing, extra or wired to another channel

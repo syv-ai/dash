@@ -21,7 +21,7 @@ import {
   showDeps,
   taskDeps,
 } from './capabilities/appDeps';
-import type { ControlInfo } from '../../shared/types';
+import type { ControlInfo } from '@shared/types';
 import type { SessionAccessPort } from './capabilities/appDeps';
 
 /** Started after the HookServer at boot, stopped after it at quit. */
@@ -41,7 +41,7 @@ export const sessionAccessPort = {
 let server: ControlServer | null = null;
 let tokensReady = false;
 let capabilitiesRegistered = false;
-// Off until Settings turns it on (Task 12 restores the saved value at boot).
+// Off until the renderer pushes the saved setting at boot (settingsSync), so access fails closed.
 let orchestratorAccess = false;
 
 /** Allow turns the Settings switch on here at once (the renderer saves it too),

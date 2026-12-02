@@ -6,7 +6,7 @@ import { realData } from '@main/utils/realData';
 
 /** Main's one door from a link to the OS, which re-classifies every request: IPC's and every window's. */
 const links = app.whenReady().then(async () => {
-  const { createLinkOpener } = await import('./utils/linkOpener');
+  const { createLinkOpener } = await import('@main/utils/linkOpener');
   const { linkOpenerDeps } = await import('./linkOpenerDeps');
   const { DatabaseService } = await import('@main/db');
   return createLinkOpener(linkOpenerDeps({ getTask: (taskId) => DatabaseService.getTask(taskId) }));

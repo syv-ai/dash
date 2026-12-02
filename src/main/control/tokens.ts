@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { writeFileAtomic } from '../utils/atomicWrite';
+import { writeFileAtomic } from '@main/utils/atomicWrite';
 import { callerString, type Caller } from '@main/utils/callers';
 import { controlPaths, type ControlPaths } from './paths';
 

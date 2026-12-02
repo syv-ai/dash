@@ -1,5 +1,5 @@
 import { webContents } from 'electron';
-import { broadcast, sendTo } from '../utils/broadcast';
+import { broadcast, sendTo } from '@main/utils/broadcast';
 import { LanguageServerManager } from './LanguageServerManager';
 import { TelemetryService } from '@main/services/telemetry';
 

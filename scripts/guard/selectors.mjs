@@ -1,5 +1,5 @@
 // The one owner of what the guarded renderer rules match and where each is
-// allowed (the effects allow-list is refactor plan D10). eslint.config.mjs
+// allowed (four places to audit for effects, not every file). eslint.config.mjs
 // imports these.
 
 /** A React effect: allowed only in the sanctioned primitives. */
@@ -268,7 +268,7 @@ export const PLATFORM_ONLY_RULES = [
 
 /**
  * The calls that hand a link to the OS or to a new window, each with the only
- * files that may make it (D167): every other link goes through main's
+ * files that may make it: every other link goes through main's
  * LinkOpener, from the renderer by `openLink`. memoryIpc opens Dash's own
  * memory folder, never a link; TextLink's `window.open` reaches the opener
  * through the window's open handler.
@@ -317,21 +317,28 @@ export const linkDoorRule = (door) => {
     message:
       door === 'window-open'
         ? '[link-door] Open a link with openLink from @renderer/platform; only TextLink hands one to window.open.'
-        : `[link-door] shell.${method} hands a link to the OS: open it through main's LinkOpener (linkOpenerDeps.ts, D167).`,
+        : `[link-door] shell.${method} hands a link to the OS: open it through main's LinkOpener (linkOpenerDeps.ts).`,
   };
 };
 
 /**
  * The eslint plugins eslint.config.mjs registers the guarded rules under: the
  * renderer rules below (`guard/<name>`), `bridge/method-value`,
- * `platform/only` and the link doors (`links/<door>`). The agent hook runs
- * exactly these.
+ * `platform/only`, the link doors (`links/<door>`) and main's
+ * `imports/through-alias` (relativeImports.mjs). The agent hook runs exactly
+ * these.
  */
-export const GUARDED_PLUGINS = /** @type {const} */ (['guard', 'bridge', 'platform', 'links']);
+export const GUARDED_PLUGINS = /** @type {const} */ ([
+  'guard',
+  'bridge',
+  'platform',
+  'links',
+  'imports',
+]);
 
 const TESTS = ['src/renderer/**/__tests__/**'];
 
-// The UI layers (layers.cjs). Blocks compose and hold no effect (UI plan U-D8).
+// The UI layers (layers.cjs). Blocks compose, so they hold no effect.
 export const EFFECT_UI_FILES = ['src/renderer/ui/{primitives,components,hooks}/**'];
 
 export const SANCTIONED_EFFECT_FILES = [

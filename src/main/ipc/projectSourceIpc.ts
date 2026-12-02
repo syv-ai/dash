@@ -7,7 +7,7 @@ import { join } from 'path';
 import { randomBytes } from 'crypto';
 import { buildSourceCommand, GitService, RemoteError } from '@main/services/git';
 import { getCloneMethod } from '@shared/cloneMethods';
-import { broadcast } from '../utils/broadcast';
+import { broadcast } from '@main/utils/broadcast';
 import { DatabaseService } from '@main/db';
 import {
   expandUserPath,
