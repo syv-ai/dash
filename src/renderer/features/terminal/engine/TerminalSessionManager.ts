@@ -229,7 +229,7 @@ export class TerminalSessionManager {
 
     // Track cwd via OSC 7 (emitted by zsh on macOS by default)
     this.terminal.parser.registerOscHandler(7, (data) => {
-      const path = osc7Path(data);
+      const path = osc7Path(data, os === 'win32');
       if (path) this.liveCwd = path;
       return false;
     });

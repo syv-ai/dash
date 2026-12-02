@@ -1,5 +1,5 @@
 import type { TextRange } from '@renderer/lib';
-import { isAbsolutePath, pathRoot } from '@shared/paths';
+import { isAbsolutePath, isWindowsPath, pathRoot } from '@shared/paths';
 
 /**
  * A file link's path made absolute against the terminal's cwd, with `.` and
@@ -11,7 +11,8 @@ export function resolveLinkPath(cwd: string, filePath: string): string | null {
   const root = pathRoot(joined);
   if (!root) return null;
   const out: string[] = [];
-  for (const seg of joined.slice(root.length).split(/[\\/]/)) {
+  // A POSIX name may hold a `\`: only a Windows path splits on it.
+  for (const seg of joined.slice(root.length).split(isWindowsPath(root) ? /[\\/]/ : '/')) {
     if (seg === '' || seg === '.') continue;
     if (seg === '..') out.pop();
     else out.push(seg);
@@ -20,13 +21,22 @@ export function resolveLinkPath(cwd: string, filePath: string): string | null {
   return root.replace(/\\/g, '/') + out.join('/');
 }
 
-/** The folder an OSC 7 report (`file://host/path`) names; null for anything else. */
-export function osc7Path(data: string): string | null {
+/**
+ * The folder an OSC 7 report (`file://host/path`) names; null for anything
+ * else. On Windows a host names a share (`\\host\share\…`); elsewhere it is
+ * the machine's own name, which a POSIX shell sends with every report.
+ */
+export function osc7Path(data: string, windows: boolean): string | null {
   try {
     const url = new URL(data);
     if (url.protocol !== 'file:') return null;
+    const pathname = decodeURIComponent(url.pathname);
     // A Windows shell names `/C:/…`: the drive starts the path.
-    return decodeURIComponent(url.pathname).replace(/^\/([A-Za-z]:)/, '$1') || null;
+    if (/^\/[A-Za-z]:/.test(pathname)) return pathname.slice(1);
+    if (windows && url.hostname && url.hostname !== 'localhost') {
+      return `\\\\${url.hostname}${pathname.replace(/\//g, '\\')}`;
+    }
+    return pathname || null;
   } catch {
     return null;
   }

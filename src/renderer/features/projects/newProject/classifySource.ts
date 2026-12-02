@@ -7,7 +7,8 @@
 
 import type { PathFacts } from '@shared/pathFacts';
 import { parseAdoRemote } from '@shared/urls';
-import { basename, dirname, isAbsolutePath, isRootPath } from '@shared/paths';
+import { basename, dirname, homeRelative, isAbsolutePath, isRootPath } from '@shared/paths';
+import { os } from '@renderer/lib';
 
 type RemoteKind = 'github' | 'ado' | 'other-git';
 
@@ -22,9 +23,9 @@ export type Source =
   | { kind: 'invalid'; reason: string };
 
 /** A path is absolute or from the home folder; anything else is a URL or junk. */
-export function isPathInput(raw: string): boolean {
+export function isPathInput(raw: string, windows = os === 'win32'): boolean {
   const s = raw.trim();
-  return isAbsolutePath(s) || /^~(?:[\\/]|$)/.test(s);
+  return isAbsolutePath(s) || homeRelative(s, windows) !== null;
 }
 
 const GITHUB_SEGMENT = /^[A-Za-z0-9_.-]+$/;

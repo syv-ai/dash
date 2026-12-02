@@ -10,8 +10,24 @@ export function isAbsolutePath(path: string): boolean {
 }
 
 /** A Windows path: from a drive letter or a `\\server` share. */
-function isWindowsPath(path: string): boolean {
+export function isWindowsPath(path: string): boolean {
   return /^(?:[A-Za-z]:|\\\\)/.test(path);
+}
+
+const WINDOWS_SEPARATORS = { any: /[\\/]/, leading: /^[\\/]/, trailing: /[\\/]+$/ };
+const POSIX_SEPARATORS = { any: /\//, leading: /^\//, trailing: /\/+$/ };
+
+/** The separators `path` takes: either for a Windows path, only `/` for any
+ *  other (a POSIX name may hold a `\`). */
+const separators = (path: string) => (isWindowsPath(path) ? WINDOWS_SEPARATORS : POSIX_SEPARATORS);
+
+/**
+ * What follows `~` in a path from the home folder: '' for `~` itself, the
+ * rest after `~/` (or, on Windows, `~\`); null for any other path.
+ */
+export function homeRelative(input: string, windows: boolean): string | null {
+  if (input === '~') return '';
+  return (windows ? /^~[\\/]/ : /^~\//).test(input) ? input.slice(2) : null;
 }
 
 /** The length of `path`'s root (`/`, `C:\`, `\\server\share`); 0 for a relative one. */
@@ -31,16 +47,17 @@ export function pathRoot(path: string): string {
 /** `path` without its trailing separators; a root keeps its own. */
 function trimmed(path: string): string {
   const root = rootLength(path);
-  return path.slice(0, root) + path.slice(root).replace(/[\\/]+$/, '');
+  return path.slice(0, root) + path.slice(root).replace(separators(path).trailing, '');
 }
 
-/** `path`'s root and the names after it, by either separator. */
+/** `path`'s root and the names after it, by its separators. */
 function parts(path: string): { root: string; names: string[] } {
   const t = trimmed(path);
   const n = rootLength(t);
+  const sep = separators(t);
   // A share's root (`\\server\share`) ends before its separator; the others end with one.
-  const rest = /[\\/]$/.test(t.slice(0, n)) ? t.slice(n) : t.slice(n).replace(/^[\\/]/, '');
-  return { root: t.slice(0, n).replace(/\\/g, '/'), names: rest ? rest.split(/[\\/]/) : [] };
+  const rest = /[\\/]$/.test(t.slice(0, n)) ? t.slice(n) : t.slice(n).replace(sep.leading, '');
+  return { root: t.slice(0, n).replace(/\\/g, '/'), names: rest ? rest.split(sep.any) : [] };
 }
 
 /**
@@ -69,17 +86,17 @@ export function isRootPath(path: string): boolean {
   return t.length > 0 && t.length === rootLength(t);
 }
 
-/** The last name in `path`, by either separator; `path` itself for a root. */
+/** The last name in `path`, by its separators; `path` itself for a root. */
 export function basename(path: string): string {
   const { names } = parts(path);
   return names[names.length - 1] || path;
 }
 
-/** The folder `path` sits in, by either separator; a root (`/`, `C:\`,
+/** The folder `path` sits in, by its separators; a root (`/`, `C:\`,
  *  `\\server\share`) is its own. */
 export function dirname(path: string): string {
   const t = trimmed(path);
   const root = rootLength(t);
-  const cut = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
+  const cut = Math.max(t.lastIndexOf('/'), isWindowsPath(t) ? t.lastIndexOf('\\') : -1);
   return cut < root ? t.slice(0, root) : t.slice(0, cut);
 }

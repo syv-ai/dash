@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type { Project } from '@shared/types';
+import { homeRelative } from '@shared/paths';
 
 /*
  * Paths and the projects they belong to, for `--project` (control/cli.ts),
@@ -21,9 +22,13 @@ export function realPath(p: string): string {
 }
 
 /** A path as the caller typed it, made absolute: `~` is the home folder, a relative path is `cwd`'s. */
-export function resolveFrom(cwd: string, ref: string): string {
-  const expanded = /^~(?:[\\/]|$)/.test(ref) ? path.join(os.homedir(), ref.slice(2)) : ref;
-  return path.resolve(cwd, expanded);
+export function resolveFrom(
+  cwd: string,
+  ref: string,
+  windows = process.platform === 'win32',
+): string {
+  const home = homeRelative(ref, windows);
+  return path.resolve(cwd, home === null ? ref : path.join(os.homedir(), home));
 }
 
 /**

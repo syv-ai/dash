@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import type { PathFacts } from '@shared/pathFacts';
 import type { Project } from '@shared/types';
+import { homeRelative } from '@shared/paths';
 import { projectAtPath, realPath } from '@main/utils/projectPaths';
 import { hasGit, mainCheckout } from '@main/services/git';
 
@@ -11,9 +12,14 @@ import { hasGit, mainCheckout } from '@main/services/git';
  * A path from the New Project dialog, made absolute: `~` is the home folder.
  * Anything else relative is refused; the dialog has no working directory.
  */
-export function expandUserPath(input: string, home = os.homedir()): string {
+export function expandUserPath(
+  input: string,
+  home = os.homedir(),
+  windows = process.platform === 'win32',
+): string {
   const s = input.trim();
-  const expanded = /^~(?:[\\/]|$)/.test(s) ? path.join(home, s.slice(2)) : s;
+  const fromHome = homeRelative(s, windows);
+  const expanded = fromHome === null ? s : path.join(home, fromHome);
   if (!path.isAbsolute(expanded)) throw new Error(`Not a full path: ${input}`);
   return path.resolve(expanded);
 }

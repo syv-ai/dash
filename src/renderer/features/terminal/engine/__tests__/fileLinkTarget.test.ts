@@ -21,6 +21,10 @@ describe('resolveLinkPath', () => {
     expect(resolveLinkPath('\\\\srv\\share\\task', '..\\..\\a.ts')).toBe('\\\\srv\\share\\a.ts');
   });
 
+  it('keeps a backslash in a POSIX name', () => {
+    expect(resolveLinkPath('/w/task', 'a\\..\\b.ts')).toBe('/w/task/a\\..\\b.ts');
+  });
+
   it('gives up when neither is absolute', () => {
     expect(resolveLinkPath('task', 'src/a.ts')).toBeNull();
   });
@@ -28,10 +32,16 @@ describe('resolveLinkPath', () => {
 
 describe('osc7Path', () => {
   it("reads the shell's folder, a Windows one from its drive", () => {
-    expect(osc7Path('file://mac.local/Users/me/a%20b')).toBe('/Users/me/a b');
-    expect(osc7Path('file://pc/C:/Users/me')).toBe('C:/Users/me');
-    expect(osc7Path('https://x/y')).toBeNull();
-    expect(osc7Path('not a url')).toBeNull();
+    expect(osc7Path('file://mac.local/Users/me/a%20b', false)).toBe('/Users/me/a b');
+    expect(osc7Path('file://pc/C:/Users/me', true)).toBe('C:/Users/me');
+    expect(osc7Path('https://x/y', false)).toBeNull();
+    expect(osc7Path('not a url', false)).toBeNull();
+  });
+
+  it('reads a host as the share on Windows only', () => {
+    expect(osc7Path('file://srv/share/dir', true)).toBe('\\\\srv\\share\\dir');
+    expect(osc7Path('file://localhost/C:/Users/me', true)).toBe('C:/Users/me');
+    expect(osc7Path('file://srv/share/dir', false)).toBe('/share/dir');
   });
 });
 
