@@ -53,9 +53,7 @@ const FEATURE_TIERS = [
   ['review'],
   ['tasks'],
   ['projects'],
-  ['inspector', 'sidebar', 'notifications'],
-  // Settings › Updates opens the What's-new dialog.
-  ['settings'],
+  ['inspector', 'sidebar', 'notifications', 'settings'],
 ];
 
 const R = 'src/renderer/';

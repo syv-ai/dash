@@ -57,7 +57,7 @@ describe('agent store', () => {
   });
 
   it('a refused hold releases nothing, and the next holder asks again', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     api.watchHold.mockResolvedValueOnce({ success: false, error: 'no session' });
     const a = store.scratchpadWatch.acquire('t1');
     await settle();
@@ -67,6 +67,7 @@ describe('agent store', () => {
     store.scratchpadWatch.acquire('t1');
     await settle();
     expect(api.watchHold).toHaveBeenCalledTimes(2);
+    error.mockRestore();
   });
 
   it('a change reads the task again; another task’s change does not', async () => {

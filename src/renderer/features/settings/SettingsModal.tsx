@@ -71,7 +71,14 @@ const NAV_GROUPS: Array<{ label: string; ids: SettingsTab[] }> = [
 
 const isTab = (v: string | undefined): v is SettingsTab => !!v && v in SECTIONS;
 
-export function SettingsModal({ onClose }: { onClose: () => void }) {
+export function SettingsModal({
+  onShowWhatsNew,
+  onClose,
+}: {
+  /** Settings › Updates' "What's new": the running version's release notes. */
+  onShowWhatsNew: (version: string) => void;
+  onClose: () => void;
+}) {
   const updateStatus = useRuntime((s) => s.updateStatus);
   // The store holds the page, so a link opening Settings turns an open one to its page too.
   const page = useUi((s) => s.settingsPage);
@@ -115,7 +122,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         {tab === 'keybindings' && <KeybindingsTab />}
         {tab === 'usage' && <UsageTab />}
         {tab === 'performance' && <PerformanceTab landing={landing} />}
-        {tab === 'updates' && <UpdatesTab />}
+        {tab === 'updates' && <UpdatesTab onShowWhatsNew={onShowWhatsNew} />}
         {tab === 'telemetry' && <TelemetryTab />}
         {tab === 'about' && <AboutTab />}
       </NavDialogLayout>

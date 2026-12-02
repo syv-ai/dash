@@ -5,7 +5,7 @@ import { useRuntime } from '@renderer/state/runtime';
 import { useUi } from '@renderer/state/ui';
 import { TextLink } from '@renderer/ui/primitives';
 import { DetailItem, DetailList } from '@renderer/ui/blocks';
-import { RELEASES_URL } from './links';
+import { RELEASES_URL } from './releases';
 import { dashVersion } from './resources';
 
 export function AboutTab() {

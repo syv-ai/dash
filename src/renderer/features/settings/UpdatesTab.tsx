@@ -2,15 +2,19 @@ import { RefreshCw } from 'lucide-react';
 import { ago } from '@shared/time';
 import { useMinuteClock, useResource } from '@renderer/platform';
 import { updateHeadline } from '@renderer/features/claudeUpdate';
-import { openWhatsNew } from '@renderer/features/notifications';
 import { useRuntime } from '@renderer/state/runtime';
 import { useSettings } from '@renderer/state/settings';
 import { Button, Code, Meter, TextLink } from '@renderer/ui/primitives';
 import { FormSection, SettingRow, SwitchField } from '@renderer/ui/blocks';
-import { RELEASES_URL } from './links';
+import { RELEASES_URL } from './releases';
 import { dashVersion } from './resources';
 
-export function UpdatesTab() {
+export function UpdatesTab({
+  onShowWhatsNew,
+}: {
+  /** The running version's release notes. */
+  onShowWhatsNew: (version: string) => void;
+}) {
   const appVersion = useResource(dashVersion, 'app').data ?? '';
   const status = useRuntime((s) => s.updateStatus);
   const check = useRuntime((s) => s.checkForUpdates);
@@ -33,7 +37,7 @@ export function UpdatesTab() {
               {appVersion && (
                 <>
                   {' · '}
-                  <TextLink onClick={() => openWhatsNew(appVersion)}>What&rsquo;s new</TextLink>
+                  <TextLink onClick={() => onShowWhatsNew(appVersion)}>What&rsquo;s new</TextLink>
                 </>
               )}
               {status?.lastCheckAt ? ` · checked ${ago(status.lastCheckAt, now, 'long')}` : ''}

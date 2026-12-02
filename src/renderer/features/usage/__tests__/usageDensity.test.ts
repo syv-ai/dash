@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fitUsage } from '../usageDensity';
-
-/** The room a row must have beyond its natural width. */
-const comfort = 32;
+import { fitUsage, USAGE_COMFORT_PX as comfort } from '../usageDensity';
 
 describe('fitUsage', () => {
   // Natural widths: every column with the pace, then without it.
