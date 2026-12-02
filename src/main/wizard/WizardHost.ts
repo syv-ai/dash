@@ -72,12 +72,13 @@ export class WizardHost {
   async start(opts: StartOpts): Promise<{ taskId: string }> {
     const key = this.key(opts.featureId, opts.taskId);
     let registered = false;
-    this.engagements.set(key, { state: 'pending' });
-
     const channel: PortsChannel = new IpcWizardChannel((msg) => {
       const win = mainWindow();
       if (win) sendTo(win, 'wizard:show', { featureId: opts.featureId, taskId: opts.taskId, msg });
     });
+    // With its channel from the start, so a choice made on a screen shown during
+    // start() reaches the wizard.
+    this.engagements.set(key, { state: 'pending', channel });
 
     try {
       const wizard = opts.createWizard({

@@ -6,7 +6,7 @@ import { selectActiveTask, useProjects } from '@renderer/state/projects';
  * Wizards (ports onboarding): when a task becomes active, ask
  * main to start each feature's flow. Main owns the state machine and refuses
  * what shouldn't run, so the renderer asks once per switch and checks nothing. An
- * edit to a project or a task does not ask again (race #16).
+ * edit to a project or a task does not ask again.
  */
 export function kickWizards(): Unsubscribe {
   return onSelect(

@@ -103,4 +103,36 @@ describe('WizardHost channel', () => {
     host.routeMessage('ports', 't2', { type: 'exit', reason: 'user' });
     expect(received).toEqual([{ type: 'choice', screen: 'done', value: 'later' }]);
   });
+
+  it('routes a choice made on the first screen, shown while the wizard starts', async () => {
+    const host = new WizardHost();
+    const sent: unknown[][] = [];
+    app.window = {
+      isDestroyed: () => false,
+      webContents: { send: (...a: unknown[]) => void sent.push(a) },
+    };
+    const received: unknown[] = [];
+    let liveDuringStart = false;
+    await host.start({
+      featureId: 'ports',
+      taskId: 't1',
+      projectId: 'p1',
+      cwd: '/tmp/x',
+      createWizard: ({ channel }) => ({
+        async start() {
+          channel.onMessage((m) => received.push(m));
+          await channel.send({ type: 'show', screen: 'restarting' });
+          liveDuringStart = host.isLive('ports', 't1');
+          host.routeMessage('ports', 't1', { type: 'choice', screen: 'done', value: 'later' });
+        },
+        async teardown() {},
+      }),
+    });
+
+    const msg = { type: 'show', screen: 'restarting' };
+    expect(sent).toEqual([['wizard:show', { featureId: 'ports', taskId: 't1', msg }]]);
+    expect(liveDuringStart).toBe(true);
+    expect(host.isLive('ports', 't1')).toBe(true);
+    expect(received).toEqual([{ type: 'choice', screen: 'done', value: 'later' }]);
+  });
 });

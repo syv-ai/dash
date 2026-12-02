@@ -59,10 +59,7 @@ let flow: TestWizard;
 function makeFlow() {
   channel = new FakeChannel();
   onTeardown = vi.fn();
-  flow = new TestWizard('t1', 'p1', { channel: channel, onTeardown } as unknown as WizardIo<
-    Show,
-    Choice
-  >);
+  flow = new TestWizard('t1', 'p1', { channel, onTeardown } as unknown as WizardIo<Show, Choice>);
   return flow;
 }
 

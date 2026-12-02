@@ -113,7 +113,7 @@ export const drawerTabs = sqliteTable(
     taskId: text('task_id')
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
-    kind: text('kind').notNull(), // TabKind: 'shell' | 'tui' | 'service'
+    kind: text('kind').notNull(), // TabKind (@shared/drawerTabs)
     featureId: text('feature_id'),
     label: text('label').notNull(),
     position: integer('position').notNull(),

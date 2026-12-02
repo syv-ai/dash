@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 /*
  * The renderer asks for a task's wizards on every task switch and leaves the
- * dedupe to main (renderer wizardKick, race #16): requestStart checks the
+ * dedupe to main (renderer wizardKick): requestStart checks the
  * engagement and start marks it pending in one synchronous stretch, so a
  * second request for the same task sees it live. This pins that reliance;
  * the host here records pending at start entry, as WizardHost.start does.
