@@ -136,8 +136,18 @@ const cdp = await connect(port, (url) => !url.startsWith('devtools')).catch(asyn
   throw error;
 });
 
-/** Run `fn` in the page (with JSON-able `args`) and return its JSON-able result. */
-const inPage = (fn, ...fnArgs) => evaluate(cdp, `(${fn})(...${JSON.stringify(fnArgs)})`);
+/**
+ * Run `fn` in the page (with JSON-able `args`) and return its JSON-able result.
+ * A failure names the call: CDP's own errors ("Promise was collected") don't say which.
+ */
+const inPage = async (fn, ...fnArgs) => {
+  try {
+    return await evaluate(cdp, `(${fn})(...${JSON.stringify(fnArgs)})`);
+  } catch (error) {
+    const call = String(fn).replace(/\s+/g, ' ').slice(0, 160);
+    throw new Error(`${error.message} (in the page call ${call})`, { cause: error });
+  }
+};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
