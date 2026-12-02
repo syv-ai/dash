@@ -15,7 +15,7 @@ function toRange(at: IRange | IPosition): IRange {
 }
 
 /**
- * Go-to-definition (⌘-click, F12) and peek's "open" into another file open
+ * Go-to-definition (⌘-click or F12) and peek's "open" into another file open
  * that file in a tab of the active task's editor and reveal the target there.
  * The editor's own file is left to Monaco, which moves within it.
  */
