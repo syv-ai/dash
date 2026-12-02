@@ -96,8 +96,9 @@ describe('killPtyAwait (graceful kill)', () => {
     async () => {
       // An interactive shell ignores SIGTERM, so a SIGTERM'd one sat out the window.
       const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-shell-'));
-      vi.stubEnv('SHELL', '/bin/bash');
-      vi.stubEnv('HOME', home); // no ~/.bashrc
+      // sh, not bash: Debian's and Ubuntu's bash reads /etc/bash.bashrc, which sets its own PS1.
+      vi.stubEnv('SHELL', '/bin/sh');
+      vi.stubEnv('HOME', home); // no rc file of the user's
       vi.stubEnv('PS1', 'ready$ ');
       vi.spyOn(WorkspacePortsRuntime, 'getEnvForWorktree').mockReturnValue({}); // no database
       try {

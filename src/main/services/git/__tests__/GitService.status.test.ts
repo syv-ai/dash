@@ -29,6 +29,10 @@ beforeAll(() => {
   git(remote, 'add', 'a.txt');
   git(remote, 'commit', '-q', '-m', 'base');
   git(root, 'clone', '-q', remote, clone);
+  // GitService's own commits carry no `-c` identity, and a fresh machine (a CI
+  // runner) has none in its global config.
+  git(clone, 'config', 'user.name', 't');
+  git(clone, 'config', 'user.email', 't@t');
   git(remote, 'commit', '-q', '--allow-empty', '-m', 'upstream only');
   git(clone, 'fetch', '-q');
   git(clone, 'commit', '-q', '--allow-empty', '-m', 'local');
