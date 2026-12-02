@@ -4,7 +4,7 @@ import { Progress as ProgressPrimitive } from 'radix-ui';
 import { cn } from '@renderer/lib';
 
 /** A state, or `warn`: caution, a level past its limit (not agent state). */
-export type MeterTone = 'neutral' | 'warn' | 'needs' | 'fail' | 'work' | 'done';
+export type MeterTone = 'neutral' | 'warn' | 'needs' | 'fail' | 'work' | 'idle';
 
 /** 0–100, clamped; NaN reads as 0. */
 export function clampPercent(value: number): number {
@@ -19,7 +19,7 @@ const fillVariants = cva('h-full rounded-full transition-[width] duration-slow e
       needs: 'bg-state-needs',
       fail: 'bg-state-fail',
       work: 'bg-state-work',
-      done: 'bg-state-done',
+      idle: 'bg-state-idle',
     },
   },
   defaultVariants: { tone: 'neutral' },
@@ -32,7 +32,7 @@ const meterToneText: Record<MeterTone, string> = {
   needs: 'text-state-needs',
   fail: 'text-state-fail',
   work: 'text-state-work',
-  done: 'text-state-done',
+  idle: 'text-state-idle',
 };
 
 interface MeterProps {

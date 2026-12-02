@@ -15,7 +15,7 @@ export function DrawerBar({
   icon?: React.ReactNode;
   label: string;
   status?: React.ReactNode;
-  /** A service runs in it: a steady `state-done` dot, as a running port's. */
+  /** A service runs in it: a steady `state-idle` dot, as a running port's. */
   live?: boolean;
   onExpand: () => void;
   /** Layout and edges only. */
@@ -33,7 +33,7 @@ export function DrawerBar({
       {icon}
       <span className="truncate">{label}</span>
       {status && <span className="type-caption tabular-nums">{status}</span>}
-      {live && <span className="size-1.5 shrink-0 rounded-full bg-state-done" />}
+      {live && <span className="size-1.5 shrink-0 rounded-full bg-state-idle" />}
       <ChevronUp size={14} strokeWidth={1.8} className="ml-auto text-icon" />
     </Button>
   );

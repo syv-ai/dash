@@ -31,7 +31,7 @@ function sessionState(s: SupervisorSession): AgentState {
   if (s.state === 'stopped' || s.pid === undefined) return 'asleep';
   if (s.status === 'busy') return 'work';
   if (s.status === 'waiting') return 'needs';
-  return 'done';
+  return 'idle';
 }
 
 /**

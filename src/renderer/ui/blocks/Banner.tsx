@@ -7,14 +7,14 @@ import { useTruncated } from '@renderer/ui/hooks';
 
 /** A banner's colour, neutral without: `warn` (a caution the person answers,
  *  the `warn` role) or a PR's state, a logged colour exception (`prTone`):
- *  `done`, `merged`, `fail` (closed), `quiet` (a draft). An error is a
+ *  `idle`, `merged`, `fail` (closed), `quiet` (a draft). An error is a
  *  neutral banner with a `FailMark` as its `icon`, never `fail`. */
-export type BannerTone = 'warn' | 'fail' | 'done' | 'merged' | 'quiet';
+export type BannerTone = 'warn' | 'fail' | 'idle' | 'merged' | 'quiet';
 
 const TINT: Record<BannerTone, string> = {
   warn: 'bg-warn/10 text-warn',
   fail: 'bg-state-fail/12 text-state-fail',
-  done: 'bg-state-done/12 text-state-done',
+  idle: 'bg-state-idle/12 text-state-idle',
   merged: 'bg-pr-merged/12 text-pr-merged',
   quiet: 'bg-ink-3/15 text-ink-2',
 };

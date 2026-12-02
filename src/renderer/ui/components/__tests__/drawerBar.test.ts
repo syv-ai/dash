@@ -10,10 +10,10 @@ const classes = (live: boolean) =>
 
 describe('DrawerBar', () => {
   it('shows a running service with the live green dot', () => {
-    expect(classes(true)).toContain('bg-state-done');
+    expect(classes(true)).toContain('bg-state-idle');
   });
 
   it('shows no dot when nothing runs', () => {
-    expect(classes(false)).not.toContain('bg-state-done');
+    expect(classes(false)).not.toContain('bg-state-idle');
   });
 });

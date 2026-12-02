@@ -16,13 +16,13 @@ A value known only at run time (a measured place or size, a stagger delay, a the
 
 ## Colour
 
-Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-done` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
+Colour means agent state only: `state-work` amber, `state-needs` purple = waiting on you, `state-unseen` blue = finished, not yet opened, `state-idle` green = live at rest, `state-fail` red; the dot breathes for work/needs/unseen. `warn` (amber caution: usage, pace, confirm) and `focus` (the focus ring) are roles, not state, so never colour state with them or caution with `state-*`.
 
 The state colours also say a process's outcome, read the way an agent's is, and nothing else:
 
-- A port's liveness dot (`features/ports/PortsPanel`) shows a running service as `state-done` green, a live process at rest; down and unknown stay neutral. The service's terminal tab and the drawer bar's dot show the same service the same way; a plain shell's dot is neutral.
-- A commit hook's result (`features/git/CommitRunView`) shows Passed in `state-done` and Failed in `state-fail`, with their counts; Skipped stays neutral.
-- A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-done`; skipped stays neutral.
+- A port's liveness dot (`features/ports/PortsPanel`) shows a running service as `state-idle` green, a live process at rest; down and unknown stay neutral. The service's terminal tab and the drawer bar's dot show the same service the same way; a plain shell's dot is neutral.
+- A commit hook's result (`features/git/CommitRunView`) shows Passed in `state-idle` and Failed in `state-fail`, with their counts; Skipped stays neutral.
+- A PR's checks (`ciText`, `checkLook` in `features/review/prStatus`) are the remote's hooks: failing `state-fail`, running `state-work`, passing `state-idle`; skipped stays neutral.
 - A failure's mark (Errors, below).
 
 ### Errors
@@ -39,7 +39,7 @@ Ten logged exceptions; everything else is neutral:
 4. A comment author's role badge (`Badge` tones `link`/`merged`).
 5. A changed file's name in the file trees (`changed`, via `ListRow`'s `changed`).
 6. The task marks beside a task's name: the main-checkout M and a favourite's star (the same `changed` gold, via `features/tasks/MainRepoBadge` and `features/tasks/FavoriteStar`).
-7. A level ramp, where more is worse: `state-done` green → `warn` → `state-fail` red by a level's distance to its limit, mixed in OKLCH (`features/usage/usageColor`). Three uses only:
+7. A level ramp, where more is worse: `state-idle` green → `warn` → `state-fail` red by a level's distance to its limit, mixed in OKLCH (`features/usage/usageColor`). Three uses only:
    - the right sidebar's limits, session figures and rail, and the left rail's session rings (`usageColor`), with the pace's figure at the ramp's three stops by its outlook;
    - a task row's context and Settings' meters, which stay ink below the amber (`quietUsageColor`: green beside a task reads as its state);
    - the health popover's memory timeline against the warning threshold (`memoryColor`, via `ui/components/TimelineChart`'s `colorAt`), with the popover header's breathing dot on the same scale (`ui/components/Dot`'s `color`).

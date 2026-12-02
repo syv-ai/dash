@@ -9,7 +9,7 @@ export type DotTone = 'neutral' | 'live' | 'fail';
 
 const dotVariants = cva('inline-block shrink-0 rounded-full', {
   variants: {
-    tone: { neutral: 'bg-icon', live: 'bg-state-done', fail: 'bg-state-fail' },
+    tone: { neutral: 'bg-icon', live: 'bg-state-idle', fail: 'bg-state-fail' },
     // sm: beside a label (a tab, a status line); md: a panel's own status
     // beside its title, StatusDot's task size.
     size: { sm: 'size-1.5', md: 'size-2' },

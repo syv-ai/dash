@@ -42,13 +42,13 @@ export function prStatusText(state: PrState): string {
       return 'text-ink-2';
     case 'open':
     default:
-      return 'text-state-done';
+      return 'text-state-idle';
   }
 }
 
 /** The tone that says a PR's state on a tinted surface, its colour logged in
  *  docs/styling.md: `Badge`'s and `Banner`'s `tone` (both have these). */
-export type PrTone = 'done' | 'merged' | 'fail' | 'quiet';
+export type PrTone = 'idle' | 'merged' | 'fail' | 'quiet';
 export function prTone(state: PrState): PrTone {
   switch (state) {
     case 'merged':
@@ -59,7 +59,7 @@ export function prTone(state: PrState): PrTone {
       return 'quiet';
     case 'open':
     default:
-      return 'done';
+      return 'idle';
   }
 }
 
@@ -76,7 +76,7 @@ export function ciText(ci: CiState): string {
     ? 'text-state-fail'
     : ci === 'pending'
       ? 'text-state-work'
-      : 'text-state-done';
+      : 'text-state-idle';
 }
 
 /** How one check state (or the rollup) looks: a circle icon coloured as `ciText` colours

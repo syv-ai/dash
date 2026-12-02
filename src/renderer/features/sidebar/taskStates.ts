@@ -46,7 +46,7 @@ export interface TaskStateList {
 
 /** Done (seen) or asleep: nothing to tell the user, so the row is dimmed. */
 export function isAtRest(state: AgentState): boolean {
-  return state === 'done' || state === 'asleep';
+  return state === 'idle' || state === 'asleep';
 }
 
 const ACTIVE_ORDER = STATE_ORDER.filter((s) => !isAtRest(s));

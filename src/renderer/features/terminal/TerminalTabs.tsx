@@ -201,7 +201,7 @@ export function TerminalTabs({
     // says nothing about an outcome, so its dot is neutral. A service is a
     // steady state (solid); a shell's breathes a few times, then holds, as an
     // unseen agent's dot does.
-    const dotColor = tab.kind === 'service' ? 'bg-state-done' : 'bg-icon';
+    const dotColor = tab.kind === 'service' ? 'bg-state-idle' : 'bg-icon';
     return (
       <PillTab
         key={tab.id}
@@ -309,7 +309,7 @@ export function TerminalTabs({
                       <span
                         className={cn(
                           'size-1.5 rounded-full',
-                          t.kind === 'service' ? 'bg-state-done' : 'bg-icon',
+                          t.kind === 'service' ? 'bg-state-idle' : 'bg-icon',
                         )}
                       />
                     )}

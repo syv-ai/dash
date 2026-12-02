@@ -17,7 +17,7 @@ export function agentState(info: ActivityInfo | undefined, unseen: boolean): Age
     case 'busy':
       return 'work';
     case 'idle':
-      return unseen ? 'unseen' : 'done';
+      return unseen ? 'unseen' : 'idle';
     default:
       return 'asleep';
   }
@@ -29,7 +29,7 @@ export const STATE_ORDER: readonly AgentState[] = [
   'fail',
   'work',
   'unseen',
-  'done',
+  'idle',
   'asleep',
 ];
 
@@ -39,22 +39,22 @@ export const STATE_LABELS: Record<AgentState, string> = {
   fail: 'Failed',
   work: 'Working',
   unseen: 'Done',
-  done: 'Idle',
+  idle: 'Idle',
   asleep: 'Sleeping',
 };
 
 /** The states a project's roll-up shows: a live session's, `unseen` aside, as the roll-up ignores what was seen. */
-export type RollupState = Extract<AgentState, 'fail' | 'needs' | 'work' | 'done'>;
+export type RollupState = Extract<AgentState, 'fail' | 'needs' | 'work' | 'idle'>;
 
 /** The roll-up's states, most urgent first. */
-export const ROLLUP_ORDER: readonly RollupState[] = ['fail', 'needs', 'work', 'done'];
+export const ROLLUP_ORDER: readonly RollupState[] = ['fail', 'needs', 'work', 'idle'];
 
 /** What a project's roll-up dot says: the most urgent state among its tasks, said of one of them. */
 export const ROLLUP_LABELS: Record<RollupState, string> = {
   fail: 'A task failed',
   needs: 'A task needs you',
   work: 'Claude is working',
-  done: 'Claude is idle',
+  idle: 'Claude is idle',
 };
 
 const ERROR_LABELS: Record<ActivityError['type'], string> = {

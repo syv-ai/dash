@@ -127,7 +127,7 @@ import { confirm, confirmWith, toast } from '@renderer/platform';
 
 type Theme = 'dark' | 'light';
 
-const STATES: AgentState[] = ['needs', 'fail', 'work', 'unseen', 'done'];
+const STATES: AgentState[] = ['needs', 'fail', 'work', 'unseen', 'idle'];
 
 const PR_PASSING: PullRequestInfo = {
   number: 412,
@@ -618,7 +618,7 @@ function Badges() {
         <Badge tone="needs">needs you</Badge>
         <Badge tone="fail">failed</Badge>
         <Badge tone="work">working</Badge>
-        <Badge tone="done">done</Badge>
+        <Badge tone="idle">idle</Badge>
         <Badge tone="bare">bare</Badge>
         <Badge tone="link">Author</Badge>
         <Badge tone="merged">Reviewer</Badge>
@@ -955,7 +955,7 @@ function Rows() {
     { id: 'flaky-test', state: 'fail', time: '9m' },
     { id: 'primitives', state: 'work', time: 'now' },
     { id: 'theme-tokens', state: 'unseen', time: '1h' },
-    { id: 'old-spike', state: 'done', time: '3d' },
+    { id: 'old-spike', state: 'idle', time: '3d' },
   ];
   return (
     <Section title="ListRow · DetailList · EmptyState">
@@ -965,7 +965,7 @@ function Rows() {
             key={t.id}
             selected={t.id === current}
             onClick={() => setCurrent(t.id)}
-            dimmed={t.state === 'done'}
+            dimmed={t.state === 'idle'}
             leading={<StatusDot state={t.state} />}
             description={t.state === 'needs' ? 'Approve Bash: pnpm test' : undefined}
             trailing={t.time}

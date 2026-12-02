@@ -3,7 +3,7 @@
  * logged colour exceptions in docs/styling.md. Green → amber → red, at two
  * sets of stops:
  *
- * - `usageColor`: the done green up to 40 %, easing to the warn amber at
+ * - `usageColor`: the idle green up to 40 %, easing to the warn amber at
  *   65 % and the fail red at 100 % — the right sidebar's limits and session
  *   figures, its rail, and the left sidebar's rail's session rings.
  * - `quietUsageColor`: the same top half, plain ink below 65 % — a task row's
@@ -29,7 +29,7 @@ const USAGE_STOPS: RampStops = { calm: 40, warn: 65, full: 100 };
 /** Memory as a percent of the warning threshold. */
 const MEMORY_STOPS: RampStops = { calm: 50, warn: 90, full: 100 };
 
-const DONE = 'hsl(var(--state-done))';
+const DONE = 'hsl(var(--state-idle))';
 const INK = 'hsl(var(--ink))';
 const WARN = 'hsl(var(--warn))';
 const FAIL = 'hsl(var(--state-fail))';

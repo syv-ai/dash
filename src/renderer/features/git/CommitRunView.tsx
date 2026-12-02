@@ -22,7 +22,7 @@ interface CommitRunViewProps {
 }
 
 const STATUS_ICON: Record<HookStatus, React.ReactNode> = {
-  Passed: <Check size={12} strokeWidth={2.5} className="text-state-done" />,
+  Passed: <Check size={12} strokeWidth={2.5} className="text-state-idle" />,
   Failed: <X size={12} strokeWidth={2.5} className="text-state-fail" />,
   Skipped: <Minus size={12} strokeWidth={2.5} className="text-icon" />,
 };
@@ -47,7 +47,7 @@ export function CommitRunView({
       <Header state={state} onCancel={onCancel} />
       {passed || failed || skipped ? (
         <div className="px-3 pt-2 flex gap-3 tabular-nums text-xs">
-          {passed ? <span className="text-state-done">{passed} passed</span> : null}
+          {passed ? <span className="text-state-idle">{passed} passed</span> : null}
           {failed ? <span className="text-state-fail">{failed} failed</span> : null}
           {skipped ? <span className="text-ink-2">{skipped} skipped</span> : null}
         </div>

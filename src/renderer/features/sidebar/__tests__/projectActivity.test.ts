@@ -19,7 +19,7 @@ describe('projectAgentState', () => {
 
   it('ignores a sleeping task beside a live one, which sits idle', () => {
     expect(projectAgentState([task('a'), task('b')], states({ a: 'stopped', b: 'idle' }))).toBe(
-      'done',
+      'idle',
     );
   });
 

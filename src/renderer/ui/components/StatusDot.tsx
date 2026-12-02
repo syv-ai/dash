@@ -4,7 +4,7 @@ import { cn } from '@renderer/lib';
 /** Each state is named for the `state-*` token it paints. `unseen`: finished,
  *  not yet seen; `done`: a live session at rest (seen); `asleep`: no live
  *  session (sleeping, or never run). */
-export type AgentState = 'needs' | 'fail' | 'work' | 'unseen' | 'done' | 'asleep';
+export type AgentState = 'needs' | 'fail' | 'work' | 'unseen' | 'idle' | 'asleep';
 
 const dotVariants = cva('inline-block shrink-0 rounded-full', {
   variants: {
@@ -16,7 +16,7 @@ const dotVariants = cva('inline-block shrink-0 rounded-full', {
       fail: 'bg-state-fail',
       work: 'bg-state-work',
       unseen: 'bg-state-unseen',
-      done: 'bg-state-done',
+      idle: 'bg-state-idle',
       asleep: 'invisible',
     },
     // Work and needs breathe until they change; unseen breathes a few

@@ -6,9 +6,9 @@ const classes = (tone: DotTone, pulse?: boolean) =>
   (Dot({ tone, pulse }) as ReactElement<{ className: string }>).props.className.split(' ');
 
 describe('Dot (H4)', () => {
-  it('draws a neutral dot on the icon token, a running service on state-done, a failure on state-fail', () => {
+  it('draws a neutral dot on the icon token, a running service on state-idle, a failure on state-fail', () => {
     expect(classes('neutral')).toContain('bg-icon');
-    expect(classes('live')).toContain('bg-state-done');
+    expect(classes('live')).toContain('bg-state-idle');
     expect(classes('fail')).toContain('bg-state-fail');
   });
 

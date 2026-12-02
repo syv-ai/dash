@@ -4,7 +4,7 @@
   /* VOICE:   a colleague walking you through Dash's design, one claim at a time; plain, short, no pitch.
    IDEA:    one card, one claim, one verdict. Nothing else on screen competes with the card.
    PICTURE: a sheet of paper on a desk: it follows the finger, leaves sideways when judged, and turns its own pages before the next sheet.
-   COLOUR:  Dash's neutral roles (ground, well, raised, line, ink tiers); colour only for a verdict: done-green accepts, needs-purple disagrees.
+   COLOUR:  Dash's neutral roles (ground, well, raised, line, ink tiers); colour only for a verdict: idle-green accepts, needs-purple disagrees.
    TYPE:    system sans throughout, six fixed roles (title 22, eli5 15, body 13, caption 11, figure 36, control 13); no mono.
    LAYOUT:  phone-sized column (max 420 x 880), fixed top line and control row, the card takes the rest; bodies flex inside a computed budget. */
   :root {
@@ -2305,7 +2305,7 @@
               ['state-work', 'amber: working'],
               ['state-needs', 'purple: needs you'],
               ['state-unseen', 'blue: done, unseen'],
-              ['state-done', 'green: at rest'],
+              ['state-idle', 'green: at rest'],
               ['state-fail', 'red: failed'],
             ],
           },

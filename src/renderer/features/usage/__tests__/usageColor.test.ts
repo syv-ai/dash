@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { memoryColor, quietUsageColor, usageColor } from '../usageColor';
 
-const DONE = 'hsl(var(--state-done))';
+const DONE = 'hsl(var(--state-idle))';
 const INK = 'hsl(var(--ink))';
 const WARN = 'hsl(var(--warn))';
 const FAIL = 'hsl(var(--state-fail))';
 
 describe('usageColor', () => {
-  it('is the done green up to 40 %', () => {
+  it('is the idle green up to 40 %', () => {
     expect(usageColor(0)).toBe(DONE);
     expect(usageColor(40)).toBe(DONE);
   });
@@ -49,7 +49,7 @@ describe('quietUsageColor', () => {
 });
 
 describe('memoryColor', () => {
-  it('is the done green up to half the threshold', () => {
+  it('is the idle green up to half the threshold', () => {
     expect(memoryColor(0)).toBe(DONE);
     expect(memoryColor(50)).toBe(DONE);
   });
