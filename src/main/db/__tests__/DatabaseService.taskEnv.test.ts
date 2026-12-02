@@ -93,7 +93,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     expect(other.readTaskEnv(t.id).unreadable).toEqual(['SEAT', 'API_URL']);
     expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'unreadable', API_URL: 'unreadable' });
     // A var entered again is readable; one kept as it was stays unreadable.
-    other.setTaskLaunchOptions(t.id, { env: { SEAT: null, API_URL: 'y' } });
+    other.updateTask(t.id, { launchOptions: { env: { SEAT: null, API_URL: 'y' } } });
     expect(other.getTask(t.id)?.env).toEqual({ SEAT: 'unreadable', API_URL: 'saved' });
     keychain.key = 0x5a;
     const back = await freshRun();
@@ -111,9 +111,9 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
       code: 'VALIDATION',
       message: expect.stringMatching(/Change them in the installed Dash\.$/),
     });
-    expect(() => DatabaseService.setTaskLaunchOptions(t.id, { env: { SEAT: 'x' } })).toThrow(
-      refused,
-    );
+    expect(() =>
+      DatabaseService.updateTask(t.id, { launchOptions: { env: { SEAT: 'x' } } }),
+    ).toThrow(refused);
     expect(() =>
       DatabaseService.saveTask({ ...base, path: '/repo/other', env: { SEAT: 'x' } }),
     ).toThrow(refused);
@@ -121,7 +121,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
     // Everything else still saves: a rename, a task without env.
     DatabaseService.updateTask(t.id, { name: 'renamed' });
     expect(DatabaseService.getTask(t.id)?.name).toBe('renamed');
-    DatabaseService.setTaskLaunchOptions(t.id, { effort: 'high' });
+    DatabaseService.updateTask(t.id, { launchOptions: { effort: 'high' } });
   });
 
   it('reads a value stored before encryption as saved and in plain text', async () => {
@@ -135,9 +135,9 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   it('applies a change naming every var: a value replaces, null keeps, a var left out goes', async () => {
     const DatabaseService = await freshRun();
     const t = DatabaseService.saveTask({ ...base, env: { A: '1', B: '2', C: '3' } });
-    DatabaseService.setTaskLaunchOptions(t.id, { env: { A: null, B: 'two' } });
+    DatabaseService.updateTask(t.id, { launchOptions: { env: { A: null, B: 'two' } } });
     expect(DatabaseService.readTaskEnv(t.id).env).toEqual({ A: '1', B: 'two' });
-    DatabaseService.setTaskLaunchOptions(t.id, { env: {} });
+    DatabaseService.updateTask(t.id, { launchOptions: { env: {} } });
     expect(column(t.id)).toBeNull();
     expect(DatabaseService.getTask(t.id)?.env).toEqual({});
   });
@@ -145,7 +145,7 @@ describe('DatabaseService task env, encrypted with the keychain', () => {
   it('refuses to keep a value the task has no saved var for', async () => {
     const DatabaseService = await freshRun();
     const t = DatabaseService.saveTask({ ...base, env: { A: '1' } });
-    expect(() => DatabaseService.setTaskLaunchOptions(t.id, { env: { B: null } })).toThrow(
+    expect(() => DatabaseService.updateTask(t.id, { launchOptions: { env: { B: null } } })).toThrow(
       expect.objectContaining({ message: 'B has no saved value to keep.', code: 'VALIDATION' }),
     );
     expect(DatabaseService.readTaskEnv(t.id).env).toEqual({ A: '1' });

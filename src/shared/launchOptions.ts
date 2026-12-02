@@ -21,8 +21,8 @@ export function launchOptionsProblem(opts: {
   }
   const folder = (opts.addDirs ?? []).map(addDirProblem).find(Boolean);
   if (folder) return `Folders: ${folder}`;
-  // A var the change removes (null) runs nothing, though a saved one may be
-  // refused by rules newer than it.
+  // A var kept as saved (null) sets nothing new, though rules newer than it
+  // may refuse it.
   const setting = Object.entries(opts.env ?? {}).filter(([, value]) => value !== null);
   const env = envProblems(Object.fromEntries(setting), 'person');
   return env.length > 0 ? `Environment: ${env.map((e) => e.problem).join(' ')}` : null;

@@ -221,9 +221,10 @@ export class TaskService {
 
   /**
    * Change a task's name, flags and launch settings: every check before the
-   * write, so a refused patch changes nothing. Protection applies at the next
-   * archive or delete over dashctl; the rest at the next session start, which
-   * the caller makes when a session runs (applySessionSetting, tasks.configure).
+   * write, so a refused patch changes nothing. A name and the favourite apply
+   * at once; protection at the next archive or delete over dashctl; the mode,
+   * model, Dash access and launch options at the next session start, which the
+   * caller makes when a session runs (applySessionSetting, tasks.configure).
    */
   static update(id: string, patch: TaskPatch): StoredTask {
     const task = DatabaseService.getTask(id);

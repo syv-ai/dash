@@ -118,21 +118,15 @@ describe('DatabaseService tasks: updateTask', () => {
   it('writes nothing when a setter throws mid-patch', () => {
     const t = DatabaseService.saveTask({ ...base, name: 'a' });
     const before = flags(t.id);
-    const refused = vi.spyOn(DatabaseService, 'setTaskLaunchOptions').mockImplementation(() => {
-      throw new Error('refused');
-    });
-    try {
-      expect(() =>
-        DatabaseService.updateTask(t.id, {
-          favorite: true,
-          protected: true,
-          dashAccess: true,
-          launchOptions: { effort: 'high' },
-        }),
-      ).toThrow('refused');
-    } finally {
-      refused.mockRestore();
-    }
+    // Launch options go last; keeping a var with nothing saved refuses.
+    expect(() =>
+      DatabaseService.updateTask(t.id, {
+        favorite: true,
+        protected: true,
+        dashAccess: true,
+        launchOptions: { env: { X: null } },
+      }),
+    ).toThrow('X has no saved value to keep.');
     expect(flags(t.id)).toEqual(before);
   });
 });

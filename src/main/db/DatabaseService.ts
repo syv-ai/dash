@@ -381,7 +381,7 @@ export class DatabaseService {
   }
 
   /** Change a task's launch options (the keys given only). */
-  static setTaskLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): void {
+  private static setTaskLaunchOptions(id: string, patch: Partial<TaskLaunchOptions>): void {
     const set: Partial<typeof tasks.$inferInsert> = {};
     if (patch.extraArgs !== undefined) set.extraArgs = patch.extraArgs?.trim() || null;
     if (patch.addDirs !== undefined) set.addDirs = addDirsJson(patch.addDirs);
